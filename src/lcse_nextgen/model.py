@@ -78,7 +78,8 @@ class MetaLogicContext:
  protocol_switch_anchored:bool=False;protocol_switch_scope_ref:str=""
  def as_mapping(self):
   return {k:getattr(self,k) for k in ("reference","scope","well_formedness","identity","core_requirements","category_boundary",
-   "relation_validity","operation_validity","change_validity","target_requirements","correspondence","evidence_status","verification")}
+   "relation_validity","operation_validity","change_validity","target_requirements","correspondence","evidence_status","verification",
+   "m1_identity","m2_noncontradiction","m3_excluded_middle","protocol_mode","protocol_switch_anchored","protocol_switch_scope_ref")}
 @dataclass(frozen=True)
 class OperationLawProfile:
  commutative:bool=False;associative:bool=False;idempotent:bool=False;invertible:bool=False
