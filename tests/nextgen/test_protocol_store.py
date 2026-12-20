@@ -94,20 +94,22 @@ def test_protocol_store_persists_signed_authorization_execution_and_readback_dig
         request_hash="a"*64, sir_hash="b"*64, idempotency_key="idem:signed",
         nonce="nonce:signed-store-long", issued_at=(now-timedelta(minutes=1)).isoformat(),
         expires_at=(now+timedelta(hours=1)).isoformat())
-    store = SQLiteProtocolStore(tmp_path / "signed-protocol.db")
+    av = HMACAuthorizationVerifier(b"protocol-authorization-key-at-least-32-bytes!!", "auth:v1")
+    ev = HMACExecutionVerifier(b"protocol-execution-key-at-least-32-bytes-long!!", "execution:v1")
+    rv = HMACReadbackVerifier(b"protocol-readback-key-at-least-32-bytes-long!!", "readback:v1")
+    store = SQLiteProtocolStore(tmp_path / "signed-protocol.db", authorization_verifier=av,
+        execution_verifier=ev, readback_verifier=rv)
     store.create(record)
     record = store.transition(record.protocol_id, ProtocolState.VALIDATING, expected_version=1,
         validation_ref="validation:1", now=now)
     record = store.transition(record.protocol_id, ProtocolState.VALIDATED, expected_version=2,
         validation_ref="validation:1", now=now)
     record = store.transition(record.protocol_id, ProtocolState.AUTH_PENDING, expected_version=3, now=now)
-    av = HMACAuthorizationVerifier(b"protocol-authorization-key-at-least-32-bytes!!", "auth:v1")
     auth = av.sign(record, actor_ref="user:1", decision="ALLOW", capability_refs=("cap:read",),
         issued_at=now.isoformat(), expires_at=(now+timedelta(minutes=20)).isoformat(), receipt_id="auth:signed")
     record = store.transition(record.protocol_id, ProtocolState.AUTHORIZED, expected_version=4,
         authorization_receipt=auth, authorization_verifier=av, now=now)
     record = store.transition(record.protocol_id, ProtocolState.EXECUTION_PENDING, expected_version=5, now=now)
-    ev = HMACExecutionVerifier(b"protocol-execution-key-at-least-32-bytes-long!!", "execution:v1")
     started = ev.sign(record, execution_ref="exec:signed", provider_ref="provider:1",
         provider_request_id="request:start", outcome="STARTED", started_at=now.isoformat(),
         receipt_id="exec:start")
@@ -119,7 +121,6 @@ def test_protocol_store_persists_signed_authorization_execution_and_readback_dig
     record = store.transition(record.protocol_id, ProtocolState.EXECUTED_UNVERIFIED, expected_version=7,
         execution_receipt=completed, execution_verifier=ev, now=now)
     record = store.transition(record.protocol_id, ProtocolState.READBACK_PENDING, expected_version=8, now=now)
-    rv = HMACReadbackVerifier(b"protocol-readback-key-at-least-32-bytes-long!!", "readback:v1")
     readback = rv.sign(record, readback_contract_ref="rb-contract:1", target_structure_ref="account:1",
         observed_version=2, observed_state_hash="c"*64, outcome="MATCH",
         observed_at=now.isoformat(), receipt_id="readback:signed")
