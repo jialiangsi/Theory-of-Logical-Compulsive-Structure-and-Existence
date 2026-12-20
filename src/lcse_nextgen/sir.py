@@ -9,7 +9,7 @@ from .eag_ps import digest
 from .dsl import DSL_VERSION,SEMANTIC_VERSION,NORMALIZER_VERSION,LCSEError,canonical_hash,normalize as normalize_dsl,typecheck as typecheck_dsl
 from .checker import IndependentStructuralChecker
 from .kernel import validate_nmind,validate_think_graph
-from .model import CheckStatus,Event,IdentityChangePolicy,RelationAssertion,SideEffectClass,StructureSnapshot,ThinkGraph,Verdict
+from .model import CheckStatus,Event,EventStatus,IdentityChangePolicy,RelationAssertion,SideEffectClass,StructureSnapshot,ThinkGraph,Verdict
 SIR_VERSION="LCSE-SIR/0.1.0"
 class ConstraintKind(str,Enum):
  P_ID="P_ID";P_TASK="P_TASK";P_EXEC="P_EXEC";DOMAIN="DOMAIN";RELATION="RELATION";RESOURCE="RESOURCE"
@@ -169,6 +169,8 @@ def validate_sir(sir:SIRModule)->SIRValidation:
   if not isinstance(c.kind,ConstraintKind):issues.append("SIR_CONSTRAINT_KIND_INVALID")
   else:kinds.add(c.kind)
   if c.scope_id!=sir.scope_id:issues.append("SIR_CONSTRAINT_SCOPE_MISMATCH")
+  if c.semantic_version!=sir.semantic_version:issues.append("SIR_CONSTRAINT_SEMANTIC_VERSION_MISMATCH")
+  if any(not isinstance(x,str) or not x.strip() for x in c.evidence_refs):issues.append("SIR_CONSTRAINT_EVIDENCE_REFERENCE_INVALID")
   if not all((c.owner_ref,c.rule_ref,c.semantic_version,c.formal_expression_ref,c.formal_expression_hash,c.schema_ref,c.schema_hash,c.formal_semantic_version)):
    issues.append("SIR_CONSTRAINT_REFERENCE_MISSING")
   try:
@@ -202,18 +204,26 @@ def validate_sir(sir:SIRModule)->SIRValidation:
   if not all((p.obligation_id,p.kind,p.subject_ref,p.checker_ref,p.scope_id)) or p.obligation_id in proof_ids:issues.append("SIR_PROOF_OBLIGATION_INVALID")
   proof_ids.add(p.obligation_id)
   if p.scope_id!=sir.scope_id or not isinstance(p.status,CheckStatus):issues.append("SIR_PROOF_OBLIGATION_SCOPE_OR_STATUS_INVALID")
+  elif p.status is CheckStatus.FAIL:issues.append("SIR_PROOF_OBLIGATION_FAILED:"+p.obligation_id)
+  elif p.status is CheckStatus.UNKNOWN:issues.append("SIR_PROOF_OBLIGATION_UNRESOLVED:"+p.obligation_id)
+  elif p.status is CheckStatus.CONFLICT:issues.append("SIR_PROOF_OBLIGATION_CONFLICT:"+p.obligation_id)
  if not sir.proof_obligations:issues.append("SIR_PROOF_OBLIGATIONS_REQUIRED")
  if not sir.backend_requirements:issues.append("SIR_BACKEND_REQUIREMENTS_REQUIRED")
  operation_ids={n.operation.operation_id for n in nodes.values()}
  for b in sir.backend_requirements:
   if not all((b.backend_family,b.resource_budget_ref)) or not b.capability_refs or not b.supported_operation_refs:issues.append("SIR_BACKEND_REQUIREMENT_INVALID")
+  if type(b.requires_readback) is not bool:issues.append("SIR_BACKEND_READBACK_FLAG_INVALID")
   if any(x not in operation_ids for x in b.supported_operation_refs):issues.append("SIR_BACKEND_OPERATION_REFERENCE_MISSING")
   if any(not isinstance(x,str) or not x for x in (*b.capability_refs,*b.required_structure_types)):issues.append("SIR_BACKEND_CAPABILITY_REFERENCE_INVALID")
- readback_ids=set()
+ readback_ids=set();readback_contract_ids=set()
  for r in sir.readback_contracts:
-  if not all((r.contract_id,r.target_structure_ref,r.observation_method_ref,r.identity_contract_ref,r.scope_id)) or r.expected_structure_version<1 or not r.postcondition_refs:
+  if r.contract_id in readback_contract_ids:issues.append("SIR_READBACK_CONTRACT_ID_DUPLICATE")
+  readback_contract_ids.add(r.contract_id)
+  if (not all((r.contract_id,r.target_structure_ref,r.observation_method_ref,r.identity_contract_ref,r.scope_id))
+      or type(r.expected_structure_version) is not int or r.expected_structure_version<1 or not r.postcondition_refs):
    issues.append("SIR_READBACK_CONTRACT_INVALID")
   if r.scope_id!=sir.scope_id or r.target_structure_ref not in ids:issues.append("SIR_READBACK_SCOPE_OR_TARGET_INVALID")
+  if any(x not in constraint_ids for x in r.postcondition_refs):issues.append("SIR_READBACK_POSTCONDITION_REFERENCE_MISSING")
   matches=[x for x in sir.structures if x.ref.structure_id==r.target_structure_ref and x.ref.version==r.expected_structure_version]
   if not matches or matches[0].ref.identity_contract_ref!=r.identity_contract_ref:issues.append("SIR_READBACK_IDENTITY_OR_VERSION_MISMATCH")
   readback_ids.add((r.target_structure_ref,r.expected_structure_version))
@@ -222,8 +232,14 @@ def validate_sir(sir:SIRModule)->SIRValidation:
    for output in node.candidate_outputs:
     if (output.ref.structure_id,output.ref.version) not in readback_ids:issues.append("SIR_SIDE_EFFECT_REQUIRES_READBACK")
  if len({e.event_id for e in sir.events})!=len(sir.events):issues.append("SIR_EVENT_ID_INVALID")
- if any(not e.event_id or not e.goal_ref or e.target_structure_ref not in ids for e in sir.events):issues.append("SIR_EVENT_CONTRACT_INVALID")
+ if any(not e.event_id or not e.goal_ref or e.target_structure_ref not in ids
+        or type(e.version) is not int or e.version<1 or not isinstance(e.status,EventStatus)
+        or any(not isinstance(x,str) or not x.strip() for x in e.evidence_refs)
+        for e in sir.events):issues.append("SIR_EVENT_CONTRACT_INVALID")
+ if any(e.think_graph_ref and e.think_graph_ref!=sir.think_graph.graph_id for e in sir.events):
+  issues.append("SIR_EVENT_THINK_GRAPH_REFERENCE_MISMATCH")
  if not sir.source_refs or any(not isinstance(x,str) or not x.strip() for x in sir.source_refs):issues.append("SIR_SOURCE_PROVENANCE_REQUIRED")
+ if len(set(sir.source_refs))!=len(sir.source_refs):issues.append("SIR_SOURCE_PROVENANCE_DUPLICATE")
  try: current_hash=sir_hash(sir)
  except (TypeError,ValueError):current_hash="";issues.append("SIR_NON_CANONICAL_DATA")
  return SIRValidation(not issues,tuple(sorted(set(issues))),current_hash)
