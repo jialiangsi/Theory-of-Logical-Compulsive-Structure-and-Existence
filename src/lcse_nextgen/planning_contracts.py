@@ -59,11 +59,13 @@ class PlanContextResolver(Protocol):
 
 def plan_context_digest(resource_budget: ResourceBudgetSnapshot,
                         termination: TerminationSnapshot,
-                        merge_policy_refs: tuple[str, ...]) -> str:
+                        merge_policy_refs: tuple[str, ...],
+                        operation_costs: tuple[tuple[str, int], ...] = ()) -> str:
     return digest({
         "resource_budget": asdict(resource_budget),
         "termination": asdict(termination),
         "merge_policy_refs": list(merge_policy_refs),
+        "operation_costs": [list(x) for x in operation_costs],
     })
 
 
@@ -90,7 +92,12 @@ def validate_plan_context_snapshot(snapshot: PlanContextSnapshot) -> bool:
             not isinstance(x, str) or not x.strip() for x in snapshot.merge_policy_refs
         ) or len(set(snapshot.merge_policy_refs)) != len(snapshot.merge_policy_refs):
             return False
-        expected = plan_context_digest(budget, termination, snapshot.merge_policy_refs)
+        if not isinstance(snapshot.operation_costs, tuple) or any(
+            not isinstance(x, tuple) or len(x)!=2 or not isinstance(x[0],str) or not x[0].strip()
+            or type(x[1]) is not int or x[1] < 1 for x in snapshot.operation_costs
+        ) or len({x[0] for x in snapshot.operation_costs}) != len(snapshot.operation_costs):
+            return False
+        expected = plan_context_digest(budget, termination, snapshot.merge_policy_refs, snapshot.operation_costs)
         return expected == snapshot.snapshot_digest
     except (TypeError, ValueError, AttributeError):
         return False
