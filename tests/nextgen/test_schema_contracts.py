@@ -29,3 +29,9 @@ def test_sir_02_draft_is_versioned_separately_from_runtime():
     schema = load("sir-0.2-draft.schema.json")
     assert schema["properties"]["sir_version"]["const"] == "LCSE-SIR/0.2.0"
     assert schema["$id"] != load("sir.schema.json")["$id"]
+
+def test_sir_structure_contract_exposes_orthogonal_structure_axes():
+    item = load("sir.schema.json")["properties"]["structures"]["items"]
+    assert item["properties"]["dynamics"]["enum"] == ["STATIC","DYNAMIC"]
+    assert item["properties"]["temporal_binding"]["enum"] == ["NON_TEMPORAL","TEMPORAL"]
+    assert {"dynamics","temporal_binding"}.issubset(set(item["required"]))
