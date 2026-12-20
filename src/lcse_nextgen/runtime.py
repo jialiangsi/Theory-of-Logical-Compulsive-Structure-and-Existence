@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 
 from .eag_ps import digest
 from .kernel import OperationValidation, validate_nmind
+from .operations import OperationResolutionStatus
 from .model import (
     CheckStatus, ConstraintContext, FourValue, IdentityChangePolicy, MetaLogicContext,
     Nmind, OperationContract, RelationAssertion, StructureSnapshot,
@@ -88,11 +89,13 @@ class StructuralRuntime:
 
     def __init__(self, *, domain: DomainOperationService, meta_logic: MetaLogicService,
                  constraints: ConstraintService, evidence: EvidenceService,
+                 operation_registry: Any = None,
                  independent_checker: IndependentChecker | None = None):
         self.domain = domain
         self.meta_logic = meta_logic
         self.constraints = constraints
         self.evidence = evidence
+        self.operation_registry = operation_registry
         if independent_checker is None:
             from .checker import IndependentStructuralChecker
             independent_checker = IndependentStructuralChecker()
@@ -179,7 +182,28 @@ class StructuralRuntime:
             return RuntimeResult(validation, None, False, errors=issues)
 
         trace: list[Mapping[str, Any]] = []
+        if self.operation_registry is None:
+            validation = self._failed_validation(request, "RUNTIME_OPERATION_REGISTRY_REQUIRED", unresolved=True)
+            return RuntimeResult(validation, None, False, errors=("RUNTIME_OPERATION_REGISTRY_REQUIRED",))
         try:
+            operation_resolution = self.operation_registry.resolve(
+                request.operation.operation_id, request.operation.semantic_version,
+                request.operation.scope_id, now=timestamp)
+            if getattr(operation_resolution, "status", None) is not OperationResolutionStatus.ACCEPTED:
+                issue = getattr(operation_resolution, "reason", "") or "RUNTIME_OPERATION_DEFINITION_NOT_RESOLVED"
+                validation = self._failed_validation(request, issue,
+                    unresolved=getattr(operation_resolution, "status", None) is OperationResolutionStatus.UNRESOLVED)
+                trace.append({"stage":"OPERATION_REGISTRY_RESOLUTION","status":getattr(
+                    getattr(operation_resolution,"status",None),"value","INVALID"),"reason":issue})
+                return RuntimeResult(validation, None, False, errors=(issue,), trace=tuple(trace))
+            if operation_resolution.record is None or operation_resolution.record.operation != request.operation:
+                validation = self._failed_validation(request, "RUNTIME_OPERATION_CONTRACT_MISMATCH")
+                return RuntimeResult(validation, None, False,
+                    errors=("RUNTIME_OPERATION_CONTRACT_MISMATCH",),
+                    trace=({"stage":"OPERATION_REGISTRY_RESOLUTION","status":"CONTRACT_MISMATCH"},))
+            operation_snapshot_digest = operation_resolution.snapshot_digest
+            trace.append({"stage":"OPERATION_REGISTRY_RESOLUTION","status":"ACCEPTED",
+                "snapshot_digest":operation_snapshot_digest})
             proposal = self.domain.propose(request)
             if not isinstance(proposal, DomainProposal):
                 raise TypeError("RUNTIME_DOMAIN_PROPOSAL_TYPE_INVALID")
@@ -241,6 +265,7 @@ class StructuralRuntime:
             else:
                 trace.append({"stage": "CHECKER_COMPARISON", "status": "AGREEMENT"})
             result_digest = digest({
+                "operation_snapshot_digest": operation_snapshot_digest,
                 "request": asdict(request), "proposal": asdict(proposal),
                 "meta_logic": asdict(meta), "constraints": asdict(constraints),
                 "evidence": evidence.value, "primary": asdict(primary),
