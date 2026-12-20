@@ -72,7 +72,7 @@ def test_ruleprotocol_context_requires_valid_time_window():
  bad=dict(CTX);bad["expires_at"]=bad["issued_at"]
  with pytest.raises(ValueError,match="TIME_WINDOW_INVALID"):compile_rule_protocol_request(module(),bad)
 def test_protocol_state_machine_never_skips_auth_or_readback():
- r=ProtocolLifecycle("rp:1",request_hash="a"*64,sir_hash="b"*64,idempotency_key="idem:1",nonce="nonce:1",
+ r=ProtocolLifecycle("rp:1",request_hash="a"*64,sir_hash="b"*64,idempotency_key="idem:1",nonce="nonce:1:long-enough-for-protocol",
   issued_at="2026-12-21T00:00:00Z",expires_at="2026-12-21T02:00:00Z")
  with pytest.raises(ValueError,match="TRANSITION_NOT_ALLOWED"):transition_protocol(r,ProtocolState.AUTHORIZED,authorization_ref="auth:1")
  r=transition_protocol(r,ProtocolState.VALIDATING);r=transition_protocol(r,ProtocolState.VALIDATED,validation_ref="cert:1")
