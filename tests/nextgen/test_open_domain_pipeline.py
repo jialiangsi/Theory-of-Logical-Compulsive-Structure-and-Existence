@@ -1,0 +1,117 @@
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+
+from lcse_nextgen import (
+    CandidateFormalReceipt, CandidateState, CheckStatus, ClaimRecord,
+    EvidenceRecord, EvidenceVerification, EvidenceBundle, FourValue,
+    HMACEvidenceVerifier, HMACCandidateFormalVerifier, OpenDomainPipeline,
+    OpenDomainRequest, SemanticCandidate, SQLiteCandidateStore, SQLiteEvidenceStore,
+)
+from lcse_nextgen.eag_ps import digest
+
+NOW = datetime.now(timezone.utc)
+CLAIM = ClaimRecord("claim:pipeline", "entity:pipeline", "predicate:active", "true", "tenant-p", "sem:1")
+EVIDENCE_VERIFIER = HMACEvidenceVerifier(b"pipeline-evidence-key-with-at-least-32-bytes!!", "pipeline-evidence:v1")
+FORMAL_VERIFIER = HMACCandidateFormalVerifier(b"pipeline-formal-key-with-at-least-32-bytes!!", "pipeline-formal:v1")
+
+class FakeGenerator:
+    def __init__(self, candidate):
+        self.candidate = candidate
+    def generate(self, request):
+        return (self.candidate,)
+
+class FakeEvidenceProvider:
+    def __init__(self, bundles):
+        self.bundles = bundles
+    def collect(self, candidate, claim, *, now):
+        return self.bundles
+
+class FakeFormalChecker:
+    def __init__(self, statuses):
+        self.statuses = list(statuses)
+        self.calls = 0
+    def assess(self, candidate, *, scope_id, now):
+        self.calls += 1
+        status = self.statuses.pop(0)
+        return FORMAL_VERIFIER.sign(candidate, scope_id=scope_id, status=status,
+            checked_at=now.isoformat(), expires_at=(now+timedelta(hours=1)).isoformat())
+
+def make_candidate():
+    return SemanticCandidate("candidate:pipeline", "RELATION", {"predicate":"active"},
+        (), "generator:test", "1.0", "tenant-p")
+
+def make_bundle():
+    payload = {"assertion":"active"}
+    record = EvidenceRecord("evidence:pipeline", CLAIM.claim_id, "SUPPORTS",
+        "source:pipeline", "family:pipeline", CLAIM.scope_id, (NOW-timedelta(minutes=1)).isoformat(),
+        payload, digest(payload), EvidenceVerification.VERIFIED,
+        (NOW+timedelta(hours=1)).isoformat(), ("source-doc:pipeline",))
+    receipt = EVIDENCE_VERIFIER.sign(record, verified_at=(NOW-timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW+timedelta(hours=1)).isoformat())
+    return EvidenceBundle(record, receipt)
+
+def build_pipeline(tmp_path, statuses=(CheckStatus.PASS,), *, candidate=None, bundle=None):
+    candidate = candidate or make_candidate()
+    bundle = bundle or make_bundle()
+    evidence_store = SQLiteEvidenceStore(tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER)
+    candidate_store = SQLiteCandidateStore(tmp_path/"candidate.db",
+        verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER)
+    checker = FakeFormalChecker(statuses)
+    pipeline = OpenDomainPipeline(generator=FakeGenerator(candidate),
+        evidence_provider=FakeEvidenceProvider((bundle,)), formal_checker=checker,
+        evidence_store=evidence_store, candidate_store=candidate_store)
+    return pipeline, evidence_store, candidate_store, checker
+
+def request():
+    return OpenDomainRequest("request:pipeline", CLAIM, CLAIM.scope_id,
+        "determine whether the relation is supported", max_candidates=4)
+
+def test_open_domain_pipeline_runs_generator_evidence_formal_and_candidate_admission(tmp_path):
+    pipeline, evidence_store, candidate_store, _ = build_pipeline(tmp_path)
+    result = pipeline.run(request(), now=NOW)
+    assert len(result.candidates) == 1
+    candidate = result.candidates[0]
+    assert candidate.state is CandidateState.VALIDATED_WITHIN_SCOPE
+    assert candidate.admissible and candidate.evidence_value == FourValue.TRUE.value
+    assert candidate.evidence_snapshot_digest == evidence_store.snapshot().snapshot_digest
+    assert candidate_store.is_admissible("candidate:pipeline", now=NOW)
+
+def test_open_domain_pipeline_resumes_unknown_formal_result_idempotently(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(
+        tmp_path, statuses=(CheckStatus.UNKNOWN, CheckStatus.PASS))
+    first = pipeline.run(request(), now=NOW).candidates[0]
+    assert first.state is CandidateState.UNRESOLVED and not first.admissible
+    second = pipeline.run(request(), now=NOW+timedelta(minutes=1)).candidates[0]
+    assert second.state is CandidateState.VALIDATED_WITHIN_SCOPE and second.admissible
+    assert checker.calls == 2
+    assert candidate_store.get("candidate:pipeline").version == 4
+    assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
+
+def test_open_domain_pipeline_never_admits_invalid_evidence_receipt(tmp_path):
+    bundle = make_bundle()
+    bad_bundle = EvidenceBundle(bundle.record, replace(bundle.receipt, signature="0"*64))
+    pipeline, _evidence_store, candidate_store, _ = build_pipeline(tmp_path, bundle=bad_bundle)
+    result = pipeline.run(request(), now=NOW).candidates[0]
+    assert not result.admissible and result.state is CandidateState.UNRESOLVED
+    assert "EVIDENCE_VERIFICATION_RECEIPT_INVALID" in result.errors[0]
+    assert candidate_store.get("candidate:pipeline") is None
+
+def test_open_domain_pipeline_rejects_scope_mismatch_and_duplicate_candidates(tmp_path):
+    bad_candidate = replace(make_candidate(), scope_id="tenant-other")
+    pipeline, _evidence_store, _candidate_store, _ = build_pipeline(tmp_path, candidate=bad_candidate)
+    result = pipeline.run(request(), now=NOW).candidates[0]
+    assert not result.admissible and "CANDIDATE_SCOPE_MISMATCH" in result.errors[0]
+
+def test_open_domain_pipeline_rejects_duplicate_candidate_ids(tmp_path):
+    candidate = make_candidate()
+    class DuplicateGenerator:
+        def generate(self, request):
+            return (candidate, candidate)
+    pipeline, _evidence_store, _candidate_store, _ = build_pipeline(tmp_path)
+    pipeline.generator = DuplicateGenerator()
+    try:
+        pipeline.run(request(), now=NOW)
+    except ValueError as exc:
+        assert "DUPLICATE_CANDIDATE_IDS" in str(exc)
+    else:
+        raise AssertionError("duplicate candidate ids must fail closed")
