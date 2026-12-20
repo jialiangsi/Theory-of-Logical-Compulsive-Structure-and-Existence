@@ -89,3 +89,23 @@ def test_operation_registry_rejects_expired_or_not_yet_effective_definitions():
         expires_at=(NOW+timedelta(days=1)).isoformat())
     with pytest.raises(ValueError,match="NOT_YET_EFFECTIVE"):
         registry.register(future,future_receipt,now=NOW)
+
+def test_parallel_safe_operation_requires_deterministic_proof_profile():
+    registry=OperationRegistry(VERIFIER)
+    record=make_record(make_operation(law_profile=OperationLawProfile(
+        parallel_safe=True,proof_refs=("proof:parallel",))))
+    with pytest.raises(ValueError,match="PARALLEL_SAFE_REQUIRES_DETERMINISM"):
+        registry.register(record,sign(record),now=NOW)
+
+def test_idempotent_effect_requires_idempotent_law_and_compensation_class_requires_reference():
+    registry=OperationRegistry(VERIFIER)
+    footprint=OperationFootprint(side_effect_class=SideEffectClass.IDEMPOTENT,
+        idempotency_scope="tenant",idempotency_key_ref="key:request")
+    record=make_record(make_operation(footprint=footprint))
+    with pytest.raises(ValueError,match="IDEMPOTENT_EFFECT_REQUIRES_IDEMPOTENT_LAW"):
+        registry.register(record,sign(record),now=NOW)
+    compensatable=OperationFootprint(side_effect_class=SideEffectClass.COMPENSATABLE,
+        idempotency_scope="tenant",idempotency_key_ref="key:request")
+    record=make_record(make_operation(footprint=compensatable))
+    with pytest.raises(ValueError,match="COMPENSATABLE_EFFECT_REQUIRES_COMPENSATION"):
+        registry.register(record,sign(record),now=NOW)
