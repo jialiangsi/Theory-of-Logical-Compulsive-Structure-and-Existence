@@ -212,6 +212,19 @@ class SQLiteProtocolStore:
                 raise ValueError("PROTOCOL_STALE_VERSION")
             event_payload = {k: v for k, v in asdict(updated).items()
                              if k not in {"protocol_id", "state", "version"}}
+            receipt_fields = {
+                "authorization_receipt": ("authorization_receipt_digest", "authorization_ref", "receipt_id"),
+                "execution_receipt": ("execution_receipt_digest", "execution_ref", "execution_ref"),
+                "readback_receipt": ("readback_receipt_digest", "readback_ref", "receipt_id"),
+                "compensation_receipt": ("compensation_receipt_digest", "compensation_ref", "compensation_ref"),
+            }
+            receipt_evidence = {}
+            for key in receipt_fields:
+                receipt = transition_args.get(key)
+                if receipt is not None:
+                    receipt_evidence[key] = asdict(receipt)
+            if receipt_evidence:
+                event_payload["receipt_evidence"] = receipt_evidence
             self._append_event(connection, protocol_id=protocol_id, version=updated.version,
                 from_state=current.state.value, to_state=updated.state.value, payload=event_payload)
             connection.commit()
@@ -283,10 +296,29 @@ class SQLiteProtocolStore:
                     return False
                 previous_hash = event["event_hash"]
                 previous_state = event["to_state"]
+            receipt_fields = {
+                "authorization_receipt": ("authorization_receipt_digest", "authorization_ref", "receipt_id"),
+                "execution_receipt": ("execution_receipt_digest", "execution_ref", "execution_ref"),
+                "readback_receipt": ("readback_receipt_digest", "readback_ref", "receipt_id"),
+                "compensation_receipt": ("compensation_receipt_digest", "compensation_ref", "compensation_ref"),
+            }
+            for event in events:
+                payload = event["payload"]
+                receipts = payload.get("receipt_evidence", {})
+                if not isinstance(receipts, dict):
+                    return False
+                for key, raw in receipts.items():
+                    if key not in receipt_fields or not isinstance(raw, dict):
+                        return False
+                    digest_field, ref_field, receipt_ref_field = receipt_fields[key]
+                    if digest(raw) != payload.get(digest_field) or raw.get(receipt_ref_field) != payload.get(ref_field):
+                        return False
             if current.version > 1:
                 expected_payload = {k: v for k, v in asdict(current).items()
                     if k not in {"protocol_id", "state", "version"}}
-                if _canonical(expected_payload) != _canonical(events[-1]["payload"]):
+                last_payload = dict(events[-1]["payload"])
+                last_payload.pop("receipt_evidence", None)
+                if _canonical(expected_payload) != _canonical(last_payload):
                     return False
             return True
         except (TypeError, ValueError, KeyError, AttributeError):
