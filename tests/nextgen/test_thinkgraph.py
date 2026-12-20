@@ -150,3 +150,23 @@ def test_thinkgraph_unresolved_budget_or_termination_contract_is_not_promoted():
     result=ThinkGraphPlanner(operation_registry=registry_for((a,)),
         context_resolver=StaticPlanContextResolver(status=PlanContextStatus.UNRESOLVED)).plan(graph((a,)),now=NOW)
     assert result.status is PlanStatus.UNRESOLVED
+
+def test_thinkgraph_rejects_boolean_iteration_limit_and_non_tuple_nodes():
+    a=make_node("node:a")
+    boolean_limit=ThinkGraph("graph:boolean",(a,),(),(),True,"budget:1","termination:1")
+    result=planner((a,)).plan(boolean_limit,now=NOW)
+    assert result.status is PlanStatus.REJECTED
+    assert "THINK_GRAPH_ITERATION_LIMIT_INVALID" in result.issues
+    mutable_nodes=ThinkGraph("graph:list",[a],(),(),0,"budget:1","termination:1")
+    result=planner((a,)).plan(mutable_nodes,now=NOW)
+    assert result.status is PlanStatus.REJECTED
+    assert "THINK_GRAPH_NODES_INVALID" in result.issues
+
+def test_thinkgraph_join_with_verified_merge_policy_and_budget_is_plannable():
+    a=make_node("node:a");b=make_node("node:b");c=make_node("node:c")
+    merge_graph=graph((a,b,c),(("node:a","node:c"),("node:b","node:c")),("merge:deterministic",))
+    result=planner((a,b,c)).plan(merge_graph,now=NOW)
+    assert result.status is PlanStatus.ACCEPTED
+    assert result.plan.merge_policy_refs==("merge:deterministic",)
+    assert result.plan.resource_budget.budget_ref=="budget:1"
+    assert result.plan.termination.proof_ref=="proof:termination"
