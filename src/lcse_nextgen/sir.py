@@ -192,7 +192,7 @@ def validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]:
   issues.append("RULE_PROTOCOL_REQUEST_REQUIRED_FIELD_INVALID")
  if type(request.structure_version)is not int or request.structure_version<1:
   issues.append("RULE_PROTOCOL_STRUCTURE_VERSION_INVALID")
- if len(request.sir_hash)!=64 or any(x not in "0123456789abcdef" for x in request.sir_hash):
+ if not isinstance(request.sir_hash,str) or len(request.sir_hash)!=64 or any(x not in "0123456789abcdef" for x in request.sir_hash):
   issues.append("RULE_PROTOCOL_SIR_HASH_INVALID")
  sequence_fields=("rule_refs","execution_scope","required_schema","core_constraints","task_constraints",
   "formal_constraints","identity_policies","preconditions","postconditions","process_steps")
@@ -259,7 +259,9 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
 
 def validate_protocol_sir_alignment(sir:SIRModule,protocol:RuleProtocolRequest)->tuple[str,...]:
  if not isinstance(protocol,RuleProtocolRequest):return ("PROTOCOL_REQUEST_TYPE_INVALID",)
- issues=list(validate_rule_protocol_request(protocol));v=validate_sir(sir)
+ request_issues=validate_rule_protocol_request(protocol)
+ if request_issues:return tuple(sorted(set(request_issues+("PROTOCOL_REQUEST_INVALID",))))
+ issues=[];v=validate_sir(sir)
  if not v.valid:issues.append("SIR_INVALID")
  if protocol.sir_ref!=sir.sir_id or protocol.sir_hash!=v.sir_hash:issues.append("PROTOCOL_SIR_HASH_MISMATCH")
  if protocol.semantic_scope!=sir.scope_id:issues.append("PROTOCOL_SIR_SCOPE_MISMATCH")
