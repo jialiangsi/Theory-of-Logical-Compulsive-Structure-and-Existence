@@ -6,13 +6,14 @@ import pytest
 
 from lcse_nextgen import (
     ClaimRecord, EvidenceRecord, EvidenceVerification, EvidenceGraph,
-    HMACEvidenceVerifier, SQLiteEvidenceStore, FourValue,
+    HMACEvidenceVerifier, HMACEvidenceRevocationVerifier, SQLiteEvidenceStore, FourValue,
 )
 from lcse_nextgen.eag_ps import digest
 
 NOW = datetime.now(timezone.utc)
 CLAIM = ClaimRecord("claim:store", "entity:store", "predicate:status", "active", "tenant-a", "sem:1")
 VERIFIER = HMACEvidenceVerifier(b"evidence-store-test-key-at-least-32-bytes-long!!", "test-verifier:store:v1")
+REVOCATION_VERIFIER = HMACEvidenceRevocationVerifier(b"evidence-revocation-test-key-at-least-32-bytes!!", "test-revoker:store:v1")
 
 def make_record(evidence_id="evidence:store", polarity="SUPPORTS"):
     payload = {"source": evidence_id, "polarity": polarity}
@@ -66,11 +67,11 @@ def test_sqlite_evidence_revocation_is_append_only_and_effective(tmp_path):
     store.register_claim(CLAIM)
     record = make_record()
     store.append_evidence(record, receipt=make_receipt(record))
-    revocation = VERIFIER.sign_revocation(record.evidence_id, "SOURCE_WITHDRAWN",
+    revocation = REVOCATION_VERIFIER.sign(record.evidence_id, "SOURCE_WITHDRAWN",
         "verifier:1", NOW.isoformat())
     assert store.revoke_evidence(record.evidence_id, receipt=revocation)
     assert not store.revoke_evidence(record.evidence_id, receipt=revocation)
-    conflicting = VERIFIER.sign_revocation(record.evidence_id, "OTHER", "verifier:1",
+    conflicting = REVOCATION_VERIFIER.sign(record.evidence_id, "OTHER", "verifier:1",
         NOW.isoformat())
     with pytest.raises(ValueError, match="REVOCATION_IMMUTABLE_CONFLICT"):
         store.revoke_evidence(record.evidence_id, receipt=conflicting)
@@ -127,11 +128,11 @@ def test_sqlite_evidence_store_rejects_noncanonical_duplicate_key_json(tmp_path)
     assert not store.verify_integrity()
 
 def test_sqlite_evidence_store_rejects_unsigned_revocation(tmp_path):
-    store = SQLiteEvidenceStore(tmp_path / "evidence.db", verifier=VERIFIER)
+    store = SQLiteEvidenceStore(tmp_path / "evidence.db", verifier=VERIFIER, revocation_verifier=REVOCATION_VERIFIER)
     store.register_claim(CLAIM)
     record = make_record()
     store.append_evidence(record, receipt=make_receipt(record))
-    forged = VERIFIER.sign_revocation(record.evidence_id, "WITHDRAWN", "revoker:1", NOW.isoformat())
+    forged = REVOCATION_VERIFIER.sign(record.evidence_id, "WITHDRAWN", "revoker:1", NOW.isoformat())
     forged = replace(forged, signature="0" * 64)
     with pytest.raises(ValueError, match="REVOCATION_RECEIPT_INVALID"):
         store.revoke_evidence(record.evidence_id, receipt=forged)
