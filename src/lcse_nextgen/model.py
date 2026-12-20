@@ -28,6 +28,14 @@ class EventStatus(str,Enum):
  BLOCKED="BLOCKED";REQUIRES_REPLAN="REQUIRES_REPLAN";OUTCOME_UNKNOWN="OUTCOME_UNKNOWN"
 class SideEffectClass(str,Enum):
  PURE="PURE";IDEMPOTENT="IDEMPOTENT";COMPENSATABLE="COMPENSATABLE";NON_COMPENSATABLE="NON_COMPENSATABLE"
+class IdentityState(str,Enum):
+ LOCKED="LOCKED";BROKEN="BROKEN";RESTORED_EQUIVALENT="RESTORED_EQUIVALENT";NEW_ISOMORPHIC="NEW_ISOMORPHIC";UNKNOWN="UNKNOWN"
+class OperationCategory(str,Enum):
+ IDENTIFY="IDENTIFY";REDUCE="REDUCE";RELATE="RELATE";CONSTRAIN="CONSTRAIN";INFER="INFER";TRANSFORM="TRANSFORM"
+ EVOLVE="EVOLVE";COMPOSE="COMPOSE";VERIFY="VERIFY";LIFECYCLE="LIFECYCLE";PROJECT="PROJECT";EXECUTE="EXECUTE"
+class ProtocolMode(str,Enum):
+ CLASSICAL_BIVALENT="CLASSICAL_BIVALENT";NON_JUDGMENTAL_SINGLE_STRUCTURE="NON_JUDGMENTAL_SINGLE_STRUCTURE"
+ PROBABILISTIC_SINGLE_STRUCTURE="PROBABILISTIC_SINGLE_STRUCTURE";PARADOX_SPECIAL="PARADOX_SPECIAL"
 class StructureDynamics(str,Enum):
  STATIC="STATIC";DYNAMIC="DYNAMIC"
 class TemporalBinding(str,Enum):
@@ -46,6 +54,7 @@ class StructureSnapshot:
  ref:StructureRef;information:StructuralInformation=field(default_factory=lambda:StructuralInformation(boundary={}))
  attributes:Mapping[str,Any]=field(default_factory=dict);relations:tuple[str,...]=()
  evidence_refs:tuple[str,...]=();lineage:tuple[str,...]=();state_hash:str=""
+ identity_state:IdentityState=IdentityState.UNKNOWN;history_ref:str=""
 @dataclass(frozen=True)
 class ConstraintContext:
  identity_constraint_refs:tuple[str,...];task_constraint_refs:tuple[str,...]
@@ -54,15 +63,19 @@ class ConstraintContext:
 @dataclass(frozen=True)
 class TargetStructureContract:
  target_ref:str;intent_ref:str;required_conditions:tuple[str,...];method_path_ref:str;completion_contract_ref:str;scope_id:str
+ result_contract_ref:str="";lock_statuses:Mapping[str,str]=field(default_factory=dict)
 @dataclass(frozen=True)
 class RelationAssertion:
  relation_id:str;relation_type:str;source_structure_refs:tuple[str,...];target_structure_refs:tuple[str,...]
- scope_id:str;evidence_refs:tuple[str,...];validity:CheckStatus
+ scope_id:str;evidence_refs:tuple[str,...];validity:CheckStatus;parameters:Mapping[str,Any]=field(default_factory=dict)
 @dataclass(frozen=True)
 class MetaLogicContext:
  reference:CheckStatus;scope:CheckStatus;well_formedness:CheckStatus;identity:CheckStatus
  core_requirements:CheckStatus;category_boundary:CheckStatus;relation_validity:CheckStatus;operation_validity:CheckStatus
  change_validity:CheckStatus;target_requirements:CheckStatus;correspondence:CheckStatus;evidence_status:CheckStatus;verification:CheckStatus
+ m1_identity:CheckStatus=CheckStatus.UNKNOWN;m2_noncontradiction:CheckStatus=CheckStatus.UNKNOWN
+ m3_excluded_middle:CheckStatus=CheckStatus.UNKNOWN;protocol_mode:ProtocolMode=ProtocolMode.CLASSICAL_BIVALENT
+ protocol_switch_anchored:bool=False;protocol_switch_scope_ref:str=""
  def as_mapping(self):
   return {k:getattr(self,k) for k in ("reference","scope","well_formedness","identity","core_requirements","category_boundary",
    "relation_validity","operation_validity","change_validity","target_requirements","correspondence","evidence_status","verification")}
@@ -80,7 +93,7 @@ class OperationContract:
  allowed_identity_policies:tuple[IdentityChangePolicy,...];precondition_ids:tuple[str,...];postcondition_ids:tuple[str,...]
  domain_rule_ref:str;scope_id:str;effect_ref:str;error_model_ref:str;resource_cost_ref:str=""
  reversible:bool=False;law_profile:OperationLawProfile=field(default_factory=OperationLawProfile)
- footprint:OperationFootprint=field(default_factory=OperationFootprint)
+ footprint:OperationFootprint=field(default_factory=OperationFootprint);category:OperationCategory=OperationCategory.TRANSFORM
 @dataclass(frozen=True)
 class Nmind:
  nmind_id:str;inputs:tuple[StructureSnapshot,...];operation:OperationContract;candidate_outputs:tuple[StructureSnapshot,...]
