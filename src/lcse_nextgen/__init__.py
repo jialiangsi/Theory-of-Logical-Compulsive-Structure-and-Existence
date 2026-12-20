@@ -8,7 +8,7 @@ from .eag_ps import (CandidateAtom,CandidateGeneration,CandidateManifest,Generat
  check_ps_certificate,evaluate_candidate_table,generate_finite_candidates,mark_generation_incomplete,solve_ps)
 from .dsl import (DSL_VERSION,SEMANTIC_VERSION,NORMALIZER_VERSION,parse_program,normalize,typecheck,evaluate_atom,evaluate_formula,run as run_dsl)
 from .checker import IndependentStructuralChecker
-from .evidence import ClaimRecord,EvidenceAssessment,EvidenceGraph,EvidenceRecord,EvidenceVerification
+from .evidence import (ClaimRecord,EvidenceAssessment,EvidenceGraph,EvidenceRecord,EvidenceVerification,EvidenceVerificationReceipt,HMACEvidenceVerifier)
 from .candidates import CandidateRecord,CandidateRegistry,CandidateState
 from .scheduler import schedule_think_graph
 from .sir import (SIR_VERSION,ConstraintKind,SIRConstraint,SIRProofObligation,SIRBackendRequirement,SIRReadbackContract,
