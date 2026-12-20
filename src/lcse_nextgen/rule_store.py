@@ -178,7 +178,7 @@ class SQLiteRuleStore:
             try:
                 registry.register(rule, receipt, now=now)
             except ValueError as exc:
-                if "NOT_YET_EFFECTIVE" in str(exc):
+                if "NOT_YET_EFFECTIVE" in str(exc) or "RULE_EXPIRED" in str(exc):
                     continue
                 raise ValueError("RULE_STORE_ATTESTATION_OR_EFFECTIVE_WINDOW_INVALID:" + str(exc)) from None
         return registry.resolve(context, now=now)
