@@ -6,8 +6,9 @@ from enum import Enum
 from typing import Any,Mapping
 from .eag_ps import digest
 from .dsl import canonical_hash,normalize as normalize_dsl,typecheck as typecheck_dsl
-from .kernel import validate_think_graph
-from .model import CheckStatus,Event,RelationAssertion,SideEffectClass,StructureSnapshot,ThinkGraph
+from .checker import IndependentStructuralChecker
+from .kernel import validate_nmind,validate_think_graph
+from .model import CheckStatus,Event,RelationAssertion,SideEffectClass,StructureSnapshot,ThinkGraph,Verdict
 SIR_VERSION="LCSE-SIR/0.1.0"
 class ConstraintKind(str,Enum):
  P_ID="P_ID";P_TASK="P_TASK";P_EXEC="P_EXEC";DOMAIN="DOMAIN";RELATION="RELATION";RESOURCE="RESOURCE"
@@ -92,7 +93,17 @@ def validate_sir(sir:SIRModule)->SIRValidation:
   if not order:issues.append("SIR_OPERATION_GRAPH_EMPTY")
  except (ValueError,TypeError):issues.append("SIR_OPERATION_GRAPH_INVALID")
  nodes={n.nmind_id:n for n in sir.think_graph.nodes}
+ independent_checker=IndependentStructuralChecker()
  for node in nodes.values():
+  try:
+   primary=validate_nmind(node)
+   independent=independent_checker.verify(node)
+  except (TypeError,ValueError,AttributeError,KeyError):
+   issues.append("SIR_NMIND_VALIDATION_ERROR")
+  else:
+   if primary.verdict is not Verdict.ACCEPT_CANDIDATE:issues.append("SIR_NMIND_PRIMARY_NOT_ACCEPTED:"+node.nmind_id)
+   if independent.verdict is not Verdict.ACCEPT_CANDIDATE:issues.append("SIR_NMIND_INDEPENDENT_NOT_ACCEPTED:"+node.nmind_id)
+   if primary.verdict is not independent.verdict:issues.append("SIR_NMIND_CHECKER_DIVERGENCE:"+node.nmind_id)
   if node.operation.scope_id!=sir.scope_id:issues.append("SIR_OPERATION_SCOPE_MISMATCH")
   for snap in (*node.inputs,*node.candidate_outputs):
    if (snap.ref.structure_id,snap.ref.version) not in by_key:issues.append("SIR_OPERATION_STRUCTURE_REFERENCE_MISSING")
