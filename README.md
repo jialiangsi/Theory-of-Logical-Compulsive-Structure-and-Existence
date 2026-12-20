@@ -59,3 +59,9 @@ python -m compileall -q src
 ```
 
 GitHub Actions 在 push / pull request 时对 Python 3.11、3.12、3.13 执行测试、编译和 JSON 语法检查。CI 首次运行结果以仓库实际 workflow run 为准；研究内核的本地测试结果不得替代 PostgreSQL、真实 Provider、分布式故障和生产安全验收。
+
+## SIR Schema 版本
+
+- `schemas/sir.schema.json` 是当前 `SIRModule` 运行时的 `LCSE-SIR/0.1.0` 顶层传输契约。
+- `schemas/sir-0.2-draft.schema.json` 是尚未实现为当前运行时的 SIR/0.2 草案，不得与 0.1 混用。
+- `schemas/rule_protocol.schema.json` 对应当前 `RuleProtocolRequest` / 2.0.0 请求对象；它不是 capability 或授权凭据。
