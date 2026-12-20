@@ -11,6 +11,9 @@ from .checker import IndependentStructuralChecker
 from .evidence import ClaimRecord,EvidenceAssessment,EvidenceGraph,EvidenceRecord,EvidenceVerification
 from .candidates import CandidateRecord,CandidateRegistry,CandidateState
 from .scheduler import schedule_think_graph
+from .sir import (SIR_VERSION,ConstraintKind,SIRConstraint,SIRProofObligation,SIRBackendRequirement,SIRReadbackContract,
+ SIRModule,SIRValidation,RuleProtocolRequest,sir_hash,validate_sir,compile_rule_protocol_request,validate_protocol_sir_alignment)
+from .protocol import ProtocolState,ProtocolLifecycle,transition_protocol
 __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus","FourValue","IdentityChangePolicy",
  "MetaLogicContext","Nmind","OperationContract","OperationFootprint","OperationLawProfile","SideEffectClass","OperationValidation",
  "RelationAssertion","SemanticCandidate","StructuralInformation","StructureRef","StructureSnapshot","TargetStructureContract",
@@ -19,4 +22,7 @@ __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus"
  "PSStatus","check_ps_certificate","evaluate_candidate_table","generate_finite_candidates","mark_generation_incomplete",
  "solve_ps","DSL_VERSION","SEMANTIC_VERSION","NORMALIZER_VERSION","parse_program","normalize","typecheck","evaluate_atom",
  "evaluate_formula","run_dsl","IndependentStructuralChecker","ClaimRecord","EvidenceAssessment","EvidenceGraph","EvidenceRecord",
- "EvidenceVerification","CandidateRecord","CandidateRegistry","CandidateState","schedule_think_graph"]
+ "EvidenceVerification","CandidateRecord","CandidateRegistry","CandidateState","schedule_think_graph","SIR_VERSION",
+ "ConstraintKind","SIRConstraint","SIRProofObligation","SIRBackendRequirement","SIRReadbackContract","SIRModule","SIRValidation",
+ "RuleProtocolRequest","sir_hash","validate_sir","compile_rule_protocol_request","validate_protocol_sir_alignment",
+ "ProtocolState","ProtocolLifecycle","transition_protocol"]
