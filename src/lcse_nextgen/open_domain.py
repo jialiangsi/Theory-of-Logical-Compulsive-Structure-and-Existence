@@ -148,7 +148,8 @@ class OpenDomainPipeline:
                     results.append(self._result(record, snap.snapshot_digest, (), False))
                     continue
                 graph = self.evidence_store.graph()
-                assessment = graph.assess(request.claim.claim_id, request.scope_id, now=now)
+                assessment = graph.assess(request.claim.claim_id, request.scope_id, now=now,
+                    evidence_ids=evidence_ids, subject_ref=record.candidate.candidate_id)
                 record = self.candidate_store.assess(record.candidate.candidate_id,
                     expected_version=record.version, assessment=assessment, now=now)
                 results.append(self._result(record, graph.snapshot_digest, assessment, 
