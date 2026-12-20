@@ -48,7 +48,8 @@ class SQLiteProtocolStore:
         return connection
 
     def initialize(self) -> None:
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
             connection.execute("PRAGMA journal_mode=WAL")
             connection.execute("PRAGMA synchronous=FULL")
             connection.executescript("""
@@ -78,6 +79,8 @@ class SQLiteProtocolStore:
                 CREATE INDEX IF NOT EXISTS ix_lcse_protocol_state
                     ON lcse_protocol_lifecycle(state, updated_at);
             """)
+        finally:
+            connection.close()
 
     def _append_event(self, connection: sqlite3.Connection, *, protocol_id: str,
                       version: int, from_state: str | None, to_state: str,
@@ -145,10 +148,13 @@ class SQLiteProtocolStore:
             connection.close()
 
     def get(self, protocol_id: str) -> ProtocolLifecycle | None:
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
             row = connection.execute(
                 "SELECT payload_json FROM lcse_protocol_lifecycle WHERE protocol_id=?", (protocol_id,)
             ).fetchone()
+        finally:
+            connection.close()
         return _decode(row["payload_json"]) if row else None
 
     def transition(self, protocol_id: str, next_state: ProtocolState, *,
@@ -190,12 +196,15 @@ class SQLiteProtocolStore:
             connection.close()
 
     def events(self, protocol_id: str) -> tuple[dict[str, Any], ...]:
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
             rows = connection.execute(
                 "SELECT version,from_state,to_state,previous_hash,event_hash,payload_json,occurred_at "
                 "FROM lcse_protocol_transition_event WHERE protocol_id=? ORDER BY version",
                 (protocol_id,),
             ).fetchall()
+        finally:
+            connection.close()
         return tuple({**dict(row), "payload": json.loads(row["payload_json"])} for row in rows)
 
     def verify_audit_chain(self, protocol_id: str) -> bool:
