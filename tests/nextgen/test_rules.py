@@ -173,3 +173,14 @@ def test_rule_snapshot_digest_binds_selected_rules_and_scope():
     assert not validate_rule_snapshot(tampered)
     wrong_scope = replace(result.snapshot, scope_context=(("tenant","tenant-b"),))
     assert not validate_rule_snapshot(wrong_scope)
+
+def test_future_effective_rule_is_published_but_not_resolved_early():
+    registry = base_registry(Refinement(), Conflict())
+    add_core_rules(registry)
+    future = make_rule("future:domain", RuleLevel.L3,
+        {"tenant":"tenant-a","domain":"payments"},
+        effective=(NOW+timedelta(hours=1)).isoformat())
+    register(registry, future)
+    result = registry.resolve({"tenant":"tenant-a","domain":"payments"}, now=NOW)
+    assert result.status is RuleResolutionStatus.ACCEPTED
+    assert "future:domain" not in result.applicable_rule_ids
