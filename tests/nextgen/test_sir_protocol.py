@@ -1,15 +1,20 @@
 from dataclasses import replace
 from datetime import datetime,timezone
+import json
 import pytest
 from lcse_nextgen import (
  CheckStatus,ConstraintKind,DSL_VERSION,SEMANTIC_VERSION,Event,ProtocolLifecycle,ProtocolState,SideEffectClass,
- SIRBackendRequirement,SIRConstraint,SIRModule,SIRProofObligation,SIRReadbackContract,ThinkGraph,
+ SIRBackendRequirement,SIRConstraint,SIRModule,SIRProofObligation,SIRReadbackContract,SIRSchemaSnapshot,ThinkGraph,
  compile_rule_protocol_request,compile_sir_to_protocol,create_protocol_lifecycle,lower_dsl_constraint,
  protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_rule_protocol_request,validate_sir,sir_hash,
  BackendCapabilityProfile,verify_compilation_artifact,
 )
 from test_kernel import sample
+from lcse_nextgen.dsl import canonical_hash
 DSL_SCHEMA={"schema_ref":"sir-schema/1","fields":{"active":"Bool"},"types":[],"relations":{},"sets":{}}
+DSL_SCHEMA_JSON=json.dumps(DSL_SCHEMA,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
+DSL_SCHEMA_HASH=canonical_hash(DSL_SCHEMA)
+DSL_SCHEMA_SNAPSHOT=SIRSchemaSnapshot("sir-schema/1",DSL_SCHEMA_HASH,SEMANTIC_VERSION,DSL_SCHEMA_JSON)
 DSL_PROGRAM={"dsl_version":DSL_VERSION,"semantic_version":SEMANTIC_VERSION,"schema_ref":"sir-schema/1",
  "expr":{"op":"EQ","args":[{"field":"active"},{"const":True,"type":"Bool"}]}}
 def mk_constraint(cid,kind,owner,rule):
@@ -29,7 +34,7 @@ def module(node=None,constraints=None,readbacks=()):
   (Event("event:1","goal:1","account-1"),),"evidence:snapshot:1",
   (SIRProofObligation("proof:1","IDENTITY","account-1","checker:1","tenant-a",CheckStatus.PASS),),
   (SIRBackendRequirement("software",("cap:structural-op",),(n.operation.operation_id,),("Account",),"budget:v1",False),),
-  readbacks,("SRC-001","SRC-002"))
+  readbacks,("SRC-001","SRC-002"),(DSL_SCHEMA_SNAPSHOT,))
 CTX={"protocol_id":"rp:1","protocol_version":"2.0.0","request_id":"req:1","task_id":"task:1","rule_refs":["rule:1"],
  "rule_snapshot_hash":"a"*64,"p_id_certificate_ref":"cert:p-id:1","operation_type":"STRUCTURAL_OPERATION","task_goal":"goal:1",
  "evidence_policy":{"minimum_sources":1},"permission_policy":{"mode":"least-privilege"},"risk_policy":{"level":"low"},
@@ -160,3 +165,18 @@ def test_rule_protocol_request_validator_handles_missing_hash_type_without_crash
  p=compile_rule_protocol_request(module(),CTX)
  bad=replace(p,sir_hash=None)
  assert "RULE_PROTOCOL_SIR_HASH_INVALID" in validate_rule_protocol_request(bad)
+
+def test_sir_requires_and_hash_binds_schema_snapshots():
+ m=module()
+ assert validate_sir(m).valid
+ missing=replace(m,schema_snapshots=())
+ assert "SIR_SCHEMA_SNAPSHOT_REQUIRED" in validate_sir(missing).issues
+ tampered=replace(DSL_SCHEMA_SNAPSHOT,schema_hash="0"*64)
+ assert "SIR_SCHEMA_SNAPSHOT_HASH_MISMATCH" in validate_sir(replace(m,schema_snapshots=(tampered,))).issues
+
+def test_sir_retypechecks_formal_constraint_ast_against_frozen_schema():
+ m=module()
+ ast={"op":"EQ","args":[{"field":"not-in-schema"},{"const":True,"type":"Bool"}]}
+ bad=replace(m.constraints[0],formal_expression_ast=ast,formal_expression_hash=canonical_hash(ast))
+ result=validate_sir(replace(m,constraints=(bad,*m.constraints[1:])))
+ assert "SIR_CONSTRAINT_TYPECHECK_FAILED:c-id" in result.issues
