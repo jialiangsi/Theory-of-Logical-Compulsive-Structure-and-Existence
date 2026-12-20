@@ -1,0 +1,43 @@
+name: NGM research-kernel CI
+
+on:
+  push:
+    branches:
+      - main
+      - "research/**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ngm-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }} / pytest
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install package and test dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[test]"
+      - name: Run research-kernel tests
+        run: python -m pytest -q
+      - name: Compile source
+        run: python -m compileall -q src
+      - name: Validate JSON syntax
+        run: |
+          python -m json.tool schemas/sir.schema.json > /dev/null
+          python -m json.tool schemas/rule_protocol.schema.json > /dev/null
