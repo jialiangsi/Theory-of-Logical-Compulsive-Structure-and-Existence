@@ -72,6 +72,12 @@ M0 理论/工程基线整合持续进行；NGM 已建立独立参考内核，尚
 - 已加入 GitHub Actions Python 3.11/3.12/3.13 测试矩阵，执行 pytest、compileall 和 JSON 语法检查。
 - 两份现有 JSON Schema 已通过本轮 JSON 解析检查；这只证明 JSON 语法有效，不证明其与当前 dataclass 的字段级一致性。CI 首次运行尚未观察到，不能宣称 CI 通过。
 
+## 开放域证据可信链与持久化
+
+- `EvidenceGraph` 不再把 `verification=VERIFIED` 当作充分条件；必须提供绑定 evidence/claim/polarity/payload/source/scope/time/provenance 的签名 receipt，并由注入的 verifier 验签。未提供 receipt、verifier 不可用或验签失败一律不计入事实聚合。
+- 新增 HMAC reference verifier、`SQLiteEvidenceStore`、稳定快照摘要、不可覆盖写入、revocation tombstone 与事件 hash chain；审计验证检查 canonical JSON、record digest、event chain 及事件到数据表绑定。
+- 参考实现测试已扩展至 94 项通过（Python 3.12）；完整 3 版本矩阵仍待最后一次全绿确认。HMAC 参考实现不等于生产 KMS/HSM；SQLite hash chain 不等于 WORM 或分布式数据库。
+
 ## RuleProtocol 持久化参考实现
 
 - 新增 `SQLiteProtocolStore`：以 `BEGIN IMMEDIATE` 事务执行状态变更、expected-version 条件更新、idempotency key / nonce 唯一约束，并将每次状态变化写入 hash-chain transition event。
