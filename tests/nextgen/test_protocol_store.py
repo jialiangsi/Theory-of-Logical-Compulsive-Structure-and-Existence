@@ -5,7 +5,7 @@ import pytest
 
 from lcse_nextgen import ProtocolLifecycle, ProtocolState, SQLiteProtocolStore
 
-def initial_record(protocol_id="rp:store", nonce="nonce:store", idem="idem:store"):
+def initial_record(protocol_id="rp:store", nonce="nonce:store:long-enough-for-protocol", idem="idem:store"):
     return ProtocolLifecycle(protocol_id, state=ProtocolState.DRAFT, version=1,
         request_hash="a" * 64, sir_hash="b" * 64, idempotency_key=idem,
         nonce=nonce, issued_at="2026-12-21T00:00:00Z",
