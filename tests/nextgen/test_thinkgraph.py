@@ -24,8 +24,8 @@ def operation_for(node,*,parallel=True,read=(),write=()):
         footprint=OperationFootprint(tuple(read),tuple(write)))
 
 def make_node(node_id,*,parallel=True,read=(),write=()):
-    node=sample()
-    return replace(node,nmind_id=node_id,operation=operation_for(node,parallel=parallel,read=read,write=write))
+    node=replace(sample(),nmind_id=node_id)
+    return replace(node,operation=operation_for(node,parallel=parallel,read=read,write=write))
 
 def registry_for(nodes):
     registry=OperationRegistry(VERIFIER)
