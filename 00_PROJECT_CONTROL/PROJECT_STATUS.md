@@ -64,6 +64,12 @@ M0 理论/工程基线整合持续进行；NGM 已建立独立参考内核，尚
 - 已加入 GitHub Actions Python 3.11/3.12/3.13 测试矩阵，执行 pytest、compileall 和 JSON 语法检查。
 - 两份现有 JSON Schema 已通过本轮 JSON 解析检查；这只证明 JSON 语法有效，不证明其与当前 dataclass 的字段级一致性。CI 首次运行尚未观察到，不能宣称 CI 通过。
 
+## RuleProtocol 持久化参考实现
+
+- 新增 `SQLiteProtocolStore`：以 `BEGIN IMMEDIATE` 事务执行状态变更、expected-version 条件更新、idempotency key / nonce 唯一约束，并将每次状态变化写入 hash-chain transition event。
+- 审计链校验同时核对事件连续性、前序 hash、事件内容摘要及当前 lifecycle head；新增 5 项持久化、重放、CAS、事务回滚和篡改检测测试。
+- 该实现仅为单机 SQLite 参考后端；不代表 PostgreSQL RLS、多主机并发、WORM、防管理员篡改或生产密钥审计。测试等待仓库 CI/完整回归确认。
+
 ## V5 / NGM 运行时集成审计
 
 - 确认 DEV-0.17 SIR/1.0.0、NGM SIR/0.1.0、SIR/0.2 draft 是三套不同契约；V5 十字段 RuleProtocol 与 NGM RuleProtocol/2.0.0 也不兼容。
