@@ -315,6 +315,18 @@ class SQLiteProtocolStore:
                 "readback_receipt": ("readback_receipt_digest", "readback_ref", "receipt_id"),
                 "compensation_receipt": ("compensation_receipt_digest", "compensation_ref", "compensation_ref"),
             }
+            receipt_types = {
+                "authorization_receipt": AuthorizationReceipt,
+                "execution_receipt": ExecutionReceipt,
+                "readback_receipt": ReadbackReceipt,
+                "compensation_receipt": CompensationReceipt,
+            }
+            verifiers = {
+                "authorization_receipt": self.authorization_verifier,
+                "execution_receipt": self.execution_verifier,
+                "readback_receipt": self.readback_verifier,
+                "compensation_receipt": self.compensation_verifier,
+            }
             for event in events:
                 payload = event["payload"]
                 receipts = payload.get("receipt_evidence", {})
@@ -325,6 +337,24 @@ class SQLiteProtocolStore:
                         return False
                     digest_field, ref_field, receipt_ref_field = receipt_fields[key]
                     if digest(raw) != payload.get(digest_field) or raw.get(receipt_ref_field) != payload.get(ref_field):
+                        return False
+                    verifier = verifiers[key]
+                    if verifier is None:
+                        return False
+                    receipt_data = dict(raw)
+                    if key == "authorization_receipt":
+                        receipt_data["capability_refs"] = tuple(receipt_data.get("capability_refs", ()))
+                    receipt = receipt_types[key](**receipt_data)
+                    record_fields = {k: v for k, v in payload.items() if k != "receipt_evidence"}
+                    record_fields.update(protocol_id=protocol_id,
+                        state=ProtocolState(event["from_state"]), version=event["version"])
+                    prior_record = ProtocolLifecycle(**record_fields)
+                    event_time = datetime.fromisoformat(event["occurred_at"].replace("Z", "+00:00"))
+                    if key == "execution_receipt":
+                        if not verifier.verify(receipt, prior_record,
+                            expected_execution_ref=receipt.execution_ref, now=event_time):
+                            return False
+                    elif not verifier.verify(receipt, prior_record, now=event_time):
                         return False
             if current.version > 1:
                 expected_payload = {k: v for k, v in asdict(current).items()
