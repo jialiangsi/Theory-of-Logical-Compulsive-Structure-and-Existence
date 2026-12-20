@@ -88,3 +88,107 @@ def verify_compilation_artifact(sir:SIRModule,artifact:CompilationArtifact,profi
  body={"certificate_version":cert.certificate_version,"sir_hash":cert.sir_hash,"protocol_hash":cert.protocol_hash,
   "preserved_fields":cert.preserved_fields,"backend_ids":cert.backend_ids,"checker_version":cert.checker_version}
  return cert.certificate_hash==digest(body) and set(cert.preserved_fields)==set(_preserved_fields(sir,artifact.protocol)) and cert.sir_hash==artifact.sir_hash and cert.protocol_hash==artifact.protocol_hash
+
+
+@dataclass(frozen=True)
+class DSLConstraintDeclaration:
+    constraint_id: str
+    kind: Any
+    owner_ref: str
+    rule_ref: str
+    scope_id: str
+    semantic_version: str
+    formal_expression_ref: str
+    program: Mapping[str, Any]
+    schema: Mapping[str, Any]
+    evidence_refs: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class CompilerPassReceipt:
+    pass_id: str
+    input_digest: str
+    output_digest: str
+    status: str
+    issues: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class SIRCompilationPipelineArtifact:
+    sir: SIRModule
+    compilation: CompilationArtifact
+    passes: tuple[CompilerPassReceipt, ...]
+    pipeline_digest: str
+
+
+def compile_dsl_to_protocol(
+    sir: SIRModule,
+    declarations: tuple[DSLConstraintDeclaration, ...],
+    context: Mapping[str, Any],
+    profiles: tuple[BackendCapabilityProfile, ...],
+) -> SIRCompilationPipelineArtifact:
+    """Run DSL lowering → SIR validation → backend/protocol lowering → independent verification.
+
+    This compiler does not execute operations or issue capabilities.
+    """
+    from dataclasses import replace
+    import json
+    from .dsl import SEMANTIC_VERSION, canonical_hash
+    from .sir import ConstraintKind, lower_dsl_constraint
+
+    if not isinstance(declarations, tuple) or not declarations:
+        raise ValueError("COMPILER_DSL_DECLARATIONS_REQUIRED")
+    ids = [getattr(x, "constraint_id", None) for x in declarations]
+    if any(not isinstance(x, str) or not x.strip() for x in ids) or len(ids) != len(set(ids)):
+        raise ValueError("COMPILER_DSL_CONSTRAINT_IDS_INVALID")
+    input_digest = digest({"sir_hash": sir_hash(sir), "declarations": [
+        {"constraint_id": x.constraint_id, "kind": str(x.kind), "owner_ref": x.owner_ref,
+         "rule_ref": x.rule_ref, "scope_id": x.scope_id, "semantic_version": x.semantic_version,
+         "formal_expression_ref": x.formal_expression_ref, "program": x.program,
+         "schema": x.schema, "evidence_refs": x.evidence_refs} for x in declarations]})
+    lowered = []
+    snapshots = {x.schema_ref: x for x in sir.schema_snapshots}
+    for item in declarations:
+        if not isinstance(item, DSLConstraintDeclaration):
+            raise TypeError("COMPILER_DSL_DECLARATION_TYPE_INVALID")
+        if item.scope_id != sir.scope_id or item.semantic_version != sir.semantic_version:
+            raise ValueError("COMPILER_DSL_SCOPE_OR_SEMANTIC_VERSION_MISMATCH")
+        if not isinstance(item.kind, ConstraintKind):
+            raise ValueError("COMPILER_DSL_CONSTRAINT_KIND_INVALID")
+        schema_ref = item.program.get("schema_ref") if isinstance(item.program, Mapping) else None
+        snapshot = snapshots.get(schema_ref)
+        if snapshot is None:
+            raise ValueError("COMPILER_DSL_SCHEMA_SNAPSHOT_MISSING")
+        canonical_schema = json.dumps(item.schema, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False)
+        if (canonical_schema != snapshot.schema_json or canonical_hash(item.schema) != snapshot.schema_hash
+            or snapshot.semantic_version != SEMANTIC_VERSION):
+            raise ValueError("COMPILER_DSL_SCHEMA_SNAPSHOT_MISMATCH")
+        lowered.append(lower_dsl_constraint(
+            constraint_id=item.constraint_id, kind=item.kind, owner_ref=item.owner_ref,
+            rule_ref=item.rule_ref, scope_id=item.scope_id, semantic_version=item.semantic_version,
+            formal_expression_ref=item.formal_expression_ref, program=item.program,
+            schema=item.schema, evidence_refs=item.evidence_refs))
+    lowered = tuple(sorted(lowered, key=lambda x: x.constraint_id))
+    lower_digest = digest([asdict(x) for x in lowered])
+    pass1 = CompilerPassReceipt("DSL_PARSE_NORMALIZE_TYPECHECK_LOWER", input_digest,
+        lower_digest, "PASS")
+    constraint_map = {x.constraint_id: x for x in sir.constraints}
+    constraint_map.update({x.constraint_id: x for x in lowered})
+    compiled_sir = replace(sir, constraints=tuple(constraint_map[k] for k in sorted(constraint_map)))
+    validation = validate_sir(compiled_sir)
+    if not validation.valid:
+        raise ValueError("COMPILER_SIR_VALIDATION_FAILED:" + "|".join(validation.issues))
+    pass2 = CompilerPassReceipt("SIR_TYPE_SCOPE_META_LOGIC_AND_INDEPENDENT_CHECK",
+        lower_digest, validation.sir_hash, "PASS")
+    artifact = compile_sir_to_protocol(compiled_sir, context, profiles)
+    pass3 = CompilerPassReceipt("SIR_TO_PROTOCOL_BACKEND_AND_SEMANTIC_PRESERVATION",
+        validation.sir_hash, artifact.protocol_hash, "PASS")
+    if not verify_compilation_artifact(compiled_sir, artifact, profiles):
+        raise ValueError("COMPILER_INDEPENDENT_ARTIFACT_VERIFICATION_FAILED")
+    pass4 = CompilerPassReceipt("INDEPENDENT_COMPILATION_ARTIFACT_RECHECK",
+        artifact.protocol_hash, artifact.preservation_certificate.certificate_hash, "PASS")
+    passes = (pass1, pass2, pass3, pass4)
+    pipeline_digest = digest({"sir_hash": validation.sir_hash,
+        "protocol_hash": artifact.protocol_hash, "passes": [asdict(x) for x in passes]})
+    return SIRCompilationPipelineArtifact(compiled_sir, artifact, passes, pipeline_digest)
