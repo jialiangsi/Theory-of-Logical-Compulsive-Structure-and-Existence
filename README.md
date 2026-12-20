@@ -49,3 +49,13 @@
 ## 状态声明
 
 仓库内容是持续研究和工程开发的工作基线。除非有相应证明、测试和验收证据，不对完整理论、开放域完备性或生产级安全作超范围声明。
+
+## 开发与验证
+
+```bash
+python -m pip install -e ".[test]"
+python -m pytest -q
+python -m compileall -q src
+```
+
+GitHub Actions 在 push / pull request 时对 Python 3.11、3.12、3.13 执行测试、编译和 JSON 语法检查。CI 首次运行结果以仓库实际 workflow run 为准；研究内核的本地测试结果不得替代 PostgreSQL、真实 Provider、分布式故障和生产安全验收。
