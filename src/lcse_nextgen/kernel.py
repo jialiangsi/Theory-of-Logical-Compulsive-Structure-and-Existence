@@ -1,7 +1,7 @@
 """Fail-closed structural operation validator for the NGM reference kernel."""
 from __future__ import annotations
 from dataclasses import dataclass
-from .model import CheckStatus,Event,EventStatus,FourValue,IdentityChangePolicy,Nmind,SideEffectClass,StructureDynamics,TemporalBinding,ThinkGraph,Verdict
+from .model import CheckStatus,Event,EventStatus,FourValue,IdentityChangePolicy,Nmind,OperationContract,SideEffectClass,StructureDynamics,TemporalBinding,ThinkGraph,Verdict
 @dataclass(frozen=True)
 class OperationValidation:
  verdict:Verdict;failed_obligations:tuple[str,...];unresolved_obligations:tuple[str,...]
@@ -90,7 +90,23 @@ def validate_nmind(nmind:Nmind)->OperationValidation:
 
 
 def _validate_think_graph(graph:ThinkGraph)->tuple[str,...]:
+ if not isinstance(graph,ThinkGraph):raise ValueError("THINK_GRAPH_TYPE_INVALID")
  if not isinstance(graph.graph_id,str) or not graph.graph_id.strip():raise ValueError("THINK_GRAPH_INVALID_NODE_IDENTITIES")
+ if not isinstance(graph.nodes,tuple) or not graph.nodes or any(not isinstance(n,Nmind) for n in graph.nodes):
+  raise ValueError("THINK_GRAPH_NODES_INVALID")
+ if any(not isinstance(n.operation,OperationContract) for n in graph.nodes):
+  raise ValueError("THINK_GRAPH_OPERATION_CONTRACT_INVALID")
+ if not isinstance(graph.edges,tuple) or any(not isinstance(edge,tuple) or len(edge)!=2
+     or any(not isinstance(x,str) or not x.strip() for x in edge) for edge in graph.edges):
+  raise ValueError("THINK_GRAPH_EDGES_INVALID")
+ if not isinstance(graph.merge_policy_refs,tuple) or any(not isinstance(x,str) or not x.strip()
+     for x in graph.merge_policy_refs) or len(set(graph.merge_policy_refs))!=len(graph.merge_policy_refs):
+  raise ValueError("THINK_GRAPH_MERGE_POLICY_REFS_INVALID")
+ if type(graph.iteration_limit) is not int or graph.iteration_limit<0:
+  raise ValueError("THINK_GRAPH_ITERATION_LIMIT_INVALID")
+ if not isinstance(graph.resource_budget_ref,str) or not graph.resource_budget_ref.strip() or not isinstance(
+     graph.termination_condition_ref,str) or not graph.termination_condition_ref.strip():
+  raise ValueError("THINK_GRAPH_RESOURCE_AND_TERMINATION_CONTRACT_REQUIRED")
  ids=[n.nmind_id for n in graph.nodes]
  if not ids or len(ids)!=len(set(ids)) or any(not isinstance(x,str) or not x.strip() for x in ids):raise ValueError("THINK_GRAPH_INVALID_NODE_IDENTITIES")
  if len({n.operation.scope_id for n in graph.nodes})!=1:raise ValueError("THINK_GRAPH_SCOPE_MISMATCH")
@@ -106,8 +122,6 @@ def _validate_think_graph(graph:ThinkGraph)->tuple[str,...]:
    degree[nxt]-=1
    if degree[nxt]==0:ready.append(nxt);ready.sort()
  if len(order)!=len(ids):raise ValueError("THINK_GRAPH_CYCLE")
- if graph.iteration_limit<0:raise ValueError("THINK_GRAPH_NEGATIVE_ITERATION_LIMIT")
- if not graph.resource_budget_ref or not graph.termination_condition_ref:raise ValueError("THINK_GRAPH_RESOURCE_AND_TERMINATION_CONTRACT_REQUIRED")
  return tuple(order)
 _ALLOWED_EVENT_TRANSITIONS={
  EventStatus.CREATED:{EventStatus.INITIALIZED,EventStatus.CANCELLED},
