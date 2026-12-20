@@ -39,6 +39,12 @@ M0 理论/工程基线整合持续进行；NGM 已建立独立参考内核，尚
 7. SIR 0.2 表达完整结构运算；RuleProtocol 负责请求治理和执行生命周期。
 8. 芯片与虚拟意识拟合不作为当前软件产品已完成的证明。
 
+## DEV-0.17 归档基线独立复核
+
+- 用户资料库中的 DEV-0.17 ZIP 已独立解压复核，归档 SHA-256：`ed9a3dee59c8cb40c2f24c74d8f6786f1def3b236af067ea0deac9e0b436c60a`。
+- V5 pytest：186 passed / 1 skipped；V4.1.0 regression：59 项退出码 0；Adapter Golden：6 passed；ORM 13 表/102 列无结构漂移；三代离线 replay 各 8/8；compileall 与独立合成 E2E 通过。
+- G3 mapping ledger 仅结构对账通过，freeze_ready=false；PostgreSQL 引擎、Shadow/Canary、真实 Provider、生产 KMS/PKI 均未验证。整体 verifier 串行脚本本次超时，组成检查分别运行，不标记总控 PASS。详见 `00_PROJECT_CONTROL/DEV_0.17_REPRODUCED_BASELINE_AUDIT.md`。
+
 ## 最近一轮协议安全增量（待完整回归）
 
 - RuleProtocol 新增 `EXECUTION_OUTCOME_UNKNOWN` 与 `RECONCILIATION_PENDING`，将“调用超时/响应丢失”与“已证明执行失败”区分。
