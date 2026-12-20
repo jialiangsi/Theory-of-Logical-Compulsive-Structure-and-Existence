@@ -39,7 +39,11 @@ def test_candidate_must_pass_formal_and_evidence_checks():
  r=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER);assert r.register(c,scope_id="tenant-a",claim_id=CLAIM.claim_id).state is CandidateState.PROPOSED_UNVERIFIED
  assert mark_well_formed(r,"c1",c).state is CandidateState.WELL_FORMED
  a=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
- assert r.assess("c1",a).state is CandidateState.VALIDATED_WITHIN_SCOPE
+ admitted=r.assess("c1",a)
+ assert admitted.state is CandidateState.VALIDATED_WITHIN_SCOPE and admitted.version==3
+ assert admitted.formal_receipt is not None and admitted.evidence_assessment is a
+ assert r.is_admissible("c1",now=NOW)
+ assert not r.is_admissible("c1",now=NOW+timedelta(minutes=6))
 def test_conflict_never_promotes_candidate():
  r=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER);c=SemanticCandidate("c2","STRUCTURE",{},("e1","e2"),"llm","1","tenant-a")
  r.register(c,scope_id="tenant-a",claim_id=CLAIM.claim_id);mark_well_formed(r,"c2",c)
