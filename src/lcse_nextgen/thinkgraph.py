@@ -11,7 +11,8 @@ from .eag_ps import digest
 from .kernel import OperationValidation, validate_nmind, validate_think_graph
 from .model import Nmind, OperationFootprint, ThinkGraph, Verdict
 from .operations import OperationResolutionStatus
-from .planning_contracts import (PlanContextStatus, PlanContextResolution, PlanContextResolver, validate_plan_context_snapshot)
+from .planning_contracts import (PlanContextStatus, PlanContextResolution, PlanContextResolver,
+    ResourceBudgetSnapshot, TerminationSnapshot, validate_plan_context_snapshot)
 
 
 class PlanStatus(str, Enum):
@@ -33,6 +34,8 @@ class ExecutionPlan:
     waves: tuple[PlanWave, ...]
     operation_snapshot_digests: tuple[tuple[str, str], ...]
     plan_context_digest: str
+    resource_budget: ResourceBudgetSnapshot
+    termination: TerminationSnapshot
     merge_policy_refs: tuple[str, ...]
     resource_budget_ref: str
     termination_condition_ref: str
@@ -228,6 +231,8 @@ class ThinkGraphPlanner:
         plan_body = {
             "graph_id": graph.graph_id, "node_order": list(order),
             "plan_context_digest": context_snapshot.snapshot_digest,
+            "resource_budget": asdict(context_snapshot.resource_budget),
+            "termination": asdict(context_snapshot.termination),
             "waves": [{"depth": wave.depth, "parallel_batches":[list(x) for x in wave.parallel_batches]} for wave in waves],
             "operation_snapshot_digests": [list(x) for x in sorted(snapshot_digests)],
             "merge_policy_refs": list(graph.merge_policy_refs),
@@ -236,6 +241,7 @@ class ThinkGraphPlanner:
             "iteration_limit": graph.iteration_limit,
         }
         plan = ExecutionPlan(graph.graph_id, order, tuple(waves), tuple(sorted(snapshot_digests)),
-            context_snapshot.snapshot_digest, graph.merge_policy_refs, graph.resource_budget_ref, graph.termination_condition_ref,
+            context_snapshot.snapshot_digest, budget, termination,
+            graph.merge_policy_refs, graph.resource_budget_ref, graph.termination_condition_ref,
             graph.iteration_limit, digest(plan_body))
         return PlanValidation(PlanStatus.ACCEPTED, (), (), plan)
