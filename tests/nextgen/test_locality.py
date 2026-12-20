@@ -116,18 +116,21 @@ def test_changed_rule_or_semantics_invalidates_proof():
     p = proof()
     rule_delta = ScopeExpansionDelta(scope(rule_version="rules:2"), rules_changed=True)
     sem_delta = ScopeExpansionDelta(scope(semantic_version="sem:2"), semantic_version_changed=True)
-    assert assess_proof_impact(p, rule_delta).impact is ProofImpactKind.INVALIDATED
-    assert assess_proof_impact(p, sem_delta).impact is ProofImpactKind.INVALIDATED
+    rule_impact = assess_proof_impact(p, rule_delta)
+    sem_impact = assess_proof_impact(p, sem_delta)
+    assert rule_impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert sem_impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert rule_impact.historical_proof_retained and rule_impact.new_instance_validation_required
 
 
 def test_changed_dependency_evidence_or_assumption_invalidates_proof():
     p = proof()
     assert assess_proof_impact(p, ScopeExpansionDelta(scope(),
-        changed_dependency_refs=("dep:identity",))).impact is ProofImpactKind.INVALIDATED
+        changed_dependency_refs=("dep:identity",))).impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
     assert assess_proof_impact(p, ScopeExpansionDelta(scope(),
-        revoked_evidence_refs=("evidence:1",))).impact is ProofImpactKind.INVALIDATED
+        revoked_evidence_refs=("evidence:1",))).impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
     assert assess_proof_impact(p, ScopeExpansionDelta(scope(),
-        changed_assumption_refs=("assumption:bounded-observation",))).impact is ProofImpactKind.INVALIDATED
+        changed_assumption_refs=("assumption:bounded-observation",))).impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
 
 
 def test_proof_cannot_be_silently_moved_to_another_scope_identity():
@@ -145,7 +148,7 @@ def test_standard_branch_requires_all_three_axiom_checks():
 
 
 def test_temporary_local_branch_requires_observable_limit_falsifiability_and_update_policy():
-    valid = anchor(ReductionBranch.TEMPORARY_LOCAL_ONTOLOGY,
+    valid = anchor(ReductionBranch.TEMPORARY_LOCAL_ONTOLOGY, logic_layer=LogicLayer.LOCAL_ONTOLOGY,
         objective_observation_limit_ref="limit:observable:1",
         maximum_converged_boundary_ref="boundary:max:1",
         falsifiability_refs=("falsifier:1",), update_policy_ref="update:mandatory:1")
@@ -212,3 +215,23 @@ def test_non_decisional_branch_label_and_invalidation_boundaries_are_explicit():
         target_identity_only=True, requires_complement_exhaustiveness=False))
     assert decision.mandatory_label == "NON_DECISIONAL_SINGLE_STRUCTURE_ADAPTATION"
     assert "COMPLEMENT_EXHAUSTIVENESS_REQUIRED" in decision.invalidation_conditions
+
+def test_changed_scope_anchor_target_and_precision_do_not_reuse_old_proof():
+    p = proof()
+    changed = replace(scope(), anchor_ref="anchor:2", target_contract_ref="goal:2",
+        precision_ref="precision:coarse")
+    impact = assess_proof_impact(p, ScopeExpansionDelta(changed))
+    assert impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert {"SCOPE_ANCHOR_CHANGED","TARGET_CONTRACT_CHANGED","STRUCTURAL_PRECISION_CHANGED"}.issubset(
+        set(impact.invalidation_reasons))
+    assert impact.historical_proof_retained and impact.new_instance_validation_required
+
+
+def test_scope_delta_rejects_duplicate_and_malformed_change_references():
+    p = proof()
+    delta = ScopeExpansionDelta(scope(), added_object_refs=("x","x"))
+    with pytest.raises(ValueError, match="SCOPE_DELTA_OBJECT_REF_DUPLICATE"):
+        assess_proof_impact(p, delta)
+    delta = ScopeExpansionDelta(scope(), rules_changed="yes")
+    with pytest.raises(ValueError, match="CHANGE_FLAGS_INVALID"):
+        assess_proof_impact(p, delta)
