@@ -131,3 +131,12 @@ def test_unknown_formal_check_cannot_be_promoted_by_positive_evidence():
  assert mark_well_formed(registry,"c-unknown",candidate,CheckStatus.UNKNOWN).state is CandidateState.UNRESOLVED
  assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
  assert registry.assess("c-unknown",assessment).state is CandidateState.UNRESOLVED
+
+def test_evidence_graph_snapshot_is_immutable_after_digest_binding():
+ record=ev("e-immutable","SUPPORTS","family",payload={"nested":{"value":1}})
+ g=graph((record,))
+ with pytest.raises(TypeError,match="IMMUTABLE"):
+  g.records["e-other"]=record
+ with pytest.raises(TypeError,match="IMMUTABLE"):
+  g.records["e-immutable"].payload["nested"]["value"]=2
+ assert g.assess("claim:1","tenant-a",now=NOW).value is FourValue.TRUE
