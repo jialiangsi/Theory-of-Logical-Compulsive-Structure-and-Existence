@@ -112,11 +112,22 @@ class SQLiteProtocolStore:
                 raise ValueError("PROTOCOL_STORE_INTEGRITY_FAILED") from None
             if existing_record is not None and not self.verify_audit_chain(record.protocol_id):
                 raise ValueError("PROTOCOL_STORE_INTEGRITY_FAILED")
-        if not isinstance(record, ProtocolLifecycle) or record.state is not ProtocolState.DRAFT or record.version != 1:
+        if (not isinstance(record, ProtocolLifecycle) or record.state is not ProtocolState.DRAFT
+            or type(record.version) is not int or record.version != 1):
             raise ValueError("PROTOCOL_INITIAL_RECORD_INVALID")
-        if not all((record.protocol_id, record.request_hash, record.sir_hash,
-                    record.idempotency_key, record.nonce, record.issued_at, record.expires_at)):
+        if (not all(isinstance(x,str) and x.strip() for x in
+            (record.protocol_id,record.request_hash,record.sir_hash,record.idempotency_key,
+             record.nonce,record.issued_at,record.expires_at)) or len(record.nonce)<16
+            or any(len(x)!=64 or any(ch not in "0123456789abcdef" for ch in x)
+                for x in (record.request_hash,record.sir_hash))):
             raise ValueError("PROTOCOL_INITIAL_BINDING_REQUIRED")
+        try:
+            issued=datetime.fromisoformat(record.issued_at.replace("Z","+00:00"))
+            expiry=datetime.fromisoformat(record.expires_at.replace("Z","+00:00"))
+            if issued.tzinfo is None or expiry.tzinfo is None or expiry<=issued:
+                raise ValueError
+        except (ValueError,TypeError,AttributeError):
+            raise ValueError("PROTOCOL_INITIAL_TIME_WINDOW_INVALID") from None
         now = datetime.now(timezone.utc).isoformat()
         connection = self._connect()
         try:
