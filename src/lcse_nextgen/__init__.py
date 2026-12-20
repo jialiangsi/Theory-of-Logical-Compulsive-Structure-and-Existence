@@ -60,3 +60,6 @@ __all__ += [
     "ReductionBranch", "StructureDynamics", "TemporalBinding", "LogicLayer", "ParadoxTrigger",
     "ReductionAnchor", "ReductionBranchDecision", "select_reduction_branch",
 ]
+
+from .v5_bridge import V5SIRValidationPort, PinnedV5SIRValidationPort, V5BridgeArtifact, bridge_ngm_to_v5
+__all__ += ["V5SIRValidationPort", "PinnedV5SIRValidationPort", "V5BridgeArtifact", "bridge_ngm_to_v5"]
