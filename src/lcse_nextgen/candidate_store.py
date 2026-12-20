@@ -139,6 +139,8 @@ class SQLiteCandidateStore:
              previous_hash, digest(body), _canonical(payload), occurred_at))
 
     def register(self, candidate: SemanticCandidate, *, scope_id: str, claim_id: str) -> tuple[CandidateRecord, bool]:
+        if not self.verify_integrity():
+            raise ValueError("CANDIDATE_STORE_INTEGRITY_FAILED")
         registry = CandidateRegistry(verifier=self.verifier, formal_verifier=self.formal_verifier)
         record = registry.register(candidate, scope_id=scope_id, claim_id=claim_id)
         raw = _canonical(_record_dict(record))
@@ -168,6 +170,8 @@ class SQLiteCandidateStore:
     def _transition(self, candidate_id: str, expected_version: int, action: str, *,
                     receipt: CandidateFormalReceipt | None = None,
                     assessment: EvidenceAssessment | None = None) -> CandidateRecord:
+        if not self.verify_integrity():
+            raise ValueError("CANDIDATE_STORE_INTEGRITY_FAILED")
         if type(expected_version) is not int or expected_version < 1:
             raise ValueError("CANDIDATE_EXPECTED_VERSION_INVALID")
         c = self._connect()
@@ -286,11 +290,19 @@ class SQLiteCandidateStore:
                 if digest(body) != row["event_hash"]:
                     return False
                 prior = latest.get(row["candidate_id"], (0, None, None))
+                action = payload.get("action")
                 if row["version"] != prior[0] + 1:
                     return False
-                if prior[0] == 0 and (row["from_state"] is not None or row["to_state"] != CandidateState.PROPOSED_UNVERIFIED.value):
-                    return False
-                if prior[0] > 0 and row["from_state"] != prior[1]:
+                if prior[0] == 0:
+                    if (row["from_state"] is not None or row["to_state"] != CandidateState.PROPOSED_UNVERIFIED.value
+                        or action != "REGISTERED"):
+                        return False
+                else:
+                    if row["from_state"] != prior[1] or action not in {"FORMAL_CHECKED", "EVIDENCE_ASSESSED"}:
+                        return False
+                try:
+                    CandidateState(row["to_state"])
+                except ValueError:
                     return False
                 latest[row["candidate_id"]] = (row["version"], row["to_state"], payload.get("record_digest"))
                 previous_hash = row["event_hash"]
