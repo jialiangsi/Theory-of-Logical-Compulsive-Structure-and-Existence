@@ -38,7 +38,7 @@ def test_candidate_must_pass_formal_and_evidence_checks():
  c=SemanticCandidate("c1","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a",status="VALIDATED")
  r=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER);assert r.register(c,scope_id="tenant-a",claim_id=CLAIM.claim_id).state is CandidateState.PROPOSED_UNVERIFIED
  assert mark_well_formed(r,"c1",c).state is CandidateState.WELL_FORMED
- a=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
+ a=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW,evidence_ids=("e1",),subject_ref="c1")
  admitted=r.assess("c1",a)
  assert admitted.state is CandidateState.VALIDATED_WITHIN_SCOPE and admitted.version==3
  assert admitted.formal_receipt is not None and admitted.evidence_assessment is a
@@ -47,7 +47,7 @@ def test_candidate_must_pass_formal_and_evidence_checks():
 def test_conflict_never_promotes_candidate():
  r=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER);c=SemanticCandidate("c2","STRUCTURE",{},("e1","e2"),"llm","1","tenant-a")
  r.register(c,scope_id="tenant-a",claim_id=CLAIM.claim_id);mark_well_formed(r,"c2",c)
- a=graph((ev("e1","SUPPORTS","a"),ev("e2","REFUTES","b"))).assess("claim:1","tenant-a",now=NOW)
+ a=graph((ev("e1","SUPPORTS","a"),ev("e2","REFUTES","b"))).assess("claim:1","tenant-a",now=NOW,evidence_ids=("e1","e2"),subject_ref="c2")
  assert r.assess("c2",a).state is CandidateState.EVIDENCE_CONFLICT
 
 def test_verified_flag_without_external_attestation_is_not_trusted():
@@ -105,7 +105,7 @@ def test_candidate_registry_rejects_expired_assessment_receipt_and_missing_verif
  registry=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER)
  registry.register(candidate,scope_id="tenant-a",claim_id=CLAIM.claim_id)
  mark_well_formed(registry,"c-expired",candidate)
- assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
+ assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW,evidence_ids=("e1",),subject_ref="c-expired")
  expired_receipt=replace(assessment.receipt,expires_at="2020-01-01T00:00:00+00:00")
  with pytest.raises(ValueError,match="ASSESSMENT_UNTRUSTED"):
   registry.assess("c-expired",replace(assessment,receipt=expired_receipt))
@@ -129,7 +129,7 @@ def test_unknown_formal_check_cannot_be_promoted_by_positive_evidence():
  registry=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER)
  registry.register(candidate,scope_id="tenant-a",claim_id=CLAIM.claim_id)
  assert mark_well_formed(registry,"c-unknown",candidate,CheckStatus.UNKNOWN).state is CandidateState.UNRESOLVED
- assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
+ assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW,evidence_ids=("e1",),subject_ref="c-unknown")
  assert registry.assess("c-unknown",assessment).state is CandidateState.UNRESOLVED
 
 def test_evidence_graph_snapshot_is_immutable_after_digest_binding():
