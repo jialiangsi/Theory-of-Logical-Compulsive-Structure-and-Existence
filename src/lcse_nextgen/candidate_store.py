@@ -56,6 +56,8 @@ def _record_from_dict(value: dict[str, Any]) -> CandidateRecord:
         assessment_data["excluded"] = tuple(tuple(x) for x in assessment_data.get("excluded", ()))
         receipt_data = assessment_data.get("receipt")
         if receipt_data:
+            receipt_data = dict(receipt_data)
+            receipt_data["provenance_refs"] = tuple(receipt_data.get("provenance_refs", ()))
             assessment_data["receipt"] = EvidenceAssessmentReceipt(**receipt_data)
         assessment = EvidenceAssessment(**assessment_data)
     return CandidateRecord(candidate, CandidateState(value["state"]), value["scope_id"],
@@ -192,6 +194,9 @@ class SQLiteCandidateStore:
                 updated = registry.assess(candidate_id, assessment)
             else:
                 raise ValueError("CANDIDATE_STORE_ACTION_INVALID")
+            if updated.version == current.version:
+                c.rollback()
+                return current
             raw = _canonical(_record_dict(updated))
             record_digest = digest(_record_dict(updated))
             now = datetime.now(timezone.utc).isoformat()
@@ -217,6 +222,8 @@ class SQLiteCandidateStore:
         return self._transition(candidate_id, expected_version, "EVIDENCE_ASSESSED", assessment=assessment)
 
     def get(self, candidate_id: str) -> CandidateRecord | None:
+        if not self.verify_integrity():
+            raise ValueError("CANDIDATE_STORE_INTEGRITY_FAILED")
         c = self._connect()
         try:
             row = c.execute("SELECT record_json FROM lcse_candidate WHERE candidate_id=?", (candidate_id,)).fetchone()
@@ -233,6 +240,8 @@ class SQLiteCandidateStore:
         return registry.is_admissible(candidate_id, now=now)
 
     def snapshot(self) -> CandidateStoreSnapshot:
+        if not self.verify_integrity():
+            raise ValueError("CANDIDATE_STORE_INTEGRITY_FAILED")
         c = self._connect()
         try:
             c.execute("BEGIN")
@@ -278,7 +287,12 @@ class SQLiteCandidateStore:
                     "previous_hash": row["previous_hash"], "payload": payload, "occurred_at": row["occurred_at"]}
                 if digest(body) != row["event_hash"]:
                     return False
-                if row["version"] != latest.get(row["candidate_id"], (0, None, None))[0] + 1:
+                prior = latest.get(row["candidate_id"], (0, None, None))
+                if row["version"] != prior[0] + 1:
+                    return False
+                if prior[0] == 0 and (row["from_state"] is not None or row["to_state"] != CandidateState.PROPOSED_UNVERIFIED.value):
+                    return False
+                if prior[0] > 0 and row["from_state"] != prior[1]:
                     return False
                 latest[row["candidate_id"]] = (row["version"], row["to_state"], payload.get("record_digest"))
                 previous_hash = row["event_hash"]
