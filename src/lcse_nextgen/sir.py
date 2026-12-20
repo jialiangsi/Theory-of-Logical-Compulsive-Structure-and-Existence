@@ -139,8 +139,8 @@ def _validate_sir(sir:SIRModule)->SIRValidation:
  if not sir.structures or len(keys)!=len(set(keys)):issues.append("SIR_STRUCTURE_TABLE_INVALID")
  by_key={(x.ref.structure_id,x.ref.version):x for x in sir.structures};ids={x.ref.structure_id for x in sir.structures}
  if any(x.ref.scope_id!=sir.scope_id for x in sir.structures):issues.append("SIR_STRUCTURE_SCOPE_MISMATCH")
- if any(not isinstance(x.dynamics,StructureDynamics) for x in sir.structures):issues.append("SIR_STRUCTURE_DYNAMICS_AXIS_INVALID")
- if any(not isinstance(x.temporal_binding,TemporalBinding) for x in sir.structures):issues.append("SIR_STRUCTURE_TEMPORAL_AXIS_INVALID")
+ if any(not isinstance(x.ref.static_dynamic,StructureDynamics) for x in sir.structures):issues.append("SIR_STRUCTURE_DYNAMICS_AXIS_INVALID")
+ if any(not isinstance(x.ref.temporal_type,TemporalBinding) for x in sir.structures):issues.append("SIR_STRUCTURE_TEMPORAL_AXIS_INVALID")
  target=by_key.get((sir.target_structure_ref,sir.target_structure_version))
  if target is None:issues.append("SIR_TARGET_STRUCTURE_NOT_FOUND")
  elif target.ref.identity_contract_ref!=sir.identity_contract_ref:issues.append("SIR_TARGET_IDENTITY_CONTRACT_MISMATCH")
