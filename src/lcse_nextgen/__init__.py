@@ -37,3 +37,6 @@ __all__ += ["SQLiteProtocolStore"]
 
 from .evidence_store import EvidenceStoreSnapshot, SQLiteEvidenceStore
 __all__ += ["EvidenceStoreSnapshot", "SQLiteEvidenceStore"]
+
+from .candidate_store import CandidateStoreSnapshot, SQLiteCandidateStore
+__all__ += ["CandidateStoreSnapshot", "SQLiteCandidateStore"]
