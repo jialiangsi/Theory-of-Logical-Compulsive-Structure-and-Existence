@@ -12,7 +12,7 @@ from .evidence import ClaimRecord,EvidenceAssessment,EvidenceGraph,EvidenceRecor
 from .candidates import CandidateRecord,CandidateRegistry,CandidateState
 from .scheduler import schedule_think_graph
 from .sir import (SIR_VERSION,ConstraintKind,SIRConstraint,SIRProofObligation,SIRBackendRequirement,SIRReadbackContract,
- SIRModule,SIRValidation,RuleProtocolRequest,sir_hash,validate_sir,compile_rule_protocol_request,validate_protocol_sir_alignment,protocol_hash,lower_dsl_constraint)
+ SIRModule,SIRValidation,RuleProtocolRequest,sir_hash,validate_sir,compile_rule_protocol_request,validate_protocol_sir_alignment,validate_rule_protocol_request,protocol_hash,lower_dsl_constraint)
 from .protocol import ProtocolState,ProtocolLifecycle,create_protocol_lifecycle,transition_protocol
 __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus","FourValue","IdentityChangePolicy",
  "MetaLogicContext","Nmind","OperationContract","OperationFootprint","OperationLawProfile","SideEffectClass","OperationValidation",
@@ -24,7 +24,7 @@ __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus"
  "evaluate_formula","run_dsl","IndependentStructuralChecker","ClaimRecord","EvidenceAssessment","EvidenceGraph","EvidenceRecord",
  "EvidenceVerification","CandidateRecord","CandidateRegistry","CandidateState","schedule_think_graph","SIR_VERSION",
  "ConstraintKind","SIRConstraint","SIRProofObligation","SIRBackendRequirement","SIRReadbackContract","SIRModule","SIRValidation",
- "RuleProtocolRequest","sir_hash","validate_sir","compile_rule_protocol_request","validate_protocol_sir_alignment","protocol_hash","lower_dsl_constraint",
+ "RuleProtocolRequest","sir_hash","validate_sir","compile_rule_protocol_request","validate_protocol_sir_alignment","validate_rule_protocol_request","protocol_hash","lower_dsl_constraint",
  "ProtocolState","ProtocolLifecycle","create_protocol_lifecycle","transition_protocol"]
 
 from .compiler import (BackendCapabilityProfile, BackendMatch, SemanticPreservationCertificate, CompilationArtifact,
