@@ -63,7 +63,8 @@ def test_sqlite_evidence_store_requires_claim_before_evidence(tmp_path):
         store.append_evidence(record, receipt=make_receipt(record))
 
 def test_sqlite_evidence_revocation_is_append_only_and_effective(tmp_path):
-    store = SQLiteEvidenceStore(tmp_path / "evidence.db", verifier=VERIFIER)
+    store = SQLiteEvidenceStore(tmp_path / "evidence.db", verifier=VERIFIER,
+        revocation_verifier=REVOCATION_VERIFIER)
     store.register_claim(CLAIM)
     record = make_record()
     store.append_evidence(record, receipt=make_receipt(record))
