@@ -1,20 +1,20 @@
-from datetime import datetime,timezone
+from datetime import datetime,timedelta,timezone
 from dataclasses import replace
 import pytest
 from lcse_nextgen.candidates import CandidateRegistry,CandidateState
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.evidence import ClaimRecord,EvidenceGraph,EvidenceRecord,EvidenceVerification,EvidenceVerificationReceipt,HMACEvidenceVerifier
 from lcse_nextgen.model import CheckStatus,FourValue,SemanticCandidate
-NOW=datetime(2026,12,21,tzinfo=timezone.utc)
+NOW=datetime.now(timezone.utc)
 CLAIM=ClaimRecord("claim:1","entity:1","predicate:active","true","tenant-a","sem:1")
 VERIFIER=HMACEvidenceVerifier(b"test-evidence-verifier-key-32-bytes-minimum!!","test-verifier:v1")
 def graph(records):
- receipts=tuple(VERIFIER.sign(r,verified_at="2026-12-20T01:00:00Z",expires_at="2026-12-22T00:00:00Z")
+ receipts=tuple(VERIFIER.sign(r,verified_at=(NOW-timedelta(minutes=5)).isoformat(),expires_at=(NOW+timedelta(hours=1)).isoformat())
   for r in records if r.verification is EvidenceVerification.VERIFIED)
  return EvidenceGraph((CLAIM,),records,verification_receipts=receipts,verifier=VERIFIER)
 def ev(eid,polarity,family,verification=EvidenceVerification.VERIFIED,valid_until="",payload=None):
  payload=payload or {"source":eid,"value":polarity}
- return EvidenceRecord(eid,"claim:1",polarity,"source:"+eid,family,"tenant-a","2026-12-20T00:00:00Z",payload,digest(payload),verification,valid_until)
+ return EvidenceRecord(eid,"claim:1",polarity,"source:"+eid,family,"tenant-a",(NOW-timedelta(hours=1)).isoformat(),payload,digest(payload),verification,valid_until)
 def test_four_value_evidence_and_family_deduplication():
  g=graph((ev("e1","SUPPORTS","a"),ev("e2","SUPPORTS","a"),ev("e3","REFUTES","b")))
  a=g.assess("claim:1","tenant-a",now=NOW)
