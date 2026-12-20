@@ -85,12 +85,15 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
  active_states={ProtocolState.VALIDATING,ProtocolState.NEEDS_EVIDENCE,ProtocolState.NEEDS_HUMAN,
   ProtocolState.VALIDATED,ProtocolState.AUTH_PENDING,ProtocolState.AUTHORIZED,
   ProtocolState.EXECUTION_PENDING,ProtocolState.EXECUTING}
+ if now is not None and not isinstance(now,datetime):
+  raise ValueError("PROTOCOL_TIME_WINDOW_INVALID")
  if next_state in active_states:
-  if not record.expires_at: raise ValueError("PROTOCOL_EXPIRY_REQUIRED")
+  if not record.expires_at or not record.issued_at: raise ValueError("PROTOCOL_EXPIRY_REQUIRED")
   current=now or datetime.now(timezone.utc)
   try:
+   issued=datetime.fromisoformat(record.issued_at.replace("Z","+00:00"))
    expiry=datetime.fromisoformat(record.expires_at.replace("Z","+00:00"))
-   if expiry.tzinfo is None or current.tzinfo is None:
+   if issued.tzinfo is None or expiry.tzinfo is None or current.tzinfo is None or expiry<=issued:
     raise ValueError
    if current.astimezone(timezone.utc)>=expiry.astimezone(timezone.utc):
     raise ValueError("PROTOCOL_EXPIRED")
