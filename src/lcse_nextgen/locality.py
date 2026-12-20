@@ -1,0 +1,403 @@
+"""Scoped local structural computation and branch-governance contracts.
+
+This module implements explicit scope closure, result presentation, proof-impact
+classification, and guarded reduction-branch selection. It does not claim global
+open-world completeness or replace independent formal proof checkers.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from enum import Enum
+from typing import Iterable
+
+from .eag_ps import digest
+from .model import CheckStatus
+
+
+class DependencyState(str, Enum):
+    CONFIRMED = "CONFIRMED"
+    DERIVED = "DERIVED"
+    UNKNOWN = "UNKNOWN"
+    CONFLICT = "CONFLICT"
+    IRRELEVANT = "IRRELEVANT"
+    INVALID = "INVALID"
+
+
+class PresentationKind(str, Enum):
+    DETERMINATE = "DETERMINATE_PRESENTATION"
+    LOCAL_STRUCTURE = "LOCAL_STRUCTURE_PRESENTATION"
+    CATEGORY_SET = "CATEGORY_SET_PRESENTATION"
+    CANDIDATES = "CANDIDATES_PRESENTATION"
+    INCOMPLETE = "INCOMPLETE_PRESENTATION"
+    CONFLICT = "CONFLICT_PRESENTATION"
+    UNDECIDABLE = "UNDECIDABLE_PRESENTATION"
+    OUT_OF_SCOPE = "OUT_OF_SCOPE_PRESENTATION"
+    INVALID = "INVALID_OPERATION_PRESENTATION"
+    RESOURCE_LIMIT = "RESOURCE_LIMIT_PRESENTATION"
+
+
+class ComputationState(str, Enum):
+    COMPLETE = "COMPLETE"
+    UNDECIDABLE = "UNDECIDABLE"
+    OUT_OF_SCOPE = "OUT_OF_SCOPE"
+    RESOURCE_LIMIT = "RESOURCE_LIMIT"
+    INVALID = "INVALID"
+
+
+@dataclass(frozen=True)
+class LocalScope:
+    scope_id: str
+    target_ref: str
+    anchor_ref: str
+    universe_ref: str
+    target_contract_ref: str
+    semantic_version: str
+    rule_version: str
+    evidence_snapshot_digest: str
+    precision_ref: str
+    assumptions: tuple[str, ...] = ()
+
+    def validate(self) -> tuple[str, ...]:
+        required = (self.scope_id, self.target_ref, self.anchor_ref, self.universe_ref,
+                    self.target_contract_ref, self.semantic_version, self.rule_version,
+                    self.evidence_snapshot_digest, self.precision_ref)
+        issues = []
+        if any(not isinstance(x, str) or not x.strip() for x in required):
+            issues.append("LOCAL_SCOPE_REQUIRED_FIELDS_MISSING")
+        if len(set(self.assumptions)) != len(self.assumptions):
+            issues.append("LOCAL_SCOPE_DUPLICATE_ASSUMPTIONS")
+        if any(not isinstance(x, str) or not x.strip() for x in self.assumptions):
+            issues.append("LOCAL_SCOPE_ASSUMPTION_INVALID")
+        return tuple(issues)
+
+    @property
+    def scope_digest(self) -> str:
+        issues = self.validate()
+        if issues:
+            raise ValueError("|".join(issues))
+        return digest(asdict(self))
+
+
+@dataclass(frozen=True)
+class Dependency:
+    dependency_ref: str
+    state: DependencyState
+    critical: bool = True
+    evidence_refs: tuple[str, ...] = ()
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not isinstance(self.dependency_ref, str) or not self.dependency_ref.strip():
+            issues.append("DEPENDENCY_REFERENCE_REQUIRED")
+        if not isinstance(self.state, DependencyState):
+            issues.append("DEPENDENCY_STATE_INVALID")
+        if type(self.critical) is not bool:
+            issues.append("DEPENDENCY_CRITICAL_FLAG_INVALID")
+        if len(set(self.evidence_refs)) != len(self.evidence_refs):
+            issues.append("DEPENDENCY_DUPLICATE_EVIDENCE_REFS")
+        return tuple(issues)
+
+
+@dataclass(frozen=True)
+class LocalPresentation:
+    kind: PresentationKind
+    scope_id: str
+    scope_digest: str
+    dependency_digest: str
+    status: str
+    missing_dependencies: tuple[str, ...]
+    conflicting_dependencies: tuple[str, ...]
+    invalid_dependencies: tuple[str, ...]
+    payload_digest: str
+    applicable_only_within_scope: bool = True
+
+
+def present_local_result(
+    scope: LocalScope,
+    dependencies: Iterable[Dependency],
+    *,
+    computation_state: ComputationState = ComputationState.COMPLETE,
+    payload: object = None,
+) -> LocalPresentation:
+    """Return one deterministic, typed presentation for the declared local task."""
+    issues = scope.validate()
+    deps = tuple(dependencies)
+    if len({d.dependency_ref for d in deps}) != len(deps):
+        issues += ("DEPENDENCY_REFERENCE_DUPLICATE",)
+    for dep in deps:
+        issues += dep.validate()
+    if issues:
+        return LocalPresentation(PresentationKind.INVALID, scope.scope_id, "", "",
+            "|".join(sorted(set(issues))), (), (), (), digest({"issues": sorted(set(issues))}))
+    scope_digest = scope.scope_digest
+    critical = tuple(sorted((d for d in deps if d.critical), key=lambda d: d.dependency_ref))
+    dep_digest = digest([asdict(d) for d in sorted(deps, key=lambda d: d.dependency_ref)])
+    invalid = tuple(d.dependency_ref for d in critical if d.state is DependencyState.INVALID)
+    unknown = tuple(d.dependency_ref for d in critical if d.state is DependencyState.UNKNOWN)
+    conflicts = tuple(d.dependency_ref for d in critical if d.state is DependencyState.CONFLICT)
+    if computation_state is ComputationState.RESOURCE_LIMIT:
+        kind, status = PresentationKind.RESOURCE_LIMIT, "RESOURCE_LIMIT"
+    elif computation_state is ComputationState.UNDECIDABLE:
+        kind, status = PresentationKind.UNDECIDABLE, "UNDECIDABLE_WITHIN_DECLARED_FORMAL_SYSTEM"
+    elif computation_state is ComputationState.OUT_OF_SCOPE:
+        kind, status = PresentationKind.OUT_OF_SCOPE, "OUT_OF_SCOPE"
+    elif computation_state is ComputationState.INVALID or invalid:
+        kind, status = PresentationKind.INVALID, "INVALID_OR_PRECONDITION_FAILED"
+    elif conflicts:
+        kind, status = PresentationKind.CONFLICT, "CONFLICT"
+    elif unknown:
+        kind, status = PresentationKind.INCOMPLETE, "UNKNOWN_DEPENDENCIES_REMAIN"
+    else:
+        kind, status = PresentationKind.LOCAL_STRUCTURE, "PROVED_OR_ESTABLISHED_ONLY_WITHIN_DECLARED_SCOPE"
+    payload_digest = digest({"payload": payload, "kind": kind.value, "status": status,
+        "scope_digest": scope_digest, "dependency_digest": dep_digest})
+    return LocalPresentation(kind, scope.scope_id, scope_digest, dep_digest, status,
+        unknown, conflicts, invalid, payload_digest, True)
+
+
+class ProofKind(str, Enum):
+    INSTANCE = "INSTANCE"
+    PARAMETERIZED = "PARAMETERIZED"
+
+
+class ProofImpactKind(str, Enum):
+    INVALIDATED = "INVALIDATED"
+    PRESERVED_OLD_SCOPE_ONLY = "PRESERVED_OLD_SCOPE_ONLY"
+    PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK = "PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK"
+
+
+@dataclass(frozen=True)
+class LocalProofRecord:
+    proof_ref: str
+    scope: LocalScope
+    proof_kind: ProofKind
+    dependency_refs: tuple[str, ...]
+    evidence_refs: tuple[str, ...]
+    assumption_refs: tuple[str, ...]
+    certificate_digest: str
+    checker_version: str
+    parameter_domain_ref: str = ""
+
+    def validate(self) -> tuple[str, ...]:
+        issues = list(self.scope.validate())
+        for name, values in (("dependency", self.dependency_refs), ("evidence", self.evidence_refs),
+                             ("assumption", self.assumption_refs)):
+            if len(set(values)) != len(values) or any(not isinstance(x, str) or not x.strip() for x in values):
+                issues.append("PROOF_" + name.upper() + "_REFS_INVALID")
+        if not all((self.proof_ref, self.certificate_digest, self.checker_version)):
+            issues.append("PROOF_CERTIFICATE_METADATA_REQUIRED")
+        if not isinstance(self.proof_kind, ProofKind):
+            issues.append("PROOF_KIND_INVALID")
+        if self.proof_kind is ProofKind.PARAMETERIZED and not self.parameter_domain_ref:
+            issues.append("PARAMETERIZED_PROOF_DOMAIN_REQUIRED")
+        return tuple(issues)
+
+
+@dataclass(frozen=True)
+class ScopeExpansionDelta:
+    new_scope: LocalScope
+    added_object_refs: tuple[str, ...] = ()
+    changed_dependency_refs: tuple[str, ...] = ()
+    added_evidence_refs: tuple[str, ...] = ()
+    revoked_evidence_refs: tuple[str, ...] = ()
+    changed_assumption_refs: tuple[str, ...] = ()
+    rules_changed: bool = False
+    semantic_version_changed: bool = False
+
+
+@dataclass(frozen=True)
+class ProofImpact:
+    proof_ref: str
+    impact: ProofImpactKind
+    old_scope_digest: str
+    new_scope_digest: str
+    invalidation_reasons: tuple[str, ...]
+    new_instance_validation_required: bool
+
+
+def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> ProofImpact:
+    """Never silently widen an old proof to a newly expanded scope."""
+    issues = proof.validate() + delta.new_scope.validate()
+    if issues:
+        raise ValueError("|".join(sorted(set(issues))))
+    if proof.scope.scope_id != delta.new_scope.scope_id:
+        raise ValueError("PROOF_SCOPE_ID_CANNOT_CHANGE_DURING_EXPANSION")
+    reasons = []
+    if delta.rules_changed or proof.scope.rule_version != delta.new_scope.rule_version:
+        reasons.append("RULE_SEMANTICS_CHANGED")
+    if delta.semantic_version_changed or proof.scope.semantic_version != delta.new_scope.semantic_version:
+        reasons.append("STRUCTURAL_SEMANTICS_CHANGED")
+    if set(proof.dependency_refs) & set(delta.changed_dependency_refs):
+        reasons.append("PROOF_DEPENDENCY_CHANGED")
+    if set(proof.evidence_refs) & set(delta.revoked_evidence_refs):
+        reasons.append("PROOF_EVIDENCE_REVOKED")
+    if set(proof.assumption_refs) & set(delta.changed_assumption_refs):
+        reasons.append("PROOF_ASSUMPTION_CHANGED")
+    if reasons:
+        impact = ProofImpactKind.INVALIDATED
+    elif proof.proof_kind is ProofKind.PARAMETERIZED and delta.added_object_refs:
+        impact = ProofImpactKind.PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK
+    else:
+        impact = ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY
+    return ProofImpact(proof.proof_ref, impact, proof.scope.scope_digest,
+        delta.new_scope.scope_digest, tuple(sorted(reasons)),
+        impact is not ProofImpactKind.INVALIDATED)
+
+
+class ReductionBranch(str, Enum):
+    STANDARD = "STANDARD"
+    TEMPORARY_LOCAL_ONTOLOGY = "TEMPORARY_LOCAL_ONTOLOGY"
+    NON_DECISIONAL = "NON_DECISIONAL"
+    PARADOX_CONFLICT = "PARADOX_CONFLICT"
+    MULTI_STRUCTURE = "MULTI_STRUCTURE"
+
+
+class StructureDynamics(str, Enum):
+    STATIC = "STATIC"
+    DYNAMIC = "DYNAMIC"
+
+
+class TemporalBinding(str, Enum):
+    NON_TEMPORAL = "NON_TEMPORAL"
+    TEMPORAL = "TEMPORAL"
+
+
+class LogicLayer(str, Enum):
+    ONTOLOGICAL = "ONTOLOGICAL"
+    APPLICATION_ADAPTATION = "APPLICATION_ADAPTATION"
+    LOCAL_ONTOLOGY = "LOCAL_ONTOLOGY"
+
+
+class ParadoxTrigger(str, Enum):
+    SYSTEM_CYCLE = "SYSTEM_CYCLE"
+    SELF_REFERENCE = "SELF_REFERENCE"
+    SEMANTIC_CONTRADICTION = "SEMANTIC_CONTRADICTION"
+
+
+@dataclass(frozen=True)
+class ReductionAnchor:
+    target_ref: str
+    semantic_base_ref: str
+    scope_id: str
+    semantic_version: str
+    logic_layer: LogicLayer
+    requested_branch: ReductionBranch = ReductionBranch.STANDARD
+    step1_complete: bool = False
+    steps1_to3_complete: bool = False
+    stable_reference: bool = False
+    m1_status: CheckStatus = CheckStatus.UNKNOWN
+    m2_status: CheckStatus = CheckStatus.UNKNOWN
+    m3_status: CheckStatus = CheckStatus.UNKNOWN
+    target_identity_only: bool = False
+    requires_complement_exhaustiveness: bool = True
+    objective_observation_limit_ref: str = ""
+    maximum_converged_boundary_ref: str = ""
+    falsifiability_refs: tuple[str, ...] = ()
+    update_policy_ref: str = ""
+    paradox_trigger: ParadoxTrigger | None = None
+    paradox_structure_refs: tuple[str, ...] = ()
+    truth_repair_requested: bool = False
+    participant_structure_refs: tuple[str, ...] = ()
+    participants_independently_locked: bool = False
+    necessary_relation_evidence_refs: tuple[str, ...] = ()
+    dynamics: StructureDynamics = StructureDynamics.STATIC
+    temporal_binding: TemporalBinding = TemporalBinding.NON_TEMPORAL
+
+
+@dataclass(frozen=True)
+class ReductionBranchDecision:
+    branch: ReductionBranch
+    allowed: bool
+    issues: tuple[str, ...]
+    m1_enforced: bool
+    m2_enforced: bool
+    m3_identity_checks_enforced: bool
+    m3_complement_exhaustiveness_enforced: bool
+    mandatory_label: str
+    scope_id: str
+    invalidation_conditions: tuple[str, ...]
+
+
+def select_reduction_branch(anchor: ReductionAnchor) -> ReductionBranchDecision:
+    """Validate explicit special-branch triggers; default to the standard path."""
+    issues = []
+    if not all((anchor.target_ref, anchor.semantic_base_ref, anchor.scope_id, anchor.semantic_version)):
+        issues.append("REDUCTION_ANCHOR_FIELDS_REQUIRED")
+    if not isinstance(anchor.logic_layer, LogicLayer):
+        issues.append("REDUCTION_LOGIC_LAYER_INVALID")
+    if not isinstance(anchor.dynamics, StructureDynamics) or not isinstance(anchor.temporal_binding, TemporalBinding):
+        issues.append("STRUCTURE_AXES_MUST_BE_INDEPENDENTLY_TYPED")
+    if anchor.dynamics not in StructureDynamics or anchor.temporal_binding not in TemporalBinding:
+        issues.append("STRUCTURE_AXIS_VALUE_INVALID")
+    branch = anchor.requested_branch
+    m1 = anchor.m1_status is CheckStatus.PASS
+    m2 = anchor.m2_status is CheckStatus.PASS
+    m3 = anchor.m3_status is CheckStatus.PASS
+    if branch is ReductionBranch.STANDARD:
+        if not anchor.step1_complete:
+            issues.append("STANDARD_BRANCH_REQUIRES_STEP1_ANCHOR")
+        if not (m1 and m2 and m3):
+            issues.append("STANDARD_BRANCH_REQUIRES_M1_M2_M3")
+    elif branch is ReductionBranch.TEMPORARY_LOCAL_ONTOLOGY:
+        if not anchor.steps1_to3_complete:
+            issues.append("TEMPORARY_LOCAL_BRANCH_REQUIRES_STEPS1_TO3")
+        if not anchor.stable_reference:
+            issues.append("TEMPORARY_LOCAL_BRANCH_REQUIRES_STABLE_REFERENCE")
+        if not all((anchor.objective_observation_limit_ref, anchor.maximum_converged_boundary_ref,
+                    anchor.update_policy_ref, anchor.falsifiability_refs)):
+            issues.append("TEMPORARY_LOCAL_BRANCH_BOUNDARY_FALSIFIABILITY_AND_UPDATE_REQUIRED")
+        if not (m1 and m2 and m3):
+            issues.append("TEMPORARY_LOCAL_BRANCH_REQUIRES_M1_M2_M3")
+    elif branch is ReductionBranch.NON_DECISIONAL:
+        if not anchor.step1_complete or not anchor.stable_reference:
+            issues.append("NON_DECISIONAL_BRANCH_REQUIRES_STEP1_STABLE_ANCHOR")
+        if not anchor.target_identity_only or anchor.requires_complement_exhaustiveness:
+            issues.append("NON_DECISIONAL_BRANCH_MUST_ONLY_LOCK_TARGET_IDENTITY")
+        if not (m1 and m2):
+            issues.append("NON_DECISIONAL_BRANCH_REQUIRES_M1_M2")
+        if not m3:
+            issues.append("NON_DECISIONAL_BRANCH_REQUIRES_M3_FOR_CORE_IDENTITY_CHECKS")
+    elif branch is ReductionBranch.PARADOX_CONFLICT:
+        if not anchor.step1_complete or not anchor.stable_reference:
+            issues.append("PARADOX_BRANCH_REQUIRES_STEP1_STABLE_ANCHOR")
+        if anchor.paradox_trigger not in set(ParadoxTrigger):
+            issues.append("PARADOX_BRANCH_REQUIRES_OBJECTIVE_TRIGGER")
+        if not anchor.paradox_structure_refs:
+            issues.append("PARADOX_BRANCH_REQUIRES_CONFLICT_STRUCTURE_REFERENCES")
+        if anchor.truth_repair_requested:
+            issues.append("PARADOX_BRANCH_FORBIDS_TRUTH_REPAIR")
+        if not (m1 and m2 and m3):
+            issues.append("PARADOX_BRANCH_REQUIRES_M1_M2_M3")
+    elif branch is ReductionBranch.MULTI_STRUCTURE:
+        if not anchor.step1_complete:
+            issues.append("MULTI_STRUCTURE_BRANCH_REQUIRES_STEP1_ANCHOR")
+        if len(set(anchor.participant_structure_refs)) < 2:
+            issues.append("MULTI_STRUCTURE_BRANCH_REQUIRES_TWO_DISTINCT_STRUCTURES")
+        if not anchor.participants_independently_locked:
+            issues.append("MULTI_STRUCTURE_BRANCH_REQUIRES_INDEPENDENT_STRUCTURE_LOCKS")
+        if not anchor.necessary_relation_evidence_refs:
+            issues.append("MULTI_STRUCTURE_BRANCH_REQUIRES_RELATION_EVIDENCE")
+        if not (m1 and m2 and m3):
+            issues.append("MULTI_STRUCTURE_BRANCH_REQUIRES_M1_M2_M3")
+    else:
+        issues.append("REDUCTION_BRANCH_INVALID")
+    allowed = not issues
+    m3_exhaustive = allowed and branch is not ReductionBranch.NON_DECISIONAL
+    labels = {
+        ReductionBranch.STANDARD: "STANDARD_REDUCTION",
+        ReductionBranch.TEMPORARY_LOCAL_ONTOLOGY: "TEMPORARY_LOCAL_ONTOLOGY",
+        ReductionBranch.NON_DECISIONAL: "NON_DECISIONAL_SINGLE_STRUCTURE_ADAPTATION",
+        ReductionBranch.PARADOX_CONFLICT: "PARADOX_TOPOLOGY_NOT_TRUTH_REPAIR",
+        ReductionBranch.MULTI_STRUCTURE: "MULTI_STRUCTURE_RELATION_CLOSURE",
+    }
+    invalidations = {
+        ReductionBranch.TEMPORARY_LOCAL_ONTOLOGY: ("OBSERVATION_BOUNDARY_EXPANDED", "FALSIFIABILITY_CONDITION_TRIGGERED",
+            "SCOPE_OR_PARAMETER_BOUNDARY_CHANGED", "FULL_CORE_BOUNDARY_NOW_DERIVABLE"),
+        ReductionBranch.NON_DECISIONAL: ("COMPLEMENT_EXHAUSTIVENESS_REQUIRED", "SCOPE_OR_TARGET_CHANGED"),
+        ReductionBranch.PARADOX_CONFLICT: ("TRIGGER_MISMATCH", "SEMANTIC_BOUNDARY_CHANGED", "TRUTH_REPAIR_ATTEMPTED"),
+        ReductionBranch.MULTI_STRUCTURE: ("PARTICIPANT_IDENTITY_CHANGED", "RELATION_EVIDENCE_REVOKED", "RELATION_SCOPE_CHANGED"),
+        ReductionBranch.STANDARD: ("ANCHOR_OR_SEMANTIC_VERSION_CHANGED",),
+    }
+    return ReductionBranchDecision(branch, allowed, tuple(sorted(set(issues)), m1, m2,
+        allowed and m3, allowed and m3, m3_exhaustive, labels[branch] if branch in labels else "INVALID",
+        anchor.scope_id, invalidations.get(branch, ()))
