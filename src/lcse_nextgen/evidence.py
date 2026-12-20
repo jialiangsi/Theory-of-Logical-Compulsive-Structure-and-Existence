@@ -1,7 +1,7 @@
 """Evidence provenance graph with attested verification and four-valued assessment."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from enum import Enum
 import hashlib
@@ -10,6 +10,7 @@ import json
 from typing import Any, Mapping, Protocol
 
 from .eag_ps import digest
+from dataclasses import asdict
 from .model import FourValue
 
 
@@ -47,6 +48,17 @@ class EvidenceRecord:
 
 
 @dataclass(frozen=True)
+class EvidenceAssessmentReceipt:
+    assessment_digest: str
+    claim_id: str
+    scope_id: str
+    snapshot_digest: str
+    assessed_at: str
+    verifier_id: str
+    signature: str
+
+
+@dataclass(frozen=True)
 class EvidenceVerificationReceipt:
     evidence_id: str
     claim_id: str
@@ -67,6 +79,9 @@ class EvidenceVerificationReceipt:
 class EvidenceVerifier(Protocol):
     def verify(self, receipt: EvidenceVerificationReceipt, record: EvidenceRecord,
                *, now: datetime) -> bool: ...
+    def sign_assessment(self, assessment: EvidenceAssessment) -> EvidenceAssessmentReceipt: ...
+    def verify_assessment(self, receipt: EvidenceAssessmentReceipt, assessment: EvidenceAssessment,
+                          *, now: datetime) -> bool: ...
 
 
 class HMACEvidenceVerifier:
@@ -102,6 +117,31 @@ class HMACEvidenceVerifier:
         receipt_body = dict(body)
         receipt_body["provenance_refs"] = record.provenance_refs
         return EvidenceVerificationReceipt(**receipt_body, signature=signature)
+
+    def sign_assessment(self, assessment: EvidenceAssessment) -> EvidenceAssessmentReceipt:
+        body = _assessment_body(assessment)
+        signature = hmac.new(self._key, json.dumps(body, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False).encode("utf-8"), hashlib.sha256).hexdigest()
+        return EvidenceAssessmentReceipt(assessment.assessment_digest, assessment.claim_id,
+            assessment.scope_id, assessment.snapshot_digest, assessment.assessed_at,
+            self.verifier_id, signature)
+
+    def verify_assessment(self, receipt: EvidenceAssessmentReceipt, assessment: EvidenceAssessment, *,
+                          now: datetime) -> bool:
+        if not isinstance(receipt, EvidenceAssessmentReceipt) or not isinstance(assessment, EvidenceAssessment):
+            return False
+        if now.tzinfo is None or receipt.verifier_id != self.verifier_id:
+            return False
+        body = _assessment_body(assessment)
+        if digest(body) != assessment.assessment_digest:
+            return False
+        if (receipt.assessment_digest, receipt.claim_id, receipt.scope_id, receipt.snapshot_digest,
+            receipt.assessed_at) != (assessment.assessment_digest, assessment.claim_id,
+            assessment.scope_id, assessment.snapshot_digest, assessment.assessed_at):
+            return False
+        expected = hmac.new(self._key, json.dumps(body, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False).encode("utf-8"), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(expected, receipt.signature)
 
     def verify(self, receipt: EvidenceVerificationReceipt, record: EvidenceRecord, *,
                now: datetime) -> bool:
@@ -142,6 +182,23 @@ class EvidenceAssessment:
     refuting_refs: tuple[str, ...]
     source_families: tuple[str, ...]
     excluded: tuple[tuple[str, str], ...]
+    claim_id: str = ""
+    scope_id: str = ""
+    assessed_at: str = ""
+    snapshot_digest: str = ""
+    assessment_digest: str = ""
+    receipt: EvidenceAssessmentReceipt | None = None
+
+
+
+def _assessment_body(assessment: EvidenceAssessment) -> dict[str, Any]:
+    return {
+        "claim_id": assessment.claim_id, "scope_id": assessment.scope_id,
+        "value": assessment.value.value, "supporting_refs": list(assessment.supporting_refs),
+        "refuting_refs": list(assessment.refuting_refs), "source_families": list(assessment.source_families),
+        "excluded": [list(x) for x in assessment.excluded], "assessed_at": assessment.assessed_at,
+        "snapshot_digest": assessment.snapshot_digest,
+    }
 
 
 def _dt(value: str) -> datetime:
@@ -165,6 +222,11 @@ class EvidenceGraph:
         self.records = {r.evidence_id: r for r in records}
         self.receipts = {r.evidence_id: r for r in verification_receipts}
         self.verifier = verifier
+        self.snapshot_digest = digest({
+            "claims": [asdict(x) for x in sorted(self.claims.values(), key=lambda x: x.claim_id)],
+            "records": [asdict(x) for x in sorted(self.records.values(), key=lambda x: x.evidence_id)],
+            "verification_receipts": [asdict(x) for x in sorted(self.receipts.values(), key=lambda x: x.evidence_id)],
+        })
         if len(self.claims) != len(claims) or len(self.records) != len(records) or len(self.receipts) != len(verification_receipts):
             raise ValueError("EVIDENCE_GRAPH_DUPLICATE_IDS")
         if any(not all((c.claim_id, c.subject_ref, c.predicate_ref, c.object_ref, c.scope_id, c.semantics_version)) for c in claims):
@@ -235,5 +297,16 @@ class EvidenceGraph:
                 continue
             (supports if rec.polarity == "SUPPORTS" else refutes).setdefault(rec.source_family, rec.evidence_id)
         value = FourValue.from_bits(bool(supports), bool(refutes))
-        return EvidenceAssessment(value, tuple(sorted(supports.values())), tuple(sorted(refutes.values())),
-            tuple(sorted(set(supports) | set(refutes))), tuple(sorted(excluded)))
+        assessed_at = now.astimezone(timezone.utc).isoformat()
+        base = EvidenceAssessment(value, tuple(sorted(supports.values())), tuple(sorted(refutes.values())),
+            tuple(sorted(set(supports) | set(refutes))), tuple(sorted(excluded)),
+            claim_id, scope_id, assessed_at, self.snapshot_digest, "")
+        assessment_digest = digest(_assessment_body(base))
+        base = replace(base, assessment_digest=assessment_digest)
+        receipt = None
+        if self.verifier is not None and hasattr(self.verifier, "sign_assessment"):
+            try:
+                receipt = self.verifier.sign_assessment(base)
+            except Exception:
+                receipt = None
+        return replace(base, receipt=receipt)
