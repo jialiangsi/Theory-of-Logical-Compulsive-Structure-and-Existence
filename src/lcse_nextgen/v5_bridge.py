@@ -15,6 +15,11 @@ from .sir import (
     RuleProtocolRequest, SIRModule, protocol_hash, sir_hash, validate_protocol_sir_alignment,
     validate_rule_protocol_request, validate_sir,
 )
+from .compat.v5_0_17_sir import (
+    canonical_hash as _v5_canonical_hash,
+    validate_sir as _v5_validate_sir,
+    validate_rule_protocol as _v5_validate_rule_protocol,
+)
 
 
 class V5SIRValidationPort(Protocol):
@@ -22,6 +27,19 @@ class V5SIRValidationPort(Protocol):
     def validate_sir(self, sir: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]: ...
     def validate_rule_protocol(self, protocol: dict[str, Any], sir: dict[str, Any],
                                validation: dict[str, Any]) -> dict[str, Any]: ...
+
+
+class PinnedV5SIRValidationPort:
+    """Adapter over the exact V5.0 DEV-0.17 SIR/RuleProtocol validator snapshot."""
+    def canonical_hash(self, value: Any) -> str:
+        return _v5_canonical_hash(value)
+
+    def validate_sir(self, sir: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
+        return _v5_validate_sir(sir, context)
+
+    def validate_rule_protocol(self, protocol: dict[str, Any], sir: dict[str, Any],
+                               validation: dict[str, Any]) -> dict[str, Any]:
+        return _v5_validate_rule_protocol(protocol, sir, validation)
 
 
 @dataclass(frozen=True)
@@ -55,7 +73,9 @@ def bridge_ngm_to_v5(
     """Translate only the losslessly representable subset and validate both contracts."""
     if not isinstance(sir, SIRModule) or not isinstance(protocol, RuleProtocolRequest):
         raise TypeError("V5_BRIDGE_NGM_INPUT_TYPES_INVALID")
-    if v5_port is None or not all((action_map, resource_scope_map, constraint_bucket_map, evidence_index)):
+    if v5_port is None:
+        v5_port = PinnedV5SIRValidationPort()
+    if not all((action_map, resource_scope_map, constraint_bucket_map, evidence_index)):
         raise ValueError("V5_BRIDGE_EXPLICIT_MAPPING_AND_VALIDATION_PORT_REQUIRED")
     ngm_validation = validate_sir(sir)
     if not ngm_validation.valid:
