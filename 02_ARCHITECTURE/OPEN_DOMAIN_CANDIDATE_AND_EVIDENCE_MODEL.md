@@ -42,3 +42,7 @@ src/lcse_nextgen/evidence.py 与 candidates.py 是内存态参考模型，没有
 - `HMACEvidenceVerifier` 是参考实现；密钥必须由外部 KMS/HSM 或可信验证服务托管。不能把测试 HMAC key 或本地进程作为生产信任根。
 - `SQLiteEvidenceStore` 提供 claim/evidence/receipt 不可覆盖写入、revocation 追加记录、稳定快照摘要及 hash-chain 审计。篡改检测会校验 canonical JSON、记录摘要、事件连续性和事件与数据表的绑定。
 - 该 SQLite 存储是单机参考实现；hash chain 未签名且不等于 WORM。生产仍需 PostgreSQL/RLS、外部签名/不可变审计、密钥轮换、跨节点一致性及灾备验证。
+
+## OpenDomainPipeline 参考编排
+
+`OpenDomainPipeline` 将生成、证据提供、形式校验拆成独立适配器，并通过 `SQLiteEvidenceStore` 与 `SQLiteCandidateStore` 完成可恢复的持久化工作流。候选只会在 formal checker receipt 验证通过、evidence receipts 验签通过、scope/claim/source_refs 一致且四值结果为 TRUE 时标记为 `VALIDATED_WITHIN_SCOPE`。该状态仍受短期 assessment receipt 和 formal receipt 到期约束；调用方必须通过 `is_admissible` 复核当前有效性。该 Pipeline 不执行任何候选动作，也不把生成文本当作事实。
