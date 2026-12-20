@@ -103,7 +103,9 @@ def validate_candidate_generation(generation:CandidateGeneration)->bool:
         body=asdict(manifest);claimed=body.pop("manifest_hash")
         if claimed!=digest(body) or manifest.grammar_version!=GRAMMAR_VERSION:
             return False
-        if not all((manifest.schema_hash,manifest.constants_hash,manifest.generator,manifest.generator_version)):
+        if (not all((manifest.schema_hash,manifest.constants_hash,manifest.generator,manifest.generator_version))
+            or not isinstance(manifest.generator,str) or not isinstance(manifest.generator_version,str)
+            or not isinstance(manifest.grammar_version,str)):
             return False
         if any(not isinstance(x,str) or not x for x in (manifest.schema_hash,manifest.constants_hash,manifest.manifest_hash)):
             return False
