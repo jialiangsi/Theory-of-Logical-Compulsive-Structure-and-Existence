@@ -1,0 +1,98 @@
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+import json
+import sqlite3
+import pytest
+
+from lcse_nextgen import (
+    ClaimRecord, EvidenceRecord, EvidenceVerification, EvidenceGraph,
+    HMACEvidenceVerifier, SQLiteEvidenceStore, FourValue,
+)
+from lcse_nextgen.eag_ps import digest
+
+NOW = datetime.now(timezone.utc)
+CLAIM = ClaimRecord("claim:store", "entity:store", "predicate:status", "active", "tenant-a", "sem:1")
+VERIFIER = HMACEvidenceVerifier(b"evidence-store-test-key-at-least-32-bytes-long!!", "test-verifier:store:v1")
+
+def make_record(evidence_id="evidence:store", polarity="SUPPORTS"):
+    payload = {"source": evidence_id, "polarity": polarity}
+    return EvidenceRecord(evidence_id, CLAIM.claim_id, polarity, "source:" + evidence_id,
+        "family:store", CLAIM.scope_id, (NOW - timedelta(hours=1)).isoformat(),
+        payload, digest(payload), EvidenceVerification.VERIFIED,
+        (NOW + timedelta(days=1)).isoformat(), ("source-document:1",))
+
+def make_receipt(record):
+    return VERIFIER.sign(record, verified_at=NOW.isoformat(),
+        expires_at=(NOW + timedelta(hours=2)).isoformat())
+
+def test_sqlite_evidence_store_persists_immutable_records_and_verified_snapshot(tmp_path):
+    path = tmp_path / "evidence.db"
+    store = SQLiteEvidenceStore(path, verifier=VERIFIER)
+    assert store.register_claim(CLAIM)
+    assert not store.register_claim(CLAIM)
+    record = make_record()
+    receipt = make_receipt(record)
+    assert store.append_evidence(record, receipt=receipt)
+    assert not store.append_evidence(record, receipt=receipt)
+    snap = store.snapshot()
+    assert len(snap.claims) == 1 and len(snap.records) == 1 and len(snap.verification_receipts) == 1
+    result = store.graph().assess(CLAIM.claim_id, CLAIM.scope_id, now=NOW)
+    assert result.value is FourValue.TRUE
+    reopened = SQLiteEvidenceStore(path, verifier=VERIFIER)
+    assert reopened.snapshot().snapshot_digest == snap.snapshot_digest
+    assert reopened.verify_integrity()
+
+def test_sqlite_evidence_store_rejects_invalid_receipt_and_payload(tmp_path):
+    store = SQLiteEvidenceStore(tmp_path / "evidence.db", verifier=VERIFIER)
+    store.register_claim(CLAIM)
+    record = make_record()
+    bad_receipt = replace(make_receipt(record), signature="0" * 64)
+    with pytest.raises(ValueError, match="RECEIPT_INVALID"):
+        store.append_evidence(record, receipt=bad_receipt)
+    bad_record = replace(record, payload={"tampered": True})
+    with pytest.raises(ValueError, match="PAYLOAD_DIGEST_MISMATCH"):
+        store.append_evidence(bad_record)
+
+def test_sqlite_evidence_store_requires_claim_before_evidence(tmp_path):
+    store = SQLiteEvidenceStore(tmp_path / "evidence.db", verifier=VERIFIER)
+    record = make_record()
+    with pytest.raises(ValueError, match="CLAIM_NOT_REGISTERED"):
+        store.append_evidence(record, receipt=make_receipt(record))
+
+def test_sqlite_evidence_revocation_is_append_only_and_effective(tmp_path):
+    store = SQLiteEvidenceStore(tmp_path / "evidence.db", verifier=VERIFIER)
+    store.register_claim(CLAIM)
+    record = make_record()
+    store.append_evidence(record, receipt=make_receipt(record))
+    assert store.revoke_evidence(record.evidence_id, reason_code="SOURCE_WITHDRAWN",
+        revoker_ref="verifier:1", revoked_at=NOW.isoformat())
+    assert not store.revoke_evidence(record.evidence_id, reason_code="SOURCE_WITHDRAWN",
+        revoker_ref="verifier:1", revoked_at=(NOW + timedelta(minutes=1)).isoformat())
+    with pytest.raises(ValueError, match="REVOCATION_IMMUTABLE_CONFLICT"):
+        store.revoke_evidence(record.evidence_id, reason_code="OTHER", revoker_ref="verifier:1")
+    result = store.graph().assess(CLAIM.claim_id, CLAIM.scope_id, now=NOW)
+    assert result.value is FourValue.UNKNOWN and result.excluded[0][1] == "REVOKED"
+    assert store.verify_integrity()
+
+def test_sqlite_evidence_store_detects_record_and_event_tampering(tmp_path):
+    path = tmp_path / "evidence.db"
+    store = SQLiteEvidenceStore(path, verifier=VERIFIER)
+    store.register_claim(CLAIM)
+    record = make_record()
+    store.append_evidence(record, receipt=make_receipt(record))
+    assert store.verify_integrity()
+    with sqlite3.connect(path) as c:
+        c.execute("UPDATE lcse_evidence SET record_json=? WHERE evidence_id=?",
+            (json.dumps({"tampered": True}), record.evidence_id))
+    assert not store.verify_integrity()
+    with pytest.raises(ValueError, match="STORE_INTEGRITY_FAILED"):
+        store.graph()
+
+def test_sqlite_evidence_store_detects_audit_event_tampering(tmp_path):
+    path = tmp_path / "evidence.db"
+    store = SQLiteEvidenceStore(path, verifier=VERIFIER)
+    store.register_claim(CLAIM)
+    with sqlite3.connect(path) as c:
+        c.execute("UPDATE lcse_evidence_event SET payload_json=? WHERE action='CLAIM_REGISTERED'",
+            (json.dumps({"record_digest": "0" * 64}),))
+    assert not store.verify_integrity()
