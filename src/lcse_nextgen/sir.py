@@ -3,9 +3,10 @@ from __future__ import annotations
 from dataclasses import asdict,dataclass,field
 from datetime import datetime
 from enum import Enum
+import json
 from typing import Any,Mapping
 from .eag_ps import digest
-from .dsl import canonical_hash,normalize as normalize_dsl,typecheck as typecheck_dsl
+from .dsl import DSL_VERSION,SEMANTIC_VERSION,NORMALIZER_VERSION,LCSEError,canonical_hash,normalize as normalize_dsl,typecheck as typecheck_dsl
 from .checker import IndependentStructuralChecker
 from .kernel import validate_nmind,validate_think_graph
 from .model import CheckStatus,Event,IdentityChangePolicy,RelationAssertion,SideEffectClass,StructureSnapshot,ThinkGraph,Verdict
@@ -17,6 +18,9 @@ class SIRConstraint:
  constraint_id:str;kind:ConstraintKind;owner_ref:str;rule_ref:str;scope_id:str;semantic_version:str;evidence_refs:tuple[str,...]=()
  formal_expression_ref:str="";formal_expression_ast:Mapping[str,Any]=field(default_factory=dict)
  formal_expression_hash:str="";schema_ref:str="";schema_hash:str="";formal_semantic_version:str=""
+@dataclass(frozen=True)
+class SIRSchemaSnapshot:
+ schema_ref:str;schema_hash:str;semantic_version:str;schema_json:str
 @dataclass(frozen=True)
 class SIRProofObligation:
  obligation_id:str;kind:str;subject_ref:str;checker_ref:str;scope_id:str;status:CheckStatus
@@ -35,7 +39,7 @@ class SIRModule:
  relations:tuple[RelationAssertion,...];constraints:tuple[SIRConstraint,...];think_graph:ThinkGraph
  events:tuple[Event,...];evidence_snapshot_ref:str;proof_obligations:tuple[SIRProofObligation,...]
  backend_requirements:tuple[SIRBackendRequirement,...];readback_contracts:tuple[SIRReadbackContract,...]
- source_refs:tuple[str,...]
+ source_refs:tuple[str,...];schema_snapshots:tuple[SIRSchemaSnapshot,...]=()
 @dataclass(frozen=True)
 class SIRValidation:
  valid:bool;issues:tuple[str,...];sir_hash:str
@@ -71,10 +75,53 @@ def sir_payload(sir:SIRModule)->dict[str,Any]:
  payload["backend_requirements"]=sorted(payload["backend_requirements"],key=lambda x:(x["backend_family"],tuple(x["supported_operation_refs"])))
  payload["readback_contracts"]=sorted(payload["readback_contracts"],key=lambda x:x["contract_id"])
  payload["source_refs"]=sorted(payload["source_refs"])
+ payload["schema_snapshots"]=sorted(payload["schema_snapshots"],key=lambda x:x["schema_ref"])
  payload["think_graph"]["nodes"]=sorted(payload["think_graph"]["nodes"],key=lambda x:x["nmind_id"])
  payload["think_graph"]["edges"]=sorted(payload["think_graph"]["edges"])
  return payload
 def sir_hash(sir:SIRModule)->str:return digest(sir_payload(sir))
+
+def _unique_json_object(pairs):
+ out={}
+ for key,value in pairs:
+  if key in out:raise ValueError("SIR_SCHEMA_DUPLICATE_JSON_KEY")
+  out[key]=value
+ return out
+
+def _resolve_schema_snapshots(snapshots,issues):
+ resolved={}
+ if not snapshots:
+  issues.append("SIR_SCHEMA_SNAPSHOT_REQUIRED")
+  return resolved
+ for snapshot in snapshots:
+  if not isinstance(snapshot,SIRSchemaSnapshot) or not all((snapshot.schema_ref,snapshot.schema_hash,snapshot.semantic_version,snapshot.schema_json)):
+   issues.append("SIR_SCHEMA_SNAPSHOT_INVALID")
+   continue
+  if snapshot.schema_ref in resolved:
+   issues.append("SIR_SCHEMA_SNAPSHOT_DUPLICATE")
+   continue
+  try:
+   schema=json.loads(snapshot.schema_json,object_pairs_hook=_unique_json_object,
+    parse_constant=lambda value:(_ for _ in ()).throw(ValueError("NON_FINITE_JSON_NUMBER")))
+   canonical=json.dumps(schema,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
+  except (TypeError,ValueError,json.JSONDecodeError):
+   issues.append("SIR_SCHEMA_SNAPSHOT_INVALID")
+   continue
+  if not isinstance(schema,dict) or canonical!=snapshot.schema_json:
+   issues.append("SIR_SCHEMA_SNAPSHOT_NOT_CANONICAL")
+   continue
+  if schema.get("schema_ref")!=snapshot.schema_ref:
+   issues.append("SIR_SCHEMA_SNAPSHOT_REF_MISMATCH")
+   continue
+  if canonical_hash(schema)!=snapshot.schema_hash:
+   issues.append("SIR_SCHEMA_SNAPSHOT_HASH_MISMATCH")
+   continue
+  if snapshot.semantic_version!=SEMANTIC_VERSION:
+   issues.append("SIR_SCHEMA_SEMANTIC_VERSION_UNSUPPORTED")
+   continue
+  resolved[snapshot.schema_ref]=(snapshot,schema)
+ return resolved
+
 def validate_sir(sir:SIRModule)->SIRValidation:
  issues=[]
  if sir.sir_version!=SIR_VERSION:issues.append("SIR_VERSION_UNSUPPORTED")
@@ -114,6 +161,7 @@ def validate_sir(sir:SIRModule)->SIRValidation:
   if getattr(rel,"scope_id",None)!=sir.scope_id:issues.append("SIR_RELATION_SCOPE_MISMATCH")
   endpoints=(*getattr(rel,"source_structure_refs",()),*getattr(rel,"target_structure_refs",()))
   if any(x not in ids for x in endpoints):issues.append("SIR_RELATION_ENDPOINT_MISSING")
+ schema_snapshots=_resolve_schema_snapshots(sir.schema_snapshots,issues)
  constraint_ids=set();kinds=set()
  for c in sir.constraints:
   if not c.constraint_id or c.constraint_id in constraint_ids:issues.append("SIR_CONSTRAINT_ID_INVALID")
@@ -126,6 +174,19 @@ def validate_sir(sir:SIRModule)->SIRValidation:
   try:
    if canonical_hash(dict(c.formal_expression_ast))!=c.formal_expression_hash:issues.append("SIR_CONSTRAINT_AST_HASH_MISMATCH")
   except (TypeError,ValueError):issues.append("SIR_CONSTRAINT_AST_INVALID")
+  snapshot_entry=schema_snapshots.get(c.schema_ref)
+  if snapshot_entry is None or snapshot_entry[0].schema_hash!=c.schema_hash:
+   issues.append("SIR_CONSTRAINT_SCHEMA_SNAPSHOT_MISMATCH")
+  elif c.formal_semantic_version!=snapshot_entry[0].semantic_version:
+   issues.append("SIR_CONSTRAINT_SEMANTIC_VERSION_MISMATCH")
+  else:
+   try:
+    program={"dsl_version":DSL_VERSION,"semantic_version":c.formal_semantic_version,
+     "schema_ref":c.schema_ref,"expr":dict(c.formal_expression_ast),"schema_hash":c.schema_hash,
+     "ast_hash":c.formal_expression_hash,"normalizer_version":NORMALIZER_VERSION}
+    typecheck_dsl(program,snapshot_entry[1])
+   except (LCSEError,TypeError,ValueError,KeyError):
+    issues.append("SIR_CONSTRAINT_TYPECHECK_FAILED:"+c.constraint_id)
  if ConstraintKind.P_ID not in kinds:issues.append("SIR_P_ID_CONSTRAINT_REQUIRED")
  if ConstraintKind.P_TASK not in kinds:issues.append("SIR_P_TASK_CONSTRAINT_REQUIRED")
  if any(n.constraints.execution_applicable for n in nodes.values()) and ConstraintKind.P_EXEC not in kinds:
