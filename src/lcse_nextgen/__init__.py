@@ -12,7 +12,7 @@ from .evidence import ClaimRecord,EvidenceAssessment,EvidenceGraph,EvidenceRecor
 from .candidates import CandidateRecord,CandidateRegistry,CandidateState
 from .scheduler import schedule_think_graph
 from .sir import (SIR_VERSION,ConstraintKind,SIRConstraint,SIRProofObligation,SIRBackendRequirement,SIRReadbackContract,
- SIRModule,SIRValidation,RuleProtocolRequest,sir_hash,validate_sir,compile_rule_protocol_request,validate_protocol_sir_alignment,validate_rule_protocol_request,protocol_hash,lower_dsl_constraint)
+ SIRModule,SIRSchemaSnapshot,SIRValidation,RuleProtocolRequest,sir_hash,validate_sir,compile_rule_protocol_request,validate_protocol_sir_alignment,validate_rule_protocol_request,protocol_hash,lower_dsl_constraint)
 from .protocol import ProtocolState,ProtocolLifecycle,create_protocol_lifecycle,transition_protocol
 __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus","FourValue","IdentityChangePolicy",
  "MetaLogicContext","Nmind","OperationContract","OperationFootprint","OperationLawProfile","SideEffectClass","OperationValidation",
