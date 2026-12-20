@@ -6,7 +6,7 @@ def _parallel_eligible(node):
  law=node.operation.law_profile;foot=node.operation.footprint
  if not(law.parallel_safe and law.deterministic and law.proof_refs):return False
  if foot.side_effect_class is SideEffectClass.PURE:return True
- if foot.side_effect_class is SideEffectClass.IDEMPOTENT:return law.idempotent and bool(foot.idempotency_scope)
+ if foot.side_effect_class is SideEffectClass.IDEMPOTENT:return law.idempotent and bool(foot.idempotency_scope) and bool(foot.idempotency_key_ref)
  return False
 def _footprints_disjoint(left,right):
  a=left.operation.footprint;b=right.operation.footprint
