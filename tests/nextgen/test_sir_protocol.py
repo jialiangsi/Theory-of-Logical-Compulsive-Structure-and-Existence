@@ -3,7 +3,7 @@ from datetime import datetime,timezone
 import json
 import pytest
 from lcse_nextgen import (
- AuthorizationReceipt,HMACAuthorizationVerifier,CheckStatus,ConstraintKind,DSL_VERSION,SEMANTIC_VERSION,Event,ProtocolLifecycle,ProtocolState,SideEffectClass,
+ AuthorizationReceipt,HMACAuthorizationVerifier,ReadbackReceipt,HMACReadbackVerifier,CheckStatus,ConstraintKind,DSL_VERSION,SEMANTIC_VERSION,Event,ProtocolLifecycle,ProtocolState,SideEffectClass,
  SIRBackendRequirement,SIRConstraint,SIRModule,SIRProofObligation,SIRReadbackContract,SIRSchemaSnapshot,ThinkGraph,
  compile_rule_protocol_request,compile_sir_to_protocol,create_protocol_lifecycle,lower_dsl_constraint,
  protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_rule_protocol_request,validate_sir,sir_hash,
@@ -88,9 +88,14 @@ def test_protocol_state_machine_never_skips_auth_or_readback():
  r=transition_protocol(r,ProtocolState.EXECUTION_PENDING,now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
  r=transition_protocol(r,ProtocolState.EXECUTING,execution_ref="exec:1",now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
  r=transition_protocol(r,ProtocolState.EXECUTED_UNVERIFIED);r=transition_protocol(r,ProtocolState.READBACK_PENDING)
- with pytest.raises(ValueError,match="VERIFIED_COMMIT_REQUIRES"):transition_protocol(r,ProtocolState.VERIFIED_COMMITTED)
- r=transition_protocol(r,ProtocolState.VERIFIED_COMMITTED,readback_ref="readback:1")
- assert r.state is ProtocolState.VERIFIED_COMMITTED
+ with pytest.raises(ValueError,match="READBACK_RECEIPT_REQUIRED"):transition_protocol(r,ProtocolState.VERIFIED_COMMITTED)
+ readback_verifier=HMACReadbackVerifier(b"protocol-readback-key-at-least-32-bytes-long!!","readback:v1")
+ readback=readback_verifier.sign(r,readback_contract_ref="rb-contract:1",target_structure_ref="account:1",
+  observed_version=4,observed_state_hash="c"*64,outcome="MATCH",
+  observed_at="2026-12-21T00:02:00Z",receipt_id="readback-receipt:1")
+ r=transition_protocol(r,ProtocolState.VERIFIED_COMMITTED,readback_receipt=readback,
+  readback_verifier=readback_verifier)
+ assert r.state is ProtocolState.VERIFIED_COMMITTED and len(r.readback_receipt_digest)==64
 def test_expired_protocol_cannot_enter_authorization():
  r=ProtocolLifecycle("rp:2",state=ProtocolState.VALIDATED,request_hash="a"*64,sir_hash="b"*64,
   idempotency_key="idem:2",nonce="nonce:2",issued_at="2026-12-19T00:00:00Z",validation_ref="cert:2",expires_at="2026-12-20T00:00:00Z")
@@ -268,3 +273,24 @@ def test_protocol_authorization_requires_signed_bound_allow_receipt():
  with pytest.raises(ValueError,match="DECISION_MISMATCH"):
   transition_protocol(record,ProtocolState.AUTHORIZED,authorization_receipt=denied,
    authorization_verifier=verifier,now=now)
+
+def test_protocol_verified_commit_rejects_forged_or_mismatched_readback():
+ auth_verifier=HMACAuthorizationVerifier(b"protocol-authorization-key-at-least-32-bytes!!","auth:v1")
+ readback_verifier=HMACReadbackVerifier(b"protocol-readback-key-at-least-32-bytes-long!!","readback:v1")
+ r=ProtocolLifecycle("rp:readback",state=ProtocolState.READBACK_PENDING,version=9,
+  request_hash="a"*64,sir_hash="b"*64,idempotency_key="idem:rb",nonce="nonce:readback-long",
+  issued_at="2026-12-21T00:00:00Z",expires_at="2026-12-21T02:00:00Z",
+  authorization_ref="auth:1",execution_ref="exec:1")
+ now=datetime(2026,12,21,0,30,tzinfo=timezone.utc)
+ valid=readback_verifier.sign(r,readback_contract_ref="rb-contract:1",target_structure_ref="account:1",
+  observed_version=4,observed_state_hash="c"*64,outcome="MATCH",
+  observed_at="2026-12-21T00:20:00Z",receipt_id="readback:valid")
+ with pytest.raises(ValueError,match="READBACK_RECEIPT_INVALID"):
+  transition_protocol(r,ProtocolState.VERIFIED_COMMITTED,
+   readback_receipt=replace(valid,signature="0"*64),readback_verifier=readback_verifier)
+ mismatch=readback_verifier.sign(replace(r,execution_ref="exec:other"),
+  readback_contract_ref="rb-contract:1",target_structure_ref="account:1",observed_version=4,
+  observed_state_hash="c"*64,outcome="MATCH",observed_at="2026-12-21T00:20:00Z",receipt_id="readback:other")
+ with pytest.raises(ValueError,match="READBACK_RECEIPT_INVALID"):
+  transition_protocol(r,ProtocolState.VERIFIED_COMMITTED,readback_receipt=mismatch,
+   readback_verifier=readback_verifier,now=now)
