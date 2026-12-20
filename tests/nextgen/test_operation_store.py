@@ -65,3 +65,15 @@ def test_sqlite_operation_store_rejects_expired_publication_receipt(tmp_path):
     with pytest.raises(ValueError,match="OPERATION_PUBLICATION_ATTESTATION_INVALID"):
         target.resolve(item.operation.operation_id,item.operation.semantic_version,
             item.operation.scope_id,now=NOW+timedelta(seconds=2))
+
+def test_sqlite_operation_store_keeps_future_definition_inactive_until_effective(tmp_path):
+    target=store(tmp_path/"future-operations.db")
+    item=record("operation.future")
+    item=replace(item,effective_at=(NOW+timedelta(hours=1)).isoformat(),
+        expires_at=(NOW+timedelta(hours=2)).isoformat())
+    signed=VERIFIER.sign(item,action="PUBLISH",issued_at=(NOW-timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW+timedelta(days=1)).isoformat())
+    target.register(item,signed,now=NOW)
+    result=target.resolve("operation.future","1.0.0","tenant-store",now=NOW)
+    assert result.status is OperationResolutionStatus.UNRESOLVED
+    assert result.reason=="OPERATION_NOT_YET_EFFECTIVE"
