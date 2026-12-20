@@ -180,3 +180,32 @@ def test_sir_retypechecks_formal_constraint_ast_against_frozen_schema():
  bad=replace(m.constraints[0],formal_expression_ast=ast,formal_expression_hash=canonical_hash(ast))
  result=validate_sir(replace(m,constraints=(bad,*m.constraints[1:])))
  assert "SIR_CONSTRAINT_TYPECHECK_FAILED:c-id" in result.issues
+
+@pytest.mark.parametrize("status,issue",[
+ (CheckStatus.FAIL,"SIR_PROOF_OBLIGATION_FAILED:proof:1"),
+ (CheckStatus.UNKNOWN,"SIR_PROOF_OBLIGATION_UNRESOLVED:proof:1"),
+ (CheckStatus.CONFLICT,"SIR_PROOF_OBLIGATION_CONFLICT:proof:1"),
+])
+def test_sir_proof_obligations_must_all_pass(status,issue):
+ m=module()
+ bad=replace(m,proof_obligations=(replace(m.proof_obligations[0],status=status),))
+ result=validate_sir(bad)
+ assert not result.valid and issue in result.issues
+
+def test_sir_readback_postconditions_must_reference_declared_constraints():
+ m=module(readbacks=(SIRReadbackContract("rb:bad","account-1",4,"observer:account",
+  ("missing-postcondition",),"acct-id-v1","tenant-a"),))
+ assert "SIR_READBACK_POSTCONDITION_REFERENCE_MISSING" in validate_sir(m).issues
+
+def test_sir_event_version_status_and_graph_binding_are_checked():
+ m=module()
+ bad_event=replace(m.events[0],version=0,think_graph_ref="graph:other")
+ result=validate_sir(replace(m,events=(bad_event,)))
+ assert "SIR_EVENT_CONTRACT_INVALID" in result.issues
+ assert "SIR_EVENT_THINK_GRAPH_REFERENCE_MISMATCH" in result.issues
+
+def test_sir_constraint_semantic_version_must_match_module_semantics():
+ m=module()
+ bad_constraint=replace(m.constraints[0],semantic_version="sem:other")
+ assert "SIR_CONSTRAINT_SEMANTIC_VERSION_MISMATCH" in validate_sir(
+  replace(m,constraints=(bad_constraint,*m.constraints[1:]))).issues
