@@ -35,3 +35,10 @@ PROPOSED_UNVERIFIED → WELL_FORMED → VALIDATED_WITHIN_SCOPE
 ## 5. 当前实现边界
 
 src/lcse_nextgen/evidence.py 与 candidates.py 是内存态参考模型，没有持久化、签名验证器、可信时间服务、证据撤销总线、隐私访问控制或生产级来源信誉体系。生产实现必须把来源验证委托给可信连接器/PKI，并将每次评估绑定不可变证据快照、规则版本和审计记录。
+
+## Verification receipt 与持久化边界（NGM 当前实现）
+
+- `EvidenceVerification.VERIFIED` 只是记录字段，不能单独构成可信事实。EvidenceGraph 只有在 receipt 与 evidence_id、claim_id、polarity、payload_digest、source_ref、source_family、scope、observed_at、valid_until、provenance_refs 全部绑定，且注入的 EvidenceVerifier 验签通过后，才把证据纳入四值聚合。
+- `HMACEvidenceVerifier` 是参考实现；密钥必须由外部 KMS/HSM 或可信验证服务托管。不能把测试 HMAC key 或本地进程作为生产信任根。
+- `SQLiteEvidenceStore` 提供 claim/evidence/receipt 不可覆盖写入、revocation 追加记录、稳定快照摘要及 hash-chain 审计。篡改检测会校验 canonical JSON、记录摘要、事件连续性和事件与数据表的绑定。
+- 该 SQLite 存储是单机参考实现；hash chain 未签名且不等于 WORM。生产仍需 PostgreSQL/RLS、外部签名/不可变审计、密钥轮换、跨节点一致性及灾备验证。
