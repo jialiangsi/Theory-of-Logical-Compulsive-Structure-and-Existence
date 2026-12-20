@@ -190,7 +190,11 @@ class SQLiteProtocolStore:
             ).fetchone()
         finally:
             connection.close()
-        return _decode(row["payload_json"]) if row else None
+        if row is None:
+            return None
+        if not self.verify_audit_chain(protocol_id):
+            raise ValueError("PROTOCOL_STORE_INTEGRITY_FAILED")
+        return _decode(row["payload_json"])
 
     def transition(self, protocol_id: str, next_state: ProtocolState, *,
                    expected_version: int, **transition_args: Any) -> ProtocolLifecycle:
