@@ -214,7 +214,7 @@ class SQLiteProtocolStore:
             connection.close()
         return tuple({**dict(row), "payload": json.loads(row["payload_json"])} for row in rows)
 
-    def verify_audit_chain(self, protocol_id: str) -> bool:
+    def _verify_audit_chain(self, protocol_id: str) -> bool:
         events = self.events(protocol_id)
         if not events:
             return False
@@ -270,4 +270,11 @@ class SQLiteProtocolStore:
                     return False
             return True
         except (TypeError, ValueError, KeyError, AttributeError):
+            return False
+
+    def verify_audit_chain(self, protocol_id: str) -> bool:
+        try:
+            return self._verify_audit_chain(protocol_id)
+        except (TypeError, ValueError, KeyError, AttributeError, IndexError,
+                json.JSONDecodeError, sqlite3.Error, RecursionError):
             return False
