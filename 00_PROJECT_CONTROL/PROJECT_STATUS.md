@@ -10,12 +10,9 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 
 ## 已验证测试基线
 
-- NGM 专项 workflow：**199 passed**。
-- Python 3.11：199 passed。
-- Python 3.12：199 passed。
-- Python 3.13：199 passed。
-- 三版本均通过 `python -m compileall -q src` 与 JSON Schema 语法检查。
-- 结果来源：GitHub Actions NGM workflow run 50695891999；跨版本 CI run 50695891724，conclusion=success。
+- NGM 专项 workflow：**202 passed**（run 50696575349）。
+- 最近一次完整 Python 3.11/3.12/3.13 矩阵：每个版本 199 passed；三版本均通过 `python -m compileall -q src` 与 JSON Schema 语法检查（run 50695891724）。
+- 当前包含最新 202 项测试的跨版本矩阵正在运行（run 50696575343），尚未将其结果计入已验证基线。
 - 用户提供的 V5.0 DEV-0.17 ZIP 已独立解压复核：V5 pytest 186 passed / 1 skipped；V4.1.0 regression 59 项退出码 0；Adapter Golden 6 passed；ORM 13 表/102 列无结构漂移；三代离线 replay 各 8/8；compileall 与独立合成 E2E 通过。归档 SHA-256：`ed9a3dee59c8cb40c2f24c74d8f6786f1def3b236af067ea0deac9e0b436c60a`。PostgreSQL、Shadow/Canary、真实 Provider、生产 KMS/PKI 未验证；整体 verifier 串行脚本超时，组成检查分别运行，不标记总控 PASS。
 
 ## 理论与来源边界
@@ -39,6 +36,7 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 
 - SIR/0.1 runtime dataclass 与 JSON Schema 对齐；SIR/0.2 已有候选 dataclass/validator，仍需冻结 schema、编译 lowering 与后端 conformance。
 - SIR/0.2 验证要求可信 EvidenceGraph、匹配 graph/snapshot 引用和 snapshot digest；每条证据必须通过 EvidenceVerifier 签名验证，不能仅凭调用方传入 `verification=VERIFIED`。
+- RuleProtocol 编译不再接受调用方自报的 rule_refs/hash 作为信任根；必须注入 RuleRegistry/SQLiteRuleStore resolver，得到 ACCEPTED RuleResolution，验证 RuleSnapshot digest、scope 和 selected IDs 后，才从快照派生 rule_refs 与 rule_snapshot_hash。
 - RuleProtocol 生命周期区分 VALIDATED、AUTHORIZED、EXECUTED、VERIFIED_COMMITTED；授权、执行、readback 和补偿均要求各自绑定请求/执行引用的签名回执。
 - 未知执行结果只能进入 RECONCILIATION_PENDING，不自动重试；已验证正向结果仍需独立 readback；补偿成功/失败也要求回执。
 
