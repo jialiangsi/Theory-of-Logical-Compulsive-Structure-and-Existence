@@ -64,7 +64,9 @@ class LocalScope:
         issues = []
         if any(not isinstance(x, str) or not x.strip() for x in required):
             issues.append("LOCAL_SCOPE_REQUIRED_FIELDS_MISSING")
-        if any(not isinstance(x, str) or not x.strip() for x in self.assumptions):
+        if not isinstance(self.assumptions, tuple):
+            issues.append("LOCAL_SCOPE_ASSUMPTIONS_MUST_BE_TUPLE")
+        elif any(not isinstance(x, str) or not x.strip() for x in self.assumptions):
             issues.append("LOCAL_SCOPE_ASSUMPTION_INVALID")
         elif len(set(self.assumptions)) != len(self.assumptions):
             issues.append("LOCAL_SCOPE_DUPLICATE_ASSUMPTIONS")
@@ -93,7 +95,9 @@ class Dependency:
             issues.append("DEPENDENCY_STATE_INVALID")
         if type(self.critical) is not bool:
             issues.append("DEPENDENCY_CRITICAL_FLAG_INVALID")
-        if any(not isinstance(x, str) or not x.strip() for x in self.evidence_refs):
+        if not isinstance(self.evidence_refs, tuple):
+            issues.append("DEPENDENCY_EVIDENCE_REFS_MUST_BE_TUPLE")
+        elif any(not isinstance(x, str) or not x.strip() for x in self.evidence_refs):
             issues.append("DEPENDENCY_EVIDENCE_REFERENCE_INVALID")
         elif len(set(self.evidence_refs)) != len(self.evidence_refs):
             issues.append("DEPENDENCY_DUPLICATE_EVIDENCE_REFS")
@@ -123,8 +127,14 @@ def present_local_result(
 ) -> LocalPresentation:
     """Return one deterministic, typed presentation for the declared local task."""
     issues = scope.validate()
-    deps = tuple(dependencies)
-    if len({d.dependency_ref for d in deps}) != len(deps):
+    try:
+        deps = tuple(dependencies)
+    except TypeError:
+        deps = ()
+        issues += ("DEPENDENCY_COLLECTION_INVALID",)
+    if not isinstance(computation_state, ComputationState):
+        issues += ("COMPUTATION_STATE_INVALID",)
+    if len({d.dependency_ref for d in deps if isinstance(d, Dependency)}) != len(deps):
         issues += ("DEPENDENCY_REFERENCE_DUPLICATE",)
     for dep in deps:
         issues += dep.validate()
@@ -151,8 +161,12 @@ def present_local_result(
         kind, status = PresentationKind.INCOMPLETE, "UNKNOWN_DEPENDENCIES_REMAIN"
     else:
         kind, status = PresentationKind.LOCAL_STRUCTURE, "RESULT_AVAILABLE_WITHIN_DECLARED_SCOPE"
-    payload_digest = digest({"payload": payload, "kind": kind.value, "status": status,
-        "scope_digest": scope_digest, "dependency_digest": dep_digest})
+    try:
+        payload_digest = digest({"payload": payload, "kind": kind.value, "status": status,
+            "scope_digest": scope_digest, "dependency_digest": dep_digest})
+    except (TypeError, ValueError):
+        return LocalPresentation(PresentationKind.INVALID, scope.scope_id, scope_digest, dep_digest,
+            "RESULT_PAYLOAD_NOT_CANONICAL_JSON", unknown, conflicts, invalid, "")
     return LocalPresentation(kind, scope.scope_id, scope_digest, dep_digest, status,
         unknown, conflicts, invalid, payload_digest, True)
 
@@ -181,10 +195,12 @@ class LocalProofRecord:
     parameter_domain_ref: str = ""
 
     def validate(self) -> tuple[str, ...]:
+        if not isinstance(self.scope, LocalScope):
+            return ("PROOF_SCOPE_INVALID",)
         issues = list(self.scope.validate())
         for name, values in (("dependency", self.dependency_refs), ("evidence", self.evidence_refs),
                              ("assumption", self.assumption_refs)):
-            if any(not isinstance(x, str) or not x.strip() for x in values):
+            if not isinstance(values, tuple) or any(not isinstance(x, str) or not x.strip() for x in values):
                 issues.append("PROOF_" + name.upper() + "_REFS_INVALID")
             elif len(set(values)) != len(values):
                 issues.append("PROOF_" + name.upper() + "_REFS_INVALID")
@@ -209,11 +225,13 @@ class ScopeExpansionDelta:
     semantic_version_changed: bool = False
 
     def validate(self) -> tuple[str, ...]:
+        if not isinstance(self.new_scope, LocalScope):
+            return ("SCOPE_DELTA_NEW_SCOPE_INVALID",)
         issues = []
         for name, values in (("object", self.added_object_refs),
             ("dependency", self.changed_dependency_refs), ("evidence", self.added_evidence_refs),
             ("revoked_evidence", self.revoked_evidence_refs), ("assumption", self.changed_assumption_refs)):
-            if any(not isinstance(x, str) or not x.strip() for x in values):
+            if not isinstance(values, tuple) or any(not isinstance(x, str) or not x.strip() for x in values):
                 issues.append("SCOPE_DELTA_" + name.upper() + "_REF_INVALID")
             elif len(set(values)) != len(values):
                 issues.append("SCOPE_DELTA_" + name.upper() + "_REF_DUPLICATE")
@@ -235,7 +253,9 @@ class ProofImpact:
 
 def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> ProofImpact:
     """Never silently widen an old proof to a newly expanded scope."""
-    issues = proof.validate() + delta.new_scope.validate()
+    if not isinstance(proof, LocalProofRecord) or not isinstance(delta, ScopeExpansionDelta):
+        raise ValueError("PROOF_IMPACT_INPUT_INVALID")
+    issues = proof.validate() + delta.validate() + delta.new_scope.validate()
     if issues:
         raise ValueError("|".join(sorted(set(issues))))
     if proof.scope.scope_id != delta.new_scope.scope_id:
