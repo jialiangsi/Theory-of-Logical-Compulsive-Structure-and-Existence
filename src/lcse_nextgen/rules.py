@@ -213,6 +213,38 @@ def _aware(value: str) -> datetime:
     return result.astimezone(timezone.utc)
 
 
+def validate_rule_snapshot(snapshot: RuleSnapshot) -> bool:
+    if not isinstance(snapshot, RuleSnapshot):
+        return False
+    try:
+        if (not isinstance(snapshot.rules, tuple) or not isinstance(snapshot.receipt_digests, tuple)
+            or not isinstance(snapshot.selected_rule_ids, tuple)
+            or len(snapshot.rules) != len(snapshot.receipt_digests)
+            or not snapshot.rules or not snapshot.selected_rule_ids):
+            return False
+        rule_ids = [rule.rule_id for rule in snapshot.rules]
+        if len(rule_ids) != len(set(rule_ids)):
+            return False
+        if not set(snapshot.selected_rule_ids).issubset(set(rule_ids)):
+            return False
+        if snapshot.selected_rule_ids != tuple(sorted(set(snapshot.selected_rule_ids))):
+            return False
+        if snapshot.scope_context != tuple(sorted(set(snapshot.scope_context))):
+            return False
+        if any(not isinstance(x, str) or len(x) != 64 or any(ch not in "0123456789abcdef" for ch in x)
+            for x in snapshot.receipt_digests):
+            return False
+        resolved = _aware(snapshot.resolved_at)
+        body = {"rules": [_rule_body(x) for x in snapshot.rules],
+            "receipt_digests": list(snapshot.receipt_digests),
+            "scope_context": list(snapshot.scope_context),
+            "resolved_at": resolved.isoformat(),
+            "selected_rule_ids": list(snapshot.selected_rule_ids)}
+        return digest(body) == snapshot.snapshot_digest
+    except (TypeError, ValueError, KeyError, AttributeError):
+        return False
+
+
 def _scope_matches(rule_scope: Mapping[str, str], context: Mapping[str, str]) -> bool:
     return all(context.get(key) == value for key, value in rule_scope.items())
 
