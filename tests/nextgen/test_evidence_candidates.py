@@ -86,7 +86,7 @@ def test_candidate_registry_rejects_forged_or_unattested_assessment():
  registry=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER)
  registry.register(candidate,scope_id="tenant-a",claim_id=CLAIM.claim_id)
  mark_well_formed(registry,"c-forged",candidate)
- assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
+ assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW,evidence_ids=("e1",),subject_ref=candidate.candidate_id)
  forged=replace(assessment,value=FourValue.TRUE,excluded=(("e1","IGNORED"),))
  with pytest.raises(ValueError,match="ASSESSMENT_UNTRUSTED"):
   registry.assess("c-forged",forged)
@@ -96,7 +96,7 @@ def test_candidate_registry_binds_assessment_to_registered_claim_and_scope():
  registry=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER)
  registry.register(candidate,scope_id="tenant-a",claim_id="claim:other")
  mark_well_formed(registry,"c-scope",candidate)
- assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
+ assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW,evidence_ids=("e1",),subject_ref=candidate.candidate_id)
  with pytest.raises(ValueError,match="CLAIM_MISMATCH"):
   registry.assess("c-scope",assessment)
 
