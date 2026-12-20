@@ -1,13 +1,18 @@
 from datetime import datetime,timedelta,timezone
 from dataclasses import replace
 import pytest
-from lcse_nextgen.candidates import CandidateRegistry,CandidateState
+from lcse_nextgen.candidates import CandidateRegistry,CandidateState,HMACCandidateFormalVerifier
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.evidence import ClaimRecord,EvidenceGraph,EvidenceRecord,EvidenceVerification,EvidenceVerificationReceipt,HMACEvidenceVerifier
 from lcse_nextgen.model import CheckStatus,FourValue,SemanticCandidate
 NOW=datetime.now(timezone.utc)
 CLAIM=ClaimRecord("claim:1","entity:1","predicate:active","true","tenant-a","sem:1")
 VERIFIER=HMACEvidenceVerifier(b"test-evidence-verifier-key-32-bytes-minimum!!","test-verifier:v1")
+FORMAL_VERIFIER=HMACCandidateFormalVerifier(b"test-formal-verifier-key-32-bytes-minimum!!","test-formal-checker:v1")
+def mark_well_formed(registry,candidate_id,candidate,status=CheckStatus.PASS):
+ receipt=FORMAL_VERIFIER.sign(candidate,scope_id=candidate.scope_id,status=status,
+  checked_at=(NOW-timedelta(minutes=1)).isoformat(),expires_at=(NOW+timedelta(hours=1)).isoformat())
+ return registry.mark_well_formed(candidate_id,receipt=receipt)
 def graph(records):
  receipts=tuple(VERIFIER.sign(r,verified_at=(NOW-timedelta(minutes=5)).isoformat(),expires_at=(NOW+timedelta(hours=1)).isoformat())
   for r in records if r.verification is EvidenceVerification.VERIFIED)
@@ -31,13 +36,13 @@ def test_scope_mismatch_rejected():
  with pytest.raises(ValueError,match="SCOPE_MISMATCH"):EvidenceGraph((CLAIM,),()).assess("claim:1","tenant-b",now=NOW)
 def test_candidate_must_pass_formal_and_evidence_checks():
  c=SemanticCandidate("c1","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a",status="VALIDATED")
- r=CandidateRegistry(verifier=VERIFIER);assert r.register(c,scope_id="tenant-a",claim_id=CLAIM.claim_id).state is CandidateState.PROPOSED_UNVERIFIED
- assert r.mark_well_formed("c1",formal_status=CheckStatus.PASS).state is CandidateState.WELL_FORMED
+ r=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER);assert r.register(c,scope_id="tenant-a",claim_id=CLAIM.claim_id).state is CandidateState.PROPOSED_UNVERIFIED
+ assert mark_well_formed(r,"c1",c).state is CandidateState.WELL_FORMED
  a=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
  assert r.assess("c1",a).state is CandidateState.VALIDATED_WITHIN_SCOPE
 def test_conflict_never_promotes_candidate():
  r=CandidateRegistry(verifier=VERIFIER);c=SemanticCandidate("c2","STRUCTURE",{},("e1","e2"),"llm","1","tenant-a")
- r.register(c,scope_id="tenant-a",claim_id=CLAIM.claim_id);r.mark_well_formed("c2",formal_status=CheckStatus.PASS)
+ r.register(c,scope_id="tenant-a",claim_id=CLAIM.claim_id);mark_well_formed(r,"c2",c)
  a=graph((ev("e1","SUPPORTS","a"),ev("e2","REFUTES","b"))).assess("claim:1","tenant-a",now=NOW)
  assert r.assess("c2",a).state is CandidateState.EVIDENCE_CONFLICT
 
@@ -76,7 +81,7 @@ def test_candidate_registry_rejects_forged_or_unattested_assessment():
  candidate=SemanticCandidate("c-forged","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a")
  registry=CandidateRegistry(verifier=VERIFIER)
  registry.register(candidate,scope_id="tenant-a",claim_id=CLAIM.claim_id)
- registry.mark_well_formed("c-forged",formal_status=CheckStatus.PASS)
+ mark_well_formed(registry,"c-forged",candidate)
  assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
  forged=replace(assessment,value=FourValue.TRUE,excluded=(("e1","IGNORED"),))
  with pytest.raises(ValueError,match="ASSESSMENT_UNTRUSTED"):
@@ -86,7 +91,7 @@ def test_candidate_registry_binds_assessment_to_registered_claim_and_scope():
  candidate=SemanticCandidate("c-scope","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a")
  registry=CandidateRegistry(verifier=VERIFIER)
  registry.register(candidate,scope_id="tenant-a",claim_id="claim:other")
- registry.mark_well_formed("c-scope",formal_status=CheckStatus.PASS)
+ mark_well_formed(registry,"c-scope",candidate)
  assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
  with pytest.raises(ValueError,match="CLAIM_MISMATCH"):
   registry.assess("c-scope",assessment)
@@ -95,13 +100,30 @@ def test_candidate_registry_rejects_expired_assessment_receipt_and_missing_verif
  candidate=SemanticCandidate("c-expired","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a")
  registry=CandidateRegistry(verifier=VERIFIER)
  registry.register(candidate,scope_id="tenant-a",claim_id=CLAIM.claim_id)
- registry.mark_well_formed("c-expired",formal_status=CheckStatus.PASS)
+ mark_well_formed(registry,"c-expired",candidate)
  assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
  expired_receipt=replace(assessment.receipt,expires_at="2020-01-01T00:00:00+00:00")
  with pytest.raises(ValueError,match="ASSESSMENT_UNTRUSTED"):
   registry.assess("c-expired",replace(assessment,receipt=expired_receipt))
- no_trust=CandidateRegistry()
+ no_trust=CandidateRegistry(formal_verifier=FORMAL_VERIFIER)
  no_trust.register(candidate,scope_id="tenant-a",claim_id=CLAIM.claim_id)
- no_trust.mark_well_formed("c-expired",formal_status=CheckStatus.PASS)
+ mark_well_formed(no_trust,"c-expired",candidate)
  with pytest.raises(ValueError,match="ASSESSMENT_UNTRUSTED"):
   no_trust.assess("c-expired",assessment)
+
+def test_candidate_registry_rejects_forged_formal_check_receipt():
+ candidate=SemanticCandidate("c-formal","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a")
+ registry=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER)
+ registry.register(candidate,scope_id="tenant-a",claim_id=CLAIM.claim_id)
+ receipt=FORMAL_VERIFIER.sign(candidate,scope_id="tenant-a",status=CheckStatus.PASS,
+  checked_at=(NOW-timedelta(minutes=1)).isoformat(),expires_at=(NOW+timedelta(hours=1)).isoformat())
+ with pytest.raises(ValueError,match="FORMAL_ASSESSMENT_UNTRUSTED"):
+  registry.mark_well_formed("c-formal",receipt=replace(receipt,candidate_digest="0"*64))
+
+def test_unknown_formal_check_cannot_be_promoted_by_positive_evidence():
+ candidate=SemanticCandidate("c-unknown","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a")
+ registry=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER)
+ registry.register(candidate,scope_id="tenant-a",claim_id=CLAIM.claim_id)
+ assert mark_well_formed(registry,"c-unknown",candidate,CheckStatus.UNKNOWN).state is CandidateState.UNRESOLVED
+ assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
+ assert registry.assess("c-unknown",assessment).state is CandidateState.UNRESOLVED
