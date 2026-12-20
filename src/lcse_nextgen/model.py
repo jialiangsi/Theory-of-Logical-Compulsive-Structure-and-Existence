@@ -31,10 +31,11 @@ class SideEffectClass(str,Enum):
 class StructureDynamics(str,Enum):
  STATIC="STATIC";DYNAMIC="DYNAMIC"
 class TemporalBinding(str,Enum):
- NON_TEMPORAL="NON_TEMPORAL";TEMPORAL="TEMPORAL"
+ NON_TEMPORAL="NON_TEMPORAL";TEMPORAL_BOUND="TEMPORAL_BOUND"
 @dataclass(frozen=True)
 class StructureRef:
  structure_id:str;structure_type:str;scope_id:str;version:int;identity_contract_ref:str
+ static_dynamic:StructureDynamics=StructureDynamics.STATIC;temporal_type:TemporalBinding=TemporalBinding.NON_TEMPORAL
 @dataclass(frozen=True)
 class StructuralInformation:
  boundary:Mapping[str,Any];internal_rules:Mapping[str,Any]=field(default_factory=dict)
@@ -45,7 +46,6 @@ class StructureSnapshot:
  ref:StructureRef;information:StructuralInformation=field(default_factory=lambda:StructuralInformation(boundary={}))
  attributes:Mapping[str,Any]=field(default_factory=dict);relations:tuple[str,...]=()
  evidence_refs:tuple[str,...]=();lineage:tuple[str,...]=();state_hash:str=""
- dynamics:StructureDynamics=StructureDynamics.STATIC;temporal_binding:TemporalBinding=TemporalBinding.NON_TEMPORAL
 @dataclass(frozen=True)
 class ConstraintContext:
  identity_constraint_refs:tuple[str,...];task_constraint_refs:tuple[str,...]
