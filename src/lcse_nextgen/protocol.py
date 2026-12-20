@@ -3,6 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime,timezone
 from enum import Enum
+from dataclasses import asdict
+from .eag_ps import digest
+from .sir import RuleProtocolRequest
 class ProtocolState(str,Enum):
  DRAFT="DRAFT";VALIDATING="VALIDATING";REJECTED="REJECTED";NEEDS_EVIDENCE="NEEDS_EVIDENCE";NEEDS_HUMAN="NEEDS_HUMAN"
  VALIDATED="VALIDATED";AUTH_PENDING="AUTH_PENDING";DENIED="DENIED";AUTHORIZED="AUTHORIZED";EXECUTION_PENDING="EXECUTION_PENDING"
@@ -29,6 +32,9 @@ _ALLOWED={
  ProtocolState.COMPENSATION_PENDING:{ProtocolState.COMPENSATED,ProtocolState.MANUAL_RECOVERY},
  ProtocolState.REJECTED:set(),ProtocolState.DENIED:set(),ProtocolState.EXECUTION_FAILED:set(),
  ProtocolState.VERIFIED_COMMITTED:set(),ProtocolState.COMPENSATED:set(),ProtocolState.MANUAL_RECOVERY:set()}
+def create_protocol_lifecycle(request:RuleProtocolRequest)->ProtocolLifecycle:
+ return ProtocolLifecycle(request.protocol_id,request_hash=digest(asdict(request)),sir_hash=request.sir_hash,
+  idempotency_key=request.idempotency_key,nonce=request.nonce,issued_at=request.issued_at,expires_at=request.expires_at)
 def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:datetime|None=None,
  validation_ref:str="",evidence_request_ref:str="",authorization_ref:str="",execution_ref:str="",
  readback_ref:str="",compensation_ref:str="",error_code:str="",human_review_ref:str="")->ProtocolLifecycle:
