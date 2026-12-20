@@ -327,8 +327,6 @@ def select_reduction_branch(anchor: ReductionAnchor) -> ReductionBranchDecision:
         issues.append("REDUCTION_LOGIC_LAYER_INVALID")
     if not isinstance(anchor.dynamics, StructureDynamics) or not isinstance(anchor.temporal_binding, TemporalBinding):
         issues.append("STRUCTURE_AXES_MUST_BE_INDEPENDENTLY_TYPED")
-    if anchor.dynamics not in StructureDynamics or anchor.temporal_binding not in TemporalBinding:
-        issues.append("STRUCTURE_AXIS_VALUE_INVALID")
     branch = anchor.requested_branch
     m1 = anchor.m1_status is CheckStatus.PASS
     m2 = anchor.m2_status is CheckStatus.PASS
@@ -360,7 +358,7 @@ def select_reduction_branch(anchor: ReductionAnchor) -> ReductionBranchDecision:
     elif branch is ReductionBranch.PARADOX_CONFLICT:
         if not anchor.step1_complete or not anchor.stable_reference:
             issues.append("PARADOX_BRANCH_REQUIRES_STEP1_STABLE_ANCHOR")
-        if anchor.paradox_trigger not in set(ParadoxTrigger):
+        if not isinstance(anchor.paradox_trigger, ParadoxTrigger):
             issues.append("PARADOX_BRANCH_REQUIRES_OBJECTIVE_TRIGGER")
         if not anchor.paradox_structure_refs:
             issues.append("PARADOX_BRANCH_REQUIRES_CONFLICT_STRUCTURE_REFERENCES")
@@ -371,7 +369,8 @@ def select_reduction_branch(anchor: ReductionAnchor) -> ReductionBranchDecision:
     elif branch is ReductionBranch.MULTI_STRUCTURE:
         if not anchor.step1_complete:
             issues.append("MULTI_STRUCTURE_BRANCH_REQUIRES_STEP1_ANCHOR")
-        if len(set(anchor.participant_structure_refs)) < 2:
+        if (len(set(anchor.participant_structure_refs)) < 2 or
+            any(not isinstance(x, str) or not x.strip() for x in anchor.participant_structure_refs)):
             issues.append("MULTI_STRUCTURE_BRANCH_REQUIRES_TWO_DISTINCT_STRUCTURES")
         if not anchor.participants_independently_locked:
             issues.append("MULTI_STRUCTURE_BRANCH_REQUIRES_INDEPENDENT_STRUCTURE_LOCKS")
