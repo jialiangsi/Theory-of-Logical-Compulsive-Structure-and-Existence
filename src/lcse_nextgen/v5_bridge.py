@@ -147,8 +147,13 @@ def bridge_ngm_to_v5(
         operation_scope.add((resource_scope, action))
 
     expected_constraint_ids = {x.constraint_id for x in sir.constraints}
-    if set(constraint_bucket_map) != expected_constraint_ids:
-        raise ValueError("V5_BRIDGE_CONSTRAINT_BUCKET_MAP_MUST_BE_EXACT")
+    provided_constraint_ids = set(constraint_bucket_map)
+    missing_constraint_ids = expected_constraint_ids - provided_constraint_ids
+    extra_constraint_ids = provided_constraint_ids - expected_constraint_ids
+    if missing_constraint_ids:
+        raise ValueError("V5_BRIDGE_CONSTRAINT_BUCKET_MAPPING_REQUIRED:" + "|".join(sorted(missing_constraint_ids)))
+    if extra_constraint_ids:
+        raise ValueError("V5_BRIDGE_CONSTRAINT_BUCKET_MAP_MUST_BE_EXACT:" + "|".join(sorted(extra_constraint_ids)))
     if set(action_map) != {x.operation.operation_id for x in nodes.values()}:
         raise ValueError("V5_BRIDGE_ACTION_MAP_MUST_BE_EXACT")
     if set(resource_scope_map) != set(nodes):
