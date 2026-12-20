@@ -66,7 +66,10 @@ RuleSnapshot 绑定：
 - 对应 publication receipt digest；
 - scope context；
 - resolved_at；
-- snapshot_digest。
+- selected_rule_ids（同层冲突策略处理后的实际生效集合）；
+- snapshot_digest，摘要同时覆盖规则版本、回执摘要、scope、解析时间和 selected_rule_ids。
+
+RuleProtocol 编译器必须使用注入的 RuleRegistry/SQLiteRuleStore resolver 获取 ACCEPTED RuleResolution，并独立校验 RuleSnapshot digest 与 scope；rule_refs/hash 从快照派生，拒绝调用方自报值不一致。
 
 `SQLiteRuleStore` 提供不可变版本写入、事务、发布事件 hash chain、重启后重建 Registry 和篡改检测。它是单机参考实现，hash chain 未签名，不等于 WORM、防管理员篡改、分布式一致性或 PostgreSQL/RLS。
 
