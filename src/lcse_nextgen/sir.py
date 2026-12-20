@@ -79,6 +79,13 @@ def sir_payload(sir:SIRModule)->dict[str,Any]:
  payload["think_graph"]["nodes"]=sorted(payload["think_graph"]["nodes"],key=lambda x:x["nmind_id"])
  payload["think_graph"]["edges"]=sorted(payload["think_graph"]["edges"])
  return payload
+def validate_sir(sir:SIRModule)->SIRValidation:
+ try:
+  return _validate_sir(sir)
+ except (TypeError,ValueError,KeyError,AttributeError,IndexError,OverflowError,RecursionError):
+  return SIRValidation(False,("SIR_MALFORMED_INPUT",),"")
+
+
 def sir_hash(sir:SIRModule)->str:return digest(sir_payload(sir))
 
 def _unique_json_object(pairs):
@@ -122,7 +129,7 @@ def _resolve_schema_snapshots(snapshots,issues):
   resolved[snapshot.schema_ref]=(snapshot,schema)
  return resolved
 
-def validate_sir(sir:SIRModule)->SIRValidation:
+def _validate_sir(sir:SIRModule)->SIRValidation:
  issues=[]
  if sir.sir_version!=SIR_VERSION:issues.append("SIR_VERSION_UNSUPPORTED")
  if not all((sir.sir_id,sir.semantic_version,sir.scope_id,sir.target_structure_ref,sir.identity_contract_ref,sir.evidence_snapshot_ref)):
