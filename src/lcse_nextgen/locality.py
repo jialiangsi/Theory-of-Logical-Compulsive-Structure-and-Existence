@@ -269,8 +269,6 @@ def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> 
     reasons = []
     if proof.scope.anchor_ref != delta.new_scope.anchor_ref:
         reasons.append("SCOPE_ANCHOR_CHANGED")
-    if proof.scope.universe_ref != delta.new_scope.universe_ref:
-        reasons.append("LOCAL_UNIVERSE_CHANGED")
     if proof.scope.target_ref != delta.new_scope.target_ref or proof.scope.target_contract_ref != delta.new_scope.target_contract_ref:
         reasons.append("TARGET_CONTRACT_CHANGED")
     if proof.scope.precision_ref != delta.new_scope.precision_ref:
