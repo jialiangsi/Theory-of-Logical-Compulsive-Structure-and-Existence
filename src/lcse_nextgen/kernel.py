@@ -20,7 +20,7 @@ def _identity_correspondence(nmind:Nmind)->CheckStatus:
   source=next(iter(src));return CheckStatus.PASS if all(x.ref.structure_id not in src and source in x.lineage for x in outs) else CheckStatus.FAIL
  if p is IdentityChangePolicy.MERGE:return CheckStatus.PASS if len(src)>=2 and len(outs)==1 and outs[0].ref.structure_id not in src and src.issubset(set(outs[0].lineage)) else CheckStatus.FAIL
  return CheckStatus.FAIL
-def validate_nmind(nmind:Nmind)->OperationValidation:
+def _validate_nmind(nmind:Nmind)->OperationValidation:
  failed=[];unknown=[];conflicts=[]
  if not isinstance(nmind.identity_policy,IdentityChangePolicy):failed.append("identity_policy_type_valid")
  if not isinstance(nmind.evidence_value,FourValue):failed.append("evidence_value_type_valid")
@@ -78,7 +78,7 @@ def validate_nmind(nmind:Nmind)->OperationValidation:
  verdict=Verdict.CONFLICT if conflicts else Verdict.REJECTED if failed else Verdict.UNRESOLVED if unknown else Verdict.ACCEPT_CANDIDATE
  return OperationValidation(verdict,tuple(sorted(set(failed))),tuple(sorted(set(unknown))),tuple(sorted(set(conflicts))),
   tuple(x.ref.structure_id for x in outs),op.scope_id,op.semantic_version)
-def validate_think_graph(graph:ThinkGraph)->tuple[str,...]:
+def _validate_think_graph(graph:ThinkGraph)->tuple[str,...]:
  if not isinstance(graph.graph_id,str) or not graph.graph_id.strip():raise ValueError("THINK_GRAPH_INVALID_NODE_IDENTITIES")
  ids=[n.nmind_id for n in graph.nodes]
  if not ids or len(ids)!=len(set(ids)) or any(not isinstance(x,str) or not x.strip() for x in ids):raise ValueError("THINK_GRAPH_INVALID_NODE_IDENTITIES")
@@ -115,3 +115,11 @@ def transition_event(event:Event,next_status:EventStatus)->Event:
  if not isinstance(event.status,EventStatus) or not isinstance(next_status,EventStatus) or event.version<1:raise ValueError("EVENT_STATE_INVALID")
  if next_status not in _ALLOWED_EVENT_TRANSITIONS[event.status]:raise ValueError(f"EVENT_TRANSITION_NOT_ALLOWED:{event.status.value}->{next_status.value}")
  return Event(event.event_id,event.goal_ref,event.target_structure_ref,next_status,event.think_graph_ref,event.evidence_refs,event.result_ref,event.version+1)
+
+def validate_think_graph(graph:ThinkGraph)->tuple[str,...]:
+ try:
+  return _validate_think_graph(graph)
+ except (TypeError,AttributeError,KeyError,IndexError,OverflowError):
+  raise ValueError("THINK_GRAPH_MALFORMED") from None
+
+
