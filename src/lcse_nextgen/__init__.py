@@ -40,3 +40,6 @@ __all__ += ["EvidenceStoreSnapshot", "SQLiteEvidenceStore"]
 
 from .candidate_store import CandidateStoreSnapshot, SQLiteCandidateStore
 __all__ += ["CandidateStoreSnapshot", "SQLiteCandidateStore"]
+
+from .open_domain import (OpenDomainRequest, EvidenceBundle, OpenDomainCandidateResult, OpenDomainRunResult, CandidateGenerator, EvidenceProvider, FormalCandidateChecker, OpenDomainPipeline)
+__all__ += ["OpenDomainRequest", "EvidenceBundle", "OpenDomainCandidateResult", "OpenDomainRunResult", "CandidateGenerator", "EvidenceProvider", "FormalCandidateChecker", "OpenDomainPipeline"]
