@@ -1,0 +1,90 @@
+from dataclasses import replace
+from datetime import datetime,timedelta,timezone
+
+import pytest
+
+from lcse_nextgen.model import (
+    IdentityChangePolicy,OperationCategory,OperationContract,OperationFootprint,
+    OperationLawProfile,SideEffectClass,
+)
+from lcse_nextgen.operations import (
+    HMACOperationAuthorityVerifier,OperationDefinitionRecord,OperationRegistry,
+    OperationResolutionStatus,
+)
+
+NOW=datetime.now(timezone.utc)
+VERIFIER=HMACOperationAuthorityVerifier(b"operation-authority-key-at-least-32-bytes-long!!","operation-authority:v1")
+
+def make_operation(**changes):
+    op=OperationContract("account.update","1.0.0",("Account",),"Account",
+        (IdentityChangePolicy.PRESERVE,),("account.exists",),("account.updated",),
+        "domain:account.update","tenant-a","effect:account.update","error:account.update",
+        "resource:account.update",False,OperationLawProfile(),OperationFootprint(),
+        OperationCategory.TRANSFORM)
+    return replace(op,**changes)
+
+def make_record(operation=None):
+    operation=operation or make_operation()
+    return OperationDefinitionRecord(operation,"issuer:operations","role:operation-authority",
+        "approval:operation:1","source:operation-spec","a"*64,
+        (NOW-timedelta(minutes=2)).isoformat(),(NOW-timedelta(minutes=1)).isoformat(),
+        (NOW+timedelta(hours=1)).isoformat())
+
+def sign(record,*,expires=None):
+    return VERIFIER.sign(record,action="PUBLISH",issued_at=(NOW-timedelta(minutes=1)).isoformat(),
+        expires_at=expires or (NOW+timedelta(hours=1)).isoformat())
+
+def test_operation_registry_requires_signed_definition_and_resolves_exact_version_scope():
+    registry=OperationRegistry(VERIFIER);record=make_record();receipt=sign(record)
+    assert registry.register(record,receipt,now=NOW)
+    result=registry.resolve("account.update","1.0.0","tenant-a",now=NOW)
+    assert result.status is OperationResolutionStatus.ACCEPTED
+    assert result.record.operation==record.operation and len(result.snapshot_digest)==64
+    assert registry.resolve("account.update","1.0.0","tenant-b",now=NOW).reason=="OPERATION_SCOPE_MISMATCH"
+    assert registry.resolve("account.update","9.9.9","tenant-a",now=NOW).status is OperationResolutionStatus.NOT_FOUND
+
+def test_operation_registry_rejects_forged_receipt_and_immutable_version_rewrite():
+    registry=OperationRegistry(VERIFIER);record=make_record();receipt=sign(record)
+    with pytest.raises(ValueError,match="ATTESTATION_INVALID"):
+        registry.register(record,replace(receipt,signature="0"*64),now=NOW)
+    assert registry.register(record,receipt,now=NOW)
+    assert not registry.register(record,receipt,now=NOW)
+    changed=make_record(replace(record.operation,output_type="Other"))
+    with pytest.raises(ValueError,match="IMMUTABLE_VERSION_CONFLICT"):
+        registry.register(changed,sign(changed),now=NOW)
+
+def test_operation_registry_requires_proofs_for_declared_algebraic_laws():
+    registry=OperationRegistry(VERIFIER)
+    record=make_record(make_operation(law_profile=OperationLawProfile(deterministic=True)))
+    with pytest.raises(ValueError,match="LAW_PROOF_REQUIRED"):
+        registry.register(record,sign(record),now=NOW)
+
+def test_non_pure_operation_requires_idempotency_contract():
+    registry=OperationRegistry(VERIFIER)
+    footprint=OperationFootprint(side_effect_class=SideEffectClass.EXTERNAL)
+    record=make_record(make_operation(footprint=footprint))
+    with pytest.raises(ValueError,match="SIDE_EFFECT_IDEMPOTENCY_REQUIRED"):
+        registry.register(record,sign(record),now=NOW)
+
+def test_reversible_operation_requires_compensation_contract():
+    registry=OperationRegistry(VERIFIER)
+    record=make_record(make_operation(reversible=True))
+    with pytest.raises(ValueError,match="COMPENSATION_REFERENCE_REQUIRED"):
+        registry.register(record,sign(record),now=NOW)
+
+def test_operation_registry_rejects_expired_or_not_yet_effective_definitions():
+    registry=OperationRegistry(VERIFIER)
+    record=make_record()
+    expired=sign(record,expires=(NOW+timedelta(seconds=1)).isoformat())
+    registry.register(record,expired,now=NOW)
+    result=registry.resolve("account.update","1.0.0","tenant-a",
+        now=NOW+timedelta(seconds=2))
+    assert result.status is OperationResolutionStatus.DENIED
+    future=make_record(replace(record.operation,operation_id="account.future"))
+    future=replace(future,effective_at=(NOW+timedelta(hours=1)).isoformat())
+    # Created time remains before effective time; publication receipt is independently valid.
+    future_receipt=VERIFIER.sign(future,action="PUBLISH",
+        issued_at=(NOW-timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW+timedelta(days=1)).isoformat())
+    with pytest.raises(ValueError,match="NOT_YET_EFFECTIVE"):
+        registry.register(future,future_receipt,now=NOW)
