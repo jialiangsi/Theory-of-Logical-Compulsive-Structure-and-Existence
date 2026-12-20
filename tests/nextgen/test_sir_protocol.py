@@ -23,7 +23,7 @@ CTX={"protocol_id":"rp:1","protocol_version":"2.0.0","request_id":"req:1","task_
  "permission_policy":{"mode":"least-privilege"},"risk_policy":{"level":"low"},"retry_policy":{"max_attempts":2},
  "conflict_policy":{"on_conflict":"deny"},"fallback_policy":{"on_unknown":"human"},"output_contract":{"target":"account-1"},
  "audit_policy":{"required":True},"actor_context":{"actor":"agent:1"},"capability_request":{"actions":["read"]},
- "nonce":"nonce:123","issued_at":"2026-12-21T00:00:00Z","expires_at":"2026-12-21T01:00:00Z","idempotency_key":"idem:123"}
+ "nonce":"nonce:123456789012","issued_at":"2026-12-21T00:00:00Z","expires_at":"2026-12-21T01:00:00Z","idempotency_key":"idem:123"}
 def test_sir_validates_full_structural_operation_module():
  r=validate_sir(module());assert r.valid and len(r.sir_hash)==64
 def test_sir_requires_p_exec_when_operation_applicable():
