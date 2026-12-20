@@ -31,3 +31,6 @@ from .compiler import (BackendCapabilityProfile, BackendMatch, SemanticPreservat
     match_backends, compile_sir_to_protocol, verify_compilation_artifact)
 __all__ += ["BackendCapabilityProfile", "BackendMatch", "SemanticPreservationCertificate", "CompilationArtifact",
     "match_backends", "compile_sir_to_protocol", "verify_compilation_artifact"]
+
+from .protocol_store import SQLiteProtocolStore
+__all__ += ["SQLiteProtocolStore"]
