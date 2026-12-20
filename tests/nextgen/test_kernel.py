@@ -4,7 +4,7 @@ from lcse_nextgen import (
  CheckStatus,ConstraintContext,Event,EventStatus,FourValue,IdentityChangePolicy,
  MetaLogicContext,Nmind,OperationContract,RelationAssertion,SemanticCandidate,
  StructuralInformation,StructureRef,StructureSnapshot,TargetStructureContract,
- ThinkGraph,Verdict,IndependentStructuralChecker,transition_event,validate_nmind,validate_think_graph,
+ ThinkGraph,Verdict,SideEffectClass,IndependentStructuralChecker,transition_event,validate_nmind,validate_think_graph,
 )
 def meta(status=CheckStatus.PASS):
  names=("reference","scope","well_formedness","identity","core_requirements","category_boundary","relation_validity","operation_validity","change_validity","target_requirements","correspondence","evidence_status","verification")
