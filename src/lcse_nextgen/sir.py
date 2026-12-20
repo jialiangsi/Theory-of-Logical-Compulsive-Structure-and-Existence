@@ -50,7 +50,19 @@ class RuleProtocolRequest:
  nonce:str;issued_at:str;expires_at:str;idempotency_key:str
 
 def protocol_hash(protocol:RuleProtocolRequest)->str:return digest(asdict(protocol))
-def sir_payload(sir:SIRModule)->dict[str,Any]:return asdict(sir)
+def sir_payload(sir:SIRModule)->dict[str,Any]:
+ payload=asdict(sir)
+ payload["structures"]=sorted(payload["structures"],key=lambda x:(x["ref"]["structure_id"],x["ref"]["version"]))
+ payload["relations"]=sorted(payload["relations"],key=lambda x:x["relation_id"])
+ payload["constraints"]=sorted(payload["constraints"],key=lambda x:x["constraint_id"])
+ payload["events"]=sorted(payload["events"],key=lambda x:x["event_id"])
+ payload["proof_obligations"]=sorted(payload["proof_obligations"],key=lambda x:x["obligation_id"])
+ payload["backend_requirements"]=sorted(payload["backend_requirements"],key=lambda x:(x["backend_family"],tuple(x["supported_operation_refs"])))
+ payload["readback_contracts"]=sorted(payload["readback_contracts"],key=lambda x:x["contract_id"])
+ payload["source_refs"]=sorted(payload["source_refs"])
+ payload["think_graph"]["nodes"]=sorted(payload["think_graph"]["nodes"],key=lambda x:x["nmind_id"])
+ payload["think_graph"]["edges"]=sorted(payload["think_graph"]["edges"])
+ return payload
 def sir_hash(sir:SIRModule)->str:return digest(sir_payload(sir))
 def validate_sir(sir:SIRModule)->SIRValidation:
  issues=[]
