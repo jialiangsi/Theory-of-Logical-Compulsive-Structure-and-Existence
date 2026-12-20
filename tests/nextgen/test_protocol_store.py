@@ -131,6 +131,9 @@ def test_protocol_store_persists_signed_authorization_execution_and_readback_dig
     assert all(len(x)==64 for x in (persisted.authorization_receipt_digest,
         persisted.execution_receipt_digest, persisted.readback_receipt_digest))
     assert store.verify_audit_chain(record.protocol_id)
+    unconfigured = SQLiteProtocolStore(tmp_path / "signed-protocol.db")
+    with pytest.raises(ValueError, match="STORE_INTEGRITY_FAILED"):
+        unconfigured.get(record.protocol_id)
     events = store.events(record.protocol_id)
     assert events[4]["payload"]["receipt_evidence"]["authorization_receipt"]["receipt_id"] == "auth:signed"
     assert events[6]["payload"]["receipt_evidence"]["execution_receipt"]["receipt_id"] == "exec:start"
