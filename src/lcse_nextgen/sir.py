@@ -358,10 +358,14 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
   raise ValueError("RULE_PROTOCOL_RULE_RESOLUTION_NOT_ACCEPTED")
  snapshot=rule_resolution.snapshot
  selected_rule_refs=tuple(rule_resolution.selected_rule_ids)
- if (not selected_rule_refs or snapshot.selected_rule_ids!=selected_rule_refs
-     or snapshot.scope_context!=tuple(sorted((str(k),str(v)) for k,v in context["rule_scope_context"].items()))
-     or not validate_rule_snapshot(snapshot)):
-  raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_BINDING_INVALID")
+ if not selected_rule_refs:
+  raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_SELECTED_SET_EMPTY")
+ if snapshot.selected_rule_ids!=selected_rule_refs:
+  raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_SELECTED_SET_MISMATCH")
+ if snapshot.scope_context!=tuple(sorted((str(k),str(v)) for k,v in context["rule_scope_context"].items())):
+  raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_SCOPE_MISMATCH")
+ if not validate_rule_snapshot(snapshot):
+  raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_DIGEST_INVALID")
  rule_snapshot_hash=snapshot.snapshot_digest
  if context.get("rule_snapshot_hash") and context["rule_snapshot_hash"]!=rule_snapshot_hash:
   raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_HASH_MISMATCH")
