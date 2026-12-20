@@ -16,8 +16,8 @@ M0：资料整合、统一元逻辑规范化、DEV-0.17 代码级审查；NGM �
 - DEV-0.17 ZIP 完整性检查通过；本次执行验收脚本 14/14 PASS（V5 suite 186 passed / 1 skipped、V4.1 frozen regression 59 passed、Adapter Golden 6 passed）。
 - 完成 DEV-0.17 代码级初审和差距登记。
 - 建立统一元逻辑贯穿完整结构运算的规范草案、NGM 架构、SIR/RuleProtocol 边界、理论到工程映射和结构运算代数研究稿。
-- NGM 参考内核已实现：结构信息五要素、P_id/P_task/P_exec 分离、目标结构四要件、关系断言、完整 Nmind 操作义务、身份变化策略、操作代数性质/读写集/副作用契约、ThinkGraph 安全批调度、Event 状态机、加固 DSL 0.1 解释器、EAG-PS 有限候选生成和 P(S) 证书检查、四值证据谱系、开放域候选接纳状态机、可插拔参考运行时及实现多样性 checker。
-- 本地参考内核测试：53 passed；compileall 通过。测试使用本地 Python 环境，尚未视为 GitHub Actions 远端 CI 通过。
+- NGM 参考内核已实现：结构信息五要素、P_id/P_task/P_exec 分离、目标结构四要件、关系断言、完整 Nmind 操作义务、身份变化策略、操作代数性质/读写集/副作用契约、ThinkGraph 安全批调度、Event 状态机、加固 DSL 0.1 解释器、EAG-PS 有限候选生成和 P(S) 证书检查、四值证据谱系、开放域候选接纳状态机、可插拔参考运行时、实现多样性 checker、来源去重的证据图、候选生命周期和有读写集/资源预算约束的 ThinkGraph 调度器。
+- 本地参考内核测试：54 passed；compileall 通过。测试使用本地 Python 环境，尚未视为 GitHub Actions 远端 CI 通过。
 
 ## 当前实现成熟度
 
