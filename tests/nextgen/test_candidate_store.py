@@ -37,7 +37,7 @@ def evidence_assessment():
     receipt = EVIDENCE_VERIFIER.sign(record, verified_at=(NOW-timedelta(minutes=1)).isoformat(),
         expires_at=(NOW+timedelta(hours=1)).isoformat())
     graph = EvidenceGraph((CLAIM,), (record,), verification_receipts=(receipt,), verifier=EVIDENCE_VERIFIER)
-    return graph.assess(CLAIM.claim_id, "tenant-a", now=NOW)
+    return graph.assess(CLAIM.claim_id, "tenant-a", now=NOW, evidence_ids=("evidence:store",), subject_ref="candidate:store")
 
 def store(path):
     return SQLiteCandidateStore(path, verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER)
