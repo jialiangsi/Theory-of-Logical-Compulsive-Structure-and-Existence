@@ -39,6 +39,13 @@ M0 理论/工程基线整合持续进行；NGM 已建立独立参考内核，尚
 7. SIR 0.2 表达完整结构运算；RuleProtocol 负责请求治理和执行生命周期。
 8. 芯片与虚拟意识拟合不作为当前软件产品已完成的证明。
 
+## 最近一轮协议安全增量（待完整回归）
+
+- RuleProtocol 新增 `EXECUTION_OUTCOME_UNKNOWN` 与 `RECONCILIATION_PENDING`，将“调用超时/响应丢失”与“已证明执行失败”区分。
+- 未知结果不得自动重试；必须取得外部正/负观察证据，正向结果仍需 readback，无法消歧转人工恢复。
+- `transition_protocol` 增加可选 `expected_version` 过期版本拒绝检查，并保留状态版本递增。
+- 新增 3 项针对未知执行结果、负向消歧和过期版本的测试；仅做了隔离状态机定向验证，尚未完成整个仓库的完整回归，不能据此更新 94 passed 基线。
+
 ## 下一阶段必须完成
 
 - 将 EAG-PS 多通道生成器、EvidenceGraph、CandidateRegistry 与 SIR 0.2 同步入仓；
