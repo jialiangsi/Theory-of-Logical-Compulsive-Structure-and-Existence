@@ -1,0 +1,179 @@
+"""ThinkGraph DAG planner with proof-gated parallel batching; never executes effects."""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from enum import Enum
+from typing import Any
+
+from .checker import IndependentStructuralChecker
+from .eag_ps import digest
+from .kernel import OperationValidation, validate_nmind, validate_think_graph
+from .model import Nmind, OperationFootprint, ThinkGraph, Verdict
+from .operations import OperationResolutionStatus
+
+
+class PlanStatus(str, Enum):
+    ACCEPTED = "ACCEPTED"
+    REJECTED = "REJECTED"
+    UNRESOLVED = "UNRESOLVED"
+
+
+@dataclass(frozen=True)
+class PlanWave:
+    depth: int
+    parallel_batches: tuple[tuple[str, ...], ...]
+
+
+@dataclass(frozen=True)
+class ExecutionPlan:
+    graph_id: str
+    node_order: tuple[str, ...]
+    waves: tuple[PlanWave, ...]
+    operation_snapshot_digests: tuple[tuple[str, str], ...]
+    merge_policy_refs: tuple[str, ...]
+    resource_budget_ref: str
+    termination_condition_ref: str
+    iteration_limit: int
+    plan_digest: str
+
+
+@dataclass(frozen=True)
+class PlanValidation:
+    status: PlanStatus
+    issues: tuple[str, ...]
+    unresolved: tuple[str, ...]
+    plan: ExecutionPlan | None
+
+    @property
+    def valid(self) -> bool:
+        return self.status is PlanStatus.ACCEPTED and self.plan is not None
+
+
+def _checker_equal(left: OperationValidation, right: OperationValidation) -> bool:
+    return (
+        left.verdict == right.verdict
+        and left.failed_obligations == right.failed_obligations
+        and left.unresolved_obligations == right.unresolved_obligations
+        and left.conflict_obligations == right.conflict_obligations
+        and left.output_structure_ids == right.output_structure_ids
+        and left.scope_id == right.scope_id
+        and left.semantic_version == right.semantic_version
+    )
+
+
+def _footprints_conflict(left: OperationFootprint, right: OperationFootprint) -> bool:
+    left_reads, left_writes = set(left.read_set), set(left.write_set)
+    right_reads, right_writes = set(right.read_set), set(right.write_set)
+    return bool(
+        left_writes.intersection(right_reads | right_writes)
+        or right_writes.intersection(left_reads | left_writes)
+    )
+
+
+class ThinkGraphPlanner:
+    def __init__(self, *, operation_registry: Any,
+                 independent_checker: Any | None = None):
+        self.operation_registry = operation_registry
+        self.independent_checker = independent_checker or IndependentStructuralChecker()
+
+    def plan(self, graph: ThinkGraph, *, now=None) -> PlanValidation:
+        issues: list[str] = []
+        unresolved: list[str] = []
+        try:
+            order = validate_think_graph(graph)
+        except Exception as exc:
+            return PlanValidation(PlanStatus.REJECTED,
+                (str(exc) or "THINK_GRAPH_INVALID",), (), None)
+        if self.operation_registry is None:
+            return PlanValidation(PlanStatus.UNRESOLVED, (),
+                ("THINK_GRAPH_OPERATION_REGISTRY_REQUIRED",), None)
+
+        nodes = {node.nmind_id: node for node in graph.nodes}
+        indegree = {node_id: 0 for node_id in nodes}
+        successors = {node_id: [] for node_id in nodes}
+        for source, target in graph.edges:
+            indegree[target] += 1
+            successors[source].append(target)
+        if any(count > 1 for count in indegree.values()) and not graph.merge_policy_refs:
+            issues.append("THINK_GRAPH_MERGE_POLICY_REQUIRED")
+
+        node_depth: dict[str, int] = {node_id: 0 for node_id in nodes}
+        for node_id in order:
+            for successor in successors[node_id]:
+                node_depth[successor] = max(node_depth[successor], node_depth[node_id] + 1)
+
+        snapshot_digests: list[tuple[str, str]] = []
+        for node_id in order:
+            node = nodes[node_id]
+            primary = validate_nmind(node)
+            try:
+                independent = self.independent_checker.verify(node)
+            except Exception:
+                unresolved.append("THINK_GRAPH_INDEPENDENT_CHECKER_FAILURE:" + node_id)
+                continue
+            if not isinstance(independent, OperationValidation):
+                unresolved.append("THINK_GRAPH_INDEPENDENT_CHECKER_RESULT_INVALID:" + node_id)
+                continue
+            if not _checker_equal(primary, independent):
+                issues.append("THINK_GRAPH_CHECKER_DIVERGENCE:" + node_id)
+            if primary.verdict is Verdict.REJECTED or independent.verdict is Verdict.REJECTED:
+                issues.append("THINK_GRAPH_NODE_REJECTED:" + node_id)
+            elif primary.verdict is not Verdict.ACCEPT_CANDIDATE or independent.verdict is not Verdict.ACCEPT_CANDIDATE:
+                unresolved.append("THINK_GRAPH_NODE_NOT_ACCEPTED:" + node_id)
+
+            try:
+                resolution = self.operation_registry.resolve(
+                    node.operation.operation_id, node.operation.semantic_version,
+                    node.operation.scope_id, now=now)
+            except Exception:
+                unresolved.append("THINK_GRAPH_OPERATION_RESOLUTION_FAILURE:" + node_id)
+                continue
+            if getattr(resolution, "status", None) is not OperationResolutionStatus.ACCEPTED:
+                status = getattr(getattr(resolution, "status", None), "value", "INVALID")
+                reason = getattr(resolution, "reason", "") or status
+                issues.append("THINK_GRAPH_OPERATION_NOT_TRUSTED:" + node_id + ":" + reason)
+                continue
+            if resolution.record is None or resolution.record.operation != node.operation:
+                issues.append("THINK_GRAPH_OPERATION_CONTRACT_MISMATCH:" + node_id)
+                continue
+            snapshot_digests.append((node_id, resolution.snapshot_digest))
+
+        if issues or unresolved:
+            status = PlanStatus.REJECTED if issues else PlanStatus.UNRESOLVED
+            return PlanValidation(status, tuple(sorted(set(issues))),
+                tuple(sorted(set(unresolved))), None)
+
+        waves: list[PlanWave] = []
+        for depth in sorted(set(node_depth.values())):
+            level_nodes = sorted(node_id for node_id, value in node_depth.items() if value == depth)
+            batches: list[list[str]] = []
+            for node_id in level_nodes:
+                node = nodes[node_id]
+                if not node.operation.law_profile.parallel_safe:
+                    batches.append([node_id])
+                    continue
+                placed = False
+                for batch in batches:
+                    if all(nodes[existing].operation.law_profile.parallel_safe
+                        and not _footprints_conflict(node.operation.footprint,
+                            nodes[existing].operation.footprint) for existing in batch):
+                        batch.append(node_id)
+                        placed = True
+                        break
+                if not placed:
+                    batches.append([node_id])
+            waves.append(PlanWave(depth, tuple(tuple(batch) for batch in batches)))
+
+        plan_body = {
+            "graph_id": graph.graph_id, "node_order": list(order),
+            "waves": [{"depth": wave.depth, "parallel_batches":[list(x) for x in wave.parallel_batches]} for wave in waves],
+            "operation_snapshot_digests": [list(x) for x in sorted(snapshot_digests)],
+            "merge_policy_refs": list(graph.merge_policy_refs),
+            "resource_budget_ref": graph.resource_budget_ref,
+            "termination_condition_ref": graph.termination_condition_ref,
+            "iteration_limit": graph.iteration_limit,
+        }
+        plan = ExecutionPlan(graph.graph_id, order, tuple(waves), tuple(sorted(snapshot_digests)),
+            graph.merge_policy_refs, graph.resource_budget_ref, graph.termination_condition_ref,
+            graph.iteration_limit, digest(plan_body))
+        return PlanValidation(PlanStatus.ACCEPTED, (), (), plan)
