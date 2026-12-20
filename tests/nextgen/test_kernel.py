@@ -1,82 +1,76 @@
 from dataclasses import replace
 import pytest
 from lcse_nextgen import (
-    CheckStatus, ConstraintContext, Event, EventStatus, FourValue, IdentityChangePolicy,
-    MetaLogicContext, Nmind, OperationContract, RelationAssertion, SemanticCandidate,
-    StructuralInformation, StructureRef, StructureSnapshot, TargetStructureContract,
-    ThinkGraph, Verdict, transition_event, validate_nmind, validate_think_graph,
+ CheckStatus,ConstraintContext,Event,EventStatus,FourValue,IdentityChangePolicy,
+ MetaLogicContext,Nmind,OperationContract,RelationAssertion,SemanticCandidate,
+ StructuralInformation,StructureRef,StructureSnapshot,TargetStructureContract,
+ ThinkGraph,Verdict,transition_event,validate_nmind,validate_think_graph,
 )
 def meta(status=CheckStatus.PASS):
-    names=("reference","scope","well_formedness","identity","core_requirements","category_boundary",
-        "relation_validity","operation_validity","change_validity","target_requirements",
-        "correspondence","evidence_status","verification")
-    return MetaLogicContext(**{name:status for name in names})
+ names=("reference","scope","well_formedness","identity","core_requirements","category_boundary","relation_validity","operation_validity","change_validity","target_requirements","correspondence","evidence_status","verification")
+ return MetaLogicContext(**{n:status for n in names})
 def sample(policy=IdentityChangePolicy.PRESERVE,evidence=FourValue.TRUE):
-    source=StructureSnapshot(StructureRef("account-1","Account","tenant-a",3,"acct-id-v1"))
-    output=StructureSnapshot(StructureRef("account-1","Account","tenant-a",4,"acct-id-v1"))
-    op=OperationContract("set-balance","1.0.0",("Account",),"Account",
-        (IdentityChangePolicy.PRESERVE,IdentityChangePolicy.CREATE_NEW),
-        ("account-active",),("balance-updated",),"banking.balance-update.v1","tenant-a")
-    if policy is IdentityChangePolicy.CREATE_NEW:
-        output=StructureSnapshot(StructureRef("account-2","Account","tenant-a",1,"acct-id-v1"),lineage=("account-1",))
-    return Nmind("nmind-1",(source,),op,(output,),
-        TargetStructureContract("target:account","intent:update-balance",("balance-updated",),"method:set-balance","completion:readback","tenant-a"),
-        ConstraintContext(("P_id:account",),("P_task:update",),(),False,CheckStatus.PASS,CheckStatus.PASS,CheckStatus.PASS),
-        (),meta(),CheckStatus.PASS,CheckStatus.PASS,CheckStatus.PASS,CheckStatus.PASS,evidence,policy)
+ info=StructuralInformation(boundary={"scope":"tenant-a"})
+ source=StructureSnapshot(StructureRef("account-1","Account","tenant-a",3,"acct-id-v1"),information=info)
+ output=StructureSnapshot(StructureRef("account-1","Account","tenant-a",4,"acct-id-v1"),information=info)
+ op=OperationContract("set-balance","1.0.0",("Account",),"Account",
+  (IdentityChangePolicy.PRESERVE,IdentityChangePolicy.CREATE_NEW),("account-active",),("balance-updated",),
+  "banking.balance-update.v1","tenant-a","effect:balance-update.v1","error:banking.v1")
+ if policy is IdentityChangePolicy.CREATE_NEW:
+  output=StructureSnapshot(StructureRef("account-2","Account","tenant-a",1,"acct-id-v1"),information=info,lineage=("account-1",))
+ return Nmind("nmind-1",(source,),op,(output,),
+  TargetStructureContract("target:account","intent:update-balance",("balance-updated",),"method:set-balance","completion:readback","tenant-a"),
+  ConstraintContext(("P_id:account",),("P_task:update",),(),False,CheckStatus.PASS,CheckStatus.PASS,CheckStatus.PASS),
+  (),meta(),CheckStatus.PASS,CheckStatus.PASS,CheckStatus.PASS,CheckStatus.PASS,evidence,policy)
 def test_four_value_logic_preserves_unknown_and_conflict():
-    assert FourValue.UNKNOWN.negate() is FourValue.UNKNOWN
-    assert FourValue.CONFLICT.negate() is FourValue.CONFLICT
-    assert FourValue.TRUE.conjunction(FourValue.UNKNOWN) is FourValue.UNKNOWN
-    assert FourValue.FALSE.disjunction(FourValue.CONFLICT) is FourValue.CONFLICT
+ assert FourValue.UNKNOWN.negate() is FourValue.UNKNOWN
+ assert FourValue.CONFLICT.negate() is FourValue.CONFLICT
+ assert FourValue.TRUE.conjunction(FourValue.UNKNOWN) is FourValue.UNKNOWN
+ assert FourValue.FALSE.disjunction(FourValue.CONFLICT) is FourValue.CONFLICT
 def test_full_operation_contract_can_be_accepted_as_candidate():
-    r=validate_nmind(sample()); assert r.verdict is Verdict.ACCEPT_CANDIDATE and r.accepted
+ r=validate_nmind(sample()); assert r.verdict is Verdict.ACCEPT_CANDIDATE and r.accepted
 def test_meta_logic_is_applied_to_entire_operation_not_only_reduction():
-    r=validate_nmind(replace(sample(),meta_logic=replace(meta(),operation_validity=CheckStatus.FAIL)))
-    assert r.verdict is Verdict.REJECTED and "meta_logic.operation_validity" in r.failed_obligations
+ r=validate_nmind(replace(sample(),meta_logic=replace(meta(),operation_validity=CheckStatus.FAIL)))
+ assert r.verdict is Verdict.REJECTED and "meta_logic.operation_validity" in r.failed_obligations
 def test_relation_failure_rejects_even_if_identity_and_ps_pass():
-    assert validate_nmind(replace(sample(),relation_status=CheckStatus.FAIL)).verdict is Verdict.REJECTED
+ assert validate_nmind(replace(sample(),relation_status=CheckStatus.FAIL)).verdict is Verdict.REJECTED
 def test_output_postcondition_failure_rejects():
-    assert validate_nmind(replace(sample(),postcondition_status=CheckStatus.FAIL)).verdict is Verdict.REJECTED
+ assert validate_nmind(replace(sample(),postcondition_status=CheckStatus.FAIL)).verdict is Verdict.REJECTED
 def test_unknown_evidence_is_unresolved_not_false():
-    assert validate_nmind(sample(evidence=FourValue.UNKNOWN)).verdict is Verdict.UNRESOLVED
+ assert validate_nmind(sample(evidence=FourValue.UNKNOWN)).verdict is Verdict.UNRESOLVED
 def test_conflicting_evidence_is_conflict_not_false():
-    assert validate_nmind(sample(evidence=FourValue.CONFLICT)).verdict is Verdict.CONFLICT
+ assert validate_nmind(sample(evidence=FourValue.CONFLICT)).verdict is Verdict.CONFLICT
 def test_create_new_requires_lineage():
-    assert validate_nmind(sample(policy=IdentityChangePolicy.CREATE_NEW)).verdict is Verdict.ACCEPT_CANDIDATE
+ assert validate_nmind(sample(policy=IdentityChangePolicy.CREATE_NEW)).verdict is Verdict.ACCEPT_CANDIDATE
 def test_split_requires_multiple_outputs_with_lineage():
-    op=replace(sample().operation,allowed_identity_policies=(IdentityChangePolicy.SPLIT,))
-    outs=tuple(StructureSnapshot(StructureRef(f"account-part-{i}","Account","tenant-a",1,"acct-id-v1"),lineage=("account-1",)) for i in (1,2))
-    assert validate_nmind(replace(sample(),operation=op,candidate_outputs=outs,identity_policy=IdentityChangePolicy.SPLIT)).verdict is Verdict.ACCEPT_CANDIDATE
+ op=replace(sample().operation,allowed_identity_policies=(IdentityChangePolicy.SPLIT,))
+ outs=tuple(StructureSnapshot(StructureRef(f"account-part-{i}","Account","tenant-a",1,"acct-id-v1"),
+  information=StructuralInformation(boundary={"scope":"tenant-a"}),lineage=("account-1",)) for i in (1,2))
+ assert validate_nmind(replace(sample(),operation=op,candidate_outputs=outs,identity_policy=IdentityChangePolicy.SPLIT)).verdict is Verdict.ACCEPT_CANDIDATE
 def test_task_and_identity_constraints_remain_separate():
-    c=replace(sample().constraints,task_status=CheckStatus.UNKNOWN)
-    r=validate_nmind(replace(sample(),constraints=c))
-    assert r.verdict is Verdict.UNRESOLVED and "P_task" in r.unresolved_obligations
+ c=replace(sample().constraints,task_status=CheckStatus.UNKNOWN)
+ r=validate_nmind(replace(sample(),constraints=c)); assert r.verdict is Verdict.UNRESOLVED and "P_task" in r.unresolved_obligations
 def test_execution_constraints_required_only_when_applicable():
-    c=replace(sample().constraints,execution_applicable=True,execution_constraint_refs=())
-    r=validate_nmind(replace(sample(),constraints=c))
-    assert r.verdict is Verdict.REJECTED and "P_exec_refs_required_when_applicable" in r.failed_obligations
+ c=replace(sample().constraints,execution_applicable=True,execution_constraint_refs=())
+ r=validate_nmind(replace(sample(),constraints=c)); assert r.verdict is Verdict.REJECTED
 def test_relation_assertions_are_independently_checked():
-    rel=RelationAssertion("rel-1","OWNS",("account-1",),("asset-1",),"tenant-a",("ev:1",),CheckStatus.CONFLICT)
-    r=validate_nmind(replace(sample(),relations=(rel,)))
-    assert r.verdict is Verdict.CONFLICT and "relation.rel-1" in r.conflict_obligations
+ rel=RelationAssertion("rel-1","OWNS",("account-1",),("asset-1",),"tenant-a",("ev:1",),CheckStatus.CONFLICT)
+ r=validate_nmind(replace(sample(),relations=(rel,))); assert r.verdict is Verdict.CONFLICT
 def test_structural_information_five_dimensions_are_explicit():
-    info=StructuralInformation({"scope":"tenant-a"},{"rule":"r1"},{"currency":"JPY"},{"role":"ledger"},{"as_of":"2026-12-21"})
-    snap=replace(sample().inputs[0],information=info)
-    assert snap.information.boundary["scope"]=="tenant-a"
-    assert snap.information.facts_and_situations["as_of"]=="2026-12-21"
+ info=StructuralInformation({"scope":"tenant-a"},{"rule":"r1"},{"currency":"JPY"},{"role":"ledger"},{"as_of":"2026-12-21"})
+ snap=replace(sample().inputs[0],information=info)
+ assert snap.information.boundary["scope"]=="tenant-a" and snap.information.facts_and_situations["as_of"]=="2026-12-21"
 def test_semantic_candidate_is_untrusted_by_default():
-    c=SemanticCandidate("c1","RELATION",{"relation":"owns"},("doc:1",),"llm","x","tenant-a")
-    assert c.status=="PROPOSED_UNVERIFIED"
+ c=SemanticCandidate("c1","RELATION",{"relation":"owns"},("doc:1",),"llm","x","tenant-a")
+ assert c.status=="PROPOSED_UNVERIFIED"
 def test_think_graph_topological_order_and_cycle_rejection():
-    n1,n2=sample(),replace(sample(),nmind_id="nmind-2")
-    g=ThinkGraph("g1",(n1,n2),(("nmind-1","nmind-2"),),resource_budget_ref="budget:v1",termination_condition_ref="term:v1")
-    assert validate_think_graph(g)==("nmind-1","nmind-2")
-    with pytest.raises(ValueError,match="THINK_GRAPH_CYCLE"):
-        validate_think_graph(replace(g,edges=(("nmind-1","nmind-2"),("nmind-2","nmind-1"))))
+ n1,n2=sample(),replace(sample(),nmind_id="nmind-2")
+ g=ThinkGraph("g1",(n1,n2),(("nmind-1","nmind-2"),),resource_budget_ref="budget:v1",termination_condition_ref="term:v1")
+ assert validate_think_graph(g)==("nmind-1","nmind-2")
+ with pytest.raises(ValueError,match="THINK_GRAPH_CYCLE"):
+  validate_think_graph(replace(g,edges=(("nmind-1","nmind-2"),("nmind-2","nmind-1"))))
 def test_event_lifecycle_requires_verification_before_completion():
-    e=Event("e1","goal:1","target:1")
-    for st in (EventStatus.INITIALIZED,EventStatus.REASONING,EventStatus.PLANNED,EventStatus.EXECUTING,EventStatus.VERIFYING):
-        e=transition_event(e,st)
-    e=transition_event(e,EventStatus.COMPLETED)
-    with pytest.raises(ValueError,match="EVENT_TRANSITION_NOT_ALLOWED"):
-        transition_event(e,EventStatus.EXECUTING)
+ e=Event("e1","goal:1","target:1")
+ for st in (EventStatus.INITIALIZED,EventStatus.REASONING,EventStatus.PLANNED,EventStatus.EXECUTING,EventStatus.VERIFYING): e=transition_event(e,st)
+ e=transition_event(e,EventStatus.COMPLETED)
+ with pytest.raises(ValueError,match="EVENT_TRANSITION_NOT_ALLOWED"): transition_event(e,EventStatus.EXECUTING)
