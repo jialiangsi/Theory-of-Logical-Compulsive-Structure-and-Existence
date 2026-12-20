@@ -15,7 +15,7 @@ from typing import Any
 from .eag_ps import digest
 from .evidence import (
     ClaimRecord, EvidenceGraph, EvidenceRecord, EvidenceVerification,
-    EvidenceVerificationReceipt, EvidenceRevocationReceipt, EvidenceVerifier,
+    EvidenceVerificationReceipt, EvidenceRevocationReceipt, EvidenceVerifier, EvidenceRevocationVerifier,
 )
 
 
@@ -53,11 +53,13 @@ class EvidenceStoreSnapshot:
 class SQLiteEvidenceStore:
     """Immutable claim/evidence/receipt storage with append-only revocation events."""
 
-    def __init__(self, path: str | Path, *, verifier: EvidenceVerifier | None = None):
+    def __init__(self, path: str | Path, *, verifier: EvidenceVerifier | None = None,
+                 revocation_verifier: EvidenceRevocationVerifier | None = None):
         self.path = str(path)
         if self.path == ":memory:":
             raise ValueError("EVIDENCE_STORE_MEMORY_DATABASE_UNSUPPORTED")
         self.verifier = verifier
+        self.revocation_verifier = revocation_verifier
         self.initialize()
 
     def _connect(self) -> sqlite3.Connection:
@@ -210,7 +212,7 @@ class SQLiteEvidenceStore:
     def revoke_evidence(self, evidence_id: str, *, receipt: EvidenceRevocationReceipt) -> bool:
         if not isinstance(receipt, EvidenceRevocationReceipt) or receipt.evidence_id != evidence_id:
             raise ValueError("EVIDENCE_REVOCATION_RECEIPT_INVALID")
-        if self.verifier is None or not self.verifier.verify_revocation(
+        if self.revocation_verifier is None or not self.revocation_verifier.verify(
             receipt, now=datetime.now(timezone.utc)
         ):
             raise ValueError("EVIDENCE_REVOCATION_RECEIPT_INVALID")
@@ -309,8 +311,8 @@ class SQLiteEvidenceStore:
                     or receipt.reason_code != row["reason_code"]
                     or receipt.revoker_ref != row["revoker_ref"]
                     or receipt.revoked_at != row["revoked_at"]
-                    or self.verifier is None
-                    or not self.verifier.verify_revocation(receipt, now=datetime.now(timezone.utc))):
+                    or self.revocation_verifier is None
+                    or not self.revocation_verifier.verify(receipt, now=datetime.now(timezone.utc))):
                     return False
                 revocation_digests[row["evidence_id"]] = row["revocation_digest"]
             previous_hash = ""
