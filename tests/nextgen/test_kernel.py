@@ -112,3 +112,15 @@ def test_independent_checker_differential_matrix_covers_structural_obligations()
  checker=IndependentStructuralChecker()
  for case in cases:
   assert checker.verify(case)==validate_nmind(case), case.nmind_id
+
+def test_malformed_untrusted_nmind_fails_closed_identically_in_both_checkers():
+ bad=replace(sample(),operation=None)
+ primary=validate_nmind(bad)
+ secondary=IndependentStructuralChecker().verify(bad)
+ assert primary==secondary
+ assert primary.verdict is Verdict.REJECTED
+ assert "NMIND_MALFORMED_INPUT" in primary.issues
+
+def test_malformed_think_graph_fails_closed():
+ with pytest.raises(ValueError,match="THINK_GRAPH_MALFORMED"):
+  validate_think_graph(None)
