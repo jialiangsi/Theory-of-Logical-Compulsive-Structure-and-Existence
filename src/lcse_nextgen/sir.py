@@ -265,7 +265,7 @@ def _contains_sensitive_capability_material(value:Any)->bool:
   return any(_contains_sensitive_capability_material(item) for item in value)
  return False
 
-def validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]:
+def _validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]:
  if not isinstance(request,RuleProtocolRequest):return ("RULE_PROTOCOL_REQUEST_TYPE_INVALID",)
  issues=[]
  try:_validate_protocol_context(asdict(request))
@@ -289,6 +289,14 @@ def validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]:
  if not request.identity_policies or any(x not in {p.value for p in IdentityChangePolicy} for x in request.identity_policies):
   issues.append("RULE_PROTOCOL_IDENTITY_POLICY_INVALID")
  return tuple(sorted(set(issues)))
+
+
+def validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]:
+ try:
+  return _validate_rule_protocol_request(request)
+ except (TypeError,ValueError,KeyError,AttributeError,IndexError,OverflowError,RecursionError):
+  return ("RULE_PROTOCOL_REQUEST_MALFORMED",)
+
 
 def _validate_protocol_context(context:Mapping[str,Any])->None:
  strings=("protocol_id","protocol_version","request_id","task_id","rule_snapshot_hash","p_id_certificate_ref",
