@@ -34,3 +34,6 @@ __all__ += ["BackendCapabilityProfile", "BackendMatch", "SemanticPreservationCer
 
 from .protocol_store import SQLiteProtocolStore
 __all__ += ["SQLiteProtocolStore"]
+
+from .evidence_store import EvidenceStoreSnapshot, SQLiteEvidenceStore
+__all__ += ["EvidenceStoreSnapshot", "SQLiteEvidenceStore"]
