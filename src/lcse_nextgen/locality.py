@@ -148,7 +148,7 @@ def present_local_result(
     elif unknown:
         kind, status = PresentationKind.INCOMPLETE, "UNKNOWN_DEPENDENCIES_REMAIN"
     else:
-        kind, status = PresentationKind.LOCAL_STRUCTURE, "PROVED_OR_ESTABLISHED_ONLY_WITHIN_DECLARED_SCOPE"
+        kind, status = PresentationKind.LOCAL_STRUCTURE, "RESULT_AVAILABLE_WITHIN_DECLARED_SCOPE"
     payload_digest = digest({"payload": payload, "kind": kind.value, "status": status,
         "scope_digest": scope_digest, "dependency_digest": dep_digest})
     return LocalPresentation(kind, scope.scope_id, scope_digest, dep_digest, status,
