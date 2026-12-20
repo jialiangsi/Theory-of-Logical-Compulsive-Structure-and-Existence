@@ -130,3 +130,16 @@ def test_protocol_store_persists_signed_authorization_execution_and_readback_dig
     assert all(len(x)==64 for x in (persisted.authorization_receipt_digest,
         persisted.execution_receipt_digest, persisted.readback_receipt_digest))
     assert store.verify_audit_chain(record.protocol_id)
+    events = store.events(record.protocol_id)
+    assert events[4]["payload"]["receipt_evidence"]["authorization_receipt"]["receipt_id"] == "auth:signed"
+    assert events[6]["payload"]["receipt_evidence"]["execution_receipt"]["receipt_id"] == "exec:start"
+    assert events[7]["payload"]["receipt_evidence"]["execution_receipt"]["receipt_id"] == "exec:complete"
+    assert events[9]["payload"]["receipt_evidence"]["readback_receipt"]["receipt_id"] == "readback:signed"
+    with sqlite3.connect(tmp_path / "signed-protocol.db") as connection:
+        payload = json.loads(connection.execute(
+            "SELECT payload_json FROM lcse_protocol_transition_event WHERE protocol_id=? AND version=5",
+            (record.protocol_id,)).fetchone()[0])
+        payload["receipt_evidence"]["authorization_receipt"]["signature"] = "0" * 64
+        connection.execute("UPDATE lcse_protocol_transition_event SET payload_json=? WHERE protocol_id=? AND version=5",
+            (json.dumps(payload, sort_keys=True, separators=(",", ":")), record.protocol_id))
+    assert not store.verify_audit_chain(record.protocol_id)
