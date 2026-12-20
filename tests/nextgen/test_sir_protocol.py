@@ -369,3 +369,17 @@ def test_manual_recovery_after_failed_compensation_requires_signed_failure_recei
   human_review_ref="review:1",reconciliation_ref="reconcile:1",
   compensation_receipt=receipt,compensation_verifier=verifier,now=now)
  assert record.state is ProtocolState.MANUAL_RECOVERY
+
+def test_signed_readback_mismatch_routes_to_verification_failed():
+ now=datetime.now(timezone.utc)
+ record=ProtocolLifecycle("rp:readback-failed",state=ProtocolState.READBACK_PENDING,version=9,
+  request_hash="a"*64,sir_hash="b"*64,idempotency_key="idem:readback-failed",
+  nonce="nonce:readback-failed",authorization_ref="auth:1",execution_ref="exec:1")
+ verifier=HMACReadbackVerifier(b"protocol-readback-key-at-least-32-bytes-long!!","readback:v1")
+ receipt=verifier.sign(record,readback_contract_ref="rb:1",target_structure_ref="account:1",
+  observed_version=5,observed_state_hash="d"*64,outcome="MISMATCH",
+  observed_at=now.isoformat(),receipt_id="readback:mismatch")
+ result=transition_protocol(record,ProtocolState.VERIFICATION_FAILED,error_code="POSTCONDITION_MISMATCH",
+  readback_receipt=receipt,readback_verifier=verifier,now=now)
+ assert result.state is ProtocolState.VERIFICATION_FAILED
+ assert result.readback_ref=="readback:mismatch" and len(result.readback_receipt_digest)==64
