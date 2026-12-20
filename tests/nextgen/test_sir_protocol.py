@@ -70,3 +70,17 @@ def test_expired_protocol_cannot_enter_authorization():
  r=ProtocolLifecycle("rp:2",state=ProtocolState.VALIDATED,request_hash="a"*64,sir_hash="b"*64,
   idempotency_key="idem:2",nonce="nonce:2",issued_at="2026-12-19T00:00:00Z",validation_ref="cert:2",expires_at="2026-12-20T00:00:00Z")
  with pytest.raises(ValueError,match="PROTOCOL_EXPIRED"):transition_protocol(r,ProtocolState.AUTH_PENDING,now=datetime(2026,12,21,tzinfo=timezone.utc))
+
+def test_sir_compiler_matches_backend_and_emits_preservation_certificate():
+ from lcse_nextgen import BackendCapabilityProfile,compile_sir_to_protocol,verify_compilation_artifact
+ m=module()
+ profile=BackendCapabilityProfile("backend:software:1","software","1.0","tenant-a",("cap:structural-op",),
+  ("set-balance",),("Account",),("budget:v1",),(SideEffectClass.PURE,),False,True)
+ artifact=compile_sir_to_protocol(m,CTX,(profile,))
+ assert verify_compilation_artifact(m,artifact,(profile,))
+ assert artifact.preservation_certificate.sir_hash==artifact.sir_hash
+def test_sir_compiler_fails_closed_when_backend_capability_missing():
+ from lcse_nextgen import BackendCapabilityProfile,compile_sir_to_protocol
+ m=module()
+ profile=BackendCapabilityProfile("backend:limited","software","1.0","tenant-a",(),(),(),(),(),False,True)
+ with pytest.raises(ValueError,match="BACKEND_MATCH_FAILED"):compile_sir_to_protocol(m,CTX,(profile,))
