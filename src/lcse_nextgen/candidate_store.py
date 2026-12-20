@@ -171,7 +171,8 @@ class SQLiteCandidateStore:
 
     def _transition(self, candidate_id: str, expected_version: int, action: str, *,
                     receipt: CandidateFormalReceipt | None = None,
-                    assessment: EvidenceAssessment | None = None) -> CandidateRecord:
+                    assessment: EvidenceAssessment | None = None,
+                    now: datetime | None = None) -> CandidateRecord:
         if not self.verify_integrity():
             raise ValueError("CANDIDATE_STORE_INTEGRITY_FAILED")
         if type(expected_version) is not int or expected_version < 1:
@@ -191,11 +192,11 @@ class SQLiteCandidateStore:
             if action == "FORMAL_CHECKED":
                 if receipt is None:
                     raise ValueError("CANDIDATE_FORMAL_RECEIPT_REQUIRED")
-                updated = registry.mark_well_formed(candidate_id, receipt=receipt)
+                updated = registry.mark_well_formed(candidate_id, receipt=receipt, now=now)
             elif action == "EVIDENCE_ASSESSED":
                 if assessment is None:
                     raise ValueError("CANDIDATE_EVIDENCE_ASSESSMENT_REQUIRED")
-                updated = registry.assess(candidate_id, assessment)
+                updated = registry.assess(candidate_id, assessment, now=now)
             else:
                 raise ValueError("CANDIDATE_STORE_ACTION_INVALID")
             if updated.version == current.version:
@@ -218,12 +219,12 @@ class SQLiteCandidateStore:
             c.close()
 
     def mark_well_formed(self, candidate_id: str, *, expected_version: int,
-                         receipt: CandidateFormalReceipt) -> CandidateRecord:
-        return self._transition(candidate_id, expected_version, "FORMAL_CHECKED", receipt=receipt)
+                         receipt: CandidateFormalReceipt, now: datetime | None = None) -> CandidateRecord:
+        return self._transition(candidate_id, expected_version, "FORMAL_CHECKED", receipt=receipt, now=now)
 
     def assess(self, candidate_id: str, *, expected_version: int,
-               assessment: EvidenceAssessment) -> CandidateRecord:
-        return self._transition(candidate_id, expected_version, "EVIDENCE_ASSESSED", assessment=assessment)
+               assessment: EvidenceAssessment, now: datetime | None = None) -> CandidateRecord:
+        return self._transition(candidate_id, expected_version, "EVIDENCE_ASSESSED", assessment=assessment, now=now)
 
     def get(self, candidate_id: str) -> CandidateRecord | None:
         if not self.verify_integrity():
