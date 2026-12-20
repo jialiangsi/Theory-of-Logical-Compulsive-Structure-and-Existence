@@ -96,3 +96,28 @@ def test_sqlite_evidence_store_detects_audit_event_tampering(tmp_path):
         c.execute("UPDATE lcse_evidence_event SET payload_json=? WHERE action='CLAIM_REGISTERED'",
             (json.dumps({"record_digest": "0" * 64}),))
     assert not store.verify_integrity()
+
+def test_sqlite_evidence_store_rejects_immutable_id_rebinding(tmp_path):
+    store = SQLiteEvidenceStore(tmp_path / "evidence.db", verifier=VERIFIER)
+    store.register_claim(CLAIM)
+    with pytest.raises(ValueError, match="CLAIM_IMMUTABLE_CONFLICT"):
+        store.register_claim(replace(CLAIM, object_ref="inactive"))
+    record = make_record()
+    store.append_evidence(record, receipt=make_receipt(record))
+    changed = replace(record, polarity="REFUTES")
+    with pytest.raises(ValueError, match="RECORD_IMMUTABLE_CONFLICT"):
+        store.append_evidence(changed)
+
+def test_sqlite_evidence_store_rejects_noncanonical_duplicate_key_json(tmp_path):
+    path = tmp_path / "evidence.db"
+    store = SQLiteEvidenceStore(path, verifier=VERIFIER)
+    store.register_claim(CLAIM)
+    record = make_record()
+    store.append_evidence(record, receipt=make_receipt(record))
+    with sqlite3.connect(path) as c:
+        row = c.execute("SELECT record_json FROM lcse_evidence WHERE evidence_id=?",
+            (record.evidence_id,)).fetchone()
+        raw = row[0].replace('"evidence_id":"evidence:store"',
+            '"evidence_id":"other","evidence_id":"evidence:store"')
+        c.execute("UPDATE lcse_evidence SET record_json=? WHERE evidence_id=?", (raw, record.evidence_id))
+    assert not store.verify_integrity()
