@@ -24,13 +24,18 @@ class IndependentStructuralChecker:
   if any(not all(isinstance(v,str) and v.strip() for v in (x.ref.structure_id,x.ref.structure_type,x.ref.scope_id,x.ref.identity_contract_ref)) for x in all_records):errors.add("structure_references_complete")
   if any(not x.information.boundary for x in all_records):errors.add("structural_information_boundary_required")
   if not all((op.operation_id,op.semantic_version,op.domain_rule_ref,op.effect_ref,op.error_model_ref)):errors.add("operation_semantics_versioned")
+  if any(not isinstance(x,IdentityChangePolicy) for x in op.allowed_identity_policies):errors.add("operation_identity_policy_set_valid")
   law=op.law_profile;foot=op.footprint
   if not isinstance(foot.side_effect_class,SideEffectClass):errors.add("operation_side_effect_class_valid")
+  if any(type(x)is not bool for x in (law.commutative,law.associative,law.idempotent,law.invertible,law.monotone,law.parallel_safe,law.deterministic)):errors.add("operation_law_flags_boolean")
   if any(not isinstance(x,str) or not x.strip() for x in (*foot.read_set,*foot.write_set)):errors.add("operation_footprint_well_formed")
+  if any(not isinstance(x,str) or not x.strip() for x in law.proof_refs):errors.add("operation_law_proof_refs_well_formed")
   if any((law.commutative,law.associative,law.idempotent,law.invertible,law.monotone,law.parallel_safe,law.deterministic)) and not law.proof_refs:errors.add("operation_law_claims_require_proof_refs")
   if law.parallel_safe and not law.deterministic:errors.add("parallel_safe_requires_determinism")
+  if law.parallel_safe and not op.resource_cost_ref:errors.add("parallel_safe_requires_resource_cost_model")
   if foot.side_effect_class is SideEffectClass.IDEMPOTENT and (not law.idempotent or not foot.idempotency_scope or not foot.idempotency_key_ref):errors.add("idempotent_side_effect_requires_idempotency_contract")
   if foot.side_effect_class is SideEffectClass.COMPENSATABLE and not foot.compensation_ref:errors.add("compensatable_side_effect_requires_compensation")
+  if foot.side_effect_class is SideEffectClass.NON_COMPENSATABLE and law.parallel_safe:errors.add("noncompensatable_operation_cannot_claim_parallel_safe")
   goal=node.target_contract
   if not all((goal.target_ref,goal.intent_ref,goal.method_path_ref,goal.completion_contract_ref,goal.scope_id)) or not goal.required_conditions:errors.add("target_structure_contract_complete")
   if goal.scope_id!=op.scope_id:errors.add("target_contract_scope_matches")
