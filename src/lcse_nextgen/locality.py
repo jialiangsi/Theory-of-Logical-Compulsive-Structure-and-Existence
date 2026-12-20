@@ -137,7 +137,10 @@ def present_local_result(
     if len({d.dependency_ref for d in deps if isinstance(d, Dependency)}) != len(deps):
         issues += ("DEPENDENCY_REFERENCE_DUPLICATE",)
     for dep in deps:
-        issues += dep.validate()
+        if not isinstance(dep, Dependency):
+            issues += ("DEPENDENCY_RECORD_TYPE_INVALID",)
+        else:
+            issues += dep.validate()
     if issues:
         return LocalPresentation(PresentationKind.INVALID, scope.scope_id, "", "",
             "|".join(sorted(set(issues))), (), (), (), digest({"issues": sorted(set(issues))}))
