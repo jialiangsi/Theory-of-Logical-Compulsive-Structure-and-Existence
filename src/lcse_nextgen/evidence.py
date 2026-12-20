@@ -331,8 +331,33 @@ class EvidenceGraph:
         if any(ref not in self.records for ref in self.receipts):
             raise ValueError("EVIDENCE_RECEIPT_RECORD_REFERENCE_INVALID")
 
+    def verify_record(self, evidence_id: str, scope_id: str, *, now: datetime) -> bool:
+        """Verify one evidence record without aggregating its semantic polarity."""
+        if not isinstance(evidence_id, str) or not evidence_id or not isinstance(scope_id, str) or not scope_id:
+            return False
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            return False
+        record = self.records.get(evidence_id)
+        receipt = self.receipts.get(evidence_id)
+        if record is None or receipt is None or self.verifier is None:
+            return False
+        if record.scope_id != scope_id or record.verification is not EvidenceVerification.VERIFIED:
+            return False
+        if not all((record.source_ref, record.source_family, record.payload_digest)):
+            return False
+        try:
+            if digest(dict(record.payload)) != record.payload_digest:
+                return False
+            observed = _dt(record.observed_at)
+            current = now.astimezone(timezone.utc)
+            if observed > current or (record.valid_until and current > _dt(record.valid_until)):
+                return False
+            return bool(self.verifier.verify(receipt, record, now=now))
+        except Exception:
+            return False
+
     def assess(self, claim_id: str, scope_id: str, *, now: datetime,
-               evidence_ids: tuple[str, ...] | None = None, subject_ref: str = "") -> EvidenceAssessment:
+               evidence_ids: tuple[str, ...] | None = None, subject_ref: str = ""):
         if claim_id not in self.claims:
             raise KeyError("EVIDENCE_CLAIM_NOT_FOUND")
         if now.tzinfo is None:
