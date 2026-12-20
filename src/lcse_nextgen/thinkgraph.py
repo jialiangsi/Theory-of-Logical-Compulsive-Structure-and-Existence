@@ -11,7 +11,7 @@ from .eag_ps import digest
 from .kernel import OperationValidation, validate_nmind, validate_think_graph
 from .model import Nmind, OperationFootprint, ThinkGraph, Verdict
 from .operations import OperationResolutionStatus
-from .planning_contracts import (PlanContextStatus, PlanContextResolver, validate_plan_context_snapshot)
+from .planning_contracts import (PlanContextStatus, PlanContextResolution, PlanContextResolver, validate_plan_context_snapshot)
 
 
 class PlanStatus(str, Enum):
@@ -115,7 +115,7 @@ class ThinkGraphPlanner:
         except Exception:
             return PlanValidation(PlanStatus.UNRESOLVED, (),
                 ("THINK_GRAPH_CONTEXT_RESOLUTION_FAILURE",), None)
-        if not isinstance(context_resolution, object) or getattr(context_resolution, "status", None) is not PlanContextStatus.ACCEPTED:
+        if not isinstance(context_resolution, PlanContextResolution) or context_resolution.status is not PlanContextStatus.ACCEPTED:
             status = getattr(getattr(context_resolution, "status", None), "value", "INVALID")
             reason = tuple(getattr(context_resolution, "issues", ())) + tuple(getattr(context_resolution, "unresolved", ()))
             return PlanValidation(
