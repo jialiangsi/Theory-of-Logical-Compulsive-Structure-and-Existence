@@ -63,7 +63,7 @@ def bridge_ngm_to_v5(
     sir: SIRModule,
     protocol: RuleProtocolRequest,
     *,
-    v5_port: V5SIRValidationPort,
+    v5_port: V5SIRValidationPort | None = None,
     action_map: Mapping[str, str],
     resource_scope_map: Mapping[str, str],
     constraint_bucket_map: Mapping[str, str],
