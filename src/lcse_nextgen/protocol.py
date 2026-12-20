@@ -405,4 +405,5 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
   execution_ref or record.execution_ref,readback_ref or record.readback_ref,
   compensation_ref or record.compensation_ref,error_code or record.error_code,
   human_review_ref or record.human_review_ref,record.expires_at,
-  reconciliation_ref or record.reconciliation_ref)
+  reconciliation_ref or record.reconciliation_ref,authorization_receipt_digest,
+  readback_receipt_digest,execution_receipt_digest)
