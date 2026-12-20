@@ -11,6 +11,7 @@ from .eag_ps import digest
 from .kernel import OperationValidation, validate_nmind, validate_think_graph
 from .model import Nmind, OperationFootprint, ThinkGraph, Verdict
 from .operations import OperationResolutionStatus
+from .planning_contracts import (PlanContextStatus, PlanContextResolver, validate_plan_context_snapshot)
 
 
 class PlanStatus(str, Enum):
@@ -31,6 +32,7 @@ class ExecutionPlan:
     node_order: tuple[str, ...]
     waves: tuple[PlanWave, ...]
     operation_snapshot_digests: tuple[tuple[str, str], ...]
+    plan_context_digest: str
     merge_policy_refs: tuple[str, ...]
     resource_budget_ref: str
     termination_condition_ref: str
@@ -72,9 +74,10 @@ def _footprints_conflict(left: OperationFootprint, right: OperationFootprint) ->
 
 
 class ThinkGraphPlanner:
-    def __init__(self, *, operation_registry: Any,
+    def __init__(self, *, operation_registry: Any, context_resolver: PlanContextResolver | None,
                  independent_checker: Any | None = None):
         self.operation_registry = operation_registry
+        self.context_resolver = context_resolver
         self.independent_checker = independent_checker or IndependentStructuralChecker()
 
     def plan(self, graph: ThinkGraph, *, now=None) -> PlanValidation:
@@ -88,6 +91,9 @@ class ThinkGraphPlanner:
         if self.operation_registry is None:
             return PlanValidation(PlanStatus.UNRESOLVED, (),
                 ("THINK_GRAPH_OPERATION_REGISTRY_REQUIRED",), None)
+        if self.context_resolver is None:
+            return PlanValidation(PlanStatus.UNRESOLVED, (),
+                ("THINK_GRAPH_CONTEXT_RESOLVER_REQUIRED",), None)
         timestamp = now or datetime.now(timezone.utc)
         if not isinstance(timestamp, datetime) or timestamp.tzinfo is None:
             return PlanValidation(PlanStatus.REJECTED, ("THINK_GRAPH_RESOLUTION_TIME_INVALID",), (), None)
@@ -100,6 +106,40 @@ class ThinkGraphPlanner:
             successors[source].append(target)
         if any(count > 1 for count in indegree.values()) and not graph.merge_policy_refs:
             issues.append("THINK_GRAPH_MERGE_POLICY_REQUIRED")
+        scopes = {node.operation.scope_id for node in graph.nodes}
+        if len(scopes) != 1:
+            return PlanValidation(PlanStatus.REJECTED, ("THINK_GRAPH_SCOPE_MISMATCH",), (), None)
+        scope_id = next(iter(scopes))
+        try:
+            context_resolution = self.context_resolver.resolve(graph, scope_id, now=timestamp)
+        except Exception:
+            return PlanValidation(PlanStatus.UNRESOLVED, (),
+                ("THINK_GRAPH_CONTEXT_RESOLUTION_FAILURE",), None)
+        if not isinstance(context_resolution, object) or getattr(context_resolution, "status", None) is not PlanContextStatus.ACCEPTED:
+            status = getattr(getattr(context_resolution, "status", None), "value", "INVALID")
+            reason = tuple(getattr(context_resolution, "issues", ())) + tuple(getattr(context_resolution, "unresolved", ()))
+            return PlanValidation(
+                PlanStatus.REJECTED if getattr(context_resolution, "status", None) is PlanContextStatus.REJECTED else PlanStatus.UNRESOLVED,
+                reason if getattr(context_resolution, "status", None) is PlanContextStatus.REJECTED else (),
+                reason if getattr(context_resolution, "status", None) is not PlanContextStatus.REJECTED else (), None)
+        context_snapshot = getattr(context_resolution, "snapshot", None)
+        if not validate_plan_context_snapshot(context_snapshot):
+            return PlanValidation(PlanStatus.REJECTED,
+                ("THINK_GRAPH_CONTEXT_SNAPSHOT_INVALID",), (), None)
+        budget = context_snapshot.resource_budget
+        termination = context_snapshot.termination
+        if (budget.scope_id != scope_id or termination.scope_id != scope_id
+            or budget.budget_ref != graph.resource_budget_ref
+            or termination.condition_ref != graph.termination_condition_ref
+            or context_snapshot.merge_policy_refs != graph.merge_policy_refs):
+            return PlanValidation(PlanStatus.REJECTED,
+                ("THINK_GRAPH_CONTEXT_BINDING_MISMATCH",), (), None)
+        if len(graph.nodes) > budget.max_nodes:
+            return PlanValidation(PlanStatus.REJECTED,
+                ("THINK_GRAPH_NODE_BUDGET_EXCEEDED",), (), None)
+        if graph.iteration_limit > min(budget.max_iterations, termination.max_iterations):
+            return PlanValidation(PlanStatus.REJECTED,
+                ("THINK_GRAPH_ITERATION_BUDGET_EXCEEDED",), (), None)
 
         node_depth: dict[str, int] = {node_id: 0 for node_id in nodes}
         for node_id in order:
@@ -176,8 +216,18 @@ class ThinkGraphPlanner:
                     batches.append([node_id])
             waves.append(PlanWave(depth, tuple(tuple(batch) for batch in batches)))
 
+        max_parallelism = budget.max_parallelism
+        bounded_waves = []
+        for wave in waves:
+            bounded_batches = []
+            for batch in wave.parallel_batches:
+                for offset in range(0, len(batch), max_parallelism):
+                    bounded_batches.append(tuple(batch[offset:offset+max_parallelism]))
+            bounded_waves.append(PlanWave(wave.depth, tuple(bounded_batches)))
+        waves = bounded_waves
         plan_body = {
             "graph_id": graph.graph_id, "node_order": list(order),
+            "plan_context_digest": context_snapshot.snapshot_digest,
             "waves": [{"depth": wave.depth, "parallel_batches":[list(x) for x in wave.parallel_batches]} for wave in waves],
             "operation_snapshot_digests": [list(x) for x in sorted(snapshot_digests)],
             "merge_policy_refs": list(graph.merge_policy_refs),
@@ -186,6 +236,6 @@ class ThinkGraphPlanner:
             "iteration_limit": graph.iteration_limit,
         }
         plan = ExecutionPlan(graph.graph_id, order, tuple(waves), tuple(sorted(snapshot_digests)),
-            graph.merge_policy_refs, graph.resource_budget_ref, graph.termination_condition_ref,
+            context_snapshot.snapshot_digest, graph.merge_policy_refs, graph.resource_budget_ref, graph.termination_condition_ref,
             graph.iteration_limit, digest(plan_body))
         return PlanValidation(PlanStatus.ACCEPTED, (), (), plan)
