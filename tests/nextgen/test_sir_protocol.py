@@ -11,6 +11,7 @@ from lcse_nextgen import (
 )
 from test_kernel import sample
 from lcse_nextgen.dsl import canonical_hash
+from lcse_nextgen.rules import RuleResolution,RuleResolutionStatus,RuleSnapshot
 DSL_SCHEMA={"schema_ref":"sir-schema/1","fields":{"active":"Bool"},"types":[],"relations":{},"sets":{}}
 DSL_SCHEMA_JSON=json.dumps(DSL_SCHEMA,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
 DSL_SCHEMA_HASH=canonical_hash(DSL_SCHEMA)
@@ -35,7 +36,14 @@ def module(node=None,constraints=None,readbacks=()):
   (SIRProofObligation("proof:1","IDENTITY","account-1","checker:1","tenant-a",CheckStatus.PASS),),
   (SIRBackendRequirement("software",("cap:structural-op",),(n.operation.operation_id,),("Account",),"budget:v1",False),),
   readbacks,("SRC-001","SRC-002"),(DSL_SCHEMA_SNAPSHOT,))
+class StaticRuleResolver:
+ def resolve(self,scope,*,now):
+  selected=("rule:1",)
+  snapshot=RuleSnapshot((),(),tuple(sorted(scope.items())),"a"*64,now.isoformat(),selected)
+  return RuleResolution(RuleResolutionStatus.ACCEPTED,snapshot,selected,selected,(),(),(),False)
+
 CTX={"protocol_id":"rp:1","protocol_version":"2.0.0","request_id":"req:1","task_id":"task:1","rule_refs":["rule:1"],
+ "rule_resolver":StaticRuleResolver(),"rule_scope_context":{"tenant":"tenant-a"},
  "rule_snapshot_hash":"a"*64,"p_id_certificate_ref":"cert:p-id:1","operation_type":"STRUCTURAL_OPERATION","task_goal":"goal:1",
  "evidence_policy":{"minimum_sources":1},"permission_policy":{"mode":"least-privilege"},"risk_policy":{"level":"low"},
  "retry_policy":{"max_attempts":2},"conflict_policy":{"on_conflict":"deny"},"fallback_policy":{"on_unknown":"human"},
@@ -418,3 +426,25 @@ def test_dsl_to_sir_pipeline_rejects_duplicate_constraint_declarations():
   ("cap:structural-op",),("set-balance",),("Account",),("budget:v1",),(SideEffectClass.PURE,),False,True)
  with pytest.raises(ValueError,match="CONSTRAINT_IDS_INVALID"):
   compile_dsl_to_protocol(m,(declaration,declaration),CTX,(profile,))
+
+def test_rule_protocol_compilation_requires_accepted_trusted_rule_resolution():
+ m=module()
+ class DeniedResolver:
+  def resolve(self,scope,*,now):
+   snapshot=RuleSnapshot((),(),tuple(sorted(scope.items())),"a"*64,now.isoformat(),())
+   return RuleResolution(RuleResolutionStatus.DENIED,snapshot,(),(),(),(),("RULE_CONFLICT",),False)
+ with pytest.raises(ValueError,match="RULE_RESOLUTION_NOT_ACCEPTED"):
+  compile_rule_protocol_request(m,dict(CTX,rule_resolver=DeniedResolver()))
+
+def test_rule_protocol_compilation_binds_exact_rule_snapshot_and_selected_refs():
+ m=module()
+ with pytest.raises(ValueError,match="RULE_SNAPSHOT_HASH_MISMATCH"):
+  compile_rule_protocol_request(m,dict(CTX,rule_snapshot_hash="b"*64))
+ with pytest.raises(ValueError,match="RULE_REFS_MISMATCH"):
+  compile_rule_protocol_request(m,dict(CTX,rule_refs=["rule:other"]))
+ with pytest.raises(ValueError,match="RULE_SNAPSHOT_BINDING_INVALID"):
+  compile_rule_protocol_request(m,dict(CTX,rule_scope_context={"tenant":"tenant-b"}))
+
+def test_rule_protocol_compilation_rejects_missing_rule_resolver():
+ with pytest.raises(ValueError,match="TRUSTED_RULE_RESOLVER_REQUIRED"):
+  compile_rule_protocol_request(module(),{k:v for k,v in CTX.items() if k!="rule_resolver"})
