@@ -41,13 +41,18 @@ def validate_nmind(nmind:Nmind)->OperationValidation:
  if any(not all(isinstance(v,str) and v.strip() for v in (x.ref.structure_id,x.ref.structure_type,x.ref.scope_id,x.ref.identity_contract_ref)) for x in all_s):failed.append("structure_references_complete")
  if any(not x.information.boundary for x in all_s):failed.append("structural_information_boundary_required")
  if not all((op.operation_id,op.semantic_version,op.domain_rule_ref,op.effect_ref,op.error_model_ref)):failed.append("operation_semantics_versioned")
+ if any(not isinstance(x,IdentityChangePolicy) for x in op.allowed_identity_policies):failed.append("operation_identity_policy_set_valid")
  law=op.law_profile;foot=op.footprint
  if not isinstance(foot.side_effect_class,SideEffectClass):failed.append("operation_side_effect_class_valid")
+ if any(type(x)is not bool for x in (law.commutative,law.associative,law.idempotent,law.invertible,law.monotone,law.parallel_safe,law.deterministic)):failed.append("operation_law_flags_boolean")
  if any(not isinstance(x,str) or not x.strip() for x in (*foot.read_set,*foot.write_set)):failed.append("operation_footprint_well_formed")
+ if any(not isinstance(x,str) or not x.strip() for x in law.proof_refs):failed.append("operation_law_proof_refs_well_formed")
  if any((law.commutative,law.associative,law.idempotent,law.invertible,law.monotone,law.parallel_safe,law.deterministic)) and not law.proof_refs:failed.append("operation_law_claims_require_proof_refs")
  if law.parallel_safe and not law.deterministic:failed.append("parallel_safe_requires_determinism")
+ if law.parallel_safe and not op.resource_cost_ref:failed.append("parallel_safe_requires_resource_cost_model")
  if foot.side_effect_class is SideEffectClass.IDEMPOTENT and (not law.idempotent or not foot.idempotency_scope or not foot.idempotency_key_ref):failed.append("idempotent_side_effect_requires_idempotency_contract")
  if foot.side_effect_class is SideEffectClass.COMPENSATABLE and not foot.compensation_ref:failed.append("compensatable_side_effect_requires_compensation")
+ if foot.side_effect_class is SideEffectClass.NON_COMPENSATABLE and law.parallel_safe:failed.append("noncompensatable_operation_cannot_claim_parallel_safe")
  target=nmind.target_contract
  if not all((target.target_ref,target.intent_ref,target.method_path_ref,target.completion_contract_ref,target.scope_id)) or not target.required_conditions:failed.append("target_structure_contract_complete")
  if target.scope_id!=op.scope_id:failed.append("target_contract_scope_matches")
