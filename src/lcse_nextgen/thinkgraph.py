@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from enum import Enum
+from datetime import datetime,timezone
 from typing import Any
 
 from .checker import IndependentStructuralChecker
@@ -87,6 +88,9 @@ class ThinkGraphPlanner:
         if self.operation_registry is None:
             return PlanValidation(PlanStatus.UNRESOLVED, (),
                 ("THINK_GRAPH_OPERATION_REGISTRY_REQUIRED",), None)
+        timestamp = now or datetime.now(timezone.utc)
+        if not isinstance(timestamp, datetime) or timestamp.tzinfo is None:
+            return PlanValidation(PlanStatus.REJECTED, ("THINK_GRAPH_RESOLUTION_TIME_INVALID",), (), None)
 
         nodes = {node.nmind_id: node for node in graph.nodes}
         indegree = {node_id: 0 for node_id in nodes}
@@ -124,7 +128,7 @@ class ThinkGraphPlanner:
             try:
                 resolution = self.operation_registry.resolve(
                     node.operation.operation_id, node.operation.semantic_version,
-                    node.operation.scope_id, now=now)
+                    node.operation.scope_id, now=timestamp)
             except Exception:
                 unresolved.append("THINK_GRAPH_OPERATION_RESOLUTION_FAILURE:" + node_id)
                 continue
@@ -135,6 +139,10 @@ class ThinkGraphPlanner:
                 continue
             if resolution.record is None or resolution.record.operation != node.operation:
                 issues.append("THINK_GRAPH_OPERATION_CONTRACT_MISMATCH:" + node_id)
+                continue
+            if not isinstance(resolution.snapshot_digest,str) or len(resolution.snapshot_digest)!=64 or any(
+                ch not in "0123456789abcdef" for ch in resolution.snapshot_digest):
+                issues.append("THINK_GRAPH_OPERATION_SNAPSHOT_DIGEST_INVALID:" + node_id)
                 continue
             snapshot_digests.append((node_id, resolution.snapshot_digest))
 
