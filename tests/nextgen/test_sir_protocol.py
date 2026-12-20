@@ -5,7 +5,7 @@ from lcse_nextgen import (
  CheckStatus,ConstraintKind,DSL_VERSION,SEMANTIC_VERSION,Event,ProtocolLifecycle,ProtocolState,SideEffectClass,
  SIRBackendRequirement,SIRConstraint,SIRModule,SIRProofObligation,SIRReadbackContract,ThinkGraph,
  compile_rule_protocol_request,compile_sir_to_protocol,create_protocol_lifecycle,lower_dsl_constraint,
- protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_sir,sir_hash,
+ protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_rule_protocol_request,validate_sir,sir_hash,
  BackendCapabilityProfile,verify_compilation_artifact,
 )
 from test_kernel import sample
@@ -141,3 +141,17 @@ def test_sir_preserves_unknown_and_conflict_as_non_admissible():
  conflict=replace(n,meta_logic=replace(n.meta_logic,verification=CheckStatus.CONFLICT))
  assert "SIR_NMIND_PRIMARY_NOT_ACCEPTED:nmind-1" in validate_sir(module(unknown)).issues
  assert "SIR_NMIND_PRIMARY_NOT_ACCEPTED:nmind-1" in validate_sir(module(conflict)).issues
+
+def test_rule_protocol_rejects_nested_capability_credentials():
+ m=module();p=compile_rule_protocol_request(m,CTX)
+ bad=replace(p,capability_request={"wrapper":{"access_token":"not-a-permit"}})
+ assert "RULE_PROTOCOL_MUST_REQUEST_NOT_CARRY_CAPABILITY" in validate_rule_protocol_request(bad)
+ with pytest.raises(ValueError,match="MUST_REQUEST_NOT_CARRY_CAPABILITY"):
+  create_protocol_lifecycle(bad)
+
+def test_rule_protocol_rejects_manually_constructed_bad_hash_and_sequence():
+ m=module();p=compile_rule_protocol_request(m,CTX)
+ bad=replace(p,sir_hash="not-a-digest",formal_constraints=("c-id","c-id"))
+ issues=validate_rule_protocol_request(bad)
+ assert "RULE_PROTOCOL_SIR_HASH_INVALID" in issues
+ assert "RULE_PROTOCOL_SEQUENCE_DUPLICATE:formal_constraints" in issues
