@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 import hashlib
 import hmac
@@ -54,6 +54,7 @@ class EvidenceAssessmentReceipt:
     scope_id: str
     snapshot_digest: str
     assessed_at: str
+    expires_at: str
     verifier_id: str
     signature: str
 
@@ -87,11 +88,14 @@ class EvidenceVerifier(Protocol):
 class HMACEvidenceVerifier:
     """Reference verifier; production key custody must be delegated to KMS/HSM."""
 
-    def __init__(self, key: bytes, verifier_id: str):
+    def __init__(self, key: bytes, verifier_id: str, *, assessment_ttl_seconds: int = 300):
         if not isinstance(key, bytes) or len(key) < 32 or not verifier_id:
             raise ValueError("EVIDENCE_VERIFIER_KEY_OR_ID_INVALID")
+        if type(assessment_ttl_seconds) is not int or assessment_ttl_seconds < 1:
+            raise ValueError("EVIDENCE_ASSESSMENT_TTL_INVALID")
         self._key = key
         self.verifier_id = verifier_id
+        self.assessment_ttl_seconds = assessment_ttl_seconds
 
     @staticmethod
     def _body(*, evidence_id: str, claim_id: str, polarity: str, payload_digest: str,
@@ -120,11 +124,13 @@ class HMACEvidenceVerifier:
 
     def sign_assessment(self, assessment: EvidenceAssessment) -> EvidenceAssessmentReceipt:
         body = _assessment_body(assessment)
-        signature = hmac.new(self._key, json.dumps(body, sort_keys=True, separators=(",", ":"),
+        expires_at = (_dt(assessment.assessed_at) + timedelta(seconds=self.assessment_ttl_seconds)).isoformat()
+        signed_body = {"assessment": body, "expires_at": expires_at, "verifier_id": self.verifier_id}
+        signature = hmac.new(self._key, json.dumps(signed_body, sort_keys=True, separators=(",", ":"),
             ensure_ascii=False, allow_nan=False).encode("utf-8"), hashlib.sha256).hexdigest()
         return EvidenceAssessmentReceipt(assessment.assessment_digest, assessment.claim_id,
             assessment.scope_id, assessment.snapshot_digest, assessment.assessed_at,
-            self.verifier_id, signature)
+            expires_at, self.verifier_id, signature)
 
     def verify_assessment(self, receipt: EvidenceAssessmentReceipt, assessment: EvidenceAssessment, *,
                           now: datetime) -> bool:
@@ -139,7 +145,16 @@ class HMACEvidenceVerifier:
             receipt.assessed_at) != (assessment.assessment_digest, assessment.claim_id,
             assessment.scope_id, assessment.snapshot_digest, assessment.assessed_at):
             return False
-        expected = hmac.new(self._key, json.dumps(body, sort_keys=True, separators=(",", ":"),
+        try:
+            assessed_at = _dt(assessment.assessed_at)
+            expires_at = _dt(receipt.expires_at)
+            current = now.astimezone(timezone.utc)
+            if assessed_at > current or expires_at <= current or expires_at <= assessed_at:
+                return False
+        except (TypeError, ValueError, AttributeError):
+            return False
+        signed_body = {"assessment": body, "expires_at": receipt.expires_at, "verifier_id": receipt.verifier_id}
+        expected = hmac.new(self._key, json.dumps(signed_body, sort_keys=True, separators=(",", ":"),
             ensure_ascii=False, allow_nan=False).encode("utf-8"), hashlib.sha256).hexdigest()
         return hmac.compare_digest(expected, receipt.signature)
 
