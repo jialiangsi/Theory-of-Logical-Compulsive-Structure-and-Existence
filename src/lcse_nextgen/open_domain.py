@@ -121,13 +121,20 @@ class OpenDomainPipeline:
                     self.evidence_store.append_evidence(bundle.record, receipt=bundle.receipt)
                 record, created = self.candidate_store.register(final_candidate,
                     scope_id=request.scope_id, claim_id=request.claim.claim_id)
-                if record.state in {CandidateState.REJECTED, CandidateState.VALIDATED_WITHIN_SCOPE}:
-
+                if record.state is CandidateState.REJECTED:
                     snap = self.evidence_store.snapshot()
-                    results.append(self._result(record, snap.snapshot_digest, (), self.candidate_store.is_admissible(
-                        record.candidate.candidate_id, now=now)))
+                    results.append(self._result(record, snap.snapshot_digest, (), False))
                     continue
-                if record.formal_status.value != "PASS":
+                if record.state is CandidateState.VALIDATED_WITHIN_SCOPE:
+                    if self.candidate_store.is_admissible(record.candidate.candidate_id, now=now):
+                        snap = self.evidence_store.snapshot()
+                        results.append(self._result(record, snap.snapshot_digest, (), True))
+                        continue
+                    formal_receipt = self.formal_checker.assess(final_candidate,
+                        scope_id=request.scope_id, now=now)
+                    record = self.candidate_store.mark_well_formed(record.candidate.candidate_id,
+                        expected_version=record.version, receipt=formal_receipt, now=now)
+                elif record.formal_status.value != "PASS":
                     if record.state not in {CandidateState.PROPOSED_UNVERIFIED, CandidateState.UNRESOLVED}:
                         snap = self.evidence_store.snapshot()
                         results.append(self._result(record, snap.snapshot_digest, (), False))
