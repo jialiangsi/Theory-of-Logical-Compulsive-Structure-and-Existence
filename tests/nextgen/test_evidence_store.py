@@ -64,12 +64,14 @@ def test_sqlite_evidence_revocation_is_append_only_and_effective(tmp_path):
     store.register_claim(CLAIM)
     record = make_record()
     store.append_evidence(record, receipt=make_receipt(record))
-    assert store.revoke_evidence(record.evidence_id, reason_code="SOURCE_WITHDRAWN",
-        revoker_ref="verifier:1", revoked_at=NOW.isoformat())
-    assert not store.revoke_evidence(record.evidence_id, reason_code="SOURCE_WITHDRAWN",
-        revoker_ref="verifier:1", revoked_at=(NOW + timedelta(minutes=1)).isoformat())
+    revocation = VERIFIER.sign_revocation(record.evidence_id, "SOURCE_WITHDRAWN",
+        "verifier:1", NOW.isoformat())
+    assert store.revoke_evidence(record.evidence_id, receipt=revocation)
+    assert not store.revoke_evidence(record.evidence_id, receipt=revocation)
+    conflicting = VERIFIER.sign_revocation(record.evidence_id, "OTHER", "verifier:1",
+        (NOW + timedelta(minutes=1)).isoformat())
     with pytest.raises(ValueError, match="REVOCATION_IMMUTABLE_CONFLICT"):
-        store.revoke_evidence(record.evidence_id, reason_code="OTHER", revoker_ref="verifier:1")
+        store.revoke_evidence(record.evidence_id, receipt=conflicting)
     result = store.graph().assess(CLAIM.claim_id, CLAIM.scope_id, now=NOW)
     assert result.value is FourValue.UNKNOWN and result.excluded[0][1] == "REVOKED"
     assert store.verify_integrity()
@@ -121,3 +123,14 @@ def test_sqlite_evidence_store_rejects_noncanonical_duplicate_key_json(tmp_path)
             '"evidence_id":"other","evidence_id":"evidence:store"')
         c.execute("UPDATE lcse_evidence SET record_json=? WHERE evidence_id=?", (raw, record.evidence_id))
     assert not store.verify_integrity()
+
+def test_sqlite_evidence_store_rejects_unsigned_revocation(tmp_path):
+    store = SQLiteEvidenceStore(tmp_path / "evidence.db", verifier=VERIFIER)
+    store.register_claim(CLAIM)
+    record = make_record()
+    store.append_evidence(record, receipt=make_receipt(record))
+    forged = VERIFIER.sign_revocation(record.evidence_id, "WITHDRAWN", "revoker:1", NOW.isoformat())
+    forged = replace(forged, signature="0" * 64)
+    with pytest.raises(ValueError, match="REVOCATION_RECEIPT_INVALID"):
+        store.revoke_evidence(record.evidence_id, receipt=forged)
+    assert store.verify_integrity()
