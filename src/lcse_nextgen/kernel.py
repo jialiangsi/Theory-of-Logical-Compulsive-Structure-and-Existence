@@ -1,7 +1,7 @@
 """Fail-closed structural operation validator for the NGM reference kernel."""
 from __future__ import annotations
 from dataclasses import dataclass
-from .model import CheckStatus,Event,EventStatus,FourValue,IdentityChangePolicy,Nmind,SideEffectClass,ThinkGraph,Verdict
+from .model import CheckStatus,Event,EventStatus,FourValue,IdentityChangePolicy,Nmind,SideEffectClass,StructureDynamics,TemporalBinding,ThinkGraph,Verdict
 @dataclass(frozen=True)
 class OperationValidation:
  verdict:Verdict;failed_obligations:tuple[str,...];unresolved_obligations:tuple[str,...]
@@ -38,6 +38,8 @@ def _validate_nmind(nmind:Nmind)->OperationValidation:
  if any(x.ref.structure_type!=op.output_type for x in outs):failed.append("operation_output_type_matches")
  all_s=(*inputs,*outs)
  if any(x.ref.version<1 for x in all_s):failed.append("structure_versions_positive")
+ if any(not isinstance(x.dynamics,StructureDynamics) for x in all_s):failed.append("structure_dynamics_axis_valid")
+ if any(not isinstance(x.temporal_binding,TemporalBinding) for x in all_s):failed.append("structure_temporal_binding_axis_valid")
  if any(not all(isinstance(v,str) and v.strip() for v in (x.ref.structure_id,x.ref.structure_type,x.ref.scope_id,x.ref.identity_contract_ref)) for x in all_s):failed.append("structure_references_complete")
  if any(not x.information.boundary for x in all_s):failed.append("structural_information_boundary_required")
  if not all((op.operation_id,op.semantic_version,op.domain_rule_ref,op.effect_ref,op.error_model_ref)):failed.append("operation_semantics_versioned")
