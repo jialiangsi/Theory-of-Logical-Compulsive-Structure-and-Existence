@@ -119,7 +119,12 @@ class SQLiteProtocolStore:
             (record.protocol_id,record.request_hash,record.sir_hash,record.idempotency_key,
              record.nonce,record.issued_at,record.expires_at)) or len(record.nonce)<16
             or any(len(x)!=64 or any(ch not in "0123456789abcdef" for ch in x)
-                for x in (record.request_hash,record.sir_hash))):
+                for x in (record.request_hash,record.sir_hash))
+            or any((getattr(record,name) for name in
+                ("validation_ref","evidence_request_ref","authorization_ref","execution_ref",
+                 "readback_ref","compensation_ref","error_code","human_review_ref","reconciliation_ref",
+                 "authorization_receipt_digest","readback_receipt_digest","execution_receipt_digest",
+                 "compensation_receipt_digest")))):
             raise ValueError("PROTOCOL_INITIAL_BINDING_REQUIRED")
         try:
             issued=datetime.fromisoformat(record.issued_at.replace("Z","+00:00"))
