@@ -1,0 +1,83 @@
+from dataclasses import replace
+import pytest
+from lcse_nextgen import (
+    CheckStatus, Event, EventStatus, FourValue, IdentityChangePolicy,
+    MetaLogicContext, Nmind, OperationContract, SemanticCandidate,
+    StructureRef, StructureSnapshot, ThinkGraph, Verdict,
+    transition_event, validate_nmind, validate_think_graph,
+)
+
+def meta(status=CheckStatus.PASS):
+    names=("reference","scope","well_formedness","identity","core_requirements","category_boundary",
+           "relation_validity","operation_validity","change_validity","target_requirements",
+           "correspondence","evidence_status","verification")
+    return MetaLogicContext(**{name:status for name in names})
+
+def sample(policy=IdentityChangePolicy.PRESERVE, evidence=FourValue.TRUE):
+    source=StructureSnapshot(StructureRef("account-1","Account","tenant-a",3,"acct-id-v1"))
+    output=StructureSnapshot(StructureRef("account-1","Account","tenant-a",4,"acct-id-v1"))
+    op=OperationContract("set-balance","1.0.0",("Account",),"Account",
+        (IdentityChangePolicy.PRESERVE,IdentityChangePolicy.CREATE_NEW),
+        ("account-active",),("balance-updated",),"banking.balance-update.v1","tenant-a")
+    if policy is IdentityChangePolicy.CREATE_NEW:
+        output=StructureSnapshot(StructureRef("account-2","Account","tenant-a",1,"acct-id-v1"),lineage=("account-1",))
+    return Nmind("nmind-1",(source,),op,(output,),meta(),CheckStatus.PASS,CheckStatus.PASS,
+        CheckStatus.PASS,CheckStatus.PASS,evidence,policy)
+
+def test_four_value_logic_preserves_unknown_and_conflict():
+    assert FourValue.UNKNOWN.negate() is FourValue.UNKNOWN
+    assert FourValue.CONFLICT.negate() is FourValue.CONFLICT
+    assert FourValue.TRUE.conjunction(FourValue.UNKNOWN) is FourValue.UNKNOWN
+    assert FourValue.FALSE.disjunction(FourValue.CONFLICT) is FourValue.CONFLICT
+
+def test_full_operation_contract_can_be_accepted_as_candidate():
+    result=validate_nmind(sample())
+    assert result.verdict is Verdict.ACCEPT_CANDIDATE and result.accepted
+
+def test_meta_logic_is_applied_to_entire_operation_not_only_reduction():
+    result=validate_nmind(replace(sample(),meta_logic=replace(meta(),operation_validity=CheckStatus.FAIL)))
+    assert result.verdict is Verdict.REJECTED
+    assert "meta_logic.operation_validity" in result.failed_obligations
+
+def test_relation_failure_rejects_even_if_identity_and_ps_pass():
+    result=validate_nmind(replace(sample(),relation_status=CheckStatus.FAIL))
+    assert result.verdict is Verdict.REJECTED
+
+def test_output_postcondition_failure_rejects():
+    assert validate_nmind(replace(sample(),postcondition_status=CheckStatus.FAIL)).verdict is Verdict.REJECTED
+
+def test_unknown_evidence_is_unresolved_not_false():
+    result=validate_nmind(sample(evidence=FourValue.UNKNOWN))
+    assert result.verdict is Verdict.UNRESOLVED
+
+def test_conflicting_evidence_is_conflict_not_false():
+    assert validate_nmind(sample(evidence=FourValue.CONFLICT)).verdict is Verdict.CONFLICT
+
+def test_create_new_requires_lineage():
+    assert validate_nmind(sample(policy=IdentityChangePolicy.CREATE_NEW)).verdict is Verdict.ACCEPT_CANDIDATE
+
+def test_split_requires_multiple_outputs_with_lineage():
+    source=sample().inputs[0]
+    op=replace(sample().operation,allowed_identity_policies=(IdentityChangePolicy.SPLIT,))
+    outputs=tuple(StructureSnapshot(StructureRef(f"account-part-{i}","Account","tenant-a",1,"acct-id-v1"),lineage=("account-1",)) for i in (1,2))
+    node=replace(sample(),operation=op,candidate_outputs=outputs,identity_policy=IdentityChangePolicy.SPLIT)
+    assert validate_nmind(node).verdict is Verdict.ACCEPT_CANDIDATE
+
+def test_semantic_candidate_is_untrusted_by_default():
+    c=SemanticCandidate("c1","RELATION",{"relation":"owns"},("doc:1",),"llm","x","tenant-a")
+    assert c.status=="PROPOSED_UNVERIFIED"
+
+def test_think_graph_topological_order_and_cycle_rejection():
+    n1,n2=sample(),replace(sample(),nmind_id="nmind-2")
+    g=ThinkGraph("g1",(n1,n2),(("nmind-1","nmind-2"),),resource_budget_ref="budget:v1",termination_condition_ref="term:v1")
+    assert validate_think_graph(g)==("nmind-1","nmind-2")
+    with pytest.raises(ValueError,match="THINK_GRAPH_CYCLE"):
+        validate_think_graph(replace(g,edges=(("nmind-1","nmind-2"),("nmind-2","nmind-1"))))
+
+def test_event_lifecycle_requires_verification_before_completion():
+    e=Event("e1","goal:1","target:1")
+    for status in (EventStatus.INITIALIZED,EventStatus.REASONING,EventStatus.PLANNED,EventStatus.EXECUTING,EventStatus.VERIFYING):
+        e=transition_event(e,status)
+    e=transition_event(e,EventStatus.COMPLETED)
+    with pytest.raises(ValueError,match="EVENT_TRANSITION_NOT_ALLOWED"):
+        transition_event(e,EventStatus.EXECUTING)
