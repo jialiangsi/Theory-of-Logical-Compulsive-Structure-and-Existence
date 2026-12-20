@@ -274,6 +274,5 @@ class OperationRegistry:
         if not self.authority_verifier.verify(receipt, record, now=now):
             return OperationResolution(OperationResolutionStatus.DENIED, None, "", "OPERATION_PUBLICATION_ATTESTATION_INVALID")
         snapshot = digest({"definition_digest": digest(operation_definition_body(record)),
-            "receipt_digest": digest(asdict(receipt)), "scope_id": scope_id,
-            "resolved_at": now.astimezone(timezone.utc).isoformat()})
+            "receipt_digest": digest(asdict(receipt)), "scope_id": scope_id})
         return OperationResolution(OperationResolutionStatus.ACCEPTED, record, snapshot, "")
