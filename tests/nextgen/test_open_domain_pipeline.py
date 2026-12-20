@@ -115,3 +115,14 @@ def test_open_domain_pipeline_rejects_duplicate_candidate_ids(tmp_path):
         assert "DUPLICATE_CANDIDATE_IDS" in str(exc)
     else:
         raise AssertionError("duplicate candidate ids must fail closed")
+
+def test_open_domain_pipeline_refreshes_expired_admission_attestations(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(
+        tmp_path, statuses=(CheckStatus.PASS, CheckStatus.PASS))
+    first = pipeline.run(request(), now=NOW).candidates[0]
+    assert first.admissible and first.version == 3
+    refreshed = pipeline.run(request(), now=NOW+timedelta(minutes=6)).candidates[0]
+    assert refreshed.admissible and refreshed.state is CandidateState.VALIDATED_WITHIN_SCOPE
+    assert refreshed.version == 5 and checker.calls == 2
+    assert candidate_store.is_admissible("candidate:pipeline", now=NOW+timedelta(minutes=6))
+    assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
