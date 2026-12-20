@@ -1,37 +1,37 @@
 # LCSE — 逻辑迫使性结构存在论与逻辑结构运算体系
 
-本仓库是 LCSE 理论资料整合、形式化研究与中间件工程的唯一项目仓库。
+本仓库是 LCSE 理论资料整合、形式化研究与下一代中间件工程的唯一项目仓库。
 
 ## 当前阶段
 
-**阶段：资料整合与基线审计（M0）**
+**M0：资料整合、统一元逻辑规范化与 DEV-0.17 代码审计。**
 
-现阶段优先任务：
-1. 完成原始资料盘点、版本与来源登记；
-2. 严格区分逻辑迫使性结构存在论、逻辑迫使性结构还原体系与逻辑结构运算体系；
-3. 建立统一底层元逻辑、计算语义、形式化层与工程实现之间的可追溯映射；
-4. 审计 LCSE Middleware V5.0 DEV-0.17 的真实代码、测试和生产化缺口；
-5. 在理论与工程边界明确后，制定开放域处理能力的分阶段落地路线。
+核心原则：逻辑迫使性结构还原体系提供的统一底层元逻辑规则贯穿完整结构运算——结构指称/身份、关系成立、具体运算、结构变化、目标输出、输入输出对应和结果验证；它绝非仅在输入端执行一次的结构识别工具。
 
-## 项目治理边界
+## 项目边界
 
-- 只允许在本仓库开展 LCSE 工作。
+- 仅使用本仓库。
 - 用户明确禁止的另外两个代码仓库现阶段不得读取、引用或操作。
-- 原始资料只读保留；整理稿、解释稿、形式化稿与工程规范必须作为独立版本新增，不覆盖原文。
-- 不得将作者的理论主张写成已经证明的事实。
-- 不得将设计、模拟测试、有限域验证或候选版本写成生产验证。
-- 任何工程能力必须有代码、测试、可复现记录和明确适用范围。
-- 现阶段不把拓扑光子硬件作为软件中间件成立或先行交付的前置条件。
+- 原始资料只读保留；派生整理稿不得覆盖原文。
+- 不将作者主张、设计方案、有限域结果或合成测试误写成已证明或生产验证。
+- 不在证据不足时宣称开放域完备或 Production GA。
+- 现阶段不以拓扑光子硬件作为软件中间件成立或先行交付的前置条件。
 
-## 关键项目文件
+## 当前研究文档
 
+- [统一底层元逻辑与完整结构运算语义](01_THEORY_AND_COMPUTATION/UNIFIED_META_LOGIC_AND_STRUCTURAL_OPERATION.md)
+- [下一代中间件架构](02_ARCHITECTURE/NEXT_GENERATION_MIDDLEWARE_ARCHITECTURE.md)
+- [SIR 与 RuleProtocol 下一代边界](02_ARCHITECTURE/SIR_RULEPROTOCOL_VNEXT.md)
+- [DEV-0.17 代码级差距分析](00_PROJECT_CONTROL/DEV_0.17_CODE_LEVEL_GAP_ANALYSIS.md)
 - [项目章程](00_PROJECT_CONTROL/PROJECT_CHARTER.md)
 - [资料来源登记](00_PROJECT_CONTROL/SOURCE_REGISTER.md)
 - [理论边界与层级](00_PROJECT_CONTROL/THEORY_BOUNDARIES.md)
 - [证据与结论政策](00_PROJECT_CONTROL/CLAIM_AND_EVIDENCE_POLICY.md)
-- [DEV-0.17 基线审计](00_PROJECT_CONTROL/BASELINE_AUDIT_DEV_0.17.md)
 - [研发路线图](00_PROJECT_CONTROL/ROADMAP.md)
-- [AI 工作协议](00_PROJECT_CONTROL/AI_WORKING_PROTOCOL.md)
+
+## NGM 参考内核
+
+研究性参考实现位于 src/lcse_nextgen；测试位于 tests/nextgen。当前只覆盖统一元逻辑义务、N mind 操作候选、身份变化策略、四值证据、ThinkGraph DAG 和 Event 生命周期的初步契约，不是完整运行时，也不具备授权、真实执行或生产安全能力。
 
 ## 状态声明
 
