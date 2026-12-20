@@ -1,7 +1,7 @@
 """Typed SIR module and non-authorizing RuleProtocol lowering."""
 from __future__ import annotations
 from dataclasses import asdict,dataclass,field
-from datetime import datetime
+from datetime import datetime,timezone
 from enum import Enum
 import json
 from typing import Any,Mapping
@@ -9,6 +9,7 @@ from .eag_ps import digest
 from .dsl import DSL_VERSION,SEMANTIC_VERSION,NORMALIZER_VERSION,LCSEError,canonical_hash,normalize as normalize_dsl,typecheck as typecheck_dsl
 from .checker import IndependentStructuralChecker
 from .kernel import validate_nmind,validate_think_graph
+from .rules import RuleResolutionStatus
 from .model import CheckStatus,Event,EventStatus,IdentityChangePolicy,RelationAssertion,SideEffectClass,StructureDynamics,TemporalBinding,StructureSnapshot,ThinkGraph,Verdict
 SIR_VERSION="LCSE-SIR/0.1.0"
 class ConstraintKind(str,Enum):
@@ -301,14 +302,25 @@ def validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]:
 
 
 def _validate_protocol_context(context:Mapping[str,Any])->None:
- strings=("protocol_id","protocol_version","request_id","task_id","rule_snapshot_hash","p_id_certificate_ref",
+ strings=("protocol_id","protocol_version","request_id","task_id","p_id_certificate_ref",
   "operation_type","task_goal","nonce","issued_at","expires_at","idempotency_key")
  if any(not isinstance(context.get(k),str) or not context[k].strip() for k in strings):raise ValueError("RULE_PROTOCOL_CONTEXT_INVALID_STRING_FIELD")
  if context["protocol_version"]!="2.0.0":raise ValueError("RULE_PROTOCOL_VERSION_UNSUPPORTED")
  if len(context["nonce"])<16:raise ValueError("RULE_PROTOCOL_NONCE_TOO_SHORT")
- if len(context["rule_snapshot_hash"])!=64 or any(x not in "0123456789abcdef" for x in context["rule_snapshot_hash"]):
-  raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_HASH_INVALID")
- if not isinstance(context.get("rule_refs"),(tuple,list)) or not context["rule_refs"] or any(not isinstance(x,str) or not x for x in context["rule_refs"]):
+ resolver=context.get("rule_resolver")
+ if resolver is None or not callable(getattr(resolver,"resolve",None)):
+  raise ValueError("RULE_PROTOCOL_TRUSTED_RULE_RESOLVER_REQUIRED")
+ rule_scope=context.get("rule_scope_context")
+ if not isinstance(rule_scope,Mapping) or not rule_scope or any(
+     not isinstance(k,str) or not k.strip() or not isinstance(v,str) or not v.strip()
+     for k,v in rule_scope.items()):
+  raise ValueError("RULE_PROTOCOL_RULE_SCOPE_CONTEXT_INVALID")
+ if "rule_snapshot_hash" in context:
+  supplied=context["rule_snapshot_hash"]
+  if not isinstance(supplied,str) or len(supplied)!=64 or any(x not in "0123456789abcdef" for x in supplied):
+   raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_HASH_INVALID")
+ if "rule_refs" in context and (not isinstance(context["rule_refs"],(tuple,list))
+     or any(not isinstance(x,str) or not x for x in context["rule_refs"])):
   raise ValueError("RULE_PROTOCOL_RULE_REFS_INVALID")
  maps=("evidence_policy","permission_policy","risk_policy","retry_policy","conflict_policy","fallback_policy",
   "output_contract","audit_policy","actor_context","capability_request")
@@ -323,7 +335,7 @@ def _validate_protocol_context(context:Mapping[str,Any])->None:
 def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleProtocolRequest:
  validation=validate_sir(sir)
  if not validation.valid:raise ValueError("SIR_INVALID:"+",".join(validation.issues))
- required={"protocol_id","protocol_version","request_id","task_id","rule_refs","rule_snapshot_hash","p_id_certificate_ref",
+ required={"protocol_id","protocol_version","request_id","task_id","rule_resolver","rule_scope_context","p_id_certificate_ref",
   "operation_type","task_goal","evidence_policy","permission_policy","risk_policy","retry_policy","conflict_policy",
   "fallback_policy","output_contract","audit_policy","actor_context","capability_request","nonce","issued_at","expires_at","idempotency_key"}
  if not isinstance(context,Mapping):raise ValueError("RULE_PROTOCOL_CONTEXT_MUST_BE_OBJECT")
@@ -334,6 +346,26 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
   raise
  except (TypeError,KeyError,AttributeError,IndexError,OverflowError,RecursionError):
   raise ValueError("RULE_PROTOCOL_CONTEXT_MALFORMED") from None
+ resolution_time=context.get("now") or datetime.now(timezone.utc)
+ if not isinstance(resolution_time,datetime) or resolution_time.tzinfo is None:
+  raise ValueError("RULE_PROTOCOL_RULE_RESOLUTION_TIME_INVALID")
+ try:
+  rule_resolution=context["rule_resolver"].resolve(context["rule_scope_context"],now=resolution_time)
+ except Exception:
+  raise ValueError("RULE_PROTOCOL_RULE_RESOLUTION_FAILED") from None
+ if (getattr(rule_resolution,"status",None) is not RuleResolutionStatus.ACCEPTED
+     or getattr(rule_resolution,"snapshot",None) is None):
+  raise ValueError("RULE_PROTOCOL_RULE_RESOLUTION_NOT_ACCEPTED")
+ snapshot=rule_resolution.snapshot
+ selected_rule_refs=tuple(rule_resolution.selected_rule_ids)
+ if (not selected_rule_refs or snapshot.selected_rule_ids!=selected_rule_refs
+     or snapshot.scope_context!=tuple(sorted((str(k),str(v)) for k,v in context["rule_scope_context"].items()))):
+  raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_BINDING_INVALID")
+ rule_snapshot_hash=snapshot.snapshot_digest
+ if context.get("rule_snapshot_hash") and context["rule_snapshot_hash"]!=rule_snapshot_hash:
+  raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_HASH_MISMATCH")
+ if "rule_refs" in context and tuple(sorted(context["rule_refs"]))!=tuple(sorted(selected_rule_refs)):
+  raise ValueError("RULE_PROTOCOL_RULE_REFS_MISMATCH")
  target=next(x for x in sir.structures if x.ref.structure_id==sir.target_structure_ref and x.ref.version==sir.target_structure_version)
  ordered=validate_think_graph(sir.think_graph)
  all_constraints=tuple(c.constraint_id for c in sir.constraints)
@@ -344,7 +376,7 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
  pre=tuple(sorted({x for n in sir.think_graph.nodes for x in n.operation.precondition_ids}))
  post=tuple(sorted({x for n in sir.think_graph.nodes for x in n.operation.postcondition_ids}))
  request=RuleProtocolRequest(context["protocol_id"],context["protocol_version"],context["request_id"],context["task_id"],
-  tuple(context["rule_refs"]),context["rule_snapshot_hash"],sir.target_structure_ref,sir.target_structure_version,
+  selected_rule_refs,rule_snapshot_hash,sir.target_structure_ref,sir.target_structure_version,
   sir.identity_contract_ref,context["p_id_certificate_ref"],sir.sir_id,validation.sir_hash,context["operation_type"],
   context["task_goal"],sir.scope_id,execution,sir.target_structure_ref,(target.ref.structure_type,),core,task,
   all_constraints,identities,pre,post,context["evidence_policy"],sir.evidence_snapshot_ref,ordered,
