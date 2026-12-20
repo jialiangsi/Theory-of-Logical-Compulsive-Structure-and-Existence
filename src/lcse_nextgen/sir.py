@@ -1,0 +1,186 @@
+"""Typed SIR module and non-authorizing RuleProtocol lowering."""
+from __future__ import annotations
+from dataclasses import asdict,dataclass
+from datetime import datetime
+from enum import Enum
+from typing import Any,Mapping
+from .eag_ps import digest
+from .kernel import validate_think_graph
+from .model import CheckStatus,Event,RelationAssertion,SideEffectClass,StructureSnapshot,ThinkGraph
+SIR_VERSION="LCSE-SIR/0.1.0"
+class ConstraintKind(str,Enum):
+ P_ID="P_ID";P_TASK="P_TASK";P_EXEC="P_EXEC";DOMAIN="DOMAIN";RELATION="RELATION";RESOURCE="RESOURCE"
+@dataclass(frozen=True)
+class SIRConstraint:
+ constraint_id:str;kind:ConstraintKind;owner_ref:str;rule_ref:str;scope_id:str;semantic_version:str;evidence_refs:tuple[str,...]=()
+@dataclass(frozen=True)
+class SIRProofObligation:
+ obligation_id:str;kind:str;subject_ref:str;checker_ref:str;scope_id:str;status:CheckStatus
+@dataclass(frozen=True)
+class SIRBackendRequirement:
+ backend_family:str;capability_refs:tuple[str,...];supported_operation_refs:tuple[str,...]
+ required_structure_types:tuple[str,...];resource_budget_ref:str;requires_readback:bool=True
+@dataclass(frozen=True)
+class SIRReadbackContract:
+ contract_id:str;target_structure_ref:str;expected_structure_version:int
+ observation_method_ref:str;postcondition_refs:tuple[str,...];identity_contract_ref:str;scope_id:str
+@dataclass(frozen=True)
+class SIRModule:
+ sir_id:str;sir_version:str;semantic_version:str;scope_id:str;target_structure_ref:str
+ target_structure_version:int;identity_contract_ref:str;structures:tuple[StructureSnapshot,...]
+ relations:tuple[RelationAssertion,...];constraints:tuple[SIRConstraint,...];think_graph:ThinkGraph
+ events:tuple[Event,...];evidence_snapshot_ref:str;proof_obligations:tuple[SIRProofObligation,...]
+ backend_requirements:tuple[SIRBackendRequirement,...];readback_contracts:tuple[SIRReadbackContract,...]
+ source_refs:tuple[str,...]
+@dataclass(frozen=True)
+class SIRValidation:
+ valid:bool;issues:tuple[str,...];sir_hash:str
+@dataclass(frozen=True)
+class RuleProtocolRequest:
+ protocol_id:str;protocol_version:str;request_id:str;task_id:str;rule_refs:tuple[str,...]
+ rule_snapshot_hash:str;target_structure_ref:str;structure_version:int;identity_contract_ref:str
+ p_id_certificate_ref:str;sir_ref:str;sir_hash:str;operation_type:str;task_goal:str;semantic_scope:str
+ execution_scope:tuple[str,...];required_structure:str;required_schema:tuple[str,...]
+ core_constraints:tuple[str,...];task_constraints:tuple[str,...];formal_constraints:tuple[str,...]
+ identity_policies:tuple[str,...];preconditions:tuple[str,...];postconditions:tuple[str,...]
+ evidence_policy:Mapping[str,Any];evidence_snapshot_ref:str;process_steps:tuple[str,...]
+ permission_policy:Mapping[str,Any];risk_policy:Mapping[str,Any];retry_policy:Mapping[str,Any]
+ conflict_policy:Mapping[str,Any];fallback_policy:Mapping[str,Any];output_contract:Mapping[str,Any]
+ audit_policy:Mapping[str,Any];actor_context:Mapping[str,Any];capability_request:Mapping[str,Any]
+ nonce:str;issued_at:str;expires_at:str;idempotency_key:str
+
+def sir_payload(sir:SIRModule)->dict[str,Any]:return asdict(sir)
+def sir_hash(sir:SIRModule)->str:return digest(sir_payload(sir))
+def validate_sir(sir:SIRModule)->SIRValidation:
+ issues=[]
+ if sir.sir_version!=SIR_VERSION:issues.append("SIR_VERSION_UNSUPPORTED")
+ if not all((sir.sir_id,sir.semantic_version,sir.scope_id,sir.target_structure_ref,sir.identity_contract_ref,sir.evidence_snapshot_ref)):
+  issues.append("SIR_REQUIRED_HEADER_FIELDS_MISSING")
+ if sir.target_structure_version<1:issues.append("SIR_TARGET_VERSION_INVALID")
+ keys=[(x.ref.structure_id,x.ref.version) for x in sir.structures]
+ if not sir.structures or len(keys)!=len(set(keys)):issues.append("SIR_STRUCTURE_TABLE_INVALID")
+ by_key={(x.ref.structure_id,x.ref.version):x for x in sir.structures};ids={x.ref.structure_id for x in sir.structures}
+ if any(x.ref.scope_id!=sir.scope_id for x in sir.structures):issues.append("SIR_STRUCTURE_SCOPE_MISMATCH")
+ target=by_key.get((sir.target_structure_ref,sir.target_structure_version))
+ if target is None:issues.append("SIR_TARGET_STRUCTURE_NOT_FOUND")
+ elif target.ref.identity_contract_ref!=sir.identity_contract_ref:issues.append("SIR_TARGET_IDENTITY_CONTRACT_MISMATCH")
+ try:
+  order=validate_think_graph(sir.think_graph)
+  if not order:issues.append("SIR_OPERATION_GRAPH_EMPTY")
+ except (ValueError,TypeError):issues.append("SIR_OPERATION_GRAPH_INVALID")
+ nodes={n.nmind_id:n for n in sir.think_graph.nodes}
+ for node in nodes.values():
+  if node.operation.scope_id!=sir.scope_id:issues.append("SIR_OPERATION_SCOPE_MISMATCH")
+  for snap in (*node.inputs,*node.candidate_outputs):
+   if (snap.ref.structure_id,snap.ref.version) not in by_key:issues.append("SIR_OPERATION_STRUCTURE_REFERENCE_MISSING")
+ relation_ids=set()
+ for rel in sir.relations:
+  if not isinstance(rel,RelationAssertion) or not rel.relation_id or rel.relation_id in relation_ids:issues.append("SIR_RELATION_ID_INVALID")
+  relation_ids.add(getattr(rel,"relation_id",None))
+  if getattr(rel,"scope_id",None)!=sir.scope_id:issues.append("SIR_RELATION_SCOPE_MISMATCH")
+  endpoints=(*getattr(rel,"source_structure_refs",()),*getattr(rel,"target_structure_refs",()))
+  if any(x not in ids for x in endpoints):issues.append("SIR_RELATION_ENDPOINT_MISSING")
+ constraint_ids=set();kinds=set()
+ for c in sir.constraints:
+  if not c.constraint_id or c.constraint_id in constraint_ids:issues.append("SIR_CONSTRAINT_ID_INVALID")
+  constraint_ids.add(c.constraint_id)
+  if not isinstance(c.kind,ConstraintKind):issues.append("SIR_CONSTRAINT_KIND_INVALID")
+  else:kinds.add(c.kind)
+  if c.scope_id!=sir.scope_id:issues.append("SIR_CONSTRAINT_SCOPE_MISMATCH")
+  if not all((c.owner_ref,c.rule_ref,c.semantic_version)):issues.append("SIR_CONSTRAINT_REFERENCE_MISSING")
+ if ConstraintKind.P_ID not in kinds:issues.append("SIR_P_ID_CONSTRAINT_REQUIRED")
+ if ConstraintKind.P_TASK not in kinds:issues.append("SIR_P_TASK_CONSTRAINT_REQUIRED")
+ if any(n.constraints.execution_applicable for n in nodes.values()) and ConstraintKind.P_EXEC not in kinds:
+  issues.append("SIR_P_EXEC_CONSTRAINT_REQUIRED")
+ proof_ids=set()
+ for p in sir.proof_obligations:
+  if not all((p.obligation_id,p.kind,p.subject_ref,p.checker_ref,p.scope_id)) or p.obligation_id in proof_ids:issues.append("SIR_PROOF_OBLIGATION_INVALID")
+  proof_ids.add(p.obligation_id)
+  if p.scope_id!=sir.scope_id or not isinstance(p.status,CheckStatus):issues.append("SIR_PROOF_OBLIGATION_SCOPE_OR_STATUS_INVALID")
+ if not sir.proof_obligations:issues.append("SIR_PROOF_OBLIGATIONS_REQUIRED")
+ if not sir.backend_requirements:issues.append("SIR_BACKEND_REQUIREMENTS_REQUIRED")
+ operation_ids={n.operation.operation_id for n in nodes.values()}
+ for b in sir.backend_requirements:
+  if not all((b.backend_family,b.resource_budget_ref)) or not b.capability_refs or not b.supported_operation_refs:issues.append("SIR_BACKEND_REQUIREMENT_INVALID")
+  if any(x not in operation_ids for x in b.supported_operation_refs):issues.append("SIR_BACKEND_OPERATION_REFERENCE_MISSING")
+  if any(not isinstance(x,str) or not x for x in (*b.capability_refs,*b.required_structure_types)):issues.append("SIR_BACKEND_CAPABILITY_REFERENCE_INVALID")
+ readback_ids=set()
+ for r in sir.readback_contracts:
+  if not all((r.contract_id,r.target_structure_ref,r.observation_method_ref,r.identity_contract_ref,r.scope_id)) or r.expected_structure_version<1 or not r.postcondition_refs:
+   issues.append("SIR_READBACK_CONTRACT_INVALID")
+  if r.scope_id!=sir.scope_id or r.target_structure_ref not in ids:issues.append("SIR_READBACK_SCOPE_OR_TARGET_INVALID")
+  matches=[x for x in sir.structures if x.ref.structure_id==r.target_structure_ref and x.ref.version==r.expected_structure_version]
+  if not matches or matches[0].ref.identity_contract_ref!=r.identity_contract_ref:issues.append("SIR_READBACK_IDENTITY_OR_VERSION_MISMATCH")
+  readback_ids.add((r.target_structure_ref,r.expected_structure_version))
+ for node in nodes.values():
+  if node.operation.footprint.side_effect_class is not SideEffectClass.PURE:
+   for output in node.candidate_outputs:
+    if (output.ref.structure_id,output.ref.version) not in readback_ids:issues.append("SIR_SIDE_EFFECT_REQUIRES_READBACK")
+ if len({e.event_id for e in sir.events})!=len(sir.events):issues.append("SIR_EVENT_ID_INVALID")
+ if any(not e.event_id or not e.goal_ref or e.target_structure_ref not in ids for e in sir.events):issues.append("SIR_EVENT_CONTRACT_INVALID")
+ if not sir.source_refs or any(not isinstance(x,str) or not x.strip() for x in sir.source_refs):issues.append("SIR_SOURCE_PROVENANCE_REQUIRED")
+ try: current_hash=sir_hash(sir)
+ except (TypeError,ValueError):current_hash="";issues.append("SIR_NON_CANONICAL_DATA")
+ return SIRValidation(not issues,tuple(sorted(set(issues))),current_hash)
+
+def _validate_protocol_context(context:Mapping[str,Any])->None:
+ strings=("protocol_id","protocol_version","request_id","task_id","rule_snapshot_hash","p_id_certificate_ref",
+  "operation_type","task_goal","nonce","issued_at","expires_at","idempotency_key")
+ if any(not isinstance(context.get(k),str) or not context[k].strip() for k in strings):raise ValueError("RULE_PROTOCOL_CONTEXT_INVALID_STRING_FIELD")
+ if not isinstance(context.get("rule_refs"),(tuple,list)) or not context["rule_refs"] or any(not isinstance(x,str) or not x for x in context["rule_refs"]):
+  raise ValueError("RULE_PROTOCOL_RULE_REFS_INVALID")
+ maps=("evidence_policy","permission_policy","risk_policy","retry_policy","conflict_policy","fallback_policy",
+  "output_contract","audit_policy","actor_context","capability_request")
+ if any(not isinstance(context.get(k),Mapping) for k in maps):raise ValueError("RULE_PROTOCOL_POLICY_OBJECT_INVALID")
+ try:
+  issued=datetime.fromisoformat(context["issued_at"].replace("Z","+00:00"));expires=datetime.fromisoformat(context["expires_at"].replace("Z","+00:00"))
+  if issued.tzinfo is None or expires.tzinfo is None or expires<=issued:raise ValueError
+ except (ValueError,TypeError,AttributeError):raise ValueError("RULE_PROTOCOL_TIME_WINDOW_INVALID")
+
+def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleProtocolRequest:
+ validation=validate_sir(sir)
+ if not validation.valid:raise ValueError("SIR_INVALID:"+",".join(validation.issues))
+ required={"protocol_id","protocol_version","request_id","task_id","rule_refs","rule_snapshot_hash","p_id_certificate_ref",
+  "operation_type","task_goal","evidence_policy","permission_policy","risk_policy","retry_policy","conflict_policy",
+  "fallback_policy","output_contract","audit_policy","actor_context","capability_request","nonce","issued_at","expires_at","idempotency_key"}
+ if not isinstance(context,Mapping):raise ValueError("RULE_PROTOCOL_CONTEXT_MUST_BE_OBJECT")
+ missing=required-set(context)
+ if missing:raise ValueError("RULE_PROTOCOL_CONTEXT_MISSING:"+",".join(sorted(missing)))
+ _validate_protocol_context(context)
+ target=next(x for x in sir.structures if x.ref.structure_id==sir.target_structure_ref and x.ref.version==sir.target_structure_version)
+ ordered=validate_think_graph(sir.think_graph)
+ all_constraints=tuple(c.constraint_id for c in sir.constraints)
+ core=tuple(c.constraint_id for c in sir.constraints if c.kind is ConstraintKind.P_ID)
+ task=tuple(c.constraint_id for c in sir.constraints if c.kind is ConstraintKind.P_TASK)
+ execution=tuple(c.constraint_id for c in sir.constraints if c.kind is ConstraintKind.P_EXEC)
+ identities=tuple(sorted({n.identity_policy.value for n in sir.think_graph.nodes}))
+ pre=tuple(sorted({x for n in sir.think_graph.nodes for x in n.operation.precondition_ids}))
+ post=tuple(sorted({x for n in sir.think_graph.nodes for x in n.operation.postcondition_ids}))
+ return RuleProtocolRequest(context["protocol_id"],context["protocol_version"],context["request_id"],context["task_id"],
+  tuple(context["rule_refs"]),context["rule_snapshot_hash"],sir.target_structure_ref,sir.target_structure_version,
+  sir.identity_contract_ref,context["p_id_certificate_ref"],sir.sir_id,validation.sir_hash,context["operation_type"],
+  context["task_goal"],sir.scope_id,execution,sir.target_structure_ref,(target.ref.structure_type,),core,task,
+  all_constraints,identities,pre,post,context["evidence_policy"],sir.evidence_snapshot_ref,ordered,
+  context["permission_policy"],context["risk_policy"],context["retry_policy"],context["conflict_policy"],
+  context["fallback_policy"],context["output_contract"],context["audit_policy"],context["actor_context"],
+  context["capability_request"],context["nonce"],context["issued_at"],context["expires_at"],context["idempotency_key"])
+
+def validate_protocol_sir_alignment(sir:SIRModule,protocol:RuleProtocolRequest)->tuple[str,...]:
+ issues=[];v=validate_sir(sir)
+ if not v.valid:issues.append("SIR_INVALID")
+ if protocol.sir_ref!=sir.sir_id or protocol.sir_hash!=v.sir_hash:issues.append("PROTOCOL_SIR_HASH_MISMATCH")
+ if protocol.semantic_scope!=sir.scope_id:issues.append("PROTOCOL_SIR_SCOPE_MISMATCH")
+ if protocol.target_structure_ref!=sir.target_structure_ref or protocol.structure_version!=sir.target_structure_version:issues.append("PROTOCOL_SIR_TARGET_MISMATCH")
+ if protocol.identity_contract_ref!=sir.identity_contract_ref:issues.append("PROTOCOL_SIR_IDENTITY_MISMATCH")
+ if protocol.evidence_snapshot_ref!=sir.evidence_snapshot_ref:issues.append("PROTOCOL_SIR_EVIDENCE_MISMATCH")
+ if set(protocol.preconditions)!={x for n in sir.think_graph.nodes for x in n.operation.precondition_ids}:issues.append("PROTOCOL_SIR_PRECONDITION_MISMATCH")
+ if set(protocol.postconditions)!={x for n in sir.think_graph.nodes for x in n.operation.postcondition_ids}:issues.append("PROTOCOL_SIR_POSTCONDITION_MISMATCH")
+ if set(protocol.execution_scope)!={c.constraint_id for c in sir.constraints if c.kind is ConstraintKind.P_EXEC}:issues.append("PROTOCOL_SIR_EXECUTION_SCOPE_MISMATCH")
+ if set(protocol.core_constraints)!={c.constraint_id for c in sir.constraints if c.kind is ConstraintKind.P_ID}:issues.append("PROTOCOL_SIR_CORE_CONSTRAINT_MISMATCH")
+ if set(protocol.task_constraints)!={c.constraint_id for c in sir.constraints if c.kind is ConstraintKind.P_TASK}:issues.append("PROTOCOL_SIR_TASK_CONSTRAINT_MISMATCH")
+ if set(protocol.identity_policies)!={n.identity_policy.value for n in sir.think_graph.nodes}:issues.append("PROTOCOL_SIR_IDENTITY_POLICY_MISMATCH")
+ if set(protocol.formal_constraints)!={c.constraint_id for c in sir.constraints}:issues.append("PROTOCOL_SIR_FORMAL_CONSTRAINT_MISMATCH")
+ if protocol.process_steps!=validate_think_graph(sir.think_graph):issues.append("PROTOCOL_SIR_PROCESS_STEPS_MISMATCH")
+ target=next((x for x in sir.structures if x.ref.structure_id==sir.target_structure_ref and x.ref.version==sir.target_structure_version),None)
+ if target is None or protocol.required_schema!=(target.ref.structure_type,):issues.append("PROTOCOL_SIR_REQUIRED_SCHEMA_MISMATCH")
+ return tuple(sorted(set(issues)))
