@@ -9,7 +9,7 @@ from .eag_ps import digest
 from .dsl import DSL_VERSION,SEMANTIC_VERSION,NORMALIZER_VERSION,LCSEError,canonical_hash,normalize as normalize_dsl,typecheck as typecheck_dsl
 from .checker import IndependentStructuralChecker
 from .kernel import validate_nmind,validate_think_graph
-from .rules import RuleResolutionStatus
+from .rules import RuleResolutionStatus,validate_rule_snapshot
 from .model import CheckStatus,Event,EventStatus,IdentityChangePolicy,RelationAssertion,SideEffectClass,StructureDynamics,TemporalBinding,StructureSnapshot,ThinkGraph,Verdict
 SIR_VERSION="LCSE-SIR/0.1.0"
 class ConstraintKind(str,Enum):
@@ -359,7 +359,8 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
  snapshot=rule_resolution.snapshot
  selected_rule_refs=tuple(rule_resolution.selected_rule_ids)
  if (not selected_rule_refs or snapshot.selected_rule_ids!=selected_rule_refs
-     or snapshot.scope_context!=tuple(sorted((str(k),str(v)) for k,v in context["rule_scope_context"].items()))):
+     or snapshot.scope_context!=tuple(sorted((str(k),str(v)) for k,v in context["rule_scope_context"].items()))
+     or not validate_rule_snapshot(snapshot)):
   raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_BINDING_INVALID")
  rule_snapshot_hash=snapshot.snapshot_digest
  if context.get("rule_snapshot_hash") and context["rule_snapshot_hash"]!=rule_snapshot_hash:
