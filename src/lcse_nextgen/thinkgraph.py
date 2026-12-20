@@ -36,6 +36,7 @@ class ExecutionPlan:
     plan_context_digest: str
     resource_budget: ResourceBudgetSnapshot
     termination: TerminationSnapshot
+    operation_costs: tuple[tuple[str, int], ...]
     merge_policy_refs: tuple[str, ...]
     resource_budget_ref: str
     termination_condition_ref: str
@@ -143,6 +144,14 @@ class ThinkGraphPlanner:
         if graph.iteration_limit > min(budget.max_iterations, termination.max_iterations):
             return PlanValidation(PlanStatus.REJECTED,
                 ("THINK_GRAPH_ITERATION_BUDGET_EXCEEDED",), (), None)
+        operation_costs = context_snapshot.operation_costs
+        cost_map = dict(operation_costs)
+        if set(cost_map) != set(nodes):
+            return PlanValidation(PlanStatus.REJECTED,
+                ("THINK_GRAPH_OPERATION_COST_COVERAGE_INVALID",), (), None)
+        if sum(cost_map.values()) > budget.max_cost_units:
+            return PlanValidation(PlanStatus.REJECTED,
+                ("THINK_GRAPH_COST_BUDGET_EXCEEDED",), (), None)
 
         node_depth: dict[str, int] = {node_id: 0 for node_id in nodes}
         for node_id in order:
@@ -233,6 +242,7 @@ class ThinkGraphPlanner:
             "plan_context_digest": context_snapshot.snapshot_digest,
             "resource_budget": asdict(context_snapshot.resource_budget),
             "termination": asdict(context_snapshot.termination),
+            "operation_costs": [list(x) for x in operation_costs],
             "waves": [{"depth": wave.depth, "parallel_batches":[list(x) for x in wave.parallel_batches]} for wave in waves],
             "operation_snapshot_digests": [list(x) for x in sorted(snapshot_digests)],
             "merge_policy_refs": list(graph.merge_policy_refs),
@@ -241,7 +251,7 @@ class ThinkGraphPlanner:
             "iteration_limit": graph.iteration_limit,
         }
         plan = ExecutionPlan(graph.graph_id, order, tuple(waves), tuple(sorted(snapshot_digests)),
-            context_snapshot.snapshot_digest, budget, termination,
+            context_snapshot.snapshot_digest, budget, termination, operation_costs,
             graph.merge_policy_refs, graph.resource_budget_ref, graph.termination_condition_ref,
             graph.iteration_limit, digest(plan_body))
         return PlanValidation(PlanStatus.ACCEPTED, (), (), plan)
