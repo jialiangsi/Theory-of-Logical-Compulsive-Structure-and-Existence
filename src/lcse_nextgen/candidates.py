@@ -164,6 +164,14 @@ class CandidateRegistry:
 
     def assess(self, candidate_id: str, assessment: EvidenceAssessment) -> CandidateRecord:
         current = self._get(candidate_id)
+        try:
+            formal_still_valid = (self.formal_verifier is not None and current.formal_receipt is not None
+                and self.formal_verifier.verify(current.formal_receipt, current.candidate,
+                    scope_id=current.scope_id, now=datetime.now(timezone.utc)))
+        except Exception:
+            formal_still_valid = False
+        if not formal_still_valid:
+            raise ValueError("CANDIDATE_FORMAL_ASSESSMENT_UNTRUSTED")
         if not isinstance(assessment, EvidenceAssessment):
             raise TypeError("CANDIDATE_EVIDENCE_ASSESSMENT_REQUIRED")
         if assessment.claim_id != current.claim_id or assessment.scope_id != current.scope_id:
@@ -200,6 +208,29 @@ class CandidateRegistry:
             current.formal_receipt, assessment)
         self._items[candidate_id] = record
         return record
+
+
+    def is_admissible(self, candidate_id: str, *, now: datetime | None = None) -> bool:
+        current = self._get(candidate_id)
+        if current.state is not CandidateState.VALIDATED_WITHIN_SCOPE:
+            return False
+        now = now or datetime.now(timezone.utc)
+        if now.tzinfo is None or self.formal_verifier is None or self.verifier is None:
+            return False
+        if current.formal_receipt is None or current.evidence_assessment is None:
+            return False
+        try:
+            return (
+                self.formal_verifier.verify(current.formal_receipt, current.candidate,
+                    scope_id=current.scope_id, now=now)
+                and current.evidence_assessment.receipt is not None
+                and current.evidence_assessment.claim_id == current.claim_id
+                and current.evidence_assessment.scope_id == current.scope_id
+                and self.verifier.verify_assessment(current.evidence_assessment.receipt,
+                    current.evidence_assessment, now=now)
+            )
+        except Exception:
+            return False
 
     def get(self, candidate_id: str) -> CandidateRecord:
         return self._get(candidate_id)
