@@ -85,7 +85,8 @@ class OpenDomainPipeline:
         if now.tzinfo is None:
             raise ValueError("OPEN_DOMAIN_TIME_MUST_BE_AWARE")
         if (not isinstance(request, OpenDomainRequest) or not request.request_id or
-            not request.prompt or not request.scope_id or request.claim.scope_id != request.scope_id):
+            not request.prompt or not request.scope_id or not isinstance(request.claim, ClaimRecord)
+            or request.claim.scope_id != request.scope_id):
             raise ValueError("OPEN_DOMAIN_REQUEST_INVALID")
         if type(request.max_candidates) is not int or not 1 <= request.max_candidates <= 100:
             raise ValueError("OPEN_DOMAIN_CANDIDATE_LIMIT_INVALID")
@@ -93,6 +94,8 @@ class OpenDomainPipeline:
         generated = self.generator.generate(request)
         if not isinstance(generated, (tuple, list)) or len(generated) > request.max_candidates:
             raise ValueError("OPEN_DOMAIN_GENERATOR_OUTPUT_INVALID")
+        if any(not isinstance(candidate, SemanticCandidate) for candidate in generated):
+            raise ValueError("OPEN_DOMAIN_GENERATOR_CANDIDATE_TYPE_INVALID")
         ids = [candidate.candidate_id for candidate in generated]
         if len(set(ids)) != len(ids):
             raise ValueError("OPEN_DOMAIN_DUPLICATE_CANDIDATE_IDS")
@@ -118,18 +121,22 @@ class OpenDomainPipeline:
                     self.evidence_store.append_evidence(bundle.record, receipt=bundle.receipt)
                 record, created = self.candidate_store.register(final_candidate,
                     scope_id=request.scope_id, claim_id=request.claim.claim_id)
-                if record.state in {CandidateState.REJECTED, CandidateState.EVIDENCE_CONFLICT,
-                                    CandidateState.VALIDATED_WITHIN_SCOPE}:
+                if record.state in {CandidateState.REJECTED, CandidateState.VALIDATED_WITHIN_SCOPE}:
+
                     snap = self.evidence_store.snapshot()
                     results.append(self._result(record, snap.snapshot_digest, (), self.candidate_store.is_admissible(
                         record.candidate.candidate_id, now=now)))
                     continue
                 if record.formal_status.value != "PASS":
+                    if record.state not in {CandidateState.PROPOSED_UNVERIFIED, CandidateState.UNRESOLVED}:
+                        snap = self.evidence_store.snapshot()
+                        results.append(self._result(record, snap.snapshot_digest, (), False))
+                        continue
                     formal_receipt = self.formal_checker.assess(final_candidate,
                         scope_id=request.scope_id, now=now)
                     record = self.candidate_store.mark_well_formed(record.candidate.candidate_id,
                         expected_version=record.version, receipt=formal_receipt)
-                if record.state is not CandidateState.WELL_FORMED:
+                if record.formal_status.value != "PASS":
                     snap = self.evidence_store.snapshot()
                     results.append(self._result(record, snap.snapshot_digest, (), False))
                     continue
