@@ -73,3 +73,9 @@ def test_event_lifecycle_requires_verification_before_completion():
  for st in (EventStatus.INITIALIZED,EventStatus.REASONING,EventStatus.PLANNED,EventStatus.EXECUTING,EventStatus.VERIFYING):e=transition_event(e,st)
  e=transition_event(e,EventStatus.COMPLETED)
  with pytest.raises(ValueError,match="EVENT_TRANSITION_NOT_ALLOWED"):transition_event(e,EventStatus.EXECUTING)
+
+def test_unproven_operation_laws_fail_closed():
+ n=sample();law=replace(n.operation.law_profile,parallel_safe=True,deterministic=True,proof_refs=())
+ node=replace(n,operation=replace(n.operation,law_profile=law,resource_cost_ref="cost:v1"))
+ assert validate_nmind(node).verdict is Verdict.REJECTED
+ assert IndependentStructuralChecker().verify(node).verdict is Verdict.REJECTED
