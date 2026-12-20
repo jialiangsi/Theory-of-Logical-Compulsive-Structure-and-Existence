@@ -48,7 +48,7 @@ def test_runtime_rejects_duplicate_evidence_refs_and_unauthorized_identity_polic
  n=sample()
  duplicate=replace(request_for(n),evidence_refs=("ev:1","ev:1"))
  assert "RUNTIME_EVIDENCE_REFERENCES_INVALID" in make_runtime(n).evaluate(duplicate).errors
- unsupported=replace(request_for(n),requested_identity_policy=IdentityChangePolicy.RECREATE)
+ unsupported=replace(request_for(n),requested_identity_policy=IdentityChangePolicy.CREATE_NEW)
  assert "RUNTIME_IDENTITY_POLICY_NOT_ALLOWED" in make_runtime(n).evaluate(unsupported).errors
 
 def test_runtime_adapter_failure_is_unresolved_and_never_executable():
