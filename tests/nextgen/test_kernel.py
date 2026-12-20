@@ -124,3 +124,14 @@ def test_malformed_untrusted_nmind_fails_closed_identically_in_both_checkers():
 def test_malformed_think_graph_fails_closed():
  with pytest.raises(ValueError,match="THINK_GRAPH_MALFORMED"):
   validate_think_graph(None)
+
+def test_structure_axes_are_independent_and_type_checked():
+ from lcse_nextgen import StructureDynamics, TemporalBinding
+ node=sample()
+ static_temporal=replace(node.inputs[0],dynamics=StructureDynamics.STATIC,temporal_binding=TemporalBinding.TEMPORAL)
+ dynamic_nontemporal=replace(node.candidate_outputs[0],dynamics=StructureDynamics.DYNAMIC,temporal_binding=TemporalBinding.NON_TEMPORAL)
+ assert validate_nmind(replace(node,inputs=(static_temporal,),candidate_outputs=(dynamic_nontemporal,))).verdict is Verdict.ACCEPT_CANDIDATE
+ invalid=replace(node.inputs[0],temporal_binding="STATIC")
+ result=validate_nmind(replace(node,inputs=(invalid,)))
+ assert result.verdict is Verdict.REJECTED
+ assert "structure_temporal_binding_axis_valid" in result.failed_obligations
