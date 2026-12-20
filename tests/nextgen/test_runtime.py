@@ -1,5 +1,5 @@
 from dataclasses import replace
-from lcse_nextgen import FourValue,Verdict,validate_nmind
+from lcse_nextgen import FourValue,Verdict,IdentityChangePolicy,validate_nmind
 from lcse_nextgen.runtime import DomainProposal,OperationRequest,StructuralRuntime
 from test_kernel import sample
 class Domain:
