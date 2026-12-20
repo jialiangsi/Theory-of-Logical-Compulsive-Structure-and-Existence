@@ -155,3 +155,8 @@ def test_rule_protocol_rejects_manually_constructed_bad_hash_and_sequence():
  issues=validate_rule_protocol_request(bad)
  assert "RULE_PROTOCOL_SIR_HASH_INVALID" in issues
  assert "RULE_PROTOCOL_SEQUENCE_DUPLICATE:formal_constraints" in issues
+
+def test_rule_protocol_request_validator_handles_missing_hash_type_without_crashing():
+ p=compile_rule_protocol_request(module(),CTX)
+ bad=replace(p,sir_hash=None)
+ assert "RULE_PROTOCOL_SIR_HASH_INVALID" in validate_rule_protocol_request(bad)
