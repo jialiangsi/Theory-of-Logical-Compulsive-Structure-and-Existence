@@ -1,3 +1,6 @@
+
+> **Superseded:** This V0.1 note is retained as historical design history. The current typed SIR model is V0.2 in [SIR_V0.2_TYPED_STRUCTURAL_IR.md](SIR_V0.2_TYPED_STRUCTURAL_IR.md), which expands the representation to complete structural computation, explicit anchors, precision, abstraction layers, atom ASTs and source maps.
+
 # LCSE-SIR/0.1 — 类型化结构运算中间表示规范草案
 
 ## 1. 定位
