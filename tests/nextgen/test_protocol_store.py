@@ -63,3 +63,27 @@ def test_sqlite_protocol_store_detects_event_tampering(tmp_path):
         connection.execute("UPDATE lcse_protocol_transition_event SET payload_json=? WHERE protocol_id=? AND version=2",
                            (json.dumps({"tampered": True}), "rp:store"))
     assert not store.verify_audit_chain("rp:store")
+
+def test_sqlite_protocol_store_detects_lifecycle_column_tampering(tmp_path):
+    path = tmp_path / "protocol.db"
+    store = SQLiteProtocolStore(path)
+    store.create(initial_record())
+    with sqlite3.connect(path) as connection:
+        connection.execute("UPDATE lcse_protocol_lifecycle SET nonce=? WHERE protocol_id=?",
+            ("nonce:tampered", "rp:store"))
+    assert not store.verify_audit_chain("rp:store")
+    with pytest.raises(ValueError, match="STORE_INTEGRITY_FAILED"):
+        store.create(initial_record())
+
+def test_sqlite_protocol_store_cross_connection_cas_rejects_stale_writer(tmp_path):
+    path = tmp_path / "protocol.db"
+    first = SQLiteProtocolStore(path)
+    second = SQLiteProtocolStore(path)
+    first.create(initial_record())
+    first.transition("rp:store", ProtocolState.VALIDATING, expected_version=1,
+        now=datetime(2026, 12, 21, 1, 0, tzinfo=timezone.utc))
+    with pytest.raises(ValueError, match="STALE_VERSION"):
+        second.transition("rp:store", ProtocolState.VALIDATED, expected_version=1,
+            validation_ref="validation:1", now=datetime(2026, 12, 21, 2, 0, tzinfo=timezone.utc))
+    assert second.get("rp:store").version == 2
+    assert second.verify_audit_chain("rp:store")
