@@ -413,7 +413,7 @@ class EvidenceGraph:
         assessed_at = now.astimezone(timezone.utc).isoformat()
         base = EvidenceAssessment(value, tuple(sorted(supports.values())), tuple(sorted(refutes.values())),
             tuple(sorted(set(supports) | set(refutes))), tuple(sorted(excluded)),
-            claim_id, scope_id, assessed_at, scoped_snapshot_digest, "", subject_ref)
+            claim_id, subject_ref, scope_id, assessed_at, scoped_snapshot_digest, "")
         assessment_digest = digest(_assessment_body(base))
         base = replace(base, assessment_digest=assessment_digest)
         receipt = None
