@@ -75,8 +75,8 @@ M0 理论/工程基线整合持续进行；NGM 已建立独立参考内核，尚
 ## 开放域证据可信链与持久化
 
 - `EvidenceGraph` 不再把 `verification=VERIFIED` 当作充分条件；必须提供绑定 evidence/claim/polarity/payload/source/scope/time/provenance 的签名 receipt，并由注入的 verifier 验签。未提供 receipt、verifier 不可用或验签失败一律不计入事实聚合。
-- 新增 HMAC reference verifier、`SQLiteEvidenceStore`、稳定快照摘要、不可覆盖写入、revocation tombstone 与事件 hash chain；审计验证检查 canonical JSON、record digest、event chain 及事件到数据表绑定。
-- 参考实现测试已扩展至 **110 项通过**；Python 3.11、3.12、3.13 三版本矩阵均 110 passed，三个环境的 compileall 与 JSON Schema 语法检查均成功。HMAC 参考实现不等于生产 KMS/HSM；SQLite hash chain 不等于 WORM 或分布式数据库。
+- 新增 HMAC reference verifier、独立 `EvidenceRevocationVerifier`、`SQLiteEvidenceStore`、稳定快照摘要、不可覆盖写入、签名 revocation tombstone 与事件 hash chain；审计验证检查 canonical JSON、record digest、event chain 及事件到数据表绑定。
+- 参考实现测试已扩展至 **114 项通过**；Python 3.11、3.12、3.13 三版本矩阵均 114 passed，三个环境的 compileall 与 JSON Schema 语法检查均成功。HMAC 参考实现不等于生产 KMS/HSM；SQLite hash chain 不等于 WORM 或分布式数据库。
 
 ## OpenDomainPipeline 与候选持久化
 
