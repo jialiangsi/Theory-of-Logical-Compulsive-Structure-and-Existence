@@ -6,22 +6,21 @@
 
 候选要先通过格式/类型/范围检查，再由统一元逻辑和领域规则检查，最后结合有来源谱系的证据状态进行范围内判定。VALIDATED_WITHIN_SCOPE 仅表示在明确 scope 和当前证据快照下通过，不表示全局真理或开放域完备。
 
-## 2. 证据图
+## 2. 证据图与四值状态
 
 ClaimRecord 绑定 subject、predicate、object、scope 和语义版本。EvidenceRecord 绑定 claim、支持/反驳极性、source_ref、source_family、scope、观测时间、有效期、载荷摘要、来源验证状态和溯源引用。
 
-EvidenceGraph:
-- 验证 scope、来源验证状态、载荷摘要和时间有效性；
-- 排除未验证、撤销、过期、未来时间、损坏或跨 scope 的证据；
+EvidenceGraph：
+- 不把 `verification=VERIFIED` 单字段当作充分条件；
+- 必须验证 receipt 对 evidence_id、claim_id、polarity、payload_digest、source_ref、source_family、scope、observed_at、valid_until、provenance_refs 的绑定；
+- 检查 scope、载荷摘要、来源验证状态、时间有效性和撤销状态；
 - 按 source_family 去重镜像/转载，避免重复网页被误算为独立来源；
 - 分别保留支持和反驳，输出 TRUE/FALSE/UNKNOWN/CONFLICT；
-- 不把 payload hash 当作来源真实性证明；真实性由连接器/签名/可信来源验证器提供。
-
-## 3. 四值证据与结构判定
+- 不把 payload hash 当作来源真实性证明；真实性由外部连接器/PKI/可信来源验证器提供。
 
 T/F/U/C 是证据层状态。对象层逻辑成立/不成立仍须绑定固定定义、范围、语义和证明条件。UNKNOWN/CONFLICT 不等于对象具有某种“第三种身份”，也不能被压成 FALSE 或 TRUE。
 
-## 4. 候选状态机
+## 3. 候选状态机
 
 PROPOSED_UNVERIFIED → WELL_FORMED → VALIDATED_WITHIN_SCOPE
 
@@ -30,23 +29,25 @@ PROPOSED_UNVERIFIED → WELL_FORMED → VALIDATED_WITHIN_SCOPE
 - EVIDENCE_CONFLICT：支持与反驳并存；
 - REJECTED：形式失败或证据反驳。
 
-新增证据可以使 VALIDATED_WITHIN_SCOPE 重新进入 UNRESOLVED/EVIDENCE_CONFLICT；冲突解除后可以重新评估。REJECTED 不会因新证据自动复活，必须有显式重新登记/复核流程。
+候选状态不构成永久事实。每次准入都绑定 scope、claim、candidate subject、evidence refs、formal-check receipt 与 evidence-assessment receipt。收据过期后必须重新检查；撤销或新反证可使旧准入失效。
 
-## 5. 当前实现边界
+## 4. OpenDomainPipeline
 
-src/lcse_nextgen/evidence.py 与 candidates.py 是内存态参考模型，没有持久化、签名验证器、可信时间服务、证据撤销总线、隐私访问控制或生产级来源信誉体系。生产实现必须把来源验证委托给可信连接器/PKI，并将每次评估绑定不可变证据快照、规则版本和审计记录。
+`OpenDomainPipeline` 将候选生成、证据提供和形式校验拆成三个适配器：
+- `CandidateGenerator`：生成结构/关系候选，不赋予事实地位；
+- `EvidenceProvider`：收集有来源谱系的证据及其验证收据；
+- `FormalCandidateChecker`：对候选的结构形式、范围和约束给出独立签名检查收据。
 
-## Verification receipt 与持久化边界（NGM 当前实现）
+Pipeline 先检查 scope/claim/source refs，再把证据写入 `SQLiteEvidenceStore`，候选写入 `SQLiteCandidateStore`，执行形式校验和四值证据评估。仅当正式校验收据可信、证据评估收据可信、source refs 完整且四值结果为 TRUE 时，候选才可标记为 VALIDATED_WITHIN_SCOPE。Pipeline 本身不执行候选动作，也不把生成文本当作事实。
 
-- `EvidenceVerification.VERIFIED` 只是记录字段，不能单独构成可信事实。EvidenceGraph 只有在 receipt 与 evidence_id、claim_id、polarity、payload_digest、source_ref、source_family、scope、observed_at、valid_until、provenance_refs 全部绑定，且注入的 EvidenceVerifier 验签通过后，才把证据纳入四值聚合。
-- `HMACEvidenceVerifier` 是参考实现；密钥必须由外部 KMS/HSM 或可信验证服务托管。不能把测试 HMAC key 或本地进程作为生产信任根。
-- `SQLiteEvidenceStore` 提供 claim/evidence/receipt 不可覆盖写入、revocation 追加记录、稳定快照摘要及 hash-chain 审计。篡改检测会校验 canonical JSON、记录摘要、事件连续性和事件与数据表的绑定。
-- 该 SQLite 存储是单机参考实现；hash chain 未签名且不等于 WORM。生产仍需 PostgreSQL/RLS、外部签名/不可变审计、密钥轮换、跨节点一致性及灾备验证。
+## 5. 持久化与撤销
 
-## OpenDomainPipeline 参考编排
+- `SQLiteEvidenceStore` 提供 claim/evidence/receipt 不可覆盖写入、稳定快照摘要、签名撤销 tombstone 与事件 hash chain。
+- EvidenceVerifier 与独立 EvidenceRevocationVerifier 分离，避免来源验证密钥自动获得撤销权。
+- `SQLiteCandidateStore` 提供版本化候选记录、CAS 状态转换、保留 formal/evidence 收据和 hash-chain 审计。
+- `is_admissible` 在每次使用时重新检查 formal receipt、assessment receipt、scope、claim、evidence refs 和有效期。
+- `EvidenceGraph.verify_record` 为 SIR/0.2 提供单条证据 attestation 检查；SIR/0.2 还必须绑定 graph ref、snapshot ref 与 snapshot digest。
 
-`OpenDomainPipeline` 将生成、证据提供、形式校验拆成独立适配器，并通过 `SQLiteEvidenceStore` 与 `SQLiteCandidateStore` 完成可恢复的持久化工作流。候选只会在 formal checker receipt 验证通过、evidence receipts 验签通过、scope/claim/source_refs 一致且四值结果为 TRUE 时标记为 `VALIDATED_WITHIN_SCOPE`。该状态仍受短期 assessment receipt 和 formal receipt 到期约束；调用方必须通过 `is_admissible` 复核当前有效性。该 Pipeline 不执行任何候选动作，也不把生成文本当作事实。候选状态由独立 formal-check receipt 与 evidence-assessment receipt 共同约束；收据过期后 `is_admissible` 返回 false，Pipeline 可重新签发/评估，而不是沿用过期状态。撤销使用独立 revocation verifier，不与证据来源验证密钥混用。
+## 6. 仍未完成的生产边界
 
-## 候选级证据隔离
-
-同一 claim 可以同时有多个候选解释。不能把同一 claim 的所有证据聚合后再拿去评估每个候选，否则一个候选的支持证据可能污染另一个候选，或把其他候选的反证误计入当前候选。当前实现要求 EvidenceAssessment 绑定 subject_ref，并按候选自己的 evidence_ids 构造签名快照；CandidateStore 在准入时校验 subject_ref、claim、scope 和来源引用集合。候选证据相互隔离，但原始 claim 证据仍保留在同一 EvidenceStore 供审计。
+HMAC verifier 只是参考实现；生产需 KMS/HSM/PKI、真实来源认证、可信时间、密钥轮换和撤销传播。SQLite hash chain 未签名且不等于 WORM；生产需 PostgreSQL/RLS、跨节点一致性和不可变审计。当前没有实际 LLM/检索 Provider 适配、来源家族可信评分、规则驱动证据策略服务或生产级候选复核工作台。
