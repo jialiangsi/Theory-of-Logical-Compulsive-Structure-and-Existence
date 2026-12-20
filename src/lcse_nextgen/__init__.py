@@ -78,3 +78,6 @@ __all__ += ["OperationDefinitionStatus", "OperationResolutionStatus", "Operation
 
 from .operation_store import OperationStoreSnapshot, SQLiteOperationStore
 __all__ += ["OperationStoreSnapshot", "SQLiteOperationStore"]
+
+from .thinkgraph import PlanStatus, PlanWave, ExecutionPlan, PlanValidation, ThinkGraphPlanner
+__all__ += ["PlanStatus", "PlanWave", "ExecutionPlan", "PlanValidation", "ThinkGraphPlanner"]
