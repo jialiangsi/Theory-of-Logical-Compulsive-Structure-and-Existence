@@ -211,6 +211,11 @@ class SQLiteProtocolStore:
         events = self.events(protocol_id)
         if not events:
             return False
+        current = self.get(protocol_id)
+        if current is None or current.version != len(events) or current.state.value != events[-1]["to_state"]:
+            return False
+        if events[0]["from_state"] is not None or events[0]["to_state"] != ProtocolState.DRAFT.value:
+            return False
         previous_hash = ""
         for expected_version, event in enumerate(events, start=1):
             if event["version"] != expected_version or event["previous_hash"] != previous_hash:
