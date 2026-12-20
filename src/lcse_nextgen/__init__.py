@@ -13,7 +13,7 @@ from .candidates import CandidateRecord,CandidateRegistry,CandidateState,Candida
 from .scheduler import schedule_think_graph
 from .sir import (SIR_VERSION,ConstraintKind,SIRConstraint,SIRProofObligation,SIRBackendRequirement,SIRReadbackContract,
  SIRModule,SIRSchemaSnapshot,SIRValidation,RuleProtocolRequest,sir_hash,validate_sir,compile_rule_protocol_request,validate_protocol_sir_alignment,validate_rule_protocol_request,protocol_hash,lower_dsl_constraint)
-from .protocol import ProtocolState,ProtocolLifecycle,AuthorizationReceipt,AuthorizationVerifier,HMACAuthorizationVerifier,create_protocol_lifecycle,transition_protocol
+from .protocol import ProtocolState,ProtocolLifecycle,AuthorizationReceipt,AuthorizationVerifier,HMACAuthorizationVerifier,ReadbackReceipt,ReadbackVerifier,HMACReadbackVerifier,create_protocol_lifecycle,transition_protocol
 __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus","FourValue","IdentityChangePolicy",
  "MetaLogicContext","Nmind","OperationContract","OperationFootprint","OperationLawProfile","SideEffectClass","OperationValidation",
  "RelationAssertion","SemanticCandidate","StructuralInformation","StructureRef","StructureSnapshot","TargetStructureContract",
@@ -25,7 +25,7 @@ __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus"
  "EvidenceVerification","EvidenceVerificationReceipt","EvidenceAssessmentReceipt","EvidenceRevocationReceipt","EvidenceVerifier","EvidenceRevocationVerifier","HMACEvidenceRevocationVerifier","HMACEvidenceVerifier","CandidateRecord","CandidateRegistry","CandidateState","CandidateFormalReceipt","CandidateFormalVerifier","HMACCandidateFormalVerifier","schedule_think_graph","SIR_VERSION",
  "ConstraintKind","SIRConstraint","SIRProofObligation","SIRBackendRequirement","SIRReadbackContract","SIRModule","SIRSchemaSnapshot","SIRValidation",
  "RuleProtocolRequest","sir_hash","validate_sir","compile_rule_protocol_request","validate_protocol_sir_alignment","validate_rule_protocol_request","protocol_hash","lower_dsl_constraint",
- "ProtocolState","ProtocolLifecycle","AuthorizationReceipt","AuthorizationVerifier","HMACAuthorizationVerifier","create_protocol_lifecycle","transition_protocol"]
+ "ProtocolState","ProtocolLifecycle","AuthorizationReceipt","AuthorizationVerifier","HMACAuthorizationVerifier","ReadbackReceipt","ReadbackVerifier","HMACReadbackVerifier","create_protocol_lifecycle","transition_protocol"]
 
 from .compiler import (BackendCapabilityProfile, BackendMatch, SemanticPreservationCertificate, CompilationArtifact,
     match_backends, compile_sir_to_protocol, verify_compilation_artifact)
