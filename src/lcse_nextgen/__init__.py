@@ -9,7 +9,7 @@ from .eag_ps import (CandidateAtom,CandidateGeneration,CandidateManifest,Generat
 from .dsl import (DSL_VERSION,SEMANTIC_VERSION,NORMALIZER_VERSION,parse_program,normalize,typecheck,evaluate_atom,evaluate_formula,run as run_dsl)
 from .checker import IndependentStructuralChecker
 from .evidence import (ClaimRecord,EvidenceAssessment,EvidenceGraph,EvidenceRecord,EvidenceVerification,EvidenceVerificationReceipt,EvidenceAssessmentReceipt,EvidenceVerifier,HMACEvidenceVerifier)
-from .candidates import CandidateRecord,CandidateRegistry,CandidateState
+from .candidates import CandidateRecord,CandidateRegistry,CandidateState,CandidateFormalReceipt,CandidateFormalVerifier,HMACCandidateFormalVerifier
 from .scheduler import schedule_think_graph
 from .sir import (SIR_VERSION,ConstraintKind,SIRConstraint,SIRProofObligation,SIRBackendRequirement,SIRReadbackContract,
  SIRModule,SIRSchemaSnapshot,SIRValidation,RuleProtocolRequest,sir_hash,validate_sir,compile_rule_protocol_request,validate_protocol_sir_alignment,validate_rule_protocol_request,protocol_hash,lower_dsl_constraint)
@@ -22,7 +22,7 @@ __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus"
  "PSStatus","check_ps_certificate","evaluate_candidate_table","generate_finite_candidates","mark_generation_incomplete",
  "solve_ps","DSL_VERSION","SEMANTIC_VERSION","NORMALIZER_VERSION","parse_program","normalize","typecheck","evaluate_atom",
  "evaluate_formula","run_dsl","IndependentStructuralChecker","ClaimRecord","EvidenceAssessment","EvidenceGraph","EvidenceRecord",
- "EvidenceVerification","EvidenceVerificationReceipt","EvidenceAssessmentReceipt","EvidenceVerifier","HMACEvidenceVerifier","CandidateRecord","CandidateRegistry","CandidateState","schedule_think_graph","SIR_VERSION",
+ "EvidenceVerification","EvidenceVerificationReceipt","EvidenceAssessmentReceipt","EvidenceVerifier","HMACEvidenceVerifier","CandidateRecord","CandidateRegistry","CandidateState","CandidateFormalReceipt","CandidateFormalVerifier","HMACCandidateFormalVerifier","schedule_think_graph","SIR_VERSION",
  "ConstraintKind","SIRConstraint","SIRProofObligation","SIRBackendRequirement","SIRReadbackContract","SIRModule","SIRSchemaSnapshot","SIRValidation",
  "RuleProtocolRequest","sir_hash","validate_sir","compile_rule_protocol_request","validate_protocol_sir_alignment","validate_rule_protocol_request","protocol_hash","lower_dsl_constraint",
  "ProtocolState","ProtocolLifecycle","create_protocol_lifecycle","transition_protocol"]
