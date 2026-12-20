@@ -342,6 +342,8 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
    raise ValueError("PROTOCOL_AUTHORIZATION_REFERENCE_MISMATCH")
   authorization_ref=authorization_receipt.receipt_id
   authorization_receipt_digest=digest(asdict(authorization_receipt))
+ if next_state is ProtocolState.RECONCILIATION_PENDING and not reconciliation_ref:
+  raise ValueError("RECONCILIATION_REFERENCE_REQUIRED")
  if next_state is ProtocolState.NEEDS_EVIDENCE and not evidence_request_ref: raise ValueError("EVIDENCE_REQUEST_REFERENCE_REQUIRED")
  if next_state is ProtocolState.NEEDS_HUMAN and not human_review_ref: raise ValueError("HUMAN_REVIEW_REFERENCE_REQUIRED")
  if next_state is ProtocolState.VALIDATED and not validation_ref: raise ValueError("VALIDATION_CERTIFICATE_REQUIRED")
