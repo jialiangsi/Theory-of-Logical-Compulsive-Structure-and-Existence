@@ -122,20 +122,40 @@ def test_sir_compiler_fails_closed_when_backend_capability_missing():
  with pytest.raises(ValueError,match="BACKEND_MATCH_FAILED"):compile_sir_to_protocol(m,CTX,(profile,))
 
 def test_ambiguous_execution_must_reconcile_before_any_retry_or_commit():
+ now=datetime.now(timezone.utc)
+ started=(now-timedelta(minutes=2)).isoformat()
+ completed=(now-timedelta(minutes=1)).isoformat()
  r=ProtocolLifecycle("rp:unknown",state=ProtocolState.EXECUTING,version=7,
   request_hash="a"*64,sir_hash="b"*64,idempotency_key="idem:unknown",nonce="nonce:unknown",
   authorization_ref="auth:1",execution_ref="attempt:1",expires_at="2026-12-22T00:00:00Z")
- r=transition_protocol(r,ProtocolState.EXECUTION_OUTCOME_UNKNOWN,expected_version=7)
+ verifier=HMACExecutionVerifier(b"protocol-execution-key-at-least-32-bytes-long!!","execution:v1")
+ receipt=verifier.sign(r,execution_ref="attempt:1",provider_ref="provider:1",
+  provider_request_id="request:unknown",outcome="UNKNOWN",started_at=started,
+  completed_at=completed,receipt_id="execution-unknown:1")
+ r=transition_protocol(r,ProtocolState.EXECUTION_OUTCOME_UNKNOWN,expected_version=7,
+  execution_receipt=receipt,execution_verifier=verifier,now=now)
  assert r.version==8
  with pytest.raises(ValueError,match="TRANSITION_NOT_ALLOWED"):
   transition_protocol(r,ProtocolState.EXECUTING,expected_version=8,execution_ref="attempt:2")
- r=transition_protocol(r,ProtocolState.RECONCILIATION_PENDING,expected_version=8)
- with pytest.raises(ValueError,match="RECONCILIATION_EVIDENCE_REQUIRED"):
+ r=transition_protocol(r,ProtocolState.RECONCILIATION_PENDING,expected_version=8,
+  reconciliation_ref="provider-observation:1")
+ with pytest.raises(ValueError,match="EXECUTION_RECEIPT_REQUIRED"):
   transition_protocol(r,ProtocolState.EXECUTED_UNVERIFIED,expected_version=9)
- r=transition_protocol(r,ProtocolState.EXECUTED_UNVERIFIED,expected_version=9,reconciliation_ref="provider-observation:1")
- assert r.state is ProtocolState.EXECUTED_UNVERIFIED and r.reconciliation_ref=="provider-observation:1"
+ success=verifier.sign(r,execution_ref="attempt:1",provider_ref="provider:1",
+  provider_request_id="request:reconciled",outcome="SUCCESS",started_at=started,
+  completed_at=now.isoformat(),reconciliation_ref="provider-observation:1",
+  receipt_id="execution-reconciled:1")
+ r=transition_protocol(r,ProtocolState.EXECUTED_UNVERIFIED,expected_version=9,
+  reconciliation_ref="provider-observation:1",execution_receipt=success,
+  execution_verifier=verifier,now=now)
+ assert r.state is ProtocolState.EXECUTED_UNVERIFIED
  r=transition_protocol(r,ProtocolState.READBACK_PENDING,expected_version=10)
- r=transition_protocol(r,ProtocolState.VERIFIED_COMMITTED,expected_version=11,readback_ref="readback:1")
+ rv=HMACReadbackVerifier(b"protocol-readback-key-at-least-32-bytes-long!!","readback:v1")
+ rb=rv.sign(r,readback_contract_ref="rb:1",target_structure_ref="account:1",
+  observed_version=4,observed_state_hash="c"*64,outcome="MATCH",
+  observed_at=now.isoformat(),receipt_id="readback:1")
+ r=transition_protocol(r,ProtocolState.VERIFIED_COMMITTED,expected_version=11,
+  readback_receipt=rb,readback_verifier=rv,now=now)
  assert r.state is ProtocolState.VERIFIED_COMMITTED
 
 def test_ambiguous_execution_can_be_marked_failed_only_with_negative_reconciliation():
