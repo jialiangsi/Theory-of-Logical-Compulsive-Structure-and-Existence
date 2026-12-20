@@ -46,3 +46,7 @@ src/lcse_nextgen/evidence.py 与 candidates.py 是内存态参考模型，没有
 ## OpenDomainPipeline 参考编排
 
 `OpenDomainPipeline` 将生成、证据提供、形式校验拆成独立适配器，并通过 `SQLiteEvidenceStore` 与 `SQLiteCandidateStore` 完成可恢复的持久化工作流。候选只会在 formal checker receipt 验证通过、evidence receipts 验签通过、scope/claim/source_refs 一致且四值结果为 TRUE 时标记为 `VALIDATED_WITHIN_SCOPE`。该状态仍受短期 assessment receipt 和 formal receipt 到期约束；调用方必须通过 `is_admissible` 复核当前有效性。该 Pipeline 不执行任何候选动作，也不把生成文本当作事实。候选状态由独立 formal-check receipt 与 evidence-assessment receipt 共同约束；收据过期后 `is_admissible` 返回 false，Pipeline 可重新签发/评估，而不是沿用过期状态。撤销使用独立 revocation verifier，不与证据来源验证密钥混用。
+
+## 候选级证据隔离
+
+同一 claim 可以同时有多个候选解释。不能把同一 claim 的所有证据聚合后再拿去评估每个候选，否则一个候选的支持证据可能污染另一个候选，或把其他候选的反证误计入当前候选。当前实现要求 EvidenceAssessment 绑定 subject_ref，并按候选自己的 evidence_ids 构造签名快照；CandidateStore 在准入时校验 subject_ref、claim、scope 和来源引用集合。候选证据相互隔离，但原始 claim 证据仍保留在同一 EvidenceStore 供审计。
