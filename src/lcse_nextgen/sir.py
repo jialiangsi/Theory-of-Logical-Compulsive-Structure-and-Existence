@@ -335,7 +335,7 @@ def _validate_protocol_context(context:Mapping[str,Any])->None:
 def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleProtocolRequest:
  validation=validate_sir(sir)
  if not validation.valid:raise ValueError("SIR_INVALID:"+",".join(validation.issues))
- required={"protocol_id","protocol_version","request_id","task_id","rule_resolver","rule_scope_context","p_id_certificate_ref",
+ required={"protocol_id","protocol_version","request_id","task_id","rule_scope_context","p_id_certificate_ref",
   "operation_type","task_goal","evidence_policy","permission_policy","risk_policy","retry_policy","conflict_policy",
   "fallback_policy","output_contract","audit_policy","actor_context","capability_request","nonce","issued_at","expires_at","idempotency_key"}
  if not isinstance(context,Mapping):raise ValueError("RULE_PROTOCOL_CONTEXT_MUST_BE_OBJECT")
