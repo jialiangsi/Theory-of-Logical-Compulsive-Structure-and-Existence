@@ -61,6 +61,16 @@ class EvidenceAssessmentReceipt:
 
 
 @dataclass(frozen=True)
+class EvidenceRevocationReceipt:
+    evidence_id: str
+    reason_code: str
+    revoker_ref: str
+    revoked_at: str
+    verifier_id: str
+    signature: str
+
+
+@dataclass(frozen=True)
 class EvidenceVerificationReceipt:
     evidence_id: str
     claim_id: str
@@ -84,6 +94,9 @@ class EvidenceVerifier(Protocol):
     def sign_assessment(self, assessment: EvidenceAssessment) -> EvidenceAssessmentReceipt: ...
     def verify_assessment(self, receipt: EvidenceAssessmentReceipt, assessment: EvidenceAssessment,
                           *, now: datetime) -> bool: ...
+    def sign_revocation(self, evidence_id: str, reason_code: str, revoker_ref: str,
+                        revoked_at: str) -> EvidenceRevocationReceipt: ...
+    def verify_revocation(self, receipt: EvidenceRevocationReceipt, *, now: datetime) -> bool: ...
 
 
 class HMACEvidenceVerifier:
@@ -158,6 +171,34 @@ class HMACEvidenceVerifier:
         expected = hmac.new(self._key, json.dumps(signed_body, sort_keys=True, separators=(",", ":"),
             ensure_ascii=False, allow_nan=False).encode("utf-8"), hashlib.sha256).hexdigest()
         return hmac.compare_digest(expected, receipt.signature)
+
+
+    def sign_revocation(self, evidence_id: str, reason_code: str, revoker_ref: str,
+                        revoked_at: str) -> EvidenceRevocationReceipt:
+        body = {"evidence_id": evidence_id, "reason_code": reason_code,
+            "revoker_ref": revoker_ref, "revoked_at": revoked_at, "verifier_id": self.verifier_id}
+        signature = hmac.new(self._key, json.dumps(body, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False).encode("utf-8"), hashlib.sha256).hexdigest()
+        return EvidenceRevocationReceipt(evidence_id, reason_code, revoker_ref,
+            revoked_at, self.verifier_id, signature)
+
+    def verify_revocation(self, receipt: EvidenceRevocationReceipt, *, now: datetime) -> bool:
+        if not isinstance(receipt, EvidenceRevocationReceipt) or now.tzinfo is None:
+            return False
+        if receipt.verifier_id != self.verifier_id:
+            return False
+        try:
+            revoked_at = _dt(receipt.revoked_at)
+            if revoked_at > now.astimezone(timezone.utc):
+                return False
+            body = {"evidence_id": receipt.evidence_id, "reason_code": receipt.reason_code,
+                "revoker_ref": receipt.revoker_ref, "revoked_at": receipt.revoked_at,
+                "verifier_id": receipt.verifier_id}
+            expected = hmac.new(self._key, json.dumps(body, sort_keys=True, separators=(",", ":"),
+                ensure_ascii=False, allow_nan=False).encode("utf-8"), hashlib.sha256).hexdigest()
+            return hmac.compare_digest(expected, receipt.signature)
+        except (TypeError, ValueError, AttributeError):
+            return False
 
     def verify(self, receipt: EvidenceVerificationReceipt, record: EvidenceRecord, *,
                now: datetime) -> bool:
