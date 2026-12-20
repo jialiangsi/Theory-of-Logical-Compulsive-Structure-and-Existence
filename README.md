@@ -66,3 +66,6 @@ GitHub Actions 在 push / pull request 时对 Python 3.11、3.12、3.13 执行�
 - `schemas/sir.schema.json` 是当前 `SIRModule` 运行时的 `LCSE-SIR/0.1.0` 顶层传输契约，要求随 SIR 携带 canonical schema snapshot，以便独立复核 formal AST 的类型检查。
 - `schemas/sir-0.2-draft.schema.json` 是尚未实现为当前运行时的 SIR/0.2 草案，不得与 0.1 混用。
 - `schemas/rule_protocol.schema.json` 对应当前 `RuleProtocolRequest` / 2.0.0 请求对象；它不是 capability 或授权凭据。
+
+- 局域结构/开放域证明扩展/还原专项分支治理：`01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_LOCALITY_AND_REDUCTION_BRANCHES.md`，参考实现 `src/lcse_nextgen/locality.py`。
+- 候选级证据聚合按 candidate subject 与 evidence IDs 隔离，防止同一 claim 下候选之间的支持/反驳证据污染。
