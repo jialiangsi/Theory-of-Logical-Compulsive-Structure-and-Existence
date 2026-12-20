@@ -11,10 +11,10 @@ from .eag_ps import digest
 from .kernel import validate_nmind, validate_think_graph
 from .model import (
     CheckStatus, Event, FourValue, IdentityState, MetaLogicContext, Nmind,
-    OperationCategory, ProtocolMode, RelationAssertion, StructureSnapshot,
+    OperationCategory, ProtocolMode, RelationAssertion, StructureDynamics, StructureSnapshot,
     ThinkGraph, TemporalBinding,
 )
-from .sir import SIRBackendRequirement, SIRConstraint, SIRProofObligation, SIRReadbackContract
+from .sir import ConstraintKind, SIRBackendRequirement, SIRConstraint, SIRProofObligation, SIRReadbackContract
 
 
 SIR_V2_VERSION = "LCSE-SIR/0.2.0"
@@ -175,15 +175,17 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         issues.append("SIR_V2_REQUIRED_HEADER_FIELD_MISSING")
     if not isinstance(sir.abstraction_layer, AbstractionLayer):
         issues.append("SIR_V2_ABSTRACTION_LAYER_INVALID")
-    if not isinstance(sir.precision, StructuralPrecision) or not isinstance(sir.anchor.precision, StructuralPrecision):
-        issues.append("SIR_V2_PRECISION_INVALID")
-    elif sir.precision is not sir.anchor.precision:
-        issues.append("SIR_V2_ANCHOR_PRECISION_MISMATCH")
-    if not isinstance(sir.computation_precision, ComputationPrecision):
-        issues.append("SIR_V2_COMPUTATION_PRECISION_INVALID")
     if not isinstance(sir.anchor, SIRAnchor):
         return SIRValidationV2(False, False, ("SIR_V2_ANCHOR_TYPE_INVALID",), (), "")
     anchor = sir.anchor
+    if not isinstance(sir.precision, StructuralPrecision) or not isinstance(anchor.precision, StructuralPrecision):
+        issues.append("SIR_V2_PRECISION_INVALID")
+    elif sir.precision is not anchor.precision:
+        issues.append("SIR_V2_ANCHOR_PRECISION_MISMATCH")
+    if not isinstance(sir.computation_precision, ComputationPrecision):
+        issues.append("SIR_V2_COMPUTATION_PRECISION_INVALID")
+    if not isinstance(anchor.status, FourValue):
+        issues.append("SIR_V2_ANCHOR_STATUS_INVALID")
     if not all((anchor.anchor_id, anchor.reference_ref, anchor.scope_id, anchor.context_ref)):
         issues.append("SIR_V2_ANCHOR_REQUIRED_FIELDS_MISSING")
     if anchor.scope_id != sir.scope_id or anchor.reference_ref != sir.target_structure_ref:
@@ -227,7 +229,7 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
             issues.append("SIR_V2_STRUCTURE_SCOPE_MISMATCH")
         if not all((ref.structure_id, ref.structure_type, ref.identity_contract_ref)):
             issues.append("SIR_V2_STRUCTURE_REFERENCE_INCOMPLETE")
-        if not isinstance(ref.static_dynamic, type(next(iter([ref.static_dynamic])))) or not isinstance(ref.temporal_type, TemporalBinding):
+        if not isinstance(ref.static_dynamic, StructureDynamics) or not isinstance(ref.temporal_type, TemporalBinding):
             issues.append("SIR_V2_STRUCTURE_AXES_INVALID")
         if snapshot.identity_state is IdentityState.UNKNOWN:
             unresolved.append("STRUCTURE_IDENTITY_UNKNOWN:" + ref.structure_id)
@@ -244,9 +246,11 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
     elif target.ref.identity_contract_ref != sir.identity_contract_ref:
         issues.append("SIR_V2_TARGET_IDENTITY_CONTRACT_MISMATCH")
 
+    if not isinstance(sir.constraints, tuple) or len(sir.constraints) < 2:
+        issues.append("SIR_V2_CONSTRAINT_TABLE_REQUIRED")
     constraints = {}
-    for item in sir.constraints:
-        if not isinstance(item, SIRConstraint) or not item.constraint_id:
+    for item in sir.constraints if isinstance(sir.constraints, tuple) else ():
+        if not isinstance(item, SIRConstraint) or not item.constraint_id or not isinstance(item.kind, ConstraintKind):
             issues.append("SIR_V2_CONSTRAINT_RECORD_INVALID")
             continue
         if item.constraint_id in constraints:
@@ -272,8 +276,10 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
     if not isinstance(schema_registry, Mapping):
         issues.append("SIR_V2_SCHEMA_REGISTRY_INVALID")
         schema_registry = {}
+    if not isinstance(sir.atom_asts, tuple) or not sir.atom_asts:
+        issues.append("SIR_V2_ATOM_AST_TABLE_REQUIRED")
     atom_ids, atom_constraints = set(), set()
-    for atom in sir.atom_asts:
+    for atom in sir.atom_asts if isinstance(sir.atom_asts, tuple) else ():
         if not isinstance(atom, SIRAtomAST):
             issues.append("SIR_V2_ATOM_AST_TYPE_INVALID")
             continue
@@ -284,7 +290,11 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         if constraint is None:
             issues.append("SIR_V2_ATOM_CONSTRAINT_NOT_FOUND")
             continue
-        if atom.ast_hash != canonical_hash(atom.ast):
+        try:
+            ast_hash = canonical_hash(atom.ast)
+        except Exception:
+            ast_hash = ""
+        if not ast_hash or atom.ast_hash != ast_hash:
             issues.append("SIR_V2_ATOM_AST_HASH_MISMATCH")
         schema = schema_registry.get(atom.schema_ref)
         if not isinstance(schema, Mapping):
@@ -307,8 +317,12 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         issues.append("SIR_V2_ATOM_CONSTRAINT_COVERAGE_INCOMPLETE")
 
     source_refs = _unique(sir.source_refs, "SIR_V2_SOURCE_REFS", issues)
+    if not source_refs:
+        issues.append("SIR_V2_SOURCE_REFS_REQUIRED")
+    if not isinstance(sir.source_map, tuple) or not sir.source_map:
+        issues.append("SIR_V2_SOURCE_MAP_REQUIRED")
     map_ids = set()
-    for entry in sir.source_map:
+    for entry in sir.source_map if isinstance(sir.source_map, tuple) else ():
         if not isinstance(entry, SIRSourceMapEntry):
             issues.append("SIR_V2_SOURCE_MAP_ENTRY_INVALID")
             continue
@@ -326,18 +340,22 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
     if not isinstance(evidence_index, Mapping):
         issues.append("SIR_V2_EVIDENCE_INDEX_INVALID")
         evidence_index = {}
-    evidence_refs = set(anchor.positive_evidence_refs) | set(anchor.negative_evidence_refs)
-    evidence_refs |= set(anchor.unknown_evidence_refs) | set(anchor.conflict_evidence_refs)
+    evidence_refs = set()
+    for bucket in (anchor.positive_evidence_refs, anchor.negative_evidence_refs,
+        anchor.unknown_evidence_refs, anchor.conflict_evidence_refs):
+        if isinstance(bucket, tuple):
+            evidence_refs.update(bucket)
     for snapshot in structures:
-        if isinstance(snapshot, StructureSnapshot):
+        if isinstance(snapshot, StructureSnapshot) and isinstance(snapshot.evidence_refs, tuple):
             evidence_refs.update(snapshot.evidence_refs)
     for constraint in constraints.values():
-        evidence_refs.update(constraint.evidence_refs)
-    for relation in sir.relations:
-        if isinstance(relation, RelationAssertion):
+        if isinstance(constraint.evidence_refs, tuple):
+            evidence_refs.update(constraint.evidence_refs)
+    for relation in sir.relations if isinstance(sir.relations, tuple) else ():
+        if isinstance(relation, RelationAssertion) and isinstance(relation.evidence_refs, tuple):
             evidence_refs.update(relation.evidence_refs)
-    for event in sir.events:
-        if isinstance(event, Event):
+    for event in sir.events if isinstance(sir.events, tuple) else ():
+        if isinstance(event, Event) and isinstance(event.evidence_refs, tuple):
             evidence_refs.update(event.evidence_refs)
     for ref in evidence_refs:
         entry = evidence_index.get(ref)
@@ -346,8 +364,10 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         elif entry.get("scope_id") != sir.scope_id:
             issues.append("SIR_V2_EVIDENCE_SCOPE_MISMATCH:" + ref)
 
+    if not isinstance(sir.relations, tuple) or not isinstance(sir.events, tuple):
+        issues.append("SIR_V2_RELATION_OR_EVENT_COLLECTION_INVALID")
     valid_relation_ids = set()
-    for relation in sir.relations:
+    for relation in sir.relations if isinstance(sir.relations, tuple) else ():
         if not isinstance(relation, RelationAssertion) or not relation.relation_id:
             issues.append("SIR_V2_RELATION_INVALID")
             continue
@@ -377,14 +397,18 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         if not isinstance(node, Nmind):
             issues.append("SIR_V2_NMIND_NODE_INVALID")
             continue
-        modes.add(node.meta_logic.protocol_mode)
-        if node.operation.category not in set(OperationCategory):
+        if isinstance(node.meta_logic.protocol_mode, ProtocolMode):
+            modes.add(node.meta_logic.protocol_mode)
+        else:
+            issues.append("SIR_V2_PROTOCOL_MODE_INVALID:" + node.nmind_id)
+        if not isinstance(node.operation.category, OperationCategory):
             issues.append("SIR_V2_OPERATION_CATEGORY_INVALID:" + node.nmind_id)
         if node.target_contract.scope_id != sir.scope_id:
             issues.append("SIR_V2_TARGET_CONTRACT_SCOPE_MISMATCH")
         locks = node.target_contract.lock_statuses
         required_locks = {"intent", "required_conditions", "method_path", "result_contract"}
-        if (not node.target_contract.result_contract_ref or set(locks) != required_locks
+        if (not node.target_contract.result_contract_ref or not isinstance(locks, Mapping)
+            or set(locks) != required_locks
             or any(locks.get(k) not in {"LOCKED", "PASS"} for k in required_locks)):
             issues.append("SIR_V2_TARGET_FOUR_ELEMENT_LOCK_REQUIRED")
         for name, status in (("M1", node.meta_logic.m1_identity), ("M2", node.meta_logic.m2_noncontradiction)):
@@ -425,6 +449,8 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
             issues.append("SIR_V2_PROOF_OBLIGATION_INVALID")
         elif obligation.scope_id != sir.scope_id:
             issues.append("SIR_V2_PROOF_OBLIGATION_SCOPE_MISMATCH")
+        elif not isinstance(obligation.status, CheckStatus):
+            issues.append("SIR_V2_PROOF_OBLIGATION_STATUS_INVALID")
         elif obligation.status is not CheckStatus.PASS:
             unresolved.append("PROOF_OBLIGATION:" + obligation.obligation_id + ":" + obligation.status.value)
     if any(not isinstance(x, SIRBackendRequirement) for x in sir.backend_requirements):
