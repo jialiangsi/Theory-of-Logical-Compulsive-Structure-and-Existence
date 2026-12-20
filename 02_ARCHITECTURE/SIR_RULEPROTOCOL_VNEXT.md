@@ -68,3 +68,4 @@ RuleProtocol 本身不等于 Permit。授权服务必须独立核验主体、策
 - 必须注入可信 `EvidenceGraph`，并同时匹配 graph ref、snapshot ref 与 snapshot digest。
 - SIR 中出现的每个 evidence ref 都必须由 EvidenceGraph 对应的签名 VerificationReceipt 验证，且 scope、payload digest、来源、观测时间和有效期通过。
 - 该机制只证明证据记录符合当前 verifier 的信任策略；它不证明来源内容在语义上真实，也不等于 SIR/0.2 schema、compiler 和 backend 已完整冻结。
+- `compile_rule_protocol_request` 必须注入可信 RuleRegistry/SQLiteRuleStore resolver；只接受 `RuleResolutionStatus.ACCEPTED`，验证 RuleSnapshot 的规范 digest、scope context 和 selected_rule_ids，并从该快照派生 RuleProtocol 的 rule_refs 与 rule_snapshot_hash。调用方传入的 hash/ref 若与解析结果不一致，编译失败。
