@@ -43,7 +43,7 @@ LLM、视觉/语音模型、检索和领域适配器只提供候选结构、候�
 SIR 是标准化结构运算 IR。编译器目标为解析、规范化、类型检查、操作 DAG 构建、证明义务生成、后端能力匹配、优化和语义保持验证。当前 SIR/0.1 与 SIR/0.2 仍分版本治理；完整 DSL→SIR/0.2→backend IR 五层 pass 尚未完成。
 
 ### 3.6 Rule Registry / Governance Plane
-RuleRegistry 管理 L0–L4 规则记录、authority receipt、scope、版本、有效期、修改权限、证据要求和冲突策略。低层级规则不能覆盖高层级规则；任何低层级收紧都必须由独立 refinement checker 证明。RuleProtocol 负责一次请求的治理和生命周期，不替代规则注册表或 SIR。
+RuleRegistry 管理 L0–L4 规则记录、authority receipt、scope、版本、有效期、修改权限、证据要求和冲突策略。低层级规则不能覆盖高层级规则；任何低层级收紧都必须由独立 refinement checker 证明。RuleProtocol 编译器必须从可信 RuleRegistry/SQLiteRuleStore resolver 取得 ACCEPTED RuleResolution，校验 RuleSnapshot digest/scope/selected IDs 后派生 rule_refs 与 snapshot hash。RuleProtocol 负责一次请求的治理和生命周期，不替代规则注册表或 SIR。
 
 ### 3.7 Independent Verification Plane
 checker 与生成器/求解器分离。必须能独立复算：类型与范围、证据图闭包、P(S) 有限证书、操作前后条件、SIR DAG、规则蕴含/冲突、协议绑定、授权范围、执行回读和目标结构契约。checker 失败、超时、未知或冲突均 fail-closed。
