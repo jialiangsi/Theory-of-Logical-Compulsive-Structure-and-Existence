@@ -98,7 +98,8 @@ def test_protocol_store_persists_signed_authorization_execution_and_readback_dig
     store.create(record)
     record = store.transition(record.protocol_id, ProtocolState.VALIDATING, expected_version=1,
         validation_ref="validation:1", now=now)
-    record = store.transition(record.protocol_id, ProtocolState.VALIDATED, expected_version=2, now=now)
+    record = store.transition(record.protocol_id, ProtocolState.VALIDATED, expected_version=2,
+        validation_ref="validation:1", now=now)
     record = store.transition(record.protocol_id, ProtocolState.AUTH_PENDING, expected_version=3, now=now)
     av = HMACAuthorizationVerifier(b"protocol-authorization-key-at-least-32-bytes!!", "auth:v1")
     auth = av.sign(record, actor_ref="user:1", decision="ALLOW", capability_refs=("cap:read",),
