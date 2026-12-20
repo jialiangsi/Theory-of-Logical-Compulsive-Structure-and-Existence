@@ -139,7 +139,9 @@ class HMACReadbackVerifier:
   if (receipt.protocol_id,receipt.request_hash,receipt.sir_hash,receipt.execution_ref)!=(
       record.protocol_id,record.request_hash,record.sir_hash,record.execution_ref):
    return False
-  if (type(receipt.observed_version) is not int or receipt.observed_version<1
+  if (not all(isinstance(x,str) and x.strip() for x in
+      (receipt.receipt_id,receipt.readback_contract_ref,receipt.target_structure_ref,receipt.observed_at))
+      or type(receipt.observed_version) is not int or receipt.observed_version<1
       or len(receipt.observed_state_hash)!=64
       or any(ch not in "0123456789abcdef" for ch in receipt.observed_state_hash)):
    return False
