@@ -29,7 +29,7 @@ class IndependentStructuralChecker:
   if any(not isinstance(x,str) or not x.strip() for x in (*foot.read_set,*foot.write_set)):errors.add("operation_footprint_well_formed")
   if any((law.commutative,law.associative,law.idempotent,law.invertible,law.monotone,law.parallel_safe,law.deterministic)) and not law.proof_refs:errors.add("operation_law_claims_require_proof_refs")
   if law.parallel_safe and not law.deterministic:errors.add("parallel_safe_requires_determinism")
-  if foot.side_effect_class is SideEffectClass.IDEMPOTENT and (not law.idempotent or not foot.idempotency_scope):errors.add("idempotent_side_effect_requires_idempotency_contract")
+  if foot.side_effect_class is SideEffectClass.IDEMPOTENT and (not law.idempotent or not foot.idempotency_scope or not foot.idempotency_key_ref):errors.add("idempotent_side_effect_requires_idempotency_contract")
   if foot.side_effect_class is SideEffectClass.COMPENSATABLE and not foot.compensation_ref:errors.add("compensatable_side_effect_requires_compensation")
   goal=node.target_contract
   if not all((goal.target_ref,goal.intent_ref,goal.method_path_ref,goal.completion_contract_ref,goal.scope_id)) or not goal.required_conditions:errors.add("target_structure_contract_complete")
