@@ -176,6 +176,8 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
 
  authorization_receipt_digest=record.authorization_receipt_digest
  if next_state in {ProtocolState.AUTHORIZED,ProtocolState.DENIED}:
+  if not all((record.request_hash,record.sir_hash,record.idempotency_key,record.nonce)):
+   raise ValueError("PROTOCOL_AUTHORIZATION_BINDING_REQUIRED")
   if authorization_receipt is None or authorization_verifier is None:
    raise ValueError("PROTOCOL_AUTHORIZATION_RECEIPT_REQUIRED")
   if not authorization_verifier.verify(authorization_receipt,record,now=now or datetime.now(timezone.utc)):
