@@ -6,7 +6,7 @@ import pytest
 from lcse_nextgen.model import CheckStatus
 from lcse_nextgen.rules import (
     HMACRuleAuthorityVerifier, RuleConflictPolicy, RuleLevel, RuleRecord,
-    RuleRegistry, RuleResolutionStatus, RuleStatus,
+    RuleRegistry, RuleResolutionStatus, RuleStatus, validate_rule_snapshot,
 )
 
 NOW = datetime.now(timezone.utc)
@@ -163,3 +163,13 @@ def test_expired_authority_receipt_invalidates_rule_resolution():
     result = registry.resolve({"tenant":"tenant-a"}, now=later)
     assert result.status is RuleResolutionStatus.DENIED
     assert any(x.startswith("RULE_AUTHORITY_ATTESTATION_INVALID:") for x in result.unresolved)
+
+def test_rule_snapshot_digest_binds_selected_rules_and_scope():
+    registry = base_registry(Refinement(), Conflict())
+    add_core_rules(registry)
+    result = registry.resolve({"tenant":"tenant-a"}, now=NOW)
+    assert result.snapshot is not None and validate_rule_snapshot(result.snapshot)
+    tampered = replace(result.snapshot, selected_rule_ids=("core:L0",))
+    assert not validate_rule_snapshot(tampered)
+    wrong_scope = replace(result.snapshot, scope_context=(("tenant","tenant-b"),))
+    assert not validate_rule_snapshot(wrong_scope)
