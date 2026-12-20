@@ -250,8 +250,6 @@ class OperationRegistry:
         self._validate(record)
         if self.authority_verifier is None or not self.authority_verifier.verify(receipt, record, now=now):
             raise ValueError("OPERATION_PUBLICATION_ATTESTATION_INVALID")
-        if _aware(record.effective_at) > now.astimezone(timezone.utc):
-            raise ValueError("OPERATION_NOT_YET_EFFECTIVE")
         if record.expires_at and _aware(record.expires_at) <= now.astimezone(timezone.utc):
             raise ValueError("OPERATION_EXPIRED")
         key = (record.operation.operation_id, record.operation.semantic_version)
