@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import asdict,dataclass
 from typing import Any,Mapping
 from .eag_ps import digest
-from .sir import RuleProtocolRequest, SIRModule, compile_rule_protocol_request, sir_hash, validate_protocol_sir_alignment, validate_sir
+from .sir import ConstraintKind, RuleProtocolRequest, SIRModule, compile_rule_protocol_request, sir_hash, validate_protocol_sir_alignment, validate_sir
 from .model import SideEffectClass
 from .kernel import validate_think_graph
 @dataclass(frozen=True)
@@ -93,7 +93,7 @@ def verify_compilation_artifact(sir:SIRModule,artifact:CompilationArtifact,profi
 @dataclass(frozen=True)
 class DSLConstraintDeclaration:
     constraint_id: str
-    kind: Any
+    kind: ConstraintKind
     owner_ref: str
     rule_ref: str
     scope_id: str
@@ -134,11 +134,15 @@ def compile_dsl_to_protocol(
     from dataclasses import replace
     import json
     from .dsl import SEMANTIC_VERSION, canonical_hash
-    from .sir import ConstraintKind, lower_dsl_constraint
+    from .sir import lower_dsl_constraint
 
+    if not isinstance(sir, SIRModule) or not isinstance(context, Mapping) or not isinstance(profiles, tuple):
+        raise TypeError("COMPILER_INPUT_TYPES_INVALID")
     if not isinstance(declarations, tuple) or not declarations:
         raise ValueError("COMPILER_DSL_DECLARATIONS_REQUIRED")
-    ids = [getattr(x, "constraint_id", None) for x in declarations]
+    if any(not isinstance(x, DSLConstraintDeclaration) for x in declarations):
+        raise TypeError("COMPILER_DSL_DECLARATION_TYPE_INVALID")
+    ids = [x.constraint_id for x in declarations]
     if any(not isinstance(x, str) or not x.strip() for x in ids) or len(ids) != len(set(ids)):
         raise ValueError("COMPILER_DSL_CONSTRAINT_IDS_INVALID")
     input_digest = digest({"sir_hash": sir_hash(sir), "declarations": [
@@ -149,8 +153,9 @@ def compile_dsl_to_protocol(
     lowered = []
     snapshots = {x.schema_ref: x for x in sir.schema_snapshots}
     for item in declarations:
-        if not isinstance(item, DSLConstraintDeclaration):
-            raise TypeError("COMPILER_DSL_DECLARATION_TYPE_INVALID")
+        if (not isinstance(item.program, Mapping) or not isinstance(item.schema, Mapping)
+            or not isinstance(item.evidence_refs, tuple)):
+            raise TypeError("COMPILER_DSL_PROGRAM_SCHEMA_OR_EVIDENCE_TYPE_INVALID")
         if item.scope_id != sir.scope_id or item.semantic_version != sir.semantic_version:
             raise ValueError("COMPILER_DSL_SCOPE_OR_SEMANTIC_VERSION_MISMATCH")
         if not isinstance(item.kind, ConstraintKind):
