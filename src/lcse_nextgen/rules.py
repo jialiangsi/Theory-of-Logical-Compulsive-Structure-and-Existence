@@ -323,8 +323,6 @@ class RuleRegistry:
         self._validate_record(rule)
         if self.authority_verifier is None or not self.authority_verifier.verify(receipt, rule, now=now):
             raise ValueError("RULE_AUTHORITY_ATTESTATION_INVALID")
-        if _aware(rule.effective_at) > now.astimezone(timezone.utc):
-            raise ValueError("RULE_NOT_YET_EFFECTIVE")
         if rule.expires_at and _aware(rule.expires_at) <= now.astimezone(timezone.utc):
             raise ValueError("RULE_EXPIRED")
         key = (rule.rule_id, rule.version)
