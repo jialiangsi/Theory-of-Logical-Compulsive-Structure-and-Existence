@@ -76,7 +76,13 @@ M0 理论/工程基线整合持续进行；NGM 已建立独立参考内核，尚
 
 - `EvidenceGraph` 不再把 `verification=VERIFIED` 当作充分条件；必须提供绑定 evidence/claim/polarity/payload/source/scope/time/provenance 的签名 receipt，并由注入的 verifier 验签。未提供 receipt、verifier 不可用或验签失败一律不计入事实聚合。
 - 新增 HMAC reference verifier、`SQLiteEvidenceStore`、稳定快照摘要、不可覆盖写入、revocation tombstone 与事件 hash chain；审计验证检查 canonical JSON、record digest、event chain 及事件到数据表绑定。
-- 参考实现测试已扩展至 94 项通过（Python 3.12）；完整 3 版本矩阵仍待最后一次全绿确认。HMAC 参考实现不等于生产 KMS/HSM；SQLite hash chain 不等于 WORM 或分布式数据库。
+- 参考实现测试已扩展至 **110 项通过**；Python 3.11、3.12、3.13 三版本矩阵均 110 passed，三个环境的 compileall 与 JSON Schema 语法检查均成功。HMAC 参考实现不等于生产 KMS/HSM；SQLite hash chain 不等于 WORM 或分布式数据库。
+
+## OpenDomainPipeline 与候选持久化
+
+- 新增 `OpenDomainPipeline`，以独立 `CandidateGenerator`、`EvidenceProvider`、`FormalCandidateChecker` 适配器串联候选生成、证据收集/验签、候选形式校验、四值证据评估及范围内准入；失败时 fail-closed，不触发执行。
+- 新增 `SQLiteCandidateStore`：版本化候选记录、CAS 状态转换、保留正式校验与证据评估收据、事件 hash chain；重试时按候选身份幂等恢复，`is_admissible` 会重新检查收据有效期。
+- 当前 Pipeline 只提供协议化编排和参考适配器测试，不包含实际 LLM 供应商、开放域检索供应商、KMS/HSM 或生产执行器连接。
 
 ## RuleProtocol 持久化参考实现
 
