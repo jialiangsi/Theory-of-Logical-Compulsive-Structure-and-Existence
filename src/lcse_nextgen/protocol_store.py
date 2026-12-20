@@ -105,6 +105,9 @@ class SQLiteProtocolStore:
         )
 
     def create(self, record: ProtocolLifecycle) -> tuple[ProtocolLifecycle, bool]:
+        if isinstance(record, ProtocolLifecycle) and self.get(record.protocol_id) is not None:
+            if not self.verify_audit_chain(record.protocol_id):
+                raise ValueError("PROTOCOL_STORE_INTEGRITY_FAILED")
         if not isinstance(record, ProtocolLifecycle) or record.state is not ProtocolState.DRAFT or record.version != 1:
             raise ValueError("PROTOCOL_INITIAL_RECORD_INVALID")
         if not all((record.protocol_id, record.request_hash, record.sir_hash,
