@@ -7,7 +7,7 @@ from lcse_nextgen import (
  SIRBackendRequirement,SIRConstraint,SIRModule,SIRProofObligation,SIRReadbackContract,SIRSchemaSnapshot,ThinkGraph,
  compile_rule_protocol_request,compile_sir_to_protocol,create_protocol_lifecycle,lower_dsl_constraint,
  protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_rule_protocol_request,validate_sir,sir_hash,
- BackendCapabilityProfile,verify_compilation_artifact,
+ BackendCapabilityProfile,verify_compilation_artifact,DSLConstraintDeclaration,compile_dsl_to_protocol,
 )
 from test_kernel import sample
 from lcse_nextgen.dsl import canonical_hash
@@ -383,3 +383,38 @@ def test_signed_readback_mismatch_routes_to_verification_failed():
   readback_receipt=receipt,readback_verifier=verifier,now=now)
  assert result.state is ProtocolState.VERIFICATION_FAILED
  assert result.readback_ref=="readback:mismatch" and len(result.readback_receipt_digest)==64
+
+def test_full_dsl_to_sir_to_protocol_compiler_pipeline_is_deterministic():
+ m=module()
+ declaration=DSLConstraintDeclaration("account-active",ConstraintKind.DOMAIN,"account-1",
+  "rule:account-active","tenant-a","sem:1","dsl:account-active",DSL_PROGRAM,DSL_SCHEMA)
+ profile=BackendCapabilityProfile("backend:software:1","software","1.0","tenant-a",
+  ("cap:structural-op",),("set-balance",),("Account",),("budget:v1",),(SideEffectClass.PURE,),False,True)
+ first=compile_dsl_to_protocol(m,(declaration,),CTX,(profile,))
+ second=compile_dsl_to_protocol(m,(declaration,),CTX,(profile,))
+ assert first.pipeline_digest==second.pipeline_digest
+ assert [p.pass_id for p in first.passes]==[
+  "DSL_PARSE_NORMALIZE_TYPECHECK_LOWER","SIR_TYPE_SCOPE_META_LOGIC_AND_INDEPENDENT_CHECK",
+  "SIR_TO_PROTOCOL_BACKEND_AND_SEMANTIC_PRESERVATION","INDEPENDENT_COMPILATION_ARTIFACT_RECHECK"]
+ assert verify_compilation_artifact(first.sir,first.compilation,(profile,))
+
+
+def test_dsl_to_sir_pipeline_rejects_schema_snapshot_drift():
+ m=module()
+ bad_schema={**DSL_SCHEMA,"fields":{"active":"String"}}
+ declaration=DSLConstraintDeclaration("account-active",ConstraintKind.DOMAIN,"account-1",
+  "rule:account-active","tenant-a","sem:1","dsl:account-active",DSL_PROGRAM,bad_schema)
+ profile=BackendCapabilityProfile("backend:software:1","software","1.0","tenant-a",
+  ("cap:structural-op",),("set-balance",),("Account",),("budget:v1",),(SideEffectClass.PURE,),False,True)
+ with pytest.raises(ValueError,match="SCHEMA_SNAPSHOT_MISMATCH"):
+  compile_dsl_to_protocol(m,(declaration,),CTX,(profile,))
+
+
+def test_dsl_to_sir_pipeline_rejects_duplicate_constraint_declarations():
+ m=module()
+ declaration=DSLConstraintDeclaration("account-active",ConstraintKind.DOMAIN,"account-1",
+  "rule:account-active","tenant-a","sem:1","dsl:account-active",DSL_PROGRAM,DSL_SCHEMA)
+ profile=BackendCapabilityProfile("backend:software:1","software","1.0","tenant-a",
+  ("cap:structural-op",),("set-balance",),("Account",),("budget:v1",),(SideEffectClass.PURE,),False,True)
+ with pytest.raises(ValueError,match="CONSTRAINT_IDS_INVALID"):
+  compile_dsl_to_protocol(m,(declaration,declaration),CTX,(profile,))
