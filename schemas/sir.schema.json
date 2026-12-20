@@ -57,7 +57,32 @@
       "type": "array",
       "minItems": 1,
       "items": {
-        "type": "object"
+        "type": "object",
+        "required": [
+          "ref",
+          "information",
+          "attributes",
+          "relations",
+          "evidence_refs",
+          "lineage",
+          "state_hash",
+          "dynamics",
+          "temporal_binding"
+        ],
+        "properties": {
+          "dynamics": {
+            "enum": [
+              "STATIC",
+              "DYNAMIC"
+            ]
+          },
+          "temporal_binding": {
+            "enum": [
+              "NON_TEMPORAL",
+              "TEMPORAL"
+            ]
+          }
+        }
       }
     },
     "relations": {
