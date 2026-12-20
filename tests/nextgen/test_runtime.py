@@ -32,3 +32,53 @@ def test_runtime_unknown_evidence_remains_unresolved():
 def test_runtime_checker_divergence_blocks_candidate():
  n=sample();r=make_runtime(n,Divergent()).evaluate(request_for(n))
  assert not r.checker_agreement and not r.accepted_candidate
+
+def test_runtime_rejects_scope_and_input_type_mismatch_before_adapters():
+ n=sample()
+ request=request_for(n)
+ bad_scope=replace(request,inputs=(replace(n.inputs[0],ref=replace(n.inputs[0].ref,scope_id="tenant-other")),))
+ result=make_runtime(n).evaluate(bad_scope)
+ assert result.primary.verdict is Verdict.REJECTED
+ assert "RUNTIME_SCOPE_MISMATCH" in result.errors
+ bad_type=replace(request,inputs=(replace(n.inputs[0],ref=replace(n.inputs[0].ref,structure_type="WrongType")),))
+ result=make_runtime(n).evaluate(bad_type)
+ assert "RUNTIME_INPUT_TYPE_CONTRACT_MISMATCH" in result.errors
+
+def test_runtime_rejects_duplicate_evidence_refs_and_unauthorized_identity_policy():
+ n=sample()
+ duplicate=replace(request_for(n),evidence_refs=("ev:1","ev:1"))
+ assert "RUNTIME_EVIDENCE_REFERENCES_INVALID" in make_runtime(n).evaluate(duplicate).errors
+ unsupported=replace(request_for(n),requested_identity_policy=IdentityChangePolicy.RECREATE)
+ assert "RUNTIME_IDENTITY_POLICY_NOT_ALLOWED" in make_runtime(n).evaluate(unsupported).errors
+
+def test_runtime_adapter_failure_is_unresolved_and_never_executable():
+ n=sample()
+ class BrokenDomain:
+  def propose(self,request):raise RuntimeError("provider offline")
+ runtime=StructuralRuntime(domain=BrokenDomain(),meta_logic=Meta(n.meta_logic),
+  constraints=Constraints(n.constraints),evidence=Evidence(n.evidence_value))
+ result=runtime.evaluate(request_for(n))
+ assert result.primary.verdict is Verdict.UNRESOLVED
+ assert result.errors==("RUNTIME_ADAPTER_FAILURE:RuntimeError",)
+ assert result.executable is False and result.authorization=="NOT_GRANTED"
+
+def test_runtime_trace_and_result_digest_are_stable_for_identical_proposals():
+ n=sample();runtime=make_runtime(n);request=request_for(n)
+ first=runtime.evaluate(request);second=runtime.evaluate(request)
+ assert first.result_digest==second.result_digest and len(first.result_digest)==64
+ assert [x["stage"] for x in first.trace]==[
+  "DOMAIN_PROPOSAL","UNIFIED_META_LOGIC","CONSTRAINT_EVALUATION",
+  "EVIDENCE_AGGREGATION","PRIMARY_STRUCTURAL_CHECK",
+  "INDEPENDENT_STRUCTURAL_CHECK","CHECKER_COMPARISON"]
+ assert first.executable is False
+
+def test_runtime_rejects_malformed_domain_proposal_without_promoting_candidate():
+ n=sample()
+ class MalformedDomain:
+  def propose(self,request):return {"candidate_outputs":n.candidate_outputs}
+ runtime=StructuralRuntime(domain=MalformedDomain(),meta_logic=Meta(n.meta_logic),
+  constraints=Constraints(n.constraints),evidence=Evidence(n.evidence_value))
+ result=runtime.evaluate(request_for(n))
+ assert result.primary.verdict is Verdict.UNRESOLVED
+ assert "RUNTIME_DOMAIN_PROPOSAL_TYPE_INVALID" in result.errors
+ assert not result.accepted_candidate and not result.executable
