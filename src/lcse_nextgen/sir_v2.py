@@ -8,6 +8,7 @@ from typing import Any, Mapping
 from .checker import IndependentStructuralChecker
 from .dsl import DSL_VERSION, SEMANTIC_VERSION, canonical_hash, typecheck
 from .eag_ps import digest
+from .evidence import EvidenceGraph
 from .kernel import validate_nmind, validate_think_graph
 from .model import (
     CheckStatus, Event, FourValue, IdentityState, MetaLogicContext, Nmind,
@@ -336,10 +337,17 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
             or any(ch not in "0123456789abcdef" for ch in entry.content_hash)):
             issues.append("SIR_V2_SOURCE_MAP_ENTRY_INVALID")
 
-    evidence_index = context.get("evidence_index", {})
-    if not isinstance(evidence_index, Mapping):
-        issues.append("SIR_V2_EVIDENCE_INDEX_INVALID")
-        evidence_index = {}
+    evidence_graph = context.get("evidence_graph")
+    if not isinstance(evidence_graph, EvidenceGraph):
+        issues.append("SIR_V2_TRUSTED_EVIDENCE_GRAPH_REQUIRED")
+        evidence_graph = None
+    if context.get("evidence_graph_ref") != sir.evidence_graph_ref:
+        issues.append("SIR_V2_EVIDENCE_GRAPH_REFERENCE_MISMATCH")
+    if context.get("evidence_snapshot_ref") != sir.evidence_snapshot_ref:
+        issues.append("SIR_V2_EVIDENCE_SNAPSHOT_REFERENCE_MISMATCH")
+    if evidence_graph is not None:
+        if context.get("evidence_snapshot_digest") != evidence_graph.snapshot_digest:
+            issues.append("SIR_V2_EVIDENCE_SNAPSHOT_DIGEST_MISMATCH")
     evidence_refs = set()
     for bucket in (anchor.positive_evidence_refs, anchor.negative_evidence_refs,
         anchor.unknown_evidence_refs, anchor.conflict_evidence_refs):
@@ -357,12 +365,10 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
     for event in sir.events if isinstance(sir.events, tuple) else ():
         if isinstance(event, Event) and isinstance(event.evidence_refs, tuple):
             evidence_refs.update(event.evidence_refs)
-    for ref in evidence_refs:
-        entry = evidence_index.get(ref)
-        if not isinstance(entry, Mapping) or entry.get("integrity") != "VALID" or entry.get("verification") != "VERIFIED":
-            issues.append("SIR_V2_EVIDENCE_NOT_VERIFIED:" + ref)
-        elif entry.get("scope_id") != sir.scope_id:
-            issues.append("SIR_V2_EVIDENCE_SCOPE_MISMATCH:" + ref)
+    if evidence_graph is not None:
+        for ref in evidence_refs:
+            if not evidence_graph.verify_record(ref, sir.scope_id, now=context.get("now")):
+                issues.append("SIR_V2_EVIDENCE_ATTESTATION_INVALID:" + ref)
 
     if not isinstance(sir.relations, tuple) or not isinstance(sir.events, tuple):
         issues.append("SIR_V2_RELATION_OR_EVENT_COLLECTION_INVALID")
