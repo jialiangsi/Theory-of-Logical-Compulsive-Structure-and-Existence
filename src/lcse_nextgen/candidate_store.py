@@ -56,8 +56,6 @@ def _record_from_dict(value: dict[str, Any]) -> CandidateRecord:
         assessment_data["excluded"] = tuple(tuple(x) for x in assessment_data.get("excluded", ()))
         receipt_data = assessment_data.get("receipt")
         if receipt_data:
-            receipt_data = dict(receipt_data)
-            receipt_data["provenance_refs"] = tuple(receipt_data.get("provenance_refs", ()))
             assessment_data["receipt"] = EvidenceAssessmentReceipt(**receipt_data)
         assessment = EvidenceAssessment(**assessment_data)
     return CandidateRecord(candidate, CandidateState(value["state"]), value["scope_id"],
