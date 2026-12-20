@@ -1,0 +1,312 @@
+"""Append-only SQLite evidence store with immutable snapshots and an audit hash chain.
+
+This is a local reference store. Production deployments still require a
+PostgreSQL/RLS adapter, external WORM audit, and KMS/HSM-backed verification.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, replace
+from datetime import datetime, timezone
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+from .eag_ps import digest
+from .evidence import (
+    ClaimRecord, EvidenceGraph, EvidenceRecord, EvidenceVerification,
+    EvidenceVerificationReceipt, EvidenceVerifier,
+)
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False)
+
+
+def _claim_from_json(raw: str) -> ClaimRecord:
+    return ClaimRecord(**json.loads(raw))
+
+
+def _record_from_json(raw: str) -> EvidenceRecord:
+    value = json.loads(raw)
+    value["verification"] = EvidenceVerification(value["verification"])
+    value["provenance_refs"] = tuple(value.get("provenance_refs", ()))
+    return EvidenceRecord(**value)
+
+
+def _receipt_from_json(raw: str) -> EvidenceVerificationReceipt:
+    value = json.loads(raw)
+    value["provenance_refs"] = tuple(value.get("provenance_refs", ()))
+    return EvidenceVerificationReceipt(**value)
+
+
+@dataclass(frozen=True)
+class EvidenceStoreSnapshot:
+    claims: tuple[ClaimRecord, ...]
+    records: tuple[EvidenceRecord, ...]
+    verification_receipts: tuple[EvidenceVerificationReceipt, ...]
+    snapshot_digest: str
+    created_at: str
+
+
+class SQLiteEvidenceStore:
+    """Immutable claim/evidence/receipt storage with append-only revocation events."""
+
+    def __init__(self, path: str | Path, *, verifier: EvidenceVerifier | None = None):
+        self.path = str(path)
+        if self.path == ":memory:":
+            raise ValueError("EVIDENCE_STORE_MEMORY_DATABASE_UNSUPPORTED")
+        self.verifier = verifier
+        self.initialize()
+
+    def _connect(self) -> sqlite3.Connection:
+        c = sqlite3.connect(self.path, timeout=30, isolation_level=None)
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA foreign_keys=ON")
+        c.execute("PRAGMA busy_timeout=30000")
+        c.execute("PRAGMA synchronous=FULL")
+        return c
+
+    def initialize(self) -> None:
+        c = self._connect()
+        try:
+            c.execute("PRAGMA journal_mode=WAL")
+            c.executescript("""
+                CREATE TABLE IF NOT EXISTS lcse_claim (
+                    claim_id TEXT PRIMARY KEY,
+                    record_json TEXT NOT NULL,
+                    record_digest TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS lcse_evidence (
+                    evidence_id TEXT PRIMARY KEY,
+                    claim_id TEXT NOT NULL REFERENCES lcse_claim(claim_id),
+                    record_json TEXT NOT NULL,
+                    record_digest TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS lcse_evidence_verification_receipt (
+                    evidence_id TEXT PRIMARY KEY REFERENCES lcse_evidence(evidence_id),
+                    receipt_json TEXT NOT NULL,
+                    receipt_digest TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS lcse_evidence_revocation (
+                    evidence_id TEXT PRIMARY KEY REFERENCES lcse_evidence(evidence_id),
+                    reason_code TEXT NOT NULL,
+                    revoker_ref TEXT NOT NULL,
+                    revoked_at TEXT NOT NULL,
+                    revocation_digest TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS lcse_evidence_event (
+                    sequence INTEGER PRIMARY KEY,
+                    action TEXT NOT NULL,
+                    entity_id TEXT NOT NULL,
+                    previous_hash TEXT NOT NULL,
+                    event_hash TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    occurred_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS ix_lcse_evidence_claim
+                    ON lcse_evidence(claim_id, evidence_id);
+            """)
+        finally:
+            c.close()
+
+    def _append_event(self, c: sqlite3.Connection, action: str, entity_id: str,
+                      payload: dict[str, Any]) -> None:
+        row = c.execute("SELECT sequence,event_hash FROM lcse_evidence_event ORDER BY sequence DESC LIMIT 1").fetchone()
+        sequence = (row["sequence"] + 1) if row else 1
+        previous_hash = row["event_hash"] if row else ""
+        occurred_at = datetime.now(timezone.utc).isoformat()
+        body = {"sequence": sequence, "action": action, "entity_id": entity_id,
+            "previous_hash": previous_hash, "payload": payload, "occurred_at": occurred_at}
+        c.execute(
+            "INSERT INTO lcse_evidence_event(sequence,action,entity_id,previous_hash,event_hash,payload_json,occurred_at) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (sequence, action, entity_id, previous_hash, digest(body), _canonical(payload), occurred_at),
+        )
+
+    def register_claim(self, claim: ClaimRecord) -> bool:
+        if not isinstance(claim, ClaimRecord) or not all((claim.claim_id, claim.subject_ref,
+            claim.predicate_ref, claim.object_ref, claim.scope_id, claim.semantics_version)):
+            raise ValueError("EVIDENCE_CLAIM_FIELDS_REQUIRED")
+        raw = _canonical(asdict(claim)); record_digest = digest(asdict(claim))
+        now = datetime.now(timezone.utc).isoformat()
+        c = self._connect()
+        try:
+            c.execute("BEGIN IMMEDIATE")
+            old = c.execute("SELECT record_digest FROM lcse_claim WHERE claim_id=?", (claim.claim_id,)).fetchone()
+            if old:
+                if old["record_digest"] != record_digest:
+                    raise ValueError("EVIDENCE_CLAIM_IMMUTABLE_CONFLICT")
+                c.rollback()
+                return False
+            c.execute("INSERT INTO lcse_claim(claim_id,record_json,record_digest,created_at) VALUES(?,?,?,?)",
+                (claim.claim_id, raw, record_digest, now))
+            self._append_event(c, "CLAIM_REGISTERED", claim.claim_id, {"record_digest": record_digest})
+            c.commit()
+            return True
+        except Exception:
+            c.rollback()
+            raise
+        finally:
+            c.close()
+
+    def append_evidence(self, record: EvidenceRecord, *,
+                        receipt: EvidenceVerificationReceipt | None = None) -> bool:
+        if not isinstance(record, EvidenceRecord) or not all((record.evidence_id, record.claim_id,
+            record.source_ref, record.source_family, record.scope_id, record.observed_at, record.payload_digest)):
+            raise ValueError("EVIDENCE_RECORD_FIELDS_REQUIRED")
+        try:
+            if digest(dict(record.payload)) != record.payload_digest:
+                raise ValueError("EVIDENCE_PAYLOAD_DIGEST_MISMATCH")
+        except (TypeError, ValueError):
+            raise ValueError("EVIDENCE_PAYLOAD_INVALID")
+        if receipt is not None:
+            if self.verifier is None:
+                raise ValueError("EVIDENCE_VERIFIER_UNAVAILABLE")
+            if not self.verifier.verify(receipt, record, now=datetime.now(timezone.utc)):
+                raise ValueError("EVIDENCE_VERIFICATION_RECEIPT_INVALID")
+        raw = _canonical(asdict(record)); record_digest = digest(asdict(record))
+        receipt_raw = _canonical(asdict(receipt)) if receipt is not None else None
+        receipt_digest = digest(asdict(receipt)) if receipt is not None else None
+        now = datetime.now(timezone.utc).isoformat()
+        c = self._connect()
+        try:
+            c.execute("BEGIN IMMEDIATE")
+            if c.execute("SELECT 1 FROM lcse_claim WHERE claim_id=?", (record.claim_id,)).fetchone() is None:
+                raise ValueError("EVIDENCE_CLAIM_NOT_REGISTERED")
+            old = c.execute("SELECT record_digest FROM lcse_evidence WHERE evidence_id=?", (record.evidence_id,)).fetchone()
+            if old:
+                if old["record_digest"] != record_digest:
+                    raise ValueError("EVIDENCE_RECORD_IMMUTABLE_CONFLICT")
+                old_receipt = c.execute(
+                    "SELECT receipt_digest FROM lcse_evidence_verification_receipt WHERE evidence_id=?",
+                    (record.evidence_id,),
+                ).fetchone()
+                if receipt_digest and (old_receipt is None or old_receipt["receipt_digest"] != receipt_digest):
+                    raise ValueError("EVIDENCE_RECEIPT_IMMUTABLE_CONFLICT")
+                c.rollback()
+                return False
+            c.execute("INSERT INTO lcse_evidence(evidence_id,claim_id,record_json,record_digest,created_at) VALUES(?,?,?,?,?)",
+                (record.evidence_id, record.claim_id, raw, record_digest, now))
+            if receipt is not None:
+                c.execute("INSERT INTO lcse_evidence_verification_receipt(evidence_id,receipt_json,receipt_digest,created_at) VALUES(?,?,?,?)",
+                    (record.evidence_id, receipt_raw, receipt_digest, now))
+            self._append_event(c, "EVIDENCE_APPENDED", record.evidence_id,
+                {"record_digest": record_digest, "receipt_digest": receipt_digest})
+            c.commit()
+            return True
+        except Exception:
+            c.rollback()
+            raise
+        finally:
+            c.close()
+
+    def revoke_evidence(self, evidence_id: str, *, reason_code: str, revoker_ref: str,
+                        revoked_at: str | None = None) -> bool:
+        if not all((evidence_id, reason_code, revoker_ref)):
+            raise ValueError("EVIDENCE_REVOCATION_FIELDS_REQUIRED")
+        timestamp = revoked_at or datetime.now(timezone.utc).isoformat()
+        try:
+            _ = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError("EVIDENCE_REVOCATION_TIMESTAMP_INVALID")
+        payload = {"evidence_id": evidence_id, "reason_code": reason_code,
+            "revoker_ref": revoker_ref, "revoked_at": timestamp}
+        revocation_digest = digest(payload)
+        c = self._connect()
+        try:
+            c.execute("BEGIN IMMEDIATE")
+            if c.execute("SELECT 1 FROM lcse_evidence WHERE evidence_id=?", (evidence_id,)).fetchone() is None:
+                raise KeyError("EVIDENCE_NOT_FOUND")
+            old = c.execute("SELECT revocation_digest FROM lcse_evidence_revocation WHERE evidence_id=?",
+                (evidence_id,)).fetchone()
+            if old:
+                if old["revocation_digest"] != revocation_digest:
+                    raise ValueError("EVIDENCE_REVOCATION_IMMUTABLE_CONFLICT")
+                c.rollback()
+                return False
+            c.execute("INSERT INTO lcse_evidence_revocation(evidence_id,reason_code,revoker_ref,revoked_at,revocation_digest) VALUES(?,?,?,?,?)",
+                (evidence_id, reason_code, revoker_ref, timestamp, revocation_digest))
+            self._append_event(c, "EVIDENCE_REVOKED", evidence_id, {"revocation_digest": revocation_digest})
+            c.commit()
+            return True
+        except Exception:
+            c.rollback()
+            raise
+        finally:
+            c.close()
+
+    def snapshot(self) -> EvidenceStoreSnapshot:
+        c = self._connect()
+        try:
+            c.execute("BEGIN")
+            claim_rows = c.execute("SELECT record_json,record_digest FROM lcse_claim ORDER BY claim_id").fetchall()
+            evidence_rows = c.execute("SELECT evidence_id,record_json,record_digest FROM lcse_evidence ORDER BY evidence_id").fetchall()
+            receipt_rows = c.execute("SELECT evidence_id,receipt_json,receipt_digest FROM lcse_evidence_verification_receipt ORDER BY evidence_id").fetchall()
+            revoked_rows = c.execute("SELECT evidence_id FROM lcse_evidence_revocation").fetchall()
+            claims = tuple(_claim_from_json(x["record_json"]) for x in claim_rows)
+            records = tuple(_record_from_json(x["record_json"]) for x in evidence_rows)
+            receipts = tuple(_receipt_from_json(x["receipt_json"]) for x in receipt_rows)
+            revoked = {x["evidence_id"] for x in revoked_rows}
+            records = tuple(replace(x, verification=EvidenceVerification.REVOKED) if x.evidence_id in revoked else x for x in records)
+            body = {"claims": [asdict(x) for x in claims], "records": [asdict(x) for x in records],
+                "verification_receipts": [asdict(x) for x in receipts]}
+            snapshot_digest = digest(body)
+            created_at = datetime.now(timezone.utc).isoformat()
+            c.commit()
+            return EvidenceStoreSnapshot(claims, records, receipts, snapshot_digest, created_at)
+        except Exception:
+            c.rollback()
+            raise
+        finally:
+            c.close()
+
+    def graph(self) -> EvidenceGraph:
+        snap = self.snapshot()
+        return EvidenceGraph(snap.claims, snap.records,
+            verification_receipts=snap.verification_receipts, verifier=self.verifier)
+
+    def verify_integrity(self) -> bool:
+        c = self._connect()
+        try:
+            claims = c.execute("SELECT claim_id,record_json,record_digest FROM lcse_claim").fetchall()
+            evidence = c.execute("SELECT evidence_id,record_json,record_digest FROM lcse_evidence").fetchall()
+            receipts = c.execute("SELECT evidence_id,receipt_json,receipt_digest FROM lcse_evidence_verification_receipt").fetchall()
+            revocations = c.execute("SELECT evidence_id,reason_code,revoker_ref,revoked_at,revocation_digest FROM lcse_evidence_revocation").fetchall()
+            events = c.execute("SELECT sequence,action,entity_id,previous_hash,event_hash,payload_json,occurred_at FROM lcse_evidence_event ORDER BY sequence").fetchall()
+            for row in claims:
+                value = _claim_from_json(row["record_json"])
+                if digest(asdict(value)) != row["record_digest"]:
+                    return False
+            for row in evidence:
+                value = _record_from_json(row["record_json"])
+                if digest(asdict(value)) != row["record_digest"]:
+                    return False
+            for row in receipts:
+                value = _receipt_from_json(row["receipt_json"])
+                if digest(asdict(value)) != row["receipt_digest"]:
+                    return False
+            for row in revocations:
+                payload = {"evidence_id": row["evidence_id"], "reason_code": row["reason_code"],
+                    "revoker_ref": row["revoker_ref"], "revoked_at": row["revoked_at"]}
+                if digest(payload) != row["revocation_digest"]:
+                    return False
+            previous_hash = ""
+            for expected, row in enumerate(events, start=1):
+                if row["sequence"] != expected or row["previous_hash"] != previous_hash:
+                    return False
+                payload = json.loads(row["payload_json"])
+                body = {"sequence": row["sequence"], "action": row["action"], "entity_id": row["entity_id"],
+                    "previous_hash": row["previous_hash"], "payload": payload, "occurred_at": row["occurred_at"]}
+                if digest(body) != row["event_hash"]:
+                    return False
+                previous_hash = row["event_hash"]
+            return True
+        except (TypeError, ValueError, KeyError, json.JSONDecodeError):
+            return False
+        finally:
+            c.close()
