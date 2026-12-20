@@ -126,3 +126,18 @@ def test_protocol_transition_rejects_stale_version_precondition():
  r=ProtocolLifecycle("rp:cas",version=5)
  with pytest.raises(ValueError,match="STALE_VERSION"):
   transition_protocol(r,ProtocolState.VALIDATING,expected_version=4)
+
+def test_sir_rejects_nmind_when_unified_meta_logic_fails():
+ n=sample()
+ bad=replace(n,meta_logic=replace(n.meta_logic,operation_validity=CheckStatus.FAIL))
+ result=validate_sir(module(bad))
+ assert not result.valid
+ assert "SIR_NMIND_PRIMARY_NOT_ACCEPTED:nmind-1" in result.issues
+ assert "SIR_NMIND_INDEPENDENT_NOT_ACCEPTED:nmind-1" in result.issues
+
+def test_sir_preserves_unknown_and_conflict_as_non_admissible():
+ n=sample()
+ unknown=replace(n,meta_logic=replace(n.meta_logic,verification=CheckStatus.UNKNOWN))
+ conflict=replace(n,meta_logic=replace(n.meta_logic,verification=CheckStatus.CONFLICT))
+ assert "SIR_NMIND_PRIMARY_NOT_ACCEPTED:nmind-1" in validate_sir(module(unknown)).issues
+ assert "SIR_NMIND_PRIMARY_NOT_ACCEPTED:nmind-1" in validate_sir(module(conflict)).issues
