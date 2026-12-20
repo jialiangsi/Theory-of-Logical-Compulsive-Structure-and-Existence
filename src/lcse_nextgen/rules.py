@@ -162,8 +162,9 @@ class HMACRuleAuthorityVerifier:
         try:
             issued = datetime.fromisoformat(receipt.issued_at.replace("Z", "+00:00"))
             expires = datetime.fromisoformat(receipt.expires_at.replace("Z", "+00:00"))
+            created = _aware(rule.created_at)
             current = now.astimezone(timezone.utc)
-            if issued.tzinfo is None or expires.tzinfo is None or issued > current or expires <= current or expires <= issued:
+            if issued.tzinfo is None or expires.tzinfo is None or issued < created or issued > current or expires <= current or expires <= issued:
                 return False
             body = self._body(receipt.rule_id, receipt.rule_version, receipt.rule_digest,
                 receipt.issuer, receipt.role, receipt.approval_ref, receipt.action,
@@ -340,6 +341,8 @@ class RuleRegistry:
         selected = list(matching)
         refinement_proofs: list[tuple[str, str]] = []
         conflicts: list[tuple[str, str]] = []
+        denials: list[str] = []
+        hard_conflicts: list[str] = []
         unresolved: list[str] = []
 
         for higher_level in RULE_LEVEL_ORDER:
@@ -361,9 +364,10 @@ class RuleRegistry:
                         if status is CheckStatus.PASS:
                             refinement_proofs.append((lower.rule_id, higher.rule_id))
                         elif status is CheckStatus.FAIL:
-                            unresolved.append("LOWER_RULE_RELAXES_HIGHER_RULE:" + lower.rule_id + ":" + higher.rule_id)
+                            denials.append("LOWER_RULE_RELAXES_HIGHER_RULE:" + lower.rule_id + ":" + higher.rule_id)
                         elif status is CheckStatus.CONFLICT:
                             conflicts.append((lower.rule_id, higher.rule_id))
+                            hard_conflicts.append("RULE_HIERARCHY_CONFLICT:" + lower.rule_id + ":" + higher.rule_id)
                         else:
                             unresolved.append("RULE_REFINEMENT_UNRESOLVED:" + lower.rule_id + ":" + higher.rule_id)
 
@@ -390,7 +394,7 @@ class RuleRegistry:
                         unresolved.append("RULE_CONFLICT_POLICY_MISMATCH:" + left.rule_id + ":" + right.rule_id)
                     elif left.conflict_policy is RuleConflictPolicy.DENY:
                         return self._result(RuleResolutionStatus.DENIED, matching, (), refinement_proofs,
-                            tuple(unresolved), True, context, now, tuple(conflicts))
+                            tuple(unresolved + denials), False, context, now, tuple(conflicts))
                     elif left.conflict_policy is RuleConflictPolicy.REQUIRE_HUMAN:
                         return self._result(RuleResolutionStatus.REQUIRES_HUMAN, matching, (), refinement_proofs,
                             tuple(unresolved), True, context, now, tuple(conflicts))
@@ -409,9 +413,9 @@ class RuleRegistry:
                             loser = left if left_time < right_time else right
                             selected = [x for x in selected if x[0].rule_id != loser.rule_id]
 
-        if conflicts and unresolved:
-            status = RuleResolutionStatus.UNRESOLVED
-        elif conflicts:
+        if denials:
+            status = RuleResolutionStatus.DENIED
+        elif hard_conflicts:
             status = RuleResolutionStatus.CONFLICT
         elif unresolved:
             status = RuleResolutionStatus.UNRESOLVED
@@ -419,7 +423,8 @@ class RuleRegistry:
             status = RuleResolutionStatus.ACCEPTED
         selected_ids = tuple(sorted(x.rule_id for x, _ in selected))
         return self._result(status, matching, selected_ids, refinement_proofs,
-            tuple(unresolved), False, context, now, tuple(conflicts))
+            tuple(unresolved + denials + hard_conflicts), status is RuleResolutionStatus.REQUIRES_HUMAN,
+            context, now, tuple(conflicts))
 
     @staticmethod
     def _result(status: RuleResolutionStatus, matching, selected_ids, proofs, unresolved,
