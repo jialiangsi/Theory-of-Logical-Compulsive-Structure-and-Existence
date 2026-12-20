@@ -65,7 +65,9 @@
           "relations",
           "evidence_refs",
           "lineage",
-          "state_hash"
+          "state_hash",
+          "identity_state",
+          "history_ref"
         ],
         "properties": {
           "ref": {
@@ -136,6 +138,18 @@
             }
           },
           "state_hash": {
+            "type": "string"
+          },
+          "identity_state": {
+            "enum": [
+              "LOCKED",
+              "BROKEN",
+              "RESTORED_EQUIVALENT",
+              "NEW_ISOMORPHIC",
+              "UNKNOWN"
+            ]
+          },
+          "history_ref": {
             "type": "string"
           }
         },
