@@ -28,9 +28,11 @@ __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus"
  "ProtocolState","ProtocolLifecycle","AuthorizationReceipt","AuthorizationVerifier","HMACAuthorizationVerifier","ExecutionReceipt","ExecutionVerifier","HMACExecutionVerifier","CompensationReceipt","CompensationVerifier","HMACCompensationVerifier","ReadbackReceipt","ReadbackVerifier","HMACReadbackVerifier","create_protocol_lifecycle","transition_protocol"]
 
 from .compiler import (BackendCapabilityProfile, BackendMatch, SemanticPreservationCertificate, CompilationArtifact,
-    match_backends, compile_sir_to_protocol, verify_compilation_artifact)
+    DSLConstraintDeclaration, CompilerPassReceipt, SIRCompilationPipelineArtifact,
+    match_backends, compile_sir_to_protocol, verify_compilation_artifact, compile_dsl_to_protocol)
 __all__ += ["BackendCapabilityProfile", "BackendMatch", "SemanticPreservationCertificate", "CompilationArtifact",
-    "match_backends", "compile_sir_to_protocol", "verify_compilation_artifact"]
+    "match_backends", "compile_sir_to_protocol", "verify_compilation_artifact",
+    "DSLConstraintDeclaration", "CompilerPassReceipt", "SIRCompilationPipelineArtifact", "compile_dsl_to_protocol"]
 
 from .protocol_store import SQLiteProtocolStore
 __all__ += ["SQLiteProtocolStore"]
