@@ -79,3 +79,36 @@ def test_unproven_operation_laws_fail_closed():
  node=replace(n,operation=replace(n.operation,law_profile=law,resource_cost_ref="cost:v1"))
  assert validate_nmind(node).verdict is Verdict.REJECTED
  assert IndependentStructuralChecker().verify(node).verdict is Verdict.REJECTED
+
+def test_independent_checker_differential_matrix_covers_structural_obligations():
+ n=sample()
+ cases=[n]
+ for field in meta().__dataclass_fields__:
+  for status in CheckStatus:
+   cases.append(replace(n,meta_logic=replace(n.meta_logic,**{field:status})))
+ for field in ("identity_status","task_status","execution_status"):
+  for status in CheckStatus:
+   cases.append(replace(n,constraints=replace(n.constraints,**{field:status})))
+ for field in ("domain_rule_status","relation_status","precondition_status","postcondition_status"):
+  for status in CheckStatus:
+   cases.append(replace(n,**{field:status}))
+ for evidence in FourValue:
+  cases.append(replace(n,evidence_value=evidence))
+ for policy in IdentityChangePolicy:
+  cases.append(replace(n,operation=replace(n.operation,allowed_identity_policies=tuple(IdentityChangePolicy)),identity_policy=policy))
+ cases.extend([
+  replace(n,inputs=()),
+  replace(n,candidate_outputs=()),
+  replace(n,inputs=(replace(n.inputs[0],ref=replace(n.inputs[0].ref,scope_id="tenant-b")),)),
+  replace(n,candidate_outputs=(replace(n.candidate_outputs[0],ref=replace(n.candidate_outputs[0].ref,structure_type="Asset")),)),
+  replace(n,candidate_outputs=(replace(n.candidate_outputs[0],information=StructuralInformation(boundary={})),)),
+  replace(n,constraints=replace(n.constraints,identity_constraint_refs=())),
+  replace(n,constraints=replace(n.constraints,task_constraint_refs=())),
+  replace(n,target_contract=replace(n.target_contract,scope_id="tenant-b")),
+  replace(n,operation=replace(n.operation,law_profile=replace(n.operation.law_profile,parallel_safe=True,deterministic=False))),
+  replace(n,operation=replace(n.operation,footprint=replace(n.operation.footprint,side_effect_class=SideEffectClass.COMPENSATABLE))),
+  replace(n,relations=(RelationAssertion("rel-diff","OWNS",("account-1",),("asset-1",),"tenant-a",("ev:1",),CheckStatus.UNKNOWN),)),
+ ])
+ checker=IndependentStructuralChecker()
+ for case in cases:
+  assert checker.verify(case)==validate_nmind(case), case.nmind_id
