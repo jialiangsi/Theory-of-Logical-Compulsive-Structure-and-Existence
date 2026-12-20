@@ -69,7 +69,7 @@ def test_sqlite_evidence_revocation_is_append_only_and_effective(tmp_path):
     assert store.revoke_evidence(record.evidence_id, receipt=revocation)
     assert not store.revoke_evidence(record.evidence_id, receipt=revocation)
     conflicting = VERIFIER.sign_revocation(record.evidence_id, "OTHER", "verifier:1",
-        (NOW + timedelta(minutes=1)).isoformat())
+        NOW.isoformat())
     with pytest.raises(ValueError, match="REVOCATION_IMMUTABLE_CONFLICT"):
         store.revoke_evidence(record.evidence_id, receipt=conflicting)
     result = store.graph().assess(CLAIM.claim_id, CLAIM.scope_id, now=NOW)
