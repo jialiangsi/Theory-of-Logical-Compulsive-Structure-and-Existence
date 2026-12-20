@@ -72,3 +72,6 @@ __all__ += ["RuleLevel", "RuleStatus", "RuleConflictPolicy", "RuleResolutionStat
 
 from .rule_store import RuleStoreSnapshot, SQLiteRuleStore
 __all__ += ["RuleStoreSnapshot", "SQLiteRuleStore"]
+
+from .operations import (OperationDefinitionStatus, OperationResolutionStatus, OperationDefinitionRecord, OperationPublicationReceipt, OperationAuthorityVerifier, HMACOperationAuthorityVerifier, OperationResolution, OperationRegistry)
+__all__ += ["OperationDefinitionStatus", "OperationResolutionStatus", "OperationDefinitionRecord", "OperationPublicationReceipt", "OperationAuthorityVerifier", "HMACOperationAuthorityVerifier", "OperationResolution", "OperationRegistry"]
