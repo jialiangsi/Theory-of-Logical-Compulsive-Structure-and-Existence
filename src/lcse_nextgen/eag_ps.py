@@ -8,6 +8,7 @@ from dataclasses import dataclass,asdict
 from enum import Enum
 from hashlib import sha256
 from itertools import combinations
+import math
 import json
 from typing import Any,Mapping
 from .model import FourValue
@@ -49,9 +50,10 @@ def digest(value:Any)->str:
 def _valid_value(value:Any,typ:str)->bool:
     if typ=="Bool": return type(value) is bool
     if typ=="Int": return type(value) is int
-    if typ=="Real": return type(value) in (int,float) and type(value) is not bool
+    if typ=="Real": return type(value) in (int,float) and type(value) is not bool and (type(value) is int or math.isfinite(value))
     if typ=="String": return isinstance(value,str)
-    if typ in {"Entity","Event","State","Relation","Time","Space"}: return isinstance(value,(str,int,float)) and type(value) is not bool
+    if typ in {"Entity","Event","State","Relation","Time","Space"}:
+        return isinstance(value,str) or (type(value) in (int,float) and (type(value) is int or math.isfinite(value)))
     return False
 def _make_atom(op:str,field:str,typ:str,value:Any=None)->CandidateAtom:
     body={"grammar":GRAMMAR_VERSION,"op":op,"field":field,"field_type":typ,"value":value}
@@ -60,14 +62,20 @@ def _make_atom(op:str,field:str,typ:str,value:Any=None)->CandidateAtom:
 def generate_finite_candidates(schema:Mapping[str,str],constants:Mapping[str,list[Any]],*,max_nodes:int=10000,
                                generator:str="finite-enumerator",generator_version:str="0.1.0")->CandidateGeneration:
     if type(max_nodes) is not int or max_nodes<1: raise ValueError("EAG_PS_INVALID_SEARCH_BUDGET")
-    if not schema or any(not isinstance(k,str) or not k for k in schema): raise ValueError("EAG_PS_INVALID_SCHEMA")
+    if not isinstance(schema,Mapping) or not isinstance(constants,Mapping) or not schema or any(not isinstance(k,str) or not k.strip() for k in schema):
+        raise ValueError("EAG_PS_INVALID_SCHEMA")
+    if not all(isinstance(generator,str) and generator.strip() for generator in (generator,generator_version)):
+        raise ValueError("EAG_PS_GENERATOR_PROVENANCE_REQUIRED")
     if not set(constants).issubset(set(schema)): raise ValueError("EAG_PS_CONSTANT_FIELD_OUTSIDE_SCHEMA")
+    if any(not isinstance(v,(list,tuple)) for v in constants.values()): raise ValueError("EAG_PS_CONSTANTS_MUST_BE_SEQUENCES")
     candidates=[]
     for field,typ in sorted(schema.items()):
         if typ not in {"Bool","Int","Real","String","Entity","Event","State","Relation","Time","Space"}:
             raise ValueError("EAG_PS_UNSUPPORTED_FIELD_TYPE:"+str(typ))
         candidates.append(_make_atom("EXISTS",field,typ))
-        for value in constants.get(field,[]):
+        values=constants.get(field,[])
+        if len({canonical_json(v) for v in values})!=len(values): raise ValueError("EAG_PS_DUPLICATE_CONSTANT:"+field)
+        for value in values:
             if not _valid_value(value,typ): raise ValueError("EAG_PS_CONSTANT_TYPE_MISMATCH:"+field)
             candidates.extend((_make_atom("EQ",field,typ,value),_make_atom("NE",field,typ,value)))
             if len(candidates)>max_nodes:
@@ -85,6 +93,55 @@ def generate_finite_candidates(schema:Mapping[str,str],constants:Mapping[str,lis
         "generator":generator,"generator_version":generator_version}
     return CandidateGeneration(GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS,tuple(candidates),
         CandidateManifest(**body,manifest_hash=digest(body)))
+
+
+def validate_candidate_generation(generation:CandidateGeneration)->bool:
+    if not isinstance(generation,CandidateGeneration) or not isinstance(generation.manifest,CandidateManifest):
+        return False
+    manifest=generation.manifest
+    try:
+        body=asdict(manifest);claimed=body.pop("manifest_hash")
+        if claimed!=digest(body) or manifest.grammar_version!=GRAMMAR_VERSION:
+            return False
+        if not all((manifest.schema_hash,manifest.constants_hash,manifest.generator,manifest.generator_version)):
+            return False
+        if any(not isinstance(x,str) or not x for x in (manifest.schema_hash,manifest.constants_hash,manifest.manifest_hash)):
+            return False
+        if len(manifest.schema_hash)!=64 or len(manifest.constants_hash)!=64 or len(manifest.manifest_hash)!=64:
+            return False
+        if manifest.max_nodes<1 or manifest.candidate_count<0:
+            return False
+        if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS:
+            if not manifest.complete_within_bounds or manifest.candidate_count!=len(generation.candidates):
+                return False
+        elif generation.status is GenerationStatus.GENERATION_INCOMPLETE:
+            if manifest.complete_within_bounds or manifest.candidate_count!=len(generation.candidates):
+                return False
+        elif generation.status is GenerationStatus.SEARCH_BUDGET_EXCEEDED:
+            if manifest.complete_within_bounds or manifest.candidate_count!=len(generation.candidates)+1:
+                return False
+            if len(generation.candidates)!=manifest.max_nodes:
+                return False
+        else:
+            return False
+        ids=[]
+        for atom in generation.candidates:
+            if not isinstance(atom,CandidateAtom) or atom.op not in {"EXISTS","EQ","NE"}:
+                return False
+            if not atom.field or atom.field_type not in {"Bool","Int","Real","String","Entity","Event","State","Relation","Time","Space"}:
+                return False
+            if atom.op=="EXISTS" and atom.value is not None:
+                return False
+            if atom.op!="EXISTS" and not _valid_value(atom.value,atom.field_type):
+                return False
+            body={"grammar":GRAMMAR_VERSION,"op":atom.op,"field":atom.field,"field_type":atom.field_type,"value":atom.value}
+            if atom.candidate_id!=digest(body)[:20]:
+                return False
+            ids.append(atom.candidate_id)
+        return len(ids)==len(set(ids))
+    except (TypeError,ValueError,KeyError,AttributeError):
+        return False
+
 
 def mark_generation_incomplete(generation:CandidateGeneration,*,reason:str)->CandidateGeneration:
     body={**asdict(generation.manifest),"complete_within_bounds":False,
@@ -109,6 +166,8 @@ def evaluate_candidate(atom:CandidateAtom,row:Mapping[str,Any])->FourValue:
     return FourValue.TRUE if result else FourValue.FALSE
 
 def evaluate_candidate_table(generation:CandidateGeneration,rows:list[Mapping[str,Any]],*,id_field:str="id")->dict[str,dict[str,FourValue]]:
+    if not validate_candidate_generation(generation): raise ValueError("EAG_PS_GENERATION_INVALID")
+    if not isinstance(rows,list) or any(not isinstance(row,Mapping) for row in rows): raise ValueError("EAG_PS_ROWS_INVALID")
     ids=[row.get(id_field) for row in rows]
     if any(not isinstance(x,str) or not x for x in ids) or len(ids)!=len(set(ids)):
         raise ValueError("EAG_PS_ROW_IDENTITIES_INVALID")
@@ -118,10 +177,15 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
              truth_table:Mapping[str,Mapping[str,FourValue]],anchor_ref:str,scope_ref:str,
              evidence_refs:tuple[str,...],precision:str="DECLARED")->PSResult:
     """Exact minimum-cardinality cover over the generated finite predicate language."""
+    if not validate_candidate_generation(generation): raise ValueError("EAG_PS_GENERATION_INVALID")
+    if not all(isinstance(x,str) and x for x in (anchor_ref,scope_ref,precision)): raise ValueError("EAG_PS_CERTIFICATE_CONTEXT_REQUIRED")
+    if any(not isinstance(x,str) or not x for x in evidence_refs): raise ValueError("EAG_PS_EVIDENCE_REFERENCES_INVALID")
+    if not isinstance(universe,tuple) or not isinstance(target,tuple): raise ValueError("EAG_PS_UNIVERSE_TARGET_MUST_BE_TUPLES")
+    if any(not isinstance(x,str) or not x for x in (*universe,*target)): raise ValueError("EAG_PS_UNIVERSE_TARGET_INVALID")
     U=tuple(sorted(universe)); T=tuple(sorted(target)); N=tuple(sorted(set(U)-set(T)))
     if generation.status is GenerationStatus.SEARCH_BUDGET_EXCEEDED:
         return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"generation_status":generation.status.value})
-    if not U or not T or len(U)!=len(set(U)) or not set(T).issubset(set(U)):
+    if not U or not T or len(U)!=len(set(U)) or len(T)!=len(set(T)) or not set(T).issubset(set(U)):
         raise ValueError("EAG_PS_INVALID_UNIVERSE_OR_TARGET")
     if set(truth_table)!={c.candidate_id for c in generation.candidates}: raise ValueError("EAG_PS_CANDIDATE_TABLE_MISMATCH")
     unknown=[]; conflicts=[]; normalized={}
@@ -163,20 +227,34 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
 
 def check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
                          universe:tuple[str,...],target:tuple[str,...],
-                         truth_table:Mapping[str,Mapping[str,FourValue]])->bool:
+                         truth_table:Mapping[str,Mapping[str,FourValue]],
+                         anchor_ref:str|None=None,scope_ref:str|None=None,
+                         evidence_refs:tuple[str,...]|None=None,precision:str|None=None)->bool:
     """Independent bit-mask DP checker; does not trust solver coverage/minima fields."""
+    if not validate_candidate_generation(generation) or not isinstance(certificate,Mapping): return False
     cert=dict(certificate); claimed=cert.pop("certificate_hash",None)
     if claimed!=digest(cert) or cert.get("schema")!="LCSE-EAG-PS-CERT/0.1.0": return False
+    if not all(isinstance(cert.get(k),str) and cert.get(k) for k in ("anchor_ref","scope_ref","precision")): return False
+    if anchor_ref is not None and cert.get("anchor_ref")!=anchor_ref: return False
+    if scope_ref is not None and cert.get("scope_ref")!=scope_ref: return False
+    if precision is not None and cert.get("precision")!=precision: return False
+    if evidence_refs is not None and tuple(cert.get("evidence_refs",()))!=tuple(sorted(evidence_refs)): return False
+    refs=tuple(cert.get("evidence_refs",()))
+    if any(not isinstance(x,str) or not x for x in refs) or refs!=tuple(sorted(set(refs))): return False
     U=tuple(sorted(universe)); T=tuple(sorted(target)); N=tuple(sorted(set(U)-set(T)))
+    if len(U)!=len(set(U)) or len(T)!=len(set(T)) or not U or not T or not set(T).issubset(set(U)): return False
     if tuple(cert.get("universe",()))!=U or tuple(cert.get("target",()))!=T: return False
     if cert.get("manifest")!=asdict(generation.manifest) or cert.get("generation_status")!=generation.status.value: return False
     if generation.status is GenerationStatus.SEARCH_BUDGET_EXCEEDED: return False
     if set(truth_table)!={c.candidate_id for c in generation.candidates}: return False
+    if tuple(cert.get("candidate_ids",()))!=tuple(sorted(truth_table)): return False
     eligible=[]
     for cid,row in truth_table.items():
         if set(row)!=set(U) or any(v not in {FourValue.TRUE,FourValue.FALSE} for v in row.values()): return False
         if all(row[x] is FourValue.TRUE for x in T): eligible.append(cid)
     eligible=tuple(sorted(eligible))
+    normalized={cid:{oid:value.value for oid,value in row.items()} for cid,row in truth_table.items()}
+    if cert.get("truth_table")!=normalized: return False
     if tuple(cert.get("eligible",()))!=eligible: return False
     bit={x:1<<i for i,x in enumerate(N)}; full=(1<<len(N))-1
     masks={cid:sum(bit[x] for x in N if truth_table[cid][x] is FourValue.FALSE) for cid in eligible}
