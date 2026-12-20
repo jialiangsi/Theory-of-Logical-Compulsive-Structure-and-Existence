@@ -235,3 +235,10 @@ def test_scope_delta_rejects_duplicate_and_malformed_change_references():
     delta = ScopeExpansionDelta(scope(), rules_changed="yes")
     with pytest.raises(ValueError, match="CHANGE_FLAGS_INVALID"):
         assess_proof_impact(p, delta)
+
+def test_local_presentation_rejects_noncanonical_payload_and_malformed_dependency():
+    payload_result = present_local_result(scope(), (dependency("dep:1"),), payload={"bad": object()})
+    assert payload_result.kind is PresentationKind.INVALID
+    assert payload_result.status == "RESULT_PAYLOAD_NOT_CANONICAL_JSON"
+    dependency_result = present_local_result(scope(), (object(),))
+    assert dependency_result.kind is PresentationKind.INVALID
