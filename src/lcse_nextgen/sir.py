@@ -328,7 +328,9 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
  missing=required-set(context)
  if missing:raise ValueError("RULE_PROTOCOL_CONTEXT_MISSING:"+",".join(sorted(missing)))
  try:_validate_protocol_context(context)
- except (TypeError,ValueError,KeyError,AttributeError,IndexError,OverflowError,RecursionError):
+ except ValueError:
+  raise
+ except (TypeError,KeyError,AttributeError,IndexError,OverflowError,RecursionError):
   raise ValueError("RULE_PROTOCOL_CONTEXT_MALFORMED") from None
  target=next(x for x in sir.structures if x.ref.structure_id==sir.target_structure_ref and x.ref.version==sir.target_structure_version)
  ordered=validate_think_graph(sir.think_graph)
