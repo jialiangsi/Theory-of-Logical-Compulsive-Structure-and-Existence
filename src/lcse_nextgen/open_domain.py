@@ -135,7 +135,7 @@ class OpenDomainPipeline:
                     formal_receipt = self.formal_checker.assess(final_candidate,
                         scope_id=request.scope_id, now=now)
                     record = self.candidate_store.mark_well_formed(record.candidate.candidate_id,
-                        expected_version=record.version, receipt=formal_receipt)
+                        expected_version=record.version, receipt=formal_receipt, now=now)
                 if record.formal_status.value != "PASS":
                     snap = self.evidence_store.snapshot()
                     results.append(self._result(record, snap.snapshot_digest, (), False))
@@ -143,7 +143,7 @@ class OpenDomainPipeline:
                 graph = self.evidence_store.graph()
                 assessment = graph.assess(request.claim.claim_id, request.scope_id, now=now)
                 record = self.candidate_store.assess(record.candidate.candidate_id,
-                    expected_version=record.version, assessment=assessment)
+                    expected_version=record.version, assessment=assessment, now=now)
                 results.append(self._result(record, graph.snapshot_digest, assessment, 
                     self.candidate_store.is_admissible(record.candidate.candidate_id, now=now)))
             except Exception as exc:
