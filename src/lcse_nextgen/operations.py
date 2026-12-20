@@ -11,7 +11,7 @@ from typing import Any, Protocol
 
 from .eag_ps import digest
 from .model import (
-    IdentityChangePolicy, OperationCategory, OperationContract, SideEffectClass,
+    IdentityChangePolicy, OperationCategory, OperationContract, OperationLawProfile, OperationFootprint, SideEffectClass,
 )
 
 
@@ -196,6 +196,8 @@ class OperationRegistry:
             raise ValueError("OPERATION_PRE_POSTCONDITIONS_REQUIRED")
         if any(not isinstance(x, str) or not x.strip() for x in op.precondition_ids + op.postcondition_ids):
             raise ValueError("OPERATION_CONDITION_REFERENCE_INVALID")
+        if not isinstance(op.law_profile, OperationLawProfile) or not isinstance(op.footprint, OperationFootprint):
+            raise ValueError("OPERATION_LAW_OR_FOOTPRINT_INVALID")
         if type(op.reversible) is not bool or type(op.law_profile.deterministic) is not bool:
             raise ValueError("OPERATION_BOOLEAN_CONTRACT_INVALID")
         if op.law_profile.proof_refs is None or not isinstance(op.law_profile.proof_refs, tuple):
@@ -208,6 +210,11 @@ class OperationRegistry:
         if any(law_flags) and not op.law_profile.proof_refs:
             raise ValueError("OPERATION_LAW_PROOF_REQUIRED")
         footprint = op.footprint
+        if (not isinstance(footprint.read_set, tuple) or not isinstance(footprint.write_set, tuple)
+            or not isinstance(footprint.idempotency_scope, str)
+            or not isinstance(footprint.idempotency_key_ref, str)
+            or not isinstance(footprint.compensation_ref, str)):
+            raise ValueError("OPERATION_FOOTPRINT_INVALID")
         if not isinstance(footprint.side_effect_class, SideEffectClass):
             raise ValueError("OPERATION_SIDE_EFFECT_CLASS_INVALID")
         if any(not isinstance(x, str) or not x.strip() for x in footprint.read_set + footprint.write_set):
