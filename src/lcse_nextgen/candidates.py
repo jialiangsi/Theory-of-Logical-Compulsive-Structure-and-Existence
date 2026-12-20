@@ -103,6 +103,9 @@ class CandidateRecord:
     evidence_value: FourValue = FourValue.UNKNOWN
     formal_status: CheckStatus = CheckStatus.UNKNOWN
     reason: str = ""
+    version: int = 1
+    formal_receipt: CandidateFormalReceipt | None = None
+    evidence_assessment: EvidenceAssessment | None = None
 
 
 class CandidateRegistry:
@@ -146,16 +149,16 @@ class CandidateRegistry:
         formal_status = receipt.status
         if formal_status is CheckStatus.PASS:
             record = CandidateRecord(current.candidate, CandidateState.WELL_FORMED,
-                current.scope_id, current.claim_id, FourValue.UNKNOWN, formal_status)
+                current.scope_id, current.claim_id, FourValue.UNKNOWN, formal_status, "", current.version + 1, receipt, current.evidence_assessment)
         elif formal_status is CheckStatus.UNKNOWN:
             record = CandidateRecord(current.candidate, CandidateState.UNRESOLVED,
-                current.scope_id, current.claim_id, FourValue.UNKNOWN, formal_status, "FORMAL_CHECK_UNKNOWN")
+                current.scope_id, current.claim_id, FourValue.UNKNOWN, formal_status, "FORMAL_CHECK_UNKNOWN", current.version + 1, receipt, current.evidence_assessment)
         elif formal_status is CheckStatus.CONFLICT:
             record = CandidateRecord(current.candidate, CandidateState.EVIDENCE_CONFLICT,
-                current.scope_id, current.claim_id, FourValue.CONFLICT, formal_status, "FORMAL_CHECK_CONFLICT")
+                current.scope_id, current.claim_id, FourValue.CONFLICT, formal_status, "FORMAL_CHECK_CONFLICT", current.version + 1, receipt, current.evidence_assessment)
         else:
             record = CandidateRecord(current.candidate, CandidateState.REJECTED,
-                current.scope_id, current.claim_id, FourValue.FALSE, formal_status, "FORMAL_CHECK_FAILED")
+                current.scope_id, current.claim_id, FourValue.FALSE, formal_status, "FORMAL_CHECK_FAILED", current.version + 1, receipt, current.evidence_assessment)
         self._items[candidate_id] = record
         return record
 
@@ -193,7 +196,8 @@ class CandidateRegistry:
         else:
             state, reason = CandidateState.VALIDATED_WITHIN_SCOPE, "FORMALLY_WELL_FORMED_AND_EVIDENCE_SUPPORTED_WITHIN_SCOPE"
         record = CandidateRecord(current.candidate, state, current.scope_id, current.claim_id,
-            assessment.value, current.formal_status, reason)
+            assessment.value, current.formal_status, reason, current.version + 1,
+            current.formal_receipt, assessment)
         self._items[candidate_id] = record
         return record
 
