@@ -41,7 +41,7 @@ def test_candidate_must_pass_formal_and_evidence_checks():
  a=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
  assert r.assess("c1",a).state is CandidateState.VALIDATED_WITHIN_SCOPE
 def test_conflict_never_promotes_candidate():
- r=CandidateRegistry(verifier=VERIFIER);c=SemanticCandidate("c2","STRUCTURE",{},("e1","e2"),"llm","1","tenant-a")
+ r=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER);c=SemanticCandidate("c2","STRUCTURE",{},("e1","e2"),"llm","1","tenant-a")
  r.register(c,scope_id="tenant-a",claim_id=CLAIM.claim_id);mark_well_formed(r,"c2",c)
  a=graph((ev("e1","SUPPORTS","a"),ev("e2","REFUTES","b"))).assess("claim:1","tenant-a",now=NOW)
  assert r.assess("c2",a).state is CandidateState.EVIDENCE_CONFLICT
@@ -79,7 +79,7 @@ def test_verification_receipt_binds_claim_polarity_and_provenance():
 
 def test_candidate_registry_rejects_forged_or_unattested_assessment():
  candidate=SemanticCandidate("c-forged","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a")
- registry=CandidateRegistry(verifier=VERIFIER)
+ registry=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER)
  registry.register(candidate,scope_id="tenant-a",claim_id=CLAIM.claim_id)
  mark_well_formed(registry,"c-forged",candidate)
  assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
@@ -89,7 +89,7 @@ def test_candidate_registry_rejects_forged_or_unattested_assessment():
 
 def test_candidate_registry_binds_assessment_to_registered_claim_and_scope():
  candidate=SemanticCandidate("c-scope","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a")
- registry=CandidateRegistry(verifier=VERIFIER)
+ registry=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER)
  registry.register(candidate,scope_id="tenant-a",claim_id="claim:other")
  mark_well_formed(registry,"c-scope",candidate)
  assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
@@ -98,7 +98,7 @@ def test_candidate_registry_binds_assessment_to_registered_claim_and_scope():
 
 def test_candidate_registry_rejects_expired_assessment_receipt_and_missing_verifier():
  candidate=SemanticCandidate("c-expired","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a")
- registry=CandidateRegistry(verifier=VERIFIER)
+ registry=CandidateRegistry(verifier=VERIFIER,formal_verifier=FORMAL_VERIFIER)
  registry.register(candidate,scope_id="tenant-a",claim_id=CLAIM.claim_id)
  mark_well_formed(registry,"c-expired",candidate)
  assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
