@@ -4,7 +4,7 @@ from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 from enum import Enum
 from .eag_ps import digest
-from .sir import RuleProtocolRequest
+from .sir import RuleProtocolRequest, validate_rule_protocol_request
 
 class ProtocolState(str, Enum):
  DRAFT="DRAFT"; VALIDATING="VALIDATING"; REJECTED="REJECTED"
@@ -47,6 +47,8 @@ _ALLOWED={
 }
 
 def create_protocol_lifecycle(request:RuleProtocolRequest)->ProtocolLifecycle:
+ issues=validate_rule_protocol_request(request)
+ if issues:raise ValueError("RULE_PROTOCOL_REQUEST_INVALID:"+",".join(issues))
  return ProtocolLifecycle(request.protocol_id,request_hash=digest(asdict(request)),sir_hash=request.sir_hash,
   idempotency_key=request.idempotency_key,nonce=request.nonce,issued_at=request.issued_at,expires_at=request.expires_at)
 
