@@ -133,14 +133,18 @@ class CandidateRegistry:
         self._items[candidate.candidate_id] = record
         return record
 
-    def mark_well_formed(self, candidate_id: str, *, receipt: CandidateFormalReceipt) -> CandidateRecord:
+    def mark_well_formed(self, candidate_id: str, *, receipt: CandidateFormalReceipt,
+                         now: datetime | None = None) -> CandidateRecord:
         current = self._get(candidate_id)
+        now = now or datetime.now(timezone.utc)
+        if now.tzinfo is None:
+            raise ValueError("CANDIDATE_VALIDATION_TIME_MUST_BE_AWARE")
         retryable = current.state is CandidateState.UNRESOLVED and current.formal_status is CheckStatus.UNKNOWN
         if current.state is not CandidateState.PROPOSED_UNVERIFIED and not retryable:
             raise ValueError("CANDIDATE_INVALID_STATE_TRANSITION")
         try:
             formal_valid = self.formal_verifier is not None and self.formal_verifier.verify(
-                receipt, current.candidate, scope_id=current.scope_id, now=datetime.now(timezone.utc)
+                receipt, current.candidate, scope_id=current.scope_id, now=now
             )
         except Exception:
             formal_valid = False
@@ -162,12 +166,16 @@ class CandidateRegistry:
         self._items[candidate_id] = record
         return record
 
-    def assess(self, candidate_id: str, assessment: EvidenceAssessment) -> CandidateRecord:
+    def assess(self, candidate_id: str, assessment: EvidenceAssessment, *,
+               now: datetime | None = None) -> CandidateRecord:
         current = self._get(candidate_id)
+        now = now or datetime.now(timezone.utc)
+        if now.tzinfo is None:
+            raise ValueError("CANDIDATE_ASSESSMENT_TIME_MUST_BE_AWARE")
         try:
             formal_still_valid = (self.formal_verifier is not None and current.formal_receipt is not None
                 and self.formal_verifier.verify(current.formal_receipt, current.candidate,
-                    scope_id=current.scope_id, now=datetime.now(timezone.utc)))
+                    scope_id=current.scope_id, now=now))
         except Exception:
             formal_still_valid = False
         if not formal_still_valid:
@@ -180,7 +188,7 @@ class CandidateRegistry:
             raise ValueError("CANDIDATE_EVIDENCE_ASSESSMENT_UNTRUSTED")
         try:
             evidence_valid = self.verifier.verify_assessment(
-                assessment.receipt, assessment, now=datetime.now(timezone.utc)
+                assessment.receipt, assessment, now=now
             )
         except Exception:
             evidence_valid = False
