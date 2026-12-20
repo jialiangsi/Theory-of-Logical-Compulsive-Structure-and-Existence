@@ -4,7 +4,7 @@ from lcse_nextgen import OperationFootprint,OperationLawProfile,SideEffectClass,
 from test_kernel import sample
 def node(name,reads,writes,effect=SideEffectClass.PURE):
  n=sample();law=OperationLawProfile(parallel_safe=True,deterministic=True,proof_refs=("proof:parallel-safe",))
- foot=OperationFootprint(tuple(reads),tuple(writes),effect,idempotency_scope="tenant-a" if effect is SideEffectClass.IDEMPOTENT else "")
+ foot=OperationFootprint(tuple(reads),tuple(writes),effect,idempotency_scope="tenant-a" if effect is SideEffectClass.IDEMPOTENT else "",idempotency_key_ref=f"key:{name}" if effect is SideEffectClass.IDEMPOTENT else "")
  return replace(n,nmind_id=name,operation=replace(n.operation,law_profile=law,footprint=foot))
 def test_disjoint_parallel_safe_nodes_share_batch():
  a=node("a",("s1",),("s2",));b=node("b",("s3",),("s4",))
@@ -25,3 +25,4 @@ def test_dependencies_are_respected():
 def test_parallelism_requires_explicit_resource_budget():
  g=ThinkGraph("g",(node("a",(),()),),(),resource_budget_ref="budget",termination_condition_ref="term")
  with pytest.raises(ValueError,match="RESOURCE_BUDGET_REQUIRED"):schedule_think_graph(g,max_parallelism=2)
+\n\ndef test_think_graph_cannot_cross_tenant_scope_implicitly():\n a=node("a",(),()); b0=node("b",(),()); b=replace(b0,operation=replace(b0.operation,scope_id="tenant-b"))\n g=ThinkGraph("g",(a,b),(),resource_budget_ref="budget",termination_condition_ref="term")\n with pytest.raises(ValueError,match="THINK_GRAPH_SCOPE_MISMATCH"): schedule_think_graph(g)\n
