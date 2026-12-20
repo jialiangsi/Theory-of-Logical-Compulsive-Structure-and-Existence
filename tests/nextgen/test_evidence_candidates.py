@@ -90,3 +90,18 @@ def test_candidate_registry_binds_assessment_to_registered_claim_and_scope():
  assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
  with pytest.raises(ValueError,match="CLAIM_MISMATCH"):
   registry.assess("c-scope",assessment)
+
+def test_candidate_registry_rejects_expired_assessment_receipt_and_missing_verifier():
+ candidate=SemanticCandidate("c-expired","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a")
+ registry=CandidateRegistry(verifier=VERIFIER)
+ registry.register(candidate,scope_id="tenant-a",claim_id=CLAIM.claim_id)
+ registry.mark_well_formed("c-expired",formal_status=CheckStatus.PASS)
+ assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
+ expired_receipt=replace(assessment.receipt,expires_at="2020-01-01T00:00:00+00:00")
+ with pytest.raises(ValueError,match="ASSESSMENT_UNTRUSTED"):
+  registry.assess("c-expired",replace(assessment,receipt=expired_receipt))
+ no_trust=CandidateRegistry()
+ no_trust.register(candidate,scope_id="tenant-a",claim_id=CLAIM.claim_id)
+ no_trust.mark_well_formed("c-expired",formal_status=CheckStatus.PASS)
+ with pytest.raises(ValueError,match="ASSESSMENT_UNTRUSTED"):
+  no_trust.assess("c-expired",assessment)
