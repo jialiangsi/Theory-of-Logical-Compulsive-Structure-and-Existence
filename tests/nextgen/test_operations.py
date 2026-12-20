@@ -61,7 +61,7 @@ def test_operation_registry_requires_proofs_for_declared_algebraic_laws():
 
 def test_non_pure_operation_requires_idempotency_contract():
     registry=OperationRegistry(VERIFIER)
-    footprint=OperationFootprint(side_effect_class=SideEffectClass.EXTERNAL)
+    footprint=OperationFootprint(side_effect_class=SideEffectClass.NON_COMPENSATABLE)
     record=make_record(make_operation(footprint=footprint))
     with pytest.raises(ValueError,match="SIDE_EFFECT_IDEMPOTENCY_REQUIRED"):
         registry.register(record,sign(record),now=NOW)
@@ -81,7 +81,8 @@ def test_operation_registry_rejects_expired_or_not_yet_effective_definitions():
         now=NOW+timedelta(seconds=2))
     assert result.status is OperationResolutionStatus.DENIED
     future=make_record(replace(record.operation,operation_id="account.future"))
-    future=replace(future,effective_at=(NOW+timedelta(hours=1)).isoformat())
+    future=replace(future,effective_at=(NOW+timedelta(hours=1)).isoformat(),
+        expires_at=(NOW+timedelta(hours=2)).isoformat())
     # Created time remains before effective time; publication receipt is independently valid.
     future_receipt=VERIFIER.sign(future,action="PUBLISH",
         issued_at=(NOW-timedelta(minutes=1)).isoformat(),
