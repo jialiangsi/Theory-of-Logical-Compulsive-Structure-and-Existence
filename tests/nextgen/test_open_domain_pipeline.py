@@ -81,7 +81,7 @@ def test_open_domain_pipeline_resumes_unknown_formal_result_idempotently(tmp_pat
         tmp_path, statuses=(CheckStatus.UNKNOWN, CheckStatus.PASS))
     first = pipeline.run(request(), now=NOW).candidates[0]
     assert first.state is CandidateState.UNRESOLVED and not first.admissible
-    second = pipeline.run(request(), now=NOW+timedelta(minutes=1)).candidates[0]
+    second = pipeline.run(request(), now=NOW).candidates[0]
     assert second.state is CandidateState.VALIDATED_WITHIN_SCOPE and second.admissible
     assert checker.calls == 2
     assert candidate_store.get("candidate:pipeline").version == 4
