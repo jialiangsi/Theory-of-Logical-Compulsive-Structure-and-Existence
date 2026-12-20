@@ -56,24 +56,47 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
  expected_version:int|None=None,validation_ref:str="",evidence_request_ref:str="",authorization_ref:str="",
  execution_ref:str="",readback_ref:str="",compensation_ref:str="",reconciliation_ref:str="",
  error_code:str="",human_review_ref:str="")->ProtocolLifecycle:
- if not isinstance(record,ProtocolLifecycle) or not isinstance(record.state,ProtocolState) or not isinstance(next_state,ProtocolState) or record.version<1:
+ if (not isinstance(record,ProtocolLifecycle) or not isinstance(record.state,ProtocolState)
+     or not isinstance(next_state,ProtocolState) or type(record.version) is not int or record.version<1):
   raise ValueError("PROTOCOL_STATE_INVALID")
- if not record.protocol_id: raise ValueError("PROTOCOL_ID_OR_VERSION_INVALID")
+ if not isinstance(record.protocol_id,str) or not record.protocol_id.strip():
+  raise ValueError("PROTOCOL_ID_OR_VERSION_INVALID")
+ text_fields=(record.request_hash,record.sir_hash,record.idempotency_key,record.nonce,record.issued_at,
+  record.validation_ref,record.evidence_request_ref,record.authorization_ref,record.execution_ref,
+  record.readback_ref,record.compensation_ref,record.error_code,record.human_review_ref,
+  record.expires_at,record.reconciliation_ref)
+ if any(not isinstance(x,str) for x in text_fields):
+  raise ValueError("PROTOCOL_LIFECYCLE_FIELD_TYPE_INVALID")
+ for value in (record.request_hash,record.sir_hash):
+  if value and (len(value)!=64 or any(ch not in "0123456789abcdef" for ch in value)):
+   raise ValueError("PROTOCOL_HASH_INVALID")
  if expected_version is not None and (type(expected_version) is not int or expected_version!=record.version):
   raise ValueError("PROTOCOL_STALE_VERSION")
  if next_state not in _ALLOWED[record.state]:
   raise ValueError(f"PROTOCOL_TRANSITION_NOT_ALLOWED:{record.state.value}->{next_state.value}")
  if next_state is ProtocolState.VALIDATING:
-  if not all((record.request_hash,record.sir_hash,record.idempotency_key,record.nonce,record.issued_at,record.expires_at)):
+  if (not all((record.request_hash,record.sir_hash,record.idempotency_key,record.nonce,record.issued_at,record.expires_at))
+      or len(record.nonce)<16):
    raise ValueError("PROTOCOL_IDEMPOTENCY_CONTEXT_REQUIRED")
   try:
    issued=datetime.fromisoformat(record.issued_at.replace("Z","+00:00")); expiry=datetime.fromisoformat(record.expires_at.replace("Z","+00:00"))
    if issued.tzinfo is None or expiry.tzinfo is None or expiry<=issued: raise ValueError
   except (ValueError,TypeError,AttributeError): raise ValueError("PROTOCOL_TIME_WINDOW_INVALID")
- if next_state in {ProtocolState.AUTH_PENDING,ProtocolState.AUTHORIZED,ProtocolState.EXECUTION_PENDING,ProtocolState.EXECUTING} and record.expires_at:
-  current=now or datetime.now(timezone.utc); expiry=datetime.fromisoformat(record.expires_at.replace("Z","+00:00"))
-  if expiry.tzinfo is None or current.tzinfo is None or current.astimezone(timezone.utc)>=expiry.astimezone(timezone.utc):
-   raise ValueError("PROTOCOL_EXPIRED")
+ active_states={ProtocolState.VALIDATING,ProtocolState.NEEDS_EVIDENCE,ProtocolState.NEEDS_HUMAN,
+  ProtocolState.VALIDATED,ProtocolState.AUTH_PENDING,ProtocolState.AUTHORIZED,
+  ProtocolState.EXECUTION_PENDING,ProtocolState.EXECUTING}
+ if next_state in active_states:
+  if not record.expires_at: raise ValueError("PROTOCOL_EXPIRY_REQUIRED")
+  current=now or datetime.now(timezone.utc)
+  try:
+   expiry=datetime.fromisoformat(record.expires_at.replace("Z","+00:00"))
+   if expiry.tzinfo is None or current.tzinfo is None:
+    raise ValueError
+   if current.astimezone(timezone.utc)>=expiry.astimezone(timezone.utc):
+    raise ValueError("PROTOCOL_EXPIRED")
+  except ValueError as exc:
+   if str(exc)=="PROTOCOL_EXPIRED": raise
+   raise ValueError("PROTOCOL_TIME_WINDOW_INVALID") from None
  if next_state is ProtocolState.NEEDS_EVIDENCE and not evidence_request_ref: raise ValueError("EVIDENCE_REQUEST_REFERENCE_REQUIRED")
  if next_state is ProtocolState.NEEDS_HUMAN and not human_review_ref: raise ValueError("HUMAN_REVIEW_REFERENCE_REQUIRED")
  if next_state is ProtocolState.VALIDATED and not validation_ref: raise ValueError("VALIDATION_CERTIFICATE_REQUIRED")
