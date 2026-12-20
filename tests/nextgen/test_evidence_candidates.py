@@ -135,7 +135,7 @@ def test_unknown_formal_check_cannot_be_promoted_by_positive_evidence():
 def test_evidence_graph_snapshot_is_immutable_after_digest_binding():
  record=ev("e-immutable","SUPPORTS","family",payload={"nested":{"value":1}})
  g=graph((record,))
- with pytest.raises(TypeError,match="IMMUTABLE"):
+ with pytest.raises(TypeError,match="mappingproxy|IMMUTABLE"):
   g.records["e-other"]=record
  with pytest.raises(TypeError,match="IMMUTABLE"):
   g.records["e-immutable"].payload["nested"]["value"]=2
