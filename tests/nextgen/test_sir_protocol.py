@@ -25,7 +25,9 @@ CTX={"protocol_id":"rp:1","protocol_version":"2.0.0","request_id":"req:1","task_
  "audit_policy":{"required":True},"actor_context":{"actor":"agent:1"},"capability_request":{"actions":["read"]},
  "nonce":"nonce:123456789012","issued_at":"2026-12-21T00:00:00Z","expires_at":"2026-12-21T01:00:00Z","idempotency_key":"idem:123"}
 def test_sir_validates_full_structural_operation_module():
- r=validate_sir(module());assert r.valid and len(r.sir_hash)==64
+ m=module();r=validate_sir(m);assert r.valid and len(r.sir_hash)==64
+ from lcse_nextgen import sir_hash
+ assert sir_hash(m)==sir_hash(replace(m,structures=tuple(reversed(m.structures)),constraints=tuple(reversed(m.constraints))))
 def test_sir_requires_p_exec_when_operation_applicable():
  n=sample();n=replace(n,constraints=replace(n.constraints,execution_applicable=True,execution_constraint_refs=("exec:1",)))
  cs=(SIRConstraint("c-id",ConstraintKind.P_ID,"a","r1","tenant-a","sem:1"),SIRConstraint("c-task",ConstraintKind.P_TASK,"g","r2","tenant-a","sem:1"))
