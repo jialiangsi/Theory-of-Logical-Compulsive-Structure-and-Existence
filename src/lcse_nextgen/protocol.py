@@ -90,6 +90,75 @@ class HMACAuthorizationVerifier:
 
 
 @dataclass(frozen=True)
+class ReadbackReceipt:
+ receipt_id:str;protocol_id:str;request_hash:str;sir_hash:str;execution_ref:str
+ readback_contract_ref:str;target_structure_ref:str;observed_version:int;observed_state_hash:str
+ outcome:str;observed_at:str;verifier_id:str;signature:str
+
+
+class ReadbackVerifier(Protocol):
+ def verify(self,receipt:ReadbackReceipt,record:"ProtocolLifecycle",*,now:datetime)->bool:...
+
+
+class HMACReadbackVerifier:
+ """Reference readback receipt verifier; production observation keys are external."""
+ def __init__(self,key:bytes,verifier_id:str):
+  if not isinstance(key,bytes) or len(key)<32 or not verifier_id:
+   raise ValueError("READBACK_VERIFIER_KEY_OR_ID_INVALID")
+  self._key=key;self.verifier_id=verifier_id
+ @staticmethod
+ def _body(receipt_id,protocol_id,request_hash,sir_hash,execution_ref,readback_contract_ref,
+           target_structure_ref,observed_version,observed_state_hash,outcome,observed_at,verifier_id):
+  return {"receipt_id":receipt_id,"protocol_id":protocol_id,"request_hash":request_hash,
+   "sir_hash":sir_hash,"execution_ref":execution_ref,"readback_contract_ref":readback_contract_ref,
+   "target_structure_ref":target_structure_ref,"observed_version":observed_version,
+   "observed_state_hash":observed_state_hash,"outcome":outcome,"observed_at":observed_at,
+   "verifier_id":verifier_id}
+ def sign(self,record:"ProtocolLifecycle",*,readback_contract_ref:str,target_structure_ref:str,
+          observed_version:int,observed_state_hash:str,outcome:str,observed_at:str,
+          receipt_id:str)->ReadbackReceipt:
+  if (not all(isinstance(x,str) and x.strip() for x in
+      (readback_contract_ref,target_structure_ref,observed_state_hash,observed_at,receipt_id))
+      or type(observed_version) is not int or observed_version<1
+      or len(observed_state_hash)!=64 or any(ch not in "0123456789abcdef" for ch in observed_state_hash)
+      or outcome not in {"MATCH","MISMATCH"}):
+   raise ValueError("READBACK_RECEIPT_FIELDS_INVALID")
+  body=self._body(receipt_id,record.protocol_id,record.request_hash,record.sir_hash,
+   record.execution_ref,readback_contract_ref,target_structure_ref,observed_version,
+   observed_state_hash,outcome,observed_at,self.verifier_id)
+  signature=hmac.new(self._key,json.dumps(body,sort_keys=True,separators=(",",":"),
+   ensure_ascii=False,allow_nan=False).encode("utf-8"),hashlib.sha256).hexdigest()
+  return ReadbackReceipt(receipt_id,record.protocol_id,record.request_hash,record.sir_hash,
+   record.execution_ref,readback_contract_ref,target_structure_ref,observed_version,
+   observed_state_hash,outcome,observed_at,self.verifier_id,signature)
+ def verify(self,receipt:ReadbackReceipt,record:"ProtocolLifecycle",*,now:datetime)->bool:
+  if not isinstance(receipt,ReadbackReceipt) or not isinstance(record,ProtocolLifecycle) or now.tzinfo is None:
+   return False
+  if receipt.verifier_id!=self.verifier_id or receipt.outcome not in {"MATCH","MISMATCH"}:
+   return False
+  if (receipt.protocol_id,receipt.request_hash,receipt.sir_hash,receipt.execution_ref)!=(
+      record.protocol_id,record.request_hash,record.sir_hash,record.execution_ref):
+   return False
+  if (type(receipt.observed_version) is not int or receipt.observed_version<1
+      or len(receipt.observed_state_hash)!=64
+      or any(ch not in "0123456789abcdef" for ch in receipt.observed_state_hash)):
+   return False
+  try:
+   observed=datetime.fromisoformat(receipt.observed_at.replace("Z","+00:00"))
+   if observed.tzinfo is None or observed>now.astimezone(timezone.utc):
+    return False
+   body=self._body(receipt.receipt_id,receipt.protocol_id,receipt.request_hash,receipt.sir_hash,
+    receipt.execution_ref,receipt.readback_contract_ref,receipt.target_structure_ref,
+    receipt.observed_version,receipt.observed_state_hash,receipt.outcome,receipt.observed_at,
+    receipt.verifier_id)
+   expected=hmac.new(self._key,json.dumps(body,sort_keys=True,separators=(",",":"),
+    ensure_ascii=False,allow_nan=False).encode("utf-8"),hashlib.sha256).hexdigest()
+   return hmac.compare_digest(expected,receipt.signature)
+  except (TypeError,ValueError,AttributeError):
+   return False
+
+
+@dataclass(frozen=True)
 class ProtocolLifecycle:
  protocol_id:str; state:ProtocolState=ProtocolState.DRAFT; version:int=1
  request_hash:str=""; sir_hash:str=""; idempotency_key:str=""; nonce:str=""; issued_at:str=""
@@ -97,6 +166,7 @@ class ProtocolLifecycle:
  readback_ref:str=""; compensation_ref:str=""; error_code:str=""; human_review_ref:str=""; expires_at:str=""
  reconciliation_ref:str=""
  authorization_receipt_digest:str=""
+ readback_receipt_digest:str=""
 
 _ALLOWED={
  ProtocolState.DRAFT:{ProtocolState.VALIDATING},
@@ -128,7 +198,8 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
  expected_version:int|None=None,validation_ref:str="",evidence_request_ref:str="",authorization_ref:str="",
  execution_ref:str="",readback_ref:str="",compensation_ref:str="",reconciliation_ref:str="",
  error_code:str="",human_review_ref:str="",authorization_receipt:AuthorizationReceipt|None=None,
- authorization_verifier:AuthorizationVerifier|None=None)->ProtocolLifecycle:
+ authorization_verifier:AuthorizationVerifier|None=None,readback_receipt:ReadbackReceipt|None=None,
+ readback_verifier:ReadbackVerifier|None=None)->ProtocolLifecycle:
  if (not isinstance(record,ProtocolLifecycle) or not isinstance(record.state,ProtocolState)
      or not isinstance(next_state,ProtocolState) or type(record.version) is not int or record.version<1):
   raise ValueError("PROTOCOL_STATE_INVALID")
@@ -137,7 +208,7 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
  text_fields=(record.request_hash,record.sir_hash,record.idempotency_key,record.nonce,record.issued_at,
   record.validation_ref,record.evidence_request_ref,record.authorization_ref,record.execution_ref,
   record.readback_ref,record.compensation_ref,record.error_code,record.human_review_ref,
-  record.expires_at,record.reconciliation_ref,record.authorization_receipt_digest)
+  record.expires_at,record.reconciliation_ref,record.authorization_receipt_digest,record.readback_receipt_digest)
  if any(not isinstance(x,str) for x in text_fields):
   raise ValueError("PROTOCOL_LIFECYCLE_FIELD_TYPE_INVALID")
  for value in (record.request_hash,record.sir_hash):
@@ -199,6 +270,20 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
   raise ValueError("AUTHORIZED_EXECUTION_REFERENCE_REQUIRED")
  if next_state is ProtocolState.READBACK_PENDING and not record.execution_ref:
   raise ValueError("READBACK_REQUIRES_EXECUTION_REFERENCE")
+
+ readback_receipt_digest=record.readback_receipt_digest
+ if next_state in {ProtocolState.VERIFIED_COMMITTED,ProtocolState.VERIFICATION_FAILED}:
+  if readback_receipt is None or readback_verifier is None:
+   raise ValueError("PROTOCOL_READBACK_RECEIPT_REQUIRED")
+  if not readback_verifier.verify(readback_receipt,record,now=now or datetime.now(timezone.utc)):
+   raise ValueError("PROTOCOL_READBACK_RECEIPT_INVALID")
+  expected_outcome="MATCH" if next_state is ProtocolState.VERIFIED_COMMITTED else "MISMATCH"
+  if readback_receipt.outcome!=expected_outcome:
+   raise ValueError("PROTOCOL_READBACK_OUTCOME_MISMATCH")
+  if readback_ref and readback_ref!=readback_receipt.receipt_id:
+   raise ValueError("PROTOCOL_READBACK_REFERENCE_MISMATCH")
+  readback_ref=readback_receipt.receipt_id
+  readback_receipt_digest=digest(asdict(readback_receipt))
  if next_state is ProtocolState.VERIFIED_COMMITTED and (not record.authorization_ref or not record.execution_ref or not readback_ref):
   raise ValueError("VERIFIED_COMMIT_REQUIRES_AUTH_EXECUTION_AND_READBACK")
  if next_state is ProtocolState.COMPENSATED and not compensation_ref: raise ValueError("COMPENSATION_REFERENCE_REQUIRED")
