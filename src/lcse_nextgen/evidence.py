@@ -99,7 +99,9 @@ class HMACEvidenceVerifier:
             verified_at=verified_at, expires_at=expires_at)
         signature = hmac.new(self._key, json.dumps(body, sort_keys=True, separators=(",", ":"),
             ensure_ascii=False, allow_nan=False).encode("utf-8"), hashlib.sha256).hexdigest()
-        return EvidenceVerificationReceipt(**body, signature=signature)
+        receipt_body = dict(body)
+        receipt_body["provenance_refs"] = record.provenance_refs
+        return EvidenceVerificationReceipt(**receipt_body, signature=signature)
 
     def verify(self, receipt: EvidenceVerificationReceipt, record: EvidenceRecord, *,
                now: datetime) -> bool:
