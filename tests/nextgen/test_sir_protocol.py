@@ -1,36 +1,51 @@
 from dataclasses import replace
 from datetime import datetime,timezone
 import pytest
-from lcse_nextgen import (CheckStatus,ConstraintKind,Event,ProtocolLifecycle,ProtocolState,SideEffectClass,
+from lcse_nextgen import (
+ CheckStatus,ConstraintKind,DSL_VERSION,SEMANTIC_VERSION,Event,ProtocolLifecycle,ProtocolState,SideEffectClass,
  SIRBackendRequirement,SIRConstraint,SIRModule,SIRProofObligation,SIRReadbackContract,ThinkGraph,
- compile_rule_protocol_request,create_protocol_lifecycle,protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_sir)
+ compile_rule_protocol_request,compile_sir_to_protocol,create_protocol_lifecycle,lower_dsl_constraint,
+ protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_sir,sir_hash,
+ BackendCapabilityProfile,verify_compilation_artifact,
+)
 from test_kernel import sample
+DSL_SCHEMA={"schema_ref":"sir-schema/1","fields":{"active":"Bool"},"types":[],"relations":{},"sets":{}}
+DSL_PROGRAM={"dsl_version":DSL_VERSION,"semantic_version":SEMANTIC_VERSION,"schema_ref":"sir-schema/1",
+ "expr":{"op":"EQ","args":[{"field":"active"},{"const":True,"type":"Bool"}]}}
+def mk_constraint(cid,kind,owner,rule):
+ return lower_dsl_constraint(constraint_id=cid,kind=kind,owner_ref=owner,rule_ref=rule,scope_id="tenant-a",
+  semantic_version="sem:1",formal_expression_ref="dsl:"+cid,program=DSL_PROGRAM,schema=DSL_SCHEMA)
 def module(node=None,constraints=None,readbacks=()):
  n=node or sample();structures=tuple({(x.ref.structure_id,x.ref.version):x for x in (*n.inputs,*n.candidate_outputs)}.values())
+ cs=constraints or (
+  mk_constraint("c-id",ConstraintKind.P_ID,"account-1","rule:p-id:v1"),
+  mk_constraint("c-task",ConstraintKind.P_TASK,"goal:1","rule:p-task:v1"),
+  mk_constraint("c-exec",ConstraintKind.P_EXEC,"operation:set-balance","rule:p-exec:v1"),
+  mk_constraint("account-active",ConstraintKind.DOMAIN,"account-1","rule:account-active"),
+  mk_constraint("balance-updated",ConstraintKind.DOMAIN,"account-1","rule:balance-updated"),
+  mk_constraint("domain-rule",ConstraintKind.DOMAIN,"account-1","banking.balance-update.v1"))
  return SIRModule("sir:demo:1","LCSE-SIR/0.1.0","sem:1","tenant-a","account-1",4,"acct-id-v1",
-  structures,(),constraints or (
-   SIRConstraint("c-id",ConstraintKind.P_ID,"account-1","rule:p-id:v1","tenant-a","sem:1"),
-   SIRConstraint("c-task",ConstraintKind.P_TASK,"goal:1","rule:p-task:v1","tenant-a","sem:1"),
-   SIRConstraint("c-exec",ConstraintKind.P_EXEC,"operation:set-balance","rule:p-exec:v1","tenant-a","sem:1")),
-  ThinkGraph("graph:1",(n,),(),resource_budget_ref="budget:v1",termination_condition_ref="term:v1"),
+  structures,(),cs,ThinkGraph("graph:1",(n,),(),resource_budget_ref="budget:v1",termination_condition_ref="term:v1"),
   (Event("event:1","goal:1","account-1"),),"evidence:snapshot:1",
   (SIRProofObligation("proof:1","IDENTITY","account-1","checker:1","tenant-a",CheckStatus.PASS),),
   (SIRBackendRequirement("software",("cap:structural-op",),(n.operation.operation_id,),("Account",),"budget:v1",False),),
   readbacks,("SRC-001","SRC-002"))
-CTX={"protocol_id":"rp:1","protocol_version":"2.0.0","request_id":"req:1","task_id":"task:1",
- "rule_refs":["rule:1"],"rule_snapshot_hash":"a"*64,"p_id_certificate_ref":"cert:p-id:1",
- "operation_type":"STRUCTURAL_OPERATION","task_goal":"goal:1","evidence_policy":{"minimum_sources":1},
- "permission_policy":{"mode":"least-privilege"},"risk_policy":{"level":"low"},"retry_policy":{"max_attempts":2},
- "conflict_policy":{"on_conflict":"deny"},"fallback_policy":{"on_unknown":"human"},"output_contract":{"target":"account-1"},
- "audit_policy":{"required":True},"actor_context":{"actor":"agent:1"},"capability_request":{"actions":["read"]},
- "nonce":"nonce:123456789012","issued_at":"2026-12-21T00:00:00Z","expires_at":"2026-12-21T01:00:00Z","idempotency_key":"idem:123"}
+CTX={"protocol_id":"rp:1","protocol_version":"2.0.0","request_id":"req:1","task_id":"task:1","rule_refs":["rule:1"],
+ "rule_snapshot_hash":"a"*64,"p_id_certificate_ref":"cert:p-id:1","operation_type":"STRUCTURAL_OPERATION","task_goal":"goal:1",
+ "evidence_policy":{"minimum_sources":1},"permission_policy":{"mode":"least-privilege"},"risk_policy":{"level":"low"},
+ "retry_policy":{"max_attempts":2},"conflict_policy":{"on_conflict":"deny"},"fallback_policy":{"on_unknown":"human"},
+ "output_contract":{"target":"account-1"},"audit_policy":{"required":True},"actor_context":{"actor":"agent:1"},
+ "capability_request":{"actions":["read"]},"nonce":"nonce:123456789012","issued_at":"2026-12-21T00:00:00Z",
+ "expires_at":"2026-12-21T01:00:00Z","idempotency_key":"idem:123"}
 def test_sir_validates_full_structural_operation_module():
  m=module();r=validate_sir(m);assert r.valid and len(r.sir_hash)==64
- from lcse_nextgen import sir_hash
  assert sir_hash(m)==sir_hash(replace(m,structures=tuple(reversed(m.structures)),constraints=tuple(reversed(m.constraints))))
 def test_sir_requires_p_exec_when_operation_applicable():
  n=sample();n=replace(n,constraints=replace(n.constraints,execution_applicable=True,execution_constraint_refs=("exec:1",)))
- cs=(SIRConstraint("c-id",ConstraintKind.P_ID,"a","r1","tenant-a","sem:1"),SIRConstraint("c-task",ConstraintKind.P_TASK,"g","r2","tenant-a","sem:1"))
+ cs=(mk_constraint("c-id",ConstraintKind.P_ID,"a","r1"),mk_constraint("c-task",ConstraintKind.P_TASK,"g","r2"),
+  mk_constraint("account-active",ConstraintKind.DOMAIN,"a","rule:account-active"),
+  mk_constraint("balance-updated",ConstraintKind.DOMAIN,"a","rule:balance-updated"),
+  mk_constraint("domain-rule",ConstraintKind.DOMAIN,"a","banking.balance-update.v1"))
  assert "SIR_P_EXEC_CONSTRAINT_REQUIRED" in validate_sir(module(n,cs)).issues
 def test_side_effect_requires_readback_contract_for_output_version():
  n=sample();fp=replace(n.operation.footprint,side_effect_class=SideEffectClass.IDEMPOTENT,idempotency_scope="tenant-a",idempotency_key_ref="key:1")
@@ -55,8 +70,7 @@ def test_protocol_state_machine_never_skips_auth_or_readback():
  r=ProtocolLifecycle("rp:1",request_hash="a"*64,sir_hash="b"*64,idempotency_key="idem:1",nonce="nonce:1",
   issued_at="2026-12-21T00:00:00Z",expires_at="2026-12-21T02:00:00Z")
  with pytest.raises(ValueError,match="TRANSITION_NOT_ALLOWED"):transition_protocol(r,ProtocolState.AUTHORIZED,authorization_ref="auth:1")
- r=transition_protocol(r,ProtocolState.VALIDATING)
- r=transition_protocol(r,ProtocolState.VALIDATED,validation_ref="cert:1")
+ r=transition_protocol(r,ProtocolState.VALIDATING);r=transition_protocol(r,ProtocolState.VALIDATED,validation_ref="cert:1")
  r=transition_protocol(r,ProtocolState.AUTH_PENDING,now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
  with pytest.raises(ValueError,match="AUTHORIZATION_REFERENCE_REQUIRED"):transition_protocol(r,ProtocolState.AUTHORIZED)
  r=transition_protocol(r,ProtocolState.AUTHORIZED,authorization_ref="auth:1",now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
@@ -70,17 +84,12 @@ def test_expired_protocol_cannot_enter_authorization():
  r=ProtocolLifecycle("rp:2",state=ProtocolState.VALIDATED,request_hash="a"*64,sir_hash="b"*64,
   idempotency_key="idem:2",nonce="nonce:2",issued_at="2026-12-19T00:00:00Z",validation_ref="cert:2",expires_at="2026-12-20T00:00:00Z")
  with pytest.raises(ValueError,match="PROTOCOL_EXPIRED"):transition_protocol(r,ProtocolState.AUTH_PENDING,now=datetime(2026,12,21,tzinfo=timezone.utc))
-
 def test_sir_compiler_matches_backend_and_emits_preservation_certificate():
- from lcse_nextgen import BackendCapabilityProfile,compile_sir_to_protocol,verify_compilation_artifact
- m=module()
- profile=BackendCapabilityProfile("backend:software:1","software","1.0","tenant-a",("cap:structural-op",),
-  ("set-balance",),("Account",),("budget:v1",),(SideEffectClass.PURE,),False,True)
+ m=module();profile=BackendCapabilityProfile("backend:software:1","software","1.0","tenant-a",
+  ("cap:structural-op",),("set-balance",),("Account",),("budget:v1",),(SideEffectClass.PURE,),False,True)
  artifact=compile_sir_to_protocol(m,CTX,(profile,))
  assert verify_compilation_artifact(m,artifact,(profile,))
  assert artifact.preservation_certificate.sir_hash==artifact.sir_hash
 def test_sir_compiler_fails_closed_when_backend_capability_missing():
- from lcse_nextgen import BackendCapabilityProfile,compile_sir_to_protocol
- m=module()
- profile=BackendCapabilityProfile("backend:limited","software","1.0","tenant-a",(),(),(),(),(),False,True)
+ m=module();profile=BackendCapabilityProfile("backend:limited","software","1.0","tenant-a",(),(),(),(),(),False,True)
  with pytest.raises(ValueError,match="BACKEND_MATCH_FAILED"):compile_sir_to_protocol(m,CTX,(profile,))
