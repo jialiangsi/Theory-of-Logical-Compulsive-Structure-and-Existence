@@ -44,26 +44,27 @@ def registry_for(nodes):
 
 
 class StaticPlanContextResolver:
-    def __init__(self,*,max_nodes=100,max_parallelism=4,max_iterations=100,status=PlanContextStatus.ACCEPTED,wrong_scope=False,corrupt=False):
-        self.max_nodes=max_nodes;self.max_parallelism=max_parallelism;self.max_iterations=max_iterations
+    def __init__(self,*,max_nodes=100,max_parallelism=4,max_iterations=100,max_cost_units=1000,status=PlanContextStatus.ACCEPTED,wrong_scope=False,corrupt=False):
+        self.max_nodes=max_nodes;self.max_parallelism=max_parallelism;self.max_iterations=max_iterations;self.max_cost_units=max_cost_units
         self.status=status;self.wrong_scope=wrong_scope;self.corrupt=corrupt
     def resolve(self,graph,scope_id,*,now):
         bound_scope="other-scope" if self.wrong_scope else scope_id
         budget=ResourceBudgetSnapshot(graph.resource_budget_ref,bound_scope,self.max_nodes,
-            self.max_parallelism,self.max_iterations,60000,1000,"budget:1.0")
+            self.max_parallelism,self.max_iterations,60000,self.max_cost_units,"budget:1.0")
         termination=TerminationSnapshot(graph.termination_condition_ref,bound_scope,
             self.max_iterations,"proof:termination","termination:1.0")
         refs=graph.merge_policy_refs
+        costs=tuple((node.nmind_id,1) for node in graph.nodes)
         snapshot=PlanContextSnapshot(budget,termination,refs,
-            plan_context_digest(budget,termination,refs))
+            plan_context_digest(budget,termination,refs,costs),costs)
         if self.corrupt:
             snapshot=replace(snapshot,snapshot_digest="0"*64)
         return PlanContextResolution(self.status,snapshot)
 
-def planner(nodes,*,max_nodes=100,max_parallelism=4,status=PlanContextStatus.ACCEPTED,wrong_scope=False,corrupt=False,checker=None):
+def planner(nodes,*,max_nodes=100,max_parallelism=4,max_cost_units=1000,status=PlanContextStatus.ACCEPTED,wrong_scope=False,corrupt=False,checker=None):
     return ThinkGraphPlanner(operation_registry=registry_for(nodes),
         context_resolver=StaticPlanContextResolver(max_nodes=max_nodes,max_parallelism=max_parallelism,
-            status=status,wrong_scope=wrong_scope,corrupt=corrupt),independent_checker=checker)
+            max_cost_units=max_cost_units,status=status,wrong_scope=wrong_scope,corrupt=corrupt),independent_checker=checker)
 
 def graph(nodes,edges=(),merge=()):
     return ThinkGraph("graph:test",tuple(nodes),tuple(edges),tuple(merge),0,"budget:1","termination:1")
@@ -170,3 +171,10 @@ def test_thinkgraph_join_with_verified_merge_policy_and_budget_is_plannable():
     assert result.plan.merge_policy_refs==("merge:deterministic",)
     assert result.plan.resource_budget.budget_ref=="budget:1"
     assert result.plan.termination.proof_ref=="proof:termination"
+
+def test_thinkgraph_enforces_total_operation_cost_budget():
+    a=make_node("node:a");b=make_node("node:b")
+    result=ThinkGraphPlanner(operation_registry=registry_for((a,b)),
+        context_resolver=StaticPlanContextResolver(max_cost_units=1)).plan(graph((a,b)),now=NOW)
+    assert result.status is PlanStatus.REJECTED
+    assert "THINK_GRAPH_COST_BUDGET_EXCEEDED" in result.issues
