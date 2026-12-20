@@ -224,8 +224,11 @@ class CandidateRegistry:
                 self.formal_verifier.verify(current.formal_receipt, current.candidate,
                     scope_id=current.scope_id, now=now)
                 and current.evidence_assessment.receipt is not None
+                and current.evidence_assessment.value is FourValue.TRUE
                 and current.evidence_assessment.claim_id == current.claim_id
                 and current.evidence_assessment.scope_id == current.scope_id
+                and (set(current.evidence_assessment.supporting_refs) | set(current.evidence_assessment.refuting_refs)
+                    | {ref for ref, _reason in current.evidence_assessment.excluded}).issubset(set(current.candidate.source_refs))
                 and self.verifier.verify_assessment(current.evidence_assessment.receipt,
                     current.evidence_assessment, now=now)
             )
