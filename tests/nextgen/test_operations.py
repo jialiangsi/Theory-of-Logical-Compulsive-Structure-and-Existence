@@ -87,8 +87,10 @@ def test_operation_registry_rejects_expired_or_not_yet_effective_definitions():
     future_receipt=VERIFIER.sign(future,action="PUBLISH",
         issued_at=(NOW-timedelta(minutes=1)).isoformat(),
         expires_at=(NOW+timedelta(days=1)).isoformat())
-    with pytest.raises(ValueError,match="NOT_YET_EFFECTIVE"):
-        registry.register(future,future_receipt,now=NOW)
+    registry.register(future,future_receipt,now=NOW)
+    result=registry.resolve("account.future","1.0.0","tenant-a",now=NOW)
+    assert result.status is OperationResolutionStatus.UNRESOLVED
+    assert result.reason=="OPERATION_NOT_YET_EFFECTIVE"
 
 def test_parallel_safe_operation_requires_deterministic_proof_profile():
     registry=OperationRegistry(VERIFIER)
