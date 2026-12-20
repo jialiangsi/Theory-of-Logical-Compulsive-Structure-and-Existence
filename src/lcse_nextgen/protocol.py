@@ -85,8 +85,10 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
  if next_state is ProtocolState.VERIFIED_COMMITTED and (not record.authorization_ref or not record.execution_ref or not readback_ref):
   raise ValueError("VERIFIED_COMMIT_REQUIRES_AUTH_EXECUTION_AND_READBACK")
  if next_state is ProtocolState.COMPENSATED and not compensation_ref: raise ValueError("COMPENSATION_REFERENCE_REQUIRED")
- if next_state is ProtocolState.MANUAL_RECOVERY and (not human_review_ref or not (reconciliation_ref or record.reconciliation_ref)):
-  raise ValueError("MANUAL_RECOVERY_REQUIRES_RECONCILIATION_AND_HUMAN_REVIEW")
+ if next_state is ProtocolState.MANUAL_RECOVERY and not human_review_ref:
+  raise ValueError("MANUAL_RECOVERY_REFERENCE_REQUIRED")
+ if next_state is ProtocolState.MANUAL_RECOVERY and record.state is ProtocolState.RECONCILIATION_PENDING and not (reconciliation_ref or record.reconciliation_ref):
+  raise ValueError("MANUAL_RECOVERY_REQUIRES_RECONCILIATION_EVIDENCE")
  if next_state is ProtocolState.EXECUTED_UNVERIFIED and record.state is ProtocolState.RECONCILIATION_PENDING:
   if not (reconciliation_ref or record.reconciliation_ref):
    raise ValueError("RECONCILIATION_EVIDENCE_REQUIRED")
