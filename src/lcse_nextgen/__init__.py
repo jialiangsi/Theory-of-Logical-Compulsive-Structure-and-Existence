@@ -12,6 +12,10 @@ from .eag_ps import (
  check_ps_certificate,evaluate_candidate_table,generate_finite_candidates,
  mark_generation_incomplete,solve_ps,
 )
+from .dsl import (
+ DSL_VERSION,SEMANTIC_VERSION,NORMALIZER_VERSION,parse_program,normalize,typecheck,
+ evaluate_atom,evaluate_formula,run as run_dsl,
+)
 __all__=[
  "MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus","FourValue",
  "IdentityChangePolicy","MetaLogicContext","Nmind","OperationContract","OperationValidation",
@@ -20,5 +24,6 @@ __all__=[
  "DomainProposal","OperationRequest","RuntimeResult","StructuralRuntime","CandidateAtom",
  "CandidateGeneration","CandidateManifest","GenerationStatus","PSResult","PSStatus",
  "check_ps_certificate","evaluate_candidate_table","generate_finite_candidates",
- "mark_generation_incomplete","solve_ps",
+ "mark_generation_incomplete","solve_ps","DSL_VERSION","SEMANTIC_VERSION","NORMALIZER_VERSION",
+ "parse_program","normalize","typecheck","evaluate_atom","evaluate_formula","run_dsl",
 ]
