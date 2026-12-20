@@ -17,7 +17,7 @@ VERIFIER=HMACOperationAuthorityVerifier(b"thinkgraph-operation-authority-key-at-
 
 def operation_for(node,*,parallel=True,read=(),write=()):
     return replace(node.operation,
-        operation_id=node.operation.operation_id+":graph",
+        operation_id=node.operation.operation_id+":"+node.nmind_id,
         resource_cost_ref="resource:graph",
         law_profile=OperationLawProfile(parallel_safe=parallel,
             proof_refs=("proof:parallel-safe",) if parallel else ()),
