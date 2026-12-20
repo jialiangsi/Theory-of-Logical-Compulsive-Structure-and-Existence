@@ -140,7 +140,8 @@ class CandidateRegistry:
         if now.tzinfo is None:
             raise ValueError("CANDIDATE_VALIDATION_TIME_MUST_BE_AWARE")
         retryable = current.state is CandidateState.UNRESOLVED and current.formal_status is CheckStatus.UNKNOWN
-        if current.state is not CandidateState.PROPOSED_UNVERIFIED and not retryable:
+        refreshable = current.state is CandidateState.VALIDATED_WITHIN_SCOPE
+        if current.state is not CandidateState.PROPOSED_UNVERIFIED and not retryable and not refreshable:
             raise ValueError("CANDIDATE_INVALID_STATE_TRANSITION")
         try:
             formal_valid = self.formal_verifier is not None and self.formal_verifier.verify(
@@ -153,7 +154,7 @@ class CandidateRegistry:
         formal_status = receipt.status
         if formal_status is CheckStatus.PASS:
             record = CandidateRecord(current.candidate, CandidateState.WELL_FORMED,
-                current.scope_id, current.claim_id, FourValue.UNKNOWN, formal_status, "", current.version + 1, receipt, current.evidence_assessment)
+                current.scope_id, current.claim_id, FourValue.UNKNOWN, formal_status, "", current.version + 1, receipt, None if refreshable else current.evidence_assessment)
         elif formal_status is CheckStatus.UNKNOWN:
             record = CandidateRecord(current.candidate, CandidateState.UNRESOLVED,
                 current.scope_id, current.claim_id, FourValue.UNKNOWN, formal_status, "FORMAL_CHECK_UNKNOWN", current.version + 1, receipt, current.evidence_assessment)
