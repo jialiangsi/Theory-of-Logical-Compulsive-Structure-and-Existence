@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 from typing import Any, Mapping, Protocol
+from types import MappingProxyType
 
 from .eag_ps import digest
 from dataclasses import asdict
@@ -223,6 +224,26 @@ def _dt(value: str) -> datetime:
     return dt.astimezone(timezone.utc)
 
 
+
+class _FrozenDict(dict):
+    def _immutable(self, *args, **kwargs):
+        raise TypeError("EVIDENCE_GRAPH_SNAPSHOT_IMMUTABLE")
+    __setitem__ = __delitem__ = clear = pop = popitem = setdefault = update = __ior__ = _immutable
+    def __deepcopy__(self, memo):
+        import copy
+        return {copy.deepcopy(k, memo): copy.deepcopy(v, memo) for k, v in self.items()}
+
+
+def _freeze_json(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return _FrozenDict({k: _freeze_json(v) for k, v in value.items()})
+    if isinstance(value, list):
+        return tuple(_freeze_json(v) for v in value)
+    if isinstance(value, tuple):
+        return tuple(_freeze_json(v) for v in value)
+    return value
+
+
 class EvidenceGraph:
     def __init__(self, claims: tuple[ClaimRecord, ...], records: tuple[EvidenceRecord, ...], *,
                  verification_receipts: tuple[EvidenceVerificationReceipt, ...] = (),
@@ -233,9 +254,12 @@ class EvidenceGraph:
             raise ValueError("EVIDENCE_RECORD_TYPE_INVALID")
         if any(not isinstance(x, EvidenceVerificationReceipt) for x in verification_receipts):
             raise ValueError("EVIDENCE_RECEIPT_TYPE_INVALID")
-        self.claims = {c.claim_id: c for c in claims}
-        self.records = {r.evidence_id: r for r in records}
-        self.receipts = {r.evidence_id: r for r in verification_receipts}
+        claim_map = {c.claim_id: c for c in claims}
+        record_map = {r.evidence_id: replace(r, payload=_freeze_json(r.payload)) for r in records}
+        receipt_map = {r.evidence_id: r for r in verification_receipts}
+        self.claims = MappingProxyType(claim_map)
+        self.records = MappingProxyType(record_map)
+        self.receipts = MappingProxyType(receipt_map)
         self.verifier = verifier
         self.snapshot_digest = digest({
             "claims": [asdict(x) for x in sorted(self.claims.values(), key=lambda x: x.claim_id)],
