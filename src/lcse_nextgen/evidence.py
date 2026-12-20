@@ -155,6 +155,12 @@ class EvidenceGraph:
     def __init__(self, claims: tuple[ClaimRecord, ...], records: tuple[EvidenceRecord, ...], *,
                  verification_receipts: tuple[EvidenceVerificationReceipt, ...] = (),
                  verifier: EvidenceVerifier | None = None):
+        if any(not isinstance(x, ClaimRecord) for x in claims):
+            raise ValueError("EVIDENCE_CLAIM_TYPE_INVALID")
+        if any(not isinstance(x, EvidenceRecord) for x in records):
+            raise ValueError("EVIDENCE_RECORD_TYPE_INVALID")
+        if any(not isinstance(x, EvidenceVerificationReceipt) for x in verification_receipts):
+            raise ValueError("EVIDENCE_RECEIPT_TYPE_INVALID")
         self.claims = {c.claim_id: c for c in claims}
         self.records = {r.evidence_id: r for r in records}
         self.receipts = {r.evidence_id: r for r in verification_receipts}
