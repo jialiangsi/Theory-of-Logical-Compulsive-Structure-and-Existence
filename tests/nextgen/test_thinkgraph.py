@@ -10,6 +10,7 @@ from lcse_nextgen.operations import (
     HMACOperationAuthorityVerifier,OperationDefinitionRecord,OperationRegistry,
 )
 from lcse_nextgen.thinkgraph import PlanStatus,ThinkGraphPlanner
+from lcse_nextgen.planning_contracts import (PlanContextResolution,PlanContextStatus,ResourceBudgetSnapshot,TerminationSnapshot,PlanContextSnapshot,plan_context_digest)
 from test_kernel import sample
 
 NOW=datetime.now(timezone.utc)
@@ -41,13 +42,36 @@ def registry_for(nodes):
         registry.register(record,receipt,now=now)
     return registry
 
+
+class StaticPlanContextResolver:
+    def __init__(self,*,max_nodes=100,max_parallelism=4,max_iterations=100,status=PlanContextStatus.ACCEPTED,wrong_scope=False,corrupt=False):
+        self.max_nodes=max_nodes;self.max_parallelism=max_parallelism;self.max_iterations=max_iterations
+        self.status=status;self.wrong_scope=wrong_scope;self.corrupt=corrupt
+    def resolve(self,graph,scope_id,*,now):
+        bound_scope="other-scope" if self.wrong_scope else scope_id
+        budget=ResourceBudgetSnapshot(graph.resource_budget_ref,bound_scope,self.max_nodes,
+            self.max_parallelism,self.max_iterations,60000,1000,"budget:1.0")
+        termination=TerminationSnapshot(graph.termination_condition_ref,bound_scope,
+            self.max_iterations,"proof:termination","termination:1.0")
+        refs=graph.merge_policy_refs
+        snapshot=PlanContextSnapshot(budget,termination,refs,
+            plan_context_digest(budget,termination,refs))
+        if self.corrupt:
+            snapshot=replace(snapshot,snapshot_digest="0"*64)
+        return PlanContextResolution(self.status,snapshot)
+
+def planner(nodes,*,max_nodes=100,max_parallelism=4,status=PlanContextStatus.ACCEPTED,wrong_scope=False,corrupt=False,checker=None):
+    return ThinkGraphPlanner(operation_registry=registry_for(nodes),
+        context_resolver=StaticPlanContextResolver(max_nodes=max_nodes,max_parallelism=max_parallelism,
+            status=status,wrong_scope=wrong_scope,corrupt=corrupt),independent_checker=checker)
+
 def graph(nodes,edges=(),merge=()):
     return ThinkGraph("graph:test",tuple(nodes),tuple(edges),tuple(merge),0,"budget:1","termination:1")
 
 def test_independent_proven_parallel_safe_nodes_share_one_batch():
     a=make_node("node:a",read=("account:1",),write=("account:balance:a",))
     b=make_node("node:b",read=("account:1",),write=("account:balance:b",))
-    plan=ThinkGraphPlanner(operation_registry=registry_for((a,b))).plan(graph((a,b)),now=NOW)
+    plan=planner((a,b)).plan(graph((a,b)),now=NOW)
     assert plan.status is PlanStatus.ACCEPTED
     assert plan.plan.waves[0].parallel_batches==( ("node:a","node:b"), )
     assert len(plan.plan.plan_digest)==64
@@ -70,14 +94,14 @@ def test_dependency_edges_create_distinct_topological_waves():
 
 def test_join_requires_explicit_merge_policy_reference():
     a=make_node("node:a");b=make_node("node:b");c=make_node("node:c")
-    plan=ThinkGraphPlanner(operation_registry=registry_for((a,b,c))).plan(
+    plan=planner((a,b,c)).plan(
         graph((a,b,c),(("node:a","node:c"),("node:b","node:c"))),now=NOW)
     assert plan.status is PlanStatus.REJECTED
     assert "THINK_GRAPH_MERGE_POLICY_REQUIRED" in plan.issues
 
 def test_unregistered_operation_definition_blocks_graph_plan():
     a=make_node("node:a");b=make_node("node:b")
-    plan=ThinkGraphPlanner(operation_registry=registry_for((a,))).plan(graph((a,b)),now=NOW)
+    plan=planner((a,)).plan(graph((a,b)),now=NOW)
     assert plan.status is PlanStatus.REJECTED
     assert any(x.startswith("THINK_GRAPH_OPERATION_NOT_TRUSTED:node:b") for x in plan.issues)
 
@@ -86,15 +110,43 @@ def test_independent_checker_divergence_blocks_graph_plan():
         def verify(self,node):
             return replace(validate_nmind(node),verdict=Verdict.REJECTED)
     a=make_node("node:a")
-    plan=ThinkGraphPlanner(operation_registry=registry_for((a,)),
-        independent_checker=Divergent()).plan(graph((a,)),now=NOW)
+    plan=planner((a,),checker=Divergent()).plan(graph((a,)),now=NOW)
     assert plan.status is PlanStatus.REJECTED
     assert "THINK_GRAPH_CHECKER_DIVERGENCE:node:a" in plan.issues
 
 def test_missing_registry_and_malformed_graph_fail_closed():
     a=make_node("node:a")
-    missing=ThinkGraphPlanner(operation_registry=None).plan(graph((a,)),now=NOW)
+    missing=ThinkGraphPlanner(operation_registry=None,context_resolver=StaticPlanContextResolver()).plan(graph((a,)),now=NOW)
     assert missing.status is PlanStatus.UNRESOLVED
-    cycle=ThinkGraphPlanner(operation_registry=registry_for((a,))).plan(
+    cycle=planner((a,)).plan(
         graph((a,),(("node:a","node:a"),)),now=NOW)
     assert cycle.status is PlanStatus.REJECTED
+
+def test_trusted_plan_context_enforces_node_and_parallelism_budgets():
+    a=make_node("node:a",read=("account:1",),write=("account:balance:a",))
+    b=make_node("node:b",read=("account:1",),write=("account:balance:b",))
+    limited=ThinkGraphPlanner(operation_registry=registry_for((a,b)),
+        context_resolver=StaticPlanContextResolver(max_nodes=1)).plan(graph((a,b)),now=NOW)
+    assert limited.status is PlanStatus.REJECTED
+    assert "THINK_GRAPH_NODE_BUDGET_EXCEEDED" in limited.issues
+    serial=ThinkGraphPlanner(operation_registry=registry_for((a,b)),
+        context_resolver=StaticPlanContextResolver(max_parallelism=1)).plan(graph((a,b)),now=NOW)
+    assert serial.status is PlanStatus.ACCEPTED
+    assert serial.plan.waves[0].parallel_batches==( ("node:a",),("node:b",) )
+
+def test_thinkgraph_requires_valid_scoped_plan_context_snapshot():
+    a=make_node("node:a")
+    wrong=ThinkGraphPlanner(operation_registry=registry_for((a,)),
+        context_resolver=StaticPlanContextResolver(wrong_scope=True)).plan(graph((a,)),now=NOW)
+    assert wrong.status is PlanStatus.REJECTED
+    assert "THINK_GRAPH_CONTEXT_BINDING_MISMATCH" in wrong.issues
+    corrupt=ThinkGraphPlanner(operation_registry=registry_for((a,)),
+        context_resolver=StaticPlanContextResolver(corrupt=True)).plan(graph((a,)),now=NOW)
+    assert corrupt.status is PlanStatus.REJECTED
+    assert "THINK_GRAPH_CONTEXT_SNAPSHOT_INVALID" in corrupt.issues
+
+def test_thinkgraph_unresolved_budget_or_termination_contract_is_not_promoted():
+    a=make_node("node:a")
+    result=ThinkGraphPlanner(operation_registry=registry_for((a,)),
+        context_resolver=StaticPlanContextResolver(status=PlanContextStatus.UNRESOLVED)).plan(graph((a,)),now=NOW)
+    assert result.status is PlanStatus.UNRESOLVED
