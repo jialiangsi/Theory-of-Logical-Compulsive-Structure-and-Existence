@@ -83,3 +83,12 @@ def test_bridge_fails_closed_when_v5_evidence_trust_is_not_verified():
             resource_scope_map={"nmind-1":"accounts/account-1"}, constraint_bucket_map=buckets,
             evidence_index={"evidence:1":{"integrity":"VALID","trust":"MODEL_GUESS"}},
             constraint_verdicts=verdicts)
+
+def test_bridge_never_collapses_p_exec_into_task_constraints():
+    m, protocol, buckets, verdicts = bridge_inputs()
+    buckets["c-exec"] = "task"
+    with pytest.raises(ValueError, match="P_EXEC_MUST_REMAIN_ENVIRONMENT"):
+        bridge_ngm_to_v5(m, protocol, action_map={"set-balance":"balance.update"},
+            resource_scope_map={"nmind-1":"accounts/account-1"}, constraint_bucket_map=buckets,
+            evidence_index={"evidence:1":{"integrity":"VALID","trust":"VERIFIED_TEST_FIXTURE"}},
+            constraint_verdicts=verdicts)
