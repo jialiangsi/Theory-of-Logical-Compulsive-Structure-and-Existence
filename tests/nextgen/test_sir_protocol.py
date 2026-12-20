@@ -159,14 +159,24 @@ def test_ambiguous_execution_must_reconcile_before_any_retry_or_commit():
  assert r.state is ProtocolState.VERIFIED_COMMITTED
 
 def test_ambiguous_execution_can_be_marked_failed_only_with_negative_reconciliation():
+ now=datetime.now(timezone.utc)
+ started=(now-timedelta(minutes=2)).isoformat()
+ completed=(now-timedelta(minutes=1)).isoformat()
  r=ProtocolLifecycle("rp:unknown",state=ProtocolState.EXECUTION_OUTCOME_UNKNOWN,version=3,
   request_hash="a"*64,sir_hash="b"*64,idempotency_key="idem:unknown",nonce="nonce:unknown",
   authorization_ref="auth:1",execution_ref="attempt:1")
- r=transition_protocol(r,ProtocolState.RECONCILIATION_PENDING,expected_version=3)
- with pytest.raises(ValueError,match="RECONCILIATION_EVIDENCE_REQUIRED"):
-  transition_protocol(r,ProtocolState.EXECUTION_FAILED,expected_version=4,error_code="NOT_EXECUTED")
- r=transition_protocol(r,ProtocolState.EXECUTION_FAILED,expected_version=4,error_code="NOT_EXECUTED",
+ r=transition_protocol(r,ProtocolState.RECONCILIATION_PENDING,expected_version=3,
   reconciliation_ref="provider-negative-observation:1")
+ with pytest.raises(ValueError,match="EXECUTION_RECEIPT_REQUIRED"):
+  transition_protocol(r,ProtocolState.EXECUTION_FAILED,expected_version=4,error_code="NOT_EXECUTED")
+ verifier=HMACExecutionVerifier(b"protocol-execution-key-at-least-32-bytes-long!!","execution:v1")
+ receipt=verifier.sign(r,execution_ref="attempt:1",provider_ref="provider:1",
+  provider_request_id="request:failed",outcome="FAILED",started_at=started,
+  completed_at=completed,reconciliation_ref="provider-negative-observation:1",
+  receipt_id="execution-failed:1")
+ r=transition_protocol(r,ProtocolState.EXECUTION_FAILED,expected_version=4,error_code="NOT_EXECUTED",
+  reconciliation_ref="provider-negative-observation:1",execution_receipt=receipt,
+  execution_verifier=verifier,now=now)
  assert r.state is ProtocolState.EXECUTION_FAILED
 
 def test_protocol_transition_rejects_stale_version_precondition():
