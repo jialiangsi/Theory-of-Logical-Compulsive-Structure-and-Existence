@@ -69,3 +69,6 @@ __all__ += ["SIRModuleV2", "SIRAnchor", "SIRAtomAST", "SIRSourceMapEntry", "Abst
 
 from .rules import (RuleLevel, RuleStatus, RuleConflictPolicy, RuleResolutionStatus, RuleRecord, RulePublicationReceipt, RuleAuthorityVerifier, HMACRuleAuthorityVerifier, RuleRefinementChecker, RuleConflictChecker, RuleSnapshot, RuleResolution, RuleRegistry)
 __all__ += ["RuleLevel", "RuleStatus", "RuleConflictPolicy", "RuleResolutionStatus", "RuleRecord", "RulePublicationReceipt", "RuleAuthorityVerifier", "HMACRuleAuthorityVerifier", "RuleRefinementChecker", "RuleConflictChecker", "RuleSnapshot", "RuleResolution", "RuleRegistry"]
+
+from .rule_store import RuleStoreSnapshot, SQLiteRuleStore
+__all__ += ["RuleStoreSnapshot", "SQLiteRuleStore"]
