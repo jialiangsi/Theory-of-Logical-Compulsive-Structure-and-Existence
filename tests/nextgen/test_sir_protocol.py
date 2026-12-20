@@ -11,7 +11,7 @@ from lcse_nextgen import (
 )
 from test_kernel import sample
 from lcse_nextgen.dsl import canonical_hash
-from lcse_nextgen.rules import RuleResolution,RuleResolutionStatus,RuleSnapshot
+from lcse_nextgen.rules import (RuleResolution,RuleResolutionStatus,RuleSnapshot,RuleRegistry,RuleLevel,RuleRecord,RuleStatus,RuleConflictPolicy,HMACRuleAuthorityVerifier)
 DSL_SCHEMA={"schema_ref":"sir-schema/1","fields":{"active":"Bool"},"types":[],"relations":{},"sets":{}}
 DSL_SCHEMA_JSON=json.dumps(DSL_SCHEMA,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
 DSL_SCHEMA_HASH=canonical_hash(DSL_SCHEMA)
@@ -36,15 +36,28 @@ def module(node=None,constraints=None,readbacks=()):
   (SIRProofObligation("proof:1","IDENTITY","account-1","checker:1","tenant-a",CheckStatus.PASS),),
   (SIRBackendRequirement("software",("cap:structural-op",),(n.operation.operation_id,),("Account",),"budget:v1",False),),
   readbacks,("SRC-001","SRC-002"),(DSL_SCHEMA_SNAPSHOT,))
-class StaticRuleResolver:
- def resolve(self,scope,*,now):
-  selected=("rule:1",)
-  snapshot=RuleSnapshot((),(),tuple(sorted(scope.items())),"a"*64,now.isoformat(),selected)
-  return RuleResolution(RuleResolutionStatus.ACCEPTED,snapshot,selected,selected,(),(),(),False)
+RULE_NOW=datetime.now(timezone.utc)
+RULE_AUTHORITY=HMACRuleAuthorityVerifier(b"rule-protocol-authority-key-at-least-32-bytes!!","rule-protocol-authority:v1")
+class _Refinement:
+ def proves_tightening(self,lower,higher,*,now):return CheckStatus.PASS
+class _Conflict:
+ def compatible(self,left,right,*,now):return CheckStatus.PASS
+RULE_REGISTRY=RuleRegistry(authority_verifier=RULE_AUTHORITY,refinement_checker=_Refinement(),
+ conflict_checker=_Conflict())
+for _level in (RuleLevel.L0,RuleLevel.L1,RuleLevel.L2):
+ _rule=RuleRecord("rule:"+_level.value,_level,"core "+_level.value,{"tenant":"tenant-a"},
+  "issuer:"+_level.value,"role:"+_level.value,"approval:"+_level.value,"source:"+_level.value,
+  "a"*64,"1.0.0",(RULE_NOW-timedelta(minutes=3)).isoformat(),"",RuleConflictPolicy.DENY,(),
+  ("source-attestation",),RuleStatus.ACTIVE,"dsl:"+_level.value,"b"*64,"sem:1",
+  (RULE_NOW-timedelta(minutes=4)).isoformat())
+ _receipt=RULE_AUTHORITY.sign(_rule,action="PUBLISH",issued_at=(RULE_NOW-timedelta(minutes=2)).isoformat(),
+  expires_at=(RULE_NOW+timedelta(days=1)).isoformat())
+ RULE_REGISTRY.register(_rule,_receipt,now=RULE_NOW)
 
-CTX={"protocol_id":"rp:1","protocol_version":"2.0.0","request_id":"req:1","task_id":"task:1","rule_refs":["rule:1"],
- "rule_resolver":StaticRuleResolver(),"rule_scope_context":{"tenant":"tenant-a"},
- "rule_snapshot_hash":"a"*64,"p_id_certificate_ref":"cert:p-id:1","operation_type":"STRUCTURAL_OPERATION","task_goal":"goal:1",
+CTX={"protocol_id":"rp:1","protocol_version":"2.0.0","request_id":"req:1","task_id":"task:1",
+ "rule_refs":["rule:L0","rule:L1","rule:L2"],"rule_resolver":RULE_REGISTRY,
+ "rule_scope_context":{"tenant":"tenant-a"},"now":RULE_NOW,
+ "p_id_certificate_ref":"cert:p-id:1","operation_type":"STRUCTURAL_OPERATION","task_goal":"goal:1",
  "evidence_policy":{"minimum_sources":1},"permission_policy":{"mode":"least-privilege"},"risk_policy":{"level":"low"},
  "retry_policy":{"max_attempts":2},"conflict_policy":{"on_conflict":"deny"},"fallback_policy":{"on_unknown":"human"},
  "output_contract":{"target":"account-1"},"audit_policy":{"required":True},"actor_context":{"actor":"agent:1"},
