@@ -32,6 +32,7 @@ def test_sir_02_draft_is_versioned_separately_from_runtime():
 
 def test_sir_structure_contract_exposes_orthogonal_structure_axes():
     item = load("sir.schema.json")["properties"]["structures"]["items"]
-    assert item["properties"]["dynamics"]["enum"] == ["STATIC","DYNAMIC"]
-    assert item["properties"]["temporal_binding"]["enum"] == ["NON_TEMPORAL","TEMPORAL"]
-    assert {"dynamics","temporal_binding"}.issubset(set(item["required"]))
+    ref = item["properties"]["ref"]
+    assert ref["properties"]["static_dynamic"]["enum"] == ["STATIC","DYNAMIC"]
+    assert ref["properties"]["temporal_type"]["enum"] == ["NON_TEMPORAL","TEMPORAL_BOUND"]
+    assert {"static_dynamic","temporal_type"}.issubset(set(ref["required"]))
