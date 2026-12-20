@@ -49,6 +49,7 @@ class RuleProtocolRequest:
  audit_policy:Mapping[str,Any];actor_context:Mapping[str,Any];capability_request:Mapping[str,Any]
  nonce:str;issued_at:str;expires_at:str;idempotency_key:str
 
+def protocol_hash(protocol:RuleProtocolRequest)->str:return digest(asdict(protocol))
 def sir_payload(sir:SIRModule)->dict[str,Any]:return asdict(sir)
 def sir_hash(sir:SIRModule)->str:return digest(sir_payload(sir))
 def validate_sir(sir:SIRModule)->SIRValidation:
