@@ -90,6 +90,84 @@ class HMACAuthorizationVerifier:
 
 
 @dataclass(frozen=True)
+class ExecutionReceipt:
+ receipt_id:str;protocol_id:str;request_hash:str;sir_hash:str;idempotency_key:str
+ execution_ref:str;provider_ref:str;provider_request_id:str;outcome:str
+ started_at:str;completed_at:str;reconciliation_ref:str;verifier_id:str;signature:str
+
+
+class ExecutionVerifier(Protocol):
+ def verify(self,receipt:ExecutionReceipt,record:"ProtocolLifecycle",*,expected_execution_ref:str,now:datetime)->bool:...
+
+
+class HMACExecutionVerifier:
+ """Reference execution receipt verifier; production provider signatures must be independently trusted."""
+ def __init__(self,key:bytes,verifier_id:str):
+  if not isinstance(key,bytes) or len(key)<32 or not verifier_id:
+   raise ValueError("EXECUTION_VERIFIER_KEY_OR_ID_INVALID")
+  self._key=key;self.verifier_id=verifier_id
+ @staticmethod
+ def _body(receipt_id,protocol_id,request_hash,sir_hash,idempotency_key,execution_ref,
+           provider_ref,provider_request_id,outcome,started_at,completed_at,reconciliation_ref,verifier_id):
+  return {"receipt_id":receipt_id,"protocol_id":protocol_id,"request_hash":request_hash,
+   "sir_hash":sir_hash,"idempotency_key":idempotency_key,"execution_ref":execution_ref,
+   "provider_ref":provider_ref,"provider_request_id":provider_request_id,"outcome":outcome,
+   "started_at":started_at,"completed_at":completed_at,"reconciliation_ref":reconciliation_ref,
+   "verifier_id":verifier_id}
+ def sign(self,record:"ProtocolLifecycle",*,execution_ref:str,provider_ref:str,provider_request_id:str,
+          outcome:str,started_at:str,completed_at:str="",reconciliation_ref:str="",
+          receipt_id:str)->ExecutionReceipt:
+  if (not all(isinstance(x,str) and x.strip() for x in
+      (execution_ref,provider_ref,provider_request_id,started_at,receipt_id))
+      or not isinstance(completed_at,str) or not isinstance(reconciliation_ref,str)
+      or outcome not in {"STARTED","SUCCESS","FAILED","UNKNOWN"}):
+   raise ValueError("EXECUTION_RECEIPT_FIELDS_INVALID")
+  body=self._body(receipt_id,record.protocol_id,record.request_hash,record.sir_hash,
+   record.idempotency_key,execution_ref,provider_ref,provider_request_id,outcome,
+   started_at,completed_at,reconciliation_ref,self.verifier_id)
+  signature=hmac.new(self._key,json.dumps(body,sort_keys=True,separators=(",",":"),
+   ensure_ascii=False,allow_nan=False).encode("utf-8"),hashlib.sha256).hexdigest()
+  return ExecutionReceipt(receipt_id,record.protocol_id,record.request_hash,record.sir_hash,
+   record.idempotency_key,execution_ref,provider_ref,provider_request_id,outcome,
+   started_at,completed_at,reconciliation_ref,self.verifier_id,signature)
+ def verify(self,receipt:ExecutionReceipt,record:"ProtocolLifecycle",*,expected_execution_ref:str,now:datetime)->bool:
+  if not isinstance(receipt,ExecutionReceipt) or not isinstance(record,ProtocolLifecycle) or now.tzinfo is None:
+   return False
+  if receipt.verifier_id!=self.verifier_id or receipt.outcome not in {"STARTED","SUCCESS","FAILED","UNKNOWN"}:
+   return False
+  if (receipt.protocol_id,receipt.request_hash,receipt.sir_hash,receipt.idempotency_key,receipt.execution_ref)!=(
+      record.protocol_id,record.request_hash,record.sir_hash,record.idempotency_key,expected_execution_ref):
+   return False
+  if not all(isinstance(x,str) and x.strip() for x in
+      (receipt.receipt_id,receipt.provider_ref,receipt.provider_request_id,receipt.started_at)):
+   return False
+  if record.state is ProtocolState.RECONCILIATION_PENDING and not receipt.reconciliation_ref:
+   return False
+  try:
+   started=datetime.fromisoformat(receipt.started_at.replace("Z","+00:00"))
+   current=now.astimezone(timezone.utc)
+   if started.tzinfo is None or started>current:
+    return False
+   if receipt.outcome=="STARTED":
+    if receipt.completed_at:
+     return False
+   else:
+    if not receipt.completed_at:
+     return False
+    completed=datetime.fromisoformat(receipt.completed_at.replace("Z","+00:00"))
+    if completed.tzinfo is None or completed<started or completed>current:
+     return False
+   body=self._body(receipt.receipt_id,receipt.protocol_id,receipt.request_hash,receipt.sir_hash,
+    receipt.idempotency_key,receipt.execution_ref,receipt.provider_ref,receipt.provider_request_id,
+    receipt.outcome,receipt.started_at,receipt.completed_at,receipt.reconciliation_ref,receipt.verifier_id)
+   expected=hmac.new(self._key,json.dumps(body,sort_keys=True,separators=(",",":"),
+    ensure_ascii=False,allow_nan=False).encode("utf-8"),hashlib.sha256).hexdigest()
+   return hmac.compare_digest(expected,receipt.signature)
+  except (TypeError,ValueError,AttributeError):
+   return False
+
+
+@dataclass(frozen=True)
 class ReadbackReceipt:
  receipt_id:str;protocol_id:str;request_hash:str;sir_hash:str;execution_ref:str
  readback_contract_ref:str;target_structure_ref:str;observed_version:int;observed_state_hash:str
@@ -169,6 +247,7 @@ class ProtocolLifecycle:
  reconciliation_ref:str=""
  authorization_receipt_digest:str=""
  readback_receipt_digest:str=""
+ execution_receipt_digest:str=""
 
 _ALLOWED={
  ProtocolState.DRAFT:{ProtocolState.VALIDATING},
@@ -201,7 +280,8 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
  execution_ref:str="",readback_ref:str="",compensation_ref:str="",reconciliation_ref:str="",
  error_code:str="",human_review_ref:str="",authorization_receipt:AuthorizationReceipt|None=None,
  authorization_verifier:AuthorizationVerifier|None=None,readback_receipt:ReadbackReceipt|None=None,
- readback_verifier:ReadbackVerifier|None=None)->ProtocolLifecycle:
+ readback_verifier:ReadbackVerifier|None=None,execution_receipt:ExecutionReceipt|None=None,
+ execution_verifier:ExecutionVerifier|None=None)->ProtocolLifecycle:
  if (not isinstance(record,ProtocolLifecycle) or not isinstance(record.state,ProtocolState)
      or not isinstance(next_state,ProtocolState) or type(record.version) is not int or record.version<1):
   raise ValueError("PROTOCOL_STATE_INVALID")
@@ -210,7 +290,7 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
  text_fields=(record.request_hash,record.sir_hash,record.idempotency_key,record.nonce,record.issued_at,
   record.validation_ref,record.evidence_request_ref,record.authorization_ref,record.execution_ref,
   record.readback_ref,record.compensation_ref,record.error_code,record.human_review_ref,
-  record.expires_at,record.reconciliation_ref,record.authorization_receipt_digest,record.readback_receipt_digest)
+  record.expires_at,record.reconciliation_ref,record.authorization_receipt_digest,record.readback_receipt_digest,record.execution_receipt_digest)
  if any(not isinstance(x,str) for x in text_fields):
   raise ValueError("PROTOCOL_LIFECYCLE_FIELD_TYPE_INVALID")
  for value in (record.request_hash,record.sir_hash):
@@ -268,7 +348,25 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
  if next_state in {ProtocolState.REJECTED,ProtocolState.DENIED,ProtocolState.EXECUTION_FAILED,ProtocolState.VERIFICATION_FAILED} and not error_code:
   raise ValueError("PROTOCOL_ERROR_CODE_REQUIRED")
  if next_state is ProtocolState.AUTHORIZED and not authorization_ref: raise ValueError("AUTHORIZATION_REFERENCE_REQUIRED")
- if next_state is ProtocolState.EXECUTING and (not record.authorization_ref or not execution_ref):
+ execution_receipt_digest=record.execution_receipt_digest
+ if next_state in {ProtocolState.EXECUTING,ProtocolState.EXECUTED_UNVERIFIED,
+                   ProtocolState.EXECUTION_FAILED,ProtocolState.EXECUTION_OUTCOME_UNKNOWN}:
+  if execution_receipt is None or execution_verifier is None:
+   raise ValueError("PROTOCOL_EXECUTION_RECEIPT_REQUIRED")
+  expected_execution_ref=execution_ref or record.execution_ref or execution_receipt.execution_ref
+  if not execution_verifier.verify(execution_receipt,record,
+      expected_execution_ref=expected_execution_ref,now=now or datetime.now(timezone.utc)):
+   raise ValueError("PROTOCOL_EXECUTION_RECEIPT_INVALID")
+  expected_outcome={ProtocolState.EXECUTING:"STARTED",ProtocolState.EXECUTED_UNVERIFIED:"SUCCESS",
+   ProtocolState.EXECUTION_FAILED:"FAILED",ProtocolState.EXECUTION_OUTCOME_UNKNOWN:"UNKNOWN"}[next_state]
+  if execution_receipt.outcome!=expected_outcome:
+   raise ValueError("PROTOCOL_EXECUTION_OUTCOME_MISMATCH")
+  if next_state is ProtocolState.EXECUTING:
+   execution_ref=execution_receipt.execution_ref
+  elif execution_receipt.execution_ref!=record.execution_ref:
+   raise ValueError("PROTOCOL_EXECUTION_REFERENCE_MISMATCH")
+  execution_receipt_digest=digest(asdict(execution_receipt))
+ if next_state is ProtocolState.EXECUTING and not record.authorization_ref:
   raise ValueError("AUTHORIZED_EXECUTION_REFERENCE_REQUIRED")
  if next_state is ProtocolState.READBACK_PENDING and not record.execution_ref:
   raise ValueError("READBACK_REQUIRES_EXECUTION_REFERENCE")
