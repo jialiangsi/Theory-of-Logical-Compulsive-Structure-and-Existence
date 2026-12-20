@@ -95,7 +95,8 @@ def test_runtime_rejects_malformed_domain_proposal_without_promoting_candidate()
  class MalformedDomain:
   def propose(self,request):return {"candidate_outputs":n.candidate_outputs}
  runtime=StructuralRuntime(domain=MalformedDomain(),meta_logic=Meta(n.meta_logic),
-  constraints=Constraints(n.constraints),evidence=Evidence(n.evidence_value))
+  constraints=Constraints(n.constraints),evidence=Evidence(n.evidence_value),
+  operation_registry=operation_registry_for(n))
  result=runtime.evaluate(request_for(n))
  assert result.primary.verdict is Verdict.UNRESOLVED
  assert "RUNTIME_DOMAIN_PROPOSAL_TYPE_INVALID" in result.errors
