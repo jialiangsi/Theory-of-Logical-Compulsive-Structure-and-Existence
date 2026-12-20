@@ -191,6 +191,7 @@ class RuleSnapshot:
     scope_context: tuple[tuple[str, str], ...]
     snapshot_digest: str
     resolved_at: str
+    selected_rule_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -435,9 +436,10 @@ class RuleRegistry:
         snapshot_body = {"rules": [_rule_body(x) for x in rules],
             "receipt_digests": list(receipt_digests),
             "scope_context": sorted((str(k), str(v)) for k, v in context.items()),
-            "resolved_at": now.astimezone(timezone.utc).isoformat()}
-        snapshot = RuleSnapshot(rules, receipt_digests, tuple(snapshot_body["scope_context"]), digest(snapshot_body),
-            snapshot_body["resolved_at"]) if rules else None
+            "resolved_at": now.astimezone(timezone.utc).isoformat(),
+            "selected_rule_ids": list(selected_ids)}
+        snapshot = RuleSnapshot(rules, receipt_digests, tuple(snapshot_body["scope_context"]),
+            digest(snapshot_body), snapshot_body["resolved_at"], tuple(sorted(selected_ids))) if rules else None
         return RuleResolution(status, snapshot, tuple(sorted(x.rule_id for x, _ in matching)),
             tuple(selected_ids), tuple(sorted(proofs)), tuple(sorted(conflicts)),
             tuple(sorted(unresolved)), requires_human)
