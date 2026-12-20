@@ -11,7 +11,7 @@ from enum import Enum
 from typing import Iterable
 
 from .eag_ps import digest
-from .model import CheckStatus
+from .model import CheckStatus, StructureDynamics, TemporalBinding
 
 
 class DependencyState(str, Enum):
@@ -302,16 +302,6 @@ class ReductionBranch(str, Enum):
     NON_DECISIONAL = "NON_DECISIONAL"
     PARADOX_CONFLICT = "PARADOX_CONFLICT"
     MULTI_STRUCTURE = "MULTI_STRUCTURE"
-
-
-class StructureDynamics(str, Enum):
-    STATIC = "STATIC"
-    DYNAMIC = "DYNAMIC"
-
-
-class TemporalBinding(str, Enum):
-    NON_TEMPORAL = "NON_TEMPORAL"
-    TEMPORAL = "TEMPORAL"
 
 
 class LogicLayer(str, Enum):
