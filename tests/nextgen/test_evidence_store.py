@@ -138,3 +138,12 @@ def test_sqlite_evidence_store_rejects_unsigned_revocation(tmp_path):
     with pytest.raises(ValueError, match="REVOCATION_RECEIPT_INVALID"):
         store.revoke_evidence(record.evidence_id, receipt=forged)
     assert store.verify_integrity()
+
+def test_evidence_store_requires_separate_revocation_authority(tmp_path):
+    store = SQLiteEvidenceStore(tmp_path / "evidence.db", verifier=VERIFIER)
+    store.register_claim(CLAIM)
+    record = make_record()
+    store.append_evidence(record, receipt=make_receipt(record))
+    receipt = REVOCATION_VERIFIER.sign(record.evidence_id, "WITHDRAWN", "admin:1", NOW.isoformat())
+    with pytest.raises(ValueError, match="REVOCATION_RECEIPT_INVALID"):
+        store.revoke_evidence(record.evidence_id, receipt=receipt)
