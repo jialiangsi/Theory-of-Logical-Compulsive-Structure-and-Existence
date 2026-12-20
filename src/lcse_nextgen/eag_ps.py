@@ -74,9 +74,11 @@ def generate_finite_candidates(schema:Mapping[str,str],constants:Mapping[str,lis
             raise ValueError("EAG_PS_UNSUPPORTED_FIELD_TYPE:"+str(typ))
         candidates.append(_make_atom("EXISTS",field,typ))
         values=constants.get(field,[])
-        if len({canonical_json(v) for v in values})!=len(values): raise ValueError("EAG_PS_DUPLICATE_CONSTANT:"+field)
+        if any(not _valid_value(value,typ) for value in values):
+            raise ValueError("EAG_PS_CONSTANT_TYPE_MISMATCH:"+field)
+        if len({canonical_json(v) for v in values})!=len(values):
+            raise ValueError("EAG_PS_DUPLICATE_CONSTANT:"+field)
         for value in values:
-            if not _valid_value(value,typ): raise ValueError("EAG_PS_CONSTANT_TYPE_MISMATCH:"+field)
             candidates.extend((_make_atom("EQ",field,typ,value),_make_atom("NE",field,typ,value)))
             if len(candidates)>max_nodes:
                 body={"grammar_version":GRAMMAR_VERSION,"schema_hash":digest(dict(schema)),
@@ -126,7 +128,7 @@ def validate_candidate_generation(generation:CandidateGeneration)->bool:
             if manifest.complete_within_bounds or manifest.candidate_count!=len(generation.candidates):
                 return False
         elif generation.status is GenerationStatus.SEARCH_BUDGET_EXCEEDED:
-            if manifest.complete_within_bounds or manifest.candidate_count!=len(generation.candidates)+1:
+            if manifest.complete_within_bounds or manifest.candidate_count<=len(generation.candidates):
                 return False
             if len(generation.candidates)!=manifest.max_nodes:
                 return False
