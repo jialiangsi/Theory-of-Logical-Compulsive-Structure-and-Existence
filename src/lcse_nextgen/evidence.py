@@ -49,7 +49,10 @@ class EvidenceRecord:
 @dataclass(frozen=True)
 class EvidenceVerificationReceipt:
     evidence_id: str
+    claim_id: str
+    polarity: str
     payload_digest: str
+    provenance_refs: tuple[str, ...]
     source_ref: str
     source_family: str
     scope_id: str
@@ -76,18 +79,21 @@ class HMACEvidenceVerifier:
         self.verifier_id = verifier_id
 
     @staticmethod
-    def _body(*, evidence_id: str, payload_digest: str, source_ref: str,
-              source_family: str, scope_id: str, observed_at: str, valid_until: str,
-              verifier_id: str, verified_at: str, expires_at: str) -> dict[str, str]:
+    def _body(*, evidence_id: str, claim_id: str, polarity: str, payload_digest: str,
+              provenance_refs: tuple[str, ...], source_ref: str, source_family: str,
+              scope_id: str, observed_at: str, valid_until: str, verifier_id: str,
+              verified_at: str, expires_at: str) -> dict[str, Any]:
         return {
-            "evidence_id": evidence_id, "payload_digest": payload_digest,
+            "evidence_id": evidence_id, "claim_id": claim_id, "polarity": polarity,
+            "payload_digest": payload_digest, "provenance_refs": list(provenance_refs),
             "source_ref": source_ref, "source_family": source_family, "scope_id": scope_id,
             "observed_at": observed_at, "valid_until": valid_until,
             "verifier_id": verifier_id, "verified_at": verified_at, "expires_at": expires_at,
         }
 
     def sign(self, record: EvidenceRecord, *, verified_at: str, expires_at: str) -> EvidenceVerificationReceipt:
-        body = self._body(evidence_id=record.evidence_id, payload_digest=record.payload_digest,
+        body = self._body(evidence_id=record.evidence_id, claim_id=record.claim_id, polarity=record.polarity,
+            payload_digest=record.payload_digest, provenance_refs=record.provenance_refs,
             source_ref=record.source_ref, source_family=record.source_family, scope_id=record.scope_id,
             observed_at=record.observed_at, valid_until=record.valid_until, verifier_id=self.verifier_id,
             verified_at=verified_at, expires_at=expires_at)
@@ -101,10 +107,12 @@ class HMACEvidenceVerifier:
             return False
         if now.tzinfo is None or receipt.verifier_id != self.verifier_id:
             return False
-        expected_fields = (record.evidence_id, record.payload_digest, record.source_ref,
-            record.source_family, record.scope_id, record.observed_at, record.valid_until)
-        receipt_fields = (receipt.evidence_id, receipt.payload_digest, receipt.source_ref,
-            receipt.source_family, receipt.scope_id, receipt.observed_at, receipt.valid_until)
+        expected_fields = (record.evidence_id, record.claim_id, record.polarity, record.payload_digest,
+            record.provenance_refs, record.source_ref, record.source_family, record.scope_id,
+            record.observed_at, record.valid_until)
+        receipt_fields = (receipt.evidence_id, receipt.claim_id, receipt.polarity, receipt.payload_digest,
+            receipt.provenance_refs, receipt.source_ref, receipt.source_family, receipt.scope_id,
+            receipt.observed_at, receipt.valid_until)
         if expected_fields != receipt_fields:
             return False
         try:
@@ -113,7 +121,8 @@ class HMACEvidenceVerifier:
             current = now.astimezone(timezone.utc)
             if verified_at > current or expires_at <= current or expires_at <= verified_at:
                 return False
-            body = self._body(evidence_id=receipt.evidence_id, payload_digest=receipt.payload_digest,
+            body = self._body(evidence_id=receipt.evidence_id, claim_id=receipt.claim_id, polarity=receipt.polarity,
+                payload_digest=receipt.payload_digest, provenance_refs=receipt.provenance_refs,
                 source_ref=receipt.source_ref, source_family=receipt.source_family, scope_id=receipt.scope_id,
                 observed_at=receipt.observed_at, valid_until=receipt.valid_until,
                 verifier_id=receipt.verifier_id, verified_at=receipt.verified_at, expires_at=receipt.expires_at)
