@@ -160,10 +160,11 @@ class SQLiteEvidenceStore:
             record.source_ref, record.source_family, record.scope_id, record.observed_at, record.payload_digest)):
             raise ValueError("EVIDENCE_RECORD_FIELDS_REQUIRED")
         try:
-            if digest(dict(record.payload)) != record.payload_digest:
-                raise ValueError("EVIDENCE_PAYLOAD_DIGEST_MISMATCH")
+            actual_payload_digest = digest(dict(record.payload))
         except (TypeError, ValueError):
             raise ValueError("EVIDENCE_PAYLOAD_INVALID")
+        if actual_payload_digest != record.payload_digest:
+            raise ValueError("EVIDENCE_PAYLOAD_DIGEST_MISMATCH")
         if receipt is not None:
             if self.verifier is None:
                 raise ValueError("EVIDENCE_VERIFIER_UNAVAILABLE")
@@ -211,7 +212,9 @@ class SQLiteEvidenceStore:
             raise ValueError("EVIDENCE_REVOCATION_FIELDS_REQUIRED")
         timestamp = revoked_at or datetime.now(timezone.utc).isoformat()
         try:
-            _ = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+            parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+            if parsed_timestamp.tzinfo is None:
+                raise ValueError
         except (ValueError, TypeError, AttributeError):
             raise ValueError("EVIDENCE_REVOCATION_TIMESTAMP_INVALID")
         payload = {"evidence_id": evidence_id, "reason_code": reason_code,
@@ -222,10 +225,10 @@ class SQLiteEvidenceStore:
             c.execute("BEGIN IMMEDIATE")
             if c.execute("SELECT 1 FROM lcse_evidence WHERE evidence_id=?", (evidence_id,)).fetchone() is None:
                 raise KeyError("EVIDENCE_NOT_FOUND")
-            old = c.execute("SELECT revocation_digest FROM lcse_evidence_revocation WHERE evidence_id=?",
+            old = c.execute("SELECT reason_code,revoker_ref FROM lcse_evidence_revocation WHERE evidence_id=?",
                 (evidence_id,)).fetchone()
             if old:
-                if old["revocation_digest"] != revocation_digest:
+                if old["reason_code"] != reason_code or old["revoker_ref"] != revoker_ref:
                     raise ValueError("EVIDENCE_REVOCATION_IMMUTABLE_CONFLICT")
                 c.rollback()
                 return False
@@ -266,6 +269,8 @@ class SQLiteEvidenceStore:
             c.close()
 
     def graph(self) -> EvidenceGraph:
+        if not self.verify_integrity():
+            raise ValueError("EVIDENCE_STORE_INTEGRITY_FAILED")
         snap = self.snapshot()
         return EvidenceGraph(snap.claims, snap.records,
             verification_receipts=snap.verification_receipts, verifier=self.verifier)
@@ -278,24 +283,35 @@ class SQLiteEvidenceStore:
             receipts = c.execute("SELECT evidence_id,receipt_json,receipt_digest FROM lcse_evidence_verification_receipt").fetchall()
             revocations = c.execute("SELECT evidence_id,reason_code,revoker_ref,revoked_at,revocation_digest FROM lcse_evidence_revocation").fetchall()
             events = c.execute("SELECT sequence,action,entity_id,previous_hash,event_hash,payload_json,occurred_at FROM lcse_evidence_event ORDER BY sequence").fetchall()
+            claim_digests = {}
+            evidence_digests = {}
+            receipt_digests = {}
+            revocation_digests = {}
             for row in claims:
                 value = _claim_from_json(row["record_json"])
                 if digest(asdict(value)) != row["record_digest"]:
                     return False
+                claim_digests[row["claim_id"]] = row["record_digest"]
             for row in evidence:
                 value = _record_from_json(row["record_json"])
                 if digest(asdict(value)) != row["record_digest"]:
                     return False
+                evidence_digests[row["evidence_id"]] = row["record_digest"]
             for row in receipts:
                 value = _receipt_from_json(row["receipt_json"])
                 if digest(asdict(value)) != row["receipt_digest"]:
                     return False
+                receipt_digests[row["evidence_id"]] = row["receipt_digest"]
             for row in revocations:
                 payload = {"evidence_id": row["evidence_id"], "reason_code": row["reason_code"],
                     "revoker_ref": row["revoker_ref"], "revoked_at": row["revoked_at"]}
                 if digest(payload) != row["revocation_digest"]:
                     return False
+                revocation_digests[row["evidence_id"]] = row["revocation_digest"]
             previous_hash = ""
+            seen_claims = set()
+            seen_evidence = set()
+            seen_revocations = set()
             for expected, row in enumerate(events, start=1):
                 if row["sequence"] != expected or row["previous_hash"] != previous_hash:
                     return False
@@ -304,9 +320,29 @@ class SQLiteEvidenceStore:
                     "previous_hash": row["previous_hash"], "payload": payload, "occurred_at": row["occurred_at"]}
                 if digest(body) != row["event_hash"]:
                     return False
+                action = row["action"]
+                entity_id = row["entity_id"]
+                if action == "CLAIM_REGISTERED":
+                    if claim_digests.get(entity_id) != payload.get("record_digest"):
+                        return False
+                    seen_claims.add(entity_id)
+                elif action == "EVIDENCE_APPENDED":
+                    if evidence_digests.get(entity_id) != payload.get("record_digest"):
+                        return False
+                    if receipt_digests.get(entity_id) != payload.get("receipt_digest"):
+                        return False
+                    seen_evidence.add(entity_id)
+                elif action == "EVIDENCE_REVOKED":
+                    if revocation_digests.get(entity_id) != payload.get("revocation_digest"):
+                        return False
+                    seen_revocations.add(entity_id)
+                else:
+                    return False
                 previous_hash = row["event_hash"]
-            return True
-        except (TypeError, ValueError, KeyError, json.JSONDecodeError):
+            return (seen_claims == set(claim_digests)
+                and seen_evidence == set(evidence_digests)
+                and seen_revocations == set(revocation_digests))
+        except (TypeError, ValueError, KeyError, json.JSONDecodeError, sqlite3.Error):
             return False
         finally:
             c.close()
