@@ -1,0 +1,206 @@
+"""Bounded EAG-PS candidate generation and finite-language P(S) certificates.
+
+Completeness is only within a frozen finite grammar/schema/constants/budget.
+Heuristic and LLM candidate sources remain incomplete by construction.
+"""
+from __future__ import annotations
+from dataclasses import dataclass,asdict
+from enum import Enum
+from hashlib import sha256
+from itertools import combinations
+import json
+from typing import Any,Mapping
+from .model import FourValue
+GRAMMAR_VERSION="LCSE-EAG-PS/0.1.0-EQ-NE-EXISTS"
+
+class GenerationStatus(str,Enum):
+    GENERATION_COMPLETE_WITHIN_BOUNDS="GENERATION_COMPLETE_WITHIN_BOUNDS"
+    GENERATION_INCOMPLETE="GENERATION_INCOMPLETE"
+    SEARCH_BUDGET_EXCEEDED="SEARCH_BUDGET_EXCEEDED"
+class PSStatus(str,Enum):
+    CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE="CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE"
+    MINIMAL_WITHIN_GENERATED_CANDIDATES="MINIMAL_WITHIN_GENERATED_CANDIDATES"
+    INSUFFICIENT_EVIDENCE="INSUFFICIENT_EVIDENCE"
+    EVIDENCE_CONFLICT="EVIDENCE_CONFLICT"
+    NOT_FINITE_DEFINABLE_IN_LANGUAGE="NOT_FINITE_DEFINABLE_IN_LANGUAGE"
+    SEARCH_BUDGET_EXCEEDED="SEARCH_BUDGET_EXCEEDED"
+
+@dataclass(frozen=True)
+class CandidateAtom:
+    candidate_id:str; op:str; field:str; field_type:str; value:Any=None
+    def ast(self):
+        return {"grammar":GRAMMAR_VERSION,"op":self.op,"field":self.field,"field_type":self.field_type,"value":self.value}
+@dataclass(frozen=True)
+class CandidateManifest:
+    grammar_version:str; schema_hash:str; constants_hash:str; candidate_count:int
+    max_nodes:int; complete_within_bounds:bool; generator:str; generator_version:str; manifest_hash:str
+@dataclass(frozen=True)
+class CandidateGeneration:
+    status:GenerationStatus; candidates:tuple[CandidateAtom,...]; manifest:CandidateManifest
+@dataclass(frozen=True)
+class PSResult:
+    status:PSStatus; selected:tuple[str,...]; all_minima:tuple[tuple[str,...],...]
+    certificate:Mapping[str,Any]; unresolved:tuple[str,...]=()
+
+def canonical_json(value:Any)->str:
+    return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
+def digest(value:Any)->str:
+    return sha256(canonical_json(value).encode("utf-8")).hexdigest()
+def _valid_value(value:Any,typ:str)->bool:
+    if typ=="Bool": return type(value) is bool
+    if typ=="Int": return type(value) is int
+    if typ=="Real": return type(value) in (int,float) and type(value) is not bool
+    if typ=="String": return isinstance(value,str)
+    if typ in {"Entity","Event","State","Relation","Time","Space"}: return isinstance(value,(str,int,float)) and type(value) is not bool
+    return False
+def _make_atom(op:str,field:str,typ:str,value:Any=None)->CandidateAtom:
+    body={"grammar":GRAMMAR_VERSION,"op":op,"field":field,"field_type":typ,"value":value}
+    return CandidateAtom(digest(body)[:20],op,field,typ,value)
+
+def generate_finite_candidates(schema:Mapping[str,str],constants:Mapping[str,list[Any]],*,max_nodes:int=10000,
+                               generator:str="finite-enumerator",generator_version:str="0.1.0")->CandidateGeneration:
+    if type(max_nodes) is not int or max_nodes<1: raise ValueError("EAG_PS_INVALID_SEARCH_BUDGET")
+    if not schema or any(not isinstance(k,str) or not k for k in schema): raise ValueError("EAG_PS_INVALID_SCHEMA")
+    if not set(constants).issubset(set(schema)): raise ValueError("EAG_PS_CONSTANT_FIELD_OUTSIDE_SCHEMA")
+    candidates=[]
+    for field,typ in sorted(schema.items()):
+        if typ not in {"Bool","Int","Real","String","Entity","Event","State","Relation","Time","Space"}:
+            raise ValueError("EAG_PS_UNSUPPORTED_FIELD_TYPE:"+str(typ))
+        candidates.append(_make_atom("EXISTS",field,typ))
+        for value in constants.get(field,[]):
+            if not _valid_value(value,typ): raise ValueError("EAG_PS_CONSTANT_TYPE_MISMATCH:"+field)
+            candidates.extend((_make_atom("EQ",field,typ,value),_make_atom("NE",field,typ,value)))
+            if len(candidates)>max_nodes:
+                body={"grammar_version":GRAMMAR_VERSION,"schema_hash":digest(dict(schema)),
+                    "constants_hash":digest(dict(constants)),"candidate_count":len(candidates),
+                    "max_nodes":max_nodes,"complete_within_bounds":False,
+                    "generator":generator,"generator_version":generator_version}
+                manifest=CandidateManifest(**body,manifest_hash=digest(body))
+                return CandidateGeneration(GenerationStatus.SEARCH_BUDGET_EXCEEDED,tuple(candidates[:max_nodes]),manifest)
+    ids=[c.candidate_id for c in candidates]
+    if len(ids)!=len(set(ids)): raise ValueError("EAG_PS_DUPLICATE_CANONICAL_CANDIDATE")
+    body={"grammar_version":GRAMMAR_VERSION,"schema_hash":digest(dict(schema)),
+        "constants_hash":digest(dict(constants)),"candidate_count":len(candidates),
+        "max_nodes":max_nodes,"complete_within_bounds":True,
+        "generator":generator,"generator_version":generator_version}
+    return CandidateGeneration(GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS,tuple(candidates),
+        CandidateManifest(**body,manifest_hash=digest(body)))
+
+def mark_generation_incomplete(generation:CandidateGeneration,*,reason:str)->CandidateGeneration:
+    body={**asdict(generation.manifest),"complete_within_bounds":False,
+        "generator":generation.manifest.generator+"+"+reason}
+    body.pop("manifest_hash",None)
+    return CandidateGeneration(GenerationStatus.GENERATION_INCOMPLETE,generation.candidates,
+        CandidateManifest(**body,manifest_hash=digest(body)))
+
+def evaluate_candidate(atom:CandidateAtom,row:Mapping[str,Any])->FourValue:
+    if atom.field not in row or row[atom.field] is None: return FourValue.UNKNOWN
+    raw=row[atom.field]
+    if isinstance(raw,FourValue): return raw
+    if isinstance(raw,dict) and "__four__" in raw:
+        try: return FourValue[raw["__four__"]]
+        except KeyError: return FourValue.UNKNOWN
+    if atom.op=="EXISTS": return FourValue.TRUE
+    try:
+        if atom.op=="EQ": result=(raw==atom.value)
+        elif atom.op=="NE": result=(raw!=atom.value)
+        else: raise ValueError("EAG_PS_UNKNOWN_OPERATOR")
+    except (TypeError,ValueError): return FourValue.UNKNOWN
+    return FourValue.TRUE if result else FourValue.FALSE
+
+def evaluate_candidate_table(generation:CandidateGeneration,rows:list[Mapping[str,Any]],*,id_field:str="id")->dict[str,dict[str,FourValue]]:
+    ids=[row.get(id_field) for row in rows]
+    if any(not isinstance(x,str) or not x for x in ids) or len(ids)!=len(set(ids)):
+        raise ValueError("EAG_PS_ROW_IDENTITIES_INVALID")
+    return {c.candidate_id:{row[id_field]:evaluate_candidate(c,row) for row in rows} for c in generation.candidates}
+
+def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tuple[str,...],
+             truth_table:Mapping[str,Mapping[str,FourValue]],anchor_ref:str,scope_ref:str,
+             evidence_refs:tuple[str,...],precision:str="DECLARED")->PSResult:
+    """Exact minimum-cardinality cover over the generated finite predicate language."""
+    U=tuple(sorted(universe)); T=tuple(sorted(target)); N=tuple(sorted(set(U)-set(T)))
+    if generation.status is GenerationStatus.SEARCH_BUDGET_EXCEEDED:
+        return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"generation_status":generation.status.value})
+    if not U or not T or len(U)!=len(set(U)) or not set(T).issubset(set(U)):
+        raise ValueError("EAG_PS_INVALID_UNIVERSE_OR_TARGET")
+    if set(truth_table)!={c.candidate_id for c in generation.candidates}: raise ValueError("EAG_PS_CANDIDATE_TABLE_MISMATCH")
+    unknown=[]; conflicts=[]; normalized={}
+    for cid,row in truth_table.items():
+        if set(row)!=set(U): raise ValueError("EAG_PS_NON_TOTAL_TRUTH_TABLE")
+        normalized[cid]={}
+        for oid,value in row.items():
+            if not isinstance(value,FourValue): raise ValueError("EAG_PS_INVALID_FOUR_VALUE")
+            normalized[cid][oid]=value.value
+            if value is FourValue.UNKNOWN: unknown.append((cid,oid))
+            if value is FourValue.CONFLICT: conflicts.append((cid,oid))
+    if conflicts: return PSResult(PSStatus.EVIDENCE_CONFLICT,(),(),{"conflicts":conflicts})
+    if unknown: return PSResult(PSStatus.INSUFFICIENT_EVIDENCE,(),(),{"unknown":unknown})
+    eligible=tuple(sorted(cid for cid,row in truth_table.items() if all(row[x] is FourValue.TRUE for x in T)))
+    coverage={cid:frozenset(x for x in N if truth_table[cid][x] is FourValue.FALSE) for cid in eligible}
+    minima=[]
+    if not N: minima=[tuple()]
+    else:
+        for k in range(len(eligible)+1):
+            found=[]
+            for combo in combinations(eligible,k):
+                covered=frozenset().union(*(coverage[c] for c in combo)) if combo else frozenset()
+                if covered==frozenset(N): found.append(combo)
+            if found: minima=found; break
+    if not minima: return PSResult(PSStatus.NOT_FINITE_DEFINABLE_IN_LANGUAGE,(),(),{"eligible":eligible})
+    selected=minima[0]
+    witnesses={x:next(cid for cid in selected if x in coverage[cid]) for x in N}
+    status=(PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE
+        if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
+        else PSStatus.MINIMAL_WITHIN_GENERATED_CANDIDATES)
+    body={"schema":"LCSE-EAG-PS-CERT/0.1.0","status":status.value,"anchor_ref":anchor_ref,
+        "scope_ref":scope_ref,"precision":precision,"universe":U,"target":T,
+        "generation_status":generation.status.value,"manifest":asdict(generation.manifest),
+        "candidate_ids":tuple(sorted(truth_table)),"truth_table":normalized,
+        "eligible":eligible,"selected":selected,"all_minima":tuple(minima),
+        "minimum_cardinality":len(selected),"negative_witnesses":witnesses,
+        "evidence_refs":tuple(sorted(evidence_refs))}
+    return PSResult(status,selected,tuple(minima),{**body,"certificate_hash":digest(body)})
+
+def check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
+                         universe:tuple[str,...],target:tuple[str,...],
+                         truth_table:Mapping[str,Mapping[str,FourValue]])->bool:
+    """Independent bit-mask DP checker; does not trust solver coverage/minima fields."""
+    cert=dict(certificate); claimed=cert.pop("certificate_hash",None)
+    if claimed!=digest(cert) or cert.get("schema")!="LCSE-EAG-PS-CERT/0.1.0": return False
+    U=tuple(sorted(universe)); T=tuple(sorted(target)); N=tuple(sorted(set(U)-set(T)))
+    if tuple(cert.get("universe",()))!=U or tuple(cert.get("target",()))!=T: return False
+    if cert.get("manifest")!=asdict(generation.manifest) or cert.get("generation_status")!=generation.status.value: return False
+    if generation.status is GenerationStatus.SEARCH_BUDGET_EXCEEDED: return False
+    if set(truth_table)!={c.candidate_id for c in generation.candidates}: return False
+    eligible=[]
+    for cid,row in truth_table.items():
+        if set(row)!=set(U) or any(v not in {FourValue.TRUE,FourValue.FALSE} for v in row.values()): return False
+        if all(row[x] is FourValue.TRUE for x in T): eligible.append(cid)
+    eligible=tuple(sorted(eligible))
+    if tuple(cert.get("eligible",()))!=eligible: return False
+    bit={x:1<<i for i,x in enumerate(N)}; full=(1<<len(N))-1
+    masks={cid:sum(bit[x] for x in N if truth_table[cid][x] is FourValue.FALSE) for cid in eligible}
+    states={0:0}
+    for cid in eligible:
+        nxt=dict(states)
+        for mask,cost in states.items():
+            combined=mask|masks[cid]; nxt[combined]=min(nxt.get(combined,10**9),cost+1)
+        states=nxt
+    if full not in states: return False
+    k=states[full]
+    if cert.get("minimum_cardinality")!=k: return False
+    optima=[]
+    for combo in combinations(eligible,k):
+        covered=0
+        for cid in combo: covered|=masks[cid]
+        if covered==full: optima.append(combo)
+    optima=tuple(optima)
+    if tuple(tuple(x) for x in cert.get("all_minima",()))!=optima: return False
+    selected=tuple(cert.get("selected",()))
+    if not optima or selected!=optima[0]: return False
+    expected={x:next(cid for cid in selected if x in {z for z in N if truth_table[cid][z] is FourValue.FALSE}) for x in N}
+    if cert.get("negative_witnesses")!=expected: return False
+    status=(PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE.value
+        if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
+        else PSStatus.MINIMAL_WITHIN_GENERATED_CANDIDATES.value)
+    return cert.get("status")==status
