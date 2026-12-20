@@ -51,6 +51,7 @@ class EvidenceRecord:
 @dataclass(frozen=True)
 class EvidenceAssessmentReceipt:
     assessment_digest: str
+    subject_ref: str
     claim_id: str
     scope_id: str
     snapshot_digest: str
@@ -140,8 +141,8 @@ class HMACEvidenceVerifier:
         signed_body = {"assessment": body, "expires_at": expires_at, "verifier_id": self.verifier_id}
         signature = hmac.new(self._key, json.dumps(signed_body, sort_keys=True, separators=(",", ":"),
             ensure_ascii=False, allow_nan=False).encode("utf-8"), hashlib.sha256).hexdigest()
-        return EvidenceAssessmentReceipt(assessment.assessment_digest, assessment.claim_id,
-            assessment.scope_id, assessment.snapshot_digest, assessment.assessed_at,
+        return EvidenceAssessmentReceipt(assessment.assessment_digest, assessment.subject_ref,
+            assessment.claim_id, assessment.scope_id, assessment.snapshot_digest, assessment.assessed_at,
             expires_at, self.verifier_id, signature)
 
     def verify_assessment(self, receipt: EvidenceAssessmentReceipt, assessment: EvidenceAssessment, *,
@@ -153,8 +154,8 @@ class HMACEvidenceVerifier:
         body = _assessment_body(assessment)
         if digest(body) != assessment.assessment_digest:
             return False
-        if (receipt.assessment_digest, receipt.claim_id, receipt.scope_id, receipt.snapshot_digest,
-            receipt.assessed_at) != (assessment.assessment_digest, assessment.claim_id,
+        if (receipt.assessment_digest, receipt.subject_ref, receipt.claim_id, receipt.scope_id, receipt.snapshot_digest,
+            receipt.assessed_at) != (assessment.assessment_digest, assessment.subject_ref, assessment.claim_id,
             assessment.scope_id, assessment.snapshot_digest, assessment.assessed_at):
             return False
         try:
@@ -253,6 +254,7 @@ class EvidenceAssessment:
     source_families: tuple[str, ...]
     excluded: tuple[tuple[str, str], ...]
     claim_id: str = ""
+    subject_ref: str = ""
     scope_id: str = ""
     assessed_at: str = ""
     snapshot_digest: str = ""
@@ -263,7 +265,7 @@ class EvidenceAssessment:
 
 def _assessment_body(assessment: EvidenceAssessment) -> dict[str, Any]:
     return {
-        "claim_id": assessment.claim_id, "scope_id": assessment.scope_id,
+        "claim_id": assessment.claim_id, "subject_ref": assessment.subject_ref, "scope_id": assessment.scope_id,
         "value": assessment.value.value, "supporting_refs": list(assessment.supporting_refs),
         "refuting_refs": list(assessment.refuting_refs), "source_families": list(assessment.source_families),
         "excluded": [list(x) for x in assessment.excluded], "assessed_at": assessment.assessed_at,
@@ -329,19 +331,37 @@ class EvidenceGraph:
         if any(ref not in self.records for ref in self.receipts):
             raise ValueError("EVIDENCE_RECEIPT_RECORD_REFERENCE_INVALID")
 
-    def assess(self, claim_id: str, scope_id: str, *, now: datetime) -> EvidenceAssessment:
+    def assess(self, claim_id: str, scope_id: str, *, now: datetime,
+               evidence_ids: tuple[str, ...] | None = None, subject_ref: str = "") -> EvidenceAssessment:
         if claim_id not in self.claims:
             raise KeyError("EVIDENCE_CLAIM_NOT_FOUND")
         if now.tzinfo is None:
             raise ValueError("EVIDENCE_ASSESSMENT_TIME_MUST_BE_AWARE")
         if self.claims[claim_id].scope_id != scope_id:
             raise ValueError("EVIDENCE_CLAIM_SCOPE_MISMATCH")
+        if not isinstance(subject_ref, str):
+            raise ValueError("EVIDENCE_ASSESSMENT_SUBJECT_INVALID")
+        if evidence_ids is None:
+            selected = tuple(r for r in self.records.values() if r.claim_id == claim_id)
+        else:
+            if len(set(evidence_ids)) != len(evidence_ids):
+                raise ValueError("EVIDENCE_ASSESSMENT_DUPLICATE_EVIDENCE_IDS")
+            missing = set(evidence_ids) - set(self.records)
+            if missing:
+                raise KeyError("EVIDENCE_ASSESSMENT_RECORD_NOT_FOUND")
+            selected = tuple(self.records[eid] for eid in sorted(evidence_ids))
+            if any(r.claim_id != claim_id for r in selected):
+                raise ValueError("EVIDENCE_ASSESSMENT_CLAIM_MISMATCH")
+        selected = tuple(sorted(selected, key=lambda x: x.evidence_id))
+        scoped_snapshot_digest = digest({
+            "claim": asdict(self.claims[claim_id]),
+            "records": [asdict(r) for r in selected],
+            "receipts": [asdict(self.receipts[r.evidence_id]) for r in selected if r.evidence_id in self.receipts],
+        })
         supports: dict[str, str] = {}
         refutes: dict[str, str] = {}
         excluded: list[tuple[str, str]] = []
-        for rec in sorted(self.records.values(), key=lambda x: x.evidence_id):
-            if rec.claim_id != claim_id:
-                continue
+        for rec in selected:
             reason = ""
             if rec.scope_id != scope_id:
                 reason = "SCOPE_MISMATCH"
@@ -393,7 +413,7 @@ class EvidenceGraph:
         assessed_at = now.astimezone(timezone.utc).isoformat()
         base = EvidenceAssessment(value, tuple(sorted(supports.values())), tuple(sorted(refutes.values())),
             tuple(sorted(set(supports) | set(refutes))), tuple(sorted(excluded)),
-            claim_id, scope_id, assessed_at, self.snapshot_digest, "")
+            claim_id, scope_id, assessed_at, scoped_snapshot_digest, "", subject_ref)
         assessment_digest = digest(_assessment_body(base))
         base = replace(base, assessment_digest=assessment_digest)
         receipt = None
