@@ -109,7 +109,13 @@ def validate_candidate_generation(generation:CandidateGeneration)->bool:
             return False
         if len(manifest.schema_hash)!=64 or len(manifest.constants_hash)!=64 or len(manifest.manifest_hash)!=64:
             return False
-        if manifest.max_nodes<1 or manifest.candidate_count<0:
+        if (type(manifest.max_nodes) is not int or type(manifest.candidate_count) is not int
+            or type(manifest.complete_within_bounds) is not bool or manifest.max_nodes<1 or manifest.candidate_count<0):
+            return False
+        if any(any(ch not in "0123456789abcdef" for ch in value) for value in
+            (manifest.schema_hash,manifest.constants_hash,manifest.manifest_hash)):
+            return False
+        if not isinstance(generation.candidates,tuple):
             return False
         if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS:
             if not manifest.complete_within_bounds or manifest.candidate_count!=len(generation.candidates):
@@ -128,7 +134,10 @@ def validate_candidate_generation(generation:CandidateGeneration)->bool:
         for atom in generation.candidates:
             if not isinstance(atom,CandidateAtom) or atom.op not in {"EXISTS","EQ","NE"}:
                 return False
-            if not atom.field or atom.field_type not in {"Bool","Int","Real","String","Entity","Event","State","Relation","Time","Space"}:
+            if (not isinstance(atom.candidate_id,str) or not atom.candidate_id
+                or not isinstance(atom.field,str) or not atom.field.strip()
+                or not isinstance(atom.field_type,str)
+                or atom.field_type not in {"Bool","Int","Real","String","Entity","Event","State","Relation","Time","Space"}):
                 return False
             if atom.op=="EXISTS" and atom.value is not None:
                 return False
@@ -179,7 +188,8 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
     """Exact minimum-cardinality cover over the generated finite predicate language."""
     if not validate_candidate_generation(generation): raise ValueError("EAG_PS_GENERATION_INVALID")
     if not all(isinstance(x,str) and x for x in (anchor_ref,scope_ref,precision)): raise ValueError("EAG_PS_CERTIFICATE_CONTEXT_REQUIRED")
-    if any(not isinstance(x,str) or not x for x in evidence_refs): raise ValueError("EAG_PS_EVIDENCE_REFERENCES_INVALID")
+    if not isinstance(evidence_refs,tuple) or any(not isinstance(x,str) or not x for x in evidence_refs) or len(evidence_refs)!=len(set(evidence_refs)):
+        raise ValueError("EAG_PS_EVIDENCE_REFERENCES_INVALID")
     if not isinstance(universe,tuple) or not isinstance(target,tuple): raise ValueError("EAG_PS_UNIVERSE_TARGET_MUST_BE_TUPLES")
     if any(not isinstance(x,str) or not x for x in (*universe,*target)): raise ValueError("EAG_PS_UNIVERSE_TARGET_INVALID")
     U=tuple(sorted(universe)); T=tuple(sorted(target)); N=tuple(sorted(set(U)-set(T)))
@@ -187,6 +197,8 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
         return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"generation_status":generation.status.value})
     if not U or not T or len(U)!=len(set(U)) or len(T)!=len(set(T)) or not set(T).issubset(set(U)):
         raise ValueError("EAG_PS_INVALID_UNIVERSE_OR_TARGET")
+    if not isinstance(truth_table,Mapping) or any(not isinstance(row,Mapping) for row in truth_table.values()):
+        raise ValueError("EAG_PS_CANDIDATE_TABLE_INVALID")
     if set(truth_table)!={c.candidate_id for c in generation.candidates}: raise ValueError("EAG_PS_CANDIDATE_TABLE_MISMATCH")
     unknown=[]; conflicts=[]; normalized={}
     for cid,row in truth_table.items():
@@ -231,9 +243,16 @@ def check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGene
                          anchor_ref:str|None=None,scope_ref:str|None=None,
                          evidence_refs:tuple[str,...]|None=None,precision:str|None=None)->bool:
     """Independent bit-mask DP checker; does not trust solver coverage/minima fields."""
-    if not validate_candidate_generation(generation) or not isinstance(certificate,Mapping): return False
+    if (not validate_candidate_generation(generation) or not isinstance(certificate,Mapping)
+        or not isinstance(universe,tuple) or not isinstance(target,tuple)
+        or not isinstance(truth_table,Mapping) or any(not isinstance(row,Mapping) for row in truth_table.values())):
+        return False
     cert=dict(certificate); claimed=cert.pop("certificate_hash",None)
-    if claimed!=digest(cert) or cert.get("schema")!="LCSE-EAG-PS-CERT/0.1.0": return False
+    try:
+        if claimed!=digest(cert): return False
+    except (TypeError,ValueError):
+        return False
+    if cert.get("schema")!="LCSE-EAG-PS-CERT/0.1.0": return False
     if not all(isinstance(cert.get(k),str) and cert.get(k) for k in ("anchor_ref","scope_ref","precision")): return False
     if anchor_ref is not None and cert.get("anchor_ref")!=anchor_ref: return False
     if scope_ref is not None and cert.get("scope_ref")!=scope_ref: return False
