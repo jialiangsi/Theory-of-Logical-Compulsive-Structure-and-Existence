@@ -85,3 +85,13 @@ RuleProtocol 当前是未来 SIR 的重要来源之一，但不是 SIR 的替代
 ## 8. 研发门槛
 
 NGM 不以“模块已创建”作为完成标准。每一层都要有：规范、实现、单元/属性/差分/契约/集成/安全测试、独立 checker、部署环境、真实后端测试、观测与运维证据。任何生产就绪声明必须在目标部署环境上完成 G0—G7 及安全、性能、灾备和业务验收。当前 DEV-0.17 仅作为候选基线，保留其已实现资产并补齐缺口。
+
+## 6.1 局域结构、证明扩展与还原分支治理
+
+NGM 将开放域局域计算建模为带有 universe、anchor、target contract、semantic/rule version、evidence snapshot、precision 和 assumptions 的 LocalScope。所有结果显式绑定 scope digest；未知、冲突、不可判定、不适用、非法和资源不足分别呈现，不允许压缩成 FALSE 或成功。
+
+局域证明通过 dependency/evidence/assumption refs 绑定其适用条件。新对象只扩大论域，不自动扩大旧证明覆盖范围；规则/语义改变、关键依赖改变、假设改变或依赖证据撤销时，证明失效。参数化证明也必须进行新实例检查。
+
+还原分支选择是一个显式 fail-closed guard：暂时性局域本体、非判定性、悖论冲突、多结构同步四个专项分支各自具备独立触发条件和失效边界。非判定性分支只限制 M3 的全集补集穷尽效力，不关闭 M3 的核心要件/范畴异化检查；M1、M2 全程生效。静态/动态与时态/非时态由两个正交枚举表示。
+
+具体参考契约见 `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_LOCALITY_AND_REDUCTION_BRANCHES.md` 和 `src/lcse_nextgen/locality.py`。这些守卫不等于自动完成七步还原或证明现实本体论命题。
