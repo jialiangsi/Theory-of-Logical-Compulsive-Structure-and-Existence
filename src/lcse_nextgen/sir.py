@@ -1,10 +1,11 @@
 """Typed SIR module and non-authorizing RuleProtocol lowering."""
 from __future__ import annotations
-from dataclasses import asdict,dataclass
+from dataclasses import asdict,dataclass,field
 from datetime import datetime
 from enum import Enum
 from typing import Any,Mapping
 from .eag_ps import digest
+from .dsl import canonical_hash,normalize as normalize_dsl,typecheck as typecheck_dsl
 from .kernel import validate_think_graph
 from .model import CheckStatus,Event,RelationAssertion,SideEffectClass,StructureSnapshot,ThinkGraph
 SIR_VERSION="LCSE-SIR/0.1.0"
@@ -13,6 +14,8 @@ class ConstraintKind(str,Enum):
 @dataclass(frozen=True)
 class SIRConstraint:
  constraint_id:str;kind:ConstraintKind;owner_ref:str;rule_ref:str;scope_id:str;semantic_version:str;evidence_refs:tuple[str,...]=()
+ formal_expression_ref:str="";formal_expression_ast:Mapping[str,Any]=field(default_factory=dict)
+ formal_expression_hash:str="";schema_ref:str="";schema_hash:str="";formal_semantic_version:str=""
 @dataclass(frozen=True)
 class SIRProofObligation:
  obligation_id:str;kind:str;subject_ref:str;checker_ref:str;scope_id:str;status:CheckStatus
@@ -49,6 +52,13 @@ class RuleProtocolRequest:
  audit_policy:Mapping[str,Any];actor_context:Mapping[str,Any];capability_request:Mapping[str,Any]
  nonce:str;issued_at:str;expires_at:str;idempotency_key:str
 
+def lower_dsl_constraint(*,constraint_id:str,kind:ConstraintKind,owner_ref:str,rule_ref:str,scope_id:str,
+ semantic_version:str,formal_expression_ref:str,program:Mapping[str,Any],schema:Mapping[str,Any],
+ evidence_refs:tuple[str,...]=())->SIRConstraint:
+ normalized=normalize_dsl(program,schema);typecheck_dsl(normalized,schema)
+ return SIRConstraint(constraint_id,kind,owner_ref,rule_ref,scope_id,semantic_version,evidence_refs,
+  formal_expression_ref,normalized["expr"],normalized["ast_hash"],normalized["schema_ref"],normalized["schema_hash"],
+  normalized["semantic_version"])
 def protocol_hash(protocol:RuleProtocolRequest)->str:return digest(asdict(protocol))
 def sir_payload(sir:SIRModule)->dict[str,Any]:
  payload=asdict(sir)
@@ -100,11 +110,21 @@ def validate_sir(sir:SIRModule)->SIRValidation:
   if not isinstance(c.kind,ConstraintKind):issues.append("SIR_CONSTRAINT_KIND_INVALID")
   else:kinds.add(c.kind)
   if c.scope_id!=sir.scope_id:issues.append("SIR_CONSTRAINT_SCOPE_MISMATCH")
-  if not all((c.owner_ref,c.rule_ref,c.semantic_version)):issues.append("SIR_CONSTRAINT_REFERENCE_MISSING")
+  if not all((c.owner_ref,c.rule_ref,c.semantic_version,c.formal_expression_ref,c.formal_expression_hash,c.schema_ref,c.schema_hash,c.formal_semantic_version)):
+   issues.append("SIR_CONSTRAINT_REFERENCE_MISSING")
+  try:
+   if canonical_hash(dict(c.formal_expression_ast))!=c.formal_expression_hash:issues.append("SIR_CONSTRAINT_AST_HASH_MISMATCH")
+  except (TypeError,ValueError):issues.append("SIR_CONSTRAINT_AST_INVALID")
  if ConstraintKind.P_ID not in kinds:issues.append("SIR_P_ID_CONSTRAINT_REQUIRED")
  if ConstraintKind.P_TASK not in kinds:issues.append("SIR_P_TASK_CONSTRAINT_REQUIRED")
  if any(n.constraints.execution_applicable for n in nodes.values()) and ConstraintKind.P_EXEC not in kinds:
   issues.append("SIR_P_EXEC_CONSTRAINT_REQUIRED")
+ constraint_refs={x.constraint_id for x in sir.constraints};rule_refs={x.rule_ref for x in sir.constraints}
+ for node in nodes.values():
+  if any(x not in constraint_refs for x in node.operation.precondition_ids):issues.append("SIR_OPERATION_PRECONDITION_REFERENCE_MISSING")
+  if any(x not in constraint_refs for x in node.operation.postcondition_ids):issues.append("SIR_OPERATION_POSTCONDITION_REFERENCE_MISSING")
+  if node.operation.domain_rule_ref not in rule_refs:issues.append("SIR_OPERATION_DOMAIN_RULE_REFERENCE_MISSING")
+  if any(x not in constraint_refs for x in node.target_contract.required_conditions):issues.append("SIR_TARGET_CONDITION_REFERENCE_MISSING")
  proof_ids=set()
  for p in sir.proof_obligations:
   if not all((p.obligation_id,p.kind,p.subject_ref,p.checker_ref,p.scope_id)) or p.obligation_id in proof_ids:issues.append("SIR_PROOF_OBLIGATION_INVALID")
