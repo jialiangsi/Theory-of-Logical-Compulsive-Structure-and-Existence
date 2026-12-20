@@ -289,17 +289,17 @@ class SQLiteEvidenceStore:
             revocation_digests = {}
             for row in claims:
                 value = _claim_from_json(row["record_json"])
-                if digest(asdict(value)) != row["record_digest"]:
+                if _canonical(asdict(value)) != row["record_json"] or digest(asdict(value)) != row["record_digest"]:
                     return False
                 claim_digests[row["claim_id"]] = row["record_digest"]
             for row in evidence:
                 value = _record_from_json(row["record_json"])
-                if digest(asdict(value)) != row["record_digest"]:
+                if _canonical(asdict(value)) != row["record_json"] or digest(asdict(value)) != row["record_digest"]:
                     return False
                 evidence_digests[row["evidence_id"]] = row["record_digest"]
             for row in receipts:
                 value = _receipt_from_json(row["receipt_json"])
-                if digest(asdict(value)) != row["receipt_digest"]:
+                if _canonical(asdict(value)) != row["receipt_json"] or digest(asdict(value)) != row["receipt_digest"]:
                     return False
                 receipt_digests[row["evidence_id"]] = row["receipt_digest"]
             for row in revocations:
@@ -316,6 +316,8 @@ class SQLiteEvidenceStore:
                 if row["sequence"] != expected or row["previous_hash"] != previous_hash:
                     return False
                 payload = json.loads(row["payload_json"])
+                if _canonical(payload) != row["payload_json"]:
+                    return False
                 body = {"sequence": row["sequence"], "action": row["action"], "entity_id": row["entity_id"],
                     "previous_hash": row["previous_hash"], "payload": payload, "occurred_at": row["occurred_at"]}
                 if digest(body) != row["event_hash"]:
