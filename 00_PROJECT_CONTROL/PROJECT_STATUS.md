@@ -52,6 +52,14 @@ M0 理论/工程基线整合持续进行；NGM 已建立独立参考内核，尚
 - `transition_protocol` 增加可选 `expected_version` 过期版本拒绝检查，并保留状态版本递增。
 - 新增 3 项针对未知执行结果、负向消歧和过期版本的测试；仅做了隔离状态机定向验证，尚未完成整个仓库的完整回归，不能据此更新 94 passed 基线。
 
+## 研究内核 CI 与 SIR/RuleProtocol 关键校验
+
+- GitHub Actions NGM 测试工作流：Python 3.12 下 **82 passed**。
+- 独立 CI 矩阵：Python 3.11、3.12、3.13 均 **82 passed**；三个环境均完成 `compileall` 与两份 canonical JSON Schema 语法检查，workflow conclusion=success。
+- 已修复仓库 SHA-256 Git object format 与默认 SHA-1 checkout 不兼容的问题：CI 在 checkout 前设置 `init.defaultObjectFormat=sha256`，并显式按 branch ref checkout。
+- SIR 验证现要求每个 Nmind 同时通过主内核与 IndependentStructuralChecker；SIR constraints 必须绑定 canonical schema snapshot，并由 SIR validator 重新执行 DSL typecheck。
+- RuleProtocol 手工构造请求也必须通过完整校验；capability_request 递归禁止 token/secret 等凭据字段；生命周期创建前再次验证。
+
 ## SIR / RuleProtocol Schema 一致性修复
 
 - 发现原 `sir.schema.json` 混合了 SIR/0.2 标题/ID 与 0.1 runtime discriminator，且顶层字段与 `SIRModule` 不一致；已将原 0.2 内容单独保留为 `sir-0.2-draft.schema.json`，并将 canonical schema 对齐当前 SIR/0.1 dataclass。
