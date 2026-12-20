@@ -183,7 +183,8 @@ class CandidateRegistry:
             raise ValueError("CANDIDATE_FORMAL_ASSESSMENT_UNTRUSTED")
         if not isinstance(assessment, EvidenceAssessment):
             raise TypeError("CANDIDATE_EVIDENCE_ASSESSMENT_REQUIRED")
-        if assessment.claim_id != current.claim_id or assessment.scope_id != current.scope_id:
+        if (assessment.claim_id != current.claim_id or assessment.scope_id != current.scope_id
+            or assessment.subject_ref != current.candidate.candidate_id):
             raise ValueError("CANDIDATE_EVIDENCE_ASSESSMENT_SCOPE_OR_CLAIM_MISMATCH")
         if self.verifier is None or assessment.receipt is None:
             raise ValueError("CANDIDATE_EVIDENCE_ASSESSMENT_UNTRUSTED")
@@ -235,6 +236,7 @@ class CandidateRegistry:
                 and current.evidence_assessment.receipt is not None
                 and current.evidence_assessment.value is FourValue.TRUE
                 and current.evidence_assessment.claim_id == current.claim_id
+                and current.evidence_assessment.subject_ref == current.candidate.candidate_id
                 and current.evidence_assessment.scope_id == current.scope_id
                 and (set(current.evidence_assessment.supporting_refs) | set(current.evidence_assessment.refuting_refs)
                     | {ref for ref, _reason in current.evidence_assessment.excluded}).issubset(set(current.candidate.source_refs))
