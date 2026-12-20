@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from lcse_nextgen import (
-    Event, RelationAssertion, CheckStatus, bridge_ngm_to_v5, PinnedV5SIRValidationPort,
+    Event, RelationAssertion, CheckStatus, bridge_ngm_to_v5, PinnedV5SIRValidationPort, compile_rule_protocol_request,
 )
 from test_sir_protocol import CTX, module
 from test_kernel import sample
