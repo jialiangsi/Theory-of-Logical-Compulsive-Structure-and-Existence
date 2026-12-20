@@ -46,7 +46,7 @@ def validate_nmind(nmind:Nmind)->OperationValidation:
  if any(not isinstance(x,str) or not x.strip() for x in (*foot.read_set,*foot.write_set)):failed.append("operation_footprint_well_formed")
  if any((law.commutative,law.associative,law.idempotent,law.invertible,law.monotone,law.parallel_safe,law.deterministic)) and not law.proof_refs:failed.append("operation_law_claims_require_proof_refs")
  if law.parallel_safe and not law.deterministic:failed.append("parallel_safe_requires_determinism")
- if foot.side_effect_class is SideEffectClass.IDEMPOTENT and (not law.idempotent or not foot.idempotency_scope):failed.append("idempotent_side_effect_requires_idempotency_contract")
+ if foot.side_effect_class is SideEffectClass.IDEMPOTENT and (not law.idempotent or not foot.idempotency_scope or not foot.idempotency_key_ref):failed.append("idempotent_side_effect_requires_idempotency_contract")
  if foot.side_effect_class is SideEffectClass.COMPENSATABLE and not foot.compensation_ref:failed.append("compensatable_side_effect_requires_compensation")
  target=nmind.target_contract
  if not all((target.target_ref,target.intent_ref,target.method_path_ref,target.completion_contract_ref,target.scope_id)) or not target.required_conditions:failed.append("target_structure_contract_complete")
@@ -76,7 +76,8 @@ def validate_nmind(nmind:Nmind)->OperationValidation:
 def validate_think_graph(graph:ThinkGraph)->tuple[str,...]:
  if not isinstance(graph.graph_id,str) or not graph.graph_id.strip():raise ValueError("THINK_GRAPH_INVALID_NODE_IDENTITIES")
  ids=[n.nmind_id for n in graph.nodes]
- if not ids or len(ids)!=len(set(ids)):raise ValueError("THINK_GRAPH_INVALID_NODE_IDENTITIES")
+ if not ids or len(ids)!=len(set(ids)) or any(not isinstance(x,str) or not x.strip() for x in ids):raise ValueError("THINK_GRAPH_INVALID_NODE_IDENTITIES")
+ if len({n.operation.scope_id for n in graph.nodes})!=1:raise ValueError("THINK_GRAPH_SCOPE_MISMATCH")
  known=set(ids);out={x:set() for x in ids};degree={x:0 for x in ids};seen=set()
  for a,b in graph.edges:
   if a not in known or b not in known or a==b:raise ValueError("THINK_GRAPH_DANGLING_OR_SELF_EDGE")
