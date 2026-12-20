@@ -93,3 +93,36 @@ def test_sir_compiler_matches_backend_and_emits_preservation_certificate():
 def test_sir_compiler_fails_closed_when_backend_capability_missing():
  m=module();profile=BackendCapabilityProfile("backend:limited","software","1.0","tenant-a",(),(),(),(),(),False,True)
  with pytest.raises(ValueError,match="BACKEND_MATCH_FAILED"):compile_sir_to_protocol(m,CTX,(profile,))
+
+def test_ambiguous_execution_must_reconcile_before_any_retry_or_commit():
+ r=ProtocolLifecycle("rp:unknown",state=ProtocolState.EXECUTING,version=7,
+  request_hash="a"*64,sir_hash="b"*64,idempotency_key="idem:unknown",nonce="nonce:unknown",
+  authorization_ref="auth:1",execution_ref="attempt:1",expires_at="2026-12-22T00:00:00Z")
+ r=transition_protocol(r,ProtocolState.EXECUTION_OUTCOME_UNKNOWN,expected_version=7)
+ assert r.version==8
+ with pytest.raises(ValueError,match="TRANSITION_NOT_ALLOWED"):
+  transition_protocol(r,ProtocolState.EXECUTING,expected_version=8,execution_ref="attempt:2")
+ r=transition_protocol(r,ProtocolState.RECONCILIATION_PENDING,expected_version=8)
+ with pytest.raises(ValueError,match="RECONCILIATION_EVIDENCE_REQUIRED"):
+  transition_protocol(r,ProtocolState.EXECUTED_UNVERIFIED,expected_version=9)
+ r=transition_protocol(r,ProtocolState.EXECUTED_UNVERIFIED,expected_version=9,reconciliation_ref="provider-observation:1")
+ assert r.state is ProtocolState.EXECUTED_UNVERIFIED and r.reconciliation_ref=="provider-observation:1"
+ r=transition_protocol(r,ProtocolState.READBACK_PENDING,expected_version=10)
+ r=transition_protocol(r,ProtocolState.VERIFIED_COMMITTED,expected_version=11,readback_ref="readback:1")
+ assert r.state is ProtocolState.VERIFIED_COMMITTED
+
+def test_ambiguous_execution_can_be_marked_failed_only_with_negative_reconciliation():
+ r=ProtocolLifecycle("rp:unknown",state=ProtocolState.EXECUTION_OUTCOME_UNKNOWN,version=3,
+  request_hash="a"*64,sir_hash="b"*64,idempotency_key="idem:unknown",nonce="nonce:unknown",
+  authorization_ref="auth:1",execution_ref="attempt:1")
+ r=transition_protocol(r,ProtocolState.RECONCILIATION_PENDING,expected_version=3)
+ with pytest.raises(ValueError,match="RECONCILIATION_EVIDENCE_REQUIRED"):
+  transition_protocol(r,ProtocolState.EXECUTION_FAILED,expected_version=4,error_code="NOT_EXECUTED")
+ r=transition_protocol(r,ProtocolState.EXECUTION_FAILED,expected_version=4,error_code="NOT_EXECUTED",
+  reconciliation_ref="provider-negative-observation:1")
+ assert r.state is ProtocolState.EXECUTION_FAILED
+
+def test_protocol_transition_rejects_stale_version_precondition():
+ r=ProtocolLifecycle("rp:cas",version=5)
+ with pytest.raises(ValueError,match="STALE_VERSION"):
+  transition_protocol(r,ProtocolState.VALIDATING,expected_version=4)
