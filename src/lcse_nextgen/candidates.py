@@ -124,6 +124,8 @@ class CandidateRegistry:
             raise ValueError("CANDIDATE_SCOPE_MISMATCH")
         if not isinstance(candidate.payload, dict):
             raise ValueError("CANDIDATE_PAYLOAD_MUST_BE_OBJECT")
+        if not isinstance(candidate.source_refs, tuple) or any(not isinstance(x, str) or not x for x in candidate.source_refs):
+            raise ValueError("CANDIDATE_SOURCE_REFERENCES_INVALID")
         record = CandidateRecord(candidate, CandidateState.PROPOSED_UNVERIFIED, scope_id, claim_id)
         self._items[candidate.candidate_id] = record
         return record
@@ -133,9 +135,13 @@ class CandidateRegistry:
         retryable = current.state is CandidateState.UNRESOLVED and current.formal_status is CheckStatus.UNKNOWN
         if current.state is not CandidateState.PROPOSED_UNVERIFIED and not retryable:
             raise ValueError("CANDIDATE_INVALID_STATE_TRANSITION")
-        if self.formal_verifier is None or not self.formal_verifier.verify(
-            receipt, current.candidate, scope_id=current.scope_id, now=datetime.now(timezone.utc)
-        ):
+        try:
+            formal_valid = self.formal_verifier is not None and self.formal_verifier.verify(
+                receipt, current.candidate, scope_id=current.scope_id, now=datetime.now(timezone.utc)
+            )
+        except Exception:
+            formal_valid = False
+        if not formal_valid:
             raise ValueError("CANDIDATE_FORMAL_ASSESSMENT_UNTRUSTED")
         formal_status = receipt.status
         if formal_status is CheckStatus.PASS:
@@ -161,9 +167,16 @@ class CandidateRegistry:
             raise ValueError("CANDIDATE_EVIDENCE_ASSESSMENT_SCOPE_OR_CLAIM_MISMATCH")
         if self.verifier is None or assessment.receipt is None:
             raise ValueError("CANDIDATE_EVIDENCE_ASSESSMENT_UNTRUSTED")
-        if not self.verifier.verify_assessment(assessment.receipt, assessment, now=datetime.now(timezone.utc)):
+        try:
+            evidence_valid = self.verifier.verify_assessment(
+                assessment.receipt, assessment, now=datetime.now(timezone.utc)
+            )
+        except Exception:
+            evidence_valid = False
+        if not evidence_valid:
             raise ValueError("CANDIDATE_EVIDENCE_ASSESSMENT_UNTRUSTED")
-        evidence_refs = set(assessment.supporting_refs) | set(assessment.refuting_refs)
+        evidence_refs = (set(assessment.supporting_refs) | set(assessment.refuting_refs)
+            | {ref for ref, _reason in assessment.excluded})
         if not evidence_refs.issubset(set(current.candidate.source_refs)):
             raise ValueError("CANDIDATE_EVIDENCE_REFERENCE_MISMATCH")
         if current.state not in {CandidateState.WELL_FORMED, CandidateState.UNRESOLVED,
