@@ -68,7 +68,7 @@ class OperationLawProfile:
 @dataclass(frozen=True)
 class OperationFootprint:
  read_set:tuple[str,...]=();write_set:tuple[str,...]=();side_effect_class:SideEffectClass=SideEffectClass.PURE
- idempotency_scope:str="";compensation_ref:str=""
+ idempotency_scope:str="";idempotency_key_ref:str="";compensation_ref:str=""
 @dataclass(frozen=True)
 class OperationContract:
  operation_id:str;semantic_version:str;input_types:tuple[str,...];output_type:str
