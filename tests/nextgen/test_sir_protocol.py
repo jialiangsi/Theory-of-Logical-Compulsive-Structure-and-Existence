@@ -227,3 +227,15 @@ def test_protocol_active_states_require_valid_issued_and_expiry_window():
  with pytest.raises(ValueError,match="EXPIRY_REQUIRED"):
   transition_protocol(missing,ProtocolState.AUTH_PENDING,
    now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
+
+def test_sir_and_rule_protocol_validators_fail_closed_on_recursive_payloads():
+ assert not validate_sir(None).valid
+ p=compile_rule_protocol_request(module(),CTX)
+ cyclic={}
+ cyclic["self"]=cyclic
+ bad=replace(p,capability_request=cyclic)
+ assert "RULE_PROTOCOL_REQUEST_MALFORMED" in validate_rule_protocol_request(bad)
+ context=dict(CTX)
+ context["capability_request"]=cyclic
+ with pytest.raises(ValueError,match="CONTEXT_MALFORMED"):
+  compile_rule_protocol_request(module(),context)
