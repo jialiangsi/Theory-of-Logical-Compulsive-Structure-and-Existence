@@ -75,3 +75,6 @@ __all__ += ["RuleStoreSnapshot", "SQLiteRuleStore"]
 
 from .operations import (OperationDefinitionStatus, OperationResolutionStatus, OperationDefinitionRecord, OperationPublicationReceipt, OperationAuthorityVerifier, HMACOperationAuthorityVerifier, OperationResolution, OperationRegistry)
 __all__ += ["OperationDefinitionStatus", "OperationResolutionStatus", "OperationDefinitionRecord", "OperationPublicationReceipt", "OperationAuthorityVerifier", "HMACOperationAuthorityVerifier", "OperationResolution", "OperationRegistry"]
+
+from .operation_store import OperationStoreSnapshot, SQLiteOperationStore
+__all__ += ["OperationStoreSnapshot", "SQLiteOperationStore"]
