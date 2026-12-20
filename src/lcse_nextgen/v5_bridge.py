@@ -12,7 +12,7 @@ from typing import Any, Mapping, Protocol
 from .eag_ps import digest
 from .model import CheckStatus, IdentityChangePolicy
 from .sir import (
-    RuleProtocolRequest, SIRModule, protocol_hash, sir_hash, validate_protocol_sir_alignment,
+    ConstraintKind, RuleProtocolRequest, SIRModule, protocol_hash, sir_hash, validate_protocol_sir_alignment,
     validate_rule_protocol_request, validate_sir,
 )
 from .compat.v5_0_17_sir import (
@@ -146,10 +146,21 @@ def bridge_ngm_to_v5(
         preconditions.update(pre); postconditions.update(post)
         operation_scope.add((resource_scope, action))
 
+    expected_constraint_ids = {x.constraint_id for x in sir.constraints}
+    if set(constraint_bucket_map) != expected_constraint_ids:
+        raise ValueError("V5_BRIDGE_CONSTRAINT_BUCKET_MAP_MUST_BE_EXACT")
+    if set(action_map) != {x.operation.operation_id for x in nodes.values()}:
+        raise ValueError("V5_BRIDGE_ACTION_MAP_MUST_BE_EXACT")
+    if set(resource_scope_map) != set(nodes):
+        raise ValueError("V5_BRIDGE_RESOURCE_SCOPE_MAP_MUST_BE_EXACT")
     bucketed: dict[str, list[str]] = {"task": [], "environment": []}
     kind_ledger = {}
     for constraint in sir.constraints:
         bucket = constraint_bucket_map.get(constraint.constraint_id)
+        if constraint.kind in {ConstraintKind.P_ID, ConstraintKind.P_TASK} and bucket != "task":
+            raise ValueError("V5_BRIDGE_P_ID_P_TASK_MUST_REMAIN_TASK_CONSTRAINTS")
+        if constraint.kind is ConstraintKind.P_EXEC and bucket != "environment":
+            raise ValueError("V5_BRIDGE_P_EXEC_MUST_REMAIN_ENVIRONMENT_CONSTRAINT")
         if bucket not in bucketed:
             raise ValueError("V5_BRIDGE_CONSTRAINT_BUCKET_MAPPING_REQUIRED:" + constraint.constraint_id)
         bucketed[bucket].append(constraint.constraint_id)
