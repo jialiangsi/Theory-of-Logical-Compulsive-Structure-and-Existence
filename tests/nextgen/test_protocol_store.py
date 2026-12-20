@@ -41,7 +41,7 @@ def test_sqlite_protocol_store_rejects_nonce_and_idempotency_reuse(tmp_path):
     with pytest.raises(ValueError, match="IDEMPOTENCY_OR_NONCE_CONFLICT"):
         store.create(initial_record("rp:other", nonce="nonce:other", idem="idem:store"))
     with pytest.raises(ValueError, match="IDEMPOTENCY_OR_NONCE_CONFLICT"):
-        store.create(initial_record("rp:other", nonce="nonce:store", idem="idem:other"))
+        store.create(initial_record("rp:other", nonce="nonce:store:long-enough-for-protocol", idem="idem:other"))
 
 def test_sqlite_protocol_store_rolls_back_invalid_transition(tmp_path):
     store = SQLiteProtocolStore(tmp_path / "protocol.db")
