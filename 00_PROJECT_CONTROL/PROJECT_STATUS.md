@@ -52,6 +52,12 @@ M0 理论/工程基线整合持续进行；NGM 已建立独立参考内核，尚
 - `transition_protocol` 增加可选 `expected_version` 过期版本拒绝检查，并保留状态版本递增。
 - 新增 3 项针对未知执行结果、负向消歧和过期版本的测试；仅做了隔离状态机定向验证，尚未完成整个仓库的完整回归，不能据此更新 94 passed 基线。
 
+## SIR / RuleProtocol Schema 一致性修复
+
+- 发现原 `sir.schema.json` 混合了 SIR/0.2 标题/ID 与 0.1 runtime discriminator，且顶层字段与 `SIRModule` 不一致；已将原 0.2 内容单独保留为 `sir-0.2-draft.schema.json`，并将 canonical schema 对齐当前 SIR/0.1 dataclass。
+- `rule_protocol.schema.json` 原有 anchor/precision/abstraction 字段与当前 `RuleProtocolRequest` 不一致；已改为与 2.0.0 runtime dataclass 完全一致的请求字段集合。
+- 新增 `tests/nextgen/test_schema_contracts.py`，自动比较 dataclass fields、schema properties/required 和版本 discriminator。当前仅完成 schema JSON 解析及字段集合静态核对；pytest 尚待 CI/本地完整运行。
+
 ## 可重复构建基础
 
 - 已加入 `pyproject.toml`，明确 Python 版本、包发现路径和 pytest 配置。
