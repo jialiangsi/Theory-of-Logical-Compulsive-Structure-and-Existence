@@ -135,7 +135,11 @@ class ThinkGraphPlanner:
             if getattr(resolution, "status", None) is not OperationResolutionStatus.ACCEPTED:
                 status = getattr(getattr(resolution, "status", None), "value", "INVALID")
                 reason = getattr(resolution, "reason", "") or status
-                issues.append("THINK_GRAPH_OPERATION_NOT_TRUSTED:" + node_id + ":" + reason)
+                code = "THINK_GRAPH_OPERATION_NOT_TRUSTED:" + node_id + ":" + reason
+                if getattr(resolution, "status", None) is OperationResolutionStatus.UNRESOLVED:
+                    unresolved.append(code)
+                else:
+                    issues.append(code)
                 continue
             if resolution.record is None or resolution.record.operation != node.operation:
                 issues.append("THINK_GRAPH_OPERATION_CONTRACT_MISMATCH:" + node_id)
