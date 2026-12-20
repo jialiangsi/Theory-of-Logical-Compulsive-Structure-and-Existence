@@ -125,6 +125,8 @@ class SQLiteProtocolStore:
                     and matches[0]["sir_hash"] == record.sir_hash
                     and matches[0]["idempotency_key"] == record.idempotency_key
                     and matches[0]["nonce"] == record.nonce):
+                    if not self.verify_audit_chain(record.protocol_id):
+                        raise ValueError("PROTOCOL_STORE_INTEGRITY_FAILED")
                     connection.rollback()
                     return _decode(matches[0]["payload_json"]), False
                 raise ValueError("PROTOCOL_IDEMPOTENCY_OR_NONCE_CONFLICT")
@@ -159,6 +161,8 @@ class SQLiteProtocolStore:
 
     def transition(self, protocol_id: str, next_state: ProtocolState, *,
                    expected_version: int, **transition_args: Any) -> ProtocolLifecycle:
+        if not self.verify_audit_chain(protocol_id):
+            raise ValueError("PROTOCOL_STORE_INTEGRITY_FAILED")
         if type(expected_version) is not int or expected_version < 1:
             raise ValueError("PROTOCOL_EXPECTED_VERSION_INVALID")
         connection = self._connect()
@@ -211,22 +215,56 @@ class SQLiteProtocolStore:
         events = self.events(protocol_id)
         if not events:
             return False
-        current = self.get(protocol_id)
-        if current is None or current.version != len(events) or current.state.value != events[-1]["to_state"]:
+        connection = self._connect()
+        try:
+            row = connection.execute(
+                "SELECT protocol_id,version,state,request_hash,sir_hash,idempotency_key,nonce,payload_json "
+                "FROM lcse_protocol_lifecycle WHERE protocol_id=?", (protocol_id,)
+            ).fetchone()
+        finally:
+            connection.close()
+        if row is None:
             return False
-        if events[0]["from_state"] is not None or events[0]["to_state"] != ProtocolState.DRAFT.value:
+        try:
+            current = _decode(row["payload_json"])
+            if (current.protocol_id != row["protocol_id"] or current.version != row["version"]
+                or current.state.value != row["state"] or current.request_hash != row["request_hash"]
+                or current.sir_hash != row["sir_hash"] or current.idempotency_key != row["idempotency_key"]
+                or current.nonce != row["nonce"]):
+                return False
+            if current.version != len(events) or current.state.value != events[-1]["to_state"]:
+                return False
+            first = events[0]
+            first_payload = first["payload"]
+            if (first["version"] != 1 or first["from_state"] is not None
+                or first["to_state"] != ProtocolState.DRAFT.value
+                or first_payload.get("request_hash") != current.request_hash
+                or first_payload.get("sir_hash") != current.sir_hash
+                or first_payload.get("idempotency_key") != current.idempotency_key
+                or first_payload.get("nonce_digest") != digest(current.nonce)):
+                return False
+            previous_hash = ""
+            previous_state = None
+            for expected_version, event in enumerate(events, start=1):
+                if event["version"] != expected_version or event["previous_hash"] != previous_hash:
+                    return False
+                if expected_version > 1 and event["from_state"] != previous_state:
+                    return False
+                body = {
+                    "protocol_id": protocol_id, "version": event["version"],
+                    "from_state": event["from_state"], "to_state": event["to_state"],
+                    "previous_hash": event["previous_hash"], "payload": event["payload"],
+                    "occurred_at": event["occurred_at"],
+                }
+                if digest(body) != event["event_hash"]:
+                    return False
+                previous_hash = event["event_hash"]
+                previous_state = event["to_state"]
+            if current.version > 1:
+                expected_payload = {k: v for k, v in asdict(current).items()
+                    if k not in {"protocol_id", "state", "version"}}
+                if _canonical(expected_payload) != _canonical(events[-1]["payload"]):
+                    return False
+            return True
+        except (TypeError, ValueError, KeyError, AttributeError):
             return False
-        previous_hash = ""
-        for expected_version, event in enumerate(events, start=1):
-            if event["version"] != expected_version or event["previous_hash"] != previous_hash:
-                return False
-            body = {
-                "protocol_id": protocol_id, "version": event["version"],
-                "from_state": event["from_state"], "to_state": event["to_state"],
-                "previous_hash": event["previous_hash"], "payload": event["payload"],
-                "occurred_at": event["occurred_at"],
-            }
-            if digest(body) != event["event_hash"]:
-                return False
-            previous_hash = event["event_hash"]
-        return True
