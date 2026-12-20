@@ -271,7 +271,7 @@ def _contains_sensitive_capability_material(value:Any)->bool:
 def _validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]:
  if not isinstance(request,RuleProtocolRequest):return ("RULE_PROTOCOL_REQUEST_TYPE_INVALID",)
  issues=[]
- try:_validate_protocol_context(asdict(request))
+ try:_validate_protocol_context(asdict(request),require_rule_resolution=False)
  except ValueError as exc:issues.append(str(exc))
  required_strings=("target_structure_ref","identity_contract_ref","sir_ref","sir_hash","semantic_scope",
   "required_structure","evidence_snapshot_ref")
@@ -301,20 +301,24 @@ def validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]:
   return ("RULE_PROTOCOL_REQUEST_MALFORMED",)
 
 
-def _validate_protocol_context(context:Mapping[str,Any])->None:
+def _validate_protocol_context(context:Mapping[str,Any],*,require_rule_resolution:bool=True)->None:
  strings=("protocol_id","protocol_version","request_id","task_id","p_id_certificate_ref",
   "operation_type","task_goal","nonce","issued_at","expires_at","idempotency_key")
  if any(not isinstance(context.get(k),str) or not context[k].strip() for k in strings):raise ValueError("RULE_PROTOCOL_CONTEXT_INVALID_STRING_FIELD")
  if context["protocol_version"]!="2.0.0":raise ValueError("RULE_PROTOCOL_VERSION_UNSUPPORTED")
  if len(context["nonce"])<16:raise ValueError("RULE_PROTOCOL_NONCE_TOO_SHORT")
- resolver=context.get("rule_resolver")
- if resolver is None or not callable(getattr(resolver,"resolve",None)):
-  raise ValueError("RULE_PROTOCOL_TRUSTED_RULE_RESOLVER_REQUIRED")
- rule_scope=context.get("rule_scope_context")
- if not isinstance(rule_scope,Mapping) or not rule_scope or any(
-     not isinstance(k,str) or not k.strip() or not isinstance(v,str) or not v.strip()
-     for k,v in rule_scope.items()):
-  raise ValueError("RULE_PROTOCOL_RULE_SCOPE_CONTEXT_INVALID")
+ if require_rule_resolution:
+  resolver=context.get("rule_resolver")
+  if resolver is None or not callable(getattr(resolver,"resolve",None)):
+   raise ValueError("RULE_PROTOCOL_TRUSTED_RULE_RESOLVER_REQUIRED")
+  rule_scope=context.get("rule_scope_context")
+  if not isinstance(rule_scope,Mapping) or not rule_scope or any(
+      not isinstance(k,str) or not k.strip() or not isinstance(v,str) or not v.strip()
+      for k,v in rule_scope.items()):
+   raise ValueError("RULE_PROTOCOL_RULE_SCOPE_CONTEXT_INVALID")
+ else:
+  if not isinstance(context.get("rule_refs"),(tuple,list)) or not context["rule_refs"]:
+   raise ValueError("RULE_PROTOCOL_RULE_REFS_INVALID")
  if "rule_snapshot_hash" in context:
   supplied=context["rule_snapshot_hash"]
   if not isinstance(supplied,str) or len(supplied)!=64 or any(x not in "0123456789abcdef" for x in supplied):
