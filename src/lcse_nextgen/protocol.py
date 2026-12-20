@@ -433,7 +433,6 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
  if next_state is ProtocolState.VALIDATED and not validation_ref: raise ValueError("VALIDATION_CERTIFICATE_REQUIRED")
  if next_state in {ProtocolState.REJECTED,ProtocolState.DENIED,ProtocolState.EXECUTION_FAILED,ProtocolState.VERIFICATION_FAILED} and not error_code:
   raise ValueError("PROTOCOL_ERROR_CODE_REQUIRED")
- if next_state is ProtocolState.AUTHORIZED and not authorization_ref: raise ValueError("AUTHORIZATION_REFERENCE_REQUIRED")
  execution_receipt_digest=record.execution_receipt_digest
  if record.state is ProtocolState.RECONCILIATION_PENDING and reconciliation_ref and reconciliation_ref!=record.reconciliation_ref:
   raise ValueError("PROTOCOL_RECONCILIATION_REFERENCE_MISMATCH")
