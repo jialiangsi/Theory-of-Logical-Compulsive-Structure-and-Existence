@@ -141,8 +141,10 @@ class HMACExecutionVerifier:
   if not all(isinstance(x,str) and x.strip() for x in
       (receipt.receipt_id,receipt.provider_ref,receipt.provider_request_id,receipt.started_at)):
    return False
-  if record.state is ProtocolState.RECONCILIATION_PENDING and not receipt.reconciliation_ref:
-   return False
+  if record.state is ProtocolState.RECONCILIATION_PENDING:
+   expected_reconciliation=record.reconciliation_ref
+   if not receipt.reconciliation_ref or receipt.reconciliation_ref!=expected_reconciliation:
+    return False
   try:
    started=datetime.fromisoformat(receipt.started_at.replace("Z","+00:00"))
    current=now.astimezone(timezone.utc)
