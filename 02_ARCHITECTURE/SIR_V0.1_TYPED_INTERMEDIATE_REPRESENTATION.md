@@ -12,6 +12,7 @@ SIR 必须能表达完整运算，而不只是输入结构还原：
 - ThinkGraph 依赖 DAG、分支、合并、迭代和终止；
 - Event 目标、状态、证据快照和结果结构；
 - 证明义务、独立 checker、后端能力和资源预算；
+- 每个形式约束绑定 DSL 规范化 AST、AST hash、schema ref/hash、语义版本和源表达式引用；操作前后置条件及领域规则必须引用 SIR 约束表。
 - 输出目标结构契约、真实回读契约、输入输出对应和来源谱系。
 
 ## 2. 顶层结构
@@ -31,7 +32,7 @@ SIRModule:
 - source_provenance；
 - canonical_hash。
 
-所有引用必须解析到同一模块或明确的外部版本化引用；不允许裸文本路径作为结构身份。
+所有引用必须解析到同一模块或明确的外部版本化引用；不允许裸文本路径作为结构身份。DSL 约束通过 normalize/typecheck 后才能 lowering；SIR validator 重算 AST hash，后端/独立 checker 还须按 schema hash 解析对应 schema 快照重新 typecheck。
 
 ## 3. 核心语义
 
@@ -84,4 +85,4 @@ RuleProtocol 必须引用 SIR hash、scope、target structure/version、identity
 
 ## 6. 当前状态
 
-这是规范草案。当前 NGM Python 类型模型覆盖 SIR 的部分概念，但尚无完整 SIR JSON Schema、canonical serializer、compiler、semantic-preservation proof、backend lowering 或生产级验证。不可把当前 Nmind dataclass 直接宣称为完整 SIR。
+这是规范草案。当前 NGM 已有类型化 SIR、DSL 约束 lowering、AST/schema hash 绑定、canonical hash、RuleProtocol 编译、后端能力匹配及字段级语义保持证书；仍缺少 schema 快照注册/解析、独立 conformance checker、完整 DSL→SIR 操作 lowering、数学语义保持证明和生产级验证。不可把当前 Nmind dataclass 直接宣称为完整 SIR。
