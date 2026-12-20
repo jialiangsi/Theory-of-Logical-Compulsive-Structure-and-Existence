@@ -127,11 +127,17 @@ def _validate_protocol_context(context:Mapping[str,Any])->None:
  strings=("protocol_id","protocol_version","request_id","task_id","rule_snapshot_hash","p_id_certificate_ref",
   "operation_type","task_goal","nonce","issued_at","expires_at","idempotency_key")
  if any(not isinstance(context.get(k),str) or not context[k].strip() for k in strings):raise ValueError("RULE_PROTOCOL_CONTEXT_INVALID_STRING_FIELD")
+ if context["protocol_version"]!="2.0.0":raise ValueError("RULE_PROTOCOL_VERSION_UNSUPPORTED")
+ if len(context["nonce"])<16:raise ValueError("RULE_PROTOCOL_NONCE_TOO_SHORT")
+ if len(context["rule_snapshot_hash"])!=64 or any(x not in "0123456789abcdef" for x in context["rule_snapshot_hash"]):
+  raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_HASH_INVALID")
  if not isinstance(context.get("rule_refs"),(tuple,list)) or not context["rule_refs"] or any(not isinstance(x,str) or not x for x in context["rule_refs"]):
   raise ValueError("RULE_PROTOCOL_RULE_REFS_INVALID")
  maps=("evidence_policy","permission_policy","risk_policy","retry_policy","conflict_policy","fallback_policy",
   "output_contract","audit_policy","actor_context","capability_request")
  if any(not isinstance(context.get(k),Mapping) for k in maps):raise ValueError("RULE_PROTOCOL_POLICY_OBJECT_INVALID")
+ if {"token","access_token","authorization_token","capability_token","secret"}.intersection(context["capability_request"]):
+  raise ValueError("RULE_PROTOCOL_MUST_REQUEST_NOT_CARRY_CAPABILITY")
  try:
   issued=datetime.fromisoformat(context["issued_at"].replace("Z","+00:00"));expires=datetime.fromisoformat(context["expires_at"].replace("Z","+00:00"))
   if issued.tzinfo is None or expires.tzinfo is None or expires<=issued:raise ValueError
