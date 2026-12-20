@@ -66,7 +66,8 @@ class HMACAuthorizationVerifier:
   if (receipt.protocol_id,receipt.request_hash,receipt.sir_hash,receipt.idempotency_key)!=(
       record.protocol_id,record.request_hash,record.sir_hash,record.idempotency_key):
    return False
-  if not receipt.receipt_id or not receipt.actor_ref or any(not isinstance(x,str) or not x for x in receipt.capability_refs):
+  if (not receipt.receipt_id or not receipt.actor_ref or not isinstance(receipt.capability_refs,tuple)
+      or any(not isinstance(x,str) or not x.strip() for x in receipt.capability_refs)):
    return False
   if len(receipt.capability_refs)!=len(set(receipt.capability_refs)):
    return False
@@ -74,7 +75,9 @@ class HMACAuthorizationVerifier:
    issued=datetime.fromisoformat(receipt.issued_at.replace("Z","+00:00"))
    expiry=datetime.fromisoformat(receipt.expires_at.replace("Z","+00:00"))
    current=now.astimezone(timezone.utc)
-   if issued.tzinfo is None or expiry.tzinfo is None or issued>current or expiry<=current or expiry<=issued:
+   protocol_expiry=datetime.fromisoformat(record.expires_at.replace("Z","+00:00"))
+   if (issued.tzinfo is None or expiry.tzinfo is None or protocol_expiry.tzinfo is None
+       or issued>current or expiry<=current or expiry<=issued or expiry>protocol_expiry):
     return False
    body=self._body(receipt.receipt_id,receipt.protocol_id,receipt.request_hash,receipt.sir_hash,
     receipt.idempotency_key,receipt.actor_ref,receipt.decision,receipt.capability_refs,
@@ -134,7 +137,7 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
  text_fields=(record.request_hash,record.sir_hash,record.idempotency_key,record.nonce,record.issued_at,
   record.validation_ref,record.evidence_request_ref,record.authorization_ref,record.execution_ref,
   record.readback_ref,record.compensation_ref,record.error_code,record.human_review_ref,
-  record.expires_at,record.reconciliation_ref)
+  record.expires_at,record.reconciliation_ref,record.authorization_receipt_digest)
  if any(not isinstance(x,str) for x in text_fields):
   raise ValueError("PROTOCOL_LIFECYCLE_FIELD_TYPE_INVALID")
  for value in (record.request_hash,record.sir_hash):
