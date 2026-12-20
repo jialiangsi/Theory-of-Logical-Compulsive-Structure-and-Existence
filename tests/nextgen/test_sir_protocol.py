@@ -3,7 +3,7 @@ from datetime import datetime,timezone
 import json
 import pytest
 from lcse_nextgen import (
- CheckStatus,ConstraintKind,DSL_VERSION,SEMANTIC_VERSION,Event,ProtocolLifecycle,ProtocolState,SideEffectClass,
+ AuthorizationReceipt,HMACAuthorizationVerifier,CheckStatus,ConstraintKind,DSL_VERSION,SEMANTIC_VERSION,Event,ProtocolLifecycle,ProtocolState,SideEffectClass,
  SIRBackendRequirement,SIRConstraint,SIRModule,SIRProofObligation,SIRReadbackContract,SIRSchemaSnapshot,ThinkGraph,
  compile_rule_protocol_request,compile_sir_to_protocol,create_protocol_lifecycle,lower_dsl_constraint,
  protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_rule_protocol_request,validate_sir,sir_hash,
@@ -77,8 +77,14 @@ def test_protocol_state_machine_never_skips_auth_or_readback():
  with pytest.raises(ValueError,match="TRANSITION_NOT_ALLOWED"):transition_protocol(r,ProtocolState.AUTHORIZED,authorization_ref="auth:1")
  r=transition_protocol(r,ProtocolState.VALIDATING);r=transition_protocol(r,ProtocolState.VALIDATED,validation_ref="cert:1")
  r=transition_protocol(r,ProtocolState.AUTH_PENDING,now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
- with pytest.raises(ValueError,match="AUTHORIZATION_REFERENCE_REQUIRED"):transition_protocol(r,ProtocolState.AUTHORIZED)
- r=transition_protocol(r,ProtocolState.AUTHORIZED,authorization_ref="auth:1",now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
+ with pytest.raises(ValueError,match="AUTHORIZATION_RECEIPT_REQUIRED"):transition_protocol(r,ProtocolState.AUTHORIZED)
+ auth_verifier=HMACAuthorizationVerifier(b"protocol-authorization-key-at-least-32-bytes!!","auth:v1")
+ auth_receipt=auth_verifier.sign(r,actor_ref="user:1",decision="ALLOW",
+  capability_refs=("cap:read-balance",),issued_at="2026-12-21T00:01:00Z",
+  expires_at="2026-12-21T00:30:00Z",receipt_id="auth-receipt:1")
+ r=transition_protocol(r,ProtocolState.AUTHORIZED,authorization_receipt=auth_receipt,
+  authorization_verifier=auth_verifier,now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
+ assert r.authorization_ref=="auth-receipt:1" and len(r.authorization_receipt_digest)==64
  r=transition_protocol(r,ProtocolState.EXECUTION_PENDING,now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
  r=transition_protocol(r,ProtocolState.EXECUTING,execution_ref="exec:1",now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
  r=transition_protocol(r,ProtocolState.EXECUTED_UNVERIFIED);r=transition_protocol(r,ProtocolState.READBACK_PENDING)
@@ -239,3 +245,26 @@ def test_sir_and_rule_protocol_validators_fail_closed_on_recursive_payloads():
  context["capability_request"]=cyclic
  with pytest.raises(ValueError,match="CONTEXT_MALFORMED"):
   compile_rule_protocol_request(module(),context)
+
+def test_protocol_authorization_requires_signed_bound_allow_receipt():
+ verifier=HMACAuthorizationVerifier(b"protocol-authorization-key-at-least-32-bytes!!","auth:v1")
+ record=ProtocolLifecycle("rp:auth",state=ProtocolState.AUTH_PENDING,version=4,
+  request_hash="a"*64,sir_hash="b"*64,idempotency_key="idem:auth",nonce="nonce:authorization-long",
+  issued_at="2026-12-21T00:00:00Z",expires_at="2026-12-21T02:00:00Z")
+ now=datetime(2026,12,21,0,30,tzinfo=timezone.utc)
+ valid=verifier.sign(record,actor_ref="user:1",decision="ALLOW",capability_refs=("cap:read",),
+  issued_at="2026-12-21T00:20:00Z",expires_at="2026-12-21T01:00:00Z",receipt_id="auth:valid")
+ forged=replace(valid,signature="0"*64)
+ with pytest.raises(ValueError,match="AUTHORIZATION_RECEIPT_INVALID"):
+  transition_protocol(record,ProtocolState.AUTHORIZED,authorization_receipt=forged,
+   authorization_verifier=verifier,now=now)
+ wrong=verifier.sign(replace(record,request_hash="c"*64),actor_ref="user:1",decision="ALLOW",
+  capability_refs=(),issued_at="2026-12-21T00:20:00Z",expires_at="2026-12-21T01:00:00Z",receipt_id="auth:wrong")
+ with pytest.raises(ValueError,match="AUTHORIZATION_RECEIPT_INVALID"):
+  transition_protocol(record,ProtocolState.AUTHORIZED,authorization_receipt=wrong,
+   authorization_verifier=verifier,now=now)
+ denied=verifier.sign(record,actor_ref="user:1",decision="DENY",capability_refs=(),
+  issued_at="2026-12-21T00:20:00Z",expires_at="2026-12-21T01:00:00Z",receipt_id="auth:deny")
+ with pytest.raises(ValueError,match="DECISION_MISMATCH"):
+  transition_protocol(record,ProtocolState.AUTHORIZED,authorization_receipt=denied,
+   authorization_verifier=verifier,now=now)
