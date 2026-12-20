@@ -389,7 +389,7 @@ class RuleRegistry:
                     if compatibility is CheckStatus.UNKNOWN:
                         unresolved.append("RULE_COMPATIBILITY_UNRESOLVED:" + left.rule_id + ":" + right.rule_id)
                         continue
-                    conflicts.append((left.rule_id, right.rule_id))
+                    conflicts.append(tuple(sorted((left.rule_id, right.rule_id))))
                     if left.conflict_policy is not right.conflict_policy:
                         unresolved.append("RULE_CONFLICT_POLICY_MISMATCH:" + left.rule_id + ":" + right.rule_id)
                     elif left.conflict_policy is RuleConflictPolicy.DENY:
