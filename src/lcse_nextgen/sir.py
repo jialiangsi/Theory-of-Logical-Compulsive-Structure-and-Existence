@@ -8,7 +8,7 @@ from .eag_ps import digest
 from .dsl import canonical_hash,normalize as normalize_dsl,typecheck as typecheck_dsl
 from .checker import IndependentStructuralChecker
 from .kernel import validate_nmind,validate_think_graph
-from .model import CheckStatus,Event,RelationAssertion,SideEffectClass,StructureSnapshot,ThinkGraph,Verdict
+from .model import CheckStatus,Event,IdentityChangePolicy,RelationAssertion,SideEffectClass,StructureSnapshot,ThinkGraph,Verdict
 SIR_VERSION="LCSE-SIR/0.1.0"
 class ConstraintKind(str,Enum):
  P_ID="P_ID";P_TASK="P_TASK";P_EXEC="P_EXEC";DOMAIN="DOMAIN";RELATION="RELATION";RESOURCE="RESOURCE"
@@ -167,6 +167,45 @@ def validate_sir(sir:SIRModule)->SIRValidation:
  except (TypeError,ValueError):current_hash="";issues.append("SIR_NON_CANONICAL_DATA")
  return SIRValidation(not issues,tuple(sorted(set(issues))),current_hash)
 
+
+def _contains_sensitive_capability_material(value:Any)->bool:
+ sensitive={"token","access_token","authorization_token","capability_token","secret","private_key",
+  "client_secret","api_key","password","credential","authorization","bearer"}
+ if isinstance(value,Mapping):
+  for key,item in value.items():
+   normalized=str(key).casefold().replace("-","_")
+   if normalized in sensitive or normalized.endswith("_token") or "secret" in normalized:
+    return True
+   if _contains_sensitive_capability_material(item):return True
+ elif isinstance(value,(tuple,list)):
+  return any(_contains_sensitive_capability_material(item) for item in value)
+ return False
+
+def validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]:
+ if not isinstance(request,RuleProtocolRequest):return ("RULE_PROTOCOL_REQUEST_TYPE_INVALID",)
+ issues=[]
+ try:_validate_protocol_context(asdict(request))
+ except ValueError as exc:issues.append(str(exc))
+ required_strings=("target_structure_ref","identity_contract_ref","sir_ref","sir_hash","semantic_scope",
+  "required_structure","evidence_snapshot_ref")
+ if any(not isinstance(getattr(request,k),str) or not getattr(request,k).strip() for k in required_strings):
+  issues.append("RULE_PROTOCOL_REQUEST_REQUIRED_FIELD_INVALID")
+ if type(request.structure_version)is not int or request.structure_version<1:
+  issues.append("RULE_PROTOCOL_STRUCTURE_VERSION_INVALID")
+ if len(request.sir_hash)!=64 or any(x not in "0123456789abcdef" for x in request.sir_hash):
+  issues.append("RULE_PROTOCOL_SIR_HASH_INVALID")
+ sequence_fields=("rule_refs","execution_scope","required_schema","core_constraints","task_constraints",
+  "formal_constraints","identity_policies","preconditions","postconditions","process_steps")
+ for name in sequence_fields:
+  value=getattr(request,name)
+  if not isinstance(value,(tuple,list)) or any(not isinstance(x,str) or not x.strip() for x in value):
+   issues.append("RULE_PROTOCOL_SEQUENCE_INVALID:"+name)
+  elif len(value)!=len(set(value)):
+   issues.append("RULE_PROTOCOL_SEQUENCE_DUPLICATE:"+name)
+ if not request.identity_policies or any(x not in {p.value for p in IdentityChangePolicy} for x in request.identity_policies):
+  issues.append("RULE_PROTOCOL_IDENTITY_POLICY_INVALID")
+ return tuple(sorted(set(issues)))
+
 def _validate_protocol_context(context:Mapping[str,Any])->None:
  strings=("protocol_id","protocol_version","request_id","task_id","rule_snapshot_hash","p_id_certificate_ref",
   "operation_type","task_goal","nonce","issued_at","expires_at","idempotency_key")
@@ -180,7 +219,7 @@ def _validate_protocol_context(context:Mapping[str,Any])->None:
  maps=("evidence_policy","permission_policy","risk_policy","retry_policy","conflict_policy","fallback_policy",
   "output_contract","audit_policy","actor_context","capability_request")
  if any(not isinstance(context.get(k),Mapping) for k in maps):raise ValueError("RULE_PROTOCOL_POLICY_OBJECT_INVALID")
- if {"token","access_token","authorization_token","capability_token","secret"}.intersection(context["capability_request"]):
+ if _contains_sensitive_capability_material(context["capability_request"]):
   raise ValueError("RULE_PROTOCOL_MUST_REQUEST_NOT_CARRY_CAPABILITY")
  try:
   issued=datetime.fromisoformat(context["issued_at"].replace("Z","+00:00"));expires=datetime.fromisoformat(context["expires_at"].replace("Z","+00:00"))
@@ -206,7 +245,7 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
  identities=tuple(sorted({n.identity_policy.value for n in sir.think_graph.nodes}))
  pre=tuple(sorted({x for n in sir.think_graph.nodes for x in n.operation.precondition_ids}))
  post=tuple(sorted({x for n in sir.think_graph.nodes for x in n.operation.postcondition_ids}))
- return RuleProtocolRequest(context["protocol_id"],context["protocol_version"],context["request_id"],context["task_id"],
+ request=RuleProtocolRequest(context["protocol_id"],context["protocol_version"],context["request_id"],context["task_id"],
   tuple(context["rule_refs"]),context["rule_snapshot_hash"],sir.target_structure_ref,sir.target_structure_version,
   sir.identity_contract_ref,context["p_id_certificate_ref"],sir.sir_id,validation.sir_hash,context["operation_type"],
   context["task_goal"],sir.scope_id,execution,sir.target_structure_ref,(target.ref.structure_type,),core,task,
@@ -214,9 +253,13 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
   context["permission_policy"],context["risk_policy"],context["retry_policy"],context["conflict_policy"],
   context["fallback_policy"],context["output_contract"],context["audit_policy"],context["actor_context"],
   context["capability_request"],context["nonce"],context["issued_at"],context["expires_at"],context["idempotency_key"])
+ issues=validate_rule_protocol_request(request)
+ if issues:raise ValueError("RULE_PROTOCOL_REQUEST_INVALID:"+",".join(issues))
+ return request
 
 def validate_protocol_sir_alignment(sir:SIRModule,protocol:RuleProtocolRequest)->tuple[str,...]:
- issues=[];v=validate_sir(sir)
+ if not isinstance(protocol,RuleProtocolRequest):return ("PROTOCOL_REQUEST_TYPE_INVALID",)
+ issues=list(validate_rule_protocol_request(protocol));v=validate_sir(sir)
  if not v.valid:issues.append("SIR_INVALID")
  if protocol.sir_ref!=sir.sir_id or protocol.sir_hash!=v.sir_hash:issues.append("PROTOCOL_SIR_HASH_MISMATCH")
  if protocol.semantic_scope!=sir.scope_id:issues.append("PROTOCOL_SIR_SCOPE_MISMATCH")
