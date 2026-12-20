@@ -45,7 +45,7 @@
 
 ## NGM 参考内核
 
-研究性参考实现位于 src/lcse_nextgen；测试位于 tests/nextgen。新增 SQLiteProtocolStore 与 SQLiteEvidenceStore 作为本地事务/CAS/审计链参考持久化实现，不是分布式生产数据库适配器；EvidenceGraph 只有在验证收据通过注入 verifier 验签后才采信 VERIFIED 记录。当前覆盖统一元逻辑义务、N mind 操作契约、P_id/P_task/P_exec 分离、身份变化、四值证据、有限 DSL/EAG-PS、候选接纳、ThinkGraph 安全批调度、Event 生命周期和实现多样性 checker 的研究性参考内核；仍不是完整中间件发行版，也不具备生产授权、真实执行、持久化和安全验收。
+研究性参考实现位于 src/lcse_nextgen；测试位于 tests/nextgen。新增 SQLiteProtocolStore、SQLiteEvidenceStore、SQLiteCandidateStore 作为本地事务/CAS/审计链参考持久化实现，不是分布式生产数据库适配器；EvidenceGraph 只有在验证收据通过注入 verifier 验签后才采信 VERIFIED 记录。OpenDomainPipeline 通过 generator、evidence provider、formal checker 三类适配器串联候选生成、证据验证、形式校验与范围内准入，不提供执行能力。当前覆盖统一元逻辑义务、N mind 操作契约、P_id/P_task/P_exec 分离、身份变化、四值证据、有限 DSL/EAG-PS、候选接纳、ThinkGraph 安全批调度、Event 生命周期和实现多样性 checker 的研究性参考内核；仍不是完整中间件发行版，也不具备生产授权、真实执行、持久化和安全验收。
 
 ## 状态声明
 
