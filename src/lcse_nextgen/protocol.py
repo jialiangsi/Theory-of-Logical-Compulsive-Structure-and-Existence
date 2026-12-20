@@ -3,6 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 from enum import Enum
+import hashlib
+import hmac
+import json
+from typing import Protocol
 from .eag_ps import digest
 from .sir import RuleProtocolRequest, validate_rule_protocol_request
 
@@ -19,12 +23,77 @@ class ProtocolState(str, Enum):
  COMPENSATED="COMPENSATED"; MANUAL_RECOVERY="MANUAL_RECOVERY"
 
 @dataclass(frozen=True)
+class AuthorizationReceipt:
+ receipt_id:str;protocol_id:str;request_hash:str;sir_hash:str;idempotency_key:str
+ actor_ref:str;decision:str;capability_refs:tuple[str,...];issued_at:str;expires_at:str
+ verifier_id:str;signature:str
+
+
+class AuthorizationVerifier(Protocol):
+ def verify(self,receipt:AuthorizationReceipt,record:"ProtocolLifecycle",*,now:datetime)->bool:...
+
+
+class HMACAuthorizationVerifier:
+ """Reference verifier only; production signing keys belong in an external KMS/HSM."""
+ def __init__(self,key:bytes,verifier_id:str):
+  if not isinstance(key,bytes) or len(key)<32 or not verifier_id:
+   raise ValueError("AUTHORIZATION_VERIFIER_KEY_OR_ID_INVALID")
+  self._key=key;self.verifier_id=verifier_id
+ @staticmethod
+ def _body(receipt_id,protocol_id,request_hash,sir_hash,idempotency_key,actor_ref,
+           decision,capability_refs,issued_at,expires_at,verifier_id):
+  return {"receipt_id":receipt_id,"protocol_id":protocol_id,"request_hash":request_hash,
+   "sir_hash":sir_hash,"idempotency_key":idempotency_key,"actor_ref":actor_ref,
+   "decision":decision,"capability_refs":list(capability_refs),"issued_at":issued_at,
+   "expires_at":expires_at,"verifier_id":verifier_id}
+ def sign(self,record:"ProtocolLifecycle",*,actor_ref:str,decision:str="ALLOW",
+          capability_refs:tuple[str,...]=(),issued_at:str,expires_at:str,receipt_id:str)->AuthorizationReceipt:
+  if decision not in {"ALLOW","DENY"} or not all(isinstance(x,str) and x.strip() for x in
+      (actor_ref,issued_at,expires_at,receipt_id)) or not isinstance(capability_refs,tuple) or any(
+      not isinstance(x,str) or not x.strip() for x in capability_refs) or len(set(capability_refs))!=len(capability_refs):
+   raise ValueError("AUTHORIZATION_RECEIPT_FIELDS_INVALID")
+  body=self._body(receipt_id,record.protocol_id,record.request_hash,record.sir_hash,
+   record.idempotency_key,actor_ref,decision,capability_refs,issued_at,expires_at,self.verifier_id)
+  signature=hmac.new(self._key,json.dumps(body,sort_keys=True,separators=(",",":"),
+   ensure_ascii=False,allow_nan=False).encode("utf-8"),hashlib.sha256).hexdigest()
+  return AuthorizationReceipt(receipt_id,record.protocol_id,record.request_hash,record.sir_hash,
+   record.idempotency_key,actor_ref,decision,capability_refs,issued_at,expires_at,self.verifier_id,signature)
+ def verify(self,receipt:AuthorizationReceipt,record:"ProtocolLifecycle",*,now:datetime)->bool:
+  if not isinstance(receipt,AuthorizationReceipt) or not isinstance(record,ProtocolLifecycle) or now.tzinfo is None:
+   return False
+  if receipt.verifier_id!=self.verifier_id or receipt.decision not in {"ALLOW","DENY"}:
+   return False
+  if (receipt.protocol_id,receipt.request_hash,receipt.sir_hash,receipt.idempotency_key)!=(
+      record.protocol_id,record.request_hash,record.sir_hash,record.idempotency_key):
+   return False
+  if not receipt.receipt_id or not receipt.actor_ref or any(not isinstance(x,str) or not x for x in receipt.capability_refs):
+   return False
+  if len(receipt.capability_refs)!=len(set(receipt.capability_refs)):
+   return False
+  try:
+   issued=datetime.fromisoformat(receipt.issued_at.replace("Z","+00:00"))
+   expiry=datetime.fromisoformat(receipt.expires_at.replace("Z","+00:00"))
+   current=now.astimezone(timezone.utc)
+   if issued.tzinfo is None or expiry.tzinfo is None or issued>current or expiry<=current or expiry<=issued:
+    return False
+   body=self._body(receipt.receipt_id,receipt.protocol_id,receipt.request_hash,receipt.sir_hash,
+    receipt.idempotency_key,receipt.actor_ref,receipt.decision,receipt.capability_refs,
+    receipt.issued_at,receipt.expires_at,receipt.verifier_id)
+   expected=hmac.new(self._key,json.dumps(body,sort_keys=True,separators=(",",":"),
+    ensure_ascii=False,allow_nan=False).encode("utf-8"),hashlib.sha256).hexdigest()
+   return hmac.compare_digest(expected,receipt.signature)
+  except (TypeError,ValueError,AttributeError):
+   return False
+
+
+@dataclass(frozen=True)
 class ProtocolLifecycle:
  protocol_id:str; state:ProtocolState=ProtocolState.DRAFT; version:int=1
  request_hash:str=""; sir_hash:str=""; idempotency_key:str=""; nonce:str=""; issued_at:str=""
  validation_ref:str=""; evidence_request_ref:str=""; authorization_ref:str=""; execution_ref:str=""
  readback_ref:str=""; compensation_ref:str=""; error_code:str=""; human_review_ref:str=""; expires_at:str=""
  reconciliation_ref:str=""
+ authorization_receipt_digest:str=""
 
 _ALLOWED={
  ProtocolState.DRAFT:{ProtocolState.VALIDATING},
@@ -55,7 +124,8 @@ def create_protocol_lifecycle(request:RuleProtocolRequest)->ProtocolLifecycle:
 def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:datetime|None=None,
  expected_version:int|None=None,validation_ref:str="",evidence_request_ref:str="",authorization_ref:str="",
  execution_ref:str="",readback_ref:str="",compensation_ref:str="",reconciliation_ref:str="",
- error_code:str="",human_review_ref:str="")->ProtocolLifecycle:
+ error_code:str="",human_review_ref:str="",authorization_receipt:AuthorizationReceipt|None=None,
+ authorization_verifier:AuthorizationVerifier|None=None)->ProtocolLifecycle:
  if (not isinstance(record,ProtocolLifecycle) or not isinstance(record.state,ProtocolState)
      or not isinstance(next_state,ProtocolState) or type(record.version) is not int or record.version<1):
   raise ValueError("PROTOCOL_STATE_INVALID")
@@ -100,6 +170,20 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
   except ValueError as exc:
    if str(exc)=="PROTOCOL_EXPIRED": raise
    raise ValueError("PROTOCOL_TIME_WINDOW_INVALID") from None
+
+ authorization_receipt_digest=record.authorization_receipt_digest
+ if next_state in {ProtocolState.AUTHORIZED,ProtocolState.DENIED}:
+  if authorization_receipt is None or authorization_verifier is None:
+   raise ValueError("PROTOCOL_AUTHORIZATION_RECEIPT_REQUIRED")
+  if not authorization_verifier.verify(authorization_receipt,record,now=now or datetime.now(timezone.utc)):
+   raise ValueError("PROTOCOL_AUTHORIZATION_RECEIPT_INVALID")
+  expected_decision="ALLOW" if next_state is ProtocolState.AUTHORIZED else "DENY"
+  if authorization_receipt.decision!=expected_decision:
+   raise ValueError("PROTOCOL_AUTHORIZATION_DECISION_MISMATCH")
+  if authorization_ref and authorization_ref!=authorization_receipt.receipt_id:
+   raise ValueError("PROTOCOL_AUTHORIZATION_REFERENCE_MISMATCH")
+  authorization_ref=authorization_receipt.receipt_id
+  authorization_receipt_digest=digest(asdict(authorization_receipt))
  if next_state is ProtocolState.NEEDS_EVIDENCE and not evidence_request_ref: raise ValueError("EVIDENCE_REQUEST_REFERENCE_REQUIRED")
  if next_state is ProtocolState.NEEDS_HUMAN and not human_review_ref: raise ValueError("HUMAN_REVIEW_REFERENCE_REQUIRED")
  if next_state is ProtocolState.VALIDATED and not validation_ref: raise ValueError("VALIDATION_CERTIFICATE_REQUIRED")
