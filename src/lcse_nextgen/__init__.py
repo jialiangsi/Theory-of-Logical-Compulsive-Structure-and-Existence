@@ -8,6 +8,8 @@ from .eag_ps import (CandidateAtom,CandidateGeneration,CandidateManifest,Generat
  check_ps_certificate,evaluate_candidate_table,generate_finite_candidates,mark_generation_incomplete,solve_ps)
 from .dsl import (DSL_VERSION,SEMANTIC_VERSION,NORMALIZER_VERSION,parse_program,normalize,typecheck,evaluate_atom,evaluate_formula,run as run_dsl)
 from .checker import IndependentStructuralChecker
+from .evidence import ClaimRecord,EvidenceAssessment,EvidenceGraph,EvidenceRecord,EvidenceVerification
+from .candidates import CandidateRecord,CandidateRegistry,CandidateState
 __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus","FourValue","IdentityChangePolicy",
  "MetaLogicContext","Nmind","OperationContract","OperationValidation","RelationAssertion","SemanticCandidate",
  "StructuralInformation","StructureRef","StructureSnapshot","TargetStructureContract","ThinkGraph","Verdict",
@@ -15,4 +17,5 @@ __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus"
  "StructuralRuntime","CandidateAtom","CandidateGeneration","CandidateManifest","GenerationStatus","PSResult","PSStatus",
  "check_ps_certificate","evaluate_candidate_table","generate_finite_candidates","mark_generation_incomplete","solve_ps",
  "DSL_VERSION","SEMANTIC_VERSION","NORMALIZER_VERSION","parse_program","normalize","typecheck","evaluate_atom",
- "evaluate_formula","run_dsl","IndependentStructuralChecker"]
+ "evaluate_formula","run_dsl","IndependentStructuralChecker","ClaimRecord","EvidenceAssessment","EvidenceGraph",
+ "EvidenceRecord","EvidenceVerification","CandidateRecord","CandidateRegistry","CandidateState"]
