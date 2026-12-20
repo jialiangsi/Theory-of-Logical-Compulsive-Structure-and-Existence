@@ -36,7 +36,9 @@ def test_sqlite_evidence_store_persists_immutable_records_and_verified_snapshot(
     assert not store.append_evidence(record, receipt=receipt)
     snap = store.snapshot()
     assert len(snap.claims) == 1 and len(snap.records) == 1 and len(snap.verification_receipts) == 1
-    result = store.graph().assess(CLAIM.claim_id, CLAIM.scope_id, now=NOW)
+    graph = store.graph()
+    assert graph.snapshot_digest == snap.snapshot_digest
+    result = graph.assess(CLAIM.claim_id, CLAIM.scope_id, now=NOW)
     assert result.value is FourValue.TRUE
     reopened = SQLiteEvidenceStore(path, verifier=VERIFIER)
     assert reopened.snapshot().snapshot_digest == snap.snapshot_digest
