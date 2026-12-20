@@ -224,6 +224,14 @@ class OperationRegistry:
         if footprint.side_effect_class is not SideEffectClass.PURE and not all(
             (footprint.idempotency_scope, footprint.idempotency_key_ref)):
             raise ValueError("OPERATION_SIDE_EFFECT_IDEMPOTENCY_REQUIRED")
+        if footprint.side_effect_class is SideEffectClass.IDEMPOTENT and not op.law_profile.idempotent:
+            raise ValueError("OPERATION_IDEMPOTENT_EFFECT_REQUIRES_IDEMPOTENT_LAW")
+        if footprint.side_effect_class is SideEffectClass.COMPENSATABLE and not footprint.compensation_ref:
+            raise ValueError("OPERATION_COMPENSATABLE_EFFECT_REQUIRES_COMPENSATION")
+        if op.law_profile.parallel_safe and not op.law_profile.deterministic:
+            raise ValueError("OPERATION_PARALLEL_SAFE_REQUIRES_DETERMINISM")
+        if footprint.side_effect_class is SideEffectClass.NON_COMPENSATABLE and op.law_profile.parallel_safe:
+            raise ValueError("OPERATION_NON_COMPENSATABLE_CANNOT_BE_PARALLEL_SAFE")
         if op.reversible and not footprint.compensation_ref:
             raise ValueError("OPERATION_COMPENSATION_REFERENCE_REQUIRED")
         if not isinstance(record.source_content_hash, str) or len(record.source_content_hash) != 64 or any(
