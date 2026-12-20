@@ -19,7 +19,7 @@ def operation_for(node,*,parallel=True,read=(),write=()):
     return replace(node.operation,
         operation_id=node.operation.operation_id+":"+node.nmind_id,
         resource_cost_ref="resource:graph",
-        law_profile=OperationLawProfile(parallel_safe=parallel,
+        law_profile=OperationLawProfile(parallel_safe=parallel,deterministic=parallel,
             proof_refs=("proof:parallel-safe",) if parallel else ()),
         footprint=OperationFootprint(tuple(read),tuple(write)))
 
