@@ -397,6 +397,6 @@ def select_reduction_branch(anchor: ReductionAnchor) -> ReductionBranchDecision:
         ReductionBranch.MULTI_STRUCTURE: ("PARTICIPANT_IDENTITY_CHANGED", "RELATION_EVIDENCE_REVOKED", "RELATION_SCOPE_CHANGED"),
         ReductionBranch.STANDARD: ("ANCHOR_OR_SEMANTIC_VERSION_CHANGED",),
     }
-    return ReductionBranchDecision(branch, allowed, tuple(sorted(set(issues)), m1, m2,
+    return ReductionBranchDecision(branch, allowed, tuple(sorted(set(issues))), m1, m2,
         allowed and m3, allowed and m3, m3_exhaustive, labels[branch] if branch in labels else "INVALID",
         anchor.scope_id, invalidations.get(branch, ()))
