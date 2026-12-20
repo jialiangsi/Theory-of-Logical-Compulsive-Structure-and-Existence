@@ -43,3 +43,18 @@ __all__ += ["CandidateStoreSnapshot", "SQLiteCandidateStore"]
 
 from .open_domain import (OpenDomainRequest, EvidenceBundle, OpenDomainCandidateResult, OpenDomainRunResult, CandidateGenerator, EvidenceProvider, FormalCandidateChecker, OpenDomainPipeline)
 __all__ += ["OpenDomainRequest", "EvidenceBundle", "OpenDomainCandidateResult", "OpenDomainRunResult", "CandidateGenerator", "EvidenceProvider", "FormalCandidateChecker", "OpenDomainPipeline"]
+
+from .locality import (
+    DependencyState, PresentationKind, ComputationState, LocalScope, Dependency,
+    LocalPresentation, present_local_result, ProofKind, ProofImpactKind,
+    LocalProofRecord, ScopeExpansionDelta, ProofImpact, assess_proof_impact,
+    ReductionBranch, StructureDynamics, TemporalBinding, LogicLayer, ParadoxTrigger,
+    ReductionAnchor, ReductionBranchDecision, select_reduction_branch,
+)
+__all__ += [
+    "DependencyState", "PresentationKind", "ComputationState", "LocalScope", "Dependency",
+    "LocalPresentation", "present_local_result", "ProofKind", "ProofImpactKind",
+    "LocalProofRecord", "ScopeExpansionDelta", "ProofImpact", "assess_proof_impact",
+    "ReductionBranch", "StructureDynamics", "TemporalBinding", "LogicLayer", "ParadoxTrigger",
+    "ReductionAnchor", "ReductionBranchDecision", "select_reduction_branch",
+]
