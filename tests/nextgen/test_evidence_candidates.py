@@ -30,14 +30,14 @@ def test_expired_and_tampered_evidence_excluded():
 def test_scope_mismatch_rejected():
  with pytest.raises(ValueError,match="SCOPE_MISMATCH"):EvidenceGraph((CLAIM,),()).assess("claim:1","tenant-b",now=NOW)
 def test_candidate_must_pass_formal_and_evidence_checks():
- c=SemanticCandidate("c1","RELATION",{"predicate":"owns"},("doc:1",),"llm","1","tenant-a",status="VALIDATED")
- r=CandidateRegistry();assert r.register(c,scope_id="tenant-a").state is CandidateState.PROPOSED_UNVERIFIED
+ c=SemanticCandidate("c1","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a",status="VALIDATED")
+ r=CandidateRegistry(verifier=VERIFIER);assert r.register(c,scope_id="tenant-a",claim_id=CLAIM.claim_id).state is CandidateState.PROPOSED_UNVERIFIED
  assert r.mark_well_formed("c1",formal_status=CheckStatus.PASS).state is CandidateState.WELL_FORMED
  a=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
  assert r.assess("c1",a).state is CandidateState.VALIDATED_WITHIN_SCOPE
 def test_conflict_never_promotes_candidate():
- r=CandidateRegistry();c=SemanticCandidate("c2","STRUCTURE",{},("doc:2",),"llm","1","tenant-a")
- r.register(c,scope_id="tenant-a");r.mark_well_formed("c2",formal_status=CheckStatus.PASS)
+ r=CandidateRegistry(verifier=VERIFIER);c=SemanticCandidate("c2","STRUCTURE",{},("e1","e2"),"llm","1","tenant-a")
+ r.register(c,scope_id="tenant-a",claim_id=CLAIM.claim_id);r.mark_well_formed("c2",formal_status=CheckStatus.PASS)
  a=graph((ev("e1","SUPPORTS","a"),ev("e2","REFUTES","b"))).assess("claim:1","tenant-a",now=NOW)
  assert r.assess("c2",a).state is CandidateState.EVIDENCE_CONFLICT
 
@@ -71,3 +71,22 @@ def test_verification_receipt_binds_claim_polarity_and_provenance():
  result=EvidenceGraph((CLAIM,),(changed,),verification_receipts=(receipt,),verifier=VERIFIER).assess("claim:1","tenant-a",now=NOW)
  assert result.value is FourValue.UNKNOWN
  assert result.excluded[0][1]=="VERIFICATION_ATTESTATION_INVALID"
+
+def test_candidate_registry_rejects_forged_or_unattested_assessment():
+ candidate=SemanticCandidate("c-forged","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a")
+ registry=CandidateRegistry(verifier=VERIFIER)
+ registry.register(candidate,scope_id="tenant-a",claim_id=CLAIM.claim_id)
+ registry.mark_well_formed("c-forged",formal_status=CheckStatus.PASS)
+ assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
+ forged=replace(assessment,value=FourValue.TRUE,excluded=(("e1","IGNORED"),))
+ with pytest.raises(ValueError,match="ASSESSMENT_UNTRUSTED"):
+  registry.assess("c-forged",forged)
+
+def test_candidate_registry_binds_assessment_to_registered_claim_and_scope():
+ candidate=SemanticCandidate("c-scope","RELATION",{"predicate":"owns"},("e1",),"llm","1","tenant-a")
+ registry=CandidateRegistry(verifier=VERIFIER)
+ registry.register(candidate,scope_id="tenant-a",claim_id="claim:other")
+ registry.mark_well_formed("c-scope",formal_status=CheckStatus.PASS)
+ assessment=graph((ev("e1","SUPPORTS","a"),)).assess("claim:1","tenant-a",now=NOW)
+ with pytest.raises(ValueError,match="CLAIM_MISMATCH"):
+  registry.assess("c-scope",assessment)
