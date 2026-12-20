@@ -153,6 +153,10 @@ def validate_candidate_generation(generation:CandidateGeneration)->bool:
 
 
 def mark_generation_incomplete(generation:CandidateGeneration,*,reason:str)->CandidateGeneration:
+    if not validate_candidate_generation(generation): raise ValueError("EAG_PS_GENERATION_INVALID")
+    if generation.status is GenerationStatus.SEARCH_BUDGET_EXCEEDED:
+        raise ValueError("EAG_PS_BUDGET_EXCEEDED_CANNOT_BE_RELABELLED")
+    if not isinstance(reason,str) or not reason.strip(): raise ValueError("EAG_PS_INCOMPLETE_REASON_REQUIRED")
     body={**asdict(generation.manifest),"complete_within_bounds":False,
         "generator":generation.manifest.generator+"+"+reason}
     body.pop("manifest_hash",None)
@@ -237,7 +241,7 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
         "evidence_refs":tuple(sorted(evidence_refs))}
     return PSResult(status,selected,tuple(minima),{**body,"certificate_hash":digest(body)})
 
-def check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
+def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
                          universe:tuple[str,...],target:tuple[str,...],
                          truth_table:Mapping[str,Mapping[str,FourValue]],
                          anchor_ref:str|None=None,scope_ref:str|None=None,
@@ -301,3 +305,17 @@ def check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGene
         if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
         else PSStatus.MINIMAL_WITHIN_GENERATED_CANDIDATES.value)
     return cert.get("status")==status
+
+
+def check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
+                         universe:tuple[str,...],target:tuple[str,...],
+                         truth_table:Mapping[str,Mapping[str,FourValue]],
+                         anchor_ref:str|None=None,scope_ref:str|None=None,
+                         evidence_refs:tuple[str,...]|None=None,precision:str|None=None)->bool:
+    """Fail-closed public wrapper around the independent certificate checker."""
+    try:
+        return _check_ps_certificate(certificate, generation=generation, universe=universe,
+            target=target, truth_table=truth_table, anchor_ref=anchor_ref, scope_ref=scope_ref,
+            evidence_refs=evidence_refs, precision=precision)
+    except (TypeError, ValueError, KeyError, AttributeError, IndexError):
+        return False
