@@ -410,6 +410,9 @@ class RuleRegistry:
         for level, items in by_level.items():
             for index, (left, left_receipt) in enumerate(items):
                 for right, right_receipt in items[index+1:]:
+                    selected_ids_now = {x.rule_id for x, _ in selected}
+                    if left.rule_id not in selected_ids_now or right.rule_id not in selected_ids_now:
+                        continue
                     if self.conflict_checker is None:
                         unresolved.append("RULE_CONFLICT_CHECKER_REQUIRED:" + left.rule_id + ":" + right.rule_id)
                         continue
