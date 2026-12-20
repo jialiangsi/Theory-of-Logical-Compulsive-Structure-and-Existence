@@ -64,10 +64,10 @@ class LocalScope:
         issues = []
         if any(not isinstance(x, str) or not x.strip() for x in required):
             issues.append("LOCAL_SCOPE_REQUIRED_FIELDS_MISSING")
-        if len(set(self.assumptions)) != len(self.assumptions):
-            issues.append("LOCAL_SCOPE_DUPLICATE_ASSUMPTIONS")
         if any(not isinstance(x, str) or not x.strip() for x in self.assumptions):
             issues.append("LOCAL_SCOPE_ASSUMPTION_INVALID")
+        elif len(set(self.assumptions)) != len(self.assumptions):
+            issues.append("LOCAL_SCOPE_DUPLICATE_ASSUMPTIONS")
         return tuple(issues)
 
     @property
@@ -93,7 +93,9 @@ class Dependency:
             issues.append("DEPENDENCY_STATE_INVALID")
         if type(self.critical) is not bool:
             issues.append("DEPENDENCY_CRITICAL_FLAG_INVALID")
-        if len(set(self.evidence_refs)) != len(self.evidence_refs):
+        if any(not isinstance(x, str) or not x.strip() for x in self.evidence_refs):
+            issues.append("DEPENDENCY_EVIDENCE_REFERENCE_INVALID")
+        elif len(set(self.evidence_refs)) != len(self.evidence_refs):
             issues.append("DEPENDENCY_DUPLICATE_EVIDENCE_REFS")
         return tuple(issues)
 
@@ -161,7 +163,7 @@ class ProofKind(str, Enum):
 
 
 class ProofImpactKind(str, Enum):
-    INVALIDATED = "INVALIDATED"
+    INVALIDATED_FOR_NEW_SCOPE = "INVALIDATED_FOR_NEW_SCOPE"
     PRESERVED_OLD_SCOPE_ONLY = "PRESERVED_OLD_SCOPE_ONLY"
     PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK = "PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK"
 
@@ -182,7 +184,9 @@ class LocalProofRecord:
         issues = list(self.scope.validate())
         for name, values in (("dependency", self.dependency_refs), ("evidence", self.evidence_refs),
                              ("assumption", self.assumption_refs)):
-            if len(set(values)) != len(values) or any(not isinstance(x, str) or not x.strip() for x in values):
+            if any(not isinstance(x, str) or not x.strip() for x in values):
+                issues.append("PROOF_" + name.upper() + "_REFS_INVALID")
+            elif len(set(values)) != len(values):
                 issues.append("PROOF_" + name.upper() + "_REFS_INVALID")
         if not all((self.proof_ref, self.certificate_digest, self.checker_version)):
             issues.append("PROOF_CERTIFICATE_METADATA_REQUIRED")
@@ -204,6 +208,19 @@ class ScopeExpansionDelta:
     rules_changed: bool = False
     semantic_version_changed: bool = False
 
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        for name, values in (("object", self.added_object_refs),
+            ("dependency", self.changed_dependency_refs), ("evidence", self.added_evidence_refs),
+            ("revoked_evidence", self.revoked_evidence_refs), ("assumption", self.changed_assumption_refs)):
+            if any(not isinstance(x, str) or not x.strip() for x in values):
+                issues.append("SCOPE_DELTA_" + name.upper() + "_REF_INVALID")
+            elif len(set(values)) != len(values):
+                issues.append("SCOPE_DELTA_" + name.upper() + "_REF_DUPLICATE")
+        if type(self.rules_changed) is not bool or type(self.semantic_version_changed) is not bool:
+            issues.append("SCOPE_DELTA_CHANGE_FLAGS_INVALID")
+        return tuple(issues)
+
 
 @dataclass(frozen=True)
 class ProofImpact:
@@ -213,6 +230,7 @@ class ProofImpact:
     new_scope_digest: str
     invalidation_reasons: tuple[str, ...]
     new_instance_validation_required: bool
+    historical_proof_retained: bool = True
 
 
 def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> ProofImpact:
@@ -222,7 +240,20 @@ def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> 
         raise ValueError("|".join(sorted(set(issues))))
     if proof.scope.scope_id != delta.new_scope.scope_id:
         raise ValueError("PROOF_SCOPE_ID_CANNOT_CHANGE_DURING_EXPANSION")
+    delta_issues = delta.validate()
+    if delta_issues:
+        raise ValueError("|".join(delta_issues))
     reasons = []
+    if proof.scope.anchor_ref != delta.new_scope.anchor_ref:
+        reasons.append("SCOPE_ANCHOR_CHANGED")
+    if proof.scope.universe_ref != delta.new_scope.universe_ref:
+        reasons.append("LOCAL_UNIVERSE_CHANGED")
+    if proof.scope.target_ref != delta.new_scope.target_ref or proof.scope.target_contract_ref != delta.new_scope.target_contract_ref:
+        reasons.append("TARGET_CONTRACT_CHANGED")
+    if proof.scope.precision_ref != delta.new_scope.precision_ref:
+        reasons.append("STRUCTURAL_PRECISION_CHANGED")
+    if set(proof.scope.assumptions) != set(delta.new_scope.assumptions):
+        reasons.append("SCOPE_ASSUMPTIONS_CHANGED")
     if delta.rules_changed or proof.scope.rule_version != delta.new_scope.rule_version:
         reasons.append("RULE_SEMANTICS_CHANGED")
     if delta.semantic_version_changed or proof.scope.semantic_version != delta.new_scope.semantic_version:
@@ -234,14 +265,14 @@ def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> 
     if set(proof.assumption_refs) & set(delta.changed_assumption_refs):
         reasons.append("PROOF_ASSUMPTION_CHANGED")
     if reasons:
-        impact = ProofImpactKind.INVALIDATED
+        impact = ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
     elif proof.proof_kind is ProofKind.PARAMETERIZED and delta.added_object_refs:
         impact = ProofImpactKind.PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK
     else:
         impact = ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY
     return ProofImpact(proof.proof_ref, impact, proof.scope.scope_digest,
         delta.new_scope.scope_digest, tuple(sorted(reasons)),
-        impact is not ProofImpactKind.INVALIDATED)
+        True, True)
 
 
 class ReductionBranch(str, Enum):
@@ -337,6 +368,8 @@ def select_reduction_branch(anchor: ReductionAnchor) -> ReductionBranchDecision:
         if not (m1 and m2 and m3):
             issues.append("STANDARD_BRANCH_REQUIRES_M1_M2_M3")
     elif branch is ReductionBranch.TEMPORARY_LOCAL_ONTOLOGY:
+        if anchor.logic_layer is not LogicLayer.LOCAL_ONTOLOGY:
+            issues.append("TEMPORARY_LOCAL_BRANCH_REQUIRES_LOCAL_ONTOLOGY_LAYER")
         if not anchor.steps1_to3_complete:
             issues.append("TEMPORARY_LOCAL_BRANCH_REQUIRES_STEPS1_TO3")
         if not anchor.stable_reference:
