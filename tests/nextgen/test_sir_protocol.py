@@ -3,7 +3,7 @@ from datetime import datetime,timezone
 import pytest
 from lcse_nextgen import (CheckStatus,ConstraintKind,Event,ProtocolLifecycle,ProtocolState,SideEffectClass,
  SIRBackendRequirement,SIRConstraint,SIRModule,SIRProofObligation,SIRReadbackContract,ThinkGraph,
- compile_rule_protocol_request,transition_protocol,validate_protocol_sir_alignment,validate_sir)
+ compile_rule_protocol_request,create_protocol_lifecycle,protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_sir)
 from test_kernel import sample
 def module(node=None,constraints=None,readbacks=()):
  n=node or sample();structures=tuple({(x.ref.structure_id,x.ref.version):x for x in (*n.inputs,*n.candidate_outputs)}.values())
@@ -41,6 +41,8 @@ def test_ruleprotocol_compilation_binds_sir_hash_and_constraints():
  m=module();p=compile_rule_protocol_request(m,CTX)
  assert p.sir_hash==validate_sir(m).sir_hash and p.core_constraints==("c-id",) and p.task_constraints==("c-task",)
  assert p.execution_scope==("c-exec",) and validate_protocol_sir_alignment(m,p)==()
+ life=create_protocol_lifecycle(p)
+ assert life.state is ProtocolState.DRAFT and life.request_hash==protocol_hash(p) and not life.authorization_ref
 def test_ruleprotocol_sir_mismatch_is_rejected():
  m=module();p=compile_rule_protocol_request(m,CTX)
  assert "PROTOCOL_SIR_HASH_MISMATCH" in validate_protocol_sir_alignment(m,replace(p,sir_hash="0"*64))
