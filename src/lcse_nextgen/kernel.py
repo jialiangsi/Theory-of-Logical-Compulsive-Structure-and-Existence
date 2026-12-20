@@ -78,6 +78,15 @@ def _validate_nmind(nmind:Nmind)->OperationValidation:
  verdict=Verdict.CONFLICT if conflicts else Verdict.REJECTED if failed else Verdict.UNRESOLVED if unknown else Verdict.ACCEPT_CANDIDATE
  return OperationValidation(verdict,tuple(sorted(set(failed))),tuple(sorted(set(unknown))),tuple(sorted(set(conflicts))),
   tuple(x.ref.structure_id for x in outs),op.scope_id,op.semantic_version)
+def validate_nmind(nmind:Nmind)->OperationValidation:
+ try:
+  return _validate_nmind(nmind)
+ except (TypeError,ValueError,KeyError,AttributeError,IndexError,OverflowError):
+  op=getattr(nmind,"operation",None)
+  return OperationValidation(Verdict.REJECTED,("NMIND_MALFORMED_INPUT",),(),(),(),
+   getattr(op,"scope_id",""),getattr(op,"semantic_version",""))
+
+
 def _validate_think_graph(graph:ThinkGraph)->tuple[str,...]:
  if not isinstance(graph.graph_id,str) or not graph.graph_id.strip():raise ValueError("THINK_GRAPH_INVALID_NODE_IDENTITIES")
  ids=[n.nmind_id for n in graph.nodes]
