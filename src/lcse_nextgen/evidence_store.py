@@ -15,7 +15,7 @@ from typing import Any
 from .eag_ps import digest
 from .evidence import (
     ClaimRecord, EvidenceGraph, EvidenceRecord, EvidenceVerification,
-    EvidenceVerificationReceipt, EvidenceVerifier,
+    EvidenceVerificationReceipt, EvidenceRevocationReceipt, EvidenceVerifier,
 )
 
 
@@ -97,6 +97,7 @@ class SQLiteEvidenceStore:
                     reason_code TEXT NOT NULL,
                     revoker_ref TEXT NOT NULL,
                     revoked_at TEXT NOT NULL,
+                    receipt_json TEXT NOT NULL,
                     revocation_digest TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS lcse_evidence_event (
@@ -206,34 +207,32 @@ class SQLiteEvidenceStore:
         finally:
             c.close()
 
-    def revoke_evidence(self, evidence_id: str, *, reason_code: str, revoker_ref: str,
-                        revoked_at: str | None = None) -> bool:
-        if not all((evidence_id, reason_code, revoker_ref)):
+    def revoke_evidence(self, evidence_id: str, *, receipt: EvidenceRevocationReceipt) -> bool:
+        if not isinstance(receipt, EvidenceRevocationReceipt) or receipt.evidence_id != evidence_id:
+            raise ValueError("EVIDENCE_REVOCATION_RECEIPT_INVALID")
+        if self.verifier is None or not self.verifier.verify_revocation(
+            receipt, now=datetime.now(timezone.utc)
+        ):
+            raise ValueError("EVIDENCE_REVOCATION_RECEIPT_INVALID")
+        if not all((receipt.reason_code, receipt.revoker_ref)):
             raise ValueError("EVIDENCE_REVOCATION_FIELDS_REQUIRED")
-        timestamp = revoked_at or datetime.now(timezone.utc).isoformat()
-        try:
-            parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-            if parsed_timestamp.tzinfo is None:
-                raise ValueError
-        except (ValueError, TypeError, AttributeError):
-            raise ValueError("EVIDENCE_REVOCATION_TIMESTAMP_INVALID")
-        payload = {"evidence_id": evidence_id, "reason_code": reason_code,
-            "revoker_ref": revoker_ref, "revoked_at": timestamp}
-        revocation_digest = digest(payload)
+        timestamp = receipt.revoked_at
+        revocation_raw = _canonical(asdict(receipt))
+        revocation_digest = digest(asdict(receipt))
         c = self._connect()
         try:
             c.execute("BEGIN IMMEDIATE")
             if c.execute("SELECT 1 FROM lcse_evidence WHERE evidence_id=?", (evidence_id,)).fetchone() is None:
                 raise KeyError("EVIDENCE_NOT_FOUND")
-            old = c.execute("SELECT reason_code,revoker_ref FROM lcse_evidence_revocation WHERE evidence_id=?",
+            old = c.execute("SELECT revocation_digest FROM lcse_evidence_revocation WHERE evidence_id=?",
                 (evidence_id,)).fetchone()
             if old:
-                if old["reason_code"] != reason_code or old["revoker_ref"] != revoker_ref:
+                if old["revocation_digest"] != revocation_digest:
                     raise ValueError("EVIDENCE_REVOCATION_IMMUTABLE_CONFLICT")
                 c.rollback()
                 return False
-            c.execute("INSERT INTO lcse_evidence_revocation(evidence_id,reason_code,revoker_ref,revoked_at,revocation_digest) VALUES(?,?,?,?,?)",
-                (evidence_id, reason_code, revoker_ref, timestamp, revocation_digest))
+            c.execute("INSERT INTO lcse_evidence_revocation(evidence_id,reason_code,revoker_ref,revoked_at,receipt_json,revocation_digest) VALUES(?,?,?,?,?,?)",
+                (evidence_id, receipt.reason_code, receipt.revoker_ref, timestamp, revocation_raw, revocation_digest))
             self._append_event(c, "EVIDENCE_REVOKED", evidence_id, {"revocation_digest": revocation_digest})
             c.commit()
             return True
@@ -281,7 +280,7 @@ class SQLiteEvidenceStore:
             claims = c.execute("SELECT claim_id,record_json,record_digest FROM lcse_claim").fetchall()
             evidence = c.execute("SELECT evidence_id,record_json,record_digest FROM lcse_evidence").fetchall()
             receipts = c.execute("SELECT evidence_id,receipt_json,receipt_digest FROM lcse_evidence_verification_receipt").fetchall()
-            revocations = c.execute("SELECT evidence_id,reason_code,revoker_ref,revoked_at,revocation_digest FROM lcse_evidence_revocation").fetchall()
+            revocations = c.execute("SELECT evidence_id,reason_code,revoker_ref,revoked_at,receipt_json,revocation_digest FROM lcse_evidence_revocation").fetchall()
             events = c.execute("SELECT sequence,action,entity_id,previous_hash,event_hash,payload_json,occurred_at FROM lcse_evidence_event ORDER BY sequence").fetchall()
             claim_digests = {}
             evidence_digests = {}
@@ -303,9 +302,15 @@ class SQLiteEvidenceStore:
                     return False
                 receipt_digests[row["evidence_id"]] = row["receipt_digest"]
             for row in revocations:
-                payload = {"evidence_id": row["evidence_id"], "reason_code": row["reason_code"],
-                    "revoker_ref": row["revoker_ref"], "revoked_at": row["revoked_at"]}
-                if digest(payload) != row["revocation_digest"]:
+                receipt = EvidenceRevocationReceipt(**json.loads(row["receipt_json"]))
+                if (_canonical(asdict(receipt)) != row["receipt_json"]
+                    or digest(asdict(receipt)) != row["revocation_digest"]
+                    or receipt.evidence_id != row["evidence_id"]
+                    or receipt.reason_code != row["reason_code"]
+                    or receipt.revoker_ref != row["revoker_ref"]
+                    or receipt.revoked_at != row["revoked_at"]
+                    or self.verifier is None
+                    or not self.verifier.verify_revocation(receipt, now=datetime.now(timezone.utc))):
                     return False
                 revocation_digests[row["evidence_id"]] = row["revocation_digest"]
             previous_hash = ""
