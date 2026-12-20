@@ -209,3 +209,21 @@ def test_sir_constraint_semantic_version_must_match_module_semantics():
  bad_constraint=replace(m.constraints[0],semantic_version="sem:other")
  assert "SIR_CONSTRAINT_SEMANTIC_VERSION_MISMATCH" in validate_sir(
   replace(m,constraints=(bad_constraint,*m.constraints[1:]))).issues
+
+def test_protocol_lifecycle_rejects_bool_versions_and_bad_hashes():
+ life=create_protocol_lifecycle(compile_rule_protocol_request(module(),CTX))
+ with pytest.raises(ValueError,match="STATE_INVALID"):
+  transition_protocol(replace(life,version=True),ProtocolState.VALIDATING)
+ with pytest.raises(ValueError,match="HASH_INVALID"):
+  transition_protocol(replace(life,request_hash="bad"),ProtocolState.VALIDATING)
+
+def test_protocol_active_states_require_valid_issued_and_expiry_window():
+ life=create_protocol_lifecycle(compile_rule_protocol_request(module(),CTX))
+ malformed=replace(life,state=ProtocolState.VALIDATED,expires_at="not-a-time")
+ with pytest.raises(ValueError,match="TIME_WINDOW_INVALID"):
+  transition_protocol(malformed,ProtocolState.AUTH_PENDING,
+   now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
+ missing=replace(life,state=ProtocolState.VALIDATED,expires_at="")
+ with pytest.raises(ValueError,match="EXPIRY_REQUIRED"):
+  transition_protocol(missing,ProtocolState.AUTH_PENDING,
+   now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
