@@ -100,6 +100,13 @@ class StructuralRuntime:
 
     @staticmethod
     def _invalid_request(request: Any) -> tuple[str, ...]:
+        try:
+            return StructuralRuntime._check_request(request)
+        except Exception:
+            return ("RUNTIME_REQUEST_MALFORMED",)
+
+    @staticmethod
+    def _check_request(request: Any) -> tuple[str, ...]:
         if not isinstance(request, OperationRequest):
             return ("RUNTIME_REQUEST_TYPE_INVALID",)
         op = request.operation
@@ -110,9 +117,26 @@ class StructuralRuntime:
             op.semantic_version, op.scope_id, target.target_ref, target.intent_ref,
             target.method_path_ref, target.completion_contract_ref, target.scope_id)):
             return ("RUNTIME_REQUIRED_REFERENCE_MISSING",)
+        if (not isinstance(op.input_types, tuple) or any(not isinstance(x,str) or not x.strip() for x in op.input_types)
+            or not isinstance(op.allowed_identity_policies, tuple)
+            or any(not isinstance(x,IdentityChangePolicy) for x in op.allowed_identity_policies)):
+            return ("RUNTIME_OPERATION_CONTRACT_INVALID",)
+        if (not isinstance(op.precondition_ids, tuple) or not isinstance(op.postcondition_ids, tuple)
+            or any(not isinstance(x,str) or not x.strip() for x in op.precondition_ids + op.postcondition_ids)):
+            return ("RUNTIME_OPERATION_CONDITION_CONTRACT_INVALID",)
+        if any(not isinstance(x,Mapping) for x in request.trace):
+            return ("RUNTIME_TRACE_INVALID",)
+        if not isinstance(target.required_conditions, tuple) or not target.required_conditions or any(
+            not isinstance(x,str) or not x.strip() for x in target.required_conditions
+        ):
+            return ("RUNTIME_TARGET_CONDITIONS_REQUIRED",)
         if not isinstance(request.inputs, tuple) or not request.inputs:
             return ("RUNTIME_INPUT_STRUCTURES_REQUIRED",)
-        if any(not isinstance(x, StructureSnapshot) for x in request.inputs):
+        if any(not isinstance(x, StructureSnapshot) or
+            not all(isinstance(getattr(x.ref, name, None), str) and getattr(x.ref, name).strip()
+                for name in ("structure_id","structure_type","scope_id")) or
+            type(getattr(x.ref,"version",None)) is not int or x.ref.version < 1
+            for x in request.inputs):
             return ("RUNTIME_INPUT_STRUCTURE_TYPE_INVALID",)
         if not isinstance(request.evidence_refs, tuple) or any(
             not isinstance(x, str) or not x.strip() for x in request.evidence_refs
@@ -132,10 +156,6 @@ class StructuralRuntime:
             return ("RUNTIME_INPUT_TYPE_CONTRACT_MISMATCH",)
         if any(type(x.ref.version) is not int or x.ref.version < 1 for x in request.inputs):
             return ("RUNTIME_INPUT_VERSION_INVALID",)
-        if not isinstance(op.precondition_ids, tuple) or not isinstance(op.postcondition_ids, tuple):
-            return ("RUNTIME_OPERATION_CONDITION_CONTRACT_INVALID",)
-        if not isinstance(target.required_conditions, tuple) or not target.required_conditions:
-            return ("RUNTIME_TARGET_CONDITIONS_REQUIRED",)
         return ()
 
     @staticmethod
