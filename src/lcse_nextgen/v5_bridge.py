@@ -212,6 +212,10 @@ def bridge_ngm_to_v5(
         "scope_id": readback.scope_id,
         "ngm_semantic_version": sir.semantic_version,
         "ngm_scope_id": sir.scope_id,
+        "ngm_structure_axes_opaque": {
+            "static_dynamic": target.ref.static_dynamic.value,
+            "temporal_type": target.ref.temporal_type.value,
+        },
         "ngm_source_refs": list(sir.source_refs),
         "ngm_events_opaque": [asdict(x) for x in sir.events],
         "ngm_schema_snapshots_opaque": [asdict(x) for x in sir.schema_snapshots],
@@ -270,7 +274,7 @@ def bridge_ngm_to_v5(
         {"ngm_field":"think_graph.nodes/edges","v5_field":"operation_nodes/dependency_edges","mapping":"EXACT_WITH_EXPLICIT_ACTION_AND_RESOURCE_MAPS"},
         {"ngm_field":"constraints","v5_field":"task_constraints/environment_constraints","mapping":"EXPLICIT_BUCKET_MAP_AND_VERDICT_BINDING"},
         {"ngm_field":"evidence_refs","v5_field":"evidence_refs","mapping":"EXACT_SET"},
-        {"ngm_field":"events/schema_snapshots/source_refs/operation_law_metadata","v5_field":"expected_observation.ngm_*_opaque","mapping":"OPAQUE_PRESERVED_NOT_INTERPRETED"},
+        {"ngm_field":"events/schema_snapshots/source_refs/operation_law_metadata/structure_axes","v5_field":"expected_observation.ngm_*_opaque","mapping":"OPAQUE_PRESERVED_NOT_INTERPRETED"},
         {"ngm_field":"relations/multi_structure/split_merge","v5_field":None,"mapping":"REJECTED_NOT_REPRESENTABLE"},
     )
     bridge_digest = digest({"ngm_sir_hash":ngm_validation.sir_hash,
