@@ -46,6 +46,12 @@ M0 理论/工程基线整合持续进行；NGM 已建立独立参考内核，尚
 - `transition_protocol` 增加可选 `expected_version` 过期版本拒绝检查，并保留状态版本递增。
 - 新增 3 项针对未知执行结果、负向消歧和过期版本的测试；仅做了隔离状态机定向验证，尚未完成整个仓库的完整回归，不能据此更新 94 passed 基线。
 
+## 可重复构建基础
+
+- 已加入 `pyproject.toml`，明确 Python 版本、包发现路径和 pytest 配置。
+- 已加入 GitHub Actions Python 3.11/3.12/3.13 测试矩阵，执行 pytest、compileall 和 JSON 语法检查。
+- 两份现有 JSON Schema 已通过本轮 JSON 解析检查；这只证明 JSON 语法有效，不证明其与当前 dataclass 的字段级一致性。CI 首次运行尚未观察到，不能宣称 CI 通过。
+
 ## 下一阶段必须完成
 
 - 将 EAG-PS 多通道生成器、EvidenceGraph、CandidateRegistry 与 SIR 0.2 同步入仓；
