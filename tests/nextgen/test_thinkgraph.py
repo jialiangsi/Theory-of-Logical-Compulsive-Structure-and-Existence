@@ -79,14 +79,14 @@ def test_independent_proven_parallel_safe_nodes_share_one_batch():
 def test_parallel_safe_claim_does_not_override_read_write_conflict():
     a=make_node("node:a",read=("account:1",),write=("account:balance",))
     b=make_node("node:b",read=("account:1",),write=("account:balance",))
-    plan=ThinkGraphPlanner(operation_registry=registry_for((a,b))).plan(graph((a,b)),now=NOW)
+    plan=planner((a,b)).plan(graph((a,b)),now=NOW)
     assert plan.status is PlanStatus.ACCEPTED
     assert plan.plan.waves[0].parallel_batches==( ("node:a",),("node:b",) )
 
 def test_dependency_edges_create_distinct_topological_waves():
     a=make_node("node:a",parallel=False)
     b=make_node("node:b",parallel=False)
-    plan=ThinkGraphPlanner(operation_registry=registry_for((a,b))).plan(
+    plan=planner((a,b)).plan(
         graph((a,b),(("node:a","node:b"),)),now=NOW)
     assert plan.status is PlanStatus.ACCEPTED
     assert plan.plan.node_order==("node:a","node:b")
