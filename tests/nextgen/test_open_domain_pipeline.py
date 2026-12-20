@@ -126,3 +126,42 @@ def test_open_domain_pipeline_refreshes_expired_admission_attestations(tmp_path)
     assert refreshed.version == 5 and checker.calls == 2
     assert candidate_store.is_admissible("candidate:pipeline", now=NOW+timedelta(minutes=6))
     assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
+
+
+def test_open_domain_pipeline_keeps_candidate_evidence_scopes_isolated(tmp_path):
+    positive = make_candidate()
+    negative = replace(positive, candidate_id="candidate:negative")
+    support = make_bundle()
+    payload = {"assertion":"inactive"}
+    negative_record = EvidenceRecord("evidence:negative", CLAIM.claim_id, "REFUTES",
+        "source:negative", "family:negative", CLAIM.scope_id,
+        (NOW-timedelta(minutes=1)).isoformat(), payload, digest(payload),
+        EvidenceVerification.VERIFIED, (NOW+timedelta(hours=1)).isoformat(),
+        ("source-doc:negative",))
+    negative_receipt = EVIDENCE_VERIFIER.sign(negative_record,
+        verified_at=(NOW-timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW+timedelta(hours=1)).isoformat())
+    negative_bundle = EvidenceBundle(negative_record, negative_receipt)
+
+    class TwoCandidates:
+        def generate(self, request):
+            return (positive, negative)
+
+    class CandidateEvidence:
+        def collect(self, candidate, claim, *, now):
+            return (support,) if candidate.candidate_id == positive.candidate_id else (negative_bundle,)
+
+    evidence_store = SQLiteEvidenceStore(tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER)
+    candidate_store = SQLiteCandidateStore(tmp_path/"candidate.db",
+        verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER)
+    pipeline = OpenDomainPipeline(generator=TwoCandidates(), evidence_provider=CandidateEvidence(),
+        formal_checker=FakeFormalChecker((CheckStatus.PASS, CheckStatus.PASS)),
+        evidence_store=evidence_store, candidate_store=candidate_store)
+    results = pipeline.run(request(), now=NOW).candidates
+    by_id = {item.candidate_id:item for item in results}
+    assert by_id[positive.candidate_id].state is CandidateState.VALIDATED_WITHIN_SCOPE
+    assert by_id[positive.candidate_id].admissible
+    assert by_id[positive.candidate_id].evidence_value == FourValue.TRUE.value
+    assert by_id[negative.candidate_id].state is CandidateState.REJECTED
+    assert not by_id[negative.candidate_id].admissible
+    assert by_id[negative.candidate_id].evidence_value == FourValue.FALSE.value
