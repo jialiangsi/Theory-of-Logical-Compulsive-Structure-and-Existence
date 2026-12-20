@@ -149,13 +149,15 @@ class SQLiteCandidateStore:
         c = self._connect()
         try:
             c.execute("BEGIN IMMEDIATE")
-            old = c.execute("SELECT record_digest,record_json FROM lcse_candidate WHERE candidate_id=?",
+            old = c.execute("SELECT record_json FROM lcse_candidate WHERE candidate_id=?",
                 (candidate.candidate_id,)).fetchone()
             if old:
-                if old["record_digest"] != record_digest:
+                existing = _record_from_dict(json.loads(old["record_json"]))
+                if (digest(asdict(existing.candidate)) != digest(asdict(candidate))
+                    or existing.scope_id != scope_id or existing.claim_id != claim_id):
                     raise ValueError("CANDIDATE_ID_IMMUTABLE_CONFLICT")
                 c.rollback()
-                return _record_from_dict(json.loads(old["record_json"])), False
+                return existing, False
             c.execute("INSERT INTO lcse_candidate(candidate_id,version,state,record_json,record_digest,updated_at) VALUES(?,?,?,?,?,?)",
                 (candidate.candidate_id, record.version, record.state.value, raw, record_digest, now))
             self._append_event(c, record, None, "REGISTERED")
