@@ -119,7 +119,7 @@ def test_malformed_untrusted_nmind_fails_closed_identically_in_both_checkers():
  secondary=IndependentStructuralChecker().verify(bad)
  assert primary==secondary
  assert primary.verdict is Verdict.REJECTED
- assert "NMIND_MALFORMED_INPUT" in primary.issues
+ assert "NMIND_MALFORMED_INPUT" in primary.failed_obligations
 
 def test_malformed_think_graph_fails_closed():
  with pytest.raises(ValueError,match="THINK_GRAPH_MALFORMED"):
