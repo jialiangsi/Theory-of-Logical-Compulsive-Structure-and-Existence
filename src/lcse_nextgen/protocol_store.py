@@ -14,7 +14,9 @@ from pathlib import Path
 from typing import Any
 
 from .eag_ps import digest
-from .protocol import ProtocolLifecycle, ProtocolState, transition_protocol
+from .protocol import (ProtocolLifecycle, ProtocolState, transition_protocol, AuthorizationReceipt,
+    AuthorizationVerifier, ExecutionReceipt, ExecutionVerifier, ReadbackReceipt, ReadbackVerifier,
+    CompensationReceipt, CompensationVerifier)
 
 
 def _canonical(value: Any) -> str:
@@ -34,8 +36,16 @@ def _decode(payload: str) -> ProtocolLifecycle:
 class SQLiteProtocolStore:
     """Transactional local store with idempotent create and expected-version transitions."""
 
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, *,
+                 authorization_verifier: AuthorizationVerifier | None = None,
+                 execution_verifier: ExecutionVerifier | None = None,
+                 readback_verifier: ReadbackVerifier | None = None,
+                 compensation_verifier: CompensationVerifier | None = None):
         self.path = str(path)
+        self.authorization_verifier = authorization_verifier
+        self.execution_verifier = execution_verifier
+        self.readback_verifier = readback_verifier
+        self.compensation_verifier = compensation_verifier
         if self.path == ":memory:":
             raise ValueError("PROTOCOL_STORE_MEMORY_DATABASE_UNSUPPORTED")
         self.initialize()
@@ -84,13 +94,13 @@ class SQLiteProtocolStore:
 
     def _append_event(self, connection: sqlite3.Connection, *, protocol_id: str,
                       version: int, from_state: str | None, to_state: str,
-                      payload: dict[str, Any]) -> None:
+                      payload: dict[str, Any], occurred_at: str | None = None) -> None:
         previous = connection.execute(
             "SELECT event_hash FROM lcse_protocol_transition_event "
             "WHERE protocol_id=? ORDER BY version DESC LIMIT 1", (protocol_id,)
         ).fetchone()
         previous_hash = previous["event_hash"] if previous else ""
-        occurred_at = datetime.now(timezone.utc).isoformat()
+        occurred_at = occurred_at or datetime.now(timezone.utc).isoformat()
         body = {
             "protocol_id": protocol_id, "version": version, "from_state": from_state,
             "to_state": to_state, "previous_hash": previous_hash,
@@ -225,8 +235,11 @@ class SQLiteProtocolStore:
                     receipt_evidence[key] = asdict(receipt)
             if receipt_evidence:
                 event_payload["receipt_evidence"] = receipt_evidence
+            event_time = transition_args.get("now")
+            occurred_at = event_time.isoformat() if isinstance(event_time, datetime) else None
             self._append_event(connection, protocol_id=protocol_id, version=updated.version,
-                from_state=current.state.value, to_state=updated.state.value, payload=event_payload)
+                from_state=current.state.value, to_state=updated.state.value, payload=event_payload,
+                occurred_at=occurred_at)
             connection.commit()
             return updated
         except Exception:
