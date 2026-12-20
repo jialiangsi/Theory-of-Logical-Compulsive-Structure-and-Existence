@@ -3,7 +3,7 @@ from datetime import datetime,timedelta,timezone
 import json
 import pytest
 from lcse_nextgen import (
- AuthorizationReceipt,HMACAuthorizationVerifier,ExecutionReceipt,HMACExecutionVerifier,ReadbackReceipt,HMACReadbackVerifier,CheckStatus,ConstraintKind,DSL_VERSION,SEMANTIC_VERSION,Event,ProtocolLifecycle,ProtocolState,SideEffectClass,
+ AuthorizationReceipt,HMACAuthorizationVerifier,ExecutionReceipt,HMACExecutionVerifier,CompensationReceipt,HMACCompensationVerifier,ReadbackReceipt,HMACReadbackVerifier,CheckStatus,ConstraintKind,DSL_VERSION,SEMANTIC_VERSION,Event,ProtocolLifecycle,ProtocolState,SideEffectClass,
  SIRBackendRequirement,SIRConstraint,SIRModule,SIRProofObligation,SIRReadbackContract,SIRSchemaSnapshot,ThinkGraph,
  compile_rule_protocol_request,compile_sir_to_protocol,create_protocol_lifecycle,lower_dsl_constraint,
  protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_rule_protocol_request,validate_sir,sir_hash,
@@ -335,3 +335,37 @@ def test_protocol_verified_commit_rejects_forged_or_mismatched_readback():
  with pytest.raises(ValueError,match="READBACK_RECEIPT_INVALID"):
   transition_protocol(r,ProtocolState.VERIFIED_COMMITTED,readback_receipt=mismatch,
    readback_verifier=readback_verifier,now=now)
+
+def test_compensation_completion_requires_signed_provider_receipt():
+ now=datetime.now(timezone.utc)
+ record=ProtocolLifecycle("rp:compensate",state=ProtocolState.VERIFICATION_FAILED,version=12,
+  request_hash="a"*64,sir_hash="b"*64,idempotency_key="idem:comp",nonce="nonce:compensation",
+  authorization_ref="auth:1",execution_ref="exec:1",readback_ref="readback:1")
+ record=transition_protocol(record,ProtocolState.COMPENSATION_PENDING,expected_version=12)
+ with pytest.raises(ValueError,match="COMPENSATION_RECEIPT_REQUIRED"):
+  transition_protocol(record,ProtocolState.COMPENSATED,expected_version=13)
+ verifier=HMACCompensationVerifier(b"protocol-compensation-key-at-least-32-bytes!!","compensation:v1")
+ receipt=verifier.sign(record,compensation_ref="compensation:1",provider_ref="provider:1",
+  provider_request_id="comp-request:1",outcome="SUCCESS",completed_at=now.isoformat(),
+  receipt_id="comp-receipt:1")
+ record=transition_protocol(record,ProtocolState.COMPENSATED,expected_version=13,
+  compensation_receipt=receipt,compensation_verifier=verifier,now=now)
+ assert record.state is ProtocolState.COMPENSATED and len(record.compensation_receipt_digest)==64
+
+def test_manual_recovery_after_failed_compensation_requires_signed_failure_receipt():
+ now=datetime.now(timezone.utc)
+ record=ProtocolLifecycle("rp:manual",state=ProtocolState.VERIFICATION_FAILED,version=12,
+  request_hash="a"*64,sir_hash="b"*64,idempotency_key="idem:manual",nonce="nonce:manual-recovery",
+  authorization_ref="auth:1",execution_ref="exec:1",readback_ref="readback:1")
+ record=transition_protocol(record,ProtocolState.COMPENSATION_PENDING,expected_version=12)
+ with pytest.raises(ValueError,match="COMPENSATION_RECEIPT_REQUIRED"):
+  transition_protocol(record,ProtocolState.MANUAL_RECOVERY,expected_version=13,
+   human_review_ref="review:1",reconciliation_ref="reconcile:1")
+ verifier=HMACCompensationVerifier(b"protocol-compensation-key-at-least-32-bytes!!","compensation:v1")
+ receipt=verifier.sign(record,compensation_ref="compensation:failed",provider_ref="provider:1",
+  provider_request_id="comp-request:failed",outcome="FAILED",completed_at=now.isoformat(),
+  receipt_id="comp-receipt:failed")
+ record=transition_protocol(record,ProtocolState.MANUAL_RECOVERY,expected_version=13,
+  human_review_ref="review:1",reconciliation_ref="reconcile:1",
+  compensation_receipt=receipt,compensation_verifier=verifier,now=now)
+ assert record.state is ProtocolState.MANUAL_RECOVERY
