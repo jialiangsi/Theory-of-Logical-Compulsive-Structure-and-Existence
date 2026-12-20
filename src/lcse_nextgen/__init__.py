@@ -26,3 +26,8 @@ __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus"
  "ConstraintKind","SIRConstraint","SIRProofObligation","SIRBackendRequirement","SIRReadbackContract","SIRModule","SIRValidation",
  "RuleProtocolRequest","sir_hash","validate_sir","compile_rule_protocol_request","validate_protocol_sir_alignment","protocol_hash",
  "ProtocolState","ProtocolLifecycle","create_protocol_lifecycle","transition_protocol"]
+
+from .compiler import (BackendCapabilityProfile, BackendMatch, SemanticPreservationCertificate, CompilationArtifact,
+    match_backends, compile_sir_to_protocol, verify_compilation_artifact)
+__all__ += ["BackendCapabilityProfile", "BackendMatch", "SemanticPreservationCertificate", "CompilationArtifact",
+    "match_backends", "compile_sir_to_protocol", "verify_compilation_artifact"]
