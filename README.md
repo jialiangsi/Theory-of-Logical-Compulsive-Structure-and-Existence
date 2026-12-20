@@ -20,8 +20,13 @@
 ## 当前研究文档
 
 - [统一底层元逻辑与完整结构运算语义](01_THEORY_AND_COMPUTATION/UNIFIED_META_LOGIC_AND_STRUCTURAL_OPERATION.md)
+- [理论到工程统一映射](01_THEORY_AND_COMPUTATION/THEORY_TO_ENGINEERING_MAP.md)
+- [结构运算代数](01_THEORY_AND_COMPUTATION/STRUCTURAL_OPERATION_ALGEBRA.md)
+- [EAG-PS 有限语言证书模型](01_THEORY_AND_COMPUTATION/EAG_PS_FINITE_PROOF_MODEL.md)
+- [DSL 参考解释器审查与加固](01_THEORY_AND_COMPUTATION/DSL_REFERENCE_PROFILE_AND_HARDENING.md)
 - [下一代中间件架构](02_ARCHITECTURE/NEXT_GENERATION_MIDDLEWARE_ARCHITECTURE.md)
 - [SIR 与 RuleProtocol 下一代边界](02_ARCHITECTURE/SIR_RULEPROTOCOL_VNEXT.md)
+- [开放域候选与证据谱系模型](02_ARCHITECTURE/OPEN_DOMAIN_CANDIDATE_AND_EVIDENCE_MODEL.md)
 - [DEV-0.17 代码级差距分析](00_PROJECT_CONTROL/DEV_0.17_CODE_LEVEL_GAP_ANALYSIS.md)
 - [项目章程](00_PROJECT_CONTROL/PROJECT_CHARTER.md)
 - [资料来源登记](00_PROJECT_CONTROL/SOURCE_REGISTER.md)
@@ -31,7 +36,7 @@
 
 ## NGM 参考内核
 
-研究性参考实现位于 src/lcse_nextgen；测试位于 tests/nextgen。当前只覆盖统一元逻辑义务、N mind 操作候选、身份变化策略、四值证据、ThinkGraph DAG 和 Event 生命周期的初步契约，不是完整运行时，也不具备授权、真实执行或生产安全能力。
+研究性参考实现位于 src/lcse_nextgen；测试位于 tests/nextgen。当前覆盖统一元逻辑义务、N mind 操作契约、P_id/P_task/P_exec 分离、身份变化、四值证据、有限 DSL/EAG-PS、候选接纳、ThinkGraph 安全批调度、Event 生命周期和实现多样性 checker 的研究性参考内核；仍不是完整中间件发行版，也不具备生产授权、真实执行、持久化和安全验收。
 
 ## 状态声明
 
