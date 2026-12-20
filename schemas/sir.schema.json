@@ -65,24 +65,81 @@
           "relations",
           "evidence_refs",
           "lineage",
-          "state_hash",
-          "dynamics",
-          "temporal_binding"
+          "state_hash"
         ],
         "properties": {
-          "dynamics": {
-            "enum": [
-              "STATIC",
-              "DYNAMIC"
-            ]
+          "ref": {
+            "type": "object",
+            "required": [
+              "structure_id",
+              "structure_type",
+              "scope_id",
+              "version",
+              "identity_contract_ref",
+              "static_dynamic",
+              "temporal_type"
+            ],
+            "properties": {
+              "structure_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "structure_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "scope_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "identity_contract_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "static_dynamic": {
+                "enum": [
+                  "STATIC",
+                  "DYNAMIC"
+                ]
+              },
+              "temporal_type": {
+                "enum": [
+                  "NON_TEMPORAL",
+                  "TEMPORAL_BOUND"
+                ]
+              }
+            }
           },
-          "temporal_binding": {
-            "enum": [
-              "NON_TEMPORAL",
-              "TEMPORAL"
-            ]
+          "information": {
+            "type": "object"
+          },
+          "attributes": {
+            "type": "object"
+          },
+          "relations": {
+            "type": "array"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lineage": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state_hash": {
+            "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     "relations": {
