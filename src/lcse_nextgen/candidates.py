@@ -43,7 +43,7 @@ class CandidateRegistry:
   if not self.verifier.verify_assessment(assessment.receipt,assessment,now=datetime.now(timezone.utc)):
    raise ValueError("CANDIDATE_EVIDENCE_ASSESSMENT_UNTRUSTED")
   evidence_refs=set(assessment.supporting_refs)|set(assessment.refuting_refs)
-  if not evidence_refs.issubset(set(cur.candidate.evidence_refs)):
+  if not evidence_refs.issubset(set(cur.candidate.source_refs)):
    raise ValueError("CANDIDATE_EVIDENCE_REFERENCE_MISMATCH")
   if cur.state not in {CandidateState.WELL_FORMED,CandidateState.UNRESOLVED,CandidateState.VALIDATED_WITHIN_SCOPE,CandidateState.EVIDENCE_CONFLICT}:
    raise ValueError("CANDIDATE_INVALID_STATE_TRANSITION")
