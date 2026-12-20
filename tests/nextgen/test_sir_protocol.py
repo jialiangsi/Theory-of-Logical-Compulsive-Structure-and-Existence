@@ -458,7 +458,7 @@ def test_rule_protocol_compilation_binds_exact_rule_snapshot_and_selected_refs()
  class WrongScopeResolver:
   def resolve(self,scope,*,now):
    return RULE_REGISTRY.resolve({"tenant":"tenant-a"},now=now)
- with pytest.raises(ValueError,match="RULE_SNAPSHOT_BINDING_INVALID"):
+ with pytest.raises(ValueError,match="RULE_SNAPSHOT_SCOPE_MISMATCH"):
   compile_rule_protocol_request(m,dict(CTX,rule_scope_context={"tenant":"tenant-b"},
    rule_resolver=WrongScopeResolver()))
 
