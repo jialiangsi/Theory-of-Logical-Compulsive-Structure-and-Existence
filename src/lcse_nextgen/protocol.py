@@ -145,6 +145,8 @@ class HMACExecutionVerifier:
    expected_reconciliation=record.reconciliation_ref
    if not receipt.reconciliation_ref or receipt.reconciliation_ref!=expected_reconciliation:
     return False
+  elif receipt.reconciliation_ref:
+   return False
   try:
    started=datetime.fromisoformat(receipt.started_at.replace("Z","+00:00"))
    current=now.astimezone(timezone.utc)
@@ -433,6 +435,8 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
   raise ValueError("PROTOCOL_ERROR_CODE_REQUIRED")
  if next_state is ProtocolState.AUTHORIZED and not authorization_ref: raise ValueError("AUTHORIZATION_REFERENCE_REQUIRED")
  execution_receipt_digest=record.execution_receipt_digest
+ if record.state is ProtocolState.RECONCILIATION_PENDING and reconciliation_ref and reconciliation_ref!=record.reconciliation_ref:
+  raise ValueError("PROTOCOL_RECONCILIATION_REFERENCE_MISMATCH")
  if next_state in {ProtocolState.EXECUTING,ProtocolState.EXECUTED_UNVERIFIED,
                    ProtocolState.EXECUTION_FAILED,ProtocolState.EXECUTION_OUTCOME_UNKNOWN}:
   if execution_receipt is None or execution_verifier is None:
