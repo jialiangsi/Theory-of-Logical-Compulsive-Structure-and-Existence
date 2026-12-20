@@ -84,3 +84,16 @@ def test_runtime_rejects_malformed_domain_proposal_without_promoting_candidate()
  assert result.primary.verdict is Verdict.UNRESOLVED
  assert "RUNTIME_DOMAIN_PROPOSAL_TYPE_INVALID" in result.errors
  assert not result.accepted_candidate and not result.executable
+
+def test_runtime_malformed_nested_contracts_fail_closed_without_escaping():
+ n=sample();request=request_for(n);runtime=make_runtime(n)
+ bad_operation=replace(request.operation,allowed_identity_policies=None)
+ result=runtime.evaluate(replace(request,operation=bad_operation))
+ assert result.primary.verdict is Verdict.REJECTED
+ assert "RUNTIME_OPERATION_CONTRACT_INVALID" in result.errors
+ bad_input=replace(n.inputs[0],ref=replace(n.inputs[0].ref,version=True))
+ result=runtime.evaluate(replace(request,inputs=(bad_input,)))
+ assert "RUNTIME_INPUT_STRUCTURE_TYPE_INVALID" in result.errors
+ result=runtime.evaluate(replace(request,trace=None))
+ assert result.primary.verdict is Verdict.REJECTED
+ assert result.errors==("RUNTIME_REQUEST_MALFORMED",)
