@@ -3,7 +3,7 @@ from __future__ import annotations
 from .kernel import OperationValidation
 from .model import CheckStatus,FourValue,IdentityChangePolicy,Nmind,SideEffectClass,Verdict
 class IndependentStructuralChecker:
- def verify(self,node:Nmind)->OperationValidation:
+ def _verify(self,node:Nmind)->OperationValidation:
   errors=set();unknown=set();conflicts=set()
   def add(k,v):
    if not isinstance(v,CheckStatus):errors.add(k+".invalid_status")
@@ -67,3 +67,11 @@ class IndependentStructuralChecker:
    elif node.evidence_value is FourValue.CONFLICT:conflicts.add("evidence.supports_required_claims")
   verdict=Verdict.CONFLICT if conflicts else Verdict.REJECTED if errors else Verdict.UNRESOLVED if unknown else Verdict.ACCEPT_CANDIDATE
   return OperationValidation(verdict,tuple(sorted(errors)),tuple(sorted(unknown)),tuple(sorted(conflicts)),tuple(ids),op.scope_id,op.semantic_version)
+
+ def verify(self,node:Nmind)->OperationValidation:
+  try:
+   return self._verify(node)
+  except (TypeError,ValueError,KeyError,AttributeError,IndexError,OverflowError):
+   op=getattr(node,"operation",None)
+   return OperationValidation(Verdict.REJECTED,("NMIND_MALFORMED_INPUT",),(),(),(),
+    getattr(op,"scope_id",""),getattr(op,"semantic_version",""))
