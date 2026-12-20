@@ -130,7 +130,7 @@ class StructuralRuntime:
             return ("RUNTIME_SCOPE_MISMATCH",)
         if tuple(x.ref.structure_type for x in request.inputs) != op.input_types:
             return ("RUNTIME_INPUT_TYPE_CONTRACT_MISMATCH",)
-        if type(x.ref.version) is not int or x.ref.version < 1 for x in request.inputs:
+        if any(type(x.ref.version) is not int or x.ref.version < 1 for x in request.inputs):
             return ("RUNTIME_INPUT_VERSION_INVALID",)
         if not isinstance(op.precondition_ids, tuple) or not isinstance(op.postcondition_ids, tuple):
             return ("RUNTIME_OPERATION_CONDITION_CONTRACT_INVALID",)
