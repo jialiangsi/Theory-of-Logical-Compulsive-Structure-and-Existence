@@ -197,7 +197,7 @@ def test_multi_structure_branch_requires_independent_locks_and_relation_evidence
 
 def test_static_dynamic_and_temporal_non_temporal_axes_are_orthogonal():
     static_temporal = anchor(ReductionBranch.STANDARD,
-        dynamics=StructureDynamics.STATIC, temporal_binding=TemporalBinding.TEMPORAL)
+        dynamics=StructureDynamics.STATIC, temporal_binding=TemporalBinding.TEMPORAL_BOUND)
     dynamic_nontemporal = anchor(ReductionBranch.STANDARD,
         dynamics=StructureDynamics.DYNAMIC, temporal_binding=TemporalBinding.NON_TEMPORAL)
     assert select_reduction_branch(static_temporal).allowed
