@@ -63,3 +63,11 @@ def test_receipt_binding_prevents_cross_record_replay():
  receipt=VERIFIER.sign(first,verified_at="2026-12-20T01:00:00Z",expires_at="2026-12-22T00:00:00Z")
  result=EvidenceGraph((CLAIM,),(second,),verification_receipts=(replace(receipt,evidence_id="e-second"),),verifier=VERIFIER).assess("claim:1","tenant-a",now=NOW)
  assert result.value is FourValue.UNKNOWN and result.excluded[0][1]=="VERIFICATION_ATTESTATION_INVALID"
+
+def test_verification_receipt_binds_claim_polarity_and_provenance():
+ record=ev("e-bound","SUPPORTS","family")
+ receipt=VERIFIER.sign(record,verified_at="2026-12-20T01:00:00Z",expires_at="2026-12-22T00:00:00Z")
+ changed=replace(record,polarity="REFUTES")
+ result=EvidenceGraph((CLAIM,),(changed,),verification_receipts=(receipt,),verifier=VERIFIER).assess("claim:1","tenant-a",now=NOW)
+ assert result.value is FourValue.UNKNOWN
+ assert result.excluded[0][1]=="VERIFICATION_ATTESTATION_INVALID"
