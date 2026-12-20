@@ -4,35 +4,29 @@
 
 ## 当前阶段
 
-**阶段：资料整合与基线审计（M0）**
+**资料整合与基线审计（M0）**
 
-现阶段优先任务：
-1. 完成原始资料盘点、版本与来源登记；
-2. 严格区分逻辑迫使性结构存在论、逻辑迫使性结构还原体系与逻辑结构运算体系；
-3. 建立统一底层元逻辑、计算语义、形式化层与工程实现之间的可追溯映射；
-4. 审计 LCSE Middleware V5.0 DEV-0.17 的真实代码、测试和生产化缺口；
-5. 在理论与工程边界明确后，制定开放域处理能力的分阶段落地路线。
+现阶段优先完成原始资料盘点、版本登记、理论位阶澄清，以及 LCSE Middleware V5.0 DEV-0.17 的源码和测试审计；之后再进入开放域处理能力和生产级中间件研发。
 
-## 项目治理边界
+## 项目边界
 
-- 只允许在本仓库开展 LCSE 工作。
+- 仅使用本仓库。
 - 用户明确禁止的另外两个代码仓库现阶段不得读取、引用或操作。
-- 原始资料只读保留；整理稿、解释稿、形式化稿与工程规范必须作为独立版本新增，不覆盖原文。
-- 不得将作者的理论主张写成已经证明的事实。
-- 不得将设计、模拟测试、有限域验证或候选版本写成生产验证。
-- 任何工程能力必须有代码、测试、可复现记录和明确适用范围。
-- 现阶段不把拓扑光子硬件作为软件中间件成立或先行交付的前置条件。
+- 原始资料只读保留；派生整理稿不得覆盖原文。
+- 不将作者主张、设计方案、有限域结果或合成测试误写成已证明或生产验证的事实。
+- 不在证据不足时宣称开放域完备或 Production GA。
 
-## 关键项目文件
+## 当前研究分支
 
-- [项目章程](00_PROJECT_CONTROL/PROJECT_CHARTER.md)
-- [资料来源登记](00_PROJECT_CONTROL/SOURCE_REGISTER.md)
-- [理论边界与层级](00_PROJECT_CONTROL/THEORY_BOUNDARIES.md)
-- [证据与结论政策](00_PROJECT_CONTROL/CLAIM_AND_EVIDENCE_POLICY.md)
-- [DEV-0.17 基线审计](00_PROJECT_CONTROL/BASELINE_AUDIT_DEV_0.17.md)
-- [研发路线图](00_PROJECT_CONTROL/ROADMAP.md)
-- [AI 工作协议](00_PROJECT_CONTROL/AI_WORKING_PROTOCOL.md)
+M0 文档和治理基线位于：
+[research/m0-source-integration](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/tree/research/m0-source-integration)
 
-## 状态声明
+- [项目章程](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/blob/research/m0-source-integration/00_PROJECT_CONTROL/PROJECT_CHARTER.md)
+- [资料来源登记](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/blob/research/m0-source-integration/00_PROJECT_CONTROL/SOURCE_REGISTER.md)
+- [理论边界与层级](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/blob/research/m0-source-integration/00_PROJECT_CONTROL/THEORY_BOUNDARIES.md)
+- [证据与结论政策](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/blob/research/m0-source-integration/00_PROJECT_CONTROL/CLAIM_AND_EVIDENCE_POLICY.md)
+- [DEV-0.17 基线审计](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/blob/research/m0-source-integration/00_PROJECT_CONTROL/BASELINE_AUDIT_DEV_0.17.md)
+- [独立复跑记录](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/blob/research/m0-source-integration/00_PROJECT_CONTROL/DEV_0.17_REPRODUCIBILITY_RUN.md)
+- [研发路线图](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/blob/research/m0-source-integration/00_PROJECT_CONTROL/ROADMAP.md)
 
-仓库内容是持续研究和工程开发的工作基线。除非有相应证明、测试和验收证据，不对完整理论、开放域完备性或生产级安全作超范围声明。
+仓库默认分支 `main` 仅保留项目入口；M0 工作目前在研究分支中推进，完成审阅后再决定合并。
