@@ -164,7 +164,7 @@ class PostgresProtocolStore:
                       occurred_at: str | None = None) -> None:
         cursor.execute(
             "SELECT event_hash FROM lcse_protocol_transition_event "
-            "WHERE tenant_id=%s AND protocol_id=%s ORDER BY version DESC LIMIT 1 FOR UPDATE",
+            "WHERE tenant_id=%s AND protocol_id=%s ORDER BY version DESC LIMIT 1",
             (tenant_id, protocol_id),
         )
         previous = cursor.fetchone()
