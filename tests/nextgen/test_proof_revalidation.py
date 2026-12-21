@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -8,6 +8,7 @@ from lcse_nextgen.locality import (
 )
 from lcse_nextgen.proof_revalidation import (
     ProofRevalidationAction, build_proof_revalidation_plan,
+    HMACProofRevalidationVerifier, ProofRevalidationCoordinator, ProofRevalidationStatus,
 )
 
 
@@ -105,3 +106,103 @@ def test_duplicate_proof_refs_and_naive_time_fail_closed():
     with pytest.raises(ValueError, match="PROOF_REVALIDATION_NOW_MUST_BE_TIMEZONE_AWARE"):
         build_proof_revalidation_plan((proof(),), ScopeExpansionDelta(scope()),
                                       now=datetime(2026, 12, 21, 12, 0))
+
+
+def invalidated_plan():
+    historical = proof()
+    expanded = scope(evidence_snapshot_digest="evidence:snapshot:2")
+    delta = ScopeExpansionDelta(expanded, revoked_evidence_refs=("evidence:1",))
+    plan = build_proof_revalidation_plan((historical,), delta, now=NOW)
+    return historical, plan, plan.tasks[0]
+
+
+def test_signed_pass_receipt_creates_new_scope_proof_without_mutating_history():
+    historical, plan, task = invalidated_plan()
+    verifier = HMACProofRevalidationVerifier(
+        b"proof-revalidation-test-key-with-32-bytes-minimum", "checker-authority:v1",
+    )
+    receipt = verifier.sign(
+        task, status=ProofRevalidationStatus.PASS, checker_version="checker:2",
+        issued_at=NOW.isoformat(), expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        certificate_digest="b" * 64, dependency_refs=("dep:new",),
+        evidence_refs=("evidence:new",), assumption_refs=("assumption:bounded-observation",),
+    )
+    outcome = ProofRevalidationCoordinator.apply_receipt(
+        plan, task, historical, receipt, verifier, now=NOW + timedelta(minutes=1),
+    )
+    assert outcome.validate() == ()
+    assert outcome.historical_proof_retained
+    assert outcome.historical_proof_ref == historical.proof_ref
+    assert outcome.new_proof is not None
+    assert outcome.new_proof.proof_ref != historical.proof_ref
+    assert outcome.new_proof.scope.scope_digest == plan.new_scope.scope_digest
+    assert outcome.new_proof.certificate_digest == "b" * 64
+    replay = ProofRevalidationCoordinator.apply_receipt(
+        plan, task, historical, receipt, verifier, now=NOW + timedelta(minutes=1),
+    )
+    assert replay.new_proof == outcome.new_proof
+
+
+def test_parameterized_instance_check_requires_and_binds_instance_ref():
+    parameterized = proof(
+        proof_kind=ProofKind.PARAMETERIZED,
+        parameter_domain_ref="domain:account",
+    )
+    expanded = scope(universe_ref="universe:snapshot:2")
+    plan = build_proof_revalidation_plan(
+        (parameterized,), ScopeExpansionDelta(expanded, added_object_refs=("object:2",)), now=NOW,
+    )
+    task = plan.tasks[0]
+    verifier = HMACProofRevalidationVerifier(
+        b"proof-revalidation-test-key-with-32-bytes-minimum", "checker-authority:v1",
+    )
+    receipt = verifier.sign(
+        task, status=ProofRevalidationStatus.PASS, checker_version="checker:2",
+        issued_at=NOW.isoformat(), expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        certificate_digest="c" * 64, instance_ref="instance:account:42",
+    )
+    outcome = ProofRevalidationCoordinator.apply_receipt(
+        plan, task, parameterized, receipt, verifier, now=NOW + timedelta(minutes=1),
+    )
+    assert outcome.new_proof is not None
+    assert outcome.new_proof.proof_kind is ProofKind.INSTANCE
+    assert outcome.new_proof.instance_ref == "instance:account:42"
+    assert outcome.new_proof.parameter_domain_ref == ""
+
+
+def test_nonpass_receipt_never_creates_new_proof():
+    historical, plan, task = invalidated_plan()
+    verifier = HMACProofRevalidationVerifier(
+        b"proof-revalidation-test-key-with-32-bytes-minimum", "checker-authority:v1",
+    )
+    receipt = verifier.sign(
+        task, status=ProofRevalidationStatus.INCONCLUSIVE, checker_version="checker:2",
+        issued_at=NOW.isoformat(), expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    outcome = ProofRevalidationCoordinator.apply_receipt(
+        plan, task, historical, receipt, verifier, now=NOW + timedelta(minutes=1),
+    )
+    assert outcome.status is ProofRevalidationStatus.INCONCLUSIVE
+    assert outcome.new_proof is None
+    assert outcome.historical_proof_retained
+
+
+def test_revalidation_receipt_wrong_signature_scope_and_expiry_fail_closed():
+    historical, plan, task = invalidated_plan()
+    verifier = HMACProofRevalidationVerifier(
+        b"proof-revalidation-test-key-with-32-bytes-minimum", "checker-authority:v1",
+    )
+    receipt = verifier.sign(
+        task, status=ProofRevalidationStatus.PASS, checker_version="checker:2",
+        issued_at=NOW.isoformat(), expires_at=(NOW + timedelta(seconds=30)).isoformat(),
+        certificate_digest="d" * 64,
+    )
+    with pytest.raises(ValueError, match="PROOF_REVALIDATION_RECEIPT_REJECTED"):
+        ProofRevalidationCoordinator.apply_receipt(
+            plan, task, historical, replace(receipt, signature="0" * 64),
+            verifier, now=NOW + timedelta(minutes=1),
+        )
+    with pytest.raises(ValueError, match="PROOF_REVALIDATION_RECEIPT_REJECTED"):
+        ProofRevalidationCoordinator.apply_receipt(
+            plan, task, historical, receipt, verifier, now=NOW + timedelta(minutes=1),
+        )
