@@ -89,8 +89,14 @@ class OpenDomainPipeline:
         now = now or datetime.now(timezone.utc)
         if now.tzinfo is None:
             raise ValueError("OPEN_DOMAIN_NOW_MUST_BE_TIMEZONE_AWARE")
-        if not request.request_id or not request.scope_id or not request.claim.claim_id:
+        if not isinstance(request, OpenDomainRequest) or not isinstance(request.claim, ClaimRecord):
+            raise ValueError("OPEN_DOMAIN_REQUEST_INVALID")
+        if (not isinstance(request.request_id, str) or not request.request_id.strip()
+            or not isinstance(request.scope_id, str) or not request.scope_id.strip()
+            or not isinstance(request.claim.claim_id, str) or not request.claim.claim_id.strip()):
             raise ValueError("OPEN_DOMAIN_REQUEST_IDENTITY_REQUIRED")
+        if request.claim.scope_id != request.scope_id:
+            raise ValueError("OPEN_DOMAIN_REQUEST_SCOPE_MISMATCH")
         self.evidence_store.register_claim(request.claim)
         generated = self.generator.generate(request)
         if not isinstance(generated, tuple) or any(not isinstance(x, SemanticCandidate) for x in generated):
