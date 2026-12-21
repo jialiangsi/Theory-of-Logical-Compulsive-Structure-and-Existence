@@ -174,13 +174,16 @@ class SQLiteRuleStore:
         registry = RuleRegistry(authority_verifier=self.authority_verifier,
             refinement_checker=self.refinement_checker, conflict_checker=self.conflict_checker,
             required_levels=required_levels)
+        current=now.astimezone(timezone.utc)
         for rule, receipt in self._load_rules():
+            if rule.status is not RuleStatus.ACTIVE:
+                continue
+            if rule.expires_at and _aware(rule.expires_at) <= current:
+                continue
             try:
-                registry.register(rule, receipt, now=now)
+                registry.register(rule, receipt, now=_integrity_time(receipt))
             except ValueError as exc:
-                if "NOT_YET_EFFECTIVE" in str(exc) or "RULE_EXPIRED" in str(exc):
-                    continue
-                raise ValueError("RULE_STORE_ATTESTATION_OR_EFFECTIVE_WINDOW_INVALID:" + str(exc)) from None
+                raise ValueError("RULE_STORE_RECORD_INVALID:" + str(exc)) from None
         return registry.resolve(context, now=now)
 
     def snapshot(self) -> RuleStoreSnapshot:
