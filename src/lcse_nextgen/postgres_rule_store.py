@@ -349,10 +349,15 @@ class PostgresRuleStore:
     def snapshot(self) -> RuleStoreSnapshot:
         if not self.verify_integrity():
             raise ValueError("POSTGRES_RULE_STORE_INTEGRITY_FAILED")
-        rules = tuple(item[0] for item in self._load_rules())
+        pairs = self._load_rules()
+        rules = tuple(item[0] for item in pairs)
+        receipts = tuple(item[1] for item in pairs)
+        body = {
+            "rules": [_rule_body(rule) for rule in rules],
+            "publication_receipts": [asdict(receipt) for receipt in receipts],
+        }
         return RuleStoreSnapshot(
-            rules, digest([_rule_body(rule) for rule in rules]),
-            datetime.now(timezone.utc).isoformat(),
+            rules, digest(body), datetime.now(timezone.utc).isoformat(), receipts,
         )
 
     def verify_integrity(self) -> bool:
