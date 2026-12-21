@@ -373,3 +373,31 @@ Final verified checkpoint: commit `c00a5cb92092946f9c5380d5baff8cfd3a9e68bb29403
 The three skips in the general Python matrix are PostgreSQL-dependent tests, which are executed in the dedicated PostgreSQL 16 job. The PostgreSQL job passed all 37 tests.
 
 This is reproducible CI evidence for the reference kernel and the new JWT verifier adapter. It does not remove the production trust-root requirements: deployment-pinned JWKS resolver, durable revocation, token-binding implementation, key custody and operational rotation remain mandatory.
+
+
+## 15. JWKS resolver and HTTP service boundary increment (2026-12-21)
+
+Added:
+- `src/lcse_nextgen/jwks_resolver.py`: issuer-pinned JWKS key resolver with bounded in-memory cache, unknown-kid refresh throttling, strict asymmetric JWK metadata, duplicate-kid rejection and private-key-material rejection. Network transport remains injected.
+- `tests/nextgen/test_jwks_resolver.py`: cache hit, unknown-kid refresh throttle, wrong issuer, malformed/private key metadata and duplicate/symmetric-key rejection.
+- `src/lcse_nextgen/api.py`: optional FastAPI service boundary with bearer-principal extraction (untrusted until verified by the application), idempotency-header binding, bounded request body, liveness/readiness, and distinct 401/403/413/422/429/503 failure mapping.
+- `tests/nextgen/test_api.py`: request auth, idempotency, readiness, body-size, quota and error classification coverage.
+- `PostgresOpenDomainApplication.verify_schema()`: complete schema readiness probe across five runtime stores, claim authorizer and rate limiter.
+- `02_ENGINEERING/OIDC_PRINCIPAL_VERIFIER.md` and `02_ENGINEERING/OPEN_DOMAIN_API.md`: trust and API deployment boundaries.
+
+CI workflow correction: the legacy `nextgen-tests.yml` job installed only pytest and psycopg, which made optional JWT/API test modules fail collection. It now installs `.[test,postgres]`, ensuring all declared test extras are present. A test fixture also had a duplicate `headers` keyword; corrected.
+
+Verified checkpoint: commit `f9dda94ba5cfcfeea5f7f6eb52cfd107ced34a336e856ee180d41a9b8cfd4fc3`, run `50789631102`:
+- Python 3.11: 460 passed, 3 skipped — SUCCESS
+- Python 3.12: 460 passed, 3 skipped — SUCCESS
+- Python 3.13: 460 passed, 3 skipped — SUCCESS
+- PostgreSQL 16 integration: 37 passed — SUCCESS
+
+The 3 skipped cases in the general matrix are PostgreSQL-dependent; all such tests are run in the dedicated PostgreSQL 16 job. This checkpoint validates the reference API and JWKS resolver tests in CI. It does not validate deployment transport security, actual issuer JWKS endpoints, production key rotation/revocation, or a production ASGI deployment.
+
+### Remaining service/identity gates
+
+- Injected JWKS transport still needs production TLS/redirect/DNS/egress/response-size policy and issuer metadata pinning.
+- Revocation and credential-binding ports still need production implementations.
+- API is a narrow OpenDomain admission endpoint, not the side-effect execution gateway; no generic action execution endpoint is exposed.
+- Production deployment still needs gateway rate limits, request deadlines, TLS, trusted proxy policy, secrets, telemetry, SLOs, rollback and operational controls.
