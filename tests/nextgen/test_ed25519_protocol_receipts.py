@@ -38,8 +38,12 @@ def dependencies():
     return (
         signer,
         Ed25519AuthorizationVerifier(private.public_key(), VERIFIER_ID),
-        Ed25519ExecutionVerifier(private.public_key(), VERIFIER_ID),
-        Ed25519CompensationVerifier(private.public_key(), VERIFIER_ID),
+        Ed25519ExecutionVerifier(
+            private.public_key(), VERIFIER_ID, provider_ref="provider:target",
+        ),
+        Ed25519CompensationVerifier(
+            private.public_key(), VERIFIER_ID, provider_ref="provider:target",
+        ),
         Ed25519ReadbackVerifier(private.public_key(), VERIFIER_ID),
     )
 
