@@ -17,6 +17,7 @@ from .proof_revalidation import (
     ProofRevalidationReceipt, ProofRevalidationStatus, ProofRevalidationTask,
     ProofRevalidationVerifier,
 )
+from .postgres_schema import verify_tenant_rls_schema
 from .proof_revalidation_store import (
     ProofRevalidationTaskRecord, _canonical, _outcome_from_dict, _outcome_to_dict,
     _plan_from_dict, _plan_to_dict, _proof_from_dict, _proof_to_dict,
@@ -28,6 +29,7 @@ class PostgresProofRevalidationStore:
     def __init__(
         self, connection_factory: Callable[[], Any] | None = None, *,
         dsn: str | None = None, tenant_context: Callable[[], str] | None = None,
+        initialize_schema: bool = True,
     ):
         if connection_factory is None:
             if not isinstance(dsn, str) or not dsn.strip():
@@ -41,7 +43,12 @@ class PostgresProofRevalidationStore:
             raise ValueError("POSTGRES_PROOF_REVALIDATION_TENANT_CONTEXT_REQUIRED")
         self.connection_factory = connection_factory
         self.tenant_context = tenant_context
-        self.initialize()
+        if type(initialize_schema) is not bool:
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_INITIALIZE_SCHEMA_FLAG_INVALID")
+        if initialize_schema:
+            self.initialize()
+        elif not self.verify_schema():
+            raise RuntimeError("POSTGRES_PROOF_REVALIDATION_SCHEMA_NOT_READY")
 
     def _connect(self):
         connection = self.connection_factory()
@@ -77,6 +84,16 @@ class PostgresProofRevalidationStore:
         if not isinstance(parsed, dict):
             raise ValueError("POSTGRES_PROOF_REVALIDATION_JSON_OBJECT_INVALID")
         return parsed
+
+    def verify_schema(self) -> bool:
+        return verify_tenant_rls_schema(self.connection_factory, {
+            "lcse_proof_revalidation_plan": "lcse_proof_revalidation_plan_tenant_policy",
+            "lcse_proof_revalidation_proof": "lcse_proof_revalidation_proof_tenant_policy",
+            "lcse_proof_revalidation_task": "lcse_proof_revalidation_task_tenant_policy",
+            "lcse_proof_revalidation_receipt": "lcse_proof_revalidation_receipt_tenant_policy",
+            "lcse_proof_revalidation_event_head": "lcse_proof_revalidation_event_head_tenant_policy",
+            "lcse_proof_revalidation_event": "lcse_proof_revalidation_event_tenant_policy",
+        })
 
     def initialize(self) -> None:
         tenant_id = self._tenant_id()
