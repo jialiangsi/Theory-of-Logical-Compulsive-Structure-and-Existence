@@ -92,8 +92,11 @@ class FakeRuleStore:
         body = {
             "rules": [_rule_body(item) for item in rules],
             "publication_receipts": [asdict(item) for item in receipts],
+            "tenant_ref": TENANT,
         }
-        return RuleStoreSnapshot(rules, digest(body), NOW.isoformat(), receipts)
+        return RuleStoreSnapshot(
+            rules, digest(body), NOW.isoformat(), receipts, TENANT,
+        )
 
 
 class FakeExpressionProvider:
