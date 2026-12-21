@@ -104,6 +104,7 @@ def test_incomplete_candidate_search_cannot_claim_non_definability():
  result=solve_ps(partial,universe=tuple(x["id"] for x in ROWS),target=("good",),
   truth_table=table,anchor_ref="anchor:account",scope_ref="scope:test",evidence_refs=("ev:1",))
  assert result.status is PSStatus.NO_REPRESENTATION_FOUND_IN_GENERATED_CANDIDATES
+ assert "certificate_hash" not in result.certificate
  assert result.certificate["interpretation"]=="NO_REPRESENTATION_FOUND_IN_INCOMPLETE_GENERATED_SUBSET"
 
 def test_complete_finite_language_can_report_no_representation_within_that_language():
@@ -114,6 +115,13 @@ def test_complete_finite_language_can_report_no_representation_within_that_langu
  result=solve_ps(g,universe=("good","indistinguishable"),target=("good",),
   truth_table=table,anchor_ref="anchor:account",scope_ref="scope:test",evidence_refs=())
  assert result.status is PSStatus.NOT_FINITE_DEFINABLE_IN_LANGUAGE
+ assert check_ps_nonexistence_certificate(result.certificate,generation=g,
+  universe=("good","indistinguishable"),target=("good",),truth_table=table,
+  anchor_ref="anchor:account",scope_ref="scope:test",evidence_refs=(),precision="DECLARED")
+ bad=dict(result.certificate);bad["eligible"]=("forged",)
+ body=dict(bad);body.pop("certificate_hash");bad["certificate_hash"]=digest(body)
+ assert not check_ps_nonexistence_certificate(bad,generation=g,
+  universe=("good","indistinguishable"),target=("good",),truth_table=table)
 
 def test_minimum_report_separates_semantic_uniqueness_from_syntax_uniqueness():
  schema={"active":"Bool","enabled":"Bool"}
