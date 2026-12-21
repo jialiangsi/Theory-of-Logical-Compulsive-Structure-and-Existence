@@ -186,7 +186,7 @@ class OpenDomainPipeline:
 
                 if not self.candidate_store.is_formally_well_formed(candidate.candidate_id, now=now):
                     formal_receipt = self.formal_checker.assess(final_candidate, scope_id=request.scope_id, now=now)
-                    record = self.candidate_store.mark_well_formed(
+                    record = self._mark_formal_receipt(
                         candidate.candidate_id, formal_receipt, now=now
                     )
                 if record.formal_status.value != "PASS":
@@ -200,8 +200,8 @@ class OpenDomainPipeline:
                 assessment = graph.assess(
                     request.claim.claim_id, evidence_ids, subject_ref=candidate.candidate_id, now=now
                 )
-                record = self.candidate_store.assess(
-                    candidate.candidate_id, assessment, self.candidate_store.verifier, now=now
+                record = self._assess_evidence(
+                    candidate.candidate_id, assessment, now=now
                 )
                 results.append(self._result(
                     record.candidate, record.state, self.candidate_store.is_admissible(
@@ -278,6 +278,28 @@ class OpenDomainPipeline:
             input_scope_digest=scope_snapshot.scope_digest,
             result_scope_digest=result_scope.scope_digest,
             scope_expansion_delta=delta,
+        )
+
+    def _mark_formal_receipt(self, candidate_id: str, receipt, *, now: datetime) -> CandidateRecord:
+        if isinstance(self.candidate_store, SQLiteCandidateStore):
+            current = self.candidate_store.get(candidate_id)
+            if current is None:
+                raise KeyError("CANDIDATE_NOT_FOUND")
+            return self.candidate_store.mark_well_formed(
+                candidate_id, expected_version=current.version, receipt=receipt, now=now
+            )
+        return self.candidate_store.mark_well_formed(candidate_id, receipt=receipt, now=now)
+
+    def _assess_evidence(self, candidate_id: str, assessment, *, now: datetime) -> CandidateRecord:
+        if isinstance(self.candidate_store, SQLiteCandidateStore):
+            current = self.candidate_store.get(candidate_id)
+            if current is None:
+                raise KeyError("CANDIDATE_NOT_FOUND")
+            return self.candidate_store.assess(
+                candidate_id, expected_version=current.version, assessment=assessment, now=now
+            )
+        return self.candidate_store.assess(
+            candidate_id, assessment, self.candidate_store.verifier, now=now
         )
 
     @staticmethod
