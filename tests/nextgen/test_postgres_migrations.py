@@ -27,7 +27,9 @@ from lcse_nextgen.open_domain_scope import (
 )
 from lcse_nextgen.protocol import ProtocolLifecycle, ProtocolState
 from lcse_nextgen.locality import LocalScope, LocalProofRecord, ProofKind, ScopeExpansionDelta
-from lcse_nextgen.proof_revalidation import build_proof_revalidation_plan
+from lcse_nextgen.proof_revalidation import (
+    build_proof_revalidation_plan, HMACProofRevalidationVerifier, ProofRevalidationStatus,
+)
 from lcse_nextgen.locality import LocalScope, LocalProofRecord, ProofKind, ScopeExpansionDelta, ProofImpactKind
 from lcse_nextgen.rules import (
     HMACRuleAuthorityVerifier, RuleConflictPolicy, RuleLevel, RuleRecord, RuleStatus,
@@ -100,7 +102,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == ("001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015")
+    assert applied == ("001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015", "016", "017")
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -979,3 +981,88 @@ def test_scoped_open_domain_pipeline_persists_scope_and_proof_impact_in_postgres
     assert admitted.formal_receipt.scope_digest == scope.scope_digest
     assert (evidence_store.verify_integrity() and candidate_store.verify_integrity()
             and local_scope_store.verify_integrity())
+
+
+def test_postgres_proof_worker_leases_fence_expired_workers(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    store = PostgresProofRevalidationStore(
+        app_factory, tenant_context=lambda: "tenant:proof-workers",
+        require_worker_lease=True,
+    )
+    old_scope = LocalScope(
+        "scope:proof-workers", "target:workers", "anchor:workers", "universe:workers:v1",
+        "goal:workers", "sem:workers", "rules:workers", "evidence:workers:v1",
+        "precision:exact", ("assumption:bounded",), tenant_ref="tenant:proof-workers",
+    )
+    proof = LocalProofRecord(
+        "proof:worker-task", old_scope, ProofKind.INSTANCE,
+        ("dep:identity",), ("evidence:workers:v1",), ("assumption:bounded",),
+        "a" * 64, "checker:1",
+    )
+    new_scope = replace(old_scope, evidence_snapshot_digest="evidence:workers:v2")
+    plan = build_proof_revalidation_plan(
+        (proof,), ScopeExpansionDelta(new_scope, revoked_evidence_refs=("evidence:workers:v1",)),
+        now=now,
+    )
+    task = plan.tasks[0]
+    store.register_plan(plan, (proof,), now=now)
+    verifier = HMACProofRevalidationVerifier(
+        b"postgres-proof-worker-revalidation-key-at-least-32-bytes", "worker-checker:v1",
+    )
+    first_receipt = verifier.sign(
+        task, status=ProofRevalidationStatus.PASS, checker_version="checker:2",
+        issued_at=(now + timedelta(seconds=1)).isoformat(),
+        expires_at=(now + timedelta(hours=1)).isoformat(), certificate_digest="b" * 64,
+        dependency_refs=("dep:identity",), evidence_refs=("evidence:workers:v2",),
+        assumption_refs=("assumption:bounded",),
+    )
+    with pytest.raises(ValueError, match="WORKER_LEASE_REQUIRED"):
+        store.apply_receipt(
+            plan.plan_id, task.task_id, first_receipt, verifier,
+            expected_version=1, now=now + timedelta(seconds=1),
+        )
+
+    first_claim = store.claim_tasks(
+        "worker:a", limit=1, lease_seconds=30, now=now + timedelta(seconds=2),
+    )
+    assert len(first_claim) == 1
+    lease_a = first_claim[0].lease
+    assert lease_a.fencing_token == 1
+    assert store.claim_tasks(
+        "worker:b", limit=1, lease_seconds=30, now=now + timedelta(seconds=3),
+    ) == ()
+    renewed_a = store.renew_lease(
+        lease_a, lease_seconds=30, now=now + timedelta(seconds=4),
+    )
+    assert renewed_a.fencing_token == 1
+    reclaim_time = datetime.fromisoformat(renewed_a.lease_expires_at) + timedelta(seconds=1)
+    second_claim = store.claim_tasks(
+        "worker:b", limit=1, lease_seconds=30, now=reclaim_time,
+    )
+    assert len(second_claim) == 1
+    lease_b = second_claim[0].lease
+    assert lease_b.fencing_token == 2 and lease_b.owner_id == "worker:b"
+
+    with pytest.raises(ValueError, match="LEASE_FENCED"):
+        store.apply_receipt(
+            plan.plan_id, task.task_id, first_receipt, verifier,
+            expected_version=1, lease=lease_a, now=reclaim_time,
+        )
+    receipt_b = verifier.sign(
+        task, status=ProofRevalidationStatus.PASS, checker_version="checker:2",
+        issued_at=(reclaim_time + timedelta(seconds=1)).isoformat(),
+        expires_at=(reclaim_time + timedelta(hours=1)).isoformat(), certificate_digest="c" * 64,
+        dependency_refs=("dep:identity",), evidence_refs=("evidence:workers:v2",),
+        assumption_refs=("assumption:bounded",),
+    )
+    outcome = store.apply_receipt(
+        plan.plan_id, task.task_id, receipt_b, verifier,
+        expected_version=1, lease=lease_b, now=reclaim_time + timedelta(seconds=1),
+    )
+    assert outcome.status is ProofRevalidationStatus.PASS
+    assert store.get_task_record(task.task_id).status == "PASS"
+    assert store.verify_integrity(verifier)
+    assert store.claim_tasks(
+        "worker:c", limit=1, lease_seconds=30, now=reclaim_time + timedelta(seconds=2),
+    ) == ()
