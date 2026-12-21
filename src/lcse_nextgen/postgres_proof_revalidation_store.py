@@ -258,7 +258,6 @@ class PostgresProofRevalidationStore:
         try:
             with connection.cursor() as cursor:
                 self._set_tenant(cursor, tenant_id)
-                cursor.execute("BEGIN")
                 cursor.execute(
                     "SELECT plan_digest,plan_json FROM lcse_proof_revalidation_plan "
                     "WHERE tenant_id=%s AND plan_id=%s FOR UPDATE",
@@ -349,7 +348,6 @@ class PostgresProofRevalidationStore:
         try:
             with connection.cursor() as cursor:
                 self._set_tenant(cursor, tenant_id)
-                cursor.execute("BEGIN")
                 cursor.execute(
                     "SELECT * FROM lcse_proof_revalidation_task "
                     "WHERE tenant_id=%s AND plan_id=%s AND task_id=%s FOR UPDATE",
@@ -501,7 +499,6 @@ class PostgresProofRevalidationStore:
         try:
             with connection.cursor() as cursor:
                 self._set_tenant(cursor, tenant_id)
-                cursor.execute("BEGIN")
                 cursor.execute("SELECT plan_id,plan_digest,plan_json FROM lcse_proof_revalidation_plan WHERE tenant_id=%s ORDER BY plan_id", (tenant_id,))
                 plan_rows = [self._row_dict(cursor, row) for row in cursor.fetchall()]
                 plans = {}
