@@ -1622,6 +1622,44 @@ def test_postgres_proof_certificate_store_is_tenant_scoped_immutable_and_idempot
     assert store_a.verify_integrity()
     assert store_b.verify_integrity()
 
+    from lcse_nextgen.proof_certificate_v2 import (
+        ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
+    )
+    leaf_output = {
+        "structure_ref": "structure:postgres-cert-leaf",
+        "assignment": {"value": 1}, "effect": "ALLOW",
+    }
+    root_output = {
+        "structure_ref": "structure:postgres-cert-root",
+        "assignment": {"value": 1}, "effect": "ALLOW",
+    }
+    leaf = ProofCertificateNodeV2(
+        "proof-node:postgres-cert-leaf", "rule:postgres-leaf", "1.0.0",
+        digest({"rule": "postgres-leaf"}), (), (), "claim:postgres-leaf",
+        ("evidence:postgres-leaf",), (), leaf_output, digest(leaf_output),
+    )
+    root = ProofCertificateNodeV2(
+        "proof-node:postgres-cert-root", "rule:postgres-root", "1.0.0",
+        digest({"rule": "postgres-root"}), (leaf.node_ref,), ("slot:leaf",),
+        "claim:postgres-root", ("evidence:postgres-root",), (),
+        root_output, digest(root_output),
+    )
+    v2_nodes = (leaf, root)
+    v2_certificate = ProofCertificateV2(
+        proof_ref="proof:postgres-cert-v2",
+        scope_digest="c" * 64,
+        root_node_ref=root.node_ref,
+        nodes=v2_nodes,
+        evidence_refs=("evidence:postgres-leaf", "evidence:postgres-root"),
+        assumption_refs=(),
+        created_at=now.isoformat(),
+        rule_protocol_digest=rule_protocol_digest_v2(v2_nodes),
+    )
+    assert store_a.put(v2_certificate, now=now) == v2_certificate
+    assert store_a.get(v2_certificate.certificate_digest) == v2_certificate
+    assert store_b.get(v2_certificate.certificate_digest) is None
+    assert store_a.verify_integrity()
+
     with app_factory() as connection:
         with connection.cursor() as cursor:
             cursor.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:proof-cert-a",))
