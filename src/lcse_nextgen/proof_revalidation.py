@@ -77,6 +77,8 @@ class ProofRevalidationTask:
             issues.append("PROOF_REVALIDATION_PROOF_REF_REQUIRED")
         if not _valid_digest(self.old_scope_digest) or not _valid_digest(self.new_scope_digest):
             issues.append("PROOF_REVALIDATION_SCOPE_DIGEST_INVALID")
+        elif self.old_scope_digest == self.new_scope_digest:
+            issues.append("PROOF_REVALIDATION_SCOPE_MUST_CHANGE")
         if (not isinstance(self.impact, ProofImpactKind)
             or self.impact is ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY):
             issues.append("PROOF_REVALIDATION_IMPACT_INVALID")
@@ -490,6 +492,8 @@ class ProofRevalidationOutcome:
                 issues.append("PROOF_REVALIDATION_OUTCOME_NEW_PROOF_REQUIRED")
             elif self.new_proof.validate():
                 issues.append("PROOF_REVALIDATION_OUTCOME_NEW_PROOF_INVALID")
+            elif self.new_proof.proof_ref == self.historical_proof_ref:
+                issues.append("PROOF_REVALIDATION_OUTCOME_MUST_CREATE_NEW_PROOF_REF")
         elif self.new_proof is not None:
             issues.append("PROOF_REVALIDATION_OUTCOME_NONPASS_MUST_NOT_CREATE_PROOF")
         return tuple(sorted(set(issues)))
