@@ -25,7 +25,11 @@ def _sha256(value: object) -> bool:
 
 
 def _json_value(value: Any) -> Any:
-    if value is None or isinstance(value, (str, bool)):
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        if len(value) > 4096:
+            raise ValueError("PROOF_CERTIFICATE_V2_STRING_TOO_LARGE")
         return value
     if type(value) is int:
         if value.bit_length() > 4096:
@@ -115,9 +119,30 @@ class ProofCertificateNodeV2:
             issues.append("PROOF_CERTIFICATE_V2_EVIDENCE_REFS_INVALID")
         if not _canonical_refs(self.assumption_refs):
             issues.append("PROOF_CERTIFICATE_V2_ASSUMPTION_REFS_INVALID")
-        if not isinstance(self.output_structure, Mapping):
+        if not isinstance(self.output_structure, Mapping) or set(self.output_structure) != {
+            "structure_ref", "assignment", "effect",
+        }:
             issues.append("PROOF_CERTIFICATE_V2_OUTPUT_INVALID")
         else:
+            assignment = self.output_structure.get("assignment")
+            if not _ref(self.output_structure.get("structure_ref"), "structure:"):
+                issues.append("PROOF_CERTIFICATE_V2_OUTPUT_STRUCTURE_REF_INVALID")
+            if not _ref(self.output_structure.get("effect")):
+                issues.append("PROOF_CERTIFICATE_V2_OUTPUT_EFFECT_INVALID")
+            if (
+                not isinstance(assignment, Mapping) or not assignment
+                or any(
+                    not _ref(field) or not (
+                        value is None or isinstance(value, bool)
+                        or (isinstance(value, str) and len(value) <= 4096)
+                        or (type(value) is int and value.bit_length() <= 4096)
+                        or (isinstance(value, float) and value == value
+                            and value not in (float("inf"), float("-inf")))
+                    )
+                    for field, value in assignment.items()
+                )
+            ):
+                issues.append("PROOF_CERTIFICATE_V2_OUTPUT_ASSIGNMENT_INVALID")
             try:
                 if not _sha256(self.output_digest) or digest(
                     _json_value(self.output_structure)
