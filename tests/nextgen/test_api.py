@@ -104,9 +104,12 @@ def test_api_readiness_and_body_limit_fail_closed():
     small_client, _, token = client(max_body_bytes=1024)
     response = small_client.post(
         "/v1/open-domain/runs",
-        headers={"Authorization": "Bearer " + token, "Idempotency-Key": "run:api-003"},
+        headers={
+            "Authorization": "Bearer " + token,
+            "Idempotency-Key": "run:api-003",
+            "Content-Type": "application/json",
+        },
         content=b"x" * 2048,
-        headers={"Content-Type": "application/json"},
     )
     assert response.status_code == 413
 
