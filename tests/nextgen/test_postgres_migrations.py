@@ -19,6 +19,10 @@ from lcse_nextgen.postgres_plan_context_store import PostgresPlanContextStore
 from lcse_nextgen.postgres_locality_store import PostgresLocalScopeStore
 from lcse_nextgen.postgres_backend_registry_store import PostgresBackendRegistryStore
 from lcse_nextgen.postgres_rule_expression_store import PostgresRuleExpressionStore
+from lcse_nextgen.backend_registry import (
+    BackendProfileRecord, BackendResolutionStatus, HMACBackendAuthorityVerifier,
+)
+from lcse_nextgen.compiler import BackendCapabilityProfile
 from lcse_nextgen.candidates import HMACCandidateFormalVerifier, CandidateState
 from lcse_nextgen.model import CheckStatus, SemanticCandidate
 from lcse_nextgen.evidence import EvidenceGraph
@@ -56,7 +60,7 @@ from lcse_nextgen.evidence import (
     HMACEvidenceRevocationVerifier,
 )
 from lcse_nextgen.eag_ps import digest
-from lcse_nextgen.model import FourValue
+from lcse_nextgen.model import FourValue, SideEffectClass
 
 
 @pytest.fixture
