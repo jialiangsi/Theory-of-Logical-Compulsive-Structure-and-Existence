@@ -150,7 +150,7 @@ def make_case(*, fact_override=None, assignment=None):
     proof = LocalProofRecord(
         "proof:finite-checker", old_scope, ProofKind.INSTANCE, (),
         (EVIDENCE,), (ASSUMPTION,), certificate.certificate_digest,
-        "checker:old", "1.0.0",
+        "1.0.0",
     )
     task = SimpleNamespace(
         task_id="proof-revalidation-task:finite-checker",
