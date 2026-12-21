@@ -101,7 +101,10 @@ def make_rule(rule_id, expression_ref, expression):
     )
 
 
-def make_case(*, tenant_ref=TENANT, forged_evidence=False, wrong_root_target=False):
+def make_case(
+    *, tenant_ref=TENANT, forged_evidence=False, wrong_root_target=False,
+    contradiction=None,
+):
     leaf_expression = FiniteRuleExpressionV2(
         "finite-rule/2",
         (),
@@ -166,6 +169,28 @@ def make_case(*, tenant_ref=TENANT, forged_evidence=False, wrong_root_target=Fal
         receipts.append(receipt)
     if forged_evidence:
         receipts[1] = replace(receipts[1], signature="0" * len(receipts[1].signature))
+    if contradiction in {"verified", "unverified"}:
+        contradiction_payload = {"lcse_fact": root_output}
+        contradiction_record = EvidenceRecord(
+            "evidence:compositional-contradiction", ROOT_CLAIM, "REFUTES",
+            "source:compositional-contradiction",
+            "source-family:compositional-contradiction", SCOPE,
+            (NOW - timedelta(minutes=2)).isoformat(),
+            contradiction_payload, digest(contradiction_payload),
+            (
+                EvidenceVerification.VERIFIED
+                if contradiction == "verified" else EvidenceVerification.UNVERIFIED
+            ),
+            (NOW + timedelta(hours=1)).isoformat(),
+            ("provenance:compositional-contradiction",),
+        )
+        records.append(contradiction_record)
+        if contradiction == "verified":
+            receipts.append(evidence_verifier.sign(
+                contradiction_record,
+                verified_at=(NOW - timedelta(minutes=1)).isoformat(),
+                expires_at=(NOW + timedelta(hours=1)).isoformat(),
+            ))
     body = {
         "claims": [asdict(item) for item in claims],
         "records": [asdict(item) for item in records],
@@ -306,3 +331,21 @@ def test_compositional_checker_does_not_accept_unsupported_rule_schema_or_missin
             plan, task, proof, malformed,
             idempotency_key=task.task_id, heartbeat=lambda: None,
         )
+
+
+def test_compositional_checker_rejects_verified_active_contradictory_evidence():
+    checker, plan, task, proof, certificate = make_case(contradiction="verified")
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.FAIL
+
+
+def test_compositional_checker_keeps_unverified_contradiction_inconclusive():
+    checker, plan, task, proof, certificate = make_case(contradiction="unverified")
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
