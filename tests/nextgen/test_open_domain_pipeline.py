@@ -99,6 +99,44 @@ def test_open_domain_pipeline_never_admits_invalid_evidence_receipt(tmp_path):
     assert "EVIDENCE_VERIFICATION_RECEIPT_INVALID" in result.errors[0]
     assert candidate_store.get("candidate:pipeline") is None
 
+
+def test_open_domain_pipeline_enforces_request_candidate_budget_before_mutation(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
+    too_small = replace(request(), max_candidates=0)
+    try:
+        pipeline.run(too_small, now=NOW)
+    except ValueError as exc:
+        assert "REQUEST_IDENTITY_OR_BUDGET_INVALID" in str(exc)
+    else:
+        raise AssertionError("invalid candidate budget must fail closed")
+    assert evidence_store.get_claim(CLAIM.claim_id) is None
+    assert candidate_store.get("candidate:pipeline") is None
+    assert checker.calls == 0
+
+
+def test_open_domain_pipeline_rejects_generator_output_above_declared_budget(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
+    candidate = make_candidate()
+
+    class OverBudgetGenerator:
+        def generate(self, request):
+            return tuple(
+                replace(candidate, candidate_id=f"candidate:{index}")
+                for index in range(request.max_candidates + 1)
+            )
+
+    pipeline.generator = OverBudgetGenerator()
+    try:
+        pipeline.run(request(), now=NOW)
+    except ValueError as exc:
+        assert "GENERATOR_EXCEEDED_MAX_CANDIDATES" in str(exc)
+    else:
+        raise AssertionError("over-budget generator output must fail closed")
+    assert evidence_store.get_claim(CLAIM.claim_id) is None
+    assert candidate_store.get("candidate:pipeline") is None
+    assert checker.calls == 0
+
+
 def test_open_domain_pipeline_rejects_scope_mismatch_and_duplicate_candidates(tmp_path):
     bad_candidate = replace(make_candidate(), scope_id="tenant-other")
     pipeline, _evidence_store, _candidate_store, _ = build_pipeline(tmp_path, candidate=bad_candidate)
