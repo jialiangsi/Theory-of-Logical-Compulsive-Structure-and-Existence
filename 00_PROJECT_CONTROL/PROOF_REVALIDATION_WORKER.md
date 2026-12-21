@@ -46,3 +46,21 @@
 - 进行真实部署环境的多 worker 并发、进程 kill、网络分区、DB failover、过期 receipt、旧 fencing token、重放、恶意/错误 signer、压力和安全测试。
 
 因此本模块闭合了一个可测试的编排接口，但不等于真实 checker 已接入，也不等于 Production GA。
+
+
+## 5. Strict checker executor adapter (NGM increment)
+
+`src/lcse_nextgen/checker_executor.py` now provides `ProofRevalidationCheckerExecutor`, a concrete adapter for the worker's executor port.
+
+Its boundary is deliberately narrow:
+- validates exact plan/task/proof/scope binding and requires the stable `task.task_id` idempotency key;
+- refreshes the worker lease before entering checker execution and passes the heartbeat callback through;
+- accepts only a typed `CheckerDecision` with canonical dependency/evidence/assumption references;
+- pins both `checker_ref` and `checker_version` to deployment configuration;
+- requires an aware clock and bounds receipt TTL to 1–86400 seconds;
+- delegates attestation to a separate signer port and checks that the returned signed receipt preserves every decision field and exact task/proof/scope/time binding;
+- fails closed on malformed, unregistered, non-canonical, or mutated checker/signer output.
+
+This is an adapter, **not** the independent checker implementation, process sandbox, or production signer. A deployment must implement `IndependentProofChecker` in a separately controlled process/service, with immutable evidence/scope resolution, explicit CPU/memory/deadline/network quotas and cancellation. The `ProofRevalidationReceiptSigner` must be backed by KMS/HSM/PKI with issuer authorization, rotation and revocation. HMAC remains suitable only for deterministic reference tests.
+
+New tests in `tests/nextgen/test_checker_executor.py` cover happy-path binding, wrong idempotency key, checker identity mismatch, non-canonical refs, signer mutation and naive clock rejection. PostgreSQL CI now also runs the dedicated fenced proof-revalidation store/worker suite, rather than only the migration aggregate suite.
