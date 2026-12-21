@@ -16,7 +16,7 @@ from .eag_ps import CandidateGeneration, GenerationStatus, PSStatus, check_ps_ce
 from .evidence import EvidenceGraph
 from .ps_evidence import PSEvidenceBinding, build_ps_evidence_bindings, derive_ps_truth_table
 
-from .eag_ps import digest
+from .eag_ps import canonical_json, digest
 
 
 @dataclass(frozen=True)
@@ -211,6 +211,7 @@ def verify_ps_trust_admission(
             claim is None
             or claim.subject_ref != target_structure_ref
             or claim.predicate_ref != identity_contract_ref
+            or claim.object_ref != canonical_json({"universe": universe, "target": target})
             or claim.scope_id != scope_id
             or claim.semantics_version != semantic_version
         ):
@@ -236,6 +237,8 @@ def verify_ps_trust_admission(
             generation, universe=universe, evidence_graph=evidence_graph,
             bindings=expected_bindings, scope_id=scope_id,
             semantic_version=semantic_version, now=now,
+            frame_claim_id=claim_id, target_structure_ref=target_structure_ref,
+            identity_contract_ref=identity_contract_ref, target=target,
         )
         if (
             projection.evidence_snapshot_digest != receipt.evidence_snapshot_digest
