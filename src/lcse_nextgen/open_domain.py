@@ -310,7 +310,7 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_SCOPE_DIGEST_INVALID")
         if self.require_durable_journal and self.run_store is None:
             raise ValueError("OPEN_DOMAIN_DURABLE_RUN_STORE_REQUIRED")
-        if _relation_gate_status not in {
+        if not isinstance(_relation_gate_status, str) or _relation_gate_status not in {
             "NOT_REQUIRED", "SATISFIED", "BLOCKED_FALSE",
             "INCONCLUSIVE_UNKNOWN", "INCONCLUSIVE_CONFLICT",
             "INCONCLUSIVE_GRAPH_INVALID",
@@ -978,7 +978,10 @@ class OpenDomainPipeline:
                     if "TENANT_MISMATCH" in code:
                         raise
                     relation_value = (
-                        "FALSE" if "OUTSIDE_OBJECT_DOMAIN" in code else "UNKNOWN"
+                        "FALSE" if any(marker in code for marker in (
+                            "OUTSIDE_OBJECT_DOMAIN", "SEMANTIC_VERSION_MISMATCH",
+                            "CLAIM_NOT_BOUND_TO_SCOPE",
+                        )) else "UNKNOWN"
                     )
                     relation_gate_status = (
                         "BLOCKED_FALSE" if relation_value == "FALSE"
