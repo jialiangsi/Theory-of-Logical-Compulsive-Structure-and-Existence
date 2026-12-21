@@ -1747,6 +1747,7 @@ def test_postgres_open_domain_application_factory_wires_one_tenant_context(migra
         ),
     )
     assert bundle.runtime.pipeline.require_durable_journal is True
+    assert bundle.verify_schema() is True
     assert bundle.service.tenant_context is bundle.tenant_context
     assert bundle.claim_authorizer.tenant_context == bundle.tenant_context.current
     assert bundle.rate_limiter.tenant_context == bundle.tenant_context.current
