@@ -7,6 +7,7 @@ from lcse_nextgen.locality import (
     ParadoxTrigger, PresentationKind, ProofImpactKind, ProofKind, ReductionAnchor,
     ReductionBranch, LogicLayer, StructureDynamics, TemporalBinding,
     ScopeExpansionDelta, assess_proof_impact, present_local_result, select_reduction_branch,
+    bind_reduction_branch_meta_logic,
 )
 from lcse_nextgen.model import CheckStatus, MetaLogicContext, ProtocolMode
 
