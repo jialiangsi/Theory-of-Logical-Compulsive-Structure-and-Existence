@@ -53,14 +53,14 @@ from .locality import (
     LocalPresentation, present_local_result, ProofKind, ProofImpactKind,
     LocalProofRecord, ScopeExpansionDelta, ProofImpact, assess_proof_impact,
     ReductionBranch, StructureDynamics, TemporalBinding, LogicLayer, ParadoxTrigger,
-    ReductionAnchor, ReductionBranchDecision, select_reduction_branch,
+    ReductionAnchor, ReductionBranchDecision, select_reduction_branch, bind_reduction_branch_meta_logic,
 )
 __all__ += [
     "DependencyState", "PresentationKind", "ComputationState", "LocalScope", "Dependency",
     "LocalPresentation", "present_local_result", "ProofKind", "ProofImpactKind",
     "LocalProofRecord", "ScopeExpansionDelta", "ProofImpact", "assess_proof_impact",
     "ReductionBranch", "StructureDynamics", "TemporalBinding", "LogicLayer", "ParadoxTrigger",
-    "ReductionAnchor", "ReductionBranchDecision", "select_reduction_branch",
+    "ReductionAnchor", "ReductionBranchDecision", "select_reduction_branch", "bind_reduction_branch_meta_logic",
 ]
 
 from .v5_bridge import V5SIRValidationPort, PinnedV5SIRValidationPort, V5BridgeArtifact, bridge_ngm_to_v5
