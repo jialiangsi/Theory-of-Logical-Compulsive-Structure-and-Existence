@@ -47,7 +47,7 @@ def test_sqlite_backend_registry_store_is_immutable_and_idempotent(tmp_path):
     target=store(tmp_path/"backend-registry.db");item=record();receipt=signed(item)
     assert target.register(item,receipt,now=NOW)
     assert not target.register(item,receipt,now=NOW)
-    changed=record(replace(item.profile,version="2.0.0"))
+    changed=record(replace(item.profile,capability_refs=("cap:changed",)))
     with pytest.raises(ValueError,match="IMMUTABLE_VERSION_CONFLICT"):
         target.register(changed,signed(changed),now=NOW)
 
