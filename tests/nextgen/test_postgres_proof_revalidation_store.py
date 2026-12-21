@@ -189,6 +189,32 @@ def test_postgres_proof_revalidation_store_rejects_impossible_task_version(postg
     assert not store.verify_integrity()
 
 
+def test_postgres_proof_revalidation_replay_reverifies_expired_receipt(postgres_revalidation_store):
+    store, _, _, _ = postgres_revalidation_store
+    proof, plan, task = make_plan()
+    store.register_plan(plan, (proof,), now=NOW)
+    verifier, receipt = make_receipt(task)
+    original = store.apply_receipt(
+        plan.plan_id, task.task_id, receipt, verifier,
+        expected_version=1, now=NOW + timedelta(minutes=1),
+    )
+
+    replay = store.apply_receipt(
+        plan.plan_id, task.task_id, receipt, verifier,
+        expected_version=1, now=NOW + timedelta(hours=2),
+    )
+    assert replay == original
+
+    wrong_verifier = HMACProofRevalidationVerifier(
+        b"wrong-postgres-proof-revalidation-key-32-bytes", "postgres-checker:v1",
+    )
+    with pytest.raises(ValueError, match="POSTGRES_PROOF_REVALIDATION_REPLAY_OUTCOME_MISMATCH"):
+        store.apply_receipt(
+            plan.plan_id, task.task_id, receipt, wrong_verifier,
+            expected_version=1, now=NOW + timedelta(hours=2),
+        )
+
+
 def test_postgres_proof_worker_lease_fencing_rejects_stale_owner(postgres_revalidation_store):
     _, _, _, app_factory = postgres_revalidation_store
     store = PostgresProofRevalidationStore(
