@@ -169,3 +169,6 @@ The proof-certificate store is migration 025/026 and is included in `create_post
 The authenticated application composition factory `create_postgres_open_domain_application()` wires the durable NGM runtime, `PostgresClaimAuthorizer`, `PostgresTenantRateLimiter` and `OpenDomainApplicationService` to one ContextVar-backed tenant provider. The application service binds the authenticated tenant before authorization, quota consumption and pipeline execution; it overrides the body request ID with the authenticated idempotency key.
 
 The identity provider verifier is intentionally injected. Production must supply OIDC/JWT signature, issuer, audience, expiry, revocation and token-binding verification. Claim grants are trusted as database-administrator-provisioned immutable records; the runtime role cannot create, modify or revoke grants.
+
+
+31. `031_global_token_revocation.sql`: immutable global issuer/JTI revocation registry. Runtime has SELECT only; issuer/security administration provisions append-only revocations. The table is global rather than tenant-RLS scoped because issuer + JWT ID is the token's revocation identity and verification occurs before the authenticated tenant is trusted.
