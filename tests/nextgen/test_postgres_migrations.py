@@ -7,6 +7,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 psycopg = pytest.importorskip("psycopg")
 
@@ -35,8 +36,17 @@ from lcse_nextgen.rules import HMACRuleAuthorityVerifier
 from lcse_nextgen.postgres_proof_revalidation_runtime import (
     create_postgres_proof_revalidation_runtime,
 )
-from test_protocol_coordinator import make_request_and_sir
+from test_protocol_coordinator import (
+    make_request_and_sir, Validation, Authorization, Execution, Readback,
+    Compensation, PROVIDER_REF, VERIFIER_ID,
+)
 from lcse_nextgen.postgres_open_domain_application import create_postgres_open_domain_application
+from lcse_nextgen.postgres_protocol_runtime import create_postgres_protocol_runtime
+from lcse_nextgen import (
+    Ed25519AuthorizationVerifier, Ed25519ExecutionVerifier,
+    Ed25519ReadbackVerifier, Ed25519CompensationVerifier,
+    Ed25519ProtocolReceiptSigner,
+)
 from lcse_nextgen.open_domain_application import TenantContextProvider
 from lcse_nextgen.backend_registry import (
     BackendProfileRecord, BackendResolutionStatus, HMACBackendAuthorityVerifier,
@@ -2000,3 +2010,50 @@ def test_postgres_proof_revalidation_runtime_wires_all_tenant_stores_and_trust_r
     }
     assert runtime.worker.worker_id == "worker:runtime"
     assert runtime.executor.require_certificate_artifact is True
+
+
+def test_postgres_protocol_runtime_persists_request_pair_and_resumes_after_restart(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    tenant_context = TenantContextProvider()
+    request, sir = make_request_and_sir()
+    private_key = Ed25519PrivateKey.generate()
+    signer = Ed25519ProtocolReceiptSigner(private_key, VERIFIER_ID)
+    authorization_verifier = Ed25519AuthorizationVerifier(private_key.public_key(), VERIFIER_ID)
+    execution_verifier = Ed25519ExecutionVerifier(
+        private_key.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
+    )
+    readback_verifier = Ed25519ReadbackVerifier(private_key.public_key(), VERIFIER_ID)
+    compensation_verifier = Ed25519CompensationVerifier(
+        private_key.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
+    )
+    execution = Execution(signer, crash_once=True)
+    runtime_args = dict(
+        connection_factory=app_factory,
+        tenant_context=tenant_context.current,
+        authorization_verifier=authorization_verifier,
+        execution_verifier=execution_verifier,
+        readback_verifier=readback_verifier,
+        compensation_verifier=compensation_verifier,
+        validation_provider=Validation(),
+        authorization_provider=Authorization(signer),
+        execution_provider=execution,
+        readback_provider=Readback(signer),
+        compensation_provider=Compensation(signer),
+    )
+    with tenant_context.bind("tenant:postgres-protocol-runtime"):
+        runtime = create_postgres_protocol_runtime(**runtime_args)
+        assert runtime.verify_schema()
+        with pytest.raises(TimeoutError):
+            runtime.create_and_run(request, sir)
+        pending = runtime.protocol_store.get(request.protocol_id)
+        assert pending.state is ProtocolState.EXECUTING
+
+        # Simulate a coordinator process restart: reconstruct all runtime objects
+        # and load the exact request/SIR pair from PostgreSQL, not caller memory.
+        restarted = create_postgres_protocol_runtime(**runtime_args)
+        loaded_request, loaded_sir = restarted.load_pair(request.protocol_id)
+        assert loaded_request == request
+        assert loaded_sir == sir
+        result = restarted.resume(request.protocol_id)
+        assert result.state is ProtocolState.VERIFIED_COMMITTED
+        assert restarted.verify_protocol_integrity(request.protocol_id)
