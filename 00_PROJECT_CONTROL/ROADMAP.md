@@ -262,3 +262,13 @@ Added exact immutable rule lookup and a tenant/claim/scope-filtered PostgreSQL e
 **Next M5/M3 gate:** implement the V2 compositional proof-certificate schema and deterministic finite-rule/2 evaluator, then integrate per-node claim/evidence/rule/assumption checks and trusted root target-contract verification. Unsupported semantics and any resource-budget breach remain INCONCLUSIVE. Do not enable multi-node PASS until differential replay and adversarial binding tests pass.
 
 **Release boundary unchanged:** NGM remains Research Kernel / Engineering Candidate. KMS/HSM/PKI custody, immutable checker image provenance, external container/network/filesystem/syscall sandboxing, deployed provider/readback, backup/restore, load/chaos/security testing and production operational acceptance remain open.
+
+
+### 2026-12-21 — immutable scope snapshot binding for compositional proof replay
+
+- FiniteRuleCompositionalCertificateChecker now resolves open_domain_scope_snapshot_ref through a durable scope-snapshot provider and compares the verified snapshot's LocalScope with the exact old/new proof scope.
+- The PostgreSQL OpenDomain run journal is injected as the checker provider by the production-shaped runtime factory.
+- Missing, invalid, or mismatched committed snapshots fail closed as INCONCLUSIVE.
+- CI: reference kernel 609 passed; Python 3.11/3.12/3.13 each 562 passed / 3 skipped; PostgreSQL 16.16 42 passed. All jobs succeeded at 1d65e303bb.
+
+**Next gate:** package and independently replay all proof inputs (scope snapshots, target contract, rules, evidence payloads/receipts, revocation/time state and certificate DAG) behind a separately trusted checker with pinned verification keys and a bounded execution sandbox. The in-process checker plus subprocess transport is not yet a production trust boundary.
