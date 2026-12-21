@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from lcse_nextgen.dsl import canonical_hash
+from lcse_nextgen.dsl import canonical_hash, normalize
 from lcse_nextgen.dsl_modal import (
     MODAL_PROFILE_VERSION, ModalFrame, ModalStatus, ModalWorld,
     evaluate_modal_program,
@@ -75,7 +75,7 @@ def test_necessary_requires_closed_frame_for_positive_conclusion():
 def test_necessary_is_false_with_a_known_counterexample_even_in_open_frame():
     expr = {"op": "NECESSARY", "arg": ATOM}
     result = evaluate_modal_program(program(expr), SCHEMA,
-        frame(active=(False, True), complete=False, closed=()), "w0")
+        frame(active=(False, False), complete=False, closed=()), "w0")
     assert result.value is FourValue.FALSE
     assert result.status is ModalStatus.EVALUATED_WITH_OPEN_FRAME
 
@@ -92,7 +92,7 @@ def test_modal_empty_successor_set_obeys_closed_kripke_semantics():
 
 
 def test_modal_four_value_conflict_is_not_collapsed():
-    atom_hash = canonical_hash(ATOM)
+    atom_hash = canonical_hash(normalize(PROGRAM, SCHEMA)["expr"]["arg"])
     conflict_world = world("w1", True, evidence={"facts": {
         atom_hash: {"supports": ["source:support"], "refutes": ["source:refute"]}
     }})
