@@ -58,7 +58,7 @@ CREATE ROLE lcse_app LOGIN PASSWORD '<managed-secret>'
 GRANT lcse_runtime TO lcse_app;
 ```
 
-The application login must not own the schema or tables and must not inherit migration-owner privileges. The role receives no DELETE, TRUNCATE, DDL, table ownership, or broad update permission. Updates are column-scoped to protocol/task/candidate state fields and per-tenant event-head counters. Audit event tables, evidence records, candidate identity, proof history, plans and receipts are append-only from the runtime role; database triggers enforce immutable bindings and monotonic versions/counters.
+The application login must not own the schema or tables and must not inherit migration-owner privileges. The role receives no DELETE, TRUNCATE, DDL, table ownership, or broad update permission. Updates are column-scoped to protocol/task/candidate/scope-head/worker-lease state fields and per-tenant event-head counters. Audit event tables, evidence records, candidate identity, proof history, plans and receipts are append-only from the runtime role; database triggers enforce immutable bindings and monotonic versions/counters.
 
 ## Application startup
 
@@ -108,6 +108,15 @@ local_scope_store = PostgresLocalScopeStore(
     dsn=os.environ["LCSE_DATABASE_URL"],
     tenant_context=authenticated_tenant_ref,
 )
+backend_registry = PostgresBackendRegistryStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+    authority_verifier=backend_authority_verifier,
+)
+rule_expression_store = PostgresRuleExpressionStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+)
 proof_store = PostgresProofRevalidationStore(
     dsn=os.environ["LCSE_DATABASE_URL"],
     tenant_context=authenticated_tenant_ref,
@@ -125,7 +134,7 @@ All PostgreSQL stores (RuleProtocol, proof revalidation, evidence, candidate reg
 - Set up backups, point-in-time recovery and restore drills.
 - Anchor audit-chain heads externally (signed KMS/PKI checkpoints or immutable audit storage); database hash chains alone are not WORM.
 - Configure monitoring for RLS/schema readiness, transaction conflicts, task queue age and audit-integrity failures.
-- Remaining PostgreSQL gaps are identity/authority state, multi-node orchestration/recovery, execution receipt reconciliation and service-level authenticated read/write API; migration of core Rule/Operation/PlanContext/LocalScope stores is now present.
+- Remaining PostgreSQL gaps are identity/authority state, multi-node orchestration/recovery, execution receipt reconciliation and service-level authenticated read/write API; all ten core stores/registries are now present.
 - Complete real checker execution, production signer authority, provider execution/readback, load/chaos/security tests and production acceptance.
 
 No migration or CI test in this repository is evidence of a production deployment or customer-data readiness.
