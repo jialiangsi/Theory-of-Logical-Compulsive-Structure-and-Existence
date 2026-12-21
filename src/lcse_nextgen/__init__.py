@@ -263,3 +263,6 @@ __all__ += ["PostgresProofCertificateStore"]
 
 from .rules import rule_record_digest, rule_ref_for_record
 __all__ += ["rule_record_digest", "rule_ref_for_record"]
+
+from .finite_rule_certificate_checker import FiniteRuleCertificateChecker
+__all__ += ["FiniteRuleCertificateChecker"]
