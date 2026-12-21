@@ -531,13 +531,20 @@ def test_open_domain_pipeline_runs_on_postgres_evidence_and_candidate_ports(migr
         "candidate:postgres-open-domain", "RELATION", {"predicate": "active"},
         (), "generator:postgres", "1.0", claim.scope_id,
     )
+    run_store = PostgresOpenDomainRunStore(
+        app_factory, tenant_context=lambda: "tenant:open-domain",
+    )
 
     class Generator:
+        calls = 0
         def generate(self, request):
+            self.calls += 1
             return (candidate,)
 
     class Provider:
+        calls = 0
         def collect(self, candidate, claim, *, now):
+            self.calls += 1
             return (EvidenceBundle(record, receipt),)
 
     class Checker:
@@ -550,18 +557,23 @@ def test_open_domain_pipeline_runs_on_postgres_evidence_and_candidate_ports(migr
     pipeline = OpenDomainPipeline(
         generator=Generator(), evidence_provider=Provider(), formal_checker=Checker(),
         evidence_store=evidence_store, candidate_store=candidate_store,
+        run_store=run_store,
     )
-    result = pipeline.run(
-        OpenDomainRequest(
-            "request:postgres-open-domain", claim, claim.scope_id,
-            "validate the candidate against the frozen evidence graph",
-        ),
-        now=now,
+    request = OpenDomainRequest(
+        "request:postgres-open-domain", claim, claim.scope_id,
+        "validate the candidate against the frozen evidence graph",
     )
+    result = pipeline.run(request, now=now)
     assert len(result.candidates) == 1
     assert result.candidates[0].admissible
     assert result.candidates[0].state is CandidateState.VALIDATED_WITHIN_SCOPE
     assert candidate_store.is_admissible(candidate.candidate_id, now=now)
+    assert run_store.get(request.request_id).state == "COMPLETED"
+    assert run_store.verify_integrity()
+    replay = pipeline.run(request, now=now + timedelta(minutes=1))
+    assert replay == result
+    assert pipeline.generator.calls == 1
+    assert pipeline.evidence_provider.calls == 1
     assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
 
 
