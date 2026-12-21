@@ -32,8 +32,11 @@ class SIRTransformation:
     target_layer: AbstractionLayer
     rule_ref: str
     rule_version: str
+    structure_map: Mapping[str, tuple[str, ...]]
+    relation_map: Mapping[str, tuple[str, ...]]
     constraint_map: Mapping[str, tuple[str, ...]]
     operation_map: Mapping[str, tuple[str, ...]]
+    event_map: Mapping[str, tuple[str, ...]]
     source_map_ref: str
     proof_obligation_refs: tuple[str, ...]
     preservation_certificate_ref: str
@@ -48,8 +51,11 @@ class SIRTransformation:
             "target_layer": self.target_layer.value,
             "rule_ref": self.rule_ref,
             "rule_version": self.rule_version,
+            "structure_map": {k: list(v) for k, v in sorted(self.structure_map.items())},
+            "relation_map": {k: list(v) for k, v in sorted(self.relation_map.items())},
             "constraint_map": {k: list(v) for k, v in sorted(self.constraint_map.items())},
             "operation_map": {k: list(v) for k, v in sorted(self.operation_map.items())},
+            "event_map": {k: list(v) for k, v in sorted(self.event_map.items())},
             "source_map_ref": self.source_map_ref,
             "proof_obligation_refs": list(self.proof_obligation_refs),
             "preservation_certificate_ref": self.preservation_certificate_ref,
@@ -144,33 +150,54 @@ def validate_sir_transformation(
             ("target_structure", source.target_structure_ref, target.target_structure_ref),
             ("target_structure_version", source.target_structure_version, target.target_structure_version),
             ("identity_contract", source.identity_contract_ref, target.identity_contract_ref),
+            ("evidence_graph_ref", source.evidence_graph_ref, target.evidence_graph_ref),
+            ("evidence_snapshot_ref", source.evidence_snapshot_ref, target.evidence_snapshot_ref),
             ("evidence_snapshot_digest", source.evidence_snapshot_digest, target.evidence_snapshot_digest),
             ("precision", source.precision, target.precision),
+            ("computation_precision", source.computation_precision, target.computation_precision),
         )
         for label, left, right in stable_fields:
             if left != right:
                 issues.append("SIR_TRANSFORMATION_UNPRESERVED_" + label.upper())
 
+        def check_total_map(label, mapping, source_ids, target_ids):
+            if not isinstance(mapping, Mapping) or set(mapping) != source_ids:
+                issues.append("SIR_TRANSFORMATION_" + label + "_MAP_NOT_TOTAL")
+                return
+            for source_id, targets in mapping.items():
+                if (not isinstance(targets, tuple) or not targets
+                    or any(not isinstance(x, str) or x not in target_ids for x in targets)
+                    or len(set(targets)) != len(targets)):
+                    issues.append("SIR_TRANSFORMATION_" + label + "_MAP_TARGET_INVALID:" + str(source_id))
+        source_structures = {f"{x.ref.structure_id}@{x.ref.version}" for x in source.structures}
+        target_structures = {f"{x.ref.structure_id}@{x.ref.version}" for x in target.structures}
+        source_relations = {x.relation_id for x in source.relations}
+        target_relations = {x.relation_id for x in target.relations}
         source_constraints = {x.constraint_id for x in source.constraints}
         target_constraints = {x.constraint_id for x in target.constraints}
         source_operations = {x.nmind_id for x in source.think_graph.nodes}
         target_operations = {x.nmind_id for x in target.think_graph.nodes}
-        if not isinstance(transformation.constraint_map, Mapping) or set(transformation.constraint_map) != source_constraints:
-            issues.append("SIR_TRANSFORMATION_CONSTRAINT_MAP_NOT_TOTAL")
-        else:
+        source_events = {x.event_id for x in source.events}
+        target_events = {x.event_id for x in target.events}
+        check_total_map("STRUCTURE", transformation.structure_map, source_structures, target_structures)
+        check_total_map("RELATION", transformation.relation_map, source_relations, target_relations)
+        check_total_map("CONSTRAINT", transformation.constraint_map, source_constraints, target_constraints)
+        check_total_map("OPERATION", transformation.operation_map, source_operations, target_operations)
+        check_total_map("EVENT", transformation.event_map, source_events, target_events)
+        if isinstance(transformation.constraint_map, Mapping):
+            source_by_id = {x.constraint_id: x for x in source.constraints}
+            target_by_id = {x.constraint_id: x for x in target.constraints}
             for source_id, targets in transformation.constraint_map.items():
-                if (not isinstance(targets, tuple) or not targets
-                    or any(not isinstance(x, str) or x not in target_constraints for x in targets)
-                    or len(set(targets)) != len(targets)):
-                    issues.append("SIR_TRANSFORMATION_CONSTRAINT_MAP_TARGET_INVALID:" + str(source_id))
-        if not isinstance(transformation.operation_map, Mapping) or set(transformation.operation_map) != source_operations:
-            issues.append("SIR_TRANSFORMATION_OPERATION_MAP_NOT_TOTAL")
-        else:
-            for source_id, targets in transformation.operation_map.items():
-                if (not isinstance(targets, tuple) or not targets
-                    or any(not isinstance(x, str) or x not in target_operations for x in targets)
-                    or len(set(targets)) != len(targets)):
-                    issues.append("SIR_TRANSFORMATION_OPERATION_MAP_TARGET_INVALID:" + str(source_id))
+                if source_id in source_by_id and isinstance(targets, tuple):
+                    for target_id in targets:
+                        if target_id in target_by_id and target_by_id[target_id].kind is not source_by_id[source_id].kind:
+                            issues.append("SIR_TRANSFORMATION_CONSTRAINT_CLASSIFICATION_CHANGED:" + str(source_id))
+        if source.anchor != target.anchor:
+            issues.append("SIR_TRANSFORMATION_ANCHOR_CONTENT_CHANGED")
+        if source.readback_contracts != target.readback_contracts:
+            issues.append("SIR_TRANSFORMATION_READBACK_CONTRACT_CHANGED")
+        if not set(source.source_refs).issubset(set(target.source_refs)):
+            issues.append("SIR_TRANSFORMATION_SOURCE_PROVENANCE_DROPPED")
 
         target_source_refs = set(target.source_refs)
         target_map_refs = {x.map_id for x in target.source_map} | {x.source_ref for x in target.source_map}
