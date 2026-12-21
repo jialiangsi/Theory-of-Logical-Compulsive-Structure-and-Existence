@@ -156,6 +156,8 @@ UNKNOWN 不等于 FALSE；CONFLICT 不等于 TRUE；资源不足不等于 UNSAT�
 
 SIR 是完整结构语义与运算语义的类型化 IR，至少按 INTENT → COGNITION → SCHEDULING → COMPUTE_PRIMITIVE → HARDWARE_PRIMITIVE 五层表达。每个 lowering pass 只允许相邻层转换，并绑定源/目标 hash、规则版本、constraint/operation map、source map、proof obligations、preservation certificate 和独立 checker。
 
+结构逻辑公式层的 AND/OR/NOT/IMPLIES 与模态算子必须进入 SIR 的类型化公式 AST；当前 `dsl_modal.py` 是独立研究候选 profile，尚未完成到 SIR/0.2 的公式 lowering、proof obligation 及独立语义保持证书，不得被误认为完整编译链已经支持模态语义。
+
 编译成功不等于语义保持成功；结构映射完整不等于已证明数学语义保持；后端执行成功不等于目标结构成立。
 
 RuleProtocol 是规则/权限/流程/执行治理协议，不等于 SIR，也不自行授予 capability。验证、授权、执行、回读、提交必须分离。未映射语义、未知能力、未验证 readback、授权缺失均 fail-closed。
