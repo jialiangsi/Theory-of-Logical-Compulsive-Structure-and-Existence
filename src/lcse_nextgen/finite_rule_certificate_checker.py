@@ -151,6 +151,14 @@ class FiniteRuleCertificateChecker:
             if not self.evidence_store.verify_integrity():
                 raise ValueError("FINITE_CERTIFICATE_EVIDENCE_STORE_INTEGRITY_FAILED")
             source_snapshot = self.evidence_store.snapshot()
+        evidence_tenant_ref = getattr(source_snapshot, "tenant_ref", "")
+        if (
+            evidence_tenant_ref and evidence_tenant_ref != plan.new_scope.tenant_ref
+        ) or (
+            callable(getattr(self.evidence_store, "tenant_context", None))
+            and evidence_tenant_ref != plan.new_scope.tenant_ref
+        ):
+            raise ValueError("FINITE_CERTIFICATE_EVIDENCE_TENANT_MISMATCH")
         evidence_snapshot = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             source_snapshot,
             claim_ids=plan.new_scope.claim_refs,
