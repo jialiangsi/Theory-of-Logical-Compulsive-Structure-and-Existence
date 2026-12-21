@@ -151,6 +151,7 @@ class OpenDomainPipeline:
                     current.evidence_assessment_digest if current else "",
                     run_evidence_snapshot_digest,
                     preparation_errors,
+                    version=current.version if current else 0,
                 ))
                 continue
             try:
@@ -159,6 +160,7 @@ class OpenDomainPipeline:
                     results.append(self._result(
                         record.candidate, record.state, False, record.evidence_value,
                         record.evidence_assessment_digest, run_evidence_snapshot_digest, (),
+                        version=record.version,
                     ))
                     continue
 
@@ -171,6 +173,7 @@ class OpenDomainPipeline:
                     results.append(self._result(
                         record.candidate, record.state, False, record.evidence_value,
                         record.evidence_assessment_digest, run_evidence_snapshot_digest, (),
+                        version=record.version,
                     ))
                     continue
 
@@ -178,13 +181,14 @@ class OpenDomainPipeline:
                     request.claim.claim_id, evidence_ids, subject_ref=candidate.candidate_id, now=now
                 )
                 record = self.candidate_store.assess(
-                    candidate.candidate_id, assessment, self.evidence_verifier, now=now
+                    candidate.candidate_id, assessment, self.candidate_store.verifier, now=now
                 )
                 results.append(self._result(
                     record.candidate, record.state, self.candidate_store.is_admissible(
                         candidate.candidate_id, now=now
                     ), record.evidence_value, record.evidence_assessment_digest,
                     run_evidence_snapshot_digest, (),
+                    version=record.version,
                 ))
             except Exception as exc:
                 current = self.candidate_store.get(candidate.candidate_id)
@@ -196,16 +200,19 @@ class OpenDomainPipeline:
                     current.evidence_assessment_digest if current else "",
                     run_evidence_snapshot_digest,
                     (str(exc),),
+                    version=current.version if current else 0,
                 ))
         return OpenDomainRunResult(
             request.request_id, request.claim.claim_id, request.scope_id, tuple(results),
             datetime.now(timezone.utc).isoformat(), run_evidence_snapshot_digest,
         )
 
-    def _result(record: CandidateRecord, snapshot_digest: str, assessment,
-                admissible: bool, errors: tuple[str, ...] = ()) -> OpenDomainCandidateResult:
-        value = assessment.value.value if hasattr(assessment, "value") else record.evidence_value.value
-        assessment_digest = assessment.assessment_digest if hasattr(assessment, "assessment_digest") else (
-            record.evidence_assessment.assessment_digest if record.evidence_assessment else "")
-        return OpenDomainCandidateResult(record.candidate.candidate_id, record.state, record.version,
-            admissible, value, snapshot_digest, assessment_digest, errors)
+    @staticmethod
+    def _result(candidate: SemanticCandidate, state: CandidateState, admissible: bool,
+                evidence_value: FourValue, assessment_digest: str, snapshot_digest: str,
+                errors: tuple[str, ...] = (), *, version: int = 0) -> OpenDomainCandidateResult:
+        value = evidence_value.value if isinstance(evidence_value, FourValue) else str(evidence_value)
+        return OpenDomainCandidateResult(
+            candidate.candidate_id, state, version, admissible, value,
+            snapshot_digest, assessment_digest, errors,
+        )
