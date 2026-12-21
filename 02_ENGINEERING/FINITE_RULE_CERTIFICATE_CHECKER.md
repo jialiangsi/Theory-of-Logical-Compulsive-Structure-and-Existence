@@ -52,3 +52,16 @@ Multi-node derivations and any external proof dependencies return INCONCLUSIVE. 
 The checker delegates signature/authority validation to the tenant-isolated RuleStore and EvidenceStore. Production still requires independent checker deployment through the subprocess/container boundary, KMS/HSM receipt signing, network/filesystem/syscall sandboxing and differential/adversarial tests.
 
 This is a first deterministic checker slice, not a replacement for full P(S) structural derivation replay or the future SIR/RuleProtocol compiler.
+
+
+## CI and scope-query evidence
+
+Added `PostgresEvidenceStore.snapshot_for_scope(claim_id, scope_id)`, which verifies tenant-store integrity and materializes only the requested claim/scope slice. Its projection is integration-tested against the corresponding filtered projection of the full snapshot.
+
+CI checkpoint `ecbb1076`:
+- NGM reference suite: 475 passed;
+- Python 3.11/3.12/3.13: 436 passed, 3 skipped each;
+- PostgreSQL 16: 34 passed;
+- compileall and JSON syntax validation passed.
+
+The checker currently verifies exact evidence payload fact binding and detects verified active contradictions; unresolved contradictory evidence returns INCONCLUSIVE. It only supports ProofKind.INSTANCE, one node and no dependencies.
