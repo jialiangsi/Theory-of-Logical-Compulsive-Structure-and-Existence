@@ -28,6 +28,8 @@ from lcse_nextgen.postgres_tenant_rate_limiter import (
 from lcse_nextgen.postgres_claim_authorizer import PostgresClaimAuthorizer
 from lcse_nextgen.postgres_token_revocation_checker import PostgresTokenRevocationChecker
 from lcse_nextgen.postgres_protocol_request_store import PostgresProtocolRequestStore
+from lcse_nextgen.postgres_proof_target_contract_store import PostgresProofTargetContractStore
+from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
 from test_protocol_coordinator import make_request_and_sir
 from lcse_nextgen.postgres_open_domain_application import create_postgres_open_domain_application
 from lcse_nextgen.open_domain_application import TenantContextProvider
@@ -122,7 +124,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == tuple(f"{version:03d}" for version in range(1, 33))
+    assert applied == tuple(f"{version:03d}" for version in range(1, 35))
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -1855,3 +1857,60 @@ def test_postgres_protocol_request_store_is_immutable_tenant_scoped_and_hash_bou
     with tenant_context.bind("tenant:protocol-store-a"):
         with pytest.raises(ValueError, match="IDEMPOTENCY_OR_NONCE_CONFLICT"):
             store.put(conflicting, sir)
+
+
+
+def test_postgres_proof_target_contract_store_is_immutable_tenant_scoped_and_hash_bound(
+    migrated_postgres_runtime,
+):
+    app_factory, _, _ = migrated_postgres_runtime
+    tenant_a = "tenant:target-contract-a"
+    tenant_b = "tenant:target-contract-b"
+    store_a = PostgresProofTargetContractStore(
+        app_factory, tenant_context=lambda: tenant_a,
+    )
+    authority = HMACProofTargetContractAuthority(
+        b"postgres-proof-target-contract-authority-key-32",
+        "issuer:postgres-target-contract-test",
+    )
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    contract = authority.sign(
+        tenant_ref=tenant_a,
+        scope_id="scope:target-contract",
+        target_ref="target:target-contract",
+        semantic_version="sem:target-contract:1",
+        expected_structure_ref="structure:target-contract",
+        expected_effect="ALLOW",
+        expected_assignment_digest=digest({"decision": "allow"}),
+        required_assumption_refs=("assumption:target-contract",),
+        issued_at=(now - timedelta(minutes=1)).isoformat(),
+        expires_at=(now + timedelta(hours=1)).isoformat(),
+    )
+    assert store_a.verify_schema() is True
+    assert store_a.put(contract, now=now) is True
+    assert store_a.put(contract, now=now) is False
+    assert store_a.get(contract.contract_ref) == contract
+    assert store_a.snapshot().snapshot_digest
+    assert store_a.verify_integrity() is True
+
+    store_b = PostgresProofTargetContractStore(
+        app_factory, tenant_context=lambda: tenant_b,
+    )
+    assert store_b.get(contract.contract_ref) is None
+    with pytest.raises(ValueError, match="TENANT_BINDING_MISMATCH"):
+        store_b.put(contract, now=now)
+
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        with app_factory() as runtime:
+            runtime.execute(
+                "UPDATE lcse_proof_target_contract SET contract_json='{}'::jsonb "
+                "WHERE tenant_id=%s AND contract_ref=%s",
+                (tenant_a, contract.contract_ref),
+            )
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with app_factory.admin_factory() as admin:
+            admin.execute(
+                "UPDATE lcse_proof_target_contract SET contract_json='{}'::jsonb "
+                "WHERE tenant_id=%s AND contract_ref=%s",
+                (tenant_a, contract.contract_ref),
+            )
