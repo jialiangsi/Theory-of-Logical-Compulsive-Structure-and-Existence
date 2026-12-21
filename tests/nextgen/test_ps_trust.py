@@ -24,6 +24,10 @@ TRUST_VERIFIER = HMACPSTrustVerifier(
 def build_context(*, evidence_valid_until=""):
     claims = (
         ClaimRecord(
+            "claim:identity", "structure:target", "contract:identity", "identity:stable",
+            "scope:1", "sem:1",
+        ),
+        ClaimRecord(
             "claim:exists:target", "object:target", "exists:kind", "true",
             "scope:1", "sem:1",
         ),
@@ -107,7 +111,7 @@ def verify(graph, generation, universe, target, bindings, projection, result, re
         identity_contract_ref="contract:identity", scope_id="scope:1",
         semantic_version="sem:1", evidence_snapshot_ref="snapshot:1",
         anchor_ref="structure:target", precision="DECLARED",
-        claim_id="claim:exists:target", checker_ref="independent-ps-checker:v1",
+        claim_id="claim:identity", checker_ref="independent-ps-checker:v1",
         issuer_ref="issuer:1", now=NOW,
     )
 
