@@ -75,6 +75,7 @@ class LocalScope:
     observation_limit_ref: str = ""
     maximum_converged_boundary_ref: str = ""
     resource_budget_ref: str = ""
+    parameter_snapshot_digest: str = ""
 
     def validate(self) -> tuple[str, ...]:
         required = (self.scope_id, self.target_ref, self.anchor_ref, self.universe_ref,
@@ -98,6 +99,11 @@ class LocalScope:
                     issues.append("LOCAL_SCOPE_" + name.upper() + "_DOMAIN_DIGEST_INVALID")
         if self.evidence_domain_digest and self.evidence_domain_digest != self.evidence_snapshot_digest:
             issues.append("LOCAL_SCOPE_EVIDENCE_DOMAIN_DIGEST_MISMATCH")
+        if self.parameter_snapshot_digest and (
+            len(self.parameter_snapshot_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in self.parameter_snapshot_digest)
+        ):
+            issues.append("LOCAL_SCOPE_PARAMETER_SNAPSHOT_DIGEST_INVALID")
         for name, value in (("tenant", self.tenant_ref), ("rule_snapshot", self.rule_snapshot_ref),
                             ("observation_limit", self.observation_limit_ref),
                             ("maximum_converged_boundary", self.maximum_converged_boundary_ref),
@@ -115,7 +121,8 @@ class LocalScope:
         # Omit empty additive fields so pre-three-axis LocalScope digests remain stable.
         for name in ("object_domain_digest", "semantic_domain_digest", "evidence_domain_digest",
                      "tenant_ref", "rule_snapshot_ref", "observation_limit_ref",
-                     "maximum_converged_boundary_ref", "resource_budget_ref"):
+                     "maximum_converged_boundary_ref", "resource_budget_ref",
+                     "parameter_snapshot_digest"):
             if not body.get(name):
                 body.pop(name, None)
         return digest(body)
@@ -430,6 +437,9 @@ def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> 
     if (old_scope.evidence_domain_digest and new_scope.evidence_domain_digest
         and old_scope.evidence_domain_digest != new_scope.evidence_domain_digest):
         reasons.append("EVIDENCE_DOMAIN_SNAPSHOT_CHANGED")
+    if (old_scope.parameter_snapshot_digest and new_scope.parameter_snapshot_digest
+        and old_scope.parameter_snapshot_digest != new_scope.parameter_snapshot_digest):
+        reasons.append("PRECONDITION_PARAMETER_SNAPSHOT_CHANGED")
     if set(old_scope.assumptions) != set(new_scope.assumptions):
         reasons.append("SCOPE_ASSUMPTIONS_CHANGED")
     if delta.rules_changed or old_scope.rule_version != new_scope.rule_version:
