@@ -15,6 +15,7 @@ import json
 import math
 import os
 import signal
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -135,6 +136,7 @@ class SubprocessIndependentProofChecker:
         self.max_output_bytes = max_output_bytes
         self.max_processes = max_processes
         self.environment = env
+        self.prlimit_path = shutil.which("prlimit", path="/usr/bin:/bin:/usr/sbin:/sbin")
 
     def check(
         self, plan, task, proof, *, idempotency_key: str,
@@ -185,8 +187,21 @@ class SubprocessIndependentProofChecker:
             env["TZ"] = self.environment["TZ"]
         with tempfile.TemporaryDirectory(prefix="lcse-checker-") as cwd:
             with tempfile.TemporaryFile() as stdout_file:
+                launch_command = self.command
+                preexec = apply_limits
+                if self.prlimit_path is not None:
+                    launch_command = (
+                        self.prlimit_path,
+                        f"--cpu={self.cpu_seconds}:{self.cpu_seconds + 1}",
+                        f"--as={self.memory_bytes}:{self.memory_bytes}",
+                        f"--fsize={self.max_output_bytes}:{self.max_output_bytes}",
+                        "--nofile=32:32",
+                        f"--nproc={self.max_processes}:{self.max_processes}",
+                        "--core=0:0", "--", *self.command,
+                    )
+                    preexec = None
                 process = subprocess.Popen(
-                    self.command,
+                    launch_command,
                     stdin=subprocess.PIPE,
                     stdout=stdout_file,
                     stderr=subprocess.DEVNULL,
@@ -194,7 +209,7 @@ class SubprocessIndependentProofChecker:
                     env=env,
                     close_fds=True,
                     start_new_session=True,
-                    preexec_fn=apply_limits,
+                    preexec_fn=preexec,
                 )
                 stop = threading.Event()
                 heartbeat_errors: list[BaseException] = []
