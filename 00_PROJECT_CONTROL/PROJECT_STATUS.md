@@ -219,3 +219,12 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - 最新 GitHub Actions：reference-kernel run 50753985484 成功，**429 passed in 11.72s**；research-kernel run 50753985450 成功。
 - 仍有明确边界：当前 grammar 只有 EXISTS/EQ/NE 有限原子；尚未实现关系原子、一般关系约束、任意布尔组合与完整结构运算代数。target/universe 的语义成员关系目前仍依赖受信任 checker receipt 与调用上下文，尚未完全改成独立 membership-evidence projection。HMAC 仍仅为参考实现。
 - 工程阶段不变：M0–M5 PARTIAL，M6 NOT_STARTED；这是通过 429 项参考内核测试的 Research Kernel / Engineering Candidate，不是 Production GA。
+
+
+## 2026-12-21 P(S) frame claim 与 checker 身份固定（最新代码验证）
+
+- 当前代码 HEAD：`c731d86bc1ea270cc37ae3f0eef076b3457288441aa7bfc272af7f9b0af7aea1`。
+- P(S) trust admission 增加 signed frame claim：其 subject_ref 必须为 target_structure_ref，predicate_ref 必须为 identity_contract_ref，object_ref 必须精确等于 canonical_json(`{"universe": universe, "target": target}`)；该 claim 的 EvidenceGraph 四值评估必须为 TRUE，且其 supporting evidence refs 纳入证书。这样证书的有限 universe/target 不再只依赖调用方口头参数。
+- HMACPSTrustVerifier 可配置固定 checker_ref 与 issuer_ref；配置后 sign/verify 均拒绝其他 checker 或 issuer。该能力仅是参考实现的信任策略钩子，生产仍需 KMS/HSM/PKI 与可信 checker 注册表。
+- 最新 reference-kernel run 50754587112 成功，**430 passed in 9.05s**；research-kernel run 50754587134 成功。
+- 仍未完成逐对象 membership edge 证明、关系原子/关系约束、真实独立 checker 服务和生产 PKI。当前 P(S) 结论严格限定在已签名 frame 与冻结有限 grammar 内。
