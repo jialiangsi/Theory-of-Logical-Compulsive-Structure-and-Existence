@@ -117,7 +117,19 @@ class SubprocessCandidateGenerator:
             process.wait(timeout=2)
 
     def generate(self, request: OpenDomainRequest) -> tuple[SemanticCandidate, ...]:
-        if not isinstance(request, OpenDomainRequest) or not isinstance(request.claim, ClaimRecord):
+        if (
+            not isinstance(request, OpenDomainRequest)
+            or not isinstance(request.claim, ClaimRecord)
+            or not isinstance(request.request_id, str) or not request.request_id.strip()
+            or not isinstance(request.scope_id, str) or not request.scope_id.strip()
+            or not isinstance(request.prompt, str) or not request.prompt.strip()
+            or type(request.max_candidates) is not int or not 1 <= request.max_candidates <= 256
+            or any(not isinstance(value, str) or not value.strip() for value in (
+                request.claim.claim_id, request.claim.subject_ref, request.claim.predicate_ref,
+                request.claim.object_ref, request.claim.scope_id, request.claim.semantics_version,
+            ))
+            or request.claim.scope_id != request.scope_id
+        ):
             raise ValueError("SUBPROCESS_GENERATOR_REQUEST_INVALID")
         payload = {
             "request_id": request.request_id,
@@ -175,11 +187,24 @@ class SubprocessCandidateGenerator:
                 raise ValueError("SUBPROCESS_GENERATOR_CANDIDATE_SCHEMA_INVALID")
             if not isinstance(item["payload"], dict) or not isinstance(item["source_refs"], list):
                 raise ValueError("SUBPROCESS_GENERATOR_CANDIDATE_PAYLOAD_INVALID")
-            if any(not isinstance(ref, str) or not ref.strip() for ref in item["source_refs"]):
+            if (
+                any(not isinstance(ref, str) or not ref.strip() for ref in item["source_refs"])
+                or item["source_refs"] != sorted(set(item["source_refs"]))
+            ):
                 raise ValueError("SUBPROCESS_GENERATOR_CANDIDATE_SOURCE_REFS_INVALID")
             if any(not isinstance(item[name], str) or not item[name].strip()
                    for name in ("candidate_id", "kind", "generator", "generator_version", "scope_id")):
                 raise ValueError("SUBPROCESS_GENERATOR_CANDIDATE_IDENTITY_INVALID")
+            if item["scope_id"] != request.scope_id:
+                raise ValueError("SUBPROCESS_GENERATOR_CANDIDATE_SCOPE_MISMATCH")
+            if "scope_digest" in item and (
+                not isinstance(item["scope_digest"], str)
+                or (item["scope_digest"] and (
+                    len(item["scope_digest"]) != 64
+                    or any(ch not in "0123456789abcdef" for ch in item["scope_digest"])
+                ))
+            ):
+                raise ValueError("SUBPROCESS_GENERATOR_CANDIDATE_SCOPE_DIGEST_INVALID")
             candidates.append(SemanticCandidate(
                 candidate_id=item["candidate_id"],
                 kind=item["kind"],
