@@ -110,7 +110,7 @@ class SubprocessCandidateGenerator:
     def _limited_exec_command(self) -> tuple[str, ...]:
         # Apply limits in a tiny bootstrap process, then exec the generator. This
         # avoids Popen(preexec_fn=...), which can deadlock in multithreaded servers.
-        bootstrap = "\\n".join((
+        bootstrap = "\n".join((
             "import os, resource, sys",
             f"resource.setrlimit(resource.RLIMIT_CPU, ({self.cpu_seconds}, {self.cpu_seconds + 1}))",
             f"resource.setrlimit(resource.RLIMIT_AS, ({self.memory_bytes}, {self.memory_bytes}))",
