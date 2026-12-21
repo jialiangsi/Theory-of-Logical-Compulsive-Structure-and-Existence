@@ -909,7 +909,8 @@ def test_scoped_open_domain_pipeline_persists_scope_and_proof_impact_in_postgres
         ),),
     )
     scope_refs = {
-        "anchor": "anchor:scoped-postgres", "target_contract": "contract:scoped-postgres",
+        "anchor": "anchor:scoped-postgres", "target": claim.subject_ref,
+        "target_contract": "contract:scoped-postgres",
         "rule_snapshot": "rules:scoped-postgres", "precision": "precision:1",
         "observation_limit": "observation:local", "maximum_converged_boundary": "boundary:local",
         "resource_budget": "budget:scoped-postgres",
