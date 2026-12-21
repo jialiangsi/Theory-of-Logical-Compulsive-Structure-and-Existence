@@ -600,6 +600,7 @@ class PostgresProofRevalidationStore:
     def apply_receipt(
         self, plan_id: str, task_id: str, receipt: ProofRevalidationReceipt,
         verifier: ProofRevalidationVerifier, *, expected_version: int,
+        lease: ProofRevalidationLease | None = None,
         now: datetime | None = None,
     ) -> ProofRevalidationOutcome:
         tenant_id = self._tenant_id()
@@ -634,6 +635,29 @@ class PostgresProofRevalidationStore:
                     raise ValueError("POSTGRES_PROOF_REVALIDATION_TASK_ALREADY_TERMINAL")
                 if task_row["version"] != expected_version:
                     raise ValueError("POSTGRES_PROOF_REVALIDATION_TASK_STALE_VERSION")
+                if self.require_worker_lease and lease is None:
+                    raise ValueError("PROOF_REVALIDATION_WORKER_LEASE_REQUIRED")
+                if lease is not None or self.require_worker_lease:
+                    if (not isinstance(lease, ProofRevalidationLease)
+                        or lease.task_id != task_id or type(lease.fencing_token) is not int
+                        or lease.fencing_token < 1):
+                        raise ValueError("PROOF_REVALIDATION_LEASE_FENCED")
+                    cursor.execute(
+                        "SELECT owner_id,fencing_token,lease_expires_at FROM lcse_proof_revalidation_lease "
+                        "WHERE tenant_id=%s AND task_id=%s FOR UPDATE",
+                        (tenant_id, task_id),
+                    )
+                    raw_lease = cursor.fetchone()
+                    if raw_lease is None:
+                        raise ValueError("PROOF_REVALIDATION_LEASE_FENCED")
+                    lease_row = self._row_dict(cursor, raw_lease)
+                    lease_expiry = datetime.fromisoformat(
+                        lease_row["lease_expires_at"].replace("Z", "+00:00")
+                    )
+                    if (lease_row["owner_id"] != lease.owner_id
+                        or lease_row["fencing_token"] != lease.fencing_token
+                        or lease_expiry <= now.astimezone(timezone.utc)):
+                        raise ValueError("PROOF_REVALIDATION_LEASE_FENCED")
 
                 cursor.execute(
                     "SELECT plan_json FROM lcse_proof_revalidation_plan WHERE tenant_id=%s AND plan_id=%s",
