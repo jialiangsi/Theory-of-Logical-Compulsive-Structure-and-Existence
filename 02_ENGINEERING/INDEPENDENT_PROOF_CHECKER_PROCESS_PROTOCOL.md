@@ -78,3 +78,18 @@ Do not describe this adapter alone as a secure sandbox. It is a bounded process 
 ## Remaining checker trust work
 
 The checker algorithm and its certificate semantics must be independently implemented, versioned, reviewed and tested. The process adapter only transports inputs/decisions. A separate signing service must attest the exact decision and checker identity. Production acceptance additionally requires adversarial certificate tests, checker differential testing, fuzzing, sandbox escape review, key rotation and operational monitoring.
+
+
+## Implementation and CI evidence
+
+`SubprocessIndependentProofChecker` is implemented in `src/lcse_nextgen/subprocess_proof_checker.py`. It requires an absolute command path, no shell, strict JSON envelope/idempotency binding, duplicate-key rejection, minimal non-secret environment, bounded input/output, wall-clock timeout, POSIX resource limits (using `prlimit` when available), lease heartbeat and process-group termination on timeout/lease loss.
+
+Tests cover a valid response, heartbeat renewal, timeout, heartbeat loss, malformed/unbound responses and environment-secret non-inheritance.
+
+CI at checkpoint `e1e502e4`:
+- NGM reference suite: 462 passed;
+- Python 3.11/3.12/3.13: 424 passed, 3 skipped each;
+- PostgreSQL 16: 33 passed;
+- compileall and JSON syntax validation passed.
+
+**Do not overstate the result:** the adapter is not a proof algorithm and not a complete sandbox. Network/filesystem/syscall isolation and a separately implemented checker remain deployment and verification requirements.
