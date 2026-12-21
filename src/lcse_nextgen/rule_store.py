@@ -14,7 +14,7 @@ from .rules import (
     HMACRuleAuthorityVerifier, RuleAuthorityVerifier, RuleConflictChecker,
     RuleLevel, RuleRecord, RulePublicationReceipt, RuleRegistry,
     RuleRefinementChecker, RuleResolution, RuleStatus, _canonical, _rule_body,
-    _aware,
+    _aware, rule_record_digest,
 )
 
 
