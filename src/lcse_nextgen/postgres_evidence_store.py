@@ -400,6 +400,8 @@ class PostgresEvidenceStore:
             connection.close()
 
     def snapshot(self) -> EvidenceStoreSnapshot:
+        if not self.verify_integrity():
+            raise ValueError("POSTGRES_EVIDENCE_STORE_INTEGRITY_FAILED")
         tenant_id = self._tenant_id()
         connection = self._connect()
         try:
@@ -450,8 +452,6 @@ class PostgresEvidenceStore:
             connection.close()
 
     def graph(self) -> EvidenceGraph:
-        if not self.verify_integrity():
-            raise ValueError("POSTGRES_EVIDENCE_STORE_INTEGRITY_FAILED")
         snapshot = self.snapshot()
         return EvidenceGraph(
             snapshot.claims, snapshot.records,
