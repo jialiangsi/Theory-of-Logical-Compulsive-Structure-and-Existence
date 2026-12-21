@@ -29,6 +29,10 @@ from lcse_nextgen.rules import (
     RuleConflictPolicy, RuleLevel, RuleRecord, RuleStatus, rule_record_digest,
     rule_ref_for_record,
 )
+from lcse_nextgen.proof_target_contract import (
+    HMACProofTargetContractAuthority, InMemoryProofTargetContractStore,
+)
+
 
 
 NOW = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
@@ -112,7 +116,8 @@ def make_evidence_store(fact, *, polarity="SUPPORTS"):
     return FakeEvidenceStore(snapshot), verifier
 
 
-def make_case(*, fact_override=None, assignment=None, evidence_polarity="SUPPORTS"):
+def make_case(*, fact_override=None, assignment=None, evidence_polarity="SUPPORTS",
+              target_structure_ref="structure:finite-checker", target_effect="ALLOW"):
     rule, document = make_rule()
     assignment = assignment or {"amount": 200, "region": "EU"}
     fact = {
@@ -125,15 +130,30 @@ def make_case(*, fact_override=None, assignment=None, evidence_polarity="SUPPORT
     evidence_snapshot = EvidenceDomainSnapshot.from_evidence_store_snapshot(
         evidence_store.snapshot(), claim_id=CLAIM, scope_id=SCOPE,
     )
+    target_authority = HMACProofTargetContractAuthority(
+        b"finite-proof-target-contract-key-at-least-32-bytes",
+        "issuer:finite-target-contract",
+    )
+    target_contract = target_authority.sign(
+        tenant_ref=TENANT, scope_id=SCOPE, target_ref="target:finite",
+        semantic_version="finite-rule/1",
+        expected_structure_ref=target_structure_ref, expected_effect=target_effect,
+        expected_assignment_digest=digest(assignment),
+        required_assumption_refs=(ASSUMPTION,),
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    target_store = InMemoryProofTargetContractStore()
+    target_store.put(target_contract)
     old_scope = LocalScope(
         SCOPE, "target:finite", "anchor:finite", "universe:finite",
-        "contract:finite", "finite-rule/1", "rules:1", "b" * 64, "precision:finite",
+        target_contract.contract_ref, "finite-rule/1", "rules:1", "b" * 64, "precision:finite",
         assumptions=(ASSUMPTION,), tenant_ref=TENANT, claim_ref=CLAIM,
         rule_snapshot_ref="rule-snapshot:finite",
     )
     new_scope = LocalScope(
         SCOPE, "target:finite", "anchor:finite", "universe:finite",
-        "contract:finite", "finite-rule/1", "rules:1", evidence_snapshot.snapshot_digest,
+        target_contract.contract_ref, "finite-rule/1", "rules:1", evidence_snapshot.snapshot_digest,
         "precision:finite", assumptions=(ASSUMPTION,),
         evidence_domain_digest=evidence_snapshot.snapshot_digest,
         tenant_ref=TENANT, claim_ref=CLAIM,
@@ -172,14 +192,16 @@ def make_case(*, fact_override=None, assignment=None, evidence_polarity="SUPPORT
     checker = FiniteRuleCertificateChecker(
         FakeRuleStore(rule), evidence_store, logic,
         evidence_verifier=evidence_verifier,
+        target_contract_store=target_store,
+        target_contract_verifier=target_authority,
         checker_ref="checker:finite-rule-instance", checker_version="1.0",
         clock=lambda: NOW,
     )
-    return checker, plan, task, proof, certificate
+    return checker, plan, task, proof, certificate, target_store, target_authority
 
 
 def test_finite_rule_certificate_checker_passes_only_evidence_bound_in_domain_instance():
-    checker, plan, task, proof, certificate = make_case()
+    checker, plan, task, proof, certificate, _target_store, _target_authority = make_case()
     decision = checker.check_with_certificate(
         plan, task, proof, certificate,
         idempotency_key=task.task_id, heartbeat=lambda: None,
@@ -195,7 +217,7 @@ def test_finite_rule_certificate_checker_rejects_evidence_that_does_not_attest_f
         "assignment": {"amount": 50, "region": "EU"},
         "effect": "ALLOW",
     }
-    checker, plan, task, proof, certificate = make_case(fact_override=other_fact)
+    checker, plan, task, proof, certificate, _target_store, _target_authority = make_case(fact_override=other_fact)
     decision = checker.check_with_certificate(
         plan, task, proof, certificate,
         idempotency_key=task.task_id, heartbeat=lambda: None,
@@ -204,7 +226,7 @@ def test_finite_rule_certificate_checker_rejects_evidence_that_does_not_attest_f
 
 
 def test_finite_rule_certificate_checker_returns_inconclusive_outside_finite_domain():
-    checker, plan, task, proof, certificate = make_case(
+    checker, plan, task, proof, certificate, _target_store, _target_authority = make_case(
         assignment={"amount": 201, "region": "EU"},
     )
     # The certificate's output is still validly content-addressed, but the rule
@@ -217,7 +239,7 @@ def test_finite_rule_certificate_checker_returns_inconclusive_outside_finite_dom
 
 
 def test_finite_rule_certificate_checker_returns_inconclusive_for_multi_node_proofs():
-    checker, plan, task, proof, certificate = make_case()
+    checker, plan, task, proof, certificate, _target_store, _target_authority = make_case()
     node = certificate.nodes[0]
     second = ProofCertificateNode(
         "proof-node:extra", node.rule_ref, node.rule_version, (), node.evidence_refs,
@@ -254,7 +276,7 @@ def test_finite_rule_certificate_checker_returns_inconclusive_for_multi_node_pro
 
 
 def test_finite_rule_certificate_checker_integrates_with_signed_receipt_executor():
-    checker, simple_plan, _simple_task, proof, certificate = make_case()
+    checker, simple_plan, _simple_task, proof, certificate, _target_store, _target_authority = make_case()
     plan = build_proof_revalidation_plan(
         (proof,), ScopeExpansionDelta(simple_plan.new_scope, rules_changed=True),
         now=NOW,
@@ -306,9 +328,41 @@ def test_finite_rule_certificate_checker_reverifies_evidence_signature_independe
 
 
 def test_finite_rule_certificate_checker_rejects_refuting_evidence_as_proof_support():
-    checker, plan, task, proof, certificate = make_case(evidence_polarity="REFUTES")
+    checker, plan, task, proof, certificate, _target_store, _target_authority = make_case(evidence_polarity="REFUTES")
     decision = checker.check_with_certificate(
         plan, task, proof, certificate,
         idempotency_key=task.task_id, heartbeat=lambda: None,
     )
     assert decision.status is ProofRevalidationStatus.FAIL
+
+
+def test_finite_rule_certificate_checker_requires_trusted_target_contract():
+    checker, plan, task, proof, certificate, target_store, _authority = make_case()
+    target_store._contracts.clear()
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+
+
+def test_finite_rule_certificate_checker_rejects_signed_target_contract_mismatch():
+    checker, plan, task, proof, certificate, _target_store, _authority = make_case(
+        target_structure_ref="structure:other-target",
+    )
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.FAIL
+
+
+def test_finite_rule_certificate_checker_rejects_forged_target_contract_signature():
+    checker, plan, task, proof, certificate, target_store, _authority = make_case()
+    contract = target_store.get(plan.new_scope.target_contract_ref)
+    target_store._contracts[contract.contract_ref] = replace(contract, signature="0" * 64)
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
