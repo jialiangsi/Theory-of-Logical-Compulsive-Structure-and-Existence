@@ -2108,6 +2108,30 @@ def test_postgres_proof_revalidation_runtime_wires_all_tenant_stores_and_trust_r
     assert runtime.worker.worker_id == "worker:runtime"
     assert runtime.executor.require_certificate_artifact is True
 
+    compositional_runtime = create_postgres_proof_revalidation_runtime(
+        app_factory,
+        tenant_context=lambda: tenant_id,
+        evidence_verifier=evidence_verifier,
+        evidence_revocation_verifier=revocation_verifier,
+        rule_authority_verifier=rule_authority,
+        target_contract_verifier=target_authority,
+        receipt_signer=receipt_authority,
+        receipt_verifier=receipt_authority,
+        checker_ref="checker:runtime",
+        checker_version="2.0.0",
+        worker_id="worker:runtime-v2",
+        clock=lambda: datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc),
+        checker_profile="finite-rule/2",
+    )
+    from lcse_nextgen.finite_rule_compositional_checker import (
+        FiniteRuleCompositionalCertificateChecker,
+    )
+    assert isinstance(
+        compositional_runtime.semantic_checker,
+        FiniteRuleCompositionalCertificateChecker,
+    )
+    assert compositional_runtime.verify_schema() is True
+
 
 def test_postgres_protocol_runtime_persists_request_pair_and_resumes_after_restart(migrated_postgres_runtime):
     app_factory, _, _ = migrated_postgres_runtime
