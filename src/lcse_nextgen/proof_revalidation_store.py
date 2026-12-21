@@ -518,7 +518,9 @@ class SQLiteProofRevalidationStore:
             plans, task_records, proofs, receipts, digest(body), datetime.now(timezone.utc).isoformat(),
         )
 
-    def verify_integrity(self) -> bool:
+    def verify_integrity(
+        self, receipt_verifier: ProofRevalidationVerifier | None = None,
+    ) -> bool:
         connection = self._connect()
         try:
             connection.execute("BEGIN")
@@ -584,6 +586,12 @@ class SQLiteProofRevalidationStore:
                         or receipt.new_scope_digest != plan.new_scope.scope_digest
                         or receipt.status.value != row["status"]):
                         return False
+                    if receipt_verifier is not None:
+                        issued_at = datetime.fromisoformat(receipt.issued_at.replace("Z", "+00:00"))
+                        if not receipt_verifier.verify(
+                            receipt, task, proof, plan.new_scope, now=issued_at,
+                        ):
+                            return False
                     referenced_receipts.add(row["receipt_digest"])
                     outcome_value = json.loads(row["outcome_json"])
                     outcome = _outcome_from_dict(outcome_value)
