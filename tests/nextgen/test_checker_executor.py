@@ -9,7 +9,7 @@ from lcse_nextgen.checker_executor import (
 )
 from lcse_nextgen.locality import LocalProofRecord, LocalScope, ProofKind, ScopeExpansionDelta
 from lcse_nextgen.eag_ps import digest
-from lcse_nextgen.proof_certificate import ProofCertificate, ProofCertificateNode
+from lcse_nextgen.proof_certificate import ProofCertificate, ProofCertificateNode, rule_protocol_digest_for_nodes
 from lcse_nextgen.proof_certificate_store import InMemoryProofCertificateStore
 from lcse_nextgen.proof_revalidation import (
     HMACProofRevalidationVerifier,
@@ -189,7 +189,7 @@ def test_checker_executor_loads_and_binds_content_addressed_certificate():
         evidence_refs=tuple(sorted(proof.evidence_refs)),
         assumption_refs=tuple(sorted(proof.assumption_refs)),
         created_at=NOW.isoformat(),
-        rule_protocol_digest="d" * 64,
+        rule_protocol_digest=rule_protocol_digest_for_nodes((node,)),
         dependency_refs=tuple(sorted(proof.dependency_refs)),
     )
     proof = replace(proof, certificate_digest=certificate.certificate_digest)
