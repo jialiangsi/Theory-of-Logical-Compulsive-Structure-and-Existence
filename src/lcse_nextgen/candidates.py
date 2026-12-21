@@ -33,6 +33,7 @@ class CandidateFormalReceipt:
     checked_at: str
     expires_at: str
     signature: str
+    scope_digest: str = ""
 
 
 class CandidateFormalVerifier(Protocol):
@@ -50,22 +51,27 @@ class HMACCandidateFormalVerifier:
         self.checker_id = checker_id
 
     @staticmethod
-    def _body(candidate_id: str, candidate_digest: str, scope_id: str, status: CheckStatus,
-              checker_id: str, checked_at: str, expires_at: str) -> dict[str, str]:
+    def _body(candidate_id: str, candidate_digest: str, scope_id: str, scope_digest: str,
+              status: CheckStatus, checker_id: str, checked_at: str, expires_at: str) -> dict[str, str]:
         return {"candidate_id": candidate_id, "candidate_digest": candidate_digest,
-            "scope_id": scope_id, "status": status.value, "checker_id": checker_id,
-            "checked_at": checked_at, "expires_at": expires_at}
+            "scope_id": scope_id, "scope_digest": scope_digest, "status": status.value,
+            "checker_id": checker_id, "checked_at": checked_at, "expires_at": expires_at}
 
     def sign(self, candidate: SemanticCandidate, *, scope_id: str, status: CheckStatus,
              checked_at: str, expires_at: str) -> CandidateFormalReceipt:
         if not isinstance(status, CheckStatus):
             status = CheckStatus(status)
+        if candidate.scope_digest and (
+            len(candidate.scope_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in candidate.scope_digest)
+        ):
+            raise ValueError("CANDIDATE_SCOPE_DIGEST_INVALID")
         body = self._body(candidate.candidate_id, digest(asdict(candidate)), scope_id,
-            status, self.checker_id, checked_at, expires_at)
+            candidate.scope_digest, status, self.checker_id, checked_at, expires_at)
         signature = hmac.new(self._key, json.dumps(body, sort_keys=True, separators=(",", ":"),
             ensure_ascii=False, allow_nan=False).encode("utf-8"), hashlib.sha256).hexdigest()
         return CandidateFormalReceipt(candidate.candidate_id, body["candidate_digest"], scope_id,
-            status, self.checker_id, checked_at, expires_at, signature)
+            status, self.checker_id, checked_at, expires_at, signature, candidate.scope_digest)
 
     def verify(self, receipt: CandidateFormalReceipt, candidate: SemanticCandidate, *,
                scope_id: str, now: datetime) -> bool:
@@ -73,7 +79,13 @@ class HMACCandidateFormalVerifier:
             return False
         if now.tzinfo is None or receipt.checker_id != self.checker_id or receipt.scope_id != scope_id:
             return False
-        if receipt.candidate_id != candidate.candidate_id or receipt.candidate_digest != digest(asdict(candidate)):
+        if (receipt.candidate_id != candidate.candidate_id
+            or receipt.candidate_digest != digest(asdict(candidate))
+            or receipt.scope_digest != candidate.scope_digest
+            or (candidate.scope_digest and (
+                len(candidate.scope_digest) != 64
+                or any(ch not in "0123456789abcdef" for ch in candidate.scope_digest)
+            ))):
             return False
         try:
             checked_at = datetime.fromisoformat(receipt.checked_at.replace("Z", "+00:00"))
@@ -86,7 +98,7 @@ class HMACCandidateFormalVerifier:
             if expires_at.astimezone(timezone.utc) <= checked_at.astimezone(timezone.utc):
                 return False
             body = self._body(receipt.candidate_id, receipt.candidate_digest, receipt.scope_id,
-                receipt.status, receipt.checker_id, receipt.checked_at, receipt.expires_at)
+                receipt.scope_digest, receipt.status, receipt.checker_id, receipt.checked_at, receipt.expires_at)
             expected = hmac.new(self._key, json.dumps(body, sort_keys=True, separators=(",", ":"),
                 ensure_ascii=False, allow_nan=False).encode("utf-8"), hashlib.sha256).hexdigest()
             return hmac.compare_digest(expected, receipt.signature)
@@ -125,6 +137,11 @@ class CandidateRegistry:
             raise ValueError("CANDIDATE_ID_ALREADY_REGISTERED")
         if candidate.scope_id != scope_id:
             raise ValueError("CANDIDATE_SCOPE_MISMATCH")
+        if candidate.scope_digest and (
+            len(candidate.scope_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in candidate.scope_digest)
+        ):
+            raise ValueError("CANDIDATE_SCOPE_DIGEST_INVALID")
         if not isinstance(candidate.payload, dict):
             raise ValueError("CANDIDATE_PAYLOAD_MUST_BE_OBJECT")
         if not isinstance(candidate.source_refs, tuple) or any(not isinstance(x, str) or not x for x in candidate.source_refs):
