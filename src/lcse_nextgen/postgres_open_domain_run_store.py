@@ -290,7 +290,7 @@ class PostgresOpenDomainRunStore:
             delta = dict(payload_delta)
             if any(
                 not isinstance(key, str) or not key or key != key.strip()
-                or len(key) > 256 or "\\x00" in key
+                or len(key) > 256 or "\x00" in key
                 for key in delta
             ):
                 raise ValueError("OPEN_DOMAIN_RUN_ADVANCE_PAYLOAD_KEY_INVALID")
