@@ -147,7 +147,8 @@ class OpenDomainApplicationService:
         if not isinstance(principal, AuthenticatedPrincipal):
             raise PermissionError("OPEN_DOMAIN_PRINCIPAL_REQUIRED")
         principal_issues = principal.validate(now=instant)
-        if principal_issues or not self.principal_verifier.verify(principal, now=instant):
+        verified = self.principal_verifier.verify(principal, now=instant)
+        if principal_issues or type(verified) is not bool or not verified:
             raise PermissionError("OPEN_DOMAIN_PRINCIPAL_INVALID")
         if "capability:open-domain:execute" not in principal.capabilities:
             raise PermissionError("OPEN_DOMAIN_CAPABILITY_REQUIRED")
@@ -166,20 +167,22 @@ class OpenDomainApplicationService:
             or any(ord(ch) < 33 or ord(ch) > 126 for ch in idempotency_key)
         ):
             raise ValueError("OPEN_DOMAIN_IDEMPOTENCY_KEY_INVALID")
-        if not self.claim_authorizer.authorize(
+        authorized = self.claim_authorizer.authorize(
             principal, claim_id=request.claim.claim_id,
             scope_id=request.scope_id, action="open_domain:execute",
-        ):
+        )
+        if type(authorized) is not bool or not authorized:
             raise PermissionError("OPEN_DOMAIN_CLAIM_ACCESS_DENIED")
         if type(request.max_candidates) is not int or not 1 <= request.max_candidates <= 64:
             raise ValueError("OPEN_DOMAIN_CANDIDATE_BUDGET_INVALID")
-        if not self.rate_limiter.allow(
+        allowed = self.rate_limiter.allow(
             tenant_ref=principal.tenant_ref,
             subject_ref=principal.subject_ref,
             operation="open_domain:execute",
             cost=request.max_candidates,
             now=instant,
-        ):
+        )
+        if type(allowed) is not bool or not allowed:
             raise RuntimeError("OPEN_DOMAIN_TENANT_QUOTA_EXCEEDED")
         # The authenticated idempotency key, not an untrusted body field, owns the run ID.
         normalized_request = replace(request, request_id=idempotency_key)
