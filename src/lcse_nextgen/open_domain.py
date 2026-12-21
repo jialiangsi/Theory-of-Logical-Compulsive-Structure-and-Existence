@@ -607,7 +607,7 @@ class OpenDomainPipeline:
         *, tenant_ref: str, proofs: tuple[LocalProofRecord, ...] = (),
         now: datetime | None = None,
     ) -> OpenDomainRunResult:
-        """Run within a frozen three-axis scope and plan revalidation for its historical proofs."""
+        """Run in a frozen three-axis scope and durably journal every saga phase."""
         now = now or datetime.now(timezone.utc)
         if not isinstance(now, datetime) or now.tzinfo is None:
             raise ValueError("OPEN_DOMAIN_NOW_MUST_BE_TIMEZONE_AWARE")
@@ -638,29 +638,23 @@ class OpenDomainPipeline:
         object_refs = {entry.object_ref for entry in scope_snapshot.object_domain.entries}
         if request.claim.subject_ref not in object_refs:
             raise ValueError("OPEN_DOMAIN_TARGET_OUTSIDE_OBJECT_DOMAIN")
+
+        input_local_scope = scope_snapshot.to_local_scope()
         for proof in proofs:
             proof_issues = proof.validate()
             if proof_issues:
                 raise ValueError("OPEN_DOMAIN_PROOF_RECORD_INVALID|" + "|".join(proof_issues))
+            if proof.scope.scope_digest != input_local_scope.scope_digest:
+                raise ValueError("OPEN_DOMAIN_PROOF_SCOPE_MISMATCH")
         proof_refs = [proof.proof_ref for proof in proofs]
         if len(proof_refs) != len(set(proof_refs)):
             raise ValueError("OPEN_DOMAIN_DUPLICATE_PROOF_REF")
-        input_local_scope = scope_snapshot.to_local_scope()
-        for proof in proofs:
-            if proof.scope.scope_digest != input_local_scope.scope_digest:
-                raise ValueError("OPEN_DOMAIN_PROOF_SCOPE_MISMATCH")
 
-        local_scope_version = None
+        # Read the old-scope proof set before checking the current scope head. This
+        # remains available after an expansion commit and is required for recovery.
         if self.local_scope_store is not None:
             if not self.local_scope_store.verify_integrity():
                 raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
-            existing_scope = self.local_scope_store.get_scope(scope_snapshot.scope_id)
-            if existing_scope is None:
-                local_scope_version = self.local_scope_store.create_scope(input_local_scope, now=now)
-            elif existing_scope.scope.scope_digest != input_local_scope.scope_digest:
-                raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_HEAD_MISMATCH")
-            else:
-                local_scope_version = existing_scope
             stored_proofs = self.local_scope_store.list_proofs(
                 scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
             )
@@ -671,6 +665,33 @@ class OpenDomainPipeline:
                     raise ValueError("OPEN_DOMAIN_LOCAL_PROOF_IMMUTABLE_CONFLICT")
                 proof_map[proof.proof_ref] = proof
             proofs = tuple(proof_map[key] for key in sorted(proof_map))
+
+        journal = None
+        journal_request_digest = ""
+        if self.run_store is not None:
+            journal_request_digest = digest({
+                "request": asdict(request),
+                "tenant_ref": tenant_ref,
+                "input_scope_digest": scope_snapshot.scope_digest,
+                "proofs": [asdict(proof) for proof in proofs],
+            })
+            journal = self.run_store.begin(
+                request.request_id, request.scope_id, journal_request_digest, now=now,
+            )
+            if journal.state in {"SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED"}:
+                return self._recover_scoped_run(
+                    journal, scope_snapshot, input_local_scope, proofs, now=now,
+                )
+
+        local_scope_version = None
+        if self.local_scope_store is not None:
+            existing_scope = self.local_scope_store.get_scope(scope_snapshot.scope_id)
+            if existing_scope is None:
+                local_scope_version = self.local_scope_store.create_scope(input_local_scope, now=now)
+            elif existing_scope.scope.scope_digest != input_local_scope.scope_digest:
+                raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_HEAD_MISMATCH")
+            else:
+                local_scope_version = existing_scope
             for proof in proofs:
                 self.local_scope_store.record_proof(proof, now=now)
 
@@ -680,42 +701,84 @@ class OpenDomainPipeline:
         input_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             input_snapshot, claim_id=request.claim.claim_id, scope_id=request.scope_id
         )
-        if scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref:
+        if (
+            (journal is None or journal.state in {"PREPARED", "GENERATED"})
+            and scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref
+        ):
             raise ValueError("OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH")
 
         frozen_scope_digest = scope_snapshot.scope_digest
-        result = self.run(request, now=now, scope_digest=frozen_scope_digest)
+        result = self.run(
+            request, now=now, scope_digest=frozen_scope_digest,
+            _journal_request_digest=journal_request_digest,
+            _journal_complete=False,
+            _journal_run_id=request.request_id,
+        )
         final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             self.evidence_store.snapshot(), claim_id=request.claim.claim_id, scope_id=request.scope_id
         )
         result_scope = replace(scope_snapshot, evidence_domain=final_evidence_domain)
         delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
         local_delta = delta.to_locality_delta(scope_snapshot)
+
+        if self.run_store is not None:
+            journal = self.run_store.get(request.request_id)
+            if journal is None or journal.state != "ADMISSION_COMPLETE":
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_ADMISSION_PHASE_MISSING")
+            journal = self.run_store.advance(
+                request.request_id, expected_version=journal.version,
+                new_state="SCOPE_PLANNED",
+                payload_delta={
+                    "input_scope_digest": frozen_scope_digest,
+                    "result_scope": asdict(result_scope),
+                    "local_scope_expected_version": (
+                        local_scope_version.version if local_scope_version is not None else 0
+                    ),
+                    "scope_delta_digest": digest(asdict(delta)),
+                },
+                now=now,
+            )
+
         if self.local_scope_store is not None and local_scope_version is not None:
             if result_scope.scope_digest != frozen_scope_digest:
-                expanded = self.local_scope_store.expand_scope(
+                self.local_scope_store.expand_scope(
                     local_delta, expected_version=local_scope_version.version, now=now,
                 )
-                # Expansion and proof registration serialize on the scope head. Re-read
-                # after commit so the plan includes every proof admitted before the cut.
-                stored_proofs = self.local_scope_store.list_proofs(
-                    scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
+            # Scope expansion and proof registration serialize on the scope head.
+            stored_proofs = self.local_scope_store.list_proofs(
+                scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
+            )
+            proofs = tuple(item.proof for item in stored_proofs)
+            for proof in proofs:
+                impact = self.local_scope_store.get_proof_impact(
+                    proof.proof_ref, result_scope.to_local_scope().scope_digest,
                 )
-                proofs = tuple(item.proof for item in stored_proofs)
-                for proof in proofs:
-                    impact = self.local_scope_store.get_proof_impact(
-                        proof.proof_ref, expanded.scope_digest,
-                    )
-                    if impact is None:
-                        raise ValueError("OPEN_DOMAIN_PERSISTED_PROOF_IMPACT_MISSING")
-            else:
-                stored_proofs = self.local_scope_store.list_proofs(
-                    scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
-                )
-                proofs = tuple(item.proof for item in stored_proofs)
+                if result_scope.scope_digest != frozen_scope_digest and impact is None:
+                    raise ValueError("OPEN_DOMAIN_PERSISTED_PROOF_IMPACT_MISSING")
             if not self.local_scope_store.verify_integrity():
                 raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
+
         proof_plan = build_proof_revalidation_plan(proofs, local_delta, now=now)
+        if self.run_store is not None:
+            journal = self.run_store.get(request.request_id)
+            if journal is None or journal.state != "SCOPE_PLANNED":
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_SCOPE_PLAN_MISSING")
+            journal = self.run_store.advance(
+                request.request_id, expected_version=journal.version,
+                new_state="SCOPE_COMMITTED",
+                payload_delta={"committed_scope_digest": result_scope.scope_digest},
+                now=now,
+            )
+            self.run_store.advance(
+                request.request_id, expected_version=journal.version,
+                new_state="COMPLETED",
+                payload_delta={
+                    "result_scope_digest": result_scope.scope_digest,
+                    "proof_plan_digest": proof_plan.plan_digest,
+                    "completion_marker": result.completed_at,
+                },
+                now=now,
+            )
         return replace(
             result,
             input_scope_digest=frozen_scope_digest,
