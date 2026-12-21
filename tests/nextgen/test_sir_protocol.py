@@ -467,3 +467,11 @@ def test_rule_protocol_compilation_binds_exact_rule_snapshot_and_selected_refs()
 def test_rule_protocol_compilation_rejects_missing_rule_resolver():
  with pytest.raises(ValueError,match="TRUSTED_RULE_RESOLVER_REQUIRED"):
   compile_rule_protocol_request(module(),{k:v for k,v in CTX.items() if k!="rule_resolver"})
+
+def test_ruleprotocol_binds_a_valid_p_id_certificate_digest():
+    request = compile_rule_protocol_request(module(), CTX)
+    assert request.p_id_certificate_digest == CTX["p_id_certificate_digest"]
+    malformed = replace(request, p_id_certificate_digest="0"*63)
+    assert "RULE_PROTOCOL_P_ID_CERTIFICATE_DIGEST_INVALID" in validate_rule_protocol_request(malformed)
+    changed = replace(request, p_id_certificate_digest="d"*64)
+    assert protocol_hash(changed) != protocol_hash(request)
