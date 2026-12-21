@@ -190,3 +190,7 @@ __all__ += ["EvidenceStorePort", "CandidateStorePort"]
 
 from .postgres_rule_store import PostgresRuleStore
 __all__ += ["PostgresRuleStore"]
+
+
+from .postgres_operation_store import PostgresOperationStore
+__all__ += ["PostgresOperationStore"]
