@@ -579,7 +579,16 @@ class OpenDomainPipeline:
         ):
             raise ValueError("OPEN_DOMAIN_SCOPED_RUN_RECOVERY_SCOPE_BINDING_INVALID")
 
+        if result_scope.scope_digest != journal.payload.get("result_scope_digest"):
+            raise ValueError("OPEN_DOMAIN_RECOVERY_RESULT_SCOPE_DIGEST_MISMATCH")
         delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
+        if digest(_to_jsonable(delta)) != journal.payload.get("scope_delta_digest"):
+            raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_DELTA_DIGEST_MISMATCH")
+        if (
+            journal.state in {"SCOPE_COMMITTED", "COMPLETED"}
+            and journal.payload.get("committed_scope_digest") != result_scope.scope_digest
+        ):
+            raise ValueError("OPEN_DOMAIN_RECOVERY_COMMITTED_SCOPE_DIGEST_MISMATCH")
         local_delta = delta.to_locality_delta(scope_snapshot)
         if self.local_scope_store is not None:
             if not self.local_scope_store.verify_integrity():
@@ -640,6 +649,11 @@ class OpenDomainPipeline:
                 },
                 now=now,
             )
+        elif journal.state == "COMPLETED" and (
+            journal.payload.get("result_scope_digest") != result_scope.scope_digest
+            or journal.payload.get("proof_plan_digest") != proof_plan.plan_digest
+        ):
+            raise ValueError("OPEN_DOMAIN_RECOVERY_COMPLETED_PLAN_DIGEST_MISMATCH")
         return replace(
             base_result,
             input_scope_digest=scope_snapshot.scope_digest,
@@ -777,6 +791,7 @@ class OpenDomainPipeline:
                 payload_delta={
                     "input_scope_digest": frozen_scope_digest,
                     "result_scope": _to_jsonable(result_scope),
+                    "result_scope_digest": result_scope.scope_digest,
                     "local_scope_expected_version": (
                         local_scope_version.version if local_scope_version is not None else 0
                     ),
