@@ -76,3 +76,17 @@ GitHub Actions 的 NGM reference kernel workflow 启动 PostgreSQL 16。测试�
 4. migration-owner 与运行角色不得共用凭据；运行角色不得拥有业务表或 schema 的 CREATE/ALTER/DROP 权限。
 
 PostgreSQL adapter 现默认 `initialize_schema=False`：构造时只读验证已迁移 schema，不执行 DDL；仅在隔离测试或明确授权的本地开发中显式设置 `initialize_schema=True`。生产默认因此 fail-closed，迁移角色与运行角色分离。迁移脚本目前覆盖 RuleProtocol 与 proof revalidation 两个持久化子系统，不代表 Evidence/Candidate/Rule/Operation/PlanContext/LocalScope 已完成 PostgreSQL 迁移。
+
+
+## 7. PostgreSQL EvidenceStore adapter（2026-12-21）
+
+新增 `PostgresEvidenceStore` 与迁移 004/005：
+
+- claims/evidence/verification receipts/revocations 均按 tenant_id 复合键持久化，并由复合外键约束证据必须属于本租户已登记 claim。
+- 六张表均 ENABLE + FORCE RLS，策略使用事务局部 `lcse.tenant_id`。
+- 每租户 event head 行锁串行化事件序列；事件 hash 将 tenant、sequence、action、entity、前序 hash、payload、时间绑定。
+- evidence/receipt/revocation 不允许 runtime UPDATE/DELETE；event 只允许 SELECT/INSERT；event head 只允许更新 last_sequence/last_hash。
+- snapshot 与 integrity audit 使用 REPEATABLE READ；snapshot digest 与 SQLite reference adapter 的数据结构保持同一规范，便于 open-domain scope projection。
+- `graph()` 在返回图之前验证存储审计链，并将 receipt verification 交给独立 EvidenceVerifier；撤销必须经独立 EvidenceRevocationVerifier。
+
+目前已将 OpenDomainPipeline 的存储类型从 SQLite 具体类改为 EvidenceStorePort/CandidateStorePort，且统一以 expected_version 执行 candidate 状态转换；这为 PostgresCandidateStore 接入打开路径。PostgresCandidateStore 及其迁移尚未完成，因此当前仍不能声称 open-domain pipeline 的候选注册全链路已实现多节点持久化。
