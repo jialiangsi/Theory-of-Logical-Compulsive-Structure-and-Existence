@@ -306,7 +306,7 @@ def _validate_protocol_context(context:Mapping[str,Any],*,require_rule_resolutio
  strings=("protocol_id","protocol_version","request_id","task_id","p_id_certificate_ref","p_id_certificate_digest",
   "operation_type","task_goal","nonce","issued_at","expires_at","idempotency_key")
  if any(not isinstance(context.get(k),str) or not context[k].strip() for k in strings):raise ValueError("RULE_PROTOCOL_CONTEXT_INVALID_STRING_FIELD")
- if context["protocol_version"]!="2.0.0":raise ValueError("RULE_PROTOCOL_VERSION_UNSUPPORTED")
+ if context["protocol_version"]!="2.1.0":raise ValueError("RULE_PROTOCOL_VERSION_UNSUPPORTED")
  if len(context["nonce"])<16:raise ValueError("RULE_PROTOCOL_NONCE_TOO_SHORT")
  if len(context["p_id_certificate_digest"])!=64 or any(x not in "0123456789abcdef" for x in context["p_id_certificate_digest"]):
   raise ValueError("RULE_PROTOCOL_P_ID_CERTIFICATE_DIGEST_INVALID")
