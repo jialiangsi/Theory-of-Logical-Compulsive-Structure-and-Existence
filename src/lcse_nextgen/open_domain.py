@@ -683,6 +683,8 @@ class OpenDomainPipeline:
         self, journal, scope_snapshot: OpenDomainScopeSnapshot,
         request: OpenDomainRequest, *, evidence_snapshot: Any | None = None,
     ) -> None:
+        if journal is None:
+            return
         if journal.state not in {"EVIDENCE_PREPARED", "EVIDENCE_APPENDED", "ADMISSION_COMPLETE"}:
             return
         payload_key = (
