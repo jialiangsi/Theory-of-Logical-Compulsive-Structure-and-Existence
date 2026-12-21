@@ -12,7 +12,7 @@ from lcse_nextgen import (
 from test_kernel import sample
 from lcse_nextgen.dsl import canonical_hash
 from lcse_nextgen.rules import (RuleResolution,RuleResolutionStatus,RuleSnapshot,RuleRegistry,RuleLevel,RuleRecord,RuleStatus,RuleConflictPolicy,HMACRuleAuthorityVerifier)
-from lcse_nextgen.ps_trust import HMACPSTrustVerifier
+from lcse_nextgen.ps_trust import HMACPSTrustVerifier, p_id_trust_receipt_digest
 DSL_SCHEMA={"schema_ref":"sir-schema/1","fields":{"active":"Bool"},"types":[],"relations":{},"sets":{}}
 DSL_SCHEMA_JSON=json.dumps(DSL_SCHEMA,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
 DSL_SCHEMA_HASH=canonical_hash(DSL_SCHEMA)
@@ -480,8 +480,12 @@ def test_rule_protocol_compilation_rejects_missing_rule_resolver():
 def test_ruleprotocol_binds_a_valid_p_id_certificate_digest():
     request = compile_rule_protocol_request(module(), CTX)
     assert request.p_id_certificate_digest == CTX["p_id_certificate_digest"]
+    assert request.p_id_trust_receipt_ref == P_ID_RECEIPT.receipt_id
+    assert request.p_id_trust_receipt_digest == p_id_trust_receipt_digest(P_ID_RECEIPT)
     malformed = replace(request, p_id_certificate_digest="0"*63)
     assert "RULE_PROTOCOL_P_ID_CERTIFICATE_DIGEST_INVALID" in validate_rule_protocol_request(malformed)
+    malformed_receipt = replace(request, p_id_trust_receipt_digest="0"*63)
+    assert "RULE_PROTOCOL_P_ID_TRUST_RECEIPT_DIGEST_INVALID" in validate_rule_protocol_request(malformed_receipt)
     changed = replace(request, p_id_certificate_digest="d"*64)
     assert protocol_hash(changed) != protocol_hash(request)
 
