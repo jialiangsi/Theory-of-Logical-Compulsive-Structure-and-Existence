@@ -270,8 +270,9 @@ def test_closure_receipt_cannot_be_reused_after_frame_content_changes():
     mutated = replace(signed, worlds=(signed.worlds[0], mutated_world))
     result = evaluate(program({"op": "POSSIBLE", "arg": ATOM}),
         SCHEMA, mutated, "w0")
-    assert result.value is FourValue.UNKNOWN
+    assert result.value is FourValue.TRUE
     assert not result.closure_attested
+    assert result.status is ModalStatus.EVALUATED_WITH_OPEN_FRAME
 
 def test_modal_evaluation_rejects_naive_clock_input():
     with pytest.raises(ValueError, match="TIME_MUST_BE_AWARE"):
