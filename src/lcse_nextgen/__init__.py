@@ -198,6 +198,15 @@ __all__ += ["PostgresEvidenceStore"]
 from .postgres_candidate_store import PostgresCandidateStore
 __all__ += ["PostgresCandidateStore"]
 
+from .ps_trust import (
+    PSTrustReceipt, PSTrustVerifier, HMACPSTrustVerifier, verify_ps_trust_admission,
+)
+__all__ += [
+    "PSTrustReceipt", "PSTrustVerifier", "HMACPSTrustVerifier",
+    "verify_ps_trust_admission",
+]
+
+
 
 from .store_ports import EvidenceStorePort, CandidateStorePort, LocalScopeStorePort
 __all__ += ["EvidenceStorePort", "CandidateStorePort", "LocalScopeStorePort"]
