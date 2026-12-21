@@ -183,3 +183,17 @@ def test_v2_certificate_payload_rejects_unknown_fields_and_digest_tampering():
     payload["nodes"][0]["claim_ref"] = "claim:tampered"
     with pytest.raises(ValueError, match="CONTENT_ADDRESS_MISMATCH|INVALID"):
         ProofCertificateV2.from_payload(payload)
+
+
+def test_v2_certificate_rejects_oversized_output_scalars():
+    certificate = make_certificate_v2()
+    root = certificate.nodes[-1]
+    output = {
+        "structure_ref": "structure:root",
+        "assignment": {"amount": 1 << 5000},
+        "effect": "ALLOW",
+    }
+    bad_root = replace(root, output_structure=output, output_digest=digest(output))
+    nodes = (certificate.nodes[0], bad_root)
+    bad = replace(certificate, nodes=nodes)
+    assert "PROOF_CERTIFICATE_V2_OUTPUT_ASSIGNMENT_INVALID" in bad.validate()
