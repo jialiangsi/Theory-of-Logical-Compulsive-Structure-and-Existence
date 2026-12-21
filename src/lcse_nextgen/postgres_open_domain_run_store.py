@@ -258,7 +258,6 @@ class PostgresOpenDomainRunStore:
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
-                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
                 tenant_id = self._tenant_id()
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute(
@@ -367,6 +366,7 @@ class PostgresOpenDomainRunStore:
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
                 tenant_id = self._tenant_id()
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute(
