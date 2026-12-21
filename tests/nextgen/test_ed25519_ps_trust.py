@@ -13,7 +13,7 @@ CHECKER = "checker:independent-ps:v1"
 ISSUER = "issuer:trust-control-plane:v1"
 
 
-def issue(signer, *, expires_at=None):
+def issue(signer, *, issued_at=NOW, expires_at=None):
     return signer.sign(
         receipt_id="receipt:p-id:001",
         certificate_ref="certificate:p-id:001",
@@ -26,8 +26,8 @@ def issue(signer, *, expires_at=None):
         evidence_snapshot_digest="b" * 64,
         checker_ref=CHECKER,
         issuer_ref=ISSUER,
-        issued_at=NOW.isoformat(),
-        expires_at=(expires_at or NOW + timedelta(minutes=10)).isoformat(),
+        issued_at=issued_at.isoformat(),
+        expires_at=(expires_at or issued_at + timedelta(minutes=10)).isoformat(),
     )
 
 
@@ -89,7 +89,10 @@ def test_ed25519_p_id_receipt_rejects_tampering_wrong_key_expiry_and_key_id():
         now=NOW,
     )
     assert not verifier.verify(tampered, **args)
-    expired = issue(signer, expires_at=NOW - timedelta(seconds=1))
+    expired = issue(
+        signer, issued_at=NOW - timedelta(minutes=2),
+        expires_at=NOW - timedelta(seconds=1),
+    )
     assert not verifier.verify(
         expired, **{**args, "evidence_snapshot_digest": "b" * 64},
     )
