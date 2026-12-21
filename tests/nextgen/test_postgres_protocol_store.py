@@ -121,3 +121,5 @@ def test_postgres_protocol_store_reverifies_signed_receipts_and_detects_tamperin
     assert not store.verify_audit_chain(record.protocol_id)
     with pytest.raises(ValueError, match="PROTOCOL_STORE_INTEGRITY_FAILED"):
         store.get(record.protocol_id)
+    with pytest.raises(ValueError, match="PROTOCOL_STORE_INTEGRITY_FAILED"):
+        store.events(record.protocol_id)
