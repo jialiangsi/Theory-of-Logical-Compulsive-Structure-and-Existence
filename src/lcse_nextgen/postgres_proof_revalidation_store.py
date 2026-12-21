@@ -270,7 +270,7 @@ class PostgresProofRevalidationStore:
                 existing = cursor.fetchone()
                 if existing is not None:
                     row = self._row_dict(cursor, existing)
-                    if row["plan_digest"] == plan.plan_digest and self._json_object(row["plan_json"]) == plan_value:
+                    if row["plan_digest"] == plan.plan_digest and _canonical(self._json_object(row["plan_json"])) == _canonical(plan_value):
                         for proof in proofs:
                             cursor.execute(
                                 "SELECT proof_digest,proof_json FROM lcse_proof_revalidation_proof "
@@ -279,7 +279,7 @@ class PostgresProofRevalidationStore:
                             )
                             stored = self._row_dict(cursor, cursor.fetchone())
                             proof_value = _proof_to_dict(proof)
-                            if stored["proof_digest"] != digest(proof_value) or self._json_object(stored["proof_json"]) != proof_value:
+                            if stored["proof_digest"] != digest(proof_value) or _canonical(self._json_object(stored["proof_json"])) != _canonical(proof_value):
                                 raise ValueError("POSTGRES_PROOF_REVALIDATION_PROOF_IMMUTABLE_CONFLICT")
                         connection.rollback()
                         return False
@@ -401,7 +401,7 @@ class PostgresProofRevalidationStore:
                     (tenant_id, receipt.receipt_digest),
                 )
                 stored_receipt = self._row_dict(cursor, cursor.fetchone())
-                if stored_receipt["task_id"] != task_id or self._json_object(stored_receipt["receipt_json"]) != receipt_value:
+                if stored_receipt["task_id"] != task_id or _canonical(self._json_object(stored_receipt["receipt_json"])) != _canonical(receipt_value):
                     raise ValueError("POSTGRES_PROOF_REVALIDATION_RECEIPT_IMMUTABLE_CONFLICT")
 
                 if outcome.new_proof is not None:
@@ -420,7 +420,7 @@ class PostgresProofRevalidationStore:
                         (tenant_id, new_proof.proof_ref),
                     )
                     stored_proof = self._row_dict(cursor, cursor.fetchone())
-                    if stored_proof["proof_digest"] != digest(proof_value) or self._json_object(stored_proof["proof_json"]) != proof_value:
+                    if stored_proof["proof_digest"] != digest(proof_value) or _canonical(self._json_object(stored_proof["proof_json"])) != _canonical(proof_value):
                         raise ValueError("POSTGRES_PROOF_REVALIDATION_NEW_PROOF_IMMUTABLE_CONFLICT")
 
                 outcome_value = _outcome_to_dict(outcome)
