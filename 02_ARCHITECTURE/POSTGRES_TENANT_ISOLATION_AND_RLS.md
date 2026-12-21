@@ -90,3 +90,16 @@ PostgreSQL adapter 现默认 `initialize_schema=False`：构造时只读验证�
 - `graph()` 在返回图之前验证存储审计链，并将 receipt verification 交给独立 EvidenceVerifier；撤销必须经独立 EvidenceRevocationVerifier。
 
 目前已将 OpenDomainPipeline 的存储类型从 SQLite 具体类改为 EvidenceStorePort/CandidateStorePort，且统一以 expected_version 执行 candidate 状态转换；这为 PostgresCandidateStore 接入打开路径。PostgresCandidateStore 及其迁移尚未完成，因此当前仍不能声称 open-domain pipeline 的候选注册全链路已实现多节点持久化。
+
+
+## 8. PostgreSQL CandidateStore adapter（2026-12-21）
+
+新增 `PostgresCandidateStore` 与迁移 006/007：
+
+- 候选记录、事件 head、事件 journal 均 tenant-scoped；候选 ID 在租户内唯一。
+- CandidateStorePort 与 EvidenceStorePort 已接入 OpenDomainPipeline，去除 SQLite 类型分支；所有 candidate 状态迁移统一使用 expected_version CAS。
+- 形式回执和证据评估回执保留完整签名对象；候选内容、scope digest、claim binding 进入不可变 candidate 子对象。
+- 数据库触发器禁止更新候选身份/内容/scope/claim，并要求版本恰好递增一；event head 只允许序列单调递增。
+- runtime 无权 UPDATE/DELETE candidate event；候选表仅开放 version/state/record_json/record_digest/updated_at 列更新，触发器再保护 record_json 内的不可变部分。
+
+到此，RuleProtocol、proof revalidation、evidence、candidate admission 四个关键持久化子系统有 PostgreSQL adapter 与版本化迁移。OpenDomainPipeline 的核心持久化路径可组合这些 adapter，但尚未完成多节点 worker lease/fencing、外部 PKI/KMS、规则/操作/PlanContext/LocalScope PostgreSQL adapters、服务端认证 API 与生产运行/灾备验收。
