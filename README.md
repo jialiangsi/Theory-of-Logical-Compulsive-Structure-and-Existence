@@ -51,6 +51,7 @@
 - P(S) 有限候选生成与证书独立校验；
 - 签名证据收据、四值证据图、证据撤销信任域分离；
 - 开放域候选生成/证据/形式检查编排与候选级准入；局域 scope 闭合/呈现、对象域和证据快照变化的 proof-impact 分类与持久化 lineage；
+- 独立版本化的有限 Kripke 结构模态运算候选（POSSIBLE/NECESSARY），显式处理世界集合/可达关系闭合与四值证据；尚未进入 SIR 编译链；
 - L0–L4 规则注册/层级解析、有限域蕴含/冲突 checker 与 SQLiteRuleExpressionStore；
 - SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteRuleExpressionStore、SQLiteOperationStore、SQLitePlanContextStore、SQLiteLocalScopeStore 本地持久化参考适配器；
 - 受限 NGM→V5 DEV-0.17 单结构桥接。
