@@ -71,7 +71,7 @@ CREATE INDEX ix_lcse_evidence_claim
     ON lcse_evidence_record (tenant_id, claim_id, evidence_id);
 
 CREATE OR REPLACE FUNCTION lcse_guard_evidence_event_head_update()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
         OR NEW.last_sequence <> OLD.last_sequence + 1
@@ -81,7 +81,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END
-$;
+$$;
 
 CREATE TRIGGER lcse_evidence_event_head_monotonic_guard
 BEFORE UPDATE ON lcse_evidence_event_head
