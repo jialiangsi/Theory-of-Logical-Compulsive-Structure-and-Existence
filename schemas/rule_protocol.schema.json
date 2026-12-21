@@ -17,6 +17,8 @@
     "identity_contract_ref",
     "p_id_certificate_ref",
     "p_id_certificate_digest",
+    "p_id_trust_receipt_ref",
+    "p_id_trust_receipt_digest",
     "sir_ref",
     "sir_hash",
     "operation_type",
@@ -91,6 +93,14 @@
       "minLength": 1
     },
     "p_id_certificate_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "p_id_trust_receipt_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "p_id_trust_receipt_digest": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
     },
