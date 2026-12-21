@@ -1,0 +1,148 @@
+"""Explicit PostgreSQL wiring for the bounded independent proof-revalidation runtime.
+
+No migrations are run implicitly. The caller supplies authenticated tenant context,
+independent trust roots and KMS/HSM-capable signer/verifier adapters.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Callable
+
+from .checker_executor import ProofRevalidationCheckerExecutor
+from .finite_rule_certificate_checker import FiniteRuleCertificateChecker
+from .finite_rule_logic import FiniteDomainRuleLogicChecker
+from .postgres_evidence_store import PostgresEvidenceStore
+from .postgres_proof_certificate_store import PostgresProofCertificateStore
+from .postgres_proof_revalidation_store import PostgresProofRevalidationStore
+from .postgres_proof_target_contract_store import PostgresProofTargetContractStore
+from .postgres_rule_expression_store import PostgresRuleExpressionStore
+from .postgres_rule_store import PostgresRuleStore
+from .proof_revalidation_worker import ProofRevalidationWorker
+
+
+@dataclass(frozen=True)
+class PostgresProofRevalidationRuntime:
+    evidence_store: PostgresEvidenceStore
+    rule_store: PostgresRuleStore
+    rule_expression_store: PostgresRuleExpressionStore
+    certificate_store: PostgresProofCertificateStore
+    target_contract_store: PostgresProofTargetContractStore
+    revalidation_store: PostgresProofRevalidationStore
+    semantic_checker: FiniteRuleCertificateChecker
+    executor: ProofRevalidationCheckerExecutor
+    worker: ProofRevalidationWorker
+
+    def verify_schema(self) -> bool:
+        return all(store.verify_schema() for store in (
+            self.evidence_store, self.rule_store, self.rule_expression_store,
+            self.certificate_store, self.target_contract_store, self.revalidation_store,
+        ))
+
+    def verify_integrity(self) -> dict[str, bool]:
+        return {
+            "evidence": self.evidence_store.verify_integrity(),
+            "rules": self.rule_store.verify_integrity(),
+            "rule_expressions": self.rule_expression_store.verify_integrity(),
+            "certificates": self.certificate_store.verify_integrity(),
+            "target_contracts": self.target_contract_store.verify_integrity(),
+        }
+
+
+def create_postgres_proof_revalidation_runtime(
+    connection_factory: Callable[[], Any],
+    *,
+    tenant_context: Callable[[], str],
+    evidence_verifier: Any,
+    evidence_revocation_verifier: Any,
+    rule_authority_verifier: Any,
+    target_contract_verifier: Any,
+    receipt_signer: Any,
+    receipt_verifier: Any,
+    checker_ref: str,
+    checker_version: str,
+    worker_id: str,
+    clock: Callable[[], datetime] | None = None,
+    lease_seconds: int = 60,
+    receipt_ttl_seconds: int = 300,
+    max_assignments: int = 10000,
+) -> PostgresProofRevalidationRuntime:
+    """Create a fully artifact-bound checker worker over migrated PostgreSQL tables."""
+    if not callable(connection_factory) or not callable(tenant_context):
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_CONNECTION_INVALID")
+    for value, name in (
+        (evidence_verifier, "EVIDENCE_VERIFIER"),
+        (evidence_revocation_verifier, "EVIDENCE_REVOCATION_VERIFIER"),
+        (rule_authority_verifier, "RULE_AUTHORITY_VERIFIER"),
+        (target_contract_verifier, "TARGET_CONTRACT_VERIFIER"),
+        (receipt_signer, "RECEIPT_SIGNER"),
+        (receipt_verifier, "RECEIPT_VERIFIER"),
+    ):
+        method = "sign" if name == "RECEIPT_SIGNER" else "verify"
+        if not callable(getattr(value, method, None)):
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_" + name + "_REQUIRED")
+    if not isinstance(checker_ref, str) or not checker_ref.strip():
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_CHECKER_REF_REQUIRED")
+    if not isinstance(checker_version, str) or not checker_version.strip():
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_CHECKER_VERSION_REQUIRED")
+    if not isinstance(worker_id, str) or not worker_id.strip():
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_WORKER_ID_REQUIRED")
+    if type(lease_seconds) is not int or not 1 <= lease_seconds <= 86400:
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_LEASE_INVALID")
+    if type(receipt_ttl_seconds) is not int or not 1 <= receipt_ttl_seconds <= 86400:
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_RECEIPT_TTL_INVALID")
+    if type(max_assignments) is not int or not 1 <= max_assignments <= 10000:
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_ASSIGNMENT_BUDGET_INVALID")
+
+    evidence_store = PostgresEvidenceStore(
+        connection_factory, tenant_context=tenant_context,
+        verifier=evidence_verifier,
+        revocation_verifier=evidence_revocation_verifier,
+    )
+    rule_store = PostgresRuleStore(
+        connection_factory, tenant_context=tenant_context,
+        authority_verifier=rule_authority_verifier,
+    )
+    rule_expression_store = PostgresRuleExpressionStore(
+        connection_factory, tenant_context=tenant_context,
+    )
+    certificate_store = PostgresProofCertificateStore(
+        connection_factory, tenant_context=tenant_context, verify_on_startup=True,
+    )
+    target_contract_store = PostgresProofTargetContractStore(
+        connection_factory, tenant_context=tenant_context, verify_on_startup=True,
+    )
+    revalidation_store = PostgresProofRevalidationStore(
+        connection_factory, tenant_context=tenant_context,
+        require_worker_lease=True,
+    )
+    semantic_checker = FiniteRuleCertificateChecker(
+        rule_store, evidence_store,
+        FiniteDomainRuleLogicChecker(rule_expression_store, max_assignments=max_assignments),
+        evidence_verifier=evidence_verifier,
+        target_contract_store=target_contract_store,
+        target_contract_verifier=target_contract_verifier,
+        checker_ref=checker_ref,
+        checker_version=checker_version,
+        clock=clock,
+    )
+    executor = ProofRevalidationCheckerExecutor(
+        semantic_checker, receipt_signer,
+        checker_ref=checker_ref,
+        checker_version=checker_version,
+        receipt_ttl_seconds=receipt_ttl_seconds,
+        clock=clock,
+        certificate_store=certificate_store,
+        require_certificate_artifact=True,
+    )
+    worker = ProofRevalidationWorker(
+        revalidation_store, executor, receipt_verifier,
+        worker_id=worker_id, lease_seconds=lease_seconds, clock=clock,
+    )
+    runtime = PostgresProofRevalidationRuntime(
+        evidence_store, rule_store, rule_expression_store, certificate_store,
+        target_contract_store, revalidation_store, semantic_checker, executor, worker,
+    )
+    if not runtime.verify_schema():
+        raise RuntimeError("POSTGRES_PROOF_REVALIDATION_RUNTIME_SCHEMA_NOT_READY")
+    return runtime
