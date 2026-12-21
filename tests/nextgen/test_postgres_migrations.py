@@ -1847,7 +1847,7 @@ def test_postgres_protocol_request_store_is_immutable_tenant_scoped_and_hash_bou
 
     conflicting = replace(
         request,
-        protocol_id="protocol:coordinator:conflict",
+        protocol_id="rp:coordinator:conflict",
         request_id="request:coordinator:conflict",
         task_id="task:coordinator:conflict",
         nonce="nonce:coordinator:conflict:long",
