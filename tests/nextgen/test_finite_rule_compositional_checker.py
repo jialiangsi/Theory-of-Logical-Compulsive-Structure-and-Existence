@@ -32,8 +32,9 @@ from lcse_nextgen.proof_target_contract import (
 )
 from lcse_nextgen.rules import (
     HMACRuleAuthorityVerifier, RuleConflictPolicy, RuleLevel, RuleRecord, RuleStatus,
-    rule_record_digest, rule_ref_for_record,
+    rule_record_digest, rule_ref_for_record, _rule_body,
 )
+from lcse_nextgen.rule_store import RuleStoreSnapshot
 
 
 NOW = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
@@ -82,6 +83,17 @@ class FakeRuleStore:
     def get_rule_with_receipt(self, rule_ref, rule_version, *, now):
         item = self.get_rule(rule_ref, rule_version, now=now)
         return (item, self.receipts[rule_ref]) if item is not None else None
+    def snapshot(self):
+        pairs = tuple(sorted(
+            self.rules.items(), key=lambda item: (item[1].rule_id, item[1].version),
+        ))
+        rules = tuple(item[1] for item in pairs)
+        receipts = tuple(self.receipts[item[0]] for item in pairs)
+        body = {
+            "rules": [_rule_body(item) for item in rules],
+            "publication_receipts": [asdict(item) for item in receipts],
+        }
+        return RuleStoreSnapshot(rules, digest(body), NOW.isoformat(), receipts)
 
 
 class FakeExpressionProvider:
@@ -531,6 +543,8 @@ def test_proof_replay_input_bundle_freezes_all_rule_evidence_and_target_inputs()
     assert bundle.validate() == ()
     assert bundle.bundle_digest == digest(bundle.body())
     assert len(bundle.rule_artifacts) == 2
+    assert bundle.rule_snapshot.validate() == ()
+    assert len(bundle.rule_snapshot.publication_receipts) == 2
     assert bundle.evidence_snapshot.tenant_ref == TENANT
     assert bundle.target_contract.contract_ref == plan.new_scope.target_contract_ref
     assert bundle.to_payload()["bundle_digest"] == bundle.bundle_digest
