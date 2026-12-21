@@ -10,8 +10,8 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 
 ## 已验证测试基线
 
-- 最近一次完整 Python 3.11/3.12/3.13 CI 矩阵：每个版本 **248 passed**；三版本均通过 `python -m compileall -q src` 与 JSON Schema 语法检查（run 50698430216）。
-- 最近一次 NGM 专项 workflow：243 passed（run 50698281962）；其后新增的 SQLitePlanContextStore 五项测试已包含在上述 248 项跨版本结果中。
+- 最近一次 NGM 专项 workflow：**254 passed**（run 50699196773）。
+- 最近一次完整 Python 3.11/3.12/3.13 CI 矩阵：每个版本 248 passed（run 50698430216）。包含有限域规则证明与 SQLiteRuleExpressionStore 的 254 项跨版本矩阵正在运行，完成后更新基线。
 - 用户提供的 V5.0 DEV-0.17 ZIP 已独立解压复核：V5 pytest 186 passed / 1 skipped；V4.1.0 regression 59 项退出码 0；Adapter Golden 6 passed；ORM 13 表/102 列无结构漂移；三代离线 replay 各 8/8；compileall 与独立合成 E2E 通过。归档 SHA-256：`ed9a3dee59c8cb40c2f24c74d8f6786f1def3b236af067ea0deac9e0b436c60a`。PostgreSQL、Shadow/Canary、真实 Provider、生产 KMS/PKI 未验证；整体 verifier 串行脚本超时，组成检查分别运行，不标记总控 PASS。
 
 ## 理论与来源边界
@@ -48,6 +48,10 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 
 ### L0–L4 规则治理
 
+- 新增 `FiniteDomainRuleLogicChecker`：对 `finite-rule/1` 声明的显式有限域进行穷举蕴含和冲突判定；下层规则须蕴含上层条件，且当前要求 effect 相同，未知域/超限/不兼容均 UNKNOWN。
+- 新增 `SQLiteRuleExpressionStore`：不可变表达式文档、内容摘要和发布事件 hash chain；RuleRecord 的签名回执绑定 formal_expression_hash。
+- 该证明只适用于声明有限域，不外推到开放域；完整 DSL、SMT/证明对象独立重放、effect 偏序和表达式撤销仍未完成。
+
 - 新增 RuleRecord、RulePublicationReceipt、RuleRegistry 和 SQLiteRuleStore。
 - 规则记录绑定层级、scope、issuer/role、审批引用、来源哈希、形式表达哈希、版本、有效期、冲突策略、修改权限与证据要求。
 - 规则发布需 authority receipt；L0/L1/L2 是默认必需层级；L3/L4 只能在 scope 不宽于高层规则且注入的 refinement checker 证明其为收紧时参与解析。
@@ -74,6 +78,7 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - SQLiteCandidateStore：候选版本、CAS 状态转换、保留正式/证据收据、审计 hash chain。
 - SQLiteProtocolStore：事务状态转换、expected-version CAS、nonce/idempotency 唯一约束、签名回执归档与审计时重新验签。
 - SQLiteRuleStore：不可变规则版本、签名发布回执、hash-chain 发布事件、重启后重建解析器。
+- SQLiteRuleExpressionStore：不可变 finite-rule/1 表达式文档与内容摘要、hash-chain 发布事件。
 - SQLiteOperationStore：不可变操作定义版本、签名发布回执、hash-chain 发布事件。
 - SQLitePlanContextStore：预算/终止/merge/cost 计划上下文、签名发布回执和 hash-chain 发布事件。
 - 所有 SQLite 实现均为单机参考后端；hash chain 未签名，不等于 WORM、防管理员篡改、多主机一致性或生产灾备。
@@ -87,7 +92,7 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 
 ## 当前仍未达到生产级的关键缺口
 
-1. **规则语义证明**：实现 DSL/有限域与开放域可组合的规则蕴含、冲突和范围包含 checker；规则撤销/暂停/紧急失效及权限治理。
+1. **规则语义证明**：已实现有限域 `finite-rule/1` 穷举蕴含/冲突 checker；仍需完整 DSL/开放域可组合逻辑、SMT/证明对象重放、effect 偏序、规则撤销/暂停/紧急失效及权限治理。
 2. **完整编译器**：DSL→SIR/0.2 AST→ThinkGraph/operation DAG→backend IR 的五层 pass、优化保持证明、schema registry 和版本迁移。
 3. **V5 集成**：真实 V5 API/ProofBundle 独立重算、mapping ledger 全覆盖、差分/属性测试和 Shadow/Canary；受限桥不能替代这些步骤。
 4. **生产存储**：当前新增 OperationStore/PlanContextStore 仍为 SQLite 单机参考实现；还需 PostgreSQL schema/migrations、RLS、租户隔离、事务 CAS、outbox、lease/fencing、跨节点并发与恢复。
