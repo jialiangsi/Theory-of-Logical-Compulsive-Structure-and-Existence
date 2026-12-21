@@ -26,7 +26,7 @@ class RuleExpressionDocument:
 
 
 class RuleExpressionProvider(Protocol):
-    def resolve(self, expression_ref: str) -> RuleExpressionDocument | None: ...
+    def resolve(self, expression_ref: str) -> Any | None: ...
 
 
 class InMemoryRuleExpressionProvider:
