@@ -161,7 +161,7 @@ class EvidenceDomainEntry:
             issues.append("EVIDENCE_DOMAIN_ENTRY_REFERENCE_INVALID")
         if not _valid_timestamp(self.valid_from):
             issues.append("EVIDENCE_DOMAIN_VALID_FROM_INVALID")
-        if not isinstance(self.status, str) or self.status not in {"ACTIVE", "REVOKED", "EXPIRED", "CONFLICT", "UNVERIFIED"}:
+        if not isinstance(self.status, str) or self.status not in {"ACTIVE", "REVOKED", "EXPIRED", "CONFLICT", "UNVERIFIED", "INVALID"}:
             issues.append("EVIDENCE_DOMAIN_STATUS_INVALID")
         if self.valid_to and not _valid_timestamp(self.valid_to):
             issues.append("EVIDENCE_DOMAIN_VALID_TO_INVALID")
@@ -218,6 +218,62 @@ class EvidenceDomainSnapshot:
     @property
     def snapshot_digest(self) -> str:
         return _digest(asdict(self))
+
+    @classmethod
+    def from_evidence_store_snapshot(cls, snapshot: Any) -> "EvidenceDomainSnapshot":
+        """Adapt a verified immutable EvidenceStoreSnapshot without losing revocation state."""
+        from .eag_ps import digest
+        required = ("claims", "records", "verification_receipts", "snapshot_digest", "created_at")
+        if any(not hasattr(snapshot, name) for name in required):
+            raise ValueError("EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_INVALID")
+        if (not isinstance(snapshot.claims, tuple) or not isinstance(snapshot.records, tuple)
+            or not isinstance(snapshot.verification_receipts, tuple)):
+            raise ValueError("EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_INVALID")
+        if (not isinstance(snapshot.snapshot_digest, str) or len(snapshot.snapshot_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in snapshot.snapshot_digest)
+            or not _valid_timestamp(snapshot.created_at)):
+            raise ValueError("EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_METADATA_INVALID")
+        try:
+            source_body = {
+                "claims": [asdict(item) for item in snapshot.claims],
+                "records": [asdict(item) for item in snapshot.records],
+                "verification_receipts": [asdict(item) for item in snapshot.verification_receipts],
+            }
+            if digest(source_body) != snapshot.snapshot_digest:
+                raise ValueError("EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_DIGEST_MISMATCH")
+            entries = []
+            evaluated_at = datetime.fromisoformat(snapshot.created_at.replace("Z", "+00:00"))
+            for record in snapshot.records:
+                verification = getattr(record.verification, "value", record.verification)
+                if verification == "VERIFIED":
+                    status = "ACTIVE"
+                    if record.valid_until:
+                        valid_to = datetime.fromisoformat(record.valid_until.replace("Z", "+00:00"))
+                        if evaluated_at > valid_to:
+                            status = "EXPIRED"
+                elif verification == "REVOKED":
+                    status = "REVOKED"
+                elif verification == "INVALID":
+                    status = "INVALID"
+                else:
+                    status = "UNVERIFIED"
+                entries.append(EvidenceDomainEntry(
+                    evidence_ref=record.evidence_id,
+                    source_family_ref=record.source_family,
+                    payload_digest=record.payload_digest,
+                    status=status,
+                    valid_from=record.observed_at,
+                    valid_to=record.valid_until,
+                ))
+            return cls(
+                snapshot_ref="evidence-store-sha256:" + snapshot.snapshot_digest,
+                evaluated_at=snapshot.created_at,
+                entries=tuple(sorted(entries, key=lambda item: item.evidence_ref)),
+            )
+        except (AttributeError, TypeError, ValueError, KeyError, OverflowError) as exc:
+            if isinstance(exc, ValueError) and str(exc).startswith("EVIDENCE_DOMAIN_"):
+                raise
+            raise ValueError("EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_INVALID") from exc
 
 
 @dataclass(frozen=True)
