@@ -9,7 +9,6 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Protocol
 
 from .checker_executor import CheckerDecision
-from .eag_ps import digest
 from .finite_rule_logic import FiniteDomainRuleLogicChecker
 from .model import CheckStatus
 from .open_domain_scope import EvidenceDomainSnapshot
@@ -104,7 +103,11 @@ class FiniteRuleCertificateChecker:
             heartbeat()
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                                   instance_ref if task.requires_instance_validation else "")
-        if task.new_scope_digest != plan.new_scope.scope_digest:
+        if (
+            task.new_scope_digest != plan.new_scope.scope_digest
+            or plan.new_scope.scope_id != proof.scope.scope_id
+            or plan.new_scope.tenant_ref != proof.scope.tenant_ref
+        ):
             raise ValueError("FINITE_CERTIFICATE_NEW_SCOPE_BINDING_INVALID")
         if not plan.new_scope.claim_ref:
             heartbeat()
@@ -112,8 +115,9 @@ class FiniteRuleCertificateChecker:
                                   instance_ref if task.requires_instance_validation else "")
         if not self.evidence_store.verify_integrity():
             raise ValueError("FINITE_CERTIFICATE_EVIDENCE_STORE_INTEGRITY_FAILED")
+        source_snapshot = self.evidence_store.snapshot()
         evidence_snapshot = EvidenceDomainSnapshot.from_evidence_store_snapshot(
-            self.evidence_store.snapshot(),
+            source_snapshot,
             claim_id=plan.new_scope.claim_ref,
             scope_id=plan.new_scope.scope_id,
         )
@@ -124,16 +128,54 @@ class FiniteRuleCertificateChecker:
             heartbeat()
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                                   instance_ref if task.requires_instance_validation else "")
+        output = certificate.nodes[0].output_structure
+        if (
+            not isinstance(output, dict)
+            or set(output) != {"structure_ref", "assignment", "effect"}
+            or not isinstance(output.get("structure_ref"), str)
+            or not output["structure_ref"].startswith("structure:")
+            or not isinstance(output.get("assignment"), dict)
+            or not isinstance(output.get("effect"), str)
+        ):
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                  instance_ref if task.requires_instance_validation else "")
         evidence_entries = {entry.evidence_ref: entry for entry in evidence_snapshot.entries}
+        evidence_records = {
+            record.evidence_id: record for record in source_snapshot.records
+            if record.claim_id == plan.new_scope.claim_ref
+            and record.scope_id == plan.new_scope.scope_id
+        }
+        expected_fact = {
+            "structure_ref": output["structure_ref"],
+            "assignment": output["assignment"],
+            "effect": output["effect"],
+        }
         for evidence_ref in certificate.evidence_refs:
             entry = evidence_entries.get(evidence_ref)
+            record = evidence_records.get(evidence_ref)
             if entry is None or entry.status in {"REVOKED", "EXPIRED", "INVALID"}:
                 heartbeat()
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
                                       instance_ref if task.requires_instance_validation else "")
-            if entry.status != "ACTIVE":
+            if entry.status != "ACTIVE" or record is None:
                 heartbeat()
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                      instance_ref if task.requires_instance_validation else "")
+            verification = getattr(record.verification, "value", record.verification)
+            if verification != "VERIFIED" or digest(record.payload) != record.payload_digest:
+                heartbeat()
+                return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                      instance_ref if task.requires_instance_validation else "")
+            if record.valid_until:
+                valid_until = datetime.fromisoformat(record.valid_until.replace("Z", "+00:00"))
+                if now >= valid_until:
+                    heartbeat()
+                    return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
+                                          instance_ref if task.requires_instance_validation else "")
+            if record.payload.get("lcse_fact") != expected_fact:
+                heartbeat()
+                return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
                                       instance_ref if task.requires_instance_validation else "")
         if not certificate.evidence_refs:
             heartbeat()
@@ -157,15 +199,14 @@ class FiniteRuleCertificateChecker:
             heartbeat()
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
                                   instance_ref if task.requires_instance_validation else "")
-        output = node.output_structure
-        if (
-            not isinstance(output, dict)
-            or set(output) != {"structure_ref", "assignment", "effect"}
-            or not isinstance(output.get("structure_ref"), str)
-            or not output["structure_ref"].startswith("structure:")
-            or not isinstance(output.get("assignment"), dict)
-            or not isinstance(output.get("effect"), str)
-        ):
+        context = {
+            "tenant": plan.new_scope.tenant_ref,
+            "scope": plan.new_scope.scope_id,
+            "target": plan.new_scope.target_ref,
+            "anchor": plan.new_scope.anchor_ref,
+            "semantic_version": plan.new_scope.semantic_version,
+        }
+        if not rule.scope or any(context.get(key) != value for key, value in rule.scope.items()):
             heartbeat()
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                                   instance_ref if task.requires_instance_validation else "")
