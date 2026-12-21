@@ -206,6 +206,7 @@ def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
             "evidence_domain": EvidenceDomainSnapshot(**evidence_domain),
             "assumptions": tuple(payload.get("assumptions", ())),
             "parameter_digests": tuple(tuple(item) for item in payload.get("parameter_digests", ())),
+            "related_claim_refs": tuple(payload.get("related_claim_refs", ())),
         }
     )
 
