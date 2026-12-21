@@ -122,6 +122,11 @@ def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_p
             "FROM pg_roles WHERE rolname=current_user"
         ).fetchone()
         assert role_flags == (False, False, False, False)
+        runtime_flags = connection.execute(
+            "SELECT rolcanlogin,rolsuper,rolbypassrls,rolinherit "
+            "FROM pg_roles WHERE rolname='lcse_runtime'"
+        ).fetchone()
+        assert runtime_flags == (False, False, False, False)
 
 
 def test_migration_checksum_drift_is_rejected(tmp_path):
