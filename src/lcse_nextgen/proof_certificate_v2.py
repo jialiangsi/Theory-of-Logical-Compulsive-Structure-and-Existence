@@ -87,13 +87,23 @@ class ProofCertificateNodeV2:
             issues.append("PROOF_CERTIFICATE_V2_RULE_DIGEST_INVALID")
         if not _ref(self.claim_ref, "claim:"):
             issues.append("PROOF_CERTIFICATE_V2_CLAIM_REF_INVALID")
-        if not isinstance(self.input_node_refs, tuple) or any(
-            not _ref(item, "proof-node:") for item in self.input_node_refs
-        ) or len(self.input_node_refs) != len(set(self.input_node_refs)):
+        if (
+            not isinstance(self.input_node_refs, tuple)
+            or any(not _ref(item, "proof-node:") for item in self.input_node_refs)
+            or (
+                all(isinstance(item, str) for item in self.input_node_refs)
+                and len(self.input_node_refs) != len(set(self.input_node_refs))
+            )
+        ):
             issues.append("PROOF_CERTIFICATE_V2_INPUT_NODES_INVALID")
-        if not isinstance(self.input_slot_refs, tuple) or any(
-            not _ref(item, "slot:") for item in self.input_slot_refs
-        ) or len(self.input_slot_refs) != len(set(self.input_slot_refs)):
+        if (
+            not isinstance(self.input_slot_refs, tuple)
+            or any(not _ref(item, "slot:") for item in self.input_slot_refs)
+            or (
+                all(isinstance(item, str) for item in self.input_slot_refs)
+                and len(self.input_slot_refs) != len(set(self.input_slot_refs))
+            )
+        ):
             issues.append("PROOF_CERTIFICATE_V2_INPUT_SLOTS_INVALID")
         elif len(self.input_slot_refs) != len(self.input_node_refs):
             issues.append("PROOF_CERTIFICATE_V2_INPUT_SLOT_ARITY_MISMATCH")
@@ -179,7 +189,10 @@ class ProofCertificateV2:
             nodes: tuple[ProofCertificateNodeV2, ...] = ()
         else:
             nodes = self.nodes
-        refs = [node.node_ref for node in nodes if isinstance(node, ProofCertificateNodeV2)]
+        refs = [
+            node.node_ref for node in nodes
+            if isinstance(node, ProofCertificateNodeV2) and isinstance(node.node_ref, str)
+        ]
         if len(refs) != len(nodes) or len(refs) != len(set(refs)):
             issues.append("PROOF_CERTIFICATE_V2_NODE_REFS_NOT_UNIQUE")
         seen: set[str] = set()
@@ -200,6 +213,8 @@ class ProofCertificateV2:
             depth[node.node_ref] = node_depth
             if node_depth > 64:
                 issues.append("PROOF_CERTIFICATE_V2_DEPTH_EXCEEDED")
+            if not isinstance(node.node_ref, str):
+                continue
             seen.add(node.node_ref)
             by_ref[node.node_ref] = node
             evidence.update(node.evidence_refs)
