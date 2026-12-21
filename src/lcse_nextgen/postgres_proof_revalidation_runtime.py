@@ -21,7 +21,9 @@ from .postgres_proof_target_contract_store import PostgresProofTargetContractSto
 from .postgres_rule_expression_store import PostgresRuleExpressionStore
 from .postgres_rule_store import PostgresRuleStore
 from .proof_revalidation_worker import ProofRevalidationWorker
-from .proof_replay_bundle import ProofReplayInputBundleBuilder
+from .proof_replay_bundle import (
+    MAX_PROOF_REPLAY_BUNDLE_BYTES, ProofReplayInputBundleBuilder,
+)
 
 
 @dataclass(frozen=True)
@@ -190,6 +192,9 @@ def create_postgres_proof_revalidation_runtime(
     bundle_builder = None
     effective_checker = semantic_checker
     if independent_checker is not None:
+        checker_input_limit = getattr(independent_checker, "max_input_bytes", 8 * 1024 * 1024)
+        if type(checker_input_limit) is not int or checker_input_limit < 2048:
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_CHECKER_INPUT_LIMIT_INVALID")
         bundle_builder = ProofReplayInputBundleBuilder(
             evidence_store=evidence_store,
             rule_store=rule_store,
@@ -199,6 +204,9 @@ def create_postgres_proof_revalidation_runtime(
             trust_profile_ref=trust_profile_ref,
             clock=clock,
             require_committed_scope_snapshots=True,
+            max_bundle_bytes=min(
+                MAX_PROOF_REPLAY_BUNDLE_BYTES, checker_input_limit - 64 * 1024,
+            ),
         )
         effective_checker = independent_checker
     executor = ProofRevalidationCheckerExecutor(
