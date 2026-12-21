@@ -215,7 +215,9 @@ def test_open_domain_pipeline_reassesses_admitted_candidate_after_evidence_revoc
 
 
 def make_scope_snapshot(evidence_store):
-    evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(evidence_store.snapshot())
+    evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        evidence_store.snapshot(), claim_id=CLAIM.claim_id, scope_id=CLAIM.scope_id,
+    )
     object_domain = ObjectDomainSnapshot(
         "objects:pipeline",
         (ObjectDomainEntry(
@@ -250,6 +252,7 @@ def make_scope_snapshot(evidence_store):
         anchor_ref=refs["anchor"],
         target_ref=CLAIM.subject_ref,
         target_contract_ref=refs["target_contract"],
+        claim_ref=CLAIM.claim_id,
         object_domain=object_domain,
         semantic_domain=semantic_domain,
         evidence_domain=evidence_domain,
