@@ -361,6 +361,7 @@ def test_checker_executor_rejects_certificate_decision_digest_substitution():
 
 def test_checker_executor_requires_exact_bundle_digest_from_independent_checker():
     proof, _old_plan, _old_task = make_plan()
+    proof = replace(proof, dependency_refs=())
     output = {
         "structure_ref": "structure:checker-root",
         "assignment": {"value": 1},
@@ -441,6 +442,7 @@ def test_checker_executor_requires_exact_bundle_digest_from_independent_checker(
 
 def test_checker_executor_rejects_checker_decision_for_different_bundle_digest():
     proof, _old_plan, _old_task = make_plan()
+    proof = replace(proof, dependency_refs=())
     output = {
         "structure_ref": "structure:checker-root",
         "assignment": {"value": 1},
