@@ -306,7 +306,7 @@ def test_finite_rule_certificate_checker_integrates_with_signed_receipt_executor
 
 
 def test_finite_rule_certificate_checker_reverifies_evidence_signature_independently():
-    checker, plan, task, proof, certificate = make_case()
+    checker, plan, task, proof, certificate, _target_store, _target_authority = make_case()
     snapshot = checker.evidence_store._snapshot
     forged_receipt = replace(snapshot.verification_receipts[0], signature="0" * 64)
     body = {
