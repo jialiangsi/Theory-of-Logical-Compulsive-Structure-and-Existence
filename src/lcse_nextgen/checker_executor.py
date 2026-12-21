@@ -239,6 +239,26 @@ class ProofRevalidationCheckerExecutor:
             or decision.checker_version != self.checker_version
         ):
             raise ValueError("CHECKER_EXECUTOR_UNTRUSTED_CHECKER_IDENTITY")
+        # The checker may not narrow, omit, or substitute the proof's dependency
+        # closure when asking the signer to attest its result.
+        if (
+            decision.dependency_refs != tuple(sorted(proof.dependency_refs))
+            or decision.evidence_refs != tuple(sorted(proof.evidence_refs))
+            or decision.assumption_refs != tuple(sorted(proof.assumption_refs))
+        ):
+            raise ValueError("CHECKER_EXECUTOR_DECISION_PROOF_BINDING_MISMATCH")
+        if self.certificate_store is not None:
+            if (
+                decision.certificate_digest != certificate.certificate_digest
+                or decision.dependency_refs != certificate.dependency_refs
+                or decision.evidence_refs != certificate.evidence_refs
+                or decision.assumption_refs != certificate.assumption_refs
+            ):
+                raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_DECISION_BINDING_MISMATCH")
+        elif decision.status is ProofRevalidationStatus.PASS:
+            # A metadata-only legacy checker may report a negative or unresolved
+            # result, but can never produce an attested PASS without the artifact.
+            raise ValueError("CHECKER_EXECUTOR_PASS_CERTIFICATE_REQUIRED")
 
         issued = self.clock()
         if not isinstance(issued, datetime) or issued.tzinfo is None:
