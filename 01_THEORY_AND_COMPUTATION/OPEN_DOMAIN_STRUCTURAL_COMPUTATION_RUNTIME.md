@@ -171,7 +171,7 @@ Proof Bundle 至少绑定 scope digest、对象/语义/证据三轴快照、规�
 | 四值证据与证据图 | evidence.py / evidence_store.py | 有四值与闭包参考实现；真实来源可信度和外部 PKI 未完成 |
 | P(S) 有限域求解/证书 | eag_ps.py | 冻结有限域可计算；候选全集发现不等于全开放域完备 |
 | 三轴 scope 与局域呈现 | open_domain_scope.py / locality.py | 已实现对象/语义/证据快照、claim/scope 绑定、局域证据投影、精确 ScopeExpansionDelta、到 LocalScope proof-impact 的适配；仍缺少传递依赖闭包与全管线编排 |
-| proof revalidation 规划 | proof_revalidation.py | 已生成确定性重验任务（保留旧 scope / 完整重验 / 参数化实例检查）；尚无可信 executor、receipt 验证和持久化任务队列 |
+| proof revalidation 规划与回执 | proof_revalidation.py | 已生成确定性重验任务；有签名 receipt schema、HMAC reference verifier 和 PASS-only 新 proof 生成协调器；HMAC 仅为参考适配，尚无生产 PKI/KMS、真实 checker executor、持久化任务队列和 proof registry |
 | RuleProtocol/SIR | protocol.py / sir_v2.py / sir_v2_protocol.py | 已有规范原型；完整 SIR/0.2 schema 和多层语义保持 lowering 未完成 |
 | ThinkGraph/运行时 | thinkgraph.py / runtime.py | 有图规划与单节点验证；完整结构运算代数/领域语义仍由 adapters 提供 |
 | PostgreSQL RLS | postgres_protocol_store.py | 仅 RuleProtocol lifecycle/event 两表已实测；其他 store 未统一 |
@@ -187,7 +187,7 @@ Proof Bundle 至少绑定 scope digest、对象/语义/证据三轴快照、规�
 - 历史证明必须保留；任务计划不会把旧证明自动升级为新 scope 的有效证明。
 - run_scoped 可接收与输入 LocalScope digest 精确匹配的历史 LocalProofRecord，并把本轮 scope expansion 生成的局域 delta 转换为 proof-revalidation plan。
 
-当前仍缺少可信 checker executor、签名回执 schema/验证、任务持久化队列、CAS/幂等重放、proof registry 更新和独立 readback。没有这些环节，plan 只能表示待处理工作，不能表示证明已重新成立。
+当前 receipt/coordinator 只消费外部 checker 已签名的结果，不执行结构证明本身。HMAC verifier 仅用于参考测试，不能替代生产 PKI/KMS。仍缺少真实 checker executor、生产密钥与 signer 授权、任务持久化队列、CAS/幂等重放、proof registry 更新和独立 readback。没有这些环节，plan/receipt 仍不能构成完整生产证明闭环。
 
 ## 8. 验收矩阵
 
