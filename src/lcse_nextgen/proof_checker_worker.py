@@ -75,7 +75,7 @@ class HMACReferenceTrustProfile:
             "schema_version", "trust_profile_ref", "checker_ref", "checker_version",
             "evidence_verifier", "revocation_verifier", "rule_authority_verifier",
             "target_contract_verifier", "max_total_assignments",
-            "allow_legacy_scope_snapshots",
+            "allow_legacy_scope_snapshots", "evaluation_time",
         }
         if set(raw) != expected or raw.get("schema_version") != "lcse-checker-trust-profile-hmac/1":
             raise ValueError("TRUST_PROFILE_SCHEMA_INVALID")
@@ -91,6 +91,18 @@ class HMACReferenceTrustProfile:
         ):
             raise ValueError("TRUST_PROFILE_IDENTITY_INVALID")
         self.allow_legacy_scope_snapshots = raw["allow_legacy_scope_snapshots"]
+        raw_evaluation_time = raw["evaluation_time"]
+        if raw_evaluation_time:
+            try:
+                self.evaluation_time = datetime.fromisoformat(
+                    raw_evaluation_time.replace("Z", "+00:00")
+                )
+                if self.evaluation_time.tzinfo is None:
+                    raise ValueError
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise ValueError("TRUST_PROFILE_EVALUATION_TIME_INVALID") from exc
+        else:
+            self.evaluation_time = None
         self.max_total_assignments = raw["max_total_assignments"]
         if (
             type(self.max_total_assignments) is not int
@@ -124,6 +136,9 @@ class HMACReferenceTrustProfile:
             _decode_key(target["key_b64"], "TRUST_PROFILE_TARGET_CONTRACT_KEY_INVALID"),
             target["issuer_ref"],
         )
+
+    def now(self) -> datetime:
+        return self.evaluation_time.astimezone(timezone.utc) if self.evaluation_time else datetime.now(timezone.utc)
 
     @classmethod
     def from_file(cls, path: str | Path) -> "HMACReferenceTrustProfile":
@@ -310,7 +325,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
         checker_version=profile.checker_version,
         scope_snapshot_provider=scope_provider,
         max_total_assignments=profile.max_total_assignments,
-        clock=lambda: datetime.now(timezone.utc),
+        clock=profile.now,
     )
     decision = checker.check_with_certificate(
         bundle.plan, bundle.task, bundle.proof, bundle.certificate,
