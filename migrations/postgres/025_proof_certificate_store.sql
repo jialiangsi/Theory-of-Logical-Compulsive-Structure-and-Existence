@@ -18,7 +18,8 @@ CREATE TABLE lcse_proof_certificate (
     CHECK (certificate_json ->> 'certificate_ref' = certificate_ref),
     CHECK (certificate_json ->> 'proof_ref' = proof_ref),
     CHECK (certificate_json ->> 'scope_digest' = scope_digest),
-    CHECK (certificate_json ->> 'schema_version' = schema_version)
+    CHECK (certificate_json ->> 'schema_version' = schema_version),
+    CHECK (octet_length(certificate_json::text) <= 16777216)
 );
 
 CREATE TABLE lcse_proof_certificate_event_head (
