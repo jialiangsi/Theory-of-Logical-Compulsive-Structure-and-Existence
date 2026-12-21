@@ -178,6 +178,8 @@ class SIRV2AssemblyContext:
     backend_requirements: tuple[SIRBackendRequirement, ...]
     readback_contracts: tuple[SIRReadbackContract, ...]
     additional_proof_obligations: tuple[SIRProofObligation, ...] = ()
+    operation_registry: Any = None
+    plan_context_resolver: Any = None
 
 
 @dataclass(frozen=True)
@@ -229,13 +231,28 @@ def assemble_sir_v2(fragments: tuple[DSLToSIRFragment, ...],
     proof_obligations=tuple(sorted(
         tuple(item for fragment in fragments for item in fragment.proof_obligations)
         + context.additional_proof_obligations,key=lambda x:x.obligation_id))
+    execution_plan_digest=""
+    plan_context_digest_value=""
+    operation_snapshot_digest=""
+    if context.operation_registry is not None and context.plan_context_resolver is not None:
+        from .thinkgraph import PlanStatus, ThinkGraphPlanner
+        plan_result=ThinkGraphPlanner(operation_registry=context.operation_registry,
+            context_resolver=context.plan_context_resolver).plan(context.think_graph,now=context.now)
+        if plan_result.status is PlanStatus.REJECTED:
+            raise ValueError("SIR_V2_EXECUTION_PLAN_REJECTED:"+",".join(plan_result.issues))
+        if plan_result.status is PlanStatus.ACCEPTED and plan_result.plan is not None:
+            execution_plan_digest=plan_result.plan.plan_digest
+            plan_context_digest_value=plan_result.plan.plan_context_digest
+            operation_snapshot_digest=digest([list(x) for x in plan_result.plan.operation_snapshot_digests])
     sir=SIRModuleV2(
         context.sir_id,SIR_V2_VERSION,context.semantic_version,context.scope_id,
         context.abstraction_layer,context.precision,context.computation_precision,
         context.anchor,identity_refs,task_refs,environment_refs,atom_asts,source_map,
         context.evidence_graph_ref,context.target_structure_ref,context.target_structure_version,
         context.identity_contract_ref,context.structures,context.relations,constraints,
-        context.think_graph,context.events,context.evidence_snapshot_ref,proof_obligations,
+        context.think_graph,context.events,context.evidence_snapshot_ref,
+        context.evidence_snapshot_digest,execution_plan_digest,plan_context_digest_value,
+        operation_snapshot_digest,proof_obligations,
         context.backend_requirements,context.readback_contracts,source_refs,
     )
     validation_context={
@@ -244,6 +261,8 @@ def assemble_sir_v2(fragments: tuple[DSLToSIRFragment, ...],
         "evidence_graph_ref":context.evidence_graph_ref,
         "evidence_snapshot_ref":context.evidence_snapshot_ref,
         "evidence_snapshot_digest":context.evidence_snapshot_digest,
+        "operation_registry":context.operation_registry,
+        "plan_context_resolver":context.plan_context_resolver,
         "now":context.now,
     }
     validation=validate_sir_v2(sir,context=validation_context)
