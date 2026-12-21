@@ -135,3 +135,6 @@ from .sir_v2_protocol import (SIRV2ProtocolProjection, SIRV2ProtocolArtifact,
 __all__ += ["SIRV2ProtocolProjection", "SIRV2ProtocolArtifact", "SIRV2ProtocolVerification",
     "validate_protocol_sir_v2_alignment",
     "compile_sir_v2_to_protocol", "verify_sir_v2_protocol_artifact"]
+
+from .postgres_protocol_store import PostgresProtocolStore
+__all__ += ["PostgresProtocolStore"]
