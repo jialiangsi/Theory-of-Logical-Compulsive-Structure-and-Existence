@@ -1,6 +1,6 @@
 # PostgreSQL migration and runtime-role runbook
 
-This runbook covers PostgreSQL RuleProtocol, proof-revalidation, evidence, candidate-admission and L0-L4 rule stores.
+This runbook covers PostgreSQL RuleProtocol, proof-revalidation, evidence, candidate-admission, L0-L4 rule, structural operation, PlanContext and LocalScope stores.
 
 ## Requirements and ordering
 
@@ -21,6 +21,12 @@ Migrations are forward-only and numbered:
 7. `007_candidate_runtime_grants.sql`: column-scoped candidate state updates and append-only event permissions.
 8. `008_rule_store.sql`: signed L0-L4 rule publications and tenant event journal.
 9. `009_rule_runtime_grants.sql`: append-only rule publication permissions.
+10. `010_operation_store.sql`: signed structural operation definitions and tenant event journal.
+11. `011_operation_runtime_grants.sql`: append-only operation definition permissions.
+12. `012_plan_context_store.sql`: signed ThinkGraph budget/termination/merge context.
+13. `013_plan_context_runtime_grants.sql`: append-only planning context permissions.
+14. `014_local_scope_store.sql`: tenant-bound scope versions, proof lineage, proof impacts and audit journal.
+15. `015_local_scope_runtime_grants.sql`: CAS-only scope head and append-only proof/scope grants.
 
 Run migrations as the owner against the target schema:
 
@@ -82,13 +88,27 @@ rule_store = PostgresRuleStore(
     refinement_checker=refinement_checker,
     conflict_checker=conflict_checker,
 )
+operation_store = PostgresOperationStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+    authority_verifier=operation_authority_verifier,
+)
+plan_context_store = PostgresPlanContextStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+    authority_verifier=plan_context_authority_verifier,
+)
+local_scope_store = PostgresLocalScopeStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+)
 proof_store = PostgresProofRevalidationStore(
     dsn=os.environ["LCSE_DATABASE_URL"],
     tenant_context=authenticated_tenant_ref,
 )
 ```
 
-All PostgreSQL stores (RuleProtocol, proof revalidation, evidence, candidate registry and rules) default to `initialize_schema=False`: startup performs a read-only check for all required tables, ENABLE/FORCE RLS and the expected PUBLIC tenant policy. It does not run DDL. The tenant context must come from authenticated server state, never from model output or an untrusted request field.
+All PostgreSQL stores (RuleProtocol, proof revalidation, evidence, candidate registry, rules, operations, PlanContext and LocalScope) default to `initialize_schema=False`: startup performs a read-only check for all required tables, ENABLE/FORCE RLS and the expected PUBLIC tenant policy. It does not run DDL. The tenant context must come from authenticated server state, never from model output or an untrusted request field.
 
 `initialize_schema=True` is an explicit development/test-only escape hatch. Do not enable it in production.
 
@@ -98,7 +118,7 @@ All PostgreSQL stores (RuleProtocol, proof revalidation, evidence, candidate reg
 - Set up backups, point-in-time recovery and restore drills.
 - Anchor audit-chain heads externally (signed KMS/PKI checkpoints or immutable audit storage); database hash chains alone are not WORM.
 - Configure monitoring for RLS/schema readiness, transaction conflicts, task queue age and audit-integrity failures.
-- Migrate the remaining Operation, PlanContext and LocalScope stores before claiming system-wide PostgreSQL persistence.
+- Remaining PostgreSQL gaps are RuleExpressionStore, identity/authority state, worker leases/fencing, execution receipts and service-level read/write API; migration of core Rule/Operation/PlanContext/LocalScope stores is now present.
 - Complete real checker execution, worker leases/fencing, production signer authority, provider execution/readback, load/chaos/security tests and production acceptance.
 
 No migration or CI test in this repository is evidence of a production deployment or customer-data readiness.
