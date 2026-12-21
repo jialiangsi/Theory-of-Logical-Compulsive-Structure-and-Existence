@@ -267,6 +267,9 @@ class OpenDomainPipeline:
         object_refs = {entry.object_ref for entry in scope_snapshot.object_domain.entries}
         if request.claim.subject_ref not in object_refs:
             raise ValueError("OPEN_DOMAIN_TARGET_OUTSIDE_OBJECT_DOMAIN")
+        proof_refs = [proof.proof_ref for proof in proofs]
+        if len(proof_refs) != len(set(proof_refs)):
+            raise ValueError("OPEN_DOMAIN_DUPLICATE_PROOF_REF")
         input_local_scope = scope_snapshot.to_local_scope()
         for proof in proofs:
             proof_issues = proof.validate()
