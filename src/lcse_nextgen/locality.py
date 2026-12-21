@@ -463,6 +463,8 @@ def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> 
     if (old_scope.semantic_domain_digest and new_scope.semantic_domain_digest
         and old_scope.semantic_domain_digest != new_scope.semantic_domain_digest):
         reasons.append("SEMANTIC_DOMAIN_SNAPSHOT_CHANGED")
+    if old_scope.relation_constraints_digest != new_scope.relation_constraints_digest:
+        reasons.append("RELATION_CONSTRAINTS_CHANGED")
     if (old_scope.evidence_domain_digest and new_scope.evidence_domain_digest
         and old_scope.evidence_domain_digest != new_scope.evidence_domain_digest):
         reasons.append("EVIDENCE_DOMAIN_SNAPSHOT_CHANGED")
