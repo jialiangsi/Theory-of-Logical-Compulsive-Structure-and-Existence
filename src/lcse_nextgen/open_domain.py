@@ -88,7 +88,7 @@ class OpenDomainPipeline:
         if not request.request_id or not request.scope_id or not request.claim.claim_id:
             raise ValueError("OPEN_DOMAIN_REQUEST_IDENTITY_REQUIRED")
         self.evidence_store.register_claim(request.claim)
-        generated = self.candidate_generator.generate(request)
+        generated = self.generator.generate(request)
         if not isinstance(generated, tuple) or any(not isinstance(x, SemanticCandidate) for x in generated):
             raise ValueError("OPEN_DOMAIN_GENERATOR_OUTPUT_INVALID")
         candidate_ids = [candidate.candidate_id for candidate in generated]
