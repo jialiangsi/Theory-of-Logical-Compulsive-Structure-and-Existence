@@ -140,3 +140,47 @@ Before Production GA, complete and independently verify at least:
 10. Theory-to-code-to-test traceability matrix, with all unsupported/unknown claims explicitly bounded.
 
 No claim of “mature production middleware” is made until these gates are passed.
+
+
+## 10. Part 7 precision: closure, result states and open-domain locality
+
+Part 7 (pages 592–623 of the source compilation) is the later core-essence section on uniqueness, completeness, determinism and minimality. It is not the eighth deconstruction and must not be collapsed into the earlier 1–8 sequence.
+
+### Closure is not the same as deterministic closure
+
+For a fixed operation, every critical dependency must be handled as CONFIRMED, DERIVED, UNKNOWN or CONFLICT; irrelevant and invalid dependencies are explicitly classified. An UNKNOWN or CONFLICT dependency can still permit a valid result presentation if it is retained in the result state.
+
+- Closure means no critical dependency is silently omitted and all unresolved states have an explicit handling rule.
+- Deterministic closure additionally requires the structure anchor, goal, scope, versions, result-affecting conditions and resource/termination behavior to be sufficiently fixed to determine a specific target interpretation.
+
+Thus a closed operation can deterministically present “incomplete” without determining the unknown real-world fact.
+
+### Result-state distinctions
+
+The result state vocabulary must preserve at least these distinctions:
+
+- UNKNOWN: evidence is insufficient.
+- CONFLICT: supporting and refuting evidence coexist.
+- UNDECIDABLE: the current formal system or allowed reasoning capability cannot decide the proposition.
+- RESOURCE_LIMIT / SEARCH_INCOMPLETE: the computation may be solvable, but the declared budget was exhausted.
+- OUT_OF_SCOPE: no valid semantic mapping exists within the declared operation scope.
+- INVALID_OPERATION / PRECONDITION_FAILED: input or operation violates its declared type/precondition contract.
+
+These states are not interchangeable and must not be collapsed into FALSE, a generic error or a fabricated answer.
+
+### Three kinds of open domain
+
+1. Object-domain openness: new objects may be discovered.
+2. Semantic-domain openness: meanings, categories and relation types may be refined.
+3. Evidence-domain openness: new, contradictory or superseding evidence may arrive.
+
+A local computation freezes a local object domain, anchor, target contract, rule/semantic version and evidence snapshot. Its uniqueness, completeness and minimum are only claimed inside that local scope. When the local domain expands, newly introduced instances require verification; old proof fragments may be reused only when their dependencies remain unaffected. Evidence changes must invalidate or downgrade dependent results.
+
+### Four properties are independent obligations
+
+- Uniqueness: one canonical presentation mapping for the same fully specified input and configuration; not necessarily one answer.
+- Completeness: every declared operation obligation and every declared result/error state has a handling path; not proof of omniscience.
+- Determinism: same normalized input, scope, rule/semantic versions and evidence snapshot yields the same canonical presentation; evidence updates may legitimately change the result.
+- Minimality: remove redundant identity requirements, information, operators or mechanisms only when semantic equivalence and coverage are established. A finite-language optimum is not a global optimum over an open language.
+
+Part 7 explicitly leaves soundness, semantic preservation, termination/resource bounds, confluence for relevant operator subsets, incremental-update correctness, minimum certificates and independent checking as further proof obligations. NGM must implement and test these separately; a total result-state API alone does not discharge them.
