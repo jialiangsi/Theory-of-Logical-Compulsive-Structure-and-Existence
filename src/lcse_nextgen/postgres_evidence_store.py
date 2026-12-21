@@ -14,7 +14,7 @@ from .evidence import (
 )
 from .evidence_store import (
     EvidenceStoreSnapshot, _claim_from_json, _record_from_json,
-    _receipt_from_json, _canonical,
+    _receipt_from_json, _revocation_from_json, _canonical,
 )
 from .postgres_schema import verify_tenant_rls_schema
 
@@ -429,9 +429,16 @@ class PostgresEvidenceStore:
                     _receipt_from_json(_canonical(self._json_object(self._row_dict(cursor, row)["receipt_json"])))
                     for row in receipt_rows
                 )
-                cursor.execute("SELECT evidence_id FROM lcse_evidence_revocation WHERE tenant_id=%s",
-                    (tenant_id,))
-                revoked = {self._row_dict(cursor, row)["evidence_id"] for row in cursor.fetchall()}
+                cursor.execute(
+                    "SELECT evidence_id,receipt_json FROM lcse_evidence_revocation "
+                    "WHERE tenant_id=%s ORDER BY evidence_id", (tenant_id,),
+                )
+                revocation_rows = cursor.fetchall()
+                revocation_receipts = tuple(
+                    _revocation_from_json(_canonical(self._json_object(self._row_dict(cursor, row)["receipt_json"])))
+                    for row in revocation_rows
+                )
+                revoked = {self._row_dict(cursor, row)["evidence_id"] for row in revocation_rows}
                 records = tuple(
                     replace(record, verification=EvidenceVerification.REVOKED)
                     if record.evidence_id in revoked else record for record in records
@@ -441,11 +448,16 @@ class PostgresEvidenceStore:
                     "records": [asdict(item) for item in records],
                     "verification_receipts": [asdict(item) for item in receipts],
                 }
+                if revocation_receipts:
+                    body["revocation_receipts"] = [asdict(item) for item in revocation_receipts]
                 body["tenant_ref"] = tenant_id
                 snapshot_digest = digest(body)
                 created_at = datetime.now(timezone.utc).isoformat()
             connection.commit()
-            return EvidenceStoreSnapshot(claims, records, receipts, snapshot_digest, created_at, tenant_id)
+            return EvidenceStoreSnapshot(
+                claims, records, receipts, snapshot_digest, created_at, tenant_id,
+                revocation_receipts,
+            )
         except Exception:
             connection.rollback()
             raise
@@ -498,13 +510,18 @@ class PostgresEvidenceStore:
                     for row in cursor.fetchall()
                 )
                 cursor.execute(
-                    "SELECT evidence_id FROM lcse_evidence_revocation "
+                    "SELECT evidence_id,receipt_json FROM lcse_evidence_revocation "
                     "WHERE tenant_id=%s AND evidence_id IN ("
                     "SELECT evidence_id FROM lcse_evidence_record "
-                    "WHERE tenant_id=%s AND claim_id=%s AND scope_id=%s)",
+                    "WHERE tenant_id=%s AND claim_id=%s AND scope_id=%s) ORDER BY evidence_id",
                     (tenant_id, tenant_id, claim_id, scope_id),
                 )
-                revoked = {self._row_dict(cursor, row)["evidence_id"] for row in cursor.fetchall()}
+                revocation_rows = cursor.fetchall()
+                revocation_receipts = tuple(
+                    _revocation_from_json(_canonical(self._json_object(self._row_dict(cursor, row)["receipt_json"])))
+                    for row in revocation_rows
+                )
+                revoked = {self._row_dict(cursor, row)["evidence_id"] for row in revocation_rows}
                 records = tuple(
                     replace(record, verification=EvidenceVerification.REVOKED)
                     if record.evidence_id in revoked else record for record in records
@@ -514,11 +531,16 @@ class PostgresEvidenceStore:
                     "records": [asdict(item) for item in records],
                     "verification_receipts": [asdict(item) for item in receipts],
                 }
+                if revocation_receipts:
+                    body["revocation_receipts"] = [asdict(item) for item in revocation_receipts]
                 body["tenant_ref"] = tenant_id
                 snapshot_digest = digest(body)
                 created_at = datetime.now(timezone.utc).isoformat()
             connection.commit()
-            return EvidenceStoreSnapshot(claims, records, receipts, snapshot_digest, created_at, tenant_id)
+            return EvidenceStoreSnapshot(
+                claims, records, receipts, snapshot_digest, created_at, tenant_id,
+                revocation_receipts,
+            )
         except Exception:
             connection.rollback()
             raise
@@ -585,13 +607,19 @@ class PostgresEvidenceStore:
                     for row in cursor.fetchall()
                 )
                 cursor.execute(
-                    "SELECT evidence_id FROM lcse_evidence_revocation "
+                    "SELECT evidence_id,receipt_json FROM lcse_evidence_revocation "
                     "WHERE tenant_id=%s AND evidence_id IN ("
                     "SELECT evidence_id FROM lcse_evidence_record "
-                    f"WHERE tenant_id=%s AND claim_id IN ({placeholders}) AND scope_id=%s)",
+                    f"WHERE tenant_id=%s AND claim_id IN ({placeholders}) AND scope_id=%s) "
+                    "ORDER BY evidence_id",
                     (tenant_id, tenant_id, *claim_ids, scope_id),
                 )
-                revoked = {self._row_dict(cursor, row)["evidence_id"] for row in cursor.fetchall()}
+                revocation_rows = cursor.fetchall()
+                revocation_receipts = tuple(
+                    _revocation_from_json(_canonical(self._json_object(self._row_dict(cursor, row)["receipt_json"])))
+                    for row in revocation_rows
+                )
+                revoked = {self._row_dict(cursor, row)["evidence_id"] for row in revocation_rows}
                 records = tuple(
                     replace(record, verification=EvidenceVerification.REVOKED)
                     if record.evidence_id in revoked else record for record in records
@@ -601,11 +629,16 @@ class PostgresEvidenceStore:
                     "records": [asdict(item) for item in records],
                     "verification_receipts": [asdict(item) for item in receipts],
                 }
+                if revocation_receipts:
+                    body["revocation_receipts"] = [asdict(item) for item in revocation_receipts]
                 body["tenant_ref"] = tenant_id
                 snapshot_digest = digest(body)
                 created_at = datetime.now(timezone.utc).isoformat()
             connection.commit()
-            return EvidenceStoreSnapshot(claims, records, receipts, snapshot_digest, created_at, tenant_id)
+            return EvidenceStoreSnapshot(
+                claims, records, receipts, snapshot_digest, created_at, tenant_id,
+                revocation_receipts,
+            )
         except Exception:
             connection.rollback()
             raise
@@ -617,7 +650,9 @@ class PostgresEvidenceStore:
         return EvidenceGraph(
             snapshot.claims, snapshot.records,
             verification_receipts=snapshot.verification_receipts,
+            revocation_receipts=snapshot.revocation_receipts,
             verifier=self.verifier,
+            revocation_verifier=self.revocation_verifier,
         )
 
     def verify_integrity(self) -> bool:
