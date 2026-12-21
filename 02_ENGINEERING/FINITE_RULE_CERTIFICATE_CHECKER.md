@@ -90,3 +90,6 @@ A successful finite-rule replay is not sufficient unless its output satisfies th
 The checker verifies the target-contract authority signature independently of the certificate and evidence signatures. Missing/unavailable/invalid contracts produce INCONCLUSIVE. A valid signed contract whose scope or expected output disagrees with the replayed result produces FAIL. The checker cannot let the rule or certificate define its own success target.
 
 `HMACProofTargetContractAuthority` and `InMemoryProofTargetContractStore` are reference/test implementations; production requires an independently controlled contract registry and KMS/HSM-backed authority.
+
+
+The target-contract model supports HMAC-SHA256 reference authority and asymmetric Ed25519 signing/verification. The Ed25519 signer holds only a private key; the verifier holds only the public key and pins the issuer reference. The PostgreSQL target-contract store is tenant-isolated, append-only, content-addressed, RLS-enforced and hash-chain audited (migrations 033–034). Storage integrity remains separate from cryptographic authority verification performed by the checker.
