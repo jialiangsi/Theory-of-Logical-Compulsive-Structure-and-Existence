@@ -1,5 +1,6 @@
 from dataclasses import replace
 from datetime import datetime, timezone
+from itertools import product
 
 import pytest
 
@@ -231,3 +232,33 @@ def test_expired_closure_receipt_cannot_support_closed_frame_conclusion():
 def test_modal_closure_verifier_rejects_short_key():
     with pytest.raises(ValueError, match="CONFIGURATION_INVALID"):
         HMACModalFrameClosureVerifier(b"short", "bad")
+
+
+def test_closed_frame_modal_duality_holds_for_all_four_value_successor_pairs():
+    atom_hash = canonical_hash(_expr(ATOM))
+    values = tuple(FourValue)
+    for left, right in product(values, repeat=2):
+        def evidence_for(value, label):
+            support, refute = value.bits
+            return {"facts": {atom_hash: {
+                "supports": [label + ":support"] if support else [],
+                "refutes": [label + ":refute"] if refute else [],
+            }}}
+        f = attest(ModalFrame(
+            "duality:" + left.value + ":" + right.value, MODAL_PROFILE_VERSION,
+            (world("w0", False), world("w1", False, evidence=evidence_for(left, "l")),
+             world("w2", False, evidence=evidence_for(right, "r"))),
+            (("w0", "w1"), ("w0", "w2")), True, ("w0", "w1", "w2"),
+        ))
+        necessary = evaluate(program({"op": "NECESSARY", "arg": ATOM}),
+            SCHEMA, f, "w0").value
+        not_possible_not = evaluate(program({"op": "NOT", "arg": {
+            "op": "POSSIBLE", "arg": {"op": "NOT", "arg": ATOM}
+        }}), SCHEMA, f, "w0").value
+        assert necessary is not_possible_not
+
+def test_modal_rejects_unregistered_semantic_profile_version():
+    invalid = ModalFrame("bad-version", "LCSE-MODAL/9.9.9",
+        (world("w0", False),), (), True, ("w0",))
+    with pytest.raises(ValueError, match="SEMANTIC_VERSION_UNSUPPORTED"):
+        evaluate(PROGRAM, SCHEMA, invalid, "w0")
