@@ -50,3 +50,17 @@ At source checkpoint 06bcdb54f4d8bfab0141a9df642bdfbd0198092bc23163e5b4a3db7e5aa
 The coordinator tests cover signed end-to-end commit, lost-response retry, unknown-outcome reconciliation, readback mismatch/compensation, evidence and human-review pause/resume, authorization denial, actor/capability binding failures, unresolved manual recovery and durable request-loader recovery.
 
 The SQLite reference protocol store initially did not pass its configured receipt verifiers into transition_protocol by default. The coordinator integration test exposed this; the store was corrected to apply configured authorization/execution/readback/compensation verifiers, matching the PostgreSQL store behavior.
+
+
+## New proof-checker target contract and trust boundary (2026-12-21)
+
+| Structural requirement | NGM enforcement point | Current implementation | Boundary / status |
+|---|---|---|---|
+| Target/output must be externally specified, not self-declared by the rule or certificate | `ProofTargetContract` + `FiniteRuleCertificateChecker` | Signed content-addressed contract binds tenant/scope/target/semantic version/output structure/effect/optional assignment digest/assumptions | Implemented for single-node finite-rule/1 |
+| Evidence authenticity is distinct from storage integrity | `EvidenceGraph.verify_record` with independent `evidence_verifier` | Every supporting evidence receipt is cryptographically re-verified at checker time; invalid/expired/wrong-scope evidence cannot support PASS | Implemented |
+| Proof premises preserve polarity and semantic anchor | `FiniteRuleCertificateChecker` | Claim subject and semantic version bound to output; only SUPPORTS evidence can support a proof; trusted contradictions fail, unresolved contradictions remain inconclusive | Implemented for single-node finite-rule/1 |
+| Receipt signer cannot attest an arbitrary proof/certificate | `ProofRevalidationCheckerExecutor` | Historical dependency/assumption closure pinned; PASS requires the exact content-addressed certificate and matching premise closure | Implemented |
+| Receipt authenticity is asymmetric-capable | `Ed25519ProofRevalidationSigner/Verifier` | Private-key signer and public-key-only verifier; checker identity and task/proof/scope/expiry are signed and checked | Reference implementation; KMS/HSM deployment pending |
+| Target contract persistence is tenant-isolated and tamper-evident | `PostgresProofTargetContractStore`, migrations 033–034 | FORCE RLS, immutable rows, content address, append-only event hash chain and least-privilege grants | Implemented and PostgreSQL-tested |
+| Complete worker/runtime wiring | `create_postgres_proof_revalidation_runtime` | Wires six PostgreSQL stores, checker, artifact-required executor and lease-enforced worker | Reference runtime factory; service deployment pending |
+| Multi-node compositional derivation semantics | `PROOF_CERTIFICATE_V2_COMPOSITIONAL_SEMANTICS.md` | Typed input slots, deterministic bindings and bounded DAG replay specified | Draft only; no V2 PASS implementation |
