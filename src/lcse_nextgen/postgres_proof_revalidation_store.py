@@ -41,6 +41,7 @@ class ProofRevalidationLease:
 class LeasedProofRevalidationTask:
     task_record: ProofRevalidationTaskRecord
     lease: ProofRevalidationLease
+    plan_id: str = ""
 
 
 class PostgresProofRevalidationStore:
@@ -412,7 +413,7 @@ class PostgresProofRevalidationStore:
                     task_record = ProofRevalidationTaskRecord(
                         task, row["status"], row["version"], row["receipt_digest"], None,
                     )
-                    claimed.append(LeasedProofRevalidationTask(task_record, lease))
+                    claimed.append(LeasedProofRevalidationTask(task_record, lease, row["plan_id"]))
             connection.commit()
             return tuple(claimed)
         except Exception:
