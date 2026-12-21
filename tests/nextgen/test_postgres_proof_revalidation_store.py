@@ -451,7 +451,7 @@ def test_postgres_proof_worker_lease_renewal_preserves_fencing_and_rotates_expir
     assert store.verify_integrity()
 
 
-def test_postgres_worker_runs_strict_checker_executor_adapter(postgres_revalidation_store):
+def test_postgres_worker_rejects_metadata_only_pass_from_checker_executor(postgres_revalidation_store):
     _, _, _, app_factory = postgres_revalidation_store
     store = PostgresProofRevalidationStore(
         app_factory, tenant_context=lambda: "tenant:proof-test",
@@ -493,7 +493,7 @@ def test_postgres_worker_runs_strict_checker_executor_adapter(postgres_revalidat
     )
     results = worker.run_once(limit=1)
     assert len(results) == 1
-    assert results[0].disposition is ProofRevalidationWorkerDisposition.APPLIED
-    assert results[0].outcome is not None
-    assert results[0].outcome.status is ProofRevalidationStatus.PASS
+    assert results[0].disposition is ProofRevalidationWorkerDisposition.RETRYABLE_FAILURE
+    assert results[0].outcome is None
+    assert results[0].error_type == "ValueError"
     assert store.verify_integrity(signer_and_verifier)
