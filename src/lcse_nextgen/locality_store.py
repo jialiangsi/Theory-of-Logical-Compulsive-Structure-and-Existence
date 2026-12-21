@@ -562,7 +562,7 @@ class SQLiteLocalScopeStore:
                         delta = _delta_from_payload(payload["delta"])
                     except (TypeError, ValueError, KeyError, AttributeError):
                         return False
-                    if (delta.validate() or digest(asdict(delta)) != payload.get("delta_digest")
+                    if (delta.validate() or _delta_digest(delta) != payload.get("delta_digest")
                         or delta.new_scope.scope_digest != version_row["scope_digest"]
                         or _canonical(_scope_payload(delta.new_scope)) != version_row["payload_json"]):
                         return False
