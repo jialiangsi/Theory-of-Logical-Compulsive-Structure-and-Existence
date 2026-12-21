@@ -62,6 +62,7 @@ def make_scope(*, version="1", object_entries=None, semantic_bindings=None,
         anchor_ref=anchor_ref,
         target_ref=target_ref,
         target_contract_ref=target_contract_ref,
+        claim_ref=claim_ref,
         object_domain=ObjectDomainSnapshot(
             object_snapshot_ref or f"objects:{version}", tuple(object_entries),
             inclusion_rule_ref, ("objects:exclude-deleted",),
