@@ -328,7 +328,7 @@ class PostgresProofRevalidationStore:
     @staticmethod
     def _lease_parameters(worker_id: str, limit: int, lease_seconds: int) -> None:
         if (not isinstance(worker_id, str) or not worker_id or worker_id != worker_id.strip()
-            or len(worker_id) > 256 or "\\x00" in worker_id):
+            or len(worker_id) > 256 or "\x00" in worker_id):
             raise ValueError("PROOF_REVALIDATION_WORKER_ID_INVALID")
         if type(limit) is not int or not 1 <= limit <= 1000:
             raise ValueError("PROOF_REVALIDATION_LEASE_LIMIT_INVALID")
