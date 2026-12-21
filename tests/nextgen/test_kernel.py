@@ -8,7 +8,8 @@ from lcse_nextgen import (
 )
 def meta(status=CheckStatus.PASS):
  names=("reference","scope","well_formedness","identity","core_requirements","category_boundary","relation_validity","operation_validity","change_validity","target_requirements","correspondence","evidence_status","verification")
- return MetaLogicContext(**{n:status for n in names})
+ return MetaLogicContext(**{n:status for n in names},m1_identity=status,m2_noncontradiction=status,
+  m3_excluded_middle=status,m3_identity_check=status,m3_complement_exhaustiveness=status)
 def sample(policy=IdentityChangePolicy.PRESERVE,evidence=FourValue.TRUE):
  info=StructuralInformation(boundary={"scope":"tenant-a"})
  src=StructureSnapshot(StructureRef("account-1","Account","tenant-a",3,"acct-id-v1"),information=info)
@@ -135,3 +136,33 @@ def test_structure_axes_are_independent_and_type_checked():
  result=validate_nmind(replace(node,inputs=(invalid,)))
  assert result.verdict is Verdict.REJECTED
  assert "structure_temporal_binding_axis_valid" in result.failed_obligations
+
+def test_m1_m2_m3_are_mandatory_operation_level_meta_logic_obligations():
+    missing = MetaLogicContext(**{n: CheckStatus.PASS for n in (
+        "reference","scope","well_formedness","identity","core_requirements","category_boundary",
+        "relation_validity","operation_validity","change_validity","target_requirements",
+        "correspondence","evidence_status","verification")})
+    result = validate_nmind(replace(sample(), meta_logic=missing))
+    assert result.verdict is Verdict.UNRESOLVED
+    assert "meta_logic.M1_identity" in result.unresolved_obligations
+    assert "meta_logic.M2_noncontradiction" in result.unresolved_obligations
+    assert "meta_logic.M3_identity_check" in result.unresolved_obligations
+    assert "meta_logic.M3_complement_exhaustiveness" in result.unresolved_obligations
+
+def test_non_judgmental_single_structure_mode_only_scopes_m3_complement_check():
+    meta_context = replace(meta(), protocol_mode=ProtocolMode.NON_JUDGMENTAL_SINGLE_STRUCTURE,
+        protocol_switch_anchored=True, protocol_switch_scope_ref="tenant-a",
+        target_identity_only=True, requires_complement_exhaustiveness=False,
+        special_branch_ref="branch:non-decisional", m3_complement_exhaustiveness=CheckStatus.UNKNOWN)
+    result = validate_nmind(replace(sample(), meta_logic=meta_context))
+    assert result.verdict is Verdict.ACCEPT_CANDIDATE
+    bad_scope = replace(meta_context, protocol_switch_scope_ref="tenant-b")
+    assert validate_nmind(replace(sample(), meta_logic=bad_scope)).verdict is Verdict.REJECTED
+    bad_m3 = replace(meta_context, m3_identity_check=CheckStatus.FAIL, m3_excluded_middle=CheckStatus.FAIL)
+    assert validate_nmind(replace(sample(), meta_logic=bad_m3)).verdict is Verdict.REJECTED
+
+def test_probabilistic_and_paradox_protocol_modes_fail_closed_until_typed_semantics_exist():
+    for mode in (ProtocolMode.PROBABILISTIC_SINGLE_STRUCTURE, ProtocolMode.PARADOX_SPECIAL):
+        result = validate_nmind(replace(sample(), meta_logic=replace(meta(), protocol_mode=mode)))
+        assert result.verdict is Verdict.REJECTED
+        assert "meta_logic.protocol_mode_not_implemented" in result.failed_obligations
