@@ -70,6 +70,23 @@ CREATE TABLE lcse_evidence_event (
 CREATE INDEX ix_lcse_evidence_claim
     ON lcse_evidence_record (tenant_id, claim_id, evidence_id);
 
+CREATE OR REPLACE FUNCTION lcse_guard_evidence_event_head_update()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+    IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+        OR NEW.last_sequence <> OLD.last_sequence + 1
+        OR NEW.last_hash IS NULL OR NEW.last_hash = OLD.last_hash THEN
+        RAISE EXCEPTION 'LCSE_EVIDENCE_EVENT_HEAD_MONOTONICITY_VIOLATION'
+            USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END
+$;
+
+CREATE TRIGGER lcse_evidence_event_head_monotonic_guard
+BEFORE UPDATE ON lcse_evidence_event_head
+FOR EACH ROW EXECUTE FUNCTION lcse_guard_evidence_event_head_update();
+
 ALTER TABLE lcse_evidence_claim ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lcse_evidence_claim FORCE ROW LEVEL SECURITY;
 CREATE POLICY lcse_evidence_claim_tenant_policy ON lcse_evidence_claim
