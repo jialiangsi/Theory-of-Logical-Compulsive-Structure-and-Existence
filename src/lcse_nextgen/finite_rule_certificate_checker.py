@@ -164,15 +164,23 @@ class FiniteRuleCertificateChecker:
                 continue
             entry = evidence_entries.get(record.evidence_id)
             fact = record.payload.get("lcse_fact") if isinstance(record.payload, dict) else None
-            if (
-                entry is not None and entry.status == "ACTIVE"
-                and isinstance(fact, dict)
+            same_subject = (
+                isinstance(fact, dict)
                 and fact.get("structure_ref") == expected_fact["structure_ref"]
                 and fact.get("assignment") == expected_fact["assignment"]
-                and fact.get("effect") != expected_fact["effect"]
-            ):
+            )
+            polarity = getattr(record.polarity, "value", record.polarity)
+            contradicts = same_subject and (
+                (fact.get("effect") != expected_fact["effect"] and polarity in {"SUPPORTS", "SUPPORT"})
+                or (fact.get("effect") == expected_fact["effect"] and polarity in {"REFUTES", "CONTRADICTS"})
+            )
+            if entry is not None and contradicts and entry.status == "ACTIVE":
                 heartbeat()
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
+                                      instance_ref if task.requires_instance_validation else "")
+            if entry is not None and contradicts and entry.status == "UNVERIFIED":
+                heartbeat()
+                return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                                       instance_ref if task.requires_instance_validation else "")
         for evidence_ref in certificate.evidence_refs:
             entry = evidence_entries.get(evidence_ref)
