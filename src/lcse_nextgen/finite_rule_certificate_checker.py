@@ -200,6 +200,10 @@ class FiniteRuleCertificateChecker:
             heartbeat()
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
                                   instance_ref if task.requires_instance_validation else "")
+        if rule.semantic_version != plan.new_scope.semantic_version:
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                  instance_ref if task.requires_instance_validation else "")
         context = {
             "tenant": plan.new_scope.tenant_ref,
             "scope": plan.new_scope.scope_id,
