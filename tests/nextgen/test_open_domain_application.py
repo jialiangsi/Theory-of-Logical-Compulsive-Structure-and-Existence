@@ -128,7 +128,7 @@ def test_application_service_rejects_cross_scope_claim_and_unauthorized_claim():
     with pytest.raises(ValueError, match="OPEN_DOMAIN_CLAIM_SCOPE_BINDING_INVALID"):
         app.execute(
             principal(), request(scope_id="scope:other"),
-            idempotency_key="idem:001", ,
+            idempotency_key="idem:001",
         )
     denied, _, denied_pipeline, _, _ = service(claim_allowed=False)
     with pytest.raises(PermissionError, match="OPEN_DOMAIN_CLAIM_ACCESS_DENIED"):
@@ -175,7 +175,7 @@ def test_tenant_context_is_reset_when_pipeline_raises():
     )
     with pytest.raises(RuntimeError, match="pipeline failure"):
         app.execute(
-            principal(), request(), idempotency_key="idem:failure", ,
+            principal(), request(), idempotency_key="idem:failure",
         )
     with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
         tenant_context.current()
