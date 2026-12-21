@@ -100,3 +100,6 @@ __all__ += ["DSLConstraintBinding", "DSLToSIRFragment", "compile_dsl_constraint"
 
 from .sir_v2_backend import (SemanticPreservationCertificateV2, SIRV2BackendArtifact, compile_sir_v2_to_backend)
 __all__ += ["SemanticPreservationCertificateV2", "SIRV2BackendArtifact", "compile_sir_v2_to_backend"]
+
+from .backend_registry import (BackendResolutionStatus, BackendProfileRecord, BackendProfilePublicationReceipt, BackendResolution, BackendAuthorityVerifier, HMACBackendAuthorityVerifier, BackendRegistry, backend_profile_body, backend_profile_record_body)
+__all__ += ["BackendResolutionStatus", "BackendProfileRecord", "BackendProfilePublicationReceipt", "BackendResolution", "BackendAuthorityVerifier", "HMACBackendAuthorityVerifier", "BackendRegistry", "backend_profile_body", "backend_profile_record_body"]
