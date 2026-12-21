@@ -57,7 +57,8 @@ class RuleStoreSnapshot:
         if not isinstance(self.rules, tuple) or any(not isinstance(x, RuleRecord) for x in self.rules):
             issues.append("RULE_STORE_SNAPSHOT_RULES_INVALID")
         if (
-            not isinstance(self.publication_receipts, tuple)
+            not isinstance(self.rules, tuple)
+            or not isinstance(self.publication_receipts, tuple)
             or any(not isinstance(x, RulePublicationReceipt) for x in self.publication_receipts)
             or len(self.rules) != len(self.publication_receipts)
         ):
