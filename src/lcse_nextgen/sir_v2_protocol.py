@@ -129,6 +129,31 @@ def _protocol_context(sir: SIRModuleV2, context: Mapping[str, Any],
     return result
 
 
+def _bind_sir_v2_output_contract(
+    sir: SIRModuleV2, output_contract: Mapping[str, Any],
+) -> dict[str, Any]:
+    if not isinstance(output_contract, Mapping):
+        raise ValueError("SIR_V2_PROTOCOL_OUTPUT_CONTRACT_INVALID")
+    contracts = tuple(sorted(sir.readback_contracts, key=lambda item: item.contract_id))
+    contract_rows = [asdict(item) for item in contracts]
+    binding = {
+        "sir_readback_contract_refs": [item.contract_id for item in contracts],
+        "sir_readback_contracts": contract_rows,
+        "sir_readback_contracts_digest": digest(contract_rows),
+        "sir_readback_target_structure_ref": sir.target_structure_ref,
+        "sir_readback_target_structure_version": sir.target_structure_version,
+        "sir_readback_identity_contract_ref": sir.identity_contract_ref,
+        "sir_readback_scope_id": sir.scope_id,
+        "sir_readback_semantic_version": sir.semantic_version,
+    }
+    result = dict(output_contract)
+    for key, value in binding.items():
+        if key in result and result[key] != value:
+            raise ValueError("SIR_V2_PROTOCOL_OUTPUT_CONTRACT_CONFLICT:" + key)
+        result[key] = value
+    return result
+
+
 def _compile_protocol_request_from_sir_v2(
     sir: SIRModuleV2,
     context: Mapping[str, Any],
@@ -202,6 +227,7 @@ def _compile_protocol_request_from_sir_v2(
     identities = tuple(sorted({n.identity_policy.value for n in sir.think_graph.nodes}))
     pre = tuple(sorted({x for n in sir.think_graph.nodes for x in n.operation.precondition_ids}))
     post = tuple(sorted({x for n in sir.think_graph.nodes for x in n.operation.postcondition_ids}))
+    bound_output_contract = _bind_sir_v2_output_contract(sir, context["output_contract"])
     request = RuleProtocolRequest(
         context["protocol_id"], context["protocol_version"], context["request_id"], context["task_id"],
         selected_rule_refs, rule_snapshot_hash, sir.target_structure_ref, sir.target_structure_version,
@@ -212,7 +238,7 @@ def _compile_protocol_request_from_sir_v2(
         all_constraints, identities, pre, post, context["evidence_policy"],
         sir.evidence_snapshot_ref, ordered, context["permission_policy"], context["risk_policy"],
         context["retry_policy"], context["conflict_policy"], context["fallback_policy"],
-        context["output_contract"], context["audit_policy"], context["actor_context"],
+        bound_output_contract, context["audit_policy"], context["actor_context"],
         context["capability_request"], context["nonce"], context["issued_at"],
         context["expires_at"], context["idempotency_key"],
         derive_sir_v2_external_rule_refs(sir),
@@ -246,6 +272,12 @@ def validate_protocol_sir_v2_alignment(
         issues.append("PROTOCOL_SIR_V2_IDENTITY_CONTRACT_MISMATCH")
     if protocol.evidence_snapshot_ref != sir.evidence_snapshot_ref:
         issues.append("PROTOCOL_SIR_V2_EVIDENCE_REFERENCE_MISMATCH")
+    try:
+        expected_output_contract = _bind_sir_v2_output_contract(sir, protocol.output_contract)
+        if expected_output_contract != dict(protocol.output_contract):
+            issues.append("PROTOCOL_SIR_V2_OUTPUT_CONTRACT_MISMATCH")
+    except (TypeError, ValueError, AttributeError):
+        issues.append("PROTOCOL_SIR_V2_OUTPUT_CONTRACT_INVALID")
     if set(protocol.execution_scope) != {x.constraint_id for x in sir.constraints if x.kind is ConstraintKind.P_EXEC}:
         issues.append("PROTOCOL_SIR_V2_EXECUTION_SCOPE_MISMATCH")
     if set(protocol.core_constraints) != {x.constraint_id for x in sir.constraints if x.kind is ConstraintKind.P_ID}:
