@@ -116,9 +116,9 @@ class ProofRevalidationPlan:
             new_scope_digest = self.new_scope.scope_digest if isinstance(self.new_scope, LocalScope) else ""
         except (TypeError, ValueError):
             new_scope_digest = ""
-        task_ids = (
+        task_digests = (
             [
-                task.task_id if isinstance(task, ProofRevalidationTask) and _valid_ref(task.task_id) else ""
+                task.task_digest if isinstance(task, ProofRevalidationTask) else ""
                 for task in self.tasks
             ]
             if isinstance(self.tasks, tuple) else []
@@ -129,7 +129,7 @@ class ProofRevalidationPlan:
         )
         return {
             "new_scope_digest": new_scope_digest,
-            "task_ids": task_ids,
+            "task_digests": task_digests,
             "retained_old_scope_proof_refs": retained_refs,
             "created_at": self.created_at if isinstance(self.created_at, str) else "",
         }
