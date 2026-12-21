@@ -8,6 +8,7 @@ from lcse_nextgen import (
  SIRExternalRuleReference,SIRExternalRuleReferenceKind,ThinkGraph,
  compile_rule_protocol_request,compile_sir_to_protocol,create_protocol_lifecycle,lower_dsl_constraint,
  protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_protocol_p_id_trust_binding,validate_rule_protocol_request,validate_sir,sir_hash,
+ rule_protocol_request_to_mapping,rule_protocol_request_from_mapping,
  BackendCapabilityProfile,verify_compilation_artifact,DSLConstraintDeclaration,compile_dsl_to_protocol,
 )
 from test_kernel import sample
@@ -542,3 +543,35 @@ def test_sir_external_rule_refs_fail_closed_on_scope_or_semantic_version_mismatc
     assert "SIR_EXTERNAL_RULE_REFERENCE_SCOPE_OR_SEMANTIC_VERSION_MISMATCH" in (
         validate_sir(original, external_rule_refs=(bad,)).issues
     )
+
+
+def test_ruleprotocol_22_json_codec_roundtrips_typed_external_rule_references():
+    original = module()
+    operation = sample().operation
+    refs = (SIRExternalRuleReference("condition:external",
+        SIRExternalRuleReferenceKind.POSTCONDITION, operation.operation_id,
+        original.scope_id, original.semantic_version),)
+    request = compile_rule_protocol_request(original, dict(CTX, external_rule_refs=refs))
+    payload = rule_protocol_request_to_mapping(request)
+    assert isinstance(payload["external_rule_refs"], list)
+    restored = rule_protocol_request_from_mapping(payload)
+    assert restored == request
+    assert restored.external_rule_refs == refs
+
+def test_ruleprotocol_22_json_codec_rejects_missing_extra_and_invalid_external_refs():
+    request = compile_rule_protocol_request(module(), CTX)
+    payload = rule_protocol_request_to_mapping(request)
+    missing = dict(payload)
+    missing.pop("external_rule_refs")
+    with pytest.raises(ValueError, match="FIELDS_MISMATCH"):
+        rule_protocol_request_from_mapping(missing)
+    extra = dict(payload, unrecognized="value")
+    with pytest.raises(ValueError, match="FIELDS_MISMATCH"):
+        rule_protocol_request_from_mapping(extra)
+    invalid = dict(payload)
+    invalid["external_rule_refs"] = [{
+        "ref": "condition:1", "kind": "UNKNOWN_KIND", "source_ref": "operation:1",
+        "scope_id": request.semantic_scope, "semantic_version": "sem:1",
+    }]
+    with pytest.raises(ValueError, match="EXTERNAL_REF_INVALID"):
+        rule_protocol_request_from_mapping(invalid)
