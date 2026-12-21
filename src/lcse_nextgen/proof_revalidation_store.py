@@ -589,9 +589,9 @@ class SQLiteProofRevalidationStore:
                         or receipt.status.value != row["status"]):
                         return False
                     if receipt_verifier is not None:
-                        issued_at = datetime.fromisoformat(receipt.issued_at.replace("Z", "+00:00"))
+                        applied_at = datetime.fromisoformat(row["updated_at"].replace("Z", "+00:00"))
                         if not receipt_verifier.verify(
-                            receipt, task, proof, plan.new_scope, now=issued_at,
+                            receipt, task, proof, plan.new_scope, now=applied_at,
                         ):
                             return False
                     referenced_receipts.add(row["receipt_digest"])
@@ -654,7 +654,8 @@ class SQLiteProofRevalidationStore:
                     task_row = task_rows_by_id.get(row["task_id"])
                     if (not row["task_id"] or row["task_id"] in applied_task_ids
                         or task_row is None or task_row["status"] == "PENDING"
-                        or task_row["plan_id"] != row["plan_id"]):
+                        or task_row["plan_id"] != row["plan_id"]
+                            or row["occurred_at"] != task_row["updated_at"]):
                         return False
                     outcome = _outcome_from_dict(json.loads(task_row["outcome_json"]))
                     expected_payload = {
