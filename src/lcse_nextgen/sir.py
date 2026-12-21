@@ -344,7 +344,8 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
  if not validation.valid:raise ValueError("SIR_INVALID:"+",".join(validation.issues))
  required={"protocol_id","protocol_version","request_id","task_id","rule_scope_context","p_id_certificate_ref","p_id_certificate_digest",
   "operation_type","task_goal","evidence_policy","permission_policy","risk_policy","retry_policy","conflict_policy",
-  "fallback_policy","output_contract","audit_policy","actor_context","capability_request","nonce","issued_at","expires_at","idempotency_key"}
+  "fallback_policy","output_contract","audit_policy","actor_context","capability_request","nonce","issued_at","expires_at","idempotency_key",
+  "p_id_trust_receipt","p_id_trust_verifier","evidence_snapshot_digest"}
  if not isinstance(context,Mapping):raise ValueError("RULE_PROTOCOL_CONTEXT_MUST_BE_OBJECT")
  missing=required-set(context)
  if missing:raise ValueError("RULE_PROTOCOL_CONTEXT_MISSING:"+",".join(sorted(missing)))
@@ -356,6 +357,19 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
  resolution_time=context.get("now") or datetime.now(timezone.utc)
  if not isinstance(resolution_time,datetime) or resolution_time.tzinfo is None:
   raise ValueError("RULE_PROTOCOL_RULE_RESOLUTION_TIME_INVALID")
+ receipt=context.get("p_id_trust_receipt");trust_verifier=context.get("p_id_trust_verifier")
+ evidence_digest=context.get("evidence_snapshot_digest")
+ if (not isinstance(receipt,PSTrustReceipt) or not callable(getattr(trust_verifier,"verify",None))
+     or receipt.certificate_ref!=context["p_id_certificate_ref"]
+     or receipt.certificate_digest!=context["p_id_certificate_digest"]
+     or not isinstance(evidence_digest,str) or len(evidence_digest)!=64
+     or any(x not in "0123456789abcdef" for x in evidence_digest)):
+  raise ValueError("RULE_PROTOCOL_P_ID_TRUST_CONTEXT_INVALID")
+ if not trust_verifier.verify(receipt,target_structure_ref=sir.target_structure_ref,
+     identity_contract_ref=sir.identity_contract_ref,scope_id=sir.scope_id,
+     semantic_version=sir.semantic_version,evidence_snapshot_ref=sir.evidence_snapshot_ref,
+     evidence_snapshot_digest=evidence_digest,now=resolution_time):
+  raise ValueError("RULE_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID")
  try:
   rule_resolution=context["rule_resolver"].resolve(context["rule_scope_context"],now=resolution_time)
  except Exception:
