@@ -176,3 +176,17 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - migration 016 修复提交 d5fa634... 的 CI run 50738817815 同样在 runner 分配前失败（steps=null）。随后提交 3623bc2... 写入恢复纪律，cd2776f... 更新本状态记录；这些均为文档提交，不能替代代码测试证据。
 - 下一个工作项：等待/重试 GitHub Actions runner 正常分配，在当前 HEAD 上实际运行 Python 3.11/3.12/3.13 全量测试与 PostgreSQL 16 reference kernel；若真实执行后失败，再依据日志修复。随后继续审计 proof receipt 的幂等重放验签、lease 与 task 状态原子约束、migration/adapter 全量一致性，以及开放域 proof revalidation 执行器闭环。
 - 发布状态保持 Research Kernel / Engineering Candidate；不得宣称 Production GA。
+
+
+
+## 2026-12-21 Proof Receipt Replay 安全性修复与 CI 恢复
+
+- 恢复起点核验：研究分支 `research/m0-source-integration`；本轮起始 HEAD `c8e443333452a529c7253d664b089b976e972aff7eedcb81747c5181cbb9710a`。本轮只操作本仓库，没有访问或引用其他仓库。
+- 在 PostgreSQL 与 SQLite ProofRevalidationStore 中发现并修复终态幂等重放的验签缺口：原实现只按 receipt_digest 返回已有 outcome，没有重新核验持久化 receipt 与请求内容，也没有调用 verifier；这会使终态重放绕过签名验证。现在两种 adapter 都要求持久化 receipt 完整匹配，重建 plan/task/historical proof，并在 receipt 原始 issued_at 重新执行 ProofRevalidationCoordinator 验签与结果重算；仅当重算 outcome 与持久化 outcome 完全相同时才返回幂等结果。使用 issued_at 只用于验证原先已接受的签名，不延长凭据的执行有效期，不产生新的状态变更。
+- 代码提交：PostgreSQL adapter `e2e74cabc963aa30461ab1ead402b82b492dd0050e745393a7e812efcbf57995`；SQLite adapter `83ce0f1de2635a3548bffe061c1b03c97d6772faa03aff24528ae19d4a074905`。
+- 新增 SQLite 与 PostgreSQL 回归测试：覆盖凭据过期后的同回执幂等重放、错误 verifier 必须拒绝。测试提交 `6d5f5d5124e53fac6847034d18e36767a93992df2521d2220f8b312be59a895a`、`5bd19eff1a7fcff59fb1cdc6fa0f5a0fd53014a2e02b4505ce6955dc2c11ef30`、`9956d9188163949b28e974bacc67459095b425c4b2a0cdbab2aa4a362b90c810`、`cfc197c808500d0ed215ba8b6aeed1ec0a695d4f513b6f2b7115f3cb0bdd7b6f`。
+- 第一次真实 runner CI（commit `cfc197c...`，run 50748869598）执行了 Python 3.11/3.13 测试，均为 387 passed / 1 failed / 3 skipped；失败不是本次 replay 变更，而是既有 LocalScope 测试仍期待旧错误码 `SCOPE_VERSION_NOT_FOUND`，实际实现对“scope_id 存在但 proof digest 非当前版本”正确返回 `LOCAL_PROOF_SCOPE_VERSION_NOT_CURRENT`。已核对实现分支语义，修正测试断言，不改动运行时代码。该 run 的 Python 3.12 job 尚在执行时记录，最终状态需以 GitHub run 结果为准。
+- 修正断言提交：`97ea995bf529733080a9f52b390c3360091c2ab48597040b7c67ad69df1cb1fb`。该提交触发 CI：research-kernel run 50748965258；PostgreSQL 16 reference-kernel run 50748965375。状态更新时均处于 queued，尚无通过证据。
+- 较早 commit `cfc197c...` 的 PostgreSQL reference-kernel run 50748869724 已实际分配 runner，正在启动 PostgreSQL 容器；尚未得到测试结论。不可把它记作通过。
+- 本轮静态复核确认：SQLite/PostgreSQL receipt replay 现有逻辑不改变任务版本、租约、事件链或证明历史；原始 receipt 签名有效性由 verifier 再次核验。HMAC 仍只是测试/参考 verifier，不是生产 PKI/KMS。
+- 当前分支 HEAD 应以本节最后的后续提交为准；本节写入后仍需核实状态文档提交产生的新 HEAD 和 CI。发布成熟度仍为 Research Kernel / Engineering Candidate，不是 Production GA。
