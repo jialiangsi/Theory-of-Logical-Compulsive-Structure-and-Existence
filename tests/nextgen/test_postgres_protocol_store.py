@@ -172,5 +172,6 @@ def test_postgres_protocol_store_row_level_security_isolates_tenants(postgres_st
                 "UPDATE lcse_protocol_lifecycle SET tenant_id=%s WHERE protocol_id=%s",
                 ("tenant:b", record_a.protocol_id),
             )
+        connection.rollback()
     assert visible == 0
     assert event_visible == 0
