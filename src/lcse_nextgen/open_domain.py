@@ -68,6 +68,10 @@ class OpenDomainRunResult:
     result_scope_digest: str = ""
     scope_expansion_delta: OpenDomainScopeExpansionDelta | None = None
     proof_revalidation_plan: ProofRevalidationPlan | None = None
+    overall_status: str = "COMPLETED"
+    relation_value: str = "NOT_REQUIRED"
+    relation_graph_digest: str = ""
+    relation_evaluation_digest: str = ""
 
 
 def _to_jsonable(value):
