@@ -76,6 +76,10 @@ def _principal_from_bearer(authorization: str | None) -> AuthenticatedPrincipal:
 
 
 def _jsonable(value: Any):
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            raise ValueError("API_RESPONSE_DATETIME_MUST_BE_AWARE")
+        return value.isoformat()
     if isinstance(value, Enum):
         return value.value
     if is_dataclass(value):
