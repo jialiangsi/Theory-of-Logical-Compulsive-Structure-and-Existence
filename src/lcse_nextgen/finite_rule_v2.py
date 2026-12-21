@@ -133,8 +133,9 @@ def validate_finite_rule_v2(
             issues.append("FINITE_RULE_V2_INPUT_SLOT_BINDING_INVALID")
         if slot.required_structure_ref and not _ref(slot.required_structure_ref, "structure:"):
             issues.append("FINITE_RULE_V2_INPUT_SLOT_STRUCTURE_REF_INVALID")
-        slot_refs.append(slot.slot_ref)
-    if slot_refs != sorted(set(slot_refs)):
+        if isinstance(slot.slot_ref, str):
+            slot_refs.append(slot.slot_ref)
+    if slot_refs != sorted(set(slot_refs)) or len(slot_refs) != len(slots):
         issues.append("FINITE_RULE_V2_INPUT_SLOTS_NOT_CANONICAL")
 
     domains = document.domains
@@ -193,7 +194,8 @@ def validate_finite_rule_v2(
             continue
         if not _ref(item.field) or item.field not in domain_map:
             issues.append("FINITE_RULE_V2_OUTPUT_FIELD_INVALID")
-        output_fields.append(item.field)
+        if isinstance(item.field, str):
+            output_fields.append(item.field)
         source = item.source
         if not isinstance(source, Mapping):
             issues.append("FINITE_RULE_V2_OUTPUT_SOURCE_INVALID")
