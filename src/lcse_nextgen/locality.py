@@ -458,6 +458,9 @@ def bind_reduction_branch_meta_logic(
     """
     if not isinstance(base, MetaLogicContext) or not isinstance(anchor, ReductionAnchor) or not isinstance(decision, ReductionBranchDecision):
         raise TypeError("REDUCTION_META_LOGIC_BINDING_INPUT_INVALID")
+    recomputed = select_reduction_branch(anchor)
+    if decision != recomputed:
+        raise ValueError("REDUCTION_BRANCH_DECISION_NOT_REPRODUCIBLE")
     if not decision.allowed or decision.branch is not anchor.requested_branch or decision.scope_id != anchor.scope_id:
         raise ValueError("REDUCTION_BRANCH_NOT_ADMITTED_OR_SCOPE_MISMATCH")
     if decision.branch is ReductionBranch.PARADOX_CONFLICT:
