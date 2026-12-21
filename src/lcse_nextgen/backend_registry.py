@@ -59,6 +59,10 @@ class BackendAuthorityVerifier(Protocol):
     def verify(self,receipt:BackendProfilePublicationReceipt,record:BackendProfileRecord,*,now:datetime)->bool:...
 
 
+class BackendProfileResolver(Protocol):
+    def resolve(self,scope_id:str,*,now:datetime)->BackendResolution:...
+
+
 def _canonical(value:Any)->str:
     return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
 
