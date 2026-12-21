@@ -56,10 +56,12 @@ def make_relation_graph(edge_facts):
         "claims": [asdict(item) for item in claims],
         "records": [asdict(item) for item in records],
         "verification_receipts": [asdict(item) for item in receipts],
+        "tenant_ref": "tenant:acme",
     }
     snapshot = SimpleNamespace(
         claims=claims, records=records, verification_receipts=receipts,
         snapshot_digest=digest(source_body), created_at=NOW.isoformat(),
+        tenant_ref="tenant:acme",
     )
     related_claim_refs = tuple(sorted(item.claim_id for item in relation_claims))
     projection = EvidenceDomainSnapshot.from_evidence_store_snapshot(
@@ -167,10 +169,14 @@ def test_relation_claims_outside_the_object_domain_are_rejected():
         "claim:accounts", "target:account", "identity:account",
         "frame:v1", "scope:accounts", "sem:v1",
     ))
-    body = {"claims": [asdict(x) for x in claims], "records": [], "verification_receipts": []}
+    body = {
+        "claims": [asdict(x) for x in claims], "records": [],
+        "verification_receipts": [], "tenant_ref": "tenant:acme",
+    }
     snapshot = SimpleNamespace(
         claims=claims, records=records, verification_receipts=receipts,
         snapshot_digest=digest(body), created_at=NOW.isoformat(),
+        tenant_ref="tenant:acme",
     )
     projection = EvidenceDomainSnapshot.from_evidence_store_snapshot(
         snapshot, claim_ids=("claim:accounts", "claim:edge:outside"),
@@ -217,8 +223,9 @@ def test_relation_graph_enforces_finite_edge_cell_budget():
                         "frame:v1", "scope:accounts", "sem:v1",
                     ))],
                     "records": [], "verification_receipts": [],
+                    "tenant_ref": "tenant:acme",
                 }),
-                created_at=NOW.isoformat(),
+                created_at=NOW.isoformat(), tenant_ref="tenant:acme",
             ),
             evidence_verifier=VERIFIER, now=NOW,
         )
