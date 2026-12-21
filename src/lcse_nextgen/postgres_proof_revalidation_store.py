@@ -437,7 +437,7 @@ class PostgresProofRevalidationStore:
             with connection.cursor() as cursor:
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute(
-                    "SELECT l.owner_id,l.fencing_token,l.lease_expires_at,l.heartbeat_at,t.plan_id "
+                    "SELECT l.owner_id,l.fencing_token,l.lease_expires_at,l.heartbeat_at,t.plan_id,t.status "
                     "FROM lcse_proof_revalidation_lease l JOIN lcse_proof_revalidation_task t "
                     "ON t.tenant_id=l.tenant_id AND t.task_id=l.task_id "
                     "WHERE l.tenant_id=%s AND l.task_id=%s FOR UPDATE OF l",
@@ -449,7 +449,8 @@ class PostgresProofRevalidationStore:
                 row = self._row_dict(cursor, raw)
                 old_expiry = datetime.fromisoformat(row["lease_expires_at"].replace("Z", "+00:00"))
                 old_heartbeat = datetime.fromisoformat(row["heartbeat_at"].replace("Z", "+00:00"))
-                if (row["owner_id"] != lease.owner_id or row["fencing_token"] != lease.fencing_token
+                if (row["status"] != "PENDING" or row["owner_id"] != lease.owner_id
+                    or row["fencing_token"] != lease.fencing_token
                     or old_expiry <= now or old_heartbeat >= now):
                     raise ValueError("PROOF_REVALIDATION_LEASE_FENCED")
                 new_expiry = max(
@@ -945,6 +946,106 @@ class PostgresProofRevalidationStore:
                 head_row = cursor.fetchone()
                 head = self._row_dict(cursor, head_row) if head_row else {"last_sequence": 0, "last_hash": ""}
                 if head["last_sequence"] != len(event_rows) or head["last_hash"] != previous_hash:
+                    return False
+
+                cursor.execute(
+                    "SELECT task_id,owner_id,fencing_token,lease_expires_at,heartbeat_at "
+                    "FROM lcse_proof_revalidation_lease WHERE tenant_id=%s ORDER BY task_id",
+                    (tenant_id,),
+                )
+                lease_rows = [self._row_dict(cursor, raw) for raw in cursor.fetchall()]
+                leases = {}
+                for row in lease_rows:
+                    if (row["task_id"] not in task_rows_by_id
+                        or not isinstance(row["owner_id"], str) or not row["owner_id"]
+                        or type(row["fencing_token"]) is not int or row["fencing_token"] < 1):
+                        return False
+                    expiry = datetime.fromisoformat(row["lease_expires_at"].replace("Z", "+00:00"))
+                    heartbeat = datetime.fromisoformat(row["heartbeat_at"].replace("Z", "+00:00"))
+                    if expiry <= heartbeat:
+                        return False
+                    leases[row["task_id"]] = {
+                        "owner_id": row["owner_id"], "fencing_token": row["fencing_token"],
+                        "lease_expires_at": row["lease_expires_at"],
+                        "heartbeat_at": row["heartbeat_at"],
+                    }
+
+                cursor.execute(
+                    "SELECT sequence,plan_id,task_id,event_type,previous_hash,event_hash,payload_json,occurred_at "
+                    "FROM lcse_proof_revalidation_lease_event WHERE tenant_id=%s ORDER BY sequence",
+                    (tenant_id,),
+                )
+                lease_event_rows = [self._row_dict(cursor, raw) for raw in cursor.fetchall()]
+                lease_previous_hash = ""
+                lease_state = {}
+                for expected_sequence, row in enumerate(lease_event_rows, 1):
+                    payload = self._json_object(row["payload_json"])
+                    task_row = task_rows_by_id.get(row["task_id"])
+                    if (row["sequence"] != expected_sequence or row["previous_hash"] != lease_previous_hash
+                        or task_row is None or task_row["plan_id"] != row["plan_id"]
+                        or payload.get("heartbeat_at") != row["occurred_at"]):
+                        return False
+                    body = {
+                        "tenant_id": tenant_id, "sequence": row["sequence"],
+                        "plan_id": row["plan_id"], "task_id": row["task_id"],
+                        "event_type": row["event_type"], "previous_hash": row["previous_hash"],
+                        "payload": payload, "occurred_at": row["occurred_at"],
+                    }
+                    if digest(body) != row["event_hash"]:
+                        return False
+                    owner = payload.get("owner_id")
+                    token = payload.get("fencing_token")
+                    expires_text = payload.get("lease_expires_at")
+                    heartbeat_text = payload.get("heartbeat_at")
+                    previous_expiry = payload.get("previous_lease_expires_at")
+                    if (not isinstance(owner, str) or not owner or type(token) is not int or token < 1
+                        or not isinstance(expires_text, str) or not isinstance(heartbeat_text, str)
+                        or not isinstance(previous_expiry, str)):
+                        return False
+                    expires = datetime.fromisoformat(expires_text.replace("Z", "+00:00"))
+                    heartbeat = datetime.fromisoformat(heartbeat_text.replace("Z", "+00:00"))
+                    if expires <= heartbeat:
+                        return False
+                    prior = lease_state.get(row["task_id"])
+                    if row["event_type"] == "TASK_LEASED":
+                        if prior is None:
+                            if token != 1 or previous_expiry != "":
+                                return False
+                        elif (token != prior["fencing_token"] + 1
+                            or previous_expiry != prior["lease_expires_at"]
+                            or datetime.fromisoformat(previous_expiry.replace("Z", "+00:00")) > heartbeat):
+                            return False
+                    elif row["event_type"] == "TASK_LEASE_RENEWED":
+                        if (prior is None or token != prior["fencing_token"]
+                            or owner != prior["owner_id"]
+                            or previous_expiry != prior["lease_expires_at"]
+                            or datetime.fromisoformat(prior["heartbeat_at"].replace("Z", "+00:00")) >= heartbeat
+                            or datetime.fromisoformat(prior["lease_expires_at"].replace("Z", "+00:00")) <= heartbeat
+                            or expires <= datetime.fromisoformat(previous_expiry.replace("Z", "+00:00"))):
+                            return False
+                    else:
+                        return False
+                    lease_state[row["task_id"]] = {
+                        "owner_id": owner, "fencing_token": token,
+                        "lease_expires_at": expires_text, "heartbeat_at": heartbeat_text,
+                    }
+                    lease_previous_hash = row["event_hash"]
+
+                if set(lease_state) != set(leases):
+                    return False
+                for task_id, lease_value in leases.items():
+                    if lease_state.get(task_id) != lease_value:
+                        return False
+                cursor.execute(
+                    "SELECT last_sequence,last_hash FROM lcse_proof_revalidation_lease_event_head "
+                    "WHERE tenant_id=%s", (tenant_id,),
+                )
+                raw_lease_head = cursor.fetchone()
+                lease_head = self._row_dict(cursor, raw_lease_head) if raw_lease_head else {
+                    "last_sequence": 0, "last_hash": "",
+                }
+                if (lease_head["last_sequence"] != len(lease_event_rows)
+                    or lease_head["last_hash"] != lease_previous_hash):
                     return False
                 connection.commit()
                 return True
