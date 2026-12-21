@@ -77,21 +77,28 @@ def make_request():
 
 
 class Validation:
-    def validate(self, request, record, *, now):
-        return ProtocolValidationDecision(
+    def __init__(self, decision=None):
+        self.decision = decision or ProtocolValidationDecision(
             "VALIDATED", validation_ref="validation:coordinator:001",
         )
 
+    def validate(self, request, record, *, now):
+        return self.decision
+
 
 class Authorization:
-    def __init__(self, signer, *, actor="agent:1", capabilities=("capability:account:update",)):
+    def __init__(
+        self, signer, *, actor="agent:1",
+        capabilities=("capability:account:update",), decision="ALLOW",
+    ):
         self.signer = signer
         self.actor = actor
         self.capabilities = capabilities
+        self.decision = decision
 
     def authorize(self, request, record, *, now):
         return self.signer.sign_authorization(
-            record, actor_ref=self.actor, decision="ALLOW",
+            record, actor_ref=self.actor, decision=self.decision,
             capability_refs=self.capabilities, issued_at=now.isoformat(),
             expires_at=(now + timedelta(minutes=5)).isoformat(),
             receipt_id="authorization:coordinator:001",
@@ -174,7 +181,8 @@ class Compensation:
 def build_coordinator(tmp_path, *, execution_outcome="SUCCESS", readback_outcome="MATCH",
                       compensation_outcome="SUCCESS", crash_once=False,
                       reconcile_outcome="SUCCESS", actor="agent:1",
-                      capabilities=("capability:account:update",)):
+                      capabilities=("capability:account:update",), validation_decision=None,
+                      authorization_decision="ALLOW", request_loader=None):
     private = Ed25519PrivateKey.generate()
     signer = Ed25519ProtocolReceiptSigner(private, VERIFIER_ID)
     auth_verifier = Ed25519AuthorizationVerifier(private.public_key(), VERIFIER_ID)
@@ -198,10 +206,11 @@ def build_coordinator(tmp_path, *, execution_outcome="SUCCESS", readback_outcome
     )
     coordinator = ProtocolExecutionCoordinator(
         store,
-        request_loader=None,
-        validation_provider=Validation(),
+        request_loader=request_loader,
+        validation_provider=Validation(validation_decision),
         authorization_provider=Authorization(
             signer, actor=actor, capabilities=capabilities,
+            decision=authorization_decision,
         ),
         execution_provider=execution,
         readback_provider=Readback(signer, outcome=readback_outcome),
@@ -277,3 +286,96 @@ def test_protocol_coordinator_fails_closed_on_actor_or_capability_mismatch(tmp_p
     with pytest.raises(ValueError, match="CAPABILITY_BINDING_MISMATCH"):
         coordinator2.create_and_run(request2)
     assert store2.get(request2.protocol_id).state is ProtocolState.AUTH_PENDING
+
+
+def test_protocol_coordinator_pauses_for_evidence_then_resumes(tmp_path):
+    request = make_request()
+    coordinator, store, _ = build_coordinator(
+        tmp_path,
+        validation_decision=ProtocolValidationDecision(
+            "NEEDS_EVIDENCE", evidence_request_ref="evidence-request:001",
+        ),
+    )
+    paused = coordinator.create_and_run(request)
+    assert paused.state is ProtocolState.NEEDS_EVIDENCE
+    assert paused.evidence_request_ref == "evidence-request:001"
+    coordinator.validation_provider.decision = ProtocolValidationDecision(
+        "VALIDATED", validation_ref="validation:after-evidence",
+    )
+    result = coordinator.resume(request.protocol_id, request=request)
+    assert result.state is ProtocolState.VERIFIED_COMMITTED
+    assert store.verify_audit_chain(request.protocol_id)
+
+
+def test_protocol_coordinator_pauses_for_human_review_and_denies_authorization(tmp_path):
+    request = make_request()
+    coordinator, store, _ = build_coordinator(
+        tmp_path,
+        validation_decision=ProtocolValidationDecision(
+            "NEEDS_HUMAN", human_review_ref="human-review:001",
+        ),
+    )
+    paused = coordinator.create_and_run(request)
+    assert paused.state is ProtocolState.NEEDS_HUMAN
+    coordinator.validation_provider.decision = ProtocolValidationDecision(
+        "VALIDATED", validation_ref="validation:after-human",
+    )
+    result = coordinator.resume(request.protocol_id, request=request)
+    assert result.state is ProtocolState.VERIFIED_COMMITTED
+
+    request2 = make_request()
+    request2 = replace(
+        request2,
+        protocol_id="protocol:coordinator:denied",
+        request_id="request:coordinator:denied",
+        task_id="task:coordinator:denied",
+        nonce="nonce:coordinator:denied:long",
+        idempotency_key="idempotency:coordinator:denied",
+    )
+    denied_coordinator, denied_store, _ = build_coordinator(
+        tmp_path, authorization_decision="DENY", capabilities=(),
+    )
+    denied = denied_coordinator.create_and_run(request2)
+    assert denied.state is ProtocolState.DENIED
+    assert denied.error_code == "AUTHORIZATION_DENIED"
+    assert denied_store.verify_audit_chain(request2.protocol_id)
+
+
+def test_protocol_coordinator_escalates_unresolved_execution_and_failed_compensation(tmp_path):
+    request = make_request()
+    coordinator, store, _ = build_coordinator(
+        tmp_path, execution_outcome="UNKNOWN", reconcile_outcome="UNKNOWN",
+    )
+    manual = coordinator.create_and_run(request)
+    assert manual.state is ProtocolState.MANUAL_RECOVERY
+    assert manual.reconciliation_ref
+    assert manual.human_review_ref
+
+    request2 = replace(
+        make_request(),
+        protocol_id="protocol:coordinator:comp-failed",
+        request_id="request:coordinator:comp-failed",
+        task_id="task:coordinator:comp-failed",
+        nonce="nonce:coordinator:comp-failed:long",
+        idempotency_key="idempotency:coordinator:comp-failed",
+    )
+    coordinator2, store2, _ = build_coordinator(
+        tmp_path, readback_outcome="MISMATCH", compensation_outcome="FAILED",
+    )
+    failed = coordinator2.create_and_run(request2)
+    assert failed.state is ProtocolState.MANUAL_RECOVERY
+    assert failed.error_code == "COMPENSATION_FAILED"
+    assert failed.human_review_ref
+    assert store.verify_audit_chain(request.protocol_id)
+    assert store2.verify_audit_chain(request2.protocol_id)
+
+
+def test_protocol_coordinator_requires_durable_request_loader_for_recovery(tmp_path):
+    request = make_request()
+    coordinator, _, _ = build_coordinator(
+        tmp_path, crash_once=True, request_loader=lambda _protocol_id: request,
+    )
+    with pytest.raises(TimeoutError):
+        coordinator.create_and_run(request)
+    result = coordinator.resume(request.protocol_id)
+    assert result.state is ProtocolState.VERIFIED_COMMITTED
