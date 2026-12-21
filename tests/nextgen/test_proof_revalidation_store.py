@@ -69,6 +69,11 @@ def test_sqlite_store_registers_plan_and_applies_receipt_atomically(tmp_path):
     )
     assert outcome.new_proof is not None
     assert store.verify_integrity()
+    assert store.verify_integrity(verifier)
+    wrong_verifier = HMACProofRevalidationVerifier(
+        b"wrong-proof-revalidation-store-key-minimum-32-bytes", "store-checker:v1",
+    )
+    assert not store.verify_integrity(wrong_verifier)
 
     terminal = store.get_task_record(task.task_id)
     assert terminal is not None
