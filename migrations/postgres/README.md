@@ -147,6 +147,7 @@ No migration or CI test in this repository is evidence of a production deploymen
 24. `024_open_domain_run_runtime_grants.sql`: least-privilege runtime grants for run creation, state/payload CAS advancement and append-only event journaling.
 25. `025_proof_certificate_store.sql`: tenant-scoped immutable content-addressed proof certificates, RLS and append-only certificate event chain.
 26. `026_proof_certificate_runtime_grants.sql`: least-privilege certificate read/insert and event-chain permissions.
+27. `035_proof_certificate_v2_schema.sql`: extend the immutable certificate store's accepted schema versions to v1 and v2 without rewriting existing artifacts.
 
 The OpenDomain run ledger uses server-derived tenant context. `OpenDomainPipeline` persists generated candidates, exact signed evidence bundles, evidence snapshots, admission results, scope plans and completion when a run store is injected. Production composition should use `create_postgres_open_domain_runtime()`, which constructs all four PostgreSQL stores and sets `require_durable_journal=True`. The factory does not execute migrations; migrations remain the responsibility of the separate migration identity.
 
