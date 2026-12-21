@@ -172,8 +172,12 @@ __all__ += [
 ]
 
 
-from .postgres_proof_revalidation_store import PostgresProofRevalidationStore
-__all__ += ["PostgresProofRevalidationStore"]
+from .postgres_proof_revalidation_store import (
+    PostgresProofRevalidationStore, ProofRevalidationLease, LeasedProofRevalidationTask,
+)
+__all__ += [
+    "PostgresProofRevalidationStore", "ProofRevalidationLease", "LeasedProofRevalidationTask",
+]
 
 
 from .postgres_evidence_store import PostgresEvidenceStore
