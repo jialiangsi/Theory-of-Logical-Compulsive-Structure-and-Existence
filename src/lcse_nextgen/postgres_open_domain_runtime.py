@@ -16,6 +16,7 @@ from .postgres_candidate_store import PostgresCandidateStore
 from .postgres_evidence_store import PostgresEvidenceStore
 from .postgres_locality_store import PostgresLocalScopeStore
 from .postgres_open_domain_run_store import PostgresOpenDomainRunStore
+from .postgres_proof_certificate_store import PostgresProofCertificateStore
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,7 @@ class PostgresOpenDomainRuntime:
     candidate_store: PostgresCandidateStore
     local_scope_store: PostgresLocalScopeStore
     run_store: PostgresOpenDomainRunStore
+    proof_certificate_store: PostgresProofCertificateStore
 
 
 def create_postgres_open_domain_runtime(
@@ -39,6 +41,7 @@ def create_postgres_open_domain_runtime(
     dsn: str | None = None,
     revocation_verifier: Any = None,
     verify_run_integrity_on_startup: bool = True,
+    verify_certificate_integrity_on_startup: bool = True,
 ) -> PostgresOpenDomainRuntime:
     """Build an OpenDomain pipeline with all four PostgreSQL stores.
 
@@ -56,7 +59,10 @@ def create_postgres_open_domain_runtime(
         raise ValueError("OPEN_DOMAIN_RUNTIME_POSTGRES_CONNECTION_REQUIRED")
     if evidence_verifier is None or formal_verifier is None:
         raise ValueError("OPEN_DOMAIN_RUNTIME_TRUST_VERIFIERS_REQUIRED")
-    if type(verify_run_integrity_on_startup) is not bool:
+    if (
+        type(verify_run_integrity_on_startup) is not bool
+        or type(verify_certificate_integrity_on_startup) is not bool
+    ):
         raise ValueError("OPEN_DOMAIN_RUNTIME_STARTUP_AUDIT_FLAG_INVALID")
 
     connection_args = (
@@ -81,6 +87,10 @@ def create_postgres_open_domain_runtime(
         **connection_args, tenant_context=tenant_context,
         verify_on_startup=verify_run_integrity_on_startup,
     )
+    proof_certificate_store = PostgresProofCertificateStore(
+        **connection_args, tenant_context=tenant_context,
+        verify_on_startup=verify_certificate_integrity_on_startup,
+    )
     pipeline = OpenDomainPipeline(
         generator=generator, evidence_provider=evidence_provider,
         formal_checker=formal_checker, evidence_store=evidence_store,
@@ -89,4 +99,5 @@ def create_postgres_open_domain_runtime(
     )
     return PostgresOpenDomainRuntime(
         pipeline, evidence_store, candidate_store, local_scope_store, run_store,
+        proof_certificate_store,
     )
