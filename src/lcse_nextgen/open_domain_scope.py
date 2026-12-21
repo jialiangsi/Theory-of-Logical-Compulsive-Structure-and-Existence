@@ -317,6 +317,13 @@ class EvidenceDomainSnapshot:
                 "records": [asdict(item) for item in snapshot.records],
                 "verification_receipts": [asdict(item) for item in snapshot.verification_receipts],
             }
+            tenant_ref = getattr(snapshot, "tenant_ref", "")
+            if tenant_ref and (
+                not isinstance(tenant_ref, str) or not tenant_ref.startswith("tenant:")
+            ):
+                raise ValueError("EVIDENCE_DOMAIN_TENANT_REF_INVALID")
+            if tenant_ref:
+                source_body["tenant_ref"] = tenant_ref
             if digest(source_body) != snapshot.snapshot_digest:
                 raise ValueError("EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_DIGEST_MISMATCH")
             entries = []
