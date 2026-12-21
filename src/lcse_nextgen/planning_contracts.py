@@ -43,6 +43,7 @@ class PlanContextSnapshot:
     termination: TerminationSnapshot
     merge_policy_refs: tuple[str, ...]
     snapshot_digest: str
+    operation_costs: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True)
