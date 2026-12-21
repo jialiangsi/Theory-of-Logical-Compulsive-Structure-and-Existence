@@ -317,3 +317,34 @@ def test_scope_parameter_digest_detects_content_change_behind_stable_reference()
     assert delta.to_locality_delta(previous).new_scope.parameter_snapshot_digest != (
         previous.to_local_scope().parameter_snapshot_digest
     )
+
+
+def test_legacy_local_scope_digest_remains_stable_after_additive_scope_fields():
+    from lcse_nextgen.eag_ps import digest
+    from lcse_nextgen.locality import LocalScope
+
+    legacy = LocalScope(
+        scope_id="scope:legacy",
+        target_ref="target:legacy",
+        anchor_ref="anchor:legacy",
+        universe_ref="universe:legacy",
+        target_contract_ref="contract:legacy",
+        semantic_version="sem:1",
+        rule_version="rules:1",
+        evidence_snapshot_digest="evidence-snapshot:legacy",
+        precision_ref="precision:legacy",
+        assumptions=("assumption:legacy",),
+    )
+    legacy_body = {
+        "scope_id": "scope:legacy",
+        "target_ref": "target:legacy",
+        "anchor_ref": "anchor:legacy",
+        "universe_ref": "universe:legacy",
+        "target_contract_ref": "contract:legacy",
+        "semantic_version": "sem:1",
+        "rule_version": "rules:1",
+        "evidence_snapshot_digest": "evidence-snapshot:legacy",
+        "precision_ref": "precision:legacy",
+        "assumptions": ("assumption:legacy",),
+    }
+    assert legacy.scope_digest == digest(legacy_body)
