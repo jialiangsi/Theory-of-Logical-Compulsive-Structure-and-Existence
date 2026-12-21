@@ -42,6 +42,7 @@ class SIRV2ProtocolProjection:
     omitted_v2_fields: tuple[str, ...]
     backend_artifact_hash: str
     p_id_trust_receipt_digest: str
+    external_rule_refs: tuple[SIRExternalRuleReference, ...]
     projection_digest: str
 
 
@@ -64,6 +65,34 @@ class SIRV2ProtocolVerification:
     projection_digest: str
 
 
+def derive_sir_v2_external_rule_refs(sir: SIRModuleV2) -> tuple[SIRExternalRuleReference, ...]:
+    """Preserve operation-level references not represented as formal SIR constraints."""
+    if not isinstance(sir, SIRModuleV2):
+        raise ValueError("SIR_V2_EXTERNAL_REFERENCE_SOURCE_INVALID")
+    refs = set()
+    def add(ref: str, kind: SIRExternalRuleReferenceKind, source_ref: str) -> None:
+        if isinstance(ref, str) and ref.strip():
+            refs.add((ref, kind, source_ref))
+    for node in sir.think_graph.nodes:
+        operation = node.operation
+        for ref in operation.precondition_ids:
+            add(ref, SIRExternalRuleReferenceKind.PRECONDITION, operation.operation_id)
+        for ref in operation.postcondition_ids:
+            add(ref, SIRExternalRuleReferenceKind.POSTCONDITION, operation.operation_id)
+        add(operation.domain_rule_ref, SIRExternalRuleReferenceKind.DOMAIN_RULE,
+            operation.operation_id)
+        for ref in node.target_contract.required_conditions:
+            add(ref, SIRExternalRuleReferenceKind.TARGET_CONDITION,
+                node.target_contract.contract_id)
+    for contract in sir.readback_contracts:
+        for ref in contract.postcondition_refs:
+            add(ref, SIRExternalRuleReferenceKind.READBACK_POSTCONDITION,
+                contract.contract_id)
+    return tuple(SIRExternalRuleReference(ref, kind, source_ref, sir.scope_id,
+        sir.semantic_version) for ref, kind, source_ref in sorted(
+            refs, key=lambda item: (item[1].value, item[0], item[2])))
+
+
 def _backend_artifact_hash(artifact: SIRV2BackendArtifact) -> str:
     return digest({
         "sir_hash": artifact.sir_hash,
@@ -83,6 +112,7 @@ def _protocol_context(sir: SIRModuleV2, context: Mapping[str, Any],
     result["p_id_trust_receipt"] = receipt
     result["p_id_trust_verifier"] = verifier
     result["evidence_snapshot_digest"] = sir.evidence_snapshot_digest
+    result["external_rule_refs"] = derive_sir_v2_external_rule_refs(sir)
     capability = dict(result.get("capability_request", {}))
     backend_binding = {
         "backend_profile_ids": list(backend_artifact.backend_match.selected_backend_ids),
