@@ -169,3 +169,12 @@ M5 更新为：**PARTIAL — PostgreSQL 16 reference-kernel CI 已实测通过�
 新增 6 类契约测试（见 `tests/nextgen/test_checker_executor.py`）。**状态仍为 PARTIAL：**这是可信边界适配器，不是独立 checker 的具体证明算法、隔离进程或生产 PKI/KMS。不得把该增量描述为独立 checker 已上线。
 
 PostgreSQL 16 CI 扩展为同时运行 `test_postgres_migrations.py` 与 `test_postgres_proof_revalidation_store.py`，将 fenced proof worker 的 lease、重试、歧义提交恢复和 tenant RLS 纳入实际数据库测试。
+
+
+### 开放域 Candidate Generator 资源边界增量（2026-12-21）
+
+新增 `src/lcse_nextgen/subprocess_candidate_generator.py`，实现 CandidateGenerator JSON 子进程适配器：argv/no-shell、干净环境、输入/输出字节上限、wall-clock deadline、进程组超时终止、POSIX CPU/address-space/file-size/open-fd/core 限制、临时工作目录和严格输出 schema。stdout 使用受 RLIMIT_FSIZE 限制的临时文件并在读取前检查输出上限，避免 `communicate()` 将无界输出全部缓冲到父进程内存。
+
+新增 `tests/nextgen/test_subprocess_candidate_generator.py`，覆盖成功解析、输出超限、超时杀进程组、输入超限和候选数量超限。
+
+**边界：**这不是完整 hostile-code sandbox。网络出口、文件系统隔离、syscall 过滤、容器身份、cgroup、镜像供应链和租户并发配额必须由部署层完成；文档见 `00_PROJECT_CONTROL/OPEN_DOMAIN_GENERATOR_SANDBOX.md`。不得把 POSIX rlimit 描述成容器级隔离。
