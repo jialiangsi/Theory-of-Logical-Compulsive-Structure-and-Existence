@@ -693,7 +693,7 @@ class PostgresLocalScopeStore:
                         key = (row["scope_id"], row["version"])
                         version_row = next((item for item in by_scope.get(row["scope_id"], ())
                             if item["version"] == row["version"]), None)
-                        if (version_row is None or row["version"] != 1
+                        if (key in seen_scope_versions or version_row is None or row["version"] != 1
                             or payload.get("scope_digest") != version_row["scope_digest"]
                             or payload.get("payload_digest") != digest(
                                 self._json_object(version_row["payload_json"])
@@ -704,7 +704,7 @@ class PostgresLocalScopeStore:
                         key = (row["scope_id"], row["version"])
                         version_row = next((item for item in by_scope.get(row["scope_id"], ())
                             if item["version"] == row["version"]), None)
-                        if (version_row is None or row["version"] <= 1
+                        if (key in seen_scope_versions or version_row is None or row["version"] <= 1
                             or payload.get("new_scope_digest") != version_row["scope_digest"]
                             or payload.get("parent_scope_digest") != version_row["parent_scope_digest"]):
                             return False
@@ -740,7 +740,7 @@ class PostgresLocalScopeStore:
                     elif action == "PROOF_RECORDED":
                         proof_ref = payload.get("proof_ref")
                         proof = proof_map.get(proof_ref)
-                        if (proof is None or row["version"] != 0
+                        if (proof_ref in seen_proofs or proof is None or row["version"] != 0
                             or row["scope_id"] != proof.scope.scope_id
                             or payload.get("scope_digest") != proof.scope.scope_digest
                             or payload.get("proof_digest") != digest(_proof_payload(proof))
@@ -753,7 +753,8 @@ class PostgresLocalScopeStore:
                         proof = proof_map.get(proof_ref)
                         target_scope = next((item for item in by_scope.get(row["scope_id"], ())
                             if item["scope_digest"] == new_digest), None)
-                        if (proof is None or proof.scope.scope_id != row["scope_id"]
+                        if ((proof_ref, new_digest) in seen_impacts
+                            or proof is None or proof.scope.scope_id != row["scope_id"]
                             or target_scope is None or row["version"] != target_scope["version"]
                             or row["version"] < 2 or (proof_ref, new_digest) not in impact_map
                             or payload.get("impact_digest") != impact_map[(proof_ref, new_digest)]):
