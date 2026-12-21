@@ -166,7 +166,10 @@ class RelationGraphSnapshot:
             claim_ids=scope.claim_refs,
             scope_id=scope.scope_id,
         )
-        if projected_evidence != scope.evidence_domain:
+        if (
+            projected_evidence.snapshot_ref != scope.evidence_domain.snapshot_ref
+            or projected_evidence.entries != scope.evidence_domain.entries
+        ):
             raise ValueError("RELATION_GRAPH_EVIDENCE_SCOPE_SNAPSHOT_MISMATCH")
         graph = EvidenceGraph(
             evidence_snapshot.claims,
