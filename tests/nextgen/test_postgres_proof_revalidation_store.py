@@ -155,3 +155,16 @@ def test_postgres_proof_revalidation_store_rejects_scope_tenant_mismatch(postgre
     proof, plan, _ = make_plan("tenant:other")
     with pytest.raises(ValueError, match="POSTGRES_PROOF_REVALIDATION_PLAN_TENANT_MISMATCH"):
         store.register_plan(plan, (proof,), now=NOW)
+
+
+def test_postgres_proof_revalidation_store_concurrent_plan_registration_is_idempotent(postgres_revalidation_store):
+    store, _, _, _ = postgres_revalidation_store
+    proof, plan, _ = make_plan()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(store.register_plan, plan, (proof,), now=NOW)
+            for _ in range(2)
+        ]
+    results = [future.result() for future in futures]
+    assert sorted(results) == [False, True]
+    assert store.verify_integrity()
