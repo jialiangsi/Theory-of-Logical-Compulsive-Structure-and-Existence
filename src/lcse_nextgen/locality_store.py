@@ -31,6 +31,12 @@ def _scope_payload(scope: LocalScope) -> dict[str, Any]:
     return payload
 
 
+def _delta_digest(delta: ScopeExpansionDelta) -> str:
+    payload = asdict(delta)
+    payload["new_scope"] = _scope_payload(delta.new_scope)
+    return digest(payload)
+
+
 def _scope_from_payload(value: dict[str, Any]) -> LocalScope:
     raw = dict(value)
     raw["assumptions"] = tuple(raw.get("assumptions", ()))
@@ -412,7 +418,7 @@ class SQLiteLocalScopeStore:
             delta_payload = {
                 "new_scope_digest": new_digest,
                 "parent_scope_digest": head["current_scope_digest"],
-                "delta_digest": digest(asdict(delta)),
+                "delta_digest": _delta_digest(delta),
                 "delta": asdict(delta),
                 "proof_impacts": [{"proof_ref": x["proof_ref"],
                     "impact_digest": digest(x["impact"])} for x in impacts],
