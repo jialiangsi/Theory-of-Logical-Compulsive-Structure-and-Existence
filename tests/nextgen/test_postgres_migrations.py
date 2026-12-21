@@ -30,6 +30,11 @@ from lcse_nextgen.postgres_token_revocation_checker import PostgresTokenRevocati
 from lcse_nextgen.postgres_protocol_request_store import PostgresProtocolRequestStore
 from lcse_nextgen.postgres_proof_target_contract_store import PostgresProofTargetContractStore
 from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
+from lcse_nextgen.proof_revalidation import HMACProofRevalidationVerifier
+from lcse_nextgen.rules import HMACRuleAuthorityVerifier
+from lcse_nextgen.postgres_proof_revalidation_runtime import (
+    create_postgres_proof_revalidation_runtime,
+)
 from test_protocol_coordinator import make_request_and_sir
 from lcse_nextgen.postgres_open_domain_application import create_postgres_open_domain_application
 from lcse_nextgen.open_domain_application import TenantContextProvider
@@ -1941,3 +1946,57 @@ def test_postgres_proof_target_contract_store_is_immutable_tenant_scoped_and_has
                 "WHERE tenant_id=%s AND contract_ref=%s",
                 (tenant_a, contract.contract_ref),
             )
+
+
+
+def test_postgres_proof_revalidation_runtime_wires_all_tenant_stores_and_trust_roles(
+    migrated_postgres_runtime,
+):
+    app_factory, _, _ = migrated_postgres_runtime
+    tenant_id = "tenant:proof-revalidation-runtime"
+    evidence_verifier = HMACEvidenceVerifier(
+        b"runtime-evidence-verifier-key-at-least-32-bytes",
+        "verifier:runtime-evidence",
+    )
+    revocation_verifier = HMACEvidenceRevocationVerifier(
+        b"runtime-evidence-revocation-key-32-bytes-min",
+        "verifier:runtime-revocation",
+    )
+    rule_authority = HMACRuleAuthorityVerifier(
+        b"runtime-rule-authority-key-at-least-32-bytes",
+        "verifier:runtime-rules",
+    )
+    target_authority = HMACProofTargetContractAuthority(
+        b"runtime-target-contract-authority-key-32-bytes",
+        "issuer:runtime-target-contract",
+    )
+    receipt_authority = HMACProofRevalidationVerifier(
+        b"runtime-proof-revalidation-receipt-key-32-bytes",
+        "signer:runtime-proof-revalidation",
+        checker_ref="checker:runtime",
+    )
+    runtime = create_postgres_proof_revalidation_runtime(
+        app_factory,
+        tenant_context=lambda: tenant_id,
+        evidence_verifier=evidence_verifier,
+        evidence_revocation_verifier=revocation_verifier,
+        rule_authority_verifier=rule_authority,
+        target_contract_verifier=target_authority,
+        receipt_signer=receipt_authority,
+        receipt_verifier=receipt_authority,
+        checker_ref="checker:runtime",
+        checker_version="2.0.0",
+        worker_id="worker:runtime",
+        clock=lambda: datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc),
+    )
+    assert runtime.verify_schema() is True
+    assert runtime.verify_integrity() == {
+        "evidence": True,
+        "rules": True,
+        "rule_expressions": True,
+        "certificates": True,
+        "target_contracts": True,
+        "revalidation": True,
+    }
+    assert runtime.worker.worker_id == "worker:runtime"
+    assert runtime.executor.require_certificate_artifact is True
