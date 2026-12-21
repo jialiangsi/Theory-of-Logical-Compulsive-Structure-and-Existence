@@ -7,6 +7,11 @@ import hashlib
 import hmac
 from typing import Protocol
 
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey, Ed25519PublicKey,
+)
+
 from .eag_ps import digest
 
 
@@ -42,9 +47,10 @@ class ProofTargetContract:
     issued_at: str
     expires_at: str
     signature: str
+    signature_algorithm: str = "hmac-sha256"
 
     def body(self) -> dict:
-        return {
+        body = {
             "tenant_ref": self.tenant_ref,
             "scope_id": self.scope_id,
             "target_ref": self.target_ref,
@@ -57,6 +63,9 @@ class ProofTargetContract:
             "issued_at": self.issued_at,
             "expires_at": self.expires_at,
         }
+        if self.signature_algorithm != "hmac-sha256":
+            body["signature_algorithm"] = self.signature_algorithm
+        return body
 
     @property
     def content_digest(self) -> str:
@@ -90,8 +99,15 @@ class ProofTargetContract:
                 issues.append("PROOF_TARGET_CONTRACT_VALIDITY_INTERVAL_INVALID")
         except (AttributeError, TypeError, ValueError):
             issues.append("PROOF_TARGET_CONTRACT_TIMESTAMP_INVALID")
-        if (
-            not isinstance(self.signature, str) or len(self.signature) != 64
+        expected_signature_length = {
+            "hmac-sha256": 64,
+            "ed25519": 128,
+        }.get(self.signature_algorithm)
+        if expected_signature_length is None:
+            issues.append("PROOF_TARGET_CONTRACT_SIGNATURE_ALGORITHM_INVALID")
+        elif (
+            not isinstance(self.signature, str)
+            or len(self.signature) != expected_signature_length
             or any(ch not in "0123456789abcdef" for ch in self.signature)
         ):
             issues.append("PROOF_TARGET_CONTRACT_SIGNATURE_INVALID")
@@ -165,6 +181,7 @@ class HMACProofTargetContractAuthority:
     def verify(self, contract: ProofTargetContract, *, now: datetime) -> bool:
         if (
             not isinstance(contract, ProofTargetContract)
+            or contract.signature_algorithm != "hmac-sha256"
             or contract.validate()
             or not isinstance(now, datetime)
             or now.tzinfo is None
@@ -204,3 +221,96 @@ class InMemoryProofTargetContractStore:
 
     def get(self, contract_ref: str) -> ProofTargetContract | None:
         return self._contracts.get(contract_ref)
+
+
+
+class Ed25519ProofTargetContractSigner:
+    """Asymmetric reference signer; private key custody belongs to KMS/HSM in production."""
+
+    def __init__(self, private_key: Ed25519PrivateKey, issuer_ref: str):
+        if not isinstance(private_key, Ed25519PrivateKey) or not _ref(issuer_ref):
+            raise ValueError("ED25519_PROOF_TARGET_CONTRACT_SIGNER_INVALID")
+        self._private_key = private_key
+        self.issuer_ref = issuer_ref
+
+    def sign(
+        self, *,
+        tenant_ref: str,
+        scope_id: str,
+        target_ref: str,
+        semantic_version: str,
+        expected_structure_ref: str,
+        expected_effect: str,
+        expected_assignment_digest: str = "",
+        required_assumption_refs: tuple[str, ...] = (),
+        issued_at: str,
+        expires_at: str,
+    ) -> ProofTargetContract:
+        provisional = ProofTargetContract(
+            contract_ref="",
+            tenant_ref=tenant_ref,
+            scope_id=scope_id,
+            target_ref=target_ref,
+            semantic_version=semantic_version,
+            expected_structure_ref=expected_structure_ref,
+            expected_effect=expected_effect,
+            expected_assignment_digest=expected_assignment_digest,
+            required_assumption_refs=tuple(required_assumption_refs),
+            issuer_ref=self.issuer_ref,
+            issued_at=issued_at,
+            expires_at=expires_at,
+            signature="0" * 128,
+            signature_algorithm="ed25519",
+        )
+        contract = replace(
+            provisional,
+            contract_ref="proof-target-contract:" + provisional.content_digest,
+        )
+        unsigned_issues = tuple(
+            issue for issue in contract.validate()
+            if issue != "PROOF_TARGET_CONTRACT_SIGNATURE_INVALID"
+        )
+        if unsigned_issues:
+            raise ValueError("|".join(unsigned_issues))
+        signature = self._private_key.sign(
+            digest(contract.body()).encode("ascii"),
+        ).hex()
+        signed = replace(contract, signature=signature)
+        issues = signed.validate()
+        if issues:
+            raise ValueError("|".join(issues))
+        return signed
+
+
+class Ed25519ProofTargetContractVerifier:
+    """Public-key-only verifier; it has no signing capability."""
+
+    def __init__(self, public_key: Ed25519PublicKey, issuer_ref: str):
+        if not isinstance(public_key, Ed25519PublicKey) or not _ref(issuer_ref):
+            raise ValueError("ED25519_PROOF_TARGET_CONTRACT_VERIFIER_INVALID")
+        self._public_key = public_key
+        self.issuer_ref = issuer_ref
+
+    def verify(self, contract: ProofTargetContract, *, now: datetime) -> bool:
+        if (
+            not isinstance(contract, ProofTargetContract)
+            or contract.signature_algorithm != "ed25519"
+            or contract.validate()
+            or not isinstance(now, datetime)
+            or now.tzinfo is None
+            or contract.issuer_ref != self.issuer_ref
+        ):
+            return False
+        try:
+            issued = datetime.fromisoformat(contract.issued_at.replace("Z", "+00:00"))
+            expires = datetime.fromisoformat(contract.expires_at.replace("Z", "+00:00"))
+            current = now.astimezone(timezone.utc)
+            if issued > current or expires <= current:
+                return False
+            self._public_key.verify(
+                bytes.fromhex(contract.signature),
+                digest(contract.body()).encode("ascii"),
+            )
+            return True
+        except (AttributeError, TypeError, ValueError, InvalidSignature):
+            return False
