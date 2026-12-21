@@ -90,15 +90,17 @@ def _validate_expr(expr: Any, domains: Mapping[str, tuple[Any, ...]], *, depth: 
         if set(expr) != {"op", "field", "value"}:
             raise ValueError("RULE_EXPRESSION_COMPARISON_INVALID")
         field, value = expr["field"], expr["value"]
-        if not isinstance(field, str) or field not in domains or not _scalar(value) or value not in domains[field]:
+        if not isinstance(field, str) or field not in domains or not _scalar(value):
             raise ValueError("RULE_EXPRESSION_FIELD_OR_VALUE_OUT_OF_DOMAIN")
+        if op in ("lt","lte","gt","gte") and any(type(x) is not type(value) for x in domains[field]):
+            raise ValueError("RULE_EXPRESSION_ORDERING_TYPE_MISMATCH")
         return
     if op in ("in", "not_in"):
         if set(expr) != {"op", "field", "values"}:
             raise ValueError("RULE_EXPRESSION_MEMBERSHIP_INVALID")
         field, values = expr["field"], expr["values"]
         if (not isinstance(field, str) or field not in domains or not isinstance(values, (tuple, list))
-            or not values or any(not _scalar(x) or x not in domains[field] for x in values)):
+            or not values or any(not _scalar(x) for x in values)):
             raise ValueError("RULE_EXPRESSION_MEMBERSHIP_OUT_OF_DOMAIN")
         return
     raise ValueError("RULE_EXPRESSION_OPERATOR_UNSUPPORTED")
@@ -136,7 +138,10 @@ class FiniteDomainRuleLogicChecker:
     def _resolve(self, record: RuleRecord) -> tuple[RuleExpressionDocument | None, tuple[tuple[str, tuple[Any, ...]], ...] | None, CheckStatus]:
         if not isinstance(record, RuleRecord):
             return None, None, CheckStatus.UNKNOWN
-        document = self.provider.resolve(record.formal_expression_ref)
+        try:
+            document = self.provider.resolve(record.formal_expression_ref)
+        except Exception:
+            return None, None, CheckStatus.UNKNOWN
         if not isinstance(document, RuleExpressionDocument):
             return None, None, CheckStatus.UNKNOWN
         try:
