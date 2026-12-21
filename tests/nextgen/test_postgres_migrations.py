@@ -1891,6 +1891,7 @@ def test_postgres_proof_target_contract_store_is_immutable_tenant_scoped_and_has
     assert store_a.put(contract, now=now) is False
     assert store_a.get(contract.contract_ref) == contract
     with app_factory() as runtime:
+        runtime.execute("SELECT set_config('lcse.tenant_id', %s, true)", (tenant_a,))
         contract_row = runtime.execute(
             "SELECT contract_ref,content_digest,contract_json FROM lcse_proof_target_contract "
             "WHERE tenant_id=%s AND contract_ref=%s",
