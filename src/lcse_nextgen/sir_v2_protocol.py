@@ -331,6 +331,16 @@ def verify_sir_v2_protocol_artifact(
         if not backend_check.valid:
             issues.extend(backend_check.issues)
         receipt = artifact.p_id_trust_receipt
+        now = protocol_context.get("now") or validation_context.get("now")
+        if not p_id_trust_verifier.verify(receipt,
+            target_structure_ref=sir.target_structure_ref,
+            identity_contract_ref=sir.identity_contract_ref,
+            scope_id=sir.scope_id, semantic_version=sir.semantic_version,
+            evidence_snapshot_ref=sir.evidence_snapshot_ref,
+            evidence_snapshot_digest=sir.evidence_snapshot_digest, now=now):
+            issues.append("SIR_V2_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID")
+            return SIRV2ProtocolVerification(False, tuple(sorted(set(issues))),
+                sir_v2_hash(sir), protocol_hash(artifact.protocol), artifact.projection.projection_digest)
         context = _protocol_context(sir, protocol_context, artifact.backend_artifact,
             receipt, p_id_trust_verifier)
         expected = _compile_protocol_request_from_sir_v2(sir, context, receipt, p_id_trust_verifier)
