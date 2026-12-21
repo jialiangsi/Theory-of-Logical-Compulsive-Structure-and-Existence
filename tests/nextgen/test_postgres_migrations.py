@@ -1348,7 +1348,7 @@ def test_postgres_open_domain_run_concurrent_begin_is_idempotent(migrated_postgr
 
 def test_postgres_scoped_open_domain_recovers_after_scope_commit_before_journal_commit(migrated_postgres_runtime):
     app_factory, _, _ = migrated_postgres_runtime
-    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc)
     tenant = "tenant:scoped-open-domain-recovery"
     evidence_verifier = HMACEvidenceVerifier(
         b"postgres-scoped-recovery-evidence-key-at-least-32", "scoped-recovery:evidence:v1",
