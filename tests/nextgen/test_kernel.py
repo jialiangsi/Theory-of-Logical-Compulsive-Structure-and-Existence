@@ -122,7 +122,7 @@ def test_malformed_untrusted_nmind_fails_closed_identically_in_both_checkers():
  assert "NMIND_MALFORMED_INPUT" in primary.failed_obligations
 
 def test_malformed_think_graph_fails_closed():
- with pytest.raises(ValueError,match="THINK_GRAPH_MALFORMED"):
+ with pytest.raises(ValueError,match="THINK_GRAPH_TYPE_INVALID"):
   validate_think_graph(None)
 
 def test_structure_axes_are_independent_and_type_checked():
