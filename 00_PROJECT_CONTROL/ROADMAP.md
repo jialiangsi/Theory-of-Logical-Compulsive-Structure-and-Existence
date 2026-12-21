@@ -178,3 +178,12 @@ PostgreSQL 16 CI 扩展为同时运行 `test_postgres_migrations.py` 与 `test_p
 新增 `tests/nextgen/test_subprocess_candidate_generator.py`，覆盖成功解析、输出超限、超时杀进程组、输入超限和候选数量超限。
 
 **边界：**这不是完整 hostile-code sandbox。网络出口、文件系统隔离、syscall 过滤、容器身份、cgroup、镜像供应链和租户并发配额必须由部署层完成；文档见 `00_PROJECT_CONTROL/OPEN_DOMAIN_GENERATOR_SANDBOX.md`。不得把 POSIX rlimit 描述成容器级隔离。
+
+
+### 2026-12-21 production-hardening evidence update
+
+- Strict checker executor adapter added and exercised through PostgreSQL fenced worker.
+- Resource-bounded subprocess candidate generator added; process-group cleanup now also runs after normal leader exit to prevent orphan descendants.
+- NGM reference workflow `50768590688`: 451 passed.
+- Research-kernel CI `50768590333`: Python 3.11/3.12/3.13 each 416 passed, 3 skipped; PostgreSQL 16 integration 30 passed; compileall/schema checks passed.
+- Both increments remain reference adapters, not independent checker implementation or complete hostile-code sandbox. Production KMS/PKI, container/microVM isolation, cross-store saga recovery, real Provider and operational acceptance remain outstanding.
