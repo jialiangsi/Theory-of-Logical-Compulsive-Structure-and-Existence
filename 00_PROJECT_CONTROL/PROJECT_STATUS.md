@@ -233,3 +233,12 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 ## 2026-12-21 regression closure
 
 Branch HEAD ce6d0f5cd3d292e98a2dad2537cdb1c2d6844d04b729b2cbd4d50549fec26763 passed the PostgreSQL 16 reference kernel (432 passed) and the Python 3.11/3.12/3.13 research matrix (399 passed, 3 skipped on each matrix leg). A JSON persistence regression that converted immutable readback contract tuples into lists was fixed in the shared decoder and both SQLite/PostgreSQL audit replay paths. Subsequent worker preflight hardening validates task/plan/proof/lease/receipt bindings before apply; its latest commit is 181c859c0ea235cb23c4c4325a5121622120748824ca9621345ff292f715cfd1 and awaits CI. This is not Production GA.
+
+
+## 2026-12-21 08:10 UTC — worker preflight verification
+
+- Current branch HEAD: e3468b2c566bf0c7f1992aa94d685a3d5e1b7752500e16ffc88ba7824f551a79.
+- ProofRevalidationWorker now validates the task record/version, task invariants, plan identity and membership, proof record integrity and reference, lease owner/task/fencing/token/time binding, and executor receipt task/proof/scope binding before attempting receipt application. The lease timestamp check uses the exact claim transaction clock so worker clock sequencing remains deterministic.
+- Added PostgreSQL integration regression coverage proving a correctly signed receipt for a different proof is rejected and the task remains PENDING.
+- Exact source revision CI: reference-kernel run 50757030332 SUCCESS, 433 passed in 9.67s on PostgreSQL 16. Research-kernel run 50757060273 SUCCESS on Python 3.11/3.12/3.13, each 399 passed and 3 skipped.
+- This remains a reference/research kernel. Real checker service, PKI/KMS trust chain, task queue/scheduler, API service, external provider adapters, observability, disaster recovery, and production security/performance/chaos acceptance are not complete.
