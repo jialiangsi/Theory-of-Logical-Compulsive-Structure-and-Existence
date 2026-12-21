@@ -356,7 +356,35 @@ class SQLiteProofRevalidationStore:
                 raise KeyError("PROOF_REVALIDATION_TASK_NOT_FOUND")
             if row["status"] != "PENDING":
                 if row["receipt_digest"] == receipt.receipt_digest:
+                    stored_receipt_row = connection.execute(
+                        "SELECT task_id,receipt_json FROM lcse_revalidation_receipt WHERE receipt_digest=?",
+                        (receipt.receipt_digest,),
+                    ).fetchone()
+                    if stored_receipt_row is None:
+                        raise ValueError("PROOF_REVALIDATION_REPLAY_RECEIPT_MISSING")
+                    if (stored_receipt_row["task_id"] != task_id
+                        or json.loads(stored_receipt_row["receipt_json"]) != _receipt_to_dict(receipt)):
+                        raise ValueError("PROOF_REVALIDATION_REPLAY_RECEIPT_MISMATCH")
+                    plan_row = connection.execute(
+                        "SELECT plan_json FROM lcse_revalidation_plan WHERE plan_id=?",
+                        (plan_id,),
+                    ).fetchone()
+                    proof_row = connection.execute(
+                        "SELECT proof_json FROM lcse_revalidation_proof WHERE proof_ref=?",
+                        (row["proof_ref"],),
+                    ).fetchone()
+                    if plan_row is None or proof_row is None:
+                        raise ValueError("PROOF_REVALIDATION_REPLAY_REFERENCE_MISSING")
+                    plan = _plan_from_dict(json.loads(plan_row["plan_json"]))
+                    task = _task_from_dict(json.loads(row["task_json"]))
+                    proof = _proof_from_dict(json.loads(proof_row["proof_json"]))
+                    issued_at = datetime.fromisoformat(receipt.issued_at.replace("Z", "+00:00"))
+                    verified_outcome = ProofRevalidationCoordinator.apply_receipt(
+                        plan, task, proof, receipt, verifier, now=issued_at,
+                    )
                     outcome = _outcome_from_dict(json.loads(row["outcome_json"]))
+                    if verified_outcome != outcome:
+                        raise ValueError("PROOF_REVALIDATION_REPLAY_OUTCOME_MISMATCH")
                     connection.rollback()
                     return outcome
                 raise ValueError("PROOF_REVALIDATION_TASK_ALREADY_TERMINAL")
