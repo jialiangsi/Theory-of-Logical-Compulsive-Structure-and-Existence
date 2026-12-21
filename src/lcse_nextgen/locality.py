@@ -6,12 +6,12 @@ open-world completeness or replace independent formal proof checkers.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from enum import Enum
 from typing import Iterable
 
 from .eag_ps import digest
-from .model import CheckStatus, StructureDynamics, TemporalBinding
+from .model import CheckStatus, MetaLogicContext, ProtocolMode, StructureDynamics, TemporalBinding
 
 
 class DependencyState(str, Enum):
@@ -444,3 +444,52 @@ def select_reduction_branch(anchor: ReductionAnchor) -> ReductionBranchDecision:
     return ReductionBranchDecision(branch, allowed, tuple(sorted(set(issues))), m1, m2,
         allowed and m3, m3_exhaustive, labels[branch] if branch in labels else "INVALID",
         anchor.scope_id, invalidations.get(branch, ()))
+
+
+def bind_reduction_branch_meta_logic(
+    base: MetaLogicContext,
+    anchor: ReductionAnchor,
+    decision: ReductionBranchDecision,
+) -> MetaLogicContext:
+    """Bind an admitted local-reduction branch to the operation-level meta-logic gate.
+
+    This prevents a local M3 scope decision from remaining a detached annotation.
+    Paradox-special execution remains unsupported until its dedicated typed protocol exists.
+    """
+    if not isinstance(base, MetaLogicContext) or not isinstance(anchor, ReductionAnchor) or not isinstance(decision, ReductionBranchDecision):
+        raise TypeError("REDUCTION_META_LOGIC_BINDING_INPUT_INVALID")
+    if not decision.allowed or decision.branch is not anchor.requested_branch or decision.scope_id != anchor.scope_id:
+        raise ValueError("REDUCTION_BRANCH_NOT_ADMITTED_OR_SCOPE_MISMATCH")
+    if decision.branch is ReductionBranch.PARADOX_CONFLICT:
+        raise ValueError("PARADOX_PROTOCOL_NOT_IMPLEMENTED_IN_OPERATION_KERNEL")
+    if not decision.m1_enforced or not decision.m2_enforced or not decision.m3_identity_checks_enforced:
+        raise ValueError("REDUCTION_BRANCH_META_LOGIC_AXIOMS_NOT_ENFORCED")
+    if decision.branch is ReductionBranch.NON_DECISIONAL:
+        if decision.m3_complement_exhaustiveness_enforced:
+            raise ValueError("NON_DECISIONAL_BRANCH_MUST_LIMIT_COMPLEMENT_EXHAUSTIVENESS")
+        return replace(base,
+            m1_identity=anchor.m1_status,
+            m2_noncontradiction=anchor.m2_status,
+            m3_excluded_middle=anchor.m3_status,
+            m3_identity_check=anchor.m3_status,
+            m3_complement_exhaustiveness=CheckStatus.UNKNOWN,
+            protocol_mode=ProtocolMode.NON_JUDGMENTAL_SINGLE_STRUCTURE,
+            protocol_switch_anchored=True,
+            protocol_switch_scope_ref=anchor.scope_id,
+            target_identity_only=True,
+            requires_complement_exhaustiveness=False,
+            special_branch_ref=decision.mandatory_label + ":" + decision.scope_id)
+    if not decision.m3_complement_exhaustiveness_enforced:
+        raise ValueError("CLASSICAL_REDUCTION_BRANCH_REQUIRES_M3_COMPLEMENT_EXHAUSTIVENESS")
+    return replace(base,
+        m1_identity=anchor.m1_status,
+        m2_noncontradiction=anchor.m2_status,
+        m3_excluded_middle=anchor.m3_status,
+        m3_identity_check=anchor.m3_status,
+        m3_complement_exhaustiveness=anchor.m3_status,
+        protocol_mode=ProtocolMode.CLASSICAL_BIVALENT,
+        protocol_switch_anchored=False,
+        protocol_switch_scope_ref="",
+        target_identity_only=False,
+        requires_complement_exhaustiveness=True,
+        special_branch_ref="")
