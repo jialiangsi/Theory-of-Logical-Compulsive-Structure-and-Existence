@@ -207,7 +207,7 @@ class FiniteRuleCompositionalCertificateChecker:
                 record.claim_id != node.claim_ref
                 or record.scope_id != scope.scope_id
                 or entry.claim_ref != node.claim_ref
-                or entry.scope_id != scope.scope_id
+                or entry.scope_ref != scope.scope_id
             ):
                 return ProofRevalidationStatus.FAIL
             if entry.status in {"REVOKED", "EXPIRED", "INVALID"}:
@@ -254,7 +254,7 @@ class FiniteRuleCompositionalCertificateChecker:
                 evidence_ref, scope.scope_id, now=now,
             ):
                 return ProofRevalidationStatus.FAIL
-            if entry.status in {"ACTIVE", "UNVERIFIED"}:
+            if entry.status in {"ACTIVE", "UNVERIFIED", "CONFLICT"}:
                 return ProofRevalidationStatus.INCONCLUSIVE
         return None
 
@@ -410,7 +410,7 @@ class FiniteRuleCompositionalCertificateChecker:
             trusted_target = (
                 isinstance(target, ProofTargetContract)
                 and not target.validate()
-                and bool(self.target_contract_verifier.verify(target, now=now))
+                and self.target_contract_verifier.verify(target, now=now) is True
             )
         except Exception:
             trusted_target = False
@@ -447,7 +447,7 @@ class FiniteRuleCompositionalCertificateChecker:
         heartbeat()
         return self._decision(
             proof, certificate, ProofRevalidationStatus.PASS,
-            root_output["structure_ref"],
+            root_output["structure_ref"] if task.requires_instance_validation else "",
         )
 
     def check(self, plan, task, proof, *, idempotency_key: str, heartbeat):
