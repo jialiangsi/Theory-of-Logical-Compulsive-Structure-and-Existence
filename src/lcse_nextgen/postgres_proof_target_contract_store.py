@@ -104,6 +104,14 @@ class PostgresProofTargetContractStore:
             raise ValueError("POSTGRES_PROOF_TARGET_CONTRACT_JSON_INVALID")
         return dict(parsed)
 
+    @classmethod
+    def _contract_from_payload(cls, value: Any) -> ProofTargetContract:
+        payload = cls._json_object(value)
+        refs = payload.get("required_assumption_refs", ())
+        if isinstance(refs, list):
+            payload["required_assumption_refs"] = tuple(refs)
+        return ProofTargetContract(**payload)
+
     def verify_schema(self) -> bool:
         return verify_tenant_rls_schema(self.connection_factory, {
             "lcse_proof_target_contract": "lcse_proof_target_contract_tenant_policy",
@@ -221,7 +229,7 @@ class PostgresProofTargetContractStore:
                 payload = self._json_object(stored["contract_json"])
                 if len(_canonical(payload).encode("utf-8")) > self.max_contract_bytes:
                     raise ValueError("POSTGRES_PROOF_TARGET_CONTRACT_READBACK_TOO_LARGE")
-                contract = ProofTargetContract(**payload)
+                contract = self._contract_from_payload(payload)
                 if (
                     contract.validate()
                     or contract.contract_ref != contract_ref
@@ -249,7 +257,7 @@ class PostgresProofTargetContractStore:
                     "WHERE tenant_id=%s ORDER BY contract_ref", (tenant_id,),
                 )
                 contracts = tuple(
-                    ProofTargetContract(**self._json_object(self._row_dict(cursor, row)["contract_json"]))
+                    self._contract_from_payload(self._row_dict(cursor, row)["contract_json"])
                     for row in cursor.fetchall()
                 )
             connection.commit()
