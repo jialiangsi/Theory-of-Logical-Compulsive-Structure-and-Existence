@@ -178,3 +178,7 @@ __all__ += ["PostgresProofRevalidationStore"]
 
 from .postgres_evidence_store import PostgresEvidenceStore
 __all__ += ["PostgresEvidenceStore"]
+
+
+from .postgres_candidate_store import PostgresCandidateStore
+__all__ += ["PostgresCandidateStore"]
