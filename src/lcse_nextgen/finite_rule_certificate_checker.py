@@ -1,0 +1,189 @@
+"""Bounded single-rule finite-domain proof-certificate checker.
+
+This checker deliberately returns INCONCLUSIVE for multi-node derivations,
+external dependencies and rule forms outside the finite-rule evaluator.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any, Callable, Protocol
+
+from .checker_executor import CheckerDecision
+from .eag_ps import digest
+from .finite_rule_logic import FiniteDomainRuleLogicChecker
+from .model import CheckStatus
+from .open_domain_scope import EvidenceDomainSnapshot
+from .proof_certificate import ProofCertificate
+from .proof_revalidation import ProofRevalidationStatus
+from .rules import RuleRecord, rule_record_digest, rule_ref_for_record
+
+
+class RuleRecordProvider(Protocol):
+    def get_rule(
+        self, rule_ref: str, rule_version: str, *, now: datetime,
+    ) -> RuleRecord | None: ...
+
+
+class FiniteRuleCertificateChecker:
+    """Verify one finite-domain rule instance against the new local scope."""
+
+    def __init__(
+        self,
+        rule_store: RuleRecordProvider,
+        evidence_store: Any,
+        finite_rule_checker: FiniteDomainRuleLogicChecker,
+        *,
+        checker_ref: str,
+        checker_version: str,
+        clock: Callable[[], datetime] | None = None,
+    ):
+        if not callable(getattr(rule_store, "get_rule", None)):
+            raise ValueError("FINITE_CERTIFICATE_RULE_STORE_INVALID")
+        if not callable(getattr(evidence_store, "snapshot", None)) or not callable(
+            getattr(evidence_store, "verify_integrity", None)
+        ):
+            raise ValueError("FINITE_CERTIFICATE_EVIDENCE_STORE_INVALID")
+        if not isinstance(finite_rule_checker, FiniteDomainRuleLogicChecker):
+            raise ValueError("FINITE_CERTIFICATE_LOGIC_CHECKER_INVALID")
+        if not isinstance(checker_ref, str) or not checker_ref.startswith("checker:"):
+            raise ValueError("FINITE_CERTIFICATE_CHECKER_REF_INVALID")
+        if not isinstance(checker_version, str) or not checker_version.strip():
+            raise ValueError("FINITE_CERTIFICATE_CHECKER_VERSION_INVALID")
+        self.rule_store = rule_store
+        self.evidence_store = evidence_store
+        self.finite_rule_checker = finite_rule_checker
+        self.checker_ref = checker_ref
+        self.checker_version = checker_version
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+
+    def _decision(
+        self, proof, certificate: ProofCertificate, status: ProofRevalidationStatus,
+        instance_ref: str = "",
+    ) -> CheckerDecision:
+        return CheckerDecision(
+            checker_ref=self.checker_ref,
+            checker_version=self.checker_version,
+            status=status,
+            certificate_digest=certificate.certificate_digest,
+            dependency_refs=tuple(sorted(proof.dependency_refs)),
+            evidence_refs=tuple(sorted(proof.evidence_refs)),
+            assumption_refs=tuple(sorted(proof.assumption_refs)),
+            instance_ref=instance_ref,
+        )
+
+    def check_with_certificate(
+        self, plan, task, proof, certificate: ProofCertificate, *,
+        idempotency_key: str, heartbeat: Callable[[], object],
+    ) -> CheckerDecision:
+        if (
+            not isinstance(certificate, ProofCertificate)
+            or certificate.validate()
+            or idempotency_key != task.task_id
+            or task.proof_ref != proof.proof_ref
+            or certificate.proof_ref != proof.proof_ref
+            or certificate.scope_digest != proof.scope.scope_digest
+            or certificate.scope_digest != task.old_scope_digest
+            or certificate.certificate_digest != proof.certificate_digest
+            or certificate.dependency_refs != tuple(sorted(proof.dependency_refs))
+            or certificate.evidence_refs != tuple(sorted(proof.evidence_refs))
+            or certificate.assumption_refs != tuple(sorted(proof.assumption_refs))
+        ):
+            raise ValueError("FINITE_CERTIFICATE_PROOF_BINDING_INVALID")
+        heartbeat()
+        now = self.clock()
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            raise ValueError("FINITE_CERTIFICATE_CLOCK_INVALID")
+        now = now.astimezone(timezone.utc)
+        instance_ref = ""
+        if certificate.nodes:
+            root_output = certificate.nodes[-1].output_structure
+            candidate_ref = root_output.get("structure_ref") if hasattr(root_output, "get") else ""
+            if isinstance(candidate_ref, str) and candidate_ref.startswith("structure:"):
+                instance_ref = candidate_ref
+        if len(certificate.nodes) != 1 or certificate.nodes[0].input_node_refs or proof.dependency_refs:
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                  instance_ref if task.requires_instance_validation else "")
+        if task.new_scope_digest != plan.new_scope.scope_digest:
+            raise ValueError("FINITE_CERTIFICATE_NEW_SCOPE_BINDING_INVALID")
+        if not plan.new_scope.claim_ref:
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                  instance_ref if task.requires_instance_validation else "")
+        if not self.evidence_store.verify_integrity():
+            raise ValueError("FINITE_CERTIFICATE_EVIDENCE_STORE_INTEGRITY_FAILED")
+        evidence_snapshot = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            self.evidence_store.snapshot(),
+            claim_id=plan.new_scope.claim_ref,
+            scope_id=plan.new_scope.scope_id,
+        )
+        if (
+            evidence_snapshot.validate()
+            or evidence_snapshot.snapshot_digest != plan.new_scope.evidence_snapshot_digest
+        ):
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                  instance_ref if task.requires_instance_validation else "")
+        evidence_entries = {entry.evidence_ref: entry for entry in evidence_snapshot.entries}
+        for evidence_ref in certificate.evidence_refs:
+            entry = evidence_entries.get(evidence_ref)
+            if entry is None or entry.status in {"REVOKED", "EXPIRED", "INVALID"}:
+                heartbeat()
+                return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
+                                      instance_ref if task.requires_instance_validation else "")
+            if entry.status != "ACTIVE":
+                heartbeat()
+                return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                      instance_ref if task.requires_instance_validation else "")
+        if not certificate.evidence_refs:
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                  instance_ref if task.requires_instance_validation else "")
+        if not set(certificate.assumption_refs).issubset(set(plan.new_scope.assumptions)):
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
+                                  instance_ref if task.requires_instance_validation else "")
+        node = certificate.nodes[0]
+        rule = self.rule_store.get_rule(node.rule_ref, node.rule_version, now=now)
+        if rule is None:
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                  instance_ref if task.requires_instance_validation else "")
+        if (
+            rule_ref_for_record(rule) != node.rule_ref
+            or rule.version != node.rule_version
+            or rule_record_digest(rule) != node.rule_digest
+        ):
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
+                                  instance_ref if task.requires_instance_validation else "")
+        output = node.output_structure
+        if (
+            not isinstance(output, dict)
+            or set(output) != {"structure_ref", "assignment", "effect"}
+            or not isinstance(output.get("structure_ref"), str)
+            or not output["structure_ref"].startswith("structure:")
+            or not isinstance(output.get("assignment"), dict)
+            or not isinstance(output.get("effect"), str)
+        ):
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                  instance_ref if task.requires_instance_validation else "")
+        check_status = self.finite_rule_checker.evaluate_instance(
+            rule, output["assignment"], expected_effect=output["effect"], now=now,
+        )
+        heartbeat()
+        status = {
+            CheckStatus.PASS: ProofRevalidationStatus.PASS,
+            CheckStatus.FAIL: ProofRevalidationStatus.FAIL,
+            CheckStatus.UNKNOWN: ProofRevalidationStatus.INCONCLUSIVE,
+        }[check_status]
+        if status is ProofRevalidationStatus.PASS and task.requires_instance_validation and not instance_ref:
+            status = ProofRevalidationStatus.INCONCLUSIVE
+        return self._decision(
+            proof, certificate, status,
+            instance_ref if task.requires_instance_validation else "",
+        )
+
+    def check(self, plan, task, proof, *, idempotency_key: str, heartbeat):
+        raise ValueError("FINITE_CERTIFICATE_ARTIFACT_REQUIRED")
