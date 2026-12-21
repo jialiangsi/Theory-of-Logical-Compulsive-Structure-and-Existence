@@ -520,6 +520,7 @@ class SQLiteProofRevalidationStore:
     def verify_integrity(self) -> bool:
         connection = self._connect()
         try:
+            connection.execute("BEGIN")
             plans = {}
             for row in connection.execute("SELECT * FROM lcse_revalidation_plan ORDER BY plan_id"):
                 value = json.loads(row["plan_json"])
@@ -545,6 +546,7 @@ class SQLiteProofRevalidationStore:
                 receipts[receipt.receipt_digest] = (row["task_id"], receipt)
 
             tasks = {}
+            task_rows_by_id = {}
             referenced_proofs = set()
             referenced_receipts = set()
             expected_tasks = {
@@ -595,6 +597,7 @@ class SQLiteProofRevalidationStore:
                             return False
                         referenced_proofs.add(outcome.new_proof.proof_ref)
                 tasks[task.task_id] = task
+                task_rows_by_id[task.task_id] = row
 
             if set(tasks) != set(expected_tasks):
                 return False
@@ -605,10 +608,14 @@ class SQLiteProofRevalidationStore:
 
             previous_hash = ""
             expected_sequence = 1
+            registered_plan_ids = set()
+            applied_task_ids = set()
             for row in connection.execute(
                 "SELECT * FROM lcse_revalidation_event ORDER BY sequence"
             ):
                 payload = json.loads(row["payload_json"])
+                if _canonical(payload) != row["payload_json"]:
+                    return False
                 body = {
                     "sequence": row["sequence"], "event_type": row["event_type"],
                     "plan_id": row["plan_id"], "task_id": row["task_id"],
@@ -619,8 +626,46 @@ class SQLiteProofRevalidationStore:
                     or digest(body) != row["event_hash"] or row["plan_id"] not in plans
                     or (row["task_id"] and row["task_id"] not in tasks)):
                     return False
+                if row["event_type"] == "PLAN_REGISTERED":
+                    plan = plans[row["plan_id"]]
+                    expected_payload = {
+                        "plan_digest": plan.plan_digest,
+                        "task_ids": [task.task_id for task in plan.tasks],
+                        "proof_refs": sorted(
+                            {task.proof_ref for task in plan.tasks}
+                            | set(plan.retained_old_scope_proof_refs)
+                        ),
+                    }
+                    if row["task_id"] or row["plan_id"] in registered_plan_ids or payload != expected_payload:
+                        return False
+                    registered_plan_ids.add(row["plan_id"])
+                elif row["event_type"] == "RECEIPT_APPLIED":
+                    task_row = task_rows_by_id.get(row["task_id"])
+                    if (not row["task_id"] or row["task_id"] in applied_task_ids
+                        or task_row is None or task_row["status"] == "PENDING"
+                        or task_row["plan_id"] != row["plan_id"]):
+                        return False
+                    outcome = _outcome_from_dict(json.loads(task_row["outcome_json"]))
+                    expected_payload = {
+                        "receipt_digest": task_row["receipt_digest"],
+                        "outcome_digest": task_row["outcome_digest"],
+                        "status": task_row["status"],
+                        "new_proof_ref": outcome.new_proof.proof_ref if outcome.new_proof else "",
+                    }
+                    if payload != expected_payload:
+                        return False
+                    applied_task_ids.add(row["task_id"])
+                else:
+                    return False
                 previous_hash = row["event_hash"]
                 expected_sequence += 1
+            terminal_task_ids = {
+                task_id for task_id, row in task_rows_by_id.items()
+                if row["status"] != "PENDING"
+            }
+            if registered_plan_ids != set(plans) or applied_task_ids != terminal_task_ids:
+                return False
+            connection.commit()
             return True
         except (TypeError, ValueError, KeyError, AttributeError, json.JSONDecodeError, sqlite3.Error):
             return False
