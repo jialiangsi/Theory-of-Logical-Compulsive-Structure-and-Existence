@@ -272,10 +272,11 @@ class PostgresEvidenceStore:
         ):
             raise ValueError("EVIDENCE_RECORD_FIELDS_REQUIRED")
         try:
-            if digest(dict(record.payload)) != record.payload_digest:
-                raise ValueError("EVIDENCE_PAYLOAD_DIGEST_MISMATCH")
+            actual_payload_digest = digest(dict(record.payload))
         except (TypeError, ValueError):
-            raise ValueError("EVIDENCE_PAYLOAD_INVALID_OR_DIGEST_MISMATCH") from None
+            raise ValueError("EVIDENCE_PAYLOAD_INVALID") from None
+        if actual_payload_digest != record.payload_digest:
+            raise ValueError("EVIDENCE_PAYLOAD_DIGEST_MISMATCH")
         now = now or datetime.now(timezone.utc)
         if not isinstance(now, datetime) or now.tzinfo is None:
             raise ValueError("EVIDENCE_NOW_MUST_BE_TIMEZONE_AWARE")
@@ -407,16 +408,28 @@ class PostgresEvidenceStore:
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute("SELECT record_json FROM lcse_evidence_claim WHERE tenant_id=%s ORDER BY claim_id",
                     (tenant_id,))
-                claims = tuple(_claim_from_json(_canonical(self._json_object(row[0]))) for row in cursor.fetchall())
+                claim_rows = cursor.fetchall()
+                claims = tuple(
+                    _claim_from_json(_canonical(self._json_object(self._row_dict(cursor, row)["record_json"])))
+                    for row in claim_rows
+                )
                 cursor.execute("SELECT evidence_id,record_json FROM lcse_evidence_record WHERE tenant_id=%s ORDER BY evidence_id",
                     (tenant_id,))
-                records = tuple(_record_from_json(_canonical(self._json_object(row[1]))) for row in cursor.fetchall())
+                evidence_rows = cursor.fetchall()
+                records = tuple(
+                    _record_from_json(_canonical(self._json_object(self._row_dict(cursor, row)["record_json"])))
+                    for row in evidence_rows
+                )
                 cursor.execute("SELECT receipt_json FROM lcse_evidence_verification_receipt WHERE tenant_id=%s ORDER BY evidence_id",
                     (tenant_id,))
-                receipts = tuple(_receipt_from_json(_canonical(self._json_object(row[0]))) for row in cursor.fetchall())
+                receipt_rows = cursor.fetchall()
+                receipts = tuple(
+                    _receipt_from_json(_canonical(self._json_object(self._row_dict(cursor, row)["receipt_json"])))
+                    for row in receipt_rows
+                )
                 cursor.execute("SELECT evidence_id FROM lcse_evidence_revocation WHERE tenant_id=%s",
                     (tenant_id,))
-                revoked = {row[0] for row in cursor.fetchall()}
+                revoked = {self._row_dict(cursor, row)["evidence_id"] for row in cursor.fetchall()}
                 records = tuple(
                     replace(record, verification=EvidenceVerification.REVOKED)
                     if record.evidence_id in revoked else record for record in records
