@@ -670,6 +670,39 @@ class OpenDomainPipeline:
             proof_revalidation_plan=proof_plan,
         )
 
+    def _verify_scoped_evidence_replay_snapshot(
+        self, journal, scope_snapshot: OpenDomainScopeSnapshot,
+        request: OpenDomainRequest,
+    ) -> None:
+        if journal.state not in {"EVIDENCE_PREPARED", "EVIDENCE_APPENDED", "ADMISSION_COMPLETE"}:
+            return
+        payload_key = (
+            "prepared_bundles" if journal.state == "EVIDENCE_PREPARED"
+            else "prepared_results"
+        )
+        prepared = journal.payload.get(payload_key)
+        if not isinstance(prepared, list):
+            raise ValueError("OPEN_DOMAIN_REPLAY_EVIDENCE_PAYLOAD_MISSING")
+        allowed_refs = {
+            evidence_ref
+            for item in prepared if isinstance(item, dict)
+            for evidence_ref in item.get("evidence_ids", ())
+            if isinstance(evidence_ref, str)
+        }
+        current_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            self.evidence_store.snapshot(),
+            claim_id=request.claim.claim_id,
+            scope_id=request.scope_id,
+        )
+        baseline = {item.evidence_ref: item for item in scope_snapshot.evidence_domain.entries}
+        current = {item.evidence_ref: item for item in current_domain.entries}
+        for evidence_ref, entry in baseline.items():
+            if current.get(evidence_ref) != entry:
+                raise ValueError("OPEN_DOMAIN_REPLAY_BASELINE_EVIDENCE_DRIFT")
+        unexpected = set(current) - set(baseline) - allowed_refs
+        if unexpected:
+            raise ValueError("OPEN_DOMAIN_REPLAY_UNRELATED_EVIDENCE_DRIFT")
+
     def run_scoped(
         self, request: OpenDomainRequest, scope_snapshot: OpenDomainScopeSnapshot,
         *, tenant_ref: str, proofs: tuple[LocalProofRecord, ...] = (),
@@ -778,6 +811,8 @@ class OpenDomainPipeline:
             and scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref
         ):
             raise ValueError("OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH")
+        if journal is not None:
+            self._verify_scoped_evidence_replay_snapshot(journal, scope_snapshot, request)
 
         frozen_scope_digest = scope_snapshot.scope_digest
         result = self.run(
@@ -786,6 +821,11 @@ class OpenDomainPipeline:
             _journal_complete=False,
             _journal_run_id=request.request_id,
         )
+        if self.run_store is not None:
+            journal = self.run_store.get(request.request_id)
+            if journal is None:
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_READBACK_MISSING")
+            self._verify_scoped_evidence_replay_snapshot(journal, scope_snapshot, request)
         final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             self.evidence_store.snapshot(), claim_id=request.claim.claim_id, scope_id=request.scope_id
         )
