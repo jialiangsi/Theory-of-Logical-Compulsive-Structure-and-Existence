@@ -26,6 +26,7 @@ from lcse_nextgen.postgres_tenant_rate_limiter import (
     PostgresTenantRateLimiter, TenantRateLimitPolicy,
 )
 from lcse_nextgen.postgres_claim_authorizer import PostgresClaimAuthorizer
+from lcse_nextgen.postgres_token_revocation_checker import PostgresTokenRevocationChecker
 from lcse_nextgen.postgres_open_domain_application import create_postgres_open_domain_application
 from lcse_nextgen.open_domain_application import TenantContextProvider
 from lcse_nextgen.backend_registry import (
@@ -1757,3 +1758,50 @@ def test_postgres_open_domain_application_factory_wires_one_tenant_context(migra
         bundle.verify_tenant_integrity()
     with bundle.tenant_context.bind("tenant:composition-health"):
         assert bundle.verify_tenant_integrity()
+
+
+def test_postgres_token_revocation_checker_is_read_only_global_and_time_aware(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    checker = PostgresTokenRevocationChecker(app_factory)
+    assert checker.verify_schema() is True
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    revoked_at = now + timedelta(hours=1)
+    with app_factory.admin_factory() as admin:
+        admin.execute(
+            "INSERT INTO lcse_token_revocation "
+            "(issuer_ref,token_id,revoked_at,revoked_by,reason_ref,created_at) "
+            "VALUES(%s,%s,%s,%s,%s,%s)",
+            (
+                "issuer:oidc", "token:revoked-1", revoked_at,
+                "issuer:security", "reason:compromised", now,
+            ),
+        )
+    assert not checker.is_revoked(
+        issuer_ref="issuer:oidc", token_id="token:revoked-1", now=now,
+    )
+    assert checker.is_revoked(
+        issuer_ref="issuer:oidc", token_id="token:revoked-1",
+        now=revoked_at + timedelta(seconds=1),
+    )
+    assert not checker.is_revoked(
+        issuer_ref="issuer:other", token_id="token:revoked-1",
+        now=revoked_at + timedelta(seconds=1),
+    )
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        with app_factory() as runtime:
+            runtime.execute(
+                "INSERT INTO lcse_token_revocation "
+                "(issuer_ref,token_id,revoked_at,revoked_by,reason_ref,created_at) "
+                "VALUES(%s,%s,%s,%s,%s,%s)",
+                (
+                    "issuer:oidc", "token:forbidden", now,
+                    "issuer:security", "reason:forbidden", now,
+                ),
+            )
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with app_factory.admin_factory() as admin:
+            admin.execute(
+                "UPDATE lcse_token_revocation SET reason_ref=%s "
+                "WHERE issuer_ref=%s AND token_id=%s",
+                ("reason:mutated", "issuer:oidc", "token:revoked-1"),
+            )
