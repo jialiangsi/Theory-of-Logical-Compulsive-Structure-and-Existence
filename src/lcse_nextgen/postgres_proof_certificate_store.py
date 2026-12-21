@@ -260,7 +260,7 @@ class PostgresProofCertificateStore:
                     payload = self._json_object(row["certificate_json"])
                     if len(_canonical(payload).encode("utf-8")) > self.max_certificate_bytes:
                         return False
-                    certificate = ProofCertificate.from_payload(payload)
+                    certificate = proof_certificate_from_payload(payload)
                     if (
                         certificate.certificate_digest != row["certificate_digest"]
                         or certificate.certificate_ref != row["certificate_ref"]
