@@ -56,7 +56,7 @@ def test_sqlite_store_registers_plan_and_applies_receipt_atomically(tmp_path):
     proof, plan, task = make_plan()
     store = SQLiteProofRevalidationStore(tmp_path / "proofs" / "revalidation.db")
     assert store.register_plan(plan, (proof,), now=NOW)
-    assert not store.register_plan(plan, (proof,), now=NOW)
+    assert not store.register_plan(plan, (proof,), now=NOW + timedelta(days=1))
 
     pending = store.get_task_record(task.task_id)
     assert pending is not None
