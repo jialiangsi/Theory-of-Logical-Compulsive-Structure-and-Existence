@@ -231,7 +231,8 @@ class OpenDomainPipeline:
                  formal_checker: FormalCandidateChecker, evidence_store: EvidenceStorePort,
                  candidate_store: CandidateStorePort,
                  local_scope_store: LocalScopeStorePort | None = None,
-                 run_store: OpenDomainRunStorePort | None = None):
+                 run_store: OpenDomainRunStorePort | None = None,
+                 require_durable_journal: bool = False):
         if (evidence_store.verifier is None
             or candidate_store.verifier is not evidence_store.verifier
             or candidate_store.formal_verifier is None):
@@ -242,11 +243,16 @@ class OpenDomainPipeline:
         self.evidence_store = evidence_store
         self.candidate_store = candidate_store
         self.local_scope_store = local_scope_store
+        if type(require_durable_journal) is not bool:
+            raise ValueError("OPEN_DOMAIN_DURABLE_JOURNAL_REQUIREMENT_INVALID")
         if run_store is not None and not all(
             callable(getattr(run_store, name, None)) for name in ("begin", "get", "advance")
         ):
             raise ValueError("OPEN_DOMAIN_RUN_STORE_PORT_INVALID")
+        if require_durable_journal and run_store is None:
+            raise ValueError("OPEN_DOMAIN_DURABLE_RUN_STORE_REQUIRED")
         self.run_store = run_store
+        self.require_durable_journal = require_durable_journal
 
     def run(
         self, request: OpenDomainRequest, *, now: datetime | None = None,
