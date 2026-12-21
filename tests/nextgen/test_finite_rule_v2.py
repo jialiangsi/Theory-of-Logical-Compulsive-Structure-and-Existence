@@ -173,3 +173,21 @@ def test_finite_rule_v2_rejects_unbounded_scalar_values():
         effect="ALLOW",
     )
     assert "FINITE_RULE_V2_DOMAIN_VALUE_INVALID" in validate_finite_rule_v2(document)
+
+
+def test_finite_rule_v2_field_budget_is_bounded_and_inconclusive():
+    domains = tuple((f"field:{index:03d}", (0,)) for index in range(129))
+    bindings = tuple(
+        FiniteRuleOutputBindingV2(
+            field, {"op": "const", "value": 0},
+        )
+        for field, _values in domains
+    )
+    document = FiniteRuleExpressionV2(
+        "finite-rule/2", (), domains,
+        {"op": "const", "value": "structure:budget"},
+        bindings, {"op": "const", "value": True}, "ALLOW",
+    )
+    result = evaluate_finite_rule_v2(document, {})
+    assert result.status is CheckStatus.UNKNOWN
+    assert "FINITE_RULE_V2_FIELD_BUDGET_EXCEEDED" in result.errors
