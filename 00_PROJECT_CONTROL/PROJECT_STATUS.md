@@ -111,3 +111,12 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 
 **Research Kernel / Engineering Candidate。不是 Production GA。**
 所有未证明、未映射、未授权、未回读或未验证的情况继续 fail-closed。
+
+
+## 2026-12-21 恢复研发增量
+
+- 已复核 V1.0 七部分整合目录：印刷页 79–623；重点核对第4）—7）部分，并对照结构还原体系 624–772、芯片 3.7/第五章、算力思维架构及中间件章节。
+- 新增 `01_THEORY_AND_COMPUTATION/THEORY_V1_0_SEVEN_PARTS_SYNTHESIS.md`，固定三大理论层级、七部分映射、开放域局域证明、四项性质、SIR/RuleProtocol 边界及工程缺口。
+- 已修复包导出初始化顺序（commit `8da285ff9df794591d86826c166c9f712d88254f54622141c678c4a5c2866285`），并纠正 SIR target-condition 测试中 source_ref 应绑定 target contract identity、而非 target structure identity 的测试夹具（commit `429c7a34e92d1407e1dac7d3a6cb002df9d04db453f3893fdd2251c4e16e7cd2`）。没有放宽 validator 的来源绑定校验。
+- 最新专项 CI：349 passed（run 50715871338）；Python 3.11/3.12/3.13 完整 CI 成功（run 50715871377）。这是当前分支测试证据，不等于生产 GA。
+- 当前仍处于 Research Kernel / Engineering Candidate；PostgreSQL RLS 真实引擎、多节点执行、生产 KMS/PKI、真实 Provider、独立 Readback、Shadow/Canary、性能/安全/灾备均不得标记已验收。
