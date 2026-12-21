@@ -49,4 +49,6 @@ INTENT → COGNITION → SCHEDULING → COMPUTE_PRIMITIVE → HARDWARE_PRIMITIVE
 - proof obligation 必须在目标 SIR 中存在且状态为 PASS；
 - 必须注入独立 `SIRTransformationCertificateVerifier`，checker_ref 必须与 verifier 身份一致，缺失或失败均拒绝。
 
-当前这是一项可复用的 transformation contract validator，不代表五层 lowering pass 已经实现。实际 pass registry、签名发布治理、各层转换器、可检查语义保持证明和真实硬件后端仍是待完成项。没有已注册的相邻层 pass 时，系统不得伪造转换或跳过中间层。
+此外，`sir_v2_backend.py` 已提供 `verify_sir_v2_backend_artifact`，在消费端重新解析签名 BackendRegistry、重新验证 SIR/admissibility、重新匹配 backend，并逐字段重算 preservation claims 与 certificate hash；编译端生成证书不再被视为自证完成。
+
+当前这些是可复用的 transformation contract validator 与 backend artifact verifier，不代表五层 lowering pass 已经实现。实际 pass registry、签名发布治理、各层转换器、可检查语义保持证明和真实硬件后端仍是待完成项。没有已注册的相邻层 pass 时，系统不得伪造转换或跳过中间层。
