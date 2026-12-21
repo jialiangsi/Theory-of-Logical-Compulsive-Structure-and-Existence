@@ -74,8 +74,12 @@ class MetaLogicContext:
  core_requirements:CheckStatus;category_boundary:CheckStatus;relation_validity:CheckStatus;operation_validity:CheckStatus
  change_validity:CheckStatus;target_requirements:CheckStatus;correspondence:CheckStatus;evidence_status:CheckStatus;verification:CheckStatus
  m1_identity:CheckStatus=CheckStatus.UNKNOWN;m2_noncontradiction:CheckStatus=CheckStatus.UNKNOWN
- m3_excluded_middle:CheckStatus=CheckStatus.UNKNOWN;protocol_mode:ProtocolMode=ProtocolMode.CLASSICAL_BIVALENT
+ m3_excluded_middle:CheckStatus=CheckStatus.UNKNOWN
+ m3_identity_check:CheckStatus=CheckStatus.UNKNOWN
+ m3_complement_exhaustiveness:CheckStatus=CheckStatus.UNKNOWN
+ protocol_mode:ProtocolMode=ProtocolMode.CLASSICAL_BIVALENT
  protocol_switch_anchored:bool=False;protocol_switch_scope_ref:str=""
+ target_identity_only:bool=False;requires_complement_exhaustiveness:bool=True;special_branch_ref:str=""
  def as_mapping(self):
   return {k:getattr(self,k) for k in ("reference","scope","well_formedness","identity","core_requirements","category_boundary",
    "relation_validity","operation_validity","change_validity","target_requirements","correspondence","evidence_status","verification")}
