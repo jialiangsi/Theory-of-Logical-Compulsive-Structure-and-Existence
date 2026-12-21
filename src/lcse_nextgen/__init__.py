@@ -48,6 +48,15 @@ __all__ += ["CandidateStoreSnapshot", "SQLiteCandidateStore"]
 from .open_domain import (OpenDomainRequest, EvidenceBundle, OpenDomainCandidateResult, OpenDomainRunResult, CandidateGenerator, EvidenceProvider, FormalCandidateChecker, OpenDomainPipeline)
 __all__ += ["OpenDomainRequest", "EvidenceBundle", "OpenDomainCandidateResult", "OpenDomainRunResult", "CandidateGenerator", "EvidenceProvider", "FormalCandidateChecker", "OpenDomainPipeline"]
 
+from .open_domain_scope import (
+    ObjectDomainEntry, ObjectDomainSnapshot, SemanticBinding, SemanticDomainSnapshot,
+    EvidenceDomainEntry, EvidenceDomainSnapshot, OpenDomainScopeSnapshot, ScopeExpansionDelta,
+)
+__all__ += [
+    "ObjectDomainEntry", "ObjectDomainSnapshot", "SemanticBinding", "SemanticDomainSnapshot",
+    "EvidenceDomainEntry", "EvidenceDomainSnapshot", "OpenDomainScopeSnapshot", "ScopeExpansionDelta",
+]
+
 from .locality import (
     DependencyState, PresentationKind, ComputationState, ClosureState, LocalScope, Dependency,
     LocalPresentation, present_local_result, ProofKind, ProofImpactKind,
