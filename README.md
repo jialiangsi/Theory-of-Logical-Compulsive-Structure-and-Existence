@@ -57,7 +57,7 @@
 - 独立版本化的有限 Kripke 结构模态运算候选（POSSIBLE/NECESSARY），显式处理世界集合/可达关系闭合与四值证据；尚未进入 SIR 编译链；
 - L0–L4 规则注册/层级解析、有限域蕴含/冲突 checker 与 SQLiteRuleExpressionStore；
 - SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteRuleExpressionStore、SQLiteOperationStore、SQLitePlanContextStore、SQLiteLocalScopeStore 本地参考适配器；
-- PostgreSQL 16+ RuleProtocol、ProofRevalidation、Evidence、Candidate、L0-L4 Rule、Operation、PlanContext、LocalScope 八类租户隔离 store；迁移 001–017、checksum/advisory-lock runner、RLS/FORCE RLS、列级最小权限、不可变记录与单调事件头数据库触发器；OpenDomainPipeline 已改为通用 EvidenceStorePort/CandidateStorePort/LocalScopeStorePort，可组合 PostgreSQL 证据、候选准入与 proof-lineage 存储；run_scoped 会持久化 scope expansion 和 proof-impact closure；PostgreSQL proof queue 具备 SKIP LOCKED lease acquisition、monotonic fencing token、renewal 与独立 lease audit chain；
+- PostgreSQL 16+ RuleProtocol、ProofRevalidation、Evidence、Candidate、L0-L4 Rule、Operation、PlanContext、LocalScope 十类租户隔离 store；迁移 001–021、checksum/advisory-lock runner、RLS/FORCE RLS、列级最小权限、不可变记录与单调事件头数据库触发器；OpenDomainPipeline 已改为通用 EvidenceStorePort/CandidateStorePort/LocalScopeStorePort，可组合 PostgreSQL 证据、候选准入与 proof-lineage 存储；run_scoped 会持久化 scope expansion 和 proof-impact closure；PostgreSQL proof queue 具备 SKIP LOCKED lease acquisition、monotonic fencing token、renewal 与独立 lease audit chain；
 - 受限 NGM→V5 DEV-0.17 单结构桥接。
 
 SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产 KMS/HSM、外部可信来源或真实 Provider。PostgreSQL adapter 与迁移路径已具备，但未经过真实部署、压力/混沌/灾备与安全验收。当前内核不签发生产 capability，也不执行外部副作用。
@@ -79,4 +79,4 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 ## 下一阶段
 
-优先完成开放域三轴 scope 的传递依赖闭包、局域 proof revalidation 与跨域组合证明；RuleExpressionStore、identity/authority state PostgreSQL adapters；规则/操作/计划上下文的暂停撤销生命周期与生产 authority ACL/KMS；可证明的规则蕴含/冲突和 merge 语义 checker；完整 DSL→SIR/0.2 编译链；V5 运行时无损映射证明；worker crash recovery 与 lease-expiry operations；真实来源与 Provider 签名适配；实际执行器与独立 readback；服务端认证 API；威胁建模、性能/混沌/灾备测试。任何未映射语义继续 fail-closed。
+优先完成开放域三轴 scope 的传递依赖闭包、局域 proof revalidation 与跨域组合证明；identity/authority state PostgreSQL adapters；规则/操作/计划上下文的暂停撤销生命周期与生产 authority ACL/KMS；可证明的规则蕴含/冲突和 merge 语义 checker；完整 DSL→SIR/0.2 编译链；V5 运行时无损映射证明；worker crash recovery 与 lease-expiry operations；真实来源与 Provider 签名适配；实际执行器与独立 readback；服务端认证 API；威胁建模、性能/混沌/灾备测试。任何未映射语义继续 fail-closed。
