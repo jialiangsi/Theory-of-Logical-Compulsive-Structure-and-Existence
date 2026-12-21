@@ -62,7 +62,7 @@ class HMACCandidateFormalVerifier:
         if not isinstance(status, CheckStatus):
             status = CheckStatus(status)
         if candidate.scope_digest and (
-            len(candidate.scope_digest) != 64
+            not isinstance(candidate.scope_digest, str) or len(candidate.scope_digest) != 64
             or any(ch not in "0123456789abcdef" for ch in candidate.scope_digest)
         ):
             raise ValueError("CANDIDATE_SCOPE_DIGEST_INVALID")
@@ -83,7 +83,7 @@ class HMACCandidateFormalVerifier:
             or receipt.candidate_digest != digest(asdict(candidate))
             or receipt.scope_digest != candidate.scope_digest
             or (candidate.scope_digest and (
-                len(candidate.scope_digest) != 64
+                not isinstance(candidate.scope_digest, str) or len(candidate.scope_digest) != 64
                 or any(ch not in "0123456789abcdef" for ch in candidate.scope_digest)
             ))):
             return False
@@ -138,7 +138,7 @@ class CandidateRegistry:
         if candidate.scope_id != scope_id:
             raise ValueError("CANDIDATE_SCOPE_MISMATCH")
         if candidate.scope_digest and (
-            len(candidate.scope_digest) != 64
+            not isinstance(candidate.scope_digest, str) or len(candidate.scope_digest) != 64
             or any(ch not in "0123456789abcdef" for ch in candidate.scope_digest)
         ):
             raise ValueError("CANDIDATE_SCOPE_DIGEST_INVALID")
