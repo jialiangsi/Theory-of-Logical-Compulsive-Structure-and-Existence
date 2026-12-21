@@ -9,8 +9,11 @@ from .eag_ps import digest
 from .finite_rule_logic import (
     RuleExpressionDocument, RuleExpressionProvider, rule_expression_body, rule_expression_digest,
 )
+from .finite_rule_v2 import FiniteRuleExpressionV2
 from .postgres_schema import verify_tenant_rls_schema
-from .rule_expression_store import RuleExpressionStoreSnapshot, _document_from_json
+from .rule_expression_store import (
+    RuleExpressionStoreSnapshot, _document_from_json, _document_body, _document_digest,
+)
 
 
 def _canonical(value: Any) -> str:
@@ -166,14 +169,14 @@ class PostgresRuleExpressionStore(RuleExpressionProvider):
             (sequence, event_hash, tenant_id),
         )
 
-    def register(self, expression_ref: str, document: RuleExpressionDocument) -> bool:
+    def register(self, expression_ref: str, document) -> bool:
         if (not isinstance(expression_ref, str) or not expression_ref.strip()
             or len(expression_ref) > 512 or "\x00" in expression_ref
-            or not isinstance(document, RuleExpressionDocument)):
+            or not isinstance(document, (RuleExpressionDocument, FiniteRuleExpressionV2))):
             raise ValueError("RULE_EXPRESSION_DOCUMENT_REQUIRED")
-        body = rule_expression_body(document)
+        body = _document_body(document)
         document_json = _canonical(body)
-        content_digest = rule_expression_digest(document)
+        content_digest = _document_digest(document)
         if not self.verify_integrity():
             raise ValueError("RULE_EXPRESSION_STORE_INTEGRITY_FAILED")
         tenant_id = self._tenant_id()
@@ -212,7 +215,7 @@ class PostgresRuleExpressionStore(RuleExpressionProvider):
         finally:
             connection.close()
 
-    def resolve(self, expression_ref: str) -> RuleExpressionDocument | None:
+    def resolve(self, expression_ref: str):
         if not self.verify_integrity():
             return None
         tenant_id = self._tenant_id()
@@ -231,8 +234,8 @@ class PostgresRuleExpressionStore(RuleExpressionProvider):
                 row = self._row_dict(cursor, raw)
                 value = self._json_object(row["document_json"])
                 document = _document_from_json(_canonical(value))
-                if (_canonical(rule_expression_body(document)) != _canonical(value)
-                    or rule_expression_digest(document) != row["content_digest"]):
+                if (_canonical(_document_body(document)) != _canonical(value)
+                    or _document_digest(document) != row["content_digest"]):
                     return None
                 return document
         except (TypeError, ValueError, KeyError, json.JSONDecodeError):
@@ -277,9 +280,9 @@ class PostgresRuleExpressionStore(RuleExpressionProvider):
                     row = self._row_dict(cursor, raw)
                     value = self._json_object(row["document_json"])
                     document = _document_from_json(_canonical(value))
-                    body = rule_expression_body(document)
+                    body = _document_body(document)
                     if (_canonical(body) != _canonical(value)
-                        or rule_expression_digest(document) != row["content_digest"]):
+                        or _document_digest(document) != row["content_digest"]):
                         return False
                     records[row["expression_ref"]] = row["content_digest"]
 
