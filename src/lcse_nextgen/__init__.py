@@ -278,3 +278,6 @@ from .postgres_tenant_rate_limiter import (
     PostgresTenantRateLimiter, TenantRateLimitPolicy,
 )
 __all__ += ["PostgresTenantRateLimiter", "TenantRateLimitPolicy"]
+
+from .postgres_claim_authorizer import PostgresClaimAuthorizer
+__all__ += ["PostgresClaimAuthorizer"]
