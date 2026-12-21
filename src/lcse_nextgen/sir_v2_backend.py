@@ -160,7 +160,7 @@ def verify_sir_v2_backend_artifact(sir:SIRModuleV2,artifact:SIRV2BackendArtifact
     try:
         now=context.get("now")
         resolution=backend_registry.resolve(sir.scope_id,now=now)
-        if resolution.status is not BackendResolutionStatus.RESOLVED:
+        if resolution.status is not BackendResolutionStatus.ACCEPTED:
             issues.append("BACKEND_REGISTRY_NOT_RESOLVED")
         profiles=resolution.profiles
         if not profiles or any(not _validate_backend_profile(x) for x in profiles):
