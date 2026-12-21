@@ -78,10 +78,11 @@ class ObjectDomainSnapshot:
             for entry in self.entries:
                 issues.extend(entry.validate())
             refs = [x.object_ref for x in self.entries]
-            if len(refs) != len(set(refs)):
-                issues.append("OBJECT_DOMAIN_DUPLICATE_OBJECT_REF")
-            if refs != sorted(refs):
-                issues.append("OBJECT_DOMAIN_ENTRIES_NOT_CANONICAL")
+            if all(_valid_ref(ref) for ref in refs):
+                if len(refs) != len(set(refs)):
+                    issues.append("OBJECT_DOMAIN_DUPLICATE_OBJECT_REF")
+                if refs != sorted(refs):
+                    issues.append("OBJECT_DOMAIN_ENTRIES_NOT_CANONICAL")
         if (not _unique_refs(self.exclusion_rule_refs)
             or self.exclusion_rule_refs != tuple(sorted(self.exclusion_rule_refs))):
             issues.append("OBJECT_DOMAIN_EXCLUSION_RULE_REFS_INVALID")
@@ -103,7 +104,7 @@ class SemanticBinding:
         issues = []
         if not all(_valid_ref(x) for x in (self.semantic_ref, self.kind, self.version)):
             issues.append("SEMANTIC_BINDING_REFERENCE_INVALID")
-        if self.kind not in {"TYPE", "PREDICATE", "RELATION", "OPERATION", "CONSTRAINT"}:
+        if not isinstance(self.kind, str) or self.kind not in {"TYPE", "PREDICATE", "RELATION", "OPERATION", "CONSTRAINT"}:
             issues.append("SEMANTIC_BINDING_KIND_INVALID")
         if not isinstance(self.signature_digest, str) or len(self.signature_digest) != 64:
             issues.append("SEMANTIC_BINDING_SIGNATURE_DIGEST_INVALID")
@@ -133,10 +134,11 @@ class SemanticDomainSnapshot:
             for binding in self.bindings:
                 issues.extend(binding.validate())
             refs = [x.semantic_ref for x in self.bindings]
-            if len(refs) != len(set(refs)):
-                issues.append("SEMANTIC_DOMAIN_DUPLICATE_SEMANTIC_REF")
-            if refs != sorted(refs):
-                issues.append("SEMANTIC_DOMAIN_BINDINGS_NOT_CANONICAL")
+            if all(_valid_ref(ref) for ref in refs):
+                if len(refs) != len(set(refs)):
+                    issues.append("SEMANTIC_DOMAIN_DUPLICATE_SEMANTIC_REF")
+                if refs != sorted(refs):
+                    issues.append("SEMANTIC_DOMAIN_BINDINGS_NOT_CANONICAL")
         return tuple(sorted(set(issues)))
 
     @property
@@ -159,7 +161,7 @@ class EvidenceDomainEntry:
             issues.append("EVIDENCE_DOMAIN_ENTRY_REFERENCE_INVALID")
         if not _valid_timestamp(self.valid_from):
             issues.append("EVIDENCE_DOMAIN_VALID_FROM_INVALID")
-        if self.status not in {"ACTIVE", "REVOKED", "EXPIRED", "CONFLICT", "UNVERIFIED"}:
+        if not isinstance(self.status, str) or self.status not in {"ACTIVE", "REVOKED", "EXPIRED", "CONFLICT", "UNVERIFIED"}:
             issues.append("EVIDENCE_DOMAIN_STATUS_INVALID")
         if self.valid_to and not _valid_timestamp(self.valid_to):
             issues.append("EVIDENCE_DOMAIN_VALID_TO_INVALID")
@@ -206,10 +208,11 @@ class EvidenceDomainSnapshot:
                     ):
                         issues.append("EVIDENCE_DOMAIN_EXPIRED_STATUS_INVALID")
             refs = [x.evidence_ref for x in self.entries]
-            if len(refs) != len(set(refs)):
-                issues.append("EVIDENCE_DOMAIN_DUPLICATE_EVIDENCE_REF")
-            if refs != sorted(refs):
-                issues.append("EVIDENCE_DOMAIN_ENTRIES_NOT_CANONICAL")
+            if all(_valid_ref(ref) for ref in refs):
+                if len(refs) != len(set(refs)):
+                    issues.append("EVIDENCE_DOMAIN_DUPLICATE_EVIDENCE_REF")
+                if refs != sorted(refs):
+                    issues.append("EVIDENCE_DOMAIN_ENTRIES_NOT_CANONICAL")
         return tuple(sorted(set(issues)))
 
     @property
@@ -254,8 +257,10 @@ class OpenDomainScopeSnapshot:
             issues.append("OPEN_DOMAIN_SCOPE_PARAMETER_DIGESTS_INVALID")
         else:
             keys = [item[0] for item in self.parameter_digests]
-            if (len(keys) != len(set(keys)) or set(keys) != required_parameter_keys
-                or keys != sorted(keys)):
+            if any(not _valid_ref(key) for key in keys):
+                issues.append("OPEN_DOMAIN_SCOPE_PARAMETER_DIGEST_KEYS_INVALID")
+            elif (len(keys) != len(set(keys)) or set(keys) != required_parameter_keys
+                  or keys != sorted(keys)):
                 issues.append("OPEN_DOMAIN_SCOPE_PARAMETER_DIGEST_KEYS_INVALID")
             for key, value in self.parameter_digests:
                 if (not _valid_ref(key) or not isinstance(value, str) or len(value) != 64
