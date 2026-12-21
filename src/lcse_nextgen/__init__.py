@@ -115,3 +115,10 @@ from .locality_store import (
     LocalScopeVersion, LocalProofRecordStatus, SQLiteLocalScopeStore,
 )
 __all__ += ["LocalScopeVersion", "LocalProofRecordStatus", "SQLiteLocalScopeStore"]
+
+from .dsl_modal import (
+    MODAL_PROFILE_VERSION, ModalWorld, ModalFrame, ModalStatus, ModalEvaluation,
+    evaluate_modal_program,
+)
+__all__ += ["MODAL_PROFILE_VERSION", "ModalWorld", "ModalFrame", "ModalStatus",
+    "ModalEvaluation", "evaluate_modal_program"]
