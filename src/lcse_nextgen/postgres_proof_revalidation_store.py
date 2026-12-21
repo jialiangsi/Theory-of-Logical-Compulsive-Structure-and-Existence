@@ -299,7 +299,7 @@ class PostgresProofRevalidationStore:
                         (tenant_id, proof.proof_ref),
                     )
                     stored = self._row_dict(cursor, cursor.fetchone())
-                    if stored["proof_digest"] != digest(proof_value) or self._json_object(stored["proof_json"]) != proof_value:
+                    if stored["proof_digest"] != digest(proof_value) or _canonical(self._json_object(stored["proof_json"])) != _canonical(proof_value):
                         raise ValueError("POSTGRES_PROOF_REVALIDATION_PROOF_IMMUTABLE_CONFLICT")
 
                 cursor.execute(
