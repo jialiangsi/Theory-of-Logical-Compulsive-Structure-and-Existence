@@ -161,9 +161,9 @@ class SQLiteRuleExpressionStore(RuleExpressionProvider):
             records={}
             for row in rows:
                 doc=_document_from_json(row["document_json"])
-                body=rule_expression_body(doc)
+                body=_document_body(doc)
                 canonical=json.dumps(body,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
-                if canonical!=row["document_json"] or rule_expression_digest(doc)!=row["content_digest"]:
+                if canonical!=row["document_json"] or _document_digest(doc)!=row["content_digest"]:
                     return False
                 records[row["expression_ref"]]=row["content_digest"]
             events=c.execute("SELECT sequence,expression_ref,action,previous_hash,event_hash,payload_json,occurred_at FROM lcse_rule_expression_event ORDER BY sequence").fetchall()
