@@ -282,3 +282,11 @@ def test_unadmitted_or_paradox_branch_cannot_be_bound_to_generic_operation_meta_
         paradox_trigger=ParadoxTrigger.SELF_REFERENCE, paradox_structure_refs=("cycle:1",))
     with pytest.raises(ValueError, match="PARADOX_PROTOCOL_NOT_IMPLEMENTED"):
         bind_reduction_branch_meta_logic(base, paradox, select_reduction_branch(paradox))
+
+def test_reduction_branch_guard_fails_closed_on_malformed_anchor_metadata():
+    malformed = replace(anchor(ReductionBranch.STANDARD), requested_branch=["STANDARD"])
+    decision = select_reduction_branch(malformed)
+    assert not decision.allowed
+    assert "REDUCTION_BRANCH_INVALID" in decision.issues
+    with pytest.raises(TypeError, match="ANCHOR_TYPE_INVALID"):
+        select_reduction_branch(object())
