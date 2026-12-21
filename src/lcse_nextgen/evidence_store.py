@@ -136,7 +136,7 @@ class SQLiteEvidenceStore:
             claim.predicate_ref, claim.object_ref, claim.scope_id, claim.semantics_version)):
             raise ValueError("EVIDENCE_CLAIM_FIELDS_REQUIRED")
         raw = _canonical(asdict(claim)); record_digest = digest(asdict(claim))
-        now = datetime.now(timezone.utc).isoformat()
+        created_at = datetime.now(timezone.utc).isoformat()
         c = self._connect()
         try:
             c.execute("BEGIN IMMEDIATE")
@@ -199,10 +199,10 @@ class SQLiteEvidenceStore:
                 c.rollback()
                 return False
             c.execute("INSERT INTO lcse_evidence(evidence_id,claim_id,record_json,record_digest,created_at) VALUES(?,?,?,?,?)",
-                (record.evidence_id, record.claim_id, raw, record_digest, now))
+                (record.evidence_id, record.claim_id, raw, record_digest, created_at))
             if receipt is not None:
                 c.execute("INSERT INTO lcse_evidence_verification_receipt(evidence_id,receipt_json,receipt_digest,created_at) VALUES(?,?,?,?)",
-                    (record.evidence_id, receipt_raw, receipt_digest, now))
+                    (record.evidence_id, receipt_raw, receipt_digest, created_at))
             self._append_event(c, "EVIDENCE_APPENDED", record.evidence_id,
                 {"record_digest": record_digest, "receipt_digest": receipt_digest})
             c.commit()
