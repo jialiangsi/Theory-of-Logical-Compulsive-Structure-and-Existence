@@ -37,3 +37,15 @@
 LOCATED：已定位；READ_PARTIAL：部分读取；READ_COMPLETE：完整读取；HASH_VERIFIED：原件哈希登记；TESTED：明确环境复跑；BLOCKED：缺文件/环境/必要信息。
 
 所有资料必须登记原始文件名、版本、来源、哈希（适用时）、内容范围、读取状态和派生关系。缺失材料应明确标记，不得用推测补齐。
+
+
+## E. 研究分支 NGM 工程快照（与 DEV-0.17 分开登记）
+
+| ID | 资料 | 来源 | 当前状态 | 用途与边界 |
+|---|---|---|---|---|
+| SRC-012 | NGM research kernel `src/lcse_nextgen/` | 本仓库 `research/m0-source-integration` 分支 | 已定位 58 个条目；关键模块已抽查；源码树 HEAD 以本次最新分支提交为准 | 新一代中间件研究代码主线；包括 OpenDomainPipeline、三轴 scope、LocalScope/ProofImpact、SIR/0.2、RuleProtocol projection、PostgreSQL stores、proof revalidation worker 等。独立于 DEV-0.17 ZIP，不得混用测试结果 |
+| SRC-013 | NGM tests `tests/nextgen/` | 同 SRC-012 | 已定位 38 个测试文件；GitHub Actions Python 3.11/3.12/3.13 CI 成功 | 研究内核测试集；PostgreSQL 集成测试依赖 `LCSE_TEST_POSTGRES_DSN`，普通 CI 未设置时会 skip |
+| SRC-014 | PostgreSQL migrations 001—022 | 同 SRC-012 `migrations/postgres/` | 已定位 22 个 SQL 迁移及 README runbook | PostgreSQL 16+ 参考部署迁移；必须通过专用 PostgreSQL CI job 和真实环境验证，迁移文件存在不等于真实数据库验收 |
+| SRC-015 | NGM Research Kernel 源码审计初报 | 本仓库 `02_ENGINEERING/NGM_RESEARCH_KERNEL_CODE_AUDIT_2026-12-21.md` | 已创建 | 模块职责、现有优势、生产差距和下一阶段审计顺序；初报不是完整安全/形式化审计 |
+
+注意：`LCSE_Middleware_V5.0_GA_BASELINE_CANDIDATE_DEV_0.17.0.zip` 仍仅是历史候选基线。NGM research kernel 才是当前下一代中间件研究主线；两者的代码、测试和成熟度必须分别报告。
