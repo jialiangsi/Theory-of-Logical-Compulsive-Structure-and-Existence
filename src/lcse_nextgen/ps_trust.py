@@ -50,11 +50,20 @@ class PSTrustVerifier(Protocol):
 class HMACPSTrustVerifier:
     """Reference attestor. Keep the key outside application code in production."""
 
-    def __init__(self, key: bytes, verifier_id: str):
+    def __init__(
+        self, key: bytes, verifier_id: str, *,
+        checker_ref: str | None = None, issuer_ref: str | None = None,
+    ):
         if not isinstance(key, bytes) or len(key) < 32 or not isinstance(verifier_id, str) or not verifier_id.strip():
             raise ValueError("P_ID_TRUST_KEY_OR_VERIFIER_INVALID")
+        if checker_ref is not None and (not isinstance(checker_ref,str) or not checker_ref.strip()):
+            raise ValueError("P_ID_TRUST_CHECKER_REF_INVALID")
+        if issuer_ref is not None and (not isinstance(issuer_ref,str) or not issuer_ref.strip()):
+            raise ValueError("P_ID_TRUST_ISSUER_REF_INVALID")
         self._key = key
         self.verifier_id = verifier_id
+        self.checker_ref = checker_ref
+        self.issuer_ref = issuer_ref
 
     @staticmethod
     def _body(receipt_id: str, certificate_ref: str, certificate_digest: str,
@@ -81,6 +90,10 @@ class HMACPSTrustVerifier:
             issued_at, expires_at)
         if any(not isinstance(x, str) or not x.strip() for x in refs):
             raise ValueError("P_ID_TRUST_RECEIPT_REQUIRED_FIELDS_INVALID")
+        if self.checker_ref is not None and checker_ref != self.checker_ref:
+            raise ValueError("P_ID_TRUST_CHECKER_REF_NOT_TRUSTED")
+        if self.issuer_ref is not None and issuer_ref != self.issuer_ref:
+            raise ValueError("P_ID_TRUST_ISSUER_REF_NOT_TRUSTED")
         for value in (certificate_digest, evidence_snapshot_digest):
             if not isinstance(value, str) or len(value) != 64 or any(x not in "0123456789abcdef" for x in value):
                 raise ValueError("P_ID_TRUST_RECEIPT_DIGEST_INVALID")
@@ -116,6 +129,10 @@ class HMACPSTrustVerifier:
             target_structure_ref, identity_contract_ref, scope_id, semantic_version,
             evidence_snapshot_ref, evidence_snapshot_digest)
         if expected_binding != supplied_binding or receipt.verifier_id != self.verifier_id:
+            return False
+        if self.checker_ref is not None and receipt.checker_ref != self.checker_ref:
+            return False
+        if self.issuer_ref is not None and receipt.issuer_ref != self.issuer_ref:
             return False
         try:
             issued = datetime.fromisoformat(receipt.issued_at.replace("Z", "+00:00"))
