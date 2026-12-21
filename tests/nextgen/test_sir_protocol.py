@@ -57,7 +57,7 @@ for _level in (RuleLevel.L0,RuleLevel.L1,RuleLevel.L2):
 CTX={"protocol_id":"rp:1","protocol_version":"2.0.0","request_id":"req:1","task_id":"task:1",
  "rule_refs":["rule:L0","rule:L1","rule:L2"],"rule_resolver":RULE_REGISTRY,
  "rule_scope_context":{"tenant":"tenant-a"},"now":RULE_NOW,
- "p_id_certificate_ref":"cert:p-id:1","operation_type":"STRUCTURAL_OPERATION","task_goal":"goal:1",
+ "p_id_certificate_ref":"cert:p-id:1","p_id_certificate_digest":"c"*64,"operation_type":"STRUCTURAL_OPERATION","task_goal":"goal:1",
  "evidence_policy":{"minimum_sources":1},"permission_policy":{"mode":"least-privilege"},"risk_policy":{"level":"low"},
  "retry_policy":{"max_attempts":2},"conflict_policy":{"on_conflict":"deny"},"fallback_policy":{"on_unknown":"human"},
  "output_contract":{"target":"account-1"},"audit_policy":{"required":True},"actor_context":{"actor":"agent:1"},
