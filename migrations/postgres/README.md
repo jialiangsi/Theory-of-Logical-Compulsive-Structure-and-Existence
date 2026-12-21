@@ -153,3 +153,6 @@ The OpenDomain run ledger uses server-derived tenant context. `OpenDomainPipelin
 The proof certificate store is content-addressed by canonical digest and immutable from the runtime role. It stores P(S)/RuleProtocol-aligned certificate DAG artifacts and an append-only audit chain. `ProofRevalidationCheckerExecutor` can be configured with this store to fetch and bind a certificate to the proof record and frozen scope before independent checking. The subprocess adapter receives the verified certificate body over stdin.
 
 Certificate/run payloads may contain sensitive structural, evidence and proof artifacts. Apply encryption at rest, strict tenant isolation, retention/archival, audit-head external anchoring, access logging and data-governance policy. The certificate store does not implement RuleProtocol semantics; unsupported or unavailable rule verification must remain INCONCLUSIVE rather than PASS.
+
+
+The proof-certificate store is migration 025/026 and is included in `create_postgres_open_domain_runtime()`. The runtime bundle now contains evidence, candidate, local-scope, OpenDomain run-ledger and proof-certificate stores. It still requires the deployment to apply migrations separately and supply a server-derived tenant context plus trusted verifier/signer implementations.
