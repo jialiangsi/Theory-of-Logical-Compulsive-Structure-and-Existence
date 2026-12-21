@@ -41,6 +41,7 @@ class FiniteRuleCertificateChecker:
         evidence_verifier: Any,
         target_contract_store: ProofTargetContractProvider,
         target_contract_verifier: ProofTargetContractVerifier,
+        revocation_verifier: Any | None = None,
         checker_ref: str,
         checker_version: str,
         clock: Callable[[], datetime] | None = None,
@@ -72,6 +73,11 @@ class FiniteRuleCertificateChecker:
         self.evidence_verifier = evidence_verifier
         self.target_contract_store = target_contract_store
         self.target_contract_verifier = target_contract_verifier
+        if revocation_verifier is not None and not callable(
+            getattr(revocation_verifier, "verify", None)
+        ):
+            raise ValueError("FINITE_CERTIFICATE_REVOCATION_VERIFIER_INVALID")
+        self.revocation_verifier = revocation_verifier
         self.checker_ref = checker_ref
         self.checker_version = checker_version
         self.clock = clock or (lambda: datetime.now(timezone.utc))
@@ -191,12 +197,30 @@ class FiniteRuleCertificateChecker:
         # Re-verify source attestations with the checker's independently pinned
         # verifier. Store integrity protects persisted bytes; it does not prove
         # that an evidence source signed those bytes.
+        revocation_receipts = getattr(source_snapshot, "revocation_receipts", ())
+        if revocation_receipts and self.revocation_verifier is None:
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                  instance_ref if task.requires_instance_validation else "")
+        if self.revocation_verifier is not None:
+            for revocation in revocation_receipts:
+                try:
+                    if self.revocation_verifier.verify(revocation, now=now) is not True:
+                        heartbeat()
+                        return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                              instance_ref if task.requires_instance_validation else "")
+                except Exception:
+                    heartbeat()
+                    return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                          instance_ref if task.requires_instance_validation else "")
         try:
             evidence_graph = EvidenceGraph(
                 source_snapshot.claims,
                 source_snapshot.records,
                 verification_receipts=source_snapshot.verification_receipts,
+                revocation_receipts=revocation_receipts,
                 verifier=self.evidence_verifier,
+                revocation_verifier=self.revocation_verifier,
             )
         except (TypeError, ValueError):
             raise ValueError("FINITE_CERTIFICATE_EVIDENCE_GRAPH_INVALID") from None
