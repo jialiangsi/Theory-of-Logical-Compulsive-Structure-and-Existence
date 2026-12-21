@@ -32,6 +32,7 @@ class PostgresProofRevalidationRuntime:
     semantic_checker: FiniteRuleCertificateChecker
     executor: ProofRevalidationCheckerExecutor
     worker: ProofRevalidationWorker
+    receipt_verifier: Any
 
     def verify_schema(self) -> bool:
         return all(store.verify_schema() for store in (
@@ -46,6 +47,7 @@ class PostgresProofRevalidationRuntime:
             "rule_expressions": self.rule_expression_store.verify_integrity(),
             "certificates": self.certificate_store.verify_integrity(),
             "target_contracts": self.target_contract_store.verify_integrity(),
+            "revalidation": self.revalidation_store.verify_integrity(self.receipt_verifier),
         }
 
 
@@ -142,6 +144,7 @@ def create_postgres_proof_revalidation_runtime(
     runtime = PostgresProofRevalidationRuntime(
         evidence_store, rule_store, rule_expression_store, certificate_store,
         target_contract_store, revalidation_store, semantic_checker, executor, worker,
+        receipt_verifier,
     )
     if not runtime.verify_schema():
         raise RuntimeError("POSTGRES_PROOF_REVALIDATION_RUNTIME_SCHEMA_NOT_READY")
