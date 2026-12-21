@@ -203,3 +203,82 @@ def test_open_domain_scope_contracts_are_public_package_exports():
     assert PublicOpenDomainScopeSnapshot is OpenDomainScopeSnapshot
     assert PublicScopeExpansionDelta is ScopeExpansionDelta
     assert PublicSemanticDomainSnapshot is SemanticDomainSnapshot
+
+
+def test_three_axis_scope_projects_into_local_proof_impact_without_scope_widening():
+    from lcse_nextgen.locality import (
+        LocalProofRecord, ProofImpactKind, ProofKind, assess_proof_impact,
+    )
+
+    previous = make_scope()
+    added_object = ObjectDomainEntry("object:c", "v1", "type:account", h("object:c:v1"))
+    expanded = make_scope(
+        version="2",
+        object_entries=(*previous.object_domain.entries, added_object),
+        semantic_bindings=previous.semantic_domain.bindings,
+        evidence_entries=previous.evidence_domain.entries,
+        semantic_snapshot_ref=previous.semantic_domain.snapshot_ref,
+        evidence_snapshot_ref=previous.evidence_domain.snapshot_ref,
+    )
+    delta = ScopeExpansionDelta.between(previous, expanded)
+    assert delta.validate_against(previous) == ()
+
+    proof = LocalProofRecord(
+        proof_ref="proof:parameterized-accounts",
+        scope=previous.to_local_scope(),
+        proof_kind=ProofKind.PARAMETERIZED,
+        dependency_refs=("predicate:active",),
+        evidence_refs=("evidence:1",),
+        assumption_refs=previous.assumptions,
+        certificate_digest=h("proof:certificate"),
+        checker_version="checker:1.0",
+        parameter_domain_ref="domain:account-instances",
+    )
+    impact = assess_proof_impact(proof, delta.to_locality_delta(previous))
+    assert impact.impact is ProofImpactKind.PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK
+    assert impact.new_instance_validation_required
+    assert impact.historical_proof_retained
+    assert impact.old_scope_digest == previous.to_local_scope().scope_digest
+    assert impact.new_scope_digest == expanded.to_local_scope().scope_digest
+
+    changed_binding = replace(
+        previous.semantic_domain.bindings[1],
+        signature_digest=h("predicate:active:v2"),
+        version="v2",
+    )
+    semantic_change = make_scope(
+        version="2",
+        object_entries=previous.object_domain.entries,
+        semantic_bindings=tuple(sorted((
+            previous.semantic_domain.bindings[0],
+            changed_binding,
+            previous.semantic_domain.bindings[2],
+        ), key=lambda x: x.semantic_ref)),
+        evidence_entries=previous.evidence_domain.entries,
+        semantic_version="sem:v2",
+        semantic_snapshot_ref="semantics:v2",
+        object_snapshot_ref=previous.object_domain.snapshot_ref,
+        evidence_snapshot_ref=previous.evidence_domain.snapshot_ref,
+    )
+    semantic_delta = ScopeExpansionDelta.between(previous, semantic_change)
+    semantic_impact = assess_proof_impact(proof, semantic_delta.to_locality_delta(previous))
+    assert semantic_impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert "SEMANTIC_DOMAIN_SNAPSHOT_CHANGED" in semantic_impact.invalidation_reasons
+
+    revoked_entries = (
+        replace(previous.evidence_domain.entries[0], status="REVOKED"),
+        previous.evidence_domain.entries[1],
+    )
+    evidence_change = make_scope(
+        version="2",
+        object_entries=previous.object_domain.entries,
+        semantic_bindings=previous.semantic_domain.bindings,
+        evidence_entries=revoked_entries,
+        object_snapshot_ref=previous.object_domain.snapshot_ref,
+        semantic_snapshot_ref=previous.semantic_domain.snapshot_ref,
+        evidence_snapshot_ref="evidence-snapshot:revoked",
+    )
+    evidence_delta = ScopeExpansionDelta.between(previous, evidence_change)
+    evidence_impact = assess_proof_impact(proof, evidence_delta.to_locality_delta(previous))
+    assert evidence_impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert "PROOF_EVIDENCE_CHANGED" in evidence_impact.invalidation_reasons
