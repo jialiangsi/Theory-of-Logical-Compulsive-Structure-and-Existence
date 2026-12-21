@@ -10,6 +10,7 @@ from typing import Any, Callable, Protocol
 
 from .checker_executor import CheckerDecision
 from .eag_ps import digest
+from .evidence import EvidenceGraph
 from .finite_rule_logic import FiniteDomainRuleLogicChecker
 from .model import CheckStatus
 from .open_domain_scope import EvidenceDomainSnapshot
@@ -34,6 +35,7 @@ class FiniteRuleCertificateChecker:
         evidence_store: Any,
         finite_rule_checker: FiniteDomainRuleLogicChecker,
         *,
+        evidence_verifier: Any,
         checker_ref: str,
         checker_version: str,
         clock: Callable[[], datetime] | None = None,
@@ -46,6 +48,8 @@ class FiniteRuleCertificateChecker:
             raise ValueError("FINITE_CERTIFICATE_EVIDENCE_STORE_INVALID")
         if not isinstance(finite_rule_checker, FiniteDomainRuleLogicChecker):
             raise ValueError("FINITE_CERTIFICATE_LOGIC_CHECKER_INVALID")
+        if not callable(getattr(evidence_verifier, "verify", None)):
+            raise ValueError("FINITE_CERTIFICATE_EVIDENCE_VERIFIER_REQUIRED")
         if not isinstance(checker_ref, str) or not checker_ref.startswith("checker:"):
             raise ValueError("FINITE_CERTIFICATE_CHECKER_REF_INVALID")
         if not isinstance(checker_version, str) or not checker_version.strip():
@@ -53,6 +57,10 @@ class FiniteRuleCertificateChecker:
         self.rule_store = rule_store
         self.evidence_store = evidence_store
         self.finite_rule_checker = finite_rule_checker
+        # This verifier is configured independently of the evidence store. A
+        # store's hash-chain/integrity check is not a substitute for signature
+        # verification of each source attestation.
+        self.evidence_verifier = evidence_verifier
         self.checker_ref = checker_ref
         self.checker_version = checker_version
         self.clock = clock or (lambda: datetime.now(timezone.utc))
@@ -136,6 +144,23 @@ class FiniteRuleCertificateChecker:
             heartbeat()
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                                   instance_ref if task.requires_instance_validation else "")
+        # Re-verify source attestations with the checker's independently pinned
+        # verifier. Store integrity protects persisted bytes; it does not prove
+        # that an evidence source signed those bytes.
+        try:
+            evidence_graph = EvidenceGraph(
+                source_snapshot.claims,
+                source_snapshot.records,
+                verification_receipts=source_snapshot.verification_receipts,
+                verifier=self.evidence_verifier,
+            )
+        except (TypeError, ValueError):
+            raise ValueError("FINITE_CERTIFICATE_EVIDENCE_GRAPH_INVALID") from None
+        claim_record = evidence_graph.claims.get(plan.new_scope.claim_ref)
+        if claim_record is None or claim_record.scope_id != plan.new_scope.scope_id:
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                  instance_ref if task.requires_instance_validation else "")
         output = certificate.nodes[0].output_structure
         if (
             not isinstance(output, dict)
@@ -153,6 +178,12 @@ class FiniteRuleCertificateChecker:
             record.evidence_id: record for record in source_snapshot.records
             if record.claim_id == plan.new_scope.claim_ref
             and record.scope_id == plan.new_scope.scope_id
+        }
+        verified_evidence_refs = {
+            evidence_ref for evidence_ref, record in evidence_records.items()
+            if evidence_graph.verify_record(
+                evidence_ref, plan.new_scope.scope_id, now=now,
+            )
         }
         expected_fact = {
             "structure_ref": output["structure_ref"],
@@ -174,11 +205,14 @@ class FiniteRuleCertificateChecker:
                 (fact.get("effect") != expected_fact["effect"] and polarity in {"SUPPORTS", "SUPPORT"})
                 or (fact.get("effect") == expected_fact["effect"] and polarity in {"REFUTES", "CONTRADICTS"})
             )
-            if entry is not None and contradicts and entry.status == "ACTIVE":
+            if entry is not None and contradicts and entry.status == "ACTIVE" and record.evidence_id in verified_evidence_refs:
                 heartbeat()
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
                                       instance_ref if task.requires_instance_validation else "")
-            if entry is not None and contradicts and entry.status == "UNVERIFIED":
+            if entry is not None and contradicts and (
+                entry.status == "UNVERIFIED"
+                or (entry.status == "ACTIVE" and record.evidence_id not in verified_evidence_refs)
+            ):
                 heartbeat()
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                                       instance_ref if task.requires_instance_validation else "")
@@ -190,6 +224,10 @@ class FiniteRuleCertificateChecker:
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
                                       instance_ref if task.requires_instance_validation else "")
             if entry.status != "ACTIVE" or record is None:
+                heartbeat()
+                return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                      instance_ref if task.requires_instance_validation else "")
+            if evidence_ref not in verified_evidence_refs:
                 heartbeat()
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                                       instance_ref if task.requires_instance_validation else "")
