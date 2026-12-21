@@ -118,7 +118,7 @@ def test_ed25519_readback_mismatch_requires_compensation_receipt():
         start_record(), signer, auth_verifier, execution_verifier,
     )
     success = signer.sign_execution(
-        record, execution_ref="execution:002", provider_ref="provider:target",
+        record, execution_ref="execution:001", provider_ref="provider:target",
         provider_request_id="provider-request:002", outcome="SUCCESS",
         started_at=NOW.isoformat(),
         completed_at=(NOW + timedelta(seconds=1)).isoformat(),
