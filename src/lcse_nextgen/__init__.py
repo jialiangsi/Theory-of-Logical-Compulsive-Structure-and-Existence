@@ -184,8 +184,8 @@ from .postgres_candidate_store import PostgresCandidateStore
 __all__ += ["PostgresCandidateStore"]
 
 
-from .store_ports import EvidenceStorePort, CandidateStorePort
-__all__ += ["EvidenceStorePort", "CandidateStorePort"]
+from .store_ports import EvidenceStorePort, CandidateStorePort, LocalScopeStorePort
+__all__ += ["EvidenceStorePort", "CandidateStorePort", "LocalScopeStorePort"]
 
 
 from .postgres_rule_store import PostgresRuleStore
