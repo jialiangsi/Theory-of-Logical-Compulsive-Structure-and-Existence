@@ -681,7 +681,7 @@ class OpenDomainPipeline:
 
     def _verify_scoped_evidence_replay_snapshot(
         self, journal, scope_snapshot: OpenDomainScopeSnapshot,
-        request: OpenDomainRequest,
+        request: OpenDomainRequest, *, evidence_snapshot: Any | None = None,
     ) -> None:
         if journal.state not in {"EVIDENCE_PREPARED", "EVIDENCE_APPENDED", "ADMISSION_COMPLETE"}:
             return
@@ -698,8 +698,9 @@ class OpenDomainPipeline:
             for evidence_ref in item.get("evidence_ids", ())
             if isinstance(evidence_ref, str)
         }
+        current_snapshot = evidence_snapshot or self.evidence_store.snapshot()
         current_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
-            self.evidence_store.snapshot(),
+            current_snapshot,
             claim_ids=scope_snapshot.claim_refs,
             scope_id=request.scope_id,
         )
