@@ -520,6 +520,88 @@ class OpenDomainPipeline:
                 )
         return result
 
+    def _recover_scoped_run(
+        self, journal, scope_snapshot: OpenDomainScopeSnapshot,
+        input_local_scope, proofs: tuple[LocalProofRecord, ...], *, now: datetime,
+    ) -> OpenDomainRunResult:
+        if self.run_store is None:
+            raise ValueError("OPEN_DOMAIN_RUN_STORE_REQUIRED_FOR_RECOVERY")
+        run_result_payload = journal.payload.get("run_result")
+        result_scope_payload = journal.payload.get("result_scope")
+        if not isinstance(run_result_payload, dict) or not isinstance(result_scope_payload, dict):
+            raise ValueError("OPEN_DOMAIN_SCOPED_RUN_RECOVERY_PAYLOAD_MISSING")
+        base_result = _run_result_from_payload(run_result_payload)
+        if journal.state != "COMPLETED":
+            if self.evidence_store.graph().snapshot_digest != base_result.evidence_snapshot_digest:
+                raise ValueError("OPEN_DOMAIN_RUN_EVIDENCE_SNAPSHOT_CHANGED")
+        result_scope = _scope_snapshot_from_payload(result_scope_payload)
+        issues = result_scope.validate()
+        if issues:
+            raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_INVALID|" + "|".join(issues))
+        if (
+            result_scope.scope_id != scope_snapshot.scope_id
+            or result_scope.tenant_ref != scope_snapshot.tenant_ref
+            or journal.payload.get("input_scope_digest") != scope_snapshot.scope_digest
+        ):
+            raise ValueError("OPEN_DOMAIN_SCOPED_RUN_RECOVERY_SCOPE_BINDING_INVALID")
+
+        delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
+        local_delta = delta.to_locality_delta(scope_snapshot)
+        if self.local_scope_store is not None:
+            if not self.local_scope_store.verify_integrity():
+                raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
+            current_scope = self.local_scope_store.get_scope(scope_snapshot.scope_id)
+            if current_scope is None:
+                raise ValueError("OPEN_DOMAIN_RECOVERY_LOCAL_SCOPE_MISSING")
+            result_local_digest = result_scope.to_local_scope().scope_digest
+            if journal.state == "SCOPE_PLANNED":
+                if current_scope.scope.scope_digest == input_local_scope.scope_digest:
+                    expected_version = journal.payload.get("local_scope_expected_version")
+                    if type(expected_version) is not int or current_scope.version != expected_version:
+                        raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_VERSION_CONFLICT")
+                    if result_local_digest != input_local_scope.scope_digest:
+                        self.local_scope_store.expand_scope(
+                            local_delta, expected_version=current_scope.version, now=now,
+                        )
+                elif current_scope.scope.scope_digest != result_local_digest:
+                    raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_HEAD_CONFLICT")
+            elif current_scope.scope.scope_digest != result_local_digest:
+                raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_HEAD_CONFLICT")
+
+            stored_proofs = self.local_scope_store.list_proofs(
+                scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
+            )
+            proofs = tuple(item.proof for item in stored_proofs)
+            if not self.local_scope_store.verify_integrity():
+                raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
+
+        proof_plan = build_proof_revalidation_plan(proofs, local_delta, now=now)
+        if journal.state == "SCOPE_PLANNED":
+            journal = self.run_store.advance(
+                journal.run_id, expected_version=journal.version,
+                new_state="SCOPE_COMMITTED",
+                payload_delta={"committed_scope_digest": result_scope.scope_digest},
+                now=now,
+            )
+        if journal.state == "SCOPE_COMMITTED":
+            self.run_store.advance(
+                journal.run_id, expected_version=journal.version,
+                new_state="COMPLETED",
+                payload_delta={
+                    "result_scope_digest": result_scope.scope_digest,
+                    "proof_plan_digest": proof_plan.plan_digest,
+                    "completion_marker": base_result.completed_at,
+                },
+                now=now,
+            )
+        return replace(
+            base_result,
+            input_scope_digest=scope_snapshot.scope_digest,
+            result_scope_digest=result_scope.scope_digest,
+            scope_expansion_delta=delta,
+            proof_revalidation_plan=proof_plan,
+        )
+
     def run_scoped(
         self, request: OpenDomainRequest, scope_snapshot: OpenDomainScopeSnapshot,
         *, tenant_ref: str, proofs: tuple[LocalProofRecord, ...] = (),
