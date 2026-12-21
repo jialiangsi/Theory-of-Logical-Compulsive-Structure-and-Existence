@@ -125,3 +125,11 @@ def test_checker_cli_main_reads_bounded_stdin_and_writes_only_protocol_json(monk
     response = json.loads(output_buffer.getvalue())
     assert response["protocol"] == PROTOCOL
     assert response["decision"]["status"] == "PASS"
+
+
+def test_checker_cli_rejects_oversized_integer_and_nonfinite_float():
+    from lcse_nextgen.checker_cli import _parse_float, _parse_int
+    with pytest.raises(ValueError, match="INTEGER_TOO_LARGE"):
+        _parse_int("9" * 1235)
+    with pytest.raises(ValueError, match="NONFINITE_JSON_NUMBER"):
+        _parse_float("1e10000")
