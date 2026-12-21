@@ -412,3 +412,66 @@ def test_scope_validation_fails_closed_on_unhashable_untrusted_fields():
 
     bad_scope = replace(base, parameter_digests=((["anchor"], h("bad")), *base.parameter_digests[1:]))
     assert "OPEN_DOMAIN_SCOPE_PARAMETER_DIGEST_KEYS_INVALID" in bad_scope.validate()
+
+
+def test_evidence_store_snapshot_adapter_preserves_verified_revoked_and_expired_states():
+    from dataclasses import asdict
+    from lcse_nextgen.eag_ps import digest
+    from lcse_nextgen.evidence import EvidenceRecord, EvidenceVerification
+    from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
+
+    records = (
+        EvidenceRecord(
+            "evidence:active", "claim:1", "SUPPORTS", "source:active", "family:registry",
+            "scope:accounts", "2026-12-01T00:00:00Z", {}, h("payload:active"),
+            EvidenceVerification.VERIFIED,
+        ),
+        EvidenceRecord(
+            "evidence:revoked", "claim:1", "SUPPORTS", "source:revoked", "family:registry",
+            "scope:accounts", "2026-12-01T00:00:00Z", {}, h("payload:revoked"),
+            EvidenceVerification.REVOKED,
+        ),
+        EvidenceRecord(
+            "evidence:expired", "claim:1", "SUPPORTS", "source:expired", "family:invoice",
+            "scope:accounts", "2026-12-01T00:00:00Z", {}, h("payload:expired"),
+            EvidenceVerification.VERIFIED, "2026-12-20T00:00:00Z",
+        ),
+        EvidenceRecord(
+            "evidence:invalid", "claim:1", "SUPPORTS", "source:invalid", "family:invoice",
+            "scope:accounts", "2026-12-01T00:00:00Z", {}, h("payload:invalid"),
+            EvidenceVerification.INVALID,
+        ),
+    )
+    source_body = {
+        "claims": [],
+        "records": [asdict(record) for record in records],
+        "verification_receipts": [],
+    }
+    source_snapshot = EvidenceStoreSnapshot(
+        (), records, (), digest(source_body), "2026-12-21T00:00:00Z",
+    )
+    domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(source_snapshot)
+    assert domain.validate() == ()
+    assert {item.evidence_ref: item.status for item in domain.entries} == {
+        "evidence:active": "ACTIVE",
+        "evidence:revoked": "REVOKED",
+        "evidence:expired": "EXPIRED",
+        "evidence:invalid": "INVALID",
+    }
+    assert domain.snapshot_ref == "evidence-store-sha256:" + source_snapshot.snapshot_digest
+
+
+def test_evidence_store_snapshot_adapter_rejects_tampered_source_digest():
+    from dataclasses import asdict
+    from lcse_nextgen.evidence import EvidenceRecord, EvidenceVerification
+    from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
+
+    record = EvidenceRecord(
+        "evidence:1", "claim:1", "SUPPORTS", "source:1", "family:1", "scope:1",
+        "2026-12-01T00:00:00Z", {}, h("payload"), EvidenceVerification.VERIFIED,
+    )
+    snapshot = EvidenceStoreSnapshot(
+        (), (record,), (), "0" * 64, "2026-12-21T00:00:00Z",
+    )
+    with pytest.raises(ValueError, match="EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_DIGEST_MISMATCH"):
+        EvidenceDomainSnapshot.from_evidence_store_snapshot(snapshot)
