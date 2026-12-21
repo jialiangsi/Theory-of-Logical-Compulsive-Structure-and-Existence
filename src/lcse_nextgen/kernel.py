@@ -1,7 +1,7 @@
 """Fail-closed structural operation validator for the NGM reference kernel."""
 from __future__ import annotations
 from dataclasses import dataclass
-from .model import CheckStatus,Event,EventStatus,FourValue,IdentityChangePolicy,Nmind,OperationContract,SideEffectClass,StructureDynamics,TemporalBinding,ThinkGraph,Verdict
+from .model import CheckStatus,Event,EventStatus,FourValue,IdentityChangePolicy,Nmind,OperationContract,ProtocolMode,SideEffectClass,StructureDynamics,TemporalBinding,ThinkGraph,Verdict
 @dataclass(frozen=True)
 class OperationValidation:
  verdict:Verdict;failed_obligations:tuple[str,...];unresolved_obligations:tuple[str,...]
@@ -70,6 +70,38 @@ def _validate_nmind(nmind:Nmind)->OperationValidation:
   if rel.scope_id!=op.scope_id:failed.append("relation_scope_matches_operation")
   record("relation."+rel.relation_id,rel.validity)
  for k,v in nmind.meta_logic.as_mapping().items():record("meta_logic."+k,v)
+ meta=nmind.meta_logic
+ if not isinstance(meta.protocol_mode,ProtocolMode):
+  failed.append("meta_logic.protocol_mode_invalid")
+ else:
+  if type(meta.protocol_switch_anchored) is not bool or type(meta.target_identity_only) is not bool or type(meta.requires_complement_exhaustiveness) is not bool:
+   failed.append("meta_logic.protocol_switch_flags_invalid")
+  if not isinstance(meta.protocol_switch_scope_ref,str) or not isinstance(meta.special_branch_ref,str):
+   failed.append("meta_logic.protocol_switch_references_invalid")
+  m3_identity=meta.m3_identity_check
+  if m3_identity is CheckStatus.UNKNOWN and meta.m3_excluded_middle is not CheckStatus.UNKNOWN:
+   m3_identity=meta.m3_excluded_middle
+  elif (meta.m3_identity_check is not CheckStatus.UNKNOWN and meta.m3_excluded_middle is not CheckStatus.UNKNOWN
+        and meta.m3_identity_check is not meta.m3_excluded_middle):
+   failed.append("meta_logic.m3_legacy_alias_mismatch")
+  record("meta_logic.M1_identity",meta.m1_identity)
+  record("meta_logic.M2_noncontradiction",meta.m2_noncontradiction)
+  record("meta_logic.M3_identity_check",m3_identity)
+  if meta.protocol_mode is ProtocolMode.CLASSICAL_BIVALENT:
+   if meta.target_identity_only or not meta.requires_complement_exhaustiveness:
+    failed.append("meta_logic.classical_mode_requires_complement_exhaustiveness")
+   if meta.protocol_switch_anchored or meta.protocol_switch_scope_ref or meta.special_branch_ref:
+    failed.append("meta_logic.classical_mode_forbids_special_branch_switch")
+   record("meta_logic.M3_complement_exhaustiveness",meta.m3_complement_exhaustiveness)
+  elif meta.protocol_mode is ProtocolMode.NON_JUDGMENTAL_SINGLE_STRUCTURE:
+   if not meta.protocol_switch_anchored or meta.protocol_switch_scope_ref!=op.scope_id:
+    failed.append("meta_logic.non_judgmental_switch_must_be_anchored_to_operation_scope")
+   if not meta.target_identity_only or meta.requires_complement_exhaustiveness or not meta.special_branch_ref.strip():
+    failed.append("meta_logic.non_judgmental_branch_contract_invalid")
+   if meta.m3_complement_exhaustiveness in {CheckStatus.FAIL,CheckStatus.CONFLICT}:
+    record("meta_logic.M3_complement_exhaustiveness",meta.m3_complement_exhaustiveness)
+  else:
+   failed.append("meta_logic.protocol_mode_not_implemented")
  record("domain_rule.applicable_and_satisfied",nmind.domain_rule_status);record("relations.established",nmind.relation_status)
  record("operation.preconditions",nmind.precondition_status);record("operation.postconditions",nmind.postcondition_status)
  record("identity.correspondence_policy",_identity_correspondence(nmind))
