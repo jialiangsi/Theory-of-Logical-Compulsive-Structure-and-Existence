@@ -9,6 +9,7 @@ from .dsl import (
 )
 from datetime import datetime
 from .evidence import EvidenceGraph
+from .eag_ps import digest
 from .model import CheckStatus, Event, RelationAssertion, StructureSnapshot, ThinkGraph
 from .sir import (ConstraintKind, SIRBackendRequirement, SIRConstraint, SIRProofObligation, SIRReadbackContract)
 from .sir_v2 import (AbstractionLayer, ComputationPrecision, SIRAnchor, SIRAtomAST,
