@@ -48,6 +48,10 @@ def create_postgres_open_domain_runtime(
     """
     if not callable(tenant_context):
         raise ValueError("OPEN_DOMAIN_RUNTIME_TENANT_CONTEXT_REQUIRED")
+    if connection_factory is not None and not callable(connection_factory):
+        raise ValueError("OPEN_DOMAIN_RUNTIME_CONNECTION_FACTORY_INVALID")
+    if connection_factory is not None and dsn is not None:
+        raise ValueError("OPEN_DOMAIN_RUNTIME_CONNECTION_CONFIGURATION_AMBIGUOUS")
     if connection_factory is None and (not isinstance(dsn, str) or not dsn.strip()):
         raise ValueError("OPEN_DOMAIN_RUNTIME_POSTGRES_CONNECTION_REQUIRED")
     if evidence_verifier is None or formal_verifier is None:
