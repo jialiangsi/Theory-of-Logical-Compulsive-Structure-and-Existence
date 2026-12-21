@@ -166,6 +166,18 @@ class ProofCertificate:
             issues.append("PROOF_CERTIFICATE_ROOT_NODE_INVALID")
         elif nodes and nodes[-1].node_ref != self.root_node_ref:
             issues.append("PROOF_CERTIFICATE_ROOT_MUST_BE_LAST")
+        else:
+            by_ref = {node.node_ref: node for node in nodes}
+            reachable = set()
+            pending = [self.root_node_ref]
+            while pending:
+                current = pending.pop()
+                if current in reachable:
+                    continue
+                reachable.add(current)
+                pending.extend(by_ref[current].input_node_refs)
+            if reachable != seen:
+                issues.append("PROOF_CERTIFICATE_DAG_HAS_DISCONNECTED_NODES")
         if not _canonical_refs(self.evidence_refs):
             issues.append("PROOF_CERTIFICATE_EVIDENCE_REFS_INVALID")
         elif set(self.evidence_refs) != node_evidence:
