@@ -598,6 +598,7 @@ class OpenDomainScopeSnapshot:
             parameter_snapshot_digest=_digest(self.parameter_digests),
             related_claim_refs=self.related_claim_refs,
             relation_constraints_digest=self.relation_constraints_digest,
+            open_domain_scope_snapshot_ref="open-domain-scope-sha256:" + self.scope_digest,
         )
 
 
