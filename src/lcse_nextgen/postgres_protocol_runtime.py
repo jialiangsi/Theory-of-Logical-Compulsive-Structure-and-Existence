@@ -6,14 +6,15 @@ authorization, signing, execution, or readback trust.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any, Callable
 
+from .eag_ps import digest
 from .postgres_protocol_request_store import PostgresProtocolRequestStore
 from .postgres_protocol_store import PostgresProtocolStore
 from .protocol_coordinator import ProtocolExecutionCoordinator
 from .sir import RuleProtocolRequest
-from .sir_v2 import SIRModuleV2
+from .sir_v2 import SIRModuleV2, sir_v2_hash
 
 
 @dataclass(frozen=True)
@@ -48,10 +49,9 @@ class PostgresProtocolRuntime:
             record is not None
             and record.request_hash
             and record.sir_hash
-            and record.request_hash == __import__(
-                "lcse_nextgen.eag_ps", fromlist=["digest"]
-            ).digest(__import__("dataclasses").asdict(request))
-            and request.sir_hash
+            and record.request_hash == digest(asdict(request))
+            and record.sir_hash == sir_v2_hash(sir)
+            and request.sir_hash == record.sir_hash
         )
 
 
