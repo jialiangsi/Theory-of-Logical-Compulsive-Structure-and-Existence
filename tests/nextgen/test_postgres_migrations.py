@@ -2103,6 +2103,7 @@ def test_postgres_proof_revalidation_runtime_wires_all_tenant_stores_and_trust_r
         "rule_expressions": True,
         "certificates": True,
         "target_contracts": True,
+        "open_domain_runs": True,
         "revalidation": True,
     }
     assert runtime.worker.worker_id == "worker:runtime"
