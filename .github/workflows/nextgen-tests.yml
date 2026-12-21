@@ -6,6 +6,7 @@ on:
     paths:
       - "src/lcse_nextgen/**"
       - "tests/nextgen/**"
+      - "migrations/postgres/**"
       - ".github/workflows/nextgen-tests.yml"
   pull_request:
     paths:
