@@ -23,6 +23,23 @@ class SIRConstraint:
 @dataclass(frozen=True)
 class SIRSchemaSnapshot:
  schema_ref:str;schema_hash:str;semantic_version:str;schema_json:str
+class SIRExternalRuleReferenceKind(str, Enum):
+ PRECONDITION = "PRECONDITION"
+ POSTCONDITION = "POSTCONDITION"
+ DOMAIN_RULE = "DOMAIN_RULE"
+ TARGET_CONDITION = "TARGET_CONDITION"
+ READBACK_POSTCONDITION = "READBACK_POSTCONDITION"
+
+
+@dataclass(frozen=True)
+class SIRExternalRuleReference:
+ ref: str
+ kind: SIRExternalRuleReferenceKind
+ source_ref: str
+ scope_id: str
+ semantic_version: str
+
+
 @dataclass(frozen=True)
 class SIRProofObligation:
  obligation_id:str;kind:str;subject_ref:str;checker_ref:str;scope_id:str;status:CheckStatus
@@ -82,9 +99,9 @@ def sir_payload(sir:SIRModule)->dict[str,Any]:
  payload["think_graph"]["nodes"]=sorted(payload["think_graph"]["nodes"],key=lambda x:x["nmind_id"])
  payload["think_graph"]["edges"]=sorted(payload["think_graph"]["edges"])
  return payload
-def validate_sir(sir:SIRModule)->SIRValidation:
+def validate_sir(sir:SIRModule,*,external_rule_refs:tuple[SIRExternalRuleReference,...]=())->SIRValidation:
  try:
-  return _validate_sir(sir)
+  return _validate_sir(sir,external_rule_refs=external_rule_refs)
  except (TypeError,ValueError,KeyError,AttributeError,IndexError,OverflowError,RecursionError):
   return SIRValidation(False,("SIR_MALFORMED_INPUT",),"")
 
@@ -132,8 +149,27 @@ def _resolve_schema_snapshots(snapshots,issues):
   resolved[snapshot.schema_ref]=(snapshot,schema)
  return resolved
 
-def _validate_sir(sir:SIRModule)->SIRValidation:
+def _validate_sir(sir:SIRModule,*,external_rule_refs:tuple[SIRExternalRuleReference,...]=())->SIRValidation:
  issues=[]
+ if not isinstance(external_rule_refs,tuple):
+  issues.append("SIR_EXTERNAL_RULE_REFERENCES_MUST_BE_TUPLE")
+  external_rule_refs=()
+ external_kinds=set()
+ external_keys=set()
+ for external in external_rule_refs:
+  if (not isinstance(external,SIRExternalRuleReference)
+      or not isinstance(external.kind,SIRExternalRuleReferenceKind)
+      or not all(isinstance(x,str) and x.strip() for x in
+       (external.ref,external.source_ref,external.scope_id,external.semantic_version))):
+   issues.append("SIR_EXTERNAL_RULE_REFERENCE_INVALID")
+   continue
+  key=(external.ref,external.kind,external.source_ref)
+  if key in external_keys:
+   issues.append("SIR_EXTERNAL_RULE_REFERENCE_DUPLICATE")
+  external_keys.add(key)
+  if external.scope_id!=sir.scope_id or external.semantic_version!=sir.semantic_version:
+   issues.append("SIR_EXTERNAL_RULE_REFERENCE_SCOPE_OR_SEMANTIC_VERSION_MISMATCH")
+  external_kinds.add((external.ref,external.kind))
  if sir.sir_version!=SIR_VERSION:issues.append("SIR_VERSION_UNSUPPORTED")
  if not all((sir.sir_id,sir.semantic_version,sir.scope_id,sir.target_structure_ref,sir.identity_contract_ref,sir.evidence_snapshot_ref)):
   issues.append("SIR_REQUIRED_HEADER_FIELDS_MISSING")
@@ -207,10 +243,15 @@ def _validate_sir(sir:SIRModule)->SIRValidation:
   issues.append("SIR_P_EXEC_CONSTRAINT_REQUIRED")
  constraint_refs={x.constraint_id for x in sir.constraints};rule_refs={x.rule_ref for x in sir.constraints}
  for node in nodes.values():
-  if any(x not in constraint_refs for x in node.operation.precondition_ids):issues.append("SIR_OPERATION_PRECONDITION_REFERENCE_MISSING")
-  if any(x not in constraint_refs for x in node.operation.postcondition_ids):issues.append("SIR_OPERATION_POSTCONDITION_REFERENCE_MISSING")
-  if node.operation.domain_rule_ref not in rule_refs:issues.append("SIR_OPERATION_DOMAIN_RULE_REFERENCE_MISSING")
-  if any(x not in constraint_refs for x in node.target_contract.required_conditions):issues.append("SIR_TARGET_CONDITION_REFERENCE_MISSING")
+  if any(x not in constraint_refs and (x,SIRExternalRuleReferenceKind.PRECONDITION) not in external_kinds
+      for x in node.operation.precondition_ids):issues.append("SIR_OPERATION_PRECONDITION_REFERENCE_MISSING")
+  if any(x not in constraint_refs and (x,SIRExternalRuleReferenceKind.POSTCONDITION) not in external_kinds
+      for x in node.operation.postcondition_ids):issues.append("SIR_OPERATION_POSTCONDITION_REFERENCE_MISSING")
+  if node.operation.domain_rule_ref not in rule_refs and (
+      node.operation.domain_rule_ref,SIRExternalRuleReferenceKind.DOMAIN_RULE) not in external_kinds:
+   issues.append("SIR_OPERATION_DOMAIN_RULE_REFERENCE_MISSING")
+  if any(x not in constraint_refs and (x,SIRExternalRuleReferenceKind.TARGET_CONDITION) not in external_kinds
+      for x in node.target_contract.required_conditions):issues.append("SIR_TARGET_CONDITION_REFERENCE_MISSING")
  proof_ids=set()
  for p in sir.proof_obligations:
   if not all((p.obligation_id,p.kind,p.subject_ref,p.checker_ref,p.scope_id)) or p.obligation_id in proof_ids:issues.append("SIR_PROOF_OBLIGATION_INVALID")
@@ -235,7 +276,8 @@ def _validate_sir(sir:SIRModule)->SIRValidation:
       or type(r.expected_structure_version) is not int or r.expected_structure_version<1 or not r.postcondition_refs):
    issues.append("SIR_READBACK_CONTRACT_INVALID")
   if r.scope_id!=sir.scope_id or r.target_structure_ref not in ids:issues.append("SIR_READBACK_SCOPE_OR_TARGET_INVALID")
-  if any(x not in constraint_ids for x in r.postcondition_refs):issues.append("SIR_READBACK_POSTCONDITION_REFERENCE_MISSING")
+  if any(x not in constraint_ids and (x,SIRExternalRuleReferenceKind.READBACK_POSTCONDITION) not in external_kinds
+      for x in r.postcondition_refs):issues.append("SIR_READBACK_POSTCONDITION_REFERENCE_MISSING")
   matches=[x for x in sir.structures if x.ref.structure_id==r.target_structure_ref and x.ref.version==r.expected_structure_version]
   if not matches or matches[0].ref.identity_contract_ref!=r.identity_contract_ref:issues.append("SIR_READBACK_IDENTITY_OR_VERSION_MISMATCH")
   readback_ids.add((r.target_structure_ref,r.expected_structure_version))
@@ -344,7 +386,8 @@ def _validate_protocol_context(context:Mapping[str,Any],*,require_rule_resolutio
  except (ValueError,TypeError,AttributeError):raise ValueError("RULE_PROTOCOL_TIME_WINDOW_INVALID")
 
 def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleProtocolRequest:
- validation=validate_sir(sir)
+ external_refs=context.get("external_rule_refs",()) if isinstance(context,Mapping) else ()
+ validation=validate_sir(sir,external_rule_refs=external_refs)
  if not validation.valid:raise ValueError("SIR_INVALID:"+",".join(validation.issues))
  required={"protocol_id","protocol_version","request_id","task_id","rule_scope_context","p_id_certificate_ref","p_id_certificate_digest",
   "operation_type","task_goal","evidence_policy","permission_policy","risk_policy","retry_policy","conflict_policy",
