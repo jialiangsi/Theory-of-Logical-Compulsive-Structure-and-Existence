@@ -535,6 +535,15 @@ def test_sir_external_operation_refs_are_explicit_and_bound_in_ruleprotocol_22()
     assert "account-active" in request.preconditions
     assert "balance-updated" in request.postconditions
 
+def test_sir_external_target_condition_ref_rejects_structure_identity_as_source():
+    original = module()
+    wrong_source = SIRExternalRuleReference("balance-updated",
+        SIRExternalRuleReferenceKind.TARGET_CONDITION, original.target_structure_ref,
+        original.scope_id, original.semantic_version)
+    result = validate_sir(original, external_rule_refs=(wrong_source,))
+    assert "SIR_EXTERNAL_RULE_REFERENCE_UNUSED_OR_SOURCE_MISMATCH" in result.issues
+
+
 def test_sir_external_rule_refs_fail_closed_on_scope_or_semantic_version_mismatch():
     original = module()
     operation = sample().operation
