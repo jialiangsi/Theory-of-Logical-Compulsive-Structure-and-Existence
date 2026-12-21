@@ -1,5 +1,6 @@
 from dataclasses import replace
 from datetime import datetime,timedelta,timezone
+from pathlib import Path
 import json
 import pytest
 from lcse_nextgen import (
@@ -593,3 +594,18 @@ def test_sir_rejects_unused_external_rule_reference_even_with_matching_scope():
         operation.operation_id, original.scope_id, original.semantic_version)
     result = validate_sir(original, external_rule_refs=(unused,))
     assert "SIR_EXTERNAL_RULE_REFERENCE_UNUSED_OR_SOURCE_MISMATCH" in result.issues
+
+
+def test_rule_protocol_json_schema_has_no_duplicate_object_keys_and_unique_external_refs():
+ path=Path(__file__).parents[2]/"schemas"/"rule_protocol.schema.json"
+ def reject_duplicates(pairs):
+  result={}
+  for key,value in pairs:
+   if key in result:
+    raise ValueError("DUPLICATE_JSON_OBJECT_KEY:"+key)
+   result[key]=value
+  return result
+ schema=json.loads(path.read_text(encoding="utf-8"),object_pairs_hook=reject_duplicates)
+ assert schema["$id"]=="urn:lcse:schema:rule-protocol:2.2.0"
+ assert schema["properties"]["external_rule_refs"]["uniqueItems"] is True
+ assert schema["required"].count("external_rule_refs")==1
