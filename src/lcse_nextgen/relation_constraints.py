@@ -201,16 +201,20 @@ class RelationGraphSnapshot:
                     claim_ids = sorted(claims_by_edge.get(
                         (relation_ref, source_ref, target_ref), (),
                     ))
-                    value = FourValue.UNKNOWN
+                    assessed_values = []
                     edge_evidence_refs: set[str] = set()
                     for claim_id in claim_ids:
                         assessment = graph.assess(
                             claim_id, scope.scope_id, now=now,
                             subject_ref=source_ref,
                         )
-                        value = value.disjunction(assessment.value)
+                        assessed_values.append(assessment.value)
                         edge_evidence_refs.update(assessment.supporting_refs)
                         edge_evidence_refs.update(assessment.refuting_refs)
+                    value = FourValue.from_bits(
+                        any(item in (FourValue.TRUE, FourValue.CONFLICT) for item in assessed_values),
+                        any(item in (FourValue.FALSE, FourValue.CONFLICT) for item in assessed_values),
+                    )
                     edges.append(RelationEdgeValue(
                         relation_ref, source_ref, target_ref, value,
                         tuple(sorted(edge_evidence_refs)),
