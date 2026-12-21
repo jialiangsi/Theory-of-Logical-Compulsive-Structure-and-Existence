@@ -33,6 +33,7 @@ Migrations are forward-only and numbered:
 19. `019_backend_registry_runtime_grants.sql`: append-only backend registry permissions.
 20. `020_rule_expression_store.sql`: immutable finite rule expression documents and tenant audit chain.
 21. `021_rule_expression_runtime_grants.sql`: append-only rule expression permissions.
+22. `022_proof_worker_lease_runtime_shape.sql`: database-enforced non-empty owner and lease-expiry-after-heartbeat constraints, including INSERT.
 
 Run migrations as the owner against the target schema:
 
