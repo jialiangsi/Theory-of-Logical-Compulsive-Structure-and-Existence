@@ -115,7 +115,6 @@ class OpenDomainPipeline:
             or any(ch not in "0123456789abcdef" for ch in scope_digest)
         ):
             raise ValueError("OPEN_DOMAIN_SCOPE_DIGEST_INVALID")
-        self.evidence_store.register_claim(request.claim)
         generated = self.generator.generate(request)
         if not isinstance(generated, tuple) or any(not isinstance(x, SemanticCandidate) for x in generated):
             raise ValueError("OPEN_DOMAIN_GENERATOR_OUTPUT_INVALID")
@@ -131,6 +130,7 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_CANDIDATE_IDS_INVALID")
         if len(candidate_ids) != len(set(candidate_ids)):
             raise ValueError("DUPLICATE_CANDIDATE_IDS")
+        self.evidence_store.register_claim(request.claim)
 
         # Phase 1: collect and append every candidate's evidence before taking the
         # run snapshot. All candidate assessments below therefore share one frozen
