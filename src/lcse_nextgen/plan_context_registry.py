@@ -204,4 +204,6 @@ class PlanContextRegistry:
             graph.merge_policy_refs,cost_tuple)
         snapshot=PlanContextSnapshot(record.resource_budget,record.termination,
             graph.merge_policy_refs,snapshot_digest,cost_tuple)
+        if not validate_plan_context_snapshot(snapshot):
+            return PlanContextResolution(PlanContextStatus.REJECTED,None,("PLAN_CONTEXT_SNAPSHOT_INVALID",),())
         return PlanContextResolution(PlanContextStatus.ACCEPTED,snapshot)
