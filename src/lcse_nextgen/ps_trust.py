@@ -207,6 +207,7 @@ def verify_ps_trust_admission(
         if (
             claim is None
             or claim.subject_ref != target_structure_ref
+            or claim.predicate_ref != identity_contract_ref
             or claim.scope_id != scope_id
             or claim.semantics_version != semantic_version
         ):
