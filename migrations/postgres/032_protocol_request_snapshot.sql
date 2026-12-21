@@ -1,7 +1,7 @@
 -- Immutable tenant-scoped canonical RuleProtocol request and SIR snapshots.
 CREATE TABLE lcse_protocol_request_snapshot (
     tenant_id TEXT NOT NULL CHECK (tenant_id LIKE 'tenant:%'),
-    protocol_id TEXT NOT NULL CHECK (protocol_id LIKE 'protocol:%'),
+    protocol_id TEXT NOT NULL CHECK (protocol_id LIKE 'rp:%'),
     request_hash TEXT NOT NULL CHECK (request_hash ~ '^[0-9a-f]{64}$'),
     sir_hash TEXT NOT NULL CHECK (sir_hash ~ '^[0-9a-f]{64}$'),
     idempotency_key TEXT NOT NULL CHECK (length(btrim(idempotency_key)) BETWEEN 1 AND 512),
