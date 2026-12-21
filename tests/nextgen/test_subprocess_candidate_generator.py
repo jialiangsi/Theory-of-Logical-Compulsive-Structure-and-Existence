@@ -78,7 +78,7 @@ def test_subprocess_candidate_generator_rejects_candidate_count_over_budget():
 
 
 def test_subprocess_candidate_generator_rejects_duplicate_json_keys():
-    script = "print('{\\"candidates\\":[] , \\"candidates\\":[]}')"
+    script = "print(chr(123)+chr(34)+'candidates'+chr(34)+':[],'+chr(34)+'candidates'+chr(34)+':[]}')"
     with pytest.raises(ValueError, match="SUBPROCESS_GENERATOR_OUTPUT_INVALID_JSON"):
         generator(script).generate(request())
 
