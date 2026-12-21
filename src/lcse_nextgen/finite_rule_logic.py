@@ -6,6 +6,7 @@ UNKNOWN rather than extrapolating to open domains or unsupported expressions.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from itertools import product
 import json
 import math
@@ -188,6 +189,48 @@ class FiniteDomainRuleLogicChecker:
         values=[x[1] for x in domains]
         for combo in product(*values):
             yield dict(zip(fields,combo))
+
+    def evaluate_instance(
+        self, record: RuleRecord, assignment: Mapping[str, Any], *,
+        expected_effect: str | None = None, now: datetime | None = None,
+    ) -> CheckStatus:
+        """Evaluate one assignment inside the rule's declared finite domain only."""
+        document, domains, status = self._resolve(record)
+        if status is not CheckStatus.PASS or document is None or domains is None:
+            return status
+        if getattr(record.status, "value", record.status) != "ACTIVE":
+            return CheckStatus.UNKNOWN
+        instant = now or datetime.now(timezone.utc)
+        if not isinstance(instant, datetime) or instant.tzinfo is None:
+            return CheckStatus.UNKNOWN
+        try:
+            effective_from = datetime.fromisoformat(record.effective_from.replace("Z", "+00:00"))
+            if effective_from.tzinfo is None or instant < effective_from:
+                return CheckStatus.UNKNOWN
+            if record.expires_at:
+                expires_at = datetime.fromisoformat(record.expires_at.replace("Z", "+00:00"))
+                if expires_at.tzinfo is None or instant >= expires_at:
+                    return CheckStatus.UNKNOWN
+        except (AttributeError, TypeError, ValueError):
+            return CheckStatus.UNKNOWN
+        if not isinstance(assignment, Mapping):
+            return CheckStatus.FAIL
+        domain_map = dict(domains)
+        if set(assignment) != set(domain_map):
+            return CheckStatus.UNKNOWN
+        for field, allowed_values in domains:
+            value = assignment[field]
+            if not _scalar(value):
+                return CheckStatus.FAIL
+            if type(value) is not type(allowed_values[0]) or value not in allowed_values:
+                return CheckStatus.UNKNOWN
+        if expected_effect is not None:
+            if not isinstance(expected_effect, str) or document.effect != expected_effect:
+                return CheckStatus.FAIL
+        try:
+            return CheckStatus.PASS if _evaluate(document.condition, assignment) else CheckStatus.FAIL
+        except (TypeError, ValueError, KeyError, OverflowError):
+            return CheckStatus.UNKNOWN
 
     def proves_tightening(self, lower: RuleRecord, higher: RuleRecord, *, now=None) -> CheckStatus:
         low,low_domains,low_status=self._resolve(lower)
