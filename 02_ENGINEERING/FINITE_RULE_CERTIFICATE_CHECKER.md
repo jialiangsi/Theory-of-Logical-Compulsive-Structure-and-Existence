@@ -76,3 +76,8 @@ The checker currently verifies exact evidence payload fact binding and detects v
 - Regression test tampers with the signature while recomputing the snapshot digest and confirms the checker still refuses PASS.
 
 This closes a trust-boundary gap: database consistency and event hash chains do not independently authenticate evidence-source receipts.
+
+
+## Semantic anchor and polarity constraints
+
+The bounded checker also requires the claim's subject anchor to equal the certificate output structure reference, the claim semantic version to equal the target LocalScope semantic version, and the resolved rule scope to be explicitly tenant-bound. Evidence cited as a proof premise must be independently verified and have SUPPORTS polarity; a REFUTES record cannot be used as a supporting premise even if its payload repeats the expected fact.
