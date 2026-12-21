@@ -86,6 +86,8 @@ class ProofRevalidationTask:
             issues.append("PROOF_REVALIDATION_REASONS_NOT_CANONICAL")
         if type(self.requires_instance_validation) is not bool or type(self.historical_proof_retained) is not bool:
             issues.append("PROOF_REVALIDATION_FLAGS_INVALID")
+        elif not self.historical_proof_retained:
+            issues.append("PROOF_REVALIDATION_HISTORICAL_PROOF_MUST_BE_RETAINED")
         if self.impact is ProofImpactKind.PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK:
             if self.action is not ProofRevalidationAction.INSTANCE_CHECK or not self.requires_instance_validation:
                 issues.append("PARAMETERIZED_PROOF_INSTANCE_CHECK_REQUIRED")
