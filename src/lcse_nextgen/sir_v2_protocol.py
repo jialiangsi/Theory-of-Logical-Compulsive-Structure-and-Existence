@@ -229,7 +229,7 @@ def verify_sir_v2_protocol_artifact(
         projected = project_sir_v2_to_protocol_sir(sir, validation_context["schema_registry"])
         projected_validation = validate_sir(projected)
         if not projected_validation.valid:
-            issues.append("SIR_V2_PROTOCOL_PROJECTION_INVALID")
+            issues.extend("SIR_V2_PROTOCOL_PROJECTION_INVALID:" + x for x in projected_validation.issues)
             issues.extend("SIR_V2_PROJECTED_SIR:" + issue for issue in projected_validation.issues)
         context = _protocol_context(sir, protocol_context, artifact.backend_artifact,
             receipt, p_id_trust_verifier)
