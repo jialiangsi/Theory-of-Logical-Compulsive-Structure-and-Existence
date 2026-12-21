@@ -184,3 +184,43 @@ A local computation freezes a local object domain, anchor, target contract, rule
 - Minimality: remove redundant identity requirements, information, operators or mechanisms only when semantic equivalence and coverage are established. A finite-language optimum is not a global optimum over an open language.
 
 Part 7 explicitly leaves soundness, semantic preservation, termination/resource bounds, confluence for relevant operator subsets, incremental-update correctness, minimum certificates and independent checking as further proof obligations. NGM must implement and test these separately; a total result-state API alone does not discharge them.
+
+
+## 11. RuleProtocol catalogue versus typed runtime protocol
+
+The older RuleProtocol catalogue is a meta/core/domain rule catalogue. Its records contain identifiers, levels, goals, natural-language judgment criteria, required schema, formal constraints and retry policy. The natural-language judgment criteria express the intended semantic obligation; they are not executable proof merely because the record contains booleans or a JSON Schema. A payload asserting `negation_verified=true` is not proof that negation was actually verified.
+
+The runtime protocol is now versioned separately (RuleProtocol/2.2.0) and carries a request, not an authorization permit. It binds:
+- rule snapshot and hash;
+- target structure/version and identity contract;
+- P(S) certificate and trust receipt;
+- SIR reference/hash;
+- external pre/postcondition/domain/readback references;
+- operation/task/semantic/execution scope;
+- evidence snapshot and policy;
+- required structure/schema and constraint classes;
+- permission/risk/retry/conflict/fallback/output/audit policy;
+- actor context, capability request, nonce, expiry and idempotency.
+
+The typed SIR/0.2.0 is the canonical intermediate representation. RuleProtocol is compiled as a scoped operation envelope/projection from SIR/0.2 and binds the original SIR hash, P_id trust receipt, backend artifact and external rule references. It must never silently downgrade SIR/0.2 to SIR/0.1. Fields omitted from the protocol projection remain bound by the canonical SIR hash. The protocol request is not itself an access token or execution authorization.
+
+The current runtime implementation includes direct SIR/0.2-to-RuleProtocol/2.2 projection and verification. A duplicate JSON property in the published RuleProtocol schema was found during source review, removed, and guarded by duplicate-key tests across every published JSON schema.
+
+## 12. Structural-reduction branches and implementation coverage
+
+The RuleProtocol/meta-rule material defines four special branches in addition to standard reduction:
+
+- TEMPORARY_LOCAL_ONTOLOGY: only under objective observation/knowledge limits; anchor the maximum converged boundary, falsifiability conditions and mandatory update policy; label the result temporary/local; new evidence or boundary expansion triggers re-reduction.
+- NON_DECISIONAL: a narrowly scoped single-structure identity adaptation; M1/M2 remain enforced and M3 identity checks remain enforced, while complement-exhaustiveness is not claimed for a full category universe.
+- PARADOX_CONFLICT: topology/path reduction, not arbitrary truth repair; placeholders receive no truth value and must be removed after use.
+- MULTI_STRUCTURE: independently anchor at least two structures and validate P(S) per structure separately from inter-structure R(Sn) constraints.
+
+The current branch-selection code validates explicit triggers, scope and invalidation conditions. Temporary-local, non-decisional and multi-structure admission paths are represented. Paradox branch selection is recognized but its operation-kernel execution is deliberately rejected with PARADOX_PROTOCOL_NOT_IMPLEMENTED_IN_OPERATION_KERNEL until a dedicated typed protocol and tests exist. This is a safe incomplete capability, not a completed paradox engine.
+
+Important evidence distinction: classical/non-contradiction meta-logic for an anchored ontological proposition does not justify collapsing the evidence layer to Boolean. The runtime's four-valued evidence state tracks support/refutation/unknown/conflict. Conflicting evidence is not automatically an ontological contradiction; it is a conflict in the current evidence snapshot until adjudicated.
+
+## 13. Engineering reading boundary and unverified physical claims
+
+The source ranges for the complete core-essence sequence (pages 79–623), 3.7 structural computation operation mechanism (pages 1291–1315), Genesis Compiler Chapter 5 (pages 1374–1412), V0.2 middleware design (pages 1534–1660), DEV-0.17 evaluation/continuity report (pages 1661–1720), and the historical RuleProtocol/meta-rule catalogue plus domain extensions (pages 1721–1868) have been reviewed.
+
+The topology-photonic chapter describes a logical foundation plane, physical execution plane and orchestration/scheduling plane, including proposed classical/topological-photonic execution and future quantum directions. It contains performance/physical feasibility assertions but the document alone is not experimental validation. NGM's software CI does not establish chip performance, quantum advantage, physical feasibility or safety certification. Such claims require independent device fabrication, measurement, reproducible baselines and peer-reviewed evidence.
