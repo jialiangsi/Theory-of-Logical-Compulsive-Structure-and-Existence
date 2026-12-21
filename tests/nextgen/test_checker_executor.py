@@ -10,6 +10,9 @@ from lcse_nextgen.checker_executor import (
 from lcse_nextgen.locality import LocalProofRecord, LocalScope, ProofKind, ScopeExpansionDelta
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.proof_certificate import ProofCertificate, ProofCertificateNode, rule_protocol_digest_for_nodes
+from lcse_nextgen.proof_certificate_v2 import (
+    ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
+)
 from lcse_nextgen.proof_certificate_store import InMemoryProofCertificateStore
 from lcse_nextgen.proof_revalidation import (
     HMACProofRevalidationVerifier,
@@ -354,3 +357,145 @@ def test_checker_executor_rejects_certificate_decision_digest_substitution():
         executor.execute(
             plan, task, proof, idempotency_key=task.task_id, heartbeat=lambda: None,
         )
+
+
+def test_checker_executor_requires_exact_bundle_digest_from_independent_checker():
+    proof, _old_plan, _old_task = make_plan()
+    output = {
+        "structure_ref": "structure:checker-root",
+        "assignment": {"value": 1},
+        "effect": "ALLOW",
+    }
+    node = ProofCertificateNodeV2(
+        "proof-node:checker-root", "rule:checker", "1.0.0", "d" * 64,
+        (), (), "claim:checker", tuple(sorted(proof.evidence_refs)),
+        tuple(sorted(proof.assumption_refs)), output, digest(output),
+    )
+    certificate = ProofCertificateV2(
+        proof_ref=proof.proof_ref,
+        scope_digest=proof.scope.scope_digest,
+        root_node_ref=node.node_ref,
+        nodes=(node,),
+        evidence_refs=tuple(sorted(proof.evidence_refs)),
+        assumption_refs=tuple(sorted(proof.assumption_refs)),
+        created_at=NOW.isoformat(),
+        rule_protocol_digest=rule_protocol_digest_v2((node,)),
+    )
+    proof = replace(proof, certificate_digest=certificate.certificate_digest)
+    plan = build_proof_revalidation_plan(
+        (proof,),
+        ScopeExpansionDelta(
+            replace(proof.scope, evidence_snapshot_digest="evidence:checker:2"),
+            revoked_evidence_refs=("evidence:checker:1",),
+        ),
+        now=NOW,
+    )
+    task = plan.tasks[0]
+    certificate_store = InMemoryProofCertificateStore()
+    certificate_store.put(certificate)
+
+    class Bundle:
+        def __init__(self):
+            self.plan, self.task, self.proof, self.certificate = plan, task, proof, certificate
+            self.bundle_digest = "e" * 64
+        def validate(self):
+            return ()
+        def to_payload(self):
+            return {"bundle_digest": self.bundle_digest}
+
+    bundle = Bundle()
+
+    class BundleProvider:
+        def build(self, *args):
+            return bundle
+
+    class BundleChecker:
+        def check(self, *args, **kwargs):
+            raise AssertionError("bundle-aware checker path required")
+        def check_with_certificate(self, *args, **kwargs):
+            raise AssertionError("bundle-aware checker path required")
+        def check_with_bundle(self, *args, **kwargs):
+            return CheckerDecision(
+                checker_ref="checker:isolated-service",
+                checker_version="2.1.0",
+                status=ProofRevalidationStatus.PASS,
+                certificate_digest=certificate.certificate_digest,
+                dependency_refs=tuple(sorted(proof.dependency_refs)),
+                evidence_refs=tuple(sorted(proof.evidence_refs)),
+                assumption_refs=tuple(sorted(proof.assumption_refs)),
+                instance_ref=("structure:checker-root" if task.requires_instance_validation else ""),
+                input_bundle_digest=bundle.bundle_digest,
+            )
+
+    executor = ProofRevalidationCheckerExecutor(
+        BundleChecker(), HMACProofRevalidationVerifier(KEY, "signer:proof-revalidation"),
+        checker_ref="checker:isolated-service", checker_version="2.1.0",
+        clock=lambda: NOW, certificate_store=certificate_store,
+        require_certificate_artifact=True, input_bundle_provider=BundleProvider(),
+    )
+    receipt = executor.execute(
+        plan, task, proof, idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert receipt.status is ProofRevalidationStatus.PASS
+
+
+def test_checker_executor_rejects_checker_decision_for_different_bundle_digest():
+    proof, _old_plan, _old_task = make_plan()
+    output = {
+        "structure_ref": "structure:checker-root",
+        "assignment": {"value": 1},
+        "effect": "ALLOW",
+    }
+    node = ProofCertificateNodeV2(
+        "proof-node:checker-root", "rule:checker", "1.0.0", "d" * 64,
+        (), (), "claim:checker", tuple(sorted(proof.evidence_refs)),
+        tuple(sorted(proof.assumption_refs)), output, digest(output),
+    )
+    certificate = ProofCertificateV2(
+        proof_ref=proof.proof_ref, scope_digest=proof.scope.scope_digest,
+        root_node_ref=node.node_ref, nodes=(node,),
+        evidence_refs=tuple(sorted(proof.evidence_refs)),
+        assumption_refs=tuple(sorted(proof.assumption_refs)),
+        created_at=NOW.isoformat(), rule_protocol_digest=rule_protocol_digest_v2((node,)),
+    )
+    proof = replace(proof, certificate_digest=certificate.certificate_digest)
+    plan = build_proof_revalidation_plan(
+        (proof,), ScopeExpansionDelta(
+            replace(proof.scope, evidence_snapshot_digest="evidence:checker:2"),
+            revoked_evidence_refs=("evidence:checker:1",),
+        ), now=NOW,
+    )
+    task = plan.tasks[0]
+    store = InMemoryProofCertificateStore()
+    store.put(certificate)
+
+    class Bundle:
+        def __init__(self):
+            self.plan, self.task, self.proof, self.certificate = plan, task, proof, certificate
+            self.bundle_digest = "f" * 64
+        def validate(self): return ()
+        def to_payload(self): return {"bundle_digest": self.bundle_digest}
+
+    bundle = Bundle()
+    class Provider:
+        def build(self, *args): return bundle
+    class Checker:
+        def check(self, *args, **kwargs): raise AssertionError
+        def check_with_certificate(self, *args, **kwargs): raise AssertionError
+        def check_with_bundle(self, *args, **kwargs):
+            return CheckerDecision(
+                "checker:isolated-service", "2.1.0", ProofRevalidationStatus.PASS,
+                certificate.certificate_digest, tuple(sorted(proof.dependency_refs)),
+                tuple(sorted(proof.evidence_refs)), tuple(sorted(proof.assumption_refs)),
+                ("structure:checker-root" if task.requires_instance_validation else ""),
+                "0" * 64,
+            )
+
+    executor = ProofRevalidationCheckerExecutor(
+        Checker(), HMACProofRevalidationVerifier(KEY, "signer:proof-revalidation"),
+        checker_ref="checker:isolated-service", checker_version="2.1.0",
+        clock=lambda: NOW, certificate_store=store,
+        require_certificate_artifact=True, input_bundle_provider=Provider(),
+    )
+    with pytest.raises(ValueError, match="CHECKER_EXECUTOR_INPUT_BUNDLE_BINDING_MISMATCH"):
+        executor.execute(plan, task, proof, idempotency_key=task.task_id, heartbeat=lambda: None)
