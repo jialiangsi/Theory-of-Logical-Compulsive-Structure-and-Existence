@@ -305,7 +305,7 @@ def _evaluate_expr(expr: dict[str, Any], world_id: str, frame: ModalFrame,
         result = dsl.TRUE if op == "AND" else dsl.FALSE
         for item in expr["args"]:
             value = _evaluate_expr(item, world_id, frame, schema, worlds, successors,
-                closed, env, budget, max_steps=max_steps, max_depth=max_depth, depth=depth+1)
+                closed, closure_attested, env, budget, max_steps=max_steps, max_depth=max_depth, depth=depth+1)
             result = fn(result, value)
         return result
     if op == "IMPLIES":
