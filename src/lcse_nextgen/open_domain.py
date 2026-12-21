@@ -382,7 +382,9 @@ class OpenDomainPipeline:
                         "value": _relation_value,
                         "graph_digest": _relation_graph_digest,
                         "evaluation_digest": _relation_evaluation_digest,
-                        "scope_digest": scope_digest,
+                        "scope_digest": (
+                            scope_digest if _relation_gate_status != "NOT_REQUIRED" else ""
+                        ),
                     },
                 },
                 now=now,
@@ -393,7 +395,9 @@ class OpenDomainPipeline:
                 "value": _relation_value,
                 "graph_digest": _relation_graph_digest,
                 "evaluation_digest": _relation_evaluation_digest,
-                "scope_digest": scope_digest,
+                "scope_digest": (
+                    scope_digest if _relation_gate_status != "NOT_REQUIRED" else ""
+                ),
             }
             if journal.payload.get("relation_gate", {
                 "status": "NOT_REQUIRED", "value": "NOT_REQUIRED",
@@ -1001,7 +1005,10 @@ class OpenDomainPipeline:
                 "value": relation_value,
                 "graph_digest": relation_graph_digest,
                 "evaluation_digest": relation_evaluation_digest,
-                "scope_digest": scope_snapshot.scope_digest,
+                "scope_digest": (
+                    scope_snapshot.scope_digest
+                    if relation_gate_status != "NOT_REQUIRED" else ""
+                ),
             }
             saved_gate = journal.payload.get("relation_gate", {
                 "status": "NOT_REQUIRED", "value": "NOT_REQUIRED",
