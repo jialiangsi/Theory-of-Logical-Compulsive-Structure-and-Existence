@@ -10,8 +10,8 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 
 ## 已验证测试基线
 
-- 最近一次 NGM 专项 workflow：**275 passed**（run 50708773408，SHA `715f2b5945014148091117d02ad2ed2239fc390eb81fc8b63d6794a525f168b0`）。
-- 最近一次完整 Python 3.11/3.12/3.13 CI 矩阵：三个版本均 **275 passed**，compileall 与 JSON schema syntax 检查通过（run 50708970884，branch head `4b69e49d89cb87ca20e1b2ae1102c7c5c2d51a4ee90bb4978189029513abc907`）。
+- 最近一次 NGM 专项 workflow：**306 passed**（run 50710881257，SHA `0af64db4b549c2545286a9c021db8c85c6fe842bcd23f87dc63f7de4094ff56a`）。
+- 最近一次完整 Python 3.11/3.12/3.13 CI 矩阵：三个版本均 **306 passed**，compileall 与 JSON schema syntax 检查通过（run 50710881287，branch head `0af64db4b549c2545286a9c021db8c85c6fe842bcd23f87dc63f7de4094ff56a`）。
 - 用户提供的 V5.0 DEV-0.17 ZIP 已独立解压复核：V5 pytest 186 passed / 1 skipped；V4.1.0 regression 59 项退出码 0；Adapter Golden 6 passed；ORM 13 表/102 列无结构漂移；三代离线 replay 各 8/8；compileall 与独立合成 E2E 通过。归档 SHA-256：`ed9a3dee59c8cb40c2f24c74d8f6786f1def3b236af067ea0deac9e0b436c60a`。PostgreSQL、Shadow/Canary、真实 Provider、生产 KMS/PKI 未验证；整体 verifier 串行脚本超时，组成检查分别运行，不标记总控 PASS。
 
 ## 理论与来源边界
@@ -83,6 +83,7 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - SQLiteRuleExpressionStore：不可变 finite-rule/1 表达式文档与内容摘要、hash-chain 发布事件。
 - SQLiteOperationStore：不可变操作定义版本、签名发布回执、hash-chain 发布事件。
 - SQLitePlanContextStore：预算/终止/merge/cost 计划上下文、签名发布回执和 hash-chain 发布事件。
+- SQLiteLocalScopeStore：局域 scope 版本、CAS 扩展、proof metadata、proof-impact 记录与追加式事件 hash chain；记录的 proof 明确保持 `RECORDED_UNVERIFIED`，不等同于独立证明通过。
 - 所有 SQLite 实现均为单机参考后端；hash chain 未签名，不等于 WORM、防管理员篡改、多主机一致性或生产灾备。
 
 ### V5 DEV-0.17 兼容桥
