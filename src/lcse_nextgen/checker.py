@@ -1,7 +1,7 @@
 """Second-path structural operation checker; implementation-diverse, not third-party."""
 from __future__ import annotations
 from .kernel import OperationValidation
-from .model import CheckStatus,FourValue,IdentityChangePolicy,Nmind,SideEffectClass,Verdict
+from .model import CheckStatus,FourValue,IdentityChangePolicy,Nmind,ProtocolMode,SideEffectClass,Verdict
 class IndependentStructuralChecker:
  def _verify(self,node:Nmind)->OperationValidation:
   errors=set();unknown=set();conflicts=set()
@@ -51,6 +51,40 @@ class IndependentStructuralChecker:
    if rel.scope_id!=op.scope_id:errors.add("relation_scope_matches_operation")
    add("relation."+rel.relation_id,rel.validity)
   for k,v in node.meta_logic.as_mapping().items():add("meta_logic."+k,v)
+  meta=node.meta_logic
+  if not isinstance(meta.protocol_mode,ProtocolMode):
+   errors.add("meta_logic.protocol_mode_invalid")
+  else:
+   if type(meta.protocol_switch_anchored) is not bool or type(meta.target_identity_only) is not bool or type(meta.requires_complement_exhaustiveness) is not bool:
+    errors.add("meta_logic.protocol_switch_flags_invalid")
+   if not isinstance(meta.protocol_switch_scope_ref,str) or not isinstance(meta.special_branch_ref,str):
+    errors.add("meta_logic.protocol_switch_references_invalid")
+   m3_identity=meta.m3_identity_check
+   if m3_identity is CheckStatus.UNKNOWN and meta.m3_excluded_middle is not CheckStatus.UNKNOWN:
+    m3_identity=meta.m3_excluded_middle
+   elif (meta.m3_identity_check is not CheckStatus.UNKNOWN and meta.m3_excluded_middle is not CheckStatus.UNKNOWN
+         and meta.m3_identity_check is not meta.m3_excluded_middle):
+    errors.add("meta_logic.m3_legacy_alias_mismatch")
+   add("meta_logic.M1_identity",meta.m1_identity)
+   add("meta_logic.M2_noncontradiction",meta.m2_noncontradiction)
+   add("meta_logic.M3_identity_check",m3_identity)
+   if not isinstance(meta.m3_complement_exhaustiveness,CheckStatus):
+    errors.add("meta_logic.M3_complement_exhaustiveness.invalid_status")
+   if meta.protocol_mode is ProtocolMode.CLASSICAL_BIVALENT:
+    if meta.target_identity_only or not meta.requires_complement_exhaustiveness:
+     errors.add("meta_logic.classical_mode_requires_complement_exhaustiveness")
+    if meta.protocol_switch_anchored or meta.protocol_switch_scope_ref or meta.special_branch_ref:
+     errors.add("meta_logic.classical_mode_forbids_special_branch_switch")
+    add("meta_logic.M3_complement_exhaustiveness",meta.m3_complement_exhaustiveness)
+   elif meta.protocol_mode is ProtocolMode.NON_JUDGMENTAL_SINGLE_STRUCTURE:
+    if not meta.protocol_switch_anchored or meta.protocol_switch_scope_ref!=op.scope_id:
+     errors.add("meta_logic.non_judgmental_switch_must_be_anchored_to_operation_scope")
+    if not meta.target_identity_only or meta.requires_complement_exhaustiveness or not meta.special_branch_ref.strip():
+     errors.add("meta_logic.non_judgmental_branch_contract_invalid")
+    if meta.m3_complement_exhaustiveness in {CheckStatus.FAIL,CheckStatus.CONFLICT}:
+     add("meta_logic.M3_complement_exhaustiveness",meta.m3_complement_exhaustiveness)
+   else:
+    errors.add("meta_logic.protocol_mode_not_implemented")
   add("domain_rule.applicable_and_satisfied",node.domain_rule_status);add("relations.established",node.relation_status)
   add("operation.preconditions",node.precondition_status);add("operation.postconditions",node.postcondition_status)
   src={x.ref.structure_id for x in ins};ids=[x.ref.structure_id for x in outs];p=node.identity_policy;ok=False
