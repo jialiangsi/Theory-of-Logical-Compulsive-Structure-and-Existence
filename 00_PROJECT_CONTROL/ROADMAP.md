@@ -241,3 +241,12 @@ Implemented the canonical certificate model (scope/proof binding, RuleProtocol d
 CI checkpoint `3d1712e0`: NGM 469 passed; Python 3.11/3.12/3.13 each 430 passed / 3 skipped; PostgreSQL 16 34 passed; compileall/schema checks passed.
 
 **Still open:** independent deterministic RuleProtocol evaluator, certificate compiler from SIR/P(S), source evidence verification in the checker, KMS/HSM attestation and complete sandbox deployment. A structurally valid certificate must not be treated as a valid proof.
+
+
+### Bounded finite-rule certificate checking
+
+Added a reference checker for one-node, dependency-free ProofKind.INSTANCE certificates. It binds the signed active RuleRecord/version/body digest, finite-rule expression hash, semantic version, evidence snapshot membership, exact evidence payload fact and assumptions. It detects verified contradictions and returns INCONCLUSIVE for unresolved conflicts, out-of-domain assignments or unsupported proof shapes.
+
+Added exact immutable rule lookup and a tenant/claim/scope-filtered PostgreSQL evidence snapshot query. CI checkpoint `ecbb1076`: NGM 475 passed; Python 3.11/3.12/3.13 each 436 passed / 3 skipped; PostgreSQL 16 34 passed; compileall/schema checks passed.
+
+**M5 remains PARTIAL:** multi-node proof DAG replay, external proof dependencies, broader RuleProtocol semantics, certificate compiler, process-isolated production checker deployment, KMS/HSM, provider trust, multi-host load/chaos, backup/restore and operational acceptance remain.
