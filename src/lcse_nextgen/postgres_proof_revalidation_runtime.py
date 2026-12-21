@@ -106,7 +106,7 @@ def create_postgres_proof_revalidation_runtime(
         raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_RECEIPT_TTL_INVALID")
     if type(max_assignments) is not int or not 1 <= max_assignments <= 10000:
         raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_ASSIGNMENT_BUDGET_INVALID")
-    if checker_profile not in {"finite-rule/1", "finite-rule/2"}:
+    if not isinstance(checker_profile, str) or checker_profile not in {"finite-rule/1", "finite-rule/2"}:
         raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_CHECKER_PROFILE_UNSUPPORTED")
     if type(max_total_assignments) is not int or not 1 <= max_total_assignments <= 2_560_000:
         raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_TOTAL_ASSIGNMENT_BUDGET_INVALID")
