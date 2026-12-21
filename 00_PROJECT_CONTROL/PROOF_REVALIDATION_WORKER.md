@@ -64,3 +64,8 @@ Its boundary is deliberately narrow:
 This is an adapter, **not** the independent checker implementation, process sandbox, or production signer. A deployment must implement `IndependentProofChecker` in a separately controlled process/service, with immutable evidence/scope resolution, explicit CPU/memory/deadline/network quotas and cancellation. The `ProofRevalidationReceiptSigner` must be backed by KMS/HSM/PKI with issuer authorization, rotation and revocation. HMAC remains suitable only for deterministic reference tests.
 
 New tests in `tests/nextgen/test_checker_executor.py` cover happy-path binding, wrong idempotency key, checker identity mismatch, non-canonical refs, signer mutation and naive clock rejection. PostgreSQL CI now also runs the dedicated fenced proof-revalidation store/worker suite, rather than only the migration aggregate suite.
+
+
+## 6. Latest PostgreSQL worker integration
+
+The PostgreSQL 16 suite now runs the strict `ProofRevalidationCheckerExecutor` adapter through `ProofRevalidationWorker` and `PostgresProofRevalidationStore`, including lease renewal and receipt application. The reference workflow reports 451 passed; PostgreSQL integration reports 30 passed. This proves the adapter contract composes with the tested PostgreSQL fencing path, not that the checker algorithm or signer is production-grade.
