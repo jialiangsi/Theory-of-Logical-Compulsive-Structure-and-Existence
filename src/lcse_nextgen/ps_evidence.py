@@ -13,6 +13,7 @@ from typing import Mapping
 
 from .eag_ps import (
     CandidateGeneration, CandidateAtom, canonical_json, digest, validate_candidate_generation,
+    _valid_value,
 )
 from .evidence import EvidenceGraph
 from .model import FourValue
@@ -64,9 +65,14 @@ def build_ps_evidence_bindings(
         or not isinstance(semantic_version, str) or not semantic_version
     ):
         raise ValueError("PS_EVIDENCE_CONTEXT_REQUIRED")
-    fields = tuple(sorted(schema))
-    if any(not isinstance(field, str) or not field for field in fields):
+    supported_types={"Bool","Int","Real","String","Entity","Event","State","Relation","Time","Space"}
+    if any(
+        not isinstance(field,str) or not field.strip()
+        or not isinstance(field_type,str) or field_type not in supported_types
+        for field,field_type in schema.items()
+    ):
         raise ValueError("PS_EVIDENCE_SCHEMA_FIELD_INVALID")
+    fields = tuple(sorted(schema))
 
     claims_by_subject: dict[str, list] = {}
     for claim in evidence_graph.claims.values():
@@ -137,6 +143,33 @@ def derive_ps_truth_table(
     binding_map = {(item.object_ref, item.field): item for item in bindings}
     if len(binding_map) != len(bindings) or set(binding_map) != expected_keys:
         raise ValueError("PS_EVIDENCE_BINDING_COVERAGE_MISMATCH")
+    field_types = {atom.field: atom.field_type for atom in generation.candidates}
+    for item in bindings:
+        if (
+            not isinstance(item.object_ref,str) or not item.object_ref
+            or not isinstance(item.field,str) or item.field not in field_types
+            or not isinstance(item.presence_claim_id,str)
+            or not isinstance(item.value_claim_ids,tuple)
+        ):
+            raise ValueError("PS_EVIDENCE_BINDING_SHAPE_INVALID")
+        value_keys=[]
+        for pair in item.value_claim_ids:
+            if (
+                not isinstance(pair,tuple) or len(pair)!=2
+                or not isinstance(pair[0],str) or not isinstance(pair[1],str) or not pair[1]
+            ):
+                raise ValueError("PS_EVIDENCE_VALUE_BINDING_SHAPE_INVALID")
+            try:
+                parsed_value=json.loads(pair[0])
+                if canonical_json(parsed_value)!=pair[0]:
+                    raise ValueError
+            except (TypeError,ValueError):
+                raise ValueError("PS_EVIDENCE_VALUE_BINDING_NOT_CANONICAL_JSON") from None
+            if parsed_value is not None and not _valid_value(parsed_value,field_types[item.field]):
+                raise ValueError("PS_EVIDENCE_VALUE_BINDING_TYPE_INVALID")
+            value_keys.append(pair[0])
+        if value_keys!=sorted(value_keys) or len(value_keys)!=len(set(value_keys)):
+            raise ValueError("PS_EVIDENCE_VALUE_BINDING_ORDER_INVALID")
 
     assessment_cache = {}
     evidence_refs: set[str] = set()
