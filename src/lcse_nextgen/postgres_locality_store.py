@@ -391,11 +391,16 @@ class PostgresLocalScopeStore:
             with connection.cursor() as cursor:
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute(
-                    "SELECT 1 FROM lcse_local_scope_version WHERE tenant_id=%s AND scope_id=%s AND scope_digest=%s",
-                    (tenant_id, proof.scope.scope_id, proof.scope.scope_digest),
+                    "SELECT current_scope_digest FROM lcse_local_scope_head "
+                    "WHERE tenant_id=%s AND scope_id=%s FOR SHARE",
+                    (tenant_id, proof.scope.scope_id),
                 )
-                if cursor.fetchone() is None:
+                head_raw = cursor.fetchone()
+                if head_raw is None:
                     raise ValueError("LOCAL_PROOF_SCOPE_VERSION_NOT_FOUND")
+                head = self._row_dict(cursor, head_raw)
+                if head["current_scope_digest"] != proof.scope.scope_digest:
+                    raise ValueError("LOCAL_PROOF_SCOPE_VERSION_NOT_CURRENT")
                 cursor.execute(
                     "INSERT INTO lcse_local_proof_record(tenant_id,proof_ref,scope_id,scope_digest,payload_json,recorded_at) "
                     "VALUES(%s,%s,%s,%s,%s::jsonb,%s) ON CONFLICT(tenant_id,proof_ref) DO NOTHING RETURNING proof_ref",
