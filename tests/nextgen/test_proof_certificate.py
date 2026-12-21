@@ -17,7 +17,7 @@ def make_certificate():
     root_output = {"structure_ref": "structure:conclusion", "value": True}
     root = ProofCertificateNode(
         "proof-node:2", "rule:derive", "v3", ("proof-node:1",), (),
-        (), root_output, digest(root_output),
+        (), root_output, digest(root_output), digest({"rule": "derive"}),
     )
     return ProofCertificate(
         proof_ref="proof:certificate-1",
