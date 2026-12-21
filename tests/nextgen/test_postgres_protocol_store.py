@@ -24,7 +24,7 @@ def postgres_store():
         connection.execute(f"CREATE SCHEMA {schema}")
     def factory():
         return psycopg.connect(dsn, options=f"-c search_path={schema}")
-    store = PostgresProtocolStore(factory)
+    store = PostgresProtocolStore(factory, tenant_context=lambda: "tenant:pg-test")
     try:
         yield store, dsn, schema
     finally:
@@ -112,6 +112,7 @@ def test_postgres_protocol_store_reverifies_signed_receipts_and_detects_tamperin
     events = store.events(record.protocol_id)
     assert events[4]["payload"]["receipt_evidence"]["authorization_receipt"]["receipt_id"] == "auth:pg:1"
     with psycopg.connect(dsn, options=f"-c search_path={schema}") as connection:
+        connection.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:pg-test",))
         connection.execute(
             "UPDATE lcse_protocol_transition_event SET payload_json = "
             "jsonb_set(payload_json, '{receipt_evidence,authorization_receipt,signature}', to_jsonb(%s::text)) "
@@ -123,3 +124,40 @@ def test_postgres_protocol_store_reverifies_signed_receipts_and_detects_tamperin
         store.get(record.protocol_id)
     with pytest.raises(ValueError, match="PROTOCOL_STORE_INTEGRITY_FAILED"):
         store.events(record.protocol_id)
+
+
+def test_postgres_protocol_store_requires_tenant_context():
+    with pytest.raises(ValueError, match="POSTGRES_TENANT_CONTEXT_REQUIRED"):
+        PostgresProtocolStore(connection_factory=lambda: None)
+
+
+def test_postgres_protocol_store_row_level_security_isolates_tenants(postgres_store):
+    _, dsn, schema = postgres_store
+
+    def factory():
+        return psycopg.connect(dsn, options=f"-c search_path={schema}")
+
+    tenant_a = PostgresProtocolStore(factory, tenant_context=lambda: "tenant:a")
+    tenant_b = PostgresProtocolStore(factory, tenant_context=lambda: "tenant:b")
+    record_a = new_record("rp:tenant-a")
+    record_b = new_record("rp:tenant-b")
+
+    assert tenant_a.create(record_a)[1]
+    assert tenant_b.create(record_b)[1]
+    assert tenant_a.get(record_a.protocol_id) == record_a
+    assert tenant_b.get(record_b.protocol_id) == record_b
+    assert tenant_a.get(record_b.protocol_id) is None
+    assert tenant_b.get(record_a.protocol_id) is None
+
+    with psycopg.connect(dsn, options=f"-c search_path={schema}") as connection:
+        connection.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:a",))
+        visible = connection.execute(
+            "SELECT count(*) FROM lcse_protocol_lifecycle WHERE protocol_id=%s",
+            (record_b.protocol_id,),
+        ).fetchone()[0]
+        event_visible = connection.execute(
+            "SELECT count(*) FROM lcse_protocol_transition_event WHERE protocol_id=%s",
+            (record_b.protocol_id,),
+        ).fetchone()[0]
+    assert visible == 0
+    assert event_visible == 0
