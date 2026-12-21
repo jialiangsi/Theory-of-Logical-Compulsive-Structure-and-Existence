@@ -1,0 +1,113 @@
+# NGM Research Kernel 源码审计初报
+
+版本：0.1.0  
+日期：2026-12-21  
+对象：`research/m0-source-integration` 分支上的 `src/lcse_nextgen`  
+状态：PARTIAL CODE REVIEW；不是安全审计、形式化证明或生产准入。
+
+## 1. 审计对象已确认
+
+研究分支包含：
+- 58 个 `src/lcse_nextgen` 文件/目录条目；
+- 38 个 `tests/nextgen` 测试文件；
+- PostgreSQL 迁移 `001—022`；
+- Python 包 `lcse-nextgen-middleware-research-kernel 0.1.0a1`；
+- SIR JSON schemas 与 CI workflow。
+
+这是一套独立于 DEV-0.17 ZIP 的 NGM research kernel。DEV-0.17 仍是历史基线/兼容桥来源，不是 NGM 当前代码。
+
+## 2. 已复核模块与其职责
+
+| 模块 | 已确认的实现职责 | 当前边界 |
+|---|---|---|
+| `model.py`, `kernel.py`, `checker.py` | 结构对象、N mind、ThinkGraph、运算契约、主验证与第二路径 checker | checker 是同一代码库内实现多样性，不是第三方独立证明器 |
+| `eag_ps.py`, `evidence.py`, `ps_evidence.py`, `ps_trust.py` | 有限候选生成/证书、四值证据图、P(S) evidence projection、frame trust binding | 有限 grammar；HMAC 为参考验证器，不是生产 PKI/KMS |
+| `open_domain.py` | OpenDomainPipeline、候选/证据/形式检查适配器、统一证据快照、局域 scope 流程 | Generator/EvidenceProvider/FormalCandidateChecker 是注入式 Protocol；没有通用开放域外部适配器 |
+| `open_domain_scope.py` | 对象域/语义域/证据域三轴快照、参数摘要、scope digest、delta 重算校验 | 摘要格式正确不等于底层数据来源真实可信，必须由可信服务端快照解析器负责 |
+| `locality.py` | 局域依赖闭合、UNKNOWN/CONFLICT/资源限制/不可判定/超范围等呈现状态、ProofImpact 分类 | 局域闭合只对当前 scope；没有全域完备承诺 |
+| `locality_store.py`, `postgres_locality_store.py` | SQLite/PostgreSQL scope version、CAS、proof lineage、proof impact、审计事件 | proof 记录初始状态是 RECORDED_UNVERIFIED；哈希链本身不是 WORM |
+| `proof_revalidation.py`, `postgres_proof_revalidation_store.py`, `proof_revalidation_worker.py` | proof revalidation plan/receipt、持久化任务、lease/fencing/worker orchestration | Checker executor 仅定义 Protocol；真实 checker executor、生产签名与跨服务信任根未实现 |
+| `sir.py`, `sir_v2.py`, `sir_v2_protocol.py`, `sir_v2_backend.py`, `dsl_to_sir_v2.py` | SIR/0.1、SIR/0.2、证据绑定、RuleProtocol 投影、DSL lowering、backend artifact | 规范仍为研究版；转换和语义保持尚未由独立 checker/后端实测全覆盖 |
+| `rules.py`, `operations.py`, `planning_contracts.py` 及 stores | 规则位阶、操作定义、PlanContext、backend profile、finite rule expression registry | HMAC authority 是研究内核信任模型，不是生产密钥管理 |
+| `v5_bridge.py` | NGM SIR/0.1 到 V5 DEV-0.17 的 fail-closed 有限兼容桥 | 仅有限单结构子集；不代表 RuleProtocol 与 SIR 完全等价 |
+| `compiler.py` | SIR 到 RuleProtocol/backend 的匹配与语义字段核对 | Preservation certificate 当前是本地 digest 自校验，不是外部签名证明或形式化语义保持证明 |
+
+## 3. 已确认的工程优势
+
+1. 开放域不是裸“无限输入”：对象域、语义域、证据域被明确快照化。
+2. ScopeExpansionDelta 能从前后快照重算，不只相信调用方提交的 flag。
+3. LocalScope/ProofImpact 明确禁止旧证明被静默扩大到新范围。
+4. UNKNOWN、CONFLICT、UNDECIDABLE、OUT_OF_SCOPE、RESOURCE_LIMIT 等不同状态没有简单折叠为 FALSE。
+5. OpenDomainPipeline 对候选生成数量设置 1—256 admission bound，超限在证据/候选持久化前拒绝。
+6. 证据在候选评估前形成同一冻结快照；每轮会重评证据，避免旧 admission receipt 掩盖新增、冲突或撤销证据。
+7. PostgreSQL stores 有 tenant context、事务和 CAS；迁移采用 checksum、advisory lock、runtime role 分离及 least-privilege grants 的设计。
+8. Proof revalidation worker 不自行伪造 checker receipt；外部 executor 提供 receipt，store 侧验证并原子应用。
+
+## 4. 高优先级缺口 / 风险
+
+### P0 — 真实信任根与 checker 执行
+
+- `ProofRevalidationExecutor` 目前是 Protocol；没有可用于生产的独立 checker executor。
+- HMAC verifiers 在测试和参考实现中可用，但不能替代 KMS/HSM/PKI、issuer registry、key rotation、revocation 和审计授权。
+- `checker.py` 是同一仓库的第二路径实现；共享数据模型/语义假设仍可能产生共同模式错误。必须增加第三方 checker 或独立可执行 checker 契约，并用差分反例测试。
+- `compiler.py` 的 semantic preservation certificate 通过 digest 自检，不能单独作为可信语义保持证明。
+
+### P0 — PostgreSQL 真实验收尚未发生
+
+- 迁移与真实 PostgreSQL 集成测试代码存在，fixture 需要 `LCSE_TEST_POSTGRES_DSN`。
+- 当前 `.github/workflows/ci.yml` 没有 PostgreSQL service，也没有设置该环境变量。
+- 因而当前 Python 3.11/3.12/3.13 CI 的 SUCCESS 仅能证明非 PostgreSQL 测试、compileall 和 schema JSON 检查通过；PostgreSQL fixture 会 skip。
+- 必须增加独立 PostgreSQL 16 CI service job，并在真实非 owner runtime role 下运行全部迁移、RLS、FORCE RLS、tenant isolation、权限负向测试和故障回滚测试。
+
+### P1 — 开放域 admission bound 不是资源沙箱
+
+`OpenDomainPipeline.run` 先调用 `generator.generate(request)`，随后才检查返回候选数量是否超过 `max_candidates`。该限制能拒绝超量结果，但不能限制 generator 生成阶段的 CPU、内存、网络、递归或时间消耗。生产部署必须将生成器放入受限 worker/process/container，配合 deadline、memory/CPU quota、egress policy、输入大小限制和取消/终止能力。
+
+### P1 — 证据与范围更新的跨存储一致性
+
+OpenDomainPipeline 会在独立 store 操作中追加证据、更新候选、扩展 LocalScope 并生成 proof plan。它们不构成跨多个 stores 的单一数据库事务。需要明确：
+- 部分成功后的恢复协议和幂等键；
+- Evidence append 成功而 scope CAS 失败时的重试/补偿；
+- 同 claim/scope 并发证据写入对快照边界的影响；
+- scope expansion 与 proof registration 的线性化点；
+- 跨服务部署时 outbox/event relay 与 readback 契约。
+
+当前代码对 LocalScope head 使用 CAS/锁，是重要基础，但不能自动覆盖所有跨存储事务边界。
+
+### P1 — 服务层和部署层不完整
+
+当前包是 research kernel，不是完整产品服务。仍需认证 API、服务端 tenant context、密钥/权限配置、队列/调度器、真实 checker adapter、外部 Provider adapter、Readback adapter、部署与回滚、观测、备份/恢复、限流、SLO 和运营手册。
+
+### P2 — 形式语义覆盖
+
+- EAG-PS 仍是声明有限 grammar 的枚举/证书机制。
+- 结构关系 R(Sn)、更一般结构代数、复杂组合/动态结构演化和跨域证明仍未形成通用闭包。
+- Nmind/ThinkGraph/Event 的调度语义、终止性、资源模型和并发冲突规则需继续形式化。
+- 唯一性/完备性/确定性/最小性需按结果呈现、语义外延、候选语言、证据闭包和成本模型分层定义，不能把一个 finite PASS 推广为开放域定理。
+
+## 5. CI 证据
+
+研究分支 commit `dfbdf07beed0aa56e98727a87c934c632cbe82cef2751b4771a64dfd9ec4ae9e` 对应 GitHub Actions run `50762279803`：
+- Python 3.11 / pytest：SUCCESS；
+- Python 3.12 / pytest：SUCCESS；
+- Python 3.13 / pytest：SUCCESS；
+- 每个 job 均运行 pytest、compileall、JSON schema syntax validation。
+
+由于 PostgreSQL DSN 未配置，这不是 PostgreSQL 集成验收。当前恢复会话本地容器无法直接访问 GitHub 网络，故源码复核以仓库内容和 GitHub Actions 结果为证；未声称本地完整运行 NGM 测试集。
+
+## 6. 下一阶段审计顺序
+
+1. 完成 NGM 所有模块/测试与源码哈希登记，建立理论条款—代码路径—测试用例矩阵。
+2. 对 OpenDomainPipeline + ScopeSnapshot + LocalScope + proof revalidation 做完整状态机审计和并发故障模型。
+3. 增加 PostgreSQL 16 CI job，使现有集成 fixture 真正执行。
+4. 设计/实现可信 checker executor 接口和可独立部署参考 checker。
+5. 加入 generator sandbox/资源预算执行器。
+6. 明确跨 stores 部分成功恢复、幂等和 readback 机制。
+7. 再推进服务 API、身份授权、KMS/PKI、真实 Provider 和生产部署。
+8. 以上完成后才进入生产验收，不以当前 research-kernel CI 成功宣称 Production GA。
+
+## 7. 结论
+
+NGM 已经拥有比 DEV-0.17 更完整的开放域局域结构研究内核，包含可追溯的三轴 scope、证据图、P(S) 投影、SIR/0.2、RuleProtocol 投影、局域 proof impact、PostgreSQL stores 和 proof worker 基础。它应当作为下一代中间件的主研发基线。
+
+但当前的关键瓶颈不是继续增加概念模块，而是把已有机制推进到可信执行闭环：真实 PostgreSQL 验收、独立 checker、生产信任根、资源沙箱、跨存储恢复和服务化部署。未完成前只能称为 NGM research kernel，不能称为成熟生产中间件。
