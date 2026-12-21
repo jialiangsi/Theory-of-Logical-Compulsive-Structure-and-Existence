@@ -140,7 +140,13 @@ class CandidateRegistry:
         if now.tzinfo is None:
             raise ValueError("CANDIDATE_VALIDATION_TIME_MUST_BE_AWARE")
         retryable = current.state is CandidateState.UNRESOLVED and current.formal_status is CheckStatus.UNKNOWN
-        refreshable = current.state is CandidateState.VALIDATED_WITHIN_SCOPE
+        refreshable = (
+            current.formal_status is CheckStatus.PASS
+            and current.state in {
+                CandidateState.WELL_FORMED, CandidateState.UNRESOLVED,
+                CandidateState.EVIDENCE_CONFLICT, CandidateState.VALIDATED_WITHIN_SCOPE,
+            }
+        )
         if current.state is not CandidateState.PROPOSED_UNVERIFIED and not retryable and not refreshable:
             raise ValueError("CANDIDATE_INVALID_STATE_TRANSITION")
         try:
@@ -219,6 +225,20 @@ class CandidateRegistry:
         self._items[candidate_id] = record
         return record
 
+
+    def is_formally_well_formed(self, candidate_id: str, *, now: datetime | None = None) -> bool:
+        """Verify the formal receipt independently of any possibly stale evidence assessment."""
+        current = self._get(candidate_id)
+        now = now or datetime.now(timezone.utc)
+        if (now.tzinfo is None or current.formal_status is not CheckStatus.PASS
+            or current.formal_receipt is None or self.formal_verifier is None):
+            return False
+        try:
+            return self.formal_verifier.verify(
+                current.formal_receipt, current.candidate, scope_id=current.scope_id, now=now
+            )
+        except Exception:
+            return False
 
     def is_admissible(self, candidate_id: str, *, now: datetime | None = None) -> bool:
         current = self._get(candidate_id)
