@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 from dataclasses import asdict
 from pathlib import Path
+import sys
 from typing import Mapping, Sequence
 
 try:
@@ -106,14 +107,20 @@ class SubprocessCandidateGenerator:
         self.max_output_bytes = max_output_bytes
         self.max_file_bytes = max_file_bytes
 
-    def _limit_child(self) -> None:
-        resource.setrlimit(resource.RLIMIT_CPU, (self.cpu_seconds, self.cpu_seconds + 1))
-        resource.setrlimit(resource.RLIMIT_AS, (self.memory_bytes, self.memory_bytes))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (self.max_file_bytes, self.max_file_bytes))
-        resource.setrlimit(resource.RLIMIT_NOFILE, (32, 32))
-        if hasattr(resource, "RLIMIT_CORE"):
-            resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-        os.umask(0o077)
+    def _limited_exec_command(self) -> tuple[str, ...]:
+        # Apply limits in a tiny bootstrap process, then exec the generator. This
+        # avoids Popen(preexec_fn=...), which can deadlock in multithreaded servers.
+        bootstrap = "\\n".join((
+            "import os, resource, sys",
+            f"resource.setrlimit(resource.RLIMIT_CPU, ({self.cpu_seconds}, {self.cpu_seconds + 1}))",
+            f"resource.setrlimit(resource.RLIMIT_AS, ({self.memory_bytes}, {self.memory_bytes}))",
+            f"resource.setrlimit(resource.RLIMIT_FSIZE, ({self.max_file_bytes}, {self.max_file_bytes}))",
+            "resource.setrlimit(resource.RLIMIT_NOFILE, (32, 32))",
+            "resource.setrlimit(resource.RLIMIT_CORE, (0, 0))",
+            "os.umask(0o077)",
+            "os.execvpe(sys.argv[1], sys.argv[1:], os.environ)",
+        ))
+        return (sys.executable, "-c", bootstrap, *self.command)
 
     @staticmethod
     def _terminate_group(process: subprocess.Popen) -> None:
@@ -159,7 +166,7 @@ class SubprocessCandidateGenerator:
             cwd = self.working_directory or temporary
             with tempfile.TemporaryFile(mode="w+b") as stdout_file:
                 process = subprocess.Popen(
-                    self.command,
+                    self._limited_exec_command(),
                     stdin=subprocess.PIPE,
                     stdout=stdout_file,
                     stderr=subprocess.DEVNULL,
@@ -168,7 +175,6 @@ class SubprocessCandidateGenerator:
                     shell=False,
                     close_fds=True,
                     start_new_session=True,
-                    preexec_fn=self._limit_child,
                 )
                 try:
                     process.communicate(raw_input, timeout=self.timeout_seconds)
