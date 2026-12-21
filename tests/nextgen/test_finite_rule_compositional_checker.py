@@ -103,7 +103,7 @@ def make_rule(rule_id, expression_ref, expression):
 
 def make_case(
     *, tenant_ref=TENANT, forged_evidence=False, wrong_root_target=False,
-    contradiction=None,
+    contradiction=None, relation_constraints_digest="", object_domain_change=False,
 ):
     leaf_expression = FiniteRuleExpressionV2(
         "finite-rule/2",
@@ -223,17 +223,21 @@ def make_case(
     target_store = InMemoryProofTargetContractStore()
     target_store.put(target_contract)
     old_scope = LocalScope(
-        SCOPE, TARGET, ANCHOR, "universe:old", target_contract.contract_ref,
+        SCOPE, TARGET, ANCHOR, "universe:compositional", target_contract.contract_ref,
         SEMANTICS, "rules:v1", "b" * 64, "precision:exact",
+        object_domain_digest=("d" * 64 if object_domain_change else ""),
         tenant_ref=TENANT, claim_ref=ROOT_CLAIM,
         related_claim_refs=(LEAF_CLAIM,),
+        relation_constraints_digest=relation_constraints_digest,
     )
     new_scope = LocalScope(
-        SCOPE, TARGET, ANCHOR, "universe:new", target_contract.contract_ref,
+        SCOPE, TARGET, ANCHOR, "universe:compositional", target_contract.contract_ref,
         SEMANTICS, "rules:v2", projection.snapshot_digest, "precision:exact",
+        object_domain_digest=("e" * 64 if object_domain_change else ""),
         evidence_domain_digest=projection.snapshot_digest,
         tenant_ref=TENANT, claim_ref=ROOT_CLAIM,
         related_claim_refs=(LEAF_CLAIM,),
+        relation_constraints_digest=relation_constraints_digest,
     )
     leaf = ProofCertificateNodeV2(
         "proof-node:leaf", rule_ref_for_record(leaf_rule), leaf_rule.version,
@@ -344,6 +348,26 @@ def test_compositional_checker_rejects_verified_active_contradictory_evidence():
 
 def test_compositional_checker_keeps_unverified_contradiction_inconclusive():
     checker, plan, task, proof, certificate = make_case(contradiction="unverified")
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+
+
+def test_compositional_checker_is_inconclusive_for_relation_constrained_scopes():
+    checker, plan, task, proof, certificate = make_case(
+        relation_constraints_digest="c" * 64,
+    )
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+
+
+def test_compositional_checker_is_inconclusive_when_object_domain_changes():
+    checker, plan, task, proof, certificate = make_case(object_domain_change=True)
     decision = checker.check_with_certificate(
         plan, task, proof, certificate,
         idempotency_key=task.task_id, heartbeat=lambda: None,
