@@ -517,6 +517,9 @@ class ProofRevalidationCoordinator:
             raise ValueError("PROOF_REVALIDATION_PROOF_INVALID")
         if not isinstance(receipt, ProofRevalidationReceipt):
             raise ValueError("PROOF_REVALIDATION_RECEIPT_INVALID")
+        receipt_issues = receipt.validate()
+        if receipt_issues:
+            raise ValueError("PROOF_REVALIDATION_RECEIPT_INVALID|" + "|".join(receipt_issues))
         if not isinstance(now, datetime) or now.tzinfo is None:
             raise ValueError("PROOF_REVALIDATION_NOW_MUST_BE_TIMEZONE_AWARE")
         plan_issues = plan.validate()
