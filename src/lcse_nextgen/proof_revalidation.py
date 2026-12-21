@@ -6,7 +6,7 @@ revalidation executor and receipt contract.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 
@@ -15,7 +15,6 @@ from .locality import (
     LocalProofRecord,
     LocalScope,
     ProofImpactKind,
-    ProofKind,
     ScopeExpansionDelta,
     assess_proof_impact,
 )
@@ -56,10 +55,8 @@ class ProofRevalidationTask:
             "new_scope_digest": self.new_scope_digest,
             "impact": self.impact.value if isinstance(self.impact, ProofImpactKind) else str(self.impact),
             "action": self.action.value if isinstance(self.action, ProofRevalidationAction) else str(self.action),
-            "invalidation_reasons": (
-                list(self.invalidation_reasons)
-                if isinstance(self.invalidation_reasons, tuple) else []
-            ),
+            "invalidation_reasons": list(self.invalidation_reasons)
+            if isinstance(self.invalidation_reasons, tuple) else [],
             "requires_instance_validation": self.requires_instance_validation,
             "historical_proof_retained": self.historical_proof_retained,
         }
@@ -76,7 +73,8 @@ class ProofRevalidationTask:
             issues.append("PROOF_REVALIDATION_PROOF_REF_REQUIRED")
         if not _valid_digest(self.old_scope_digest) or not _valid_digest(self.new_scope_digest):
             issues.append("PROOF_REVALIDATION_SCOPE_DIGEST_INVALID")
-        if not isinstance(self.impact, ProofImpactKind) or self.impact is ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY:
+        if (not isinstance(self.impact, ProofImpactKind)
+            or self.impact is ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY):
             issues.append("PROOF_REVALIDATION_IMPACT_INVALID")
         if not isinstance(self.action, ProofRevalidationAction):
             issues.append("PROOF_REVALIDATION_ACTION_INVALID")
@@ -109,22 +107,24 @@ class ProofRevalidationPlan:
 
     def body(self) -> dict:
         try:
-            try:
             new_scope_digest = self.new_scope.scope_digest if isinstance(self.new_scope, LocalScope) else ""
         except (TypeError, ValueError):
             new_scope_digest = ""
-        except (TypeError, ValueError):
-            new_scope_digest = ""
-        return {
-            "new_scope_digest": new_scope_digest,
-            "task_ids": [
+        task_ids = (
+            [
                 task.task_id if isinstance(task, ProofRevalidationTask) and _valid_ref(task.task_id) else ""
                 for task in self.tasks
-            ] if isinstance(self.tasks, tuple) else [],
-            "retained_old_scope_proof_refs": (
-                list(self.retained_old_scope_proof_refs)
-                if isinstance(self.retained_old_scope_proof_refs, tuple) else []
-            ),
+            ]
+            if isinstance(self.tasks, tuple) else []
+        )
+        retained_refs = (
+            list(self.retained_old_scope_proof_refs)
+            if isinstance(self.retained_old_scope_proof_refs, tuple) else []
+        )
+        return {
+            "new_scope_digest": new_scope_digest,
+            "task_ids": task_ids,
+            "retained_old_scope_proof_refs": retained_refs,
             "created_at": self.created_at if isinstance(self.created_at, str) else "",
         }
 
@@ -133,9 +133,18 @@ class ProofRevalidationPlan:
         return digest(self.body())
 
     def validate(self) -> tuple[str, ...]:
-        issues = list(self.new_scope.validate() if isinstance(self.new_scope, LocalScope)
-                      else ("PROOF_REVALIDATION_NEW_SCOPE_INVALID",))
-        new_scope_digest = self.new_scope.scope_digest if isinstance(self.new_scope, LocalScope) else ""
+        issues = []
+        if isinstance(self.new_scope, LocalScope):
+            issues.extend(self.new_scope.validate())
+            try:
+                new_scope_digest = self.new_scope.scope_digest
+            except (TypeError, ValueError):
+                new_scope_digest = ""
+                issues.append("PROOF_REVALIDATION_NEW_SCOPE_INVALID")
+        else:
+            new_scope_digest = ""
+            issues.append("PROOF_REVALIDATION_NEW_SCOPE_INVALID")
+
         if not isinstance(self.tasks, tuple):
             issues.append("PROOF_REVALIDATION_TASKS_MUST_BE_TUPLE")
         else:
@@ -158,20 +167,25 @@ class ProofRevalidationPlan:
                 issues.extend(task.validate())
                 if new_scope_digest and task.new_scope_digest != new_scope_digest:
                     issues.append("PROOF_REVALIDATION_TASK_SCOPE_MISMATCH")
+
         if (not isinstance(self.retained_old_scope_proof_refs, tuple)
             or any(not _valid_ref(item) for item in self.retained_old_scope_proof_refs)):
             issues.append("PROOF_REVALIDATION_RETAINED_REFS_INVALID")
-        elif (tuple(sorted(set(self.retained_old_scope_proof_refs))) != self.retained_old_scope_proof_refs
-              or set(self.retained_old_scope_proof_refs) & {
-                  task.proof_ref for task in self.tasks if isinstance(task, ProofRevalidationTask)
-              }):
+        elif (
+            tuple(sorted(set(self.retained_old_scope_proof_refs))) != self.retained_old_scope_proof_refs
+            or set(self.retained_old_scope_proof_refs) & {
+                task.proof_ref for task in self.tasks if isinstance(task, ProofRevalidationTask)
+            }
+        ):
             issues.append("PROOF_REVALIDATION_RETAINED_REFS_NOT_CANONICAL")
+
         try:
             created = datetime.fromisoformat(self.created_at.replace("Z", "+00:00"))
             if created.tzinfo is None:
                 issues.append("PROOF_REVALIDATION_CREATED_AT_MUST_BE_AWARE")
         except (AttributeError, TypeError, ValueError):
             issues.append("PROOF_REVALIDATION_CREATED_AT_INVALID")
+
         if not _valid_ref(self.plan_id) or not self.plan_id.startswith("proof-revalidation-plan:"):
             issues.append("PROOF_REVALIDATION_PLAN_ID_INVALID")
         elif self.plan_id != "proof-revalidation-plan:" + self.plan_digest:
@@ -185,10 +199,8 @@ def build_proof_revalidation_plan(
     *,
     now: datetime | None = None,
 ) -> ProofRevalidationPlan:
-    """Classify each historical proof into retain-old-scope, revalidate, or instance-check."""
+    """Classify historical proofs into retained-old-scope, revalidate, or instance-check work."""
     now = now or datetime.now(timezone.utc)
-    if now.tzinfo is None:
-        raise ValueError("PROOF_REVALIDATION_NOW_MUST_BE_TIMEZONE_AWARE")
     if not isinstance(now, datetime) or now.tzinfo is None:
         raise ValueError("PROOF_REVALIDATION_NOW_MUST_BE_TIMEZONE_AWARE")
     if not isinstance(proofs, tuple) or any(not isinstance(proof, LocalProofRecord) for proof in proofs):
@@ -201,7 +213,12 @@ def build_proof_revalidation_plan(
     if delta_issues:
         raise ValueError("|".join(sorted(set(delta_issues))))
 
-    proof_refs = [proof.proof_ref for proof in proofs]
+    proof_refs = []
+    for proof in proofs:
+        issues = proof.validate()
+        if issues:
+            raise ValueError("|".join(sorted(set(issues))))
+        proof_refs.append(proof.proof_ref)
     if len(proof_refs) != len(set(proof_refs)):
         raise ValueError("PROOF_REVALIDATION_DUPLICATE_PROOF_REF")
 
@@ -228,7 +245,7 @@ def build_proof_revalidation_plan(
             "requires_instance_validation": requires_instance,
             "historical_proof_retained": True,
         }
-        task = ProofRevalidationTask(
+        tasks.append(ProofRevalidationTask(
             task_id="proof-revalidation-task:" + digest(task_body),
             proof_ref=proof.proof_ref,
             old_scope_digest=impact.old_scope_digest,
@@ -238,8 +255,7 @@ def build_proof_revalidation_plan(
             invalidation_reasons=impact.invalidation_reasons,
             requires_instance_validation=requires_instance,
             historical_proof_retained=True,
-        )
-        tasks.append(task)
+        ))
 
     created_at = now.astimezone(timezone.utc).isoformat()
     provisional = ProofRevalidationPlan(
