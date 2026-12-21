@@ -70,6 +70,10 @@ def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_p
     proof_store = PostgresProofRevalidationStore(
         app_factory, tenant_context=lambda: "tenant:migrated-a", initialize_schema=False,
     )
+    default_mode = PostgresProtocolStore(
+        app_factory, tenant_context=lambda: "tenant:migrated-default",
+    )
+    assert default_mode.verify_schema()
     assert tenant_a.verify_schema()
     assert tenant_b.verify_schema()
     assert proof_store.verify_schema()
