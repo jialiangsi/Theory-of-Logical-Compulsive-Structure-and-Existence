@@ -57,8 +57,10 @@ def _ref(value: object, prefix: str | None = None) -> bool:
 
 
 def _scalar(value: Any) -> bool:
-    if value is None or isinstance(value, (str, bool, int)):
+    if value is None or isinstance(value, (str, bool)):
         return True
+    if type(value) is int:
+        return value.bit_length() <= 4096
     return isinstance(value, float) and isfinite(value)
 
 
