@@ -177,7 +177,15 @@ class _BundleRuleStore:
             self.snapshot_value.rules, self.snapshot_value.publication_receipts,
         ):
             try:
-                if self.verifier.verify(receipt, rule, now=_integrity_time(receipt)) is not True:
+                verify_transition = getattr(self.verifier, "verify_transition", None)
+                if receipt.action == "PUBLISH":
+                    valid = self.verifier.verify(receipt, rule, now=_integrity_time(receipt))
+                else:
+                    valid = (
+                        callable(verify_transition)
+                        and verify_transition(receipt, rule, now=_integrity_time(receipt))
+                    )
+                if valid is not True:
                     return False
             except Exception:
                 return False
