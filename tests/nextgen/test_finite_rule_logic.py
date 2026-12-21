@@ -153,7 +153,7 @@ def test_finite_checker_instance_evaluation_fails_closed_for_inactive_or_expired
     provider = InMemoryRuleExpressionProvider({"expr:instance-status": doc})
     checker = FiniteDomainRuleLogicChecker(provider)
     rule = record("instance-status", RuleLevel.L3, doc)
-    inactive = replace(rule, status=RuleStatus.DISABLED)
+    inactive = replace(rule, status=RuleStatus.SUSPENDED)
     expired = replace(rule, expires_at=(NOW - timedelta(seconds=1)).isoformat())
     assignment = {"amount": 100, "region": "EU"}
     assert checker.evaluate_instance(inactive, assignment, now=NOW) is CheckStatus.UNKNOWN
