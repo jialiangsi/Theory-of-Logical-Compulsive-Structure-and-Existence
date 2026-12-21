@@ -48,7 +48,8 @@ class SIRValidation:
 class RuleProtocolRequest:
  protocol_id:str;protocol_version:str;request_id:str;task_id:str;rule_refs:tuple[str,...]
  rule_snapshot_hash:str;target_structure_ref:str;structure_version:int;identity_contract_ref:str
- p_id_certificate_ref:str;p_id_certificate_digest:str;sir_ref:str;sir_hash:str;operation_type:str;task_goal:str;semantic_scope:str
+ p_id_certificate_ref:str;p_id_certificate_digest:str;p_id_trust_receipt_ref:str;p_id_trust_receipt_digest:str
+ sir_ref:str;sir_hash:str;operation_type:str;task_goal:str;semantic_scope:str
  execution_scope:tuple[str,...];required_structure:str;required_schema:tuple[str,...]
  core_constraints:tuple[str,...];task_constraints:tuple[str,...];formal_constraints:tuple[str,...]
  identity_policies:tuple[str,...];preconditions:tuple[str,...];postconditions:tuple[str,...]
@@ -274,12 +275,14 @@ def _validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]
  try:_validate_protocol_context(asdict(request),require_rule_resolution=False)
  except ValueError as exc:issues.append(str(exc))
  required_strings=("target_structure_ref","identity_contract_ref","p_id_certificate_ref","p_id_certificate_digest",
-  "sir_ref","sir_hash","semantic_scope","required_structure","evidence_snapshot_ref")
+  "p_id_trust_receipt_ref","p_id_trust_receipt_digest","sir_ref","sir_hash","semantic_scope",
+  "required_structure","evidence_snapshot_ref")
  if any(not isinstance(getattr(request,k),str) or not getattr(request,k).strip() for k in required_strings):
   issues.append("RULE_PROTOCOL_REQUEST_REQUIRED_FIELD_INVALID")
  if type(request.structure_version)is not int or request.structure_version<1:
   issues.append("RULE_PROTOCOL_STRUCTURE_VERSION_INVALID")
- for label,value in (("sir_hash",request.sir_hash),("p_id_certificate_digest",request.p_id_certificate_digest)):
+ for label,value in (("sir_hash",request.sir_hash),("p_id_certificate_digest",request.p_id_certificate_digest),
+  ("p_id_trust_receipt_digest",request.p_id_trust_receipt_digest)):
   if not isinstance(value,str) or len(value)!=64 or any(x not in "0123456789abcdef" for x in value):
    issues.append("RULE_PROTOCOL_"+label.upper()+"_INVALID")
  sequence_fields=("rule_refs","execution_scope","required_schema","core_constraints","task_constraints",
@@ -403,7 +406,8 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
  post=tuple(sorted({x for n in sir.think_graph.nodes for x in n.operation.postcondition_ids}))
  request=RuleProtocolRequest(context["protocol_id"],context["protocol_version"],context["request_id"],context["task_id"],
   selected_rule_refs,rule_snapshot_hash,sir.target_structure_ref,sir.target_structure_version,
-  sir.identity_contract_ref,context["p_id_certificate_ref"],context["p_id_certificate_digest"],sir.sir_id,validation.sir_hash,context["operation_type"],
+  sir.identity_contract_ref,context["p_id_certificate_ref"],context["p_id_certificate_digest"],
+  receipt.receipt_id,p_id_trust_receipt_digest(receipt),sir.sir_id,validation.sir_hash,context["operation_type"],
   context["task_goal"],sir.scope_id,execution,sir.target_structure_ref,(target.ref.structure_type,),core,task,
   all_constraints,identities,pre,post,context["evidence_policy"],sir.evidence_snapshot_ref,ordered,
   context["permission_policy"],context["risk_policy"],context["retry_policy"],context["conflict_policy"],
