@@ -85,7 +85,7 @@ def test_postgres_proof_revalidation_store_persists_and_reverifies_receipts(post
     store, _, _, _ = postgres_revalidation_store
     proof, plan, task = make_plan()
     assert store.register_plan(plan, (proof,), now=NOW)
-    assert not store.register_plan(plan, (proof,), now=NOW)
+    assert not store.register_plan(plan, (proof,), now=NOW + timedelta(days=1))
     verifier, receipt = make_receipt(task)
     outcome = store.apply_receipt(
         plan.plan_id, task.task_id, receipt, verifier,
