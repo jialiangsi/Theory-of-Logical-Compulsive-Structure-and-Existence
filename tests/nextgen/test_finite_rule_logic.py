@@ -31,8 +31,8 @@ def test_finite_checker_proves_lower_rule_is_strictly_tighter():
         {"op":"gt","field":"amount","value":100},{"op":"eq","field":"region","value":"EU"}]})
     provider=InMemoryRuleExpressionProvider({"expr:higher":higher_doc,"expr:lower":lower_doc})
     checker=FiniteDomainRuleLogicChecker(provider)
-    assert checker.proves_tightening(record("higher",RuleLevel.L2,higher_doc),
-        record("lower",RuleLevel.L3,lower_doc),now=NOW) is CheckStatus.PASS
+    assert checker.proves_tightening(record("lower",RuleLevel.L3,lower_doc),
+        record("higher",RuleLevel.L2,higher_doc),now=NOW) is CheckStatus.PASS
 
 def test_finite_checker_finds_counterexample_and_rejects_vacuous_unsatisfiable_lower_rule():
     higher_doc=document("higher",{"op":"gt","field":"amount","value":100})
@@ -41,10 +41,10 @@ def test_finite_checker_finds_counterexample_and_rejects_vacuous_unsatisfiable_l
     provider=InMemoryRuleExpressionProvider({"expr:higher":higher_doc,
         "expr:lower":weaker_doc,"expr:impossible":impossible_doc})
     checker=FiniteDomainRuleLogicChecker(provider)
-    assert checker.proves_tightening(record("higher",RuleLevel.L2,higher_doc),
-        record("lower",RuleLevel.L3,weaker_doc),now=NOW) is CheckStatus.FAIL
-    assert checker.proves_tightening(record("higher",RuleLevel.L2,higher_doc),
-        record("impossible",RuleLevel.L3,impossible_doc),now=NOW) is CheckStatus.FAIL
+    assert checker.proves_tightening(record("lower",RuleLevel.L3,weaker_doc),
+        record("higher",RuleLevel.L2,higher_doc),now=NOW) is CheckStatus.FAIL
+    assert checker.proves_tightening(record("impossible",RuleLevel.L3,impossible_doc),
+        record("higher",RuleLevel.L2,higher_doc),now=NOW) is CheckStatus.FAIL
 
 def test_finite_checker_detects_conflicting_overlapping_effects():
     allow=document("allow",{"op":"eq","field":"region","value":"EU"},"ALLOW")
@@ -82,9 +82,9 @@ def test_finite_checker_rejects_expression_hash_tampering_and_domain_mismatch():
     provider=InMemoryRuleExpressionProvider({"expr:higher":higher,"expr:other":other})
     checker=FiniteDomainRuleLogicChecker(provider)
     bad=replace(record("higher",RuleLevel.L2,higher),formal_expression_hash="0"*64)
-    assert checker.proves_tightening(bad,record("other",RuleLevel.L3,other),now=NOW) is CheckStatus.FAIL
-    assert checker.proves_tightening(record("higher",RuleLevel.L2,higher),
-        record("other",RuleLevel.L3,other),now=NOW) is CheckStatus.UNKNOWN
+    assert checker.proves_tightening(record("other",RuleLevel.L3,other),bad,now=NOW) is CheckStatus.FAIL
+    assert checker.proves_tightening(record("other",RuleLevel.L3,other),
+        record("higher",RuleLevel.L2,higher),now=NOW) is CheckStatus.UNKNOWN
 
 def test_real_finite_checker_is_usable_as_rule_registry_refinement_and_conflict_checker():
     provider=InMemoryRuleExpressionProvider()
