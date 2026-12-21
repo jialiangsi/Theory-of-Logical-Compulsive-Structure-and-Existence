@@ -85,6 +85,8 @@ def build_context(*, evidence_valid_until=""):
     projection = derive_ps_truth_table(
         generation, universe=universe, evidence_graph=graph, bindings=bindings,
         scope_id="scope:1", semantic_version="sem:1", now=NOW,
+        frame_claim_id="claim:identity", target_structure_ref="structure:target",
+        identity_contract_ref="contract:identity", target=target,
     )
     result = solve_ps(
         generation, universe=universe, target=target,
