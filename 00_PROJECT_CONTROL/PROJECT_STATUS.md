@@ -207,3 +207,15 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - 本轮测试覆盖新增：PostgreSQL/SQLite 过期回执重放验签；PostgreSQL worker heartbeat、失败后租约过期重领与 fencing token 递增、提交确认丢失恢复；migration 022 无效 lease INSERT 拒绝；P(S) 证书/证据图/签名 admission；P(S) NULL/MISSING/type mismatch 语义。
 - 仍未达到 Production GA：HMAC verifier 仅为测试/参考；真实 KMS/HSM/PKI、独立 checker 服务、truth-table 与证据图的可重复语义推导、后台调度器/队列、超时取消与资源隔离、服务端认证 API、metrics/tracing/告警、WORM 外部审计、备份灾备、真实 provider/readback、生产环境压力/安全/混沌验收均未完成。EAG-PS 当前 grammar 仍限 EQ/NE/EXISTS 有限原子，不是完整结构运算代数。
 - 下一优先工作：先将 P(S) truth-table 构造从外部任意 Mapping 收敛为显式 claim/evidence-bound derivation API，并加入关系原子/关系约束；随后完成独立 checker executor 的真实服务接口与 PKI trust chain，再做 worker scheduler、readback 和真实服务适配。M0–M5 仍 PARTIAL，M6 NOT_STARTED；当前状态为 Research Kernel / Engineering Candidate。
+
+
+## 2026-12-21 P(S) 有限语言可复核性与证据投影闭环（最新代码状态）
+
+- 当前研究分支 HEAD：`b947fd108d46417d6d9db8f4283080f1c6b31fcf02325fe6d82d0498d952da1d`。
+- EAG-PS grammar 升级到 `LCSE-EAG-PS/0.2.0-EQ-NE-EXISTS`。CandidateManifest 现在包含规范化 schema/constants 本体、实际 candidate_count、expected_candidate_count、max_nodes 与 manifest hash；独立 validator 从冻结 schema/constants 重新枚举完整候选语言，核对 CandidateAtom、顺序、candidate_id 与状态。COMPLETE 必须与完整枚举完全一致；INCOMPLETE 只能是有序子集且不能掩盖 budget overflow；SEARCH_BUDGET_EXCEEDED 必须是精确前缀。仅重算 hash 或缩小 candidate_count 已不能伪造完整候选语言。
+- 新增 `ps_evidence.py`：通过显式 `exists:<field>` presence claim 和字段值 canonical-JSON claim，将 EvidenceGraph 评估结果投影为 CandidateAtom × universe 的 FourValue truth table。缺失 claim 保持 UNKNOWN；明确反驳才是 FALSE；冲突不被压成二值。每个投影携带实际使用的 evidence refs 与 EvidenceGraph snapshot digest。
+- P(S) trust admission 现在会从 generation manifest schema 和 EvidenceGraph 重新构造 canonical bindings，拒绝调用方自选映射；重新推导 truth table 并与输入表/证书逐项比对；再独立检查最小性、证据引用、scope、semantic version、目标结构身份、identity contract 和签名回执。证据绑定不是由任意外部 Mapping 直接决定。
+- 增加了伪造 COMPLETE 子集、budget overflow 冒充 INCOMPLETE、NULL/MISSING/type mismatch、跨 claim 绑定、证据过期、证书篡改和 incomplete language admission 拒绝测试。
+- 最新 GitHub Actions：reference-kernel run 50753985484 成功，**429 passed in 11.72s**；research-kernel run 50753985450 成功。
+- 仍有明确边界：当前 grammar 只有 EXISTS/EQ/NE 有限原子；尚未实现关系原子、一般关系约束、任意布尔组合与完整结构运算代数。target/universe 的语义成员关系目前仍依赖受信任 checker receipt 与调用上下文，尚未完全改成独立 membership-evidence projection。HMAC 仍仅为参考实现。
+- 工程阶段不变：M0–M5 PARTIAL，M6 NOT_STARTED；这是通过 429 项参考内核测试的 Research Kernel / Engineering Candidate，不是 Production GA。
