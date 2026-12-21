@@ -26,6 +26,7 @@ schema：`finite-rule/1`。
 ## 3. 规则收紧证明
 
 对于 lower 和 higher，要求二者使用完全相同的有限域。对每个赋值：
+- lower 与 higher 的 effect 必须完全相同（当前没有通用 effect 偏序证明器）；若 effect 不同，返回 UNKNOWN。
 - 若 lower 条件成立，则 higher 条件也必须成立；
 - 发现一个 lower=true 且 higher=false 的反例，返回 FAIL；
 - lower 在整个域内不可满足，也返回 FAIL，避免把空规则当成有意义的收紧；
@@ -41,7 +42,7 @@ schema：`finite-rule/1`。
 
 ## 5. 接入方式
 
-将 `FiniteDomainRuleLogicChecker(provider)` 同时注入 RuleRegistry 的 `refinement_checker` 与 `conflict_checker`。Provider 必须返回由 rule_id/formal_expression_ref 精确定位的不可变 RuleExpressionDocument；RuleRecord 的签名发布回执再绑定其 formal_expression_hash。
+将 `FiniteDomainRuleLogicChecker(provider)` 同时注入 RuleRegistry 的 `refinement_checker` 与 `conflict_checker`。Provider 可使用 SQLiteRuleExpressionStore；必须按 formal_expression_ref 精确返回不可变 RuleExpressionDocument；RuleRecord 的签名发布回执再绑定其 formal_expression_hash。
 
 缺少 checker 时，涉及跨层级收紧或同层冲突的规则解析继续 fail-closed，不允许默认 PASS。
 
