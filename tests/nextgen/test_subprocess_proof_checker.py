@@ -110,6 +110,11 @@ def test_subprocess_checker_rejects_malformed_or_unbound_response():
 
 
 def test_subprocess_checker_does_not_inherit_unapproved_environment(monkeypatch):
+    with pytest.raises(ValueError, match="CHECKER_PROCESS_ENVIRONMENT_INVALID"):
+        SubprocessIndependentProofChecker(
+            command("print('unused')"),
+            environment={"LCSE_CHECKER_TOKEN": "secret"},
+        )
     monkeypatch.setenv("LCSE_TEST_SECRET", "must-not-leak")
     script = (
         "import json,sys,os; req=json.loads(sys.stdin.read()); "
