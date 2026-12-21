@@ -78,6 +78,19 @@ class PostgresProtocolRequestStore:
             with connection.cursor() as cursor:
                 cursor.execute("SET TRANSACTION READ ONLY")
                 cursor.execute(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema=current_schema() AND table_name='lcse_protocol_request_snapshot'"
+                )
+                columns = {
+                    row.get("column_name") if isinstance(row, Mapping) else row[0]
+                    for row in cursor.fetchall()
+                }
+                if not {
+                    "tenant_id", "protocol_id", "request_hash", "sir_hash",
+                    "idempotency_key", "nonce", "request_json", "sir_json", "created_at",
+                }.issubset(columns):
+                    return False
+                cursor.execute(
                     "SELECT tgname FROM pg_trigger "
                     "WHERE tgrelid=to_regclass('lcse_protocol_request_snapshot') AND NOT tgisinternal"
                 )
