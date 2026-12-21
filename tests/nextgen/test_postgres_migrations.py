@@ -15,6 +15,7 @@ from lcse_nextgen.postgres_candidate_store import PostgresCandidateStore
 from lcse_nextgen.postgres_rule_store import PostgresRuleStore
 from lcse_nextgen.postgres_operation_store import PostgresOperationStore
 from lcse_nextgen.postgres_plan_context_store import PostgresPlanContextStore
+from lcse_nextgen.postgres_locality_store import PostgresLocalScopeStore
 from lcse_nextgen.candidates import HMACCandidateFormalVerifier, CandidateState
 from lcse_nextgen.model import CheckStatus, SemanticCandidate
 from lcse_nextgen.evidence import EvidenceGraph
@@ -22,6 +23,7 @@ from lcse_nextgen.open_domain import OpenDomainPipeline, OpenDomainRequest, Evid
 from lcse_nextgen.protocol import ProtocolLifecycle, ProtocolState
 from lcse_nextgen.locality import LocalScope, LocalProofRecord, ProofKind, ScopeExpansionDelta
 from lcse_nextgen.proof_revalidation import build_proof_revalidation_plan
+from lcse_nextgen.locality import LocalScope, LocalProofRecord, ProofKind, ScopeExpansionDelta, ProofImpactKind
 from lcse_nextgen.rules import (
     HMACRuleAuthorityVerifier, RuleConflictPolicy, RuleLevel, RuleRecord, RuleStatus,
     RuleResolutionStatus,
@@ -93,7 +95,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == ("001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013")
+    assert applied == ("001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015")
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -748,3 +750,101 @@ def test_postgres_plan_context_store_resolves_signed_thinkgraph_contracts_per_te
                 "UPDATE lcse_plan_context_definition SET definition_digest='forged'"
             )
         connection.rollback()
+
+
+def test_postgres_local_scope_store_preserves_tenant_bound_proof_lineage(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    tenant_a = PostgresLocalScopeStore(
+        app_factory, tenant_context=lambda: "tenant:local-a",
+    )
+    tenant_b = PostgresLocalScopeStore(
+        app_factory, tenant_context=lambda: "tenant:local-b",
+    )
+
+    def make_scope(tenant_ref, *, universe="universe:v1"):
+        return LocalScope(
+            "scope:shared", "target:1", "anchor:1", universe,
+            "target-contract:v1", "semantic:v1", "rules:v1",
+            "evidence:snapshot:v1", "precision:exact", ("assumption:bounded",),
+            tenant_ref=tenant_ref,
+        )
+
+    def make_proof(scope):
+        return LocalProofRecord(
+            "proof:shared", scope, ProofKind.INSTANCE,
+            ("dependency:identity",), ("evidence:1",), ("assumption:bounded",),
+            "a" * 64, "checker:reference:1",
+        )
+
+    scope_a, scope_b = make_scope("tenant:local-a"), make_scope("tenant:local-b")
+    first_a = tenant_a.create_scope(scope_a, now=now)
+    first_b = tenant_b.create_scope(scope_b, now=now)
+    assert first_a.version == first_b.version == 1
+    assert tenant_a.create_scope(scope_a, now=now) == first_a
+    proof_status = tenant_a.record_proof(make_proof(scope_a), now=now)
+    assert proof_status.verification_status == "RECORDED_UNVERIFIED"
+    assert tenant_a.get_proof("proof:shared") == proof_status
+
+    expanded_scope = make_scope("tenant:local-a", universe="universe:v2")
+    expanded = tenant_a.expand_scope(
+        ScopeExpansionDelta(expanded_scope, added_object_refs=("object:new",)),
+        expected_version=1, now=now,
+    )
+    impact = tenant_a.get_proof_impact("proof:shared", expanded.scope_digest)
+    assert expanded.version == 2
+    assert impact is not None and impact.impact is ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY
+    assert tenant_a.get_scope("scope:shared").scope == expanded_scope
+    assert tenant_b.get_scope("scope:shared").scope == scope_b
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+    assert any(event["action"] == "PROOF_IMPACT_ASSESSED" for event in tenant_a.events("scope:shared"))
+
+    with app_factory() as connection:
+        assert connection.execute("SELECT count(*) FROM lcse_local_scope_version").fetchone()[0] == 0
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:local-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_local_scope_head SET current_version=999 WHERE scope_id='scope:shared'"
+            )
+        connection.rollback()
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:local-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_local_scope_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_local_scope_version SET scope_digest='forged'"
+            )
+        connection.rollback()
+
+
+def test_postgres_local_scope_store_rejects_stale_expansion_and_cross_tenant_proof(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    store = PostgresLocalScopeStore(app_factory, tenant_context=lambda: "tenant:local-cas")
+    scope = LocalScope(
+        "scope:cas", "target:cas", "anchor:cas", "universe:cas:v1",
+        "target-contract:cas", "semantic:cas", "rules:cas", "evidence:cas",
+        "precision:exact", ("assumption:bounded",), tenant_ref="tenant:local-cas",
+    )
+    store.create_scope(scope, now=now)
+    foreign = LocalProofRecord(
+        "proof:foreign", replace(scope, tenant_ref="tenant:foreign"),
+        ProofKind.INSTANCE, (), (), (), "a" * 64, "checker:1",
+    )
+    with pytest.raises(ValueError, match="TENANT_MISMATCH"):
+        store.record_proof(foreign, now=now)
+    with pytest.raises(ValueError, match="VERSION_CONFLICT"):
+        store.expand_scope(
+            ScopeExpansionDelta(replace(scope, universe_ref="universe:cas:v2"),
+                added_object_refs=("object:cas",)),
+            expected_version=2, now=now,
+        )
+    assert store.get_scope("scope:cas").version == 1
+    assert store.verify_integrity()
