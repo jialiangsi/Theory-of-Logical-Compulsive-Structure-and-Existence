@@ -221,7 +221,6 @@ def verify_ps_trust_admission(
             record = evidence_graph.records.get(evidence_id)
             if (
                 record is None
-                or record.claim_id != claim_id
                 or record.scope_id != scope_id
                 or not evidence_graph.verify_record(evidence_id, scope_id, now=now)
             ):
