@@ -172,3 +172,15 @@ def test_postgres_proof_revalidation_store_concurrent_plan_registration_is_idemp
     results = [future.result() for future in futures]
     assert sorted(results) == [False, True]
     assert store.verify_integrity()
+
+
+def test_postgres_proof_revalidation_store_rejects_impossible_task_version(postgres_revalidation_store):
+    store, _, _, app_factory = postgres_revalidation_store
+    proof, plan, task = make_plan()
+    store.register_plan(plan, (proof,), now=NOW)
+    with app_factory() as connection:
+        connection.execute(
+            "UPDATE lcse_proof_revalidation_task SET version=7 WHERE task_id=%s",
+            (task.task_id,),
+        )
+    assert not store.verify_integrity()
