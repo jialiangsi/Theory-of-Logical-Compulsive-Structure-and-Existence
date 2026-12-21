@@ -198,7 +198,8 @@ class OpenDomainPipeline:
                     continue
 
                 assessment = graph.assess(
-                    request.claim.claim_id, evidence_ids, subject_ref=candidate.candidate_id, now=now
+                    request.claim.claim_id, request.scope_id,
+                    evidence_ids=evidence_ids, subject_ref=candidate.candidate_id, now=now,
                 )
                 record = self._assess_evidence(
                     candidate.candidate_id, assessment, now=now
