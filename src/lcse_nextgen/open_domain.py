@@ -5,8 +5,10 @@ It deliberately has no execution capability.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, fields, is_dataclass, replace
+from enum import Enum
 from datetime import datetime, timezone
+from collections.abc import Mapping
 from typing import Protocol
 
 from .candidates import CandidateFormalReceipt, CandidateRecord, CandidateState
@@ -68,6 +70,26 @@ class OpenDomainRunResult:
     proof_revalidation_plan: ProofRevalidationPlan | None = None
 
 
+def _to_jsonable(value):
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            raise ValueError("OPEN_DOMAIN_JOURNAL_DATETIME_MUST_BE_AWARE")
+        return value.isoformat()
+    if is_dataclass(value):
+        return {item.name: _to_jsonable(getattr(value, item.name)) for item in fields(value)}
+    if isinstance(value, Mapping):
+        if any(not isinstance(key, str) for key in value):
+            raise ValueError("OPEN_DOMAIN_JOURNAL_MAPPING_KEY_INVALID")
+        return {key: _to_jsonable(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_to_jsonable(item) for item in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    raise ValueError("OPEN_DOMAIN_JOURNAL_VALUE_NOT_JSON_SERIALIZABLE")
+
+
 def _candidate_from_payload(payload: dict) -> SemanticCandidate:
     values = dict(payload)
     values["source_refs"] = tuple(values.get("source_refs", ()))
@@ -90,12 +112,12 @@ def _evidence_receipt_from_payload(payload: dict) -> EvidenceVerificationReceipt
 def _prepared_to_payload(prepared) -> list[dict]:
     return [
         {
-            "candidate": asdict(candidate),
-            "final_candidate": asdict(final_candidate),
+            "candidate": _to_jsonable(candidate),
+            "final_candidate": _to_jsonable(final_candidate),
             "evidence_ids": list(evidence_ids),
             "errors": list(errors),
             "bundles": [
-                {"record": asdict(bundle.record), "receipt": asdict(bundle.receipt)}
+                {"record": _to_jsonable(bundle.record), "receipt": _to_jsonable(bundle.receipt)}
                 for bundle in bundles
             ],
         }
@@ -304,7 +326,7 @@ class OpenDomainPipeline:
             journal = self.run_store.advance(
                 journal_run_id, expected_version=journal.version,
                 new_state="GENERATED",
-                payload_delta={"generated_candidates": [asdict(item) for item in generated]},
+                payload_delta={"generated_candidates": [_to_jsonable(item) for item in generated]},
                 now=now,
             )
         elif journal is not None:
@@ -697,7 +719,7 @@ class OpenDomainPipeline:
                 "request": asdict(request),
                 "tenant_ref": tenant_ref,
                 "input_scope_digest": scope_snapshot.scope_digest,
-                "proofs": [asdict(proof) for proof in proofs],
+                "proofs": [_to_jsonable(proof) for proof in proofs],
             })
             journal = self.run_store.begin(
                 request.request_id, request.scope_id, journal_request_digest, now=now,
@@ -754,11 +776,11 @@ class OpenDomainPipeline:
                 new_state="SCOPE_PLANNED",
                 payload_delta={
                     "input_scope_digest": frozen_scope_digest,
-                    "result_scope": asdict(result_scope),
+                    "result_scope": _to_jsonable(result_scope),
                     "local_scope_expected_version": (
                         local_scope_version.version if local_scope_version is not None else 0
                     ),
-                    "scope_delta_digest": digest(asdict(delta)),
+                    "scope_delta_digest": digest(_to_jsonable(delta)),
                     "scope_plan_created_at": now.isoformat(),
                 },
                 now=now,
