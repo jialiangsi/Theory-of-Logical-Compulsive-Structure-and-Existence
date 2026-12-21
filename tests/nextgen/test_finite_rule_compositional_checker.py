@@ -551,6 +551,9 @@ def test_proof_replay_input_bundle_freezes_all_rule_evidence_and_target_inputs()
     assert bundle.evidence_snapshot.tenant_ref == TENANT
     assert bundle.target_contract.contract_ref == plan.new_scope.target_contract_ref
     assert bundle.to_payload()["bundle_digest"] == bundle.bundle_digest
+    from lcse_nextgen.proof_replay_bundle import ProofReplayInputBundle
+    decoded = ProofReplayInputBundle.from_payload(bundle.to_payload())
+    assert decoded == bundle
 
 
 def test_proof_replay_input_bundle_rejects_digest_tampering_and_missing_rule_artifacts():
