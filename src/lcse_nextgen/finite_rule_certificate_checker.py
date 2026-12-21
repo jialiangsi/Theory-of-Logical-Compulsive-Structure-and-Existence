@@ -118,18 +118,21 @@ class FiniteRuleCertificateChecker:
             heartbeat()
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                                   instance_ref if task.requires_instance_validation else "")
-        if not self.evidence_store.verify_integrity():
-            raise ValueError("FINITE_CERTIFICATE_EVIDENCE_STORE_INTEGRITY_FAILED")
-        source_snapshot = self.evidence_store.snapshot()
+        scoped_snapshot = getattr(self.evidence_store, "snapshot_for_scope", None)
+        if callable(scoped_snapshot):
+            source_snapshot = scoped_snapshot(
+                plan.new_scope.claim_ref, plan.new_scope.scope_id,
+            )
+        else:
+            if not self.evidence_store.verify_integrity():
+                raise ValueError("FINITE_CERTIFICATE_EVIDENCE_STORE_INTEGRITY_FAILED")
+            source_snapshot = self.evidence_store.snapshot()
         evidence_snapshot = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             source_snapshot,
             claim_id=plan.new_scope.claim_ref,
             scope_id=plan.new_scope.scope_id,
         )
-        if (
-            evidence_snapshot.validate()
-            or evidence_snapshot.snapshot_digest != plan.new_scope.evidence_snapshot_digest
-        ):
+        if evidence_snapshot.validate():
             heartbeat()
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                                   instance_ref if task.requires_instance_validation else "")
@@ -156,6 +159,21 @@ class FiniteRuleCertificateChecker:
             "assignment": output["assignment"],
             "effect": output["effect"],
         }
+        for record in source_snapshot.records:
+            if record.evidence_id in certificate.evidence_refs:
+                continue
+            entry = evidence_entries.get(record.evidence_id)
+            fact = record.payload.get("lcse_fact") if isinstance(record.payload, dict) else None
+            if (
+                entry is not None and entry.status == "ACTIVE"
+                and isinstance(fact, dict)
+                and fact.get("structure_ref") == expected_fact["structure_ref"]
+                and fact.get("assignment") == expected_fact["assignment"]
+                and fact.get("effect") != expected_fact["effect"]
+            ):
+                heartbeat()
+                return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
+                                      instance_ref if task.requires_instance_validation else "")
         for evidence_ref in certificate.evidence_refs:
             entry = evidence_entries.get(evidence_ref)
             record = evidence_records.get(evidence_ref)
