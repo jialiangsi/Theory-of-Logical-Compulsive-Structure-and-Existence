@@ -272,3 +272,12 @@ Added exact immutable rule lookup and a tenant/claim/scope-filtered PostgreSQL e
 - CI: reference kernel 609 passed; Python 3.11/3.12/3.13 each 562 passed / 3 skipped; PostgreSQL 16.16 42 passed. All jobs succeeded at 1d65e303bb.
 
 **Next gate:** package and independently replay all proof inputs (scope snapshots, target contract, rules, evidence payloads/receipts, revocation/time state and certificate DAG) behind a separately trusted checker with pinned verification keys and a bounded execution sandbox. The in-process checker plus subprocess transport is not yet a production trust boundary.
+
+### 2026-12-21 — signed evidence revocation snapshot closure
+
+- EvidenceStoreSnapshot now carries signed revocation receipts in SQLite and PostgreSQL full/scoped snapshots; non-empty revocation sets are part of the canonical source digest and EvidenceDomainSnapshot projection reference.
+- EvidenceGraph treats a revocation receipt as a hard block even if a caller attempts to restore the record's verification flag; it also verifies the revocation signature when the verifier is configured.
+- Both finite-rule proof checker profiles require a revocation verifier whenever the frozen evidence snapshot contains revocations. Missing or invalid revocation verification is INCONCLUSIVE; a verified revocation of evidence used by the certificate makes the prior proof FAIL.
+- CI at c49740f897: reference kernel 610 passed; Python 3.11/3.12/3.13 each 563 passed / 3 skipped; PostgreSQL 16.16 42 passed. All jobs successful.
+
+**Next gate:** build a canonical replay-input bundle containing frozen old/new scope snapshots, tenant-bound evidence and revocation receipts, exact rule records/publication receipts and expressions, target contract, task/plan/proof and certificate DAG; verify it in a separately trusted checker process using pinned asymmetric trust roots and explicit resource/termination budgets.
