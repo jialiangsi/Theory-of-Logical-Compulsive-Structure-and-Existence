@@ -594,8 +594,8 @@ class PostgresProofRevalidationStore:
                             or receipt.new_scope_digest != plan.new_scope.scope_digest or receipt.status.value != row["status"]):
                             return False
                         if receipt_verifier is not None:
-                            issued_at = datetime.fromisoformat(receipt.issued_at.replace("Z", "+00:00"))
-                            if not receipt_verifier.verify(receipt, task, proof, plan.new_scope, now=issued_at):
+                            applied_at = datetime.fromisoformat(row["updated_at"].replace("Z", "+00:00"))
+                            if not receipt_verifier.verify(receipt, task, proof, plan.new_scope, now=applied_at):
                                 return False
                         referenced_receipts.add(row["receipt_digest"])
                         outcome_value = self._json_object(row["outcome_json"])
