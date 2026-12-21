@@ -81,3 +81,12 @@ This closes a trust-boundary gap: database consistency and event hash chains do 
 ## Semantic anchor and polarity constraints
 
 The bounded checker also requires the claim's subject anchor to equal the certificate output structure reference, the claim semantic version to equal the target LocalScope semantic version, and the resolved rule scope to be explicitly tenant-bound. Evidence cited as a proof premise must be independently verified and have SUPPORTS polarity; a REFUTES record cannot be used as a supporting premise even if its payload repeats the expected fact.
+
+
+## Signed target contract gate
+
+A successful finite-rule replay is not sufficient unless its output satisfies the request's independently authorized target. The checker now requires a target-contract provider and verifier. The contract is immutable and content-addressed, and binds tenant, scope, target, semantic version, expected output structure, effect, optional exact assignment digest, required assumptions, issuer and validity interval.
+
+The checker verifies the target-contract authority signature independently of the certificate and evidence signatures. Missing/unavailable/invalid contracts produce INCONCLUSIVE. A valid signed contract whose scope or expected output disagrees with the replayed result produces FAIL. The checker cannot let the rule or certificate define its own success target.
+
+`HMACProofTargetContractAuthority` and `InMemoryProofTargetContractStore` are reference/test implementations; production requires an independently controlled contract registry and KMS/HSM-backed authority.
