@@ -270,3 +270,18 @@ Added `02_ARCHITECTURE/PROOF_CERTIFICATE_V1_DESIGN.md` as a proposal only. Requi
 - deterministic RuleProtocol evaluator subset and differential/adversarial tests.
 
 Do not claim complete independent proof verification until these are implemented and tested.
+
+
+---
+
+## 17. Proof certificate artifact pipeline implemented (2026-12-21)
+
+Checkpoint `3d1712e0`.
+
+Added `ProofCertificate` and `ProofCertificateNode` with canonical content addressing, proof/scope binding, RuleProtocol digest, per-node rule-body digest, topological/reachability checks and exact dependency/evidence/assumption sets. Added in-memory and PostgreSQL immutable stores; PostgreSQL migrations 025/026 add tenant RLS, 16 MiB cap, append-only audit chain and least-privilege grants.
+
+`ProofRevalidationCheckerExecutor` can resolve a certificate using the proof record's existing certificate digest and enforce binding before calling a certificate-aware checker. The subprocess adapter now transports the verified certificate payload. PostgreSQL runtime composition includes the certificate store.
+
+CI: reference 469 passed; Python 3.11/3.12/3.13 each 430 passed / 3 skipped; PostgreSQL 16 34 passed; compileall/schema validation passed.
+
+**Not complete:** no full RuleProtocol evaluator or certificate authoring/compiler exists. The adapter and certificate store do not prove rule semantics; unsupported rules must be INCONCLUSIVE.
