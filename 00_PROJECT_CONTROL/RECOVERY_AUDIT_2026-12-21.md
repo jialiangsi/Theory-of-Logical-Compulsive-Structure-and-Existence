@@ -269,3 +269,30 @@ CI:
 - NGM research-kernel CI run `50769022449`: Python 3.11/3.12/3.13 each **417 passed, 3 skipped**; PostgreSQL 16 **30 passed**; compileall and JSON schemas passed.
 
 Next: durable OpenDomainPipeline saga/run recovery. Existing evidence append and candidate registration are idempotent individually, but run-scoped scope expansion and proof-plan handoff are not yet one durable resumable unit.
+
+
+## 15. Durable OpenDomain run journal storage primitive (2026-12-21)
+
+Verified code checkpoint before the documentation-only commits:
+`7bcfa10d4ab52eba8d8d6d0325f8d53e5a7aff793029dd829efe6ef607893e88`.
+
+Added:
+- `src/lcse_nextgen/postgres_open_domain_run_store.py`
+- `OpenDomainRunStorePort` in `store_ports.py`
+- `migrations/postgres/023_open_domain_run_ledger.sql`
+- `migrations/postgres/024_open_domain_run_runtime_grants.sql`
+- `tests/nextgen/test_postgres_migrations.py` coverage for tenant isolation, concurrent idempotent begin, request conflict, monotonic/CAS state transitions, payload immutability, append-only event permissions and event-chain integrity.
+- `00_PROJECT_CONTROL/OPEN_DOMAIN_RUN_LEDGER.md` documents state machine and recovery contract.
+
+State machine:
+`PREPARED -> GENERATED -> EVIDENCE_APPENDED -> ADMISSION_COMPLETE -> (COMPLETED | SCOPE_PLANNED -> SCOPE_COMMITTED -> COMPLETED)`.
+
+The store uses RLS/FORCE RLS, server-derived tenant context, least-privilege runtime grants, SQL transition/payload guards, append-only per-tenant event hash chain, CAS versioning, idempotent begin/advance and repeatable-read integrity audit. Payload deltas are bounded to 16 MiB and top-level keys are immutable once written.
+
+CI at code checkpoint `7bcfa10d...`:
+- NGM reference: 454 passed;
+- Python 3.11/3.12/3.13: 417 passed, 3 skipped each;
+- PostgreSQL 16.16: 32 passed;
+- compileall and JSON schema validation passed.
+
+**Important boundary:** this is a durable storage primitive, not yet end-to-end pipeline recovery. `OpenDomainPipeline.run()` and `run_scoped()` still need to persist each phase and reconstruct/reconcile after crashes, especially the case where scope expansion commits but the process dies before journaling `SCOPE_COMMITTED`. Next work must integrate this ledger; do not claim complete saga recovery yet.
