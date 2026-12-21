@@ -249,3 +249,16 @@ NGM 的下一代架构必须以完整结构运算对象为中心，而非以规�
 6. 最终通过真实数据库、真实授权/密钥、真实 Provider、独立回读、故障恢复、性能/安全/灾备和生产灰度门禁。
 
 本文件是 V1.0 理论与当前工程之间的可追溯工作基线，不代表所有理论命题已经证明，也不代表当前 NGM 已达到生产 GA。
+
+## 8. Source-reading checkpoint: AI computation, virtual fitting, chip/compiler, and claim discipline
+
+Direct review of V1.0 source pages 953–1122 confirms the hierarchy and its boundaries:
+
+- The base is the structural-reduction/meta-logic framework; the middle is AI computational thinking as a non-subjective tool; the upper branch is the virtual fitted independent-consciousness model. These are not interchangeable layers.
+- The tool layer's core execution model includes the five structural-information elements (identity/core requirements, internal rules, intrinsic attributes, role/position, factual/event relations), four output-target requirements (intent, necessary conditions, method path, execution result), instantaneous/non-instantaneous escalation, the three-stage progression from meta-rule/reasoning constraints to path planning to execution, and Event lifecycle management.
+- The virtual fitted-consciousness branch explicitly distinguishes functional/logical simulation from a living first-person subject. It is a separate research direction and must not be implemented or represented as a property of the current middleware.
+- Page 954 contains an explicit author note that statements such as “100% hallucination elimination” are early-draft estimates, not proven results. Therefore such claims are excluded from engineering acceptance criteria unless independently measured and reproduced.
+- The chip and compiler sections define a future hardware/software mapping direction. The software kernel may implement typed structural semantics, compile/lowering contracts, certificates and back-end interfaces; it cannot claim photonic-native computation or the chip's projected physical performance.
+- The middleware is a transitional, real-world software entry point into the broader structural computation programme, not the whole computation system.
+
+The source's formal assertions are treated as author-proposed axioms/definitions until their models, assumptions, proof obligations, countermodels and independent verification are specified. Engineering acceptance tracks defined, formalized, implemented, tested, empirically validated and production-accepted as separate levels.
