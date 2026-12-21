@@ -304,8 +304,12 @@ class EvidenceDomainSnapshot:
         required = ("claims", "records", "verification_receipts", "snapshot_digest", "created_at")
         if any(not hasattr(snapshot, name) for name in required):
             raise ValueError("EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_INVALID")
-        if (not isinstance(snapshot.claims, tuple) or not isinstance(snapshot.records, tuple)
-            or not isinstance(snapshot.verification_receipts, tuple)):
+        revocation_receipts = getattr(snapshot, "revocation_receipts", ())
+        if (
+            not isinstance(snapshot.claims, tuple) or not isinstance(snapshot.records, tuple)
+            or not isinstance(snapshot.verification_receipts, tuple)
+            or not isinstance(revocation_receipts, tuple)
+        ):
             raise ValueError("EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_INVALID")
         if (not isinstance(snapshot.snapshot_digest, str) or len(snapshot.snapshot_digest) != 64
             or any(ch not in "0123456789abcdef" for ch in snapshot.snapshot_digest)
@@ -317,6 +321,8 @@ class EvidenceDomainSnapshot:
                 "records": [asdict(item) for item in snapshot.records],
                 "verification_receipts": [asdict(item) for item in snapshot.verification_receipts],
             }
+            if revocation_receipts:
+                source_body["revocation_receipts"] = [asdict(item) for item in revocation_receipts]
             tenant_ref = getattr(snapshot, "tenant_ref", "")
             if tenant_ref and (
                 not isinstance(tenant_ref, str) or not tenant_ref.startswith("tenant:")
@@ -347,6 +353,10 @@ class EvidenceDomainSnapshot:
                 receipt for receipt in snapshot.verification_receipts
                 if receipt.evidence_id in source_evidence_ids
             )
+            source_revocations = tuple(
+                receipt for receipt in revocation_receipts
+                if receipt.evidence_id in source_evidence_ids
+            )
             for record in source_records:
                 verification = getattr(record.verification, "value", record.verification)
                 if verification == "VERIFIED":
@@ -375,6 +385,7 @@ class EvidenceDomainSnapshot:
                 "claims": [asdict(item) for item in source_claims],
                 "records": [asdict(item) for item in source_records],
                 "verification_receipts": [asdict(item) for item in source_receipts],
+                **({"revocation_receipts": [asdict(item) for item in source_revocations]} if source_revocations else {}),
                 **({"tenant_ref": tenant_ref} if tenant_ref else {}),
                 "claim_id": claim_id,
                 "scope_id": scope_id,
