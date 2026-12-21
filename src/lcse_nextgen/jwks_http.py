@@ -24,8 +24,15 @@ class SafeJwksHttpFetcher:
         max_response_bytes: int = 262_144,
         transport: Any = None,
     ):
-        if not isinstance(issuer, str) or not issuer.startswith("https://") or any(
+        if not isinstance(issuer, str) or any(
             ch.isspace() or ord(ch) < 33 for ch in issuer
+        ):
+            raise ValueError("JWKS_HTTP_ISSUER_INVALID")
+        issuer_parts = urlsplit(issuer)
+        if (
+            issuer_parts.scheme != "https" or not issuer_parts.hostname
+            or issuer_parts.username is not None or issuer_parts.password is not None
+            or issuer_parts.query or issuer_parts.fragment
         ):
             raise ValueError("JWKS_HTTP_ISSUER_INVALID")
         if not isinstance(jwks_url, str) or len(jwks_url) > 2048:
