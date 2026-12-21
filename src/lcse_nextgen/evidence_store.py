@@ -158,7 +158,8 @@ class SQLiteEvidenceStore:
             c.close()
 
     def append_evidence(self, record: EvidenceRecord, *,
-                        receipt: EvidenceVerificationReceipt | None = None) -> bool:
+                        receipt: EvidenceVerificationReceipt | None = None,
+                        now: datetime | None = None) -> bool:
         if not isinstance(record, EvidenceRecord) or not all((record.evidence_id, record.claim_id,
             record.source_ref, record.source_family, record.scope_id, record.observed_at, record.payload_digest)):
             raise ValueError("EVIDENCE_RECORD_FIELDS_REQUIRED")
@@ -168,10 +169,13 @@ class SQLiteEvidenceStore:
             raise ValueError("EVIDENCE_PAYLOAD_INVALID")
         if actual_payload_digest != record.payload_digest:
             raise ValueError("EVIDENCE_PAYLOAD_DIGEST_MISMATCH")
+        now = now or datetime.now(timezone.utc)
+        if now.tzinfo is None:
+            raise ValueError("EVIDENCE_NOW_MUST_BE_TIMEZONE_AWARE")
         if receipt is not None:
             if self.verifier is None:
                 raise ValueError("EVIDENCE_VERIFIER_UNAVAILABLE")
-            if not self.verifier.verify(receipt, record, now=datetime.now(timezone.utc)):
+            if not self.verifier.verify(receipt, record, now=now):
                 raise ValueError("EVIDENCE_VERIFICATION_RECEIPT_INVALID")
         raw = _canonical(asdict(record)); record_digest = digest(asdict(record))
         receipt_raw = _canonical(asdict(receipt)) if receipt is not None else None
