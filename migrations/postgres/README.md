@@ -14,7 +14,9 @@ Migrations are forward-only and numbered:
 
 1. `001_protocol_store.sql`: tenant-scoped RuleProtocol lifecycle and append-only transition events.
 2. `002_proof_revalidation_store.sql`: plans, immutable proof records, CAS tasks, receipts, event head and append-only events.
-3. `003_runtime_role_grants.sql`: creates `lcse_runtime` and grants only the required read/insert and selected state-column updates.
+3. `003_runtime_role_grants.sql`: creates `lcse_runtime` and grants RuleProtocol/proof-revalidation access.
+4. `004_evidence_store.sql`: tenant-scoped claims, evidence, verification receipts, revocations and audit journal.
+5. `005_evidence_runtime_grants.sql`: append-only evidence permissions for `lcse_runtime`.
 
 Run migrations as the owner against the target schema:
 
@@ -57,13 +59,19 @@ protocol_store = PostgresProtocolStore(
     dsn=os.environ["LCSE_DATABASE_URL"],
     tenant_context=authenticated_tenant_ref,
 )
+evidence_store = PostgresEvidenceStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+    verifier=evidence_verifier,
+    revocation_verifier=revocation_verifier,
+)
 proof_store = PostgresProofRevalidationStore(
     dsn=os.environ["LCSE_DATABASE_URL"],
     tenant_context=authenticated_tenant_ref,
 )
 ```
 
-Both stores default to `initialize_schema=False`: startup performs a read-only check for all required tables, ENABLE/FORCE RLS and the expected PUBLIC tenant policy. It does not run DDL. The tenant context must come from authenticated server state, never from model output or an untrusted request field.
+All PostgreSQL stores (RuleProtocol, proof revalidation and evidence) default to `initialize_schema=False`: startup performs a read-only check for all required tables, ENABLE/FORCE RLS and the expected PUBLIC tenant policy. It does not run DDL. The tenant context must come from authenticated server state, never from model output or an untrusted request field.
 
 `initialize_schema=True` is an explicit development/test-only escape hatch. Do not enable it in production.
 
@@ -73,7 +81,7 @@ Both stores default to `initialize_schema=False`: startup performs a read-only c
 - Set up backups, point-in-time recovery and restore drills.
 - Anchor audit-chain heads externally (signed KMS/PKI checkpoints or immutable audit storage); database hash chains alone are not WORM.
 - Configure monitoring for RLS/schema readiness, transaction conflicts, task queue age and audit-integrity failures.
-- Migrate the remaining Evidence, Candidate, Rule, Operation, PlanContext and LocalScope stores before claiming system-wide PostgreSQL persistence.
+- Migrate the remaining Candidate, Rule, Operation, PlanContext and LocalScope stores before claiming system-wide PostgreSQL persistence.
 - Complete real checker execution, worker leases/fencing, production signer authority, provider execution/readback, load/chaos/security tests and production acceptance.
 
 No migration or CI test in this repository is evidence of a production deployment or customer-data readiness.
