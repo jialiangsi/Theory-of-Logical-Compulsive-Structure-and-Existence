@@ -369,6 +369,64 @@ def validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]:
   return ("RULE_PROTOCOL_REQUEST_MALFORMED",)
 
 
+def rule_protocol_request_to_mapping(request:RuleProtocolRequest)->dict[str,Any]:
+ if not isinstance(request,RuleProtocolRequest):
+  raise ValueError("RULE_PROTOCOL_REQUEST_TYPE_INVALID")
+ issues=validate_rule_protocol_request(request)
+ if issues:
+  raise ValueError("RULE_PROTOCOL_REQUEST_INVALID:"+",".join(issues))
+ try:
+  return json.loads(json.dumps(asdict(request),sort_keys=True,separators=(",",":"),
+   ensure_ascii=False,allow_nan=False))
+ except (TypeError,ValueError,RecursionError):
+  raise ValueError("RULE_PROTOCOL_REQUEST_NOT_JSON_SERIALIZABLE") from None
+
+
+def rule_protocol_request_from_mapping(payload:Mapping[str,Any])->RuleProtocolRequest:
+ if not isinstance(payload,Mapping):
+  raise ValueError("RULE_PROTOCOL_PAYLOAD_MUST_BE_OBJECT")
+ expected=set(RuleProtocolRequest.__dataclass_fields__)
+ if set(payload)!=expected:
+  raise ValueError("RULE_PROTOCOL_PAYLOAD_FIELDS_MISMATCH")
+ raw=dict(payload)
+ tuple_fields=("rule_refs","execution_scope","required_schema","core_constraints","task_constraints",
+  "formal_constraints","identity_policies","preconditions","postconditions","process_steps")
+ for name in tuple_fields:
+  value=raw.get(name)
+  if not isinstance(value,(tuple,list)):
+   raise ValueError("RULE_PROTOCOL_PAYLOAD_SEQUENCE_INVALID:"+name)
+  raw[name]=tuple(value)
+ external=raw.get("external_rule_refs")
+ if not isinstance(external,(tuple,list)):
+  raise ValueError("RULE_PROTOCOL_PAYLOAD_EXTERNAL_REFS_INVALID")
+ decoded=[]
+ expected_external={"ref","kind","source_ref","scope_id","semantic_version"}
+ for item in external:
+  if not isinstance(item,Mapping) or set(item)!=expected_external:
+   raise ValueError("RULE_PROTOCOL_PAYLOAD_EXTERNAL_REF_INVALID")
+  try:
+   decoded.append(SIRExternalRuleReference(item["ref"],
+    SIRExternalRuleReferenceKind(item["kind"]),item["source_ref"],
+    item["scope_id"],item["semantic_version"]))
+  except (TypeError,ValueError):
+   raise ValueError("RULE_PROTOCOL_PAYLOAD_EXTERNAL_REF_INVALID") from None
+ raw["external_rule_refs"]=tuple(decoded)
+ for name in ("evidence_policy","permission_policy","risk_policy","retry_policy",
+  "conflict_policy","fallback_policy","output_contract","audit_policy",
+  "actor_context","capability_request"):
+  if not isinstance(raw.get(name),Mapping):
+   raise ValueError("RULE_PROTOCOL_PAYLOAD_POLICY_INVALID:"+name)
+  raw[name]=dict(raw[name])
+ try:
+  request=RuleProtocolRequest(**raw)
+ except (TypeError,ValueError):
+  raise ValueError("RULE_PROTOCOL_PAYLOAD_DECODE_FAILED") from None
+ issues=validate_rule_protocol_request(request)
+ if issues:
+  raise ValueError("RULE_PROTOCOL_REQUEST_INVALID:"+",".join(issues))
+ return request
+
+
 def _validate_protocol_context(context:Mapping[str,Any],*,require_rule_resolution:bool=True)->None:
  strings=("protocol_id","protocol_version","request_id","task_id","p_id_certificate_ref","p_id_certificate_digest",
   "operation_type","task_goal","nonce","issued_at","expires_at","idempotency_key")
