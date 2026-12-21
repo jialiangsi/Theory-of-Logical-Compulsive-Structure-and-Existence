@@ -25,7 +25,11 @@ def _sha256(value: object) -> bool:
 
 
 def _json_value(value: Any) -> Any:
-    if value is None or isinstance(value, (str, int, bool)):
+    if value is None or isinstance(value, (str, bool)):
+        return value
+    if type(value) is int:
+        if value.bit_length() > 4096:
+            raise ValueError("PROOF_CERTIFICATE_V2_INTEGER_TOO_LARGE")
         return value
     if isinstance(value, float):
         if value != value or value in (float("inf"), float("-inf")):
