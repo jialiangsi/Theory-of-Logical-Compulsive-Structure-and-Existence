@@ -17,6 +17,8 @@ from lcse_nextgen.model import CheckStatus, SemanticCandidate
 from lcse_nextgen.evidence import EvidenceGraph
 from lcse_nextgen.open_domain import OpenDomainPipeline, OpenDomainRequest, EvidenceBundle
 from lcse_nextgen.protocol import ProtocolLifecycle, ProtocolState
+from lcse_nextgen.locality import LocalScope, LocalProofRecord, ProofKind, ScopeExpansionDelta
+from lcse_nextgen.proof_revalidation import build_proof_revalidation_plan
 from lcse_nextgen.evidence import (
     ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
     HMACEvidenceRevocationVerifier,
@@ -99,6 +101,30 @@ def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_p
         ),
     )
     assert evidence_store.verify_schema()
+
+    proof_now = datetime.now(timezone.utc)
+    old_scope = LocalScope(
+        "tenant:migrated-a", "target:proof-migration", "anchor:proof-migration",
+        "universe:proof-migration:1", "goal:proof-migration", "sem:proof-migration",
+        "rules:proof-migration", "evidence:proof-migration:1", "precision:exact",
+        ("assumption:bounded",), tenant_ref="tenant:migrated-a",
+    )
+    historical_proof = LocalProofRecord(
+        "proof:migration", old_scope, ProofKind.INSTANCE,
+        ("dep:identity",), ("evidence:proof-migration:1",),
+        ("assumption:bounded",), "a" * 64, "checker:1",
+    )
+    from dataclasses import replace as dataclass_replace
+    new_scope = dataclass_replace(
+        old_scope, evidence_snapshot_digest="evidence:proof-migration:2",
+    )
+    proof_plan = build_proof_revalidation_plan(
+        (historical_proof,),
+        ScopeExpansionDelta(new_scope, revoked_evidence_refs=("evidence:proof-migration:1",)),
+        now=proof_now,
+    )
+    proof_store.register_plan(proof_plan, (historical_proof,), now=proof_now)
+    assert proof_store.verify_integrity()
 
     record_a = make_record("rp:shared-tenant-id", "a", "b")
     record_b = make_record("rp:shared-tenant-id", "c", "d")
