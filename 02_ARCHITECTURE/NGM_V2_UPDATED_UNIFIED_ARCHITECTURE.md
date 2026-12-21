@@ -178,3 +178,20 @@ NGM 研究内核不因单测通过而自动达到 Production GA。生产级还�
 11. 测量核心约束违反率、约束遗漏率、错误接受率、误拦截率、任务完成率、结构变化识别率、冲突识别率、证据链完整率、执行后复核通过率、回滚成功率、延迟、单任务成本和规则维护成本。
 
 任何未验证项必须保留为缺口；不以“完整架构图”或“模块已创建”替代真实验收。单元测试通过不等于生产安全；形式化约束验证通过不等于现实语义全部已被证明；中间件的实际价值必须由可复现实验测量。
+
+## 9. V2 compositional proof replay — current engineering implementation
+
+The proof path now has two explicitly versioned acceptance profiles:
+
+- **finite-rule/1 + lcse-proof-cert/1:** retained compatibility profile for a single finite-rule instance node.
+- **finite-rule/2 + lcse-proof-cert/2:** bounded compositional profile. Each node binds one RuleRecord, one claim, evidence and assumptions, ordered predecessor nodes and input slots, and a deterministically recomputed output. The checker verifies each predecessor before it can feed a child node.
+
+The v2 path is integrated through the content-addressed certificate store (memory and PostgreSQL), the version-dispatched artifact decoder, SQLite/PostgreSQL expression stores, the checker executor and the PostgreSQL proof-revalidation runtime. The runtime selects v2 explicitly using checker_profile="finite-rule/2"; the default remains v1 until a deployment intentionally enables v2.
+
+The compositional checker binds every node to the authenticated tenant and new LocalScope, checks claim subject/semantics/scope, independently verifies source receipts and exact fact payloads, checks SUPPORTS polarity and contradictory evidence, validates rule authority/version/body digest, enforces per-node assumptions, and requires a separately signed root ProofTargetContract. The certificate DAG has explicit node/depth/fan-in limits; finite-rule/2 has bounded domains, typed slots, fixed source paths and a deterministic boolean AST.
+
+This improves the concrete implementation of the theory's relation between local structural proof, evidence, rule constraints, output correspondence and target requirements. It does **not** complete general P(S) derivation, full open-world proof, arbitrary RuleProtocol semantics, parameterized proof reuse, external proof dependency closure, or the full 12-module/15-stage production service. Unsupported semantics, unresolved evidence, untrusted contracts and resource exhaustion remain INCONCLUSIVE.
+
+## 10. Updated production gates
+
+The next engineering work is not to broaden the language indiscriminately. It is to harden the exact v2 subset with independent differential evaluation, adversarial property tests, heartbeat/lease/crash recovery, PostgreSQL concurrent replay and receipt fencing, then extend to additional rule semantics only with explicit contracts. Production KMS/HSM/PKI, checker image provenance, OS/container isolation, provider/readback, disaster recovery, observability, load/chaos/security testing and operational acceptance remain separate blockers.
