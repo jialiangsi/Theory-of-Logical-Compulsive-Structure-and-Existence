@@ -139,13 +139,10 @@ def test_postgres_protocol_store_requires_tenant_context():
 
 
 def test_postgres_protocol_store_row_level_security_isolates_tenants(postgres_store):
-    _, dsn, schema, factory = postgres_store
+    _, _, _, app_factory = postgres_store
 
-    def factory():
-        return psycopg.connect(dsn, options=f"-c search_path={schema}")
-
-    tenant_a = PostgresProtocolStore(factory, tenant_context=lambda: "tenant:a")
-    tenant_b = PostgresProtocolStore(factory, tenant_context=lambda: "tenant:b")
+    tenant_a = PostgresProtocolStore(app_factory, tenant_context=lambda: "tenant:a")
+    tenant_b = PostgresProtocolStore(app_factory, tenant_context=lambda: "tenant:b")
     record_a = new_record("rp:tenant-a")
     record_b = new_record("rp:tenant-b")
 
@@ -156,7 +153,7 @@ def test_postgres_protocol_store_row_level_security_isolates_tenants(postgres_st
     assert tenant_a.get(record_b.protocol_id) is None
     assert tenant_b.get(record_a.protocol_id) is None
 
-    with factory() as connection:
+    with app_factory() as connection:
         connection.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:a",))
         visible = connection.execute(
             "SELECT count(*) FROM lcse_protocol_lifecycle WHERE protocol_id=%s",
