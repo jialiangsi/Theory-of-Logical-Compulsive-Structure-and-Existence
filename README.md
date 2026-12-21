@@ -30,6 +30,8 @@
 - [SIR 与 RuleProtocol 下一代边界](02_ARCHITECTURE/SIR_RULEPROTOCOL_VNEXT.md)
 - [RuleProtocol 状态机与签名回执](02_ARCHITECTURE/RULEPROTOCOL_VNEXT_STATE_MACHINE.md)
 - [L0–L4 规则治理与冲突解析](02_ARCHITECTURE/RULE_REGISTRY_L0_L4.md)
+- [签名 Operation Registry 与运行时信任门](02_ARCHITECTURE/OPERATION_REGISTRY_AND_RUNTIME_GATE.md)
+- [ThinkGraph DAG 规划、资源预算与终止契约](02_ARCHITECTURE/THINKGRAPH_PLANNING_AND_BUDGETS.md)
 - [DEV-0.17 与 NGM 运行时集成边界](02_ARCHITECTURE/DEV_0.17_NGM_RUNTIME_INTEGRATION_BOUNDARY.md)
 - [开放域候选与证据谱系模型](02_ARCHITECTURE/OPEN_DOMAIN_CANDIDATE_AND_EVIDENCE_MODEL.md)
 - [项目章程](00_PROJECT_CONTROL/PROJECT_CHARTER.md)
@@ -47,15 +49,15 @@
 - 签名证据收据、四值证据图、证据撤销信任域分离；
 - 开放域候选生成/证据/形式检查编排与候选级准入；
 - L0–L4 规则注册/层级解析参考实现；
-- SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore 本地持久化参考适配器；
+- SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteOperationStore、SQLitePlanContextStore 本地持久化参考适配器；
 - 受限 NGM→V5 DEV-0.17 单结构桥接。
 
 SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产 KMS/HSM、外部可信来源或真实 Provider。当前内核不签发生产 capability，也不执行外部副作用。
 
 ## 验证
 
-- NGM 专项 GitHub Actions：**199 passed**。
-- Python 3.11、3.12、3.13 矩阵：每个版本 **199 passed**；compileall 与 JSON Schema 语法检查均通过。
+- 最近一次完整 Python 3.11、3.12、3.13 矩阵：每个版本 **248 passed**；compileall 与 JSON Schema 语法检查均通过（run 50698430216）。
+- 最近一次 NGM 专项 workflow：**243 passed**（run 50698281962；早于 SQLitePlanContextStore 五项测试）。
 - 用户提供的 V5.0 DEV-0.17 归档独立复核：V5 pytest **186 passed / 1 skipped**；其余检查详见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV_0.17_REPRODUCED_BASELINE_AUDIT.md)。
 
 这些结果只覆盖当前测试和离线参考环境，不证明完整语义正确性、开放域完备性、分布式可靠性或生产就绪。
@@ -68,4 +70,4 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 ## 下一阶段
 
-优先完成可证明的规则蕴含/冲突 checker、规则撤销生命周期、完整 DSL→SIR/0.2 编译链、V5 运行时无损映射证明、PostgreSQL/RLS 与多节点幂等/恢复、真实来源与 Provider 签名适配、独立 readback、威胁建模、性能/混沌/灾备测试。任何未映射语义继续 fail-closed。
+优先完成规则/操作/计划上下文的暂停撤销生命周期与生产 authority ACL/KMS、可证明的规则蕴含/冲突和 merge 语义 checker、完整 DSL→SIR/0.2 编译链、V5 运行时无损映射证明、PostgreSQL/RLS 与多节点幂等/恢复、真实来源与 Provider 签名适配、实际执行器与独立 readback、威胁建模、性能/混沌/灾备测试。任何未映射语义继续 fail-closed。
