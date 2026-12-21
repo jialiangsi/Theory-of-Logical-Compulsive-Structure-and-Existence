@@ -53,18 +53,20 @@
 - SIR/0.1、SIR/0.2 候选验证，以及 RuleProtocol 请求编译/状态机；
 - P(S) 有限候选生成与证书独立校验；
 - 签名证据收据、四值证据图、证据撤销信任域分离；
-- 开放域候选生成/证据/形式检查编排与候选级准入；对象/语义/证据三轴不可变 scope 快照、claim/scope 绑定、局域证据投影、ScopeExpansionDelta、run_scoped 和 LocalScope proof-impact 适配；单次运行使用冻结证据图并重评证据准入；run_scoped 可接收与输入 LocalScope 匹配的历史证明并返回确定性保留/重验/实例检查计划；已定义签名回执与 PASS-only proof 更新协调器，HMAC 仅为参考验证器；SQLite 单机 proof revalidation store 已提供 CAS/幂等与审计链；真实 checker executor、生产 PKI/KMS、PostgreSQL/多节点 proof registry 与独立 readback 仍未完成；
+- 开放域候选生成/证据/形式检查编排与候选级准入；对象/语义/证据三轴不可变 scope 快照、claim/scope 绑定、局域证据投影、ScopeExpansionDelta、run_scoped 和 LocalScope proof-impact 适配；单次运行使用冻结证据图并重评证据准入；候选形式回执签名绑定完整三轴 scope digest；run_scoped 可接收与输入 LocalScope 匹配的历史证明并返回确定性保留/重验/实例检查计划；已定义签名回执与 PASS-only proof 更新协调器，HMAC 仅为参考验证器；
 - 独立版本化的有限 Kripke 结构模态运算候选（POSSIBLE/NECESSARY），显式处理世界集合/可达关系闭合与四值证据；尚未进入 SIR 编译链；
 - L0–L4 规则注册/层级解析、有限域蕴含/冲突 checker 与 SQLiteRuleExpressionStore；
-- SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteRuleExpressionStore、SQLiteOperationStore、SQLitePlanContextStore、SQLiteLocalScopeStore 本地持久化参考适配器；
+- SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteRuleExpressionStore、SQLiteOperationStore、SQLitePlanContextStore、SQLiteLocalScopeStore 本地参考适配器；
+- PostgreSQL 16+ RuleProtocol、ProofRevalidation、Evidence、Candidate 四类租户隔离 store；迁移 001–007、checksum/advisory-lock runner、RLS/FORCE RLS、列级最小权限、不可变记录与单调事件头数据库触发器；OpenDomainPipeline 已改为通用 EvidenceStorePort/CandidateStorePort，可组合 PostgreSQL 证据与候选准入存储；
 - 受限 NGM→V5 DEV-0.17 单结构桥接。
 
-SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产 KMS/HSM、外部可信来源或真实 Provider。当前内核不签发生产 capability，也不执行外部副作用。
+SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产 KMS/HSM、外部可信来源或真实 Provider。PostgreSQL adapter 与迁移路径已具备，但未经过真实部署、压力/混沌/灾备与安全验收。当前内核不签发生产 capability，也不执行外部副作用。
 
 ## 验证
 
-- 最近一次 NGM reference-kernel workflow：**387 passed**（run 50723161721，commit `499aa11b0187a33a6de6a6c962671c6bcd905f6a77ea5a06b8df83f96d360eb5`）；该 workflow 在 PostgreSQL 16.16 上实际执行租户 RLS/跨租户隔离测试，并覆盖开放域 scope、proof-revalidation planner、签名回执与 SQLite 持久化审计。
-- Python 3.11/3.12/3.13 完整 CI 矩阵：每个版本 **383 passed / 1 skipped**（run 50723161658）；skip 为普通矩阵未安装 psycopg 时的 PostgreSQL 专项测试，已由 reference workflow 覆盖。
+- 最近一次成功的 NGM reference-kernel workflow：**399 passed**（run 50726786227，commit `95f5d6b`）；覆盖三轴 scope digest 到候选形式回执的签名绑定，以及当时已合入的 PostgreSQL migration-managed RuleProtocol/proof 基础。
+- 随后新增 PostgreSQL EvidenceStore/CandidateStore、迁移 004–007、数据库触发器和 PostgreSQL OpenDomainPipeline 集成测试；截至本次状态更新，后续 GitHub Actions jobs 均在 runner 分配前失败（runner_id=0、steps 为空），因此这些新增代码尚未获得新的 CI 成功结果，不能把 399 passed 视为当前 HEAD 的验证结果。
+- Python 3.11/3.12/3.13 最近一次完整成功矩阵：每个版本 **383 passed / 1 skipped**（run 50723161658）；该结果早于后续 PostgreSQL adapters。
 - 用户提供的 V5.0 DEV-0.17 归档独立复核：V5 pytest **186 passed / 1 skipped**；其余检查详见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV_0.17_REPRODUCED_BASELINE_AUDIT.md)。
 
 这些结果只覆盖当前测试和离线参考环境，不证明完整语义正确性、开放域完备性、分布式可靠性或生产就绪。
@@ -77,4 +79,4 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 ## 下一阶段
 
-优先完成开放域三轴 scope 的传递依赖闭包、局域 proof revalidation 与跨域组合证明；规则/操作/计划上下文的暂停撤销生命周期与生产 authority ACL/KMS；可证明的规则蕴含/冲突和 merge 语义 checker；完整 DSL→SIR/0.2 编译链；V5 运行时无损映射证明；PostgreSQL/RLS 向其他 store 扩展及多节点幂等/恢复；真实来源与 Provider 签名适配；实际执行器与独立 readback；威胁建模、性能/混沌/灾备测试。任何未映射语义继续 fail-closed。
+优先完成开放域三轴 scope 的传递依赖闭包、局域 proof revalidation 与跨域组合证明；Rule/Operation/PlanContext/LocalScope PostgreSQL adapters；规则/操作/计划上下文的暂停撤销生命周期与生产 authority ACL/KMS；可证明的规则蕴含/冲突和 merge 语义 checker；完整 DSL→SIR/0.2 编译链；V5 运行时无损映射证明；多节点 worker lease/fencing 与恢复；真实来源与 Provider 签名适配；实际执行器与独立 readback；服务端认证 API；威胁建模、性能/混沌/灾备测试。任何未映射语义继续 fail-closed。
