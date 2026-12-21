@@ -54,6 +54,8 @@ def test_sqlite_rule_store_persists_attested_rules_and_resolves_after_reopen(tmp
     assert result.status is RuleResolutionStatus.ACCEPTED
     assert result.selected_rule_ids==("core:L0","core:L1","core:L2")
     assert len(result.snapshot.snapshot_digest)==64
+    assert first.snapshot().validate() == ()
+    assert len(first.snapshot().publication_receipts) == 1
     assert second.snapshot().snapshot_digest==first.snapshot().snapshot_digest
 
 def test_sqlite_rule_store_registration_is_idempotent_and_versions_are_immutable(tmp_path):
