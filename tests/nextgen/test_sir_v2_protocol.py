@@ -4,7 +4,7 @@ from datetime import timedelta
 from lcse_nextgen.dsl_to_sir_v2 import assemble_sir_v2
 from lcse_nextgen.sir_v2_backend import compile_sir_v2_to_backend
 from lcse_nextgen.sir_v2_protocol import (
-    compile_sir_v2_to_protocol, verify_sir_v2_protocol_artifact,
+    compile_sir_v2_to_protocol, verify_sir_v2_protocol_artifact, derive_sir_v2_external_rule_refs,
 )
 from lcse_nextgen.ps_trust import p_id_trust_receipt_digest
 from test_sir_v2_backend import (
@@ -63,6 +63,8 @@ def test_sir_v2_compiles_to_ruleprotocol_21_while_binding_original_sir_hash():
     assert artifact.protocol.p_id_trust_receipt_digest == p_id_trust_receipt_digest(receipt)
     assert artifact.protocol.capability_request["backend_profile_ids"] == list(
         backend_artifact.backend_match.selected_backend_ids)
+    assert artifact.protocol.external_rule_refs == derive_sir_v2_external_rule_refs(sir)
+    assert artifact.projection.external_rule_refs == artifact.protocol.external_rule_refs
     verified = verify_sir_v2_protocol_artifact(sir, artifact,
         validation_context=validation_context(context), protocol_context=protocol_context,
         backend_registry=registry, p_id_trust_verifier=P_ID_TRUST)
