@@ -217,8 +217,8 @@ __all__ += [
 
 
 
-from .store_ports import EvidenceStorePort, CandidateStorePort, LocalScopeStorePort, OpenDomainRunStorePort
-__all__ += ["EvidenceStorePort", "CandidateStorePort", "LocalScopeStorePort", "OpenDomainRunStorePort"]
+from .store_ports import EvidenceStorePort, CandidateStorePort, LocalScopeStorePort, OpenDomainRunStorePort, ProofCertificateStorePort
+__all__ += ["EvidenceStorePort", "CandidateStorePort", "LocalScopeStorePort", "OpenDomainRunStorePort", "ProofCertificateStorePort"]
 
 
 from .postgres_rule_store import PostgresRuleStore
@@ -253,3 +253,7 @@ __all__ += [
 
 from .subprocess_proof_checker import SubprocessIndependentProofChecker
 __all__ += ["SubprocessIndependentProofChecker"]
+
+from .proof_certificate import ProofCertificate, ProofCertificateNode
+from .proof_certificate_store import InMemoryProofCertificateStore
+__all__ += ["ProofCertificate", "ProofCertificateNode", "InMemoryProofCertificateStore"]
