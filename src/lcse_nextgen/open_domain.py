@@ -338,20 +338,31 @@ class OpenDomainPipeline:
         result_scope = replace(scope_snapshot, evidence_domain=final_evidence_domain)
         delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
         local_delta = delta.to_locality_delta(scope_snapshot)
-        proof_plan = build_proof_revalidation_plan(proofs, local_delta, now=now)
-        if (self.local_scope_store is not None and local_scope_version is not None
-            and result_scope.scope_digest != frozen_scope_digest):
-            expanded = self.local_scope_store.expand_scope(
-                local_delta, expected_version=local_scope_version.version, now=now,
-            )
-            for proof in proofs:
-                impact = self.local_scope_store.get_proof_impact(
-                    proof.proof_ref, expanded.scope_digest,
+        if self.local_scope_store is not None and local_scope_version is not None:
+            if result_scope.scope_digest != frozen_scope_digest:
+                expanded = self.local_scope_store.expand_scope(
+                    local_delta, expected_version=local_scope_version.version, now=now,
                 )
-                if impact is None:
-                    raise ValueError("OPEN_DOMAIN_PERSISTED_PROOF_IMPACT_MISSING")
+                # Expansion and proof registration serialize on the scope head. Re-read
+                # after commit so the plan includes every proof admitted before the cut.
+                stored_proofs = self.local_scope_store.list_proofs(
+                    scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
+                )
+                proofs = tuple(item.proof for item in stored_proofs)
+                for proof in proofs:
+                    impact = self.local_scope_store.get_proof_impact(
+                        proof.proof_ref, expanded.scope_digest,
+                    )
+                    if impact is None:
+                        raise ValueError("OPEN_DOMAIN_PERSISTED_PROOF_IMPACT_MISSING")
+            else:
+                stored_proofs = self.local_scope_store.list_proofs(
+                    scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
+                )
+                proofs = tuple(item.proof for item in stored_proofs)
             if not self.local_scope_store.verify_integrity():
                 raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
+        proof_plan = build_proof_revalidation_plan(proofs, local_delta, now=now)
         return replace(
             result,
             input_scope_digest=frozen_scope_digest,
