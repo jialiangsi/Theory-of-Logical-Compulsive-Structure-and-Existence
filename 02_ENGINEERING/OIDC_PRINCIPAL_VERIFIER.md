@@ -22,3 +22,12 @@ The adapter intentionally does not fetch keys from an arbitrary URL. The reposit
 The resolver, revocation service and binding verifier are trust roots. They must not be supplied by an LLM, request body or tenant-controlled data. Their production deployment and key custody remain release gates.
 
 Install the optional dependency with `pip install .[auth]`; the test extra includes the same crypto support for RSA integration tests. The application service still performs its own principal shape/time validation and separately checks claim/scope authorization and tenant quotas. A valid JWT does not itself grant a claim-specific action.
+
+
+## Built-in pinned HTTPS JWKS fetcher
+
+The optional `SafeJwksHttpFetcher` can be installed with `pip install .[auth-http]` and passed as the `fetch_jwks` callback to `CachingJwksKeyResolver`.
+
+It uses one statically configured JWKS URL for one configured issuer; it never derives a URL from the untrusted JWT issuer claim. It requires HTTPS, port 443, no user-info/query/fragment, an exact hostname allowlist, no redirects, certificate verification, no environment proxy inheritance, strict content types, a bounded timeout and a decompressed response byte limit. Duplicate JSON object keys and non-finite numbers are rejected.
+
+The fetcher supports an injected httpx transport for tests or a deployment-managed certificate-pinned transport. Do not inject an untrusted transport in production. Host allowlisting is not a substitute for network egress policy: production must also enforce DNS/IP egress controls, approved issuer metadata, certificate/CA policy, monitoring and key rotation.
