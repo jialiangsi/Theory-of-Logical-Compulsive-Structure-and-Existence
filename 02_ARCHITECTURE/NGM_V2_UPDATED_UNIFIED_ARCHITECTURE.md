@@ -10,7 +10,7 @@
 1. 《逻辑结构运算体系核心本质解构》1）—3）及形式理论之前的基础定义：结构信息、目标 P(S)、元逻辑规则、完整计算规则、编译体系、运行体系、硬件执行体系和兼容过渡体系。
 2. 《逻辑结构运算体系核心本质解构》修订整合版第4）—7）部分：P(S) 存在性、最小性、唯一性及四项性质之间的逻辑关系。它们补强 P(S) 数学边界，不会把完整结构运算缩减成 P(S) 求解。
 3. 《逻辑迫使性结构还原体系》：提供统一底层元逻辑规则和结构识别/锚定/还原方法。其规则贯穿全部结构运算阶段。
-4. 《LCSE 逻辑迫使性 AI 中间件流程机制与工程实现设计 V2.0》：七层系统架构、结构对象/P(S)、结构约束运算、RuleProtocol、输入到执行的十二阶段流程、软件模块、安全、存储和验收要求。
+4. 《LCSE 逻辑迫使性 AI 中间件流程机制与工程实现设计 V2.0》：七层系统架构、12个核心软件模块、15步总体执行算法、10步 P(S) 候选还原算法、8步结构约束运算流程、RuleProtocol、安全、存储和验收要求。
 5. 《LCSE 前八次阶段性本质解构与统一计算理论、语言及内核规范 V0.9》及 V5.0 DEV-0.17 工程：DSL、EAG-PS、四值证据、候选综合、证书、独立 checker 和兼容资产。
 
 本轮取得的两份 PDF 是 DEV-0.17 ZIP 内 `vendor/v4_1_0/reference_sources/` 的随包参考原件，不应误记为 Library 根目录中独立上传的文件。其 SHA-256 已登记在 SOURCE_REGISTER。
@@ -46,6 +46,33 @@ V2.0 的七层主架构继续保留，横向加入证据/来源、规则治理�
 | ⑦ 执行后结构复核与审计 | readback contracts、signed receipts、SQLite audit reference stores | 参考状态机与存储已有；真实 Provider、独立 readback、PostgreSQL/WORM/KMS 未验收 |
 
 横向基础设施：Rule governance、Evidence & Provenance、Audit、Resource/Termination Budget、Tenant Security、Observability。
+
+
+## 3A. V2.0 的 15 步总体执行算法映射
+
+V2.0 第十部分的总体流程实际列出 15 个步骤（不是 12 步）；12 是第九部分的核心软件模块数。NGM 应按以下步骤保留可追踪的 stage/event：
+
+1. Input Gateway 接收请求并锚定任务；
+2. Structure Extractor 识别目标结构；
+3. Structure Manager 分类结构状态（不可识别/歧义/局域结构等）；
+4. P(S) Manager 提出候选核心要件；
+5. Constraint Engine 形式化候选并执行范围内检查；
+6. Rule Registry 解析适用规则；
+7. RuleProtocol Manager 生成协议；
+8. 独立验证协议合法性；
+9. Semantic Execution Adapter 处理语义任务；
+10. Validator 执行多层验证；
+11. Feedback Engine 有限重试，超限进入 NEEDS_REVIEW；
+12. 独立执行控制器授权；
+13. Tool Gateway 受控执行；
+14. Post-validator 执行后结构复核；
+15. Audit Engine 归档任务、结构、P(S)、协议、候选、验证、执行和复核证据。
+
+NGM 的阶段状态必须可持久化、可恢复、可审计；模型输出仅为候选，不得越过第12步独立授权直接进入第13步。执行后复核不能由执行 Provider 自己的成功回执替代。
+
+V2.0 的 P(S) 候选还原算法另有 10 个步骤：目标识别、边界确定、语义候选生成、形式化、冲突检查、必要性检查、完备性检查、冗余检查、证据绑定、形成候选记录。它与第15步总体任务流程是嵌套关系，不是相同层级。V2.0 明确提示：候选集合内部的删除测试不能证明不存在遗漏的必要条件；NGM 必须保留开放域候选不完整状态和外部证据验证义务。
+
+V2.0 的结构约束运算伪代码包括：身份检查、操作类型检查、前置条件、生成候选结构变化、P(S) 约束验证、关系验证、规则冲突处理、汇总结果。NGM 的 OperationContract/ThinkGraph 应将每步变成可检查节点，而不是只记录最终答案。
 
 ## 4. 完整结构运算核心模型
 
