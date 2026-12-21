@@ -18,7 +18,7 @@ from .checker_executor import CheckerDecision
 from .eag_ps import digest
 from .evidence import EvidenceGraph
 from .finite_rule_v2 import (
-    FiniteRuleExpressionV2, evaluate_finite_rule_v2, finite_rule_v2_digest,
+    FiniteRuleExpressionV2, evaluate_finite_rule_v2, finite_rule_v2_body, finite_rule_v2_digest,
 )
 from .locality import LocalProofRecord, ProofKind
 from .model import CheckStatus
@@ -73,6 +73,7 @@ class FiniteRuleCompositionalCertificateChecker:
         max_total_assignments: int = 100_000,
         max_certificate_bytes: int = 16 * 1024 * 1024,
         max_evidence_bytes: int = 8 * 1024 * 1024,
+        max_rule_expression_bytes: int = 1024 * 1024,
     ):
         if not callable(getattr(rule_store, "get_rule", None)):
             raise ValueError("COMPOSITIONAL_CHECKER_RULE_STORE_REQUIRED")
@@ -97,6 +98,7 @@ class FiniteRuleCompositionalCertificateChecker:
             ("ASSIGNMENTS", max_total_assignments, 1, 2_560_000),
             ("CERTIFICATE_BYTES", max_certificate_bytes, 1024, 16 * 1024 * 1024),
             ("EVIDENCE_BYTES", max_evidence_bytes, 1024, 8 * 1024 * 1024),
+            ("RULE_EXPRESSION_BYTES", max_rule_expression_bytes, 1024, 1024 * 1024),
         ):
             if type(value) is not int or not minimum <= value <= maximum:
                 raise ValueError("COMPOSITIONAL_CHECKER_" + name + "_BUDGET_INVALID")
@@ -113,6 +115,7 @@ class FiniteRuleCompositionalCertificateChecker:
         self.max_total_assignments = max_total_assignments
         self.max_certificate_bytes = max_certificate_bytes
         self.max_evidence_bytes = max_evidence_bytes
+        self.max_rule_expression_bytes = max_rule_expression_bytes
 
     def _decision(
         self, proof: LocalProofRecord, certificate: ProofCertificateV2,
@@ -158,6 +161,15 @@ class FiniteRuleCompositionalCertificateChecker:
         except Exception:
             return None, None, ProofRevalidationStatus.INCONCLUSIVE
         if rule is None or not isinstance(document, FiniteRuleExpressionV2):
+            return None, None, ProofRevalidationStatus.INCONCLUSIVE
+        try:
+            expression_payload = json.dumps(
+                _jsonable(finite_rule_v2_body(document)), sort_keys=True,
+                separators=(",", ":"), ensure_ascii=False, allow_nan=False,
+            ).encode("utf-8")
+            if len(expression_payload) > self.max_rule_expression_bytes:
+                return None, None, ProofRevalidationStatus.INCONCLUSIVE
+        except (TypeError, ValueError):
             return None, None, ProofRevalidationStatus.INCONCLUSIVE
         if (
             rule_ref_for_record(rule) != node.rule_ref
