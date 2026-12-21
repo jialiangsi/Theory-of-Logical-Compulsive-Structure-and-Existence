@@ -23,7 +23,7 @@ def test_sir_schema_matches_runtime_dataclass_exactly():
 def test_rule_protocol_schema_matches_runtime_dataclass_exactly():
     schema = load("rule_protocol.schema.json")
     assert_dataclass_contract(schema, RuleProtocolRequest)
-    assert schema["properties"]["protocol_version"]["const"] == "2.1.0"
+    assert schema["properties"]["protocol_version"]["const"] == "2.2.0"
 
 def test_sir_02_draft_is_versioned_separately_from_runtime():
     schema = load("sir-0.2-draft.schema.json")
