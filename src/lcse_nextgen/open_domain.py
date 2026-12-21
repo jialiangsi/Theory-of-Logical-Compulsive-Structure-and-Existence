@@ -265,6 +265,11 @@ class OpenDomainPipeline:
                 if not isinstance(result_payload, dict):
                     raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_RESULT_MISSING")
                 result = _run_result_from_payload(result_payload)
+                if (
+                    journal.state == "ADMISSION_COMPLETE"
+                    and self.evidence_store.graph().snapshot_digest != result.evidence_snapshot_digest
+                ):
+                    raise ValueError("OPEN_DOMAIN_RUN_EVIDENCE_SNAPSHOT_CHANGED")
                 if journal.state == "ADMISSION_COMPLETE" and _journal_complete:
                     journal = self.run_store.advance(
                         journal_run_id, expected_version=journal.version,
