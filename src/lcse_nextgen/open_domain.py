@@ -815,6 +815,14 @@ class OpenDomainPipeline:
                 self.local_scope_store.record_proof(proof, now=now)
 
         input_snapshot = self.evidence_store.snapshot()
+        evidence_tenant_ref = getattr(input_snapshot, "tenant_ref", "")
+        if (
+            evidence_tenant_ref and evidence_tenant_ref != scope_snapshot.tenant_ref
+        ) or (
+            callable(getattr(self.evidence_store, "tenant_context", None))
+            and evidence_tenant_ref != scope_snapshot.tenant_ref
+        ):
+            raise ValueError("OPEN_DOMAIN_EVIDENCE_TENANT_MISMATCH")
         input_claim_ids = {
             item.claim_id for item in input_snapshot.claims
             if item.scope_id == request.scope_id
