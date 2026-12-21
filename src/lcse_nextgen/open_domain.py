@@ -20,7 +20,7 @@ from .open_domain_scope import (
 )
 from .locality import LocalProofRecord
 from .proof_revalidation import ProofRevalidationPlan, build_proof_revalidation_plan
-from .store_ports import CandidateStorePort, EvidenceStorePort
+from .store_ports import CandidateStorePort, EvidenceStorePort, LocalScopeStorePort
 
 
 @dataclass(frozen=True)
@@ -83,7 +83,8 @@ class OpenDomainPipeline:
 
     def __init__(self, *, generator: CandidateGenerator, evidence_provider: EvidenceProvider,
                  formal_checker: FormalCandidateChecker, evidence_store: EvidenceStorePort,
-                 candidate_store: CandidateStorePort):
+                 candidate_store: CandidateStorePort,
+                 local_scope_store: LocalScopeStorePort | None = None):
         if (evidence_store.verifier is None
             or candidate_store.verifier is not evidence_store.verifier
             or candidate_store.formal_verifier is None):
@@ -93,6 +94,7 @@ class OpenDomainPipeline:
         self.formal_checker = formal_checker
         self.evidence_store = evidence_store
         self.candidate_store = candidate_store
+        self.local_scope_store = local_scope_store
 
     def run(
         self, request: OpenDomainRequest, *, now: datetime | None = None,
@@ -295,6 +297,20 @@ class OpenDomainPipeline:
             if proof.scope.scope_digest != input_local_scope.scope_digest:
                 raise ValueError("OPEN_DOMAIN_PROOF_SCOPE_MISMATCH")
 
+        local_scope_version = None
+        if self.local_scope_store is not None:
+            if not self.local_scope_store.verify_integrity():
+                raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
+            existing_scope = self.local_scope_store.get_scope(scope_snapshot.scope_id)
+            if existing_scope is None:
+                local_scope_version = self.local_scope_store.create_scope(input_local_scope, now=now)
+            elif existing_scope.scope.scope_digest != input_local_scope.scope_digest:
+                raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_HEAD_MISMATCH")
+            else:
+                local_scope_version = existing_scope
+            for proof in proofs:
+                self.local_scope_store.record_proof(proof, now=now)
+
         input_snapshot = self.evidence_store.snapshot()
         if not any(item.claim_id == request.claim.claim_id for item in input_snapshot.claims):
             raise ValueError("OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT")
@@ -311,9 +327,21 @@ class OpenDomainPipeline:
         )
         result_scope = replace(scope_snapshot, evidence_domain=final_evidence_domain)
         delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
-        proof_plan = build_proof_revalidation_plan(
-            proofs, delta.to_locality_delta(scope_snapshot), now=now,
-        )
+        local_delta = delta.to_locality_delta(scope_snapshot)
+        proof_plan = build_proof_revalidation_plan(proofs, local_delta, now=now)
+        if (self.local_scope_store is not None and local_scope_version is not None
+            and result_scope.scope_digest != frozen_scope_digest):
+            expanded = self.local_scope_store.expand_scope(
+                local_delta, expected_version=local_scope_version.version, now=now,
+            )
+            for proof in proofs:
+                impact = self.local_scope_store.get_proof_impact(
+                    proof.proof_ref, expanded.scope_digest,
+                )
+                if impact is None:
+                    raise ValueError("OPEN_DOMAIN_PERSISTED_PROOF_IMPACT_MISSING")
+            if not self.local_scope_store.verify_integrity():
+                raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
         return replace(
             result,
             input_scope_digest=frozen_scope_digest,
