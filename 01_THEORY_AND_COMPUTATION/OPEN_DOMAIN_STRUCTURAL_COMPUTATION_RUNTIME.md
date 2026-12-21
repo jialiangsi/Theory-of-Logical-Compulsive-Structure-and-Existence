@@ -2,7 +2,7 @@
 
 状态：架构设计/待实现与验证；不是已完成的开放世界通用推理能力。
 理论依据：SRC-001 V1.0 第五部分（511–550）、第六部分（551–591）、第七部分（592–623）及逻辑迫使性结构还原体系。
-代码基线：src/lcse_nextgen/open_domain.py、locality.py、eag_ps.py、evidence.py、candidates.py、sir_v2.py、protocol.py。
+代码基线：src/lcse_nextgen/open_domain.py、open_domain_scope.py、locality.py、proof_revalidation.py、eag_ps.py、evidence.py、candidates.py、sir_v2.py、protocol.py。
 
 ## 1. 核心定义
 
@@ -170,7 +170,8 @@ Proof Bundle 至少绑定 scope digest、对象/语义/证据三轴快照、规�
 | 语义候选生成与证据接入 | open_domain.py | 已实现 run-level 冻结证据图、逐候选证据重评、正式回执与证据准入分离；run_scoped 校验租户/claim/target/predicate/语义版本，并返回 claim+scope 隔离的证据投影与 ScopeExpansionDelta；仍非完整结构运算管线 |
 | 四值证据与证据图 | evidence.py / evidence_store.py | 有四值与闭包参考实现；真实来源可信度和外部 PKI 未完成 |
 | P(S) 有限域求解/证书 | eag_ps.py | 冻结有限域可计算；候选全集发现不等于全开放域完备 |
-| 三轴 scope 与局域呈现 | open_domain_scope.py / locality.py | 已实现对象/语义/证据快照、内容摘要、精确 ScopeExpansionDelta、到 LocalScope proof-impact 的适配；仍缺少传递依赖闭包、自动 proof revalidation 和全管线编排 |
+| 三轴 scope 与局域呈现 | open_domain_scope.py / locality.py | 已实现对象/语义/证据快照、claim/scope 绑定、局域证据投影、精确 ScopeExpansionDelta、到 LocalScope proof-impact 的适配；仍缺少传递依赖闭包与全管线编排 |
+| proof revalidation 规划 | proof_revalidation.py | 已生成确定性重验任务（保留旧 scope / 完整重验 / 参数化实例检查）；尚无可信 executor、receipt 验证和持久化任务队列 |
 | RuleProtocol/SIR | protocol.py / sir_v2.py / sir_v2_protocol.py | 已有规范原型；完整 SIR/0.2 schema 和多层语义保持 lowering 未完成 |
 | ThinkGraph/运行时 | thinkgraph.py / runtime.py | 有图规划与单节点验证；完整结构运算代数/领域语义仍由 adapters 提供 |
 | PostgreSQL RLS | postgres_protocol_store.py | 仅 RuleProtocol lifecycle/event 两表已实测；其他 store 未统一 |
@@ -192,9 +193,9 @@ Proof Bundle 至少绑定 scope digest、对象/语义/证据三轴快照、规�
 
 ## 9. 分阶段落地
 
-- OD-0：三轴 scope snapshot、参数内容 digest、ScopeExpansionDelta 和 LocalScope proof-impact 适配已形成代码原型；结果呈现与 proof bundle schema 仍需统一冻结；
-- OD-1：run_scoped 已把 OpenDomainPipeline 与三轴 scope 及证据扩张 delta 接通；下一步仍需接入 LocalScope / present_local_result，形成可验证的局域候选结果；
-- OD-2：建立三轴 ScopeExpansionDelta、依赖闭包和 proof-impact/revalidation 服务；
+- OD-0：三轴 scope snapshot、参数内容 digest、ScopeExpansionDelta、LocalScope proof-impact 和确定性 proof-revalidation plan 已形成代码原型；结果呈现与 proof bundle schema 仍需统一冻结；
+- OD-1：run_scoped 已把 OpenDomainPipeline 与三轴 scope 及证据扩张 delta 接通；LocalScope / present_local_result 与 proof-impact 已有原型；下一步接入可信 revalidation executor/receipt、持久化任务队列和 proof registry；
+- OD-2：建立三轴 ScopeExpansionDelta、传递依赖闭包、proof-impact/revalidation executor 与 proof registry；
 - OD-3：把 P(S) 证书、EvidenceGraph、结构关系与 Nmind/ThinkGraph 组合成端到端结构运算；
 - OD-4：建立 SIR/0.2 lowering 和语义保持检查；
 - OD-5：跨领域基准、反事实/替代测试、独立实现和故障注入；
