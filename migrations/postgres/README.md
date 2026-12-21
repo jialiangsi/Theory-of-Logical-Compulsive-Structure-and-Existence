@@ -141,19 +141,15 @@ All PostgreSQL stores (RuleProtocol, proof revalidation, evidence, candidate reg
 No migration or CI test in this repository is evidence of a production deployment or customer-data readiness.
 
 
+## Additional migrations
+
 23. `023_open_domain_run_ledger.sql`: tenant-scoped durable OpenDomain saga state, monotonic state/version transitions, append-only per-tenant event chain, immutable request identity and append-only payload fields.
 24. `024_open_domain_run_runtime_grants.sql`: least-privilege runtime grants for run creation, state/payload CAS advancement and append-only event journaling.
-
-The run ledger uses server-derived tenant context and must be created by the migration owner. It does not store credentials; its JSON payload may contain candidate/run artifacts and therefore inherits the database's encryption-at-rest, retention, access logging and data-governance requirements.
-
-
-25. `PostgreSQL OpenDomain run ledger reference store`: migrations 023/024 described above. The run journal is a durable state machine and append-only event chain; application orchestration must persist each phase and implement crash reconciliation before end-to-end saga recovery can be claimed.
-
-
-26. `EVIDENCE_PREPARED` is an application/SQL saga state within migration 023: the pipeline persists exact evidence records and signed receipts before appending them, enabling deterministic replay after partial append. The run ledger is integrated into `OpenDomainPipeline` when `run_store` is supplied; production composition must make that dependency mandatory.
-
-
-23. `023_open_domain_run_ledger.sql`: tenant-scoped durable OpenDomain saga state, append-only event chain and monotonic transitions.
-24. `024_open_domain_run_runtime_grants.sql`: least-privilege OpenDomain run journal permissions.
-25. `025_proof_certificate_store.sql`: tenant-scoped immutable content-addressed proof certificates and append-only audit chain.
+25. `025_proof_certificate_store.sql`: tenant-scoped immutable content-addressed proof certificates, RLS and append-only certificate event chain.
 26. `026_proof_certificate_runtime_grants.sql`: least-privilege certificate read/insert and event-chain permissions.
+
+The OpenDomain run ledger uses server-derived tenant context. `OpenDomainPipeline` persists generated candidates, exact signed evidence bundles, evidence snapshots, admission results, scope plans and completion when a run store is injected. Production composition should use `create_postgres_open_domain_runtime()`, which constructs all four PostgreSQL stores and sets `require_durable_journal=True`. The factory does not execute migrations; migrations remain the responsibility of the separate migration identity.
+
+The proof certificate store is content-addressed by canonical digest and immutable from the runtime role. It stores P(S)/RuleProtocol-aligned certificate DAG artifacts and an append-only audit chain. `ProofRevalidationCheckerExecutor` can be configured with this store to fetch and bind a certificate to the proof record and frozen scope before independent checking. The subprocess adapter receives the verified certificate body over stdin.
+
+Certificate/run payloads may contain sensitive structural, evidence and proof artifacts. Apply encryption at rest, strict tenant isolation, retention/archival, audit-head external anchoring, access logging and data-governance policy. The certificate store does not implement RuleProtocol semantics; unsupported or unavailable rule verification must remain INCONCLUSIVE rather than PASS.
