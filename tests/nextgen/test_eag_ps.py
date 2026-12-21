@@ -23,6 +23,32 @@ def test_ps_exact_minimum_and_independent_certificate_check():
  g,table,r=run(); assert r.status is PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE
  assert len(r.selected)==2
  assert check_ps_certificate(r.certificate,generation=g,universe=tuple(x["id"] for x in ROWS),target=("good",),truth_table=table)
+def test_candidate_evaluation_distinguishes_null_missing_and_closed_fields():
+ g=generate_finite_candidates({"label":"String"},{"label":["known"]})
+ rows=[
+  {"id":"explicit-null","label":None},
+  {"id":"open-missing"},
+  {"id":"closed-missing","_complete_fields":["label"]},
+ ]
+ table=evaluate_candidate_table(g,rows)
+ exists=next(c.candidate_id for c in g.candidates if c.op=="EXISTS")
+ eq=next(c.candidate_id for c in g.candidates if c.op=="EQ")
+ ne=next(c.candidate_id for c in g.candidates if c.op=="NE")
+ assert table[exists]["explicit-null"] is FourValue.TRUE
+ assert table[exists]["open-missing"] is FourValue.UNKNOWN
+ assert table[exists]["closed-missing"] is FourValue.FALSE
+ for candidate_id in (eq,ne):
+  assert table[candidate_id]["explicit-null"] is FourValue.UNKNOWN
+  assert table[candidate_id]["open-missing"] is FourValue.UNKNOWN
+  assert table[candidate_id]["closed-missing"] is FourValue.UNKNOWN
+
+
+def test_candidate_evaluation_rejects_runtime_field_type_mismatch():
+ g=generate_finite_candidates({"active":"Bool"},{"active":[True]})
+ with pytest.raises(ValueError,match="ROW_FIELD_TYPE_MISMATCH"):
+  evaluate_candidate_table(g,[{"id":"bad","active":1}])
+
+
 def test_unknown_evidence_is_not_coerced_to_false():
  rows=[ROWS[0],{"id":"bad-active","active":None,"tier":"gold"},ROWS[2]]
  assert run(rows=rows)[2].status is PSStatus.INSUFFICIENT_EVIDENCE
