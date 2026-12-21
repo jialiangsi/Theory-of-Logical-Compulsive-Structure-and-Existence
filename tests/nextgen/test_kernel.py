@@ -3,7 +3,8 @@ import pytest
 from lcse_nextgen.model import ProtocolMode
 from lcse_nextgen import (
  CheckStatus,ConstraintContext,Event,EventStatus,FourValue,IdentityChangePolicy,
- MetaLogicContext,Nmind,OperationContract,RelationAssertion,SemanticCandidate,
+ MetaLogicContext,Nmind,OperationContract,RelationAssertion,SemanticCandidate,ReductionAnchor,ReductionBranch,LogicLayer,
+ bind_reduction_branch_meta_logic,select_reduction_branch,
  StructuralInformation,StructureRef,StructureSnapshot,TargetStructureContract,
  ThinkGraph,Verdict,SideEffectClass,IndependentStructuralChecker,transition_event,validate_nmind,validate_think_graph,
 )
@@ -167,3 +168,14 @@ def test_probabilistic_and_paradox_protocol_modes_fail_closed_until_typed_semant
         result = validate_nmind(replace(sample(), meta_logic=replace(meta(), protocol_mode=mode)))
         assert result.verdict is Verdict.REJECTED
         assert "meta_logic.protocol_mode_not_implemented" in result.failed_obligations
+
+def test_local_non_decisional_branch_decision_is_enforced_by_every_operation_node():
+    anchor_ref = ReductionAnchor("target:account", "semantic-base:1", "tenant-a", "sem:1",
+        LogicLayer.ONTOLOGICAL, requested_branch=ReductionBranch.NON_DECISIONAL,
+        step1_complete=True, stable_reference=True, m1_status=CheckStatus.PASS,
+        m2_status=CheckStatus.PASS, m3_status=CheckStatus.PASS,
+        target_identity_only=True, requires_complement_exhaustiveness=False)
+    decision = select_reduction_branch(anchor_ref)
+    bound = bind_reduction_branch_meta_logic(meta(), anchor_ref, decision)
+    result = validate_nmind(replace(sample(), meta_logic=bound))
+    assert result.verdict is Verdict.ACCEPT_CANDIDATE
