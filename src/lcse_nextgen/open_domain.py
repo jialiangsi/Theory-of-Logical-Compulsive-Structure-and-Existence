@@ -620,7 +620,9 @@ class OpenDomainPipeline:
             stored_proofs = self.local_scope_store.list_proofs(
                 scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
             )
-            proofs = tuple(item.proof for item in stored_proofs)
+            proofs = tuple(sorted(
+                (item.proof for item in stored_proofs), key=lambda proof: proof.proof_ref,
+            ))
             for proof in proofs:
                 impact = self.local_scope_store.get_proof_impact(
                     proof.proof_ref, result_local_digest,
