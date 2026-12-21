@@ -21,6 +21,7 @@ EAG-PS grammar 当前版本为 `LCSE-EAG-PS/0.2.0-EQ-NE-EXISTS`。CandidateManif
 - 字段存在性 claim：`predicate_ref = "exists:<field>"`，`object_ref = "true"`。
 - 字段值 claim：`predicate_ref = <field>`，`object_ref = <canonical JSON value>`。
 - claim 必须绑定同一 object_ref、scope_id 和 semantic_version。
+- 目标框架还必须提供 frame claim：`subject_ref=target_structure_ref`、`predicate_ref=identity_contract_ref`、`object_ref=canonical_json({"universe": universe, "target": target})`；其 EvidenceGraph 评估必须为 TRUE，frame evidence refs 并入证书引用。
 - 每个 claim 的支持/反驳状态由 EvidenceGraph 独立评估；只有有效签名且当前未过期的证据进入 supporting/refuting refs。
 - 缺失 claim 不等于 FALSE，返回 UNKNOWN；显式反驳才可返回 FALSE；冲突保持 CONFLICT；NE 对四值执行保守否定映射。
 
@@ -43,7 +44,7 @@ EAG-PS grammar 当前版本为 `LCSE-EAG-PS/0.2.0-EQ-NE-EXISTS`。CandidateManif
 
 - 当前 HMAC verifier 只是参考/测试实现；生产必须使用 KMS/HSM/PKI signer/verifier、权限隔离、密钥轮换与吊销。
 - trust receipt 中的 checker_ref 是签名绑定，不代表真实独立 checker 服务已部署；truth-table 与外部语义事实的独立核验仍需真实 checker executor。
-- target/universe 的语义成员关系目前由 checker attestation 和调用上下文绑定，尚未形成独立的 universe-membership evidence claim 约束。
+- target/universe 的精确有限框架已由签名 frame claim 绑定；尚未实现逐对象 membership edge 的独立关系图证明，且 frame claim 的外部语义来源仍依赖受信任 checker/issuer。
 - 当前 grammar 仅有 EXISTS/EQ/NE 原子；尚未覆盖关系原子、结构约束组合、完整结构运算代数或任意逻辑公式。
 - 当前 EvidenceGraph 的字段投影是显式 claim adapter，不等于自动还原任意外部数据源的语义结构。
 
