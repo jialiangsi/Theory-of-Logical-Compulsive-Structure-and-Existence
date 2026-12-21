@@ -364,3 +364,28 @@ CI:
 - compileall and JSON validation passed.
 
 **Remaining proof-system gap:** no deterministic RuleProtocol evaluator or full certificate-authoring/compiler pipeline exists yet. The model/store/transport are not equivalent to independent proof replay. Production PASS must remain unavailable for unsupported rule semantics.
+
+
+## 20. Bounded finite-rule certificate checker and scoped evidence retrieval (2026-12-21)
+
+Checkpoint: `ecbb10766a6d5d7d5b7a19beb023039f84bc1992edaf6f405867b0d35dbe121d`.
+
+Implemented `FiniteRuleCertificateChecker` for a deliberately narrow subset:
+- ProofKind.INSTANCE only;
+- one node, no premise-node edges and no external proof dependencies;
+- exact active signed RuleRecord ref/version/body digest;
+- RuleProtocol aggregate digest and semantic-version binding;
+- finite-rule expression digest and one assignment inside the declared finite domain;
+- all cited evidence records active, verified, payload-digest-valid and explicitly attesting the exact `lcse_fact`;
+- active contradictory evidence fails; unresolved contradictory evidence returns INCONCLUSIVE;
+- assumptions must remain present in the new local scope.
+
+Added `FiniteDomainRuleLogicChecker.evaluate_instance()`, `PostgresRuleStore.get_rule()` and `PostgresEvidenceStore.snapshot_for_scope()`. The latter verifies tenant evidence-store integrity and returns only the requested claim/scope slice; a PostgreSQL test verifies projection equivalence against the full snapshot.
+
+CI:
+- NGM reference: 475 passed;
+- Python 3.11/3.12/3.13: 436 passed, 3 skipped each;
+- PostgreSQL 16: 34 passed;
+- compileall and JSON syntax validation passed.
+
+**Boundary:** multi-node derivations, external dependencies and unsupported rule forms are INCONCLUSIVE. This is not full P(S) derivation replay or open-domain theorem proof.
