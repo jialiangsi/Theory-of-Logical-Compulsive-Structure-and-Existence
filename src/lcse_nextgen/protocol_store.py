@@ -30,6 +30,15 @@ def _encode(record: ProtocolLifecycle) -> str:
 def _decode(payload: str) -> ProtocolLifecycle:
     value = json.loads(payload)
     value["state"] = ProtocolState(value["state"])
+    raw_contracts = value.get("readback_contracts", ())
+    if not isinstance(raw_contracts, (list, tuple)):
+        raise ValueError("PROTOCOL_READBACK_CONTRACTS_INVALID")
+    contracts = []
+    for item in raw_contracts:
+        if not isinstance(item, (list, tuple)) or len(item) != 5:
+            raise ValueError("PROTOCOL_READBACK_CONTRACTS_INVALID")
+        contracts.append(tuple(item))
+    value["readback_contracts"] = tuple(contracts)
     return ProtocolLifecycle(**value)
 
 
