@@ -192,15 +192,21 @@ class SubprocessIndependentProofChecker:
         request = {
             "protocol": BUNDLE_PROTOCOL if input_bundle is not None else PROTOCOL,
             "idempotency_key": idempotency_key,
-            "plan": _jsonable(plan),
-            "task": _jsonable(task),
-            "proof": _jsonable(proof),
-            "certificate": (
-                certificate.to_payload() if isinstance(certificate, (ProofCertificate, ProofCertificateV2)) else None
-            ),
         }
         if input_bundle is not None:
+            # The bundle already contains these exact objects. Avoid duplicating
+            # them in the bounded stdin frame.
             request["input_bundle"] = input_bundle.to_payload()
+        else:
+            request.update({
+                "plan": _jsonable(plan),
+                "task": _jsonable(task),
+                "proof": _jsonable(proof),
+                "certificate": (
+                    certificate.to_payload()
+                    if isinstance(certificate, (ProofCertificate, ProofCertificateV2)) else None
+                ),
+            })
         try:
             input_bytes = json.dumps(
                 request, sort_keys=True, separators=(",", ":"),
