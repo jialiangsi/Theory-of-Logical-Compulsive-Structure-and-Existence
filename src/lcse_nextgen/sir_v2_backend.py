@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import asdict,dataclass
 from typing import Any,Mapping
 
+from .backend_registry import BackendRegistry,BackendResolutionStatus
 from .compiler import BackendCapabilityProfile,BackendMatch,match_backends
 from .eag_ps import digest
 from .model import SideEffectClass
@@ -18,6 +19,7 @@ class SemanticPreservationCertificateV2:
     execution_plan_digest:str
     plan_context_digest:str
     operation_snapshot_digest:str
+    backend_registry_digest:str
     backend_ids:tuple[str,...]
     preserved_fields:tuple[str,...]
     checker_version:str
@@ -30,6 +32,7 @@ class SIRV2BackendArtifact:
     execution_plan_digest:str
     backend_match:BackendMatch
     validation:SIRValidationV2
+    backend_registry_digest:str
     preservation_certificate:SemanticPreservationCertificateV2
 
 
@@ -84,15 +87,20 @@ def _validate_backend_profile(profile:BackendCapabilityProfile)->bool:
 
 
 def compile_sir_v2_to_backend(sir:SIRModuleV2,context:Mapping[str,Any],
-                              profiles:tuple[BackendCapabilityProfile,...])->SIRV2BackendArtifact:
+                              backend_registry:BackendRegistry)->SIRV2BackendArtifact:
     if not isinstance(sir,SIRModuleV2) or not isinstance(context,Mapping):
         raise TypeError("SIR_V2_BACKEND_COMPILATION_INPUT_INVALID")
-    if not isinstance(profiles,tuple) or not profiles or any(
-        not isinstance(x,BackendCapabilityProfile) or not _validate_backend_profile(x) for x in profiles):
+    if not isinstance(backend_registry,BackendRegistry):
+        raise TypeError("SIR_V2_SIGNED_BACKEND_REGISTRY_REQUIRED")
+    now=context.get("now")
+    backend_resolution=backend_registry.resolve(sir.scope_id,now=now)
+    if backend_resolution.status is BackendResolutionStatus.REJECTED:
+        raise ValueError("SIR_V2_BACKEND_REGISTRY_REJECTED:"+",".join(backend_resolution.issues))
+    if backend_resolution.status is BackendResolutionStatus.UNRESOLVED:
+        raise ValueError("SIR_V2_BACKEND_REGISTRY_UNRESOLVED:"+",".join(backend_resolution.unresolved))
+    profiles=backend_resolution.profiles
+    if not profiles or any(not _validate_backend_profile(x) for x in profiles):
         raise ValueError("SIR_V2_BACKEND_PROFILES_INVALID")
-    profile_keys=[(x.backend_id,x.version) for x in profiles]
-    if len(set(profile_keys))!=len(profile_keys):
-        raise ValueError("SIR_V2_BACKEND_PROFILE_DUPLICATE")
     validation=validate_sir_v2(sir,context=context)
     if not validation.valid:
         raise ValueError("SIR_V2_INVALID:"+",".join(validation.issues))
@@ -118,6 +126,7 @@ def compile_sir_v2_to_backend(sir:SIRModuleV2,context:Mapping[str,Any],
         "execution_plan_digest":sir.execution_plan_digest,
         "plan_context_digest":sir.plan_context_digest,
         "operation_snapshot_digest":sir.operation_snapshot_digest,
+        "backend_registry_digest":backend_resolution.snapshot_digest,
         "backend_ids":list(backend.selected_backend_ids),
         "preserved_fields":list(preserved),
         "checker_version":"lcse.sir-v2-backend-preservation/1.0",
@@ -125,6 +134,6 @@ def compile_sir_v2_to_backend(sir:SIRModuleV2,context:Mapping[str,Any],
     certificate=SemanticPreservationCertificateV2(
         body["certificate_version"],body["sir_hash"],body["evidence_snapshot_digest"],
         body["execution_plan_digest"],body["plan_context_digest"],body["operation_snapshot_digest"],
-        tuple(body["backend_ids"]),preserved,body["checker_version"],digest(body))
+        body["backend_registry_digest"],tuple(body["backend_ids"]),preserved,body["checker_version"],digest(body))
     return SIRV2BackendArtifact(validation.sir_hash,sir.execution_plan_digest,
-        backend,validation,certificate)
+        backend,validation,backend_resolution.snapshot_digest,certificate)
