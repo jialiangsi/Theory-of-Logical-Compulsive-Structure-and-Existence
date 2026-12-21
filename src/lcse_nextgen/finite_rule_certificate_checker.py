@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Protocol
 
 from .checker_executor import CheckerDecision
+from .eag_ps import digest
 from .finite_rule_logic import FiniteDomainRuleLogicChecker
 from .model import CheckStatus
 from .open_domain_scope import EvidenceDomainSnapshot
