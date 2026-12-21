@@ -154,3 +154,8 @@ Added `PostgresEvidenceStore.snapshot_for_scope()` so the checker can load only 
 CI checkpoint `ecbb1076`: NGM 475 passed; Python 3.11/3.12/3.13 each 436 passed / 3 skipped; PostgreSQL 16 34 passed; compileall/schema checks passed.
 
 This remains a narrow finite instance checker, not general proof replay or open-domain theorem verification.
+
+
+### RuleProtocol digest interpretation
+
+In the implemented v1 model, `rule_protocol_digest` is the canonical aggregate digest of the unique `(rule_ref, rule_version, rule_digest)` bindings actually referenced by the certificate. It is not a digest of the entire tenant rule registry. The checker resolves each exact rule version from the trusted RuleStore and verifies its body digest; future SIR/compiler versions may additionally bind a frozen global RuleProtocol snapshot reference.
