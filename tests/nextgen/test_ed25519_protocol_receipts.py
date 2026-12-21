@@ -188,3 +188,63 @@ def test_ed25519_protocol_receipts_reject_signature_and_scope_tampering():
     assert not auth_verifier.verify(
         receipt, replace(record, idempotency_key="idem:other"), now=NOW,
     )
+
+
+def test_ed25519_execution_and_compensation_verifiers_pin_provider_identity():
+    signer, auth_verifier, execution_verifier, compensation_verifier, _ = dependencies()
+    record = to_execution_pending(
+        start_record(), signer, auth_verifier, execution_verifier,
+    )
+    success = signer.sign_execution(
+        record, execution_ref="execution:001", provider_ref="provider:target",
+        provider_request_id="provider-request:pin", outcome="SUCCESS",
+        started_at=NOW.isoformat(),
+        completed_at=(NOW + timedelta(seconds=1)).isoformat(),
+        receipt_id="execution:pin",
+    )
+    wrong_execution_verifier = Ed25519ExecutionVerifier(
+        execution_verifier.verification_key, VERIFIER_ID,
+        provider_ref="provider:other",
+    )
+    assert not wrong_execution_verifier.verify(
+        success, record, expected_execution_ref="execution:001",
+        now=NOW + timedelta(seconds=2),
+    )
+    record = transition_protocol(
+        record, ProtocolState.EXECUTED_UNVERIFIED,
+        now=NOW + timedelta(seconds=2),
+        execution_receipt=success, execution_verifier=execution_verifier,
+    )
+    record = transition_protocol(
+        record, ProtocolState.READBACK_PENDING, now=NOW + timedelta(seconds=2),
+    )
+    record = transition_protocol(
+        record, ProtocolState.VERIFICATION_FAILED, now=NOW + timedelta(seconds=3),
+        error_code="READBACK_MISMATCH",
+        readback_receipt=signer.sign_readback(
+            record, readback_contract_ref="readback:contract:001",
+            target_structure_ref="structure:target:001", observed_version=3,
+            observed_state_hash="e" * 64, outcome="MISMATCH",
+            observed_at=(NOW + timedelta(seconds=2)).isoformat(),
+            receipt_id="readback:pin",
+        ),
+        readback_verifier=Ed25519ReadbackVerifier(
+            execution_verifier.verification_key, VERIFIER_ID,
+        ),
+    )
+    record = transition_protocol(
+        record, ProtocolState.COMPENSATION_PENDING, now=NOW + timedelta(seconds=3),
+    )
+    compensation = signer.sign_compensation(
+        record, compensation_ref="compensation:pin",
+        provider_ref="provider:target", provider_request_id="provider-comp:pin",
+        outcome="SUCCESS", completed_at=(NOW + timedelta(seconds=4)).isoformat(),
+        receipt_id="compensation:pin",
+    )
+    wrong_compensation_verifier = Ed25519CompensationVerifier(
+        compensation_verifier.verification_key, VERIFIER_ID,
+        provider_ref="provider:other",
+    )
+    assert not wrong_compensation_verifier.verify(
+        compensation, record, now=NOW + timedelta(seconds=5),
+    )
