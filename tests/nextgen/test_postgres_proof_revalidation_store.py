@@ -13,6 +13,9 @@ from lcse_nextgen.proof_revalidation import (
     HMACProofRevalidationVerifier, ProofRevalidationStatus, build_proof_revalidation_plan,
 )
 from lcse_nextgen.postgres_proof_revalidation_store import PostgresProofRevalidationStore
+from lcse_nextgen.proof_revalidation_worker import (
+    ProofRevalidationWorker, ProofRevalidationWorkerDisposition,
+)
 
 
 NOW = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
@@ -213,6 +216,84 @@ def test_postgres_proof_revalidation_replay_reverifies_expired_receipt(postgres_
             plan.plan_id, task.task_id, receipt, wrong_verifier,
             expected_version=1, now=NOW + timedelta(hours=2),
         )
+
+
+def test_postgres_proof_revalidation_worker_heartbeats_and_applies_signed_receipt(postgres_revalidation_store):
+    _, _, _, app_factory = postgres_revalidation_store
+    store = PostgresProofRevalidationStore(
+        app_factory, tenant_context=lambda: "tenant:proof-test",
+        initialize_schema=False, require_worker_lease=True,
+    )
+    proof, plan, task = make_plan()
+    store.register_plan(plan, (proof,), now=NOW)
+    verifier = HMACProofRevalidationVerifier(KEY, "postgres-checker:v1")
+    heartbeat_at = NOW + timedelta(seconds=5)
+
+    class Executor:
+        renewed_lease = None
+
+        def execute(self, received_plan, received_task, received_proof, *, idempotency_key, heartbeat):
+            assert received_plan == plan
+            assert received_task == task
+            assert received_proof == proof
+            assert idempotency_key == task.task_id
+            self.renewed_lease = heartbeat()
+            return verifier.sign(
+                task, status=ProofRevalidationStatus.PASS, checker_version="checker:2",
+                issued_at=heartbeat_at.isoformat(),
+                expires_at=(heartbeat_at + timedelta(hours=1)).isoformat(),
+                certificate_digest="c" * 64, dependency_refs=("dep:identity",),
+                evidence_refs=("evidence:proof:2",), assumption_refs=("assumption:bounded",),
+            )
+
+    times = iter((NOW, heartbeat_at, heartbeat_at + timedelta(seconds=1)))
+    executor = Executor()
+    worker = ProofRevalidationWorker(
+        store, executor, verifier, worker_id="proof-worker:1", lease_seconds=30,
+        clock=lambda: next(times),
+    )
+    results = worker.run_once(limit=1)
+
+    assert len(results) == 1
+    assert results[0].disposition is ProofRevalidationWorkerDisposition.APPLIED
+    assert results[0].outcome is not None
+    assert results[0].outcome.status is ProofRevalidationStatus.PASS
+    assert executor.renewed_lease is not None
+    assert executor.renewed_lease.fencing_token == 1
+    assert store.verify_integrity(verifier)
+
+
+def test_postgres_proof_revalidation_worker_failure_leaves_task_retryable(postgres_revalidation_store):
+    _, _, _, app_factory = postgres_revalidation_store
+    store = PostgresProofRevalidationStore(
+        app_factory, tenant_context=lambda: "tenant:proof-test",
+        initialize_schema=False, require_worker_lease=True,
+    )
+    proof, plan, task = make_plan()
+    store.register_plan(plan, (proof,), now=NOW)
+
+    class FailingExecutor:
+        def execute(self, plan, task, proof, *, idempotency_key, heartbeat):
+            raise TimeoutError("checker deadline exceeded")
+
+    worker = ProofRevalidationWorker(
+        store, FailingExecutor(),
+        HMACProofRevalidationVerifier(KEY, "postgres-checker:v1"),
+        worker_id="proof-worker:crashed", lease_seconds=30, clock=lambda: NOW,
+    )
+    results = worker.run_once(limit=1)
+    assert len(results) == 1
+    assert results[0].disposition is ProofRevalidationWorkerDisposition.RETRYABLE_FAILURE
+    assert results[0].error_type == "TimeoutError"
+
+    pending = store.get_task_record(task.task_id)
+    assert pending is not None and pending.status == "PENDING" and pending.version == 1
+    reclaimed = store.claim_tasks(
+        "proof-worker:recovery", now=NOW + timedelta(seconds=31), lease_seconds=30,
+    )
+    assert len(reclaimed) == 1
+    assert reclaimed[0].lease.fencing_token == 2
+    assert store.verify_integrity()
 
 
 def test_postgres_proof_worker_lease_fencing_rejects_stale_owner(postgres_revalidation_store):
