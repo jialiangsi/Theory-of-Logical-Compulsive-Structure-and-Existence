@@ -288,3 +288,12 @@ from .postgres_open_domain_application import (
 __all__ += [
     "PostgresOpenDomainApplication", "create_postgres_open_domain_application",
 ]
+
+from .oidc_principal_verifier import (
+    PyJWTPrincipalVerifier, SigningKeyResolver, TokenRevocationChecker,
+    CredentialBindingVerifier,
+)
+__all__ += [
+    "PyJWTPrincipalVerifier", "SigningKeyResolver", "TokenRevocationChecker",
+    "CredentialBindingVerifier",
+]
