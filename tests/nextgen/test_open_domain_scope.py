@@ -389,3 +389,26 @@ def test_evidence_snapshot_rejects_active_or_expired_status_outside_evaluation_t
     assert "EVIDENCE_DOMAIN_EXPIRED_STATUS_INVALID" in EvidenceDomainSnapshot(
         "evidence-snapshot:bad-expired", "2026-12-21T00:00:00Z", (invalid_expired,)
     ).validate()
+
+
+def test_scope_validation_fails_closed_on_unhashable_untrusted_fields():
+    base = make_scope()
+    bad_object = replace(base.object_domain.entries[0], object_ref=["not", "a", "ref"])
+    object_snapshot = replace(
+        base.object_domain,
+        entries=(bad_object, base.object_domain.entries[1]),
+    )
+    assert "OBJECT_DOMAIN_ENTRY_REFERENCE_INVALID" in object_snapshot.validate()
+
+    bad_binding = replace(base.semantic_domain.bindings[0], kind=["OPERATION"])
+    semantic_snapshot = replace(
+        base.semantic_domain,
+        bindings=tuple(sorted(
+            (bad_binding, *base.semantic_domain.bindings[1:]),
+            key=lambda item: str(item.semantic_ref),
+        )),
+    )
+    assert "SEMANTIC_BINDING_KIND_INVALID" in semantic_snapshot.validate()
+
+    bad_scope = replace(base, parameter_digests=((["anchor"], h("bad")), *base.parameter_digests[1:]))
+    assert "OPEN_DOMAIN_SCOPE_PARAMETER_DIGEST_KEYS_INVALID" in bad_scope.validate()
