@@ -56,6 +56,16 @@ def test_proof_certificate_rejects_dag_scope_and_reference_mutations():
     bad_root = replace(certificate, root_node_ref="proof-node:missing")
     assert "PROOF_CERTIFICATE_ROOT_NODE_INVALID" in bad_root.validate()
 
+    extra_output = {"structure_ref": "structure:disconnected"}
+    extra = ProofCertificateNode(
+        "proof-node:disconnected", "rule:unused", "v1", (), (), (),
+        extra_output, digest(extra_output),
+    )
+    disconnected = replace(
+        certificate, nodes=(certificate.nodes[0], extra, certificate.nodes[1]),
+    )
+    assert "PROOF_CERTIFICATE_DAG_HAS_DISCONNECTED_NODES" in disconnected.validate()
+
 
 def test_proof_certificate_store_is_idempotent_and_immutable():
     store = InMemoryProofCertificateStore()
