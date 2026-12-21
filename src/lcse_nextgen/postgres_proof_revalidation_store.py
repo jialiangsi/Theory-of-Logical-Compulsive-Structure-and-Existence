@@ -525,6 +525,7 @@ class PostgresProofRevalidationStore:
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute("SELECT plan_id,plan_digest,plan_json FROM lcse_proof_revalidation_plan WHERE tenant_id=%s ORDER BY plan_id", (tenant_id,))
                 plan_rows = [self._row_dict(cursor, row) for row in cursor.fetchall()]
