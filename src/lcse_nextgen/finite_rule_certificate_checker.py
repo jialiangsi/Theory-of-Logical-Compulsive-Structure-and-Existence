@@ -86,9 +86,8 @@ class FiniteRuleCertificateChecker:
             and old_scope.claim_ref == new_scope.claim_ref
             and old_scope.object_domain_digest == new_scope.object_domain_digest
             and old_scope.semantic_domain_digest == new_scope.semantic_domain_digest
-            and old_scope.structural_semantics_digest == new_scope.structural_semantics_digest
             and old_scope.parameter_snapshot_digest == new_scope.parameter_snapshot_digest
-            and old_scope.precision_policy_ref == new_scope.precision_policy_ref
+            and old_scope.precision_ref == new_scope.precision_ref
             and not old_scope.relation_constraints_digest
             and not new_scope.relation_constraints_digest
         )
