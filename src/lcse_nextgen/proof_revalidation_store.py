@@ -336,7 +336,7 @@ class SQLiteProofRevalidationStore:
         now = now or datetime.now(timezone.utc)
         if not isinstance(now, datetime) or now.tzinfo is None:
             raise ValueError("PROOF_REVALIDATION_STORE_NOW_MUST_BE_AWARE")
-        if not isinstance(expected_version, int) or expected_version < 1:
+        if type(expected_version) is not int or expected_version < 1:
             raise ValueError("PROOF_REVALIDATION_STORE_EXPECTED_VERSION_INVALID")
         if not isinstance(receipt, ProofRevalidationReceipt) or receipt.validate():
             raise ValueError("PROOF_REVALIDATION_STORE_RECEIPT_INVALID")
