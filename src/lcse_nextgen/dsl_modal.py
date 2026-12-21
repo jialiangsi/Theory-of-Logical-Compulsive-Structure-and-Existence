@@ -367,6 +367,8 @@ def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: 
         raise ValueError("MODAL_MAX_WORLDS_INVALID")
     if type(max_edges) is not int or not 0 <= max_edges <= 1000000:
         raise ValueError("MODAL_MAX_EDGES_INVALID")
+    if now is not None and (not isinstance(now, datetime) or now.tzinfo is None):
+        raise ValueError("MODAL_EVALUATION_TIME_MUST_BE_AWARE")
     evaluation_time = now or datetime.now(timezone.utc)
     try:
         closure_attested = bool(frame.closure_receipt is not None and closure_verifier is not None
