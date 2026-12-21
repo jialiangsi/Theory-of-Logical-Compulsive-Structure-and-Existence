@@ -15,7 +15,9 @@ from typing import Any, Mapping
 
 from .eag_ps import digest
 from .evidence_store import EvidenceStoreSnapshot
-from .finite_rule_v2 import FiniteRuleExpressionV2, finite_rule_v2_digest
+from .finite_rule_v2 import (
+    FiniteRuleExpressionV2, finite_rule_v2_digest, validate_finite_rule_v2,
+)
 from .locality import LocalProofRecord, LocalScope
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
 from .proof_certificate_v2 import ProofCertificateV2
@@ -79,7 +81,7 @@ class ProofReplayRuleArtifact:
         if not isinstance(self.expression, FiniteRuleExpressionV2):
             return ("PROOF_REPLAY_RULE_ARTIFACT_EXPRESSION_INVALID",)
         try:
-            if self.expression.validate():
+            if validate_finite_rule_v2(self.expression):
                 issues.append("PROOF_REPLAY_RULE_ARTIFACT_EXPRESSION_INVALID")
             if self.publication_receipt.rule_id != self.rule.rule_id:
                 issues.append("PROOF_REPLAY_RULE_ARTIFACT_RECEIPT_RULE_MISMATCH")
