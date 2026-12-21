@@ -17,13 +17,13 @@ Status: implemented framework-neutral application boundary and PostgreSQL adapte
 9. Invoke the durable OpenDomain pipeline while the same tenant context remains bound.
 10. Reset tenant context even if authorization, quota or pipeline execution raises.
 
-The tenant context is bound around authorization, quota and pipeline access, so all PostgreSQL adapters use the same server-derived tenant identity. It is not accepted from the request body.
+The tenant context is bound around authorization, quota and pipeline access, so all PostgreSQL adapters use the same server-derived tenant identity. It is not accepted from the request body. The composition factory performs schema checks at construction; tenant-specific journal integrity is verified explicitly after binding a real tenant.
 
 ## PostgreSQL adapters
 
 - `PostgresClaimAuthorizer`: reads immutable, tenant-scoped grant rows and append-only revocations. The runtime role has SELECT only. Grants are provisioned by a separate administrative identity; runtime cannot grant or revoke access.
 - `PostgresTenantRateLimiter`: atomic row-locked token bucket per tenant/subject/operation. Policy version changes reset the bucket; reuse of a policy version with different capacity/refill settings is rejected. The runtime has SELECT/INSERT and constrained UPDATE, no DELETE.
-- `create_postgres_open_domain_application()`: composes the durable five-store NGM runtime, claim authorizer, rate limiter and application service against one `TenantContextProvider`.
+- `create_postgres_open_domain_application()`: composes the durable five-store NGM runtime, claim authorizer, rate limiter and application service against one `TenantContextProvider`. Tenant-scoped journal integrity checks are deferred until an authenticated tenant context is bound; call `bundle.verify_tenant_integrity()` within that context. This avoids inventing a synthetic tenant during process startup.
 
 ## Trust boundary
 
