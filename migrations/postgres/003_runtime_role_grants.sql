@@ -26,13 +26,7 @@ REVOKE ALL ON TABLE
     lcse_proof_revalidation_task,
     lcse_proof_revalidation_receipt,
     lcse_proof_revalidation_event_head,
-    lcse_proof_revalidation_event,
-    lcse_evidence_claim,
-    lcse_evidence_record,
-    lcse_evidence_verification_receipt,
-    lcse_evidence_revocation,
-    lcse_evidence_event_head,
-    lcse_evidence_event
+    lcse_proof_revalidation_event
 FROM PUBLIC;
 
 GRANT SELECT, INSERT ON TABLE lcse_protocol_lifecycle TO lcse_runtime;
