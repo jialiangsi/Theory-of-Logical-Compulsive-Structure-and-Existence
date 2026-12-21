@@ -19,7 +19,8 @@ from .rules import RuleResolutionStatus, validate_rule_snapshot
 from .sir import (
     ConstraintKind, RuleProtocolRequest, _validate_protocol_context,
     protocol_hash, validate_rule_protocol_request,
-    validate_protocol_p_id_trust_binding,
+    validate_protocol_p_id_trust_binding, SIRExternalRuleReference,
+    SIRExternalRuleReferenceKind,
 )
 from .sir_v2 import SIRModuleV2, sir_v2_hash, validate_sir_v2
 from .sir_v2_backend import SIRV2BackendArtifact, verify_sir_v2_backend_artifact
@@ -227,6 +228,8 @@ def validate_protocol_sir_v2_alignment(
     backend_artifact: SIRV2BackendArtifact,
 ) -> tuple[str, ...]:
     issues = list(validate_rule_protocol_request(protocol))
+    if protocol.external_rule_refs != derive_sir_v2_external_rule_refs(sir):
+        issues.append("PROTOCOL_SIR_V2_EXTERNAL_RULE_REFERENCES_MISMATCH")
     if protocol.sir_ref != sir.sir_id or protocol.sir_hash != sir_v2_hash(sir):
         issues.append("PROTOCOL_SIR_V2_HASH_MISMATCH")
     if protocol.semantic_scope != sir.scope_id:
@@ -288,6 +291,7 @@ def _projection(sir: SIRModuleV2, protocol: RuleProtocolRequest,
         "protocol_hash": protocol_hash(protocol),
         "bound_source_fields": list(BOUND_SOURCE_FIELDS),
     })
+    external_refs = derive_sir_v2_external_rule_refs(sir)
     body = {
         "projection_version": PROJECTION_VERSION,
         "source_sir_v2_hash": source_hash,
@@ -296,9 +300,10 @@ def _projection(sir: SIRModuleV2, protocol: RuleProtocolRequest,
         "omitted_v2_fields": list(omitted),
         "backend_artifact_hash": backend_hash,
         "p_id_trust_receipt_digest": trust_digest,
+        "external_rule_refs": [asdict(x) for x in external_refs],
     }
     return SIRV2ProtocolProjection(PROJECTION_VERSION, source_hash, basis,
-        BOUND_SOURCE_FIELDS, omitted, backend_hash, trust_digest, digest(body))
+        BOUND_SOURCE_FIELDS, omitted, backend_hash, trust_digest, external_refs, digest(body))
 
 
 def verify_sir_v2_protocol_artifact(
