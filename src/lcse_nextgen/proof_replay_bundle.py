@@ -244,7 +244,9 @@ class ProofReplayInputBundle:
 
         if not isinstance(self.rule_snapshot, RuleStoreSnapshot) or self.rule_snapshot.validate():
             issues.append("PROOF_REPLAY_BUNDLE_RULE_SNAPSHOT_INVALID")
-        elif isinstance(self.rule_artifacts, tuple):
+        elif isinstance(self.rule_artifacts, tuple) and all(
+            isinstance(item, ProofReplayRuleArtifact) for item in self.rule_artifacts
+        ):
             snapshot_pairs = {
                 (rule.rule_id, rule.version): (rule, receipt)
                 for rule, receipt in zip(
