@@ -18,7 +18,9 @@ from .proof_certificate import ProofCertificate
 from .proof_revalidation import ProofRevalidationStatus
 from .locality import ProofKind
 from .rules import RuleRecord, rule_record_digest, rule_ref_for_record
-from .proof_target_contract import ProofTargetContractProvider, ProofTargetContractVerifier
+from .proof_target_contract import (
+    ProofTargetContract, ProofTargetContractProvider, ProofTargetContractVerifier,
+)
 
 
 class RuleRecordProvider(Protocol):
@@ -200,11 +202,15 @@ class FiniteRuleCertificateChecker:
             )
         except Exception:
             target_contract = None
-        if (
-            target_contract is None
-            or target_contract.validate()
-            or not self.target_contract_verifier.verify(target_contract, now=now)
-        ):
+        try:
+            target_contract_trusted = (
+                isinstance(target_contract, ProofTargetContract)
+                and not target_contract.validate()
+                and bool(self.target_contract_verifier.verify(target_contract, now=now))
+            )
+        except Exception:
+            target_contract_trusted = False
+        if not target_contract_trusted:
             heartbeat()
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                                   instance_ref if task.requires_instance_validation else "")
