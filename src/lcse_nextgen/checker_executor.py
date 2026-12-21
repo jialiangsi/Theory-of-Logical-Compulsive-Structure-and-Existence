@@ -14,6 +14,9 @@ from typing import Callable, Protocol
 from .eag_ps import digest
 from .locality import LocalProofRecord
 from .proof_certificate import ProofCertificate
+from .proof_certificate_v2 import ProofCertificateV2
+
+Certificate = ProofCertificate | ProofCertificateV2
 from .store_ports import ProofCertificateStorePort
 from .proof_revalidation import (
     ProofRevalidationPlan,
@@ -107,7 +110,7 @@ class CertificateAwareIndependentProofChecker(Protocol):
         plan: ProofRevalidationPlan,
         task: ProofRevalidationTask,
         proof: LocalProofRecord,
-        certificate: ProofCertificate,
+        certificate: Certificate,
         *,
         idempotency_key: str,
         heartbeat: Callable[[], ProofRevalidationLease],
@@ -209,7 +212,7 @@ class ProofRevalidationCheckerExecutor:
         if self.certificate_store is not None:
             certificate = self.certificate_store.get(proof.certificate_digest)
             if (
-                not isinstance(certificate, ProofCertificate)
+                not isinstance(certificate, (ProofCertificate, ProofCertificateV2))
                 or certificate.validate()
                 or certificate.certificate_digest != proof.certificate_digest
                 or certificate.proof_ref != proof.proof_ref
