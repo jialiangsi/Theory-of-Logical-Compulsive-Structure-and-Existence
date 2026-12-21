@@ -361,6 +361,16 @@ class SQLiteProtocolStore:
                     record_fields = {k: v for k, v in payload.items() if k != "receipt_evidence"}
                     record_fields.update(protocol_id=protocol_id,
                         state=ProtocolState(event["from_state"]), version=event["version"])
+                    raw_contracts = record_fields.get("readback_contracts", ())
+                    if not isinstance(raw_contracts, (list, tuple)):
+                        return False
+                    normalized_contracts = tuple(
+                        tuple(item) for item in raw_contracts
+                        if isinstance(item, (list, tuple)) and len(item) == 5
+                    )
+                    if len(normalized_contracts) != len(raw_contracts):
+                        return False
+                    record_fields["readback_contracts"] = normalized_contracts
                     prior_record = ProtocolLifecycle(**record_fields)
                     event_time = datetime.fromisoformat(event["occurred_at"].replace("Z", "+00:00"))
                     if key == "execution_receipt":
