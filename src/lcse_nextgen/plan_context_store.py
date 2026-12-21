@@ -8,6 +8,7 @@ import sqlite3
 from pathlib import Path
 
 from .eag_ps import digest
+from .model import ThinkGraph
 from .planning_contracts import (
     PlanContextResolution, PlanContextStatus, ResourceBudgetSnapshot, TerminationSnapshot,
 )
