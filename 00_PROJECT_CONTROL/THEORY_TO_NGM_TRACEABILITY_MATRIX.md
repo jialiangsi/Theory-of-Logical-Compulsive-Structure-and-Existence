@@ -19,12 +19,12 @@ Verified checkpoint b5c8626750c2a9f688e307412b191fff811dd5c6d59eee750b0f0d0ec3a3
 | Rule hierarchy / conflict governance | rules, RuleRegistry, authority receipts, resolution snapshots | test_rules* | Rule levels, provenance, effective time, refinement/conflict and deny behavior implemented; external governance remains operational |
 | Durable OpenDomain pipeline | open_domain, run journal, evidence/candidate/locality/certificate stores | test_open_domain*, PostgreSQL migration tests | Replayable staged pipeline with durable journal and tenant isolation; cross-store distributed transaction/outbox not complete |
 | Independent proof revalidation | checker_executor, subprocess_proof_checker, proof revalidation store/worker | test_finite_rule_certificate_checker, test_proof_revalidation* | External checker protocol/subprocess adapter exists; independent service deployment, pinned trust root and organizational independence not established |
-| Asymmetric P(S) trust | Ed25519PSTrustSigner/Verifier; HMAC retained for tests | test_ed25519_ps_trust | Ed25519 reference adapter implemented; KMS/HSM key custody, key registry, revocation and independent checker deployment remain gates |
+| Asymmetric P(S) and protocol trust | Ed25519PSTrustSigner/Verifier; Ed25519ProtocolReceiptSigner plus authorization/execution/compensation/readback verifiers; HMAC retained for tests | test_ed25519_ps_trust, test_ed25519_protocol_receipts, test_protocol_coordinator | Asymmetric receipt primitives and coordinator integration tests implemented; KMS/HSM key custody, key registry, rotation/revocation and independent checker/provider deployment remain gates |
 | Principal identity and JWT validation | PyJWTPrincipalVerifier, CachingJwksKeyResolver | test_oidc_principal_verifier, test_jwks_resolver | Asymmetric JWT signature/claims/clock validation implemented; actual JWKS transport, durable revocation and token binding are injected deployment services |
 | Claim/scope/action authorization | PostgresClaimAuthorizer, immutable grants and append-only revocations | PostgreSQL 16 integration tests | Tenant-scoped, runtime read-only; admin provisioning and dual-control workflow remain deployment work |
 | Tenant quota | PostgresTenantRateLimiter, token-bucket migration | PostgreSQL concurrency/isolation tests | Atomic tenant/subject/operation quota implemented; operational policy distribution and monitoring remain |
 | Authenticated HTTP boundary | create_fastapi_app, body-size middleware, liveness/readiness | test_api | Optional FastAPI API implemented; no generic side-effect endpoint, TLS/gateway/production server operations remain |
-| Side-effect execution and independent readback | SIR readback contracts, protocol lifecycle, execution/readback receipt interfaces | test_sir_protocol and receipt tests | Contract and state machine exist; real target-system provider/readback adapters and cross-system recovery remain incomplete |
+| Side-effect execution and independent readback | ProtocolExecutionCoordinator, protocol CAS store, Ed25519ProtocolReceiptSigner and four Ed25519 verifiers, SIR readback contracts | test_protocol_coordinator, test_ed25519_protocol_receipts, PostgreSQL protocol-store tests | Crash-resumable coordinator implemented and SQLite lifecycle-tested; actual provider adapters, durable request/SIR loader, independent compensation readback and Postgres coordinator end-to-end test remain gates |
 | Audit integrity | hash-linked audit records and PostgreSQL append-only stores | audit/migration tests | Tamper-evident application records implemented; external WORM/HSM anchoring and operational retention not established |
 | Physical topological-photonic backend | Chapter 3.7 design; software backend registry abstractions | no physical device tests | Design proposal only; no physical feasibility/performance/quantum advantage claim |
 | Virtual fitted subjectivity | conceptual model in theory source | no consciousness validation | Not implemented or claimed; not part of middleware runtime |
@@ -38,3 +38,15 @@ Verified checkpoint b5c8626750c2a9f688e307412b191fff811dd5c6d59eee750b0f0d0ec3a3
 - EMPIRICALLY_VALIDATED requires deployment-like experiments; no Production GA claim is made at this level.
 
 Production GA remains blocked by the remaining identity/key-custody, independent-checker, sandbox/egress, cross-store recovery, provider/readback, observability/SLO, disaster-recovery and adversarial operational test gates.
+
+
+## Latest coordinator verification
+
+At source checkpoint 06bcdb54f4d8bfab0141a9df642bdfbd0198092bc23163e5b4a3db7e5aa7e62e:
+- NGM reference-kernel suite: 521 passed.
+- Python 3.11/3.12/3.13: each 479 passed, 3 skipped.
+- PostgreSQL 16: 37 passed.
+
+The coordinator tests cover signed end-to-end commit, lost-response retry, unknown-outcome reconciliation, readback mismatch/compensation, evidence and human-review pause/resume, authorization denial, actor/capability binding failures, unresolved manual recovery and durable request-loader recovery.
+
+The SQLite reference protocol store initially did not pass its configured receipt verifiers into transition_protocol by default. The coordinator integration test exposed this; the store was corrected to apply configured authorization/execution/readback/compensation verifiers, matching the PostgreSQL store behavior.

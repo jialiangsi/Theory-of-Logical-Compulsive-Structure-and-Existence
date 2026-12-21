@@ -418,3 +418,26 @@ Verified checkpoint `b5c8626750c2a9f688e307412b191fff811dd5c6d59eee750b0f0d0ec3a
 The remaining Python warning was Starlette's deprecation warning for its TestClient/httpx adapter. The API tests have since been changed to use httpx ASGITransport directly; this test-harness-only adjustment is undergoing a fresh CI run. Node/GitHub Actions runner deprecation notices are external workflow-runtime warnings.
 
 Ed25519 is a reference asymmetric primitive, not a complete trust infrastructure. Production still requires a managed KMS/HSM or isolated signer, public-key registry and rotation/revocation, independent checker service and operational separation.
+
+
+## 17. Crash-resumable RuleProtocol execution coordinator
+
+Added `src/lcse_nextgen/protocol_coordinator.py` and exported `ProtocolExecutionCoordinator` / `ProtocolValidationDecision`. The coordinator drives the versioned lifecycle through validation, evidence/human pause, authorization, idempotent provider begin/execute, unknown-outcome reconciliation, independent readback, compensation and manual recovery. Every transition uses the store's expected-version CAS and configured receipt verifiers. It never manufactures provider receipts.
+
+Added Ed25519 receipt sign/verify support for authorization, execution, compensation and readback, with execution and compensation verifier instances pinned to a provider identity. Added coordinator integration tests for full verified commit, lost provider response and idempotent resume, UNKNOWN→reconciliation, readback mismatch→compensation, evidence/human pause-resume, DENY, actor/capability binding, unresolved manual recovery and durable request loader.
+
+A coordinator test exposed that SQLiteProtocolStore stored verifier dependencies but did not pass them to `transition_protocol()` unless explicitly supplied on every call. It now applies configured defaults, matching PostgreSQLProtocolStore. This is covered by coordinator tests.
+
+Verified checkpoint `06bcdb54f4d8bfab0141a9df642bdfbd0198092bc23163e5b4a3db7e5aa7e62e`, run `50795109402` and `50795070734`:
+- NGM reference-kernel suite: 521 passed.
+- Python 3.11/3.12/3.13: 479 passed, 3 skipped each.
+- PostgreSQL 16 integration: 37 passed.
+All jobs succeeded.
+
+### Explicit residual coordinator limits
+
+- Production requires a durable canonical request/SIR loader; ProtocolLifecycle stores hashes and references, not the complete request/SIR.
+- Provider begin/execute/reconcile must be idempotent by the same protocol idempotency key. A timeout leaves the record in its pending state; retries must not create a second side effect.
+- Validation, authorization, provider, readback and compensation implementations are injected; the coordinator does not supply their external trust roots.
+- `COMPENSATED` currently means the compensation provider signed SUCCESS. It does not yet prove independently that the original target state was restored; a compensation-readback contract and verifier are still required.
+- The coordinator is tested against SQLite reference persistence. A full PostgreSQL tenant-bound coordinator end-to-end test and deployment worker/queue are still required.

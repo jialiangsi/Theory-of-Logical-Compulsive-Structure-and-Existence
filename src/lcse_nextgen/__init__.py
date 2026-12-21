@@ -306,3 +306,19 @@ __all__ += ["create_fastapi_app"]
 
 from .ed25519_ps_trust import Ed25519PSTrustSigner, Ed25519PSTrustVerifier
 __all__ += ["Ed25519PSTrustSigner", "Ed25519PSTrustVerifier"]
+
+from .ed25519_protocol_receipts import (
+    Ed25519ProtocolReceiptSigner, Ed25519AuthorizationVerifier,
+    Ed25519ExecutionVerifier, Ed25519CompensationVerifier,
+    Ed25519ReadbackVerifier,
+)
+__all__ += [
+    "Ed25519ProtocolReceiptSigner", "Ed25519AuthorizationVerifier",
+    "Ed25519ExecutionVerifier", "Ed25519CompensationVerifier",
+    "Ed25519ReadbackVerifier",
+]
+
+from .protocol_coordinator import (
+    ProtocolExecutionCoordinator, ProtocolValidationDecision,
+)
+__all__ += ["ProtocolExecutionCoordinator", "ProtocolValidationDecision"]
