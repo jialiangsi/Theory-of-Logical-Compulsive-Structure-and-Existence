@@ -17,6 +17,8 @@ from lcse_nextgen.postgres_rule_store import PostgresRuleStore
 from lcse_nextgen.postgres_operation_store import PostgresOperationStore
 from lcse_nextgen.postgres_plan_context_store import PostgresPlanContextStore
 from lcse_nextgen.postgres_locality_store import PostgresLocalScopeStore
+from lcse_nextgen.postgres_backend_registry_store import PostgresBackendRegistryStore
+from lcse_nextgen.postgres_rule_expression_store import PostgresRuleExpressionStore
 from lcse_nextgen.candidates import HMACCandidateFormalVerifier, CandidateState
 from lcse_nextgen.model import CheckStatus, SemanticCandidate
 from lcse_nextgen.evidence import EvidenceGraph
@@ -102,7 +104,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == ("001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015", "016", "017")
+    assert applied == ("001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015", "016", "017", "018", "019", "020", "021")
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -1072,3 +1074,120 @@ def test_postgres_proof_worker_leases_fence_expired_workers(migrated_postgres_ru
     assert store.claim_tasks(
         "worker:c", limit=1, lease_seconds=30, now=reclaim_time + timedelta(seconds=2),
     ) == ()
+
+
+def test_postgres_backend_registry_is_signed_immutable_and_tenant_isolated(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    authority = HMACBackendAuthorityVerifier(
+        b"postgres-backend-authority-key-at-least-32-bytes!!", "postgres-backend:v1",
+    )
+    tenant_a = PostgresBackendRegistryStore(
+        app_factory, tenant_context=lambda: "tenant:backend-a", authority_verifier=authority,
+    )
+    tenant_b = PostgresBackendRegistryStore(
+        app_factory, tenant_context=lambda: "tenant:backend-b", authority_verifier=authority,
+    )
+
+    def make_record(scope_id):
+        profile = BackendCapabilityProfile(
+            "backend:shared", "python", "1.0.0", scope_id,
+            ("cap:structural",), ("operation:one",), ("Account",), ("budget:one",),
+            (SideEffectClass.PURE,), True, True,
+        )
+        return BackendProfileRecord(
+            profile, "issuer:backend", "role:backend-authority", "approval:" + scope_id,
+            "source:backend", "a" * 64, (now - timedelta(minutes=2)).isoformat(),
+            (now - timedelta(minutes=1)).isoformat(), (now + timedelta(hours=1)).isoformat(),
+        )
+
+    record_a, record_b = make_record("tenant:backend-a"), make_record("tenant:backend-b")
+    def sign(record):
+        return authority.sign(
+            record, issued_at=(now - timedelta(minutes=1)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+    receipt_a, receipt_b = sign(record_a), sign(record_b)
+    assert tenant_a.register(record_a, receipt_a, now=now)
+    assert not tenant_a.register(record_a, receipt_a, now=now)
+    assert tenant_b.register(record_b, receipt_b, now=now)
+    result = tenant_a.resolve("tenant:backend-a", now=now)
+    assert result.status is BackendResolutionStatus.ACCEPTED
+    assert result.profiles == (record_a.profile,)
+    assert tenant_a.snapshot().records == (record_a,)
+    assert tenant_b.snapshot().records == (record_b,)
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+
+    with app_factory() as connection:
+        assert connection.execute("SELECT count(*) FROM lcse_backend_profile").fetchone()[0] == 0
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:backend-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_backend_profile_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_backend_profile SET profile_digest='forged'"
+            )
+        connection.rollback()
+
+
+def test_postgres_rule_expression_store_is_immutable_and_usable_by_finite_checker(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    from lcse_nextgen.finite_rule_logic import (
+        FiniteDomainRuleLogicChecker, RuleExpressionDocument, rule_expression_digest,
+    )
+    from lcse_nextgen.rules import RuleLevel, RuleRecord, RuleConflictPolicy, RuleStatus
+
+    tenant_a = PostgresRuleExpressionStore(
+        app_factory, tenant_context=lambda: "tenant:expressions-a",
+    )
+    tenant_b = PostgresRuleExpressionStore(
+        app_factory, tenant_context=lambda: "tenant:expressions-b",
+    )
+    domains = (("amount", (0, 50, 100, 200)),)
+    higher = RuleExpressionDocument(
+        "finite-rule/1", domains, {"op": "gt", "field": "amount", "value": 50}, "ALLOW",
+    )
+    lower = RuleExpressionDocument(
+        "finite-rule/1", domains, {"op": "gt", "field": "amount", "value": 100}, "ALLOW",
+    )
+    assert tenant_a.register("expr:higher", higher)
+    assert tenant_a.register("expr:lower", lower)
+    assert not tenant_a.register("expr:higher", higher)
+    assert tenant_a.resolve("expr:higher") == higher
+    assert tenant_b.resolve("expr:higher") is None
+    assert tenant_a.snapshot().expression_refs == ("expr:higher", "expr:lower")
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+
+    def rule(document, ref):
+        return RuleRecord(
+            "rule:" + ref, RuleLevel.L3, "finite expression rule", {"tenant": "tenant:expressions-a"},
+            "issuer", "role", "approval", "source", "a" * 64, "1.0.0",
+            "2026-01-01T00:00:00+00:00", "", RuleConflictPolicy.DENY, (),
+            ("source",), RuleStatus.ACTIVE, ref, rule_expression_digest(document),
+            "finite-rule/1", "2025-12-31T00:00:00+00:00",
+        )
+    checker = FiniteDomainRuleLogicChecker(tenant_a)
+    assert checker.proves_tightening(
+        rule(lower, "expr:lower"), rule(higher, "expr:higher"),
+    ) is CheckStatus.PASS
+
+    with app_factory() as connection:
+        assert connection.execute("SELECT count(*) FROM lcse_rule_expression").fetchone()[0] == 0
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:expressions-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_rule_expression_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_rule_expression SET content_digest='forged'"
+            )
+        connection.rollback()
