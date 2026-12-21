@@ -263,6 +263,60 @@ def test_postgres_proof_revalidation_worker_heartbeats_and_applies_signed_receip
     assert store.verify_integrity(verifier)
 
 
+def test_postgres_proof_revalidation_worker_recovers_ambiguous_commit(postgres_revalidation_store):
+    _, _, _, app_factory = postgres_revalidation_store
+    backing_store = PostgresProofRevalidationStore(
+        app_factory, tenant_context=lambda: "tenant:proof-test",
+        initialize_schema=False, require_worker_lease=True,
+    )
+    proof, plan, task = make_plan()
+    backing_store.register_plan(plan, (proof,), now=NOW)
+    verifier = HMACProofRevalidationVerifier(KEY, "postgres-checker:v1")
+    heartbeat_at = NOW + timedelta(seconds=5)
+
+    class AmbiguousCommitStore:
+        def __init__(self):
+            self.raised = False
+
+        def __getattr__(self, name):
+            return getattr(backing_store, name)
+
+        def apply_receipt(self, *args, **kwargs):
+            outcome = backing_store.apply_receipt(*args, **kwargs)
+            if not self.raised:
+                self.raised = True
+                raise ConnectionError("simulated lost commit acknowledgement")
+            return outcome
+
+    class Executor:
+        def execute(self, received_plan, received_task, received_proof, *, idempotency_key, heartbeat):
+            heartbeat()
+            return verifier.sign(
+                task, status=ProofRevalidationStatus.PASS, checker_version="checker:2",
+                issued_at=heartbeat_at.isoformat(),
+                expires_at=(heartbeat_at + timedelta(hours=1)).isoformat(),
+                certificate_digest="d" * 64, dependency_refs=("dep:identity",),
+                evidence_refs=("evidence:proof:2",), assumption_refs=("assumption:bounded",),
+            )
+
+    times = iter((
+        NOW, heartbeat_at, heartbeat_at + timedelta(seconds=1),
+        heartbeat_at + timedelta(seconds=2),
+    ))
+    worker = ProofRevalidationWorker(
+        AmbiguousCommitStore(), Executor(), verifier,
+        worker_id="proof-worker:ambiguous", lease_seconds=30,
+        clock=lambda: next(times),
+    )
+    results = worker.run_once(limit=1)
+
+    assert len(results) == 1
+    assert results[0].disposition is ProofRevalidationWorkerDisposition.APPLIED
+    assert results[0].outcome is not None
+    assert results[0].outcome.status is ProofRevalidationStatus.PASS
+    assert backing_store.verify_integrity(verifier)
+
+
 def test_postgres_proof_revalidation_worker_failure_leaves_task_retryable(postgres_revalidation_store):
     _, _, _, app_factory = postgres_revalidation_store
     store = PostgresProofRevalidationStore(
