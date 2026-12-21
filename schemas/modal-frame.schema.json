@@ -42,6 +42,22 @@
       "type": "array",
       "uniqueItems": true,
       "items": {"type": "string", "minLength": 1}
+    },
+    "closure_receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frame_id", "frame_digest", "world_set_complete", "closed_accessibility_worlds", "issued_at", "expires_at", "receipt_id", "verifier_id", "signature"],
+      "properties": {
+        "frame_id": {"type": "string", "minLength": 1},
+        "frame_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "world_set_complete": {"type": "boolean"},
+        "closed_accessibility_worlds": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "issued_at": {"type": "string", "format": "date-time"},
+        "expires_at": {"type": "string", "format": "date-time"},
+        "receipt_id": {"type": "string", "minLength": 1},
+        "verifier_id": {"type": "string", "minLength": 1},
+        "signature": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
     }
   }
 }
