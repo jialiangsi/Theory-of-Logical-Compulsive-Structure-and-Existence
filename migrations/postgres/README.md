@@ -1,6 +1,6 @@
 # PostgreSQL migration and runtime-role runbook
 
-This runbook covers only the PostgreSQL RuleProtocol and proof-revalidation stores.
+This runbook covers the PostgreSQL RuleProtocol, proof-revalidation, evidence and candidate-admission stores.
 
 ## Requirements and ordering
 
@@ -44,7 +44,7 @@ CREATE ROLE lcse_app LOGIN PASSWORD '<managed-secret>'
 GRANT lcse_runtime TO lcse_app;
 ```
 
-The application login must not own the schema or tables and must not inherit migration-owner privileges. The role receives no DELETE, TRUNCATE, DDL, table ownership, or broad update permission. Updates are column-scoped to the protocol/task state fields and proof event-head counters. Audit event tables, proof history, plans and receipts are append-only from the runtime role.
+The application login must not own the schema or tables and must not inherit migration-owner privileges. The role receives no DELETE, TRUNCATE, DDL, table ownership, or broad update permission. Updates are column-scoped to protocol/task/candidate state fields and per-tenant event-head counters. Audit event tables, evidence records, candidate identity, proof history, plans and receipts are append-only from the runtime role; database triggers enforce immutable bindings and monotonic versions/counters.
 
 ## Application startup
 
