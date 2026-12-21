@@ -205,6 +205,12 @@ class Ed25519AuthorizationVerifier(_Ed25519Verifier):
 
 
 class Ed25519ExecutionVerifier(_Ed25519Verifier):
+    def __init__(self, verification_key: Any, verifier_id: str, *, provider_ref: str):
+        super().__init__(verification_key, verifier_id)
+        if not isinstance(provider_ref, str) or not provider_ref.strip():
+            raise ValueError("PROTOCOL_EXECUTION_PROVIDER_REF_REQUIRED")
+        self.provider_ref = provider_ref
+
     def verify(
         self, receipt: ExecutionReceipt, record: ProtocolLifecycle, *,
         expected_execution_ref: str, now: datetime,
@@ -218,6 +224,7 @@ class Ed25519ExecutionVerifier(_Ed25519Verifier):
                 receipt.idempotency_key, receipt.execution_ref) !=
                (record.protocol_id, record.request_hash, record.sir_hash,
                 record.idempotency_key, expected_execution_ref)
+            or receipt.provider_ref != self.provider_ref
             or not all(isinstance(x, str) and x.strip() for x in
                        (receipt.receipt_id, receipt.provider_ref, receipt.provider_request_id))
         ):
@@ -247,6 +254,12 @@ class Ed25519ExecutionVerifier(_Ed25519Verifier):
 
 
 class Ed25519CompensationVerifier(_Ed25519Verifier):
+    def __init__(self, verification_key: Any, verifier_id: str, *, provider_ref: str):
+        super().__init__(verification_key, verifier_id)
+        if not isinstance(provider_ref, str) or not provider_ref.strip():
+            raise ValueError("PROTOCOL_COMPENSATION_PROVIDER_REF_REQUIRED")
+        self.provider_ref = provider_ref
+
     def verify(self, receipt: CompensationReceipt, record: ProtocolLifecycle, *, now: datetime) -> bool:
         if (
             not isinstance(receipt, CompensationReceipt)
@@ -255,6 +268,7 @@ class Ed25519CompensationVerifier(_Ed25519Verifier):
             or receipt.outcome not in {"SUCCESS", "FAILED"}
             or (receipt.protocol_id, receipt.request_hash, receipt.sir_hash, receipt.execution_ref) !=
                (record.protocol_id, record.request_hash, record.sir_hash, record.execution_ref)
+            or receipt.provider_ref != self.provider_ref
             or not all(isinstance(x, str) and x.strip() for x in
                        (receipt.receipt_id, receipt.compensation_ref,
                         receipt.provider_ref, receipt.provider_request_id))
