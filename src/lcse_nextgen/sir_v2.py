@@ -1,8 +1,10 @@
 """Runtime LCSE-SIR/0.2.0: full-operation IR with explicit anchor, scope and provenance."""
 from __future__ import annotations
 
+from collections.abc import Mapping as ABCMapping
 from dataclasses import asdict, dataclass, fields, is_dataclass
 from enum import Enum
+import math
 import types
 from typing import Any, Mapping, Union, get_args, get_origin, get_type_hints
 
@@ -171,7 +173,7 @@ def _decode_typed_value(value: Any, annotation: Any) -> Any:
         if len(value) != len(args):
             raise ValueError("SIR_V2_DECODE_TUPLE_ARITY_MISMATCH")
         return tuple(_decode_typed_value(item, item_type) for item, item_type in zip(value, args))
-    if origin in (dict, Mapping):
+    if origin in (dict, Mapping, ABCMapping):
         if not isinstance(value, Mapping):
             raise ValueError("SIR_V2_DECODE_MAPPING_REQUIRED")
         key_type, value_type = args if len(args) == 2 else (Any, Any)
@@ -210,7 +212,10 @@ def _decode_typed_value(value: Any, annotation: Any) -> Any:
     if annotation is float:
         if type(value) not in (int, float):
             raise ValueError("SIR_V2_DECODE_FLOAT_INVALID")
-        return float(value)
+        result = float(value)
+        if not math.isfinite(result):
+            raise ValueError("SIR_V2_DECODE_FLOAT_NONFINITE")
+        return result
     if annotation is str:
         if not isinstance(value, str):
             raise ValueError("SIR_V2_DECODE_STRING_INVALID")
