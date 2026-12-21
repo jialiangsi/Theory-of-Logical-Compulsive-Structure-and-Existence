@@ -52,6 +52,7 @@ class OpenDomainRunResult:
     scope_id: str
     candidates: tuple[OpenDomainCandidateResult, ...]
     completed_at: str
+    evidence_snapshot_digest: str = ""
 
 
 class CandidateGenerator(Protocol):
@@ -83,91 +84,123 @@ class OpenDomainPipeline:
     def run(self, request: OpenDomainRequest, *, now: datetime | None = None) -> OpenDomainRunResult:
         now = now or datetime.now(timezone.utc)
         if now.tzinfo is None:
-            raise ValueError("OPEN_DOMAIN_TIME_MUST_BE_AWARE")
-        if (not isinstance(request, OpenDomainRequest) or not request.request_id or
-            not request.prompt or not request.scope_id or not isinstance(request.claim, ClaimRecord)
-            or request.claim.scope_id != request.scope_id):
-            raise ValueError("OPEN_DOMAIN_REQUEST_INVALID")
-        if type(request.max_candidates) is not int or not 1 <= request.max_candidates <= 100:
-            raise ValueError("OPEN_DOMAIN_CANDIDATE_LIMIT_INVALID")
+            raise ValueError("OPEN_DOMAIN_NOW_MUST_BE_TIMEZONE_AWARE")
+        if not request.request_id or not request.scope_id or not request.claim.claim_id:
+            raise ValueError("OPEN_DOMAIN_REQUEST_IDENTITY_REQUIRED")
         self.evidence_store.register_claim(request.claim)
-        generated = self.generator.generate(request)
-        if not isinstance(generated, (tuple, list)) or len(generated) > request.max_candidates:
+        generated = self.candidate_generator.generate(request)
+        if not isinstance(generated, tuple) or any(not isinstance(x, SemanticCandidate) for x in generated):
             raise ValueError("OPEN_DOMAIN_GENERATOR_OUTPUT_INVALID")
-        if any(not isinstance(candidate, SemanticCandidate) for candidate in generated):
-            raise ValueError("OPEN_DOMAIN_GENERATOR_CANDIDATE_TYPE_INVALID")
-        ids = [candidate.candidate_id for candidate in generated]
-        if len(set(ids)) != len(ids):
-            raise ValueError("OPEN_DOMAIN_DUPLICATE_CANDIDATE_IDS")
-        results = []
+        candidate_ids = [candidate.candidate_id for candidate in generated]
+        if (any(not isinstance(value, str) or not value.strip() for value in candidate_ids)
+            or len(candidate_ids) != len(set(candidate_ids))):
+            raise ValueError("OPEN_DOMAIN_CANDIDATE_IDS_INVALID")
+
+        # Phase 1: collect and append every candidate's evidence before taking the
+        # run snapshot. All candidate assessments below therefore share one frozen
+        # evidence graph rather than observing order-dependent intermediate states.
+        prepared: list[tuple[SemanticCandidate, SemanticCandidate, tuple[str, ...], tuple[str, ...]]] = []
         for candidate in generated:
-            errors = []
+            final_candidate = candidate
+            evidence_ids: tuple[str, ...] = ()
+            errors: list[str] = []
             try:
-                if not isinstance(candidate, SemanticCandidate) or candidate.scope_id != request.scope_id:
+                if candidate.scope_id != request.scope_id:
                     raise ValueError("CANDIDATE_SCOPE_MISMATCH")
-                bundles = self.evidence_provider.collect(candidate, request.claim, now=now)
-                if not isinstance(bundles, (tuple, list)):
+                bundles = self.evidence_provider.collect(candidate, request)
+                if not isinstance(bundles, (tuple, list)) or any(
+                    not isinstance(bundle, EvidenceBundle) for bundle in bundles
+                ):
                     raise ValueError("EVIDENCE_PROVIDER_OUTPUT_INVALID")
                 evidence_ids = tuple(sorted(bundle.record.evidence_id for bundle in bundles))
-                if len(set(evidence_ids)) != len(evidence_ids):
-                    raise ValueError("DUPLICATE_EVIDENCE_IDS")
+                if len(evidence_ids) != len(set(evidence_ids)):
+                    raise ValueError("DUPLICATE_EVIDENCE_ID_IN_CANDIDATE_BUNDLE")
                 if candidate.source_refs and set(candidate.source_refs) != set(evidence_ids):
-                    raise ValueError("CANDIDATE_SOURCE_REFERENCE_MISMATCH")
+                    raise ValueError("CANDIDATE_SOURCE_REFS_MISMATCH")
                 final_candidate = replace(candidate, source_refs=evidence_ids)
                 for bundle in bundles:
-                    if (bundle.record.claim_id != request.claim.claim_id or
-                        bundle.record.scope_id != request.scope_id):
-                        raise ValueError("EVIDENCE_CLAIM_OR_SCOPE_MISMATCH")
-                    self.evidence_store.append_evidence(bundle.record, receipt=bundle.receipt)
-                record, created = self.candidate_store.register(final_candidate,
-                    scope_id=request.scope_id, claim_id=request.claim.claim_id)
-                if record.state is CandidateState.REJECTED:
-                    snap = self.evidence_store.snapshot()
-                    results.append(self._result(record, snap.snapshot_digest, (), False))
-                    continue
-                if record.state is CandidateState.VALIDATED_WITHIN_SCOPE:
-                    if self.candidate_store.is_admissible(record.candidate.candidate_id, now=now):
-                        snap = self.evidence_store.snapshot()
-                        results.append(self._result(record, snap.snapshot_digest, (), True))
-                        continue
-                    formal_receipt = self.formal_checker.assess(final_candidate,
-                        scope_id=request.scope_id, now=now)
-                    record = self.candidate_store.mark_well_formed(record.candidate.candidate_id,
-                        expected_version=record.version, receipt=formal_receipt, now=now)
-                elif record.formal_status.value != "PASS":
-                    if record.state not in {CandidateState.PROPOSED_UNVERIFIED, CandidateState.UNRESOLVED}:
-                        snap = self.evidence_store.snapshot()
-                        results.append(self._result(record, snap.snapshot_digest, (), False))
-                        continue
-                    formal_receipt = self.formal_checker.assess(final_candidate,
-                        scope_id=request.scope_id, now=now)
-                    record = self.candidate_store.mark_well_formed(record.candidate.candidate_id,
-                        expected_version=record.version, receipt=formal_receipt, now=now)
-                if record.formal_status.value != "PASS":
-                    snap = self.evidence_store.snapshot()
-                    results.append(self._result(record, snap.snapshot_digest, (), False))
-                    continue
-                graph = self.evidence_store.graph()
-                assessment = graph.assess(request.claim.claim_id, request.scope_id, now=now,
-                    evidence_ids=evidence_ids, subject_ref=record.candidate.candidate_id)
-                record = self.candidate_store.assess(record.candidate.candidate_id,
-                    expected_version=record.version, assessment=assessment, now=now)
-                results.append(self._result(record, graph.snapshot_digest, assessment, 
-                    self.candidate_store.is_admissible(record.candidate.candidate_id, now=now)))
+                    if bundle.record.claim_id != request.claim.claim_id:
+                        raise ValueError("EVIDENCE_CLAIM_MISMATCH")
+                    if bundle.record.scope_id != request.scope_id:
+                        raise ValueError("EVIDENCE_SCOPE_MISMATCH")
+                for bundle in bundles:
+                    self.evidence_store.append_evidence(
+                        bundle.record, receipt=bundle.receipt, verifier=bundle.verifier, now=now
+                    )
             except Exception as exc:
-                errors.append(str(exc) or type(exc).__name__)
-                current = self.candidate_store.get(candidate.candidate_id) if isinstance(candidate, SemanticCandidate) else None
-                if current is not None:
-                    snap = self.evidence_store.snapshot()
-                    results.append(self._result(current, snap.snapshot_digest, (), False, tuple(errors)))
-                else:
-                    results.append(OpenDomainCandidateResult(
-                        getattr(candidate, "candidate_id", "unknown"), CandidateState.UNRESOLVED,
-                        0, False, "UNKNOWN", "", "", tuple(errors)))
-        return OpenDomainRunResult(request.request_id, request.claim.claim_id, request.scope_id,
-            tuple(results), datetime.now(timezone.utc).isoformat())
+                errors.append(str(exc))
+            prepared.append((candidate, final_candidate, evidence_ids, tuple(errors)))
 
-    @staticmethod
+        graph = self.evidence_store.graph()
+        run_evidence_snapshot_digest = graph.snapshot_digest
+
+        # Phase 2: formal admission and evidence assessment all read the same
+        # immutable graph snapshot. Evidence is re-assessed on every run, even if
+        # a prior admission receipt remains valid, so revocation/conflict/new
+        # evidence cannot be hidden behind a stale CandidateStore admission.
+        results: list[OpenDomainCandidateResult] = []
+        for candidate, final_candidate, evidence_ids, preparation_errors in prepared:
+            if preparation_errors:
+                current = self.candidate_store.get(candidate.candidate_id)
+                results.append(self._result(
+                    current.candidate if current else candidate,
+                    current.state if current else CandidateState.UNRESOLVED,
+                    False,
+                    current.evidence_value if current else FourValue.UNKNOWN,
+                    current.evidence_assessment_digest if current else "",
+                    run_evidence_snapshot_digest,
+                    preparation_errors,
+                ))
+                continue
+            try:
+                record, _ = self.candidate_store.register(final_candidate, scope_id=request.scope_id, now=now)
+                if record.state is CandidateState.REJECTED:
+                    results.append(self._result(
+                        record.candidate, record.state, False, record.evidence_value,
+                        record.evidence_assessment_digest, run_evidence_snapshot_digest, (),
+                    ))
+                    continue
+
+                if not self.candidate_store.is_formally_well_formed(candidate.candidate_id, now=now):
+                    formal_receipt = self.formal_checker.assess(final_candidate, scope_id=request.scope_id, now=now)
+                    record = self.candidate_store.mark_well_formed(
+                        candidate.candidate_id, formal_receipt, now=now
+                    )
+                if record.formal_status.value != "PASS":
+                    results.append(self._result(
+                        record.candidate, record.state, False, record.evidence_value,
+                        record.evidence_assessment_digest, run_evidence_snapshot_digest, (),
+                    ))
+                    continue
+
+                assessment = graph.assess(
+                    request.claim.claim_id, evidence_ids, subject_ref=candidate.candidate_id, now=now
+                )
+                record = self.candidate_store.assess(
+                    candidate.candidate_id, assessment, self.evidence_verifier, now=now
+                )
+                results.append(self._result(
+                    record.candidate, record.state, self.candidate_store.is_admissible(
+                        candidate.candidate_id, now=now
+                    ), record.evidence_value, record.evidence_assessment_digest,
+                    run_evidence_snapshot_digest, (),
+                ))
+            except Exception as exc:
+                current = self.candidate_store.get(candidate.candidate_id)
+                results.append(self._result(
+                    current.candidate if current else candidate,
+                    current.state if current else CandidateState.UNRESOLVED,
+                    False,
+                    current.evidence_value if current else FourValue.UNKNOWN,
+                    current.evidence_assessment_digest if current else "",
+                    run_evidence_snapshot_digest,
+                    (str(exc),),
+                ))
+        return OpenDomainRunResult(
+            request.request_id, request.claim.claim_id, request.scope_id, tuple(results),
+            datetime.now(timezone.utc).isoformat(), run_evidence_snapshot_digest,
+        )
+
     def _result(record: CandidateRecord, snapshot_digest: str, assessment,
                 admissible: bool, errors: tuple[str, ...] = ()) -> OpenDomainCandidateResult:
         value = assessment.value.value if hasattr(assessment, "value") else record.evidence_value.value
