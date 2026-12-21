@@ -253,3 +253,20 @@ Checkpoint `e1e502e4`.
 CI: reference 462 passed; Python 3.11/3.12/3.13 each 424 passed/3 skipped; PostgreSQL 16 33 passed; compileall and JSON validation passed.
 
 **Open production gaps:** independently implemented checker and certificate semantics; container/network/seccomp/cgroup isolation; KMS/HSM; production identity and provider trust; multi-host load/chaos; backup/restore; observability/SLO; security review.
+
+
+---
+
+## 16. Proof Certificate v1 gap and next dependency (2026-12-21)
+
+The independent checker process adapter is implemented, but repository audit shows the current `LocalProofRecord` carries only `certificate_digest` and checker metadata. No content-addressed proof-certificate body store is currently connected to `ProofRevalidationCheckerExecutor`; the subprocess request therefore contains metadata, not a replayable derivation artifact.
+
+Added `02_ARCHITECTURE/PROOF_CERTIFICATE_V1_DESIGN.md` as a proposal only. Required next work:
+- canonical P(S)/RuleProtocol/SIR-aligned certificate DAG;
+- content-addressed immutable tenant-scoped certificate store;
+- LocalProofRecord certificate_ref binding;
+- executor artifact fetch/digest/scope verification;
+- subprocess certificate payload handoff;
+- deterministic RuleProtocol evaluator subset and differential/adversarial tests.
+
+Do not claim complete independent proof verification until these are implemented and tested.
