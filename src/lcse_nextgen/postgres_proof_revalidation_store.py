@@ -1157,16 +1157,7 @@ class PostgresProofRevalidationStore:
             return False
         finally:
             connection.close()
-),
-                lease_expires_at TEXT NOT NULL, heartbeat_at TEXT NOT NULL,
-                PRIMARY KEY(tenant_id,task_id),
-                CONSTRAINT lcse_proof_revalidation_lease_runtime_shape_ck CHECK (
-                    length(btrim(owner_id)) > 0
-                    AND lease_expires_at::timestamptz > heartbeat_at::timestamptz
-                ),
-                FOREIGN KEY(tenant_id,task_id)
-                    REFERENCES lcse_proof_revalidation_task(tenant_id,task_id) ON DELETE RESTRICT
-            )""",
+
             """CREATE TABLE IF NOT EXISTS lcse_proof_revalidation_lease_event_head (
                 tenant_id TEXT PRIMARY KEY, last_sequence BIGINT NOT NULL DEFAULT 0,
                 last_hash TEXT NOT NULL DEFAULT ''
