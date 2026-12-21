@@ -648,7 +648,8 @@ class PostgresProofRevalidationStore:
                         task_row = task_rows_by_id.get(row["task_id"])
                         if (not row["task_id"] or row["task_id"] in applied_tasks
                             or task_row is None or task_row["status"] == "PENDING"
-                            or task_row["plan_id"] != row["plan_id"]):
+                            or task_row["plan_id"] != row["plan_id"]
+                            or row["occurred_at"] != task_row["updated_at"]):
                             return False
                         outcome = _outcome_from_dict(self._json_object(task_row["outcome_json"]))
                         expected_payload = {
