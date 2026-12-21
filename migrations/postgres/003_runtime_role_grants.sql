@@ -27,7 +27,9 @@ REVOKE ALL ON TABLE
     lcse_proof_revalidation_event
 FROM PUBLIC;
 
-GRANT SELECT, INSERT, UPDATE ON TABLE lcse_protocol_lifecycle TO lcse_runtime;
+GRANT SELECT, INSERT ON TABLE lcse_protocol_lifecycle TO lcse_runtime;
+GRANT UPDATE (version,state,payload_json,updated_at)
+    ON TABLE lcse_protocol_lifecycle TO lcse_runtime;
 GRANT SELECT, INSERT ON TABLE lcse_protocol_transition_event TO lcse_runtime;
 
 GRANT SELECT, INSERT ON TABLE
@@ -37,10 +39,15 @@ GRANT SELECT, INSERT ON TABLE
     lcse_proof_revalidation_event
 TO lcse_runtime;
 
-GRANT SELECT, INSERT, UPDATE ON TABLE
+GRANT SELECT, INSERT ON TABLE
     lcse_proof_revalidation_task,
     lcse_proof_revalidation_event_head
 TO lcse_runtime;
+
+GRANT UPDATE (version,status,receipt_digest,outcome_json,outcome_digest,updated_at)
+    ON TABLE lcse_proof_revalidation_task TO lcse_runtime;
+GRANT UPDATE (last_sequence,last_hash)
+    ON TABLE lcse_proof_revalidation_event_head TO lcse_runtime;
 
 -- Create a login role through the deployment secret manager and grant membership:
 -- CREATE ROLE lcse_app LOGIN PASSWORD '<managed-secret>' NOSUPERUSER NOBYPASSRLS;
