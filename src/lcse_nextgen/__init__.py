@@ -85,3 +85,6 @@ __all__ += ["PlanStatus", "PlanWave", "ExecutionPlan", "PlanValidation", "ThinkG
 from .planning_contracts import (PlanContextStatus, ResourceBudgetSnapshot, TerminationSnapshot, PlanContextSnapshot, PlanContextResolution, PlanContextResolver, plan_context_digest, validate_plan_context_snapshot)
 from .plan_context_registry import (PlanContextDefinitionRecord, PlanContextPublicationReceipt, PlanContextAuthorityVerifier, HMACPlanContextAuthorityVerifier, PlanContextRegistry)
 __all__ += ["PlanContextStatus", "ResourceBudgetSnapshot", "TerminationSnapshot", "PlanContextSnapshot", "PlanContextResolution", "PlanContextResolver", "plan_context_digest", "validate_plan_context_snapshot", "PlanContextDefinitionRecord", "PlanContextPublicationReceipt", "PlanContextAuthorityVerifier", "HMACPlanContextAuthorityVerifier", "PlanContextRegistry"]
+
+from .plan_context_store import PlanContextStoreSnapshot, SQLitePlanContextStore
+__all__ += ["PlanContextStoreSnapshot", "SQLitePlanContextStore"]
