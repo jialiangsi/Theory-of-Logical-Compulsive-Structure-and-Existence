@@ -21,6 +21,7 @@ from .postgres_proof_target_contract_store import PostgresProofTargetContractSto
 from .postgres_rule_expression_store import PostgresRuleExpressionStore
 from .postgres_rule_store import PostgresRuleStore
 from .proof_revalidation_worker import ProofRevalidationWorker
+from .proof_replay_bundle import ProofReplayInputBundleBuilder
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,8 @@ class PostgresProofRevalidationRuntime:
     executor: ProofRevalidationCheckerExecutor
     worker: ProofRevalidationWorker
     receipt_verifier: Any
+    independent_checker: Any | None = None
+    input_bundle_builder: ProofReplayInputBundleBuilder | None = None
 
     def verify_schema(self) -> bool:
         return all(store.verify_schema() for store in (
@@ -75,6 +78,8 @@ def create_postgres_proof_revalidation_runtime(
     max_assignments: int = 10000,
     checker_profile: str = "finite-rule/1",
     max_total_assignments: int = 100_000,
+    independent_checker: Any | None = None,
+    trust_profile_ref: str = "",
 ) -> PostgresProofRevalidationRuntime:
     """Create a fully artifact-bound checker worker over migrated PostgreSQL tables."""
     if not callable(connection_factory) or not callable(tenant_context):
@@ -114,6 +119,23 @@ def create_postgres_proof_revalidation_runtime(
         raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_CHECKER_PROFILE_UNSUPPORTED")
     if type(max_total_assignments) is not int or not 1 <= max_total_assignments <= 2_560_000:
         raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_TOTAL_ASSIGNMENT_BUDGET_INVALID")
+    if independent_checker is not None:
+        if checker_profile != "finite-rule/2":
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_EXTERNAL_CHECKER_REQUIRES_V2")
+        if (
+            not callable(getattr(independent_checker, "check_with_bundle", None))
+            or not callable(getattr(independent_checker, "check_with_certificate", None))
+            or getattr(independent_checker, "checker_ref", None) != checker_ref
+            or getattr(independent_checker, "checker_version", None) != checker_version
+        ):
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_EXTERNAL_CHECKER_INVALID")
+        if (
+            not isinstance(trust_profile_ref, str)
+            or not trust_profile_ref.startswith("checker-trust-profile:")
+        ):
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_TRUST_PROFILE_REQUIRED")
+    elif trust_profile_ref:
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_TRUST_PROFILE_WITHOUT_EXTERNAL_CHECKER")
 
     evidence_store = PostgresEvidenceStore(
         connection_factory, tenant_context=tenant_context,
@@ -165,14 +187,29 @@ def create_postgres_proof_revalidation_runtime(
             max_total_assignments=max_total_assignments,
             scope_snapshot_provider=open_domain_run_store,
         )
+    bundle_builder = None
+    effective_checker = semantic_checker
+    if independent_checker is not None:
+        bundle_builder = ProofReplayInputBundleBuilder(
+            evidence_store=evidence_store,
+            rule_store=rule_store,
+            rule_expression_provider=rule_expression_store,
+            target_contract_store=target_contract_store,
+            scope_snapshot_provider=open_domain_run_store,
+            trust_profile_ref=trust_profile_ref,
+            clock=clock,
+            require_committed_scope_snapshots=True,
+        )
+        effective_checker = independent_checker
     executor = ProofRevalidationCheckerExecutor(
-        semantic_checker, receipt_signer,
+        effective_checker, receipt_signer,
         checker_ref=checker_ref,
         checker_version=checker_version,
         receipt_ttl_seconds=receipt_ttl_seconds,
         clock=clock,
         certificate_store=certificate_store,
         require_certificate_artifact=True,
+        input_bundle_provider=bundle_builder,
     )
     worker = ProofRevalidationWorker(
         revalidation_store, executor, receipt_verifier,
@@ -182,6 +219,7 @@ def create_postgres_proof_revalidation_runtime(
         evidence_store, rule_store, rule_expression_store, certificate_store,
         target_contract_store, open_domain_run_store, revalidation_store,
         semantic_checker, executor, worker, receipt_verifier,
+        independent_checker, bundle_builder,
     )
     if not runtime.verify_schema():
         raise RuntimeError("POSTGRES_PROOF_REVALIDATION_RUNTIME_SCHEMA_NOT_READY")
