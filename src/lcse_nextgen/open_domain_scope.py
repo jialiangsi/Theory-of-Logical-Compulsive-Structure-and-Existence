@@ -372,7 +372,10 @@ class EvidenceDomainSnapshot:
                 "scope_id": scope_id,
             }
             if claim_ids is not None:
-                projection_body["claim_ids"] = list(claim_ids)
+                if len(claim_ids) == 1:
+                    projection_body["claim_id"] = claim_ids[0]
+                else:
+                    projection_body["claim_ids"] = list(claim_ids)
             result = cls(
                 snapshot_ref="evidence-projection-sha256:" + digest(projection_body),
                 evaluated_at=snapshot.created_at,
@@ -689,6 +692,7 @@ class ScopeExpansionDelta:
         changed_semantics = tuple(sorted(
             set(self.added_semantic_refs) | set(self.changed_semantic_refs)
             | set(self.removed_semantic_refs)
+            | (set(previous.claim_refs) ^ set(self.new_scope.claim_refs))
         ))
         changed_assumptions = tuple(sorted(
             set(previous.assumptions) ^ set(self.new_scope.assumptions)
