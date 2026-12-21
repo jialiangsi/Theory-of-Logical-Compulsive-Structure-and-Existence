@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from lcse_nextgen.locality import (
-    ComputationState, Dependency, DependencyState, LocalScope, LocalProofRecord,
+    ComputationState, ClosureState, Dependency, DependencyState, LocalScope, LocalProofRecord,
     ParadoxTrigger, PresentationKind, ProofImpactKind, ProofKind, ReductionAnchor,
     ReductionBranch, LogicLayer, StructureDynamics, TemporalBinding,
     ScopeExpansionDelta, assess_proof_impact, present_local_result, select_reduction_branch,
@@ -290,3 +290,69 @@ def test_reduction_branch_guard_fails_closed_on_malformed_anchor_metadata():
     assert "REDUCTION_BRANCH_INVALID" in decision.issues
     with pytest.raises(TypeError, match="ANCHOR_TYPE_INVALID"):
         select_reduction_branch(object())
+
+
+def test_local_presentation_distinguishes_dependency_closure_from_deterministic_closure():
+    unknown = present_local_result(scope(), (dependency("dep:unknown", DependencyState.UNKNOWN),))
+    conflict = present_local_result(scope(), (dependency("dep:conflict", DependencyState.CONFLICT),))
+    complete = present_local_result(scope(), (dependency("dep:known"),))
+    assert unknown.closure_state is ClosureState.CLOSED_WITH_UNKNOWN
+    assert not unknown.deterministic_closure
+    assert conflict.closure_state is ClosureState.CLOSED_WITH_CONFLICT
+    assert not conflict.deterministic_closure
+    assert complete.closure_state is ClosureState.CLOSED_DETERMINATE
+    assert complete.deterministic_closure
+    assert complete.critical_dependency_count == 1
+
+def test_critical_dependency_cannot_be_marked_irrelevant():
+    result = present_local_result(scope(), (
+        dependency("dep:irrelevant", DependencyState.IRRELEVANT, critical=True),
+    ))
+    assert result.kind is PresentationKind.INVALID
+    assert "CRITICAL_DEPENDENCY_CANNOT_BE_IRRELEVANT" in result.status
+    assert result.closure_state is ClosureState.NOT_CLOSED_INVALID
+
+def test_resource_limit_keeps_its_own_closed_boundary_state():
+    result = present_local_result(scope(), (dependency("dep:known"),),
+        computation_state=ComputationState.RESOURCE_LIMIT)
+    assert result.kind is PresentationKind.RESOURCE_LIMIT
+    assert result.closure_state is ClosureState.CLOSED_RESOURCE_LIMIT
+    assert not result.deterministic_closure
+
+def test_evidence_snapshot_change_invalidates_proof_for_new_scope():
+    p = proof()
+    delta = ScopeExpansionDelta(scope(evidence_snapshot_digest="evidence:snapshot:2"))
+    impact = assess_proof_impact(p, delta)
+    assert impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert "EVIDENCE_SNAPSHOT_CHANGED" in impact.invalidation_reasons
+
+def test_universe_snapshot_change_without_object_delta_fails_closed():
+    p = proof()
+    delta = ScopeExpansionDelta(scope(universe_ref="universe:snapshot:2"))
+    impact = assess_proof_impact(p, delta)
+    assert impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert "UNIVERSE_SNAPSHOT_CHANGED_WITHOUT_OBJECT_DELTA" in impact.invalidation_reasons
+
+def test_object_delta_without_new_universe_snapshot_fails_closed():
+    p = proof()
+    delta = ScopeExpansionDelta(scope(), added_object_refs=("object:new",))
+    impact = assess_proof_impact(p, delta)
+    assert impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert "OBJECT_DELTA_WITHOUT_UNIVERSE_SNAPSHOT_CHANGE" in impact.invalidation_reasons
+
+def test_changed_evidence_reference_invalidates_dependent_proof():
+    p = proof()
+    delta = ScopeExpansionDelta(scope(evidence_snapshot_digest="evidence:snapshot:2"),
+        changed_evidence_refs=("evidence:1",))
+    impact = assess_proof_impact(p, delta)
+    assert impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert "PROOF_EVIDENCE_CHANGED" in impact.invalidation_reasons
+
+def test_unclassified_scope_change_is_not_silently_reused():
+    p = proof()
+    changed = scope(precision_ref="precision:custom-v2")
+    # Precision changes are already classified explicitly; an otherwise unclassified
+    # future scope field must not silently widen a proof.
+    impact = assess_proof_impact(p, ScopeExpansionDelta(changed))
+    assert impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert "STRUCTURAL_PRECISION_CHANGED" in impact.invalidation_reasons
