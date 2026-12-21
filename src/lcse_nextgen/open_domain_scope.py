@@ -250,7 +250,6 @@ class OpenDomainScopeSnapshot:
             "evidence_domain_digest": self.evidence_domain.snapshot_digest,
             "rule_snapshot_ref": self.rule_snapshot_ref,
             "rule_version": self.rule_version,
-            "assumptions": self.assumptions,
             "observation_limit_ref": self.observation_limit_ref,
             "maximum_converged_boundary_ref": self.maximum_converged_boundary_ref,
             "resource_budget_ref": self.resource_budget_ref,
