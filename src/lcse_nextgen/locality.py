@@ -474,7 +474,7 @@ def select_reduction_branch(anchor: ReductionAnchor) -> ReductionBranchDecision:
         ReductionBranch.STANDARD: ("ANCHOR_OR_SEMANTIC_VERSION_CHANGED",),
     }
     return ReductionBranchDecision(branch, allowed, tuple(sorted(set(issues))), m1, m2,
-        allowed and m3, m3_exhaustive, labels[branch] if branch in labels else "INVALID",
+        allowed and m3, m3_exhaustive, labels[branch] if isinstance(branch, ReductionBranch) and branch in labels else "INVALID",
         anchor.scope_id, invalidations.get(branch, ()) if isinstance(branch, ReductionBranch) else ())
 
 
