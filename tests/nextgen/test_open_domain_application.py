@@ -85,7 +85,7 @@ def service(*, principal_valid=True, claim_allowed=True, quota_allowed=True):
     limiter = RateLimiter(quota_allowed)
     app = OpenDomainApplicationService(
         pipeline, tenant_context, PrincipalVerifier(principal_valid),
-        authorizer, limiter,
+        authorizer, limiter, clock=lambda: NOW,
     )
     return app, tenant_context, pipeline, authorizer, limiter
 
@@ -93,7 +93,7 @@ def service(*, principal_valid=True, claim_allowed=True, quota_allowed=True):
 def test_application_service_binds_authenticated_tenant_and_overrides_body_request_id():
     app, tenant_context, pipeline, authorizer, limiter = service()
     result = app.execute(
-        principal(), request(), idempotency_key="idem:request-001", now=NOW,
+        principal(), request(), idempotency_key="idem:request-001",
     )
     assert result.request_id == "idem:request-001"
     normalized, executed_at, tenant = pipeline.calls[0]
@@ -171,7 +171,7 @@ def test_tenant_context_is_reset_when_pipeline_raises():
 
     app = OpenDomainApplicationService(
         FailingPipeline(), tenant_context, PrincipalVerifier(),
-        ClaimAuthorizer(), RateLimiter(),
+        ClaimAuthorizer(), RateLimiter(), clock=lambda: NOW,
     )
     with pytest.raises(RuntimeError, match="pipeline failure"):
         app.execute(
