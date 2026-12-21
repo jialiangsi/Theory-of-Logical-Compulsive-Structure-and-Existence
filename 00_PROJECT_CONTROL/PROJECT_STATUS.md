@@ -10,9 +10,9 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 
 ## 已验证测试基线
 
-- 最新 NGM reference-kernel workflow：**373 passed**（run 50720824653，SHA `228cd4ecd1a2582c306a7bf87b46837f5a22549adc90757830259e4f4449c419`）；该 workflow 安装 psycopg 并连接 PostgreSQL 16.16，实际执行 RLS/跨租户隔离测试。
-- Python 3.11/3.12/3.13 完整 CI 矩阵：每个版本 **369 passed / 1 skipped**（run 50720824655，SHA 同上）；skip 为普通矩阵未安装 psycopg 时的 PostgreSQL 专项测试，已由上述 reference workflow 的真实 PostgreSQL 环境覆盖。
-- 后续仅有理论/项目文档更新；当前分支代码测试基线仍为上述 228cd4 SHA。
+- 最新 NGM reference-kernel workflow：**378 passed**（run 50721850032，SHA `6a401c86f3f50103062e35a6e873939eb5eba38659831f567de19d3056632039`）；该 workflow 安装 psycopg 并连接 PostgreSQL 16.16，实际执行 RLS/跨租户隔离测试，并覆盖开放域三轴 scope 与 proof-revalidation planner。
+- 最新代码提交的 Python 3.11/3.12/3.13 完整 CI 矩阵仍在运行；最近一次已完成矩阵为每个版本 **369 passed / 1 skipped**（run 50720824655，SHA `228cd4ecd1a2582c306a7bf87b46837f5a22549adc90757830259e4f4449c419`）。skip 为普通矩阵未安装 psycopg 时的 PostgreSQL 专项测试，已由 reference workflow 的真实 PostgreSQL 环境覆盖。
+- 当前分支后续提交仅为项目/理论文档同步；当前代码测试基线为上述 6a401c SHA。
 - 用户提供的 V5.0 DEV-0.17 ZIP 已独立解压复核：V5 pytest 186 passed / 1 skipped；V4.1.0 regression 59 项退出码 0；Adapter Golden 6 passed；ORM 13 表/102 列无结构漂移；三代离线 replay 各 8/8；compileall 与独立合成 E2E 通过。归档 SHA-256：`ed9a3dee59c8cb40c2f24c74d8f6786f1def3b236af067ea0deac9e0b436c60a`。PostgreSQL、Shadow/Canary、真实 Provider、生产 KMS/PKI 未验证；整体 verifier 串行脚本超时，组成检查分别运行，不标记总控 PASS。
 
 ## 理论与来源边界
@@ -119,7 +119,7 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - 已复核 V1.0 七部分整合目录：印刷页 79–623；重点核对第4）—7）部分，并对照结构还原体系 624–772、芯片 3.7/第五章、算力思维架构及中间件章节。
 - 新增 `01_THEORY_AND_COMPUTATION/THEORY_V1_0_SEVEN_PARTS_SYNTHESIS.md`，固定三大理论层级、七部分映射、开放域局域证明、四项性质、SIR/RuleProtocol 边界及工程缺口。
 - 已修复包导出初始化顺序（commit `8da285ff9df794591d86826c166c9f712d88254f54622141c678c4a5c2866285`），并纠正 SIR target-condition 测试中 source_ref 应绑定 target contract identity、而非 target structure identity 的测试夹具（commit `429c7a34e92d1407e1dac7d3a6cb002df9d04db453f3893fdd2251c4e16e7cd2`）。没有放宽 validator 的来源绑定校验。
-- 最新完整 reference kernel：373 passed（run 50720824653）；Python 3.11/3.12/3.13 矩阵每版 369 passed / 1 skipped（run 50720824655）。这是当前代码提交的测试证据，不等于生产 GA。
+- 最新完整 reference kernel：378 passed（run 50721850032，含真实 PostgreSQL 16.16 RLS）；最新 Python 3.11/3.12/3.13 矩阵仍在运行。此前矩阵为每版 369 passed / 1 skipped（run 50720824655）。这是研究内核测试证据，不等于生产 GA。
 - 当前仍处于 Research Kernel / Engineering Candidate；PostgreSQL RLS 真实引擎、多节点执行、生产 KMS/PKI、真实 Provider、独立 Readback、Shadow/Canary、性能/安全/灾备均不得标记已验收。
 
 
@@ -129,7 +129,7 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - lifecycle/event 两张表启用并 FORCE ROW LEVEL SECURITY，策略绑定事务局部 GUC；查询显式带 tenant_id，协议 ID 全局唯一，事件哈希纳入 tenant_id。
 - get/events/verify_audit_chain 采用 REPEATABLE READ 读取一致审计快照；events() 先校验审计链再返回事件。
 - 测试夹具使用 NOSUPERUSER、NOBYPASSRLS 应用角色验证两个租户的 lifecycle/event 行不可见，避免超级用户绕过 RLS 造成假阳性。
-- 当前 NGM reference kernel：373 passed（run 50720824653，PostgreSQL 16.16 实际 RLS 测试）；Python 3.11/3.12/3.13 每版 369 passed / 1 skipped（run 50720824655）。
+- 当前 NGM reference kernel：378 passed（run 50721850032，PostgreSQL 16.16 实际 RLS 测试）；Python 3.11/3.12/3.13 的最新矩阵仍在运行，前一代码基线每版 369 passed / 1 skipped（run 50720824655）。
 - 详细边界见 02_ARCHITECTURE/POSTGRES_TENANT_ISOLATION_AND_RLS.md。
 - 限制：RLS 目前只覆盖 RuleProtocol 两张表；运行时 DDL 初始化需迁移为版本化 schema migration；其他 store 的 PostgreSQL/RLS、生产 KMS/PKI、外部 WORM 审计、真实 Provider、Readback、灾备和性能门禁仍未完成。
 
