@@ -285,3 +285,20 @@ Added `ProofCertificate` and `ProofCertificateNode` with canonical content addre
 CI: reference 469 passed; Python 3.11/3.12/3.13 each 430 passed / 3 skipped; PostgreSQL 16 34 passed; compileall/schema validation passed.
 
 **Not complete:** no full RuleProtocol evaluator or certificate authoring/compiler exists. The adapter and certificate store do not prove rule semantics; unsupported rules must be INCONCLUSIVE.
+
+
+---
+
+## 18. Bounded finite-rule certificate checker and scoped evidence query (2026-12-21)
+
+Checkpoint `ecbb10766a6d5d7d5b7a19beb023039f84bc1992edaf6f405867b0d35dbe121d`.
+
+Implemented:
+- `FiniteDomainRuleLogicChecker.evaluate_instance()` with explicit finite-domain, active status and validity-window checks;
+- `PostgresRuleStore.get_rule()` exact immutable version lookup with store integrity and publication-authority verification;
+- `PostgresEvidenceStore.snapshot_for_scope()` with tenant integrity verification and filtered claim/scope retrieval;
+- `FiniteRuleCertificateChecker` requiring a single ProofKind.INSTANCE node, no dependencies, exact rule body and semantic version, verified evidence payload fact binding, active assumptions and conflict detection.
+
+CI: reference 475 passed; Python 3.11/3.12/3.13 each 436 passed / 3 skipped; PostgreSQL 16 34 passed; compileall/schema validation passed.
+
+**Not complete:** no multi-node inference replay, no general RuleProtocol evaluator, no full open-domain theorem checker, no production checker deployment sandbox or KMS/HSM.
