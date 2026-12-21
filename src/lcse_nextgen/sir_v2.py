@@ -103,6 +103,10 @@ class SIRModuleV2:
     think_graph: ThinkGraph
     events: tuple[Event, ...]
     evidence_snapshot_ref: str
+    evidence_snapshot_digest: str
+    execution_plan_digest: str
+    plan_context_digest: str
+    operation_snapshot_digest: str
     proof_obligations: tuple[SIRProofObligation, ...]
     backend_requirements: tuple[SIRBackendRequirement, ...]
     readback_contracts: tuple[SIRReadbackContract, ...]
@@ -116,6 +120,7 @@ class SIRValidationV2:
     issues: tuple[str, ...]
     unresolved: tuple[str, ...]
     sir_hash: str
+    execution_plan_digest: str = ""
 
 
 def sir_v2_payload(sir: SIRModuleV2) -> dict[str, Any]:
@@ -171,7 +176,7 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
     if sir.sir_version != SIR_V2_VERSION:
         issues.append("SIR_V2_VERSION_UNSUPPORTED")
     required = (sir.sir_id, sir.semantic_version, sir.scope_id, sir.evidence_graph_ref,
-        sir.evidence_snapshot_ref, sir.target_structure_ref, sir.identity_contract_ref)
+        sir.evidence_snapshot_ref, sir.evidence_snapshot_digest, sir.target_structure_ref, sir.identity_contract_ref)
     if any(not isinstance(x, str) or not x.strip() for x in required):
         issues.append("SIR_V2_REQUIRED_HEADER_FIELD_MISSING")
     if not isinstance(sir.abstraction_layer, AbstractionLayer):
@@ -348,6 +353,8 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
     if evidence_graph is not None:
         if context.get("evidence_snapshot_digest") != evidence_graph.snapshot_digest:
             issues.append("SIR_V2_EVIDENCE_SNAPSHOT_DIGEST_MISMATCH")
+        if sir.evidence_snapshot_digest != evidence_graph.snapshot_digest:
+            issues.append("SIR_V2_MODULE_EVIDENCE_SNAPSHOT_DIGEST_MISMATCH")
     evidence_refs = set()
     for bucket in (anchor.positive_evidence_refs, anchor.negative_evidence_refs,
         anchor.unknown_evidence_refs, anchor.conflict_evidence_refs):
@@ -448,6 +455,36 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
     if len(modes) > 1:
         issues.append("SIR_V2_MIXED_PROTOCOL_MODES_IN_ONE_GRAPH")
 
+    execution_plan_digest = ""
+    operation_registry = context.get("operation_registry")
+    plan_context_resolver = context.get("plan_context_resolver")
+    if operation_registry is None or plan_context_resolver is None:
+        unresolved.append("SIR_V2_TRUSTED_EXECUTION_PLAN_REQUIRED")
+    else:
+        try:
+            from .thinkgraph import PlanStatus, ThinkGraphPlanner
+            plan_result = ThinkGraphPlanner(operation_registry=operation_registry,
+                context_resolver=plan_context_resolver, independent_checker=independent).plan(
+                    sir.think_graph, now=context.get("now"))
+        except Exception:
+            unresolved.append("SIR_V2_EXECUTION_PLAN_RESOLUTION_FAILURE")
+        else:
+            if plan_result.status is PlanStatus.REJECTED:
+                issues.extend(plan_result.issues)
+            elif plan_result.status is PlanStatus.UNRESOLVED:
+                unresolved.extend(plan_result.unresolved or ("SIR_V2_EXECUTION_PLAN_UNRESOLVED",))
+            elif plan_result.plan is not None:
+                execution_plan_digest = plan_result.plan.plan_digest
+                operation_snapshot_digest = digest([list(x) for x in plan_result.plan.operation_snapshot_digests])
+                if sir.execution_plan_digest != plan_result.plan.plan_digest:
+                    issues.append("SIR_V2_EXECUTION_PLAN_DIGEST_MISMATCH")
+                if sir.plan_context_digest != plan_result.plan.plan_context_digest:
+                    issues.append("SIR_V2_PLAN_CONTEXT_DIGEST_MISMATCH")
+                if sir.operation_snapshot_digest != operation_snapshot_digest:
+                    issues.append("SIR_V2_OPERATION_SNAPSHOT_DIGEST_MISMATCH")
+            else:
+                unresolved.append("SIR_V2_EXECUTION_PLAN_MISSING")
+
     if not sir.proof_obligations or not sir.backend_requirements:
         issues.append("SIR_V2_PROOF_OR_BACKEND_REQUIREMENTS_REQUIRED")
     for obligation in sir.proof_obligations:
@@ -474,4 +511,4 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
     valid = not issues
     admissible = valid and not unresolved and anchor.status is FourValue.TRUE
     return SIRValidationV2(valid, admissible, tuple(sorted(set(issues))),
-        tuple(sorted(set(unresolved))), hashed)
+        tuple(sorted(set(unresolved))), hashed, execution_plan_digest)
