@@ -30,7 +30,9 @@ def postgres_store():
     def factory():
         return psycopg.connect(dsn, user=role, password=password,
             options=f"-c search_path={schema}")
-    store = PostgresProtocolStore(factory, tenant_context=lambda: "tenant:pg-test")
+    store = PostgresProtocolStore(
+        factory, tenant_context=lambda: "tenant:pg-test", initialize_schema=True,
+    )
     try:
         yield store, dsn, schema, factory
     finally:
@@ -141,8 +143,8 @@ def test_postgres_protocol_store_requires_tenant_context():
 def test_postgres_protocol_store_row_level_security_isolates_tenants(postgres_store):
     _, _, _, app_factory = postgres_store
 
-    tenant_a = PostgresProtocolStore(app_factory, tenant_context=lambda: "tenant:a")
-    tenant_b = PostgresProtocolStore(app_factory, tenant_context=lambda: "tenant:b")
+    tenant_a = PostgresProtocolStore(app_factory, tenant_context=lambda: "tenant:a", initialize_schema=False)
+    tenant_b = PostgresProtocolStore(app_factory, tenant_context=lambda: "tenant:b", initialize_schema=False)
     record_a = new_record("rp:tenant-a")
     record_b = new_record("rp:tenant-b")
 
