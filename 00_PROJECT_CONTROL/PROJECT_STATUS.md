@@ -137,4 +137,8 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 
 - 新增 01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_STRUCTURAL_COMPUTATION_RUNTIME.md：将开放域定义为显式局域边界内可复核、可扩展的结构运算，不把候选生成等同事实发现或全域完备。
 - 规范对象域、语义域、证据域三条独立扩展轴；明确输入前置参数闭合、候选/确证分离、四值证据、P(S) 冻结有限域证书、五要素、关系、完整结构运算、局域证明、结构呈现、增量 proof-impact/revalidation、SIR/RuleProtocol 与执行回读。
-- 当前 open_domain.py 仅是候选 admission pipeline；locality.py 已有 scope 与证明影响分类，但缺少三轴显式快照、传递依赖闭包和自动 proof revalidation。当前 Nmind/ThinkGraph 仍未构成完整的通用结构运算代数。以上列为后续工程实施，不标记已完成。
+- 当前开放域已从单一候选 admission pipeline 推进到 claim-bound scope 原型：新增 `open_domain_scope.py`，包含对象域/语义域/证据域不可变快照、前置参数内容 digest、claim_ref/scope_ref 绑定、ScopeExpansionDelta 和到 LocalScope proof-impact 的适配。
+- 对象域可由 NGM StructureSnapshot 构造；证据域适配器先验证 EvidenceStoreSnapshot 全局摘要，再按 claim_id + scope_id 构造局域投影摘要，避免其他局域证据变化扰动本地 scope 身份。评估时间单独进入 evidence snapshot digest，证据过期仍会触发影响分析。
+- OpenDomainPipeline 已采用两阶段运行：先收集候选证据，再以单一冻结 EvidenceGraph 评估本轮所有候选；每次运行重新评估证据，不因旧 formal receipt 仍有效而跳过证据更新。正式回执有效性与证据准入新鲜度分离。
+- `run_scoped` 校验外部可信 tenant_ref、claim、target、predicate、semantic_version 和输入证据投影，并返回 claim/scope 局域的 ScopeExpansionDelta。候选生成仍不等于候选完整或现实事实确证。
+- 尚缺：传递依赖闭包、自动 proof revalidation、跨域组合证明、完整结构运算代数及其组合/终止/合流语义；当前仍是 Research Kernel 原型，不标记为生产完成。
