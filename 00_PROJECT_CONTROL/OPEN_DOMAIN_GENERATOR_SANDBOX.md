@@ -47,3 +47,10 @@ The adapter is a meaningful process/resource boundary for controlled deployments
 
 
 Implementation note: limits are applied by a minimal Python bootstrap process which immediately `execvpe()`s the configured generator. The adapter intentionally avoids `Popen(preexec_fn=...)`, which can deadlock when process creation occurs in a multithreaded service. The bootstrap itself receives only the explicitly configured environment and no user generator code runs before limits are applied.
+
+
+## Latest regression coverage
+
+The adapter now kills the entire isolated process group after the generator leader exits normally as well as on deadline. This prevents a generator from returning a valid response while leaving background descendants running. Regression test: `test_subprocess_candidate_generator_kills_orphaned_descendants`.
+
+Latest CI evidence at code checkpoint `4ac60ce...`: NGM reference workflow 451 passed; research-kernel Python 3.11/3.12/3.13 each 416 passed, 3 skipped; PostgreSQL 16 integration 30 passed.
