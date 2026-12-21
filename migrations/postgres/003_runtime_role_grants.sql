@@ -6,11 +6,11 @@ BEGIN
         CREATE ROLE lcse_runtime NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
     END IF;
 END
-$;
+$$;
 
 ALTER ROLE lcse_runtime NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
 
-DO $
+DO $$
 DECLARE
     schema_name TEXT := current_schema();
 BEGIN
