@@ -31,13 +31,23 @@ class TenantRateLimitPolicy:
         try:
             capacity = _decimal(self.capacity)
             refill = _decimal(self.refill_per_second)
-            if not Decimal("0") < capacity <= Decimal("1000000000"):
+            if (
+                not Decimal("0") < capacity <= Decimal("1000000000")
+                or capacity != capacity.quantize(Decimal("0.000001"))
+            ):
                 issues.append("TENANT_RATE_LIMIT_CAPACITY_INVALID")
-            if not Decimal("0") <= refill <= Decimal("1000000"):
+            if (
+                not Decimal("0") <= refill <= Decimal("1000000")
+                or refill != refill.quantize(Decimal("0.000001"))
+            ):
                 issues.append("TENANT_RATE_LIMIT_REFILL_INVALID")
             if type(self.max_cost) is not int or not 1 <= self.max_cost <= int(capacity):
                 issues.append("TENANT_RATE_LIMIT_MAX_COST_INVALID")
-            if not isinstance(self.version, str) or not self.version.strip() or len(self.version) > 64:
+            if (
+                not isinstance(self.version, str) or not self.version.strip()
+                or len(self.version) > 64
+                or any(ch.isspace() or ord(ch) < 33 or ord(ch) > 126 for ch in self.version)
+            ):
                 issues.append("TENANT_RATE_LIMIT_POLICY_VERSION_INVALID")
         except ValueError:
             issues.append("TENANT_RATE_LIMIT_POLICY_DECIMAL_INVALID")
@@ -117,7 +127,11 @@ class PostgresTenantRateLimiter:
         tenant_id = self._tenant_id()
         if tenant_ref != tenant_id:
             raise ValueError("TENANT_RATE_LIMIT_TENANT_BINDING_MISMATCH")
-        if not isinstance(subject_ref, str) or not subject_ref.startswith("subject:"):
+        if (
+            not isinstance(subject_ref, str) or not subject_ref.startswith("subject:")
+            or len(subject_ref) > 512
+            or any(ch.isspace() or ord(ch) < 32 for ch in subject_ref)
+        ):
             raise ValueError("TENANT_RATE_LIMIT_SUBJECT_REF_INVALID")
         policy = self.policies.get(operation)
         if policy is None:
@@ -159,7 +173,7 @@ class PostgresTenantRateLimiter:
                     raise ValueError("TENANT_RATE_LIMIT_BUCKET_TIMESTAMP_INVALID")
                 if bucket["policy_version"] != policy.version:
                     tokens = capacity
-                    last_refill = instant
+                    last_refill = max(instant, last_refill)
                 else:
                     if (
                         _decimal(bucket["capacity"]) != capacity
