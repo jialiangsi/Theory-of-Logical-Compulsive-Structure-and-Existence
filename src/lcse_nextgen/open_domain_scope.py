@@ -313,11 +313,23 @@ class EvidenceDomainSnapshot:
             entries = []
             evaluated_at = datetime.fromisoformat(snapshot.created_at.replace("Z", "+00:00"))
             source_records = snapshot.records
+            source_claims = snapshot.claims
             if claim_id is not None:
                 source_records = tuple(
                     record for record in snapshot.records
                     if record.claim_id == claim_id and record.scope_id == scope_id
                 )
+                source_claims = tuple(
+                    claim for claim in snapshot.claims
+                    if claim.claim_id == claim_id and claim.scope_id == scope_id
+                )
+                if len(source_claims) != 1:
+                    raise ValueError("EVIDENCE_DOMAIN_FILTER_CLAIM_NOT_FOUND")
+            source_evidence_ids = {record.evidence_id for record in source_records}
+            source_receipts = tuple(
+                receipt for receipt in snapshot.verification_receipts
+                if receipt.evidence_id in source_evidence_ids
+            )
             for record in source_records:
                 verification = getattr(record.verification, "value", record.verification)
                 if verification == "VERIFIED":
@@ -342,11 +354,16 @@ class EvidenceDomainSnapshot:
                     claim_ref=record.claim_id,
                     scope_ref=record.scope_id,
                 ))
-            filter_suffix = (
-                ":claim:" + claim_id + ":scope:" + scope_id if claim_id is not None else ""
-            )
+            projection_body = {
+                "claims": [asdict(item) for item in source_claims],
+                "records": [asdict(item) for item in source_records],
+                "verification_receipts": [asdict(item) for item in source_receipts],
+                "evaluated_at": snapshot.created_at,
+                "claim_id": claim_id,
+                "scope_id": scope_id,
+            }
             result = cls(
-                snapshot_ref="evidence-store-sha256:" + snapshot.snapshot_digest + filter_suffix,
+                snapshot_ref="evidence-projection-sha256:" + digest(projection_body),
                 evaluated_at=snapshot.created_at,
                 entries=tuple(sorted(entries, key=lambda item: item.evidence_ref)),
             )
