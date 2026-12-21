@@ -35,7 +35,7 @@ INTENT → COGNITION → SCHEDULING → COMPUTE_PRIMITIVE → HARDWARE_PRIMITIVE
 4. 独立 checker 或可检查证明；
 5. 反例与边界测试。
 
-当前仓库未注册完整五层转换 pass。现有 SIR→RuleProtocol 编译只对 COMPUTE_PRIMITIVE / SCHEDULING 层开放；尚未实现完整 DSL→SIR 前端和 COMPUTE→HARDWARE lowering。
+当前仓库未注册完整五层转换 pass。现有 SIR→RuleProtocol 编译只对 COMPUTE_PRIMITIVE / SCHEDULING 层开放；尚未实现完整 DSL→SIR 前端和 COMPUTE→HARDWARE lowering。DSL/0.1 的布尔公式与原子已有参考解释器；V2.0 模态算子当前由独立 `LCSE-MODAL/0.1.0` 候选模块评估，尚未纳入正式 SIR lowering。
 
 
 ## 当前代码落点（NGM）
