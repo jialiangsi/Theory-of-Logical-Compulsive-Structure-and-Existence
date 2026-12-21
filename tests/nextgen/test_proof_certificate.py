@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import pytest
 
 from lcse_nextgen.eag_ps import digest
-from lcse_nextgen.proof_certificate import ProofCertificate, ProofCertificateNode
+from lcse_nextgen.proof_certificate import ProofCertificate, ProofCertificateNode, rule_protocol_digest_for_nodes
 from lcse_nextgen.proof_certificate_store import InMemoryProofCertificateStore
 
 
@@ -27,7 +27,7 @@ def make_certificate():
         evidence_refs=("evidence:1",),
         assumption_refs=("assumption:1",),
         created_at=datetime(2026, 12, 21, 10, 0, tzinfo=timezone.utc).isoformat(),
-        rule_protocol_digest="d" * 64,
+        rule_protocol_digest=rule_protocol_digest_for_nodes((first, root)),
     )
 
 
