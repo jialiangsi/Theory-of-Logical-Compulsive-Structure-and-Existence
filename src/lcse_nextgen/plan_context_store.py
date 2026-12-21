@@ -158,7 +158,7 @@ class SQLitePlanContextStore:
         record=_record_from_json(row["record_json"]);receipt=_receipt_from_json(row["receipt_json"])
         registry=PlanContextRegistry(self.authority_verifier)
         try:
-            registry.register(record,receipt,now=now)
+            registry.register(record,receipt,now=_integrity_time(receipt))
         except ValueError:
             return PlanContextResolution(PlanContextStatus.REJECTED,None,("PLAN_CONTEXT_ATTESTATION_INVALID",),())
         return registry.resolve(graph,scope_id,now=now)
