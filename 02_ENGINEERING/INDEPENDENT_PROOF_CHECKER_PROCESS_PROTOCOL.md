@@ -113,8 +113,9 @@ The RuleProtocol evaluator remains external/unimplemented. A well-formed certifi
 ## Signer-side binding invariants (2026-12-21)
 
 Before a checker decision can be signed, `ProofRevalidationCheckerExecutor` now enforces:
-- dependency, evidence and assumption references exactly equal the historical proof record; a checker cannot omit or substitute proof inputs;
-- when a content-addressed certificate is configured, the decision digest and all three reference sets exactly equal that retrieved certificate;
+- dependency and assumption references exactly equal the historical proof record; a checker cannot omit or substitute derivation dependencies or assumptions;
+- when a content-addressed certificate is configured, the decision digest must equal that retrieved artifact; a `PASS` must also preserve the artifact's exact dependency/evidence/assumption reference sets;
+- non-PASS outcomes may report newly observed evidence references for the expanded scope, but those references are diagnostic only and cannot be used to construct a new accepted proof;
 - a `PASS` decision is rejected unless the executor retrieved and validated the content-addressed certificate artifact. Metadata-only compatibility mode can return `FAIL` or `INCONCLUSIVE`, but cannot produce an attested success.
 
-These checks are performed by the trusted parent executor before calling the receipt signer; the child process cannot redefine the proof's dependency closure or the certificate being attested.
+These checks are performed by the trusted parent executor before calling the receipt signer; the child process cannot redefine the proof's dependency closure or the certificate being attested. A new evidence set requires a new content-addressed certificate before it can be accepted as PASS.
