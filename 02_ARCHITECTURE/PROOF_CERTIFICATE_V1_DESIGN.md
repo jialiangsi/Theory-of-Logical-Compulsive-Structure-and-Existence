@@ -143,3 +143,14 @@ CI checkpoint `3d1712e0`:
 - compileall and JSON validation passed.
 
 The deterministic RuleProtocol evaluator and certificate-authoring/compiler path remain open. Structural validity and correct artifact handoff do not prove derivation semantics; unsupported rules must remain INCONCLUSIVE.
+
+
+## Bounded checker implementation status
+
+Added `FiniteRuleCertificateChecker` as the first deterministic proof-checking slice. It accepts only a single-node `ProofKind.INSTANCE` certificate with no external dependencies. It resolves an exact active signed rule version, checks the rule body digest and semantic version, verifies the finite-rule expression hash, and evaluates one assignment only inside the declared finite domain. It requires each cited evidence payload to attest the exact `lcse_fact` and detects active contradictory facts; unresolved conflicts are INCONCLUSIVE. Multi-node proofs and unsupported rule semantics are INCONCLUSIVE.
+
+Added `PostgresEvidenceStore.snapshot_for_scope()` so the checker can load only the relevant tenant/claim/scope evidence slice after store-integrity verification. A PostgreSQL integration test confirms its projection matches the corresponding full-snapshot projection.
+
+CI checkpoint `ecbb1076`: NGM 475 passed; Python 3.11/3.12/3.13 each 436 passed / 3 skipped; PostgreSQL 16 34 passed; compileall/schema checks passed.
+
+This remains a narrow finite instance checker, not general proof replay or open-domain theorem verification.
