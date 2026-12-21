@@ -16,6 +16,10 @@ from .evidence import (
 )
 from .evidence_store import SQLiteEvidenceStore
 from .model import FourValue, SemanticCandidate
+from .open_domain_scope import (
+    EvidenceDomainSnapshot, OpenDomainScopeSnapshot,
+    ScopeExpansionDelta as OpenDomainScopeExpansionDelta,
+)
 
 
 @dataclass(frozen=True)
@@ -53,6 +57,9 @@ class OpenDomainRunResult:
     candidates: tuple[OpenDomainCandidateResult, ...]
     completed_at: str
     evidence_snapshot_digest: str = ""
+    input_scope_digest: str = ""
+    result_scope_digest: str = ""
+    scope_expansion_delta: OpenDomainScopeExpansionDelta | None = None
 
 
 class CandidateGenerator(Protocol):
@@ -215,6 +222,53 @@ class OpenDomainPipeline:
         return OpenDomainRunResult(
             request.request_id, request.claim.claim_id, request.scope_id, tuple(results),
             datetime.now(timezone.utc).isoformat(), run_evidence_snapshot_digest,
+        )
+
+    def run_scoped(
+        self, request: OpenDomainRequest, scope_snapshot: OpenDomainScopeSnapshot,
+        *, now: datetime | None = None,
+    ) -> OpenDomainRunResult:
+        """Run candidate admission against a frozen three-axis scope and return its evidence delta."""
+        if not isinstance(request, OpenDomainRequest) or not isinstance(request.claim, ClaimRecord):
+            raise ValueError("OPEN_DOMAIN_REQUEST_INVALID")
+        if not isinstance(scope_snapshot, OpenDomainScopeSnapshot):
+            raise ValueError("OPEN_DOMAIN_SCOPE_SNAPSHOT_INVALID")
+        issues = scope_snapshot.validate()
+        if issues:
+            raise ValueError("OPEN_DOMAIN_SCOPE_SNAPSHOT_INVALID|" + "|".join(issues))
+        if scope_snapshot.scope_id != request.scope_id or request.claim.scope_id != request.scope_id:
+            raise ValueError("OPEN_DOMAIN_SCOPE_ID_MISMATCH")
+        if scope_snapshot.tenant_ref != request.claim.tenant_id:
+            raise ValueError("OPEN_DOMAIN_TENANT_MISMATCH")
+        if scope_snapshot.target_ref != request.claim.subject_ref:
+            raise ValueError("OPEN_DOMAIN_TARGET_MISMATCH")
+        if not any(
+            binding.semantic_ref == request.claim.predicate and binding.kind == "PREDICATE"
+            for binding in scope_snapshot.semantic_domain.bindings
+        ):
+            raise ValueError("OPEN_DOMAIN_PREDICATE_OUTSIDE_SEMANTIC_DOMAIN")
+        object_refs = {entry.object_ref for entry in scope_snapshot.object_domain.entries}
+        if request.claim.subject_ref not in object_refs:
+            raise ValueError("OPEN_DOMAIN_TARGET_OUTSIDE_OBJECT_DOMAIN")
+
+        self.evidence_store.register_claim(request.claim)
+        input_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            self.evidence_store.snapshot()
+        )
+        if scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref:
+            raise ValueError("OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH")
+
+        result = self.run(request, now=now)
+        final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            self.evidence_store.snapshot()
+        )
+        result_scope = replace(scope_snapshot, evidence_domain=final_evidence_domain)
+        delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
+        return replace(
+            result,
+            input_scope_digest=scope_snapshot.scope_digest,
+            result_scope_digest=result_scope.scope_digest,
+            scope_expansion_delta=delta,
         )
 
     @staticmethod
