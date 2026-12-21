@@ -208,7 +208,8 @@ class OpenDomainPipeline:
     def __init__(self, *, generator: CandidateGenerator, evidence_provider: EvidenceProvider,
                  formal_checker: FormalCandidateChecker, evidence_store: EvidenceStorePort,
                  candidate_store: CandidateStorePort,
-                 local_scope_store: LocalScopeStorePort | None = None):
+                 local_scope_store: LocalScopeStorePort | None = None,
+                 run_store: OpenDomainRunStorePort | None = None):
         if (evidence_store.verifier is None
             or candidate_store.verifier is not evidence_store.verifier
             or candidate_store.formal_verifier is None):
@@ -219,6 +220,7 @@ class OpenDomainPipeline:
         self.evidence_store = evidence_store
         self.candidate_store = candidate_store
         self.local_scope_store = local_scope_store
+        self.run_store = run_store
 
     def run(
         self, request: OpenDomainRequest, *, now: datetime | None = None,
