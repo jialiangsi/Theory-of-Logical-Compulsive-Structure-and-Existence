@@ -161,7 +161,9 @@ def present_local_result(
         PresentationKind.DETERMINATE, PresentationKind.LOCAL_STRUCTURE,
         PresentationKind.CATEGORY_SET, PresentationKind.CANDIDATES,
     }
-    if result_kind is not None and result_kind not in allowed_requested:
+    if result_kind is not None and (
+        not isinstance(result_kind, PresentationKind) or result_kind not in allowed_requested
+    ):
         issues += ("REQUESTED_PRESENTATION_KIND_INVALID",)
     if len({d.dependency_ref for d in deps if isinstance(d, Dependency)}) != len(deps):
         issues += ("DEPENDENCY_REFERENCE_DUPLICATE",)
@@ -229,10 +231,16 @@ def present_local_result(
             if not isinstance(payload, (tuple, list)) or not payload:
                 kind, status = PresentationKind.INVALID, "CANDIDATE_PRESENTATION_REQUIRES_NONEMPTY_SEQUENCE"
             else:
-                encoded_items = [json.dumps(item, sort_keys=True, separators=(",", ":"),
-                    ensure_ascii=False, allow_nan=False) for item in payload]
+                try:
+                    encoded_items = [json.dumps(item, sort_keys=True, separators=(",", ":"),
+                        ensure_ascii=False, allow_nan=False) for item in payload]
+                except (TypeError, ValueError):
+                    encoded_items = []
                 if len(set(encoded_items)) != len(encoded_items):
                     kind, status = PresentationKind.INVALID, "CANDIDATE_PRESENTATION_ITEMS_MUST_BE_UNIQUE"
+    if kind is PresentationKind.INVALID:
+        deterministic = False
+        closure_state = ClosureState.NOT_CLOSED_INVALID
     try:
         payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"),
             ensure_ascii=False, allow_nan=False)
@@ -248,9 +256,6 @@ def present_local_result(
             True, ClosureState.NOT_CLOSED_INVALID, False, len(critical), len(unknown),
             len(conflicts), "",
         )
-    if kind is PresentationKind.INVALID:
-        deterministic = False
-        closure_state = ClosureState.NOT_CLOSED_INVALID
     return LocalPresentation(
         kind, scope.scope_id, scope_digest, dep_digest, status,
         unknown, conflicts, invalid, payload_digest, True, closure_state,
