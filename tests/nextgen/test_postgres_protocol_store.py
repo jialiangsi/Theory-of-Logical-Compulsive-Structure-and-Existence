@@ -154,6 +154,10 @@ def test_postgres_protocol_store_row_level_security_isolates_tenants(postgres_st
     assert tenant_b.get(record_a.protocol_id) is None
 
     with app_factory() as connection:
+        # Missing transaction tenant context must expose no rows.
+        assert connection.execute(
+            "SELECT count(*) FROM lcse_protocol_lifecycle"
+        ).fetchone()[0] == 0
         connection.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:a",))
         visible = connection.execute(
             "SELECT count(*) FROM lcse_protocol_lifecycle WHERE protocol_id=%s",
@@ -163,5 +167,10 @@ def test_postgres_protocol_store_row_level_security_isolates_tenants(postgres_st
             "SELECT count(*) FROM lcse_protocol_transition_event WHERE protocol_id=%s",
             (record_b.protocol_id,),
         ).fetchone()[0]
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_protocol_lifecycle SET tenant_id=%s WHERE protocol_id=%s",
+                ("tenant:b", record_a.protocol_id),
+            )
     assert visible == 0
     assert event_visible == 0
