@@ -9,9 +9,7 @@ from lcse_nextgen.evidence import (
 )
 from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
 from lcse_nextgen.finite_rule_certificate_checker import FiniteRuleCertificateChecker
-from lcse_nextgen.checker_executor import (
-    HMACProofRevalidationVerifier, ProofRevalidationCheckerExecutor,
-)
+from lcse_nextgen.checker_executor import ProofRevalidationCheckerExecutor
 from lcse_nextgen.proof_certificate_store import InMemoryProofCertificateStore
 from lcse_nextgen.finite_rule_logic import (
     FiniteDomainRuleLogicChecker, InMemoryRuleExpressionProvider,
@@ -25,6 +23,7 @@ from lcse_nextgen.proof_certificate import (
 )
 from lcse_nextgen.proof_revalidation import (
     ProofRevalidationStatus, build_proof_revalidation_plan,
+    HMACProofRevalidationVerifier,
 )
 from lcse_nextgen.rules import (
     RuleConflictPolicy, RuleLevel, RuleRecord, RuleStatus, rule_record_digest,
