@@ -77,3 +77,12 @@
 - runtime 通过 `initialize_schema=False` 禁止 DDL，并只读验证 ENABLE/FORCE RLS 和租户策略。
 - 集成测试覆盖非表所有者应用角色、无 DDL 权限、跨租户相同业务键隔离、迁移重放、Evidence/Candidate/Rule/Operation/PlanContext/LocalScope adapters 和 OpenDomainPipeline PostgreSQL ports。
 - 该实现是生产部署路径原型，尚未完成真实部署环境的密钥、网络、权限审计、备份灾备、压力/混沌和运维验收；RuleExpressionStore、identity/authority state 与服务端 API 尚未迁移。
+
+
+### EAG-PS 0.2 与 EvidenceGraph 投影增量（2026-12-21）
+
+- EAG-PS 有限 grammar 升级为 `LCSE-EAG-PS/0.2.0-EQ-NE-EXISTS`。CandidateManifest 保存 schema/constants 本体及 expected count，独立 validator 重新枚举候选集合；COMPLETE / INCOMPLETE / SEARCH_BUDGET_EXCEEDED 三种状态具有互不混淆的验证条件。
+- 新增 `PSEvidenceBinding` 与 `derive_ps_truth_table`，由 EvidenceGraph claim 评估生成 FourValue truth table；缺失不推断为 FALSE，过期/未验证证据不能进入支持/反驳投影。
+- P(S) trust admission 重建 canonical bindings、重算 truth table、复核证书与证据 snapshot，并拒绝不完整候选语言。
+- 测试：reference-kernel 429 passed；该结果只证明当前有限 grammar 与测试夹具范围，不证明开放域全局完备。
+- 未完成：relation atoms/constraints、结构代数闭包、target/universe membership evidence、真实独立 checker、生产 PKI/KMS 与部署验收。
