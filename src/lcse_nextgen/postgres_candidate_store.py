@@ -21,8 +21,8 @@ class PostgresCandidateStore:
     def __init__(
         self, connection_factory: Callable[[], Any] | None = None, *,
         dsn: str | None = None, tenant_context: Callable[[], str] | None = None,
-        verifier: EvidenceVerifier | None,
-        formal_verifier: CandidateFormalVerifier | None,
+        verifier: EvidenceVerifier,
+        formal_verifier: CandidateFormalVerifier,
         initialize_schema: bool = False,
     ):
         if connection_factory is None:
@@ -35,6 +35,8 @@ class PostgresCandidateStore:
             connection_factory = lambda: psycopg.connect(dsn)
         if not callable(tenant_context):
             raise ValueError("POSTGRES_CANDIDATE_TENANT_CONTEXT_REQUIRED")
+        if verifier is None or formal_verifier is None:
+            raise ValueError("POSTGRES_CANDIDATE_VERIFIERS_REQUIRED")
         if type(initialize_schema) is not bool:
             raise ValueError("POSTGRES_CANDIDATE_INITIALIZE_SCHEMA_FLAG_INVALID")
         self.connection_factory = connection_factory
