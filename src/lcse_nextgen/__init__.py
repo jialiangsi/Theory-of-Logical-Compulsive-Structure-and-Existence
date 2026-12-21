@@ -254,9 +254,12 @@ __all__ += [
 from .subprocess_proof_checker import SubprocessIndependentProofChecker
 __all__ += ["SubprocessIndependentProofChecker"]
 
-from .proof_certificate import ProofCertificate, ProofCertificateNode
+from .proof_certificate import ProofCertificate, ProofCertificateNode, rule_protocol_digest_for_nodes
 from .proof_certificate_store import InMemoryProofCertificateStore
-__all__ += ["ProofCertificate", "ProofCertificateNode", "InMemoryProofCertificateStore"]
+__all__ += ["ProofCertificate", "ProofCertificateNode", "rule_protocol_digest_for_nodes", "InMemoryProofCertificateStore"]
 
 from .postgres_proof_certificate_store import PostgresProofCertificateStore
 __all__ += ["PostgresProofCertificateStore"]
+
+from .rules import rule_record_digest, rule_ref_for_record
+__all__ += ["rule_record_digest", "rule_ref_for_record"]
