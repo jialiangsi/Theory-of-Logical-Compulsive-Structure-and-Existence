@@ -6,9 +6,10 @@ hash-chained audit log. The connection factory is injected; psycopg 3 is optiona
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import json
+import secrets
 from typing import Any, Callable, Mapping
 
 from .eag_ps import digest
@@ -33,6 +34,7 @@ class ProofRevalidationLease:
     fencing_token: int
     lease_expires_at: str
     heartbeat_at: str
+    lease_token: str = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -185,6 +187,7 @@ class PostgresProofRevalidationStore:
             """CREATE TABLE IF NOT EXISTS lcse_proof_revalidation_lease (
                 tenant_id TEXT NOT NULL, task_id TEXT NOT NULL, owner_id TEXT NOT NULL,
                 fencing_token BIGINT NOT NULL CHECK(fencing_token >= 1),
+                lease_token_digest TEXT NOT NULL,
                 lease_expires_at TEXT NOT NULL, heartbeat_at TEXT NOT NULL,
                 PRIMARY KEY(tenant_id,task_id),
                 FOREIGN KEY(tenant_id,task_id)
