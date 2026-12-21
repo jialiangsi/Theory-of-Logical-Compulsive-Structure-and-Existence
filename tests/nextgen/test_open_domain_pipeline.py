@@ -744,3 +744,22 @@ def test_open_domain_pipeline_keeps_unknown_and_conflicting_relation_constraints
             assert pipeline.generator.calls == 0
             assert checker.calls == 0
             assert candidate_store.snapshot().records == ()
+
+
+def test_journaled_relation_gate_replays_blocked_result_without_scope_commit(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
+    journal = MemoryRunStore()
+    pipeline.run_store = journal
+    scope = make_relation_scope_snapshot(evidence_store, relation_evidence="refute")
+    first = pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
+    assert first.overall_status == "BLOCKED_RELATION_FALSE"
+    assert journal.get(request().request_id).state == "COMPLETED"
+    assert journal.get(request().request_id).payload["relation_gate"]["scope_digest"] == scope.scope_digest
+
+    recovered = pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
+    assert recovered.overall_status == "BLOCKED_RELATION_FALSE"
+    assert recovered.relation_evaluation_digest == first.relation_evaluation_digest
+    assert recovered.result_scope_digest == scope.scope_digest
+    assert pipeline.generator.calls == 0
+    assert checker.calls == 0
+    assert candidate_store.snapshot().records == ()
