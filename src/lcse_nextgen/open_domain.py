@@ -241,6 +241,8 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_SCOPE_SNAPSHOT_INVALID|" + "|".join(issues))
         if scope_snapshot.scope_id != request.scope_id or request.claim.scope_id != request.scope_id:
             raise ValueError("OPEN_DOMAIN_SCOPE_ID_MISMATCH")
+        if scope_snapshot.claim_ref != request.claim.claim_id:
+            raise ValueError("OPEN_DOMAIN_CLAIM_MISMATCH")
         if not isinstance(tenant_ref, str) or tenant_ref != scope_snapshot.tenant_ref:
             raise ValueError("OPEN_DOMAIN_TENANT_MISMATCH")
         if scope_snapshot.target_ref != request.claim.subject_ref:
@@ -257,13 +259,15 @@ class OpenDomainPipeline:
         input_snapshot = self.evidence_store.snapshot()
         if not any(item.claim_id == request.claim.claim_id for item in input_snapshot.claims):
             raise ValueError("OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT")
-        input_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(input_snapshot)
+        input_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            input_snapshot, claim_id=request.claim.claim_id, scope_id=request.scope_id
+        )
         if scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref:
             raise ValueError("OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH")
 
         result = self.run(request, now=now)
         final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
-            self.evidence_store.snapshot()
+            self.evidence_store.snapshot(), claim_id=request.claim.claim_id, scope_id=request.scope_id
         )
         result_scope = replace(scope_snapshot, evidence_domain=final_evidence_domain)
         delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
