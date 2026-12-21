@@ -164,3 +164,15 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - proof store 的完整性核验切换到单个 REPEATABLE READ 快照，避免跨表多次 READ COMMITTED 查询观察到不一致状态。
 - 已新增真实 PostgreSQL 迁移集成测试：覆盖 001–021、重复迁移幂等、非所有者 runtime role、无 DDL 权限、跨租户同键隔离、十类 store adapter、LocalScope proof-impact 与 OpenDomainPipeline 端到端路径；当前 HEAD 的 CI 尚待 runner 执行。
 - PostgreSQL persistence 已覆盖 RuleProtocol、proof revalidation、EvidenceStore、CandidateStore、RuleStore、OperationStore、PlanContextStore、LocalScopeStore、BackendRegistryStore、RuleExpressionStore 十个关键子系统；OpenDomainPipeline 的持久化证据/候选路径可接入 PostgreSQL。identity/authority state、外部 WORM/KMS、真实 provider/readback、灾备与性能验收尚未完成。
+
+
+## 2026-12-21 工程恢复与 Proof Worker Lease 缺陷修复
+
+- 本轮恢复确认工作分支为 research/m0-source-integration；当前 HEAD 为 3623bc2d3bb49eaa0991d701c666808487304a7c6177e6c6e191827b7da816f6。不得把历史 387/399 passed 或 499aa1 的结果当作当前 HEAD 的验证结果。
+- 代码复核发现 Proof Worker Lease PostgreSQL DDL 存在真实 SQL 损坏：lease_token_digest CHECK 正则字符串未闭合；postgres_proof_revalidation_store.py 与 migration 016 中还残留重复拼接的 SQL 尾段。已修复运行时开发/测试 DDL，删除重复源码尾段，并修复 migration 016 的 CHECK 约束及重复尾段。
+- 关键提交：3b6caaef20189ec99344e7f6a120aab4afb74e63e69d8a1715a60d6cc30672fc（首次约束修复，后续核验发现字符串替换副作用）；cd9f8b257a4ad0099657581d646bf946a12d395227ae2a93ed38a010e9062f8e（恢复完整约束行）；1860f456a85c1422319423fc6e9fa8148a12da77542695459cf848a48460bf7f（恢复 lease expiry/heartbeat 字段）；b642e0f66f16b71ccbc7ecf0743f3f701a32602f659d0f8ffbe5e4d625069012（删除剩余重复源码尾段）；d5fa634130e0a855724cb8033cee73bed36defeaa9fa5dd3185afe48cc563818（修复 migration 016 并删除重复尾段）；fc6b005640a80b451a5eedb731a1fbe9f40d854feafb3bb140a05210913cbdf6（新增 worker lease fencing/renewal PostgreSQL 集成测试）；3623bc2d3bb49eaa0991d701c666808487304a7c6177e6c6e191827b7da816f6（写入强制中断恢复协议）。
+- 新增 PostgreSQL 集成测试覆盖：lease 到期后重新分配时 fencing token 单调递增；旧 worker 的 lease 不得应用回执；生产配置 require_worker_lease=True 时缺少 lease 必须拒绝；当前 lease holder 可应用有效 PASS 回执；renewal 保持 fencing token 和秘密 token 并延长过期时间。
+- 当前 HEAD 前最后一份包含上述代码/测试的提交为 fc6b005...。其 GitHub Actions runs 50738904205（Python 3.11/3.12/3.13）和 50738904185（PostgreSQL reference kernel）均报告 failure，但所有 jobs 的 steps=null、logs_url=null，runner 未分配/无执行步骤；因此这是 CI 执行基础设施阻塞，不能判定代码测试通过，也不能从该结果判定代码测试失败。已对失败 job 发起重跑，尚无实际执行证据。
+- migration 016 修复提交 d5fa634... 的 CI run 50738817815 同样在 runner 分配前失败（steps=null）。当前 HEAD 3623bc2... 是恢复纪律文档提交；未有当前 HEAD 的代码测试成功证据。
+- 下一个工作项：等待/重试 GitHub Actions runner 正常分配，在当前 HEAD 上实际运行 Python 3.11/3.12/3.13 全量测试与 PostgreSQL 16 reference kernel；若真实执行后失败，再依据日志修复。随后继续审计 proof receipt 的幂等重放验签、lease 与 task 状态原子约束、migration/adapter 全量一致性，以及开放域 proof revalidation 执行器闭环。
+- 发布状态保持 Research Kernel / Engineering Candidate；不得宣称 Production GA。
