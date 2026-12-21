@@ -120,3 +120,14 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - 已修复包导出初始化顺序（commit `8da285ff9df794591d86826c166c9f712d88254f54622141c678c4a5c2866285`），并纠正 SIR target-condition 测试中 source_ref 应绑定 target contract identity、而非 target structure identity 的测试夹具（commit `429c7a34e92d1407e1dac7d3a6cb002df9d04db453f3893fdd2251c4e16e7cd2`）。没有放宽 validator 的来源绑定校验。
 - 最新专项 CI：349 passed（run 50715871338）；Python 3.11/3.12/3.13 完整 CI 成功（run 50715871377）。这是当前分支测试证据，不等于生产 GA。
 - 当前仍处于 Research Kernel / Engineering Candidate；PostgreSQL RLS 真实引擎、多节点执行、生产 KMS/PKI、真实 Provider、独立 Readback、Shadow/Canary、性能/安全/灾备均不得标记已验收。
+
+
+## PostgreSQL 租户隔离增量（2026-12-21）
+
+- PostgresProtocolStore 已增加强制 tenant_context 注入；缺少租户上下文时 fail closed。
+- lifecycle/event 两张表启用并 FORCE ROW LEVEL SECURITY，策略绑定事务局部 GUC；查询显式带 tenant_id，协议 ID 全局唯一，事件哈希纳入 tenant_id。
+- get/events/verify_audit_chain 采用 REPEATABLE READ 读取一致审计快照；events() 先校验审计链再返回事件。
+- 测试夹具使用 NOSUPERUSER、NOBYPASSRLS 应用角色验证两个租户的 lifecycle/event 行不可见，避免超级用户绕过 RLS 造成假阳性。
+- 当前 NGM reference kernel：352 passed（run 50716761202）；完整 Python 3.11/3.12/3.13 CI 成功（run 50716761128）。
+- 详细边界见 02_ARCHITECTURE/POSTGRES_TENANT_ISOLATION_AND_RLS.md。
+- 限制：RLS 目前只覆盖 RuleProtocol 两张表；运行时 DDL 初始化需迁移为版本化 schema migration；其他 store 的 PostgreSQL/RLS、生产 KMS/PKI、外部 WORM 审计、真实 Provider、Readback、灾备和性能门禁仍未完成。
