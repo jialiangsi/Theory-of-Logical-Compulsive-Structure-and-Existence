@@ -2131,6 +2131,10 @@ def test_postgres_proof_revalidation_runtime_wires_all_tenant_stores_and_trust_r
         compositional_runtime.semantic_checker,
         FiniteRuleCompositionalCertificateChecker,
     )
+    assert (
+        compositional_runtime.semantic_checker.scope_snapshot_provider
+        is compositional_runtime.open_domain_run_store
+    )
     assert compositional_runtime.verify_schema() is True
 
 
