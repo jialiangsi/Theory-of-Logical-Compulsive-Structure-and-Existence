@@ -1,0 +1,131 @@
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+
+from lcse_nextgen.api import create_fastapi_app
+
+
+ISSUER = "https://identity.example.test"
+NOW = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+
+
+class FakeService:
+    def __init__(self):
+        self.calls = []
+
+    def execute(self, principal, request, *, idempotency_key):
+        self.calls.append((principal, request, idempotency_key))
+        return {
+            "request_id": idempotency_key,
+            "tenant_ref": principal.tenant_ref,
+            "claim_id": request.claim.claim_id,
+            "status": "LOCAL_STRUCTURE_PRESENTATION",
+        }
+
+
+def make_token(private):
+    claims = {
+        "iss": ISSUER,
+        "sub": "alice",
+        "aud": "lcse-open-domain",
+        "iat": int(NOW.timestamp()),
+        "exp": int((NOW + timedelta(minutes=5)).timestamp()),
+        "jti": "jwt-api-1",
+        "tenant_ref": "tenant:api",
+        "capabilities": ["capability:open-domain:execute"],
+    }
+    return jwt.encode(claims, private, algorithm="RS256", headers={"kid": "key-1"})
+
+
+def payload():
+    return {
+        "claim": {
+            "claim_id": "claim:api",
+            "subject_ref": "subject:alice",
+            "predicate_ref": "predicate:can-execute",
+            "object_ref": "object:target",
+            "scope_id": "scope:api",
+            "semantics_version": "v1",
+        },
+        "scope_id": "scope:api",
+        "prompt": "Find a local structure presentation",
+        "max_candidates": 4,
+    }
+
+
+def client(*, readiness=True, max_body_bytes=1024):
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    service = FakeService()
+    app = create_fastapi_app(
+        SimpleNamespace(service=service, verify_schema=lambda: readiness),
+        max_body_bytes=max_body_bytes,
+    )
+    return TestClient(app), service, make_token(private)
+
+
+def test_api_accepts_bearer_and_uses_idempotency_header_as_request_id():
+    client_, service, token = client()
+    response = client_.post(
+        "/v1/open-domain/runs",
+        headers={"Authorization": "Bearer " + token, "Idempotency-Key": "run:api-001"},
+        json=payload(),
+    )
+    assert response.status_code == 200
+    assert response.json()["request_id"] == "run:api-001"
+    assert response.json()["tenant_ref"] == "tenant:api"
+    assert service.calls[0][1].request_id == "untrusted-body-request-id"
+    assert service.calls[0][2] == "run:api-001"
+
+
+def test_api_rejects_missing_bearer_and_missing_idempotency_key():
+    client_, _, token = client()
+    response = client_.post(
+        "/v1/open-domain/runs",
+        headers={"Idempotency-Key": "run:api-002"},
+        json=payload(),
+    )
+    assert response.status_code == 401
+    response = client_.post(
+        "/v1/open-domain/runs",
+        headers={"Authorization": "Bearer " + token},
+        json=payload(),
+    )
+    assert response.status_code == 422
+
+
+def test_api_readiness_and_body_limit_fail_closed():
+    client_, _, _ = client(readiness=False)
+    assert client_.get("/health/live").status_code == 200
+    assert client_.get("/health/ready").status_code == 503
+
+    small_client, _, token = client(max_body_bytes=1024)
+    response = small_client.post(
+        "/v1/open-domain/runs",
+        headers={"Authorization": "Bearer " + token, "Idempotency-Key": "run:api-003"},
+        content=b"x" * 2048,
+        media_type="application/json",
+    )
+    assert response.status_code == 413
+
+
+def test_api_maps_tenant_quota_to_429():
+    class QuotaService:
+        def execute(self, principal, request, *, idempotency_key):
+            raise RuntimeError("OPEN_DOMAIN_TENANT_QUOTA_EXCEEDED")
+
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    app = create_fastapi_app(SimpleNamespace(
+        service=QuotaService(), verify_schema=lambda: True,
+    ))
+    response = TestClient(app).post(
+        "/v1/open-domain/runs",
+        headers={
+            "Authorization": "Bearer " + make_token(private),
+            "Idempotency-Key": "run:api-004",
+        },
+        json=payload(),
+    )
+    assert response.status_code == 429
