@@ -456,6 +456,8 @@ class PostgresProofRevalidationStore:
 
     def get_task_record(self, task_id: str) -> ProofRevalidationTaskRecord | None:
         tenant_id = self._tenant_id()
+        if not self.verify_integrity():
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_STORE_INTEGRITY_FAILED")
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
@@ -479,6 +481,8 @@ class PostgresProofRevalidationStore:
 
     def get_proof(self, proof_ref: str) -> LocalProofRecord | None:
         tenant_id = self._tenant_id()
+        if not self.verify_integrity():
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_STORE_INTEGRITY_FAILED")
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
