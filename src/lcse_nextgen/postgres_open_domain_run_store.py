@@ -258,6 +258,7 @@ class PostgresOpenDomainRunStore:
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
                 tenant_id = self._tenant_id()
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute(
@@ -288,7 +289,15 @@ class PostgresOpenDomainRunStore:
             raise ValueError("OPEN_DOMAIN_RUN_ADVANCE_PAYLOAD_INVALID")
         try:
             delta = dict(payload_delta)
-            _canonical(delta)
+            if any(
+                not isinstance(key, str) or not key or key != key.strip()
+                or len(key) > 256 or "\\x00" in key
+                for key in delta
+            ):
+                raise ValueError("OPEN_DOMAIN_RUN_ADVANCE_PAYLOAD_KEY_INVALID")
+            encoded_delta = _canonical(delta)
+            if len(encoded_delta.encode("utf-8")) > 16 * 1024 * 1024:
+                raise ValueError("OPEN_DOMAIN_RUN_ADVANCE_PAYLOAD_TOO_LARGE")
         except (TypeError, ValueError):
             raise ValueError("OPEN_DOMAIN_RUN_ADVANCE_PAYLOAD_NOT_CANONICAL_JSON") from None
         occurred_at = _aware_text(now)
