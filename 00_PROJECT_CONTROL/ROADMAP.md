@@ -142,3 +142,15 @@ CI：研究分支 commit `dfbdf07beed0aa56e98727a87c934c632cbe82cef2751b4771a64d
 - M6：NOT_STARTED。
 
 下一步从 DEV-0.17 基线审计切换到 NGM research kernel 的模块级安全、语义、并发一致性与测试覆盖审计；不得重复实现已经存在的模块。
+
+
+### PostgreSQL 16 参考内核集成 CI 已通过（2026-12-21）
+
+新增 PostgreSQL 16.16 独立 CI job，并解决 SHA-256 Git object format checkout 配置问题。最新验证 run `50763131000`：
+- PostgreSQL 16.16 integration：16 passed；
+- Python 3.11：401 passed / 3 skipped；
+- Python 3.12：401 passed / 3 skipped；
+- Python 3.13：401 passed / 3 skipped；
+- compileall 与 JSON schema validation 均通过。
+
+M5 更新为：**PARTIAL — PostgreSQL 16 reference-kernel CI 已实测通过；生产部署环境、PKI/KMS、真实 Provider、多主机故障、安全与性能验收仍未完成。** 不得把 CI 通过升级为 Production GA。
