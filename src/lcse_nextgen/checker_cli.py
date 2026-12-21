@@ -110,8 +110,14 @@ def decode_request(payload: Mapping[str, Any]):
             for item in plan.tasks
         )
         or task.proof_ref != proof.proof_ref
+        or task.old_scope_digest != proof.scope.scope_digest
+        or task.new_scope_digest != plan.new_scope.scope_digest
         or certificate.proof_ref != proof.proof_ref
+        or certificate.scope_digest != proof.scope.scope_digest
         or certificate.certificate_digest != proof.certificate_digest
+        or certificate.dependency_refs != tuple(sorted(proof.dependency_refs))
+        or certificate.evidence_refs != tuple(sorted(proof.evidence_refs))
+        or certificate.assumption_refs != tuple(sorted(proof.assumption_refs))
     ):
         raise ValueError("CHECKER_CLI_REQUEST_BINDING_INVALID")
     return plan, task, proof, certificate, payload["idempotency_key"]
