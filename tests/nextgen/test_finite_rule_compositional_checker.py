@@ -31,7 +31,7 @@ from lcse_nextgen.proof_target_contract import (
     HMACProofTargetContractAuthority, InMemoryProofTargetContractStore,
 )
 from lcse_nextgen.rules import (
-    RuleConflictPolicy, RuleLevel, RuleRecord, RuleStatus,
+    HMACRuleAuthorityVerifier, RuleConflictPolicy, RuleLevel, RuleRecord, RuleStatus,
     rule_record_digest, rule_ref_for_record,
 )
 
