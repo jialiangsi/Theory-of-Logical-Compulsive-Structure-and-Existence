@@ -315,6 +315,31 @@ class SQLiteLocalScopeStore:
         finally:
             connection.close()
 
+    def list_proofs(
+        self, scope_id: str, *, scope_digest: str | None = None,
+    ) -> tuple[LocalProofRecordStatus, ...]:
+        if not self.verify_integrity():
+            raise ValueError("LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
+        connection = self._connect()
+        try:
+            if scope_digest is None:
+                rows = connection.execute(
+                    "SELECT payload_json,recorded_at FROM lcse_local_proof_record "
+                    "WHERE scope_id=? ORDER BY proof_ref", (scope_id,),
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    "SELECT payload_json,recorded_at FROM lcse_local_proof_record "
+                    "WHERE scope_id=? AND scope_digest=? ORDER BY proof_ref",
+                    (scope_id, scope_digest),
+                ).fetchall()
+            return tuple(
+                LocalProofRecordStatus(_proof_from_payload(json.loads(row["payload_json"])), row["recorded_at"])
+                for row in rows
+            )
+        finally:
+            connection.close()
+
     def expand_scope(self, delta: ScopeExpansionDelta, *, expected_version: int,
                      now: datetime | None = None) -> LocalScopeVersion:
         if not isinstance(delta, ScopeExpansionDelta) or delta.validate():
