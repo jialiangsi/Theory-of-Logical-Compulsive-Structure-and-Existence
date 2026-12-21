@@ -1,0 +1,123 @@
+import os
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+psycopg = pytest.importorskip("psycopg")
+
+from lcse_nextgen import (
+    ProtocolLifecycle, ProtocolState, PostgresProtocolStore,
+    HMACAuthorizationVerifier, HMACExecutionVerifier, HMACReadbackVerifier,
+    AuthorizationReceipt, ExecutionReceipt, ReadbackReceipt,
+)
+
+
+@pytest.fixture
+def postgres_store():
+    dsn = os.environ.get("LCSE_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("LCSE_TEST_POSTGRES_DSN is not configured")
+    schema = "lcse_test_" + uuid.uuid4().hex
+    with psycopg.connect(dsn) as connection:
+        connection.execute(f"CREATE SCHEMA {schema}")
+    def factory():
+        return psycopg.connect(dsn, options=f"-c search_path={schema}")
+    store = PostgresProtocolStore(factory)
+    try:
+        yield store, dsn, schema
+    finally:
+        with psycopg.connect(dsn) as connection:
+            connection.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+
+
+def new_record(protocol_id="rp:pg"):
+    now = datetime.now(timezone.utc)
+    return ProtocolLifecycle(protocol_id, state=ProtocolState.DRAFT, version=1,
+        request_hash="a"*64, sir_hash="b"*64, idempotency_key="idem:"+protocol_id,
+        nonce=("nonce:"+protocol_id).ljust(20, "x"),
+        issued_at=now.isoformat(), expires_at=(now+timedelta(hours=2)).isoformat())
+
+
+def test_postgres_protocol_store_idempotency_and_row_lock_cas(postgres_store):
+    store, _, _ = postgres_store
+    record = new_record("rp:pg-cas")
+    created, inserted = store.create(record)
+    assert inserted and created == record
+    replay, inserted = store.create(record)
+    assert not inserted and replay == record
+    def advance():
+        return store.transition(record.protocol_id, ProtocolState.VALIDATING,
+            expected_version=1, now=datetime.now(timezone.utc))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(advance) for _ in range(2)]
+    results = []
+    for future in futures:
+        try:
+            results.append(future.result())
+        except ValueError as exc:
+            results.append(str(exc))
+    assert sum(isinstance(x, ProtocolLifecycle) for x in results) == 1
+    assert sum(x == "PROTOCOL_STALE_VERSION" for x in results) == 1
+    persisted = store.get(record.protocol_id)
+    assert persisted is not None and persisted.version == 2
+    assert store.verify_audit_chain(record.protocol_id)
+
+
+def test_postgres_protocol_store_reverifies_signed_receipts_and_detects_tampering(postgres_store):
+    store, dsn, schema = postgres_store
+    now = datetime.now(timezone.utc)
+    record = new_record("rp:pg-receipts")
+    store.create(record)
+    record = store.transition(record.protocol_id, ProtocolState.VALIDATING, expected_version=1, now=now)
+    record = store.transition(record.protocol_id, ProtocolState.VALIDATED, expected_version=2,
+        validation_ref="validation:pg:1", now=now+timedelta(seconds=1))
+    record = store.transition(record.protocol_id, ProtocolState.AUTH_PENDING, expected_version=3,
+        now=now+timedelta(seconds=2))
+    av = HMACAuthorizationVerifier(b"postgres-authorization-key-at-least-32-bytes!!", "auth:pg:v1")
+    auth = av.sign(record, actor_ref="actor:pg", decision="ALLOW",
+        capability_refs=("cap:read",), issued_at=(now+timedelta(seconds=3)).isoformat(),
+        expires_at=(now+timedelta(minutes=20)).isoformat(), receipt_id="auth:pg:1")
+    store.authorization_verifier = av
+    record = store.transition(record.protocol_id, ProtocolState.AUTHORIZED, expected_version=4,
+        authorization_receipt=auth, authorization_verifier=av, now=now+timedelta(seconds=3))
+    record = store.transition(record.protocol_id, ProtocolState.EXECUTION_PENDING, expected_version=5,
+        now=now+timedelta(seconds=4))
+    ev = HMACExecutionVerifier(b"postgres-execution-key-at-least-32-bytes-long!!", "exec:pg:v1")
+    store.execution_verifier = ev
+    started = ev.sign(record, execution_ref="exec:pg:1", provider_ref="provider:pg",
+        provider_request_id="request:pg:start", outcome="STARTED",
+        started_at=(now+timedelta(seconds=5)).isoformat(), receipt_id="exec:pg:start")
+    record = store.transition(record.protocol_id, ProtocolState.EXECUTING, expected_version=6,
+        execution_receipt=started, execution_verifier=ev, now=now+timedelta(seconds=5))
+    completed = ev.sign(record, execution_ref="exec:pg:1", provider_ref="provider:pg",
+        provider_request_id="request:pg:done", outcome="SUCCESS",
+        started_at=(now+timedelta(seconds=5)).isoformat(),
+        completed_at=(now+timedelta(seconds=6)).isoformat(), receipt_id="exec:pg:done")
+    record = store.transition(record.protocol_id, ProtocolState.EXECUTED_UNVERIFIED, expected_version=7,
+        execution_receipt=completed, execution_verifier=ev, now=now+timedelta(seconds=6))
+    record = store.transition(record.protocol_id, ProtocolState.READBACK_PENDING, expected_version=8,
+        now=now+timedelta(seconds=7))
+    rv = HMACReadbackVerifier(b"postgres-readback-key-at-least-32-bytes-long!!", "readback:pg:v1")
+    store.readback_verifier = rv
+    readback = rv.sign(record, readback_contract_ref="rb-contract:pg",
+        target_structure_ref="account:pg", observed_version=2,
+        observed_state_hash="c"*64, outcome="MATCH",
+        observed_at=(now+timedelta(seconds=8)).isoformat(), receipt_id="readback:pg:1")
+    record = store.transition(record.protocol_id, ProtocolState.VERIFIED_COMMITTED, expected_version=9,
+        readback_receipt=readback, readback_verifier=rv, now=now+timedelta(seconds=8))
+    assert record.state is ProtocolState.VERIFIED_COMMITTED
+    assert store.verify_audit_chain(record.protocol_id)
+    events = store.events(record.protocol_id)
+    assert events[4]["payload"]["receipt_evidence"]["authorization_receipt"]["receipt_id"] == "auth:pg:1"
+    with psycopg.connect(dsn, options=f"-c search_path={schema}") as connection:
+        connection.execute(
+            "UPDATE lcse_protocol_transition_event SET payload_json = "
+            "jsonb_set(payload_json, '{receipt_evidence,authorization_receipt,signature}', to_jsonb(%s::text)) "
+            "WHERE protocol_id=%s AND version=5",
+            ("0"*64, record.protocol_id),
+        )
+    assert not store.verify_audit_chain(record.protocol_id)
+    with pytest.raises(ValueError, match="PROTOCOL_STORE_INTEGRITY_FAILED"):
+        store.get(record.protocol_id)
