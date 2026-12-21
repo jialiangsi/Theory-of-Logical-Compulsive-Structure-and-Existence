@@ -159,16 +159,55 @@ class ProofRevalidationWorker:
 
             receipt = None
             try:
-                if task_record.status != "PENDING" or task_record.version < 1:
-                    raise ValueError("PROOF_REVALIDATION_WORKER_TASK_NOT_PENDING")
+                if (
+                    task_record.status != "PENDING"
+                    or type(task_record.version) is not int or task_record.version < 1
+                    or not isinstance(task, ProofRevalidationTask)
+                    or task.validate()
+                ):
+                    raise ValueError("PROOF_REVALIDATION_WORKER_TASK_NOT_PENDING_OR_INVALID")
                 if not isinstance(leased.plan_id, str) or not leased.plan_id:
                     raise ValueError("PROOF_REVALIDATION_WORKER_PLAN_BINDING_MISSING")
-                if current_lease.task_id != task.task_id or current_lease.owner_id != self.worker_id:
+                now = self._now()
+                if (
+                    not isinstance(current_lease, ProofRevalidationLease)
+                    or current_lease.task_id != task.task_id
+                    or current_lease.owner_id != self.worker_id
+                    or type(current_lease.fencing_token) is not int
+                    or current_lease.fencing_token < 1
+                    or not isinstance(current_lease.lease_token, str)
+                    or not current_lease.lease_token
+                ):
                     raise ValueError("PROOF_REVALIDATION_WORKER_LEASE_BINDING_INVALID")
+                try:
+                    lease_expiry = datetime.fromisoformat(
+                        current_lease.lease_expires_at.replace("Z", "+00:00")
+                    )
+                    heartbeat_at = datetime.fromisoformat(
+                        current_lease.heartbeat_at.replace("Z", "+00:00")
+                    )
+                    if (
+                        lease_expiry.tzinfo is None or heartbeat_at.tzinfo is None
+                        or lease_expiry <= now or heartbeat_at > now
+                    ):
+                        raise ValueError("PROOF_REVALIDATION_WORKER_LEASE_TIME_INVALID")
+                except (AttributeError, TypeError, ValueError):
+                    raise ValueError("PROOF_REVALIDATION_WORKER_LEASE_TIME_INVALID") from None
                 plan = self.store.get_plan(leased.plan_id)
                 proof = self.store.get_proof(task.proof_ref)
-                if plan is None or proof is None:
-                    raise ValueError("PROOF_REVALIDATION_WORKER_REFERENCE_MISSING")
+                if (
+                    not isinstance(plan, ProofRevalidationPlan)
+                    or plan.plan_id != leased.plan_id or plan.validate()
+                    or not any(
+                        isinstance(item, ProofRevalidationTask)
+                        and item.task_id == task.task_id
+                        and item.task_digest == task.task_digest
+                        for item in plan.tasks
+                    )
+                    or not isinstance(proof, LocalProofRecord)
+                    or proof.proof_ref != task.proof_ref or proof.validate()
+                ):
+                    raise ValueError("PROOF_REVALIDATION_WORKER_REFERENCE_OR_PLAN_INVALID")
                 try:
                     receipt = self.executor.execute(
                         plan, task, proof, idempotency_key=task.task_id, heartbeat=heartbeat,
@@ -176,6 +215,14 @@ class ProofRevalidationWorker:
                 finally:
                     with lease_lock:
                         execution_active = False
+                if (
+                    not isinstance(receipt, ProofRevalidationReceipt)
+                    or receipt.validate()
+                    or receipt.task_id != task.task_id
+                    or receipt.proof_ref != task.proof_ref
+                    or receipt.new_scope_digest != plan.new_scope.scope_digest
+                ):
+                    raise ValueError("PROOF_REVALIDATION_WORKER_EXECUTOR_RECEIPT_INVALID")
                 outcome = self.store.apply_receipt(
                     leased.plan_id, task.task_id, receipt, self.verifier,
                     expected_version=task_record.version, lease=current_lease, now=self._now(),
