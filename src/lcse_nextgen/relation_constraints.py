@@ -148,6 +148,12 @@ class RelationGraphSnapshot:
             raise ValueError("RELATION_GRAPH_SCOPE_INVALID")
         if not callable(getattr(evidence_verifier, "verify", None)):
             raise ValueError("RELATION_GRAPH_EVIDENCE_VERIFIER_REQUIRED")
+        evidence_tenant_ref = getattr(evidence_snapshot, "tenant_ref", "")
+        if (
+            not isinstance(evidence_tenant_ref, str)
+            or evidence_tenant_ref != scope.tenant_ref
+        ):
+            raise ValueError("RELATION_GRAPH_EVIDENCE_TENANT_MISMATCH")
         if not isinstance(now, datetime) or now.tzinfo is None:
             raise ValueError("RELATION_GRAPH_CLOCK_INVALID")
         if any(not hasattr(evidence_snapshot, name) for name in (
