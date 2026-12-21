@@ -348,3 +348,19 @@ def test_legacy_local_scope_digest_remains_stable_after_additive_scope_fields():
         "assumptions": ("assumption:legacy",),
     }
     assert legacy.scope_digest == digest(legacy_body)
+
+
+def test_evidence_domain_requires_timezone_aware_non_reversed_validity():
+    invalid = EvidenceDomainEntry(
+        "evidence:bad", "source:bad", h("evidence:bad"), "ACTIVE",
+        "2026-12-22T00:00:00", "2026-12-21T00:00:00Z",
+    )
+    issues = invalid.validate()
+    assert "EVIDENCE_DOMAIN_VALID_FROM_INVALID" in issues
+    assert "EVIDENCE_DOMAIN_VALIDITY_INTERVAL_INVALID" not in issues
+
+    reversed_interval = EvidenceDomainEntry(
+        "evidence:reversed", "source:bad", h("evidence:reversed"), "ACTIVE",
+        "2026-12-22T00:00:00Z", "2026-12-21T00:00:00Z",
+    )
+    assert "EVIDENCE_DOMAIN_VALIDITY_INTERVAL_INVALID" in reversed_interval.validate()
