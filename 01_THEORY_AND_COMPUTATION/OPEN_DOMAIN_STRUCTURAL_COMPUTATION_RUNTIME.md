@@ -42,6 +42,8 @@
 
 三轴不能合并为一个模糊 scope 字段。任何一轴改变都必须生成 ScopeExpansionDelta，并能说明对已有结论的影响。
 
+除三轴快照摘要外，前置参数还必须绑定内容摘要，至少覆盖 anchor、target、target contract、rule snapshot、precision、observation limit、maximum converged boundary 和 resource budget。参数 digest 必须由可信的服务端快照解析器生成；只检查 64 位摘要格式不能证明来源真实性。相同引用背后的内容发生变化，也必须产生参数变化标记并触发 proof-impact。
+
 ## 4. 完整处理管线
 
 ### Stage A — 目标与范围锚定
@@ -166,7 +168,7 @@ Proof Bundle 至少绑定 scope digest、对象/语义/证据三轴快照、规�
 | 语义候选生成与证据接入 | open_domain.py | 候选 admission pipeline；尚非完整结构运算管线 |
 | 四值证据与证据图 | evidence.py / evidence_store.py | 有四值与闭包参考实现；真实来源可信度和外部 PKI 未完成 |
 | P(S) 有限域求解/证书 | eag_ps.py | 冻结有限域可计算；候选全集发现不等于全开放域完备 |
-| LocalScope/局域呈现 | locality.py | scope、typed presentation 和证明影响分类已有；缺少三轴显式快照和传递依赖闭包服务 |
+| 三轴 scope 与局域呈现 | open_domain_scope.py / locality.py | 已实现对象/语义/证据快照、内容摘要、精确 ScopeExpansionDelta、到 LocalScope proof-impact 的适配；仍缺少传递依赖闭包、自动 proof revalidation 和全管线编排 |
 | RuleProtocol/SIR | protocol.py / sir_v2.py / sir_v2_protocol.py | 已有规范原型；完整 SIR/0.2 schema 和多层语义保持 lowering 未完成 |
 | ThinkGraph/运行时 | thinkgraph.py / runtime.py | 有图规划与单节点验证；完整结构运算代数/领域语义仍由 adapters 提供 |
 | PostgreSQL RLS | postgres_protocol_store.py | 仅 RuleProtocol lifecycle/event 两表已实测；其他 store 未统一 |
@@ -188,7 +190,7 @@ Proof Bundle 至少绑定 scope digest、对象/语义/证据三轴快照、规�
 
 ## 9. 分阶段落地
 
-- OD-0：冻结三轴 scope、结果呈现和 proof bundle schema；
+- OD-0：三轴 scope snapshot、参数内容 digest、ScopeExpansionDelta 和 LocalScope proof-impact 适配已形成代码原型；结果呈现与 proof bundle schema 仍需统一冻结；
 - OD-1：将 OpenDomainPipeline 与 LocalScope / present_local_result 集成，先实现局域候选结果；
 - OD-2：建立三轴 ScopeExpansionDelta、依赖闭包和 proof-impact/revalidation 服务；
 - OD-3：把 P(S) 证书、EvidenceGraph、结构关系与 Nmind/ThinkGraph 组合成端到端结构运算；
