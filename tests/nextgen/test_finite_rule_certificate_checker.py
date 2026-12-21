@@ -1,11 +1,11 @@
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.evidence import (
     ClaimRecord, EvidenceRecord, EvidenceVerification,
-    EvidenceVerificationReceipt,
+    EvidenceVerificationReceipt, HMACEvidenceVerifier,
 )
 from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
 from lcse_nextgen.finite_rule_certificate_checker import FiniteRuleCertificateChecker
@@ -92,12 +92,14 @@ def make_evidence_store(fact):
         EvidenceVerification.VERIFIED, (NOW + timedelta(hours=1)).isoformat(),
         ("provenance:finite-checker",),
     )
-    receipt = EvidenceVerificationReceipt(
-        EVIDENCE, CLAIM, "SUPPORTS", record.payload_digest,
-        record.provenance_refs, record.source_ref, record.source_family,
-        SCOPE, record.observed_at, record.valid_until,
-        "verifier:finite-checker", (NOW - timedelta(minutes=1)).isoformat(),
-        (NOW + timedelta(hours=1)).isoformat(), "signature",
+    verifier = HMACEvidenceVerifier(
+        b"finite-certificate-evidence-key-at-least-32-bytes",
+        "verifier:finite-checker",
+    )
+    receipt = verifier.sign(
+        record,
+        verified_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
     )
     body = {
         "claims": [asdict(claim)],
@@ -107,7 +109,7 @@ def make_evidence_store(fact):
     snapshot = EvidenceStoreSnapshot(
         (claim,), (record,), (receipt,), digest(body), NOW.isoformat(),
     )
-    return FakeEvidenceStore(snapshot)
+    return FakeEvidenceStore(snapshot), verifier
 
 
 def make_case(*, fact_override=None, assignment=None):
@@ -119,7 +121,7 @@ def make_case(*, fact_override=None, assignment=None):
         "effect": "ALLOW",
     }
     evidence_fact = fact_override if fact_override is not None else fact
-    evidence_store = make_evidence_store(evidence_fact)
+    evidence_store, evidence_verifier = make_evidence_store(evidence_fact)
     evidence_snapshot = EvidenceDomainSnapshot.from_evidence_store_snapshot(
         evidence_store.snapshot(), claim_id=CLAIM, scope_id=SCOPE,
     )
@@ -169,6 +171,7 @@ def make_case(*, fact_override=None, assignment=None):
     logic = FiniteDomainRuleLogicChecker(provider)
     checker = FiniteRuleCertificateChecker(
         FakeRuleStore(rule), evidence_store, logic,
+        evidence_verifier=evidence_verifier,
         checker_ref="checker:finite-rule-instance", checker_version="1.0",
         clock=lambda: NOW,
     )
@@ -277,3 +280,25 @@ def test_finite_rule_certificate_checker_integrates_with_signed_receipt_executor
     assert receipt.status is ProofRevalidationStatus.PASS
     assert receipt.certificate_digest == certificate.certificate_digest
     assert receipt.checker_ref == checker.checker_ref
+
+
+
+def test_finite_rule_certificate_checker_reverifies_evidence_signature_independently():
+    checker, plan, task, proof, certificate = make_case()
+    snapshot = checker.evidence_store._snapshot
+    forged_receipt = replace(snapshot.verification_receipts[0], signature="0" * 64)
+    body = {
+        "claims": [asdict(item) for item in snapshot.claims],
+        "records": [asdict(item) for item in snapshot.records],
+        "verification_receipts": [asdict(forged_receipt)],
+    }
+    checker.evidence_store._snapshot = replace(
+        snapshot,
+        verification_receipts=(forged_receipt,),
+        snapshot_digest=digest(body),
+    )
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
