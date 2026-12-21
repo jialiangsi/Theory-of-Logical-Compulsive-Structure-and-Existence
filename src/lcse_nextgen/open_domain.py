@@ -121,6 +121,8 @@ class OpenDomainPipeline:
         if scope_digest:
             bound = []
             for candidate in generated:
+                if not isinstance(candidate.scope_digest, str):
+                    raise ValueError("OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_INVALID")
                 if candidate.scope_digest and candidate.scope_digest != scope_digest:
                     raise ValueError("OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_MISMATCH")
                 bound.append(replace(candidate, scope_digest=scope_digest))
