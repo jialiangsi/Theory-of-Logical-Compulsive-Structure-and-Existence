@@ -81,7 +81,7 @@ RuleProtocol 编译器必须使用注入的 RuleRegistry/SQLiteRuleStore resolve
 - `tests/nextgen/test_rules.py` 与 `test_rule_store.py`：签名、版本冲突、核心层级缺失、跨层级收紧、同层冲突、过期凭证和持久化篡改测试。
 
 尚未完成：
-1. 基于冻结 DSL AST/schema 的正式规则蕴含/收紧 checker；
+1. 已有 `FiniteDomainRuleLogicChecker`：对 `finite-rule/1` 显式有限域进行穷举蕴含与冲突检查；仍缺完整 DSL/开放域逻辑、SMT/证明对象独立重放和表达式注册表持久化；
 2. 对复杂规则表达的冲突、不可满足性和范围包含证明；
 3. Rule suspend/revoke/replace 生命周期及紧急失效传播；
 4. 生产 authority service、issuer/role/level ACL、双人审批和 KMS/HSM；
