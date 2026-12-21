@@ -368,7 +368,7 @@ class ScopeExpansionDelta:
         )
 
     def validate_against(self, previous: OpenDomainScopeSnapshot) -> tuple[str, ...]:
-        if not isinstance(previous, OpenDomainScopeSnapshot):
+        if not isinstance(previous, OpenDomainScopeSnapshot) or previous.validate():
             return ("OPEN_DOMAIN_SCOPE_DELTA_INPUT_INVALID",)
         if self.validate():
             return ("OPEN_DOMAIN_SCOPE_DELTA_INPUT_INVALID",)
