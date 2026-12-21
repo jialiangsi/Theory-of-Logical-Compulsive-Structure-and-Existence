@@ -213,7 +213,7 @@ V1.0 对 3.7 的全链路分为七阶段：
 
 ## 5. 当前 NGM 代码的承接状态与必须保留的缺口
 
-现有 NGM 已有 Nmind/ThinkGraph/Event、结构快照、关系断言、双 checker、P(S) 有限求解/证书、EAG-PS 候选、四值证据图、LocalScope/proof-impact、L0–L4 RuleRegistry、OperationRegistry、计划上下文、SIR/0.1 与 SIR/0.2 候选、RuleProtocol 状态机、SQLite 持久化参考适配器及受限 V5 兼容桥。近期新增的开放域代码原型还包括：对象/语义/证据三轴不可变快照；从 NGM StructureSnapshot 与 EvidenceStoreSnapshot 构造对象域/证据域投影；claim_ref + scope_id 绑定；全局证据快照完整性校验后生成局域投影摘要；ScopeExpansionDelta 到 LocalScope proof-impact 的适配；确定性 proof-revalidation planner、签名 receipt schema、HMAC reference verifier 与 PASS-only 新 proof coordinator 已形成原型（HMAC 不代表生产 PKI/KMS，也不执行 checker）；run_scoped 的租户/claim/target/predicate/语义版本校验；单次开放域运行共享一个冻结证据图，并在每次运行重新评估证据而不把旧准入回执当成永久事实。proof-revalidation 当前已有任务计划与回执协调接口，但真实 checker 执行、生产 PKI/KMS、持久化队列、proof registry 和独立 readback 尚未实现。上述仍是研究内核代码原型，不等于开放域完整计算闭环或生产验收。
+现有 NGM 已有 Nmind/ThinkGraph/Event、结构快照、关系断言、双 checker、P(S) 有限求解/证书、EAG-PS 候选、四值证据图、LocalScope/proof-impact、L0–L4 RuleRegistry、OperationRegistry、计划上下文、SIR/0.1 与 SIR/0.2 候选、RuleProtocol 状态机、SQLite 持久化参考适配器及受限 V5 兼容桥。近期新增的开放域代码原型还包括：对象/语义/证据三轴不可变快照；从 NGM StructureSnapshot 与 EvidenceStoreSnapshot 构造对象域/证据域投影；claim_ref + scope_id 绑定；全局证据快照完整性校验后生成局域投影摘要；ScopeExpansionDelta 到 LocalScope proof-impact 的适配；确定性 proof-revalidation planner、签名 receipt schema、HMAC reference verifier、PASS-only 新 proof coordinator 和 SQLite CAS/幂等/hash-chain store 已形成原型（HMAC 不代表生产 PKI/KMS，SQLite 不代表多节点持久化，也不执行 checker）；run_scoped 的租户/claim/target/predicate/语义版本校验；单次开放域运行共享一个冻结证据图，并在每次运行重新评估证据而不把旧准入回执当成永久事实。proof-revalidation 当前已有任务计划与回执协调接口，但真实 checker 执行、生产 PKI/KMS、持久化队列、proof registry 和独立 readback 尚未实现。上述仍是研究内核代码原型，不等于开放域完整计算闭环或生产验收。
 
 这些实现不能被误标为完整通用能力。当前明确缺口包括：
 1. 统一元逻辑尚未成为所有运算/编译/执行路径共同强制的可执行契约；
