@@ -198,6 +198,7 @@ class OpenDomainScopeSnapshot:
     observation_limit_ref: str
     maximum_converged_boundary_ref: str
     resource_budget_ref: str
+    parameter_digests: tuple[tuple[str, str], ...]
 
     def validate(self) -> tuple[str, ...]:
         issues = []
@@ -209,6 +210,22 @@ class OpenDomainScopeSnapshot:
             issues.append("OPEN_DOMAIN_SCOPE_REQUIRED_REFERENCE_MISSING")
         if not _unique_refs(self.assumptions):
             issues.append("OPEN_DOMAIN_SCOPE_ASSUMPTIONS_INVALID")
+        required_parameter_keys = {
+            "anchor", "target", "target_contract", "rule_snapshot", "precision",
+            "observation_limit", "maximum_converged_boundary", "resource_budget",
+        }
+        if (not isinstance(self.parameter_digests, tuple)
+            or any(not isinstance(item, tuple) or len(item) != 2 for item in self.parameter_digests)):
+            issues.append("OPEN_DOMAIN_SCOPE_PARAMETER_DIGESTS_INVALID")
+        else:
+            keys = [item[0] for item in self.parameter_digests]
+            if (len(keys) != len(set(keys)) or set(keys) != required_parameter_keys
+                or keys != sorted(keys)):
+                issues.append("OPEN_DOMAIN_SCOPE_PARAMETER_DIGEST_KEYS_INVALID")
+            for key, value in self.parameter_digests:
+                if (not _valid_ref(key) or not isinstance(value, str) or len(value) != 64
+                    or any(ch not in "0123456789abcdef" for ch in value)):
+                    issues.append("OPEN_DOMAIN_SCOPE_PARAMETER_DIGEST_VALUE_INVALID")
         expected_types = (
             ("object", self.object_domain, ObjectDomainSnapshot),
             ("semantic", self.semantic_domain, SemanticDomainSnapshot),
@@ -237,6 +254,8 @@ class OpenDomainScopeSnapshot:
             "observation_limit_ref": self.observation_limit_ref,
             "maximum_converged_boundary_ref": self.maximum_converged_boundary_ref,
             "resource_budget_ref": self.resource_budget_ref,
+            "assumptions": tuple(sorted(self.assumptions)),
+            "parameter_digests": self.parameter_digests,
         }
 
     @property
@@ -263,7 +282,7 @@ class OpenDomainScopeSnapshot:
             rule_version=self.rule_version,
             evidence_snapshot_digest=evidence_digest,
             precision_ref=self.semantic_domain.precision_ref,
-            assumptions=self.assumptions,
+            assumptions=tuple(sorted(self.assumptions)),
             object_domain_digest=self.object_domain.snapshot_digest,
             semantic_domain_digest=self.semantic_domain.snapshot_digest,
             evidence_domain_digest=evidence_digest,
@@ -272,6 +291,7 @@ class OpenDomainScopeSnapshot:
             observation_limit_ref=self.observation_limit_ref,
             maximum_converged_boundary_ref=self.maximum_converged_boundary_ref,
             resource_budget_ref=self.resource_budget_ref,
+            parameter_snapshot_digest=_digest(self.parameter_digests),
         )
 
 
@@ -305,6 +325,7 @@ class ScopeExpansionDelta:
     observation_limit_changed: bool
     maximum_converged_boundary_changed: bool
     resource_budget_changed: bool
+    parameters_changed: bool
 
     @property
     def scope_digest_changed(self) -> bool:
@@ -323,6 +344,7 @@ class ScopeExpansionDelta:
             self.semantic_type_system_changed, self.evidence_snapshot_changed,
             self.evidence_evaluation_time_changed, self.observation_limit_changed,
             self.maximum_converged_boundary_changed, self.resource_budget_changed,
+            self.parameters_changed,
         )
         if any(type(value) is not bool for value in bool_fields):
             issues.append("OPEN_DOMAIN_SCOPE_DELTA_FLAGS_INVALID")
@@ -393,6 +415,7 @@ class ScopeExpansionDelta:
             previous.observation_limit_ref != new_scope.observation_limit_ref,
             previous.maximum_converged_boundary_ref != new_scope.maximum_converged_boundary_ref,
             previous.resource_budget_ref != new_scope.resource_budget_ref,
+            previous.parameter_digests != new_scope.parameter_digests,
         )
 
     def validate_against(self, previous: OpenDomainScopeSnapshot) -> tuple[str, ...]:
