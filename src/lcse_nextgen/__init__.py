@@ -122,3 +122,6 @@ from .dsl_modal import (
 )
 __all__ += ["MODAL_PROFILE_VERSION", "ModalWorld", "ModalFrame", "ModalStatus",
     "ModalEvaluation", "evaluate_modal_program"]
+
+from .ps_trust import PSTrustReceipt, PSTrustVerifier, HMACPSTrustVerifier, p_id_trust_receipt_digest
+__all__ += ["PSTrustReceipt", "PSTrustVerifier", "HMACPSTrustVerifier", "p_id_trust_receipt_digest"]
