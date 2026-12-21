@@ -343,3 +343,24 @@ CI at `e1e502e4`:
 Repository audit confirmed that `LocalProofRecord` currently carries certificate digest and checker metadata but no content-addressed certificate body/reference store. The new subprocess adapter therefore transports proof metadata only. It must not be described as a complete independent proof verifier.
 
 Added architecture proposal `02_ARCHITECTURE/PROOF_CERTIFICATE_V1_DESIGN.md` defining a P(S)/RuleProtocol/SIR-aligned derivation DAG, scope/evidence/assumption binding, content addressing, PostgreSQL certificate-store requirements and a staged implementation plan. This remains design-only; next engineering phase is the certificate model/store and checker artifact handoff, followed by a deterministic RuleProtocol evaluator subset.
+
+
+## 19. Proof certificate model/store and checker artifact handoff (2026-12-21)
+
+Verified checkpoint: `3d1712e068bde25eaee4c09e492772a6d7cfc9b0217011be17346ff1318dd972`.
+
+Implemented:
+- canonical `ProofCertificate` / `ProofCertificateNode` model with proof/scope binding, RuleProtocol digest, per-node rule-body digest, DAG topology/reachability, output digests and exact dependency/evidence/assumption sets;
+- immutable in-memory reference store;
+- PostgreSQL tenant-scoped immutable certificate store, 16 MiB payload cap, RLS, append-only event hash chain and runtime least-privilege grants (migrations 025/026);
+- executor fetch and binding validation using existing LocalProofRecord.certificate_digest;
+- certificate-aware checker interface and subprocess artifact handoff;
+- runtime composition bundle now includes the certificate store.
+
+CI:
+- NGM reference: 469 passed;
+- Python 3.11/3.12/3.13: 430 passed, 3 skipped each;
+- PostgreSQL 16: 34 passed;
+- compileall and JSON validation passed.
+
+**Remaining proof-system gap:** no deterministic RuleProtocol evaluator or full certificate-authoring/compiler pipeline exists yet. The model/store/transport are not equivalent to independent proof replay. Production PASS must remain unavailable for unsupported rule semantics.
