@@ -63,6 +63,8 @@ class CheckerDecision:
         if self.status is ProofRevalidationStatus.PASS:
             if not _digest(self.certificate_digest):
                 issues.append("CHECKER_DECISION_PASS_CERTIFICATE_REQUIRED")
+            if not _canonical_refs(self.evidence_refs) or not self.evidence_refs:
+                issues.append("CHECKER_DECISION_PASS_EVIDENCE_REQUIRED")
         elif self.certificate_digest and not _digest(self.certificate_digest):
             issues.append("CHECKER_DECISION_CERTIFICATE_INVALID")
         for name, refs in (
