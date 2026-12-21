@@ -154,3 +154,18 @@ CI：研究分支 commit `dfbdf07beed0aa56e98727a87c934c632cbe82cef2751b4771a64d
 - compileall 与 JSON schema validation 均通过。
 
 M5 更新为：**PARTIAL — PostgreSQL 16 reference-kernel CI 已实测通过；生产部署环境、PKI/KMS、真实 Provider、多主机故障、安全与性能验收仍未完成。** 不得把 CI 通过升级为 Production GA。
+
+
+### 独立 checker 执行边界适配器增量（2026-12-21）
+
+新增 `src/lcse_nextgen/checker_executor.py`：
+- 通过 `IndependentProofChecker` 与 `ProofRevalidationReceiptSigner` 分离 checker 与 signer；
+- 绑定 plan/task/historical proof/new scope 与稳定幂等键；
+- 续租后调用 checker，并校验 checker_ref/version pin；
+- 对依赖/证据/假设引用实施 canonical validation；
+- 签名后逐字段回验 receipt，拒绝 signer 改写 decision；
+- receipt TTL 有上限，时钟必须 timezone-aware。
+
+新增 6 类契约测试（见 `tests/nextgen/test_checker_executor.py`）。**状态仍为 PARTIAL：**这是可信边界适配器，不是独立 checker 的具体证明算法、隔离进程或生产 PKI/KMS。不得把该增量描述为独立 checker 已上线。
+
+PostgreSQL 16 CI 扩展为同时运行 `test_postgres_migrations.py` 与 `test_postgres_proof_revalidation_store.py`，将 fenced proof worker 的 lease、重试、歧义提交恢复和 tenant RLS 纳入实际数据库测试。
