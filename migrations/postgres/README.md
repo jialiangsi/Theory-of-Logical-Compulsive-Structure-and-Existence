@@ -121,7 +121,7 @@ All PostgreSQL stores (RuleProtocol, proof revalidation, evidence, candidate reg
 - Set up backups, point-in-time recovery and restore drills.
 - Anchor audit-chain heads externally (signed KMS/PKI checkpoints or immutable audit storage); database hash chains alone are not WORM.
 - Configure monitoring for RLS/schema readiness, transaction conflicts, task queue age and audit-integrity failures.
-- Remaining PostgreSQL gaps are RuleExpressionStore, identity/authority state, worker leases/fencing, execution receipts and service-level read/write API; migration of core Rule/Operation/PlanContext/LocalScope stores is now present.
-- Complete real checker execution, worker leases/fencing, production signer authority, provider execution/readback, load/chaos/security tests and production acceptance.
+- Remaining PostgreSQL gaps are RuleExpressionStore, identity/authority state, multi-node orchestration/recovery, execution receipt reconciliation and service-level authenticated read/write API; migration of core Rule/Operation/PlanContext/LocalScope stores is now present.
+- Complete real checker execution, production signer authority, provider execution/readback, load/chaos/security tests and production acceptance.
 
 No migration or CI test in this repository is evidence of a production deployment or customer-data readiness.
