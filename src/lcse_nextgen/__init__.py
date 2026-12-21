@@ -198,3 +198,7 @@ __all__ += ["PostgresOperationStore"]
 
 from .postgres_plan_context_store import PostgresPlanContextStore
 __all__ += ["PostgresPlanContextStore"]
+
+
+from .postgres_locality_store import PostgresLocalScopeStore
+__all__ += ["PostgresLocalScopeStore"]
