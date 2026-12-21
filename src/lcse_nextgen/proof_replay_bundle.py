@@ -24,6 +24,7 @@ from .proof_certificate_v2 import ProofCertificateV2
 from .proof_revalidation import ProofRevalidationPlan, ProofRevalidationTask
 from .proof_target_contract import ProofTargetContract
 from .rules import RulePublicationReceipt, RuleRecord, rule_record_digest, rule_ref_for_record
+from .rule_store import RuleStoreSnapshot
 
 
 MAX_PROOF_REPLAY_BUNDLE_BYTES = 32 * 1024 * 1024
@@ -110,6 +111,7 @@ class ProofReplayInputBundle:
     old_scope_snapshot: OpenDomainScopeSnapshot | None
     new_scope_snapshot: OpenDomainScopeSnapshot | None
     evidence_snapshot: EvidenceStoreSnapshot
+    rule_snapshot: RuleStoreSnapshot
     rule_artifacts: tuple[ProofReplayRuleArtifact, ...]
     target_contract: ProofTargetContract
     committed_scope_snapshots_required: bool = True
@@ -128,6 +130,7 @@ class ProofReplayInputBundle:
             "old_scope_snapshot": _jsonable(self.old_scope_snapshot),
             "new_scope_snapshot": _jsonable(self.new_scope_snapshot),
             "evidence_snapshot": _jsonable(self.evidence_snapshot),
+            "rule_snapshot": _jsonable(self.rule_snapshot),
             "rule_artifacts": _jsonable(self.rule_artifacts),
             "target_contract": _jsonable(self.target_contract),
             "committed_scope_snapshots_required": self.committed_scope_snapshots_required,
@@ -239,6 +242,21 @@ class ProofReplayInputBundle:
                 if not set(node.claim_ref for node in self.certificate.nodes).issubset(available_claims):
                     issues.append("PROOF_REPLAY_BUNDLE_CERTIFICATE_CLAIM_MISSING")
 
+        if not isinstance(self.rule_snapshot, RuleStoreSnapshot) or self.rule_snapshot.validate():
+            issues.append("PROOF_REPLAY_BUNDLE_RULE_SNAPSHOT_INVALID")
+        elif isinstance(self.rule_artifacts, tuple):
+            snapshot_pairs = {
+                (rule.rule_id, rule.version): (rule, receipt)
+                for rule, receipt in zip(
+                    self.rule_snapshot.rules, self.rule_snapshot.publication_receipts,
+                )
+            }
+            for artifact in self.rule_artifacts:
+                if snapshot_pairs.get((artifact.rule.rule_id, artifact.rule.version)) != (
+                    artifact.rule, artifact.publication_receipt,
+                ):
+                    issues.append("PROOF_REPLAY_BUNDLE_RULE_SNAPSHOT_ARTIFACT_MISMATCH")
+
         if (
             not isinstance(self.rule_artifacts, tuple)
             or len(self.rule_artifacts) > MAX_PROOF_REPLAY_RULE_ARTIFACTS
@@ -313,6 +331,7 @@ class ProofReplayInputBundleBuilder:
         for value, method, code in (
             (evidence_store, "snapshot_for_claims", "EVIDENCE_STORE_REQUIRED"),
             (rule_store, "get_rule_with_receipt", "RULE_STORE_ARTIFACT_LOOKUP_REQUIRED"),
+            (rule_store, "snapshot", "RULE_STORE_SNAPSHOT_REQUIRED"),
             (rule_expression_provider, "resolve", "RULE_EXPRESSION_PROVIDER_REQUIRED"),
             (target_contract_store, "get", "TARGET_CONTRACT_STORE_REQUIRED"),
         ):
@@ -399,6 +418,9 @@ class ProofReplayInputBundleBuilder:
         evidence_snapshot = self.evidence_store.snapshot_for_claims(
             plan.new_scope.claim_refs, plan.new_scope.scope_id,
         )
+        rule_snapshot = self.rule_store.snapshot()
+        if not isinstance(rule_snapshot, RuleStoreSnapshot) or rule_snapshot.validate():
+            raise ValueError("PROOF_REPLAY_BUNDLE_RULE_SNAPSHOT_INVALID")
         artifacts = []
         seen = set()
         for node in certificate.nodes:
@@ -436,6 +458,7 @@ class ProofReplayInputBundleBuilder:
             old_scope_snapshot=old_snapshot,
             new_scope_snapshot=new_snapshot,
             evidence_snapshot=evidence_snapshot,
+            rule_snapshot=rule_snapshot,
             rule_artifacts=tuple(sorted(
                 artifacts,
                 key=lambda item: (rule_ref_for_record(item.rule), item.rule.version),
