@@ -476,3 +476,15 @@ class RuleRegistry:
         return RuleResolution(status, snapshot, tuple(sorted(x.rule_id for x, _ in matching)),
             tuple(selected_ids), tuple(sorted(proofs)), tuple(sorted(conflicts)),
             tuple(sorted(unresolved)), requires_human)
+
+
+def rule_ref_for_record(rule: RuleRecord) -> str:
+    if not isinstance(rule, RuleRecord) or not isinstance(rule.rule_id, str) or not rule.rule_id.strip():
+        raise ValueError("RULE_RECORD_REFERENCE_INVALID")
+    return "rule:" + rule.rule_id
+
+
+def rule_record_digest(rule: RuleRecord) -> str:
+    if not isinstance(rule, RuleRecord):
+        raise ValueError("RULE_RECORD_TYPE_INVALID")
+    return digest(_rule_body(rule))
