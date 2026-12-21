@@ -3,6 +3,7 @@ from datetime import timedelta
 
 import pytest
 
+from lcse_nextgen.backend_registry import (BackendProfileRecord,BackendRegistry,HMACBackendAuthorityVerifier)
 from lcse_nextgen.compiler import BackendCapabilityProfile
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.evidence import (
@@ -82,6 +83,17 @@ def validation_context(context):
         "operation_registry":context.operation_registry,"plan_context_resolver":context.plan_context_resolver,
         "now":context.now}
 
+def signed_backend_registry(profile,now):
+    verifier=HMACBackendAuthorityVerifier(b"sir-v2-backend-authority-key-at-least-32-bytes!!","sir-v2-backend:v1")
+    record=BackendProfileRecord(profile,"issuer:backend","role:backend-authority",
+        "approval:backend","source:backend-profile","d"*64,
+        (now-timedelta(minutes=2)).isoformat(),(now-timedelta(minutes=1)).isoformat(),
+        (now+timedelta(hours=1)).isoformat())
+    registry=BackendRegistry(verifier)
+    registry.register(record,verifier.sign(record,issued_at=(now-timedelta(minutes=1)).isoformat(),
+        expires_at=(now+timedelta(hours=1)).isoformat()),now=now)
+    return registry
+
 def test_sir_v2_backend_compiler_requires_admissible_signed_sir_and_emits_preservation_certificate():
     context=admissible_context()
     from lcse_nextgen.dsl_to_sir_v2 import assemble_sir_v2
@@ -91,10 +103,12 @@ def test_sir_v2_backend_compiler_requires_admissible_signed_sir_and_emits_preser
     profile=BackendCapabilityProfile("backend:python","python","1.0.0","tenant-a",
         ("cap:structural",),(operation.operation_id,),("Account",),("budget:1",),
         (operation.footprint.side_effect_class,),True,True)
-    compiled=compile_sir_v2_to_backend(artifact.sir,validation_context(context),(profile,))
+    registry=signed_backend_registry(profile,context.now)
+    compiled=compile_sir_v2_to_backend(artifact.sir,validation_context(context),registry)
     assert compiled.backend_match.matched
     assert compiled.backend_match.selected_backend_ids==("backend:python",)
     assert compiled.preservation_certificate.execution_plan_digest==artifact.sir.execution_plan_digest
+    assert compiled.backend_registry_digest==compiled.preservation_certificate.backend_registry_digest
     assert "evidence_snapshot_digest" in compiled.preservation_certificate.preserved_fields
     assert len(compiled.preservation_certificate.certificate_hash)==64
 
@@ -105,12 +119,14 @@ def test_sir_v2_backend_compiler_rejects_unresolved_anchor_and_missing_backend_c
     profile=BackendCapabilityProfile("backend:python","python","1.0.0","tenant-a",
         ("cap:structural",),("set-balance",),("Account",),("budget:1",),
         (SideEffectClass.PURE,),True,True)
+    registry=signed_backend_registry(profile,context.now)
     with pytest.raises(ValueError,match="NOT_ADMISSIBLE"):
-        compile_sir_v2_to_backend(artifact.sir,validation_context(context),(profile,))
+        compile_sir_v2_to_backend(artifact.sir,validation_context(context),registry)
     context=admissible_context();artifact=assemble_sir_v2(fragments(),context)
     bad=replace(profile,capability_refs=())
+    registry=signed_backend_registry(bad,context.now)
     with pytest.raises(ValueError,match="BACKEND_MATCH_FAILED"):
-        compile_sir_v2_to_backend(artifact.sir,validation_context(context),(bad,))
+        compile_sir_v2_to_backend(artifact.sir,validation_context(context),registry)
 
 def test_sir_v2_backend_rejects_malformed_profiles_and_uncovered_graph_operations():
     from lcse_nextgen.dsl_to_sir_v2 import assemble_sir_v2
@@ -120,9 +136,10 @@ def test_sir_v2_backend_rejects_malformed_profiles_and_uncovered_graph_operation
         ("cap:structural",),(operation.operation_id,),("Account",),("budget:1",),
         (operation.footprint.side_effect_class,),True,True)
     malformed=replace(profile,supported_operation_ids=(operation.operation_id,operation.operation_id))
-    with pytest.raises(ValueError,match="PROFILES_INVALID"):
-        compile_sir_v2_to_backend(artifact.sir,validation_context(context),(malformed,))
+    with pytest.raises(ValueError,match="RECORD_INVALID"):
+        signed_backend_registry(malformed,context.now)
     req=artifact.sir.backend_requirements[0]
     tampered=replace(artifact.sir,backend_requirements=(replace(req,supported_operation_refs=()),))
+    registry=signed_backend_registry(profile,context.now)
     with pytest.raises(ValueError,match="SEMANTIC_PRESERVATION_FAILED"):
-        compile_sir_v2_to_backend(tampered,validation_context(context),(profile,))
+        compile_sir_v2_to_backend(tampered,validation_context(context),registry)
