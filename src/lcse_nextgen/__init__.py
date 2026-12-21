@@ -300,3 +300,6 @@ __all__ += [
 
 from .jwks_resolver import CachingJwksKeyResolver
 __all__ += ["CachingJwksKeyResolver"]
+
+from .api import create_fastapi_app
+__all__ += ["create_fastapi_app"]
