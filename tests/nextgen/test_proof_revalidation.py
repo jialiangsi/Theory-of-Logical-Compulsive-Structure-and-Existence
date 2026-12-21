@@ -246,3 +246,31 @@ def test_instance_check_receipt_requires_instance_and_other_tasks_reject_it():
             normal_plan, normal_task, historical, unexpected_instance, verifier,
             now=NOW + timedelta(minutes=1),
         )
+
+
+def test_signed_receipt_pins_checker_identity_and_rejects_another_checker():
+    historical, plan, task = invalidated_plan()
+    verifier = HMACProofRevalidationVerifier(
+        b"checker-identity-binding-key-at-least-32-bytes",
+        "signer:proof",
+        checker_ref="checker:trusted",
+    )
+    receipt = verifier.sign(
+        task, status=ProofRevalidationStatus.PASS, checker_version="2",
+        issued_at=NOW.isoformat(), expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        certificate_digest="f" * 64, dependency_refs=("dep:identity",),
+        evidence_refs=("evidence:2",), assumption_refs=("assumption:bounded-observation",),
+        checker_ref="checker:trusted",
+    )
+    assert receipt.checker_ref == "checker:trusted"
+    assert verifier.verify(
+        receipt, task, historical, plan.new_scope, now=NOW + timedelta(minutes=1),
+    )
+    wrong_checker = HMACProofRevalidationVerifier(
+        b"checker-identity-binding-key-at-least-32-bytes",
+        "signer:proof",
+        checker_ref="checker:other",
+    )
+    assert not wrong_checker.verify(
+        receipt, task, historical, plan.new_scope, now=NOW + timedelta(minutes=1),
+    )
