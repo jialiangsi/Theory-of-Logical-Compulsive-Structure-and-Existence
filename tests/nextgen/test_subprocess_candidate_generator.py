@@ -26,7 +26,7 @@ def generator(script, **kwargs):
     return SubprocessCandidateGenerator(
         (sys.executable, "-c", script),
         environment={"PATH": os.defpath, "PYTHONIOENCODING": "utf-8"},
-        memory_bytes=256 * 1024 * 1024,
+        memory_bytes=1024 * 1024 * 1024,
         **kwargs,
     )
 
