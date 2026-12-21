@@ -124,17 +124,18 @@ class SubprocessCandidateGenerator:
 
     @staticmethod
     def _terminate_group(process: subprocess.Popen) -> None:
-        if process.poll() is not None:
-            return
+        # Also kill descendants if the leader exited normally but left a child
+        # running in the isolated process group.
         try:
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
-        try:
-            process.wait(timeout=2)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=2)
+        if process.poll() is None:
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=2)
 
     def generate(self, request: OpenDomainRequest) -> tuple[SemanticCandidate, ...]:
         if (
@@ -181,6 +182,7 @@ class SubprocessCandidateGenerator:
                 except subprocess.TimeoutExpired:
                     self._terminate_group(process)
                     raise TimeoutError("SUBPROCESS_GENERATOR_DEADLINE_EXCEEDED") from None
+                self._terminate_group(process)
                 if process.returncode != 0:
                     raise RuntimeError("SUBPROCESS_GENERATOR_PROCESS_FAILED:" + str(process.returncode))
                 stdout_file.seek(0)
