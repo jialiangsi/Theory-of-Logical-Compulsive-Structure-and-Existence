@@ -290,6 +290,200 @@ class PostgresProofRevalidationStore:
             (sequence, event_hash, tenant_id),
         )
 
+    def _append_lease_event(
+        self, cursor, *, tenant_id: str, plan_id: str, task_id: str,
+        event_type: str, payload: dict[str, Any], occurred_at: str,
+    ) -> None:
+        cursor.execute(
+            "INSERT INTO lcse_proof_revalidation_lease_event_head(tenant_id,last_sequence,last_hash) "
+            "VALUES(%s,0,'') ON CONFLICT(tenant_id) DO NOTHING", (tenant_id,),
+        )
+        cursor.execute(
+            "SELECT last_sequence,last_hash FROM lcse_proof_revalidation_lease_event_head "
+            "WHERE tenant_id=%s FOR UPDATE", (tenant_id,),
+        )
+        head = self._row_dict(cursor, cursor.fetchone())
+        sequence = head["last_sequence"] + 1
+        previous_hash = head["last_hash"]
+        body = {
+            "tenant_id": tenant_id, "sequence": sequence, "plan_id": plan_id,
+            "task_id": task_id, "event_type": event_type,
+            "previous_hash": previous_hash, "payload": payload,
+            "occurred_at": occurred_at,
+        }
+        event_hash = digest(body)
+        cursor.execute(
+            "INSERT INTO lcse_proof_revalidation_lease_event"
+            "(tenant_id,sequence,plan_id,task_id,event_type,previous_hash,event_hash,payload_json,occurred_at) "
+            "VALUES(%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)",
+            (tenant_id, sequence, plan_id, task_id, event_type, previous_hash,
+             event_hash, _canonical(payload), occurred_at),
+        )
+        cursor.execute(
+            "UPDATE lcse_proof_revalidation_lease_event_head "
+            "SET last_sequence=%s,last_hash=%s WHERE tenant_id=%s",
+            (sequence, event_hash, tenant_id),
+        )
+
+    @staticmethod
+    def _lease_parameters(worker_id: str, limit: int, lease_seconds: int) -> None:
+        if (not isinstance(worker_id, str) or not worker_id or worker_id != worker_id.strip()
+            or len(worker_id) > 256 or "\\x00" in worker_id):
+            raise ValueError("PROOF_REVALIDATION_WORKER_ID_INVALID")
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise ValueError("PROOF_REVALIDATION_LEASE_LIMIT_INVALID")
+        if type(lease_seconds) is not int or not 1 <= lease_seconds <= 86400:
+            raise ValueError("PROOF_REVALIDATION_LEASE_DURATION_INVALID")
+
+    def claim_tasks(
+        self, worker_id: str, *, limit: int = 1, lease_seconds: int = 60,
+        now: datetime | None = None,
+    ) -> tuple[LeasedProofRevalidationTask, ...]:
+        self._lease_parameters(worker_id, limit, lease_seconds)
+        now = now or datetime.now(timezone.utc)
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            raise ValueError("PROOF_REVALIDATION_LEASE_NOW_MUST_BE_AWARE")
+        now = now.astimezone(timezone.utc)
+        now_text = now.isoformat()
+        expires_text = (now + timedelta(seconds=lease_seconds)).isoformat()
+        if not self.verify_integrity():
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_STORE_INTEGRITY_FAILED")
+        tenant_id = self._tenant_id()
+        connection = self._connect()
+        claimed = []
+        try:
+            with connection.cursor() as cursor:
+                self._set_tenant(cursor, tenant_id)
+                cursor.execute(
+                    "SELECT t.task_id,t.plan_id,t.version,t.status,t.task_json,t.receipt_digest,"
+                    "t.outcome_json,t.outcome_digest,t.created_at,t.updated_at,"
+                    "l.owner_id AS lease_owner_id,l.fencing_token AS lease_fencing_token,"
+                    "l.lease_expires_at AS old_lease_expires_at "
+                    "FROM lcse_proof_revalidation_task t "
+                    "LEFT JOIN lcse_proof_revalidation_lease l "
+                    "ON l.tenant_id=t.tenant_id AND l.task_id=t.task_id "
+                    "WHERE t.tenant_id=%s AND t.status='PENDING' "
+                    "AND (l.task_id IS NULL OR l.lease_expires_at <= %s) "
+                    "ORDER BY t.created_at,t.task_id LIMIT %s FOR UPDATE OF t SKIP LOCKED",
+                    (tenant_id, now_text, limit),
+                )
+                rows = [self._row_dict(cursor, raw) for raw in cursor.fetchall()]
+                for row in rows:
+                    previous_expiry = row["old_lease_expires_at"] or ""
+                    if row["lease_fencing_token"] is None:
+                        fencing_token = 1
+                        cursor.execute(
+                            "INSERT INTO lcse_proof_revalidation_lease"
+                            "(tenant_id,task_id,owner_id,fencing_token,lease_expires_at,heartbeat_at) "
+                            "VALUES(%s,%s,%s,%s,%s,%s)",
+                            (tenant_id, row["task_id"], worker_id, fencing_token,
+                             expires_text, now_text),
+                        )
+                    else:
+                        fencing_token = row["lease_fencing_token"] + 1
+                        cursor.execute(
+                            "UPDATE lcse_proof_revalidation_lease SET owner_id=%s,fencing_token=%s,"
+                            "lease_expires_at=%s,heartbeat_at=%s "
+                            "WHERE tenant_id=%s AND task_id=%s AND lease_expires_at<=%s",
+                            (worker_id, fencing_token, expires_text, now_text,
+                             tenant_id, row["task_id"], now_text),
+                        )
+                        if cursor.rowcount != 1:
+                            raise ValueError("PROOF_REVALIDATION_LEASE_CLAIM_RACE")
+                    lease = ProofRevalidationLease(
+                        row["task_id"], worker_id, fencing_token, expires_text, now_text,
+                    )
+                    self._append_lease_event(
+                        cursor, tenant_id=tenant_id, plan_id=row["plan_id"],
+                        task_id=row["task_id"], event_type="TASK_LEASED",
+                        payload={
+                            "owner_id": worker_id, "fencing_token": fencing_token,
+                            "lease_expires_at": expires_text, "heartbeat_at": now_text,
+                            "previous_lease_expires_at": previous_expiry,
+                        }, occurred_at=now_text,
+                    )
+                    task = _task_from_dict(self._json_object(row["task_json"]))
+                    task_record = ProofRevalidationTaskRecord(
+                        task, row["status"], row["version"], row["receipt_digest"], None,
+                    )
+                    claimed.append(LeasedProofRevalidationTask(task_record, lease))
+            connection.commit()
+            return tuple(claimed)
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+    def renew_lease(
+        self, lease: ProofRevalidationLease, *, lease_seconds: int = 60,
+        now: datetime | None = None,
+    ) -> ProofRevalidationLease:
+        if not isinstance(lease, ProofRevalidationLease):
+            raise ValueError("PROOF_REVALIDATION_LEASE_INVALID")
+        self._lease_parameters(lease.owner_id, 1, lease_seconds)
+        if type(lease.fencing_token) is not int or lease.fencing_token < 1:
+            raise ValueError("PROOF_REVALIDATION_LEASE_FENCING_TOKEN_INVALID")
+        now = now or datetime.now(timezone.utc)
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            raise ValueError("PROOF_REVALIDATION_LEASE_NOW_MUST_BE_AWARE")
+        now = now.astimezone(timezone.utc)
+        now_text = now.isoformat()
+        if not self.verify_integrity():
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_STORE_INTEGRITY_FAILED")
+        tenant_id = self._tenant_id()
+        connection = self._connect()
+        try:
+            with connection.cursor() as cursor:
+                self._set_tenant(cursor, tenant_id)
+                cursor.execute(
+                    "SELECT l.owner_id,l.fencing_token,l.lease_expires_at,l.heartbeat_at,t.plan_id "
+                    "FROM lcse_proof_revalidation_lease l JOIN lcse_proof_revalidation_task t "
+                    "ON t.tenant_id=l.tenant_id AND t.task_id=l.task_id "
+                    "WHERE l.tenant_id=%s AND l.task_id=%s FOR UPDATE OF l",
+                    (tenant_id, lease.task_id),
+                )
+                raw = cursor.fetchone()
+                if raw is None:
+                    raise ValueError("PROOF_REVALIDATION_LEASE_FENCED")
+                row = self._row_dict(cursor, raw)
+                old_expiry = datetime.fromisoformat(row["lease_expires_at"].replace("Z", "+00:00"))
+                old_heartbeat = datetime.fromisoformat(row["heartbeat_at"].replace("Z", "+00:00"))
+                if (row["owner_id"] != lease.owner_id or row["fencing_token"] != lease.fencing_token
+                    or old_expiry <= now or old_heartbeat >= now):
+                    raise ValueError("PROOF_REVALIDATION_LEASE_FENCED")
+                new_expiry = max(
+                    now + timedelta(seconds=lease_seconds),
+                    old_expiry + timedelta(seconds=1),
+                ).isoformat()
+                cursor.execute(
+                    "UPDATE lcse_proof_revalidation_lease SET lease_expires_at=%s,heartbeat_at=%s "
+                    "WHERE tenant_id=%s AND task_id=%s AND owner_id=%s AND fencing_token=%s "
+                    "AND lease_expires_at>%s",
+                    (new_expiry, now_text, tenant_id, lease.task_id,
+                     lease.owner_id, lease.fencing_token, now_text),
+                )
+                if cursor.rowcount != 1:
+                    raise ValueError("PROOF_REVALIDATION_LEASE_FENCED")
+                self._append_lease_event(
+                    cursor, tenant_id=tenant_id, plan_id=row["plan_id"],
+                    task_id=lease.task_id, event_type="TASK_LEASE_RENEWED",
+                    payload={
+                        "owner_id": lease.owner_id, "fencing_token": lease.fencing_token,
+                        "lease_expires_at": new_expiry, "heartbeat_at": now_text,
+                        "previous_lease_expires_at": row["lease_expires_at"],
+                    }, occurred_at=now_text,
+                )
+            connection.commit()
+            return ProofRevalidationLease(
+                lease.task_id, lease.owner_id, lease.fencing_token, new_expiry, now_text,
+            )
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def register_plan(
         self, plan: ProofRevalidationPlan, proofs: tuple[LocalProofRecord, ...], *,
         now: datetime | None = None,
