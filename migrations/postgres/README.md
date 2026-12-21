@@ -27,6 +27,8 @@ Migrations are forward-only and numbered:
 13. `013_plan_context_runtime_grants.sql`: append-only planning context permissions.
 14. `014_local_scope_store.sql`: tenant-bound scope versions, proof lineage, proof impacts and audit journal.
 15. `015_local_scope_runtime_grants.sql`: CAS-only scope head and append-only proof/scope grants.
+16. `016_proof_worker_leases.sql`: SKIP LOCKED worker leases, monotonic fencing tokens and lease audit chain.
+17. `017_proof_worker_lease_runtime_grants.sql`: least-privilege worker lease/renewal permissions.
 
 Run migrations as the owner against the target schema:
 
@@ -105,6 +107,7 @@ local_scope_store = PostgresLocalScopeStore(
 proof_store = PostgresProofRevalidationStore(
     dsn=os.environ["LCSE_DATABASE_URL"],
     tenant_context=authenticated_tenant_ref,
+    require_worker_lease=True,
 )
 ```
 
