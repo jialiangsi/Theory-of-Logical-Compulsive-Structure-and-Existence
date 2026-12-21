@@ -8,7 +8,7 @@ from lcse_nextgen.locality import (
     ReductionBranch, LogicLayer, StructureDynamics, TemporalBinding,
     ScopeExpansionDelta, assess_proof_impact, present_local_result, select_reduction_branch,
 )
-from lcse_nextgen.model import CheckStatus
+from lcse_nextgen.model import CheckStatus, MetaLogicContext, ProtocolMode
 
 
 def scope(**changes):
@@ -242,3 +242,39 @@ def test_local_presentation_rejects_noncanonical_payload_and_malformed_dependenc
     assert payload_result.status == "RESULT_PAYLOAD_NOT_CANONICAL_JSON"
     dependency_result = present_local_result(scope(), (object(),))
     assert dependency_result.kind is PresentationKind.INVALID
+
+def test_admitted_non_decisional_reduction_branch_binds_into_operation_meta_logic():
+    valid = anchor(ReductionBranch.NON_DECISIONAL,
+        target_identity_only=True, requires_complement_exhaustiveness=False)
+    decision = select_reduction_branch(valid)
+    base = MetaLogicContext(
+        reference=CheckStatus.PASS, scope=CheckStatus.PASS, well_formedness=CheckStatus.PASS,
+        identity=CheckStatus.PASS, core_requirements=CheckStatus.PASS,
+        category_boundary=CheckStatus.PASS, relation_validity=CheckStatus.PASS,
+        operation_validity=CheckStatus.PASS, change_validity=CheckStatus.PASS,
+        target_requirements=CheckStatus.PASS, correspondence=CheckStatus.PASS,
+        evidence_status=CheckStatus.PASS, verification=CheckStatus.PASS)
+    bound = bind_reduction_branch_meta_logic(base, valid, decision)
+    assert bound.protocol_mode is ProtocolMode.NON_JUDGMENTAL_SINGLE_STRUCTURE
+    assert bound.protocol_switch_anchored and bound.protocol_switch_scope_ref == valid.scope_id
+    assert bound.target_identity_only and not bound.requires_complement_exhaustiveness
+    assert bound.m1_identity is CheckStatus.PASS and bound.m2_noncontradiction is CheckStatus.PASS
+    assert bound.m3_identity_check is CheckStatus.PASS
+    assert bound.m3_complement_exhaustiveness is CheckStatus.UNKNOWN
+    assert bound.special_branch_ref
+
+def test_unadmitted_or_paradox_branch_cannot_be_bound_to_generic_operation_meta_logic():
+    base = MetaLogicContext(
+        reference=CheckStatus.PASS, scope=CheckStatus.PASS, well_formedness=CheckStatus.PASS,
+        identity=CheckStatus.PASS, core_requirements=CheckStatus.PASS,
+        category_boundary=CheckStatus.PASS, relation_validity=CheckStatus.PASS,
+        operation_validity=CheckStatus.PASS, change_validity=CheckStatus.PASS,
+        target_requirements=CheckStatus.PASS, correspondence=CheckStatus.PASS,
+        evidence_status=CheckStatus.PASS, verification=CheckStatus.PASS)
+    denied = anchor(ReductionBranch.NON_DECISIONAL)
+    with pytest.raises(ValueError, match="NOT_ADMITTED"):
+        bind_reduction_branch_meta_logic(base, denied, select_reduction_branch(denied))
+    paradox = anchor(ReductionBranch.PARADOX_CONFLICT,
+        paradox_trigger=ParadoxTrigger.SELF_REFERENCE, paradox_structure_refs=("cycle:1",))
+    with pytest.raises(ValueError, match="PARADOX_PROTOCOL_NOT_IMPLEMENTED"):
+        bind_reduction_branch_meta_logic(base, paradox, select_reduction_branch(paradox))
