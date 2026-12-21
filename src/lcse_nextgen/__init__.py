@@ -341,3 +341,9 @@ __all__ += [
     "ProofTargetContract", "ProofTargetContractProvider", "ProofTargetContractVerifier",
     "HMACProofTargetContractAuthority", "InMemoryProofTargetContractStore",
 ]
+
+
+from .postgres_proof_target_contract_store import (
+    PostgresProofTargetContractStore, ProofTargetContractStoreSnapshot,
+)
+__all__ += ["PostgresProofTargetContractStore", "ProofTargetContractStoreSnapshot"]
