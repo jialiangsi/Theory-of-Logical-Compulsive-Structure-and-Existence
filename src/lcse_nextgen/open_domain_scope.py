@@ -2,6 +2,8 @@
 
 These immutable snapshots make object, semantic and evidence expansion explicit.
 They do not claim global-world completeness or automatically validate domain truth.
+Parameter digests must be resolved from trusted, immutable server-side snapshots;
+shape validation alone does not establish source authenticity.
 """
 from __future__ import annotations
 
