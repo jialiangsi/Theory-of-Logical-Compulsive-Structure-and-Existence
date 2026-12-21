@@ -159,3 +159,13 @@ The proof-certificate store is migration 025/026 and is included in `create_post
 
 
 `PostgresEvidenceStore.snapshot_for_scope(claim_id, scope_id)` verifies store integrity and retrieves only the requested claim/scope records and receipts. The bounded finite-rule checker uses this to avoid materializing the entire tenant evidence store, while preserving the same scope projection as the full snapshot.
+
+
+27. `027_tenant_rate_limit_bucket.sql`: tenant/subject/operation token-bucket state, RLS, immutable bucket identity and monotonic refill timestamp trigger.
+28. `028_tenant_rate_limit_runtime_grants.sql`: least-privilege runtime SELECT/INSERT and column-limited UPDATE for token buckets; no DELETE.
+29. `029_claim_access_grants.sql`: immutable tenant-scoped claim/scope access grants and append-only revocations, with RLS and lookup index.
+30. `030_claim_access_runtime_grants.sql`: read-only runtime access to claim grants and revocations; grant provisioning remains an administrative operation.
+
+The authenticated application composition factory `create_postgres_open_domain_application()` wires the durable NGM runtime, `PostgresClaimAuthorizer`, `PostgresTenantRateLimiter` and `OpenDomainApplicationService` to one ContextVar-backed tenant provider. The application service binds the authenticated tenant before authorization, quota consumption and pipeline execution; it overrides the body request ID with the authenticated idempotency key.
+
+The identity provider verifier is intentionally injected. Production must supply OIDC/JWT signature, issuer, audience, expiry, revocation and token-binding verification. Claim grants are trusted as database-administrator-provisioned immutable records; the runtime role cannot create, modify or revoke grants.
