@@ -33,6 +33,7 @@ from lcse_nextgen.backend_registry import (
 )
 from lcse_nextgen.compiler import BackendCapabilityProfile
 from lcse_nextgen.candidates import HMACCandidateFormalVerifier, CandidateState
+from lcse_nextgen.evidence import HMACEvidenceVerifier
 from lcse_nextgen.model import CheckStatus, SemanticCandidate
 from lcse_nextgen.evidence import EvidenceGraph
 from lcse_nextgen.open_domain import OpenDomainPipeline, OpenDomainRequest, EvidenceBundle
@@ -118,7 +119,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == ("001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015", "016", "017", "018", "019", "020", "021", "022", "023", "024", "025", "026")
+    assert applied == tuple(f"{version:03d}" for version in range(1, 31))
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -1733,6 +1734,17 @@ def test_postgres_open_domain_application_factory_wires_one_tenant_context(migra
             ),
         },
         connection_factory=app_factory,
+        generator=SimpleNamespace(generate=lambda request: ()),
+        evidence_provider=SimpleNamespace(collect=lambda candidate, claim, *, now: ()),
+        formal_checker=SimpleNamespace(assess=lambda candidate, *, scope_id, now: None),
+        evidence_verifier=HMACEvidenceVerifier(
+            b"application-evidence-verifier-key-32bytes",
+            "evidence:application-test:v1",
+        ),
+        formal_verifier=HMACCandidateFormalVerifier(
+            b"application-formal-verifier-key-32bytes",
+            "formal:application-test:v1",
+        ),
     )
     assert bundle.runtime.pipeline.require_durable_journal is True
     assert bundle.service.tenant_context is bundle.tenant_context
