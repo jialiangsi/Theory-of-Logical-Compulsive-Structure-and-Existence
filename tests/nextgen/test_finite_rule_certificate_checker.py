@@ -77,7 +77,7 @@ def make_rule():
 def make_evidence_store(fact):
     claim = ClaimRecord(
         CLAIM, "subject:finite-checker", "predicate:entails",
-        "object:finite-checker", SCOPE, "sem:1",
+        "object:finite-checker", SCOPE, "finite-rule/1",
     )
     payload = {"lcse_fact": fact}
     record = EvidenceRecord(
@@ -120,7 +120,7 @@ def make_case(*, fact_override=None, assignment=None):
     )
     old_scope = LocalScope(
         SCOPE, "target:finite", "anchor:finite", "universe:finite",
-        "contract:finite", "sem:1", "rules:1", "b" * 64, "precision:finite",
+        "contract:finite", "finite-rule/1", "rules:1", "b" * 64, "precision:finite",
         assumptions=(ASSUMPTION,), tenant_ref=TENANT, claim_ref=CLAIM,
         rule_snapshot_ref="rule-snapshot:finite",
     )
