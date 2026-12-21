@@ -253,7 +253,7 @@ def test_protocol_coordinator_fails_closed_on_actor_or_capability_mismatch(tmp_p
 
     request2 = replace(
         request,
-        protocol_id="protocol:coordinator:002",
+        protocol_id="rp:coordinator:002",
         request_id="request:coordinator:002",
         task_id="task:coordinator:002",
         nonce="nonce:coordinator:002:long",
@@ -305,7 +305,7 @@ def test_protocol_coordinator_pauses_for_human_review_and_denies_authorization(t
     request2 = make_request()
     request2 = replace(
         request2,
-        protocol_id="protocol:coordinator:denied",
+        protocol_id="rp:coordinator:denied",
         request_id="request:coordinator:denied",
         task_id="task:coordinator:denied",
         nonce="nonce:coordinator:denied:long",
@@ -332,7 +332,7 @@ def test_protocol_coordinator_escalates_unresolved_execution_and_failed_compensa
 
     request2 = replace(
         make_request(),
-        protocol_id="protocol:coordinator:comp-failed",
+        protocol_id="rp:coordinator:comp-failed",
         request_id="request:coordinator:comp-failed",
         task_id="task:coordinator:comp-failed",
         nonce="nonce:coordinator:comp-failed:long",
