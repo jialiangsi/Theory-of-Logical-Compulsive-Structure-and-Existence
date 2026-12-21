@@ -355,6 +355,34 @@ def test_postgres_evidence_store_is_tenant_isolated_and_revocations_are_signed(m
     )
     assert scoped_domain.snapshot_ref == full_domain.snapshot_ref
     assert scoped_snapshot.records == (record_b,)
+
+    related_claim = ClaimRecord(
+        "claim:related", "subject:b", "predicate:related", "object:x", "scope:b", "sem:1",
+    )
+    assert tenant_b.register_claim(related_claim)
+    related_record = make_record(related_claim, "evidence:z-related", "b-related")
+    related_receipt = evidence_verifier.sign(
+        related_record, verified_at=now.isoformat(),
+        expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    assert tenant_b.append_evidence(related_record, receipt=related_receipt, now=now)
+    multi_claim_snapshot = tenant_b.snapshot_for_claims(
+        ("claim:related", "claim:shared"), "scope:b",
+    )
+    assert tuple(item.claim_id for item in multi_claim_snapshot.claims) == (
+        "claim:related", "claim:shared",
+    )
+    assert {item.evidence_id for item in multi_claim_snapshot.records} == {
+        "evidence:shared", "evidence:z-related",
+    }
+    multi_claim_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        multi_claim_snapshot,
+        claim_ids=("claim:related", "claim:shared"),
+        scope_id="scope:b",
+    )
+    assert {item.claim_ref for item in multi_claim_domain.entries} == {
+        "claim:related", "claim:shared",
+    }
     assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
 
     with app_factory() as connection:
@@ -826,12 +854,12 @@ def test_postgres_local_scope_store_preserves_tenant_bound_proof_lineage(migrate
         app_factory, tenant_context=lambda: "tenant:local-b",
     )
 
-    def make_scope(tenant_ref, *, universe="universe:v1"):
+    def make_scope(tenant_ref, *, universe="universe:v1", related_claim_refs=()):
         return LocalScope(
             "scope:shared", "target:1", "anchor:1", universe,
             "target-contract:v1", "semantic:v1", "rules:v1",
             "evidence:snapshot:v1", "precision:exact", ("assumption:bounded",),
-            tenant_ref=tenant_ref,
+            tenant_ref=tenant_ref, related_claim_refs=tuple(related_claim_refs),
         )
 
     def make_proof(scope):
@@ -841,7 +869,8 @@ def test_postgres_local_scope_store_preserves_tenant_bound_proof_lineage(migrate
             "a" * 64, "checker:reference:1",
         )
 
-    scope_a, scope_b = make_scope("tenant:local-a"), make_scope("tenant:local-b")
+    scope_a = make_scope("tenant:local-a", related_claim_refs=("claim:relation:a",))
+    scope_b = make_scope("tenant:local-b")
     first_a = tenant_a.create_scope(scope_a, now=now)
     first_b = tenant_b.create_scope(scope_b, now=now)
     assert first_a.version == first_b.version == 1
@@ -850,15 +879,25 @@ def test_postgres_local_scope_store_preserves_tenant_bound_proof_lineage(migrate
     assert proof_status.verification_status == "RECORDED_UNVERIFIED"
     assert tenant_a.get_proof("proof:shared") == proof_status
 
-    expanded_scope = make_scope("tenant:local-a", universe="universe:v2")
+    expanded_scope = make_scope(
+        "tenant:local-a", universe="universe:v2",
+        related_claim_refs=("claim:relation:a", "claim:relation:b"),
+    )
     expanded = tenant_a.expand_scope(
-        ScopeExpansionDelta(expanded_scope, added_object_refs=("object:new",)),
+        ScopeExpansionDelta(
+            expanded_scope, added_object_refs=("object:new",),
+            changed_dependency_refs=("claim:relation:b",),
+        ),
         expected_version=1, now=now,
     )
     impact = tenant_a.get_proof_impact("proof:shared", expanded.scope_digest)
     assert expanded.version == 2
     assert impact is not None and impact.impact is ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY
+    assert "DEPENDENCY_CHANGED" in impact.invalidation_reasons
     assert tenant_a.get_scope("scope:shared").scope == expanded_scope
+    assert tenant_a.get_scope("scope:shared").scope.related_claim_refs == (
+        "claim:relation:a", "claim:relation:b",
+    )
     assert tenant_b.get_scope("scope:shared").scope == scope_b
     late_proof = replace(make_proof(scope_a), proof_ref="proof:late-old-scope")
     with pytest.raises(ValueError, match="SCOPE_VERSION_NOT_CURRENT"):
