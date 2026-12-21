@@ -584,6 +584,15 @@ class OpenDomainPipeline:
                 scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
             )
             proofs = tuple(item.proof for item in stored_proofs)
+            for proof in proofs:
+                impact = self.local_scope_store.get_proof_impact(
+                    proof.proof_ref, result_local_digest,
+                )
+                if (
+                    result_local_digest != input_local_scope.scope_digest
+                    and impact is None
+                ):
+                    raise ValueError("OPEN_DOMAIN_RECOVERY_PERSISTED_PROOF_IMPACT_MISSING")
             if not self.local_scope_store.verify_integrity():
                 raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
 
