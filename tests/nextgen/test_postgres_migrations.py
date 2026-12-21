@@ -1,6 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 import os
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from types import SimpleNamespace
 import uuid
@@ -2052,7 +2052,9 @@ def test_postgres_protocol_runtime_persists_request_pair_and_resumes_after_resta
         # and load the exact request/SIR pair from PostgreSQL, not caller memory.
         restarted = create_postgres_protocol_runtime(**runtime_args)
         loaded_request, loaded_sir = restarted.load_pair(request.protocol_id)
-        assert loaded_request == request
+        # JSONB canonicalization normalizes tuple-valued JSON arrays to lists;
+        # the persisted canonical digest, not Python container identity, is the contract.
+        assert digest(asdict(loaded_request)) == digest(asdict(request))
         assert loaded_sir == sir
         result = restarted.resume(request.protocol_id)
         assert result.state is ProtocolState.VERIFIED_COMMITTED
