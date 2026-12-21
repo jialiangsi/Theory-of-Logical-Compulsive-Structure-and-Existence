@@ -1512,7 +1512,7 @@ def test_postgres_proof_certificate_store_is_tenant_scoped_immutable_and_idempot
     output = {"structure_ref": "structure:postgres-cert", "value": "valid"}
     node = ProofCertificateNode(
         "proof-node:postgres-cert", "rule:verified-premise", "v1", (),
-        ("evidence:postgres-cert",), (), output, digest(output),
+        ("evidence:postgres-cert",), (), output, digest(output), digest({"rule": "verified-premise"}),
     )
     certificate = ProofCertificate(
         proof_ref="proof:postgres-cert",
