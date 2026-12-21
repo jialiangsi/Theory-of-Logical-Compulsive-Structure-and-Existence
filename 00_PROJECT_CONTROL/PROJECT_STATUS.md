@@ -228,3 +228,8 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - HMACPSTrustVerifier 可配置固定 checker_ref 与 issuer_ref；配置后 sign/verify 均拒绝其他 checker 或 issuer。该能力仅是参考实现的信任策略钩子，生产仍需 KMS/HSM/PKI 与可信 checker 注册表。
 - 最新 reference-kernel run 50754587112 成功，**430 passed in 9.05s**；research-kernel run 50754587134 成功。
 - 仍未完成逐对象 membership edge 证明、关系原子/关系约束、真实独立 checker 服务和生产 PKI。当前 P(S) 结论严格限定在已签名 frame 与冻结有限 grammar 内。
+
+
+## 2026-12-21 regression closure
+
+Branch HEAD ce6d0f5cd3d292e98a2dad2537cdb1c2d6844d04b729b2cbd4d50549fec26763 passed the PostgreSQL 16 reference kernel (432 passed) and the Python 3.11/3.12/3.13 research matrix (399 passed, 3 skipped on each matrix leg). A JSON persistence regression that converted immutable readback contract tuples into lists was fixed in the shared decoder and both SQLite/PostgreSQL audit replay paths. Subsequent worker preflight hardening validates task/plan/proof/lease/receipt bindings before apply; its latest commit is 181c859c0ea235cb23c4c4325a5121622120748824ca9621345ff292f715cfd1 and awaits CI. This is not Production GA.
