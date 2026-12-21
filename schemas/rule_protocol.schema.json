@@ -19,6 +19,7 @@
     "p_id_certificate_digest",
     "p_id_trust_receipt_ref",
     "p_id_trust_receipt_digest",
+    "external_rule_refs",
     "sir_ref",
     "sir_hash",
     "operation_type",
@@ -103,6 +104,21 @@
     "p_id_trust_receipt_digest": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
+    },
+    "external_rule_refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ref", "kind", "source_ref", "scope_id", "semantic_version"],
+        "properties": {
+          "ref": {"type": "string", "minLength": 1},
+          "kind": {"type": "string", "enum": ["PRECONDITION", "POSTCONDITION", "DOMAIN_RULE", "TARGET_CONDITION", "READBACK_POSTCONDITION"]},
+          "source_ref": {"type": "string", "minLength": 1},
+          "scope_id": {"type": "string", "minLength": 1},
+          "semantic_version": {"type": "string", "minLength": 1}
+        },
+        "additionalProperties": false
+      }
     },
     "sir_ref": {
       "type": "string",
