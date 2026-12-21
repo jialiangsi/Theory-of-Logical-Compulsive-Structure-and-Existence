@@ -77,6 +77,11 @@ class LocalScope:
     resource_budget_ref: str = ""
     parameter_snapshot_digest: str = ""
     claim_ref: str = ""
+    related_claim_refs: tuple[str, ...] = ()
+
+    @property
+    def claim_refs(self) -> tuple[str, ...]:
+        return tuple(sorted(((self.claim_ref,) if self.claim_ref else ()) + self.related_claim_refs))
 
     def validate(self) -> tuple[str, ...]:
         required = (self.scope_id, self.target_ref, self.anchor_ref, self.universe_ref,
@@ -107,6 +112,13 @@ class LocalScope:
             issues.append("LOCAL_SCOPE_PARAMETER_SNAPSHOT_DIGEST_INVALID")
         if self.claim_ref and (not isinstance(self.claim_ref, str) or not self.claim_ref.strip()):
             issues.append("LOCAL_SCOPE_CLAIM_REFERENCE_INVALID")
+        if (
+            not isinstance(self.related_claim_refs, tuple)
+            or any(not isinstance(ref, str) or not ref.strip() for ref in self.related_claim_refs)
+            or self.related_claim_refs != tuple(sorted(set(self.related_claim_refs)))
+            or self.claim_ref in self.related_claim_refs
+        ):
+            issues.append("LOCAL_SCOPE_RELATED_CLAIMS_INVALID")
         for name, value in (("tenant", self.tenant_ref), ("rule_snapshot", self.rule_snapshot_ref),
                             ("observation_limit", self.observation_limit_ref),
                             ("maximum_converged_boundary", self.maximum_converged_boundary_ref),
@@ -125,7 +137,7 @@ class LocalScope:
         for name in ("object_domain_digest", "semantic_domain_digest", "evidence_domain_digest",
                      "tenant_ref", "rule_snapshot_ref", "observation_limit_ref",
                      "maximum_converged_boundary_ref", "resource_budget_ref",
-                     "parameter_snapshot_digest", "claim_ref"):
+                     "parameter_snapshot_digest", "claim_ref", "related_claim_refs"):
             if not body.get(name):
                 body.pop(name, None)
         return digest(body)
