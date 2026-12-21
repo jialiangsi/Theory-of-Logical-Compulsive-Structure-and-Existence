@@ -523,6 +523,92 @@ class PostgresEvidenceStore:
         finally:
             connection.close()
 
+    def snapshot_for_claims(
+        self, claim_ids: tuple[str, ...], scope_id: str,
+    ) -> EvidenceStoreSnapshot:
+        """Return an immutable evidence slice for an explicit multi-claim scope."""
+        if (
+            not isinstance(claim_ids, tuple) or not claim_ids
+            or claim_ids != tuple(sorted(set(claim_ids)))
+            or len(claim_ids) > 1024
+            or any(not isinstance(ref, str) or not ref.startswith("claim:") for ref in claim_ids)
+            or not isinstance(scope_id, str) or not scope_id.startswith("scope:")
+        ):
+            raise ValueError("POSTGRES_EVIDENCE_MULTI_CLAIM_SNAPSHOT_ARGUMENT_INVALID")
+        if not self.verify_integrity():
+            raise ValueError("POSTGRES_EVIDENCE_STORE_INTEGRITY_FAILED")
+        tenant_id = self._tenant_id()
+        connection = self._connect()
+        placeholders = ",".join(["%s"] * len(claim_ids))
+        claim_params = (tenant_id, *claim_ids)
+        scope_params = (tenant_id, *claim_ids, scope_id)
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+                self._set_tenant(cursor, tenant_id)
+                cursor.execute(
+                    "SELECT record_json FROM lcse_evidence_claim "
+                    f"WHERE tenant_id=%s AND claim_id IN ({placeholders}) ORDER BY claim_id",
+                    claim_params,
+                )
+                claims = tuple(
+                    _claim_from_json(_canonical(self._json_object(self._row_dict(cursor, row)["record_json"])))
+                    for row in cursor.fetchall()
+                )
+                if (
+                    {claim.claim_id for claim in claims} != set(claim_ids)
+                    or any(claim.scope_id != scope_id for claim in claims)
+                ):
+                    raise ValueError("POSTGRES_EVIDENCE_MULTI_CLAIM_SCOPE_MISMATCH")
+                cursor.execute(
+                    "SELECT evidence_id,record_json FROM lcse_evidence_record "
+                    f"WHERE tenant_id=%s AND claim_id IN ({placeholders}) AND scope_id=%s "
+                    "ORDER BY evidence_id",
+                    scope_params,
+                )
+                records = tuple(
+                    _record_from_json(_canonical(self._json_object(self._row_dict(cursor, row)["record_json"])))
+                    for row in cursor.fetchall()
+                )
+                cursor.execute(
+                    "SELECT receipt_json FROM lcse_evidence_verification_receipt "
+                    "WHERE tenant_id=%s AND evidence_id IN ("
+                    "SELECT evidence_id FROM lcse_evidence_record "
+                    f"WHERE tenant_id=%s AND claim_id IN ({placeholders}) AND scope_id=%s"
+                    ") ORDER BY evidence_id",
+                    (tenant_id, tenant_id, *claim_ids, scope_id),
+                )
+                receipts = tuple(
+                    _receipt_from_json(_canonical(self._json_object(self._row_dict(cursor, row)["receipt_json"])))
+                    for row in cursor.fetchall()
+                )
+                cursor.execute(
+                    "SELECT evidence_id FROM lcse_evidence_revocation "
+                    "WHERE tenant_id=%s AND evidence_id IN ("
+                    "SELECT evidence_id FROM lcse_evidence_record "
+                    f"WHERE tenant_id=%s AND claim_id IN ({placeholders}) AND scope_id=%s)",
+                    (tenant_id, tenant_id, *claim_ids, scope_id),
+                )
+                revoked = {self._row_dict(cursor, row)["evidence_id"] for row in cursor.fetchall()}
+                records = tuple(
+                    replace(record, verification=EvidenceVerification.REVOKED)
+                    if record.evidence_id in revoked else record for record in records
+                )
+                body = {
+                    "claims": [asdict(item) for item in claims],
+                    "records": [asdict(item) for item in records],
+                    "verification_receipts": [asdict(item) for item in receipts],
+                }
+                snapshot_digest = digest(body)
+                created_at = datetime.now(timezone.utc).isoformat()
+            connection.commit()
+            return EvidenceStoreSnapshot(claims, records, receipts, snapshot_digest, created_at)
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def graph(self) -> EvidenceGraph:
         snapshot = self.snapshot()
         return EvidenceGraph(
