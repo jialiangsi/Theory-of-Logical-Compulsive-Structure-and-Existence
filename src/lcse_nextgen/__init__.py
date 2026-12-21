@@ -12,7 +12,7 @@ from .evidence import (ClaimRecord,EvidenceAssessment,EvidenceGraph,EvidenceReco
 from .candidates import CandidateRecord,CandidateRegistry,CandidateState,CandidateFormalReceipt,CandidateFormalVerifier,HMACCandidateFormalVerifier
 from .scheduler import schedule_think_graph
 from .sir import (SIR_VERSION,ConstraintKind,SIRConstraint,SIRProofObligation,SIRBackendRequirement,SIRReadbackContract,
- SIRModule,SIRSchemaSnapshot,SIRValidation,RuleProtocolRequest,sir_hash,validate_sir,compile_rule_protocol_request,validate_protocol_sir_alignment,validate_rule_protocol_request,protocol_hash,lower_dsl_constraint)
+ SIRModule,SIRSchemaSnapshot,SIRValidation,RuleProtocolRequest,sir_hash,validate_sir,compile_rule_protocol_request,validate_protocol_sir_alignment,validate_protocol_p_id_trust_binding,validate_rule_protocol_request,protocol_hash,lower_dsl_constraint)
 from .sir_lowering import SIRTransformation,TransformationValidation,SIRTransformationCertificateVerifier,validate_sir_transformation,next_layer
 from .protocol import ProtocolState,ProtocolLifecycle,AuthorizationReceipt,AuthorizationVerifier,HMACAuthorizationVerifier,ExecutionReceipt,ExecutionVerifier,HMACExecutionVerifier,CompensationReceipt,CompensationVerifier,HMACCompensationVerifier,ReadbackReceipt,ReadbackVerifier,HMACReadbackVerifier,create_protocol_lifecycle,transition_protocol
 __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus","FourValue","IdentityChangePolicy",
@@ -25,7 +25,7 @@ __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus"
  "evaluate_formula","run_dsl","IndependentStructuralChecker","ClaimRecord","EvidenceAssessment","EvidenceGraph","EvidenceRecord",
  "EvidenceVerification","EvidenceVerificationReceipt","EvidenceAssessmentReceipt","EvidenceRevocationReceipt","EvidenceVerifier","EvidenceRevocationVerifier","HMACEvidenceRevocationVerifier","HMACEvidenceVerifier","CandidateRecord","CandidateRegistry","CandidateState","CandidateFormalReceipt","CandidateFormalVerifier","HMACCandidateFormalVerifier","schedule_think_graph","SIR_VERSION",
  "ConstraintKind","SIRConstraint","SIRProofObligation","SIRBackendRequirement","SIRReadbackContract","SIRModule","SIRSchemaSnapshot","SIRValidation",
- "RuleProtocolRequest","sir_hash","validate_sir","compile_rule_protocol_request","validate_protocol_sir_alignment","validate_rule_protocol_request","protocol_hash","lower_dsl_constraint",
+ "RuleProtocolRequest","sir_hash","validate_sir","compile_rule_protocol_request","validate_protocol_sir_alignment","validate_protocol_p_id_trust_binding","validate_rule_protocol_request","protocol_hash","lower_dsl_constraint",
  "SIRTransformation","TransformationValidation","SIRTransformationCertificateVerifier","validate_sir_transformation","next_layer",
  "ProtocolState","ProtocolLifecycle","AuthorizationReceipt","AuthorizationVerifier","HMACAuthorizationVerifier","ExecutionReceipt","ExecutionVerifier","HMACExecutionVerifier","CompensationReceipt","CompensationVerifier","HMACCompensationVerifier","ReadbackReceipt","ReadbackVerifier","HMACReadbackVerifier","create_protocol_lifecycle","transition_protocol"]
 
