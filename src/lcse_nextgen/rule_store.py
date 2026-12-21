@@ -45,12 +45,16 @@ class RuleStoreSnapshot:
     snapshot_digest: str
     created_at: str
     publication_receipts: tuple[RulePublicationReceipt, ...] = ()
+    tenant_ref: str = ""
 
     def body(self) -> dict:
-        return {
+        body = {
             "rules": [_rule_body(rule) for rule in self.rules],
             "publication_receipts": [asdict(receipt) for receipt in self.publication_receipts],
         }
+        if self.tenant_ref:
+            body["tenant_ref"] = self.tenant_ref
+        return body
 
     def validate(self) -> tuple[str, ...]:
         issues = []
@@ -77,6 +81,11 @@ class RuleStoreSnapshot:
                     or receipt.action not in {"PUBLISH", "SUSPEND", "REVOKE"}
                 ):
                     issues.append("RULE_STORE_SNAPSHOT_RECEIPT_BINDING_INVALID")
+        if self.tenant_ref and (
+            not isinstance(self.tenant_ref, str) or not self.tenant_ref.startswith("tenant:")
+            or any(ch.isspace() or ord(ch) < 32 for ch in self.tenant_ref)
+        ):
+            issues.append("RULE_STORE_SNAPSHOT_TENANT_REF_INVALID")
         try:
             if digest(self.body()) != self.snapshot_digest:
                 issues.append("RULE_STORE_SNAPSHOT_DIGEST_MISMATCH")
