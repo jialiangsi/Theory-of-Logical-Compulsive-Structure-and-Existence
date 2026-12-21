@@ -710,6 +710,7 @@ class OpenDomainPipeline:
                 raise ValueError("OPEN_DOMAIN_PROOF_RECORD_INVALID|" + "|".join(proof_issues))
             if proof.scope.scope_digest != input_local_scope.scope_digest:
                 raise ValueError("OPEN_DOMAIN_PROOF_SCOPE_MISMATCH")
+        proofs = tuple(sorted(proofs, key=lambda proof: proof.proof_ref))
         proof_refs = [proof.proof_ref for proof in proofs]
         if len(proof_refs) != len(set(proof_refs)):
             raise ValueError("OPEN_DOMAIN_DUPLICATE_PROOF_REF")
