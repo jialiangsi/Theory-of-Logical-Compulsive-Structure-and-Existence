@@ -17,6 +17,7 @@ from .protocol import (
     ReadbackReceipt, ReadbackVerifier, CompensationReceipt, CompensationVerifier,
 )
 from .protocol_store import _canonical, _decode, _encode
+from .postgres_schema import verify_tenant_rls_schema
 
 
 class PostgresProtocolStore:
@@ -26,7 +27,8 @@ class PostgresProtocolStore:
                  authorization_verifier: AuthorizationVerifier | None = None,
                  execution_verifier: ExecutionVerifier | None = None,
                  readback_verifier: ReadbackVerifier | None = None,
-                 compensation_verifier: CompensationVerifier | None = None):
+                 compensation_verifier: CompensationVerifier | None = None,
+                 initialize_schema: bool = True):
         if connection_factory is None:
             if not isinstance(dsn, str) or not dsn.strip():
                 raise ValueError("POSTGRES_PROTOCOL_STORE_CONNECTION_REQUIRED")
@@ -43,7 +45,12 @@ class PostgresProtocolStore:
         self.execution_verifier = execution_verifier
         self.readback_verifier = readback_verifier
         self.compensation_verifier = compensation_verifier
-        self.initialize()
+        if type(initialize_schema) is not bool:
+            raise ValueError("POSTGRES_PROTOCOL_STORE_INITIALIZE_SCHEMA_FLAG_INVALID")
+        if initialize_schema:
+            self.initialize()
+        elif not self.verify_schema():
+            raise RuntimeError("POSTGRES_PROTOCOL_STORE_SCHEMA_NOT_READY")
 
     def _connect(self):
         connection = self.connection_factory()
@@ -86,21 +93,29 @@ class PostgresProtocolStore:
     def _json_text(value: Any) -> str:
         return _canonical(value) if isinstance(value, (dict, list)) else str(value)
 
+    def verify_schema(self) -> bool:
+        return verify_tenant_rls_schema(self.connection_factory, {
+            "lcse_protocol_lifecycle": "lcse_protocol_lifecycle_tenant_policy",
+            "lcse_protocol_transition_event": "lcse_protocol_event_tenant_policy",
+        })
+
     def initialize(self) -> None:
         statements = (
             """CREATE TABLE IF NOT EXISTS lcse_protocol_lifecycle (
                 tenant_id TEXT NOT NULL,
-                protocol_id TEXT PRIMARY KEY,
+                protocol_id TEXT NOT NULL,
                 version INTEGER NOT NULL CHECK(version >= 1),
                 state TEXT NOT NULL,
                 request_hash TEXT NOT NULL,
                 sir_hash TEXT NOT NULL,
-                idempotency_key TEXT NOT NULL UNIQUE,
-                nonce TEXT NOT NULL UNIQUE,
+                idempotency_key TEXT NOT NULL,
+                nonce TEXT NOT NULL,
                 payload_json JSONB NOT NULL,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
-                UNIQUE(tenant_id, protocol_id)
+                PRIMARY KEY(tenant_id, protocol_id),
+                UNIQUE(tenant_id, idempotency_key),
+                UNIQUE(tenant_id, nonce)
             )""",
             """CREATE TABLE IF NOT EXISTS lcse_protocol_transition_event (
                 tenant_id TEXT NOT NULL,
