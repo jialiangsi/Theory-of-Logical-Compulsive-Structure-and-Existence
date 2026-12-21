@@ -1,0 +1,308 @@
+from dataclasses import asdict, replace
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+
+from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.evidence import (
+    ClaimRecord, EvidenceRecord, EvidenceVerification,
+    EvidenceVerificationReceipt, HMACEvidenceVerifier,
+)
+from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
+from lcse_nextgen.finite_rule_compositional_checker import (
+    FiniteRuleCompositionalCertificateChecker,
+)
+from lcse_nextgen.finite_rule_v2 import (
+    FiniteRuleExpressionV2, FiniteRuleInputSlotV2,
+    FiniteRuleOutputBindingV2, finite_rule_v2_digest,
+)
+from lcse_nextgen.locality import LocalProofRecord, LocalScope, ProofKind
+from lcse_nextgen.model import CheckStatus
+from lcse_nextgen.proof_certificate_v2 import (
+    ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
+)
+from lcse_nextgen.proof_revalidation import ProofRevalidationStatus
+from lcse_nextgen.proof_target_contract import (
+    HMACProofTargetContractAuthority, InMemoryProofTargetContractStore,
+)
+from lcse_nextgen.rules import (
+    RuleConflictPolicy, RuleLevel, RuleRecord, RuleStatus,
+    rule_record_digest, rule_ref_for_record,
+)
+
+
+NOW = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+TENANT = "tenant:compositional"
+SCOPE = "scope:compositional"
+TARGET = "target:compositional"
+ANCHOR = "anchor:compositional"
+SEMANTICS = "finite-rule/2"
+LEAF_CLAIM = "claim:compositional-leaf"
+ROOT_CLAIM = "claim:compositional-root"
+LEAF_EVIDENCE = "evidence:compositional-leaf"
+ROOT_EVIDENCE = "evidence:compositional-root"
+STRUCTURE = "structure:compositional"
+
+
+class FakeEvidenceStore:
+    def __init__(self, snapshot):
+        self._snapshot = snapshot
+    def verify_integrity(self):
+        return True
+    def snapshot(self):
+        return self._snapshot
+    def snapshot_for_claims(self, claim_ids, scope_id):
+        assert scope_id == SCOPE
+        assert tuple(claim_ids) == tuple(sorted((LEAF_CLAIM, ROOT_CLAIM)))
+        return self._snapshot
+
+
+class FakeRuleStore:
+    def __init__(self, rules):
+        self.rules = {rule_ref_for_record(item): item for item in rules}
+    def get_rule(self, rule_ref, rule_version, *, now):
+        item = self.rules.get(rule_ref)
+        return item if item is not None and item.version == rule_version else None
+
+
+class FakeExpressionProvider:
+    def __init__(self, documents):
+        self.documents = dict(documents)
+    def resolve(self, ref):
+        return self.documents.get(ref)
+
+
+def make_rule(rule_id, expression_ref, expression):
+    return RuleRecord(
+        rule_id=rule_id,
+        rule_level=RuleLevel.L3,
+        name="compositional rule",
+        scope={
+            "tenant": TENANT, "scope": SCOPE, "target": TARGET,
+            "anchor": ANCHOR, "semantic_version": SEMANTICS,
+        },
+        issuer="issuer:compositional",
+        role="role:rules",
+        approval_ref="approval:compositional",
+        source_ref="source:compositional",
+        source_content_hash="a" * 64,
+        version="1.0.0",
+        effective_at=(NOW - timedelta(hours=2)).isoformat(),
+        expires_at="",
+        conflict_policy=RuleConflictPolicy.DENY,
+        modification_permissions=(),
+        evidence_requirements=("source-attestation",),
+        status=RuleStatus.ACTIVE,
+        formal_expression_ref=expression_ref,
+        formal_expression_hash=finite_rule_v2_digest(expression),
+        semantic_version=SEMANTICS,
+        created_at=(NOW - timedelta(hours=3)).isoformat(),
+    )
+
+
+def make_case(*, tenant_ref=TENANT, forged_evidence=False, wrong_root_target=False):
+    leaf_expression = FiniteRuleExpressionV2(
+        "finite-rule/2",
+        (),
+        (("amount", (0, 100)),),
+        {"op": "const", "value": STRUCTURE},
+        (FiniteRuleOutputBindingV2("amount", {"op": "const", "value": 100}),),
+        {"op": "gt", "field": "amount", "value": 0},
+        "ALLOW",
+    )
+    root_expression = FiniteRuleExpressionV2(
+        "finite-rule/2",
+        (FiniteRuleInputSlotV2("slot:leaf", "ALLOW", STRUCTURE),),
+        (("amount", (0, 100)),),
+        {"op": "input", "slot_ref": "slot:leaf", "path": "structure_ref"},
+        (FiniteRuleOutputBindingV2(
+            "amount", {"op": "input", "slot_ref": "slot:leaf", "path": "assignment.amount"},
+        ),),
+        {"op": "gt", "field": "amount", "value": 0},
+        "ALLOW",
+    )
+    leaf_rule = make_rule("rule:leaf", "expr:leaf", leaf_expression)
+    root_rule = make_rule("rule:root", "expr:root", root_expression)
+
+    leaf_output = {
+        "structure_ref": STRUCTURE, "assignment": {"amount": 100}, "effect": "ALLOW",
+    }
+    root_output = dict(leaf_output)
+    claims = (
+        ClaimRecord(
+            LEAF_CLAIM, STRUCTURE, "predicate:verified", "object:leaf",
+            SCOPE, SEMANTICS,
+        ),
+        ClaimRecord(
+            ROOT_CLAIM, STRUCTURE, "predicate:verified", "object:root",
+            SCOPE, SEMANTICS,
+        ),
+    )
+    evidence_verifier = HMACEvidenceVerifier(
+        b"compositional-evidence-key-at-least-32-bytes",
+        "verifier:compositional",
+    )
+    records = []
+    receipts = []
+    for claim, evidence_id, output in (
+        (claims[0], LEAF_EVIDENCE, leaf_output),
+        (claims[1], ROOT_EVIDENCE, root_output),
+    ):
+        payload = {"lcse_fact": output}
+        record = EvidenceRecord(
+            evidence_id, claim.claim_id, "SUPPORTS", "source:compositional",
+            "source-family:compositional", SCOPE,
+            (NOW - timedelta(minutes=2)).isoformat(), payload, digest(payload),
+            EvidenceVerification.VERIFIED, (NOW + timedelta(hours=1)).isoformat(),
+            ("provenance:compositional",),
+        )
+        receipt = evidence_verifier.sign(
+            record,
+            verified_at=(NOW - timedelta(minutes=1)).isoformat(),
+            expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        )
+        records.append(record)
+        receipts.append(receipt)
+    if forged_evidence:
+        receipts[1] = replace(receipts[1], signature="0" * len(receipts[1].signature))
+    body = {
+        "claims": [asdict(item) for item in claims],
+        "records": [asdict(item) for item in records],
+        "verification_receipts": [asdict(item) for item in receipts],
+        "tenant_ref": tenant_ref,
+    }
+    snapshot = EvidenceStoreSnapshot(
+        claims, tuple(records), tuple(receipts), digest(body), NOW.isoformat(), tenant_ref,
+    )
+    from lcse_nextgen.open_domain_scope import EvidenceDomainSnapshot
+    projection = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        snapshot, claim_ids=tuple(sorted((LEAF_CLAIM, ROOT_CLAIM))), scope_id=SCOPE,
+    )
+    target_authority = HMACProofTargetContractAuthority(
+        b"compositional-target-key-at-least-32-bytes",
+        "issuer:compositional-target",
+    )
+    target_contract = target_authority.sign(
+        tenant_ref=TENANT,
+        scope_id=SCOPE,
+        target_ref=TARGET,
+        semantic_version=SEMANTICS,
+        expected_structure_ref=("structure:wrong" if wrong_root_target else STRUCTURE),
+        expected_effect="ALLOW",
+        expected_assignment_digest=digest({"amount": 100}),
+        required_assumption_refs=(),
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    target_store = InMemoryProofTargetContractStore()
+    target_store.put(target_contract)
+    old_scope = LocalScope(
+        SCOPE, TARGET, ANCHOR, "universe:old", target_contract.contract_ref,
+        SEMANTICS, "rules:v1", "b" * 64, "precision:exact",
+        tenant_ref=TENANT, claim_ref=ROOT_CLAIM,
+        related_claim_refs=(LEAF_CLAIM,),
+    )
+    new_scope = LocalScope(
+        SCOPE, TARGET, ANCHOR, "universe:new", target_contract.contract_ref,
+        SEMANTICS, "rules:v2", projection.snapshot_digest, "precision:exact",
+        evidence_domain_digest=projection.snapshot_digest,
+        tenant_ref=TENANT, claim_ref=ROOT_CLAIM,
+        related_claim_refs=(LEAF_CLAIM,),
+    )
+    leaf = ProofCertificateNodeV2(
+        "proof-node:leaf", rule_ref_for_record(leaf_rule), leaf_rule.version,
+        rule_record_digest(leaf_rule), (), (), LEAF_CLAIM, (LEAF_EVIDENCE,), (),
+        leaf_output, digest(leaf_output),
+    )
+    root = ProofCertificateNodeV2(
+        "proof-node:root", rule_ref_for_record(root_rule), root_rule.version,
+        rule_record_digest(root_rule), (leaf.node_ref,), ("slot:leaf",),
+        ROOT_CLAIM, (ROOT_EVIDENCE,), (), root_output, digest(root_output),
+    )
+    nodes = (leaf, root)
+    certificate = ProofCertificateV2(
+        proof_ref="proof:compositional",
+        scope_digest=old_scope.scope_digest,
+        root_node_ref=root.node_ref,
+        nodes=nodes,
+        evidence_refs=(LEAF_EVIDENCE, ROOT_EVIDENCE),
+        assumption_refs=(),
+        created_at=NOW.isoformat(),
+        rule_protocol_digest=rule_protocol_digest_v2(nodes),
+    )
+    proof = LocalProofRecord(
+        "proof:compositional", old_scope, ProofKind.INSTANCE, (),
+        certificate.evidence_refs, (), certificate.certificate_digest, "1.0.0",
+    )
+    task = SimpleNamespace(
+        task_id="proof-revalidation-task:compositional",
+        proof_ref=proof.proof_ref,
+        old_scope_digest=old_scope.scope_digest,
+        new_scope_digest=new_scope.scope_digest,
+        requires_instance_validation=True,
+    )
+    plan = SimpleNamespace(new_scope=new_scope)
+    checker = FiniteRuleCompositionalCertificateChecker(
+        FakeRuleStore((leaf_rule, root_rule)),
+        FakeExpressionProvider({"expr:leaf": leaf_expression, "expr:root": root_expression}),
+        FakeEvidenceStore(snapshot),
+        evidence_verifier=evidence_verifier,
+        target_contract_store=target_store,
+        target_contract_verifier=target_authority,
+        checker_ref="checker:compositional",
+        checker_version="2.0",
+        clock=lambda: NOW,
+    )
+    return checker, plan, task, proof, certificate
+
+
+def test_compositional_checker_replays_a_two_node_typed_derivation():
+    checker, plan, task, proof, certificate = make_case()
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.PASS
+    assert decision.instance_ref == STRUCTURE
+    assert decision.evidence_refs == (LEAF_EVIDENCE, ROOT_EVIDENCE)
+
+
+def test_compositional_checker_rejects_forged_per_node_evidence():
+    checker, plan, task, proof, certificate = make_case(forged_evidence=True)
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+
+
+def test_compositional_checker_requires_the_independent_root_target_contract():
+    checker, plan, task, proof, certificate = make_case(wrong_root_target=True)
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.FAIL
+
+
+def test_compositional_checker_rejects_cross_tenant_evidence_snapshot():
+    checker, plan, task, proof, certificate = make_case(tenant_ref="tenant:other")
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+
+
+def test_compositional_checker_does_not_accept_unsupported_rule_schema_or_missing_parent():
+    checker, plan, task, proof, certificate = make_case()
+    root = certificate.nodes[-1]
+    broken = replace(root, input_node_refs=("proof-node:missing",))
+    nodes = (certificate.nodes[0], broken)
+    malformed = replace(certificate, nodes=nodes)
+    with pytest.raises(ValueError, match="PROOF_BINDING_INVALID"):
+        checker.check_with_certificate(
+            plan, task, proof, malformed,
+            idempotency_key=task.task_id, heartbeat=lambda: None,
+        )
