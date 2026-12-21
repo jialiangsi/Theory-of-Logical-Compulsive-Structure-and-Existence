@@ -269,6 +269,7 @@ def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: 
             0, "MODAL_FRAME_RESOURCE_BUDGET_EXCEEDED")
     if not isinstance(schema, Mapping):
         raise ValueError("MODAL_SCHEMA_TYPE_INVALID")
+    program = dsl.parse_program(program_data)
     schema_data = dict(schema)
     dsl._validate_schema(schema_data)
     if program["schema_ref"] != schema_data.get("schema_ref"):
