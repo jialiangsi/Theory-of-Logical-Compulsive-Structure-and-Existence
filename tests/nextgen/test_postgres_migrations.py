@@ -1344,3 +1344,165 @@ def test_postgres_open_domain_run_concurrent_begin_is_idempotent(migrated_postgr
     assert all(record == records[0] for record in records)
     assert records[0].state == "PREPARED" and records[0].version == 1
     assert store.verify_integrity()
+
+
+def test_postgres_scoped_open_domain_recovers_after_scope_commit_before_journal_commit(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    tenant = "tenant:scoped-open-domain-recovery"
+    evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-scoped-recovery-evidence-key-at-least-32", "scoped-recovery:evidence:v1",
+    )
+    formal_verifier = HMACCandidateFormalVerifier(
+        b"postgres-scoped-recovery-formal-key-at-least-32", "scoped-recovery:formal:v1",
+    )
+    evidence_store = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: tenant, verifier=evidence_verifier,
+    )
+    candidate_store = PostgresCandidateStore(
+        app_factory, tenant_context=lambda: tenant,
+        verifier=evidence_verifier, formal_verifier=formal_verifier,
+    )
+    local_scope_store = PostgresLocalScopeStore(
+        app_factory, tenant_context=lambda: tenant,
+    )
+    run_store = PostgresOpenDomainRunStore(
+        app_factory, tenant_context=lambda: tenant,
+    )
+    claim = ClaimRecord(
+        "claim:scoped-recovery", "subject:scoped-recovery", "predicate:active",
+        "true", "scope:scoped-recovery", "sem:1",
+    )
+    evidence_store.register_claim(claim)
+    payload = {"assertion": "active", "origin": "scoped-recovery"}
+    evidence_record = EvidenceRecord(
+        "evidence:scoped-recovery", claim.claim_id, "SUPPORTS",
+        "source:scoped-recovery", "family:registry", claim.scope_id,
+        now.isoformat(), payload, digest(payload), EvidenceVerification.VERIFIED,
+        (now + timedelta(hours=1)).isoformat(), ("source-doc:scoped-recovery",),
+    )
+    evidence_receipt = evidence_verifier.sign(
+        evidence_record, verified_at=now.isoformat(),
+        expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    candidate = SemanticCandidate(
+        "candidate:scoped-recovery", "RELATION", {"predicate": "active"},
+        (), "generator:scoped-recovery", "1", claim.scope_id,
+    )
+
+    refs = {
+        "anchor": "anchor:scoped-recovery",
+        "target": claim.subject_ref,
+        "target_contract": "contract:scoped-recovery",
+        "rule_snapshot": "rules:scoped-recovery",
+        "precision": "precision:exact",
+        "observation_limit": "observation:local",
+        "maximum_converged_boundary": "boundary:local",
+        "resource_budget": "budget:1000",
+    }
+    object_domain = ObjectDomainSnapshot(
+        "objects:scoped-recovery",
+        (ObjectDomainEntry(
+            claim.subject_ref, "v1", "type:entity",
+            digest({"subject": claim.subject_ref}),
+        ),),
+        "objects:all", source_scope_id=claim.scope_id,
+    )
+    semantic_domain = SemanticDomainSnapshot(
+        "semantics:scoped-recovery", claim.semantics_version,
+        "dsl:1", "types:1", "precision:exact",
+        (SemanticBinding(
+            claim.predicate_ref, "PREDICATE", "v1",
+            digest({"predicate": claim.predicate_ref}),
+        ),),
+    )
+    evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        evidence_store.snapshot(), claim_id=claim.claim_id, scope_id=claim.scope_id,
+    )
+    scope = OpenDomainScopeSnapshot(
+        tenant_ref=tenant, scope_id=claim.scope_id,
+        anchor_ref=refs["anchor"], target_ref=claim.subject_ref,
+        target_contract_ref=refs["target_contract"], claim_ref=claim.claim_id,
+        object_domain=object_domain, semantic_domain=semantic_domain,
+        evidence_domain=evidence_domain,
+        rule_snapshot_ref=refs["rule_snapshot"], rule_version="1",
+        assumptions=("assumption:bounded",),
+        observation_limit_ref=refs["observation_limit"],
+        maximum_converged_boundary_ref=refs["maximum_converged_boundary"],
+        resource_budget_ref=refs["resource_budget"],
+        parameter_digests=tuple(sorted(
+            (key, digest({"parameter": key, "ref": value}))
+            for key, value in refs.items()
+        )),
+    )
+    historical_proof = LocalProofRecord(
+        "proof:scoped-recovery", scope.to_local_scope(), ProofKind.INSTANCE,
+        (), (), (), "a" * 64, "checker:1",
+    )
+
+    class Generator:
+        calls = 0
+        def generate(self, request):
+            self.calls += 1
+            return (candidate,)
+
+    class Provider:
+        calls = 0
+        def collect(self, candidate, claim, *, now):
+            self.calls += 1
+            return (EvidenceBundle(evidence_record, evidence_receipt),)
+
+    class Checker:
+        def assess(self, candidate, *, scope_id, now):
+            return formal_verifier.sign(
+                candidate, scope_id=scope_id, status=CheckStatus.PASS,
+                checked_at=now.isoformat(), expires_at=(now + timedelta(minutes=20)).isoformat(),
+            )
+
+    generator = Generator()
+    provider = Provider()
+    pipeline = OpenDomainPipeline(
+        generator=generator, evidence_provider=provider, formal_checker=Checker(),
+        evidence_store=evidence_store, candidate_store=candidate_store,
+        local_scope_store=local_scope_store, run_store=run_store,
+    )
+    request = OpenDomainRequest(
+        "request:scoped-recovery", claim, claim.scope_id,
+        "recover the scope transition after the local scope commit",
+    )
+
+    class CrashAfterScopeCommit:
+        def __init__(self, delegate):
+            self.delegate = delegate
+        def __getattr__(self, name):
+            return getattr(self.delegate, name)
+        def expand_scope(self, delta, *, expected_version, now=None):
+            result = self.delegate.expand_scope(
+                delta, expected_version=expected_version, now=now,
+            )
+            raise SystemExit("simulated process death after PostgreSQL scope commit")
+
+    pipeline.local_scope_store = CrashAfterScopeCommit(local_scope_store)
+    with pytest.raises(SystemExit):
+        pipeline.run_scoped(
+            request, scope, tenant_ref=tenant, proofs=(historical_proof,), now=now,
+        )
+    journal = run_store.get(request.request_id)
+    assert journal is not None and journal.state == "SCOPE_PLANNED"
+    committed = local_scope_store.get_scope(scope.scope_id)
+    assert committed is not None and committed.version == 2
+
+    pipeline.local_scope_store = local_scope_store
+    recovered = pipeline.run_scoped(
+        request, scope, tenant_ref=tenant, proofs=(historical_proof,),
+        now=now + timedelta(minutes=1),
+    )
+    assert recovered.candidates[0].admissible
+    assert recovered.proof_revalidation_plan is not None
+    assert recovered.proof_revalidation_plan.validate() == ()
+    assert run_store.get(request.request_id).state == "COMPLETED"
+    assert local_scope_store.get_scope(scope.scope_id).version == 2
+    assert generator.calls == 1 and provider.calls == 1
+    assert run_store.verify_integrity()
+    assert local_scope_store.verify_integrity()
+    assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
