@@ -213,3 +213,40 @@ NGM CI 的 PostgreSQL job 已从“未执行”推进到真实 PostgreSQL 16.16 
 - 完整成熟生产版：不能仅凭当前仓库给出可信固定工时。它还取决于真实身份提供方、KMS/PKI、Provider、部署环境、SLO、容量、灾备、安全和业务验收；这些不能由纯代码测试代替。
 
 上述是模型有效执行时间估算，不是日历承诺。会话结束后不会在后台自动持续执行；下一次恢复必须从本文件和仓库最新 HEAD 自查，不重复已完成工作。
+
+
+## 13. NGM production-hardening increment checkpoint (2026-12-21)
+
+Latest verified code checkpoint before this documentation update:
+`4ac60ce307531a2a83a7402938394e74507bfa1a9de41e6e3d496392d459dffa`.
+
+### New implementation increments
+
+1. `src/lcse_nextgen/checker_executor.py`: strict `ProofRevalidationCheckerExecutor` adapter between worker, independently operated checker port and separate receipt signer port. It pins checker ref/version, verifies plan/task/proof/scope/idempotency binding, refreshes lease before execution, validates canonical dependency/evidence/assumption refs, requires evidence refs for PASS, bounds receipt TTL, and rejects signer mutation of any decision field.
+2. `src/lcse_nextgen/subprocess_candidate_generator.py`: bounded subprocess CandidateGenerator adapter. It uses no-shell argv, explicit environment, bounded input/output files, wall-clock timeout, POSIX CPU/address-space/file-size/open-fd/core limits, strict JSON (duplicate-key and non-finite-number rejection), request/candidate scope binding, and process-group termination on timeout **and after normal leader exit** to prevent orphan descendants.
+3. New tests:
+   - `tests/nextgen/test_checker_executor.py`
+   - `tests/nextgen/test_subprocess_candidate_generator.py`
+   - PostgreSQL worker integration now exercises the strict checker executor through the fenced worker.
+
+### Latest actual CI evidence
+
+- NGM reference kernel workflow run `50768590688`: SUCCESS, **451 passed** (Python 3.12 with PostgreSQL 16 service).
+- NGM research-kernel CI run `50768590333`: SUCCESS:
+  - Python 3.11: **416 passed, 3 skipped**;
+  - Python 3.12: **416 passed, 3 skipped**;
+  - Python 3.13: **416 passed, 3 skipped**;
+  - PostgreSQL 16 integration: **30 passed**.
+- Compileall and JSON schema checks passed in the research-kernel CI jobs.
+
+The PostgreSQL job now explicitly runs both `test_postgres_migrations.py` and `test_postgres_proof_revalidation_store.py`; the separate NGM reference workflow runs all `tests/nextgen` with a real PostgreSQL 16 DSN. Negative SQL permission/trigger/RLS errors in logs are deliberate rejection assertions; pytest passed.
+
+### Evidence boundary and remaining P0
+
+- Checker executor is a protocol adapter, **not** a concrete independent proof algorithm or isolated checker service. Production still needs checker implementation with trusted scope/evidence resolution, independent release/build provenance and sandbox/cgroup/egress enforcement.
+- Receipt signer is an injected port. Production KMS/HSM/PKI, issuer registry, key rotation/revocation and signer authorization remain outstanding.
+- Candidate generator adapter is a process/resource boundary, **not** a full container/microVM sandbox. Network egress, filesystem confinement, seccomp/AppArmor, no-new-privileges, cgroups, tenant quotas and image supply-chain policy remain deployment responsibilities.
+- Cross-store OpenDomainPipeline saga recovery and durable run orchestration still require a dedicated design/implementation pass.
+- No production environment, real Provider, KMS/PKI, backup/restore, disaster recovery, load/chaos or operational acceptance has been performed. Production GA remains NOT ESTABLISHED.
+
+Next work must resume from this code checkpoint, not reimplement the existing adapters. Immediate priority: bind checker identity explicitly into signed receipt trust semantics, then implement durable OpenDomain run recovery/idempotency and deployment-level sandbox/service boundaries.
