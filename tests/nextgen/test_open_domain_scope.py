@@ -206,7 +206,7 @@ def test_open_domain_scope_contracts_are_public_package_exports():
         EvidenceDomainSnapshot as PublicEvidenceDomainSnapshot,
         ObjectDomainSnapshot as PublicObjectDomainSnapshot,
         OpenDomainScopeSnapshot as PublicOpenDomainScopeSnapshot,
-        ScopeExpansionDelta as PublicScopeExpansionDelta,
+        OpenDomainScopeExpansionDelta as PublicScopeExpansionDelta,
         SemanticDomainSnapshot as PublicSemanticDomainSnapshot,
     )
 
