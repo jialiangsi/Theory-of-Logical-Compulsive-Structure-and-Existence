@@ -78,11 +78,11 @@ def make_relation_graph(edge_facts):
     graph = RelationGraphSnapshot.from_scope_and_evidence_snapshot(
         scope, snapshot, evidence_verifier=VERIFIER, now=NOW,
     )
-    return graph, scope
+    return graph, scope, snapshot
 
 
 def test_relation_edges_are_derived_from_scoped_signed_evidence():
-    graph, scope = make_relation_graph((
+    graph, scope, _snapshot = make_relation_graph((
         ("object:a", "object:b", "SUPPORTS", "source-family:registry"),
         ("object:b", "object:a", "REFUTES", "source-family:registry"),
     ))
@@ -94,7 +94,7 @@ def test_relation_edges_are_derived_from_scoped_signed_evidence():
 
 
 def test_relation_constraints_preserve_unknown_and_separate_ps_from_r_sn():
-    graph, _ = make_relation_graph((
+    graph, _scope, _snapshot = make_relation_graph((
         ("object:a", "object:b", "SUPPORTS", "source-family:registry"),
         ("object:b", "object:a", "REFUTES", "source-family:registry"),
     ))
@@ -154,7 +154,7 @@ def test_conflicting_relation_evidence_remains_conflict():
 
 
 def test_relation_claims_outside_the_object_domain_are_rejected():
-    graph, scope = make_relation_graph(())
+    graph, scope, _snapshot = make_relation_graph(())
     bad_claim = ClaimRecord(
         "claim:edge:outside", "object:outside", "relation:owns",
         "object:b", "scope:accounts", "sem:v1",
@@ -228,4 +228,37 @@ def test_relation_graph_enforces_finite_edge_cell_budget():
                 created_at=NOW.isoformat(), tenant_ref="tenant:acme",
             ),
             evidence_verifier=VERIFIER, now=NOW,
+        )
+
+
+def test_relation_graph_rejects_cross_tenant_and_untagged_evidence_snapshots():
+    _graph, scope, snapshot = make_relation_graph((
+        ("object:a", "object:b", "SUPPORTS", "source-family:registry"),
+    ))
+    wrong_tenant = SimpleNamespace(
+        claims=snapshot.claims,
+        records=snapshot.records,
+        verification_receipts=snapshot.verification_receipts,
+        snapshot_digest=snapshot.snapshot_digest,
+        created_at=snapshot.created_at,
+        tenant_ref="tenant:other",
+    )
+    with pytest.raises(ValueError, match="TENANT_MISMATCH"):
+        RelationGraphSnapshot.from_scope_and_evidence_snapshot(
+            scope, wrong_tenant, evidence_verifier=VERIFIER, now=NOW,
+        )
+    untagged = SimpleNamespace(
+        claims=snapshot.claims,
+        records=snapshot.records,
+        verification_receipts=snapshot.verification_receipts,
+        snapshot_digest=digest({
+            "claims": [asdict(item) for item in snapshot.claims],
+            "records": [asdict(item) for item in snapshot.records],
+            "verification_receipts": [asdict(item) for item in snapshot.verification_receipts],
+        }),
+        created_at=snapshot.created_at,
+    )
+    with pytest.raises(ValueError, match="TENANT_MISMATCH"):
+        RelationGraphSnapshot.from_scope_and_evidence_snapshot(
+            scope, untagged, evidence_verifier=VERIFIER, now=NOW,
         )
