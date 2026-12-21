@@ -94,6 +94,9 @@ def test_revalidation_plan_and_task_ids_are_deterministic_and_tamper_evident():
     tampered_task = replace(first.tasks[0], task_id="proof-revalidation-task:" + "0" * 64)
     tampered_plan = replace(first, tasks=(tampered_task,))
     assert "PROOF_REVALIDATION_TASK_DIGEST_MISMATCH" in tampered_plan.validate()
+    no_history_task = replace(first.tasks[0], historical_proof_retained=False)
+    no_history_plan = replace(first, tasks=(no_history_task,))
+    assert "PROOF_REVALIDATION_HISTORICAL_PROOF_MUST_BE_RETAINED" in no_history_plan.validate()
 
 
 def test_duplicate_proof_refs_and_naive_time_fail_closed():
