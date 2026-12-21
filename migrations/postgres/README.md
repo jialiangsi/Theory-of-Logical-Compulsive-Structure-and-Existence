@@ -151,3 +151,9 @@ The run ledger uses server-derived tenant context and must be created by the mig
 
 
 26. `EVIDENCE_PREPARED` is an application/SQL saga state within migration 023: the pipeline persists exact evidence records and signed receipts before appending them, enabling deterministic replay after partial append. The run ledger is integrated into `OpenDomainPipeline` when `run_store` is supplied; production composition must make that dependency mandatory.
+
+
+23. `023_open_domain_run_ledger.sql`: tenant-scoped durable OpenDomain saga state, append-only event chain and monotonic transitions.
+24. `024_open_domain_run_runtime_grants.sql`: least-privilege OpenDomain run journal permissions.
+25. `025_proof_certificate_store.sql`: tenant-scoped immutable content-addressed proof certificates and append-only audit chain.
+26. `026_proof_certificate_runtime_grants.sql`: least-privilege certificate read/insert and event-chain permissions.
