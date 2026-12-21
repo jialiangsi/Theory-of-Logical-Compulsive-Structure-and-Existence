@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from .eag_ps import digest
-from .locality import LocalProofRecord, LocalScope, ProofKind
+from .locality import LocalProofRecord, LocalScope, ProofKind, ProofImpactKind
 from .proof_revalidation import (
     ProofRevalidationAction, ProofRevalidationCoordinator, ProofRevalidationOutcome,
     ProofRevalidationPlan, ProofRevalidationReceipt, ProofRevalidationStatus,
@@ -59,9 +59,7 @@ def _task_to_dict(task: ProofRevalidationTask) -> dict[str, Any]:
 
 def _task_from_dict(value: dict[str, Any]) -> ProofRevalidationTask:
     data = dict(value)
-    data["impact"] = __import__(
-        "lcse_nextgen.locality", fromlist=["ProofImpactKind"]
-    ).ProofImpactKind(data["impact"])
+    data["impact"] = ProofImpactKind(data["impact"])
     data["action"] = ProofRevalidationAction(data["action"])
     data["invalidation_reasons"] = tuple(data.get("invalidation_reasons", ()))
     return ProofRevalidationTask(**data)
@@ -269,6 +267,15 @@ class SQLiteProofRevalidationStore:
             ).fetchone()
             if existing is not None:
                 if existing["plan_digest"] == plan_digest and existing["plan_json"] == plan_json:
+                    for proof in proofs:
+                        stored = connection.execute(
+                            "SELECT proof_digest,proof_json FROM lcse_revalidation_proof WHERE proof_ref=?",
+                            (proof.proof_ref,),
+                        ).fetchone()
+                        proof_value = _proof_to_dict(proof)
+                        if (stored is None or stored["proof_digest"] != digest(proof_value)
+                            or stored["proof_json"] != _canonical(proof_value)):
+                            raise ValueError("PROOF_REVALIDATION_HISTORICAL_PROOF_IMMUTABLE_CONFLICT")
                     connection.rollback()
                     return False
                 raise ValueError("PROOF_REVALIDATION_PLAN_ID_IMMUTABLE_CONFLICT")
@@ -538,15 +545,30 @@ class SQLiteProofRevalidationStore:
                 receipts[receipt.receipt_digest] = (row["task_id"], receipt)
 
             tasks = {}
+            referenced_proofs = set()
+            referenced_receipts = set()
+            expected_tasks = {
+                task.task_id: (plan.plan_id, task)
+                for plan in plans.values() for task in plan.tasks
+            }
+            if len(expected_tasks) != sum(len(plan.tasks) for plan in plans.values()):
+                return False
+            for plan in plans.values():
+                referenced_proofs.update(plan.retained_old_scope_proof_refs)
             for row in connection.execute("SELECT * FROM lcse_revalidation_task ORDER BY task_id"):
                 task = _task_from_dict(json.loads(row["task_json"]))
                 plan = plans.get(row["plan_id"])
                 proof = proofs.get(row["proof_ref"])
                 if (task.validate() or task.task_id != row["task_id"] or plan is None or proof is None
                     or task not in plan.tasks or task.proof_ref != row["proof_ref"]
+                    or task.task_id not in expected_tasks
+                    or expected_tasks[task.task_id][0] != row["plan_id"]
+                    or task.old_scope_digest != proof.scope.scope_digest
+                    or task.new_scope_digest != plan.new_scope.scope_digest
                     or row["version"] < 1 or row["status"] not in
                     ("PENDING", "PASS", "FAIL", "INCONCLUSIVE")):
                     return False
+                referenced_proofs.add(task.proof_ref)
                 if row["status"] == "PENDING":
                     if row["receipt_digest"] or row["outcome_json"] or row["outcome_digest"]:
                         return False
@@ -554,20 +576,32 @@ class SQLiteProofRevalidationStore:
                     receipt_item = receipts.get(row["receipt_digest"])
                     if receipt_item is None or receipt_item[0] != task.task_id:
                         return False
+                    receipt = receipt_item[1]
+                    if (receipt.task_id != task.task_id or receipt.proof_ref != proof.proof_ref
+                        or receipt.new_scope_digest != plan.new_scope.scope_digest
+                        or receipt.status.value != row["status"]):
+                        return False
+                    referenced_receipts.add(row["receipt_digest"])
                     outcome_value = json.loads(row["outcome_json"])
                     outcome = _outcome_from_dict(outcome_value)
                     if (outcome.validate() or digest(outcome_value) != row["outcome_digest"]
                         or outcome.plan_id != plan.plan_id or outcome.task_id != task.task_id
                         or outcome.status.value != row["status"]
-                        or outcome.historical_proof_ref != proof.proof_ref):
+                        or outcome.historical_proof_ref != proof.proof_ref
+                        or outcome.receipt_digest != row["receipt_digest"]):
                         return False
-                    if outcome.new_proof is not None and outcome.new_proof.proof_ref not in proofs:
-                        return False
+                    if outcome.new_proof is not None:
+                        if outcome.new_proof.proof_ref not in proofs:
+                            return False
+                        referenced_proofs.add(outcome.new_proof.proof_ref)
                 tasks[task.task_id] = task
 
-            for task in tasks.values():
-                if task.proof_ref not in proofs:
-                    return False
+            if set(tasks) != set(expected_tasks):
+                return False
+            if set(proofs) != referenced_proofs:
+                return False
+            if set(receipts) != referenced_receipts:
+                return False
 
             previous_hash = ""
             expected_sequence = 1
@@ -582,7 +616,8 @@ class SQLiteProofRevalidationStore:
                     "occurred_at": row["occurred_at"],
                 }
                 if (row["sequence"] != expected_sequence or row["previous_hash"] != previous_hash
-                    or digest(body) != row["event_hash"] or row["plan_id"] not in plans):
+                    or digest(body) != row["event_hash"] or row["plan_id"] not in plans
+                    or (row["task_id"] and row["task_id"] not in tasks)):
                     return False
                 previous_hash = row["event_hash"]
                 expected_sequence += 1
