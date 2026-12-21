@@ -117,10 +117,10 @@ class ModalFrame:
                 "evidence": dict(w.evidence or {}),
                 "events": dict(w.events or {}),
                 "environment": dict(w.environment or {}),
-            } for w in self.worlds],
-            "accessibility": self.accessibility,
+            } for w in sorted(self.worlds, key=lambda item: item.world_id)],
+            "accessibility": sorted(self.accessibility),
             "world_set_complete": self.world_set_complete,
-            "closed_accessibility_worlds": self.closed_accessibility_worlds,
+            "closed_accessibility_worlds": sorted(self.closed_accessibility_worlds),
         }
         return digest(payload)
 
@@ -135,6 +135,7 @@ class ModalEvaluation:
     evaluated_nodes: int
     world_set_complete: bool
     root_accessibility_closed: bool
+    open_modal_nodes: int = 0
     error: str = ""
 
 
@@ -219,6 +220,8 @@ def _evaluate_expr(expr: dict[str, Any], world_id: str, frame: ModalFrame,
             successors, closed, env, budget, max_steps=max_steps,
             max_depth=max_depth, depth=depth+1) for target in targets]
         complete = frame.world_set_complete and world_id in closed
+        if not complete:
+            budget["open_modal_nodes"] += 1
         if op == "POSSIBLE":
             support = any(value.bits[0] for value in values)
             refutation = complete and all(value.bits[1] for value in values)
@@ -234,7 +237,8 @@ def _evaluate_expr(expr: dict[str, Any], world_id: str, frame: ModalFrame,
 def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: ModalFrame,
                            world_id: str, *, type_env: Mapping[str, str] | None = None,
                            env: Mapping[str, Any] | None = None, max_steps: int = 10000,
-                           max_depth: int = 64) -> ModalEvaluation:
+                           max_depth: int = 64, max_worlds: int = 1000,
+                           max_edges: int = 10000) -> ModalEvaluation:
     """Evaluate a DSL formula over a finite, explicitly scoped Kripke frame.
 
     The schema is passed to the atom evaluator; modal truth is four-valued. A
@@ -253,12 +257,22 @@ def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: 
         raise ValueError("MODAL_MAX_STEPS_INVALID")
     if type(max_depth) is not int or not 1 <= max_depth <= 256:
         raise ValueError("MODAL_MAX_DEPTH_INVALID")
-    program = dsl.parse_program(program_data)
-    dsl._validate_schema(schema)
-    if program["schema_ref"] != schema.get("schema_ref"):
+    if type(max_worlds) is not int or not 1 <= max_worlds <= 100000:
+        raise ValueError("MODAL_MAX_WORLDS_INVALID")
+    if type(max_edges) is not int or not 0 <= max_edges <= 1000000:
+        raise ValueError("MODAL_MAX_EDGES_INVALID")
+    if len(frame.worlds) > max_worlds or len(frame.accessibility) > max_edges:
+        return ModalEvaluation(world_id, FourValue.UNKNOWN, ModalStatus.RESOURCE_LIMIT,
+            "", "", 0, frame.world_set_complete, world_id in frame.closed_accessibility_worlds,
+            0, "MODAL_FRAME_RESOURCE_BUDGET_EXCEEDED")
+    if not isinstance(schema, Mapping):
+        raise ValueError("MODAL_SCHEMA_TYPE_INVALID")
+    schema_data = dict(schema)
+    dsl._validate_schema(schema_data)
+    if program["schema_ref"] != schema_data.get("schema_ref"):
         raise dsl.NormalizeError("schema_ref mismatch")
     normalized = _normalize_expr(program["expr"])
-    schema_hash = dsl.canonical_hash(schema)
+    schema_hash = dsl.canonical_hash(schema_data)
     ast_hash = dsl.canonical_hash(normalized)
     if "schema_hash" in program and program["schema_hash"] != schema_hash:
         raise dsl.NormalizeError("schema_hash mismatch")
@@ -266,7 +280,11 @@ def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: 
         raise dsl.NormalizeError("ast_hash mismatch")
     if "normalizer_version" in program and program["normalizer_version"] != dsl.NORMALIZER_VERSION:
         raise dsl.VersionError("normalizer version unsupported")
-    _typecheck_expr(normalized, schema, type_env or {})
+    if type_env is not None and not isinstance(type_env, Mapping):
+        raise ValueError("MODAL_TYPE_ENV_INVALID")
+    if env is not None and not isinstance(env, Mapping):
+        raise ValueError("MODAL_ENV_INVALID")
+    _typecheck_expr(normalized, schema_data, type_env or {})
     worlds = {w.world_id: w for w in frame.worlds}
     successors: dict[str, tuple[str, ...]] = {key: () for key in worlds}
     edge_map: dict[str, list[str]] = {key: [] for key in worlds}
@@ -274,12 +292,12 @@ def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: 
         edge_map[source].append(target)
     successors = {key: tuple(sorted(value)) for key, value in edge_map.items()}
     closed = set(frame.closed_accessibility_worlds)
-    budget = {"steps": 0}
+    budget = {"steps": 0, "open_modal_nodes": 0}
     try:
-        value = _evaluate_expr(normalized, world_id, frame, schema, worlds, successors,
+        value = _evaluate_expr(normalized, world_id, frame, schema_data, worlds, successors,
             closed, env or {}, budget, max_steps=max_steps, max_depth=max_depth, depth=0)
-        status = (ModalStatus.EVALUATED if frame.world_set_complete
-            and world_id in closed else ModalStatus.EVALUATED_WITH_OPEN_FRAME)
+        status = (ModalStatus.EVALUATED_WITH_OPEN_FRAME if budget["open_modal_nodes"]
+            else ModalStatus.EVALUATED)
         error = ""
     except _ModalBudgetExceeded as exc:
         value = FourValue.UNKNOWN
@@ -287,5 +305,5 @@ def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: 
         error = str(exc)
     return ModalEvaluation(
         world_id, value, status, frame.frame_digest, ast_hash, budget["steps"],
-        frame.world_set_complete, world_id in closed, error,
+        frame.world_set_complete, world_id in closed, budget["open_modal_nodes"], error,
     )
