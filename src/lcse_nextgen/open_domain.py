@@ -967,9 +967,9 @@ class OpenDomainPipeline:
                         relation_graph, scope_snapshot.relation_constraints,
                     )
                     relation_value = relation_evaluation.overall.value
-                    relation_graph_digest = relation_graph.graph_digest
+                    relation_graph_digest = relation_graph.snapshot_digest
                     relation_evaluation_digest = digest({
-                        "graph_digest": relation_graph.graph_digest,
+                        "graph_digest": relation_graph.snapshot_digest,
                         "overall": relation_evaluation.overall.value,
                         "results": [
                             {"constraint_ref": item.constraint_ref, "value": item.value.value}
