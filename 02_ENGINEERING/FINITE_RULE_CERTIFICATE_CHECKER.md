@@ -49,7 +49,7 @@ Multi-node derivations and any external proof dependencies return INCONCLUSIVE. 
 
 ## Security and scope boundary
 
-The checker delegates signature/authority validation to the tenant-isolated RuleStore and EvidenceStore. Production still requires independent checker deployment through the subprocess/container boundary, KMS/HSM receipt signing, network/filesystem/syscall sandboxing and differential/adversarial tests.
+The checker delegates rule authority resolution to the tenant-isolated RuleStore, but pins an independent EvidenceVerifier and cryptographically re-verifies each EvidenceVerificationReceipt itself. The EvidenceStore integrity check is only a storage-integrity gate, not evidence authenticity. Production still requires independent checker deployment through the subprocess/container boundary, KMS/HSM receipt signing, network/filesystem/syscall sandboxing and differential/adversarial tests.
 
 This is a first deterministic checker slice, not a replacement for full P(S) structural derivation replay or the future SIR/RuleProtocol compiler.
 
@@ -65,3 +65,14 @@ CI checkpoint `ecbb1076`:
 - compileall and JSON syntax validation passed.
 
 The checker currently verifies exact evidence payload fact binding and detects verified active contradictions; unresolved contradictory evidence returns INCONCLUSIVE. It only supports ProofKind.INSTANCE, one node and no dependencies.
+
+
+## Independent source-attestation verification hardening
+
+- `FiniteRuleCertificateChecker` now requires an independently configured `evidence_verifier`.
+- It constructs an `EvidenceGraph` from the verified snapshot and checks every evidence reference with `verify_record()` at the checker clock time.
+- An ACTIVE storage label with an invalid, missing, expired, future-dated, or wrong-scope signature is treated as unresolved (`INCONCLUSIVE`), not as proof support.
+- An unverified contradictory record cannot force a false `FAIL`; only independently verified active contradictory evidence can do so.
+- Regression test tampers with the signature while recomputing the snapshot digest and confirms the checker still refuses PASS.
+
+This closes a trust-boundary gap: database consistency and event hash chains do not independently authenticate evidence-source receipts.
