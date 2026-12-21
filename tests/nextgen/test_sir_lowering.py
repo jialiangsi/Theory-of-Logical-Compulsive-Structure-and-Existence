@@ -43,9 +43,11 @@ def test_sir_lowering_requires_adjacent_layer_and_total_mappings():
     assert result.source_sir_hash == sir_v2_hash(source)
     assert result.target_sir_hash == sir_v2_hash(target)
 
-    skipped = replace(transform, target_layer=AbstractionLayer.SCHEDULING)
+    skipped_target = replace(source, abstraction_layer=AbstractionLayer.SCHEDULING)
+    skipped = replace(transform, target_sir_hash=sir_v2_hash(skipped_target),
+        target_layer=AbstractionLayer.SCHEDULING)
     assert "SIR_LOWERING_MUST_ADVANCE_ONE_ADJACENT_LAYER" in validate_sir_transformation(
-        source, target, skipped, verifier=AcceptingVerifier(),
+        source, skipped_target, skipped, verifier=AcceptingVerifier(),
         now=datetime.now(timezone.utc)).issues
 
     incomplete = replace(transform, constraint_map={})
