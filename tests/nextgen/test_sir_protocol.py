@@ -484,3 +484,10 @@ def test_ruleprotocol_binds_a_valid_p_id_certificate_digest():
     assert "RULE_PROTOCOL_P_ID_CERTIFICATE_DIGEST_INVALID" in validate_rule_protocol_request(malformed)
     changed = replace(request, p_id_certificate_digest="d"*64)
     assert protocol_hash(changed) != protocol_hash(request)
+
+def test_ruleprotocol_requires_valid_p_id_trust_receipt_for_exact_identity_and_evidence_scope():
+    wrong_scope = replace(P_ID_RECEIPT, scope_id="tenant-b")
+    with pytest.raises(ValueError, match="P_ID_TRUST_RECEIPT_INVALID"):
+        compile_rule_protocol_request(module(), {**CTX, "p_id_trust_receipt": wrong_scope})
+    with pytest.raises(ValueError, match="P_ID_TRUST_CONTEXT_INVALID"):
+        compile_rule_protocol_request(module(), {**CTX, "p_id_certificate_digest": "e"*64})
