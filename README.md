@@ -59,8 +59,8 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 ## 验证
 
-- 最近一次 NGM 专项 workflow：**254 passed**（run 50699196773）。
-- 最近一次完整 Python 3.11、3.12、3.13 矩阵：每个版本 248 passed（run 50698430216）；包含 finite-rule/1 和 SQLiteRuleExpressionStore 的 254 项跨版本矩阵正在运行，完成后再更新基线。
+- 最近一次 NGM 专项 workflow：**275 passed**（run 50708773408）。
+- 最近一次完整 Python 3.11/3.12/3.13 CI 矩阵：三个版本均 **275 passed**，compileall 与 JSON schema syntax 检查通过（run 50708970884）。
 - 用户提供的 V5.0 DEV-0.17 归档独立复核：V5 pytest **186 passed / 1 skipped**；其余检查详见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV_0.17_REPRODUCED_BASELINE_AUDIT.md)。
 
 这些结果只覆盖当前测试和离线参考环境，不证明完整语义正确性、开放域完备性、分布式可靠性或生产就绪。
