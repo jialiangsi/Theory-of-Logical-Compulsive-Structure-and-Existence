@@ -113,6 +113,7 @@ class ProofRevalidationReceiptSigner(Protocol):
         evidence_refs: tuple[str, ...] = (),
         assumption_refs: tuple[str, ...] = (),
         instance_ref: str = "",
+        checker_ref: str = "",
     ) -> ProofRevalidationReceipt: ...
 
 
@@ -204,6 +205,7 @@ class ProofRevalidationCheckerExecutor:
             evidence_refs=decision.evidence_refs,
             assumption_refs=decision.assumption_refs,
             instance_ref=decision.instance_ref,
+            checker_ref=self.checker_ref,
         )
         if (
             not isinstance(receipt, ProofRevalidationReceipt)
@@ -213,6 +215,7 @@ class ProofRevalidationCheckerExecutor:
             or receipt.new_scope_digest != plan.new_scope.scope_digest
             or receipt.status is not decision.status
             or receipt.checker_version != decision.checker_version
+            or receipt.checker_ref != self.checker_ref
             or receipt.certificate_digest != decision.certificate_digest
             or receipt.dependency_refs != decision.dependency_refs
             or receipt.evidence_refs != decision.evidence_refs
