@@ -99,3 +99,12 @@ CI at checkpoint `e1e502e4`:
 ## Proof artifact gap
 
 The v1 certificate model and immutable PostgreSQL store are now implemented. `ProofRevalidationCheckerExecutor` can resolve and bind the certificate by the proof record's existing certificate digest; `check_with_certificate()` sends the artifact to the subprocess. The remaining gap is semantic: the child still needs an independently implemented RuleProtocol evaluator and trusted rule-body retrieval. Structural certificate validity alone must never produce PASS.
+
+
+## Certificate artifact and executor binding
+
+The v1 structural model and PostgreSQL store are implemented. The executor fetches the artifact by the proof record's certificate digest, validates its proof/scope/dependency/evidence/assumption bindings, and only then calls `check_with_certificate()`. The child receives the complete content-addressed certificate payload, including RuleProtocol and per-rule body digests.
+
+CI checkpoint `3d1712e0`: NGM reference 469 passed; Python 3.11/3.12/3.13 each 430 passed / 3 skipped; PostgreSQL 16 34 passed.
+
+The RuleProtocol evaluator remains external/unimplemented. A well-formed certificate is not proof of its own derivation; checker PASS requires independently replaying every supported rule. Unsupported rules must return INCONCLUSIVE.
