@@ -58,6 +58,7 @@ class CheckerDecision:
     evidence_refs: tuple[str, ...]
     assumption_refs: tuple[str, ...]
     instance_ref: str = ""
+    input_bundle_digest: str = ""
 
     def validate(self, task: ProofRevalidationTask) -> tuple[str, ...]:
         issues: list[str] = []
@@ -85,6 +86,8 @@ class CheckerDecision:
             issues.append("CHECKER_DECISION_INSTANCE_REF_REQUIRED")
         elif not task.requires_instance_validation and self.instance_ref:
             issues.append("CHECKER_DECISION_UNEXPECTED_INSTANCE_REF")
+        if self.input_bundle_digest and not _digest(self.input_bundle_digest):
+            issues.append("CHECKER_DECISION_INPUT_BUNDLE_DIGEST_INVALID")
         return tuple(sorted(set(issues)))
 
 
@@ -157,6 +160,7 @@ class ProofRevalidationCheckerExecutor:
         clock: Callable[[], datetime] | None = None,
         certificate_store: ProofCertificateStorePort | None = None,
         require_certificate_artifact: bool = False,
+        input_bundle_provider=None,
     ):
         if not callable(getattr(checker, "check", None)):
             raise ValueError("CHECKER_EXECUTOR_CHECKER_REQUIRED")
@@ -184,6 +188,7 @@ class ProofRevalidationCheckerExecutor:
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.certificate_store = certificate_store
         self.require_certificate_artifact = require_certificate_artifact
+        self.input_bundle_provider = input_bundle_provider
 
     def execute(
         self,
@@ -222,10 +227,27 @@ class ProofRevalidationCheckerExecutor:
                 or certificate.assumption_refs != tuple(sorted(proof.assumption_refs))
             ):
                 raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_BINDING_INVALID")
-            decision = self.checker.check_with_certificate(
-                plan, task, proof, certificate,
-                idempotency_key=idempotency_key, heartbeat=heartbeat,
-            )
+            if self.input_bundle_provider is not None:
+                if not isinstance(certificate, ProofCertificateV2):
+                    raise ValueError("CHECKER_EXECUTOR_V2_CERTIFICATE_REQUIRED_FOR_BUNDLE")
+                bundle = self.input_bundle_provider.build(plan, task, proof, certificate)
+                if (
+                    not callable(getattr(bundle, "validate", None))
+                    or bundle.validate()
+                    or not callable(getattr(bundle, "to_payload", None))
+                    or not _digest(getattr(bundle, "bundle_digest", None))
+                ):
+                    raise ValueError("CHECKER_EXECUTOR_INPUT_BUNDLE_INVALID")
+                decision = self.checker.check_with_bundle(
+                    plan, task, proof, certificate, bundle,
+                    idempotency_key=idempotency_key, heartbeat=heartbeat,
+                )
+            else:
+                bundle = None
+                decision = self.checker.check_with_certificate(
+                    plan, task, proof, certificate,
+                    idempotency_key=idempotency_key, heartbeat=heartbeat,
+                )
         else:
             if self.require_certificate_artifact:
                 raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_ARTIFACT_REQUIRED")
@@ -237,6 +259,8 @@ class ProofRevalidationCheckerExecutor:
         decision_issues = decision.validate(task)
         if decision_issues:
             raise ValueError("CHECKER_EXECUTOR_DECISION_INVALID|" + "|".join(decision_issues))
+        if self.input_bundle_provider is not None and decision.input_bundle_digest != bundle.bundle_digest:
+            raise ValueError("CHECKER_EXECUTOR_INPUT_BUNDLE_BINDING_MISMATCH")
         if (
             decision.checker_ref != self.checker_ref
             or decision.checker_version != self.checker_version
