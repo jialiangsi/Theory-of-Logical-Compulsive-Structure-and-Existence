@@ -1,5 +1,6 @@
 from dataclasses import replace
 from datetime import datetime, timezone
+import json
 import sqlite3
 
 import pytest
@@ -8,6 +9,7 @@ from lcse_nextgen.locality import (
     LocalScope, LocalProofRecord, ProofKind, ProofImpactKind, ScopeExpansionDelta,
 )
 from lcse_nextgen.locality_store import SQLiteLocalScopeStore
+from lcse_nextgen.eag_ps import digest
 
 NOW = datetime(2026, 12, 21, 2, 0, tzinfo=timezone.utc)
 
@@ -160,3 +162,33 @@ def test_local_scope_store_detects_scope_payload_tampering(tmp_path):
 def test_local_scope_store_rejects_memory_database(tmp_path):
     with pytest.raises(ValueError, match="MEMORY_DATABASE_UNSUPPORTED"):
         SQLiteLocalScopeStore(":memory:")
+
+def test_local_scope_store_recomputes_proof_impacts_from_immutable_scope_delta(tmp_path):
+    path = tmp_path / "locality-delta.db"
+    store = SQLiteLocalScopeStore(path)
+    store.create_scope(scope(), now=NOW)
+    store.record_proof(proof(), now=NOW)
+    store.expand_scope(
+        ScopeExpansionDelta(scope(universe_ref="universe:v2"),
+            added_object_refs=("object:new",)),
+        expected_version=1, now=NOW,
+    )
+    assert store.verify_integrity()
+    with sqlite3.connect(path) as connection:
+        row = connection.execute(
+            "SELECT sequence,scope_id,version,action,previous_hash,payload_json,occurred_at "
+            "FROM lcse_local_scope_event WHERE action='SCOPE_EXPANDED'"
+        ).fetchone()
+        sequence, scope_id, version, action, previous_hash, payload_json, occurred_at = row
+        payload = json.loads(payload_json)
+        payload["delta"]["rules_changed"] = True
+        payload["delta_digest"] = digest(payload["delta"])
+        body = {"sequence": sequence, "scope_id": scope_id, "version": version,
+            "action": action, "previous_hash": previous_hash, "payload": payload,
+            "occurred_at": occurred_at}
+        connection.execute(
+            "UPDATE lcse_local_scope_event SET payload_json=?,event_hash=? WHERE sequence=?",
+            (json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False),
+             digest(body), sequence),
+        )
+    assert not store.verify_integrity()
