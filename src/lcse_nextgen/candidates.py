@@ -61,8 +61,10 @@ class HMACCandidateFormalVerifier:
              checked_at: str, expires_at: str) -> CandidateFormalReceipt:
         if not isinstance(status, CheckStatus):
             status = CheckStatus(status)
+        if not isinstance(candidate.scope_digest, str):
+            raise ValueError("CANDIDATE_SCOPE_DIGEST_INVALID")
         if candidate.scope_digest and (
-            not isinstance(candidate.scope_digest, str) or len(candidate.scope_digest) != 64
+            len(candidate.scope_digest) != 64
             or any(ch not in "0123456789abcdef" for ch in candidate.scope_digest)
         ):
             raise ValueError("CANDIDATE_SCOPE_DIGEST_INVALID")
@@ -79,11 +81,13 @@ class HMACCandidateFormalVerifier:
             return False
         if now.tzinfo is None or receipt.checker_id != self.checker_id or receipt.scope_id != scope_id:
             return False
-        if (receipt.candidate_id != candidate.candidate_id
+        if (not isinstance(receipt.scope_digest, str)
+            or not isinstance(candidate.scope_digest, str)
+            or receipt.candidate_id != candidate.candidate_id
             or receipt.candidate_digest != digest(asdict(candidate))
             or receipt.scope_digest != candidate.scope_digest
             or (candidate.scope_digest and (
-                not isinstance(candidate.scope_digest, str) or len(candidate.scope_digest) != 64
+                len(candidate.scope_digest) != 64
                 or any(ch not in "0123456789abcdef" for ch in candidate.scope_digest)
             ))):
             return False
@@ -137,8 +141,10 @@ class CandidateRegistry:
             raise ValueError("CANDIDATE_ID_ALREADY_REGISTERED")
         if candidate.scope_id != scope_id:
             raise ValueError("CANDIDATE_SCOPE_MISMATCH")
+        if not isinstance(candidate.scope_digest, str):
+            raise ValueError("CANDIDATE_SCOPE_DIGEST_INVALID")
         if candidate.scope_digest and (
-            not isinstance(candidate.scope_digest, str) or len(candidate.scope_digest) != 64
+            len(candidate.scope_digest) != 64
             or any(ch not in "0123456789abcdef" for ch in candidate.scope_digest)
         ):
             raise ValueError("CANDIDATE_SCOPE_DIGEST_INVALID")
