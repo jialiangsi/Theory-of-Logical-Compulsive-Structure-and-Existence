@@ -120,6 +120,16 @@ class CertificateAwareIndependentProofChecker(Protocol):
     ) -> CheckerDecision: ...
 
 
+class BundleAwareIndependentProofChecker(Protocol):
+    """Checker port that receives the complete canonical replay-input bundle."""
+
+    def check_with_bundle(
+        self, plan: ProofRevalidationPlan, task: ProofRevalidationTask,
+        proof: LocalProofRecord, certificate: ProofCertificateV2, bundle: Any, *,
+        idempotency_key: str, heartbeat: Callable[[], ProofRevalidationLease],
+    ) -> CheckerDecision: ...
+
+
 class ProofRevalidationReceiptSigner(Protocol):
     """Signing port; production implementations should delegate to KMS/HSM/PKI."""
 
@@ -180,6 +190,12 @@ class ProofRevalidationCheckerExecutor:
             raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_AWARE_CHECKER_REQUIRED")
         if certificate_store is not None and not callable(getattr(certificate_store, "get", None)):
             raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_STORE_INVALID")
+        if input_bundle_provider is not None and (
+            certificate_store is None
+            or not callable(getattr(input_bundle_provider, "build", None))
+            or not callable(getattr(checker, "check_with_bundle", None))
+        ):
+            raise ValueError("CHECKER_EXECUTOR_INPUT_BUNDLE_WIRING_INVALID")
         self.checker = checker
         self.signer = signer
         self.checker_ref = checker_ref
