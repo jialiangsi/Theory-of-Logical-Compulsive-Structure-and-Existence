@@ -214,9 +214,13 @@ def test_open_domain_pipeline_reassesses_admitted_candidate_after_evidence_revoc
     )
 
 
-def make_scope_snapshot(evidence_store):
-    evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
-        evidence_store.snapshot(), claim_id=CLAIM.claim_id, scope_id=CLAIM.scope_id,
+def make_scope_snapshot(evidence_store, *, filter_claim=True):
+    snapshot = evidence_store.snapshot()
+    evidence_domain = (
+        EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            snapshot, claim_id=CLAIM.claim_id, scope_id=CLAIM.scope_id,
+        )
+        if filter_claim else EvidenceDomainSnapshot.from_evidence_store_snapshot(snapshot)
     )
     object_domain = ObjectDomainSnapshot(
         "objects:pipeline",
@@ -305,7 +309,7 @@ def test_scoped_open_domain_run_rejects_tenant_or_input_evidence_snapshot_mismat
 def test_scoped_open_domain_run_does_not_mutate_store_when_frozen_claim_is_missing(tmp_path):
     import pytest
     pipeline, evidence_store, _, _ = build_pipeline(tmp_path)
-    scope = make_scope_snapshot(evidence_store)
+    scope = make_scope_snapshot(evidence_store, filter_claim=False)
     with pytest.raises(ValueError, match="OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT"):
         pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
     assert not any(item.claim_id == CLAIM.claim_id for item in evidence_store.snapshot().claims)
