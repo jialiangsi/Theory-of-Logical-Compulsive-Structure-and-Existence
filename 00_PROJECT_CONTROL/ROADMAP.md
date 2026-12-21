@@ -86,3 +86,11 @@
 - P(S) trust admission 重建 canonical bindings、重算 truth table、复核证书与证据 snapshot，并拒绝不完整候选语言。
 - 测试：reference-kernel 429 passed；该结果只证明当前有限 grammar 与测试夹具范围，不证明开放域全局完备。
 - 未完成：relation atoms/constraints、结构代数闭包、target/universe membership evidence、真实独立 checker、生产 PKI/KMS 与部署验收。
+
+
+### P(S) frame identity binding（2026-12-21）
+
+- trust admission 要求 EvidenceGraph 中存在签名 frame claim，精确绑定 target_structure_ref、identity_contract_ref、universe、target、scope 与 semantic version；其四值结果必须为 TRUE。
+- frame claim 的 supporting evidence refs 并入 P(S) certificate，过期/缺失/冲突均 fail-closed。
+- HMAC reference verifier 支持 pin checker_ref 与 issuer_ref；生产仍需独立 trust registry、KMS/HSM/PKI 和真实 checker。
+- 最新 PostgreSQL reference-kernel：430 passed；仍为有限域研究内核。
