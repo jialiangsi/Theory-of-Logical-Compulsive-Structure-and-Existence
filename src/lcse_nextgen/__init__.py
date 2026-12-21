@@ -2,7 +2,7 @@
 from .kernel import OperationValidation,transition_event,validate_nmind,validate_think_graph
 from .model import (MODEL_VERSION,CheckStatus,ConstraintContext,Event,EventStatus,FourValue,IdentityChangePolicy,
  MetaLogicContext,Nmind,OperationContract,OperationFootprint,OperationLawProfile,RelationAssertion,SemanticCandidate,
- SideEffectClass,StructuralInformation,StructureRef,StructureSnapshot,TargetStructureContract,ThinkGraph,Verdict)
+ SideEffectClass,ProtocolMode,StructuralInformation,StructureRef,StructureSnapshot,TargetStructureContract,ThinkGraph,Verdict)
 from .runtime import DomainProposal,OperationRequest,RuntimeResult,StructuralRuntime
 from .eag_ps import (CandidateAtom,CandidateGeneration,CandidateManifest,GenerationStatus,PSResult,PSStatus,
  check_ps_certificate,check_ps_nonexistence_certificate,evaluate_candidate_table,generate_finite_candidates,mark_generation_incomplete,solve_ps,validate_candidate_generation)
@@ -16,7 +16,7 @@ from .sir import (SIR_VERSION,ConstraintKind,SIRConstraint,SIRProofObligation,SI
 from .sir_lowering import SIRTransformation,TransformationValidation,SIRTransformationCertificateVerifier,validate_sir_transformation,next_layer
 from .protocol import ProtocolState,ProtocolLifecycle,AuthorizationReceipt,AuthorizationVerifier,HMACAuthorizationVerifier,ExecutionReceipt,ExecutionVerifier,HMACExecutionVerifier,CompensationReceipt,CompensationVerifier,HMACCompensationVerifier,ReadbackReceipt,ReadbackVerifier,HMACReadbackVerifier,create_protocol_lifecycle,transition_protocol
 __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus","FourValue","IdentityChangePolicy",
- "MetaLogicContext","Nmind","OperationContract","OperationFootprint","OperationLawProfile","SideEffectClass","OperationValidation",
+ "MetaLogicContext","ProtocolMode","Nmind","OperationContract","OperationFootprint","OperationLawProfile","SideEffectClass","OperationValidation",
  "RelationAssertion","SemanticCandidate","StructuralInformation","StructureRef","StructureSnapshot","TargetStructureContract",
  "ThinkGraph","Verdict","transition_event","validate_nmind","validate_think_graph","DomainProposal","OperationRequest",
  "RuntimeResult","StructuralRuntime","CandidateAtom","CandidateGeneration","CandidateManifest","GenerationStatus","PSResult",
