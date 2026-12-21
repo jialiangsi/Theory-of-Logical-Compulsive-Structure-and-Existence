@@ -92,9 +92,10 @@ class OpenDomainPipeline:
         if not isinstance(generated, tuple) or any(not isinstance(x, SemanticCandidate) for x in generated):
             raise ValueError("OPEN_DOMAIN_GENERATOR_OUTPUT_INVALID")
         candidate_ids = [candidate.candidate_id for candidate in generated]
-        if (any(not isinstance(value, str) or not value.strip() for value in candidate_ids)
-            or len(candidate_ids) != len(set(candidate_ids))):
+        if any(not isinstance(value, str) or not value.strip() for value in candidate_ids):
             raise ValueError("OPEN_DOMAIN_CANDIDATE_IDS_INVALID")
+        if len(candidate_ids) != len(set(candidate_ids)):
+            raise ValueError("DUPLICATE_CANDIDATE_IDS")
 
         # Phase 1: collect and append every candidate's evidence before taking the
         # run snapshot. All candidate assessments below therefore share one frozen
@@ -107,7 +108,7 @@ class OpenDomainPipeline:
             try:
                 if candidate.scope_id != request.scope_id:
                     raise ValueError("CANDIDATE_SCOPE_MISMATCH")
-                bundles = self.evidence_provider.collect(candidate, request)
+                bundles = self.evidence_provider.collect(candidate, request.claim, now=now)
                 if not isinstance(bundles, (tuple, list)) or any(
                     not isinstance(bundle, EvidenceBundle) for bundle in bundles
                 ):
