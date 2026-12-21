@@ -11,7 +11,7 @@ from .checker import IndependentStructuralChecker
 from .kernel import validate_nmind,validate_think_graph
 from .rules import RuleResolutionStatus,validate_rule_snapshot
 from .model import CheckStatus,Event,EventStatus,IdentityChangePolicy,RelationAssertion,SideEffectClass,StructureDynamics,TemporalBinding,StructureSnapshot,ThinkGraph,Verdict
-from .ps_trust import PSTrustReceipt, p_id_trust_receipt_digest
+from .ps_trust import PSTrustReceipt
 SIR_VERSION="LCSE-SIR/0.1.0"
 class ConstraintKind(str,Enum):
  P_ID="P_ID";P_TASK="P_TASK";P_EXEC="P_EXEC";DOMAIN="DOMAIN";RELATION="RELATION";RESOURCE="RESOURCE"
@@ -408,7 +408,7 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
  request=RuleProtocolRequest(context["protocol_id"],context["protocol_version"],context["request_id"],context["task_id"],
   selected_rule_refs,rule_snapshot_hash,sir.target_structure_ref,sir.target_structure_version,
   sir.identity_contract_ref,context["p_id_certificate_ref"],context["p_id_certificate_digest"],
-  receipt.receipt_id,p_id_trust_receipt_digest(receipt),sir.sir_id,validation.sir_hash,context["operation_type"],
+  receipt.receipt_id,digest(asdict(receipt)),sir.sir_id,validation.sir_hash,context["operation_type"],
   context["task_goal"],sir.scope_id,execution,sir.target_structure_ref,(target.ref.structure_type,),core,task,
   all_constraints,identities,pre,post,context["evidence_policy"],sir.evidence_snapshot_ref,ordered,
   context["permission_policy"],context["risk_policy"],context["retry_policy"],context["conflict_policy"],
@@ -434,7 +434,7 @@ def validate_protocol_p_id_trust_binding(sir:Any,protocol:RuleProtocolRequest,re
   issues.append("PROTOCOL_P_ID_CERTIFICATE_DIGEST_MISMATCH")
  if protocol.p_id_trust_receipt_ref!=receipt.receipt_id:
   issues.append("PROTOCOL_P_ID_TRUST_RECEIPT_REFERENCE_MISMATCH")
- if protocol.p_id_trust_receipt_digest!=p_id_trust_receipt_digest(receipt):
+ if protocol.p_id_trust_receipt_digest!=digest(asdict(receipt)):
   issues.append("PROTOCOL_P_ID_TRUST_RECEIPT_DIGEST_MISMATCH")
  if not verifier.verify(receipt,target_structure_ref=sir.target_structure_ref,
      identity_contract_ref=sir.identity_contract_ref,scope_id=sir.scope_id,
