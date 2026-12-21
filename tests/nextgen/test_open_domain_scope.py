@@ -102,8 +102,8 @@ def test_scope_expansion_delta_classifies_object_semantic_and_evidence_changes()
     new_semantics = (
         replace(old_semantics["operation:transfer"], version="v2", signature_digest=h("op:transfer:v2")),
         old_semantics["predicate:active"],
-        SemanticBinding("relation:owns", "RELATION", "v1", h("rel:owns")),
         SemanticBinding("relation:manages", "RELATION", "v1", h("rel:manages")),
+        SemanticBinding("relation:owns", "RELATION", "v1", h("rel:owns")),
     )
     old_evidence = {x.evidence_ref: x for x in previous.evidence_domain.entries}
     new_evidence = (
@@ -165,8 +165,11 @@ def test_scope_delta_is_not_trusted_when_declared_changes_are_tampered():
 
 def test_scope_identity_and_tenant_cannot_change_during_expansion():
     previous = make_scope()
+    changed_anchor = ScopeExpansionDelta.between(previous, make_scope(version="2", anchor_ref="anchor:new"))
+    assert changed_anchor.anchor_changed
+    other_scope_id = replace(previous, scope_id="scope:new")
     with pytest.raises(ValueError, match="OPEN_DOMAIN_SCOPE_ID_OR_TENANT_CANNOT_CHANGE"):
-        ScopeExpansionDelta.between(previous, make_scope(version="2", anchor_ref="anchor:new"))
+        ScopeExpansionDelta.between(previous, other_scope_id)
     other_tenant = replace(previous, tenant_ref="tenant:other")
     with pytest.raises(ValueError, match="OPEN_DOMAIN_SCOPE_ID_OR_TENANT_CANNOT_CHANGE"):
         ScopeExpansionDelta.between(previous, other_tenant)
