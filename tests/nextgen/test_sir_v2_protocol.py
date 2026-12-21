@@ -65,6 +65,9 @@ def test_sir_v2_compiles_to_ruleprotocol_21_while_binding_original_sir_hash():
         backend_artifact.backend_match.selected_backend_ids)
     assert artifact.protocol.external_rule_refs == derive_sir_v2_external_rule_refs(sir)
     assert artifact.projection.external_rule_refs == artifact.protocol.external_rule_refs
+    kinds = {x.kind.value for x in artifact.protocol.external_rule_refs}
+    assert {"PRECONDITION", "POSTCONDITION", "DOMAIN_RULE",
+        "TARGET_CONDITION", "READBACK_POSTCONDITION"} <= kinds
     verified = verify_sir_v2_protocol_artifact(sir, artifact,
         validation_context=validation_context(context), protocol_context=protocol_context,
         backend_registry=registry, p_id_trust_verifier=P_ID_TRUST)
@@ -92,3 +95,18 @@ def test_sir_v2_protocol_rejects_projection_and_trust_receipt_tampering():
         backend_registry=registry, p_id_trust_verifier=P_ID_TRUST)
     assert not result.valid
     assert "SIR_V2_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID" in result.issues
+
+
+def test_sir_v2_protocol_rejects_external_rule_reference_tampering():
+    sir, context, registry, backend_artifact, receipt, protocol_context = prepared_inputs()
+    artifact = compile_sir_v2_to_protocol(sir,
+        validation_context=validation_context(context), protocol_context=protocol_context,
+        backend_artifact=backend_artifact, backend_registry=registry,
+        p_id_trust_verifier=P_ID_TRUST)
+    altered_protocol = replace(artifact.protocol, external_rule_refs=())
+    altered = replace(artifact, protocol=altered_protocol)
+    result = verify_sir_v2_protocol_artifact(sir, altered,
+        validation_context=validation_context(context), protocol_context=protocol_context,
+        backend_registry=registry, p_id_trust_verifier=P_ID_TRUST)
+    assert not result.valid
+    assert "PROTOCOL_SIR_V2_EXTERNAL_RULE_REFERENCES_MISMATCH" in result.issues
