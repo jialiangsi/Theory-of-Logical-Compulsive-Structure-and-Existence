@@ -90,6 +90,8 @@ class PyJWTPrincipalVerifier:
             return False
         if not isinstance(now, datetime) or now.tzinfo is None:
             return False
+        if principal.validate(now=now):
+            return False
         try:
             import jwt
             if not isinstance(principal.credential, str) or not principal.credential:
