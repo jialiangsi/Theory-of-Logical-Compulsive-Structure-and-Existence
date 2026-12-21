@@ -1,0 +1,451 @@
+"""Canonical, replayable input package for an independently operated proof checker.
+
+The bundle transports frozen proof inputs; it is not itself a proof and does not
+supply trust roots. The receiving checker must verify all signatures against its
+own pinned trust profile and independently replay the certificate.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, fields, is_dataclass, replace
+from datetime import datetime, timezone
+from enum import Enum
+import json
+import math
+from typing import Any, Mapping
+
+from .eag_ps import digest
+from .evidence_store import EvidenceStoreSnapshot
+from .finite_rule_v2 import FiniteRuleExpressionV2, finite_rule_v2_digest
+from .locality import LocalProofRecord, LocalScope
+from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
+from .proof_certificate_v2 import ProofCertificateV2
+from .proof_revalidation import ProofRevalidationPlan, ProofRevalidationTask
+from .proof_target_contract import ProofTargetContract
+from .rules import RulePublicationReceipt, RuleRecord, rule_record_digest, rule_ref_for_record
+
+
+MAX_PROOF_REPLAY_BUNDLE_BYTES = 32 * 1024 * 1024
+MAX_PROOF_REPLAY_RULE_ARTIFACTS = 256
+
+
+def _jsonable(value: Any) -> Any:
+    if value is None or isinstance(value, (bool, str)):
+        return value
+    if type(value) is int:
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("PROOF_REPLAY_BUNDLE_NONFINITE_NUMBER")
+        return value
+    if isinstance(value, Enum):
+        return value.value
+    if is_dataclass(value):
+        return {field.name: _jsonable(getattr(value, field.name)) for field in fields(value)}
+    if isinstance(value, Mapping):
+        if any(not isinstance(key, str) for key in value):
+            raise ValueError("PROOF_REPLAY_BUNDLE_MAPPING_KEY_INVALID")
+        return {key: _jsonable(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_jsonable(item) for item in value]
+    raise ValueError("PROOF_REPLAY_BUNDLE_VALUE_NOT_JSON")
+
+
+def _canonical_bytes(value: Any) -> bytes:
+    return json.dumps(
+        _jsonable(value), sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False,
+    ).encode("utf-8")
+
+
+def _valid_digest(value: Any) -> bool:
+    return (
+        isinstance(value, str) and len(value) == 64
+        and all(ch in "0123456789abcdef" for ch in value)
+    )
+
+
+@dataclass(frozen=True)
+class ProofReplayRuleArtifact:
+    rule: RuleRecord
+    publication_receipt: RulePublicationReceipt
+    expression: FiniteRuleExpressionV2
+
+    def validate(self) -> tuple[str, ...]:
+        issues: list[str] = []
+        if not isinstance(self.rule, RuleRecord):
+            return ("PROOF_REPLAY_RULE_ARTIFACT_RULE_INVALID",)
+        if not isinstance(self.publication_receipt, RulePublicationReceipt):
+            return ("PROOF_REPLAY_RULE_ARTIFACT_RECEIPT_INVALID",)
+        if not isinstance(self.expression, FiniteRuleExpressionV2):
+            return ("PROOF_REPLAY_RULE_ARTIFACT_EXPRESSION_INVALID",)
+        try:
+            if self.expression.validate():
+                issues.append("PROOF_REPLAY_RULE_ARTIFACT_EXPRESSION_INVALID")
+            if (
+                rule_ref_for_record(self.rule) != self.publication_receipt.rule_id
+                and self.publication_receipt.rule_id != self.rule.rule_id
+            ):
+                issues.append("PROOF_REPLAY_RULE_ARTIFACT_RECEIPT_RULE_MISMATCH")
+            if (
+                self.publication_receipt.rule_version != self.rule.version
+                or self.publication_receipt.rule_digest != rule_record_digest(self.rule)
+                or self.publication_receipt.action != "PUBLISH"
+                or not self.publication_receipt.signature
+            ):
+                issues.append("PROOF_REPLAY_RULE_ARTIFACT_RECEIPT_BINDING_INVALID")
+            if self.rule.formal_expression_hash != finite_rule_v2_digest(self.expression):
+                issues.append("PROOF_REPLAY_RULE_ARTIFACT_EXPRESSION_DIGEST_MISMATCH")
+        except (TypeError, ValueError, AttributeError):
+            issues.append("PROOF_REPLAY_RULE_ARTIFACT_NOT_CANONICAL")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
+class ProofReplayInputBundle:
+    trust_profile_ref: str
+    created_at: str
+    plan: ProofRevalidationPlan
+    task: ProofRevalidationTask
+    proof: LocalProofRecord
+    certificate: ProofCertificateV2
+    old_scope_snapshot: OpenDomainScopeSnapshot | None
+    new_scope_snapshot: OpenDomainScopeSnapshot | None
+    evidence_snapshot: EvidenceStoreSnapshot
+    rule_artifacts: tuple[ProofReplayRuleArtifact, ...]
+    target_contract: ProofTargetContract
+    committed_scope_snapshots_required: bool = True
+    schema_version: str = "lcse-proof-replay-input/1"
+    bundle_digest: str = ""
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "schema_version": self.schema_version,
+            "trust_profile_ref": self.trust_profile_ref,
+            "created_at": self.created_at,
+            "plan": _jsonable(self.plan),
+            "task": _jsonable(self.task),
+            "proof": _jsonable(self.proof),
+            "certificate": _jsonable(self.certificate),
+            "old_scope_snapshot": _jsonable(self.old_scope_snapshot),
+            "new_scope_snapshot": _jsonable(self.new_scope_snapshot),
+            "evidence_snapshot": _jsonable(self.evidence_snapshot),
+            "rule_artifacts": _jsonable(self.rule_artifacts),
+            "target_contract": _jsonable(self.target_contract),
+            "committed_scope_snapshots_required": self.committed_scope_snapshots_required,
+        }
+
+    def to_payload(self) -> dict[str, Any]:
+        return {**self.body(), "bundle_digest": self.bundle_digest}
+
+    @property
+    def canonical_size(self) -> int:
+        return len(_canonical_bytes(self.to_payload()))
+
+    def validate(self) -> tuple[str, ...]:
+        issues: list[str] = []
+        if self.schema_version != "lcse-proof-replay-input/1":
+            issues.append("PROOF_REPLAY_BUNDLE_SCHEMA_UNSUPPORTED")
+        if (
+            not isinstance(self.trust_profile_ref, str)
+            or not self.trust_profile_ref.startswith("checker-trust-profile:")
+            or len(self.trust_profile_ref) > 512
+        ):
+            issues.append("PROOF_REPLAY_BUNDLE_TRUST_PROFILE_REQUIRED")
+        try:
+            created = datetime.fromisoformat(self.created_at.replace("Z", "+00:00"))
+            if created.tzinfo is None or created.utcoffset() is None:
+                raise ValueError
+        except (AttributeError, TypeError, ValueError):
+            issues.append("PROOF_REPLAY_BUNDLE_CREATED_AT_INVALID")
+        if type(self.committed_scope_snapshots_required) is not bool:
+            issues.append("PROOF_REPLAY_BUNDLE_SCOPE_SNAPSHOT_POLICY_INVALID")
+
+        if not isinstance(self.plan, ProofRevalidationPlan) or self.plan.validate():
+            issues.append("PROOF_REPLAY_BUNDLE_PLAN_INVALID")
+        if not isinstance(self.task, ProofRevalidationTask) or self.task.validate():
+            issues.append("PROOF_REPLAY_BUNDLE_TASK_INVALID")
+        if not isinstance(self.proof, LocalProofRecord) or self.proof.validate():
+            issues.append("PROOF_REPLAY_BUNDLE_PROOF_INVALID")
+        if not isinstance(self.certificate, ProofCertificateV2) or self.certificate.validate():
+            issues.append("PROOF_REPLAY_BUNDLE_CERTIFICATE_INVALID")
+
+        if (
+            isinstance(self.plan, ProofRevalidationPlan)
+            and isinstance(self.task, ProofRevalidationTask)
+            and isinstance(self.proof, LocalProofRecord)
+            and isinstance(self.certificate, ProofCertificateV2)
+        ):
+            if self.task not in self.plan.tasks:
+                issues.append("PROOF_REPLAY_BUNDLE_TASK_NOT_IN_PLAN")
+            if (
+                self.task.proof_ref != self.proof.proof_ref
+                or self.task.old_scope_digest != self.proof.scope.scope_digest
+                or self.task.new_scope_digest != self.plan.new_scope.scope_digest
+                or self.certificate.proof_ref != self.proof.proof_ref
+                or self.certificate.scope_digest != self.proof.scope.scope_digest
+                or self.certificate.certificate_digest != self.proof.certificate_digest
+            ):
+                issues.append("PROOF_REPLAY_BUNDLE_PROOF_BINDING_MISMATCH")
+
+            old_ref = self.proof.scope.open_domain_scope_snapshot_ref
+            new_ref = self.plan.new_scope.open_domain_scope_snapshot_ref
+            for name, snapshot, scope, ref in (
+                ("OLD", self.old_scope_snapshot, self.proof.scope, old_ref),
+                ("NEW", self.new_scope_snapshot, self.plan.new_scope, new_ref),
+            ):
+                if snapshot is None:
+                    if self.committed_scope_snapshots_required or ref:
+                        issues.append("PROOF_REPLAY_BUNDLE_" + name + "_SCOPE_SNAPSHOT_REQUIRED")
+                    continue
+                if (
+                    not isinstance(snapshot, OpenDomainScopeSnapshot)
+                    or snapshot.validate()
+                    or not ref
+                    or snapshot.scope_snapshot_ref != ref
+                ):
+                    issues.append("PROOF_REPLAY_BUNDLE_" + name + "_SCOPE_SNAPSHOT_INVALID")
+                    continue
+                try:
+                    if snapshot.to_local_scope() != scope:
+                        issues.append("PROOF_REPLAY_BUNDLE_" + name + "_SCOPE_SNAPSHOT_MISMATCH")
+                except Exception:
+                    issues.append("PROOF_REPLAY_BUNDLE_" + name + "_SCOPE_SNAPSHOT_INVALID")
+
+        if not isinstance(self.evidence_snapshot, EvidenceStoreSnapshot):
+            issues.append("PROOF_REPLAY_BUNDLE_EVIDENCE_SNAPSHOT_INVALID")
+        elif isinstance(self.plan, ProofRevalidationPlan):
+            scope = self.plan.new_scope
+            if self.evidence_snapshot.tenant_ref != scope.tenant_ref:
+                issues.append("PROOF_REPLAY_BUNDLE_EVIDENCE_TENANT_MISMATCH")
+            try:
+                projection = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+                    self.evidence_snapshot,
+                    claim_ids=scope.claim_refs,
+                    scope_id=scope.scope_id,
+                )
+                if (
+                    projection.validate()
+                    or not scope.evidence_domain_digest
+                    or projection.snapshot_digest != scope.evidence_domain_digest
+                    or projection.snapshot_digest != scope.evidence_snapshot_digest
+                ):
+                    issues.append("PROOF_REPLAY_BUNDLE_EVIDENCE_SCOPE_MISMATCH")
+            except (TypeError, ValueError, AttributeError):
+                issues.append("PROOF_REPLAY_BUNDLE_EVIDENCE_SNAPSHOT_INVALID")
+            if isinstance(self.certificate, ProofCertificateV2):
+                available_evidence = {item.evidence_id for item in self.evidence_snapshot.records}
+                if not set(self.certificate.evidence_refs).issubset(available_evidence):
+                    issues.append("PROOF_REPLAY_BUNDLE_CERTIFICATE_EVIDENCE_MISSING")
+                available_claims = {item.claim_id for item in self.evidence_snapshot.claims}
+                if not set(node.claim_ref for node in self.certificate.nodes).issubset(available_claims):
+                    issues.append("PROOF_REPLAY_BUNDLE_CERTIFICATE_CLAIM_MISSING")
+
+        if (
+            not isinstance(self.rule_artifacts, tuple)
+            or len(self.rule_artifacts) > MAX_PROOF_REPLAY_RULE_ARTIFACTS
+            or any(not isinstance(item, ProofReplayRuleArtifact) for item in self.rule_artifacts)
+        ):
+            issues.append("PROOF_REPLAY_BUNDLE_RULE_ARTIFACTS_INVALID")
+        else:
+            expected = {
+                (node.rule_ref, node.rule_version, node.rule_digest)
+                for node in self.certificate.nodes
+            } if isinstance(self.certificate, ProofCertificateV2) else set()
+            actual = set()
+            for artifact in self.rule_artifacts:
+                issues.extend(artifact.validate())
+                actual.add((
+                    rule_ref_for_record(artifact.rule), artifact.rule.version,
+                    rule_record_digest(artifact.rule),
+                ))
+                if isinstance(self.plan, ProofRevalidationPlan):
+                    scope = self.plan.new_scope
+                    rule_scope = artifact.rule.scope
+                    if (
+                        rule_scope.get("tenant") != scope.tenant_ref
+                        or rule_scope.get("scope") != scope.scope_id
+                        or rule_scope.get("target") != scope.target_ref
+                        or rule_scope.get("anchor") != scope.anchor_ref
+                        or rule_scope.get("semantic_version") != scope.semantic_version
+                    ):
+                        issues.append("PROOF_REPLAY_BUNDLE_RULE_SCOPE_MISMATCH")
+            if actual != expected or len(actual) != len(self.rule_artifacts):
+                issues.append("PROOF_REPLAY_BUNDLE_RULE_SET_MISMATCH")
+
+        if not isinstance(self.target_contract, ProofTargetContract) or self.target_contract.validate():
+            issues.append("PROOF_REPLAY_BUNDLE_TARGET_CONTRACT_INVALID")
+        elif isinstance(self.plan, ProofRevalidationPlan):
+            scope = self.plan.new_scope
+            if (
+                self.target_contract.contract_ref != scope.target_contract_ref
+                or self.target_contract.tenant_ref != scope.tenant_ref
+                or self.target_contract.scope_id != scope.scope_id
+                or self.target_contract.target_ref != scope.target_ref
+                or self.target_contract.semantic_version != scope.semantic_version
+            ):
+                issues.append("PROOF_REPLAY_BUNDLE_TARGET_CONTRACT_SCOPE_MISMATCH")
+
+        try:
+            if not _valid_digest(self.bundle_digest) or digest(self.body()) != self.bundle_digest:
+                issues.append("PROOF_REPLAY_BUNDLE_DIGEST_MISMATCH")
+            if self.canonical_size > MAX_PROOF_REPLAY_BUNDLE_BYTES:
+                issues.append("PROOF_REPLAY_BUNDLE_SIZE_EXCEEDED")
+        except (TypeError, ValueError, OverflowError):
+            issues.append("PROOF_REPLAY_BUNDLE_NOT_CANONICAL")
+        return tuple(sorted(set(issues)))
+
+
+class ProofReplayInputBundleBuilder:
+    """Freeze every proof input needed for an offline independent replay."""
+
+    def __init__(
+        self,
+        *,
+        evidence_store: Any,
+        rule_store: Any,
+        rule_expression_provider: Any,
+        target_contract_store: Any,
+        scope_snapshot_provider: Any | None,
+        trust_profile_ref: str,
+        clock=None,
+        require_committed_scope_snapshots: bool = True,
+        max_bundle_bytes: int = MAX_PROOF_REPLAY_BUNDLE_BYTES,
+    ):
+        for value, method, code in (
+            (evidence_store, "snapshot_for_claims", "EVIDENCE_STORE_REQUIRED"),
+            (rule_store, "get_rule_with_receipt", "RULE_STORE_ARTIFACT_LOOKUP_REQUIRED"),
+            (rule_expression_provider, "resolve", "RULE_EXPRESSION_PROVIDER_REQUIRED"),
+            (target_contract_store, "get", "TARGET_CONTRACT_STORE_REQUIRED"),
+        ):
+            if not callable(getattr(value, method, None)):
+                raise ValueError("PROOF_REPLAY_BUNDLE_" + code)
+        if require_committed_scope_snapshots and not callable(
+            getattr(scope_snapshot_provider, "get_scope_snapshot_by_ref", None)
+        ):
+            raise ValueError("PROOF_REPLAY_BUNDLE_SCOPE_SNAPSHOT_PROVIDER_REQUIRED")
+        if (
+            not isinstance(trust_profile_ref, str)
+            or not trust_profile_ref.startswith("checker-trust-profile:")
+        ):
+            raise ValueError("PROOF_REPLAY_BUNDLE_TRUST_PROFILE_REQUIRED")
+        if type(require_committed_scope_snapshots) is not bool:
+            raise ValueError("PROOF_REPLAY_BUNDLE_SCOPE_SNAPSHOT_POLICY_INVALID")
+        if type(max_bundle_bytes) is not int or not 1024 <= max_bundle_bytes <= MAX_PROOF_REPLAY_BUNDLE_BYTES:
+            raise ValueError("PROOF_REPLAY_BUNDLE_SIZE_LIMIT_INVALID")
+        self.evidence_store = evidence_store
+        self.rule_store = rule_store
+        self.rule_expression_provider = rule_expression_provider
+        self.target_contract_store = target_contract_store
+        self.scope_snapshot_provider = scope_snapshot_provider
+        self.trust_profile_ref = trust_profile_ref
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.require_committed_scope_snapshots = require_committed_scope_snapshots
+        self.max_bundle_bytes = max_bundle_bytes
+
+    def _scope_snapshot(self, scope: LocalScope):
+        ref = scope.open_domain_scope_snapshot_ref
+        if not ref:
+            if self.require_committed_scope_snapshots:
+                raise ValueError("PROOF_REPLAY_BUNDLE_COMMITTED_SCOPE_REQUIRED")
+            return None
+        provider = self.scope_snapshot_provider
+        resolver = getattr(provider, "get_scope_snapshot_by_ref", None)
+        if not callable(resolver):
+            raise ValueError("PROOF_REPLAY_BUNDLE_SCOPE_SNAPSHOT_PROVIDER_REQUIRED")
+        snapshot = resolver(ref)
+        if (
+            not isinstance(snapshot, OpenDomainScopeSnapshot)
+            or snapshot.validate()
+            or snapshot.scope_snapshot_ref != ref
+            or snapshot.to_local_scope() != scope
+        ):
+            raise ValueError("PROOF_REPLAY_BUNDLE_SCOPE_SNAPSHOT_MISMATCH")
+        return snapshot
+
+    def build(
+        self, plan: ProofRevalidationPlan, task: ProofRevalidationTask,
+        proof: LocalProofRecord, certificate: ProofCertificateV2,
+    ) -> ProofReplayInputBundle:
+        if (
+            not isinstance(plan, ProofRevalidationPlan) or plan.validate()
+            or not isinstance(task, ProofRevalidationTask) or task.validate()
+            or task not in plan.tasks
+            or not isinstance(proof, LocalProofRecord) or proof.validate()
+            or not isinstance(certificate, ProofCertificateV2) or certificate.validate()
+            or task.proof_ref != proof.proof_ref
+            or task.old_scope_digest != proof.scope.scope_digest
+            or task.new_scope_digest != plan.new_scope.scope_digest
+            or certificate.proof_ref != proof.proof_ref
+            or certificate.scope_digest != proof.scope.scope_digest
+            or certificate.certificate_digest != proof.certificate_digest
+        ):
+            raise ValueError("PROOF_REPLAY_BUNDLE_INPUT_BINDING_INVALID")
+        now = self.clock()
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            raise ValueError("PROOF_REPLAY_BUNDLE_CLOCK_INVALID")
+        now = now.astimezone(timezone.utc)
+        for store in (
+            self.evidence_store, self.rule_store, self.rule_expression_provider,
+            self.target_contract_store, self.scope_snapshot_provider,
+        ):
+            verify = getattr(store, "verify_integrity", None)
+            if callable(verify) and verify() is not True:
+                raise ValueError("PROOF_REPLAY_BUNDLE_SOURCE_INTEGRITY_FAILED")
+            tenant_context = getattr(store, "tenant_context", None)
+            if callable(tenant_context) and tenant_context() != plan.new_scope.tenant_ref:
+                raise ValueError("PROOF_REPLAY_BUNDLE_SOURCE_TENANT_MISMATCH")
+
+        old_snapshot = self._scope_snapshot(proof.scope)
+        new_snapshot = self._scope_snapshot(plan.new_scope)
+        evidence_snapshot = self.evidence_store.snapshot_for_claims(
+            plan.new_scope.claim_refs, plan.new_scope.scope_id,
+        )
+        artifacts = []
+        seen = set()
+        for node in certificate.nodes:
+            key = (node.rule_ref, node.rule_version)
+            if key in seen:
+                continue
+            seen.add(key)
+            result = self.rule_store.get_rule_with_receipt(
+                node.rule_ref, node.rule_version, now=now,
+            )
+            if (
+                not isinstance(result, tuple) or len(result) != 2
+                or not isinstance(result[0], RuleRecord)
+                or not isinstance(result[1], RulePublicationReceipt)
+            ):
+                raise ValueError("PROOF_REPLAY_BUNDLE_RULE_ARTIFACT_UNAVAILABLE")
+            rule, receipt = result
+            expression = self.rule_expression_provider.resolve(rule.formal_expression_ref)
+            if not isinstance(expression, FiniteRuleExpressionV2):
+                raise ValueError("PROOF_REPLAY_BUNDLE_RULE_EXPRESSION_UNAVAILABLE")
+            artifact = ProofReplayRuleArtifact(rule, receipt, expression)
+            if artifact.validate():
+                raise ValueError("PROOF_REPLAY_BUNDLE_RULE_ARTIFACT_INVALID")
+            artifacts.append(artifact)
+        target_contract = self.target_contract_store.get(plan.new_scope.target_contract_ref)
+        if not isinstance(target_contract, ProofTargetContract) or target_contract.validate():
+            raise ValueError("PROOF_REPLAY_BUNDLE_TARGET_CONTRACT_UNAVAILABLE")
+        bundle = ProofReplayInputBundle(
+            trust_profile_ref=self.trust_profile_ref,
+            created_at=now.isoformat(),
+            plan=plan,
+            task=task,
+            proof=proof,
+            certificate=certificate,
+            old_scope_snapshot=old_snapshot,
+            new_scope_snapshot=new_snapshot,
+            evidence_snapshot=evidence_snapshot,
+            rule_artifacts=tuple(sorted(
+                artifacts,
+                key=lambda item: (rule_ref_for_record(item.rule), item.rule.version),
+            )),
+            target_contract=target_contract,
+            committed_scope_snapshots_required=self.require_committed_scope_snapshots,
+        )
+        bundle = replace(bundle, bundle_digest=digest(bundle.body()))
+        issues = bundle.validate()
+        if issues or bundle.canonical_size > self.max_bundle_bytes:
+            raise ValueError("PROOF_REPLAY_BUNDLE_INVALID|" + "|".join(issues or ("SIZE_EXCEEDED",)))
+        return bundle
