@@ -373,34 +373,37 @@ class PostgresProofRevalidationStore:
                 rows = [self._row_dict(cursor, raw) for raw in cursor.fetchall()]
                 for row in rows:
                     previous_expiry = row["old_lease_expires_at"] or ""
+                    lease_token = secrets.token_urlsafe(32)
+                    lease_token_digest = digest({"lease_token": lease_token})
                     if row["lease_fencing_token"] is None:
                         fencing_token = 1
                         cursor.execute(
                             "INSERT INTO lcse_proof_revalidation_lease"
-                            "(tenant_id,task_id,owner_id,fencing_token,lease_expires_at,heartbeat_at) "
-                            "VALUES(%s,%s,%s,%s,%s,%s)",
+                            "(tenant_id,task_id,owner_id,fencing_token,lease_token_digest,lease_expires_at,heartbeat_at) "
+                            "VALUES(%s,%s,%s,%s,%s,%s,%s)",
                             (tenant_id, row["task_id"], worker_id, fencing_token,
-                             expires_text, now_text),
+                             lease_token_digest, expires_text, now_text),
                         )
                     else:
                         fencing_token = row["lease_fencing_token"] + 1
                         cursor.execute(
                             "UPDATE lcse_proof_revalidation_lease SET owner_id=%s,fencing_token=%s,"
-                            "lease_expires_at=%s,heartbeat_at=%s "
+                            "lease_token_digest=%s,lease_expires_at=%s,heartbeat_at=%s "
                             "WHERE tenant_id=%s AND task_id=%s AND lease_expires_at<=%s",
-                            (worker_id, fencing_token, expires_text, now_text,
+                            (worker_id, fencing_token, lease_token_digest, expires_text, now_text,
                              tenant_id, row["task_id"], now_text),
                         )
                         if cursor.rowcount != 1:
                             raise ValueError("PROOF_REVALIDATION_LEASE_CLAIM_RACE")
                     lease = ProofRevalidationLease(
-                        row["task_id"], worker_id, fencing_token, expires_text, now_text,
+                        row["task_id"], worker_id, fencing_token, expires_text, now_text, lease_token,
                     )
                     self._append_lease_event(
                         cursor, tenant_id=tenant_id, plan_id=row["plan_id"],
                         task_id=row["task_id"], event_type="TASK_LEASED",
                         payload={
                             "owner_id": worker_id, "fencing_token": fencing_token,
+                            "lease_token_digest": lease_token_digest,
                             "lease_expires_at": expires_text, "heartbeat_at": now_text,
                             "previous_lease_expires_at": previous_expiry,
                         }, occurred_at=now_text,
@@ -440,7 +443,7 @@ class PostgresProofRevalidationStore:
             with connection.cursor() as cursor:
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute(
-                    "SELECT l.owner_id,l.fencing_token,l.lease_expires_at,l.heartbeat_at,t.plan_id,t.status "
+                    "SELECT l.owner_id,l.fencing_token,l.lease_token_digest,l.lease_expires_at,l.heartbeat_at,t.plan_id,t.status "
                     "FROM lcse_proof_revalidation_lease l JOIN lcse_proof_revalidation_task t "
                     "ON t.tenant_id=l.tenant_id AND t.task_id=l.task_id "
                     "WHERE l.tenant_id=%s AND l.task_id=%s FOR UPDATE OF l",
@@ -454,6 +457,7 @@ class PostgresProofRevalidationStore:
                 old_heartbeat = datetime.fromisoformat(row["heartbeat_at"].replace("Z", "+00:00"))
                 if (row["status"] != "PENDING" or row["owner_id"] != lease.owner_id
                     or row["fencing_token"] != lease.fencing_token
+                    or row["lease_token_digest"] != digest({"lease_token": lease.lease_token})
                     or old_expiry <= now or old_heartbeat >= now):
                     raise ValueError("PROOF_REVALIDATION_LEASE_FENCED")
                 new_expiry = max(
@@ -474,6 +478,7 @@ class PostgresProofRevalidationStore:
                     task_id=lease.task_id, event_type="TASK_LEASE_RENEWED",
                     payload={
                         "owner_id": lease.owner_id, "fencing_token": lease.fencing_token,
+                        "lease_token_digest": row["lease_token_digest"],
                         "lease_expires_at": new_expiry, "heartbeat_at": now_text,
                         "previous_lease_expires_at": row["lease_expires_at"],
                     }, occurred_at=now_text,
@@ -481,6 +486,7 @@ class PostgresProofRevalidationStore:
             connection.commit()
             return ProofRevalidationLease(
                 lease.task_id, lease.owner_id, lease.fencing_token, new_expiry, now_text,
+                lease.lease_token,
             )
         except Exception:
             connection.rollback()
