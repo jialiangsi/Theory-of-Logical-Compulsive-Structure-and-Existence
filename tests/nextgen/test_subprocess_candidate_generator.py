@@ -75,3 +75,19 @@ def test_subprocess_candidate_generator_rejects_candidate_count_over_budget():
     )
     with pytest.raises(ValueError, match="SUBPROCESS_GENERATOR_CANDIDATE_COUNT_INVALID"):
         generator(script).generate(request())
+
+
+def test_subprocess_candidate_generator_rejects_duplicate_json_keys():
+    script = "print('{\\"candidates\\":[] , \\"candidates\\":[]}')"
+    with pytest.raises(ValueError, match="SUBPROCESS_GENERATOR_OUTPUT_INVALID_JSON"):
+        generator(script).generate(request())
+
+
+def test_subprocess_candidate_generator_rejects_candidate_scope_escape():
+    script = (
+        "import json; print(json.dumps({'candidates':[{'candidate_id':'candidate:1',"
+        "'kind':'x','payload':{},'source_refs':[],'generator':'g',"
+        "'generator_version':'1','scope_id':'scope:other'}]}))"
+    )
+    with pytest.raises(ValueError, match="SUBPROCESS_GENERATOR_CANDIDATE_SCOPE_MISMATCH"):
+        generator(script).generate(request())
