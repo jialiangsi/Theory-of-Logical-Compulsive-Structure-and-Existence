@@ -7,8 +7,8 @@ from typing import Any, Callable, Mapping
 
 from .eag_ps import digest
 from .postgres_schema import verify_tenant_rls_schema
-from .sir import RuleProtocolRequest
-from .sir_v2 import SIRModuleV2, sir_v2_hash
+from .sir import RuleProtocolRequest, rule_protocol_request_from_mapping
+from .sir_v2 import SIRModuleV2, sir_v2_hash, sir_v2_from_mapping
 
 
 def _canonical_json(value: Any) -> str:
@@ -27,8 +27,8 @@ class PostgresProtocolRequestStore:
         *,
         dsn: str | None = None,
         tenant_context: Callable[[], str],
-        request_decoder: Callable[[Mapping[str, Any]], RuleProtocolRequest],
-        sir_decoder: Callable[[Mapping[str, Any]], SIRModuleV2],
+        request_decoder: Callable[[Mapping[str, Any]], RuleProtocolRequest] | None = None,
+        sir_decoder: Callable[[Mapping[str, Any]], SIRModuleV2] | None = None,
     ):
         if connection_factory is not None and dsn is not None:
             raise ValueError("PROTOCOL_REQUEST_CONNECTION_CONFIGURATION_AMBIGUOUS")
@@ -44,8 +44,12 @@ class PostgresProtocolRequestStore:
             raise ValueError("PROTOCOL_REQUEST_CONNECTION_FACTORY_INVALID")
         if not callable(tenant_context):
             raise ValueError("PROTOCOL_REQUEST_TENANT_CONTEXT_REQUIRED")
+        if request_decoder is None:
+            request_decoder = rule_protocol_request_from_mapping
+        if sir_decoder is None:
+            sir_decoder = sir_v2_from_mapping
         if not callable(request_decoder) or not callable(sir_decoder):
-            raise ValueError("PROTOCOL_REQUEST_DECODERS_REQUIRED")
+            raise ValueError("PROTOCOL_REQUEST_DECODERS_INVALID")
         self.connection_factory = connection_factory
         self.tenant_context = tenant_context
         self.request_decoder = request_decoder
