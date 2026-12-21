@@ -8,7 +8,7 @@ from typing import Any, Callable, Mapping
 from .eag_ps import digest
 from .postgres_schema import verify_tenant_rls_schema
 from .sir import RuleProtocolRequest
-from .sir_v2 import SIRModuleV2
+from .sir_v2 import SIRModuleV2, sir_v2_hash
 
 
 def _canonical_json(value: Any) -> str:
@@ -136,12 +136,12 @@ class PostgresProtocolRequestStore:
         request_data = asdict(request)
         sir_data = asdict(sir)
         request_hash = digest(request_data)
-        sir_hash = digest(sir_data)
+        sir_hash = sir_v2_hash(sir)
         protocol_id = request.protocol_id
         idempotency_key = request.idempotency_key
         nonce = request.nonce
         if (
-            not isinstance(protocol_id, str) or not protocol_id.startswith("protocol:")
+            not isinstance(protocol_id, str) or not protocol_id.startswith("rp:")
             or not isinstance(idempotency_key, str) or not idempotency_key.strip()
             or len(idempotency_key) > 512 or any(ch.isspace() for ch in idempotency_key)
             or not isinstance(nonce, str) or len(nonce) < 16 or len(nonce) > 512
@@ -200,7 +200,7 @@ class PostgresProtocolRequestStore:
             connection.close()
 
     def _load_row(self, protocol_id: str):
-        if not isinstance(protocol_id, str) or not protocol_id.startswith("protocol:"):
+        if not isinstance(protocol_id, str) or not protocol_id.startswith("rp:"):
             raise ValueError("PROTOCOL_ID_INVALID")
         tenant_id = self._tenant_id()
         connection = self.connection_factory()
@@ -260,7 +260,7 @@ class PostgresProtocolRequestStore:
         sir = self.sir_decoder(self._mapping(row["sir_json"]))
         if (
             not isinstance(sir, SIRModuleV2)
-            or digest(asdict(sir)) != row["sir_hash"]
+            or sir_v2_hash(sir) != row["sir_hash"]
         ):
             raise ValueError("PROTOCOL_SIR_SNAPSHOT_INTEGRITY_FAILED")
         return sir
@@ -268,6 +268,6 @@ class PostgresProtocolRequestStore:
     def load_pair(self, protocol_id: str) -> tuple[RuleProtocolRequest, SIRModuleV2]:
         request = self.load_request(protocol_id)
         sir = self.load_sir(protocol_id)
-        if request.sir_hash != digest(asdict(sir)):
+        if request.sir_hash != sir_v2_hash(sir):
             raise ValueError("PROTOCOL_REQUEST_SIR_BINDING_MISMATCH")
         return request, sir
