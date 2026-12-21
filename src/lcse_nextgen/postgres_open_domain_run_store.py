@@ -216,25 +216,15 @@ class PostgresOpenDomainRunStore:
             with connection.cursor() as cursor:
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute(
-                    "SELECT tenant_id,run_id,scope_id,request_digest,state,version,payload_json,"
-                    "payload_digest,created_at,updated_at FROM lcse_open_domain_run "
-                    "WHERE tenant_id=%s AND run_id=%s FOR UPDATE",
-                    (tenant_id, run_id),
-                )
-                row = cursor.fetchone()
-                if row is not None:
-                    record = self._record(self._row_dict(cursor, row))
-                    if record.scope_id != scope_id or record.request_digest != request_digest:
-                        raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_CONFLICT")
-                    connection.commit()
-                    return record
-                cursor.execute(
                     "INSERT INTO lcse_open_domain_run "
                     "(tenant_id,run_id,scope_id,request_digest,state,version,payload_json,payload_digest,created_at,updated_at) "
-                    "VALUES(%s,%s,%s,%s,'PREPARED',1,%s::jsonb,%s,%s,%s)",
+                    "VALUES(%s,%s,%s,%s,'PREPARED',1,%s::jsonb,%s,%s,%s) "
+                    "ON CONFLICT(tenant_id,run_id) DO NOTHING",
                     (tenant_id, run_id, scope_id, request_digest, _canonical(empty_payload),
                      payload_digest, occurred_at, occurred_at),
                 )
+                inserted = cursor.rowcount == 1
+                if inserted:
                 self._append_event(
                     cursor, tenant_id=tenant_id, run_id=run_id, version=1,
                     action="RUN_PREPARED",
