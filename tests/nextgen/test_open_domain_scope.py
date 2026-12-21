@@ -475,3 +475,55 @@ def test_evidence_store_snapshot_adapter_rejects_tampered_source_digest():
     )
     with pytest.raises(ValueError, match="EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_DIGEST_MISMATCH"):
         EvidenceDomainSnapshot.from_evidence_store_snapshot(snapshot)
+
+
+def test_object_domain_adapter_binds_canonical_ngm_structure_snapshots():
+    from lcse_nextgen.model import StructureRef, StructureSnapshot, StructuralInformation
+
+    first = StructureSnapshot(
+        StructureRef("structure:a", "Account", "scope:accounts", 1, "identity:account"),
+        information=StructuralInformation(boundary={"tenant": "acme"}),
+        evidence_refs=("evidence:1",),
+        lineage=("lineage:root",),
+        state_hash=h("state:a"),
+    )
+    second = StructureSnapshot(
+        StructureRef("structure:b", "Account", "scope:accounts", 2, "identity:account"),
+        information=StructuralInformation(boundary={"tenant": "acme", "active": True}),
+        evidence_refs=("evidence:2",),
+        state_hash=h("state:b"),
+    )
+    forward = ObjectDomainSnapshot.from_structure_snapshots(
+        (first, second), inclusion_rule_ref="objects:accounts",
+    )
+    reverse = ObjectDomainSnapshot.from_structure_snapshots(
+        (second, first), inclusion_rule_ref="objects:accounts",
+    )
+    assert forward.validate() == ()
+    assert forward.snapshot_digest == reverse.snapshot_digest
+    assert forward.source_scope_id == "scope:accounts"
+    assert tuple(entry.object_ref for entry in forward.entries) == (
+        "structure:a", "structure:b",
+    )
+    assert forward.entries[0].source_refs == ("evidence:1", "lineage:root")
+
+
+def test_object_domain_adapter_rejects_mixed_scopes_and_malformed_sources():
+    from dataclasses import replace
+    from lcse_nextgen.model import StructureRef, StructureSnapshot
+
+    one = StructureSnapshot(
+        StructureRef("structure:a", "Account", "scope:a", 1, "identity:account"),
+    )
+    other_scope = StructureSnapshot(
+        StructureRef("structure:b", "Account", "scope:b", 1, "identity:account"),
+    )
+    with pytest.raises(ValueError, match="OBJECT_DOMAIN_STRUCTURE_SCOPE_MISMATCH"):
+        ObjectDomainSnapshot.from_structure_snapshots(
+            (one, other_scope), inclusion_rule_ref="objects:all",
+        )
+    malformed = replace(one, evidence_refs=["not-a-tuple"])
+    with pytest.raises(ValueError, match="OBJECT_DOMAIN_STRUCTURE_SOURCE_REFS_INVALID"):
+        ObjectDomainSnapshot.from_structure_snapshots(
+            (malformed,), inclusion_rule_ref="objects:all",
+        )
