@@ -24,7 +24,7 @@ VERIFIER_ID = "ed25519:coordinator:key-2026-01"
 PROVIDER_REF = "provider:target"
 
 
-def make_request():
+def make_request_and_sir():
     node = sample()
     footprint = replace(
         node.operation.footprint,
@@ -73,7 +73,11 @@ def make_request():
             "required_capability_refs": ["capability:account:update"],
         },
     }
-    return compile_rule_protocol_request(sir, context)
+    return compile_rule_protocol_request(sir, context), sir
+
+
+def make_request():
+    return make_request_and_sir()[0]
 
 
 class Validation:
