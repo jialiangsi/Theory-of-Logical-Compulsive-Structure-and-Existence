@@ -179,6 +179,13 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         sir.evidence_snapshot_ref, sir.evidence_snapshot_digest, sir.target_structure_ref, sir.identity_contract_ref)
     if any(not isinstance(x, str) or not x.strip() for x in required):
         issues.append("SIR_V2_REQUIRED_HEADER_FIELD_MISSING")
+    if (not isinstance(sir.evidence_snapshot_digest,str) or len(sir.evidence_snapshot_digest)!=64
+        or any(ch not in "0123456789abcdef" for ch in sir.evidence_snapshot_digest)):
+        issues.append("SIR_V2_EVIDENCE_SNAPSHOT_DIGEST_INVALID")
+    for name,value in (("execution_plan",sir.execution_plan_digest),
+        ("plan_context",sir.plan_context_digest),("operation_snapshot",sir.operation_snapshot_digest)):
+        if value and (not isinstance(value,str) or len(value)!=64 or any(ch not in "0123456789abcdef" for ch in value)):
+            issues.append("SIR_V2_"+name.upper()+"_DIGEST_INVALID")
     if not isinstance(sir.abstraction_layer, AbstractionLayer):
         issues.append("SIR_V2_ABSTRACTION_LAYER_INVALID")
     if not isinstance(sir.anchor, SIRAnchor):
@@ -460,6 +467,8 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
     plan_context_resolver = context.get("plan_context_resolver")
     if operation_registry is None or plan_context_resolver is None:
         unresolved.append("SIR_V2_TRUSTED_EXECUTION_PLAN_REQUIRED")
+        if not (sir.execution_plan_digest==sir.plan_context_digest==sir.operation_snapshot_digest==""):
+            issues.append("SIR_V2_UNVERIFIED_EXECUTION_PLAN_DIGESTS_PRESENT")
     else:
         try:
             from .thinkgraph import PlanStatus, ThinkGraphPlanner
