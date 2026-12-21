@@ -129,3 +129,41 @@ def test_api_maps_tenant_quota_to_429():
         json=payload(),
     )
     assert response.status_code == 429
+
+
+def test_api_separates_invalid_bearer_from_authorization_denial():
+    client_, _, token = client()
+    invalid = client_.post(
+        "/v1/open-domain/runs",
+        headers={"Authorization": "Bearer invalid.token.value", "Idempotency-Key": "run:api-005"},
+        json=payload(),
+    )
+    assert invalid.status_code == 401
+
+    class DeniedService:
+        def execute(self, principal, request, *, idempotency_key):
+            raise PermissionError("OPEN_DOMAIN_CLAIM_ACCESS_DENIED")
+
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    app = create_fastapi_app(SimpleNamespace(
+        service=DeniedService(), verify_schema=lambda: True,
+    ))
+    denied = TestClient(app).post(
+        "/v1/open-domain/runs",
+        headers={
+            "Authorization": "Bearer " + make_token(private),
+            "Idempotency-Key": "run:api-006",
+        },
+        json=payload(),
+    )
+    assert denied.status_code == 403
+
+
+def test_api_rejects_missing_claim_fields_as_client_error():
+    client_, _, token = client()
+    response = client_.post(
+        "/v1/open-domain/runs",
+        headers={"Authorization": "Bearer " + token, "Idempotency-Key": "run:api-007"},
+        json={"scope_id": "scope:api", "prompt": "missing claim"},
+    )
+    assert response.status_code == 422
