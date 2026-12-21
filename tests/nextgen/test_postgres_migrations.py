@@ -250,6 +250,14 @@ def test_postgres_evidence_store_is_tenant_isolated_and_revocations_are_signed(m
                 "UPDATE lcse_evidence_event SET event_hash='tampered'"
             )
         connection.rollback()
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:evidence-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_evidence_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
 
 
 def test_postgres_evidence_store_rejects_invalid_receipt_without_mutation(migrated_postgres_runtime):
@@ -363,6 +371,14 @@ def test_postgres_candidate_store_persists_cas_receipts_and_tenant_identity(migr
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute(
                 "UPDATE lcse_candidate_event SET event_hash='tampered'"
+            )
+        connection.rollback()
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:candidate-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_candidate_event_head SET last_sequence=999,last_hash='forged'"
             )
         connection.rollback()
 
