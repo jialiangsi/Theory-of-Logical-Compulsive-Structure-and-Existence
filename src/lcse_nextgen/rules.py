@@ -175,6 +175,47 @@ class HMACRuleAuthorityVerifier:
             return False
 
 
+    def verify_transition(
+        self, receipt: RulePublicationReceipt, rule: RuleRecord, *, now: datetime,
+    ) -> bool:
+        """Verify historical publication, suspension or revocation attestation."""
+        if (
+            not isinstance(receipt, RulePublicationReceipt)
+            or not isinstance(rule, RuleRecord)
+            or not isinstance(now, datetime) or now.tzinfo is None
+            or receipt.verifier_id != self.verifier_id
+            or receipt.action not in {"PUBLISH", "SUSPEND", "REVOKE"}
+        ):
+            return False
+        if (receipt.rule_id, receipt.rule_version, receipt.rule_digest, receipt.issuer,
+            receipt.role, receipt.approval_ref) != (
+            rule.rule_id, rule.version, digest(_rule_body(rule)), rule.issuer,
+            rule.role, rule.approval_ref,
+        ):
+            return False
+        try:
+            issued = datetime.fromisoformat(receipt.issued_at.replace("Z", "+00:00"))
+            expires = datetime.fromisoformat(receipt.expires_at.replace("Z", "+00:00"))
+            created = _aware(rule.created_at)
+            current = now.astimezone(timezone.utc)
+            if (
+                issued.tzinfo is None or expires.tzinfo is None
+                or issued < created or issued > current or expires <= issued
+            ):
+                return False
+            body = self._body(
+                receipt.rule_id, receipt.rule_version, receipt.rule_digest,
+                receipt.issuer, receipt.role, receipt.approval_ref, receipt.action,
+                receipt.issued_at, receipt.expires_at, receipt.verifier_id,
+            )
+            expected = hmac.new(
+                self._key, _canonical(body).encode("utf-8"), hashlib.sha256,
+            ).hexdigest()
+            return hmac.compare_digest(expected, receipt.signature)
+        except (TypeError, ValueError, AttributeError):
+            return False
+
+
 class RuleRefinementChecker(Protocol):
     def proves_tightening(self, lower_rule: RuleRecord, higher_rule: RuleRecord,
                           *, now: datetime) -> CheckStatus: ...
