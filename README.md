@@ -64,7 +64,7 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 ## 验证
 
-- 最近一次成功的 NGM reference-kernel workflow：**399 passed**（run 50726786227，commit `95f5d6b`）；覆盖三轴 scope digest 到候选形式回执的签名绑定，以及当时已合入的 PostgreSQL migration-managed RuleProtocol/proof 基础。
+- 最近一次成功的 NGM reference-kernel workflow：**399 passed**（run 50726786227，commit `95f5c5fef229d190de0c3a204452cbc2267ca24c5de842b7b31cf5b639cdecff`）；覆盖三轴 scope digest 到候选形式回执的签名绑定，以及当时已合入的 PostgreSQL migration-managed RuleProtocol/proof 基础。
 - 随后新增 PostgreSQL EvidenceStore/CandidateStore、迁移 004–007、数据库触发器和 PostgreSQL OpenDomainPipeline 集成测试；截至本次状态更新，后续 GitHub Actions jobs 均在 runner 分配前失败（runner_id=0、steps 为空），因此这些新增代码尚未获得新的 CI 成功结果，不能把 399 passed 视为当前 HEAD 的验证结果。
 - Python 3.11/3.12/3.13 最近一次完整成功矩阵：每个版本 **383 passed / 1 skipped**（run 50723161658）；该结果早于后续 PostgreSQL adapters。
 - 用户提供的 V5.0 DEV-0.17 归档独立复核：V5 pytest **186 passed / 1 skipped**；其余检查详见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV_0.17_REPRODUCED_BASELINE_AUDIT.md)。
