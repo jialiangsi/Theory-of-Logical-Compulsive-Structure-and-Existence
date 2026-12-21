@@ -452,6 +452,7 @@ class HMACProofRevalidationVerifier:
         proof: LocalProofRecord, new_scope: LocalScope, *, now: datetime,
     ) -> bool:
         if (not isinstance(receipt, ProofRevalidationReceipt)
+            or not isinstance(receipt.signature, str)
             or len(receipt.signature) != 64
             or not isinstance(task, ProofRevalidationTask)
             or not isinstance(proof, LocalProofRecord)
@@ -675,6 +676,7 @@ class Ed25519ProofRevalidationVerifier:
     ) -> bool:
         if (
             not isinstance(receipt, ProofRevalidationReceipt)
+            or not isinstance(receipt.signature, str)
             or len(receipt.signature) != 128
             or not isinstance(task, ProofRevalidationTask)
             or not isinstance(proof, LocalProofRecord)
