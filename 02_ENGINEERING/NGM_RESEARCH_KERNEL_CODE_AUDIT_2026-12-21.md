@@ -302,3 +302,44 @@ Implemented:
 CI: reference 475 passed; Python 3.11/3.12/3.13 each 436 passed / 3 skipped; PostgreSQL 16 34 passed; compileall/schema validation passed.
 
 **Not complete:** no multi-node inference replay, no general RuleProtocol evaluator, no full open-domain theorem checker, no production checker deployment sandbox or KMS/HSM.
+
+
+---
+
+## 12. Authenticated OpenDomain boundary and PostgreSQL 16 result (2026-12-21)
+
+Added:
+- `src/lcse_nextgen/open_domain_application.py`: framework-neutral principal validation, injected principal verifier, ContextVar tenant binding, claim authorization, quota enforcement, trusted server clock and authenticated idempotency-key binding.
+- `src/lcse_nextgen/postgres_claim_authorizer.py`: tenant-scoped read-only claim/scope/action grant lookup with effective-time checks and append-only revocation semantics.
+- `src/lcse_nextgen/postgres_tenant_rate_limiter.py`: atomic tenant/subject/operation token bucket, policy-version reset semantics and strict input/precision validation.
+- `src/lcse_nextgen/postgres_open_domain_application.py`: composition factory wiring the durable PostgreSQL OpenDomain stores, claim authorizer, rate limiter and application service to one tenant context.
+- PostgreSQL migrations 027–030: token bucket + runtime grants; immutable claim grants/revocations + read-only runtime grants.
+- Integration tests for tenant isolation, token-bucket atomicity/concurrency, claim grant/revocation timing, least privilege and composition wiring.
+- `02_ENGINEERING/OPEN_DOMAIN_APPLICATION_BOUNDARY.md`: identity, tenant, authorization, quota and production integration boundary.
+
+Important design correction: tenant-specific journal integrity cannot be run at process startup without an authenticated tenant. The composition factory therefore verifies schema at construction and defers the five tenant-scoped journal integrity checks to `bundle.verify_tenant_integrity()`, which must be called inside the authenticated tenant context. It does not invent a synthetic tenant to bypass the RLS boundary.
+
+The identity provider remains injected; no in-repository fake JWT verifier is represented as production trust. Production must supply OIDC/JWT/JWKS signature, issuer, audience, expiry, revocation and token-binding verification. Claim provisioning remains an administrative operation; runtime role is read-only.
+
+CI run for commit `54ca4d859586cbf296c165bd96357b297ca64453a939f26320aac68b38b00f1d`:
+- Python 3.11 / pytest: SUCCESS
+- Python 3.12 / pytest: SUCCESS
+- Python 3.13 / pytest: SUCCESS
+- PostgreSQL 16 / tenant RLS and store integration: SUCCESS
+
+The subsequent documentation-only theory baseline commit does not alter runtime code. The successful run confirms the branch's current authenticated application, migration 027–030 and PostgreSQL integration tests at the tested commit. It is not a production deployment validation.
+
+## 13. Remaining P0/P1 work after this increment
+
+P0:
+- Production identity provider adapter and externally governed claim administration.
+- Independently deployed checker implementation and production signer/KMS/HSM/PKI.
+- Complete SIR/RuleProtocol conformance and independent semantic-preservation verification.
+
+P1:
+- Cross-store atomicity/recovery, outbox and ambiguous commit handling.
+- Full container/microVM sandbox and egress controls for generators/checkers.
+- Production API service, real Provider/Readback adapters, observability and operational runbooks.
+- Deployment-like load/failover/backup/restore/chaos/security testing.
+
+The current evidence level is research implementation + unit tests + PostgreSQL 16 CI integration. It is not Production GA.
