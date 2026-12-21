@@ -1,0 +1,83 @@
+from dataclasses import replace
+from datetime import datetime, timezone
+
+from lcse_nextgen.dsl_to_sir_v2 import assemble_sir_v2
+from lcse_nextgen.model import CheckStatus
+from lcse_nextgen.sir import SIRProofObligation
+from lcse_nextgen.sir_v2 import AbstractionLayer, sir_v2_hash
+from lcse_nextgen.sir_lowering import SIRTransformation, validate_sir_transformation
+from test_sir_v2_compiler import assembly_context, fragments
+
+
+class AcceptingVerifier:
+    checker_id = "checker:independent:test"
+
+    def __init__(self, accepted=True):
+        self.accepted = accepted
+
+    def verify(self, transformation, source, target, *, now):
+        return self.accepted and now.tzinfo is not None
+
+
+def fixture():
+    source = assemble_sir_v2(fragments(), assembly_context()).sir
+    source = replace(source, proof_obligations=tuple(
+        replace(item, status=CheckStatus.PASS) for item in source.proof_obligations))
+    target = replace(source, abstraction_layer=AbstractionLayer.COGNITION)
+    transform = SIRTransformation(
+        "transform:intent-cognition", sir_v2_hash(source), sir_v2_hash(target),
+        AbstractionLayer.INTENT, AbstractionLayer.COGNITION, "rule:lower:intent-cognition", "1.0",
+        {item.constraint_id: (item.constraint_id,) for item in source.constraints},
+        {item.nmind_id: (item.nmind_id,) for item in source.think_graph.nodes},
+        target.source_map[0].map_id,
+        tuple(item.obligation_id for item in target.proof_obligations),
+        "certificate:preservation:1", "checker:independent:test")
+    return source, target, transform
+
+
+def test_sir_lowering_requires_adjacent_layer_and_total_mappings():
+    source, target, transform = fixture()
+    result = validate_sir_transformation(source, target, transform,
+        verifier=AcceptingVerifier(), now=datetime.now(timezone.utc))
+    assert result.valid
+    assert result.source_sir_hash == sir_v2_hash(source)
+    assert result.target_sir_hash == sir_v2_hash(target)
+
+    skipped = replace(transform, target_layer=AbstractionLayer.SCHEDULING)
+    assert "SIR_LOWERING_MUST_ADVANCE_ONE_ADJACENT_LAYER" in validate_sir_transformation(
+        source, target, skipped, verifier=AcceptingVerifier(),
+        now=datetime.now(timezone.utc)).issues
+
+    incomplete = replace(transform, constraint_map={})
+    assert "SIR_TRANSFORMATION_CONSTRAINT_MAP_NOT_TOTAL" in validate_sir_transformation(
+        source, target, incomplete, verifier=AcceptingVerifier(),
+        now=datetime.now(timezone.utc)).issues
+
+
+def test_sir_lowering_requires_passed_proof_obligations_and_independent_verifier():
+    source, target, transform = fixture()
+    failed_target = replace(target, proof_obligations=tuple(
+        replace(item, status=CheckStatus.UNKNOWN) for item in target.proof_obligations))
+    failed = replace(transform, target_sir_hash=sir_v2_hash(failed_target))
+    result = validate_sir_transformation(source, failed_target, failed,
+        verifier=AcceptingVerifier(), now=datetime.now(timezone.utc))
+    assert not result.valid
+    assert any(x.startswith("SIR_TRANSFORMATION_PROOF_OBLIGATION_NOT_PASSED") for x in result.issues)
+
+    denied = validate_sir_transformation(source, target, transform,
+        verifier=AcceptingVerifier(False), now=datetime.now(timezone.utc))
+    assert "SIR_TRANSFORMATION_PRESERVATION_CERTIFICATE_INVALID" in denied.issues
+
+    missing = validate_sir_transformation(source, target, transform,
+        verifier=None, now=datetime.now(timezone.utc))
+    assert "SIR_TRANSFORMATION_INDEPENDENT_VERIFIER_REQUIRED" in missing.issues
+
+
+def test_sir_lowering_rejects_scope_identity_or_evidence_snapshot_drift():
+    source, target, transform = fixture()
+    drifted = replace(target, scope_id="tenant-b")
+    altered = replace(transform, target_sir_hash=sir_v2_hash(drifted))
+    result = validate_sir_transformation(source, drifted, altered,
+        verifier=AcceptingVerifier(), now=datetime.now(timezone.utc))
+    assert not result.valid
+    assert "SIR_TRANSFORMATION_UNPRESERVED_SCOPE_ID" in result.issues
