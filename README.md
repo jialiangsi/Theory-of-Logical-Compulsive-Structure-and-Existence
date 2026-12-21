@@ -53,7 +53,7 @@
 - SIR/0.1、SIR/0.2 候选验证，以及 RuleProtocol 请求编译/状态机；
 - P(S) 有限候选生成与证书独立校验；
 - 签名证据收据、四值证据图、证据撤销信任域分离；
-- 开放域候选生成/证据/形式检查编排与候选级准入；局域 scope 闭合/呈现、对象域和证据快照变化的 proof-impact 分类与持久化 lineage；
+- 开放域候选生成/证据/形式检查编排与候选级准入；对象/语义/证据三轴不可变 scope 快照、claim/scope 绑定、局域证据投影、ScopeExpansionDelta、run_scoped 和 LocalScope proof-impact 适配；单次运行使用冻结证据图并重评证据准入；传递依赖闭包与自动 proof revalidation 仍未完成；
 - 独立版本化的有限 Kripke 结构模态运算候选（POSSIBLE/NECESSARY），显式处理世界集合/可达关系闭合与四值证据；尚未进入 SIR 编译链；
 - L0–L4 规则注册/层级解析、有限域蕴含/冲突 checker 与 SQLiteRuleExpressionStore；
 - SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteRuleExpressionStore、SQLiteOperationStore、SQLitePlanContextStore、SQLiteLocalScopeStore 本地持久化参考适配器；
@@ -63,8 +63,8 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 ## 验证
 
-- 最近一次 NGM 专项 workflow：**352 passed**（run 50716761202，commit `b84f1784a2e813511a1eabf64a5be81ea01e0057b01ec17db419c3d0807a4053`）。
-- 最近一次完整 Python 3.11/3.12/3.13 CI 矩阵：成功（run 50716761128）；349 项专项测试通过，compileall 与 JSON schema syntax 检查通过。
+- 最近一次 NGM reference-kernel workflow：**373 passed**（run 50720824653，commit `228cd4ecd1a2582c306a7bf87b46837f5a22549adc90757830259e4f4449c419`）；该 workflow 在 PostgreSQL 16.16 上实际执行租户 RLS/跨租户隔离测试。
+- Python 3.11/3.12/3.13 完整 CI 矩阵：每个版本 **369 passed / 1 skipped**（run 50720824655）；skip 为普通矩阵未安装 psycopg 时的 PostgreSQL 专项测试，已由 reference workflow 覆盖。
 - 用户提供的 V5.0 DEV-0.17 归档独立复核：V5 pytest **186 passed / 1 skipped**；其余检查详见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV_0.17_REPRODUCED_BASELINE_AUDIT.md)。
 
 这些结果只覆盖当前测试和离线参考环境，不证明完整语义正确性、开放域完备性、分布式可靠性或生产就绪。
@@ -77,4 +77,4 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 ## 下一阶段
 
-优先完成规则/操作/计划上下文的暂停撤销生命周期与生产 authority ACL/KMS、可证明的规则蕴含/冲突和 merge 语义 checker、完整 DSL→SIR/0.2 编译链、V5 运行时无损映射证明、PostgreSQL/RLS 与多节点幂等/恢复、真实来源与 Provider 签名适配、实际执行器与独立 readback、威胁建模、性能/混沌/灾备测试。任何未映射语义继续 fail-closed。
+优先完成开放域三轴 scope 的传递依赖闭包、局域 proof revalidation 与跨域组合证明；规则/操作/计划上下文的暂停撤销生命周期与生产 authority ACL/KMS；可证明的规则蕴含/冲突和 merge 语义 checker；完整 DSL→SIR/0.2 编译链；V5 运行时无损映射证明；PostgreSQL/RLS 向其他 store 扩展及多节点幂等/恢复；真实来源与 Provider 签名适配；实际执行器与独立 readback；威胁建模、性能/混沌/灾备测试。任何未映射语义继续 fail-closed。
