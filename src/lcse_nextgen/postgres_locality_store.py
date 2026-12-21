@@ -184,11 +184,13 @@ class PostgresLocalScopeStore:
                     REFERENCES lcse_local_scope_version(tenant_id,scope_id,scope_digest) ON DELETE RESTRICT
             )""",
             """CREATE TABLE IF NOT EXISTS lcse_local_proof_impact (
-                tenant_id TEXT NOT NULL, proof_ref TEXT NOT NULL, new_scope_digest TEXT NOT NULL,
-                payload_json JSONB NOT NULL, recorded_at TEXT NOT NULL,
+                tenant_id TEXT NOT NULL, proof_ref TEXT NOT NULL, scope_id TEXT NOT NULL,
+                new_scope_digest TEXT NOT NULL, payload_json JSONB NOT NULL, recorded_at TEXT NOT NULL,
                 PRIMARY KEY(tenant_id,proof_ref,new_scope_digest),
                 FOREIGN KEY(tenant_id,proof_ref)
-                    REFERENCES lcse_local_proof_record(tenant_id,proof_ref) ON DELETE RESTRICT
+                    REFERENCES lcse_local_proof_record(tenant_id,proof_ref) ON DELETE RESTRICT,
+                FOREIGN KEY(tenant_id,scope_id,new_scope_digest)
+                    REFERENCES lcse_local_scope_version(tenant_id,scope_id,scope_digest) ON DELETE RESTRICT
             )""",
             """CREATE TABLE IF NOT EXISTS lcse_local_scope_event_head (
                 tenant_id TEXT PRIMARY KEY, last_sequence BIGINT NOT NULL DEFAULT 0,
@@ -514,9 +516,9 @@ class PostgresLocalScopeStore:
                     raise ValueError("LOCAL_SCOPE_VERSION_CONFLICT")
                 for proof_ref, impact_payload in impacts:
                     cursor.execute(
-                        "INSERT INTO lcse_local_proof_impact(tenant_id,proof_ref,new_scope_digest,payload_json,recorded_at) "
-                        "VALUES(%s,%s,%s,%s::jsonb,%s)",
-                        (tenant_id, proof_ref, new_digest, _canonical(impact_payload), occurred_at),
+                        "INSERT INTO lcse_local_proof_impact(tenant_id,proof_ref,scope_id,new_scope_digest,payload_json,recorded_at) "
+                        "VALUES(%s,%s,%s,%s,%s::jsonb,%s)",
+                        (tenant_id, proof_ref, scope.scope_id, new_digest, _canonical(impact_payload), occurred_at),
                     )
                     self._append_event(cursor, tenant_id, scope_id=scope.scope_id,
                         version=next_version, action="PROOF_IMPACT_ASSESSED",
@@ -652,6 +654,7 @@ class PostgresLocalScopeStore:
                     payload = _impact_payload(impact)
                     proof = proof_map.get(row["proof_ref"])
                     if (impact.proof_ref != row["proof_ref"] or proof is None
+                        or proof.scope.scope_id != row["scope_id"]
                         or impact.new_scope_digest != row["new_scope_digest"]
                         or _canonical(payload) != _canonical(self._json_object(row["payload_json"]))
                         or (proof.scope.scope_id, row["new_scope_digest"]) not in scope_digests):
