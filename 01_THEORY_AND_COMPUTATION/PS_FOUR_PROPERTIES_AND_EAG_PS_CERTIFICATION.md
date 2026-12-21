@@ -108,7 +108,7 @@ EAG-PS 当前冻结的 EQ/NE/EXISTS 有限原子语法，是一个明确受限�
 
 求解预算 max_search_combinations 是独立于候选生成预算的第二道预算。预算耗尽时返回 SEARCH_BUDGET_EXCEEDED，不得用部分枚举结果声称最小性。
 
-若候选生成不完整且当前候选中没有解，状态必须是 `NO_REPRESENTATION_FOUND_IN_GENERATED_CANDIDATES`，不得误报 `NOT_FINITE_DEFINABLE_IN_LANGUAGE`。只有冻结语言确已完整枚举且穷尽搜索无解，才允许报告当前冻结语言内未找到完备表示。
+若候选生成不完整且当前候选中没有解，状态必须是 `NO_REPRESENTATION_FOUND_IN_GENERATED_CANDIDATES`，不得误报 `NOT_FINITE_DEFINABLE_IN_LANGUAGE`。只有冻结语言确已完整枚举且穷尽搜索无解，才允许报告当前冻结语言内未找到完备表示；此时生成 `LCSE-EAG-PS-NONEXISTENCE/0.1.0` 负证书，由 `check_ps_nonexistence_certificate` 使用独立位掩码可达性检查器验证全子集不可覆盖。
 
 证书中的 evidence_refs 是证据谱系绑定，不代表 EAG-PS 求解器自行验证了外部来源真实性。证据真实性仍由 EvidenceGraph、EvidenceVerifier 和撤销机制负责。
 
@@ -145,7 +145,7 @@ locality.py 当前实现的是 scope 绑定、结果分类、证明影响保守�
 
 ## 9. 当前实现与未完成边界
 
-已实现并由测试覆盖：冻结有限语言下 EAG-PS 候选生成、四值真值表、最小基数搜索与独立证书重算；不完整候选生成与完整冻结语言的结论范围区分；独立最小搜索组合预算；证书对四项性质摘要、全部最小表示和搜索预算的绑定；LocalScope、证明影响分类、还原专项分支守卫。
+已实现并由测试覆盖：冻结有限语言下 EAG-PS 候选生成、四值真值表、最小基数搜索与独立证书重算；不完整候选生成与完整冻结语言的结论范围区分；独立最小搜索组合预算；证书对四项性质摘要、全部最小表示和搜索预算的绑定；完整冻结语言无解时的独立负证书；LocalScope、证明影响分类、还原专项分支守卫。
 
 尚未实现为普遍能力：任意谓词语言中的 P(S) 可定义性判定；无限/开放对象域上的全局完备性与全局最小性算法；通用等价证明器和任意表达式规范化；由自然语言自动得到可信目标同一性关系；自动证明现实对象的客观本体属性；超出当前 DSL/证据/后端能力的完整结构运算。
 
