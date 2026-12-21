@@ -264,6 +264,8 @@ class OpenDomainPipeline:
                 result_payload = journal.payload.get("run_result")
                 if not isinstance(result_payload, dict):
                     raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_RESULT_MISSING")
+                if digest(result_payload) != journal.payload.get("result_digest"):
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_RESULT_DIGEST_MISMATCH")
                 result = _run_result_from_payload(result_payload)
                 if (
                     journal.state == "ADMISSION_COMPLETE"
@@ -340,6 +342,8 @@ class OpenDomainPipeline:
             raw_prepared = journal.payload.get("prepared")
             if not isinstance(raw_prepared, list):
                 raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_PREPARED_EVIDENCE_MISSING")
+            if digest(raw_prepared) != journal.payload.get("prepared_evidence_digest"):
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_PREPARED_EVIDENCE_DIGEST_MISMATCH")
             prepared = _prepared_from_payload(raw_prepared)
         elif journal is None or journal.state == "GENERATED":
             prepared = []
