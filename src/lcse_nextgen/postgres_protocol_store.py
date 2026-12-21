@@ -358,12 +358,13 @@ class PostgresProtocolStore:
                 current = _decode(self._json_text(data["payload_json"]))
                 if current.version != expected_version:
                     raise ValueError("PROTOCOL_STALE_VERSION")
+                args = dict(transition_args)
+                args.setdefault("authorization_verifier", self.authorization_verifier)
+                args.setdefault("execution_verifier", self.execution_verifier)
+                args.setdefault("readback_verifier", self.readback_verifier)
+                args.setdefault("compensation_verifier", self.compensation_verifier)
                 updated = transition_protocol(current, next_state,
-                    authorization_verifier=self.authorization_verifier,
-                    execution_verifier=self.execution_verifier,
-                    readback_verifier=self.readback_verifier,
-                    compensation_verifier=self.compensation_verifier,
-                    expected_version=expected_version, **transition_args)
+                    expected_version=expected_version, **args)
                 now = datetime.now(timezone.utc).isoformat()
                 cursor.execute(
                     "UPDATE lcse_protocol_lifecycle SET version=%s,state=%s,payload_json=%s::jsonb,updated_at=%s "
