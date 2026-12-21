@@ -108,3 +108,13 @@ The v1 structural model and PostgreSQL store are implemented. The executor fetch
 CI checkpoint `3d1712e0`: NGM reference 469 passed; Python 3.11/3.12/3.13 each 430 passed / 3 skipped; PostgreSQL 16 34 passed.
 
 The RuleProtocol evaluator remains external/unimplemented. A well-formed certificate is not proof of its own derivation; checker PASS requires independently replaying every supported rule. Unsupported rules must return INCONCLUSIVE.
+
+
+## Signer-side binding invariants (2026-12-21)
+
+Before a checker decision can be signed, `ProofRevalidationCheckerExecutor` now enforces:
+- dependency, evidence and assumption references exactly equal the historical proof record; a checker cannot omit or substitute proof inputs;
+- when a content-addressed certificate is configured, the decision digest and all three reference sets exactly equal that retrieved certificate;
+- a `PASS` decision is rejected unless the executor retrieved and validated the content-addressed certificate artifact. Metadata-only compatibility mode can return `FAIL` or `INCONCLUSIVE`, but cannot produce an attested success.
+
+These checks are performed by the trusted parent executor before calling the receipt signer; the child process cannot redefine the proof's dependency closure or the certificate being attested.
