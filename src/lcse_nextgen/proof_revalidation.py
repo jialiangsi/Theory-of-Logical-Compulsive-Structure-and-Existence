@@ -359,7 +359,7 @@ class ProofRevalidationReceipt:
                 issues.append("PROOF_REVALIDATION_RECEIPT_" + name + "_REFS_INVALID")
             elif tuple(sorted(set(values))) != values:
                 issues.append("PROOF_REVALIDATION_RECEIPT_" + name + "_REFS_NOT_CANONICAL")
-        if self.instance_ref and not _valid_ref(self.instance_ref):
+        if not isinstance(self.instance_ref, str) or (self.instance_ref and not _valid_ref(self.instance_ref)):
             issues.append("PROOF_REVALIDATION_RECEIPT_INSTANCE_REF_INVALID")
         try:
             issued = datetime.fromisoformat(self.issued_at.replace("Z", "+00:00"))
