@@ -331,3 +331,13 @@ __all__ += ["PostgresTokenRevocationChecker"]
 
 from .postgres_protocol_request_store import PostgresProtocolRequestStore
 __all__ += ["PostgresProtocolRequestStore"]
+
+
+from .proof_target_contract import (
+    ProofTargetContract, ProofTargetContractProvider, ProofTargetContractVerifier,
+    HMACProofTargetContractAuthority, InMemoryProofTargetContractStore,
+)
+__all__ += [
+    "ProofTargetContract", "ProofTargetContractProvider", "ProofTargetContractVerifier",
+    "HMACProofTargetContractAuthority", "InMemoryProofTargetContractStore",
+]
