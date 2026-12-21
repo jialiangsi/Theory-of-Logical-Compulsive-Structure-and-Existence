@@ -70,7 +70,7 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 - `schemas/sir.schema.json` 对应当前 SIR/0.1 runtime dataclass。
 - `schemas/sir-0.2-draft.schema.json` 仍是候选 schema；`sir_v2.py` 已有参考 validator，但尚未完成 schema registry、完整 compiler lowering 和后端集成。
-- `schemas/rule_protocol.schema.json` 对应 RuleProtocol/2.0.0 请求对象；capability 请求字段不是实际授权凭据。
+- `schemas/rule_protocol.schema.json` 对应 RuleProtocol/2.1.0 请求对象，绑定 P(S) 证书引用及 SHA-256 摘要；capability 请求字段不是实际授权凭据。
 
 ## 下一阶段
 
