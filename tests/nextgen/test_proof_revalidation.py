@@ -206,3 +206,39 @@ def test_revalidation_receipt_wrong_signature_scope_and_expiry_fail_closed():
         ProofRevalidationCoordinator.apply_receipt(
             plan, task, historical, receipt, verifier, now=NOW + timedelta(minutes=1),
         )
+
+
+def test_instance_check_receipt_requires_instance_and_other_tasks_reject_it():
+    parameterized = proof(
+        proof_kind=ProofKind.PARAMETERIZED,
+        parameter_domain_ref="domain:account",
+    )
+    expanded = scope(universe_ref="universe:snapshot:2")
+    plan = build_proof_revalidation_plan(
+        (parameterized,), ScopeExpansionDelta(expanded, added_object_refs=("object:2",)), now=NOW,
+    )
+    task = plan.tasks[0]
+    verifier = HMACProofRevalidationVerifier(
+        b"proof-revalidation-test-key-with-32-bytes-minimum", "checker-authority:v1",
+    )
+    missing_instance = verifier.sign(
+        task, status=ProofRevalidationStatus.PASS, checker_version="checker:2",
+        issued_at=NOW.isoformat(), expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        certificate_digest="e" * 64,
+    )
+    with pytest.raises(ValueError, match="PROOF_REVALIDATION_RECEIPT_REJECTED"):
+        ProofRevalidationCoordinator.apply_receipt(
+            plan, task, parameterized, missing_instance, verifier, now=NOW + timedelta(minutes=1),
+        )
+
+    historical, normal_plan, normal_task = invalidated_plan()
+    unexpected_instance = verifier.sign(
+        normal_task, status=ProofRevalidationStatus.PASS, checker_version="checker:2",
+        issued_at=NOW.isoformat(), expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        certificate_digest="f" * 64, instance_ref="instance:unexpected",
+    )
+    with pytest.raises(ValueError, match="PROOF_REVALIDATION_RECEIPT_REJECTED"):
+        ProofRevalidationCoordinator.apply_receipt(
+            normal_plan, normal_task, historical, unexpected_instance, verifier,
+            now=NOW + timedelta(minutes=1),
+        )
