@@ -659,17 +659,21 @@ class PostgresProofRevalidationStore:
                             (tenant_id, plan_id),
                         )
                         raw_plan = cursor.fetchone()
+                        if raw_plan is None:
+                            raise ValueError("POSTGRES_PROOF_REVALIDATION_REPLAY_REFERENCE_MISSING")
+                        plan_row = self._row_dict(cursor, raw_plan)
                         cursor.execute(
                             "SELECT proof_json FROM lcse_proof_revalidation_proof "
                             "WHERE tenant_id=%s AND proof_ref=%s",
                             (tenant_id, task_row["proof_ref"]),
                         )
                         raw_proof = cursor.fetchone()
-                        if raw_plan is None or raw_proof is None:
+                        if raw_proof is None:
                             raise ValueError("POSTGRES_PROOF_REVALIDATION_REPLAY_REFERENCE_MISSING")
-                        plan = _plan_from_dict(self._json_object(self._row_dict(cursor, raw_plan)["plan_json"]))
+                        proof_row = self._row_dict(cursor, raw_proof)
+                        plan = _plan_from_dict(self._json_object(plan_row["plan_json"]))
                         task = _task_from_dict(self._json_object(task_row["task_json"]))
-                        proof = _proof_from_dict(self._json_object(self._row_dict(cursor, raw_proof)["proof_json"]))
+                        proof = _proof_from_dict(self._json_object(proof_row["proof_json"]))
                         issued_at = datetime.fromisoformat(receipt.issued_at.replace("Z", "+00:00"))
                         verified_outcome = ProofRevalidationCoordinator.apply_receipt(
                             plan, task, proof, receipt, verifier, now=issued_at,
