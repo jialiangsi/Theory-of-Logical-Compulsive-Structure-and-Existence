@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 import os
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 import uuid
 from datetime import datetime, timedelta, timezone
 
