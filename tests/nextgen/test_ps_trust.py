@@ -18,6 +18,7 @@ EVIDENCE_VERIFIER = HMACEvidenceVerifier(
 )
 TRUST_VERIFIER = HMACPSTrustVerifier(
     b"ps-trust-attestation-key-32-bytes-minimum!!", "ps-trust-verifier:v1",
+    checker_ref="independent-ps-checker:v1", issuer_ref="issuer:1",
 )
 
 
@@ -105,11 +106,11 @@ def build_context(*, evidence_valid_until=""):
     return graph, generation, universe, target, bindings, projection, result, receipt
 
 
-def verify(graph, generation, universe, target, bindings, projection, result, receipt):
+def verify(graph, generation, universe, target, bindings, projection, result, receipt, verifier=TRUST_VERIFIER):
     return verify_ps_trust_admission(
         receipt, certificate=result.certificate, generation=generation,
         universe=universe, target=target, truth_table=projection.truth_table,
-        evidence_graph=graph, evidence_bindings=bindings, verifier=TRUST_VERIFIER,
+        evidence_graph=graph, evidence_bindings=bindings, verifier=verifier,
         certificate_ref="certificate:1", target_structure_ref="structure:target",
         identity_contract_ref="contract:identity", scope_id="scope:1",
         semantic_version="sem:1", evidence_snapshot_ref="snapshot:1",
@@ -141,6 +142,18 @@ def test_ps_trust_admission_rejects_tampered_certificate_and_cross_claim_binding
         for item in bindings
     )
     assert not verify(graph, generation, universe, target, forged_bindings, projection, result, receipt)
+
+
+def test_ps_trust_verifier_can_pin_checker_and_issuer_identity():
+    graph, generation, universe, target, bindings, projection, result, receipt = build_context()
+    wrong_checker = HMACPSTrustVerifier(
+        b"ps-trust-attestation-key-32-bytes-minimum!!", "ps-trust-verifier:v1",
+        checker_ref="untrusted-checker:v1", issuer_ref="issuer:1",
+    )
+    assert not verify(
+        graph, generation, universe, target, bindings, projection, result, receipt,
+        verifier=wrong_checker,
+    )
 
 
 def test_ps_trust_admission_rejects_incomplete_candidate_language():
