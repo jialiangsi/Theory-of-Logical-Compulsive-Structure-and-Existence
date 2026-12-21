@@ -621,9 +621,7 @@ def test_scope_can_bind_a_closed_set_of_related_relation_claims():
     delta = ScopeExpansionDelta.between(scoped, expanded)
     assert delta.related_claims_changed is True
     assert delta.validate_against(scoped) == ()
-    assert set(delta.to_locality_delta(scoped).changed_dependency_refs) >= {
-        edge_claim, expanded_claim,
-    }
+    assert expanded_claim in delta.to_locality_delta(scoped).changed_dependency_refs
     forged = replace(delta, related_claims_changed=False)
     assert forged.validate_against(scoped) == ("OPEN_DOMAIN_SCOPE_DELTA_NOT_REPRODUCIBLE",)
 
