@@ -1522,6 +1522,7 @@ def test_postgres_proof_certificate_store_is_tenant_scoped_immutable_and_idempot
         evidence_refs=("evidence:postgres-cert",),
         assumption_refs=(),
         created_at=now.isoformat(),
+        rule_protocol_digest="f" * 64,
     )
     store_a = PostgresProofCertificateStore(
         app_factory, tenant_context=lambda: "tenant:proof-cert-a",
