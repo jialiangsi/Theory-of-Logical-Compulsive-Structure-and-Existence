@@ -49,6 +49,17 @@ def _canonical_refs(values: object) -> bool:
     )
 
 
+def rule_protocol_digest_for_nodes(nodes: tuple["ProofCertificateNode", ...]) -> str:
+    bindings = sorted({
+        (node.rule_ref, node.rule_version, node.rule_digest)
+        for node in nodes if isinstance(node, ProofCertificateNode)
+    })
+    return digest([
+        {"rule_ref": rule_ref, "rule_version": rule_version, "rule_digest": rule_digest}
+        for rule_ref, rule_version, rule_digest in bindings
+    ])
+
+
 @dataclass(frozen=True)
 class ProofCertificateNode:
     node_ref: str
@@ -149,6 +160,12 @@ class ProofCertificate:
             issues.append("PROOF_CERTIFICATE_SCOPE_DIGEST_INVALID")
         if not _valid_digest(self.rule_protocol_digest):
             issues.append("PROOF_CERTIFICATE_RULE_PROTOCOL_DIGEST_INVALID")
+        elif nodes and all(
+            isinstance(node, ProofCertificateNode) and _valid_digest(node.rule_digest)
+            for node in nodes
+        ):
+            if self.rule_protocol_digest != rule_protocol_digest_for_nodes(nodes):
+                issues.append("PROOF_CERTIFICATE_RULE_PROTOCOL_DIGEST_MISMATCH")
         if not isinstance(self.nodes, tuple) or not 1 <= len(self.nodes) <= 10000:
             issues.append("PROOF_CERTIFICATE_NODE_BUDGET_INVALID")
             nodes = ()
