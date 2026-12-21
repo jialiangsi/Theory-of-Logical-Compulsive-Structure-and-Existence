@@ -40,8 +40,9 @@
 - 局域 scope 闭合/结果呈现状态、scope CAS 扩展和 proof lineage 持久化；
 - 对象域、语义域、证据域三轴不可变快照，claim_ref/scope_ref 绑定与局域证据投影；
 - ScopeExpansionDelta、前置参数内容 digest 和到 LocalScope proof-impact 的适配；
+- 确定性 proof-revalidation plan builder：区分旧 scope 保留、完整重验和参数化实例检查；仅规划任务，不执行 proof checker；
 - 单次运行冻结证据图、候选级证据重评和撤销/过期影响传播；
-- 尚待完成传递依赖闭包、自动 proof revalidation、跨域组合证明和结构呈现完整状态机；
+- 尚待完成传递依赖闭包、可信 proof revalidation executor/receipt、持久化任务队列与 CAS/幂等、跨域组合证明和结构呈现完整状态机；
 - 结构关系图及影响分析；
 - 独立 checker 与可复核证书。
 
