@@ -162,7 +162,9 @@ class SQLiteOperationStore:
     def resolve(self, operation_id: str, semantic_version: str, scope_id: str,
                 *, now: datetime):
         if not self.verify_integrity():
-            raise ValueError("OPERATION_STORE_INTEGRITY_FAILED")
+            from .operations import OperationResolution
+            from .operations import OperationResolutionStatus
+            return OperationResolution(OperationResolutionStatus.DENIED, None, "", "OPERATION_STORE_INTEGRITY_FAILED")
         c = self._connect()
         try:
             row = c.execute("SELECT record_json,receipt_json FROM lcse_operation_definition WHERE operation_id=? AND semantic_version=?",
@@ -176,7 +178,12 @@ class SQLiteOperationStore:
         record = _record_from_json(row["record_json"])
         receipt = _receipt_from_json(row["receipt_json"])
         registry = OperationRegistry(self.authority_verifier)
-        registry.register(record, receipt, now=now)
+        try:
+            registry.register(record, receipt, now=_integrity_time(receipt))
+        except ValueError:
+            from .operations import OperationResolution
+            from .operations import OperationResolutionStatus
+            return OperationResolution(OperationResolutionStatus.DENIED, None, "", "OPERATION_DEFINITION_RECORD_INVALID")
         return registry.resolve(operation_id, semantic_version, scope_id, now=now)
 
     def snapshot(self) -> OperationStoreSnapshot:
