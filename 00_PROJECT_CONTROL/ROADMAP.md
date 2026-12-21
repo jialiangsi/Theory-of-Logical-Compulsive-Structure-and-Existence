@@ -187,3 +187,10 @@ PostgreSQL 16 CI 扩展为同时运行 `test_postgres_migrations.py` 与 `test_p
 - NGM reference workflow `50768590688`: 451 passed.
 - Research-kernel CI `50768590333`: Python 3.11/3.12/3.13 each 416 passed, 3 skipped; PostgreSQL 16 integration 30 passed; compileall/schema checks passed.
 - Both increments remain reference adapters, not independent checker implementation or complete hostile-code sandbox. Production KMS/PKI, container/microVM isolation, cross-store saga recovery, real Provider and operational acceptance remain outstanding.
+
+
+### Signed checker identity binding (2026-12-21)
+
+Proof revalidation receipts now optionally sign `checker_ref`. The executor pins the checker reference, asks the signer to include it, and validates it after signing. A verifier can pin the expected checker identity and reject other/legacy-unbound receipts. Legacy receipts with empty checker_ref retain their original canonical signature shape; enabling checker pinning intentionally requires re-issuance/revalidation for old receipts.
+
+Latest CI: NGM reference 452 passed; Python 3.11/3.12/3.13 each 417 passed / 3 skipped; PostgreSQL 16 30 passed.
