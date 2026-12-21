@@ -291,3 +291,26 @@ Key corrections carried into the engineering baseline:
 - Mathematical proof obligations remain: soundness, semantic preservation, termination, confluence where applicable, incremental update correctness, minimum certificates and independent checker verification.
 
 The next mandatory reading block is the complete chip chapter 3.7, compiler chapter 5, and the entire middleware-related sixth part/V0.2 specification, then a direct comparison against DEV-0.17 source and the current NGM branch before changing core semantics further.
+
+
+## Mandatory engineering-source review completed
+
+The additional required source block has now been read through its full relevant ranges:
+
+- Topological-photonic structural computation operation mechanism, section 3.7: pages 1291–1315.
+- Genesis Compiler, Chapter 5: pages 1374–1412.
+- LCSE Middleware V0.2 flow/process/engineering design: pages 1534–1660.
+- DEV-0.17 evaluation and continuity report: pages 1661–1720.
+- Historical RuleProtocol meta/core/domain rule catalogue and middleware-related domain extension material: pages 1721–1868.
+
+Engineering consequences:
+- Treat SIR/0.2.0 as canonical typed IR and RuleProtocol/2.2.0 as a request/projection binding SIR, P_id trust receipt, backend artifact, rule snapshot, evidence and execution/readback policies. Do not treat RuleProtocol as an access permit or a substitute for SIR.
+- The historical natural-language judgment criteria and boolean fields in RuleProtocol are semantic obligations/claims, not proof. Formal schema checks cannot establish semantic truth.
+- Four structural-reduction branches are distinguished. The current kernel admits guarded temporary-local, non-decisional and multi-structure paths. Paradox path selection is recognized but operation execution remains explicitly unsupported and fail-closed until a typed protocol is implemented.
+- Temporary-local structures must bind observation limit, maximum converged boundary, falsifiability refs and update policy; scope expansion or falsifiability triggers re-reduction/proof impact review.
+- P(S) and R(Sn) remain distinct; each participating structure must be independently anchored before relation constraints are checked.
+- Classical ontological meta-logic is not the same as epistemic evidence state. Four-valued evidence support/refutation/unknown/conflict must not be collapsed into a Boolean truth claim.
+- Chapter 3.7 separates logical foundation, physical execution and orchestration/scheduling. Physical/quantum/chip performance claims remain design assertions until independently measured; software CI is not physical validation.
+- A duplicate external_rule_refs property and duplicate required entry were found in the published RuleProtocol schema. Both were corrected; duplicate-key checks now scan every published JSON schema.
+
+The source review phase is complete. Engineering is now back in code-audit / hardening mode, not in a theory-reading loop.
