@@ -95,7 +95,10 @@ class OpenDomainPipeline:
         self.evidence_store = evidence_store
         self.candidate_store = candidate_store
 
-    def run(self, request: OpenDomainRequest, *, now: datetime | None = None) -> OpenDomainRunResult:
+    def run(
+        self, request: OpenDomainRequest, *, now: datetime | None = None,
+        scope_digest: str = "",
+    ) -> OpenDomainRunResult:
         now = now or datetime.now(timezone.utc)
         if now.tzinfo is None:
             raise ValueError("OPEN_DOMAIN_NOW_MUST_BE_TIMEZONE_AWARE")
@@ -107,10 +110,22 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_REQUEST_IDENTITY_REQUIRED")
         if request.claim.scope_id != request.scope_id:
             raise ValueError("OPEN_DOMAIN_REQUEST_SCOPE_MISMATCH")
+        if scope_digest and (
+            not isinstance(scope_digest, str) or len(scope_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in scope_digest)
+        ):
+            raise ValueError("OPEN_DOMAIN_SCOPE_DIGEST_INVALID")
         self.evidence_store.register_claim(request.claim)
         generated = self.generator.generate(request)
         if not isinstance(generated, tuple) or any(not isinstance(x, SemanticCandidate) for x in generated):
             raise ValueError("OPEN_DOMAIN_GENERATOR_OUTPUT_INVALID")
+        if scope_digest:
+            bound = []
+            for candidate in generated:
+                if candidate.scope_digest and candidate.scope_digest != scope_digest:
+                    raise ValueError("OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_MISMATCH")
+                bound.append(replace(candidate, scope_digest=scope_digest))
+            generated = tuple(bound)
         candidate_ids = [candidate.candidate_id for candidate in generated]
         if any(not isinstance(value, str) or not value.strip() for value in candidate_ids):
             raise ValueError("OPEN_DOMAIN_CANDIDATE_IDS_INVALID")
@@ -288,7 +303,8 @@ class OpenDomainPipeline:
         if scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref:
             raise ValueError("OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH")
 
-        result = self.run(request, now=now)
+        frozen_scope_digest = scope_snapshot.scope_digest
+        result = self.run(request, now=now, scope_digest=frozen_scope_digest)
         final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             self.evidence_store.snapshot(), claim_id=request.claim.claim_id, scope_id=request.scope_id
         )
@@ -299,7 +315,7 @@ class OpenDomainPipeline:
         )
         return replace(
             result,
-            input_scope_digest=scope_snapshot.scope_digest,
+            input_scope_digest=frozen_scope_digest,
             result_scope_digest=result_scope.scope_digest,
             scope_expansion_delta=delta,
             proof_revalidation_plan=proof_plan,
