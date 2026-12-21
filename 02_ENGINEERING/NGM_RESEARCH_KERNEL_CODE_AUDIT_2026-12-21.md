@@ -188,3 +188,19 @@ CI:
 The process adapter's first bootstrap implementation had a literal-newline escaping defect, discovered by CI and fixed before this checkpoint. The final tested implementation constructs a newline-delimited bootstrap and applies limits before `execvpe`, avoiding unsafe `Popen(preexec_fn=...)` in multithreaded services. A follow-up process-group cleanup kills descendants even if the generator leader exits normally; dedicated regression test passed.
 
 Remaining limitations are explicit: no actual independently implemented checker algorithm/service, no production KMS/HSM/PKI, no complete container/microVM sandbox, and no production acceptance. Do not elevate reference CI to Production GA.
+
+
+---
+
+## 12. Signed checker identity binding increment (2026-12-21)
+
+- `ProofRevalidationReceipt` now carries optional `checker_ref` as part of its signed canonical body.
+- HMAC reference verifier supports configured checker pin and rejects receipts from a different checker.
+- Checker executor passes its pinned checker_ref to the signer and rejects returned receipt if the field is absent or changed.
+- Legacy receipts with empty checker_ref retain the original signature body. A verifier configured with a checker pin rejects those legacy-unbound receipts; migration/re-attestation must be explicit.
+
+CI evidence:
+- NGM reference run `50769022266`: 452 passed.
+- Research-kernel run `50769022449`: Python 3.11/3.12/3.13 each 417 passed, 3 skipped; PostgreSQL 16 30 passed; compileall/schema validation passed.
+
+Remaining: checker algorithm/process implementation, production signer trust registry, and durable OpenDomain saga recovery.
