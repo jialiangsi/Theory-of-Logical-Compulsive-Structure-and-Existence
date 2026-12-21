@@ -6,6 +6,7 @@ own pinned trust profile and independently replay the certificate.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping as ABCMapping
 from dataclasses import dataclass, fields, is_dataclass, replace
 from datetime import datetime, timezone
 from enum import Enum
@@ -88,7 +89,7 @@ def _hydrate(annotation: Any, value: Any) -> Any:
         if args and len(args) != len(value):
             raise ValueError("PROOF_REPLAY_BUNDLE_TUPLE_ARITY_INVALID")
         return tuple(_hydrate(kind, item) for kind, item in zip(args, value)) if args else tuple(value)
-    if origin in (dict, Mapping):
+    if origin in (dict, Mapping, ABCMapping):
         if not isinstance(value, Mapping):
             raise ValueError("PROOF_REPLAY_BUNDLE_MAPPING_FIELD_INVALID")
         key_type, value_type = args if len(args) == 2 else (str, Any)
