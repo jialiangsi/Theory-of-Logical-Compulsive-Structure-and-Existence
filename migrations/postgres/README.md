@@ -148,3 +148,6 @@ The run ledger uses server-derived tenant context and must be created by the mig
 
 
 25. `PostgreSQL OpenDomain run ledger reference store`: migrations 023/024 described above. The run journal is a durable state machine and append-only event chain; application orchestration must persist each phase and implement crash reconciliation before end-to-end saga recovery can be claimed.
+
+
+26. `EVIDENCE_PREPARED` is an application/SQL saga state within migration 023: the pipeline persists exact evidence records and signed receipts before appending them, enabling deterministic replay after partial append. The run ledger is integrated into `OpenDomainPipeline` when `run_store` is supplied; production composition must make that dependency mandatory.
