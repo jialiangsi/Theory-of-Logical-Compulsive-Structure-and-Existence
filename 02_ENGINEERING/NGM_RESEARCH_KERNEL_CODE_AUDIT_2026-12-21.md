@@ -152,3 +152,14 @@ PostgreSQL 日志中出现的 immutable binding violation、event-head monotonic
 **证据边界：**该实现闭合的是 worker—checker—signer 的协议适配与防错边界，不是独立 checker 本身。实际证明算法、可信输入/证据解析、独立进程/服务隔离、CPU/内存/网络预算、取消机制及生产 KMS/HSM/PKI 仍未实现/验收。HMAC 仍仅用于参考测试。
 
 另修正 PostgreSQL CI 的覆盖范围：此前专用 job 只执行 migration aggregate 测试，未执行单独的 fenced proof revalidation store/worker 测试文件。现将 `tests/nextgen/test_postgres_proof_revalidation_store.py` 加入 PostgreSQL 16 job，确保 worker heartbeat、歧义提交恢复、失败重试、错配 receipt 和 stale fencing 用例进入真实 PostgreSQL 执行。
+
+
+---
+
+## 10. Open-domain generator process/resource boundary increment（2026-12-21）
+
+新增 `src/lcse_nextgen/subprocess_candidate_generator.py` 与对应 5 项测试。该 adapter 实现 CandidateGenerator port，使用 no-shell argv、显式环境、输入/输出字节限额、wall-clock timeout、进程组 kill、POSIX CPU/AS/file-size/NOFILE/core rlimits、临时 cwd、严格 JSON/candidate schema。stdout 通过受文件大小限制的临时文件落地，再以 max_output_bytes + 1 有界读取，避免父进程对不可信 stdout 无界内存缓冲。
+
+新增 `00_PROJECT_CONTROL/OPEN_DOMAIN_GENERATOR_SANDBOX.md`，明确进程级限制与完整容器/microVM 沙箱之间的边界。
+
+**证据/安全限制：**当前 adapter 不阻断网络、不提供 seccomp/AppArmor/cgroup、只读根文件系统、PID quota 或容器级身份隔离。必须由生产部署层补齐；不得称为完整沙箱。CandidateGenerator 仍是不可信候选来源，形式 checker/evidence/trust/admission 流程不变。
