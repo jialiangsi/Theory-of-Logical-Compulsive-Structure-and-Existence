@@ -364,3 +364,28 @@ def test_evidence_domain_requires_timezone_aware_non_reversed_validity():
         "2026-12-22T00:00:00Z", "2026-12-21T00:00:00Z",
     )
     assert "EVIDENCE_DOMAIN_VALIDITY_INTERVAL_INVALID" in reversed_interval.validate()
+
+
+def test_evidence_snapshot_rejects_active_or_expired_status_outside_evaluation_time():
+    future_active = EvidenceDomainEntry(
+        "evidence:future", "source:future", h("evidence:future"), "ACTIVE",
+        "2026-12-22T00:00:00Z",
+    )
+    expired_but_marked_active = EvidenceDomainEntry(
+        "evidence:old", "source:old", h("evidence:old"), "ACTIVE",
+        "2026-12-01T00:00:00Z", "2026-12-20T00:00:00Z",
+    )
+    snapshot = EvidenceDomainSnapshot(
+        "evidence-snapshot:invalid", "2026-12-21T00:00:00Z",
+        (expired_but_marked_active, future_active),
+    )
+    issues = snapshot.validate()
+    assert issues.count("EVIDENCE_DOMAIN_ACTIVE_STATUS_OUTSIDE_VALIDITY") == 2
+
+    invalid_expired = EvidenceDomainEntry(
+        "evidence:expired", "source:old", h("evidence:expired"), "EXPIRED",
+        "2026-12-01T00:00:00Z", "2026-12-22T00:00:00Z",
+    )
+    assert "EVIDENCE_DOMAIN_EXPIRED_STATUS_INVALID" in EvidenceDomainSnapshot(
+        "evidence-snapshot:bad-expired", "2026-12-21T00:00:00Z", (invalid_expired,)
+    ).validate()
