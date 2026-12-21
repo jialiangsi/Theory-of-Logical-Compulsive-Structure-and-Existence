@@ -232,6 +232,24 @@ class ProtocolExecutionCoordinator:
                 receipt = self.authorization_provider.authorize(selected, record, now=now)
                 if not isinstance(receipt, AuthorizationReceipt):
                     raise ValueError("PROTOCOL_AUTHORIZATION_RECEIPT_INVALID")
+                actor_context = selected.actor_context
+                expected_actor = actor_context.get("actor_ref", actor_context.get("actor"))
+                if expected_actor is not None and (
+                    not isinstance(expected_actor, str) or receipt.actor_ref != expected_actor
+                ):
+                    raise ValueError("PROTOCOL_AUTHORIZATION_ACTOR_BINDING_MISMATCH")
+                required_caps = selected.capability_request.get(
+                    "required_capability_refs",
+                    selected.capability_request.get("capability_refs", ()),
+                )
+                if (
+                    not isinstance(required_caps, (tuple, list))
+                    or any(not isinstance(item, str) or not item.strip() for item in required_caps)
+                    or len(required_caps) != len(set(required_caps))
+                ):
+                    raise ValueError("PROTOCOL_AUTHORIZATION_CAPABILITY_REQUEST_INVALID")
+                if receipt.decision == "ALLOW" and not set(required_caps).issubset(receipt.capability_refs):
+                    raise ValueError("PROTOCOL_AUTHORIZATION_CAPABILITY_BINDING_MISMATCH")
                 next_state = (
                     ProtocolState.AUTHORIZED if receipt.decision == "ALLOW"
                     else ProtocolState.DENIED
