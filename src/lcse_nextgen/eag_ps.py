@@ -240,7 +240,12 @@ def validate_candidate_generation(generation:CandidateGeneration)->bool:
                 and generation.candidates==tuple(expected)
             )
         if generation.status is GenerationStatus.GENERATION_INCOMPLETE:
-            if manifest.complete_within_bounds or manifest.candidate_count>manifest.expected_candidate_count:
+            if (
+                manifest.complete_within_bounds
+                or manifest.expected_candidate_count>manifest.max_nodes
+                or manifest.candidate_count>manifest.expected_candidate_count
+                or manifest.candidate_count>manifest.max_nodes
+            ):
                 return False
             cursor=iter(expected)
             return all(any(candidate==candidate_expected for candidate_expected in cursor)
