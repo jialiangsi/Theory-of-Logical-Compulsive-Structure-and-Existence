@@ -273,3 +273,8 @@ from .open_domain_application import (
 __all__ += [
     "AuthenticatedPrincipal", "OpenDomainApplicationService", "TenantContextProvider",
 ]
+
+from .postgres_tenant_rate_limiter import (
+    PostgresTenantRateLimiter, TenantRateLimitPolicy,
+)
+__all__ += ["PostgresTenantRateLimiter", "TenantRateLimitPolicy"]
