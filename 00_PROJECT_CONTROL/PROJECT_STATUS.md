@@ -92,6 +92,9 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - PostgresEvidenceStore：tenant-scoped claim/evidence/verification receipt/revocation/event head/event；复合外键、RLS、append-only 数据、独立撤销 verifier、REPEATABLE READ snapshot 与完整审计链。
 - PostgresCandidateStore：tenant-scoped candidate registry、formal/evidence receipts、row-lock CAS、snapshot 与审计链；数据库触发器保护候选内容/scope/claim 不可变和版本单调性。
 - PostgresRuleStore：tenant-scoped L0-L4 signed rule publication、authority receipt re-verification、版本有效期重叠拒绝、refinement/conflict checker 接入与 per-tenant audit chain。
+- PostgresOperationStore：signed operation definition、authority receipt re-verification、per-tenant append-only event chain。
+- PostgresPlanContextStore：signed ThinkGraph budget/termination/merge context、scope-bound resolution 与 audit chain。
+- PostgresLocalScopeStore：tenant-bound immutable scope versions、CAS expansion、proof metadata lineage、proof-impact recomputation 与 audit chain；proof 始终保持 RECORDED_UNVERIFIED。
 - OpenDomainPipeline 已改为 EvidenceStorePort/CandidateStorePort，不再绑定 SQLite 具体实现；SQLite 与 PostgreSQL evidence/candidate adapter 可按同一协议接入。
 - SQLite 实现仍为单机参考后端；其 hash chain 未签名，不等于 WORM、防管理员篡改或生产灾备。PostgreSQL hash chain 也不是外部不可变审计锚定。
 
@@ -160,4 +163,4 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - RuleProtocol 数据键改为租户复合唯一：同一 protocol_id/idempotency_key/nonce 可在不同租户命名空间独立存在，租户内部仍严格唯一。
 - proof store 的完整性核验切换到单个 REPEATABLE READ 快照，避免跨表多次 READ COMMITTED 查询观察到不一致状态。
 - 已新增真实 PostgreSQL 迁移集成测试：实际应用 001–003、重复迁移幂等、非所有者 runtime role、无 DDL 权限、两租户相同协议键隔离；等待当前 CI 结果。
-- PostgreSQL persistence 已覆盖 RuleProtocol、proof revalidation、EvidenceStore、CandidateStore、RuleStore 五个关键子系统；OpenDomainPipeline 的持久化证据/候选路径可接入 PostgreSQL。Rule/Operation/PlanContext/LocalScope 等其余 registry/store、worker lease/fencing、外部 WORM/KMS、真实 provider/readback、灾备与性能验收尚未完成。
+- PostgreSQL persistence 已覆盖 RuleProtocol、proof revalidation、EvidenceStore、CandidateStore、RuleStore、OperationStore、PlanContextStore、LocalScopeStore 八个关键子系统；OpenDomainPipeline 的持久化证据/候选路径可接入 PostgreSQL。Rule/Operation/PlanContext/LocalScope 等其余 registry/store、worker lease/fencing、外部 WORM/KMS、真实 provider/readback、灾备与性能验收尚未完成。
