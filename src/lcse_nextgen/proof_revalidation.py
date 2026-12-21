@@ -509,6 +509,16 @@ class ProofRevalidationCoordinator:
         proof: LocalProofRecord, receipt: ProofRevalidationReceipt,
         verifier: ProofRevalidationVerifier, *, now: datetime,
     ) -> ProofRevalidationOutcome:
+        if not isinstance(plan, ProofRevalidationPlan):
+            raise ValueError("PROOF_REVALIDATION_PLAN_INVALID")
+        if not isinstance(task, ProofRevalidationTask):
+            raise ValueError("PROOF_REVALIDATION_TASK_INVALID")
+        if not isinstance(proof, LocalProofRecord):
+            raise ValueError("PROOF_REVALIDATION_PROOF_INVALID")
+        if not isinstance(receipt, ProofRevalidationReceipt):
+            raise ValueError("PROOF_REVALIDATION_RECEIPT_INVALID")
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            raise ValueError("PROOF_REVALIDATION_NOW_MUST_BE_TIMEZONE_AWARE")
         plan_issues = plan.validate()
         if plan_issues:
             raise ValueError("PROOF_REVALIDATION_PLAN_INVALID|" + "|".join(plan_issues))
