@@ -20,6 +20,7 @@ def principal(**overrides):
         "tenant_ref": "tenant:alpha",
         "issuer_ref": "issuer:corp",
         "token_id": "token:abc123",
+        "credential": "eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJhbGljZSJ9.signature",
         "capabilities": ("capability:open-domain:execute",),
         "issued_at": (NOW - timedelta(minutes=1)).isoformat(),
         "expires_at": (NOW + timedelta(minutes=10)).isoformat(),
