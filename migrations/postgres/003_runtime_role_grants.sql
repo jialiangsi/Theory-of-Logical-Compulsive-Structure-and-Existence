@@ -26,7 +26,13 @@ REVOKE ALL ON TABLE
     lcse_proof_revalidation_task,
     lcse_proof_revalidation_receipt,
     lcse_proof_revalidation_event_head,
-    lcse_proof_revalidation_event
+    lcse_proof_revalidation_event,
+    lcse_evidence_claim,
+    lcse_evidence_record,
+    lcse_evidence_verification_receipt,
+    lcse_evidence_revocation,
+    lcse_evidence_event_head,
+    lcse_evidence_event
 FROM PUBLIC;
 
 GRANT SELECT, INSERT ON TABLE lcse_protocol_lifecycle TO lcse_runtime;
@@ -55,3 +61,16 @@ GRANT UPDATE (last_sequence,last_hash)
 -- CREATE ROLE lcse_app LOGIN PASSWORD '<managed-secret>' NOSUPERUSER NOBYPASSRLS;
 -- GRANT lcse_runtime TO lcse_app;
 -- The runtime login must not own schema objects or inherit migration-owner privileges.
+
+
+GRANT SELECT, INSERT ON TABLE
+    lcse_evidence_claim,
+    lcse_evidence_record,
+    lcse_evidence_verification_receipt,
+    lcse_evidence_revocation,
+    lcse_evidence_event
+TO lcse_runtime;
+
+GRANT SELECT, INSERT ON TABLE lcse_evidence_event_head TO lcse_runtime;
+GRANT UPDATE (last_sequence,last_hash)
+    ON TABLE lcse_evidence_event_head TO lcse_runtime;
