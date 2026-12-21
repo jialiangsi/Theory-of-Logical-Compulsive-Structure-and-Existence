@@ -85,7 +85,7 @@ def derive_sir_v2_external_rule_refs(sir: SIRModuleV2) -> tuple[SIRExternalRuleR
             operation.operation_id)
         for ref in node.target_contract.required_conditions:
             add(ref, SIRExternalRuleReferenceKind.TARGET_CONDITION,
-                node.target_contract.contract_id)
+                node.target_contract.target_ref)
     for contract in sir.readback_contracts:
         for ref in contract.postcondition_refs:
             add(ref, SIRExternalRuleReferenceKind.READBACK_POSTCONDITION,
