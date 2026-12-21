@@ -43,6 +43,7 @@
 - 确定性 proof-revalidation planner、签名 receipt schema、SQLite/PostgreSQL 持久化、PASS-only 新 proof 协调器；PostgreSQL 已有 fenced worker lease、heartbeat、过期重领、幂等回执重放验签与 ambiguous-commit readback recovery；checker executor 仍为外部接口，HMAC 不作为生产 PKI/KMS；
 - 单次运行冻结证据图、候选级证据重评和撤销/过期影响传播；
 - PostgreSQL RuleProtocol、ProofRevalidationStore、EvidenceStore、CandidateStore、RuleStore、OperationStore、PlanContextStore、LocalScopeStore 已有 tenant RLS、CAS/幂等、不可变数据与 audit chain；迁移 001–022 提供 checksum runner、migration-owner/runtime-role 分离、列级 grants、DB trigger guard 与 lease 时间形态约束。OpenDomainPipeline 已使用通用 EvidenceStorePort/CandidateStorePort，可组合 PostgreSQL evidence/candidate adapter。尚待完成生产任务调度器/队列、真实 checker executor、生产 PKI/KMS 与 signer 授权、跨服务 proof registry/readback、跨域组合证明和结构呈现完整状态机；worker 级 crash retry/fencing 与提交确认丢失恢复已有参考实现和 PostgreSQL 测试。
+- OpenDomainRequest 对候选数设置 1–256 的显式上限；生成器超额返回在任何证据/候选持久化前拒绝，不静默截断。该限制是 admission bound，不是对不可信生成器的执行资源沙箱；
 - 结构关系图及影响分析；
 - 独立 checker 与可复核证书。
 
@@ -57,7 +58,7 @@
 
 要求：可靠 API、租户隔离、权限最小化、持久化、幂等、并发控制、分布式 fencing、Outbox、Saga、回放、故障恢复、可观测性、审计与版本迁移。
 
-## M5 — 真实适配与验证（PARTIAL：PostgreSQL 16 reference-kernel 最新 433 passed；仍属集成测试环境，非生产环境验收）
+## M5 — 真实适配与验证（PARTIAL：PostgreSQL 16 reference-kernel 最新 435 passed；仍属集成测试环境，非生产环境验收）
 
 先选择边界明确、风险可控的真实场景；完成真实数据库、身份权限、外部 Provider、故障注入、性能和安全测试。合成测试仅作为一类证据。
 
@@ -93,4 +94,4 @@
 - trust admission 要求 EvidenceGraph 中存在签名 frame claim，精确绑定 target_structure_ref、identity_contract_ref、universe、target、scope 与 semantic version；其四值结果必须为 TRUE。
 - frame claim 的 supporting evidence refs 并入 P(S) certificate，过期/缺失/冲突均 fail-closed。
 - HMAC reference verifier 支持 pin checker_ref 与 issuer_ref；生产仍需独立 trust registry、KMS/HSM/PKI 和真实 checker。
-- 最新 PostgreSQL 16 reference-kernel：433 passed；Python 3.11/3.12/3.13 research matrix 各 399 passed、3 skipped；仍为有限域研究内核。
+- 最新 PostgreSQL 16 reference-kernel：435 passed；Python 3.11/3.12/3.13 research matrix 各 399 passed、3 skipped；仍为有限域研究内核。
