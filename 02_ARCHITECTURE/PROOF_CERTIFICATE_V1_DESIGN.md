@@ -1,6 +1,6 @@
 # LCSE Proof Certificate v1 — Architecture Proposal
 
-Status: design proposal only. No v1 certificate schema, certificate store or complete independent proof algorithm is claimed implemented by this document.
+Status: v1 structural certificate model, in-memory store, PostgreSQL immutable store and executor-to-subprocess artifact handoff are implemented in the research branch. The RuleProtocol evaluator and complete independent proof algorithm remain unimplemented; this document remains the architecture contract and extension proposal.
 
 ## 1. Purpose and theory alignment
 
@@ -21,6 +21,7 @@ A certificate is not a natural-language explanation and not a model-generated PA
   "scope": {
     "scope_id": "scope:...",
     "scope_digest": "64-lowercase-hex",
+    "rule_protocol_digest": "64-lowercase-hex",
     "semantic_version": "sem:...",
     "object_domain_digest": "64-lowercase-hex",
     "evidence_domain_digest": "64-lowercase-hex",
@@ -36,6 +37,7 @@ A certificate is not a natural-language explanation and not a model-generated PA
       "node_ref": "proof-node:...",
       "rule_ref": "rule:...",
       "rule_version": "immutable-version",
+      "rule_digest": "64-lowercase-hex",
       "input_node_refs": [],
       "evidence_refs": [],
       "assumption_refs": [],
@@ -97,20 +99,32 @@ RuleProtocol supplies the authority/versioned semantics for rule_ref. SIR should
 
 The certificate schema must not invent semantics absent from RuleProtocol or SIR. It should reference exact versions and preserve unknown/underdetermined states.
 
-## 7. Current implementation gap
+## 7. Current implementation boundary
 
-Current `LocalProofRecord` stores certificate_digest and checker-version metadata, but not the certificate body or a certificate_ref-backed artifact store. The subprocess adapter currently sends plan/task/proof metadata; it does not load a canonical proof certificate. Therefore it is a process boundary adapter only, not yet an independently replayable proof system.
+Implemented:
+- `ProofCertificate` / `ProofCertificateNode` structural model with canonical content digest, derived `proof-cert:<digest>` reference, rule-body and RuleProtocol digests, DAG/topological/reachability checks, evidence/assumption set binding and strict JSON round-trip.
+- `InMemoryProofCertificateStore` for tests/local runs.
+- `PostgresProofCertificateStore` with tenant RLS, immutable rows, payload bounds, append-only per-tenant event chain and integrity audit.
+- `ProofRevalidationCheckerExecutor` can fetch a certificate by the proof record's existing `certificate_digest`, verify proof/scope/dependency/evidence/assumption binding, and require a certificate-aware checker.
+- `SubprocessIndependentProofChecker.check_with_certificate()` passes the verified content-addressed artifact to the child process.
 
-## 8. Implementation sequence
+Not implemented:
+- deterministic RuleProtocol rule-body retrieval/evaluation and proof replay;
+- a complete certificate-authoring/compiler pipeline from SIR/RuleProtocol;
+- independent checker algorithm coverage for the full LCSE rule language;
+- production KMS/HSM signing and deployment sandbox policy.
 
-1. Freeze schema and canonicalization tests.
-2. Add ProofCertificate model and structural/DAG validator.
-3. Add content-addressed in-memory test store and PostgreSQL tenant-scoped immutable store.
-4. Extend LocalProofRecord with certificate_ref and schema version, preserving explicit legacy handling.
-5. Extend ProofRevalidationCheckerExecutor to fetch, verify and pass certificate artifacts.
-6. Extend subprocess protocol with certificate payload and strict size budget.
-7. Implement a small deterministic RuleProtocol evaluator subset; all unsupported rules return INCONCLUSIVE.
-8. Differential, mutation, fuzz, replay, scope-drift and adversarial certificate tests.
-9. Only then consider production checker approval.
+The certificate structure is now persisted and delivered to a checker, but a checker must not return PASS merely because the artifact is structurally valid. Until rule semantics are independently replayed, unsupported derivations must return INCONCLUSIVE. This is not yet a complete independently replayable proof system.
+
+## 8. Remaining implementation sequence
+
+1. Freeze the v1 JSON Schema and cross-language canonicalization vectors.
+2. Implement immutable RuleProtocol artifact retrieval and verify each `rule_ref` + `rule_version` against `rule_digest` and `rule_protocol_digest`.
+3. Implement a deterministic evaluator for a deliberately small, explicitly enumerated RuleProtocol subset; all unsupported rules return INCONCLUSIVE.
+4. Bind evidence refs to active, verified, unrevoked evidence payloads and source-authority receipts.
+5. Build the certificate authoring/compiler projection from SIR/P(S) and prove it emits canonical DAGs.
+6. Add differential, mutation, fuzz, replay, scope-drift and adversarial certificate tests.
+7. Add production KMS/HSM receipt signing and complete container/network/seccomp/cgroup sandbox deployment.
+8. Only then consider production checker approval.
 
 This proposal does not authorize treating the finite-rule checker or structural operation checker as a complete general proof checker.
