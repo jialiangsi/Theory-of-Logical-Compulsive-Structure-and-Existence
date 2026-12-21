@@ -3,7 +3,7 @@ from dataclasses import replace
 import math
 import pytest
 from lcse_nextgen.eag_ps import (
- CandidateGeneration,CandidateManifest,GenerationStatus,PSStatus,check_ps_certificate,evaluate_candidate_table,
+ CandidateGeneration,CandidateManifest,GenerationStatus,PSStatus,check_ps_certificate,check_ps_nonexistence_certificate,evaluate_candidate_table,
  generate_finite_candidates,mark_generation_incomplete,solve_ps,validate_candidate_generation,digest,
 )
 SCHEMA={"active":"Bool","tier":"String"}
