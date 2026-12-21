@@ -225,3 +225,10 @@ Added a resource-bounded `SubprocessIndependentProofChecker` adapter with strict
 CI checkpoint `e1e502e4`: NGM 462 passed; Python 3.11/3.12/3.13 each 424 passed / 3 skipped; PostgreSQL 16 33 passed; compileall/schema checks passed.
 
 **M5 remains PARTIAL:** checker algorithm/certificate semantics, external identity/KMS/HSM, complete sandbox/network isolation, multi-host performance/chaos, disaster recovery, deployment and operational acceptance remain.
+
+
+### Proof Certificate v1 architecture proposal
+
+Added `02_ARCHITECTURE/PROOF_CERTIFICATE_V1_DESIGN.md`. It specifies a proposed content-addressed derivation DAG bound to P(S), frozen scope, RuleProtocol versions, evidence and assumptions, and defines PASS/FAIL/INCONCLUSIVE boundaries plus the PostgreSQL certificate-store and checker-executor integration sequence.
+
+**This is a proposal, not implemented functionality.** Current LocalProofRecord has a certificate digest but no certificate-body artifact store; the subprocess adapter receives metadata only. A complete independently replayable proof system remains a blocking production gap.
