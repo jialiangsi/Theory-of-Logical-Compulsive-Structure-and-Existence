@@ -159,8 +159,8 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 ## PostgreSQL 生产迁移边界增量（2026-12-21）
 
 - 新增 checksum-pinned、advisory-lock、单事务 migration runner；迁移 001–021 覆盖 RuleProtocol、proof revalidation、evidence、candidate、rule、operation、PlanContext、LocalScope 与最小权限 runtime grants。
-- 八个 PostgreSQL store（RuleProtocol、proof revalidation、evidence、candidate、rule、operation、PlanContext、LocalScope）默认 `initialize_schema=False`，只读检查所需表的 ENABLE/FORCE RLS 与唯一租户策略；生产部署必须由 migration-owner 先行建表，runtime role 不持有 DDL 权限。
+- 十个 PostgreSQL store（RuleProtocol、proof revalidation、evidence、candidate、rule、operation、PlanContext、LocalScope、BackendRegistry、RuleExpression）默认 `initialize_schema=False`，只读检查所需表的 ENABLE/FORCE RLS 与唯一租户策略；生产部署必须由 migration-owner 先行建表，runtime role 不持有 DDL 权限。
 - RuleProtocol 数据键改为租户复合唯一：同一 protocol_id/idempotency_key/nonce 可在不同租户命名空间独立存在，租户内部仍严格唯一。
 - proof store 的完整性核验切换到单个 REPEATABLE READ 快照，避免跨表多次 READ COMMITTED 查询观察到不一致状态。
-- 已新增真实 PostgreSQL 迁移集成测试：覆盖 001–015、重复迁移幂等、非所有者 runtime role、无 DDL 权限、跨租户同键隔离、八类 store adapter、LocalScope proof-impact 与 OpenDomainPipeline 端到端路径；当前 HEAD 的 CI 尚待 runner 执行。
+- 已新增真实 PostgreSQL 迁移集成测试：覆盖 001–021、重复迁移幂等、非所有者 runtime role、无 DDL 权限、跨租户同键隔离、十类 store adapter、LocalScope proof-impact 与 OpenDomainPipeline 端到端路径；当前 HEAD 的 CI 尚待 runner 执行。
 - PostgreSQL persistence 已覆盖 RuleProtocol、proof revalidation、EvidenceStore、CandidateStore、RuleStore、OperationStore、PlanContextStore、LocalScopeStore、BackendRegistryStore、RuleExpressionStore 十个关键子系统；OpenDomainPipeline 的持久化证据/候选路径可接入 PostgreSQL。identity/authority state、外部 WORM/KMS、真实 provider/readback、灾备与性能验收尚未完成。
