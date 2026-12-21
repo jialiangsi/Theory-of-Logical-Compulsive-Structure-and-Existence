@@ -222,6 +222,10 @@ class SubprocessCandidateGenerator:
                 ))
             ):
                 raise ValueError("SUBPROCESS_GENERATOR_CANDIDATE_SCOPE_DIGEST_INVALID")
+            if "status" in item and (
+                not isinstance(item["status"], str) or not item["status"].strip()
+            ):
+                raise ValueError("SUBPROCESS_GENERATOR_CANDIDATE_STATUS_INVALID")
             candidates.append(SemanticCandidate(
                 candidate_id=item["candidate_id"],
                 kind=item["kind"],
