@@ -246,6 +246,34 @@ class OpenDomainScopeSnapshot:
             raise ValueError("|".join(issues))
         return _digest(self.digest_body())
 
+    def to_local_scope(self):
+        """Project the three-axis snapshot into the existing proof-impact scope contract."""
+        from .locality import LocalScope
+        issues = self.validate()
+        if issues:
+            raise ValueError("|".join(issues))
+        evidence_digest = self.evidence_domain.snapshot_digest
+        return LocalScope(
+            scope_id=self.scope_id,
+            target_ref=self.target_ref,
+            anchor_ref=self.anchor_ref,
+            universe_ref=self.object_domain.snapshot_ref,
+            target_contract_ref=self.target_contract_ref,
+            semantic_version=self.semantic_domain.semantic_version,
+            rule_version=self.rule_version,
+            evidence_snapshot_digest=evidence_digest,
+            precision_ref=self.semantic_domain.precision_ref,
+            assumptions=self.assumptions,
+            object_domain_digest=self.object_domain.snapshot_digest,
+            semantic_domain_digest=self.semantic_domain.snapshot_digest,
+            evidence_domain_digest=evidence_digest,
+            tenant_ref=self.tenant_ref,
+            rule_snapshot_ref=self.rule_snapshot_ref,
+            observation_limit_ref=self.observation_limit_ref,
+            maximum_converged_boundary_ref=self.maximum_converged_boundary_ref,
+            resource_budget_ref=self.resource_budget_ref,
+        )
+
 
 @dataclass(frozen=True)
 class ScopeExpansionDelta:
@@ -381,3 +409,36 @@ class ScopeExpansionDelta:
         if self != expected:
             return ("OPEN_DOMAIN_SCOPE_DELTA_NOT_REPRODUCIBLE",)
         return ()
+
+    def to_locality_delta(self, previous: OpenDomainScopeSnapshot):
+        """Adapt the verified three-axis delta to the existing proof-impact classifier."""
+        from .locality import ScopeExpansionDelta as LocalityScopeExpansionDelta
+        issues = self.validate_against(previous)
+        if issues:
+            raise ValueError("|".join(issues))
+        changed_semantics = tuple(sorted(
+            set(self.added_semantic_refs) | set(self.changed_semantic_refs)
+            | set(self.removed_semantic_refs)
+        ))
+        changed_assumptions = tuple(sorted(
+            set(previous.assumptions) ^ set(self.new_scope.assumptions)
+        ))
+        changed_evidence = tuple(sorted(
+            set(self.changed_evidence_refs) | set(self.removed_evidence_refs)
+        ))
+        return LocalityScopeExpansionDelta(
+            new_scope=self.new_scope.to_local_scope(),
+            added_object_refs=self.added_object_refs,
+            changed_object_refs=self.changed_object_refs,
+            removed_object_refs=self.removed_object_refs,
+            changed_dependency_refs=changed_semantics,
+            added_evidence_refs=self.added_evidence_refs,
+            changed_evidence_refs=changed_evidence,
+            revoked_evidence_refs=self.revoked_evidence_refs,
+            changed_assumption_refs=changed_assumptions,
+            rules_changed=self.rules_changed,
+            semantic_version_changed=(
+                self.semantic_version_changed or self.semantic_snapshot_changed
+                or self.semantic_type_system_changed
+            ),
+        )
