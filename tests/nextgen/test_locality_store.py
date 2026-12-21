@@ -121,7 +121,7 @@ def test_local_scope_store_rejects_proofs_not_bound_to_a_persisted_scope(tmp_pat
     store = SQLiteLocalScopeStore(tmp_path / "locality.db")
     store.create_scope(scope(), now=NOW)
     foreign = proof(scope=scope(universe_ref="universe:foreign"))
-    with pytest.raises(ValueError, match="SCOPE_VERSION_NOT_FOUND"):
+    with pytest.raises(ValueError, match="LOCAL_PROOF_SCOPE_VERSION_NOT_CURRENT"):
         store.record_proof(foreign, now=NOW)
 
 
