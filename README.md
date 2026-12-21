@@ -21,6 +21,7 @@
 ## 研究文档
 
 - [统一底层元逻辑与完整结构运算语义](01_THEORY_AND_COMPUTATION/UNIFIED_META_LOGIC_AND_STRUCTURAL_OPERATION.md)
+- [V1.0 七部分核心本质解构整合基线](01_THEORY_AND_COMPUTATION/THEORY_V1_0_SEVEN_PARTS_SYNTHESIS.md)
 - [理论到工程统一映射](01_THEORY_AND_COMPUTATION/THEORY_TO_ENGINEERING_MAP.md)
 - [结构运算代数](01_THEORY_AND_COMPUTATION/STRUCTURAL_OPERATION_ALGEBRA.md)
 - [EAG-PS 有限语言证书模型](01_THEORY_AND_COMPUTATION/EAG_PS_FINITE_PROOF_MODEL.md)
@@ -60,8 +61,8 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 ## 验证
 
-- 最近一次 NGM 专项 workflow：**306 passed**（run 50710881257）。
-- 最近一次完整 Python 3.11/3.12/3.13 CI 矩阵：三个版本均 **306 passed**，compileall 与 JSON schema syntax 检查通过（run 50710881287）。
+- 最近一次 NGM 专项 workflow：**349 passed**（run 50715871338，commit `429c7a34e92d1407e1dac7d3a6cb002df9d04db453f3893fdd2251c4e16e7cd2`）。
+- 最近一次完整 Python 3.11/3.12/3.13 CI 矩阵：成功（run 50715871377）；349 项专项测试通过，compileall 与 JSON schema syntax 检查通过。
 - 用户提供的 V5.0 DEV-0.17 归档独立复核：V5 pytest **186 passed / 1 skipped**；其余检查详见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV_0.17_REPRODUCED_BASELINE_AUDIT.md)。
 
 这些结果只覆盖当前测试和离线参考环境，不证明完整语义正确性、开放域完备性、分布式可靠性或生产就绪。
