@@ -94,9 +94,10 @@ def test_ruleprotocol_context_requires_valid_time_window():
  with pytest.raises(ValueError,match="TIME_WINDOW_INVALID"):compile_rule_protocol_request(module(),bad)
 def test_protocol_state_machine_never_skips_auth_or_readback():
  r=ProtocolLifecycle("rp:1",request_hash="a"*64,sir_hash="b"*64,idempotency_key="idem:1",nonce="nonce:1:long-enough-for-protocol",
-  issued_at="2026-12-21T00:00:00Z",expires_at="2026-12-21T02:00:00Z")
+  issued_at="2026-12-21T00:00:00Z",expires_at="2027-01-01T00:00:00Z")
  with pytest.raises(ValueError,match="TRANSITION_NOT_ALLOWED"):transition_protocol(r,ProtocolState.AUTHORIZED,authorization_ref="auth:1")
- r=transition_protocol(r,ProtocolState.VALIDATING);r=transition_protocol(r,ProtocolState.VALIDATED,validation_ref="cert:1")
+ r=transition_protocol(r,ProtocolState.VALIDATING,now=datetime(2026,12,21,0,0,tzinfo=timezone.utc))
+ r=transition_protocol(r,ProtocolState.VALIDATED,validation_ref="cert:1",now=datetime(2026,12,21,0,0,30,tzinfo=timezone.utc))
  r=transition_protocol(r,ProtocolState.AUTH_PENDING,now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
  with pytest.raises(ValueError,match="AUTHORIZATION_RECEIPT_REQUIRED"):transition_protocol(r,ProtocolState.AUTHORIZED)
  auth_verifier=HMACAuthorizationVerifier(b"protocol-authorization-key-at-least-32-bytes!!","auth:v1")
@@ -118,8 +119,9 @@ def test_protocol_state_machine_never_skips_auth_or_readback():
   completed_at="2026-12-21T00:03:00Z",receipt_id="execution-result:1")
  r=transition_protocol(r,ProtocolState.EXECUTED_UNVERIFIED,execution_receipt=completed,
   execution_verifier=execution_verifier,now=datetime(2026,12,21,0,3,tzinfo=timezone.utc))
- r=transition_protocol(r,ProtocolState.READBACK_PENDING)
- with pytest.raises(ValueError,match="READBACK_RECEIPT_REQUIRED"):transition_protocol(r,ProtocolState.VERIFIED_COMMITTED)
+ r=transition_protocol(r,ProtocolState.READBACK_PENDING,now=datetime(2026,12,21,0,3,30,tzinfo=timezone.utc))
+ with pytest.raises(ValueError,match="READBACK_RECEIPT_REQUIRED"):
+  transition_protocol(r,ProtocolState.VERIFIED_COMMITTED,now=datetime(2026,12,21,0,3,45,tzinfo=timezone.utc))
  readback_verifier=HMACReadbackVerifier(b"protocol-readback-key-at-least-32-bytes-long!!","readback:v1")
  readback=readback_verifier.sign(r,readback_contract_ref="rb-contract:1",target_structure_ref="account:1",
   observed_version=4,observed_state_hash="c"*64,outcome="MATCH",
