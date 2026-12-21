@@ -12,7 +12,7 @@ from .eag_ps import digest
 from .model import ThinkGraph
 from .planning_contracts import (
     PlanContextResolution, PlanContextSnapshot, PlanContextStatus,
-    ResourceBudgetSnapshot, TerminationSnapshot, plan_context_digest,
+    ResourceBudgetSnapshot, TerminationSnapshot, plan_context_digest, validate_plan_context_snapshot,
 )
 
 
@@ -141,14 +141,21 @@ class PlanContextRegistry:
         if any(not isinstance(x,str) or not x.strip() for x in (
             record.issuer,record.role,record.approval_ref,record.source_ref,record.created_at,record.effective_at)):
             raise ValueError("PLAN_CONTEXT_AUTHORITY_FIELDS_MISSING")
-        if len(record.source_content_hash)!=64 or any(x not in "0123456789abcdef" for x in record.source_content_hash):
+        if not isinstance(record.source_content_hash,str) or len(record.source_content_hash)!=64 or any(x not in "0123456789abcdef" for x in record.source_content_hash):
             raise ValueError("PLAN_CONTEXT_SOURCE_HASH_INVALID")
+        if not isinstance(record.expires_at,str):
+            raise ValueError("PLAN_CONTEXT_EXPIRY_INVALID")
         if not record.resource_budget.scope_id or record.resource_budget.scope_id!=record.termination.scope_id:
             raise ValueError("PLAN_CONTEXT_SCOPE_MISMATCH")
         if _aware(record.created_at)>_aware(record.effective_at):
             raise ValueError("PLAN_CONTEXT_EFFECTIVE_WINDOW_INVALID")
         if record.expires_at and _aware(record.expires_at)<=_aware(record.effective_at):
             raise ValueError("PLAN_CONTEXT_EFFECTIVE_WINDOW_INVALID")
+        empty_snapshot=PlanContextSnapshot(record.resource_budget,record.termination,
+            record.merge_policy_refs,plan_context_digest(record.resource_budget,record.termination,
+                record.merge_policy_refs,()),())
+        if not validate_plan_context_snapshot(empty_snapshot):
+            raise ValueError("PLAN_CONTEXT_CONTRACT_SNAPSHOT_INVALID")
 
     def register(self, record: PlanContextDefinitionRecord, receipt: PlanContextPublicationReceipt,
                  *, now: datetime) -> bool:
@@ -167,7 +174,9 @@ class PlanContextRegistry:
         return True
 
     def resolve(self, graph: ThinkGraph, scope_id: str, *, now: datetime) -> PlanContextResolution:
-        if not isinstance(graph,ThinkGraph) or not isinstance(now,datetime) or now.tzinfo is None:
+        if (not isinstance(graph,ThinkGraph) or not isinstance(now,datetime) or now.tzinfo is None
+            or not isinstance(scope_id,str) or not scope_id.strip()
+            or not isinstance(graph.resource_budget_ref,str) or not isinstance(graph.termination_condition_ref,str)):
             return PlanContextResolution(PlanContextStatus.REJECTED,None,("PLAN_CONTEXT_RESOLUTION_INPUT_INVALID",),())
         key=(graph.resource_budget_ref,graph.termination_condition_ref,scope_id)
         item=self._records.get(key)
