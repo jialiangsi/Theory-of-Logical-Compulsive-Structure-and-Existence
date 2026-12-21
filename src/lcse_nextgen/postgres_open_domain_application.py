@@ -26,6 +26,20 @@ class PostgresOpenDomainApplication:
     rate_limiter: PostgresTenantRateLimiter
     service: OpenDomainApplicationService
 
+    def verify_schema(self) -> bool:
+        stores = (
+            self.runtime.evidence_store,
+            self.runtime.candidate_store,
+            self.runtime.local_scope_store,
+            self.runtime.run_store,
+            self.runtime.proof_certificate_store,
+        )
+        return (
+            all(store.verify_schema() for store in stores)
+            and self.claim_authorizer.verify_schema()
+            and self.rate_limiter.verify_schema()
+        )
+
     def verify_tenant_integrity(self) -> bool:
         """Verify append-only runtime journals for the currently bound tenant."""
         self.tenant_context.current()
