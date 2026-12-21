@@ -132,27 +132,30 @@ class SubprocessCandidateGenerator:
 
         with tempfile.TemporaryDirectory(prefix="lcse-generator-") as temporary:
             cwd = self.working_directory or temporary
-            process = subprocess.Popen(
-                self.command,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                cwd=cwd,
-                env=self.environment,
-                shell=False,
-                close_fds=True,
-                start_new_session=True,
-                preexec_fn=self._limit_child,
-            )
-            try:
-                stdout, _ = process.communicate(raw_input, timeout=self.timeout_seconds)
-            except subprocess.TimeoutExpired:
-                self._terminate_group(process)
-                raise TimeoutError("SUBPROCESS_GENERATOR_DEADLINE_EXCEEDED") from None
-            if len(stdout) > self.max_output_bytes:
-                raise ValueError("SUBPROCESS_GENERATOR_OUTPUT_LIMIT_EXCEEDED")
-            if process.returncode != 0:
-                raise RuntimeError("SUBPROCESS_GENERATOR_PROCESS_FAILED")
+            with tempfile.TemporaryFile(mode="w+b") as stdout_file:
+                process = subprocess.Popen(
+                    self.command,
+                    stdin=subprocess.PIPE,
+                    stdout=stdout_file,
+                    stderr=subprocess.DEVNULL,
+                    cwd=cwd,
+                    env=self.environment,
+                    shell=False,
+                    close_fds=True,
+                    start_new_session=True,
+                    preexec_fn=self._limit_child,
+                )
+                try:
+                    process.communicate(raw_input, timeout=self.timeout_seconds)
+                except subprocess.TimeoutExpired:
+                    self._terminate_group(process)
+                    raise TimeoutError("SUBPROCESS_GENERATOR_DEADLINE_EXCEEDED") from None
+                if process.returncode != 0:
+                    raise RuntimeError("SUBPROCESS_GENERATOR_PROCESS_FAILED")
+                stdout_file.seek(0)
+                stdout = stdout_file.read(self.max_output_bytes + 1)
+                if len(stdout) > self.max_output_bytes:
+                    raise ValueError("SUBPROCESS_GENERATOR_OUTPUT_LIMIT_EXCEEDED")
         try:
             response = json.loads(stdout.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
