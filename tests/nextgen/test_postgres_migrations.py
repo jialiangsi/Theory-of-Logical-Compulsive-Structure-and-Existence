@@ -1500,3 +1500,62 @@ def test_postgres_scoped_open_domain_recovers_after_scope_commit_before_journal_
     assert run_store.verify_integrity()
     assert local_scope_store.verify_integrity()
     assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
+
+
+def test_postgres_proof_certificate_store_is_tenant_scoped_immutable_and_idempotent(migrated_postgres_runtime):
+    from concurrent.futures import ThreadPoolExecutor
+    from lcse_nextgen.proof_certificate import ProofCertificate, ProofCertificateNode
+    from lcse_nextgen.postgres_proof_certificate_store import PostgresProofCertificateStore
+
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    output = {"structure_ref": "structure:postgres-cert", "value": "valid"}
+    node = ProofCertificateNode(
+        "proof-node:postgres-cert", "rule:verified-premise", "v1", (),
+        ("evidence:postgres-cert",), (), output, digest(output),
+    )
+    certificate = ProofCertificate(
+        proof_ref="proof:postgres-cert",
+        scope_digest="b" * 64,
+        root_node_ref=node.node_ref,
+        nodes=(node,),
+        evidence_refs=("evidence:postgres-cert",),
+        assumption_refs=(),
+        created_at=now.isoformat(),
+    )
+    store_a = PostgresProofCertificateStore(
+        app_factory, tenant_context=lambda: "tenant:proof-cert-a",
+    )
+    store_b = PostgresProofCertificateStore(
+        app_factory, tenant_context=lambda: "tenant:proof-cert-b",
+    )
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = tuple(pool.map(lambda _index: store_a.put(certificate, now=now), range(8)))
+    assert all(item == certificate for item in results)
+    assert store_a.get(certificate.certificate_digest) == certificate
+    assert store_b.get(certificate.certificate_digest) is None
+    assert store_a.verify_integrity()
+    assert store_b.verify_integrity()
+
+    with app_factory() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:proof-cert-a",))
+            with pytest.raises(Exception):
+                cursor.execute(
+                    "UPDATE lcse_proof_certificate SET proof_ref='proof:tampered' "
+                    "WHERE certificate_digest=%s", (certificate.certificate_digest,),
+                )
+        connection.rollback()
+
+    with app_factory() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:proof-cert-a",))
+            with pytest.raises(Exception):
+                cursor.execute(
+                    "DELETE FROM lcse_proof_certificate WHERE certificate_digest=%s",
+                    (certificate.certificate_digest,),
+                )
+        connection.rollback()
+
+    assert store_a.verify_integrity()
