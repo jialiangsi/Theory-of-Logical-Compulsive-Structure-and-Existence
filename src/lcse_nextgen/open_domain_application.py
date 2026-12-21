@@ -67,7 +67,7 @@ class PrincipalVerifier(Protocol):
 class ClaimAuthorizer(Protocol):
     def authorize(
         self, principal: AuthenticatedPrincipal, *, claim_id: str,
-        scope_id: str, action: str,
+        scope_id: str, action: str, now: datetime,
     ) -> bool: ...
 
 
@@ -180,7 +180,7 @@ class OpenDomainApplicationService:
                 raise RuntimeError("OPEN_DOMAIN_TENANT_CONTEXT_BINDING_FAILED")
             authorized = self.claim_authorizer.authorize(
                 principal, claim_id=request.claim.claim_id,
-                scope_id=request.scope_id, action="open_domain:execute",
+                scope_id=request.scope_id, action="open_domain:execute", now=instant,
             )
             if type(authorized) is not bool or not authorized:
                 raise PermissionError("OPEN_DOMAIN_CLAIM_ACCESS_DENIED")
