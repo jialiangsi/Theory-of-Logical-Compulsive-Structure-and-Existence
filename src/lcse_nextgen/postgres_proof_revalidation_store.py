@@ -259,6 +259,10 @@ class PostgresProofRevalidationStore:
             with connection.cursor() as cursor:
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                    (tenant_id + ":" + plan.plan_id,),
+                )
+                cursor.execute(
                     "SELECT plan_digest,plan_json FROM lcse_proof_revalidation_plan "
                     "WHERE tenant_id=%s AND plan_id=%s FOR UPDATE",
                     (tenant_id, plan.plan_id),
