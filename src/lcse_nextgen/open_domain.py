@@ -24,6 +24,7 @@ from .open_domain_scope import (
 from .locality import LocalProofRecord
 from .proof_revalidation import ProofRevalidationPlan, build_proof_revalidation_plan
 from .eag_ps import digest
+from .relation_constraints import RelationGraphSnapshot, evaluate_relation_constraints
 from .store_ports import (
     CandidateStorePort, EvidenceStorePort, LocalScopeStorePort, OpenDomainRunStorePort,
 )
@@ -904,6 +905,58 @@ class OpenDomainPipeline:
         input_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             input_snapshot, claim_ids=scope_snapshot.claim_refs, scope_id=request.scope_id
         )
+        relation_gate_status = "NOT_REQUIRED"
+        relation_value = "NOT_REQUIRED"
+        relation_graph_digest = ""
+        relation_evaluation_digest = ""
+        if scope_snapshot.relation_constraints:
+            evidence_verifier = getattr(self.evidence_store, "verifier", None)
+            if not callable(getattr(evidence_verifier, "verify", None)):
+                relation_gate_status = "INCONCLUSIVE_GRAPH_INVALID"
+                relation_value = "UNKNOWN"
+                relation_evaluation_digest = digest({
+                    "error": "RELATION_GRAPH_EVIDENCE_VERIFIER_REQUIRED",
+                    "scope_digest": scope_snapshot.scope_digest,
+                })
+            else:
+                try:
+                    relation_graph = RelationGraphSnapshot.from_scope_and_evidence_snapshot(
+                        scope_snapshot, input_snapshot,
+                        evidence_verifier=evidence_verifier, now=now,
+                    )
+                    relation_evaluation = evaluate_relation_constraints(
+                        relation_graph, scope_snapshot.relation_constraints,
+                    )
+                    relation_value = relation_evaluation.overall.value
+                    relation_graph_digest = relation_graph.graph_digest
+                    relation_evaluation_digest = digest({
+                        "graph_digest": relation_graph.graph_digest,
+                        "overall": relation_evaluation.overall.value,
+                        "results": [
+                            {"constraint_ref": item.constraint_ref, "value": item.value.value}
+                            for item in relation_evaluation.results
+                        ],
+                    })
+                    relation_gate_status = {
+                        "TRUE": "SATISFIED",
+                        "FALSE": "BLOCKED_FALSE",
+                        "UNKNOWN": "INCONCLUSIVE_UNKNOWN",
+                        "CONFLICT": "INCONCLUSIVE_CONFLICT",
+                    }[relation_value]
+                except ValueError as exc:
+                    code = str(exc)
+                    if "TENANT_MISMATCH" in code:
+                        raise
+                    relation_value = (
+                        "FALSE" if "OUTSIDE_OBJECT_DOMAIN" in code else "UNKNOWN"
+                    )
+                    relation_gate_status = (
+                        "BLOCKED_FALSE" if relation_value == "FALSE"
+                        else "INCONCLUSIVE_GRAPH_INVALID"
+                    )
+                    relation_evaluation_digest = digest({
+                        "error": code, "scope_digest": scope_snapshot.scope_digest,
+                    })
         if (
             (journal is None or journal.state in {"PREPARED", "GENERATED"})
             and scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref
@@ -918,12 +971,35 @@ class OpenDomainPipeline:
             _journal_request_digest=journal_request_digest,
             _journal_complete=False,
             _journal_run_id=request.request_id,
+            _relation_gate_status=relation_gate_status,
+            _relation_value=relation_value,
+            _relation_graph_digest=relation_graph_digest,
+            _relation_evaluation_digest=relation_evaluation_digest,
         )
         if self.run_store is not None:
             journal = self.run_store.get(request.request_id)
             if journal is None:
                 raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_READBACK_MISSING")
             self._verify_scoped_evidence_replay_snapshot(journal, scope_snapshot, request)
+        if relation_gate_status not in {"NOT_REQUIRED", "SATISFIED"}:
+            if self.run_store is not None:
+                journal = self.run_store.get(request.request_id)
+                if journal is None or journal.state != "ADMISSION_COMPLETE":
+                    raise ValueError("OPEN_DOMAIN_RELATION_GATE_JOURNAL_STATE_INVALID")
+                self.run_store.advance(
+                    request.request_id, expected_version=journal.version,
+                    new_state="COMPLETED",
+                    payload_delta={
+                        "relation_gate_terminal": True,
+                        "completion_marker": result.completed_at,
+                    },
+                    now=now,
+                )
+            return replace(
+                result,
+                input_scope_digest=frozen_scope_digest,
+                result_scope_digest=frozen_scope_digest,
+            )
         final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             self.evidence_store.snapshot(),
             claim_ids=scope_snapshot.claim_refs,
