@@ -243,16 +243,22 @@ class ProofRevalidationCheckerExecutor:
         # closure when asking the signer to attest its result.
         if (
             decision.dependency_refs != tuple(sorted(proof.dependency_refs))
-            or decision.evidence_refs != tuple(sorted(proof.evidence_refs))
             or decision.assumption_refs != tuple(sorted(proof.assumption_refs))
         ):
             raise ValueError("CHECKER_EXECUTOR_DECISION_PROOF_BINDING_MISMATCH")
         if self.certificate_store is not None:
+            if decision.certificate_digest != certificate.certificate_digest:
+                raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_DECISION_BINDING_MISMATCH")
+            # A PASS must be backed by the exact artifact that was loaded. A
+            # non-PASS may report newly observed evidence references for the
+            # new scope, but it cannot replace the historical proof artifact.
             if (
-                decision.certificate_digest != certificate.certificate_digest
-                or decision.dependency_refs != certificate.dependency_refs
-                or decision.evidence_refs != certificate.evidence_refs
-                or decision.assumption_refs != certificate.assumption_refs
+                decision.status is ProofRevalidationStatus.PASS
+                and (
+                    decision.dependency_refs != certificate.dependency_refs
+                    or decision.evidence_refs != certificate.evidence_refs
+                    or decision.assumption_refs != certificate.assumption_refs
+                )
             ):
                 raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_DECISION_BINDING_MISMATCH")
         elif decision.status is ProofRevalidationStatus.PASS:
