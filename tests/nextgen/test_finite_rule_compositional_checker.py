@@ -417,7 +417,9 @@ def test_compositional_checker_rejects_mismatched_committed_open_domain_scope_sn
     )
     wrong_scope = replace(plan.new_scope, universe_ref="universe:forged")
     plan = SimpleNamespace(new_scope=wrong_scope)
-    task = replace(task, new_scope_digest=wrong_scope.scope_digest)
+    task = SimpleNamespace(
+        **{**vars(task), "new_scope_digest": wrong_scope.scope_digest}
+    )
     decision = checker.check_with_certificate(
         plan, task, proof, certificate,
         idempotency_key=task.task_id, heartbeat=lambda: None,
