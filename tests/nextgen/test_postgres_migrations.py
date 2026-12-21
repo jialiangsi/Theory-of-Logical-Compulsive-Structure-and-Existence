@@ -369,6 +369,7 @@ def test_postgres_evidence_store_is_tenant_isolated_and_revocations_are_signed(m
     multi_claim_snapshot = tenant_b.snapshot_for_claims(
         ("claim:related", "claim:shared"), "scope:b",
     )
+    assert multi_claim_snapshot.tenant_ref == "tenant:evidence-b"
     assert tuple(item.claim_id for item in multi_claim_snapshot.claims) == (
         "claim:related", "claim:shared",
     )
