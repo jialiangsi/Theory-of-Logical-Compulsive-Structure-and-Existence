@@ -274,7 +274,7 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
             "target_subset_satisfied":True,"non_target_excluded":True},
         "minimality":{"criterion":"MINIMUM_CARDINALITY","status":"MINIMUM_CARDINALITY_WITHIN_"+domain,
             "inclusion_minimal":True,"minimum_cardinality":len(selected)},
-        "uniqueness":{"semantic_extension":"UNIQUE_BY_FIXED_FRAME_EXTensionality",
+        "uniqueness":{"semantic_extension":"UNIQUE_BY_FIXED_FRAME_EXTENSIONALITY",
             "syntax_minimum":"UNIQUE" if len(minima)==1 else "MULTIPLE",
             "minimum_representation_count":len(minima)},
     }
@@ -293,7 +293,8 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
                          universe:tuple[str,...],target:tuple[str,...],
                          truth_table:Mapping[str,Mapping[str,FourValue]],
                          anchor_ref:str|None=None,scope_ref:str|None=None,
-                         evidence_refs:tuple[str,...]|None=None,precision:str|None=None)->bool:
+                         evidence_refs:tuple[str,...]|None=None,precision:str|None=None,
+                         max_search_combinations:int|None=None)->bool:
     """Independent bit-mask DP checker; does not trust solver coverage/minima fields."""
     if (not validate_candidate_generation(generation) or not isinstance(certificate,Mapping)
         or not isinstance(universe,tuple) or not isinstance(target,tuple)
@@ -338,6 +339,14 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
     if full not in states: return False
     k=states[full]
     if cert.get("minimum_cardinality")!=k: return False
+    search=cert.get("search")
+    if not isinstance(search,Mapping): return False
+    search_limit=search.get("max_search_combinations")
+    if type(search_limit) is not int or search_limit<1 or (max_search_combinations is not None and search_limit!=max_search_combinations):
+        return False
+    expected_examined=sum(math.comb(len(eligible),size) for size in range(k+1)) if N else 0
+    if search.get("combinations_examined")!=expected_examined or expected_examined>search_limit:
+        return False
     optima=[]
     for combo in combinations(eligible,k):
         covered=0
@@ -352,18 +361,32 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
     status=(PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE.value
         if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
         else PSStatus.MINIMAL_WITHIN_GENERATED_CANDIDATES.value)
-    return cert.get("status")==status
+    domain=("FROZEN_FINITE_LANGUAGE" if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
+        else "GENERATED_CANDIDATES_ONLY")
+    expected_properties={
+        "existence":{"status":"EXISTS_WITHIN_"+domain,"domain":domain},
+        "completeness":{"status":"BIDIRECTIONAL_EXTENSION_EQUALITY_WITHIN_DECLARED_UNIVERSE",
+            "target_subset_satisfied":True,"non_target_excluded":True},
+        "minimality":{"criterion":"MINIMUM_CARDINALITY","status":"MINIMUM_CARDINALITY_WITHIN_"+domain,
+            "inclusion_minimal":True,"minimum_cardinality":k},
+        "uniqueness":{"semantic_extension":"UNIQUE_BY_FIXED_FRAME_EXTENSIONALITY",
+            "syntax_minimum":"UNIQUE" if len(optima)==1 else "MULTIPLE",
+            "minimum_representation_count":len(optima)},
+    }
+    return cert.get("status")==status and cert.get("property_semantics")==expected_properties
 
 
 def check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
                          universe:tuple[str,...],target:tuple[str,...],
                          truth_table:Mapping[str,Mapping[str,FourValue]],
                          anchor_ref:str|None=None,scope_ref:str|None=None,
-                         evidence_refs:tuple[str,...]|None=None,precision:str|None=None)->bool:
+                         evidence_refs:tuple[str,...]|None=None,precision:str|None=None,
+                         max_search_combinations:int|None=None)->bool:
     """Fail-closed public wrapper around the independent certificate checker."""
     try:
         return _check_ps_certificate(certificate, generation=generation, universe=universe,
             target=target, truth_table=truth_table, anchor_ref=anchor_ref, scope_ref=scope_ref,
-            evidence_refs=evidence_refs, precision=precision)
+            evidence_refs=evidence_refs, precision=precision,
+            max_search_combinations=max_search_combinations)
     except (TypeError, ValueError, KeyError, AttributeError, IndexError):
         return False
