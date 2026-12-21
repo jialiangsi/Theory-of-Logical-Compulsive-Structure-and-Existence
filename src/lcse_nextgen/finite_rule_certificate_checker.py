@@ -185,6 +185,13 @@ class FiniteRuleCertificateChecker:
                 evidence_ref, plan.new_scope.scope_id, now=now,
             )
         }
+        if (
+            claim_record.subject_ref != output["structure_ref"]
+            or claim_record.semantics_version != plan.new_scope.semantic_version
+        ):
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                  instance_ref if task.requires_instance_validation else "")
         expected_fact = {
             "structure_ref": output["structure_ref"],
             "assignment": output["assignment"],
@@ -236,6 +243,10 @@ class FiniteRuleCertificateChecker:
                 heartbeat()
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                                       instance_ref if task.requires_instance_validation else "")
+            if record.polarity not in {"SUPPORTS", "SUPPORT"}:
+                heartbeat()
+                return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
+                                      instance_ref if task.requires_instance_validation else "")
             if record.valid_until:
                 valid_until = datetime.fromisoformat(record.valid_until.replace("Z", "+00:00"))
                 if now >= valid_until:
@@ -279,7 +290,11 @@ class FiniteRuleCertificateChecker:
             "anchor": plan.new_scope.anchor_ref,
             "semantic_version": plan.new_scope.semantic_version,
         }
-        if not rule.scope or any(context.get(key) != value for key, value in rule.scope.items()):
+        if (
+            not rule.scope
+            or rule.scope.get("tenant") != plan.new_scope.tenant_ref
+            or any(context.get(key) != value for key, value in rule.scope.items())
+        ):
             heartbeat()
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                                   instance_ref if task.requires_instance_validation else "")
