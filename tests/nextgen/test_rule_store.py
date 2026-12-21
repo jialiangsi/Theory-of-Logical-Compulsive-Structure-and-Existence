@@ -101,5 +101,6 @@ def test_sqlite_rule_store_fails_closed_when_publication_attestation_expires(tmp
     target=store(tmp_path/"rules.db")
     rule=make_rule("core:L0",RuleLevel.L0)
     target.register(rule,receipt(rule,expires=(NOW+timedelta(minutes=1)).isoformat()),now=NOW)
-    with pytest.raises(ValueError,match="ATTESTATION_OR_EFFECTIVE_WINDOW_INVALID"):
-        target.resolve({"tenant":"tenant-store"},now=NOW+timedelta(minutes=2))
+    result=target.resolve({"tenant":"tenant-store"},now=NOW+timedelta(minutes=2))
+    assert result.status is RuleResolutionStatus.DENIED
+    assert any(x.startswith("RULE_AUTHORITY_ATTESTATION_INVALID:") for x in result.unresolved)
