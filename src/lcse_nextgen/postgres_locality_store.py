@@ -14,6 +14,7 @@ from .locality import (
     LocalScope, LocalProofRecord, ScopeExpansionDelta, ProofImpact,
     ProofKind, ProofImpactKind, assess_proof_impact,
 )
+from .locality_store import LocalScopeVersion, LocalProofRecordStatus
 from .postgres_schema import verify_tenant_rls_schema
 
 
@@ -75,25 +76,6 @@ def _aware(value: datetime) -> datetime:
     if not isinstance(value, datetime) or value.tzinfo is None:
         raise ValueError("LOCAL_SCOPE_STORE_TIME_MUST_BE_AWARE")
     return value.astimezone(timezone.utc)
-
-
-@dataclass(frozen=True)
-class LocalScopeVersion:
-    scope: LocalScope
-    version: int
-    parent_scope_digest: str
-    created_at: str
-
-    @property
-    def scope_digest(self) -> str:
-        return self.scope.scope_digest
-
-
-@dataclass(frozen=True)
-class LocalProofRecordStatus:
-    proof: LocalProofRecord
-    recorded_at: str
-    verification_status: str = "RECORDED_UNVERIFIED"
 
 
 class PostgresLocalScopeStore:
