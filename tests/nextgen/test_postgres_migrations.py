@@ -14,6 +14,7 @@ from lcse_nextgen.postgres_evidence_store import PostgresEvidenceStore
 from lcse_nextgen.postgres_candidate_store import PostgresCandidateStore
 from lcse_nextgen.postgres_rule_store import PostgresRuleStore
 from lcse_nextgen.postgres_operation_store import PostgresOperationStore
+from lcse_nextgen.postgres_plan_context_store import PostgresPlanContextStore
 from lcse_nextgen.candidates import HMACCandidateFormalVerifier, CandidateState
 from lcse_nextgen.model import CheckStatus, SemanticCandidate
 from lcse_nextgen.evidence import EvidenceGraph
@@ -32,6 +33,13 @@ from lcse_nextgen.model import (
 from lcse_nextgen.operations import (
     HMACOperationAuthorityVerifier, OperationDefinitionRecord, OperationResolutionStatus,
 )
+from lcse_nextgen.plan_context_registry import (
+    HMACPlanContextAuthorityVerifier, PlanContextDefinitionRecord,
+)
+from lcse_nextgen.planning_contracts import (
+    ResourceBudgetSnapshot, TerminationSnapshot, PlanContextStatus,
+)
+from lcse_nextgen.model import ThinkGraph
 from lcse_nextgen.evidence import (
     ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
     HMACEvidenceRevocationVerifier,
@@ -85,7 +93,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == ("001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011")
+    assert applied == ("001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013")
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -670,4 +678,73 @@ def test_postgres_operation_store_persists_signed_definitions_per_tenant(migrate
         connection.rollback()
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute("UPDATE lcse_operation_definition SET definition_digest='forged'")
+        connection.rollback()
+
+
+def test_postgres_plan_context_store_resolves_signed_thinkgraph_contracts_per_tenant(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    authority = HMACPlanContextAuthorityVerifier(
+        b"postgres-plan-context-authority-key-at-least-32", "plan-context:postgres:v1",
+    )
+    tenant_a = PostgresPlanContextStore(
+        app_factory, tenant_context=lambda: "tenant:plan-context-a", authority_verifier=authority,
+    )
+    tenant_b = PostgresPlanContextStore(
+        app_factory, tenant_context=lambda: "tenant:plan-context-b", authority_verifier=authority,
+    )
+
+    def make_record(scope_id):
+        budget = ResourceBudgetSnapshot(
+            "budget:shared", scope_id, 10, 4, 10, 60000, 20, "1.0",
+        )
+        termination = TerminationSnapshot(
+            "termination:shared", scope_id, 10, "proof:termination", "1.0",
+        )
+        return PlanContextDefinitionRecord(
+            budget, termination, ("merge:union",), (("resource:one", 2),),
+            "issuer:plan", "role:planner", "approval:" + scope_id,
+            "source:plan-context", "a" * 64,
+            (now - timedelta(minutes=2)).isoformat(),
+            (now - timedelta(minutes=1)).isoformat(),
+            (now + timedelta(hours=1)).isoformat(),
+        )
+
+    record_a = make_record("scope:plan-a")
+    record_b = make_record("scope:plan-b")
+    def sign(record):
+        return authority.sign(
+            record, issued_at=(now - timedelta(minutes=1)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+    assert tenant_a.register(record_a, sign(record_a), now=now)
+    assert not tenant_a.register(record_a, sign(record_a), now=now)
+    assert tenant_b.register(record_b, sign(record_b), now=now)
+
+    graph = ThinkGraph("graph:plan", (), (), (), 0, "budget:shared", "termination:shared")
+    result_a = tenant_a.resolve(graph, "scope:plan-a", now=now)
+    result_b = tenant_b.resolve(graph, "scope:plan-b", now=now)
+    assert result_a.status is PlanContextStatus.ACCEPTED
+    assert result_b.status is PlanContextStatus.ACCEPTED
+    assert result_a.snapshot.resource_budget == record_a.resource_budget
+    assert tenant_a.snapshot().records == (record_a,)
+    assert tenant_b.snapshot().records == (record_b,)
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+
+    with app_factory() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM lcse_plan_context_definition"
+        ).fetchone()[0] == 0
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:plan-context-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_plan_context_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_plan_context_definition SET definition_digest='forged'"
+            )
         connection.rollback()
