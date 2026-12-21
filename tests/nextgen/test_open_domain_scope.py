@@ -732,3 +732,15 @@ def test_open_domain_scope_rejects_relation_constraints_outside_declared_domains
     assert "RELATION_CONSTRAINT_OBJECT_REF_INVALID" in make_scope(
         relation_constraints=(bad_endpoint,),
     ).validate()
+
+
+def test_relation_constraints_survive_scope_journal_payload_roundtrip():
+    from lcse_nextgen.open_domain import _scope_snapshot_from_payload, _to_jsonable
+    constraint = RelationConstraint(
+        "constraint:owns-roundtrip", "relation:owns",
+        RelationConstraintKind.EDGE_REQUIRED, "object:a", "object:b",
+    )
+    scope = make_scope(relation_constraints=(constraint,))
+    restored = _scope_snapshot_from_payload(_to_jsonable(scope))
+    assert restored == scope
+    assert restored.scope_digest == scope.scope_digest
