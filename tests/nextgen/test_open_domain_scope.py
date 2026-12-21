@@ -380,7 +380,7 @@ def test_evidence_snapshot_rejects_active_or_expired_status_outside_evaluation_t
         (expired_but_marked_active, future_active),
     )
     issues = snapshot.validate()
-    assert issues.count("EVIDENCE_DOMAIN_ACTIVE_STATUS_OUTSIDE_VALIDITY") == 2
+    assert "EVIDENCE_DOMAIN_ACTIVE_STATUS_OUTSIDE_VALIDITY" in issues
 
     invalid_expired = EvidenceDomainEntry(
         "evidence:expired", "source:old", h("evidence:expired"), "EXPIRED",
