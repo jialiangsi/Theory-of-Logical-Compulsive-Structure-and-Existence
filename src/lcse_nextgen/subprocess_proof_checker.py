@@ -138,9 +138,18 @@ class SubprocessIndependentProofChecker:
         self.environment = env
         self.prlimit_path = shutil.which("prlimit", path="/usr/bin:/bin:/usr/sbin:/sbin")
 
+    def check_with_certificate(
+        self, plan, task, proof, certificate, *, idempotency_key: str,
+        heartbeat: Callable[[], object],
+    ) -> CheckerDecision:
+        return self.check(
+            plan, task, proof, idempotency_key=idempotency_key,
+            heartbeat=heartbeat, certificate=certificate,
+        )
+
     def check(
         self, plan, task, proof, *, idempotency_key: str,
-        heartbeat: Callable[[], object],
+        heartbeat: Callable[[], object], certificate=None,
     ) -> CheckerDecision:
         if (
             not isinstance(idempotency_key, str) or not idempotency_key.strip()
@@ -155,6 +164,7 @@ class SubprocessIndependentProofChecker:
             "plan": _jsonable(plan),
             "task": _jsonable(task),
             "proof": _jsonable(proof),
+            "certificate": _jsonable(certificate),
         }
         try:
             input_bytes = json.dumps(
