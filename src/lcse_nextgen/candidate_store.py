@@ -236,6 +236,14 @@ class SQLiteCandidateStore:
         finally:
             c.close()
 
+    def is_formally_well_formed(self, candidate_id: str, *, now: datetime | None = None) -> bool:
+        record = self.get(candidate_id)
+        if record is None:
+            return False
+        registry = CandidateRegistry(verifier=self.verifier, formal_verifier=self.formal_verifier)
+        registry._items[candidate_id] = record
+        return registry.is_formally_well_formed(candidate_id, now=now)
+
     def is_admissible(self, candidate_id: str, *, now: datetime | None = None) -> bool:
         record = self.get(candidate_id)
         if record is None:
