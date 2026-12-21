@@ -215,3 +215,24 @@ Added `PostgresOpenDomainRunStore`, `OpenDomainRunStorePort`, migrations 023/024
 Verified CI at code checkpoint `7bcfa10d...`: reference 454 passed; Python 3.11/3.12/3.13 each 417 passed/3 skipped; PostgreSQL 16 32 passed; compileall/schema checks passed.
 
 **Scope limitation:** storage primitive only. Pipeline has not yet been wired to journal generated candidates, evidence snapshot, admission results, scope plan and scope commit, nor to reconcile crash-after-scope-commit. End-to-end saga recovery remains not established.
+
+
+---
+
+## 14. OpenDomain durable saga orchestration integrated (2026-12-21)
+
+Checkpoint `c393210d93b4ec24c954cbcd4cdf50e7c77a1481aa1d061573d29a75e487c7ae`.
+
+The `PostgresOpenDomainRunStore` is now injected into `OpenDomainPipeline` via `OpenDomainRunStorePort`. The durable state machine adds `EVIDENCE_PREPARED`; exact evidence records and signed receipts are persisted before the first append. `run()` and `run_scoped()` persist generation, evidence append result, admission result, scope plan, scope commit and completion.
+
+Recovery checks result and payload digests, evidence snapshot and scoped baseline evidence drift. The scope plan is persisted before scope CAS; if scope commit succeeds but journal commit does not, recovery checks the current head and finalizes without duplicating the scope version. The proof-plan timestamp is persisted for deterministic rebuild.
+
+Test evidence:
+- evidence append commit + simulated crash + replay exact signed bundle;
+- local-scope commit + simulated crash + reconciliation;
+- PostgreSQL-backed scoped recovery using PostgreSQL run/evidence/candidate/local-scope stores;
+- PostgreSQL run store idempotent replay of a completed OpenDomain run.
+
+CI: reference 458 passed; Python 3.11/3.12/3.13 each 420 passed / 3 skipped; PostgreSQL 16 33 passed; compileall/schema validation passed.
+
+**Production limitation:** pipeline journaling remains optional for backward compatibility. Production service composition must require a tenant-bound PostgreSQL run store. KMS/HSM, external identity/provider trust, multi-host load/chaos, disaster recovery, observability/SLO and security review remain unverified.
