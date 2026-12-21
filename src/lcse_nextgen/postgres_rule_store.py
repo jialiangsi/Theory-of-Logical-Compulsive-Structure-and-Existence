@@ -261,6 +261,40 @@ class PostgresRuleStore:
         finally:
             connection.close()
 
+    def get_rule(
+        self, rule_ref: str, rule_version: str, *, now: datetime,
+    ) -> RuleRecord | None:
+        """Resolve one immutable rule version by public reference and verify its authority."""
+        if (
+            not isinstance(rule_ref, str) or not rule_ref.startswith("rule:")
+            or not isinstance(rule_version, str) or not rule_version.strip()
+            or not isinstance(now, datetime) or now.tzinfo is None
+        ):
+            raise ValueError("POSTGRES_RULE_STORE_LOOKUP_ARGUMENT_INVALID")
+        if not self.verify_integrity():
+            raise ValueError("POSTGRES_RULE_STORE_INTEGRITY_FAILED")
+        current = now.astimezone(timezone.utc)
+        for rule, receipt in self._load_rules():
+            if rule_ref_for_record(rule) != rule_ref or rule.version != rule_version:
+                continue
+            if rule.status is not RuleStatus.ACTIVE:
+                return None
+            if _aware(rule.effective_at) > current:
+                return None
+            if rule.expires_at and _aware(rule.expires_at) <= current:
+                return None
+            registry = RuleRegistry(
+                authority_verifier=self.authority_verifier,
+                refinement_checker=self.refinement_checker,
+                conflict_checker=self.conflict_checker,
+                required_levels=(),
+            )
+            registry.register(rule, receipt, now=_integrity_time(receipt))
+            if rule_record_digest(rule) != digest(_rule_body(rule)):
+                raise ValueError("POSTGRES_RULE_STORE_RULE_DIGEST_MISMATCH")
+            return rule
+        return None
+
     def resolve(self, context: dict[str, str], *, now: datetime,
                 required_levels: tuple[RuleLevel, ...] = (RuleLevel.L0, RuleLevel.L1, RuleLevel.L2)) -> RuleResolution:
         if not self.verify_integrity():
