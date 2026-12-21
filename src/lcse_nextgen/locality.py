@@ -70,6 +70,11 @@ class LocalScope:
     object_domain_digest: str = ""
     semantic_domain_digest: str = ""
     evidence_domain_digest: str = ""
+    tenant_ref: str = ""
+    rule_snapshot_ref: str = ""
+    observation_limit_ref: str = ""
+    maximum_converged_boundary_ref: str = ""
+    resource_budget_ref: str = ""
 
     def validate(self) -> tuple[str, ...]:
         required = (self.scope_id, self.target_ref, self.anchor_ref, self.universe_ref,
@@ -93,6 +98,12 @@ class LocalScope:
                     issues.append("LOCAL_SCOPE_" + name.upper() + "_DOMAIN_DIGEST_INVALID")
         if self.evidence_domain_digest and self.evidence_domain_digest != self.evidence_snapshot_digest:
             issues.append("LOCAL_SCOPE_EVIDENCE_DOMAIN_DIGEST_MISMATCH")
+        for name, value in (("tenant", self.tenant_ref), ("rule_snapshot", self.rule_snapshot_ref),
+                            ("observation_limit", self.observation_limit_ref),
+                            ("maximum_converged_boundary", self.maximum_converged_boundary_ref),
+                            ("resource_budget", self.resource_budget_ref)):
+            if value and (not isinstance(value, str) or not value.strip()):
+                issues.append("LOCAL_SCOPE_" + name.upper() + "_REFERENCE_INVALID")
         return tuple(issues)
 
     @property
@@ -388,6 +399,16 @@ def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> 
 
     if old_scope.anchor_ref != new_scope.anchor_ref:
         reasons.append("SCOPE_ANCHOR_CHANGED")
+    if old_scope.tenant_ref and new_scope.tenant_ref and old_scope.tenant_ref != new_scope.tenant_ref:
+        reasons.append("TENANT_BOUNDARY_CHANGED")
+    if old_scope.rule_snapshot_ref != new_scope.rule_snapshot_ref:
+        reasons.append("RULE_SNAPSHOT_CHANGED")
+    if old_scope.observation_limit_ref != new_scope.observation_limit_ref:
+        reasons.append("OBSERVATION_LIMIT_CHANGED")
+    if old_scope.maximum_converged_boundary_ref != new_scope.maximum_converged_boundary_ref:
+        reasons.append("MAXIMUM_CONVERGED_BOUNDARY_CHANGED")
+    if old_scope.resource_budget_ref != new_scope.resource_budget_ref:
+        reasons.append("RESOURCE_BUDGET_CHANGED")
     if old_scope.target_ref != new_scope.target_ref or old_scope.target_contract_ref != new_scope.target_contract_ref:
         reasons.append("TARGET_CONTRACT_CHANGED")
     if old_scope.precision_ref != new_scope.precision_ref:
