@@ -159,3 +159,23 @@ def test_tenant_context_isolated_across_concurrent_async_tasks():
     assert asyncio.run(main()) == ["tenant:one", "tenant:two"]
     with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
         provider.current()
+
+
+def test_tenant_context_is_reset_when_pipeline_raises():
+    tenant_context = TenantContextProvider()
+
+    class FailingPipeline:
+        def run(self, request, *, now):
+            assert tenant_context.current() == "tenant:alpha"
+            raise RuntimeError("pipeline failure")
+
+    app = OpenDomainApplicationService(
+        FailingPipeline(), tenant_context, PrincipalVerifier(),
+        ClaimAuthorizer(), RateLimiter(),
+    )
+    with pytest.raises(RuntimeError, match="pipeline failure"):
+        app.execute(
+            principal(), request(), idempotency_key="idem:failure", now=NOW,
+        )
+    with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
+        tenant_context.current()
