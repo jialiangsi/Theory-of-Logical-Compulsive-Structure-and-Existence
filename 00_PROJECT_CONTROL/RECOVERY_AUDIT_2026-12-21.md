@@ -191,3 +191,25 @@ CI 证据：
 - M6：NOT_STARTED。
 
 下一步不是从头实现开放域，而是对已存在的 NGM 研究内核开展逐模块代码审计和测试证据分级，先找出安全/语义/一致性缺陷，再针对缺陷修复。
+
+
+## 12. 当前检查点与下一阶段时间估算（2026-12-21 后续校正）
+
+当前研究分支最新已提交检查点（本次恢复协议提交）：
+`ce31b40d6253b284a9a545b45c9b4ddf60e7da3032b9f1971cef6bbe5917989c`。
+
+NGM CI 的 PostgreSQL job 已从“未执行”推进到真实 PostgreSQL 16.16 容器集成：
+- 16 PostgreSQL integration tests passed；
+- Python 3.11 / 3.12 / 3.13 各 401 passed、3 skipped；
+- compileall、SIR/RuleProtocol JSON schema validation 均通过。
+- 独立 PostgreSQL job 首次因 SHA-256 Git object format 未初始化而 checkout 失败；补齐配置后通过。该失败原因及修复已记录于 NGM audit。
+
+**阶段校正：** M5 不再是“PostgreSQL 测试完全未实证”，而是“PostgreSQL 16.16 参考内核 CI 集成已通过；生产环境验收未完成”。RLS、runtime role、migration、store adapter 和负向权限用例已有真实数据库证据，但仍不覆盖生产网络、KMS/HSM/PKI、备份灾备、真实 Provider、多主机故障、压力/混沌和运营验收。
+
+### 下一阶段交付与模型有效执行时间
+
+- NGM 58 个源码条目/38 个测试文件/22 个迁移的逐模块语义、安全、并发及错误路径审计，并建立理论条款—源码—测试矩阵：约 **2—4 个模型有效工作小时**。
+- 第一轮生产化代码增量（独立 checker executor 契约/参考实现、generator 资源隔离边界、跨 store 恢复/幂等、API/tenant auth 边界及相应测试）：约 **8—16 个模型有效工作小时**，视审计发现和接口兼容性调整。
+- 完整成熟生产版：不能仅凭当前仓库给出可信固定工时。它还取决于真实身份提供方、KMS/PKI、Provider、部署环境、SLO、容量、灾备、安全和业务验收；这些不能由纯代码测试代替。
+
+上述是模型有效执行时间估算，不是日历承诺。会话结束后不会在后台自动持续执行；下一次恢复必须从本文件和仓库最新 HEAD 自查，不重复已完成工作。
