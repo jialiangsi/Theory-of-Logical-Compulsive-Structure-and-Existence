@@ -85,7 +85,8 @@ def test_plan_context_registry_rejects_unregistered_merge_policy_and_unknown_cos
     assert any(x.startswith("PLAN_CONTEXT_OPERATION_COST_UNRESOLVED:") for x in result.unresolved)
 
 def test_plan_context_registry_respects_future_and_expired_effective_windows():
-    future=make_record(effective=(NOW+timedelta(hours=1)).isoformat())
+    future=make_record(effective=(NOW+timedelta(hours=1)).isoformat(),
+        expires=(NOW+timedelta(hours=2)).isoformat())
     r=PlanContextRegistry(VERIFIER);r.register(future,sign(future),now=NOW)
     assert r.resolve(make_graph((make_node(),)),"tenant-a",now=NOW).status is PlanContextStatus.UNRESOLVED
     expired=make_record(expires=(NOW+timedelta(minutes=1)).isoformat())
