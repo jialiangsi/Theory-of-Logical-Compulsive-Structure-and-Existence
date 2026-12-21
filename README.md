@@ -30,6 +30,7 @@
 - [SIR 与 RuleProtocol 下一代边界](02_ARCHITECTURE/SIR_RULEPROTOCOL_VNEXT.md)
 - [RuleProtocol 状态机与签名回执](02_ARCHITECTURE/RULEPROTOCOL_VNEXT_STATE_MACHINE.md)
 - [L0–L4 规则治理与冲突解析](02_ARCHITECTURE/RULE_REGISTRY_L0_L4.md)
+- [有限域规则蕴含与冲突检查器](02_ARCHITECTURE/FINITE_RULE_LOGIC_CHECKER.md)
 - [签名 Operation Registry 与运行时信任门](02_ARCHITECTURE/OPERATION_REGISTRY_AND_RUNTIME_GATE.md)
 - [ThinkGraph DAG 规划、资源预算与终止契约](02_ARCHITECTURE/THINKGRAPH_PLANNING_AND_BUDGETS.md)
 - [DEV-0.17 与 NGM 运行时集成边界](02_ARCHITECTURE/DEV_0.17_NGM_RUNTIME_INTEGRATION_BOUNDARY.md)
@@ -48,16 +49,16 @@
 - P(S) 有限候选生成与证书独立校验；
 - 签名证据收据、四值证据图、证据撤销信任域分离；
 - 开放域候选生成/证据/形式检查编排与候选级准入；
-- L0–L4 规则注册/层级解析参考实现；
-- SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteOperationStore、SQLitePlanContextStore 本地持久化参考适配器；
+- L0–L4 规则注册/层级解析、有限域蕴含/冲突 checker 与 SQLiteRuleExpressionStore；
+- SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteRuleExpressionStore、SQLiteOperationStore、SQLitePlanContextStore 本地持久化参考适配器；
 - 受限 NGM→V5 DEV-0.17 单结构桥接。
 
 SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产 KMS/HSM、外部可信来源或真实 Provider。当前内核不签发生产 capability，也不执行外部副作用。
 
 ## 验证
 
-- 最近一次完整 Python 3.11、3.12、3.13 矩阵：每个版本 **248 passed**；compileall 与 JSON Schema 语法检查均通过（run 50698430216）。
-- 最近一次 NGM 专项 workflow：**243 passed**（run 50698281962；早于 SQLitePlanContextStore 五项测试）。
+- 最近一次 NGM 专项 workflow：**254 passed**（run 50699196773）。
+- 最近一次完整 Python 3.11、3.12、3.13 矩阵：每个版本 248 passed（run 50698430216）；包含 finite-rule/1 和 SQLiteRuleExpressionStore 的 254 项跨版本矩阵正在运行，完成后再更新基线。
 - 用户提供的 V5.0 DEV-0.17 归档独立复核：V5 pytest **186 passed / 1 skipped**；其余检查详见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV_0.17_REPRODUCED_BASELINE_AUDIT.md)。
 
 这些结果只覆盖当前测试和离线参考环境，不证明完整语义正确性、开放域完备性、分布式可靠性或生产就绪。
