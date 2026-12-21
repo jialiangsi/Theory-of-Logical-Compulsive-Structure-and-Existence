@@ -144,9 +144,22 @@ class SQLitePlanContextStore:
     def resolve(self,graph,scope_id,*,now:datetime)->PlanContextResolution:
         if not self.verify_integrity():
             return PlanContextResolution(PlanContextStatus.REJECTED,None,("PLAN_CONTEXT_STORE_INTEGRITY_FAILED",),())
+        if not isinstance(graph,ThinkGraph) or not isinstance(scope_id,str) or not scope_id.strip():
+            return PlanContextResolution(PlanContextStatus.REJECTED,None,("PLAN_CONTEXT_RESOLUTION_INPUT_INVALID",),())
+        c=self._connect()
+        try:
+            row=c.execute("SELECT record_json,receipt_json FROM lcse_plan_context_definition WHERE budget_ref=? AND termination_ref=? AND scope_id=?",
+                (graph.resource_budget_ref,graph.termination_condition_ref,scope_id)).fetchone()
+        finally:
+            c.close()
+        if row is None:
+            return PlanContextResolution(PlanContextStatus.REJECTED,None,("PLAN_CONTEXT_NOT_FOUND",),())
+        record=_record_from_json(row["record_json"]);receipt=_receipt_from_json(row["receipt_json"])
         registry=PlanContextRegistry(self.authority_verifier)
-        for record,receipt in self._load():
+        try:
             registry.register(record,receipt,now=now)
+        except ValueError:
+            return PlanContextResolution(PlanContextStatus.REJECTED,None,("PLAN_CONTEXT_ATTESTATION_INVALID",),())
         return registry.resolve(graph,scope_id,now=now)
 
     def snapshot(self)->PlanContextStoreSnapshot:
