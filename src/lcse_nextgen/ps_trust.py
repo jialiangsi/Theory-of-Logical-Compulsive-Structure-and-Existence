@@ -10,7 +10,10 @@ import hmac
 import json
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from typing import Protocol
+from typing import Mapping, Protocol
+
+from .eag_ps import CandidateGeneration, GenerationStatus, PSStatus, check_ps_certificate
+from .evidence import EvidenceGraph
 
 from .eag_ps import digest
 
@@ -139,3 +142,99 @@ def p_id_trust_receipt_digest(receipt: PSTrustReceipt) -> str:
     if not isinstance(receipt, PSTrustReceipt):
         raise TypeError("P_ID_TRUST_RECEIPT_TYPE_INVALID")
     return digest(asdict(receipt))
+
+
+def verify_ps_trust_admission(
+    receipt: PSTrustReceipt,
+    *,
+    certificate: Mapping[str, object],
+    generation: CandidateGeneration,
+    universe: tuple[str, ...],
+    target: tuple[str, ...],
+    truth_table: Mapping[str, Mapping[str, object]],
+    evidence_graph: EvidenceGraph,
+    verifier: PSTrustVerifier,
+    certificate_ref: str,
+    target_structure_ref: str,
+    identity_contract_ref: str,
+    scope_id: str,
+    semantic_version: str,
+    evidence_snapshot_ref: str,
+    anchor_ref: str,
+    precision: str,
+    claim_id: str,
+    checker_ref: str,
+    issuer_ref: str,
+    now: datetime,
+) -> bool:
+    """Verify a P(S) certificate, its evidence closure, and its signed trust binding.
+
+    This admits only a complete certificate within the frozen finite grammar.
+    The receipt attests that the named checker independently bound the complete
+    truth table to the supplied evidence snapshot; the local verifier additionally
+    checks that every cited evidence record belongs to the target claim and is
+    currently valid. It does not claim global/open-domain completeness.
+    """
+    try:
+        if (
+            not isinstance(receipt, PSTrustReceipt)
+            or not isinstance(certificate, Mapping)
+            or not isinstance(evidence_graph, EvidenceGraph)
+            or not isinstance(now, datetime)
+            or now.tzinfo is None
+            or generation.status is not GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
+            or certificate.get("status") != PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE.value
+        ):
+            return False
+        if not all(
+            isinstance(value, str) and value.strip()
+            for value in (
+                certificate_ref, target_structure_ref, identity_contract_ref,
+                scope_id, semantic_version, evidence_snapshot_ref, anchor_ref,
+                precision, claim_id, checker_ref, issuer_ref,
+            )
+        ):
+            return False
+        if (
+            receipt.certificate_ref != certificate_ref
+            or receipt.certificate_digest != digest(dict(certificate))
+            or receipt.checker_ref != checker_ref
+            or receipt.issuer_ref != issuer_ref
+            or evidence_graph.snapshot_digest != receipt.evidence_snapshot_digest
+        ):
+            return False
+        claim = evidence_graph.claims.get(claim_id)
+        if (
+            claim is None
+            or claim.subject_ref != target_structure_ref
+            or claim.scope_id != scope_id
+            or claim.semantics_version != semantic_version
+        ):
+            return False
+        refs = tuple(certificate.get("evidence_refs", ()))
+        if not refs or refs != tuple(sorted(set(refs))):
+            return False
+        for evidence_id in refs:
+            record = evidence_graph.records.get(evidence_id)
+            if (
+                record is None
+                or record.claim_id != claim_id
+                or record.scope_id != scope_id
+                or not evidence_graph.verify_record(evidence_id, scope_id, now=now)
+            ):
+                return False
+        if not check_ps_certificate(
+            certificate, generation=generation, universe=universe, target=target,
+            truth_table=truth_table, anchor_ref=anchor_ref, scope_ref=scope_id,
+            evidence_refs=refs, precision=precision,
+        ):
+            return False
+        return verifier.verify(
+            receipt, target_structure_ref=target_structure_ref,
+            identity_contract_ref=identity_contract_ref, scope_id=scope_id,
+            semantic_version=semantic_version,
+            evidence_snapshot_ref=evidence_snapshot_ref,
+            evidence_snapshot_digest=evidence_graph.snapshot_digest, now=now,
+        )
+    except (TypeError, ValueError, KeyError, AttributeError, IndexError):
+        return False
