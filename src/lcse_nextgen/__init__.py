@@ -379,3 +379,12 @@ __all__ += [
     "ProofCertificateNodeV2", "ProofCertificateV2", "rule_protocol_digest_v2",
     "FiniteRuleCompositionalCertificateChecker",
 ]
+
+from .proof_replay_bundle import (
+    ProofReplayRuleArtifact, ProofReplayInputBundle, ProofReplayInputBundleBuilder,
+    MAX_PROOF_REPLAY_BUNDLE_BYTES,
+)
+__all__ += [
+    "ProofReplayRuleArtifact", "ProofReplayInputBundle",
+    "ProofReplayInputBundleBuilder", "MAX_PROOF_REPLAY_BUNDLE_BYTES",
+]
