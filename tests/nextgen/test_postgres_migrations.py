@@ -348,6 +348,10 @@ def test_postgres_evidence_store_is_tenant_isolated_and_revocations_are_signed(m
     assert revoked_snapshot.records[0].verification is EvidenceVerification.REVOKED
     assert revoked_snapshot.revocation_receipts == (revocation,)
     assert tenant_a.graph().verify_revocation(record_a.evidence_id, now=now)
+    revoked_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        revoked_snapshot, claim_id=claim_a.claim_id, scope_id=claim_a.scope_id,
+    )
+    assert revoked_domain.entries[0].status == "REVOKED"
     assert tenant_b.snapshot().records[0].verification is EvidenceVerification.VERIFIED
     scoped_snapshot = tenant_b.snapshot_for_scope(claim_b.claim_id, claim_b.scope_id)
     scoped_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
