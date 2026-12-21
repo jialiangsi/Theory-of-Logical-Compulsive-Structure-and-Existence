@@ -214,6 +214,7 @@ def _compile_protocol_request_from_sir_v2(
         context["output_contract"], context["audit_policy"], context["actor_context"],
         context["capability_request"], context["nonce"], context["issued_at"],
         context["expires_at"], context["idempotency_key"],
+        derive_sir_v2_external_rule_refs(sir),
     )
     request_issues = validate_rule_protocol_request(request)
     if request_issues:
