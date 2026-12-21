@@ -102,6 +102,26 @@ def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_p
                 "UPDATE lcse_proof_revalidation_plan SET plan_digest='tampered'"
             )
         connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_protocol_lifecycle SET protocol_id='forged-id'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_proof_revalidation_task SET task_json='{}'::jsonb"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_proof_revalidation_event_head SET tenant_id='forged-tenant'"
+            )
+        connection.rollback()
+        role_flags = connection.execute(
+            "SELECT rolsuper,rolbypassrls,rolcreatedb,rolcreaterole "
+            "FROM pg_roles WHERE rolname=current_user"
+        ).fetchone()
+        assert role_flags == (False, False, False, False)
 
 
 def test_migration_checksum_drift_is_rejected(tmp_path):
