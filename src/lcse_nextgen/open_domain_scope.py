@@ -8,7 +8,18 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
+from datetime import datetime
 from typing import Any
+
+
+def _valid_timestamp(value: Any) -> bool:
+    if not isinstance(value, str) or not value:
+        return False
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed.tzinfo is not None and parsed.utcoffset() is not None
+    except (TypeError, ValueError, OverflowError):
+        return False
 
 
 def _canonical(value: Any) -> str:
@@ -141,13 +152,19 @@ class EvidenceDomainEntry:
 
     def validate(self) -> tuple[str, ...]:
         issues = []
-        if not all(_valid_ref(x) for x in
-                   (self.evidence_ref, self.source_family_ref, self.valid_from)):
+        if not all(_valid_ref(x) for x in (self.evidence_ref, self.source_family_ref)):
             issues.append("EVIDENCE_DOMAIN_ENTRY_REFERENCE_INVALID")
+        if not _valid_timestamp(self.valid_from):
+            issues.append("EVIDENCE_DOMAIN_VALID_FROM_INVALID")
         if self.status not in {"ACTIVE", "REVOKED", "EXPIRED", "CONFLICT", "UNVERIFIED"}:
             issues.append("EVIDENCE_DOMAIN_STATUS_INVALID")
-        if self.valid_to and not _valid_ref(self.valid_to):
+        if self.valid_to and not _valid_timestamp(self.valid_to):
             issues.append("EVIDENCE_DOMAIN_VALID_TO_INVALID")
+        if self.valid_to and _valid_timestamp(self.valid_from) and _valid_timestamp(self.valid_to):
+            start = datetime.fromisoformat(self.valid_from.replace("Z", "+00:00"))
+            end = datetime.fromisoformat(self.valid_to.replace("Z", "+00:00"))
+            if end < start:
+                issues.append("EVIDENCE_DOMAIN_VALIDITY_INTERVAL_INVALID")
         if not isinstance(self.payload_digest, str) or len(self.payload_digest) != 64:
             issues.append("EVIDENCE_DOMAIN_PAYLOAD_DIGEST_INVALID")
         elif any(ch not in "0123456789abcdef" for ch in self.payload_digest):
@@ -163,8 +180,10 @@ class EvidenceDomainSnapshot:
 
     def validate(self) -> tuple[str, ...]:
         issues = []
-        if not _valid_ref(self.snapshot_ref) or not _valid_ref(self.evaluated_at):
+        if not _valid_ref(self.snapshot_ref):
             issues.append("EVIDENCE_DOMAIN_SNAPSHOT_ANCHOR_REQUIRED")
+        if not _valid_timestamp(self.evaluated_at):
+            issues.append("EVIDENCE_DOMAIN_EVALUATED_AT_INVALID")
         if not isinstance(self.entries, tuple) or any(not isinstance(x, EvidenceDomainEntry) for x in self.entries):
             issues.append("EVIDENCE_DOMAIN_ENTRIES_INVALID")
         else:
@@ -333,7 +352,8 @@ class ScopeExpansionDelta:
     def validate(self) -> tuple[str, ...]:
         issues = list(self.new_scope.validate()) if isinstance(self.new_scope, OpenDomainScopeSnapshot) else [
             "OPEN_DOMAIN_SCOPE_DELTA_SCOPE_INVALID"]
-        if not _valid_ref(self.previous_scope_digest) or len(self.previous_scope_digest) != 64:
+        if (not _valid_ref(self.previous_scope_digest) or len(self.previous_scope_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in self.previous_scope_digest)):
             issues.append("OPEN_DOMAIN_SCOPE_DELTA_BASE_DIGEST_INVALID")
         bool_fields = (
             self.rules_changed, self.assumptions_changed, self.anchor_changed,
