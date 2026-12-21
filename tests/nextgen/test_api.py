@@ -76,7 +76,7 @@ def test_api_accepts_bearer_and_uses_idempotency_header_as_request_id():
     assert response.status_code == 200
     assert response.json()["request_id"] == "run:api-001"
     assert response.json()["tenant_ref"] == "tenant:api"
-    assert service.calls[0][1].request_id == "untrusted-body-request-id"
+    assert service.calls[0][1].request_id == "run:api-001"
     assert service.calls[0][2] == "run:api-001"
 
 
@@ -106,7 +106,7 @@ def test_api_readiness_and_body_limit_fail_closed():
         "/v1/open-domain/runs",
         headers={"Authorization": "Bearer " + token, "Idempotency-Key": "run:api-003"},
         content=b"x" * 2048,
-        media_type="application/json",
+        headers={"Content-Type": "application/json"},
     )
     assert response.status_code == 413
 
