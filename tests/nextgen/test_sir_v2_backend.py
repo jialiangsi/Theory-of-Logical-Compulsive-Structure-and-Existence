@@ -143,3 +143,23 @@ def test_sir_v2_backend_rejects_malformed_profiles_and_uncovered_graph_operation
     registry=signed_backend_registry(profile,context.now)
     with pytest.raises(ValueError,match="SEMANTIC_PRESERVATION_FAILED"):
         compile_sir_v2_to_backend(tampered,validation_context(context),registry)
+
+def test_sir_v2_backend_compiler_accepts_persistent_signed_backend_registry(tmp_path):
+    from lcse_nextgen.backend_registry_store import SQLiteBackendRegistryStore
+    from lcse_nextgen.dsl_to_sir_v2 import assemble_sir_v2
+    context=admissible_context();artifact=assemble_sir_v2(fragments(),context)
+    operation=context.think_graph.nodes[0].operation
+    profile=BackendCapabilityProfile("backend:python","python","1.0.0","tenant-a",
+        ("cap:structural",),(operation.operation_id,),("Account",),("budget:1",),
+        (operation.footprint.side_effect_class,),True,True)
+    verifier=HMACBackendAuthorityVerifier(b"sqlite-backend-authority-key-at-least-32-bytes!!","sqlite-backend:v1")
+    now=context.now
+    record=BackendProfileRecord(profile,"issuer:backend","role:backend-authority",
+        "approval:backend","source:backend","d"*64,(now-timedelta(minutes=2)).isoformat(),
+        (now-timedelta(minutes=1)).isoformat(),(now+timedelta(hours=1)).isoformat())
+    registry=SQLiteBackendRegistryStore(tmp_path/"backend-registry.db",authority_verifier=verifier)
+    registry.register(record,verifier.sign(record,issued_at=(now-timedelta(minutes=1)).isoformat(),
+        expires_at=(now+timedelta(hours=1)).isoformat()),now=now)
+    compiled=compile_sir_v2_to_backend(artifact.sir,validation_context(context),registry)
+    assert compiled.backend_match.matched
+    assert len(compiled.backend_registry_digest)==64
