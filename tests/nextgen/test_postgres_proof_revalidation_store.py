@@ -459,7 +459,9 @@ def test_postgres_worker_runs_strict_checker_executor_adapter(postgres_revalidat
     )
     proof, plan, task = make_plan()
     store.register_plan(plan, (proof,), now=NOW)
-    signer_and_verifier = HMACProofRevalidationVerifier(KEY, "postgres-checker:v1")
+    signer_and_verifier = HMACProofRevalidationVerifier(
+        KEY, "postgres-checker:v1", checker_ref="checker:isolated",
+    )
 
     class IndependentChecker:
         def check(self, received_plan, received_task, received_proof, *, idempotency_key, heartbeat):
