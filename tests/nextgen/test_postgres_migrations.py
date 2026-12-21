@@ -15,6 +15,7 @@ from lcse_nextgen.postgres_candidate_store import PostgresCandidateStore
 from lcse_nextgen.candidates import HMACCandidateFormalVerifier, CandidateState
 from lcse_nextgen.model import CheckStatus, SemanticCandidate
 from lcse_nextgen.evidence import EvidenceGraph
+from lcse_nextgen.open_domain import OpenDomainPipeline, OpenDomainRequest, EvidenceBundle
 from lcse_nextgen.protocol import ProtocolLifecycle, ProtocolState
 from lcse_nextgen.evidence import (
     ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
@@ -381,3 +382,73 @@ def test_postgres_candidate_store_rejects_stale_versions_without_mutation(migrat
         )
     assert store.get(candidate.candidate_id).version == 1
     assert store.verify_integrity()
+
+
+def test_open_domain_pipeline_runs_on_postgres_evidence_and_candidate_ports(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-open-domain-evidence-key-at-least-32", "open-domain:evidence:v1",
+    )
+    formal_verifier = HMACCandidateFormalVerifier(
+        b"postgres-open-domain-formal-key-at-least-32", "open-domain:formal:v1",
+    )
+    evidence_store = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: "tenant:open-domain",
+        verifier=evidence_verifier,
+    )
+    candidate_store = PostgresCandidateStore(
+        app_factory, tenant_context=lambda: "tenant:open-domain",
+        verifier=evidence_verifier, formal_verifier=formal_verifier,
+    )
+    claim = ClaimRecord(
+        "claim:postgres-open-domain", "subject:postgres", "predicate:active",
+        "true", "scope:postgres-open-domain", "sem:1",
+    )
+    payload = {"assertion": "active", "source": "postgres"}
+    record = EvidenceRecord(
+        "evidence:postgres-open-domain", claim.claim_id, "SUPPORTS",
+        "source:postgres", "family:registry", claim.scope_id,
+        now.isoformat(), payload, digest(payload), EvidenceVerification.VERIFIED,
+        (now + timedelta(hours=1)).isoformat(), ("source-doc:postgres",),
+    )
+    receipt = evidence_verifier.sign(
+        record, verified_at=now.isoformat(),
+        expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    candidate = SemanticCandidate(
+        "candidate:postgres-open-domain", "RELATION", {"predicate": "active"},
+        (), "generator:postgres", "1.0", claim.scope_id,
+    )
+
+    class Generator:
+        def generate(self, request):
+            return (candidate,)
+
+    class Provider:
+        def collect(self, candidate, claim, *, now):
+            return (EvidenceBundle(record, receipt),)
+
+    class Checker:
+        def assess(self, candidate, *, scope_id, now):
+            return formal_verifier.sign(
+                candidate, scope_id=scope_id, status=CheckStatus.PASS,
+                checked_at=now.isoformat(), expires_at=(now + timedelta(minutes=20)).isoformat(),
+            )
+
+    pipeline = OpenDomainPipeline(
+        generator=Generator(), evidence_provider=Provider(), formal_checker=Checker(),
+        evidence_store=evidence_store, candidate_store=candidate_store,
+    )
+    result = pipeline.run(
+        OpenDomainRequest(
+            "request:postgres-open-domain", claim, claim.scope_id,
+            "validate the candidate against the frozen evidence graph",
+        ),
+        now=now,
+    )
+    assert len(result.candidates) == 1
+    assert result.candidates[0].admissible
+    assert result.candidates[0].state is CandidateState.VALIDATED_WITHIN_SCOPE
+    assert candidate_store.is_admissible(candidate.candidate_id, now=now)
+    assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
