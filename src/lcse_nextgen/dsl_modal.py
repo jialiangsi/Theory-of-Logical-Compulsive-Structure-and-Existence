@@ -165,6 +165,8 @@ class ModalFrame:
         if not all(isinstance(x, str) and x.strip()
             for x in (self.frame_id, self.semantic_version)):
             issues.append("MODAL_FRAME_ID_OR_VERSION_REQUIRED")
+        elif self.semantic_version != MODAL_PROFILE_VERSION:
+            issues.append("MODAL_FRAME_SEMANTIC_VERSION_UNSUPPORTED")
         if type(self.world_set_complete) is not bool:
             issues.append("MODAL_WORLD_SET_COMPLETENESS_FLAG_INVALID")
         if not isinstance(self.worlds, tuple) or not self.worlds:
