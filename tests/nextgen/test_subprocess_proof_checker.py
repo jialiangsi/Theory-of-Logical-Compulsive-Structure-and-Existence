@@ -10,7 +10,10 @@ from lcse_nextgen.proof_revalidation import ProofRevalidationStatus
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.proof_certificate import ProofCertificate, ProofCertificateNode, rule_protocol_digest_for_nodes
 from lcse_nextgen.subprocess_proof_checker import (
-    PROTOCOL, SubprocessIndependentProofChecker,
+    BUNDLE_PROTOCOL, PROTOCOL, SubprocessIndependentProofChecker,
+)
+from lcse_nextgen.proof_certificate_v2 import (
+    ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
 )
 
 
@@ -172,3 +175,108 @@ def test_subprocess_checker_receives_verified_certificate_payload():
         idempotency_key="task:certificate", heartbeat=lambda: None,
     )
     assert decision.certificate_digest == certificate.certificate_digest
+
+
+
+def test_subprocess_checker_receives_complete_bundle_and_echoes_exact_digest():
+    plan = {"plan_id": "proof-revalidation-plan:bundle"}
+    task = Task("task:bundle")
+    proof = {"proof_ref": "proof:bundle"}
+    output = {
+        "structure_ref": "structure:bundle",
+        "assignment": {"value": 1},
+        "effect": "ALLOW",
+    }
+    node = ProofCertificateNodeV2(
+        "proof-node:bundle", "rule:bundle", "1.0.0", "a" * 64,
+        (), (), "claim:bundle", ("evidence:bundle",), (), output, digest(output),
+    )
+    certificate = ProofCertificateV2(
+        proof_ref="proof:bundle", scope_digest="b" * 64,
+        root_node_ref=node.node_ref, nodes=(node,),
+        evidence_refs=("evidence:bundle",), assumption_refs=(),
+        created_at="2026-12-21T12:00:00+00:00",
+        rule_protocol_digest=rule_protocol_digest_v2((node,)),
+    )
+
+    class Bundle:
+        def __init__(self):
+            self.plan, self.task, self.proof, self.certificate = plan, task, proof, certificate
+            self.bundle_digest = "c" * 64
+        def validate(self): return ()
+        def to_payload(self):
+            return {
+                "schema_version": "lcse-proof-replay-input/1",
+                "bundle_digest": self.bundle_digest,
+                "trust_profile_ref": "checker-trust-profile:test",
+            }
+
+    bundle = Bundle()
+    script = (
+        "import json,sys; req=json.loads(sys.stdin.read()); "
+        "decision={'checker_ref':'checker:isolated','checker_version':'2',"
+        "'status':'INCONCLUSIVE','certificate_digest':'','dependency_refs':[],"
+        "'evidence_refs':[],'assumption_refs':[],"
+        "'input_bundle_digest':req['input_bundle']['bundle_digest']}; "
+        "print(json.dumps({'protocol':'" + BUNDLE_PROTOCOL + "',"
+        "'idempotency_key':req['idempotency_key'],'decision':decision}))"
+    )
+    checker = SubprocessIndependentProofChecker(
+        command(script), timeout_seconds=2, heartbeat_interval_seconds=0.1,
+        cpu_seconds=5, memory_bytes=256 * 1024 * 1024,
+    )
+    decision = checker.check_with_bundle(
+        plan, task, proof, certificate, bundle,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+    assert decision.input_bundle_digest == bundle.bundle_digest
+
+
+def test_subprocess_checker_rejects_bundle_digest_not_echoed_by_checker():
+    plan = {"plan_id": "proof-revalidation-plan:bundle"}
+    task = Task("task:bundle-bad-echo")
+    proof = {"proof_ref": "proof:bundle"}
+    output = {
+        "structure_ref": "structure:bundle",
+        "assignment": {"value": 1},
+        "effect": "ALLOW",
+    }
+    node = ProofCertificateNodeV2(
+        "proof-node:bundle", "rule:bundle", "1.0.0", "a" * 64,
+        (), (), "claim:bundle", ("evidence:bundle",), (), output, digest(output),
+    )
+    certificate = ProofCertificateV2(
+        proof_ref="proof:bundle", scope_digest="b" * 64,
+        root_node_ref=node.node_ref, nodes=(node,),
+        evidence_refs=("evidence:bundle",), assumption_refs=(),
+        created_at="2026-12-21T12:00:00+00:00",
+        rule_protocol_digest=rule_protocol_digest_v2((node,)),
+    )
+
+    class Bundle:
+        def __init__(self):
+            self.plan, self.task, self.proof, self.certificate = plan, task, proof, certificate
+            self.bundle_digest = "d" * 64
+        def validate(self): return ()
+        def to_payload(self): return {"bundle_digest": self.bundle_digest}
+
+    bundle = Bundle()
+    script = (
+        "import json,sys; req=json.loads(sys.stdin.read()); "
+        "decision={'checker_ref':'checker:isolated','checker_version':'2',"
+        "'status':'INCONCLUSIVE','certificate_digest':'','dependency_refs':[],"
+        "'evidence_refs':[],'assumption_refs':[],"
+        "'input_bundle_digest':'" + "0" * 64 + "'}; "
+        "print(json.dumps({'protocol':'" + BUNDLE_PROTOCOL + "',"
+        "'idempotency_key':req['idempotency_key'],'decision':decision}))"
+    )
+    checker = SubprocessIndependentProofChecker(
+        command(script), timeout_seconds=2, heartbeat_interval_seconds=0.1,
+        cpu_seconds=5, memory_bytes=256 * 1024 * 1024,
+    )
+    with pytest.raises(ValueError, match="CHECKER_PROCESS_INPUT_BUNDLE_DIGEST_MISMATCH"):
+        checker.check_with_bundle(
+            plan, task, proof, certificate, bundle,
+            idempotency_key=task.task_id, heartbeat=lambda: None,
+        )
