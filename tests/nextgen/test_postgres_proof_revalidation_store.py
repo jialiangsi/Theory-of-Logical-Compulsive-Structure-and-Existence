@@ -208,7 +208,7 @@ def test_postgres_proof_revalidation_replay_reverifies_expired_receipt(postgres_
     wrong_verifier = HMACProofRevalidationVerifier(
         b"wrong-postgres-proof-revalidation-key-32-bytes", "postgres-checker:v1",
     )
-    with pytest.raises(ValueError, match="POSTGRES_PROOF_REVALIDATION_REPLAY_OUTCOME_MISMATCH"):
+    with pytest.raises(ValueError, match="PROOF_REVALIDATION_RECEIPT_REJECTED"):
         store.apply_receipt(
             plan.plan_id, task.task_id, receipt, wrong_verifier,
             expected_version=1, now=NOW + timedelta(hours=2),
