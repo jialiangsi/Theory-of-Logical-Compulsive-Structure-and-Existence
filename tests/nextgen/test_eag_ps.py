@@ -66,6 +66,28 @@ def test_search_budget_exceeded_is_not_reported_complete():
  assert g.status is GenerationStatus.SEARCH_BUDGET_EXCEEDED and not g.manifest.complete_within_bounds
  assert run(generation=g)[2].status is PSStatus.SEARCH_BUDGET_EXCEEDED
 
+def test_complete_generation_manifest_contains_reconstructible_schema_and_constants():
+ g=generate_finite_candidates({"label":"String"},{"label":["B","A"]})
+ assert g.manifest.schema==( ("label","String"), )
+ assert g.manifest.constants==( ("label",('"A"','"B"')), )
+ assert g.manifest.expected_candidate_count==5
+ reordered=generate_finite_candidates({"label":"String"},{"label":["A","B"]})
+ assert g.candidates==reordered.candidates
+ assert g.manifest.manifest_hash==reordered.manifest.manifest_hash
+
+
+def test_independent_generation_validator_rejects_forged_complete_subset():
+ from dataclasses import asdict
+ g=generate_finite_candidates({"label":"String"},{"label":["A","B"]})
+ subset=g.candidates[:-1]
+ body=asdict(g.manifest)
+ body["candidate_count"]=len(subset)
+ body.pop("manifest_hash")
+ forged_manifest=CandidateManifest(**body,manifest_hash=digest(body))
+ forged=CandidateGeneration(GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS,subset,forged_manifest)
+ assert not validate_candidate_generation(forged)
+
+
 def test_generation_manifest_and_atom_identity_are_recomputed():
  g=generate_finite_candidates(SCHEMA,CONSTANTS)
  assert validate_candidate_generation(g)
