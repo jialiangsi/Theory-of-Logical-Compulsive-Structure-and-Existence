@@ -6,7 +6,7 @@ from enum import Enum
 import hashlib
 import hmac
 import json
-from typing import Protocol
+from typing import Mapping, Protocol
 from .eag_ps import digest
 from .sir import RuleProtocolRequest, validate_rule_protocol_request
 
@@ -316,6 +316,8 @@ class ProtocolLifecycle:
  readback_receipt_digest:str=""
  execution_receipt_digest:str=""
  compensation_receipt_digest:str=""
+ target_structure_ref:str=""
+ readback_contracts:tuple[tuple[str,str,int,str,str],...]=()
 
 _ALLOWED={
  ProtocolState.DRAFT:{ProtocolState.VALIDATING},
@@ -340,8 +342,50 @@ _ALLOWED={
 def create_protocol_lifecycle(request:RuleProtocolRequest)->ProtocolLifecycle:
  issues=validate_rule_protocol_request(request)
  if issues:raise ValueError("RULE_PROTOCOL_REQUEST_INVALID:"+",".join(issues))
- return ProtocolLifecycle(request.protocol_id,request_hash=digest(asdict(request)),sir_hash=request.sir_hash,
-  idempotency_key=request.idempotency_key,nonce=request.nonce,issued_at=request.issued_at,expires_at=request.expires_at)
+ output_contract=request.output_contract
+ readback_contracts=()
+ if "sir_readback_contracts" in output_contract:
+  raw_contracts=output_contract.get("sir_readback_contracts")
+  refs=output_contract.get("sir_readback_contract_refs")
+  if not isinstance(raw_contracts,(list,tuple)) or not isinstance(refs,(list,tuple)):
+   raise ValueError("PROTOCOL_READBACK_CONTRACT_BINDING_INVALID")
+  if (
+   output_contract.get("sir_readback_contracts_digest")!=digest(list(raw_contracts))
+   or output_contract.get("sir_readback_target_structure_ref")!=request.target_structure_ref
+   or output_contract.get("sir_readback_identity_contract_ref")!=request.identity_contract_ref
+   or output_contract.get("sir_readback_scope_id")!=request.semantic_scope
+   or output_contract.get("sir_readback_semantic_version")!=request.semantic_version
+  ):
+   raise ValueError("PROTOCOL_READBACK_CONTRACT_CONTEXT_MISMATCH")
+  parsed=[]
+  for item in raw_contracts:
+   if not isinstance(item,Mapping):
+    raise ValueError("PROTOCOL_READBACK_CONTRACT_ITEM_INVALID")
+   contract_id=item.get("contract_id")
+   target_ref=item.get("target_structure_ref")
+   expected_version=item.get("expected_structure_version")
+   identity_ref=item.get("identity_contract_ref")
+   scope=item.get("scope_id")
+   if (
+    not all(isinstance(x,str) and x.strip() for x in (contract_id,target_ref,identity_ref,scope))
+    or type(expected_version) is not int or expected_version<1
+    or target_ref!=request.target_structure_ref
+    or identity_ref!=request.identity_contract_ref
+    or scope!=request.semantic_scope
+   ):
+    raise ValueError("PROTOCOL_READBACK_CONTRACT_ITEM_INVALID")
+   parsed.append((contract_id,target_ref,expected_version,identity_ref,scope))
+  parsed.sort(key=lambda item:item[0])
+  expected_refs=[item[0] for item in parsed]
+  if len(expected_refs)!=len(set(expected_refs)) or list(refs)!=expected_refs:
+   raise ValueError("PROTOCOL_READBACK_CONTRACT_REFERENCE_MISMATCH")
+  readback_contracts=tuple(parsed)
+ return ProtocolLifecycle(
+  request.protocol_id,request_hash=digest(asdict(request)),sir_hash=request.sir_hash,
+  idempotency_key=request.idempotency_key,nonce=request.nonce,issued_at=request.issued_at,
+  expires_at=request.expires_at,target_structure_ref=request.target_structure_ref,
+  readback_contracts=readback_contracts,
+ )
 
 def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:datetime|None=None,
  expected_version:int|None=None,validation_ref:str="",evidence_request_ref:str="",authorization_ref:str="",
@@ -359,9 +403,18 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
  text_fields=(record.request_hash,record.sir_hash,record.idempotency_key,record.nonce,record.issued_at,
   record.validation_ref,record.evidence_request_ref,record.authorization_ref,record.execution_ref,
   record.readback_ref,record.compensation_ref,record.error_code,record.human_review_ref,
-  record.expires_at,record.reconciliation_ref,record.authorization_receipt_digest,record.readback_receipt_digest,record.execution_receipt_digest,record.compensation_receipt_digest)
+  record.expires_at,record.reconciliation_ref,record.authorization_receipt_digest,record.readback_receipt_digest,record.execution_receipt_digest,record.compensation_receipt_digest,record.target_structure_ref)
  if any(not isinstance(x,str) for x in text_fields):
   raise ValueError("PROTOCOL_LIFECYCLE_FIELD_TYPE_INVALID")
+ if not isinstance(record.readback_contracts,tuple):
+  raise ValueError("PROTOCOL_READBACK_CONTRACTS_INVALID")
+ for item in record.readback_contracts:
+  if (
+   not isinstance(item,tuple) or len(item)!=5
+   or not all(isinstance(x,str) and x.strip() for x in (item[0],item[1],item[3],item[4]))
+   or type(item[2]) is not int or item[2]<1
+  ):
+   raise ValueError("PROTOCOL_READBACK_CONTRACTS_INVALID")
  for value in (record.request_hash,record.sir_hash):
   if value and (len(value)!=64 or any(ch not in "0123456789abcdef" for ch in value)):
    raise ValueError("PROTOCOL_HASH_INVALID")
@@ -491,4 +544,5 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
   compensation_ref or record.compensation_ref,error_code or record.error_code,
   human_review_ref or record.human_review_ref,record.expires_at,
   reconciliation_ref or record.reconciliation_ref,authorization_receipt_digest,
-  readback_receipt_digest,execution_receipt_digest,compensation_receipt_digest)
+  readback_receipt_digest,execution_receipt_digest,compensation_receipt_digest,
+  record.target_structure_ref,record.readback_contracts)
