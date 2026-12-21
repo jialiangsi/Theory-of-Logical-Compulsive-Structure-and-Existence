@@ -25,7 +25,10 @@ def _canonical(value: Any) -> str:
 
 
 def _scope_payload(scope: LocalScope) -> dict[str, Any]:
-    return asdict(scope)
+    payload = asdict(scope)
+    if not scope.related_claim_refs:
+        payload.pop("related_claim_refs", None)
+    return payload
 
 
 def _scope_from_payload(value: dict[str, Any]) -> LocalScope:
