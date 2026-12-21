@@ -76,8 +76,23 @@ def test_sqlite_evidence_revocation_is_append_only_and_effective(tmp_path):
         NOW.isoformat())
     with pytest.raises(ValueError, match="REVOCATION_IMMUTABLE_CONFLICT"):
         store.revoke_evidence(record.evidence_id, receipt=conflicting)
-    result = store.graph().assess(CLAIM.claim_id, CLAIM.scope_id, now=NOW)
+    snapshot = store.snapshot()
+    assert snapshot.revocation_receipts == (revocation,)
+    graph = store.graph()
+    assert graph.verify_revocation(record.evidence_id, now=NOW)
+    result = graph.assess(CLAIM.claim_id, CLAIM.scope_id, now=NOW)
     assert result.value is FourValue.UNKNOWN and result.excluded[0][1] == "REVOKED"
+
+    # A stale/forged record status cannot erase the signed revocation from the
+    # immutable snapshot: the graph still rejects that evidence reference.
+    restored_record = replace(snapshot.records[0], verification=EvidenceVerification.VERIFIED)
+    tampered_graph = EvidenceGraph(
+        snapshot.claims, (restored_record,),
+        verification_receipts=snapshot.verification_receipts,
+        revocation_receipts=snapshot.revocation_receipts,
+        verifier=VERIFIER, revocation_verifier=REVOCATION_VERIFIER,
+    )
+    assert not tampered_graph.verify_record(record.evidence_id, CLAIM.scope_id, now=NOW)
     assert store.verify_integrity()
 
 def test_sqlite_evidence_store_detects_record_and_event_tampering(tmp_path):
