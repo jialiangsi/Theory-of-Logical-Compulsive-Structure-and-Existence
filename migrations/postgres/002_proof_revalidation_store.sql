@@ -84,7 +84,7 @@ CREATE INDEX ix_lcse_revalidation_task_status
     ON lcse_proof_revalidation_task (tenant_id, status, updated_at);
 
 CREATE OR REPLACE FUNCTION lcse_guard_proof_revalidation_task_update()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
         OR NEW.task_id IS DISTINCT FROM OLD.task_id
@@ -107,14 +107,14 @@ BEGIN
     END IF;
     RETURN NEW;
 END
-$;
+$$;
 
 CREATE TRIGGER lcse_proof_revalidation_task_transition_guard
 BEFORE UPDATE ON lcse_proof_revalidation_task
 FOR EACH ROW EXECUTE FUNCTION lcse_guard_proof_revalidation_task_update();
 
 CREATE OR REPLACE FUNCTION lcse_guard_proof_revalidation_event_head_update()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
         OR NEW.last_sequence <> OLD.last_sequence + 1
@@ -124,7 +124,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END
-$;
+$$;
 
 CREATE TRIGGER lcse_proof_revalidation_event_head_monotonic_guard
 BEFORE UPDATE ON lcse_proof_revalidation_event_head
