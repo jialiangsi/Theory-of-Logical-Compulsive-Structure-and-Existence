@@ -204,3 +204,14 @@ CI evidence:
 - Research-kernel run `50769022449`: Python 3.11/3.12/3.13 each 417 passed, 3 skipped; PostgreSQL 16 30 passed; compileall/schema validation passed.
 
 Remaining: checker algorithm/process implementation, production signer trust registry, and durable OpenDomain saga recovery.
+
+
+---
+
+## 13. Durable OpenDomain run ledger reference store (2026-12-21)
+
+Added `PostgresOpenDomainRunStore`, `OpenDomainRunStorePort`, migrations 023/024, and integration tests. Database invariants include tenant RLS/FORCE RLS, state transition guard, CAS version increment, top-level payload immutability, append-only event table permissions, per-tenant hash chain and repeatable-read integrity audit. Begin uses `INSERT ... ON CONFLICT DO NOTHING` plus locked readback to be concurrency-idempotent. Phase payload delta limit is 16 MiB.
+
+Verified CI at code checkpoint `7bcfa10d...`: reference 454 passed; Python 3.11/3.12/3.13 each 417 passed/3 skipped; PostgreSQL 16 32 passed; compileall/schema checks passed.
+
+**Scope limitation:** storage primitive only. Pipeline has not yet been wired to journal generated candidates, evidence snapshot, admission results, scope plan and scope commit, nor to reconcile crash-after-scope-commit. End-to-end saga recovery remains not established.
