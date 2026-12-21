@@ -5,7 +5,7 @@ from .model import (MODEL_VERSION,CheckStatus,ConstraintContext,Event,EventStatu
  SideEffectClass,StructuralInformation,StructureRef,StructureSnapshot,TargetStructureContract,ThinkGraph,Verdict)
 from .runtime import DomainProposal,OperationRequest,RuntimeResult,StructuralRuntime
 from .eag_ps import (CandidateAtom,CandidateGeneration,CandidateManifest,GenerationStatus,PSResult,PSStatus,
- check_ps_certificate,evaluate_candidate_table,generate_finite_candidates,mark_generation_incomplete,solve_ps,validate_candidate_generation)
+ check_ps_certificate,check_ps_nonexistence_certificate,evaluate_candidate_table,generate_finite_candidates,mark_generation_incomplete,solve_ps,validate_candidate_generation)
 from .dsl import (DSL_VERSION,SEMANTIC_VERSION,NORMALIZER_VERSION,parse_program,normalize,typecheck,evaluate_atom,evaluate_formula,run as run_dsl)
 from .checker import IndependentStructuralChecker
 from .evidence import (ClaimRecord,EvidenceAssessment,EvidenceGraph,EvidenceRecord,EvidenceVerification,EvidenceVerificationReceipt,EvidenceAssessmentReceipt,EvidenceRevocationReceipt,EvidenceVerifier,EvidenceRevocationVerifier,HMACEvidenceRevocationVerifier,HMACEvidenceVerifier)
@@ -19,7 +19,7 @@ __all__=["MODEL_VERSION","CheckStatus","ConstraintContext","Event","EventStatus"
  "RelationAssertion","SemanticCandidate","StructuralInformation","StructureRef","StructureSnapshot","TargetStructureContract",
  "ThinkGraph","Verdict","transition_event","validate_nmind","validate_think_graph","DomainProposal","OperationRequest",
  "RuntimeResult","StructuralRuntime","CandidateAtom","CandidateGeneration","CandidateManifest","GenerationStatus","PSResult",
- "PSStatus","check_ps_certificate","evaluate_candidate_table","generate_finite_candidates","mark_generation_incomplete",
+ "PSStatus","check_ps_certificate","check_ps_nonexistence_certificate","evaluate_candidate_table","generate_finite_candidates","mark_generation_incomplete",
  "solve_ps","DSL_VERSION","SEMANTIC_VERSION","NORMALIZER_VERSION","parse_program","normalize","typecheck","evaluate_atom",
  "evaluate_formula","run_dsl","IndependentStructuralChecker","ClaimRecord","EvidenceAssessment","EvidenceGraph","EvidenceRecord",
  "EvidenceVerification","EvidenceVerificationReceipt","EvidenceAssessmentReceipt","EvidenceRevocationReceipt","EvidenceVerifier","EvidenceRevocationVerifier","HMACEvidenceRevocationVerifier","HMACEvidenceVerifier","CandidateRecord","CandidateRegistry","CandidateState","CandidateFormalReceipt","CandidateFormalVerifier","HMACCandidateFormalVerifier","schedule_think_graph","SIR_VERSION",
