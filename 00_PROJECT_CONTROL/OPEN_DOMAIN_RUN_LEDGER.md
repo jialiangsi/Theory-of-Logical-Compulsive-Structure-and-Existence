@@ -1,6 +1,6 @@
 # Durable OpenDomain Run Ledger
 
-Status: PostgreSQL reference implementation and CI-tested storage contract. Pipeline integration and crash-resume orchestration remain in progress.
+Status: PostgreSQL reference implementation integrated with OpenDomainPipeline; phase journaling and crash-recovery reconciliation are CI-tested. This is a productionization milestone, not Production GA.
 
 ## Why this exists
 
@@ -17,12 +17,14 @@ Open-domain processing spans independently committed stores: evidence append, ca
 - Every phase transition and preparation event is included in a tenant-scoped monotonic hash chain.
 - SQL enforces RLS, forced RLS, legal state transitions, version increments, immutable run identity and payload-key immutability. Runtime grants do not permit deleting runs or updating/deleting events.
 - `verify_integrity()` verifies the event chain, per-run version sequence, latest state/payload digest and runs under a repeatable-read snapshot.
+- `PostgresOpenDomainRunStore` runs this integrity audit at construction by default (`verify_on_startup=True`); large installations may disable the startup scan only when an equivalent scheduled audit is operational.
 
 ## State machine
 
 ```text
 PREPARED
   -> GENERATED
+  -> EVIDENCE_PREPARED
   -> EVIDENCE_APPENDED
   -> ADMISSION_COMPLETE
        -> COMPLETED                 (non-scoped run)
@@ -53,11 +55,27 @@ Payloads must be canonical JSON objects and are capped at 16 MiB per phase delta
 
 ## Verified evidence
 
-- NGM reference workflow: 454 passed.
-- Python 3.11/3.12/3.13: 417 passed, 3 skipped each.
-- PostgreSQL 16.16: 32 passed, including tenant isolation, concurrent begin idempotency, monotonic transitions, immutable payload trigger and append-only event permissions.
+- NGM reference workflow: 458 passed.
+- Python 3.11/3.12/3.13: 420 passed, 3 skipped each.
+- PostgreSQL 16.16: 33 passed, including tenant isolation, concurrent begin idempotency, monotonic transitions, immutable payload trigger, append-only event permissions and PostgreSQL-backed scoped crash recovery.
 - Compileall and JSON schema checks passed.
 
-## Remaining integration work
+## Pipeline integration and recovery behavior
 
-The ledger is currently a tested persistence primitive; `OpenDomainPipeline.run()` and `run_scoped()` do not yet orchestrate all phases through it. Do not claim end-to-end crash recovery until the pipeline persists generated candidates, evidence snapshot, admission result, scope plan and scope-commit outcome, and can reconstruct/reconcile after a crash at every boundary. In particular, scope expansion must be reconciled if the database commit succeeds but the worker crashes before recording `SCOPE_COMMITTED`.
+When a run store is injected, `OpenDomainPipeline.run()` and `run_scoped()` now journal:
+1. Generated candidates before evidence collection.
+2. Exact evidence records and signed receipts in `EVIDENCE_PREPARED` before the first append, so a crash halfway through append replays the same bundle rather than asking the provider for a new signature.
+3. Append results and the evidence snapshot digest in `EVIDENCE_APPENDED`.
+4. Candidate admission results in `ADMISSION_COMPLETE`.
+5. For scoped runs, the complete result scope, expected local-scope version, scope delta digest and deterministic plan timestamp in `SCOPE_PLANNED`, before attempting the scope CAS.
+6. Scope commit and proof-plan completion in `SCOPE_COMMITTED` and `COMPLETED`.
+
+Recovery checks result/payload digests and the evidence snapshot. Scoped replay rejects unrelated evidence drift. If a crash occurs after the local-scope database commit but before the journal advances, recovery reads the current scope head: it either performs the CAS if the old head is still current or recognizes the already-committed result head and finalizes the journal without incrementing the scope version again. Proof plans are rebuilt using the persisted original plan timestamp and checked against the stored plan digest.
+
+Crash tests cover (a) evidence append committed before simulated process death, then exact signed-bundle replay without rerunning the generator/provider; (b) local-scope commit completed before simulated process death, then recovery without a duplicate scope version; and (c) a PostgreSQL-backed scoped pipeline with PostgreSQL run, evidence, candidate and local-scope stores.
+
+**Configuration requirement:** durable behavior is opt-in at composition time. Production deployments must inject `PostgresOpenDomainRunStore` with a server-derived tenant context. If `run_store=None`, the pipeline retains its non-journaled compatibility mode and does not provide crash-resume guarantees.
+
+## Remaining productionization work
+
+The reference-kernel saga is now integrated and tested, but Production GA still requires operational rollout controls: mandatory run-store injection in the service composition root, production identity/authz and tenant-context integration, KMS/HSM-backed signing and key rotation, external provider trust configuration, retention/archival, multi-host contention/load/chaos tests, backup/restore and disaster recovery, deployment hardening, observability/SLOs and security review. The current CI evidence does not substitute for those environment-specific gates.
