@@ -28,6 +28,19 @@ from .model import SemanticCandidate
 from .open_domain import OpenDomainRequest
 
 
+def _strict_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("SUBPROCESS_GENERATOR_DUPLICATE_JSON_KEY")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value: str):
+    raise ValueError("SUBPROCESS_GENERATOR_NONFINITE_JSON_NUMBER")
+
+
 class SubprocessCandidateGenerator:
     """Run an untrusted candidate generator with bounded resources and I/O.
 
@@ -169,8 +182,12 @@ class SubprocessCandidateGenerator:
                 if len(stdout) > self.max_output_bytes:
                     raise ValueError("SUBPROCESS_GENERATOR_OUTPUT_LIMIT_EXCEEDED")
         try:
-            response = json.loads(stdout.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+            response = json.loads(
+                stdout.decode("utf-8"),
+                object_pairs_hook=_strict_json_object,
+                parse_constant=_reject_json_constant,
+            )
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
             raise ValueError("SUBPROCESS_GENERATOR_OUTPUT_INVALID_JSON") from None
         if not isinstance(response, dict) or set(response) != {"candidates"}:
             raise ValueError("SUBPROCESS_GENERATOR_OUTPUT_SCHEMA_INVALID")
