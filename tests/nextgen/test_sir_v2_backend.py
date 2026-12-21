@@ -30,7 +30,7 @@ def admissible_context():
         EvidenceVerification.VERIFIED,(now+timedelta(hours=1)).isoformat(),())
     receipt=evidence_verifier.sign(evidence,verified_at=now.isoformat(),
         expires_at=(now+timedelta(hours=1)).isoformat())
-    evidence_graph=EvidenceGraph((claim,),(evidence,),evidence_verifier,
+    evidence_graph=EvidenceGraph((claim,),(evidence,),verifier=evidence_verifier,
         verification_receipts=(receipt,))
     node=context.think_graph.nodes[0]
     operation=replace(node.operation,resource_cost_ref="resource:sir-v2")
