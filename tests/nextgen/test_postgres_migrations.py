@@ -1752,3 +1752,7 @@ def test_postgres_open_domain_application_factory_wires_one_tenant_context(migra
     assert bundle.rate_limiter.tenant_context == bundle.tenant_context.current
     with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
         bundle.tenant_context.current()
+    with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
+        bundle.verify_tenant_integrity()
+    with bundle.tenant_context.bind("tenant:composition-health"):
+        assert bundle.verify_tenant_integrity()
