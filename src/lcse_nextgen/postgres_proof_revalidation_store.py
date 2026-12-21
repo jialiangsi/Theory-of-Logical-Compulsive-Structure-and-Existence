@@ -281,7 +281,7 @@ class PostgresProofRevalidationStore:
                 )
                 cursor.execute(
                     "SELECT plan_digest,plan_json FROM lcse_proof_revalidation_plan "
-                    "WHERE tenant_id=%s AND plan_id=%s FOR UPDATE",
+                    "WHERE tenant_id=%s AND plan_id=%s",
                     (tenant_id, plan.plan_id),
                 )
                 existing = cursor.fetchone()
