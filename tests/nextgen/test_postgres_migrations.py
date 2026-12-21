@@ -11,6 +11,10 @@ from lcse_nextgen.postgres_migrations import apply_migrations
 from lcse_nextgen.postgres_protocol_store import PostgresProtocolStore
 from lcse_nextgen.postgres_proof_revalidation_store import PostgresProofRevalidationStore
 from lcse_nextgen.postgres_evidence_store import PostgresEvidenceStore
+from lcse_nextgen.postgres_candidate_store import PostgresCandidateStore
+from lcse_nextgen.candidates import HMACCandidateFormalVerifier, CandidateState
+from lcse_nextgen.model import CheckStatus, SemanticCandidate
+from lcse_nextgen.evidence import EvidenceGraph
 from lcse_nextgen.protocol import ProtocolLifecycle, ProtocolState
 from lcse_nextgen.evidence import (
     ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
@@ -65,7 +69,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == ("001", "002", "003", "004", "005")
+    assert applied == ("001", "002", "003", "004", "005", "006", "007")
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -259,4 +263,121 @@ def test_postgres_evidence_store_rejects_invalid_receipt_without_mutation(migrat
     with pytest.raises(ValueError, match="EVIDENCE_VERIFICATION_RECEIPT_INVALID"):
         store.append_evidence(record, receipt=forged, now=now)
     assert store.snapshot().records == ()
+    assert store.verify_integrity()
+
+
+def test_postgres_candidate_store_persists_cas_receipts_and_tenant_identity(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-candidate-evidence-key-at-least-32-bytes", "candidate:evidence:v1",
+    )
+    formal_verifier = HMACCandidateFormalVerifier(
+        b"postgres-candidate-formal-key-at-least-32-bytes", "candidate:formal:v1",
+    )
+    tenant_a = PostgresCandidateStore(
+        app_factory, tenant_context=lambda: "tenant:candidate-a",
+        verifier=evidence_verifier, formal_verifier=formal_verifier,
+    )
+    tenant_b = PostgresCandidateStore(
+        app_factory, tenant_context=lambda: "tenant:candidate-b",
+        verifier=evidence_verifier, formal_verifier=formal_verifier,
+    )
+    candidate_a = SemanticCandidate(
+        "candidate:shared", "RELATION", {"predicate": "active"},
+        ("evidence:candidate-a",), "generator:test", "1.0", "scope:a",
+        scope_digest="a" * 64,
+    )
+    candidate_b = SemanticCandidate(
+        "candidate:shared", "RELATION", {"predicate": "inactive"},
+        ("evidence:candidate-b",), "generator:test", "1.0", "scope:b",
+        scope_digest="b" * 64,
+    )
+    claim_a = ClaimRecord("claim:candidate-a", "subject:a", "predicate:active", "true", "scope:a", "sem:1")
+    claim_b = ClaimRecord("claim:candidate-b", "subject:b", "predicate:active", "true", "scope:b", "sem:1")
+    record_a, created = tenant_a.register(candidate_a, scope_id="scope:a", claim_id=claim_a.claim_id)
+    assert created and record_a.version == 1
+    assert tenant_b.register(candidate_b, scope_id="scope:b", claim_id=claim_b.claim_id)[1]
+    assert not tenant_a.register(candidate_a, scope_id="scope:a", claim_id=claim_a.claim_id)[1]
+
+    formal_receipt = formal_verifier.sign(
+        candidate_a, scope_id="scope:a", status=CheckStatus.PASS,
+        checked_at=now.isoformat(), expires_at=(now + timedelta(hours=1)).isoformat(),
+    )
+    second = tenant_a.mark_well_formed(
+        candidate_a.candidate_id, expected_version=1, receipt=formal_receipt, now=now,
+    )
+    assert second.state is CandidateState.WELL_FORMED and second.version == 2
+
+    payload = {"assertion": "active"}
+    evidence_record = EvidenceRecord(
+        "evidence:candidate-a", claim_a.claim_id, "SUPPORTS", "source:candidate-a",
+        "family:registry", "scope:a", now.isoformat(), payload, digest(payload),
+        EvidenceVerification.VERIFIED, (now + timedelta(hours=1)).isoformat(),
+    )
+    evidence_receipt = evidence_verifier.sign(
+        evidence_record, verified_at=now.isoformat(),
+        expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    graph = EvidenceGraph(
+        (claim_a,), (evidence_record,), verification_receipts=(evidence_receipt,),
+        verifier=evidence_verifier,
+    )
+    assessment = graph.assess(
+        claim_a.claim_id, "scope:a", now=now,
+        evidence_ids=("evidence:candidate-a",), subject_ref=candidate_a.candidate_id,
+    )
+    third = tenant_a.assess(
+        candidate_a.candidate_id, expected_version=2, assessment=assessment, now=now,
+    )
+    assert third.state is CandidateState.VALIDATED_WITHIN_SCOPE and third.version == 3
+    assert tenant_a.is_admissible(candidate_a.candidate_id, now=now)
+    assert tenant_a.get(candidate_a.candidate_id) == third
+    assert tenant_b.get(candidate_b.candidate_id).candidate == candidate_b
+    assert tenant_a.snapshot().snapshot_digest
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+
+    with app_factory() as connection:
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:candidate-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_candidate SET record_json=jsonb_set(record_json,'{candidate,kind}','\"FORGED\"') "
+                "WHERE candidate_id=%s", (candidate_a.candidate_id,),
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_candidate_event SET event_hash='tampered'"
+            )
+        connection.rollback()
+
+
+def test_postgres_candidate_store_rejects_stale_versions_without_mutation(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    verifier = HMACCandidateFormalVerifier(
+        b"postgres-candidate-cas-formal-key-at-least-32-bytes", "candidate:cas:v1",
+    )
+    evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-candidate-cas-evidence-key-at-least-32", "candidate:cas-evidence:v1",
+    )
+    store = PostgresCandidateStore(
+        app_factory, tenant_context=lambda: "tenant:candidate-cas",
+        verifier=evidence_verifier, formal_verifier=verifier,
+    )
+    candidate = SemanticCandidate(
+        "candidate:cas", "OBJECT", {}, (), "generator:test", "1", "scope:cas",
+    )
+    store.register(candidate, scope_id="scope:cas", claim_id="claim:cas")
+    receipt = verifier.sign(
+        candidate, scope_id="scope:cas", status=CheckStatus.PASS,
+        checked_at=datetime.now(timezone.utc).isoformat(),
+        expires_at=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+    )
+    with pytest.raises(ValueError, match="STALE_VERSION"):
+        store.mark_well_formed(
+            candidate.candidate_id, expected_version=2, receipt=receipt,
+        )
+    assert store.get(candidate.candidate_id).version == 1
     assert store.verify_integrity()
