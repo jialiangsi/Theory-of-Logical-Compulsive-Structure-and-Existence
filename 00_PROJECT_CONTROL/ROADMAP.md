@@ -214,3 +214,14 @@ A PostgreSQL end-to-end scoped recovery test now uses PostgreSQL run/evidence/ca
 CI checkpoint `c393210d...`: NGM 458 passed; Python 3.11/3.12/3.13 each 420 passed / 3 skipped; PostgreSQL 16 33 passed; compileall/schema validation passed.
 
 **M4/M5 status:** reference-kernel crash recovery is implemented and tested. Production GA remains blocked on mandatory service composition, production auth/tenant context, KMS/HSM, real provider trust, multi-host load/chaos, backup/restore, deployment hardening, SLO/observability and security review.
+
+
+### Durable runtime composition and checker process boundary
+
+Added `create_postgres_open_domain_runtime()` to compose all four PostgreSQL stores and require durable journaling. Added a runtime guard so production-configured pipelines fail closed if the journal is removed. The factory leaves migrations to the separate deployment identity and requires a server-derived tenant context and externally supplied verifiers.
+
+Added a resource-bounded `SubprocessIndependentProofChecker` adapter with strict JSON/idempotency protocol, minimal environment, timeout, heartbeat, POSIX limits and process-group termination. It is a process adapter only, not the checker algorithm or complete sandbox.
+
+CI checkpoint `e1e502e4`: NGM 462 passed; Python 3.11/3.12/3.13 each 424 passed / 3 skipped; PostgreSQL 16 33 passed; compileall/schema checks passed.
+
+**M5 remains PARTIAL:** checker algorithm/certificate semantics, external identity/KMS/HSM, complete sandbox/network isolation, multi-host performance/chaos, disaster recovery, deployment and operational acceptance remain.
