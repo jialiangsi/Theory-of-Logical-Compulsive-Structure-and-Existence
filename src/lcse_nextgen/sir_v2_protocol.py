@@ -17,7 +17,7 @@ from .ps_trust import PSTrustReceipt, PSTrustVerifier, p_id_trust_receipt_digest
 from .sir import (
     SIRModule, SIRSchemaSnapshot, SIR_VERSION, RuleProtocolRequest,
     compile_rule_protocol_request, protocol_hash, validate_rule_protocol_request,
-    validate_protocol_p_id_trust_binding,
+    validate_protocol_p_id_trust_binding, validate_sir, sir_hash,
 )
 from .sir_v2 import SIRModuleV2, sir_v2_hash, validate_sir_v2
 from .sir_v2_backend import (
@@ -181,7 +181,7 @@ def validate_protocol_sir_v2_alignment(sir: SIRModuleV2,
 def _projection(sir: SIRModuleV2, projected: SIRModule,
                 backend_artifact: SIRV2BackendArtifact,
                 receipt: PSTrustReceipt) -> SIRV2ProtocolProjection:
-    projected_hash = __import__("lcse_nextgen.sir", fromlist=["sir_hash"]).sir_hash(projected)
+    projected_hash = sir_hash(projected)
     omitted = tuple(sorted(set(asdict(sir)) - set(PROJECTED_FIELDS)))
     backend_hash = _backend_artifact_hash(backend_artifact)
     trust_digest = p_id_trust_receipt_digest(receipt)
@@ -228,7 +228,7 @@ def verify_sir_v2_protocol_artifact(
             evidence_snapshot_digest=sir.evidence_snapshot_digest, now=now):
             issues.append("SIR_V2_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID")
         projected = project_sir_v2_to_protocol_sir(sir, validation_context["schema_registry"])
-        projected_validation = __import__("lcse_nextgen.sir", fromlist=["validate_sir"]).validate_sir(projected)
+        projected_validation = validate_sir(projected)
         if not projected_validation.valid:
             issues.append("SIR_V2_PROTOCOL_PROJECTION_INVALID")
         context = _protocol_context(sir, protocol_context, artifact.backend_artifact,
@@ -278,7 +278,6 @@ def compile_sir_v2_to_protocol(
         evidence_snapshot_digest=sir.evidence_snapshot_digest, now=now):
         raise ValueError("SIR_V2_P_ID_TRUST_RECEIPT_INVALID")
     projected = project_sir_v2_to_protocol_sir(sir, validation_context["schema_registry"])
-    from .sir import validate_sir, sir_hash
     if not validate_sir(projected).valid:
         raise ValueError("SIR_V2_PROTOCOL_PROJECTION_INVALID")
     context = _protocol_context(sir, protocol_context, backend_artifact, receipt, p_id_trust_verifier)
