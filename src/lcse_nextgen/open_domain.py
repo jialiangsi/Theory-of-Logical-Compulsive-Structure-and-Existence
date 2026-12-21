@@ -291,7 +291,7 @@ class OpenDomainPipeline:
         result_scope = replace(scope_snapshot, evidence_domain=final_evidence_domain)
         delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
         proof_plan = build_proof_revalidation_plan(
-            proofs, delta.to_locality_delta(input_local_scope), now=now,
+            proofs, delta.to_locality_delta(scope_snapshot), now=now,
         )
         return replace(
             result,
