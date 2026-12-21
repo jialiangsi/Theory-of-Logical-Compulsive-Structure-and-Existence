@@ -262,3 +262,18 @@ def test_modal_rejects_unregistered_semantic_profile_version():
         (world("w0", False),), (), True, ("w0",))
     with pytest.raises(ValueError, match="SEMANTIC_VERSION_UNSUPPORTED"):
         evaluate(PROGRAM, SCHEMA, invalid, "w0")
+
+
+def test_closure_receipt_cannot_be_reused_after_frame_content_changes():
+    signed = frame(active=(False, False), complete=True)
+    mutated_world = replace(signed.worlds[1], object_snapshot={"active": True})
+    mutated = replace(signed, worlds=(signed.worlds[0], mutated_world))
+    result = evaluate(program({"op": "POSSIBLE", "arg": ATOM}),
+        SCHEMA, mutated, "w0")
+    assert result.value is FourValue.UNKNOWN
+    assert not result.closure_attested
+
+def test_modal_evaluation_rejects_naive_clock_input():
+    with pytest.raises(ValueError, match="TIME_MUST_BE_AWARE"):
+        evaluate(PROGRAM, SCHEMA, frame(), "w0",
+            now=datetime(2026, 12, 21, 3, 0))
