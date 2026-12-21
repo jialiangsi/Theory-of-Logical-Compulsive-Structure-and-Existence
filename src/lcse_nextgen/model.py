@@ -116,3 +116,4 @@ class Event:
 class SemanticCandidate:
  candidate_id:str;kind:str;payload:Mapping[str,Any];source_refs:tuple[str,...]
  generator:str;generator_version:str;scope_id:str;status:str="PROPOSED_UNVERIFIED"
+ scope_digest:str=""
