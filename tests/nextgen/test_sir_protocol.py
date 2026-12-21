@@ -609,3 +609,16 @@ def test_rule_protocol_json_schema_has_no_duplicate_object_keys_and_unique_exter
  assert schema["$id"]=="urn:lcse:schema:rule-protocol:2.2.0"
  assert schema["properties"]["external_rule_refs"]["uniqueItems"] is True
  assert schema["required"].count("external_rule_refs")==1
+
+
+def test_all_published_json_schemas_reject_duplicate_object_keys():
+ root=Path(__file__).parents[2]/"schemas"
+ def reject_duplicates(pairs):
+  result={}
+  for key,value in pairs:
+   if key in result:
+    raise ValueError("DUPLICATE_JSON_OBJECT_KEY:"+key)
+   result[key]=value
+  return result
+ for path in sorted(root.glob("*.json")):
+  json.loads(path.read_text(encoding="utf-8"),object_pairs_hook=reject_duplicates)
