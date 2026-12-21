@@ -192,3 +192,19 @@ def test_local_scope_store_recomputes_proof_impacts_from_immutable_scope_delta(t
              digest(body), sequence),
         )
     assert not store.verify_integrity()
+
+
+def test_local_scope_store_rejects_late_proof_for_superseded_scope(tmp_path):
+    store = SQLiteLocalScopeStore(tmp_path / "local-scope-late-proof.db")
+    original = scope()
+    store.create_scope(original, now=NOW)
+    store.expand_scope(
+        ScopeExpansionDelta(
+            scope(universe_ref="universe:expanded"),
+            added_object_refs=("object:new",),
+        ),
+        expected_version=1, now=NOW,
+    )
+    with pytest.raises(ValueError, match="LOCAL_PROOF_SCOPE_VERSION_NOT_CURRENT"):
+        store.record_proof(proof(), now=NOW)
+    assert store.verify_integrity()
