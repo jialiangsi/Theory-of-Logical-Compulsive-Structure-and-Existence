@@ -88,8 +88,10 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - SQLitePlanContextStore：预算/终止/merge/cost 计划上下文、签名发布回执和 hash-chain 发布事件。
 - SQLiteLocalScopeStore：局域 scope 版本、CAS 扩展、proof metadata、proof-impact 记录与追加式事件 hash chain；记录的 proof 明确保持 `RECORDED_UNVERIFIED`，不等同于独立证明通过。
 - PostgresProtocolStore：PostgreSQL 16+ lifecycle/event、租户 RLS、行锁 CAS、事务一致性审计快照和签名回执复核。
-- PostgresProofRevalidationStore：PostgreSQL 16+ plan/task/proof/receipt/event-head/event、租户 RLS、task row-lock CAS、并发幂等回执、不可变 proof 历史和 per-tenant audit chain；integrity verifier 使用 REPEATABLE READ。
-- PostgreSQL 迁移脚本 001–003 与 checksum-pinned migration runner 已新增；支持 migration-owner 与 runtime role 分离、NOSUPERUSER/NOBYPASSRLS、运行时 `initialize_schema=False` 只读验证 RLS schema。
+- PostgresProofRevalidationStore：PostgreSQL 16+ plan/task/proof/receipt/event-head/event、租户 RLS、task row-lock CAS、并发幂等回执、不可变 proof 历史和 per-tenant audit chain；integrity verifier 使用 REPEATABLE READ，数据库触发器保护任务单次终态迁移与事件头单调性。
+- PostgresEvidenceStore：tenant-scoped claim/evidence/verification receipt/revocation/event head/event；复合外键、RLS、append-only 数据、独立撤销 verifier、REPEATABLE READ snapshot 与完整审计链。
+- PostgresCandidateStore：tenant-scoped candidate registry、formal/evidence receipts、row-lock CAS、snapshot 与审计链；数据库触发器保护候选内容/scope/claim 不可变和版本单调性。
+- OpenDomainPipeline 已改为 EvidenceStorePort/CandidateStorePort，不再绑定 SQLite 具体实现；SQLite 与 PostgreSQL adapter 可按同一协议接入。
 - SQLite 实现仍为单机参考后端；其 hash chain 未签名，不等于 WORM、防管理员篡改或生产灾备。PostgreSQL hash chain 也不是外部不可变审计锚定。
 
 ### V5 DEV-0.17 兼容桥
@@ -147,14 +149,14 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - run_scoped 可接收与输入 LocalScope 精确匹配的历史 LocalProofRecord；运行完成后将三轴 ScopeExpansionDelta 转为 proof-impact，并返回确定性 ProofRevalidationPlan。
 - `run_scoped` 校验外部可信 tenant_ref、claim、target、predicate、semantic_version 和输入证据投影，并返回 claim/scope 局域的 ScopeExpansionDelta。候选生成仍不等于候选完整或现实事实确证。
 - 已新增确定性 proof-revalidation planner、签名 receipt/coordinator 与 SQLite 持久化参考实现：旧证明分类为仅保留旧 scope、完整 revalidate、参数化 instance-check；外部 checker 的签名 receipt 经 verifier 验证后，只有 PASS 才生成新的 LocalProofRecord，历史证明始终保留。SQLite store 提供 task CAS、同回执幂等、终态冲突拒绝、不可变 proof 历史、hash-chained audit 和可选签名回执复核。HMAC 仅为参考实现，不是生产 PKI/KMS；系统仍不执行 checker 本身。
-- 尚缺：传递依赖闭包、真实 checker executor、生产 PKI/KMS 与 signer 授权、proof worker lease/fencing 与多节点任务调度、跨服务 proof registry/readback、跨域组合证明、完整结构运算代数及其组合/终止/合流语义；当前仍是 Research Kernel 原型，不标记为生产完成。
+- 尚缺：传递依赖闭包、真实 checker executor、生产 PKI/KMS 与 signer 授权、proof worker lease/fencing 与多节点任务调度、跨服务 proof registry/readback、Rule/Operation/PlanContext/LocalScope PostgreSQL adapters、服务端认证 API、跨域组合证明、完整结构运算代数及其组合/终止/合流语义；当前仍是 Research Kernel 原型，不标记为生产完成。
 
 
 ## PostgreSQL 生产迁移边界增量（2026-12-21）
 
-- 新增 checksum-pinned、advisory-lock、单事务 migration runner；迁移 001 覆盖 RuleProtocol，002 覆盖 proof revalidation，003 建立无登录最小权限 runtime role。
-- 两个 PostgreSQL store 新增 `initialize_schema=False`，只读检查所有所需表的 ENABLE/FORCE RLS 与唯一租户策略；生产部署必须由 migration-owner 先行建表，runtime role 不持有 DDL 权限。
+- 新增 checksum-pinned、advisory-lock、单事务 migration runner；迁移 001–007 覆盖 RuleProtocol、proof revalidation、evidence、candidate registry 与最小权限 runtime grants。
+- 四个 PostgreSQL store（RuleProtocol、proof revalidation、evidence、candidate）默认 `initialize_schema=False`，只读检查所需表的 ENABLE/FORCE RLS 与唯一租户策略；生产部署必须由 migration-owner 先行建表，runtime role 不持有 DDL 权限。
 - RuleProtocol 数据键改为租户复合唯一：同一 protocol_id/idempotency_key/nonce 可在不同租户命名空间独立存在，租户内部仍严格唯一。
 - proof store 的完整性核验切换到单个 REPEATABLE READ 快照，避免跨表多次 READ COMMITTED 查询观察到不一致状态。
 - 已新增真实 PostgreSQL 迁移集成测试：实际应用 001–003、重复迁移幂等、非所有者 runtime role、无 DDL 权限、两租户相同协议键隔离；等待当前 CI 结果。
-- 该增量仍只覆盖 RuleProtocol 与 proof revalidation。其他 registry/store、worker lease/fencing、外部 WORM/KMS、真实 provider/readback、灾备与性能验收尚未完成。
+- PostgreSQL persistence 已覆盖 RuleProtocol、proof revalidation、EvidenceStore、CandidateStore 四个关键子系统；OpenDomainPipeline 的持久化证据/候选路径可接入 PostgreSQL。Rule/Operation/PlanContext/LocalScope 等其余 registry/store、worker lease/fencing、外部 WORM/KMS、真实 provider/readback、灾备与性能验收尚未完成。
