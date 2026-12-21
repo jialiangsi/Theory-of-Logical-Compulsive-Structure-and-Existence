@@ -206,6 +206,15 @@ __all__ += [
     "verify_ps_trust_admission",
 ]
 
+from .ps_evidence import (
+    PSEvidenceBinding, PSEvidenceProjection,
+    build_ps_evidence_bindings, derive_ps_truth_table,
+)
+__all__ += [
+    "PSEvidenceBinding", "PSEvidenceProjection",
+    "build_ps_evidence_bindings", "derive_ps_truth_table",
+]
+
 
 
 from .store_ports import EvidenceStorePort, CandidateStorePort, LocalScopeStorePort
