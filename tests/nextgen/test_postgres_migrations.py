@@ -21,6 +21,10 @@ from lcse_nextgen.candidates import HMACCandidateFormalVerifier, CandidateState
 from lcse_nextgen.model import CheckStatus, SemanticCandidate
 from lcse_nextgen.evidence import EvidenceGraph
 from lcse_nextgen.open_domain import OpenDomainPipeline, OpenDomainRequest, EvidenceBundle
+from lcse_nextgen.open_domain_scope import (
+    EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot,
+    OpenDomainScopeSnapshot, SemanticBinding, SemanticDomainSnapshot,
+)
 from lcse_nextgen.protocol import ProtocolLifecycle, ProtocolState
 from lcse_nextgen.locality import LocalScope, LocalProofRecord, ProofKind, ScopeExpansionDelta
 from lcse_nextgen.proof_revalidation import build_proof_revalidation_plan
@@ -852,3 +856,126 @@ def test_postgres_local_scope_store_rejects_stale_expansion_and_cross_tenant_pro
         )
     assert store.get_scope("scope:cas").version == 1
     assert store.verify_integrity()
+
+
+def test_scoped_open_domain_pipeline_persists_scope_and_proof_impact_in_postgres(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-scoped-open-domain-evidence-key-32", "scoped-open-domain:evidence:v1",
+    )
+    formal_verifier = HMACCandidateFormalVerifier(
+        b"postgres-scoped-open-domain-formal-key-32", "scoped-open-domain:formal:v1",
+    )
+    evidence_store = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: "tenant:scoped-open-domain",
+        verifier=evidence_verifier,
+    )
+    candidate_store = PostgresCandidateStore(
+        app_factory, tenant_context=lambda: "tenant:scoped-open-domain",
+        verifier=evidence_verifier, formal_verifier=formal_verifier,
+    )
+    local_scope_store = PostgresLocalScopeStore(
+        app_factory, tenant_context=lambda: "tenant:scoped-open-domain",
+    )
+    claim = ClaimRecord(
+        "claim:scoped-postgres", "entity:scoped-postgres", "predicate:active",
+        "true", "scope:scoped-postgres", "sem:1",
+    )
+    evidence_store.register_claim(claim)
+    input_snapshot = evidence_store.snapshot()
+    evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        input_snapshot, claim_id=claim.claim_id, scope_id=claim.scope_id,
+    )
+    object_domain = ObjectDomainSnapshot(
+        "objects:scoped-postgres",
+        (ObjectDomainEntry(
+            claim.subject_ref, "v1", "type:entity", digest({"entity": claim.subject_ref}),
+        ),),
+        "objects:all", source_scope_id=claim.scope_id,
+    )
+    semantic_domain = SemanticDomainSnapshot(
+        "semantics:scoped-postgres", claim.semantics_version, "dsl:1", "types:1", "precision:1",
+        (SemanticBinding(
+            claim.predicate_ref, "PREDICATE", "v1", digest({"predicate": claim.predicate_ref}),
+        ),),
+    )
+    scope_refs = {
+        "anchor": "anchor:scoped-postgres", "target_contract": "contract:scoped-postgres",
+        "rule_snapshot": "rules:scoped-postgres", "precision": "precision:1",
+        "observation_limit": "observation:local", "maximum_converged_boundary": "boundary:local",
+        "resource_budget": "budget:scoped-postgres",
+    }
+    parameter_digests = tuple(sorted(
+        (key, digest({"parameter": key, "ref": value}))
+        for key, value in scope_refs.items()
+    ))
+    scope = OpenDomainScopeSnapshot(
+        tenant_ref="tenant:scoped-open-domain", scope_id=claim.scope_id,
+        anchor_ref=scope_refs["anchor"], target_ref=claim.subject_ref,
+        target_contract_ref=scope_refs["target_contract"], claim_ref=claim.claim_id,
+        object_domain=object_domain, semantic_domain=semantic_domain,
+        evidence_domain=evidence_domain, rule_snapshot_ref=scope_refs["rule_snapshot"],
+        rule_version="1", assumptions=("assumption:bounded",),
+        observation_limit_ref=scope_refs["observation_limit"],
+        maximum_converged_boundary_ref=scope_refs["maximum_converged_boundary"],
+        resource_budget_ref=scope_refs["resource_budget"], parameter_digests=parameter_digests,
+    )
+    payload = {"assertion": "active"}
+    evidence_record = EvidenceRecord(
+        "evidence:scoped-postgres", claim.claim_id, "SUPPORTS", "source:scoped-postgres",
+        "family:registry", claim.scope_id, now.isoformat(), payload, digest(payload),
+        EvidenceVerification.VERIFIED, (now + timedelta(hours=1)).isoformat(),
+    )
+    evidence_receipt = evidence_verifier.sign(
+        evidence_record, verified_at=now.isoformat(),
+        expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    candidate = SemanticCandidate(
+        "candidate:scoped-postgres", "RELATION", {"predicate": "active"},
+        (), "generator:scoped-postgres", "1.0", claim.scope_id,
+    )
+
+    class Generator:
+        def generate(self, request):
+            return (candidate,)
+
+    class Provider:
+        def collect(self, candidate, claim, *, now):
+            return (EvidenceBundle(evidence_record, evidence_receipt),)
+
+    class Checker:
+        def assess(self, candidate, *, scope_id, now):
+            return formal_verifier.sign(
+                candidate, scope_id=scope_id, status=CheckStatus.PASS,
+                checked_at=now.isoformat(), expires_at=(now + timedelta(minutes=20)).isoformat(),
+            )
+
+    pipeline = OpenDomainPipeline(
+        generator=Generator(), evidence_provider=Provider(), formal_checker=Checker(),
+        evidence_store=evidence_store, candidate_store=candidate_store,
+        local_scope_store=local_scope_store,
+    )
+    proof = LocalProofRecord(
+        "proof:scoped-postgres", scope.to_local_scope(), ProofKind.INSTANCE,
+        (), (), (), "a" * 64, "checker:reference:1",
+    )
+    result = pipeline.run_scoped(
+        OpenDomainRequest(
+            "request:scoped-postgres", claim, claim.scope_id,
+            "admit candidate only within the frozen structural scope",
+        ),
+        scope, tenant_ref="tenant:scoped-open-domain", proofs=(proof,), now=now,
+    )
+    assert result.candidates[0].admissible
+    assert result.input_scope_digest == scope.scope_digest
+    assert result.result_scope_digest != result.input_scope_digest
+    assert result.proof_revalidation_plan is not None
+    persisted_scope = local_scope_store.get_scope(claim.scope_id)
+    assert persisted_scope is not None and persisted_scope.scope_digest == result.result_scope_digest
+    impact = local_scope_store.get_proof_impact(proof.proof_ref, result.result_scope_digest)
+    assert impact is not None and impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    admitted = candidate_store.get(candidate.candidate_id)
+    assert admitted.formal_receipt.scope_digest == scope.scope_digest
+    assert (evidence_store.verify_integrity() and candidate_store.verify_integrity()
+            and local_scope_store.verify_integrity())
