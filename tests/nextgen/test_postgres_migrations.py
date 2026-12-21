@@ -124,7 +124,26 @@ def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_p
         now=proof_now,
     )
     proof_store.register_plan(proof_plan, (historical_proof,), now=proof_now)
+    assert len(proof_plan.tasks) == 1
     assert proof_store.verify_integrity()
+    with app_factory() as connection:
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:migrated-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_proof_revalidation_task SET version=version+2 WHERE task_id=%s",
+                (proof_plan.tasks[0].task_id,),
+            )
+        connection.rollback()
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:migrated-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_proof_revalidation_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
 
     record_a = make_record("rp:shared-tenant-id", "a", "b")
     record_b = make_record("rp:shared-tenant-id", "c", "d")
