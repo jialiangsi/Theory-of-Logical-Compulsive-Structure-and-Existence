@@ -7,7 +7,7 @@
 | ID | 资料 | 来源 | 当前状态 | 用途与边界 |
 |---|---|---|---|---|
 | SRC-001 | 《爱与存在——逻辑迫使性结构存在论》V1.0 PDF | ChatGPT Library 根目录 | 已取得原件、SHA-256 已登记；已按整合目录复核逻辑结构运算体系七部分（印刷页79–623），重点完整核对第4）428–510、第5）511–550、第6）551–591、第7）592–623；另阅读结构还原体系624–772、3.7结构化计算运转机制、第五章创世编译器及中间件相关章节。非本轮目标的全书其他存在论分支不宣称通读 | 七部分分别覆盖前八次解构、统一计算理论/语言/内核规范、形式理论、思维运算模型、开放域初步论证、统一底层元逻辑连续性评估、结构呈现必然性与四项性质。新增 THEORY_V1_0_SEVEN_PARTS_SYNTHESIS.md；作者主张、形式证明、代码测试和真实验证严格分级 |
-| SRC-002 | LCSE_Middleware_V5.0_GA_BASELINE_CANDIDATE_DEV_0.17.0.zip | ChatGPT Library 根目录 | 已取得原始 ZIP；277 条目；ZIP 完整性通过；本次环境复跑验收脚本 14/14 PASS | 当前工程基线候选；已开展源码静态审查和复跑，不是生产 GA |
+| SRC-002 | LCSE_Middleware_V5.0_GA_BASELINE_CANDIDATE_DEV_0.17.0.zip | ChatGPT Library 根目录 | 已取得原始 ZIP；277 条目；SHA-256：ed9a3dee59c8cb40c2f24c74d8f6786f1def3b236af067ea0deac9e0b436c60a；V5 全套 186 passed/1 skipped，V4.1 冻结回归 59 passed，ConcreteReadPort Golden 6 passed，发布验收脚本 14/14 PASS | 仅为 V5.0-GA-BASELINE-CANDIDATE；TEST_RESULTS 明确 G2 PostgreSQL RLS 真实引擎未实证、G3 102 字段全部 OPAQUE_UNMAPPED、G7 未准入 Shadow/Canary；Strict simulated GA 与 Production GA 均未声明 |
 | SRC-005 | 《LCSE 前八次阶段性本质解构与统一计算理论、语言及内核规范》V0.9 | SRC-002 内 docs/LCSE_前八次解构与计算理论_V0.9.txt | 已读取全文主要章节 | 当前统一计算理论的重要工程规范依据；仍需逐条对照原始解构稿 |
 | SRC-006 | 《LCSE 逻辑迫使性 AI 中间件流程机制与工程实现设计》V0.2 | SRC-002 内 docs/LCSE_Middleware_V0.2.txt | 已读取全文 | 中间件架构和接口设计基线；不是已完成软件发行版 |
 | SRC-007 | 《拓扑光子结构化计算芯片技术体系》3.7“结构化计算运转机制的底层逻辑与全流程” | SRC-001 PDF 内嵌章节 | 已读取章节主流程和层级边界 | 物理载体与结构化运转机制研究；其中物理参数、性能指标不得当作实测事实 |
