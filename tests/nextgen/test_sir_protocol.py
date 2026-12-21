@@ -524,7 +524,7 @@ def test_sir_external_operation_refs_are_explicit_and_bound_in_ruleprotocol_22()
         SIRExternalRuleReference("banking.balance-update.v1", SIRExternalRuleReferenceKind.DOMAIN_RULE,
             operation.operation_id, original.scope_id, original.semantic_version),
         SIRExternalRuleReference("balance-updated", SIRExternalRuleReferenceKind.TARGET_CONDITION,
-            original.target_structure_ref, original.scope_id, original.semantic_version),
+            original.think_graph.nodes[0].target_contract.target_ref, original.scope_id, original.semantic_version),
     )
     refs = tuple(sorted(refs, key=lambda x: (x.kind.value, x.ref, x.source_ref)))
     assert validate_sir(projected, external_rule_refs=refs).valid
