@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
+from .open_domain import CandidateGenerator, EvidenceProvider, FormalCandidateChecker
+
 from .open_domain_application import (
     OpenDomainApplicationService, PrincipalVerifier, TenantContextProvider,
 )
@@ -30,6 +32,11 @@ def create_postgres_open_domain_application(
     policies: Mapping[str, TenantRateLimitPolicy],
     connection_factory: Callable[[], Any] | None = None,
     *,
+    generator: CandidateGenerator,
+    evidence_provider: EvidenceProvider,
+    formal_checker: FormalCandidateChecker,
+    evidence_verifier: Any,
+    formal_verifier: Any,
     dsn: str | None = None,
     tenant_context: TenantContextProvider | None = None,
     verify_run_integrity_on_startup: bool = True,
@@ -48,6 +55,11 @@ def create_postgres_open_domain_application(
         common["dsn"] = dsn
     runtime = create_postgres_open_domain_runtime(
         **common,
+        generator=generator,
+        evidence_provider=evidence_provider,
+        formal_checker=formal_checker,
+        evidence_verifier=evidence_verifier,
+        formal_verifier=formal_verifier,
         verify_run_integrity_on_startup=verify_run_integrity_on_startup,
         verify_certificate_integrity_on_startup=verify_certificate_integrity_on_startup,
     )
