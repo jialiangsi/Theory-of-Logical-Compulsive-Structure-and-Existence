@@ -33,3 +33,16 @@ INTENT → COGNITION → SCHEDULING → COMPUTE_PRIMITIVE → HARDWARE_PRIMITIVE
 5. 反例与边界测试。
 
 当前仓库未注册完整五层转换 pass。现有 SIR→RuleProtocol 编译只对 COMPUTE_PRIMITIVE / SCHEDULING 层开放；尚未实现完整 DSL→SIR 前端和 COMPUTE→HARDWARE lowering。
+
+
+## 当前代码落点（NGM）
+
+`src/lcse_nextgen/sir_lowering.py` 已实现相邻层转换契约校验：
+- 只允许 INTENT → COGNITION → SCHEDULING → COMPUTE_PRIMITIVE → HARDWARE_PRIMITIVE 的相邻推进；
+- 源/目标 SIR hash、层级、scope、锚点、目标结构/版本、身份契约、证据快照和精度绑定；
+- constraint_map 与 operation_map 必须覆盖全部源约束/源 Nmind，且目标引用必须存在；
+- source map 必须绑定目标 SIR；
+- proof obligation 必须在目标 SIR 中存在且状态为 PASS；
+- 必须注入独立 `SIRTransformationCertificateVerifier`，checker_ref 必须与 verifier 身份一致，缺失或失败均拒绝。
+
+当前这是一项可复用的 transformation contract validator，不代表五层 lowering pass 已经实现。实际 pass registry、签名发布治理、各层转换器、可检查语义保持证明和真实硬件后端仍是待完成项。没有已注册的相邻层 pass 时，系统不得伪造转换或跳过中间层。
