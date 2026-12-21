@@ -19,11 +19,12 @@ The adapter writes one canonical UTF-8 JSON object to child stdin:
   "idempotency_key": "proof-revalidation-task-id",
   "plan": {},
   "task": {},
-  "proof": {}
+  "proof": {},
+  "certificate": {}
 }
 ```
 
-The actual `plan`, `task` and `proof` values are the canonical dataclass projections, not necessarily empty objects as shown above.
+The actual `plan`, `task` and `proof` values are the canonical dataclass projections, not necessarily empty objects as shown above. When the executor is configured with a certificate store, it resolves the proof's certificate_digest, verifies proof/scope/dependency/evidence/assumption bindings, and passes the complete content-addressed certificate payload in `certificate`. Without that configuration the field is null and the legacy metadata-only checker path remains.
 
 ## Response protocol
 
@@ -97,4 +98,4 @@ CI at checkpoint `e1e502e4`:
 
 ## Proof artifact gap
 
-The current adapter serializes the `LocalProofRecord` supplied by the executor. The present record includes certificate digest metadata but does not yet carry a certificate body/reference that the executor resolves. Consequently, this protocol is not yet a complete proof-certificate replay channel. The proposed certificate model/store and executor handoff are specified in `02_ARCHITECTURE/PROOF_CERTIFICATE_V1_DESIGN.md`; implementation remains open.
+The v1 certificate model and immutable PostgreSQL store are now implemented. `ProofRevalidationCheckerExecutor` can resolve and bind the certificate by the proof record's existing certificate digest; `check_with_certificate()` sends the artifact to the subprocess. The remaining gap is semantic: the child still needs an independently implemented RuleProtocol evaluator and trusted rule-body retrieval. Structural certificate validity alone must never produce PASS.
