@@ -192,7 +192,7 @@ class OpenDomainPipeline:
                 if record.formal_status.value != "PASS":
                     results.append(self._result(
                         record.candidate, record.state, False, record.evidence_value,
-                        record.evidence_assessment_digest, run_evidence_snapshot_digest, (),
+                        self._assessment_digest(record), run_evidence_snapshot_digest, (),
                         version=record.version,
                     ))
                     continue
@@ -217,7 +217,7 @@ class OpenDomainPipeline:
                     current.state if current else CandidateState.UNRESOLVED,
                     False,
                     current.evidence_value if current else FourValue.UNKNOWN,
-                    current.evidence_assessment_digest if current else "",
+                    self._assessment_digest(current) if current else "",
                     run_evidence_snapshot_digest,
                     (str(exc),),
                     version=current.version if current else 0,
