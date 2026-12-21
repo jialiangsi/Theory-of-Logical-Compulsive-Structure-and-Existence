@@ -29,6 +29,8 @@
 
 同一套规则必须约束结构识别、关系建立、运算、投影、变换、演化、组合、调度、编译、执行、回读和生命周期。新证据、冲突、关系失效、目标变更或验证失败可触发回溯、重算和结构重构；所有回溯都必须重新核对 scope 和版本。
 
+内核的 M1/M2/M3 检查必须在每个 Nmind 运算节点上执行，而不能只存在于结构还原入口。CLASSICAL_BIVALENT 要求 M1、M2、M3 身份检查及 M3 补集穷尽检查全部通过。NON_JUDGMENTAL_SINGLE_STRUCTURE 仅可在显式切换、同一 operation scope 锚定、target_identity_only=true、requires_complement_exhaustiveness=false 时启用；M1、M2 与 M3 核心身份检查仍必须通过。概率单结构与悖论特殊模式在专用概率语义/悖论拓扑协议实现前 fail-closed，不允许仅凭枚举值绕过经典校验。
+
 ## 3. 与 V2.0 七层架构的统一映射
 
 V2.0 的七层主架构继续保留，横向加入证据/来源、规则治理、审计、资源预算和可观测性。
