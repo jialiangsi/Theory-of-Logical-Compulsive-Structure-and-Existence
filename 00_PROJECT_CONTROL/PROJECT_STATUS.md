@@ -265,3 +265,29 @@ Branch HEAD ce6d0f5cd3d292e98a2dad2537cdb1c2d6844d04b729b2cbd4d50549fec26763 pas
 - Additional service docs: 02_ENGINEERING/OIDC_PRINCIPAL_VERIFIER.md, 02_ENGINEERING/OPEN_DOMAIN_API.md, 02_ENGINEERING/OPEN_DOMAIN_APPLICATION_BOUNDARY.md.
 - Research maturity remains Research Kernel / Engineering Candidate, not Production GA. Outstanding production gates include real trust roots/key custody, independent checker service, full sandbox/egress, cross-store recovery and outbox, actual provider/readback and side-effect execution, observability/SLO, backup/DR, load/failover/chaos/security testing.
 - Repository integration: because main has only 5 tree entries and the research branch has 232, with 1,497 commits ahead and 3 behind, the next integration step should create a clean one-commit snapshot branch from main by reusing the verified research tree. Do not merge the divergent branch history wholesale.
+
+
+## Theory recovery checkpoint — core-essence source read completed
+
+The current compilation's complete core-essence and formal-theory range has now been read page-by-page in the following contiguous ranges:
+
+- Integrated core deconstruction 1–8: pages 79–356.
+- Stage summary: pages 357–376.
+- Formal theory and DSL/Core/SIR/RuleProtocol specification and proof review: pages 378–427.
+- Core-essence Part 4 (subject-thinking computation model, meta-logic, Nmind, ThinkGraph, target structure, compiler and middleware positioning): pages 428–510.
+- Part 5: pages 511–550.
+- Part 6: pages 551–591.
+- Part 7 (the separate uniqueness/completeness/determinism/minimality argument and open-domain local computation): pages 592–623.
+
+Key corrections carried into the engineering baseline:
+- The theory ontology, the structural-reduction system, the logical-structure computation system, the native structural operation model, compute-thinking architecture, virtual fitted subjectivity, chip backend and middleware are different layers.
+- The structural-reduction system is a unified meta-logical foundation that constrains the entire operation, not merely a pre-processing identity lookup.
+- P(S) is a scoped identity/core-requirement artifact, not the entire meta-logic, all structural information or task/execution constraints.
+- P_id, P_exec and P_task remain separate.
+- The Nmind/ThinkGraph/event and instant/non-instant mechanisms are higher-level compute organization; the virtual fitted subjectivity model is a separate application category and is not consciousness.
+- SIR is the typed, versioned carrier for structure/operation semantics; RuleProtocol binds and governs a specific operation against the SIR and its proof/authorization/readback obligations. RuleProtocol is a predecessor/reference for future SIR evolution, not the entire SIR.
+- Part 7's unique object is the canonical result presentation, not necessarily a unique factual answer. Closure differs from deterministic closure; UNKNOWN, CONFLICT, UNDECIDABLE, OUT_OF_SCOPE and RESOURCE_LIMIT remain distinct.
+- Open-domain computation is local and versioned across object, semantic and evidence domains; new instances require checks and evidence changes may invalidate dependent conclusions.
+- Mathematical proof obligations remain: soundness, semantic preservation, termination, confluence where applicable, incremental update correctness, minimum certificates and independent checker verification.
+
+The next mandatory reading block is the complete chip chapter 3.7, compiler chapter 5, and the entire middleware-related sixth part/V0.2 specification, then a direct comparison against DEV-0.17 source and the current NGM branch before changing core semantics further.
