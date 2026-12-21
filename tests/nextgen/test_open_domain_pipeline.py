@@ -271,10 +271,18 @@ def make_scope_snapshot(evidence_store, *, filter_claim=True):
 
 
 def test_scoped_open_domain_run_returns_verified_evidence_scope_expansion(tmp_path):
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind
+
     pipeline, evidence_store, _, _ = build_pipeline(tmp_path)
     evidence_store.register_claim(CLAIM)
     scope = make_scope_snapshot(evidence_store)
-    result = pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
+    historical_proof = LocalProofRecord(
+        "proof:pipeline", scope.to_local_scope(), ProofKind.INSTANCE,
+        (), (), (), "a" * 64, "checker:1",
+    )
+    result = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant-p", proofs=(historical_proof,), now=NOW,
+    )
 
     assert result.candidates[0].admissible
     assert result.input_scope_digest == scope.scope_digest
@@ -282,6 +290,11 @@ def test_scoped_open_domain_run_returns_verified_evidence_scope_expansion(tmp_pa
     assert result.scope_expansion_delta.validate_against(scope) == ()
     assert result.scope_expansion_delta.added_evidence_refs == ("evidence:pipeline",)
     assert result.result_scope_digest == result.scope_expansion_delta.new_scope.scope_digest
+    assert result.proof_revalidation_plan is not None
+    assert result.proof_revalidation_plan.validate() == ()
+    assert len(result.proof_revalidation_plan.tasks) == 1
+    assert result.proof_revalidation_plan.tasks[0].proof_ref == "proof:pipeline"
+    assert result.proof_revalidation_plan.tasks[0].action.value == "REVALIDATE"
     assert result.scope_expansion_delta.new_scope.evidence_domain.snapshot_ref.startswith(
         "evidence-projection-sha256:"
     )
