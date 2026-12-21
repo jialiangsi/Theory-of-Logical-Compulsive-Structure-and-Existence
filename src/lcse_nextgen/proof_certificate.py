@@ -267,3 +267,16 @@ class ProofCertificate:
         if expected_digest != certificate.certificate_digest or expected_ref != certificate.certificate_ref:
             raise ValueError("PROOF_CERTIFICATE_CONTENT_ADDRESS_MISMATCH")
         return certificate
+
+
+def proof_certificate_from_payload(payload: Mapping[str, Any]):
+    """Decode a versioned proof certificate without weakening version validation."""
+    if not isinstance(payload, Mapping):
+        raise ValueError("PROOF_CERTIFICATE_PAYLOAD_INVALID")
+    version = payload.get("schema_version")
+    if version == "lcse-proof-cert/2":
+        from .proof_certificate_v2 import ProofCertificateV2
+        return ProofCertificateV2.from_payload(payload)
+    if version == "lcse-proof-cert/1":
+        return ProofCertificate.from_payload(payload)
+    raise ValueError("PROOF_CERTIFICATE_SCHEMA_UNSUPPORTED")
