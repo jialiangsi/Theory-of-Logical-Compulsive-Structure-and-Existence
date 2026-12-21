@@ -12,7 +12,7 @@ def make_certificate():
     first_output = {"structure_ref": "structure:premise", "value": True}
     first = ProofCertificateNode(
         "proof-node:1", "rule:axiom", "v1", (), ("evidence:1",),
-        ("assumption:1",), first_output, digest(first_output),
+        ("assumption:1",), first_output, digest(first_output), digest({"rule": "axiom"}),
     )
     root_output = {"structure_ref": "structure:conclusion", "value": True}
     root = ProofCertificateNode(
@@ -27,6 +27,7 @@ def make_certificate():
         evidence_refs=("evidence:1",),
         assumption_refs=("assumption:1",),
         created_at=datetime(2026, 12, 21, 10, 0, tzinfo=timezone.utc).isoformat(),
+        rule_protocol_digest="d" * 64,
     )
 
 
@@ -59,7 +60,7 @@ def test_proof_certificate_rejects_dag_scope_and_reference_mutations():
     extra_output = {"structure_ref": "structure:disconnected"}
     extra = ProofCertificateNode(
         "proof-node:disconnected", "rule:unused", "v1", (), (), (),
-        extra_output, digest(extra_output),
+        extra_output, digest(extra_output), digest({"rule": "unused"}),
     )
     disconnected = replace(
         certificate, nodes=(certificate.nodes[0], extra, certificate.nodes[1]),
