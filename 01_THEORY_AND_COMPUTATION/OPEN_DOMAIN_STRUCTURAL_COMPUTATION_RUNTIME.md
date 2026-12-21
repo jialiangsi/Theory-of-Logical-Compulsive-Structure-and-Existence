@@ -44,6 +44,8 @@
 
 除三轴快照摘要外，前置参数还必须绑定内容摘要，至少覆盖 anchor、target、target contract、rule snapshot、precision、observation limit、maximum converged boundary 和 resource budget。参数 digest 必须由可信的服务端快照解析器生成；只检查 64 位摘要格式不能证明来源真实性。相同引用背后的内容发生变化，也必须产生参数变化标记并触发 proof-impact。
 
+scope 还必须绑定 claim_ref。EvidenceStore 的全局快照先整体验摘要，再按 claim_id + scope_id 构造局域证据投影；投影摘要只受本 claim、本 scope 的 claim 记录、证据记录和验证回执影响，避免其他租户/局域新增证据扰动本地 scope 身份。评估时间单独进入 evidence snapshot digest 与 ScopeExpansionDelta，因而证据过期仍会触发局域证明影响。
+
 ## 4. 完整处理管线
 
 ### Stage A — 目标与范围锚定
