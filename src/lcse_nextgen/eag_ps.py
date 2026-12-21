@@ -12,7 +12,7 @@ import math
 import json
 from typing import Any,Mapping
 from .model import FourValue
-GRAMMAR_VERSION="LCSE-EAG-PS/0.1.0-EQ-NE-EXISTS"
+GRAMMAR_VERSION="LCSE-EAG-PS/0.2.0-EQ-NE-EXISTS"
 
 class GenerationStatus(str,Enum):
     GENERATION_COMPLETE_WITHIN_BOUNDS="GENERATION_COMPLETE_WITHIN_BOUNDS"
@@ -34,8 +34,18 @@ class CandidateAtom:
         return {"grammar":GRAMMAR_VERSION,"op":self.op,"field":self.field,"field_type":self.field_type,"value":self.value}
 @dataclass(frozen=True)
 class CandidateManifest:
-    grammar_version:str; schema_hash:str; constants_hash:str; candidate_count:int
-    max_nodes:int; complete_within_bounds:bool; generator:str; generator_version:str; manifest_hash:str
+    grammar_version:str
+    schema:tuple[tuple[str,str],...]
+    constants:tuple[tuple[str,tuple[Any,...]],...]
+    schema_hash:str
+    constants_hash:str
+    candidate_count:int
+    expected_candidate_count:int
+    max_nodes:int
+    complete_within_bounds:bool
+    generator:str
+    generator_version:str
+    manifest_hash:str
 @dataclass(frozen=True)
 class CandidateGeneration:
     status:GenerationStatus; candidates:tuple[CandidateAtom,...]; manifest:CandidateManifest
@@ -60,99 +70,189 @@ def _make_atom(op:str,field:str,typ:str,value:Any=None)->CandidateAtom:
     body={"grammar":GRAMMAR_VERSION,"op":op,"field":field,"field_type":typ,"value":value}
     return CandidateAtom(digest(body)[:20],op,field,typ,value)
 
-def generate_finite_candidates(schema:Mapping[str,str],constants:Mapping[str,list[Any]],*,max_nodes:int=10000,
-                               generator:str="finite-enumerator",generator_version:str="0.1.0")->CandidateGeneration:
-    if type(max_nodes) is not int or max_nodes<1: raise ValueError("EAG_PS_INVALID_SEARCH_BUDGET")
-    if not isinstance(schema,Mapping) or not isinstance(constants,Mapping) or not schema or any(not isinstance(k,str) or not k.strip() for k in schema):
+def generate_finite_candidates(
+    schema:Mapping[str,str],
+    constants:Mapping[str,list[Any]],
+    *,
+    max_nodes:int=10000,
+    generator:str="finite-enumerator",
+    generator_version:str="0.2.0",
+)->CandidateGeneration:
+    supported_types={"Bool","Int","Real","String","Entity","Event","State","Relation","Time","Space"}
+    if type(max_nodes) is not int or max_nodes<1:
+        raise ValueError("EAG_PS_INVALID_SEARCH_BUDGET")
+    if (
+        not isinstance(schema,Mapping) or not isinstance(constants,Mapping) or not schema
+        or any(not isinstance(k,str) or not k.strip() for k in schema)
+    ):
         raise ValueError("EAG_PS_INVALID_SCHEMA")
-    if not all(isinstance(generator,str) and generator.strip() for generator in (generator,generator_version)):
+    if not all(isinstance(v,str) and v in supported_types for v in schema.values()):
+        raise ValueError("EAG_PS_UNSUPPORTED_FIELD_TYPE")
+    if not all(isinstance(v,str) and v.strip() for v in (generator,generator_version)):
         raise ValueError("EAG_PS_GENERATOR_PROVENANCE_REQUIRED")
-    if not set(constants).issubset(set(schema)): raise ValueError("EAG_PS_CONSTANT_FIELD_OUTSIDE_SCHEMA")
-    if any(not isinstance(v,(list,tuple)) for v in constants.values()): raise ValueError("EAG_PS_CONSTANTS_MUST_BE_SEQUENCES")
-    candidates=[]
-    for field,typ in sorted(schema.items()):
-        if typ not in {"Bool","Int","Real","String","Entity","Event","State","Relation","Time","Space"}:
-            raise ValueError("EAG_PS_UNSUPPORTED_FIELD_TYPE:"+str(typ))
-        candidates.append(_make_atom("EXISTS",field,typ))
-        values=constants.get(field,[])
+    if not set(constants).issubset(set(schema)):
+        raise ValueError("EAG_PS_CONSTANT_FIELD_OUTSIDE_SCHEMA")
+    if any(not isinstance(v,(list,tuple)) for v in constants.values()):
+        raise ValueError("EAG_PS_CONSTANTS_MUST_BE_SEQUENCES")
+
+    schema_items=tuple(sorted((field,typ) for field,typ in schema.items()))
+    normalized_constants={}
+    for field,typ in schema_items:
+        values=tuple(constants.get(field,()))
         if any(not _valid_value(value,typ) for value in values):
             raise ValueError("EAG_PS_CONSTANT_TYPE_MISMATCH:"+field)
-        if len({canonical_json(v) for v in values})!=len(values):
+        keys=[canonical_json(value) for value in values]
+        if len(keys)!=len(set(keys)):
             raise ValueError("EAG_PS_DUPLICATE_CONSTANT:"+field)
-        for value in values:
-            candidates.extend((_make_atom("EQ",field,typ,value),_make_atom("NE",field,typ,value)))
-            if len(candidates)>max_nodes:
-                body={"grammar_version":GRAMMAR_VERSION,"schema_hash":digest(dict(schema)),
-                    "constants_hash":digest(dict(constants)),"candidate_count":len(candidates),
-                    "max_nodes":max_nodes,"complete_within_bounds":False,
-                    "generator":generator,"generator_version":generator_version}
-                manifest=CandidateManifest(**body,manifest_hash=digest(body))
-                return CandidateGeneration(GenerationStatus.SEARCH_BUDGET_EXCEEDED,tuple(candidates[:max_nodes]),manifest)
-    ids=[c.candidate_id for c in candidates]
-    if len(ids)!=len(set(ids)): raise ValueError("EAG_PS_DUPLICATE_CANONICAL_CANDIDATE")
-    body={"grammar_version":GRAMMAR_VERSION,"schema_hash":digest(dict(schema)),
-        "constants_hash":digest(dict(constants)),"candidate_count":len(candidates),
-        "max_nodes":max_nodes,"complete_within_bounds":True,
-        "generator":generator,"generator_version":generator_version}
-    return CandidateGeneration(GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS,tuple(candidates),
-        CandidateManifest(**body,manifest_hash=digest(body)))
+        normalized_constants[field]=tuple(sorted(values,key=canonical_json))
+    constants_items=tuple((field,normalized_constants[field]) for field,_ in schema_items)
+    schema_hash=digest(dict(schema_items))
+    constants_hash=digest({field:list(values) for field,values in constants_items})
+    expected_count=sum(1+2*len(values) for _,values in constants_items)
+
+    candidates=[]
+    for field,typ in schema_items:
+        if len(candidates)<max_nodes:
+            candidates.append(_make_atom("EXISTS",field,typ))
+        for value in normalized_constants[field]:
+            if len(candidates)<max_nodes:
+                candidates.append(_make_atom("EQ",field,typ,value))
+            if len(candidates)<max_nodes:
+                candidates.append(_make_atom("NE",field,typ,value))
+            if len(candidates)>=max_nodes:
+                break
+        if len(candidates)>=max_nodes:
+            break
+    ids=[candidate.candidate_id for candidate in candidates]
+    if len(ids)!=len(set(ids)):
+        raise ValueError("EAG_PS_DUPLICATE_CANONICAL_CANDIDATE")
+    complete=expected_count<=max_nodes
+    body={
+        "grammar_version":GRAMMAR_VERSION,
+        "schema":schema_items,
+        "constants":constants_items,
+        "schema_hash":schema_hash,
+        "constants_hash":constants_hash,
+        "candidate_count":len(candidates),
+        "expected_candidate_count":expected_count,
+        "max_nodes":max_nodes,
+        "complete_within_bounds":complete,
+        "generator":generator.strip(),
+        "generator_version":generator_version.strip(),
+    }
+    manifest=CandidateManifest(**body,manifest_hash=digest(body))
+    status=(
+        GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
+        if complete else GenerationStatus.SEARCH_BUDGET_EXCEEDED
+    )
+    return CandidateGeneration(status,tuple(candidates),manifest)
 
 
 def validate_candidate_generation(generation:CandidateGeneration)->bool:
+    supported_types={"Bool","Int","Real","String","Entity","Event","State","Relation","Time","Space"}
     if not isinstance(generation,CandidateGeneration) or not isinstance(generation.manifest,CandidateManifest):
         return False
     manifest=generation.manifest
     try:
-        body=asdict(manifest);claimed=body.pop("manifest_hash")
+        body=asdict(manifest)
+        claimed=body.pop("manifest_hash")
         if claimed!=digest(body) or manifest.grammar_version!=GRAMMAR_VERSION:
             return False
-        if (not all((manifest.schema_hash,manifest.constants_hash,manifest.generator,manifest.generator_version))
-            or not isinstance(manifest.generator,str) or not isinstance(manifest.generator_version,str)
-            or not isinstance(manifest.grammar_version,str)):
+        if (
+            not isinstance(manifest.generator,str) or not manifest.generator.strip()
+            or not isinstance(manifest.generator_version,str) or not manifest.generator_version.strip()
+            or not isinstance(manifest.schema,tuple) or not manifest.schema
+            or not isinstance(manifest.constants,tuple)
+        ):
             return False
-        if any(not isinstance(x,str) or not x for x in (manifest.schema_hash,manifest.constants_hash,manifest.manifest_hash)):
+        if any(not isinstance(x,str) or not x for x in (
+            manifest.schema_hash,manifest.constants_hash,manifest.manifest_hash,
+        )):
             return False
-        if len(manifest.schema_hash)!=64 or len(manifest.constants_hash)!=64 or len(manifest.manifest_hash)!=64:
+        if any(len(x)!=64 or any(ch not in "0123456789abcdef" for ch in x) for x in (
+            manifest.schema_hash,manifest.constants_hash,manifest.manifest_hash,
+        )):
             return False
-        if (type(manifest.max_nodes) is not int or type(manifest.candidate_count) is not int
-            or type(manifest.complete_within_bounds) is not bool or manifest.max_nodes<1 or manifest.candidate_count<0):
+        if (
+            type(manifest.max_nodes) is not int or manifest.max_nodes<1
+            or type(manifest.candidate_count) is not int or manifest.candidate_count<0
+            or type(manifest.expected_candidate_count) is not int or manifest.expected_candidate_count<1
+            or type(manifest.complete_within_bounds) is not bool
+        ):
             return False
-        if any(any(ch not in "0123456789abcdef" for ch in value) for value in
-            (manifest.schema_hash,manifest.constants_hash,manifest.manifest_hash)):
+        schema_items=manifest.schema
+        schema_fields=[]
+        schema_map={}
+        for item in schema_items:
+            if (
+                not isinstance(item,tuple) or len(item)!=2
+                or not isinstance(item[0],str) or not item[0].strip()
+                or not isinstance(item[1],str) or item[1] not in supported_types
+            ):
+                return False
+            schema_fields.append(item[0])
+            schema_map[item[0]]=item[1]
+        if schema_fields!=sorted(schema_fields) or len(schema_fields)!=len(set(schema_fields)):
+            return False
+        constants_items=manifest.constants
+        constant_fields=[]
+        constants_map={}
+        for item in constants_items:
+            if not isinstance(item,tuple) or len(item)!=2:
+                return False
+            field,values=item
+            if field not in schema_map or not isinstance(values,tuple):
+                return False
+            if any(not _valid_value(value,schema_map[field]) for value in values):
+                return False
+            keys=[canonical_json(value) for value in values]
+            if keys!=sorted(keys) or len(keys)!=len(set(keys)):
+                return False
+            constant_fields.append(field)
+            constants_map[field]=values
+        if constant_fields!=schema_fields:
+            return False
+        if digest(schema_map)!=manifest.schema_hash:
+            return False
+        if digest({field:list(constants_map[field]) for field in schema_fields})!=manifest.constants_hash:
+            return False
+
+        expected=[]
+        for field in schema_fields:
+            typ=schema_map[field]
+            expected.append(_make_atom("EXISTS",field,typ))
+            for value in constants_map[field]:
+                expected.extend((_make_atom("EQ",field,typ,value),_make_atom("NE",field,typ,value)))
+        if manifest.expected_candidate_count!=len(expected):
             return False
         if not isinstance(generation.candidates,tuple):
             return False
-        if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS:
-            if not manifest.complete_within_bounds or manifest.candidate_count!=len(generation.candidates):
-                return False
-        elif generation.status is GenerationStatus.GENERATION_INCOMPLETE:
-            if manifest.complete_within_bounds or manifest.candidate_count!=len(generation.candidates):
-                return False
-        elif generation.status is GenerationStatus.SEARCH_BUDGET_EXCEEDED:
-            if manifest.complete_within_bounds or manifest.candidate_count<=len(generation.candidates):
-                return False
-            if len(generation.candidates)!=manifest.max_nodes:
-                return False
-        else:
+        if manifest.candidate_count!=len(generation.candidates):
             return False
-        ids=[]
-        for atom in generation.candidates:
-            if not isinstance(atom,CandidateAtom) or atom.op not in {"EXISTS","EQ","NE"}:
+        if any(not isinstance(atom,CandidateAtom) for atom in generation.candidates):
+            return False
+
+        if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS:
+            return bool(
+                manifest.complete_within_bounds
+                and manifest.candidate_count==manifest.expected_candidate_count
+                and manifest.expected_candidate_count<=manifest.max_nodes
+                and generation.candidates==tuple(expected)
+            )
+        if generation.status is GenerationStatus.GENERATION_INCOMPLETE:
+            if manifest.complete_within_bounds or manifest.candidate_count>manifest.expected_candidate_count:
                 return False
-            if (not isinstance(atom.candidate_id,str) or not atom.candidate_id
-                or not isinstance(atom.field,str) or not atom.field.strip()
-                or not isinstance(atom.field_type,str)
-                or atom.field_type not in {"Bool","Int","Real","String","Entity","Event","State","Relation","Time","Space"}):
-                return False
-            if atom.op=="EXISTS" and atom.value is not None:
-                return False
-            if atom.op!="EXISTS" and not _valid_value(atom.value,atom.field_type):
-                return False
-            body={"grammar":GRAMMAR_VERSION,"op":atom.op,"field":atom.field,"field_type":atom.field_type,"value":atom.value}
-            if atom.candidate_id!=digest(body)[:20]:
-                return False
-            ids.append(atom.candidate_id)
-        return len(ids)==len(set(ids))
+            cursor=iter(expected)
+            return all(any(candidate==candidate_expected for candidate_expected in cursor)
+                       for candidate in generation.candidates)
+        if generation.status is GenerationStatus.SEARCH_BUDGET_EXCEEDED:
+            return bool(
+                not manifest.complete_within_bounds
+                and manifest.expected_candidate_count>manifest.max_nodes
+                and manifest.candidate_count==manifest.max_nodes
+                and generation.candidates==tuple(expected[:manifest.max_nodes])
+            )
+        return False
     except (TypeError,ValueError,KeyError,AttributeError):
         return False
 
