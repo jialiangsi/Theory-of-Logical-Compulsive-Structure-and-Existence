@@ -50,11 +50,13 @@ __all__ += ["OpenDomainRequest", "EvidenceBundle", "OpenDomainCandidateResult", 
 
 from .open_domain_scope import (
     ObjectDomainEntry, ObjectDomainSnapshot, SemanticBinding, SemanticDomainSnapshot,
-    EvidenceDomainEntry, EvidenceDomainSnapshot, OpenDomainScopeSnapshot, ScopeExpansionDelta,
+    EvidenceDomainEntry, EvidenceDomainSnapshot, OpenDomainScopeSnapshot,
+    ScopeExpansionDelta as OpenDomainScopeExpansionDelta,
 )
 __all__ += [
     "ObjectDomainEntry", "ObjectDomainSnapshot", "SemanticBinding", "SemanticDomainSnapshot",
-    "EvidenceDomainEntry", "EvidenceDomainSnapshot", "OpenDomainScopeSnapshot", "ScopeExpansionDelta",
+    "EvidenceDomainEntry", "EvidenceDomainSnapshot", "OpenDomainScopeSnapshot",
+    "OpenDomainScopeExpansionDelta",
 ]
 
 from .locality import (
