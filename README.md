@@ -50,17 +50,17 @@
 - SIR/0.1、SIR/0.2 候选验证，以及 RuleProtocol 请求编译/状态机；
 - P(S) 有限候选生成与证书独立校验；
 - 签名证据收据、四值证据图、证据撤销信任域分离；
-- 开放域候选生成/证据/形式检查编排与候选级准入；
+- 开放域候选生成/证据/形式检查编排与候选级准入；局域 scope 闭合/呈现、对象域和证据快照变化的 proof-impact 分类与持久化 lineage；
 - L0–L4 规则注册/层级解析、有限域蕴含/冲突 checker 与 SQLiteRuleExpressionStore；
-- SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteRuleExpressionStore、SQLiteOperationStore、SQLitePlanContextStore 本地持久化参考适配器；
+- SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteRuleExpressionStore、SQLiteOperationStore、SQLitePlanContextStore、SQLiteLocalScopeStore 本地持久化参考适配器；
 - 受限 NGM→V5 DEV-0.17 单结构桥接。
 
 SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产 KMS/HSM、外部可信来源或真实 Provider。当前内核不签发生产 capability，也不执行外部副作用。
 
 ## 验证
 
-- 最近一次 NGM 专项 workflow：**275 passed**（run 50708773408）。
-- 最近一次完整 Python 3.11/3.12/3.13 CI 矩阵：三个版本均 **275 passed**，compileall 与 JSON schema syntax 检查通过（run 50708970884）。
+- 最近一次 NGM 专项 workflow：**306 passed**（run 50710881257）。
+- 最近一次完整 Python 3.11/3.12/3.13 CI 矩阵：三个版本均 **306 passed**，compileall 与 JSON schema syntax 检查通过（run 50710881287）。
 - 用户提供的 V5.0 DEV-0.17 归档独立复核：V5 pytest **186 passed / 1 skipped**；其余检查详见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV_0.17_REPRODUCED_BASELINE_AUDIT.md)。
 
 这些结果只覆盖当前测试和离线参考环境，不证明完整语义正确性、开放域完备性、分布式可靠性或生产就绪。
