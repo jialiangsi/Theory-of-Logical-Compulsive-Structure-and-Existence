@@ -172,7 +172,9 @@ class OpenDomainPipeline:
                 ))
                 continue
             try:
-                record, _ = self.candidate_store.register(final_candidate, scope_id=request.scope_id, now=now)
+                record, _ = self.candidate_store.register(
+                    final_candidate, scope_id=request.scope_id, claim_id=request.claim.claim_id
+                )
                 if record.state is CandidateState.REJECTED:
                     results.append(self._result(
                         record.candidate, record.state, False, record.evidence_value,
