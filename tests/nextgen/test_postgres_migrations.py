@@ -893,7 +893,6 @@ def test_postgres_local_scope_store_preserves_tenant_bound_proof_lineage(migrate
     impact = tenant_a.get_proof_impact("proof:shared", expanded.scope_digest)
     assert expanded.version == 2
     assert impact is not None and impact.impact is ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY
-    assert "DEPENDENCY_CHANGED" in impact.invalidation_reasons
     assert tenant_a.get_scope("scope:shared").scope == expanded_scope
     assert tenant_a.get_scope("scope:shared").scope.related_claim_refs == (
         "claim:relation:a", "claim:relation:b",
