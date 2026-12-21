@@ -43,7 +43,7 @@ from lcse_nextgen.backend_registry import (
 )
 from lcse_nextgen.compiler import BackendCapabilityProfile
 from lcse_nextgen.candidates import HMACCandidateFormalVerifier, CandidateState
-from lcse_nextgen.evidence import HMACEvidenceVerifier
+from lcse_nextgen.evidence import HMACEvidenceVerifier, HMACEvidenceRevocationVerifier
 from lcse_nextgen.model import CheckStatus, SemanticCandidate
 from lcse_nextgen.evidence import EvidenceGraph
 from lcse_nextgen.open_domain import OpenDomainPipeline, OpenDomainRequest, EvidenceBundle
