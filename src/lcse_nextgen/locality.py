@@ -67,6 +67,9 @@ class LocalScope:
     evidence_snapshot_digest: str
     precision_ref: str
     assumptions: tuple[str, ...] = ()
+    object_domain_digest: str = ""
+    semantic_domain_digest: str = ""
+    evidence_domain_digest: str = ""
 
     def validate(self) -> tuple[str, ...]:
         required = (self.scope_id, self.target_ref, self.anchor_ref, self.universe_ref,
@@ -81,6 +84,15 @@ class LocalScope:
             issues.append("LOCAL_SCOPE_ASSUMPTION_INVALID")
         elif len(set(self.assumptions)) != len(self.assumptions):
             issues.append("LOCAL_SCOPE_DUPLICATE_ASSUMPTIONS")
+        for name, value in (("object", self.object_domain_digest),
+                            ("semantic", self.semantic_domain_digest),
+                            ("evidence", self.evidence_domain_digest)):
+            if value:
+                if (not isinstance(value, str) or len(value) != 64
+                    or any(ch not in "0123456789abcdef" for ch in value)):
+                    issues.append("LOCAL_SCOPE_" + name.upper() + "_DOMAIN_DIGEST_INVALID")
+        if self.evidence_domain_digest and self.evidence_domain_digest != self.evidence_snapshot_digest:
+            issues.append("LOCAL_SCOPE_EVIDENCE_DOMAIN_DIGEST_MISMATCH")
         return tuple(issues)
 
     @property
@@ -380,6 +392,15 @@ def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> 
         reasons.append("TARGET_CONTRACT_CHANGED")
     if old_scope.precision_ref != new_scope.precision_ref:
         reasons.append("STRUCTURAL_PRECISION_CHANGED")
+    if (old_scope.object_domain_digest and new_scope.object_domain_digest
+        and old_scope.object_domain_digest != new_scope.object_domain_digest):
+        reasons.append("OBJECT_DOMAIN_SNAPSHOT_CHANGED")
+    if (old_scope.semantic_domain_digest and new_scope.semantic_domain_digest
+        and old_scope.semantic_domain_digest != new_scope.semantic_domain_digest):
+        reasons.append("SEMANTIC_DOMAIN_SNAPSHOT_CHANGED")
+    if (old_scope.evidence_domain_digest and new_scope.evidence_domain_digest
+        and old_scope.evidence_domain_digest != new_scope.evidence_domain_digest):
+        reasons.append("EVIDENCE_DOMAIN_SNAPSHOT_CHANGED")
     if set(old_scope.assumptions) != set(new_scope.assumptions):
         reasons.append("SCOPE_ASSUMPTIONS_CHANGED")
     if delta.rules_changed or old_scope.rule_version != new_scope.rule_version:
