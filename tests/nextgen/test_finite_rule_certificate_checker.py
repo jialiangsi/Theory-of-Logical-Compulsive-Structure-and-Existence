@@ -79,14 +79,14 @@ def make_rule():
     return rule, document
 
 
-def make_evidence_store(fact):
+def make_evidence_store(fact, *, polarity="SUPPORTS"):
     claim = ClaimRecord(
-        CLAIM, "subject:finite-checker", "predicate:entails",
+        CLAIM, "structure:finite-checker", "predicate:entails",
         "object:finite-checker", SCOPE, "finite-rule/1",
     )
     payload = {"lcse_fact": fact}
     record = EvidenceRecord(
-        EVIDENCE, CLAIM, "SUPPORTS", "source:finite-checker",
+        EVIDENCE, CLAIM, polarity, "source:finite-checker",
         "source-family:finite-checker", SCOPE,
         (NOW - timedelta(minutes=2)).isoformat(), payload, digest(payload),
         EvidenceVerification.VERIFIED, (NOW + timedelta(hours=1)).isoformat(),
@@ -112,7 +112,7 @@ def make_evidence_store(fact):
     return FakeEvidenceStore(snapshot), verifier
 
 
-def make_case(*, fact_override=None, assignment=None):
+def make_case(*, fact_override=None, assignment=None, evidence_polarity="SUPPORTS"):
     rule, document = make_rule()
     assignment = assignment or {"amount": 200, "region": "EU"}
     fact = {
@@ -121,7 +121,7 @@ def make_case(*, fact_override=None, assignment=None):
         "effect": "ALLOW",
     }
     evidence_fact = fact_override if fact_override is not None else fact
-    evidence_store, evidence_verifier = make_evidence_store(evidence_fact)
+    evidence_store, evidence_verifier = make_evidence_store(evidence_fact, polarity=evidence_polarity)
     evidence_snapshot = EvidenceDomainSnapshot.from_evidence_store_snapshot(
         evidence_store.snapshot(), claim_id=CLAIM, scope_id=SCOPE,
     )
@@ -302,3 +302,13 @@ def test_finite_rule_certificate_checker_reverifies_evidence_signature_independe
         idempotency_key=task.task_id, heartbeat=lambda: None,
     )
     assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+
+
+
+def test_finite_rule_certificate_checker_rejects_refuting_evidence_as_proof_support():
+    checker, plan, task, proof, certificate = make_case(evidence_polarity="REFUTES")
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.FAIL
