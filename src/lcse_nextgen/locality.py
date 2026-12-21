@@ -79,6 +79,7 @@ class LocalScope:
     claim_ref: str = ""
     related_claim_refs: tuple[str, ...] = ()
     relation_constraints_digest: str = ""
+    open_domain_scope_snapshot_ref: str = ""
 
     @property
     def claim_refs(self) -> tuple[str, ...]:
@@ -118,6 +119,13 @@ class LocalScope:
             )
         ):
             issues.append("LOCAL_SCOPE_RELATION_CONSTRAINTS_DIGEST_INVALID")
+        if self.open_domain_scope_snapshot_ref and (
+            not isinstance(self.open_domain_scope_snapshot_ref, str)
+            or not self.open_domain_scope_snapshot_ref.startswith("open-domain-scope-sha256:")
+            or len(self.open_domain_scope_snapshot_ref) != len("open-domain-scope-sha256:") + 64
+            or any(ch not in "0123456789abcdef" for ch in self.open_domain_scope_snapshot_ref.split(":", 1)[-1])
+        ):
+            issues.append("LOCAL_SCOPE_OPEN_DOMAIN_SNAPSHOT_REF_INVALID")
         if self.claim_ref and (not isinstance(self.claim_ref, str) or not self.claim_ref.strip()):
             issues.append("LOCAL_SCOPE_CLAIM_REFERENCE_INVALID")
         if (
@@ -146,7 +154,7 @@ class LocalScope:
                      "tenant_ref", "rule_snapshot_ref", "observation_limit_ref",
                      "maximum_converged_boundary_ref", "resource_budget_ref",
                      "parameter_snapshot_digest", "claim_ref", "related_claim_refs",
-                     "relation_constraints_digest"):
+                     "relation_constraints_digest", "open_domain_scope_snapshot_ref"):
             if not body.get(name):
                 body.pop(name, None)
         return digest(body)
