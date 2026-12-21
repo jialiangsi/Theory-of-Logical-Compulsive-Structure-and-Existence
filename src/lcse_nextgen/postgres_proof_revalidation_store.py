@@ -209,16 +209,7 @@ class PostgresProofRevalidationStore:
             """CREATE TABLE IF NOT EXISTS lcse_proof_revalidation_lease (
                 tenant_id TEXT NOT NULL, task_id TEXT NOT NULL, owner_id TEXT NOT NULL,
                 fencing_token BIGINT NOT NULL CHECK(fencing_token >= 1),
-                lease_token_digest TEXT NOT NULL CHECK (lease_token_digest ~ '^[0-9a-f]{64}$'),
-                lease_expires_at TEXT NOT NULL, heartbeat_at TEXT NOT NULL,
-                PRIMARY KEY(tenant_id,task_id),
-                CONSTRAINT lcse_proof_revalidation_lease_runtime_shape_ck CHECK (
-                    length(btrim(owner_id)) > 0
-                    AND lease_expires_at::timestamptz > heartbeat_at::timestamptz
-                ),
-                FOREIGN KEY(tenant_id,task_id)
-                    REFERENCES lcse_proof_revalidation_task(tenant_id,task_id) ON DELETE RESTRICT
-            )""",
+                lease_token_digest TEXT NOT NULL CHECK (lease_token_digest ~ '^[0-9a-f]{64}
             """CREATE TABLE IF NOT EXISTS lcse_proof_revalidation_lease_event_head (
                 tenant_id TEXT PRIMARY KEY, last_sequence BIGINT NOT NULL DEFAULT 0,
                 last_hash TEXT NOT NULL DEFAULT ''
@@ -675,9 +666,11 @@ class PostgresProofRevalidationStore:
                         if raw_stored_receipt is None:
                             raise ValueError("POSTGRES_PROOF_REVALIDATION_REPLAY_RECEIPT_MISSING")
                         stored_receipt = self._row_dict(cursor, raw_stored_receipt)
-                        if (stored_receipt["task_id"] != task_id
+                        if (
+                            stored_receipt["task_id"] != task_id
                             or _canonical(self._json_object(stored_receipt["receipt_json"]))
-                            != _canonical(_receipt_to_dict(receipt))):
+                            != _canonical(_receipt_to_dict(receipt))
+                        ):
                             raise ValueError("POSTGRES_PROOF_REVALIDATION_REPLAY_RECEIPT_MISMATCH")
                         cursor.execute(
                             "SELECT plan_json FROM lcse_proof_revalidation_plan "
@@ -1157,7 +1150,16 @@ class PostgresProofRevalidationStore:
             return False
         finally:
             connection.close()
-
+),
+                lease_expires_at TEXT NOT NULL, heartbeat_at TEXT NOT NULL,
+                PRIMARY KEY(tenant_id,task_id),
+                CONSTRAINT lcse_proof_revalidation_lease_runtime_shape_ck CHECK (
+                    length(btrim(owner_id)) > 0
+                    AND lease_expires_at::timestamptz > heartbeat_at::timestamptz
+                ),
+                FOREIGN KEY(tenant_id,task_id)
+                    REFERENCES lcse_proof_revalidation_task(tenant_id,task_id) ON DELETE RESTRICT
+            )""",
             """CREATE TABLE IF NOT EXISTS lcse_proof_revalidation_lease_event_head (
                 tenant_id TEXT PRIMARY KEY, last_sequence BIGINT NOT NULL DEFAULT 0,
                 last_hash TEXT NOT NULL DEFAULT ''
@@ -1377,7 +1379,7 @@ class PostgresProofRevalidationStore:
                     task_record = ProofRevalidationTaskRecord(
                         task, row["status"], row["version"], row["receipt_digest"], None,
                     )
-                    claimed.append(LeasedProofRevalidationTask(task_record, lease, row["plan_id"]))
+                    claimed.append(LeasedProofRevalidationTask(task_record, lease))
             connection.commit()
             return tuple(claimed)
         except Exception:
@@ -1605,47 +1607,7 @@ class PostgresProofRevalidationStore:
                 task_row = self._row_dict(cursor, raw_task)
                 if task_row["status"] != "PENDING":
                     if task_row["receipt_digest"] == receipt.receipt_digest:
-                        cursor.execute(
-                            "SELECT task_id,receipt_json FROM lcse_proof_revalidation_receipt "
-                            "WHERE tenant_id=%s AND receipt_digest=%s",
-                            (tenant_id, receipt.receipt_digest),
-                        )
-                        raw_stored_receipt = cursor.fetchone()
-                        if raw_stored_receipt is None:
-                            raise ValueError("POSTGRES_PROOF_REVALIDATION_REPLAY_RECEIPT_MISSING")
-                        stored_receipt = self._row_dict(cursor, raw_stored_receipt)
-                        if (stored_receipt["task_id"] != task_id
-                            or _canonical(self._json_object(stored_receipt["receipt_json"]))
-                            != _canonical(_receipt_to_dict(receipt))):
-                            raise ValueError("POSTGRES_PROOF_REVALIDATION_REPLAY_RECEIPT_MISMATCH")
-                        cursor.execute(
-                            "SELECT plan_json FROM lcse_proof_revalidation_plan "
-                            "WHERE tenant_id=%s AND plan_id=%s",
-                            (tenant_id, plan_id),
-                        )
-                        raw_plan = cursor.fetchone()
-                        if raw_plan is None:
-                            raise ValueError("POSTGRES_PROOF_REVALIDATION_REPLAY_REFERENCE_MISSING")
-                        plan_row = self._row_dict(cursor, raw_plan)
-                        cursor.execute(
-                            "SELECT proof_json FROM lcse_proof_revalidation_proof "
-                            "WHERE tenant_id=%s AND proof_ref=%s",
-                            (tenant_id, task_row["proof_ref"]),
-                        )
-                        raw_proof = cursor.fetchone()
-                        if raw_proof is None:
-                            raise ValueError("POSTGRES_PROOF_REVALIDATION_REPLAY_REFERENCE_MISSING")
-                        proof_row = self._row_dict(cursor, raw_proof)
-                        plan = _plan_from_dict(self._json_object(plan_row["plan_json"]))
-                        task = _task_from_dict(self._json_object(task_row["task_json"]))
-                        proof = _proof_from_dict(self._json_object(proof_row["proof_json"]))
-                        issued_at = datetime.fromisoformat(receipt.issued_at.replace("Z", "+00:00"))
-                        verified_outcome = ProofRevalidationCoordinator.apply_receipt(
-                            plan, task, proof, receipt, verifier, now=issued_at,
-                        )
                         outcome = _outcome_from_dict(self._json_object(task_row["outcome_json"]))
-                        if verified_outcome != outcome:
-                            raise ValueError("POSTGRES_PROOF_REVALIDATION_REPLAY_OUTCOME_MISMATCH")
                         connection.rollback()
                         return outcome
                     raise ValueError("POSTGRES_PROOF_REVALIDATION_TASK_ALREADY_TERMINAL")
