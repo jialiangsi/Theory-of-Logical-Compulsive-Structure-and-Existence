@@ -143,5 +143,5 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - OpenDomainPipeline 已采用两阶段运行：先收集候选证据，再以单一冻结 EvidenceGraph 评估本轮所有候选；每次运行重新评估证据，不因旧 formal receipt 仍有效而跳过证据更新。正式回执有效性与证据准入新鲜度分离。
 - run_scoped 可接收与输入 LocalScope 精确匹配的历史 LocalProofRecord；运行完成后将三轴 ScopeExpansionDelta 转为 proof-impact，并返回确定性 ProofRevalidationPlan。
 - `run_scoped` 校验外部可信 tenant_ref、claim、target、predicate、semantic_version 和输入证据投影，并返回 claim/scope 局域的 ScopeExpansionDelta。候选生成仍不等于候选完整或现实事实确证。
-- 已新增确定性 proof-revalidation plan builder：把旧证明分类为仅保留旧 scope、完整 revalidate、参数化证明 instance-check 三类，并生成内容寻址任务；它只生成任务计划，不执行 checker、不验证回执、不把旧证明自动升级到新 scope。
-- 尚缺：传递依赖闭包、可信 revalidation executor/receipt、持久化任务队列与 CAS/幂等、跨域组合证明、完整结构运算代数及其组合/终止/合流语义；当前仍是 Research Kernel 原型，不标记为生产完成。
+- 已新增确定性 proof-revalidation plan builder 与 receipt/coordinator：把旧证明分类为仅保留旧 scope、完整 revalidate、参数化证明 instance-check 三类；外部 checker 的签名 receipt 经 verifier 验证后，只有 PASS 才生成新的 LocalProofRecord，历史证明始终保留。当前 HMAC verifier 仅为参考实现，不是生产 PKI/KMS，也不执行 checker 本身。
+- 尚缺：传递依赖闭包、真实 checker executor、生产 PKI/KMS 与 signer 授权、持久化任务队列与 CAS/幂等、proof registry/readback、跨域组合证明、完整结构运算代数及其组合/终止/合流语义；当前仍是 Research Kernel 原型，不标记为生产完成。
