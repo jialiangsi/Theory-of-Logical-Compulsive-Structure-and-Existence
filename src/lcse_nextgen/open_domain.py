@@ -338,12 +338,19 @@ class OpenDomainPipeline:
         # Persist the exact provider bundles before the first evidence write. A
         # crash halfway through appends therefore replays the same signed bundle,
         # not a fresh provider response with a potentially different receipt.
-        if journal is not None and journal.state in {"EVIDENCE_PREPARED", "EVIDENCE_APPENDED"}:
-            raw_prepared = journal.payload.get("prepared")
+        if journal is not None and journal.state == "EVIDENCE_PREPARED":
+            raw_prepared = journal.payload.get("prepared_bundles")
             if not isinstance(raw_prepared, list):
                 raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_PREPARED_EVIDENCE_MISSING")
-            if digest(raw_prepared) != journal.payload.get("prepared_evidence_digest"):
+            if digest(raw_prepared) != journal.payload.get("prepared_bundles_digest"):
                 raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_PREPARED_EVIDENCE_DIGEST_MISMATCH")
+            prepared = _prepared_from_payload(raw_prepared)
+        elif journal is not None and journal.state == "EVIDENCE_APPENDED":
+            raw_prepared = journal.payload.get("prepared_results")
+            if not isinstance(raw_prepared, list):
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_APPENDED_EVIDENCE_MISSING")
+            if digest(raw_prepared) != journal.payload.get("prepared_results_digest"):
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_APPENDED_EVIDENCE_DIGEST_MISMATCH")
             prepared = _prepared_from_payload(raw_prepared)
         elif journal is None or journal.state == "GENERATED":
             prepared = []
@@ -384,8 +391,8 @@ class OpenDomainPipeline:
                     journal_run_id, expected_version=journal.version,
                     new_state="EVIDENCE_PREPARED",
                     payload_delta={
-                        "prepared": prepared_payload,
-                        "prepared_evidence_digest": digest(prepared_payload),
+                        "prepared_bundles": prepared_payload,
+                        "prepared_bundles_digest": digest(prepared_payload),
                     },
                     now=now,
                 )
@@ -417,7 +424,8 @@ class OpenDomainPipeline:
                     journal_run_id, expected_version=journal.version,
                     new_state="EVIDENCE_APPENDED",
                     payload_delta={
-                        "prepared": prepared_payload,
+                        "prepared_results": prepared_payload,
+                        "prepared_results_digest": digest(prepared_payload),
                         "evidence_snapshot_digest": run_evidence_snapshot_digest,
                     },
                     now=now,
