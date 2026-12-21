@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from lcse_nextgen.dsl import canonical_hash, normalize
+from lcse_nextgen.dsl import canonical_hash, _expr
 from lcse_nextgen.dsl_modal import (
     MODAL_PROFILE_VERSION, ModalFrame, ModalStatus, ModalWorld,
     evaluate_modal_program,
@@ -92,7 +92,7 @@ def test_modal_empty_successor_set_obeys_closed_kripke_semantics():
 
 
 def test_modal_four_value_conflict_is_not_collapsed():
-    atom_hash = canonical_hash(normalize(PROGRAM, SCHEMA)["expr"]["arg"])
+    atom_hash = canonical_hash(_expr(ATOM))
     conflict_world = world("w1", True, evidence={"facts": {
         atom_hash: {"supports": ["source:support"], "refutes": ["source:refute"]}
     }})
