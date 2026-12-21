@@ -308,6 +308,16 @@ class OpenDomainPipeline:
                 raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_HEAD_MISMATCH")
             else:
                 local_scope_version = existing_scope
+            stored_proofs = self.local_scope_store.list_proofs(
+                scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
+            )
+            proof_map = {item.proof.proof_ref: item.proof for item in stored_proofs}
+            for proof in proofs:
+                previous = proof_map.get(proof.proof_ref)
+                if previous is not None and previous != proof:
+                    raise ValueError("OPEN_DOMAIN_LOCAL_PROOF_IMMUTABLE_CONFLICT")
+                proof_map[proof.proof_ref] = proof
+            proofs = tuple(proof_map[key] for key in sorted(proof_map))
             for proof in proofs:
                 self.local_scope_store.record_proof(proof, now=now)
 
