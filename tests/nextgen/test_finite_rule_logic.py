@@ -118,3 +118,43 @@ def test_finite_refinement_does_not_infer_effect_ordering_and_rejects_string_ord
         {"op":"lt","field":"region","value":"US"},"ALLOW")
     provider.register("expr:string-order",string_order)
     assert checker._resolve(record("string-order",RuleLevel.L3,string_order))[2] is CheckStatus.FAIL
+
+
+def test_finite_checker_evaluates_one_instance_only_inside_declared_domain():
+    doc = document("instance", {"op": "and", "args": [
+        {"op": "gt", "field": "amount", "value": 100},
+        {"op": "eq", "field": "region", "value": "EU"},
+    ]}, effect="ALLOW")
+    provider = InMemoryRuleExpressionProvider({"expr:instance": doc})
+    checker = FiniteDomainRuleLogicChecker(provider)
+    rule = record("instance", RuleLevel.L3, doc)
+    assert checker.evaluate_instance(
+        rule, {"amount": 200, "region": "EU"}, expected_effect="ALLOW", now=NOW,
+    ) is CheckStatus.PASS
+    assert checker.evaluate_instance(
+        rule, {"amount": 50, "region": "EU"}, expected_effect="ALLOW", now=NOW,
+    ) is CheckStatus.FAIL
+    assert checker.evaluate_instance(
+        rule, {"amount": 200, "region": "US"}, expected_effect="ALLOW", now=NOW,
+    ) is CheckStatus.FAIL
+    assert checker.evaluate_instance(
+        rule, {"amount": 201, "region": "EU"}, expected_effect="ALLOW", now=NOW,
+    ) is CheckStatus.UNKNOWN
+    assert checker.evaluate_instance(
+        rule, {"amount": 200}, expected_effect="ALLOW", now=NOW,
+    ) is CheckStatus.UNKNOWN
+    assert checker.evaluate_instance(
+        rule, {"amount": 200, "region": "EU"}, expected_effect="DENY", now=NOW,
+    ) is CheckStatus.FAIL
+
+
+def test_finite_checker_instance_evaluation_fails_closed_for_inactive_or_expired_rules():
+    doc = document("instance-status", {"op": "const", "value": True})
+    provider = InMemoryRuleExpressionProvider({"expr:instance-status": doc})
+    checker = FiniteDomainRuleLogicChecker(provider)
+    rule = record("instance-status", RuleLevel.L3, doc)
+    inactive = replace(rule, status=RuleStatus.DISABLED)
+    expired = replace(rule, expires_at=(NOW - timedelta(seconds=1)).isoformat())
+    assignment = {"amount": 100, "region": "EU"}
+    assert checker.evaluate_instance(inactive, assignment, now=NOW) is CheckStatus.UNKNOWN
+    assert checker.evaluate_instance(expired, assignment, now=NOW) is CheckStatus.UNKNOWN
