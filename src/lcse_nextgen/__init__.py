@@ -266,3 +266,10 @@ __all__ += ["rule_record_digest", "rule_ref_for_record"]
 
 from .finite_rule_certificate_checker import FiniteRuleCertificateChecker
 __all__ += ["FiniteRuleCertificateChecker"]
+
+from .open_domain_application import (
+    AuthenticatedPrincipal, OpenDomainApplicationService, TenantContextProvider,
+)
+__all__ += [
+    "AuthenticatedPrincipal", "OpenDomainApplicationService", "TenantContextProvider",
+]
