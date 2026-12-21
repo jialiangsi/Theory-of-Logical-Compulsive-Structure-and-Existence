@@ -75,6 +75,10 @@ class OpenDomainPipeline:
     def __init__(self, *, generator: CandidateGenerator, evidence_provider: EvidenceProvider,
                  formal_checker: FormalCandidateChecker, evidence_store: SQLiteEvidenceStore,
                  candidate_store: SQLiteCandidateStore):
+        if (evidence_store.verifier is None
+            or candidate_store.verifier is not evidence_store.verifier
+            or candidate_store.formal_verifier is None):
+            raise ValueError("OPEN_DOMAIN_TRUST_VERIFIERS_MUST_BE_CONFIGURED_AND_SHARED")
         self.generator = generator
         self.evidence_provider = evidence_provider
         self.formal_checker = formal_checker
