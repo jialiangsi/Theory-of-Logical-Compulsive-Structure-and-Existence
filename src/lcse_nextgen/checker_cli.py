@@ -159,6 +159,20 @@ def handle_request(payload: Mapping[str, Any], checker: Any) -> dict[str, Any]:
     }
 
 
+def _parse_int(value: str) -> int:
+    if len(value.lstrip("-")) > 1234:
+        raise ValueError("CHECKER_CLI_INTEGER_TOO_LARGE")
+    return int(value)
+
+
+def _parse_float(value: str) -> float:
+    import math
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError("CHECKER_CLI_NONFINITE_JSON_NUMBER")
+    return result
+
+
 def _reject_duplicate_keys(pairs):
     result = {}
     for key, value in pairs:
@@ -201,6 +215,8 @@ def main(argv: list[str] | None = None) -> int:
         payload = json.loads(
             raw.decode("utf-8"),
             object_pairs_hook=_reject_duplicate_keys,
+            parse_int=_parse_int,
+            parse_float=_parse_float,
             parse_constant=lambda _value: (_ for _ in ()).throw(
                 ValueError("CHECKER_CLI_NONFINITE_JSON_NUMBER")
             ),
