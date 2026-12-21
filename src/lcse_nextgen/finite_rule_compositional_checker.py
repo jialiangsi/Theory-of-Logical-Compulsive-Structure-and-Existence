@@ -132,6 +132,24 @@ class FiniteRuleCompositionalCertificateChecker:
             instance_ref=instance_ref,
         )
 
+    @staticmethod
+    def _scope_replay_compatible(old_scope, new_scope) -> bool:
+        """Reject structural-domain changes that this checker cannot independently replay."""
+        return (
+            old_scope.target_ref == new_scope.target_ref
+            and old_scope.anchor_ref == new_scope.anchor_ref
+            and old_scope.universe_ref == new_scope.universe_ref
+            and old_scope.semantic_version == new_scope.semantic_version
+            and old_scope.claim_ref == new_scope.claim_ref
+            and old_scope.object_domain_digest == new_scope.object_domain_digest
+            and old_scope.semantic_domain_digest == new_scope.semantic_domain_digest
+            and old_scope.structural_semantics_digest == new_scope.structural_semantics_digest
+            and old_scope.parameter_snapshot_digest == new_scope.parameter_snapshot_digest
+            and old_scope.precision_policy_ref == new_scope.precision_policy_ref
+            and not old_scope.relation_constraints_digest
+            and not new_scope.relation_constraints_digest
+        )
+
     def _snapshot(self, scope):
         snapshot_for_claims = getattr(self.evidence_store, "snapshot_for_claims", None)
         if callable(snapshot_for_claims):
@@ -295,6 +313,8 @@ class FiniteRuleCompositionalCertificateChecker:
             or plan.new_scope.tenant_ref != proof.scope.tenant_ref
             or proof.proof_kind is not ProofKind.INSTANCE
         ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+        if not self._scope_replay_compatible(proof.scope, plan.new_scope):
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         if (
             not plan.new_scope.tenant_ref
