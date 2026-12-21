@@ -189,6 +189,23 @@ def _validate_sir(sir:SIRModule,*,external_rule_refs:tuple[SIRExternalRuleRefere
   if not order:issues.append("SIR_OPERATION_GRAPH_EMPTY")
  except (ValueError,TypeError):issues.append("SIR_OPERATION_GRAPH_INVALID")
  nodes={n.nmind_id:n for n in sir.think_graph.nodes}
+ expected_external_refs=set()
+ for node in nodes.values():
+  for ref in node.operation.precondition_ids:
+   expected_external_refs.add((ref,SIRExternalRuleReferenceKind.PRECONDITION,node.operation.operation_id))
+  for ref in node.operation.postcondition_ids:
+   expected_external_refs.add((ref,SIRExternalRuleReferenceKind.POSTCONDITION,node.operation.operation_id))
+  expected_external_refs.add((node.operation.domain_rule_ref,SIRExternalRuleReferenceKind.DOMAIN_RULE,
+   node.operation.operation_id))
+  for ref in node.target_contract.required_conditions:
+   expected_external_refs.add((ref,SIRExternalRuleReferenceKind.TARGET_CONDITION,node.target_contract.target_ref))
+ for readback in sir.readback_contracts:
+  for ref in readback.postcondition_refs:
+   expected_external_refs.add((ref,SIRExternalRuleReferenceKind.READBACK_POSTCONDITION,readback.contract_id))
+ for external in external_rule_refs:
+  if isinstance(external,SIRExternalRuleReference) and (
+      external.ref,external.kind,external.source_ref) not in expected_external_refs:
+   issues.append("SIR_EXTERNAL_RULE_REFERENCE_UNUSED_OR_SOURCE_MISMATCH")
  independent_checker=IndependentStructuralChecker()
  for node in nodes.values():
   try:
