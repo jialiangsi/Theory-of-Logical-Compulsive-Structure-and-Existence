@@ -504,14 +504,6 @@ def test_open_domain_pipeline_runs_on_postgres_evidence_and_candidate_ports(migr
     formal_verifier = HMACCandidateFormalVerifier(
         b"postgres-open-domain-formal-key-at-least-32", "open-domain:formal:v1",
     )
-    evidence_store = PostgresEvidenceStore(
-        app_factory, tenant_context=lambda: "tenant:open-domain",
-        verifier=evidence_verifier,
-    )
-    candidate_store = PostgresCandidateStore(
-        app_factory, tenant_context=lambda: "tenant:open-domain",
-        verifier=evidence_verifier, formal_verifier=formal_verifier,
-    )
     claim = ClaimRecord(
         "claim:postgres-open-domain", "subject:postgres", "predicate:active",
         "true", "scope:postgres-open-domain", "sem:1",
@@ -531,10 +523,6 @@ def test_open_domain_pipeline_runs_on_postgres_evidence_and_candidate_ports(migr
         "candidate:postgres-open-domain", "RELATION", {"predicate": "active"},
         (), "generator:postgres", "1.0", claim.scope_id,
     )
-    run_store = PostgresOpenDomainRunStore(
-        app_factory, tenant_context=lambda: "tenant:open-domain",
-    )
-
     class Generator:
         calls = 0
         def generate(self, request):
@@ -554,11 +542,17 @@ def test_open_domain_pipeline_runs_on_postgres_evidence_and_candidate_ports(migr
                 checked_at=now.isoformat(), expires_at=(now + timedelta(minutes=20)).isoformat(),
             )
 
-    pipeline = OpenDomainPipeline(
+    from lcse_nextgen.postgres_open_domain_runtime import create_postgres_open_domain_runtime
+    runtime = create_postgres_open_domain_runtime(
         generator=Generator(), evidence_provider=Provider(), formal_checker=Checker(),
-        evidence_store=evidence_store, candidate_store=candidate_store,
-        run_store=run_store,
+        connection_factory=app_factory, tenant_context=lambda: "tenant:open-domain",
+        evidence_verifier=evidence_verifier, formal_verifier=formal_verifier,
     )
+    pipeline = runtime.pipeline
+    evidence_store = runtime.evidence_store
+    candidate_store = runtime.candidate_store
+    run_store = runtime.run_store
+    assert pipeline.require_durable_journal
     request = OpenDomainRequest(
         "request:postgres-open-domain", claim, claim.scope_id,
         "validate the candidate against the frozen evidence graph",
