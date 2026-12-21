@@ -336,3 +336,10 @@ CI at `e1e502e4`:
 - compileall and JSON syntax validation passed.
 
 **Remaining:** checker algorithm/certificate semantics are still external; the subprocess adapter is not a complete sandbox. Production requires container/network/seccomp/cgroup isolation, KMS/HSM signing, production auth/tenant context, real provider trust, multi-host stress/chaos, backup/restore, SLO/observability and security review.
+
+
+## 18. Proof-certificate implementation gap identified (2026-12-21)
+
+Repository audit confirmed that `LocalProofRecord` currently carries certificate digest and checker metadata but no content-addressed certificate body/reference store. The new subprocess adapter therefore transports proof metadata only. It must not be described as a complete independent proof verifier.
+
+Added architecture proposal `02_ARCHITECTURE/PROOF_CERTIFICATE_V1_DESIGN.md` defining a P(S)/RuleProtocol/SIR-aligned derivation DAG, scope/evidence/assumption binding, content addressing, PostgreSQL certificate-store requirements and a staged implementation plan. This remains design-only; next engineering phase is the certificate model/store and checker artifact handoff, followed by a deterministic RuleProtocol evaluator subset.
