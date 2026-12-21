@@ -428,7 +428,8 @@ class PostgresProofRevalidationStore:
         if not isinstance(lease, ProofRevalidationLease):
             raise ValueError("PROOF_REVALIDATION_LEASE_INVALID")
         self._lease_parameters(lease.owner_id, 1, lease_seconds)
-        if type(lease.fencing_token) is not int or lease.fencing_token < 1:
+        if (type(lease.fencing_token) is not int or lease.fencing_token < 1
+            or not isinstance(lease.lease_token, str) or len(lease.lease_token) < 32):
             raise ValueError("PROOF_REVALIDATION_LEASE_FENCING_TOKEN_INVALID")
         now = now or datetime.now(timezone.utc)
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -653,7 +654,7 @@ class PostgresProofRevalidationStore:
                         or lease.fencing_token < 1):
                         raise ValueError("PROOF_REVALIDATION_LEASE_FENCED")
                     cursor.execute(
-                        "SELECT owner_id,fencing_token,lease_expires_at FROM lcse_proof_revalidation_lease "
+                        "SELECT owner_id,fencing_token,lease_token_digest,lease_expires_at FROM lcse_proof_revalidation_lease "
                         "WHERE tenant_id=%s AND task_id=%s FOR UPDATE",
                         (tenant_id, task_id),
                     )
@@ -666,6 +667,7 @@ class PostgresProofRevalidationStore:
                     )
                     if (lease_row["owner_id"] != lease.owner_id
                         or lease_row["fencing_token"] != lease.fencing_token
+                        or lease_row["lease_token_digest"] != digest({"lease_token": lease.lease_token})
                         or lease_expiry <= now.astimezone(timezone.utc)):
                         raise ValueError("PROOF_REVALIDATION_LEASE_FENCED")
 
