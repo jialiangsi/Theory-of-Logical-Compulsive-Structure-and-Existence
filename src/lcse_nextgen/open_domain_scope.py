@@ -527,6 +527,8 @@ class OpenDomainScopeSnapshot:
             maximum_converged_boundary_ref=self.maximum_converged_boundary_ref,
             resource_budget_ref=self.resource_budget_ref,
             parameter_snapshot_digest=_digest(self.parameter_digests),
+            claim_ref=self.claim_ref,
+            related_claim_refs=self.related_claim_refs,
         )
 
 
