@@ -548,8 +548,8 @@ def test_sir_external_rule_refs_fail_closed_on_scope_or_semantic_version_mismatc
 def test_ruleprotocol_22_json_codec_roundtrips_typed_external_rule_references():
     original = module()
     operation = sample().operation
-    refs = (SIRExternalRuleReference("condition:external",
-        SIRExternalRuleReferenceKind.POSTCONDITION, operation.operation_id,
+    refs = (SIRExternalRuleReference("account-active",
+        SIRExternalRuleReferenceKind.PRECONDITION, operation.operation_id,
         original.scope_id, original.semantic_version),)
     request = compile_rule_protocol_request(original, dict(CTX, external_rule_refs=refs))
     payload = rule_protocol_request_to_mapping(request)
