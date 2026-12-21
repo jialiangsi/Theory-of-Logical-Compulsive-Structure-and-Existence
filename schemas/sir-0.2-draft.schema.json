@@ -31,7 +31,11 @@
     "proof_obligations",
     "backend_requirements",
     "readback_contracts",
-    "source_refs"
+    "source_refs",
+    "evidence_snapshot_digest",
+    "execution_plan_digest",
+    "plan_context_digest",
+    "operation_snapshot_digest"
   ],
   "properties": {
     "sir_id": {
@@ -184,6 +188,43 @@
       "items": {
         "$ref": "#/$defs/ReadbackContract"
       }
+    },
+    "evidence_snapshot_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "execution_plan_digest": {
+      "oneOf": [
+        {
+          "const": ""
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      ]
+    },
+    "plan_context_digest": {
+      "oneOf": [
+        {
+          "const": ""
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      ]
+    },
+    "operation_snapshot_digest": {
+      "oneOf": [
+        {
+          "const": ""
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      ]
     }
   },
   "$defs": {
