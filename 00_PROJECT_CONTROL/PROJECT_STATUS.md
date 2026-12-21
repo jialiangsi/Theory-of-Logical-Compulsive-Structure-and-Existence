@@ -95,7 +95,7 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - PostgresOperationStore：signed operation definition、authority receipt re-verification、per-tenant append-only event chain。
 - PostgresPlanContextStore：signed ThinkGraph budget/termination/merge context、scope-bound resolution 与 audit chain。
 - PostgresLocalScopeStore：tenant-bound immutable scope versions、CAS expansion、proof metadata lineage、proof-impact recomputation 与 audit chain；proof 始终保持 RECORDED_UNVERIFIED。
-- OpenDomainPipeline 已改为 EvidenceStorePort/CandidateStorePort，不再绑定 SQLite 具体实现；SQLite 与 PostgreSQL evidence/candidate adapter 可按同一协议接入。
+- OpenDomainPipeline 已改为 EvidenceStorePort/CandidateStorePort/LocalScopeStorePort，不再绑定 SQLite 具体实现；run_scoped 可持久化输入 scope、当前 scope 的 proof 集、扩张和 proof-impact closure，再构建重验计划。
 - SQLite 实现仍为单机参考后端；其 hash chain 未签名，不等于 WORM、防管理员篡改或生产灾备。PostgreSQL hash chain 也不是外部不可变审计锚定。
 
 ### V5 DEV-0.17 兼容桥
