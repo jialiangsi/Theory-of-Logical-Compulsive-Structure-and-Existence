@@ -9,13 +9,17 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from enum import Enum
+from collections import deque
 from itertools import combinations
-from typing import Any
 
 from .eag_ps import digest
 from .evidence import EvidenceGraph
 from .model import FourValue
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
+
+
+MAX_RELATION_EDGE_CELLS = 65_536
+MAX_RELATION_CONSTRAINTS = 4_096
 
 
 class RelationConstraintKind(str, Enum):
@@ -162,26 +166,26 @@ class RelationGraphSnapshot:
         ))
         if not relation_refs:
             raise ValueError("RELATION_GRAPH_NO_DECLARED_RELATIONS")
+        edge_cells = len(object_refs) * len(object_refs) * len(relation_refs)
+        if edge_cells > MAX_RELATION_EDGE_CELLS:
+            raise ValueError("RELATION_GRAPH_EDGE_BUDGET_EXCEEDED")
         object_set = set(object_refs)
         relation_set = set(relation_refs)
         claims_by_edge: dict[tuple[str, str, str], list[str]] = {}
         allowed_claims = set(scope.claim_refs)
         for claim in graph.claims.values():
-            if (
-                claim.scope_id != scope.scope_id
-                or claim.semantics_version != scope.semantic_domain.semantic_version
-                or claim.predicate_ref not in relation_set
-            ):
+            if claim.scope_id != scope.scope_id or claim.predicate_ref not in relation_set:
                 continue
             if claim.claim_id not in allowed_claims:
                 raise ValueError("RELATION_GRAPH_CLAIM_NOT_BOUND_TO_SCOPE")
+            if claim.semantics_version != scope.semantic_domain.semantic_version:
+                raise ValueError("RELATION_GRAPH_SEMANTIC_VERSION_MISMATCH")
             if claim.subject_ref not in object_set or claim.object_ref not in object_set:
                 raise ValueError("RELATION_GRAPH_EDGE_OUTSIDE_OBJECT_DOMAIN")
             key = (claim.predicate_ref, claim.subject_ref, claim.object_ref)
             claims_by_edge.setdefault(key, []).append(claim.claim_id)
 
         edges = []
-        used_evidence_refs: set[str] = set()
         for relation_ref in relation_refs:
             for source_ref in object_refs:
                 for target_ref in object_refs:
@@ -198,7 +202,6 @@ class RelationGraphSnapshot:
                         value = value.disjunction(assessment.value)
                         edge_evidence_refs.update(assessment.supporting_refs)
                         edge_evidence_refs.update(assessment.refuting_refs)
-                    used_evidence_refs.update(edge_evidence_refs)
                     edges.append(RelationEdgeValue(
                         relation_ref, source_ref, target_ref, value,
                         tuple(sorted(edge_evidence_refs)),
@@ -274,25 +277,20 @@ def _conjoin(values: tuple[FourValue, ...]) -> FourValue:
 
 def _has_cycle(objects: tuple[str, ...], edges: set[tuple[str, str]]) -> bool:
     adjacency = {ref: [] for ref in objects}
+    indegree = {ref: 0 for ref in objects}
     for source_ref, target_ref in edges:
         adjacency[source_ref].append(target_ref)
-    visiting: set[str] = set()
-    visited: set[str] = set()
-
-    def visit(node: str) -> bool:
-        if node in visiting:
-            return True
-        if node in visited:
-            return False
-        visiting.add(node)
-        for target in adjacency[node]:
-            if visit(target):
-                return True
-        visiting.remove(node)
-        visited.add(node)
-        return False
-
-    return any(visit(node) for node in objects if node not in visited)
+        indegree[target_ref] += 1
+    ready = deque(ref for ref in objects if indegree[ref] == 0)
+    visited_count = 0
+    while ready:
+        source_ref = ready.popleft()
+        visited_count += 1
+        for target_ref in adjacency[source_ref]:
+            indegree[target_ref] -= 1
+            if indegree[target_ref] == 0:
+                ready.append(target_ref)
+    return visited_count != len(objects)
 
 
 def _evaluate_one(
@@ -398,9 +396,10 @@ def evaluate_relation_constraints(
         raise ValueError("RELATION_CONSTRAINT_GRAPH_INVALID")
     if (
         not isinstance(constraints, tuple) or not constraints
+        or len(constraints) > MAX_RELATION_CONSTRAINTS
         or any(not isinstance(item, RelationConstraint) for item in constraints)
     ):
-        raise ValueError("RELATION_CONSTRAINTS_REQUIRED")
+        raise ValueError("RELATION_CONSTRAINTS_REQUIRED_OR_BUDGET_EXCEEDED")
     if len({item.constraint_ref for item in constraints}) != len(constraints):
         raise ValueError("RELATION_CONSTRAINT_DUPLICATE_REF")
     ordered = tuple(sorted(constraints, key=lambda item: item.constraint_ref))
