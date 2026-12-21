@@ -4,6 +4,7 @@ CREATE TABLE lcse_proof_revalidation_lease (
     task_id TEXT NOT NULL,
     owner_id TEXT NOT NULL,
     fencing_token BIGINT NOT NULL CHECK (fencing_token >= 1),
+    lease_token_digest TEXT NOT NULL,
     lease_expires_at TEXT NOT NULL,
     heartbeat_at TEXT NOT NULL,
     PRIMARY KEY (tenant_id,task_id),
@@ -39,6 +40,7 @@ RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
         OR NEW.task_id IS DISTINCT FROM OLD.task_id
+        OR NEW.lease_token_digest IS NULL
         OR NEW.lease_expires_at <= NEW.heartbeat_at THEN
         RAISE EXCEPTION 'LCSE_PROOF_REVALIDATION_LEASE_BINDING_INVALID'
             USING ERRCODE = '23514';
@@ -46,12 +48,14 @@ BEGIN
     IF NEW.fencing_token = OLD.fencing_token THEN
         IF NEW.owner_id IS DISTINCT FROM OLD.owner_id
             OR NEW.heartbeat_at <= OLD.heartbeat_at
+            OR NEW.lease_token_digest IS DISTINCT FROM OLD.lease_token_digest
             OR NEW.lease_expires_at <= OLD.lease_expires_at THEN
             RAISE EXCEPTION 'LCSE_PROOF_REVALIDATION_LEASE_RENEWAL_INVALID'
                 USING ERRCODE = '23514';
         END IF;
     ELSE
         IF NEW.fencing_token <> OLD.fencing_token + 1
+            OR NEW.lease_token_digest = OLD.lease_token_digest
             OR OLD.lease_expires_at > NEW.heartbeat_at THEN
             RAISE EXCEPTION 'LCSE_PROOF_REVALIDATION_LEASE_FENCING_INVALID'
                 USING ERRCODE = '23514';
