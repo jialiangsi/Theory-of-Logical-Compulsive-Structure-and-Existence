@@ -148,6 +148,10 @@ def test_postgres_proof_revalidation_store_enforces_tenant_rls(postgres_revalida
             )
         connection.rollback()
     assert visible == 0
+    migration_managed = PostgresProofRevalidationStore(
+        app_factory, tenant_context=lambda: "tenant:a", initialize_schema=False,
+    )
+    assert migration_managed.verify_schema()
 
 
 def test_postgres_proof_revalidation_store_rejects_scope_tenant_mismatch(postgres_revalidation_store):
