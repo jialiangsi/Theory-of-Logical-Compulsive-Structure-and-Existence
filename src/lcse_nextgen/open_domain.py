@@ -516,7 +516,7 @@ class OpenDomainPipeline:
                 ))
             prepared = updated_prepared
             graph = self.evidence_store.graph()
-            run_evidence_snapshot_digest = graph.snapshot_digest
+            run_evidence_snapshot_digest = self.evidence_store.snapshot().snapshot_digest
             if journal is not None:
                 prepared_payload = _prepared_to_payload(prepared)
                 journal = self.run_store.advance(
