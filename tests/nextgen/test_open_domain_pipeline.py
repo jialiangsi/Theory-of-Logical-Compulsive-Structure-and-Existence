@@ -69,11 +69,12 @@ def request():
 def test_open_domain_pipeline_runs_generator_evidence_formal_and_candidate_admission(tmp_path):
     pipeline, evidence_store, candidate_store, _ = build_pipeline(tmp_path)
     result = pipeline.run(request(), now=NOW)
+    assert result.evidence_snapshot_digest == evidence_store.snapshot().snapshot_digest
     assert len(result.candidates) == 1
     candidate = result.candidates[0]
     assert candidate.state is CandidateState.VALIDATED_WITHIN_SCOPE
     assert candidate.admissible and candidate.evidence_value == FourValue.TRUE.value
-    assert candidate.evidence_snapshot_digest == evidence_store.snapshot().snapshot_digest
+    assert candidate.evidence_snapshot_digest == result.evidence_snapshot_digest
     assert candidate_store.is_admissible("candidate:pipeline", now=NOW)
 
 def test_open_domain_pipeline_resumes_unknown_formal_result_idempotently(tmp_path):
@@ -116,14 +117,14 @@ def test_open_domain_pipeline_rejects_duplicate_candidate_ids(tmp_path):
     else:
         raise AssertionError("duplicate candidate ids must fail closed")
 
-def test_open_domain_pipeline_refreshes_expired_admission_attestations(tmp_path):
+def test_open_domain_pipeline_refreshes_expired_evidence_assessment_without_rechecking_valid_formal_receipt(tmp_path):
     pipeline, evidence_store, candidate_store, checker = build_pipeline(
         tmp_path, statuses=(CheckStatus.PASS, CheckStatus.PASS))
     first = pipeline.run(request(), now=NOW).candidates[0]
     assert first.admissible and first.version == 3
     refreshed = pipeline.run(request(), now=NOW+timedelta(minutes=6)).candidates[0]
     assert refreshed.admissible and refreshed.state is CandidateState.VALIDATED_WITHIN_SCOPE
-    assert refreshed.version == 5 and checker.calls == 2
+    assert refreshed.version == 4 and checker.calls == 1
     assert candidate_store.is_admissible("candidate:pipeline", now=NOW+timedelta(minutes=6))
     assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
 
@@ -157,7 +158,11 @@ def test_open_domain_pipeline_keeps_candidate_evidence_scopes_isolated(tmp_path)
     pipeline = OpenDomainPipeline(generator=TwoCandidates(), evidence_provider=CandidateEvidence(),
         formal_checker=FakeFormalChecker((CheckStatus.PASS, CheckStatus.PASS)),
         evidence_store=evidence_store, candidate_store=candidate_store)
-    results = pipeline.run(request(), now=NOW).candidates
+    run_result = pipeline.run(request(), now=NOW)
+    results = run_result.candidates
+    assert run_result.evidence_snapshot_digest == evidence_store.snapshot().snapshot_digest
+    assert len({item.evidence_snapshot_digest for item in results}) == 1
+    assert all(item.evidence_snapshot_digest == run_result.evidence_snapshot_digest for item in results)
     by_id = {item.candidate_id:item for item in results}
     assert by_id[positive.candidate_id].state is CandidateState.VALIDATED_WITHIN_SCOPE
     assert by_id[positive.candidate_id].admissible
