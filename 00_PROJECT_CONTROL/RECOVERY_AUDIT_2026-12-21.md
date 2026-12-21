@@ -296,3 +296,26 @@ CI at code checkpoint `7bcfa10d...`:
 - compileall and JSON schema validation passed.
 
 **Important boundary:** this is a durable storage primitive, not yet end-to-end pipeline recovery. `OpenDomainPipeline.run()` and `run_scoped()` still need to persist each phase and reconstruct/reconcile after crashes, especially the case where scope expansion commits but the process dies before journaling `SCOPE_COMMITTED`. Next work must integrate this ledger; do not claim complete saga recovery yet.
+
+
+## 16. OpenDomain pipeline durable saga integration (2026-12-21)
+
+Verified code checkpoint: `c393210d93b4ec24c954cbcd4cdf50e7c77a1481aa1d061573d29a75e487c7ae`.
+
+The PostgreSQL run ledger is now integrated into `OpenDomainPipeline.run()` and `run_scoped()` when a run store is injected. The state machine now includes `EVIDENCE_PREPARED`, which persists exact evidence records and verification receipts before the first append. This closes the crash window where a provider could otherwise return a different signed receipt on retry.
+
+Recovery guarantees exercised:
+- After evidence append commit followed by simulated process death, the next attempt reuses the journaled candidate and exact signed evidence bundle; generator and provider are not called again.
+- After scope expansion commits but the process dies before `SCOPE_COMMITTED`, recovery detects the new scope head and finalizes the journal without a duplicate scope version.
+- Scoped replay validates baseline evidence entries and rejects unrelated evidence drift.
+- Scope plan creation time, result-scope digest, delta digest and proof-plan digest are persisted/revalidated.
+
+**PostgreSQL end-to-end scoped recovery test:** the run ledger, evidence store, candidate store and local-scope store all use PostgreSQL 16 in the CI fixture. The test simulates process death after the local-scope transaction commits, then resumes and reaches `COMPLETED` with the scope version unchanged.
+
+CI at checkpoint `c393210d...`:
+- NGM reference suite: 458 passed;
+- Python 3.11/3.12/3.13: 420 passed, 3 skipped each;
+- PostgreSQL 16: 33 passed;
+- compileall and JSON Schema validation passed.
+
+**Boundary:** this is verified reference-kernel behavior. The pipeline still permits `run_store=None` for compatibility; production composition must make durable journaling mandatory. KMS/HSM, external identity/provider trust, multi-host stress/chaos, backup/restore, deployment and operational SLO/security gates remain open.
