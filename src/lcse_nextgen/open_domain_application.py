@@ -113,6 +113,8 @@ class OpenDomainApplicationService:
         principal_verifier: PrincipalVerifier,
         claim_authorizer: ClaimAuthorizer,
         rate_limiter: TenantRateLimiter,
+        *,
+        clock: Callable[[], datetime] | None = None,
     ):
         if not callable(getattr(pipeline, "run", None)):
             raise ValueError("OPEN_DOMAIN_APPLICATION_PIPELINE_INVALID")
@@ -132,6 +134,9 @@ class OpenDomainApplicationService:
         self.principal_verifier = principal_verifier
         self.claim_authorizer = claim_authorizer
         self.rate_limiter = rate_limiter
+        if clock is not None and not callable(clock):
+            raise ValueError("OPEN_DOMAIN_APPLICATION_CLOCK_INVALID")
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
 
     def execute(
         self,
@@ -139,9 +144,8 @@ class OpenDomainApplicationService:
         request: OpenDomainRequest,
         *,
         idempotency_key: str,
-        now: datetime | None = None,
     ) -> OpenDomainRunResult:
-        instant = now or datetime.now(timezone.utc)
+        instant = self.clock()
         if not isinstance(instant, datetime) or instant.tzinfo is None:
             raise ValueError("OPEN_DOMAIN_APPLICATION_TIME_INVALID")
         if not isinstance(principal, AuthenticatedPrincipal):
