@@ -141,6 +141,7 @@ class SQLiteProofRevalidationStore:
         self.path = str(path)
         if self.path == ":memory:":
             raise ValueError("PROOF_REVALIDATION_STORE_MEMORY_DATABASE_UNSUPPORTED")
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self.initialize()
 
     def _connect(self) -> sqlite3.Connection:
