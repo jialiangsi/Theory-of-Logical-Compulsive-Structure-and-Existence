@@ -9,17 +9,23 @@ from lcse_nextgen.evidence import (
 )
 from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
 from lcse_nextgen.finite_rule_certificate_checker import FiniteRuleCertificateChecker
+from lcse_nextgen.checker_executor import (
+    HMACProofRevalidationVerifier, ProofRevalidationCheckerExecutor,
+)
+from lcse_nextgen.proof_certificate_store import InMemoryProofCertificateStore
 from lcse_nextgen.finite_rule_logic import (
     FiniteDomainRuleLogicChecker, InMemoryRuleExpressionProvider,
     RuleExpressionDocument, rule_expression_digest,
 )
-from lcse_nextgen.locality import LocalProofRecord, LocalScope, ProofKind
+from lcse_nextgen.locality import LocalProofRecord, LocalScope, ProofKind, ScopeExpansionDelta
 from lcse_nextgen.model import CheckStatus
 from lcse_nextgen.open_domain_scope import EvidenceDomainSnapshot
 from lcse_nextgen.proof_certificate import (
     ProofCertificate, ProofCertificateNode, rule_protocol_digest_for_nodes,
 )
-from lcse_nextgen.proof_revalidation import ProofRevalidationStatus
+from lcse_nextgen.proof_revalidation import (
+    ProofRevalidationStatus, build_proof_revalidation_plan,
+)
 from lcse_nextgen.rules import (
     RuleConflictPolicy, RuleLevel, RuleRecord, RuleStatus, rule_record_digest,
     rule_ref_for_record,
@@ -242,3 +248,33 @@ def test_finite_rule_certificate_checker_returns_inconclusive_for_multi_node_pro
         idempotency_key=task.task_id, heartbeat=lambda: None,
     )
     assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+
+
+
+def test_finite_rule_certificate_checker_integrates_with_signed_receipt_executor():
+    checker, simple_plan, _simple_task, proof, certificate = make_case()
+    plan = build_proof_revalidation_plan(
+        (proof,), ScopeExpansionDelta(simple_plan.new_scope, rules_changed=True),
+        now=NOW,
+    )
+    task = plan.tasks[0]
+    store = InMemoryProofCertificateStore()
+    store.put(certificate)
+    executor = ProofRevalidationCheckerExecutor(
+        checker,
+        HMACProofRevalidationVerifier(
+            b"finite-rule-certificate-receipt-key-at-least-32",
+            "signer:finite-rule-certificate",
+        ),
+        checker_ref=checker.checker_ref,
+        checker_version=checker.checker_version,
+        clock=lambda: NOW,
+        certificate_store=store,
+        require_certificate_artifact=True,
+    )
+    receipt = executor.execute(
+        plan, task, proof, idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert receipt.status is ProofRevalidationStatus.PASS
+    assert receipt.certificate_digest == certificate.certificate_digest
+    assert receipt.checker_ref == checker.checker_ref
