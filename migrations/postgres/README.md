@@ -29,6 +29,10 @@ Migrations are forward-only and numbered:
 15. `015_local_scope_runtime_grants.sql`: CAS-only scope head and append-only proof/scope grants.
 16. `016_proof_worker_leases.sql`: SKIP LOCKED worker leases, monotonic fencing tokens and lease audit chain.
 17. `017_proof_worker_lease_runtime_grants.sql`: least-privilege worker lease/renewal permissions.
+18. `018_backend_registry_store.sql`: signed backend capability profiles and tenant audit chain.
+19. `019_backend_registry_runtime_grants.sql`: append-only backend registry permissions.
+20. `020_rule_expression_store.sql`: immutable finite rule expression documents and tenant audit chain.
+21. `021_rule_expression_runtime_grants.sql`: append-only rule expression permissions.
 
 Run migrations as the owner against the target schema:
 
@@ -111,7 +115,7 @@ proof_store = PostgresProofRevalidationStore(
 )
 ```
 
-All PostgreSQL stores (RuleProtocol, proof revalidation, evidence, candidate registry, rules, operations, PlanContext and LocalScope) default to `initialize_schema=False`: startup performs a read-only check for all required tables, ENABLE/FORCE RLS and the expected PUBLIC tenant policy. It does not run DDL. The tenant context must come from authenticated server state, never from model output or an untrusted request field.
+All PostgreSQL stores (RuleProtocol, proof revalidation, evidence, candidate registry, rules, operations, PlanContext, LocalScope, backend profiles and finite rule expressions) default to `initialize_schema=False`: startup performs a read-only check for all required tables, ENABLE/FORCE RLS and the expected PUBLIC tenant policy. It does not run DDL. The tenant context must come from authenticated server state, never from model output or an untrusted request field.
 
 `initialize_schema=True` is an explicit development/test-only escape hatch. Do not enable it in production.
 
@@ -121,7 +125,7 @@ All PostgreSQL stores (RuleProtocol, proof revalidation, evidence, candidate reg
 - Set up backups, point-in-time recovery and restore drills.
 - Anchor audit-chain heads externally (signed KMS/PKI checkpoints or immutable audit storage); database hash chains alone are not WORM.
 - Configure monitoring for RLS/schema readiness, transaction conflicts, task queue age and audit-integrity failures.
-- Remaining PostgreSQL gaps are RuleExpressionStore, identity/authority state, multi-node orchestration/recovery, execution receipt reconciliation and service-level authenticated read/write API; migration of core Rule/Operation/PlanContext/LocalScope stores is now present.
+- Remaining PostgreSQL gaps are identity/authority state, multi-node orchestration/recovery, execution receipt reconciliation and service-level authenticated read/write API; migration of core Rule/Operation/PlanContext/LocalScope stores is now present.
 - Complete real checker execution, production signer authority, provider execution/readback, load/chaos/security tests and production acceptance.
 
 No migration or CI test in this repository is evidence of a production deployment or customer-data readiness.
