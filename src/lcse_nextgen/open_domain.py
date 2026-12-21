@@ -699,7 +699,7 @@ class OpenDomainPipeline:
         }
         current_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             self.evidence_store.snapshot(),
-            claim_id=request.claim.claim_id,
+            claim_ids=scope_snapshot.claim_refs,
             scope_id=request.scope_id,
         )
         baseline = {item.evidence_ref: item for item in scope_snapshot.evidence_domain.entries}
@@ -811,10 +811,8 @@ class OpenDomainPipeline:
                 self.local_scope_store.record_proof(proof, now=now)
 
         input_snapshot = self.evidence_store.snapshot()
-        if not any(item.claim_id == request.claim.claim_id for item in input_snapshot.claims):
-            raise ValueError("OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT")
         input_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
-            input_snapshot, claim_id=request.claim.claim_id, scope_id=request.scope_id
+            input_snapshot, claim_ids=scope_snapshot.claim_refs, scope_id=request.scope_id
         )
         if (
             (journal is None or journal.state in {"PREPARED", "GENERATED"})
@@ -837,7 +835,9 @@ class OpenDomainPipeline:
                 raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_READBACK_MISSING")
             self._verify_scoped_evidence_replay_snapshot(journal, scope_snapshot, request)
         final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
-            self.evidence_store.snapshot(), claim_id=request.claim.claim_id, scope_id=request.scope_id
+            self.evidence_store.snapshot(),
+            claim_ids=scope_snapshot.claim_refs,
+            scope_id=request.scope_id,
         )
         result_scope = replace(scope_snapshot, evidence_domain=final_evidence_domain)
         delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
