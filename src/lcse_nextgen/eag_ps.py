@@ -24,6 +24,7 @@ class PSStatus(str,Enum):
     INSUFFICIENT_EVIDENCE="INSUFFICIENT_EVIDENCE"
     EVIDENCE_CONFLICT="EVIDENCE_CONFLICT"
     NOT_FINITE_DEFINABLE_IN_LANGUAGE="NOT_FINITE_DEFINABLE_IN_LANGUAGE"
+    NO_REPRESENTATION_FOUND_IN_GENERATED_CANDIDATES="NO_REPRESENTATION_FOUND_IN_GENERATED_CANDIDATES"
     SEARCH_BUDGET_EXCEEDED="SEARCH_BUDGET_EXCEEDED"
 
 @dataclass(frozen=True)
@@ -192,17 +193,24 @@ def evaluate_candidate_table(generation:CandidateGeneration,rows:list[Mapping[st
 
 def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tuple[str,...],
              truth_table:Mapping[str,Mapping[str,FourValue]],anchor_ref:str,scope_ref:str,
-             evidence_refs:tuple[str,...],precision:str="DECLARED")->PSResult:
-    """Exact minimum-cardinality cover over the generated finite predicate language."""
+             evidence_refs:tuple[str,...],precision:str="DECLARED",
+             max_search_combinations:int=100000)->PSResult:
+    """Exact minimum-cardinality cover within a frozen finite language and explicit search budget.
+
+    A negative result from an incomplete generator is deliberately NOT treated as
+    proof that the target is undefinable in the full frozen language.
+    """
     if not validate_candidate_generation(generation): raise ValueError("EAG_PS_GENERATION_INVALID")
     if not all(isinstance(x,str) and x for x in (anchor_ref,scope_ref,precision)): raise ValueError("EAG_PS_CERTIFICATE_CONTEXT_REQUIRED")
+    if type(max_search_combinations) is not int or max_search_combinations<1:
+        raise ValueError("EAG_PS_INVALID_SEARCH_COMBINATION_BUDGET")
     if not isinstance(evidence_refs,tuple) or any(not isinstance(x,str) or not x for x in evidence_refs) or len(evidence_refs)!=len(set(evidence_refs)):
         raise ValueError("EAG_PS_EVIDENCE_REFERENCES_INVALID")
     if not isinstance(universe,tuple) or not isinstance(target,tuple): raise ValueError("EAG_PS_UNIVERSE_TARGET_MUST_BE_TUPLES")
     if any(not isinstance(x,str) or not x for x in (*universe,*target)): raise ValueError("EAG_PS_UNIVERSE_TARGET_INVALID")
     U=tuple(sorted(universe)); T=tuple(sorted(target)); N=tuple(sorted(set(U)-set(T)))
     if generation.status is GenerationStatus.SEARCH_BUDGET_EXCEEDED:
-        return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"generation_status":generation.status.value})
+        return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"phase":"CANDIDATE_GENERATION","generation_status":generation.status.value})
     if not U or not T or len(U)!=len(set(U)) or len(T)!=len(set(T)) or not set(T).issubset(set(U)):
         raise ValueError("EAG_PS_INVALID_UNIVERSE_OR_TARGET")
     if not isinstance(truth_table,Mapping) or any(not isinstance(row,Mapping) for row in truth_table.values()):
@@ -221,28 +229,64 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
     if unknown: return PSResult(PSStatus.INSUFFICIENT_EVIDENCE,(),(),{"unknown":unknown})
     eligible=tuple(sorted(cid for cid,row in truth_table.items() if all(row[x] is FourValue.TRUE for x in T)))
     coverage={cid:frozenset(x for x in N if truth_table[cid][x] is FourValue.FALSE) for cid in eligible}
-    minima=[]
-    if not N: minima=[tuple()]
+    minima=[]; examined=0; budget_exceeded=False
+    if not N:
+        minima=[tuple()]
     else:
         for k in range(len(eligible)+1):
             found=[]
             for combo in combinations(eligible,k):
+                examined+=1
+                if examined>max_search_combinations:
+                    budget_exceeded=True
+                    break
                 covered=frozenset().union(*(coverage[c] for c in combo)) if combo else frozenset()
                 if covered==frozenset(N): found.append(combo)
-            if found: minima=found; break
-    if not minima: return PSResult(PSStatus.NOT_FINITE_DEFINABLE_IN_LANGUAGE,(),(),{"eligible":eligible})
+            if budget_exceeded: break
+            if found:
+                minima=found
+                break
+    if budget_exceeded:
+        return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{
+            "phase":"MINIMUM_SEARCH","generation_status":generation.status.value,
+            "max_search_combinations":max_search_combinations,
+            "combinations_examined":min(examined,max_search_combinations+1)})
+    if not minima:
+        status=(PSStatus.NOT_FINITE_DEFINABLE_IN_LANGUAGE
+            if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
+            else PSStatus.NO_REPRESENTATION_FOUND_IN_GENERATED_CANDIDATES)
+        return PSResult(status,(),(),{
+            "generation_status":generation.status.value,"candidate_ids":tuple(sorted(truth_table)),
+            "universe":U,"target":T,"anchor_ref":anchor_ref,"scope_ref":scope_ref,
+            "precision":precision,"search_exhausted":True,
+            "interpretation":"NO_REPRESENTATION_IN_FROZEN_LANGUAGE" if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
+                else "NO_REPRESENTATION_FOUND_IN_INCOMPLETE_GENERATED_SUBSET"})
     selected=minima[0]
     witnesses={x:next(cid for cid in selected if x in coverage[cid]) for x in N}
     status=(PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE
         if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
         else PSStatus.MINIMAL_WITHIN_GENERATED_CANDIDATES)
+    domain=("FROZEN_FINITE_LANGUAGE" if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
+        else "GENERATED_CANDIDATES_ONLY")
+    property_semantics={
+        "existence":{"status":"EXISTS_WITHIN_"+domain,"domain":domain},
+        "completeness":{"status":"BIDIRECTIONAL_EXTENSION_EQUALITY_WITHIN_DECLARED_UNIVERSE",
+            "target_subset_satisfied":True,"non_target_excluded":True},
+        "minimality":{"criterion":"MINIMUM_CARDINALITY","status":"MINIMUM_CARDINALITY_WITHIN_"+domain,
+            "inclusion_minimal":True,"minimum_cardinality":len(selected)},
+        "uniqueness":{"semantic_extension":"UNIQUE_BY_FIXED_FRAME_EXTensionality",
+            "syntax_minimum":"UNIQUE" if len(minima)==1 else "MULTIPLE",
+            "minimum_representation_count":len(minima)},
+    }
     body={"schema":"LCSE-EAG-PS-CERT/0.1.0","status":status.value,"anchor_ref":anchor_ref,
         "scope_ref":scope_ref,"precision":precision,"universe":U,"target":T,
         "generation_status":generation.status.value,"manifest":asdict(generation.manifest),
         "candidate_ids":tuple(sorted(truth_table)),"truth_table":normalized,
         "eligible":eligible,"selected":selected,"all_minima":tuple(minima),
         "minimum_cardinality":len(selected),"negative_witnesses":witnesses,
-        "evidence_refs":tuple(sorted(evidence_refs))}
+        "evidence_refs":tuple(sorted(evidence_refs)),
+        "search":{"max_search_combinations":max_search_combinations,"combinations_examined":examined},
+        "property_semantics":property_semantics}
     return PSResult(status,selected,tuple(minima),{**body,"certificate_hash":digest(body)})
 
 def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
