@@ -102,6 +102,7 @@ class PostgresOpenDomainRunStore:
         *,
         dsn: str | None = None,
         tenant_context: Callable[[], str],
+        verify_on_startup: bool = True,
     ):
         if connection_factory is None:
             if not isinstance(dsn, str) or not dsn.strip():
@@ -113,10 +114,14 @@ class PostgresOpenDomainRunStore:
             connection_factory = lambda: psycopg.connect(dsn)
         if not callable(tenant_context):
             raise ValueError("POSTGRES_OPEN_DOMAIN_RUN_TENANT_CONTEXT_REQUIRED")
+        if type(verify_on_startup) is not bool:
+            raise ValueError("POSTGRES_OPEN_DOMAIN_RUN_STARTUP_AUDIT_FLAG_INVALID")
         self.connection_factory = connection_factory
         self.tenant_context = tenant_context
         if not self.verify_schema():
             raise RuntimeError("POSTGRES_OPEN_DOMAIN_RUN_SCHEMA_NOT_READY")
+        if verify_on_startup and not self.verify_integrity():
+            raise RuntimeError("POSTGRES_OPEN_DOMAIN_RUN_INTEGRITY_CHECK_FAILED")
 
     def _connect(self):
         connection = self.connection_factory()
