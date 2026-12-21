@@ -1,5 +1,6 @@
 from dataclasses import replace
 import pytest
+from lcse_nextgen.model import ProtocolMode
 from lcse_nextgen import (
  CheckStatus,ConstraintContext,Event,EventStatus,FourValue,IdentityChangePolicy,
  MetaLogicContext,Nmind,OperationContract,RelationAssertion,SemanticCandidate,
