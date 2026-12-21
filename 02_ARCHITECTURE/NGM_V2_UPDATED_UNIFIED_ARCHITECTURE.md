@@ -160,7 +160,7 @@ SIR 是完整结构语义与运算语义的类型化 IR，至少按 INTENT → C
 
 编译成功不等于语义保持成功；结构映射完整不等于已证明数学语义保持；后端执行成功不等于目标结构成立。
 
-RuleProtocol 是规则/权限/流程/执行治理协议，不等于 SIR，也不自行授予 capability。验证、授权、执行、回读、提交必须分离。未映射语义、未知能力、未验证 readback、授权缺失均 fail-closed。
+RuleProtocol 是规则/权限/流程/执行治理协议，不等于 SIR，也不自行授予 capability。RuleProtocol/2.1.0 将 P(S) certificate ref/digest 与签名 trust receipt ref/digest 一并绑定；信任回执必须锚定 target、identity contract、scope、semantic version 和 evidence snapshot。验证、授权、执行、回读、提交必须分离。未映射语义、未知能力、未验证 readback、授权缺失均 fail-closed。
 
 ## 8. 生产化边界与必须完成的工程闭环
 
