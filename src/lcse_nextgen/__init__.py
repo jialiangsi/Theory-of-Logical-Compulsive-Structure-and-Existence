@@ -129,9 +129,8 @@ from .ps_trust import PSTrustReceipt, PSTrustVerifier, HMACPSTrustVerifier, p_id
 __all__ += ["PSTrustReceipt", "PSTrustVerifier", "HMACPSTrustVerifier", "p_id_trust_receipt_digest"]
 
 from .sir_v2_protocol import (SIRV2ProtocolProjection, SIRV2ProtocolArtifact,
-    SIRV2ProtocolVerification, project_sir_v2_to_protocol_sir,
-    validate_protocol_sir_v2_alignment, compile_sir_v2_to_protocol,
+    SIRV2ProtocolVerification, validate_protocol_sir_v2_alignment, compile_sir_v2_to_protocol,
     verify_sir_v2_protocol_artifact)
 __all__ += ["SIRV2ProtocolProjection", "SIRV2ProtocolArtifact", "SIRV2ProtocolVerification",
-    "project_sir_v2_to_protocol_sir", "validate_protocol_sir_v2_alignment",
+    "validate_protocol_sir_v2_alignment",
     "compile_sir_v2_to_protocol", "verify_sir_v2_protocol_artifact"]
