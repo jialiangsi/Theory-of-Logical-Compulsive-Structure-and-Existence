@@ -392,10 +392,11 @@ class OpenDomainPipeline:
                 "value": _relation_value,
                 "graph_digest": _relation_graph_digest,
                 "evaluation_digest": _relation_evaluation_digest,
+                "scope_digest": scope_digest,
             }
             if journal.payload.get("relation_gate", {
                 "status": "NOT_REQUIRED", "value": "NOT_REQUIRED",
-                "graph_digest": "", "evaluation_digest": "",
+                "graph_digest": "", "evaluation_digest": "", "scope_digest": "",
             }) != expected_gate:
                 raise ValueError("OPEN_DOMAIN_RUN_RELATION_GATE_REPLAY_MISMATCH")
             raw_candidates = journal.payload.get("generated_candidates")
@@ -667,7 +668,10 @@ class OpenDomainPipeline:
             if not isinstance(run_payload, Mapping) or digest(run_payload) != journal.payload.get("result_digest"):
                 raise ValueError("OPEN_DOMAIN_BLOCKED_RELATION_RESULT_DIGEST_MISMATCH")
             blocked_result = _run_result_from_payload(dict(run_payload))
-            if blocked_result.relation_value != relation_gate.get("value"):
+            if (
+                blocked_result.relation_value != relation_gate.get("value")
+                or relation_gate.get("scope_digest") != scope_snapshot.scope_digest
+            ):
                 raise ValueError("OPEN_DOMAIN_BLOCKED_RELATION_RESULT_BINDING_MISMATCH")
             return replace(
                 blocked_result,
@@ -996,6 +1000,7 @@ class OpenDomainPipeline:
                 "value": relation_value,
                 "graph_digest": relation_graph_digest,
                 "evaluation_digest": relation_evaluation_digest,
+                "scope_digest": scope_snapshot.scope_digest,
             }
             saved_gate = journal.payload.get("relation_gate", {
                 "status": "NOT_REQUIRED", "value": "NOT_REQUIRED",
