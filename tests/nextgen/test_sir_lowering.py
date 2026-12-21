@@ -27,8 +27,12 @@ def fixture():
     transform = SIRTransformation(
         "transform:intent-cognition", sir_v2_hash(source), sir_v2_hash(target),
         AbstractionLayer.INTENT, AbstractionLayer.COGNITION, "rule:lower:intent-cognition", "1.0",
+        {f"{item.ref.structure_id}@{item.ref.version}": (f"{item.ref.structure_id}@{item.ref.version}",)
+            for item in source.structures},
+        {item.relation_id: (item.relation_id,) for item in source.relations},
         {item.constraint_id: (item.constraint_id,) for item in source.constraints},
         {item.nmind_id: (item.nmind_id,) for item in source.think_graph.nodes},
+        {item.event_id: (item.event_id,) for item in source.events},
         target.source_map[0].map_id,
         tuple(item.obligation_id for item in target.proof_obligations),
         "certificate:preservation:1", "checker:independent:test")
