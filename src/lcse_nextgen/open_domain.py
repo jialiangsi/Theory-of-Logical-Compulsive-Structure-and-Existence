@@ -165,7 +165,7 @@ class OpenDomainPipeline:
                     current.state if current else CandidateState.UNRESOLVED,
                     False,
                     current.evidence_value if current else FourValue.UNKNOWN,
-                    current.evidence_assessment_digest if current else "",
+                    self._assessment_digest(current) if current else "",
                     run_evidence_snapshot_digest,
                     preparation_errors,
                     version=current.version if current else 0,
@@ -179,7 +179,7 @@ class OpenDomainPipeline:
                 if record.state is CandidateState.REJECTED:
                     results.append(self._result(
                         record.candidate, record.state, False, record.evidence_value,
-                        record.evidence_assessment_digest, run_evidence_snapshot_digest, (),
+                        self._assessment_digest(record), run_evidence_snapshot_digest, (),
                         version=record.version,
                     ))
                     continue
@@ -272,6 +272,13 @@ class OpenDomainPipeline:
             input_scope_digest=scope_snapshot.scope_digest,
             result_scope_digest=result_scope.scope_digest,
             scope_expansion_delta=delta,
+        )
+
+    @staticmethod
+    def _assessment_digest(record: CandidateRecord) -> str:
+        return (
+            record.evidence_assessment.assessment_digest
+            if record.evidence_assessment is not None else ""
         )
 
     @staticmethod
