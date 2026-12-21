@@ -1,4 +1,4 @@
-"""PostgreSQL RuleProtocol store with row-lock CAS and verified append-only events.
+"""Tenant-isolated PostgreSQL RuleProtocol store with row-lock CAS and verified audit events.
 
 The connection factory is injected. psycopg 3 is an optional runtime dependency;
 the adapter never silently falls back to SQLite.
@@ -22,6 +22,7 @@ from .protocol_store import _canonical, _decode, _encode
 class PostgresProtocolStore:
     def __init__(self, connection_factory: Callable[[], Any] | None = None, *,
                  dsn: str | None = None,
+                 tenant_context: Callable[[], str] | None = None,
                  authorization_verifier: AuthorizationVerifier | None = None,
                  execution_verifier: ExecutionVerifier | None = None,
                  readback_verifier: ReadbackVerifier | None = None,
@@ -34,7 +35,10 @@ class PostgresProtocolStore:
             except ImportError:
                 raise RuntimeError("PSYCOPG3_OPTIONAL_DEPENDENCY_REQUIRED") from None
             connection_factory = lambda: psycopg.connect(dsn)
+        if not callable(tenant_context):
+            raise ValueError("POSTGRES_TENANT_CONTEXT_REQUIRED")
         self.connection_factory = connection_factory
+        self.tenant_context = tenant_context
         self.authorization_verifier = authorization_verifier
         self.execution_verifier = execution_verifier
         self.readback_verifier = readback_verifier
@@ -46,6 +50,18 @@ class PostgresProtocolStore:
         if getattr(connection, "autocommit", False):
             connection.autocommit = False
         return connection
+
+    def _tenant_id(self) -> str:
+        tenant_id = self.tenant_context()
+        if (not isinstance(tenant_id, str) or not tenant_id
+            or tenant_id != tenant_id.strip() or len(tenant_id) > 256
+            or "\x00" in tenant_id):
+            raise ValueError("POSTGRES_TENANT_CONTEXT_INVALID")
+        return tenant_id
+
+    @staticmethod
+    def _set_tenant(cursor, tenant_id: str) -> None:
+        cursor.execute("SELECT set_config('lcse.tenant_id', %s, true)", (tenant_id,))
 
     @staticmethod
     def _row_dict(cursor, row) -> dict[str, Any]:
@@ -73,6 +89,7 @@ class PostgresProtocolStore:
     def initialize(self) -> None:
         statements = (
             """CREATE TABLE IF NOT EXISTS lcse_protocol_lifecycle (
+                tenant_id TEXT NOT NULL,
                 protocol_id TEXT PRIMARY KEY,
                 version INTEGER NOT NULL CHECK(version >= 1),
                 state TEXT NOT NULL,
@@ -82,10 +99,12 @@ class PostgresProtocolStore:
                 nonce TEXT NOT NULL UNIQUE,
                 payload_json JSONB NOT NULL,
                 created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
+                updated_at TEXT NOT NULL,
+                UNIQUE(tenant_id, protocol_id)
             )""",
             """CREATE TABLE IF NOT EXISTS lcse_protocol_transition_event (
-                protocol_id TEXT NOT NULL REFERENCES lcse_protocol_lifecycle(protocol_id) ON DELETE RESTRICT,
+                tenant_id TEXT NOT NULL,
+                protocol_id TEXT NOT NULL,
                 version INTEGER NOT NULL CHECK(version >= 1),
                 from_state TEXT,
                 to_state TEXT NOT NULL,
@@ -93,14 +112,29 @@ class PostgresProtocolStore:
                 event_hash TEXT NOT NULL,
                 payload_json JSONB NOT NULL,
                 occurred_at TEXT NOT NULL,
-                PRIMARY KEY(protocol_id, version)
+                PRIMARY KEY(tenant_id, protocol_id, version),
+                FOREIGN KEY(tenant_id, protocol_id)
+                    REFERENCES lcse_protocol_lifecycle(tenant_id, protocol_id) ON DELETE RESTRICT
             )""",
             """CREATE INDEX IF NOT EXISTS ix_lcse_protocol_state
-                ON lcse_protocol_lifecycle(state, updated_at)""",
+                ON lcse_protocol_lifecycle(tenant_id, state, updated_at)""",
+            "ALTER TABLE lcse_protocol_lifecycle ENABLE ROW LEVEL SECURITY",
+            "ALTER TABLE lcse_protocol_lifecycle FORCE ROW LEVEL SECURITY",
+            "ALTER TABLE lcse_protocol_transition_event ENABLE ROW LEVEL SECURITY",
+            "ALTER TABLE lcse_protocol_transition_event FORCE ROW LEVEL SECURITY",
+            "DROP POLICY IF EXISTS lcse_protocol_lifecycle_tenant_policy ON lcse_protocol_lifecycle",
+            """CREATE POLICY lcse_protocol_lifecycle_tenant_policy ON lcse_protocol_lifecycle
+                USING (tenant_id = current_setting('lcse.tenant_id', true))
+                WITH CHECK (tenant_id = current_setting('lcse.tenant_id', true))""",
+            "DROP POLICY IF EXISTS lcse_protocol_event_tenant_policy ON lcse_protocol_transition_event",
+            """CREATE POLICY lcse_protocol_event_tenant_policy ON lcse_protocol_transition_event
+                USING (tenant_id = current_setting('lcse.tenant_id', true))
+                WITH CHECK (tenant_id = current_setting('lcse.tenant_id', true))""",
         )
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
+                self._set_tenant(cursor, self._tenant_id())
                 for statement in statements:
                     cursor.execute(statement)
             connection.commit()
@@ -110,27 +144,28 @@ class PostgresProtocolStore:
         finally:
             connection.close()
 
-    def _append_event(self, cursor, *, protocol_id: str, version: int,
+    def _append_event(self, cursor, *, tenant_id: str, protocol_id: str, version: int,
                       from_state: str | None, to_state: str, payload: dict[str, Any],
                       occurred_at: str | None = None) -> None:
         cursor.execute(
             "SELECT event_hash FROM lcse_protocol_transition_event "
-            "WHERE protocol_id=%s ORDER BY version DESC LIMIT 1 FOR UPDATE",
-            (protocol_id,),
+            "WHERE tenant_id=%s AND protocol_id=%s ORDER BY version DESC LIMIT 1 FOR UPDATE",
+            (tenant_id, protocol_id),
         )
         previous = cursor.fetchone()
         previous_hash = self._row_dict(cursor, previous)["event_hash"] if previous else ""
         occurred_at = occurred_at or datetime.now(timezone.utc).isoformat()
         body = {
-            "protocol_id": protocol_id, "version": version, "from_state": from_state,
+            "tenant_id": tenant_id, "protocol_id": protocol_id,
+            "version": version, "from_state": from_state,
             "to_state": to_state, "previous_hash": previous_hash,
             "payload": payload, "occurred_at": occurred_at,
         }
         cursor.execute(
             "INSERT INTO lcse_protocol_transition_event "
-            "(protocol_id,version,from_state,to_state,previous_hash,event_hash,payload_json,occurred_at) "
-            "VALUES(%s,%s,%s,%s,%s,%s,%s::jsonb,%s)",
-            (protocol_id, version, from_state, to_state, previous_hash, digest(body),
+            "(tenant_id,protocol_id,version,from_state,to_state,previous_hash,event_hash,payload_json,occurred_at) "
+            "VALUES(%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)",
+            (tenant_id, protocol_id, version, from_state, to_state, previous_hash, digest(body),
              _canonical(payload), occurred_at),
         )
 
@@ -160,29 +195,33 @@ class PostgresProtocolStore:
 
     def create(self, record: ProtocolLifecycle) -> tuple[ProtocolLifecycle, bool]:
         self._validate_initial(record)
+        tenant_id = self._tenant_id()
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
+                self._set_tenant(cursor, tenant_id)
                 payload = json.loads(_encode(record))
                 cursor.execute(
                     "INSERT INTO lcse_protocol_lifecycle "
-                    "(protocol_id,version,state,request_hash,sir_hash,idempotency_key,nonce,payload_json,created_at,updated_at) "
-                    "VALUES(%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s) "
+                    "(tenant_id,protocol_id,version,state,request_hash,sir_hash,idempotency_key,nonce,payload_json,created_at,updated_at) "
+                    "VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s) "
                     "ON CONFLICT DO NOTHING RETURNING protocol_id",
-                    (record.protocol_id, record.version, record.state.value, record.request_hash,
+                    (tenant_id, record.protocol_id, record.version, record.state.value, record.request_hash,
                      record.sir_hash, record.idempotency_key, record.nonce, _canonical(payload),
                      datetime.now(timezone.utc).isoformat(), datetime.now(timezone.utc).isoformat()),
                 )
                 inserted = cursor.fetchone()
                 if inserted is None:
                     cursor.execute(
-                        "SELECT protocol_id,request_hash,sir_hash,idempotency_key,nonce,payload_json "
-                        "FROM lcse_protocol_lifecycle WHERE protocol_id=%s OR idempotency_key=%s OR nonce=%s",
-                        (record.protocol_id, record.idempotency_key, record.nonce),
+                        "SELECT tenant_id,protocol_id,request_hash,sir_hash,idempotency_key,nonce,payload_json "
+                        "FROM lcse_protocol_lifecycle WHERE tenant_id=%s AND "
+                        "(protocol_id=%s OR idempotency_key=%s OR nonce=%s)",
+                        (tenant_id, record.protocol_id, record.idempotency_key, record.nonce),
                     )
                     rows = [self._row_dict(cursor, row) for row in cursor.fetchall()]
                     connection.rollback()
-                    if (len(rows) == 1 and rows[0]["protocol_id"] == record.protocol_id
+                    if (len(rows) == 1 and rows[0]["tenant_id"] == tenant_id
+                        and rows[0]["protocol_id"] == record.protocol_id
                         and rows[0]["request_hash"] == record.request_hash
                         and rows[0]["sir_hash"] == record.sir_hash
                         and rows[0]["idempotency_key"] == record.idempotency_key
@@ -191,7 +230,7 @@ class PostgresProtocolStore:
                             raise ValueError("PROTOCOL_STORE_INTEGRITY_FAILED")
                         return _decode(self._json_text(rows[0]["payload_json"])), False
                     raise ValueError("PROTOCOL_IDEMPOTENCY_OR_NONCE_CONFLICT")
-                self._append_event(cursor, protocol_id=record.protocol_id, version=1,
+                self._append_event(cursor, tenant_id=tenant_id, protocol_id=record.protocol_id, version=1,
                     from_state=None, to_state=record.state.value,
                     payload={"request_hash": record.request_hash, "sir_hash": record.sir_hash,
                         "idempotency_key": record.idempotency_key, "nonce_digest": digest(record.nonce)})
@@ -203,11 +242,11 @@ class PostgresProtocolStore:
         finally:
             connection.close()
 
-    def _events_on_connection(self, cursor, protocol_id: str) -> tuple[dict[str, Any], ...]:
+    def _events_on_connection(self, cursor, protocol_id: str, tenant_id: str) -> tuple[dict[str, Any], ...]:
         cursor.execute(
-            "SELECT version,from_state,to_state,previous_hash,event_hash,payload_json,occurred_at "
-            "FROM lcse_protocol_transition_event WHERE protocol_id=%s ORDER BY version",
-            (protocol_id,),
+            "SELECT tenant_id,version,from_state,to_state,previous_hash,event_hash,payload_json,occurred_at "
+            "FROM lcse_protocol_transition_event WHERE tenant_id=%s AND protocol_id=%s ORDER BY version",
+            (tenant_id, protocol_id),
         )
         events = []
         for row in cursor.fetchall():
@@ -216,22 +255,23 @@ class PostgresProtocolStore:
             events.append(item)
         return tuple(events)
 
-    def _verify_audit_chain_on_connection(self, cursor, protocol_id: str) -> bool:
+    def _verify_audit_chain_on_connection(self, cursor, protocol_id: str, tenant_id: str) -> bool:
         cursor.execute(
-            "SELECT protocol_id,version,state,request_hash,sir_hash,idempotency_key,nonce,payload_json "
-            "FROM lcse_protocol_lifecycle WHERE protocol_id=%s",
-            (protocol_id,),
+            "SELECT tenant_id,protocol_id,version,state,request_hash,sir_hash,idempotency_key,nonce,payload_json "
+            "FROM lcse_protocol_lifecycle WHERE tenant_id=%s AND protocol_id=%s",
+            (tenant_id, protocol_id),
         )
         raw_current = cursor.fetchone()
         if raw_current is None:
             return False
         row = self._row_dict(cursor, raw_current)
-        events = self._events_on_connection(cursor, protocol_id)
+        events = self._events_on_connection(cursor, protocol_id, tenant_id)
         if not events:
             return False
         try:
             current = _decode(self._json_text(row["payload_json"]))
-            if (current.protocol_id != row["protocol_id"] or current.version != row["version"]
+            if (row["tenant_id"] != tenant_id or current.protocol_id != row["protocol_id"]
+                or current.version != row["version"]
                 or current.state.value != row["state"] or current.request_hash != row["request_hash"]
                 or current.sir_hash != row["sir_hash"] or current.idempotency_key != row["idempotency_key"]
                 or current.nonce != row["nonce"]):
@@ -254,8 +294,11 @@ class PostgresProtocolStore:
                     return False
                 if expected_version > 1 and event["from_state"] != previous_state:
                     return False
+                if event["tenant_id"] != tenant_id:
+                    return False
                 body = {
-                    "protocol_id": protocol_id, "version": event["version"],
+                    "tenant_id": tenant_id, "protocol_id": protocol_id,
+                    "version": event["version"],
                     "from_state": event["from_state"], "to_state": event["to_state"],
                     "previous_hash": event["previous_hash"], "payload": event["payload"],
                     "occurred_at": event["occurred_at"],
@@ -330,15 +373,17 @@ class PostgresProtocolStore:
                 # Under READ COMMITTED, a concurrent transition between these SELECTs
                 # could otherwise validate a newer chain while returning an older payload.
                 cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+                tenant_id = self._tenant_id()
+                self._set_tenant(cursor, tenant_id)
                 cursor.execute(
-                    "SELECT payload_json FROM lcse_protocol_lifecycle WHERE protocol_id=%s",
-                    (protocol_id,),
+                    "SELECT payload_json FROM lcse_protocol_lifecycle WHERE tenant_id=%s AND protocol_id=%s",
+                    (tenant_id, protocol_id),
                 )
                 row = cursor.fetchone()
                 if row is None:
                     return None
                 data = self._row_dict(cursor, row)
-                if not self._verify_audit_chain_on_connection(cursor, protocol_id):
+                if not self._verify_audit_chain_on_connection(cursor, protocol_id, tenant_id):
                     raise ValueError("PROTOCOL_STORE_INTEGRITY_FAILED")
                 return _decode(self._json_text(data["payload_json"]))
         finally:
@@ -349,15 +394,17 @@ class PostgresProtocolStore:
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
+                tenant_id = self._tenant_id()
+                self._set_tenant(cursor, tenant_id)
                 cursor.execute(
                     "SELECT payload_json,version FROM lcse_protocol_lifecycle "
-                    "WHERE protocol_id=%s FOR UPDATE", (protocol_id,),
+                    "WHERE tenant_id=%s AND protocol_id=%s FOR UPDATE", (tenant_id, protocol_id),
                 )
                 row = cursor.fetchone()
                 if row is None:
                     raise ValueError("PROTOCOL_NOT_FOUND")
                 data = self._row_dict(cursor, row)
-                if not self._verify_audit_chain_on_connection(cursor, protocol_id):
+                if not self._verify_audit_chain_on_connection(cursor, protocol_id, tenant_id):
                     raise ValueError("PROTOCOL_STORE_INTEGRITY_FAILED")
                 current = _decode(self._json_text(data["payload_json"]))
                 if current.version != expected_version:
@@ -372,9 +419,9 @@ class PostgresProtocolStore:
                 now = datetime.now(timezone.utc).isoformat()
                 cursor.execute(
                     "UPDATE lcse_protocol_lifecycle SET version=%s,state=%s,payload_json=%s::jsonb,updated_at=%s "
-                    "WHERE protocol_id=%s AND version=%s",
+                    "WHERE tenant_id=%s AND protocol_id=%s AND version=%s",
                     (updated.version, updated.state.value, _encode(updated), now,
-                     protocol_id, expected_version),
+                     tenant_id, protocol_id, expected_version),
                 )
                 if cursor.rowcount != 1:
                     raise ValueError("PROTOCOL_STALE_VERSION")
@@ -388,7 +435,7 @@ class PostgresProtocolStore:
                     event_payload["receipt_evidence"] = receipt_evidence
                 event_time = transition_args.get("now")
                 occurred_at = event_time.isoformat() if isinstance(event_time, datetime) else None
-                self._append_event(cursor, protocol_id=protocol_id, version=updated.version,
+                self._append_event(cursor, tenant_id=tenant_id, protocol_id=protocol_id, version=updated.version,
                     from_state=current.state.value, to_state=updated.state.value,
                     payload=event_payload, occurred_at=occurred_at)
             connection.commit()
@@ -404,9 +451,11 @@ class PostgresProtocolStore:
         try:
             with connection.cursor() as cursor:
                 cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-                if not self._verify_audit_chain_on_connection(cursor, protocol_id):
+                tenant_id = self._tenant_id()
+                self._set_tenant(cursor, tenant_id)
+                if not self._verify_audit_chain_on_connection(cursor, protocol_id, tenant_id):
                     raise ValueError("PROTOCOL_STORE_INTEGRITY_FAILED")
-                return self._events_on_connection(cursor, protocol_id)
+                return self._events_on_connection(cursor, protocol_id, tenant_id)
         finally:
             connection.close()
 
@@ -415,7 +464,9 @@ class PostgresProtocolStore:
         try:
             with connection.cursor() as cursor:
                 cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-                return self._verify_audit_chain_on_connection(cursor, protocol_id)
+                tenant_id = self._tenant_id()
+                self._set_tenant(cursor, tenant_id)
+                return self._verify_audit_chain_on_connection(cursor, protocol_id, tenant_id)
         except (TypeError, ValueError, KeyError, AttributeError, IndexError,
                 json.JSONDecodeError, RecursionError):
             return False
