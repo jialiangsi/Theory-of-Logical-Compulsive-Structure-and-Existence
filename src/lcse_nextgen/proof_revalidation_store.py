@@ -462,6 +462,18 @@ class SQLiteProofRevalidationStore:
             row["version"], row["receipt_digest"], outcome,
         )
 
+    def get_plan(self, plan_id: str) -> ProofRevalidationPlan | None:
+        if not self.verify_integrity():
+            raise ValueError("PROOF_REVALIDATION_STORE_INTEGRITY_FAILED")
+        connection = self._connect()
+        try:
+            row = connection.execute(
+                "SELECT plan_json FROM lcse_revalidation_plan WHERE plan_id=?", (plan_id,),
+            ).fetchone()
+            return _plan_from_dict(json.loads(row["plan_json"])) if row is not None else None
+        finally:
+            connection.close()
+
     def get_proof(self, proof_ref: str) -> LocalProofRecord | None:
         if not self.verify_integrity():
             raise ValueError("PROOF_REVALIDATION_STORE_INTEGRITY_FAILED")
