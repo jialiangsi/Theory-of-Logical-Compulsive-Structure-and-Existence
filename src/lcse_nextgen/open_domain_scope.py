@@ -67,6 +67,8 @@ class ObjectDomainSnapshot:
             refs = [x.object_ref for x in self.entries]
             if len(refs) != len(set(refs)):
                 issues.append("OBJECT_DOMAIN_DUPLICATE_OBJECT_REF")
+            if refs != sorted(refs):
+                issues.append("OBJECT_DOMAIN_ENTRIES_NOT_CANONICAL")
         if not _unique_refs(self.exclusion_rule_refs):
             issues.append("OBJECT_DOMAIN_EXCLUSION_RULE_REFS_INVALID")
         return tuple(sorted(set(issues)))
@@ -119,6 +121,8 @@ class SemanticDomainSnapshot:
             refs = [x.semantic_ref for x in self.bindings]
             if len(refs) != len(set(refs)):
                 issues.append("SEMANTIC_DOMAIN_DUPLICATE_SEMANTIC_REF")
+            if refs != sorted(refs):
+                issues.append("SEMANTIC_DOMAIN_BINDINGS_NOT_CANONICAL")
         return tuple(sorted(set(issues)))
 
     @property
@@ -169,6 +173,8 @@ class EvidenceDomainSnapshot:
             refs = [x.evidence_ref for x in self.entries]
             if len(refs) != len(set(refs)):
                 issues.append("EVIDENCE_DOMAIN_DUPLICATE_EVIDENCE_REF")
+            if refs != sorted(refs):
+                issues.append("EVIDENCE_DOMAIN_ENTRIES_NOT_CANONICAL")
         return tuple(sorted(set(issues)))
 
     @property
@@ -203,10 +209,13 @@ class OpenDomainScopeSnapshot:
             issues.append("OPEN_DOMAIN_SCOPE_REQUIRED_REFERENCE_MISSING")
         if not _unique_refs(self.assumptions):
             issues.append("OPEN_DOMAIN_SCOPE_ASSUMPTIONS_INVALID")
-        for name, snapshot in (("object", self.object_domain),
-                               ("semantic", self.semantic_domain),
-                               ("evidence", self.evidence_domain)):
-            if not hasattr(snapshot, "validate"):
+        expected_types = (
+            ("object", self.object_domain, ObjectDomainSnapshot),
+            ("semantic", self.semantic_domain, SemanticDomainSnapshot),
+            ("evidence", self.evidence_domain, EvidenceDomainSnapshot),
+        )
+        for name, snapshot, expected_type in expected_types:
+            if not isinstance(snapshot, expected_type):
                 issues.append("OPEN_DOMAIN_" + name.upper() + "_SNAPSHOT_INVALID")
             else:
                 issues.extend(snapshot.validate())
@@ -259,6 +268,45 @@ class ScopeExpansionDelta:
     target_contract_changed: bool
     precision_changed: bool
     semantic_version_changed: bool
+    object_snapshot_changed: bool
+    object_selection_rules_changed: bool
+    semantic_snapshot_changed: bool
+    semantic_type_system_changed: bool
+    evidence_snapshot_changed: bool
+    evidence_evaluation_time_changed: bool
+    observation_limit_changed: bool
+    maximum_converged_boundary_changed: bool
+    resource_budget_changed: bool
+
+    @property
+    def scope_digest_changed(self) -> bool:
+        return self.new_scope.scope_digest != self.previous_scope_digest
+
+    def validate(self) -> tuple[str, ...]:
+        issues = list(self.new_scope.validate()) if isinstance(self.new_scope, OpenDomainScopeSnapshot) else [
+            "OPEN_DOMAIN_SCOPE_DELTA_SCOPE_INVALID"]
+        if not _valid_ref(self.previous_scope_digest) or len(self.previous_scope_digest) != 64:
+            issues.append("OPEN_DOMAIN_SCOPE_DELTA_BASE_DIGEST_INVALID")
+        bool_fields = (
+            self.rules_changed, self.assumptions_changed, self.anchor_changed,
+            self.target_changed, self.target_contract_changed, self.precision_changed,
+            self.semantic_version_changed, self.object_snapshot_changed,
+            self.object_selection_rules_changed, self.semantic_snapshot_changed,
+            self.semantic_type_system_changed, self.evidence_snapshot_changed,
+            self.evidence_evaluation_time_changed, self.observation_limit_changed,
+            self.maximum_converged_boundary_changed, self.resource_budget_changed,
+        )
+        if any(type(value) is not bool for value in bool_fields):
+            issues.append("OPEN_DOMAIN_SCOPE_DELTA_FLAGS_INVALID")
+        ref_fields = (
+            self.added_object_refs, self.changed_object_refs, self.removed_object_refs,
+            self.added_semantic_refs, self.changed_semantic_refs, self.removed_semantic_refs,
+            self.added_evidence_refs, self.changed_evidence_refs, self.revoked_evidence_refs,
+            self.removed_evidence_refs,
+        )
+        if any(not _unique_refs(values) or values != tuple(sorted(values)) for values in ref_fields):
+            issues.append("OPEN_DOMAIN_SCOPE_DELTA_REFERENCE_SETS_INVALID")
+        return tuple(sorted(set(issues)))
 
     @classmethod
     def between(cls, previous: OpenDomainScopeSnapshot,
@@ -307,10 +355,22 @@ class ScopeExpansionDelta:
             previous.semantic_domain.precision_ref != new_scope.semantic_domain.precision_ref,
             previous.semantic_domain.semantic_version != new_scope.semantic_domain.semantic_version
                 or previous.semantic_domain.dsl_version != new_scope.semantic_domain.dsl_version,
+            previous.object_domain.snapshot_digest != new_scope.object_domain.snapshot_digest,
+            (previous.object_domain.inclusion_rule_ref != new_scope.object_domain.inclusion_rule_ref
+             or previous.object_domain.exclusion_rule_refs != new_scope.object_domain.exclusion_rule_refs),
+            previous.semantic_domain.snapshot_digest != new_scope.semantic_domain.snapshot_digest,
+            previous.semantic_domain.type_system_ref != new_scope.semantic_domain.type_system_ref,
+            previous.evidence_domain.snapshot_digest != new_scope.evidence_domain.snapshot_digest,
+            previous.evidence_domain.evaluated_at != new_scope.evidence_domain.evaluated_at,
+            previous.observation_limit_ref != new_scope.observation_limit_ref,
+            previous.maximum_converged_boundary_ref != new_scope.maximum_converged_boundary_ref,
+            previous.resource_budget_ref != new_scope.resource_budget_ref,
         )
 
     def validate_against(self, previous: OpenDomainScopeSnapshot) -> tuple[str, ...]:
-        if not isinstance(previous, OpenDomainScopeSnapshot) or self.new_scope.validate():
+        if not isinstance(previous, OpenDomainScopeSnapshot):
+            return ("OPEN_DOMAIN_SCOPE_DELTA_INPUT_INVALID",)
+        if self.validate():
             return ("OPEN_DOMAIN_SCOPE_DELTA_INPUT_INVALID",)
         if self.previous_scope_digest != previous.scope_digest:
             return ("OPEN_DOMAIN_SCOPE_DELTA_BASE_MISMATCH",)
