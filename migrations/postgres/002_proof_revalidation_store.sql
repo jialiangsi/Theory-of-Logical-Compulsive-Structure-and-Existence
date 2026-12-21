@@ -83,6 +83,53 @@ CREATE TABLE lcse_proof_revalidation_event (
 CREATE INDEX ix_lcse_revalidation_task_status
     ON lcse_proof_revalidation_task (tenant_id, status, updated_at);
 
+CREATE OR REPLACE FUNCTION lcse_guard_proof_revalidation_task_update()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+    IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+        OR NEW.task_id IS DISTINCT FROM OLD.task_id
+        OR NEW.plan_id IS DISTINCT FROM OLD.plan_id
+        OR NEW.proof_ref IS DISTINCT FROM OLD.proof_ref
+        OR NEW.task_json IS DISTINCT FROM OLD.task_json
+        OR NEW.created_at IS DISTINCT FROM OLD.created_at
+        OR OLD.status <> 'PENDING'
+        OR NEW.status = 'PENDING'
+        OR NEW.version <> OLD.version + 1
+        OR NEW.receipt_digest = ''
+        OR NEW.outcome_json IS NULL
+        OR NEW.outcome_digest = ''
+        OR NEW.outcome_json->>'plan_id' IS DISTINCT FROM NEW.plan_id
+        OR NEW.outcome_json->>'task_id' IS DISTINCT FROM NEW.task_id
+        OR NEW.outcome_json->>'status' IS DISTINCT FROM NEW.status
+        OR NEW.outcome_json->>'receipt_digest' IS DISTINCT FROM NEW.receipt_digest THEN
+        RAISE EXCEPTION 'LCSE_PROOF_REVALIDATION_TASK_IMMUTABLE_OR_TRANSITION_VIOLATION'
+            USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END
+$;
+
+CREATE TRIGGER lcse_proof_revalidation_task_transition_guard
+BEFORE UPDATE ON lcse_proof_revalidation_task
+FOR EACH ROW EXECUTE FUNCTION lcse_guard_proof_revalidation_task_update();
+
+CREATE OR REPLACE FUNCTION lcse_guard_proof_revalidation_event_head_update()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+    IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+        OR NEW.last_sequence <> OLD.last_sequence + 1
+        OR NEW.last_hash IS NULL OR NEW.last_hash = OLD.last_hash THEN
+        RAISE EXCEPTION 'LCSE_PROOF_REVALIDATION_EVENT_HEAD_MONOTONICITY_VIOLATION'
+            USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END
+$;
+
+CREATE TRIGGER lcse_proof_revalidation_event_head_monotonic_guard
+BEFORE UPDATE ON lcse_proof_revalidation_event_head
+FOR EACH ROW EXECUTE FUNCTION lcse_guard_proof_revalidation_event_head_update();
+
 ALTER TABLE lcse_proof_revalidation_plan ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lcse_proof_revalidation_plan FORCE ROW LEVEL SECURITY;
 CREATE POLICY lcse_proof_revalidation_plan_tenant_policy ON lcse_proof_revalidation_plan
