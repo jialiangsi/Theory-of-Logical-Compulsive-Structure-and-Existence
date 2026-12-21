@@ -337,7 +337,7 @@ class OpenDomainPipeline:
                 result = _run_result_from_payload(result_payload)
                 if (
                     journal.state == "ADMISSION_COMPLETE"
-                    and self.evidence_store.graph().snapshot_digest != result.evidence_snapshot_digest
+                    and self.evidence_store.snapshot().snapshot_digest != result.evidence_snapshot_digest
                 ):
                     raise ValueError("OPEN_DOMAIN_RUN_EVIDENCE_SNAPSHOT_CHANGED")
                 if journal.state == "ADMISSION_COMPLETE" and _journal_complete:
@@ -688,7 +688,7 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_SCOPED_RUN_RECOVERY_PAYLOAD_MISSING")
         base_result = _run_result_from_payload(run_result_payload)
         if journal.state != "COMPLETED":
-            if self.evidence_store.graph().snapshot_digest != base_result.evidence_snapshot_digest:
+            if self.evidence_store.snapshot().snapshot_digest != base_result.evidence_snapshot_digest:
                 raise ValueError("OPEN_DOMAIN_RUN_EVIDENCE_SNAPSHOT_CHANGED")
         result_scope = _scope_snapshot_from_payload(result_scope_payload)
         issues = result_scope.validate()
