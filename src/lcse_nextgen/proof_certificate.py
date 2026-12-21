@@ -59,12 +59,14 @@ class ProofCertificateNode:
     assumption_refs: tuple[str, ...]
     output_structure: Mapping[str, Any]
     output_digest: str
+    rule_digest: str = ""
 
     def body(self) -> dict:
         return {
             "node_ref": self.node_ref,
             "rule_ref": self.rule_ref,
             "rule_version": self.rule_version,
+            "rule_digest": self.rule_digest,
             "input_node_refs": list(self.input_node_refs),
             "evidence_refs": list(self.evidence_refs),
             "assumption_refs": list(self.assumption_refs),
@@ -78,6 +80,8 @@ class ProofCertificateNode:
             issues.append("PROOF_CERTIFICATE_NODE_REF_INVALID")
         if not _is_ref(self.rule_ref, "rule:") or not _is_ref(self.rule_version):
             issues.append("PROOF_CERTIFICATE_RULE_BINDING_INVALID")
+        if not _valid_digest(self.rule_digest):
+            issues.append("PROOF_CERTIFICATE_RULE_DIGEST_INVALID")
         if (
             not isinstance(self.input_node_refs, tuple)
             or any(not _is_ref(ref, "proof-node:") for ref in self.input_node_refs)
@@ -110,6 +114,7 @@ class ProofCertificate:
     assumption_refs: tuple[str, ...]
     created_at: str
     dependency_refs: tuple[str, ...] = ()
+    rule_protocol_digest: str = ""
     schema_version: str = "lcse-proof-cert/1"
 
     def body(self) -> dict:
@@ -117,6 +122,7 @@ class ProofCertificate:
             "schema_version": self.schema_version,
             "proof_ref": self.proof_ref,
             "scope_digest": self.scope_digest,
+            "rule_protocol_digest": self.rule_protocol_digest,
             "root_node_ref": self.root_node_ref,
             "nodes": [node.body() for node in self.nodes],
             "evidence_refs": list(self.evidence_refs),
@@ -141,6 +147,8 @@ class ProofCertificate:
             issues.append("PROOF_CERTIFICATE_PROOF_REF_INVALID")
         if not _valid_digest(self.scope_digest):
             issues.append("PROOF_CERTIFICATE_SCOPE_DIGEST_INVALID")
+        if not _valid_digest(self.rule_protocol_digest):
+            issues.append("PROOF_CERTIFICATE_RULE_PROTOCOL_DIGEST_INVALID")
         if not isinstance(self.nodes, tuple) or not 1 <= len(self.nodes) <= 10000:
             issues.append("PROOF_CERTIFICATE_NODE_BUDGET_INVALID")
             nodes = ()
