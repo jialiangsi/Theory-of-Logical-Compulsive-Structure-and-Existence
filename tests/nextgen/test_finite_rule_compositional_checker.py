@@ -18,12 +18,15 @@ from lcse_nextgen.finite_rule_v2 import (
     FiniteRuleExpressionV2, FiniteRuleInputSlotV2,
     FiniteRuleOutputBindingV2, finite_rule_v2_digest,
 )
-from lcse_nextgen.locality import LocalProofRecord, LocalScope, ProofKind
+from lcse_nextgen.locality import LocalProofRecord, LocalScope, ProofImpactKind, ProofKind
 from lcse_nextgen.model import CheckStatus
 from lcse_nextgen.proof_certificate_v2 import (
     ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
 )
-from lcse_nextgen.proof_revalidation import ProofRevalidationStatus
+from lcse_nextgen.proof_revalidation import (
+    ProofRevalidationAction, ProofRevalidationPlan, ProofRevalidationStatus,
+    ProofRevalidationTask,
+)
 from lcse_nextgen.proof_target_contract import (
     HMACProofTargetContractAuthority, InMemoryProofTargetContractStore,
 )
@@ -62,9 +65,23 @@ class FakeEvidenceStore:
 class FakeRuleStore:
     def __init__(self, rules):
         self.rules = {rule_ref_for_record(item): item for item in rules}
+        self.authority = HMACRuleAuthorityVerifier(
+            b"compositional-rule-key-at-least-32-bytes", "authority:compositional",
+        )
+        self.receipts = {
+            ref: self.authority.sign(
+                item, action="PUBLISH",
+                issued_at=(NOW - timedelta(hours=2)).isoformat(),
+                expires_at=(NOW + timedelta(hours=2)).isoformat(),
+            )
+            for ref, item in self.rules.items()
+        }
     def get_rule(self, rule_ref, rule_version, *, now):
         item = self.rules.get(rule_ref)
         return item if item is not None and item.version == rule_version else None
+    def get_rule_with_receipt(self, rule_ref, rule_version, *, now):
+        item = self.get_rule(rule_ref, rule_version, now=now)
+        return (item, self.receipts[rule_ref]) if item is not None else None
 
 
 class FakeExpressionProvider:
@@ -461,3 +478,83 @@ def test_compositional_checker_requires_and_verifies_signed_evidence_revocations
         idempotency_key=task.task_id, heartbeat=lambda: None,
     )
     assert decision.status is ProofRevalidationStatus.FAIL
+
+
+def _make_typed_revalidation_plan(new_scope, proof):
+    provisional = ProofRevalidationTask(
+        task_id="",
+        proof_ref=proof.proof_ref,
+        old_scope_digest=proof.scope.scope_digest,
+        new_scope_digest=new_scope.scope_digest,
+        impact=ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE,
+        action=ProofRevalidationAction.REVALIDATE,
+        invalidation_reasons=("SCOPE_EXPANSION",),
+        requires_instance_validation=False,
+    )
+    provisional_plan = ProofRevalidationPlan(
+        plan_id="",
+        new_scope=new_scope,
+        tasks=(provisional,),
+        retained_old_scope_proof_refs=(),
+        created_at=NOW.isoformat(),
+    )
+    plan_id = "proof-revalidation-plan:" + provisional_plan.plan_digest
+    task_id = "proof-revalidation-task:" + digest({
+        "plan_id": plan_id, "task_body": provisional.body(),
+    })
+    task = replace(provisional, task_id=task_id)
+    return ProofRevalidationPlan(
+        plan_id=plan_id,
+        new_scope=new_scope,
+        tasks=(task,),
+        retained_old_scope_proof_refs=(),
+        created_at=NOW.isoformat(),
+    ), task
+
+
+def test_proof_replay_input_bundle_freezes_all_rule_evidence_and_target_inputs():
+    from lcse_nextgen.proof_replay_bundle import ProofReplayInputBundleBuilder
+
+    checker, loose_plan, _loose_task, proof, certificate = make_case()
+    plan, task = _make_typed_revalidation_plan(loose_plan.new_scope, proof)
+    builder = ProofReplayInputBundleBuilder(
+        evidence_store=checker.evidence_store,
+        rule_store=checker.rule_store,
+        rule_expression_provider=checker.rule_expression_provider,
+        target_contract_store=checker.target_contract_store,
+        scope_snapshot_provider=None,
+        trust_profile_ref="checker-trust-profile:test-v1",
+        clock=lambda: NOW,
+        require_committed_scope_snapshots=False,
+    )
+    bundle = builder.build(plan, task, proof, certificate)
+    assert bundle.validate() == ()
+    assert bundle.bundle_digest == digest(bundle.body())
+    assert len(bundle.rule_artifacts) == 2
+    assert bundle.evidence_snapshot.tenant_ref == TENANT
+    assert bundle.target_contract.contract_ref == plan.new_scope.target_contract_ref
+    assert bundle.to_payload()["bundle_digest"] == bundle.bundle_digest
+
+
+def test_proof_replay_input_bundle_rejects_digest_tampering_and_missing_rule_artifacts():
+    from lcse_nextgen.proof_replay_bundle import ProofReplayInputBundleBuilder
+
+    checker, loose_plan, _loose_task, proof, certificate = make_case()
+    plan, task = _make_typed_revalidation_plan(loose_plan.new_scope, proof)
+    builder = ProofReplayInputBundleBuilder(
+        evidence_store=checker.evidence_store,
+        rule_store=checker.rule_store,
+        rule_expression_provider=checker.rule_expression_provider,
+        target_contract_store=checker.target_contract_store,
+        scope_snapshot_provider=None,
+        trust_profile_ref="checker-trust-profile:test-v1",
+        clock=lambda: NOW,
+        require_committed_scope_snapshots=False,
+    )
+    bundle = builder.build(plan, task, proof, certificate)
+    assert "PROOF_REPLAY_BUNDLE_DIGEST_MISMATCH" in replace(
+        bundle, bundle_digest="0" * 64,
+    ).validate()
+    assert "PROOF_REPLAY_BUNDLE_RULE_SET_MISMATCH" in replace(
+        bundle, rule_artifacts=bundle.rule_artifacts[:1],
+    ).validate()
