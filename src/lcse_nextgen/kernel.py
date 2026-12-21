@@ -96,6 +96,8 @@ def _validate_think_graph(graph:ThinkGraph)->tuple[str,...]:
   raise ValueError("THINK_GRAPH_NODES_INVALID")
  if any(not isinstance(n.operation,OperationContract) for n in graph.nodes):
   raise ValueError("THINK_GRAPH_OPERATION_CONTRACT_INVALID")
+ if any(not isinstance(n.operation.scope_id,str) or not n.operation.scope_id.strip() for n in graph.nodes):
+  raise ValueError("THINK_GRAPH_SCOPE_INVALID")
  if not isinstance(graph.edges,tuple) or any(not isinstance(edge,tuple) or len(edge)!=2
      or any(not isinstance(x,str) or not x.strip() for x in edge) for edge in graph.edges):
   raise ValueError("THINK_GRAPH_EDGES_INVALID")
