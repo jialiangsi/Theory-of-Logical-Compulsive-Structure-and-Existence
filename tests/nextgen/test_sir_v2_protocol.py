@@ -56,7 +56,7 @@ def test_sir_v2_compiles_to_ruleprotocol_21_while_binding_original_sir_hash():
         p_id_trust_verifier=P_ID_TRUST)
     assert artifact.protocol.sir_hash == artifact.sir_v2_hash
     assert artifact.protocol.sir_ref == sir.sir_id
-    assert artifact.protocol.protocol_version == "2.1.0"
+    assert artifact.protocol.protocol_version == "2.2.0"
     assert artifact.protocol.p_id_certificate_ref == receipt.certificate_ref
     assert artifact.protocol.p_id_certificate_digest == receipt.certificate_digest
     assert artifact.protocol.p_id_trust_receipt_ref == receipt.receipt_id
