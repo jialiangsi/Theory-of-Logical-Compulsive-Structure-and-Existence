@@ -574,3 +574,23 @@ def test_scoped_open_domain_run_recovers_when_scope_commit_precedes_journal_comm
     assert journal.get("request:pipeline").state == "COMPLETED"
     assert local_store.get_scope(scope.scope_id).version == 2
     assert local_store.verify_integrity()
+
+
+def test_open_domain_run_journal_returns_immutable_completed_result_without_regeneration(tmp_path):
+    pipeline, _evidence_store, _candidate_store, _checker = build_pipeline(tmp_path)
+    journal = MemoryRunStore()
+    pipeline.run_store = journal
+    first = pipeline.run(request(), now=NOW)
+    assert journal.get("request:pipeline").state == "COMPLETED"
+
+    class MustNotRun:
+        def generate(self, request):
+            raise AssertionError("completed journal replay must not regenerate")
+    class MustNotCollect:
+        def collect(self, candidate, claim, *, now):
+            raise AssertionError("completed journal replay must not recollect evidence")
+
+    pipeline.generator = MustNotRun()
+    pipeline.evidence_provider = MustNotCollect()
+    second = pipeline.run(request(), now=NOW + timedelta(minutes=1))
+    assert second == first
