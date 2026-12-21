@@ -162,3 +162,11 @@ __all__ += [
     "ProofRevalidationVerifier", "HMACProofRevalidationVerifier", "ProofRevalidationOutcome",
     "ProofRevalidationCoordinator",
 ]
+
+
+from .proof_revalidation_store import (
+    ProofRevalidationTaskRecord, ProofRevalidationStoreSnapshot, SQLiteProofRevalidationStore,
+)
+__all__ += [
+    "ProofRevalidationTaskRecord", "ProofRevalidationStoreSnapshot", "SQLiteProofRevalidationStore",
+]
