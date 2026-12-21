@@ -143,7 +143,7 @@ def test_subprocess_checker_receives_verified_certificate_payload():
     output = {"structure_ref": "structure:child", "value": True}
     node = ProofCertificateNode(
         "proof-node:child", "rule:child", "v1", (), ("evidence:child",), (),
-        output, digest(output),
+        output, digest(output), digest({"rule": "child"}),
     )
     certificate = ProofCertificate(
         proof_ref="proof:child",
@@ -153,6 +153,7 @@ def test_subprocess_checker_receives_verified_certificate_payload():
         evidence_refs=("evidence:child",),
         assumption_refs=(),
         created_at="2026-12-21T12:00:00+00:00",
+        rule_protocol_digest="e" * 64,
     )
     script = (
         "import json,sys; req=json.loads(sys.stdin.read()); "
