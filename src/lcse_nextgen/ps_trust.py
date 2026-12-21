@@ -12,9 +12,9 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Mapping, Protocol
 
-from .eag_ps import CandidateGeneration, GenerationStatus, PSStatus, check_ps_certificate
+from .eag_ps import CandidateGeneration, GenerationStatus, PSStatus, check_ps_certificate, validate_candidate_generation
 from .evidence import EvidenceGraph
-from .ps_evidence import PSEvidenceBinding, derive_ps_truth_table
+from .ps_evidence import PSEvidenceBinding, build_ps_evidence_bindings, derive_ps_truth_table
 
 from .eag_ps import digest
 
@@ -184,6 +184,7 @@ def verify_ps_trust_admission(
             or not isinstance(evidence_graph, EvidenceGraph)
             or not isinstance(now, datetime)
             or now.tzinfo is None
+            or not validate_candidate_generation(generation)
             or generation.status is not GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
             or certificate.get("status") != PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE.value
         ):
@@ -225,9 +226,15 @@ def verify_ps_trust_admission(
                 or not evidence_graph.verify_record(evidence_id, scope_id, now=now)
             ):
                 return False
+        expected_bindings = build_ps_evidence_bindings(
+            evidence_graph, universe=universe, schema=dict(generation.manifest.schema),
+            scope_id=scope_id, semantic_version=semantic_version,
+        )
+        if evidence_bindings != expected_bindings:
+            return False
         projection = derive_ps_truth_table(
             generation, universe=universe, evidence_graph=evidence_graph,
-            bindings=evidence_bindings, scope_id=scope_id,
+            bindings=expected_bindings, scope_id=scope_id,
             semantic_version=semantic_version, now=now,
         )
         if (
