@@ -73,7 +73,7 @@ A RuleRecord may reference a content-addressed `finite-rule/2` expression docume
 
 Normative rules:
 
-1. `input_slots` is a non-empty, uniquely named, lexically sorted tuple. Its length and order must exactly match the node's `input_slot_refs` and `input_node_refs`.
+1. `input_slots` may be empty for a leaf rule; otherwise it is a uniquely named, lexically sorted tuple. Its length and order must exactly match the node's `input_slot_refs` and `input_node_refs`. A leaf rule must have no input node or slot references.
 2. Each input slot is bound to exactly one predecessor node. A slot's `required_effect` and optional `required_structure_ref` must match that predecessor's independently replayed output.
 3. `structure_ref_binding` is either a constant structure reference or a copy from an input slot's `structure_ref`. Arbitrary expressions and runtime lookups are unsupported in v2.0.
 4. Every output assignment field is defined exactly once by `output_bindings`. A source is either a JSON scalar constant or a copy from one of the fixed input paths `structure_ref`, `effect`, or `assignment.<declared-field>`. Dynamic paths, code, callbacks and unbounded lookups are forbidden.
