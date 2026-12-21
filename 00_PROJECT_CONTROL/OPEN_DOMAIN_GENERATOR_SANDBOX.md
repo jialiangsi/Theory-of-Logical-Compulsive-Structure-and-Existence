@@ -44,3 +44,6 @@ Standard-library process limits do not prevent network access, filesystem reads 
 - parent-side cancellation, metrics, tracing and abuse monitoring.
 
 The adapter is a meaningful process/resource boundary for controlled deployments, not proof that arbitrary code is safe. The candidate generator remains an untrusted proposal source; formal checker, evidence verification and authorization remain separate stages.
+
+
+Implementation note: limits are applied by a minimal Python bootstrap process which immediately `execvpe()`s the configured generator. The adapter intentionally avoids `Popen(preexec_fn=...)`, which can deadlock when process creation occurs in a multithreaded service. The bootstrap itself receives only the explicitly configured environment and no user generator code runs before limits are applied.
