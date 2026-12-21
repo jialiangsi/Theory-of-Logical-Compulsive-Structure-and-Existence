@@ -12,6 +12,7 @@ from lcse_nextgen import (
 )
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.locality_store import SQLiteLocalScopeStore
+from lcse_nextgen.relation_constraints import RelationConstraint, RelationConstraintKind
 
 NOW = datetime.now(timezone.utc)
 CLAIM = ClaimRecord("claim:pipeline", "entity:pipeline", "predicate:active", "true", "tenant-p", "sem:1")
@@ -21,7 +22,9 @@ FORMAL_VERIFIER = HMACCandidateFormalVerifier(b"pipeline-formal-key-with-at-leas
 class FakeGenerator:
     def __init__(self, candidate):
         self.candidate = candidate
+        self.calls = 0
     def generate(self, request):
+        self.calls += 1
         return (self.candidate,)
 
 class FakeEvidenceProvider:
@@ -112,7 +115,9 @@ def make_bundle():
 def build_pipeline(tmp_path, statuses=(CheckStatus.PASS,), *, candidate=None, bundle=None):
     candidate = candidate or make_candidate()
     bundle = bundle or make_bundle()
-    evidence_store = SQLiteEvidenceStore(tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER)
+    evidence_store = SQLiteEvidenceStore(
+        tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER, tenant_ref="tenant-p",
+    )
     candidate_store = SQLiteCandidateStore(tmp_path/"candidate.db",
         verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER)
     checker = FakeFormalChecker(statuses)
@@ -594,3 +599,148 @@ def test_open_domain_run_journal_returns_immutable_completed_result_without_rege
     pipeline.evidence_provider = MustNotCollect()
     second = pipeline.run(request(), now=NOW + timedelta(minutes=1))
     assert second == first
+
+
+
+def make_relation_scope_snapshot(evidence_store, relation_evidence="support"):
+    evidence_store.register_claim(CLAIM)
+    relation_claim = ClaimRecord(
+        "claim:pipeline:owns", "object:a", "relation:owns", "object:b",
+        CLAIM.scope_id, CLAIM.semantics_version,
+    )
+    evidence_store.register_claim(relation_claim)
+    if relation_evidence in {"support", "refute", "conflict"}:
+        polarities = (
+            ("SUPPORTS", "REFUTES") if relation_evidence == "conflict"
+            else (("SUPPORTS",) if relation_evidence == "support" else ("REFUTES",))
+        )
+        for index, polarity in enumerate(polarities):
+            payload = {"assertion": "relation:owns", "polarity": polarity}
+            record = EvidenceRecord(
+                f"evidence:pipeline:relation:{index}", relation_claim.claim_id,
+                polarity, f"source:pipeline:relation:{index}",
+                "family:pipeline:relation", CLAIM.scope_id,
+                (NOW - timedelta(minutes=2)).isoformat(),
+                payload, digest(payload), EvidenceVerification.VERIFIED,
+                (NOW + timedelta(hours=1)).isoformat(),
+                (f"source-doc:pipeline:relation:{index}",),
+            )
+            receipt = EVIDENCE_VERIFIER.sign(
+                record,
+                verified_at=(NOW - timedelta(minutes=1)).isoformat(),
+                expires_at=(NOW + timedelta(hours=1)).isoformat(),
+            )
+            assert evidence_store.append_evidence(record, receipt=receipt, now=NOW)
+
+    snapshot = evidence_store.snapshot()
+    claim_refs = tuple(sorted((CLAIM.claim_id, relation_claim.claim_id)))
+    evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        snapshot, claim_ids=claim_refs, scope_id=CLAIM.scope_id,
+    )
+    object_domain = ObjectDomainSnapshot(
+        "objects:pipeline:relations",
+        tuple(sorted((
+            ObjectDomainEntry(
+                CLAIM.subject_ref, "v1", "type:entity",
+                digest({"entity": CLAIM.subject_ref}),
+            ),
+            ObjectDomainEntry("object:a", "v1", "type:entity", digest({"entity": "object:a"})),
+            ObjectDomainEntry("object:b", "v1", "type:entity", digest({"entity": "object:b"})),
+        ), key=lambda item: item.object_ref)),
+        "objects:all",
+        source_scope_id=CLAIM.scope_id,
+    )
+    semantic_domain = SemanticDomainSnapshot(
+        "semantics:pipeline:relations", CLAIM.semantics_version,
+        "dsl:1", "types:1", "precision:1",
+        tuple(sorted((
+            SemanticBinding(
+                CLAIM.predicate_ref, "PREDICATE", "v1",
+                digest({"predicate": CLAIM.predicate_ref}),
+            ),
+            SemanticBinding(
+                "relation:owns", "RELATION", "v1",
+                digest({"relation": "relation:owns"}),
+            ),
+        ), key=lambda item: item.semantic_ref)),
+    )
+    refs = {
+        "anchor": "anchor:pipeline", "target": CLAIM.subject_ref,
+        "target_contract": "contract:pipeline", "rule_snapshot": "rules:pipeline",
+        "precision": "precision:1", "observation_limit": "observation:local",
+        "maximum_converged_boundary": "boundary:local", "resource_budget": "budget:1000",
+    }
+    parameter_digests = tuple(sorted(
+        (key, digest({"parameter": key, "ref": value}))
+        for key, value in refs.items()
+    ))
+    return OpenDomainScopeSnapshot(
+        tenant_ref="tenant-p", scope_id=CLAIM.scope_id,
+        anchor_ref=refs["anchor"], target_ref=CLAIM.subject_ref,
+        target_contract_ref=refs["target_contract"], claim_ref=CLAIM.claim_id,
+        object_domain=object_domain, semantic_domain=semantic_domain,
+        evidence_domain=evidence_domain, rule_snapshot_ref=refs["rule_snapshot"],
+        rule_version="1", assumptions=("assumption:bounded",),
+        observation_limit_ref=refs["observation_limit"],
+        maximum_converged_boundary_ref=refs["maximum_converged_boundary"],
+        resource_budget_ref=refs["resource_budget"],
+        parameter_digests=parameter_digests,
+        related_claim_refs=(relation_claim.claim_id,),
+        relation_constraints=(RelationConstraint(
+            "constraint:owns-required", "relation:owns",
+            RelationConstraintKind.EDGE_REQUIRED, "object:a", "object:b",
+        ),),
+    )
+
+
+def test_open_domain_pipeline_requires_relation_constraints_before_candidate_admission(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
+    scope = make_relation_scope_snapshot(evidence_store, relation_evidence="support")
+    result = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant-p", now=NOW,
+    )
+    assert result.overall_status == "COMPLETED"
+    assert result.relation_value == "TRUE"
+    assert result.relation_graph_digest and result.relation_evaluation_digest
+    assert result.candidates[0].admissible
+    assert pipeline.generator.calls == 1
+    assert checker.calls == 1
+    assert candidate_store.is_admissible("candidate:pipeline", now=NOW)
+
+
+def test_open_domain_pipeline_blocks_candidate_generation_on_false_relation_constraint(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
+    scope = make_relation_scope_snapshot(evidence_store, relation_evidence="refute")
+    result = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant-p", now=NOW,
+    )
+    assert result.overall_status == "BLOCKED_RELATION_FALSE"
+    assert result.relation_value == "FALSE"
+    assert result.candidates == ()
+    assert pipeline.generator.calls == 0
+    assert checker.calls == 0
+    assert candidate_store.snapshot().records == ()
+
+
+def test_open_domain_pipeline_keeps_unknown_and_conflicting_relation_constraints_inconclusive(tmp_path):
+    for relation_evidence, expected_value, expected_status in (
+        ("none", "UNKNOWN", "INCONCLUSIVE_RELATION_UNKNOWN"),
+        ("conflict", "CONFLICT", "INCONCLUSIVE_RELATION_CONFLICT"),
+    ):
+        from pathlib import Path
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pipeline, evidence_store, candidate_store, checker = build_pipeline(root)
+            scope = make_relation_scope_snapshot(
+                evidence_store, relation_evidence=relation_evidence,
+            )
+            result = pipeline.run_scoped(
+                request(), scope, tenant_ref="tenant-p", now=NOW,
+            )
+            assert result.overall_status == expected_status
+            assert result.relation_value == expected_value
+            assert result.candidates == ()
+            assert pipeline.generator.calls == 0
+            assert checker.calls == 0
+            assert candidate_store.snapshot().records == ()
