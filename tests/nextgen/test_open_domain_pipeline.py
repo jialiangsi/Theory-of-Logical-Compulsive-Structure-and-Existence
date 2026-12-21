@@ -15,7 +15,7 @@ from lcse_nextgen.locality_store import SQLiteLocalScopeStore
 from lcse_nextgen.relation_constraints import RelationConstraint, RelationConstraintKind
 
 NOW = datetime.now(timezone.utc)
-CLAIM = ClaimRecord("claim:pipeline", "entity:pipeline", "predicate:active", "true", "tenant-p", "sem:1")
+CLAIM = ClaimRecord("claim:pipeline", "entity:pipeline", "predicate:active", "true", "tenant:p", "sem:1")
 EVIDENCE_VERIFIER = HMACEvidenceVerifier(b"pipeline-evidence-key-with-at-least-32-bytes!!", "pipeline-evidence:v1")
 FORMAL_VERIFIER = HMACCandidateFormalVerifier(b"pipeline-formal-key-with-at-least-32-bytes!!", "pipeline-formal:v1")
 
@@ -100,7 +100,7 @@ class MemoryRunStore:
 
 def make_candidate():
     return SemanticCandidate("candidate:pipeline", "RELATION", {"predicate":"active"},
-        (), "generator:test", "1.0", "tenant-p")
+        (), "generator:test", "1.0", "tenant:p")
 
 def make_bundle():
     payload = {"assertion":"active"}
@@ -116,7 +116,7 @@ def build_pipeline(tmp_path, statuses=(CheckStatus.PASS,), *, candidate=None, bu
     candidate = candidate or make_candidate()
     bundle = bundle or make_bundle()
     evidence_store = SQLiteEvidenceStore(
-        tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER, tenant_ref="tenant-p",
+        tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER, tenant_ref="tenant:p",
     )
     candidate_store = SQLiteCandidateStore(tmp_path/"candidate.db",
         verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER)
@@ -351,7 +351,7 @@ def make_scope_snapshot(evidence_store, *, filter_claim=True):
         for key, value in refs.items()
     ))
     return OpenDomainScopeSnapshot(
-        tenant_ref="tenant-p",
+        tenant_ref="tenant:p",
         scope_id=CLAIM.scope_id,
         anchor_ref=refs["anchor"],
         target_ref=CLAIM.subject_ref,
@@ -381,7 +381,7 @@ def test_scoped_open_domain_run_returns_verified_evidence_scope_expansion(tmp_pa
         (), (), (), "a" * 64, "checker:1",
     )
     result = pipeline.run_scoped(
-        request(), scope, tenant_ref="tenant-p", proofs=(historical_proof,), now=NOW,
+        request(), scope, tenant_ref="tenant:p", proofs=(historical_proof,), now=NOW,
     )
 
     assert result.candidates[0].admissible
@@ -421,7 +421,7 @@ def test_scoped_open_domain_run_rejects_tenant_or_input_evidence_snapshot_mismat
     )
     bad_scope = replace(scope, evidence_domain=bad_evidence)
     with pytest.raises(ValueError, match="OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH"):
-        pipeline.run_scoped(request(), bad_scope, tenant_ref="tenant-p", now=NOW)
+        pipeline.run_scoped(request(), bad_scope, tenant_ref="tenant:p", now=NOW)
 
 
 def test_scoped_open_domain_run_does_not_mutate_store_when_frozen_claim_is_missing(tmp_path):
@@ -429,7 +429,7 @@ def test_scoped_open_domain_run_does_not_mutate_store_when_frozen_claim_is_missi
     pipeline, evidence_store, _, _ = build_pipeline(tmp_path)
     scope = make_scope_snapshot(evidence_store, filter_claim=False)
     with pytest.raises(ValueError, match="OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT"):
-        pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
+        pipeline.run_scoped(request(), scope, tenant_ref="tenant:p", now=NOW)
     assert not any(item.claim_id == CLAIM.claim_id for item in evidence_store.snapshot().claims)
 
 
@@ -459,7 +459,7 @@ def test_scoped_open_domain_run_rejects_candidate_prebound_to_different_scope_be
     evidence_store.register_claim(CLAIM)
     scope = make_scope_snapshot(evidence_store)
     with pytest.raises(ValueError, match="OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_MISMATCH"):
-        pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
+        pipeline.run_scoped(request(), scope, tenant_ref="tenant:p", now=NOW)
     assert candidate_store.snapshot().records == ()
     assert evidence_store.snapshot().claims == (CLAIM,)
 
@@ -559,7 +559,7 @@ def test_scoped_open_domain_run_recovers_when_scope_commit_precedes_journal_comm
     pipeline.local_scope_store = CrashAfterScopeCommit(local_store)
     try:
         pipeline.run_scoped(
-            request(), scope, tenant_ref="tenant-p", proofs=(proof,), now=NOW,
+            request(), scope, tenant_ref="tenant:p", proofs=(proof,), now=NOW,
         )
     except SystemExit:
         pass
@@ -571,7 +571,7 @@ def test_scoped_open_domain_run_recovers_when_scope_commit_precedes_journal_comm
 
     pipeline.local_scope_store = local_store
     recovered = pipeline.run_scoped(
-        request(), scope, tenant_ref="tenant-p", proofs=(proof,), now=NOW + timedelta(minutes=1),
+        request(), scope, tenant_ref="tenant:p", proofs=(proof,), now=NOW + timedelta(minutes=1),
     )
     assert recovered.candidates[0].admissible
     assert recovered.proof_revalidation_plan is not None
@@ -675,7 +675,7 @@ def make_relation_scope_snapshot(evidence_store, relation_evidence="support"):
         for key, value in refs.items()
     ))
     return OpenDomainScopeSnapshot(
-        tenant_ref="tenant-p", scope_id=CLAIM.scope_id,
+        tenant_ref="tenant:p", scope_id=CLAIM.scope_id,
         anchor_ref=refs["anchor"], target_ref=CLAIM.subject_ref,
         target_contract_ref=refs["target_contract"], claim_ref=CLAIM.claim_id,
         object_domain=object_domain, semantic_domain=semantic_domain,
@@ -697,7 +697,7 @@ def test_open_domain_pipeline_requires_relation_constraints_before_candidate_adm
     pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
     scope = make_relation_scope_snapshot(evidence_store, relation_evidence="support")
     result = pipeline.run_scoped(
-        request(), scope, tenant_ref="tenant-p", now=NOW,
+        request(), scope, tenant_ref="tenant:p", now=NOW,
     )
     assert result.overall_status == "COMPLETED"
     assert result.relation_value == "TRUE"
@@ -712,7 +712,7 @@ def test_open_domain_pipeline_blocks_candidate_generation_on_false_relation_cons
     pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
     scope = make_relation_scope_snapshot(evidence_store, relation_evidence="refute")
     result = pipeline.run_scoped(
-        request(), scope, tenant_ref="tenant-p", now=NOW,
+        request(), scope, tenant_ref="tenant:p", now=NOW,
     )
     assert result.overall_status == "BLOCKED_RELATION_FALSE"
     assert result.relation_value == "FALSE"
@@ -736,7 +736,7 @@ def test_open_domain_pipeline_keeps_unknown_and_conflicting_relation_constraints
                 evidence_store, relation_evidence=relation_evidence,
             )
             result = pipeline.run_scoped(
-                request(), scope, tenant_ref="tenant-p", now=NOW,
+                request(), scope, tenant_ref="tenant:p", now=NOW,
             )
             assert result.overall_status == expected_status
             assert result.relation_value == expected_value
@@ -751,12 +751,12 @@ def test_journaled_relation_gate_replays_blocked_result_without_scope_commit(tmp
     journal = MemoryRunStore()
     pipeline.run_store = journal
     scope = make_relation_scope_snapshot(evidence_store, relation_evidence="refute")
-    first = pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
+    first = pipeline.run_scoped(request(), scope, tenant_ref="tenant:p", now=NOW)
     assert first.overall_status == "BLOCKED_RELATION_FALSE"
     assert journal.get(request().request_id).state == "COMPLETED"
     assert journal.get(request().request_id).payload["relation_gate"]["scope_digest"] == scope.scope_digest
 
-    recovered = pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
+    recovered = pipeline.run_scoped(request(), scope, tenant_ref="tenant:p", now=NOW)
     assert recovered.overall_status == "BLOCKED_RELATION_FALSE"
     assert recovered.relation_evaluation_digest == first.relation_evaluation_digest
     assert recovered.result_scope_digest == scope.scope_digest
