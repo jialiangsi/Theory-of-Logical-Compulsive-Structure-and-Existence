@@ -253,10 +253,10 @@ class OpenDomainPipeline:
         if request.claim.subject_ref not in object_refs:
             raise ValueError("OPEN_DOMAIN_TARGET_OUTSIDE_OBJECT_DOMAIN")
 
-        self.evidence_store.register_claim(request.claim)
-        input_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
-            self.evidence_store.snapshot()
-        )
+        input_snapshot = self.evidence_store.snapshot()
+        if not any(item.claim_id == request.claim.claim_id for item in input_snapshot.claims):
+            raise ValueError("OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT")
+        input_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(input_snapshot)
         if scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref:
             raise ValueError("OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH")
 
