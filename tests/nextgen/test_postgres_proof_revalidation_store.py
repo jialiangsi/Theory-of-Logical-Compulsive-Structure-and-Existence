@@ -180,6 +180,9 @@ def test_postgres_proof_revalidation_store_rejects_impossible_task_version(postg
     store.register_plan(plan, (proof,), now=NOW)
     with app_factory() as connection:
         connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:proof-test",),
+        )
+        connection.execute(
             "UPDATE lcse_proof_revalidation_task SET version=7 WHERE task_id=%s",
             (task.task_id,),
         )
