@@ -62,9 +62,10 @@ def test_sqlite_operation_store_detects_definition_and_event_tampering(tmp_path)
 def test_sqlite_operation_store_rejects_expired_publication_receipt(tmp_path):
     target=store(tmp_path/"operations.db");item=record()
     target.register(item,receipt(item,(NOW+timedelta(seconds=1)).isoformat()),now=NOW)
-    with pytest.raises(ValueError,match="OPERATION_PUBLICATION_ATTESTATION_INVALID"):
-        target.resolve(item.operation.operation_id,item.operation.semantic_version,
-            item.operation.scope_id,now=NOW+timedelta(seconds=2))
+    result=target.resolve(item.operation.operation_id,item.operation.semantic_version,
+        item.operation.scope_id,now=NOW+timedelta(seconds=2))
+    assert result.status is OperationResolutionStatus.DENIED
+    assert result.reason=="OPERATION_PUBLICATION_ATTESTATION_INVALID"
 
 def test_sqlite_operation_store_keeps_future_definition_inactive_until_effective(tmp_path):
     target=store(tmp_path/"future-operations.db")
