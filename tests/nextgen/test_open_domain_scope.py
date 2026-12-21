@@ -10,6 +10,7 @@ from lcse_nextgen.evidence import (
     ClaimRecord, EvidenceRecord, EvidenceVerification, EvidenceVerificationReceipt,
     HMACEvidenceVerifier,
 )
+from lcse_nextgen.relation_constraints import RelationConstraint, RelationConstraintKind
 from lcse_nextgen.open_domain_scope import (
     EvidenceDomainEntry,
     EvidenceDomainSnapshot,
@@ -38,7 +39,7 @@ def make_scope(*, version="1", object_entries=None, semantic_bindings=None,
                observation_limit_ref="observation:local",
                maximum_converged_boundary_ref="boundary:local",
                resource_budget_ref="budget:1000", parameter_digests=None,
-               claim_ref="claim:accounts", related_claim_refs=()):
+               claim_ref="claim:accounts", related_claim_refs=(), relation_constraints=()):
     object_entries = object_entries if object_entries is not None else (
         ObjectDomainEntry("object:a", "v1", "type:account", h("object:a:v1")),
         ObjectDomainEntry("object:b", "v1", "type:account", h("object:b:v1")),
@@ -90,6 +91,7 @@ def make_scope(*, version="1", object_entries=None, semantic_bindings=None,
         resource_budget_ref=resource_budget_ref,
         parameter_digests=tuple(parameter_digests),
         related_claim_refs=tuple(related_claim_refs),
+        relation_constraints=tuple(relation_constraints),
     )
 
 
@@ -682,3 +684,51 @@ def test_evidence_domain_projects_multiple_claims_without_cross_scope_leakage():
     assert {item.evidence_ref for item in projection.entries} == {
         "evidence:frame", "evidence:edge",
     }
+
+
+def test_relation_constraints_are_scope_bound_and_invalidate_dependent_proofs():
+    from lcse_nextgen.locality import (
+        LocalProofRecord, ProofKind, ProofImpactKind, assess_proof_impact,
+    )
+    required = RelationConstraint(
+        "constraint:owns-required", "relation:owns",
+        RelationConstraintKind.EDGE_REQUIRED, "object:a", "object:b",
+    )
+    previous = make_scope(relation_constraints=(required,))
+    assert previous.validate() == ()
+    local_previous = previous.to_local_scope()
+    assert local_previous.relation_constraints_digest == previous.relation_constraints_digest
+
+    forbidden = replace(required, kind=RelationConstraintKind.EDGE_FORBIDDEN)
+    expanded = make_scope(version="2", relation_constraints=(forbidden,))
+    delta = ScopeExpansionDelta.between(previous, expanded)
+    assert delta.validate_against(previous) == ()
+    assert delta.relation_constraints_changed
+    local_delta = delta.to_locality_delta(previous)
+    assert "constraint:owns-required" in local_delta.changed_dependency_refs
+
+    proof = LocalProofRecord(
+        "proof:owns", local_previous, ProofKind.INSTANCE,
+        ("constraint:owns-required",), ("evidence:1",), (),
+        h("proof:owns:certificate"), "checker:1",
+    )
+    impact = assess_proof_impact(proof, local_delta)
+    assert impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert "RELATION_CONSTRAINTS_CHANGED" in impact.invalidation_reasons
+
+
+def test_open_domain_scope_rejects_relation_constraints_outside_declared_domains():
+    bad_relation = RelationConstraint(
+        "constraint:bad-relation", "relation:missing",
+        RelationConstraintKind.EDGE_REQUIRED, "object:a", "object:b",
+    )
+    bad_endpoint = RelationConstraint(
+        "constraint:bad-endpoint", "relation:owns",
+        RelationConstraintKind.EDGE_REQUIRED, "object:outside", "object:b",
+    )
+    assert "RELATION_CONSTRAINT_RELATION_REF_INVALID" in make_scope(
+        relation_constraints=(bad_relation,),
+    ).validate()
+    assert "RELATION_CONSTRAINT_OBJECT_REF_INVALID" in make_scope(
+        relation_constraints=(bad_endpoint,),
+    ).validate()
