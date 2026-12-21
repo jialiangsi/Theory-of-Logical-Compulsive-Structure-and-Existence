@@ -107,7 +107,7 @@ class ProofRevalidationWorker:
         if not callable(getattr(verifier, "verify", None)):
             raise ValueError("PROOF_REVALIDATION_VERIFIER_REQUIRED")
         required_store_methods = (
-            "claim_tasks", "renew_lease", "get_plan", "get_proof", "apply_receipt",
+            "claim_tasks", "renew_lease", "get_plan", "get_proof", "get_task_record", "apply_receipt",
         )
         if any(not callable(getattr(store, name, None)) for name in required_store_methods):
             raise ValueError("PROOF_REVALIDATION_WORKER_STORE_INCOMPLETE")
