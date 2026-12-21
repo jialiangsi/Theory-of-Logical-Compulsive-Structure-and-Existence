@@ -1,0 +1,199 @@
+# NGM 开放域局域结构运算运行规范（设计基线）
+
+状态：架构设计/待实现与验证；不是已完成的开放世界通用推理能力。
+理论依据：SRC-001 V1.0 第五部分（511–550）、第六部分（551–591）、第七部分（592–623）及逻辑迫使性结构还原体系。
+代码基线：src/lcse_nextgen/open_domain.py、locality.py、eag_ps.py、evidence.py、candidates.py、sir_v2.py、protocol.py。
+
+## 1. 核心定义
+
+开放域处理不是预先穷举全部现实对象，也不是允许模型自由生成后直接认定为事实。它是在一个显式声明、可扩展、可追溯的局域结构边界内，对候选结构进行识别、证据评价、P(S) 还原、关系建立、结构运算、证明/验证和结果呈现；范围变化时，系统明确判断旧结论保留、仅旧范围有效、需要实例检查或失效。
+
+目标是“局域可复核 + 边界可扩展 + 结论状态诚实”，而不是声称对任意开放世界全局完备。
+
+## 2. 运行输入：前置参数闭合
+
+一次开放域运算的冻结输入至少应包含：
+
+- request_id、actor/tenant、task_id；
+- target_ref、target intent、S_target 四核心要件（S_intent、S_cond、S_path、S_result）；
+- semantic_base_ref、target_category、logic_layer、scope_id；
+- object_domain_snapshot：当前对象集合、对象版本和纳入/排除规则；
+- semantic_domain_snapshot：谓词/关系/运算语言、类型签名、语义版本、精度；
+- evidence_domain_snapshot：证据集合、来源家族、有效时间、撤销状态、快照摘要；
+- rule_snapshot：L0–L4 适用规则版本和冲突策略；
+- assumptions、precision_ref、observation_limit、maximum_converged_boundary；
+- computation budget：时间、候选数、搜索深度、资源、终止条件；
+- requested output contract、允许的结果呈现种类。
+
+任何会改变语义的参数不得在同一运算中静默修改。目标、范围、精度、语义版本、规则快照或证据快照变化时，必须形成新的 scope/version/delta，并执行影响评估。
+
+## 3. 三轴开放域范围
+
+必须把当前 LocalScope 中相对粗粒度的 universe/evidence 表达进一步拆成三个正交扩展轴：
+
+### 3.1 对象域 Object Domain
+描述“哪些对象/实例在本次论域内”。记录对象引用、类型、版本、纳入/排除条件、来源和快照摘要。新增对象只扩大对象域，不自动改变既有对象的结构身份。
+
+### 3.2 语义域 Semantic Domain
+描述“允许使用哪些概念、谓词、关系、类型和运算”。记录 DSL 版本、类型签名、谓词语言、关系语义、领域规则、精度和语义版本。扩展语义域可能改变旧证明的可表达性和最小性，必须触发语义兼容性审查。
+
+### 3.3 证据域 Evidence Domain
+描述“哪些证据可用于支持/反驳当前命题”。记录证据 ID、来源家族、载荷哈希、验证者、采集/有效时间、撤销状态和快照摘要。证据新增、撤销、过期、来源降级或冲突均须增量重算。
+
+三轴不能合并为一个模糊 scope 字段。任何一轴改变都必须生成 ScopeExpansionDelta，并能说明对已有结论的影响。
+
+## 4. 完整处理管线
+
+### Stage A — 目标与范围锚定
+固定目标结构、对象指称、语义基底、逻辑层级、scope、精度、规则版本、证据快照和资源边界。若目标身份本身未稳定，只能输出 UNRESOLVED/INCOMPLETE，不得强行进入确定性求解。
+
+### Stage B — 语义候选发现（不可信候选层）
+LLM/Agent/搜索器可提出：
+- 结构对象与类型候选；
+- 主体完整逻辑边界候选；
+- 内在规则构成、本身特质呈现、位格、事实/事态关系候选；
+- 关系类型、约束、前置条件、反例和待补充信息。
+
+每个候选必须携带 generator/version、source_refs、scope、时间和原始输入溯源。候选初始状态只能是 PROPOSED_UNVERIFIED。生成器不能自行把候选提升为 CONFIRMED，也不能自行发布规则或签发授权。
+
+### Stage C — 标准化、类型与反循环检查
+将候选转成冻结版本的 DSL AST / typed records：
+- 类型检查、引用解析、规范化和确定性哈希；
+- 目标泄漏防护：候选谓词不能循环定义目标本身；
+- 证据图无环/来源关系验证；
+- 语义范围、精度和 scope 一致性检查；
+- 未知字段保持 UNKNOWN/UNRESOLVED，不得由模型补造。
+
+### Stage D — 证据闭包与四值评估
+证据图独立聚合 TRUE/FALSE/UNKNOWN/CONFLICT。来源家族折叠、时间有效性、撤销传播和派生关系必须参与闭包。候选结论只有在声明的证据策略满足后，才能进入形式确证；UNKNOWN 不等于 FALSE，CONFLICT 不等于 TRUE。
+
+### Stage E — P(S) 有限域还原与证书
+在冻结的对象域、目标外延、谓词语言、解释模型、语义版本、证据快照和资源预算下执行：
+- 生成有限候选谓词表；
+- 检查候选生成完整性或明确标记 INCOMPLETE；
+- 计算满足目标外延的候选集合；
+- 求声明域内最小/最优解；
+- 生成完整真值表、负例排除见证、最优性证书和输入摘要；
+- 独立 checker 从原始冻结输入重算，不信任生成器自报结果。
+
+结果必须明确标记 MINIMUM_WITHIN_DECLARED_DOMAIN / SEARCH_INCOMPLETE / RESOURCE_LIMIT 等范围标签。禁止把有限候选集最小冒充开放世界全局最小。
+
+### Stage F — 五要素组织与多结构关系
+在 P(S) 身份锚点上，按运算目标选择性组织 V1.0 的结构信息五要素：
+1. 主体完整逻辑边界（P(S) 身份锚点）；
+2. 内在规则构成；
+3. 本身特质呈现；
+4. 位格；
+5. 事实/事态关系。
+
+五要素不是每次都要填满的固定数据库列；缺失要素按需标记 UNKNOWN/NOT_REQUIRED/TO_BE_SUPPLIED。关系 R 必须对象化，记录关系类型、源/目标、成立条件、scope、证据、有效期、版本及失效影响。多结构组合必须重新检查子结构身份、关系、组合边界、约束兼容性和组合后整体身份。
+
+### Stage G — 完整结构运算
+运算输入至少包含：
+Structure + P(S)/P_id + R(S_n) + P_task + P_exec + operation semantics + target contract + evidence/proof + resource/termination context。
+
+运算必须通过统一元逻辑约束，覆盖结构成立、关系、具体运算、结构变化、输出目标、输入/过程/输出对应和验证。不得把结构还原降格成输入端一次性过滤。每个 Nmind、ThinkGraph 节点、合并/变换/演化和结果生成都要记录其适用的元逻辑检查及证明义务。
+
+### Stage H — 局域证明与范围标签
+证明至少分为：
+- INSTANCE：仅针对固定实例和冻结快照；
+- PARAMETERIZED：针对显式参数域/模板，实例仍须检查；
+- LOCAL：仅在声明 LocalScope 内成立。
+
+Proof Bundle 至少绑定 scope digest、对象/语义/证据三轴快照、规则/语义版本、假设、依赖闭包、证书摘要、checker 版本和有效期。局域证明不得自动升级为全局定理。
+
+### Stage I — 结构呈现与结果状态
+每次完整运算都必须返回带语义的结构呈现，结果种类至少支持：
+- DETERMINATE；
+- LOCAL_STRUCTURE；
+- CATEGORY_SET；
+- CANDIDATES；
+- INCOMPLETE/UNKNOWN；
+- CONFLICT；
+- UNDECIDABLE；
+- OUT_OF_SCOPE；
+- INVALID/PRECONDITION_FAILED；
+- RESOURCE_LIMIT。
+
+结构呈现必然性不等于确定答案必然性，也不等于现实事实必然已知。呈现必须携带 scope digest、依赖/证据摘要、未决项、冲突项、证明引用和适用范围。
+
+### Stage J — 增量扩展与证明影响
+当对象域、语义域或证据域变化时：
+1. 生成不可变的 ScopeExpansionDelta；
+2. 对比 anchor、target contract、precision、assumptions、rule/semantic version、object/evidence snapshots；
+3. 识别直接和传递依赖；
+4. 将旧证明分类为失效、仅旧范围保留、参数化证明需实例检查；
+5. 触发增量重算和独立 checker；
+6. 保留历史证明和旧范围结果，不覆盖历史事实。
+
+证据撤销/过期必须传播到依赖该证据的派生结论。不能只检查 proof.dependency_refs 的直接字符串交集；生产实现需要可验证的依赖闭包/DAG 和反向索引。
+
+### Stage K — SIR、RuleProtocol、授权与执行
+只有通过 Stage A–J 的形式确证结果才能进入 SIR。SIR 描述结构语义、运算图、变化、目标、资源和证明义务；RuleProtocol 只治理本次请求使用的规则快照、约束、授权请求和执行生命周期。授权由独立服务签发；执行后由独立 Readback 重新读取真实状态。模型输出、编译成功、执行回执均不能替代后置条件验证。
+
+## 5. 统一元逻辑的贯穿检查点
+
+统一元逻辑不能只作为输入端 P(S) 过滤器。检查点至少包括：
+
+1. 指称/锚定和目标身份；
+2. 候选结构及其范畴边界；
+3. 证据与关系成立；
+4. P(S) 最小完备性及搜索完整性；
+5. 结构信息五要素适配；
+6. 每个结构运算原语及其前置/后置条件；
+7. 组合、分支、迭代、合并、演化和终止；
+8. SIR lowering/优化及语义保持；
+9. RuleProtocol 与 SIR 对齐；
+10. 授权前、执行前和执行后；
+11. Readback、结果呈现和反馈更新；
+12. scope 扩展、证据撤销及证明重验证。
+
+任一检查点失败时，必须定位到相应结构节点/证明义务，不得只返回模糊的“验证失败”。
+
+## 6. 四项性质在开放域中的严格口径
+
+- 唯一性：固定全部前置参数和快照后，规范化结果呈现唯一；呈现内容可为候选集合、UNKNOWN 或 CONFLICT。
+- 完备性：仅指声明域和形式系统中所有合法结果/未决状态都有定义处理，不代表整个现实世界闭合。
+- 确定性：相同规范输入、版本、证据快照和预算/tie-break 得到相同规范呈现。
+- 最小性：必须标明是 P(S)、表示、操作原语还是机制集合的最小，并绑定论域、语言、解释、成本和搜索完备性。
+
+开放域扩展会改变范围和证据，不应把范围变化误认为同一快照下的不确定性。
+
+## 7. 当前代码映射与实际缺口
+
+| 能力 | 当前实现 | 当前边界 |
+|---|---|---|
+| 语义候选生成与证据接入 | open_domain.py | 候选 admission pipeline；尚非完整结构运算管线 |
+| 四值证据与证据图 | evidence.py / evidence_store.py | 有四值与闭包参考实现；真实来源可信度和外部 PKI 未完成 |
+| P(S) 有限域求解/证书 | eag_ps.py | 冻结有限域可计算；候选全集发现不等于全开放域完备 |
+| LocalScope/局域呈现 | locality.py | scope、typed presentation 和证明影响分类已有；缺少三轴显式快照和传递依赖闭包服务 |
+| RuleProtocol/SIR | protocol.py / sir_v2.py / sir_v2_protocol.py | 已有规范原型；完整 SIR/0.2 schema 和多层语义保持 lowering 未完成 |
+| ThinkGraph/运行时 | thinkgraph.py / runtime.py | 有图规划与单节点验证；完整结构运算代数/领域语义仍由 adapters 提供 |
+| PostgreSQL RLS | postgres_protocol_store.py | 仅 RuleProtocol lifecycle/event 两表已实测；其他 store 未统一 |
+
+## 8. 验收矩阵
+
+开放域功能至少要覆盖以下正反例，且每项都要检查状态、证书、范围和独立复算：
+
+- 对象域：新增、删除、替换、对象身份变化、重复对象、对象类型变化；
+- 语义域：新增谓词、谓词撤销、类型变更、关系语义变更、循环定义、目标泄漏；
+- 证据域：新增支持、反驳、冲突、UNKNOWN、来源复制、证据过期、撤销、来源家族变化；
+- 局域证明：实例证明、参数化证明、新实例检查、范围扩张后旧证明保留/失效；
+- 结构运算：单结构、多结构、关系闭包、组合、分化、合并、演化、身份保持/身份改变；
+- 结果呈现：确定、局域、候选集合、未知、冲突、超范围、不可判定、资源不足、前置条件失败；
+- 反馈：证据变化触发增量重算，依赖撤销传播，历史快照不可变；
+- 编译/执行：SIR 语义保持失败、规则快照变化、授权撤销、超时、执行结果未知、Readback 不匹配。
+
+验收不以模型输出“看起来正确”为标准，而以固定数据集、对照基线、形式证书、独立 checker、差分实现、失败关闭和可复现日志为准。
+
+## 9. 分阶段落地
+
+- OD-0：冻结三轴 scope、结果呈现和 proof bundle schema；
+- OD-1：将 OpenDomainPipeline 与 LocalScope / present_local_result 集成，先实现局域候选结果；
+- OD-2：建立三轴 ScopeExpansionDelta、依赖闭包和 proof-impact/revalidation 服务；
+- OD-3：把 P(S) 证书、EvidenceGraph、结构关系与 Nmind/ThinkGraph 组合成端到端结构运算；
+- OD-4：建立 SIR/0.2 lowering 和语义保持检查；
+- OD-5：跨领域基准、反事实/替代测试、独立实现和故障注入；
+- OD-6：真实 Provider、授权、PostgreSQL 多租户、Readback、Shadow/Canary 和生产门禁。
+
+每阶段单独记录 DEFINED / FORMALIZED / IMPLEMENTED / TESTED / EMPIRICALLY_VALIDATED / PRODUCTION_ACCEPTED，禁止跨级宣称。
