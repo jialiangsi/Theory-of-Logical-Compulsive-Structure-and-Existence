@@ -188,10 +188,10 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
     return OpenDomainRunResult(
         payload["request_id"], payload["claim_id"], payload["scope_id"], candidates,
         payload["completed_at"], payload.get("evidence_snapshot_digest", ""),
-        payload.get("overall_status", "COMPLETED"),
-        payload.get("relation_value", "NOT_REQUIRED"),
-        payload.get("relation_graph_digest", ""),
-        payload.get("relation_evaluation_digest", ""),
+        overall_status=payload.get("overall_status", "COMPLETED"),
+        relation_value=payload.get("relation_value", "NOT_REQUIRED"),
+        relation_graph_digest=payload.get("relation_graph_digest", ""),
+        relation_evaluation_digest=payload.get("relation_evaluation_digest", ""),
     )
 
 
@@ -611,8 +611,10 @@ class OpenDomainPipeline:
         result = OpenDomainRunResult(
             request.request_id, request.claim.claim_id, request.scope_id, tuple(results),
             datetime.now(timezone.utc).isoformat(), run_evidence_snapshot_digest,
-            overall_status, _relation_value, _relation_graph_digest,
-            _relation_evaluation_digest,
+            overall_status=overall_status,
+            relation_value=_relation_value,
+            relation_graph_digest=_relation_graph_digest,
+            relation_evaluation_digest=_relation_evaluation_digest,
         )
         if journal is not None:
             result_payload = _run_result_to_payload(result)
