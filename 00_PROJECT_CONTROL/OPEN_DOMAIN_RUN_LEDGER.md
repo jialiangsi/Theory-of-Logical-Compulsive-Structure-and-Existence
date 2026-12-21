@@ -83,6 +83,20 @@ The reference-kernel saga is now integrated and tested, but Production GA still 
 
 ## PostgreSQL runtime composition root
 
-`create_postgres_open_domain_runtime()` in `src/lcse_nextgen/postgres_open_domain_runtime.py` now constructs the PostgreSQL evidence, candidate, local-scope and run stores from one connection configuration and one server-derived tenant-context callback. It returns a `PostgresOpenDomainRuntime` bundle and creates the pipeline with `require_durable_journal=True`. The pipeline checks this requirement again at invocation time, so accidentally clearing the run-store dependency fails closed.
+`create_postgres_open_domain_runtime()` in `src/lcse_nextgen/postgres_open_domain_runtime.py` now constructs the PostgreSQL evidence, candidate, local-scope, run and proof-certificate stores from one connection configuration and one server-derived tenant-context callback. It returns a `PostgresOpenDomainRuntime` bundle and creates the pipeline with `require_durable_journal=True`. The pipeline checks this requirement again at invocation time, so accidentally clearing the run-store dependency fails closed.
 
 The factory does not run migrations. Deployments must apply migrations with the separate migration identity, then provide a least-privilege runtime connection, evidence/formal verifiers and an authenticated tenant-context callback. Run-store integrity audit is enabled at startup by default; deployments that defer it must provide an equivalent scheduled per-tenant audit.
+
+
+## Proof-certificate artifact integration
+
+The runtime bundle now also exposes `PostgresProofCertificateStore`. The certificate model is content-addressed by canonical digest and binds:
+- proof_ref and frozen scope_digest;
+- immutable RuleProtocol digest;
+- each derivation node's rule_ref, rule_version and rule-body digest;
+- dependency, evidence and assumption reference sets;
+- topologically ordered, root-reachable proof DAG and canonical output digests.
+
+`ProofRevalidationCheckerExecutor` can be configured with `certificate_store` and `require_certificate_artifact=True`. It fetches by the existing LocalProofRecord.certificate_digest, verifies proof/scope/dependency/evidence/assumption binding, and requires a certificate-aware checker. `SubprocessIndependentProofChecker.check_with_certificate()` passes the complete verified certificate payload to the child.
+
+PostgreSQL migration 025/026 provides immutable tenant-scoped certificate rows, RLS, a per-tenant append-only event chain, payload-size constraints and least-privilege runtime grants. A real PostgreSQL integration test covers concurrent idempotent put, tenant isolation, readback and runtime UPDATE/DELETE denial.
