@@ -37,7 +37,7 @@ LLM、视觉/语音模型、检索和领域适配器只提供候选结构、候�
 提供可版本化元逻辑契约、范围锚定、结构身份与 P(S)、范畴边界、关系成立、运算合法、变化合法、目标结构成立、输入输出对应、四值证据和验证义务。它约束完整结构运算，不替代具体领域算法。
 
 ### 3.4 Structural Computation Plane
-定义 Structure、Relation、Operation、Transformation、Evolution、Nmind、ThinkGraph、Event。支持单结构与多结构运算、组合/分解、关系推演、路径分支、迭代、结果合并和反馈重算。每种操作均有类型、语义版本、前置条件、效果、后置条件、身份策略、证据要求、资源成本和失败语义。当前 StructuralRuntime 仅做候选提案编排、双 checker 和审计 trace，不具备外部执行能力。
+定义 Structure、Relation、Operation、Transformation、Evolution、Nmind、ThinkGraph、Event。支持单结构与多结构运算、组合/分解、关系推演、路径分支、迭代、结果合并和反馈重算。每种操作均有类型、语义版本、前置条件、效果、后置条件、身份策略、证据要求、资源成本和失败语义。StructuralRuntime 在候选提案前要求签名 OperationRegistry 精确解析操作版本并进行双 checker；ThinkGraphPlanner 对 DAG 生成 proof-gated 执行计划，检查并行 footprint、资源预算、成本、merge refs 和终止契约。当前两者均不执行外部副作用。
 
 ### 3.5 Compiler Plane
 SIR 是标准化结构运算 IR。编译器目标为解析、规范化、类型检查、操作 DAG 构建、证明义务生成、后端能力匹配、优化和语义保持验证。当前 SIR/0.1 与 SIR/0.2 仍分版本治理；完整 DSL→SIR/0.2→backend IR 五层 pass 尚未完成。
@@ -45,10 +45,13 @@ SIR 是标准化结构运算 IR。编译器目标为解析、规范化、类型�
 ### 3.6 Rule Registry / Governance Plane
 RuleRegistry 管理 L0–L4 规则记录、authority receipt、scope、版本、有效期、修改权限、证据要求和冲突策略。低层级规则不能覆盖高层级规则；任何低层级收紧都必须由独立 refinement checker 证明。RuleProtocol 编译器必须从可信 RuleRegistry/SQLiteRuleStore resolver 取得 ACCEPTED RuleResolution，校验 RuleSnapshot digest/scope/selected IDs 后派生 rule_refs 与 snapshot hash。RuleProtocol 负责一次请求的治理和生命周期，不替代规则注册表或 SIR。
 
-### 3.7 Independent Verification Plane
+### 3.7 Plan Context / Resource Governance
+PlanContextRegistry 管理签名的 ResourceBudget、TerminationSnapshot、merge policy refs 与 operation cost catalog；SQLitePlanContextStore 提供单机持久化和审计 hash chain。Planner 将预算/终止快照和逐节点成本绑定到 plan digest。当前 max_runtime_ms 尚待执行器落实，merge/termination 形式语义证明器未完成。
+
+### 3.8 Independent Verification Plane
 checker 与生成器/求解器分离。必须能独立复算：类型与范围、证据图闭包、P(S) 有限证书、操作前后条件、SIR DAG、规则蕴含/冲突、协议绑定、授权范围、执行回读和目标结构契约。checker 失败、超时、未知或冲突均 fail-closed。
 
-### 3.8 Execution & Readback Plane
+### 3.9 Execution & Readback Plane
 执行服务只接受已验证计划和独立签发的 capability。使用持久化状态机、幂等键、租约、fencing epoch、乐观版本、Outbox/Saga、重试和崩溃恢复。执行回执不是事实；必须从目标系统独立回读并重新验证结构状态与后置条件。
 
 ## 4. 核心对象族
