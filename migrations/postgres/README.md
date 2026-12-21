@@ -139,3 +139,9 @@ All PostgreSQL stores (RuleProtocol, proof revalidation, evidence, candidate reg
 - Complete real checker execution, production signer authority, provider execution/readback, load/chaos/security tests and production acceptance.
 
 No migration or CI test in this repository is evidence of a production deployment or customer-data readiness.
+
+
+23. `023_open_domain_run_ledger.sql`: tenant-scoped durable OpenDomain saga state, monotonic state/version transitions, append-only per-tenant event chain, immutable request identity and append-only payload fields.
+24. `024_open_domain_run_runtime_grants.sql`: least-privilege runtime grants for run creation, state/payload CAS advancement and append-only event journaling.
+
+The run ledger uses server-derived tenant context and must be created by the migration owner. It does not store credentials; its JSON payload may contain candidate/run artifacts and therefore inherits the database's encryption-at-rest, retention, access logging and data-governance requirements.
