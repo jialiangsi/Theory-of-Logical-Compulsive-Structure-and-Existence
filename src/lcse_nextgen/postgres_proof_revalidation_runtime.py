@@ -11,6 +11,7 @@ from typing import Any, Callable
 
 from .checker_executor import ProofRevalidationCheckerExecutor
 from .finite_rule_certificate_checker import FiniteRuleCertificateChecker
+from .finite_rule_compositional_checker import FiniteRuleCompositionalCertificateChecker
 from .finite_rule_logic import FiniteDomainRuleLogicChecker
 from .postgres_evidence_store import PostgresEvidenceStore
 from .postgres_proof_certificate_store import PostgresProofCertificateStore
@@ -68,6 +69,8 @@ def create_postgres_proof_revalidation_runtime(
     lease_seconds: int = 60,
     receipt_ttl_seconds: int = 300,
     max_assignments: int = 10000,
+    checker_profile: str = "finite-rule/1",
+    max_total_assignments: int = 100_000,
 ) -> PostgresProofRevalidationRuntime:
     """Create a fully artifact-bound checker worker over migrated PostgreSQL tables."""
     if not callable(connection_factory) or not callable(tenant_context):
@@ -103,6 +106,10 @@ def create_postgres_proof_revalidation_runtime(
         raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_RECEIPT_TTL_INVALID")
     if type(max_assignments) is not int or not 1 <= max_assignments <= 10000:
         raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_ASSIGNMENT_BUDGET_INVALID")
+    if checker_profile not in {"finite-rule/1", "finite-rule/2"}:
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_CHECKER_PROFILE_UNSUPPORTED")
+    if type(max_total_assignments) is not int or not 1 <= max_total_assignments <= 2_560_000:
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_TOTAL_ASSIGNMENT_BUDGET_INVALID")
 
     evidence_store = PostgresEvidenceStore(
         connection_factory, tenant_context=tenant_context,
@@ -126,16 +133,28 @@ def create_postgres_proof_revalidation_runtime(
         connection_factory, tenant_context=tenant_context,
         require_worker_lease=True,
     )
-    semantic_checker = FiniteRuleCertificateChecker(
-        rule_store, evidence_store,
-        FiniteDomainRuleLogicChecker(rule_expression_store, max_assignments=max_assignments),
-        evidence_verifier=evidence_verifier,
-        target_contract_store=target_contract_store,
-        target_contract_verifier=target_contract_verifier,
-        checker_ref=checker_ref,
-        checker_version=checker_version,
-        clock=clock,
-    )
+    if checker_profile == "finite-rule/1":
+        semantic_checker = FiniteRuleCertificateChecker(
+            rule_store, evidence_store,
+            FiniteDomainRuleLogicChecker(rule_expression_store, max_assignments=max_assignments),
+            evidence_verifier=evidence_verifier,
+            target_contract_store=target_contract_store,
+            target_contract_verifier=target_contract_verifier,
+            checker_ref=checker_ref,
+            checker_version=checker_version,
+            clock=clock,
+        )
+    else:
+        semantic_checker = FiniteRuleCompositionalCertificateChecker(
+            rule_store, rule_expression_store, evidence_store,
+            evidence_verifier=evidence_verifier,
+            target_contract_store=target_contract_store,
+            target_contract_verifier=target_contract_verifier,
+            checker_ref=checker_ref,
+            checker_version=checker_version,
+            clock=clock,
+            max_total_assignments=max_total_assignments,
+        )
     executor = ProofRevalidationCheckerExecutor(
         semantic_checker, receipt_signer,
         checker_ref=checker_ref,
