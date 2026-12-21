@@ -28,7 +28,7 @@ class PostgresProtocolStore:
                  execution_verifier: ExecutionVerifier | None = None,
                  readback_verifier: ReadbackVerifier | None = None,
                  compensation_verifier: CompensationVerifier | None = None,
-                 initialize_schema: bool = True):
+                 initialize_schema: bool = False):
         if connection_factory is None:
             if not isinstance(dsn, str) or not dsn.strip():
                 raise ValueError("POSTGRES_PROTOCOL_STORE_CONNECTION_REQUIRED")
