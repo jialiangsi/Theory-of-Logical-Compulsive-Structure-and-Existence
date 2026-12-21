@@ -382,6 +382,7 @@ class OpenDomainPipeline:
                         "value": _relation_value,
                         "graph_digest": _relation_graph_digest,
                         "evaluation_digest": _relation_evaluation_digest,
+                        "scope_digest": scope_digest,
                     },
                 },
                 now=now,
