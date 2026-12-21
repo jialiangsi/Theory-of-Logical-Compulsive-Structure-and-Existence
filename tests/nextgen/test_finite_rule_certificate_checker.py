@@ -235,7 +235,7 @@ def test_finite_rule_certificate_checker_returns_inconclusive_for_multi_node_pro
     proof = LocalProofRecord(
         proof.proof_ref, proof.scope, proof.proof_kind, proof.dependency_refs,
         proof.evidence_refs, proof.assumption_refs, multi.certificate_digest,
-        proof.checker_ref, proof.checker_version,
+        proof.checker_version, proof.parameter_domain_ref,
     )
     decision = checker.check_with_certificate(
         plan, task, proof, multi,
