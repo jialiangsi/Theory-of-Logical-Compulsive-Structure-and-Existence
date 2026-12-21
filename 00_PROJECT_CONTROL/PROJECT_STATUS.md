@@ -10,9 +10,8 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 
 ## 已验证测试基线
 
-- NGM 专项 workflow：**202 passed**（run 50696575349）。
-- 最近一次完整 Python 3.11/3.12/3.13 矩阵：每个版本 199 passed；三版本均通过 `python -m compileall -q src` 与 JSON Schema 语法检查（run 50695891724）。
-- 当前包含最新 202 项测试的跨版本矩阵正在运行（run 50696575343），尚未将其结果计入已验证基线。
+- 最近一次完整 Python 3.11/3.12/3.13 CI 矩阵：每个版本 **248 passed**；三版本均通过 `python -m compileall -q src` 与 JSON Schema 语法检查（run 50698430216）。
+- 最近一次 NGM 专项 workflow：243 passed（run 50698281962）；其后新增的 SQLitePlanContextStore 五项测试已包含在上述 248 项跨版本结果中。
 - 用户提供的 V5.0 DEV-0.17 ZIP 已独立解压复核：V5 pytest 186 passed / 1 skipped；V4.1.0 regression 59 项退出码 0；Adapter Golden 6 passed；ORM 13 表/102 列无结构漂移；三代离线 replay 各 8/8；compileall 与独立合成 E2E 通过。归档 SHA-256：`ed9a3dee59c8cb40c2f24c74d8f6786f1def3b236af067ea0deac9e0b436c60a`。PostgreSQL、Shadow/Canary、真实 Provider、生产 KMS/PKI 未验证；整体 verifier 串行脚本超时，组成检查分别运行，不标记总控 PASS。
 
 ## 理论与来源边界
@@ -55,12 +54,28 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - 同层冲突需要显式 conflict checker 与冲突策略；缺失 checker、未知、冲突或权限越级 fail-closed。
 - 当前没有内置完整 DSL 蕴含证明器，也没有生产 authority/KMS；HMAC signer 是测试/参考实现。
 
+### 签名 Operation Registry 与 StructuralRuntime 信任门
+
+- OperationDefinitionRecord 绑定完整 OperationContract、issuer/role/approval、source hash、版本和有效期；OperationPublicationReceipt 对不可变定义摘要签名。
+- StructuralRuntime 必须先解析 OperationRegistry/SQLiteOperationStore 的精确 operation_id + semantic_version + scope，并要求请求契约与注册版本完全相等。
+- 代数律声明必须有 proof_refs；parallel_safe 要求 deterministic；非 PURE 副作用要求幂等键；可补偿/可逆操作必须提供补偿引用；不可补偿操作不得声明 parallel_safe。
+- SQLiteOperationStore 提供不可变版本和签名发布事件 hash chain。HMAC 仍是参考签名器，尚无生产 ACL/KMS/HSM、暂停/撤销生命周期和真实副作用执行器。
+
+### ThinkGraph DAG Planner 与计划上下文
+
+- ThinkGraphPlanner 对每个节点执行主 checker + 独立 checker，并要求结果一致；每个节点必须通过签名 OperationRegistry 精确解析。
+- 并行批次要求 deterministic + parallel_safe + proof_refs，且读写 footprint 不冲突；max_parallelism 限制实际批次宽度。
+- PlanContextRegistry/SQLitePlanContextStore 管理签名预算、终止契约、merge refs 和 resource_cost_ref 成本目录；Planner 强制 max_nodes、max_parallelism、max_iterations、max_cost_units，并把预算/终止快照与逐节点成本纳入 plan_digest。
+- 当前 max_runtime_ms 仅保留在计划预算快照中，尚无执行器强制；merge/termination refs 尚未接入完整形式语义解释器；HMAC/SQLite 仍是单机参考实现。
+
 ### 持久化参考适配器
 
 - SQLiteEvidenceStore：不可覆盖证据记录、签名验证回执、独立撤销回执、快照摘要与事件 hash chain。
 - SQLiteCandidateStore：候选版本、CAS 状态转换、保留正式/证据收据、审计 hash chain。
 - SQLiteProtocolStore：事务状态转换、expected-version CAS、nonce/idempotency 唯一约束、签名回执归档与审计时重新验签。
 - SQLiteRuleStore：不可变规则版本、签名发布回执、hash-chain 发布事件、重启后重建解析器。
+- SQLiteOperationStore：不可变操作定义版本、签名发布回执、hash-chain 发布事件。
+- SQLitePlanContextStore：预算/终止/merge/cost 计划上下文、签名发布回执和 hash-chain 发布事件。
 - 所有 SQLite 实现均为单机参考后端；hash chain 未签名，不等于 WORM、防管理员篡改、多主机一致性或生产灾备。
 
 ### V5 DEV-0.17 兼容桥
@@ -75,11 +90,12 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 1. **规则语义证明**：实现 DSL/有限域与开放域可组合的规则蕴含、冲突和范围包含 checker；规则撤销/暂停/紧急失效及权限治理。
 2. **完整编译器**：DSL→SIR/0.2 AST→ThinkGraph/operation DAG→backend IR 的五层 pass、优化保持证明、schema registry 和版本迁移。
 3. **V5 集成**：真实 V5 API/ProofBundle 独立重算、mapping ledger 全覆盖、差分/属性测试和 Shadow/Canary；受限桥不能替代这些步骤。
-4. **生产存储**：PostgreSQL schema/migrations、RLS、租户隔离、事务 CAS、outbox、lease/fencing、跨节点并发与恢复。
+4. **生产存储**：当前新增 OperationStore/PlanContextStore 仍为 SQLite 单机参考实现；还需 PostgreSQL schema/migrations、RLS、租户隔离、事务 CAS、outbox、lease/fencing、跨节点并发与恢复。
 5. **真实信任根**：生产 KMS/HSM、PKI、外部来源验证、可信时间、签名 Provider receipt、授权服务和 capability 撤销。
 6. **执行与读回**：真实 backend adapter、超时/重复/部分成功故障注入、独立 readback、Saga/补偿与人工恢复工作台。
 7. **生产运维**：OpenTelemetry、审计留存/WORM、供应链安全、威胁建模、渗透测试、性能/压力/混沌测试、备份恢复与灾备演练。
-8. **理论证明**：唯一性、完备性、确定性、最小性等理论性质仍需逐条按原文定义、适用范围和证明义务审查；有限实现测试不能替代理论证明。
+8. **计划语义**：merge policy 与 termination proof 当前受签名引用保护，尚无完整 AST、形式语义解释器和独立证明器；max_runtime_ms 还需执行器落实。
+9. **理论证明**：唯一性、完备性、确定性、最小性等理论性质仍需逐条按原文定义、适用范围和证明义务审查；有限实现测试不能替代理论证明。
 
 ## 当前发布状态
 
