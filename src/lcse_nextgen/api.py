@@ -11,16 +11,20 @@ from .open_domain import OpenDomainRequest
 from .open_domain_application import AuthenticatedPrincipal
 
 
+class CredentialError(PermissionError):
+    """Bearer credential is missing, malformed or cannot be decoded."""
+
+
 def _principal_from_bearer(authorization: str | None) -> AuthenticatedPrincipal:
     if (
         not isinstance(authorization, str)
         or not authorization.startswith("Bearer ")
         or len(authorization) > 16400
     ):
-        raise PermissionError("BEARER_CREDENTIAL_REQUIRED")
+        raise CredentialError("BEARER_CREDENTIAL_REQUIRED")
     token = authorization[7:].strip()
     if not token or len(token) > 16384 or token.count(".") != 2:
-        raise PermissionError("BEARER_CREDENTIAL_INVALID")
+        raise CredentialError("BEARER_CREDENTIAL_INVALID")
     try:
         import jwt
         header = jwt.get_unverified_header(token)
@@ -72,7 +76,7 @@ def _principal_from_bearer(authorization: str | None) -> AuthenticatedPrincipal:
             expires_at=expires,
         )
     except Exception:
-        raise PermissionError("BEARER_CREDENTIAL_INVALID") from None
+        raise CredentialError("BEARER_CREDENTIAL_INVALID") from None
 
 
 def _jsonable(value: Any):
@@ -218,8 +222,15 @@ def create_fastapi_app(
                 principal, request, idempotency_key=idempotency_key,
             )
             return _jsonable(result)
-        except PermissionError:
-            raise HTTPException(status_code=401, detail="authentication_or_authorization_failed") from None
+        except CredentialError:
+            raise HTTPException(status_code=401, detail="invalid_bearer_credential") from None
+        except PermissionError as exc:
+            status = 401 if str(exc) in {
+                "OPEN_DOMAIN_PRINCIPAL_REQUIRED", "OPEN_DOMAIN_PRINCIPAL_INVALID",
+            } else 403
+            raise HTTPException(
+                status_code=status, detail="authentication_or_authorization_failed",
+            ) from None
         except (ValueError, KeyError, TypeError):
             raise HTTPException(status_code=422, detail="invalid_open_domain_request") from None
         except RuntimeError as exc:
