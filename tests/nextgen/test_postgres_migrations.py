@@ -1890,8 +1890,34 @@ def test_postgres_proof_target_contract_store_is_immutable_tenant_scoped_and_has
     assert store_a.put(contract, now=now) is True
     assert store_a.put(contract, now=now) is False
     assert store_a.get(contract.contract_ref) == contract
-    assert store_a.snapshot().snapshot_digest
+    with app_factory() as runtime:
+        contract_row = runtime.execute(
+            "SELECT contract_ref,content_digest,contract_json FROM lcse_proof_target_contract "
+            "WHERE tenant_id=%s AND contract_ref=%s",
+            (tenant_a, contract.contract_ref),
+        ).fetchone()
+        event_row = runtime.execute(
+            "SELECT sequence,contract_ref,action,previous_hash,event_hash,payload_json,occurred_at "
+            "FROM lcse_proof_target_contract_event WHERE tenant_id=%s ORDER BY sequence",
+            (tenant_a,),
+        ).fetchone()
+        head_row = runtime.execute(
+            "SELECT last_sequence,last_hash FROM lcse_proof_target_contract_event_head WHERE tenant_id=%s",
+            (tenant_a,),
+        ).fetchone()
+    assert contract_row is not None
+    assert event_row is not None
+    event_payload = event_row[5]
+    event_body = {
+        "tenant_id": tenant_a, "sequence": event_row[0],
+        "contract_ref": event_row[1], "action": event_row[2],
+        "previous_hash": event_row[3], "payload": event_payload,
+        "occurred_at": event_row[6],
+    }
+    assert event_row[4] == digest(event_body), (event_row[4], digest(event_body), event_body)
+    assert head_row == (1, event_row[4])
     assert store_a.verify_integrity() is True
+    assert store_a.snapshot().snapshot_digest
 
     store_b = PostgresProofTargetContractStore(
         app_factory, tenant_context=lambda: tenant_b,
