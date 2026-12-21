@@ -78,6 +78,7 @@ class LocalScope:
     parameter_snapshot_digest: str = ""
     claim_ref: str = ""
     related_claim_refs: tuple[str, ...] = ()
+    relation_constraints_digest: str = ""
 
     @property
     def claim_refs(self) -> tuple[str, ...]:
@@ -110,6 +111,12 @@ class LocalScope:
             or any(ch not in "0123456789abcdef" for ch in self.parameter_snapshot_digest)
         ):
             issues.append("LOCAL_SCOPE_PARAMETER_SNAPSHOT_DIGEST_INVALID")
+        if self.relation_constraints_digest and (
+            not isinstance(self.relation_constraints_digest, str)
+            or len(self.relation_constraints_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in self.relation_constraints_digest)
+        ):
+            issues.append("LOCAL_SCOPE_RELATION_CONSTRAINTS_DIGEST_INVALID")
         if self.claim_ref and (not isinstance(self.claim_ref, str) or not self.claim_ref.strip()):
             issues.append("LOCAL_SCOPE_CLAIM_REFERENCE_INVALID")
         if (
@@ -137,7 +144,8 @@ class LocalScope:
         for name in ("object_domain_digest", "semantic_domain_digest", "evidence_domain_digest",
                      "tenant_ref", "rule_snapshot_ref", "observation_limit_ref",
                      "maximum_converged_boundary_ref", "resource_budget_ref",
-                     "parameter_snapshot_digest", "claim_ref", "related_claim_refs"):
+                     "parameter_snapshot_digest", "claim_ref", "related_claim_refs",
+                     "relation_constraints_digest"):
             if not body.get(name):
                 body.pop(name, None)
         return digest(body)
