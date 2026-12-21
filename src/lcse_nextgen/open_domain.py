@@ -126,7 +126,7 @@ class OpenDomainPipeline:
                         raise ValueError("EVIDENCE_SCOPE_MISMATCH")
                 for bundle in bundles:
                     self.evidence_store.append_evidence(
-                        bundle.record, receipt=bundle.receipt, verifier=bundle.verifier, now=now
+                        bundle.record, receipt=bundle.receipt, now=now
                     )
             except Exception as exc:
                 errors.append(str(exc))
