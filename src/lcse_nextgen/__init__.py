@@ -351,3 +351,11 @@ from .postgres_proof_target_contract_store import (
     PostgresProofTargetContractStore, ProofTargetContractStoreSnapshot,
 )
 __all__ += ["PostgresProofTargetContractStore", "ProofTargetContractStoreSnapshot"]
+
+
+from .postgres_proof_revalidation_runtime import (
+    PostgresProofRevalidationRuntime, create_postgres_proof_revalidation_runtime,
+)
+__all__ += [
+    "PostgresProofRevalidationRuntime", "create_postgres_proof_revalidation_runtime",
+]
