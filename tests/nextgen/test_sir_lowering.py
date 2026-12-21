@@ -100,3 +100,21 @@ def test_sir_lowering_rejects_scope_identity_or_evidence_snapshot_drift():
         verifier=AcceptingVerifier(), now=datetime.now(timezone.utc))
     assert not result.valid
     assert "SIR_TRANSFORMATION_UNPRESERVED_SCOPE_ID" in result.issues
+
+def test_sir_lowering_rejects_relation_and_event_semantic_drift():
+    source, target, transform = fixture()
+    changed_relation = replace(target, relations=(replace(target.relations[0],
+        relation_type="OWNS_DIFFERENTLY"),))
+    changed_relation_transform = replace(transform, target_sir_hash=sir_v2_hash(changed_relation))
+    relation_result = validate_sir_transformation(source, changed_relation,
+        changed_relation_transform, verifier=AcceptingVerifier(),
+        now=datetime.now(timezone.utc))
+    assert "SIR_TRANSFORMATION_RELATION_SEMANTICS_CHANGED:relation:owns" in relation_result.issues
+
+    changed_event = replace(target, events=(replace(target.events[0],
+        status=EventStatus.COMPLETED),))
+    changed_event_transform = replace(transform, target_sir_hash=sir_v2_hash(changed_event))
+    event_result = validate_sir_transformation(source, changed_event,
+        changed_event_transform, verifier=AcceptingVerifier(),
+        now=datetime.now(timezone.utc))
+    assert "SIR_TRANSFORMATION_EVENT_SEMANTICS_CHANGED:event:1" in event_result.issues
