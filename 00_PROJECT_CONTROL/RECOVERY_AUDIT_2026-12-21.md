@@ -147,3 +147,47 @@ DEV-0.17 明确保留的限制：
 - Production GA：NOT ESTABLISHED。
 
 时间估算采用“模型有效执行时间”，不是人工日历工期：若后续研究代码可定位且依赖可运行，恢复并审计其实现、确定下一阶段技术方案约需 1—2 个有效工作小时；完成首个可验收的开放域局域结构增量闭环约需 4—8 个有效工作小时；完整生产化不能负责任地压缩为单一短时承诺，须按真实数据库、身份/KMS、Provider、部署、故障、安全和性能验收结果逐阶段估算。当前会话无法在消息结束后后台持续运行；后续会话应以本文件、仓库最新 commit 和实际测试结果为恢复检查点。
+
+
+---
+
+## 10. 研究内核代码恢复的后续校正（同日追加）
+
+在前述初审后，继续通过研究分支 Git Contents/Tree API 核对，已成功定位此前误判为未找到的研究内核源码。此前的“CODE_PROVENANCE_BLOCKED”判断作废，原因是当时只检查 DEV-0.17 ZIP，未继续枚举研究分支的独立 `src/lcse_nextgen` 目录。
+
+当前研究分支 HEAD（本次文档追加前）：
+`dfbdf07beed0aa56e98727a87c934c632cbe82cef2751b4771a64dfd9ec4ae9e`
+
+已核实目录：
+- `src/lcse_nextgen/`：58 个条目，包含结构模型、DSL、EAG-PS/P(S)、EvidenceGraph、Candidate Registry、Locality、OpenDomainPipeline、SIR/0.1、SIR/0.2、RuleProtocol、编译/后端、规则/操作/PlanContext 注册表、SQLite stores、PostgreSQL stores、proof revalidation worker、V5 bridge 等。
+- `tests/nextgen/`：38 个测试文件。
+- `migrations/postgres/`：001—022 共 22 个 SQL 迁移。
+- `pyproject.toml`：独立包 `lcse-nextgen-middleware-research-kernel 0.1.0a1`，Python >=3.11，PostgreSQL 驱动为可选依赖。
+- `migrations/postgres/README.md`：包含 PostgreSQL 16+、迁移 owner/runtime role 分离、RLS/FORCE RLS、最小权限、只读启动 schema check 和运维缺口说明。
+
+已核对的关键代码：
+- `open_domain.py`：OpenDomainPipeline；生成候选、证据采集、统一冻结 EvidenceGraph 快照、形式候选检查、证据重评；`run_scoped` 将三轴范围快照与局域 proof lineage、scope expansion、proof-impact planner 连接。
+- `open_domain_scope.py`：Object/Semantic/Evidence 三轴快照、不可变 digest、ScopeExpansionDelta、前后快照可复算校验、向 locality proof-impact delta 适配。
+- `locality.py`：UNKNOWN/CONFLICT/OUT_OF_SCOPE/RESOURCE_LIMIT/UNDECIDABLE 等独立呈现状态；LocalScope；实例/参数化 proof；proof impact 分类；结构还原分支选择。
+- `locality_store.py` / `postgres_locality_store.py`：scope 版本、CAS 扩展、不可变 proof 记录、proof impact 和哈希链事件；PostgreSQL 版本含 tenant context、事务锁和版本比较。
+- `proof_revalidation.py` / `postgres_proof_revalidation_store.py` / `proof_revalidation_worker.py`：确定性任务计划、签名 receipt、worker lease/fencing、幂等回执和持久化任务。
+- `sir_v2.py`、`sir_v2_protocol.py`、`sir_v2_backend.py`、`dsl_to_sir_v2.py`：SIR/0.2 证据绑定、RuleProtocol 投影、后端编译和语义保持证书候选。
+- `ps_evidence.py` / `ps_trust.py`：EvidenceGraph 到 P(S) 四值 truth table 投影、frame identity binding 与 trust admission。
+
+CI 证据：
+- 研究分支最新文档提交 `dfbdf07...` 对应 GitHub Actions run `50762279803`，workflow `NGM research-kernel CI`，结论 SUCCESS。
+- Python 3.11、3.12、3.13 三个 job 均成功完成 pytest、compileall 和 JSON schema syntax checks。
+- Workflow 文件没有配置 PostgreSQL service，也没有设置 `LCSE_TEST_POSTGRES_DSN`；`tests/nextgen/test_postgres_migrations.py` 的 fixture 在该变量缺失时显式 skip。因此本次 CI 成功不能解释为 PostgreSQL 16 集成测试实际执行通过。
+- 本地 DEV-0.17 ZIP 测试与研究分支 NGM 测试是两个不同项目包/测试集，不能混报。
+
+## 11. 校正后的阶段判断
+
+- M0：PARTIAL；资料整合和审计文件已建立，逐项理论—代码追溯仍需完成。
+- M1：PARTIAL；已有相当规模的研究内核原型，仍需审计结构运算代数闭包、证明义务和语义覆盖。
+- M2：PARTIAL；开放域三轴 scope、局域呈现、ScopeExpansionDelta、proof impact、OpenDomainPipeline 和持久化适配器均有源码；仍需确认真实 checker 执行、并发一致性和生产级边界。
+- M3：PARTIAL；SIR/0.1、SIR/0.2、RuleProtocol 投影、DSL lowering 和 backend artifacts 已有代码；规范冻结与全链路语义保持尚未完成。
+- M4：PARTIAL；研究内核有 SQLite/PostgreSQL stores 和 proof worker，但不等于完整服务/API/生产部署。
+- M5：PARTIAL / NOT_EMPIRICALLY_VALIDATED；有 PostgreSQL 集成测试代码，但当前 CI 因无 `LCSE_TEST_POSTGRES_DSN` 而跳过真实 PostgreSQL 测试；真实生产环境仍未验收。
+- M6：NOT_STARTED。
+
+下一步不是从头实现开放域，而是对已存在的 NGM 研究内核开展逐模块代码审计和测试证据分级，先找出安全/语义/一致性缺陷，再针对缺陷修复。
