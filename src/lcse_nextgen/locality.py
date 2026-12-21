@@ -111,7 +111,14 @@ class LocalScope:
         issues = self.validate()
         if issues:
             raise ValueError("|".join(issues))
-        return digest(asdict(self))
+        body = asdict(self)
+        # Omit empty additive fields so pre-three-axis LocalScope digests remain stable.
+        for name in ("object_domain_digest", "semantic_domain_digest", "evidence_domain_digest",
+                     "tenant_ref", "rule_snapshot_ref", "observation_limit_ref",
+                     "maximum_converged_boundary_ref", "resource_budget_ref"):
+            if not body.get(name):
+                body.pop(name, None)
+        return digest(body)
 
 
 @dataclass(frozen=True)
