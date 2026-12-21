@@ -44,4 +44,4 @@ The caller must:
 
 ## Evidence status
 
-The PostgreSQL integration test exercises the composition, snapshot round-trip, a timeout-after-provider-acceptance path, runtime reconstruction, durable request recovery, and resumed lifecycle. It uses test-only Ed25519 keys and synthetic providers. It is not evidence of production KMS/PKI, third-party provider fencing, customer deployment, or production acceptance.
+The PostgreSQL integration test is designed to exercise the composition, snapshot round-trip, a timeout-after-provider-acceptance path, runtime reconstruction, durable request recovery, and resumed lifecycle. The first CI attempt exposed a test assertion mismatch caused by JSONB's canonical list representation; the assertion has been corrected to compare canonical digests. The corrected CI run is pending. Even after it passes, this remains test-only Ed25519 keys and synthetic providers, not evidence of production KMS/PKI, third-party provider fencing, customer deployment, or production acceptance.
