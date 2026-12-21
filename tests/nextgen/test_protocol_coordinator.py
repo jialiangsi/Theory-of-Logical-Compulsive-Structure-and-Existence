@@ -7,17 +7,18 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from lcse_nextgen import (
     Ed25519AuthorizationVerifier, Ed25519CompensationVerifier,
     Ed25519ExecutionVerifier, Ed25519ProtocolReceiptSigner,
-    Ed25519ReadbackVerifier, SIRReadbackContract, SideEffectClass,
-    compile_rule_protocol_request,
+    Ed25519ReadbackVerifier,
 )
+from lcse_nextgen.sir_v2_protocol import compile_sir_v2_to_protocol
+from test_sir_v2_protocol import prepared_inputs
+from test_sir_v2_backend import validation_context
+from test_sir_protocol import P_ID_TRUST
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.protocol import ProtocolState
 from lcse_nextgen.protocol_coordinator import (
     ProtocolExecutionCoordinator, ProtocolValidationDecision,
 )
 from lcse_nextgen.protocol_store import SQLiteProtocolStore
-from test_kernel import sample
-from test_sir_protocol import CTX, P_ID_RECEIPT, RULE_NOW, module
 
 
 VERIFIER_ID = "ed25519:coordinator:key-2026-01"
@@ -25,56 +26,30 @@ PROVIDER_REF = "provider:target"
 
 
 def make_request_and_sir():
-    node = sample()
-    footprint = replace(
-        node.operation.footprint,
-        side_effect_class=SideEffectClass.IDEMPOTENT,
-        idempotency_scope="tenant-a",
-        idempotency_key_ref="key:target:1",
-    )
-    law = replace(
-        node.operation.law_profile,
-        idempotent=True,
-        proof_refs=("proof:idempotent",),
-    )
-    node = replace(
-        node, operation=replace(node.operation, footprint=footprint, law_profile=law),
-    )
-    readback = SIRReadbackContract(
-        "readback:coord:1", "account-1", 4, "observer:account",
-        ("balance-updated",), "acct-id-v1", "tenant-a",
-    )
-    sir = module(node, readbacks=(readback,))
-    raw_contracts = [asdict(readback)]
-    now = RULE_NOW + timedelta(seconds=2)
-    context = {
-        **CTX,
-        "protocol_id": "protocol:coordinator:001",
+    sir, context, registry, backend_artifact, _receipt, protocol_context = prepared_inputs()
+    protocol_context = dict(protocol_context)
+    protocol_context.update({
+        "protocol_id": "rp:coordinator:001",
         "request_id": "request:coordinator:001",
         "task_id": "task:coordinator:001",
         "nonce": "nonce:coordinator:001:long",
         "idempotency_key": "idempotency:coordinator:001",
-        "issued_at": now.isoformat(),
-        "expires_at": (now + timedelta(hours=1)).isoformat(),
-        "now": now,
-        "p_id_trust_receipt": P_ID_RECEIPT,
-        "output_contract": {
-            "target": "account-1",
-            "sir_readback_contracts": raw_contracts,
-            "sir_readback_contract_refs": ["readback:coord:1"],
-            "sir_readback_contracts_digest": digest(raw_contracts),
-            "sir_readback_target_structure_ref": "account-1",
-            "sir_readback_identity_contract_ref": "acct-id-v1",
-            "sir_readback_scope_id": "tenant-a",
-            "sir_readback_semantic_version": "sem:1",
-        },
-        "capability_request": {
-            "actions": ["read"],
-            "required_capability_refs": ["capability:account:update"],
-        },
-    }
-    return compile_rule_protocol_request(sir, context), sir
-
+        "issued_at": context.now.isoformat(),
+        "expires_at": (context.now + timedelta(hours=1)).isoformat(),
+        "now": context.now,
+    })
+    capability_request = dict(protocol_context["capability_request"])
+    capability_request["required_capability_refs"] = ["capability:account:update"]
+    protocol_context["capability_request"] = capability_request
+    artifact = compile_sir_v2_to_protocol(
+        sir,
+        validation_context=validation_context(context),
+        protocol_context=protocol_context,
+        backend_artifact=backend_artifact,
+        backend_registry=registry,
+        p_id_trust_verifier=P_ID_TRUST,
+    )
+    return artifact.protocol, sir
 
 def make_request():
     return make_request_and_sir()[0]
