@@ -81,10 +81,7 @@ class ProofReplayRuleArtifact:
         try:
             if self.expression.validate():
                 issues.append("PROOF_REPLAY_RULE_ARTIFACT_EXPRESSION_INVALID")
-            if (
-                rule_ref_for_record(self.rule) != self.publication_receipt.rule_id
-                and self.publication_receipt.rule_id != self.rule.rule_id
-            ):
+            if self.publication_receipt.rule_id != self.rule.rule_id:
                 issues.append("PROOF_REPLAY_RULE_ARTIFACT_RECEIPT_RULE_MISMATCH")
             if (
                 self.publication_receipt.rule_version != self.rule.version
@@ -201,7 +198,7 @@ class ProofReplayInputBundle:
                     not isinstance(snapshot, OpenDomainScopeSnapshot)
                     or snapshot.validate()
                     or not ref
-                    or snapshot.scope_snapshot_ref != ref
+                    or ("open-domain-scope-sha256:" + snapshot.scope_digest) != ref
                 ):
                     issues.append("PROOF_REPLAY_BUNDLE_" + name + "_SCOPE_SNAPSHOT_INVALID")
                     continue
@@ -356,7 +353,7 @@ class ProofReplayInputBundleBuilder:
         if (
             not isinstance(snapshot, OpenDomainScopeSnapshot)
             or snapshot.validate()
-            or snapshot.scope_snapshot_ref != ref
+            or ("open-domain-scope-sha256:" + snapshot.scope_digest) != ref
             or snapshot.to_local_scope() != scope
         ):
             raise ValueError("PROOF_REPLAY_BUNDLE_SCOPE_SNAPSHOT_MISMATCH")
