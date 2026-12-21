@@ -90,4 +90,4 @@ NGM 将开放域局域计算建模为带有 universe、anchor、target contract�
 
 还原分支选择是显式 fail-closed guard：暂时性局域本体、非判定性、悖论冲突、多结构同步四个专项分支各自具备独立触发条件和失效边界。非判定性分支只限制 M3 的全集补集穷尽效力，不关闭 M3 的核心要件/范畴异化检查；M1、M2 全程生效。静态/动态与时态/非时态由两个正交枚举表示。
 
-具体参考契约见 `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_LOCALITY_AND_REDUCTION_BRANCHES.md` 和 `src/lcse_nextgen/locality.py`。这些守卫不等于自动完成七步还原或证明现实本体论命题。
+具体参考契约见 `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_LOCALITY_AND_REDUCTION_BRANCHES.md`、`src/lcse_nextgen/locality.py` 和 `src/lcse_nextgen/locality_store.py`。`SQLiteLocalScopeStore` 提供局域 scope 的版本化/CAS 扩展、proof lineage 和 proof-impact 审计；proof metadata 默认未验证。它是单机参考持久化，不等于生产分布式证明注册表。闭合状态显式区分 CLOSED_DETERMINATE、CLOSED_WITH_UNKNOWN、CLOSED_WITH_CONFLICT、CLOSED_RESOURCE_LIMIT、CLOSED_UNDECIDABLE、NOT_CLOSED_INVALID 和 NOT_APPLICABLE。证据快照改变时，新 scope 下依赖旧快照的 proof 必须重新验证；对象域扩展必须有对应 universe snapshot delta；任何无法分类的 scope 改变 fail-closed。这些守卫不等于自动完成七步还原或证明现实本体论命题。
