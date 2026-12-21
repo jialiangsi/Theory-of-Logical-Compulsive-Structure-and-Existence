@@ -94,8 +94,14 @@ def validate_sir_transformation(
 ) -> TransformationValidation:
     """Fail closed unless a complete adjacent-layer mapping is independently attested."""
     issues: list[str] = []
-    source_hash = sir_v2_hash(source) if isinstance(source, SIRModuleV2) else ""
-    target_hash = sir_v2_hash(target) if isinstance(target, SIRModuleV2) else ""
+    try:
+        source_hash = sir_v2_hash(source) if isinstance(source, SIRModuleV2) else ""
+    except (TypeError, ValueError, AttributeError, KeyError):
+        source_hash = ""
+    try:
+        target_hash = sir_v2_hash(target) if isinstance(target, SIRModuleV2) else ""
+    except (TypeError, ValueError, AttributeError, KeyError):
+        target_hash = ""
 
     if not isinstance(source, SIRModuleV2) or not isinstance(target, SIRModuleV2):
         issues.append("SIR_TRANSFORMATION_MODULE_TYPES_INVALID")
@@ -172,6 +178,7 @@ def validate_sir_transformation(
             issues.append("SIR_TRANSFORMATION_SOURCE_MAP_REFERENCE_UNBOUND")
         if (not isinstance(transformation.proof_obligation_refs, tuple)
             or not transformation.proof_obligation_refs
+            or any(not isinstance(x, str) or not x.strip() for x in transformation.proof_obligation_refs)
             or len(set(transformation.proof_obligation_refs)) != len(transformation.proof_obligation_refs)):
             issues.append("SIR_TRANSFORMATION_PROOF_OBLIGATIONS_REQUIRED")
         else:
@@ -193,5 +200,10 @@ def validate_sir_transformation(
             except Exception:
                 issues.append("SIR_TRANSFORMATION_PRESERVATION_VERIFIER_ERROR")
 
+    try:
+        transformation_digest = transformation.transformation_digest
+    except (TypeError, ValueError, AttributeError):
+        transformation_digest = ""
+        issues.append("SIR_TRANSFORMATION_CANONICALIZATION_FAILED")
     return TransformationValidation(not issues, tuple(sorted(set(issues))),
-        source_hash, target_hash, transformation.transformation_digest)
+        source_hash, target_hash, transformation_digest)
