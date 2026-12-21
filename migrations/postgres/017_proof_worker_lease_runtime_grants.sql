@@ -6,7 +6,7 @@ REVOKE ALL ON TABLE
 FROM PUBLIC;
 
 GRANT SELECT, INSERT ON TABLE lcse_proof_revalidation_lease TO lcse_runtime;
-GRANT UPDATE (owner_id,fencing_token,lease_expires_at,heartbeat_at)
+GRANT UPDATE (owner_id,fencing_token,lease_token_digest,lease_expires_at,heartbeat_at)
     ON TABLE lcse_proof_revalidation_lease TO lcse_runtime;
 
 GRANT SELECT, INSERT ON TABLE
