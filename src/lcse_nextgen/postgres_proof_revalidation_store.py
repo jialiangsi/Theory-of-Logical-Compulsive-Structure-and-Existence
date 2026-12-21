@@ -188,6 +188,7 @@ class PostgresProofRevalidationStore:
                 tenant_id TEXT NOT NULL, task_id TEXT NOT NULL, owner_id TEXT NOT NULL,
                 fencing_token BIGINT NOT NULL CHECK(fencing_token >= 1),
                 lease_token_digest TEXT NOT NULL CHECK (lease_token_digest ~ '^[0-9a-f]{64}$'),
+                lease_expires_at TEXT NOT NULL, heartbeat_at TEXT NOT NULL,
                 PRIMARY KEY(tenant_id,task_id),
                 FOREIGN KEY(tenant_id,task_id)
                     REFERENCES lcse_proof_revalidation_task(tenant_id,task_id) ON DELETE RESTRICT
