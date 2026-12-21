@@ -552,6 +552,7 @@ def test_open_domain_pipeline_runs_on_postgres_evidence_and_candidate_ports(migr
     evidence_store = runtime.evidence_store
     candidate_store = runtime.candidate_store
     run_store = runtime.run_store
+    certificate_store = runtime.proof_certificate_store
     assert pipeline.require_durable_journal
     request = OpenDomainRequest(
         "request:postgres-open-domain", claim, claim.scope_id,
@@ -564,6 +565,7 @@ def test_open_domain_pipeline_runs_on_postgres_evidence_and_candidate_ports(migr
     assert candidate_store.is_admissible(candidate.candidate_id, now=now)
     assert run_store.get(request.request_id).state == "COMPLETED"
     assert run_store.verify_integrity()
+    assert certificate_store.verify_integrity()
     replay = pipeline.run(request, now=now + timedelta(minutes=1))
     assert replay == result
     assert pipeline.generator.calls == 1
