@@ -960,7 +960,7 @@ class PostgresProofRevalidationStore:
                     return False
 
                 cursor.execute(
-                    "SELECT task_id,owner_id,fencing_token,lease_expires_at,heartbeat_at "
+                    "SELECT task_id,owner_id,fencing_token,lease_token_digest,lease_expires_at,heartbeat_at "
                     "FROM lcse_proof_revalidation_lease WHERE tenant_id=%s ORDER BY task_id",
                     (tenant_id,),
                 )
@@ -977,6 +977,7 @@ class PostgresProofRevalidationStore:
                         return False
                     leases[row["task_id"]] = {
                         "owner_id": row["owner_id"], "fencing_token": row["fencing_token"],
+                        "lease_token_digest": row["lease_token_digest"],
                         "lease_expires_at": row["lease_expires_at"],
                         "heartbeat_at": row["heartbeat_at"],
                     }
@@ -1006,10 +1007,13 @@ class PostgresProofRevalidationStore:
                         return False
                     owner = payload.get("owner_id")
                     token = payload.get("fencing_token")
+                    token_digest = payload.get("lease_token_digest")
                     expires_text = payload.get("lease_expires_at")
                     heartbeat_text = payload.get("heartbeat_at")
                     previous_expiry = payload.get("previous_lease_expires_at")
                     if (not isinstance(owner, str) or not owner or type(token) is not int or token < 1
+                        or not isinstance(token_digest, str) or len(token_digest) != 64
+                        or any(ch not in "0123456789abcdef" for ch in token_digest)
                         or not isinstance(expires_text, str) or not isinstance(heartbeat_text, str)
                         or not isinstance(previous_expiry, str)):
                         return False
@@ -1023,12 +1027,14 @@ class PostgresProofRevalidationStore:
                             if token != 1 or previous_expiry != "":
                                 return False
                         elif (token != prior["fencing_token"] + 1
+                            or token_digest == prior["lease_token_digest"]
                             or previous_expiry != prior["lease_expires_at"]
                             or datetime.fromisoformat(previous_expiry.replace("Z", "+00:00")) > heartbeat):
                             return False
                     elif row["event_type"] == "TASK_LEASE_RENEWED":
                         if (prior is None or token != prior["fencing_token"]
                             or owner != prior["owner_id"]
+                            or token_digest != prior["lease_token_digest"]
                             or previous_expiry != prior["lease_expires_at"]
                             or datetime.fromisoformat(prior["heartbeat_at"].replace("Z", "+00:00")) >= heartbeat
                             or datetime.fromisoformat(prior["lease_expires_at"].replace("Z", "+00:00")) <= heartbeat
@@ -1038,6 +1044,7 @@ class PostgresProofRevalidationStore:
                         return False
                     lease_state[row["task_id"]] = {
                         "owner_id": owner, "fencing_token": token,
+                        "lease_token_digest": token_digest,
                         "lease_expires_at": expires_text, "heartbeat_at": heartbeat_text,
                     }
                     lease_previous_hash = row["event_hash"]
