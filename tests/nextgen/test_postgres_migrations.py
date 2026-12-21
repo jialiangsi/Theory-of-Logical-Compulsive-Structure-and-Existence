@@ -1043,6 +1043,12 @@ def test_postgres_proof_worker_leases_fence_expired_workers(migrated_postgres_ru
     assert len(second_claim) == 1
     lease_b = second_claim[0].lease
     assert lease_b.fencing_token == 2 and lease_b.owner_id == "worker:b"
+    forged_lease_b = replace(lease_b, lease_token="x" * 64)
+    with pytest.raises(ValueError, match="LEASE_FENCED"):
+        store.apply_receipt(
+            plan.plan_id, task.task_id, first_receipt, verifier,
+            expected_version=1, lease=forged_lease_b, now=reclaim_time,
+        )
 
     with pytest.raises(ValueError, match="LEASE_FENCED"):
         store.apply_receipt(
