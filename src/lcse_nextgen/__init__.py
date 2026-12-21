@@ -325,3 +325,6 @@ __all__ += ["ProtocolExecutionCoordinator", "ProtocolValidationDecision"]
 
 from .jwks_http import SafeJwksHttpFetcher
 __all__ += ["SafeJwksHttpFetcher"]
+
+from .postgres_token_revocation_checker import PostgresTokenRevocationChecker
+__all__ += ["PostgresTokenRevocationChecker"]
