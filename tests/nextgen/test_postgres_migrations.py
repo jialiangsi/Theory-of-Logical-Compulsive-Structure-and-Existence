@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import os
 from dataclasses import replace
 from pathlib import Path
@@ -1294,3 +1295,19 @@ def test_postgres_open_domain_run_ledger_is_idempotent_monotonic_and_tenant_isol
                 "UPDATE lcse_open_domain_run_event SET payload_json='{}' WHERE run_id='run:1'"
             )
         connection.rollback()
+
+
+def test_postgres_open_domain_run_concurrent_begin_is_idempotent(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    store = PostgresOpenDomainRunStore(
+        app_factory, tenant_context=lambda: "tenant:open-domain-race",
+    )
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    request_digest = digest({"run": "concurrent"})
+    def begin():
+        return store.begin("run:race", "scope:race", request_digest, now=now)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        records = [future.result() for future in [pool.submit(begin) for _ in range(4)]]
+    assert all(record == records[0] for record in records)
+    assert records[0].state == "PREPARED" and records[0].version == 1
+    assert store.verify_integrity()
