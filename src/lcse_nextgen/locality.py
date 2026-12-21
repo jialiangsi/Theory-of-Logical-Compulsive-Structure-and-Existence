@@ -414,8 +414,9 @@ def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> 
     if old_scope.precision_ref != new_scope.precision_ref:
         reasons.append("STRUCTURAL_PRECISION_CHANGED")
     if (old_scope.object_domain_digest and new_scope.object_domain_digest
-        and old_scope.object_domain_digest != new_scope.object_domain_digest):
-        reasons.append("OBJECT_DOMAIN_SNAPSHOT_CHANGED")
+        and old_scope.object_domain_digest != new_scope.object_domain_digest
+        and not object_changes):
+        reasons.append("OBJECT_DOMAIN_SNAPSHOT_CHANGED_WITHOUT_OBJECT_DELTA")
     if (old_scope.semantic_domain_digest and new_scope.semantic_domain_digest
         and old_scope.semantic_domain_digest != new_scope.semantic_domain_digest):
         reasons.append("SEMANTIC_DOMAIN_SNAPSHOT_CHANGED")
