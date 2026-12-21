@@ -206,3 +206,8 @@ __all__ += ["PostgresPlanContextStore"]
 
 from .postgres_locality_store import PostgresLocalScopeStore
 __all__ += ["PostgresLocalScopeStore"]
+
+
+from .postgres_backend_registry_store import PostgresBackendRegistryStore
+from .postgres_rule_expression_store import PostgresRuleExpressionStore
+__all__ += ["PostgresBackendRegistryStore", "PostgresRuleExpressionStore"]
