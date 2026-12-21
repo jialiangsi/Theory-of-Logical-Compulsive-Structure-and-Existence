@@ -55,6 +55,7 @@ class CachingJwksKeyResolver:
         if not isinstance(keys, list) or not keys or len(keys) > 256:
             raise ValueError("JWKS_KEYS_INVALID")
         seen = set()
+        seen_kids = set()
         normalized = []
         for jwk in keys:
             if not isinstance(jwk, dict):
@@ -65,8 +66,9 @@ class CachingJwksKeyResolver:
             if (
                 not isinstance(kid, str) or not kid or len(kid) > 256
                 or not isinstance(alg, str) or alg not in PyJWTPrincipalVerifier.ALLOWED_ALGORITHMS
-                or (kid, alg) in seen
+                or (kid, alg) in seen or kid in seen_kids
                 or jwk.get("use", "sig") != "sig"
+                or any(name in jwk for name in ("d", "p", "q", "dp", "dq", "qi", "oth", "k"))
                 or ("key_ops" in jwk and (
                     not isinstance(jwk["key_ops"], list) or "verify" not in jwk["key_ops"]
                 ))
@@ -76,6 +78,7 @@ class CachingJwksKeyResolver:
             ):
                 raise ValueError("JWKS_KEY_METADATA_INVALID")
             seen.add((kid, alg))
+            seen_kids.add(kid)
             normalized.append(jwk)
         return normalized
 
@@ -86,7 +89,7 @@ class CachingJwksKeyResolver:
         ):
             return True
         if (
-            force and self._last_refresh_at is not None
+            self._last_refresh_at is not None
             and now_value - self._last_refresh_at < self.minimum_refresh_interval_seconds
         ):
             return False
@@ -112,6 +115,7 @@ class CachingJwksKeyResolver:
         if (
             issuer != self.issuer or not isinstance(key_id, str) or not key_id
             or algorithm not in PyJWTPrincipalVerifier.ALLOWED_ALGORITHMS
+            or not hasattr(now, "tzinfo") or now.tzinfo is None
         ):
             return None
         try:
