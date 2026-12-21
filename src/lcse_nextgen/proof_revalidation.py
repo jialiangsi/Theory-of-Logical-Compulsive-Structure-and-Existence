@@ -100,8 +100,6 @@ class ProofRevalidationTask:
         elif self.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE:
             if self.action is not ProofRevalidationAction.REVALIDATE or self.requires_instance_validation:
                 issues.append("INVALIDATED_PROOF_REVALIDATION_ACTION_INVALID")
-        if _valid_ref(self.task_id) and self.task_id != "proof-revalidation-task:" + self.task_digest:
-            issues.append("PROOF_REVALIDATION_TASK_DIGEST_MISMATCH")
         return tuple(sorted(set(issues)))
 
 
@@ -175,6 +173,11 @@ class ProofRevalidationPlan:
                 issues.extend(task.validate())
                 if new_scope_digest and task.new_scope_digest != new_scope_digest:
                     issues.append("PROOF_REVALIDATION_TASK_SCOPE_MISMATCH")
+                expected_task_id = "proof-revalidation-task:" + digest({
+                    "plan_id": self.plan_id, "task_body": task.body(),
+                })
+                if task.task_id != expected_task_id:
+                    issues.append("PROOF_REVALIDATION_TASK_PLAN_BINDING_MISMATCH")
 
         if (not isinstance(self.retained_old_scope_proof_refs, tuple)
             or any(not _valid_ref(item) for item in self.retained_old_scope_proof_refs)):
@@ -243,18 +246,8 @@ def build_proof_revalidation_plan(
         else:
             action = ProofRevalidationAction.REVALIDATE
             requires_instance = False
-        task_body = {
-            "proof_ref": proof.proof_ref,
-            "old_scope_digest": impact.old_scope_digest,
-            "new_scope_digest": impact.new_scope_digest,
-            "impact": impact.impact.value,
-            "action": action.value,
-            "invalidation_reasons": list(impact.invalidation_reasons),
-            "requires_instance_validation": requires_instance,
-            "historical_proof_retained": True,
-        }
         tasks.append(ProofRevalidationTask(
-            task_id="proof-revalidation-task:" + digest(task_body),
+            task_id="proof-revalidation-task:pending",
             proof_ref=proof.proof_ref,
             old_scope_digest=impact.old_scope_digest,
             new_scope_digest=impact.new_scope_digest,
@@ -273,10 +266,20 @@ def build_proof_revalidation_plan(
         retained_old_scope_proof_refs=tuple(sorted(retained)),
         created_at=created_at,
     )
+    plan_id = "proof-revalidation-plan:" + provisional.plan_digest
+    bound_tasks = tuple(
+        replace(
+            task,
+            task_id="proof-revalidation-task:" + digest({
+                "plan_id": plan_id, "task_body": task.body(),
+            }),
+        )
+        for task in provisional.tasks
+    )
     plan = ProofRevalidationPlan(
-        plan_id="proof-revalidation-plan:" + provisional.plan_digest,
+        plan_id=plan_id,
         new_scope=provisional.new_scope,
-        tasks=provisional.tasks,
+        tasks=bound_tasks,
         retained_old_scope_proof_refs=provisional.retained_old_scope_proof_refs,
         created_at=provisional.created_at,
     )
