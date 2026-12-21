@@ -39,7 +39,7 @@ def postgres_revalidation_store():
         )
 
     store = PostgresProofRevalidationStore(
-        factory, tenant_context=lambda: "tenant:proof-test",
+        factory, tenant_context=lambda: "tenant:proof-test", initialize_schema=True,
     )
     try:
         yield store, dsn, schema, factory
@@ -121,8 +121,8 @@ def test_postgres_proof_revalidation_store_row_lock_cas_is_idempotent(postgres_r
 
 def test_postgres_proof_revalidation_store_enforces_tenant_rls(postgres_revalidation_store):
     _, _, _, app_factory = postgres_revalidation_store
-    tenant_a = PostgresProofRevalidationStore(app_factory, tenant_context=lambda: "tenant:a")
-    tenant_b = PostgresProofRevalidationStore(app_factory, tenant_context=lambda: "tenant:b")
+    tenant_a = PostgresProofRevalidationStore(app_factory, tenant_context=lambda: "tenant:a", initialize_schema=False)
+    tenant_b = PostgresProofRevalidationStore(app_factory, tenant_context=lambda: "tenant:b", initialize_schema=False)
     proof_a, plan_a, task_a = make_plan("tenant:a")
     proof_b, plan_b, task_b = make_plan("tenant:b")
     assert tenant_a.register_plan(plan_a, (proof_a,), now=NOW)
