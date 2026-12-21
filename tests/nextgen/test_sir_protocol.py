@@ -61,7 +61,7 @@ P_ID_RECEIPT=P_ID_TRUST.sign(receipt_id="p-id-receipt:1",certificate_ref="cert:p
  scope_id="tenant-a",semantic_version="sem:1",evidence_snapshot_ref="evidence:snapshot:1",
  evidence_snapshot_digest="d"*64,checker_ref="checker:p-id:v1",issuer_ref="issuer:p-id:v1",
  issued_at=RULE_NOW.isoformat(),expires_at=(RULE_NOW+timedelta(days=1)).isoformat())
-CTX={"protocol_id":"rp:1","protocol_version":"2.1.0","request_id":"req:1","task_id":"task:1",
+CTX={"protocol_id":"rp:1","protocol_version":"2.2.0","request_id":"req:1","task_id":"task:1",
  "rule_refs":["rule:L0","rule:L1","rule:L2"],"rule_resolver":RULE_REGISTRY,
  "rule_scope_context":{"tenant":"tenant-a"},"now":RULE_NOW,
  "p_id_certificate_ref":"cert:p-id:1","p_id_certificate_digest":"c"*64,
