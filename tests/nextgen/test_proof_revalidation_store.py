@@ -154,6 +154,32 @@ def test_sqlite_store_requires_all_plan_proofs_and_detects_audit_tampering(tmp_p
     assert not store.verify_integrity()
 
 
+def test_sqlite_store_replay_reverifies_receipt_after_expiry(tmp_path):
+    proof, plan, task = make_plan()
+    store = SQLiteProofRevalidationStore(tmp_path / "expired-replay.db")
+    store.register_plan(plan, (proof,), now=NOW)
+    verifier, receipt = make_receipt(task)
+    original = store.apply_receipt(
+        plan.plan_id, task.task_id, receipt, verifier,
+        expected_version=1, now=NOW + timedelta(minutes=1),
+    )
+
+    replay = store.apply_receipt(
+        plan.plan_id, task.task_id, receipt, verifier,
+        expected_version=1, now=NOW + timedelta(hours=2),
+    )
+    assert replay == original
+
+    wrong_verifier = HMACProofRevalidationVerifier(
+        b"wrong-proof-revalidation-store-key-minimum-32-bytes", "store-checker:v1",
+    )
+    with pytest.raises(ValueError, match="PROOF_REVALIDATION_REPLAY_OUTCOME_MISMATCH"):
+        store.apply_receipt(
+            plan.plan_id, task.task_id, receipt, wrong_verifier,
+            expected_version=1, now=NOW + timedelta(hours=2),
+        )
+
+
 def test_sqlite_store_rejects_impossible_task_version_tampering(tmp_path):
     proof, plan, task = make_plan()
     store = SQLiteProofRevalidationStore(tmp_path / "version-tamper.db")
