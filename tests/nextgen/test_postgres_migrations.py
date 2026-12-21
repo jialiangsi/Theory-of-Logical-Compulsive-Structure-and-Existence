@@ -27,6 +27,8 @@ from lcse_nextgen.postgres_tenant_rate_limiter import (
 )
 from lcse_nextgen.postgres_claim_authorizer import PostgresClaimAuthorizer
 from lcse_nextgen.postgres_token_revocation_checker import PostgresTokenRevocationChecker
+from lcse_nextgen.postgres_protocol_request_store import PostgresProtocolRequestStore
+from test_protocol_coordinator import make_request_and_sir
 from lcse_nextgen.postgres_open_domain_application import create_postgres_open_domain_application
 from lcse_nextgen.open_domain_application import TenantContextProvider
 from lcse_nextgen.backend_registry import (
@@ -1805,3 +1807,51 @@ def test_postgres_token_revocation_checker_is_read_only_global_and_time_aware(mi
                 "WHERE issuer_ref=%s AND token_id=%s",
                 ("reason:mutated", "issuer:oidc", "token:revoked-1"),
             )
+
+
+def test_postgres_protocol_request_store_is_immutable_tenant_scoped_and_hash_bound(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    tenant_context = TenantContextProvider()
+    request, sir = make_request_and_sir()
+    store = PostgresProtocolRequestStore(
+        app_factory,
+        tenant_context=tenant_context.current,
+        request_decoder=lambda payload: request if payload["protocol_id"] == request.protocol_id else None,
+        sir_decoder=lambda payload: sir if payload["target_structure_ref"] == sir.target_structure_ref else None,
+    )
+    assert store.verify_schema() is True
+    with tenant_context.bind("tenant:protocol-store-a"):
+        assert store.put(request, sir) is True
+        assert store.put(request, sir) is False
+        loaded_request, loaded_sir = store.load_pair(request.protocol_id)
+        assert loaded_request.protocol_id == request.protocol_id
+        assert loaded_request.sir_hash == request.sir_hash
+        assert loaded_sir.target_structure_ref == sir.target_structure_ref
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with app_factory() as runtime:
+                runtime.execute(
+                    "UPDATE lcse_protocol_request_snapshot SET request_hash=%s "
+                    "WHERE tenant_id=%s AND protocol_id=%s",
+                    ("0" * 64, "tenant:protocol-store-a", request.protocol_id),
+                )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            with app_factory.admin_factory() as admin:
+                admin.execute(
+                    "UPDATE lcse_protocol_request_snapshot SET request_hash=%s "
+                    "WHERE tenant_id=%s AND protocol_id=%s",
+                    ("0" * 64, "tenant:protocol-store-a", request.protocol_id),
+                )
+    with tenant_context.bind("tenant:protocol-store-b"):
+        with pytest.raises(KeyError):
+            store.load_request(request.protocol_id)
+
+    conflicting = replace(
+        request,
+        protocol_id="protocol:coordinator:conflict",
+        request_id="request:coordinator:conflict",
+        task_id="task:coordinator:conflict",
+        nonce="nonce:coordinator:conflict:long",
+    )
+    with tenant_context.bind("tenant:protocol-store-a"):
+        with pytest.raises(ValueError, match="IDEMPOTENCY_OR_NONCE_CONFLICT"):
+            store.put(conflicting, sir)
