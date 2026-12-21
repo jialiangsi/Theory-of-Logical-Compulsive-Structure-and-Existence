@@ -211,6 +211,8 @@ class EvidenceDomainEntry:
     status: str
     valid_from: str
     valid_to: str = ""
+    claim_ref: str = ""
+    scope_ref: str = ""
 
     def validate(self) -> tuple[str, ...]:
         issues = []
@@ -227,6 +229,10 @@ class EvidenceDomainEntry:
             end = datetime.fromisoformat(self.valid_to.replace("Z", "+00:00"))
             if end < start:
                 issues.append("EVIDENCE_DOMAIN_VALIDITY_INTERVAL_INVALID")
+        if self.claim_ref and not _valid_ref(self.claim_ref):
+            issues.append("EVIDENCE_DOMAIN_CLAIM_REF_INVALID")
+        if self.scope_ref and not _valid_ref(self.scope_ref):
+            issues.append("EVIDENCE_DOMAIN_SCOPE_REF_INVALID")
         if not isinstance(self.payload_digest, str) or len(self.payload_digest) != 64:
             issues.append("EVIDENCE_DOMAIN_PAYLOAD_DIGEST_INVALID")
         elif any(ch not in "0123456789abcdef" for ch in self.payload_digest):
@@ -277,9 +283,15 @@ class EvidenceDomainSnapshot:
         return _digest(asdict(self))
 
     @classmethod
-    def from_evidence_store_snapshot(cls, snapshot: Any) -> "EvidenceDomainSnapshot":
-        """Adapt a verified immutable EvidenceStoreSnapshot without losing revocation state."""
+    def from_evidence_store_snapshot(
+        cls, snapshot: Any, *, claim_id: str | None = None, scope_id: str | None = None,
+    ) -> "EvidenceDomainSnapshot":
+        """Adapt a verified immutable EvidenceStoreSnapshot without losing scope or revocation state."""
         from .eag_ps import digest
+        if (claim_id is None) != (scope_id is None):
+            raise ValueError("EVIDENCE_DOMAIN_FILTER_REQUIRES_CLAIM_AND_SCOPE")
+        if claim_id is not None and (not _valid_ref(claim_id) or not _valid_ref(scope_id)):
+            raise ValueError("EVIDENCE_DOMAIN_FILTER_INVALID")
         required = ("claims", "records", "verification_receipts", "snapshot_digest", "created_at")
         if any(not hasattr(snapshot, name) for name in required):
             raise ValueError("EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_INVALID")
@@ -300,7 +312,13 @@ class EvidenceDomainSnapshot:
                 raise ValueError("EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_DIGEST_MISMATCH")
             entries = []
             evaluated_at = datetime.fromisoformat(snapshot.created_at.replace("Z", "+00:00"))
-            for record in snapshot.records:
+            source_records = snapshot.records
+            if claim_id is not None:
+                source_records = tuple(
+                    record for record in snapshot.records
+                    if record.claim_id == claim_id and record.scope_id == scope_id
+                )
+            for record in source_records:
                 verification = getattr(record.verification, "value", record.verification)
                 if verification == "VERIFIED":
                     status = "ACTIVE"
@@ -321,9 +339,14 @@ class EvidenceDomainSnapshot:
                     status=status,
                     valid_from=record.observed_at,
                     valid_to=record.valid_until,
+                    claim_ref=record.claim_id,
+                    scope_ref=record.scope_id,
                 ))
+            filter_suffix = (
+                ":claim:" + claim_id + ":scope:" + scope_id if claim_id is not None else ""
+            )
             result = cls(
-                snapshot_ref="evidence-store-sha256:" + snapshot.snapshot_digest,
+                snapshot_ref="evidence-store-sha256:" + snapshot.snapshot_digest + filter_suffix,
                 evaluated_at=snapshot.created_at,
                 entries=tuple(sorted(entries, key=lambda item: item.evidence_ref)),
             )
