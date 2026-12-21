@@ -103,3 +103,6 @@ __all__ += ["SemanticPreservationCertificateV2", "SIRV2BackendArtifact", "compil
 
 from .backend_registry import (BackendResolutionStatus, BackendProfileRecord, BackendProfilePublicationReceipt, BackendResolution, BackendAuthorityVerifier, HMACBackendAuthorityVerifier, BackendRegistry, backend_profile_body, backend_profile_record_body)
 __all__ += ["BackendResolutionStatus", "BackendProfileRecord", "BackendProfilePublicationReceipt", "BackendResolution", "BackendAuthorityVerifier", "HMACBackendAuthorityVerifier", "BackendRegistry", "backend_profile_body", "backend_profile_record_body"]
+
+from .backend_registry_store import BackendRegistryStoreSnapshot, SQLiteBackendRegistryStore
+__all__ += ["BackendRegistryStoreSnapshot", "SQLiteBackendRegistryStore"]
