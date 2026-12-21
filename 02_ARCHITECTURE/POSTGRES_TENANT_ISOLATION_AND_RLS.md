@@ -123,5 +123,6 @@ PostgreSQL adapter 现默认 `initialize_schema=False`：构造时只读验证�
 - proof metadata 与 scope version 通过复合外键绑定；proof impact 必须指向同租户的新 scope version。
 - proof recording 与 scope expansion 通过 head 的 SHARE/UPDATE row lock 串行化：旧 scope 扩张提交后，迟到的旧 scope proof 不能绕过刚完成的 impact closure。
 - proof 永远只记为 `RECORDED_UNVERIFIED`；该 store 不执行 proof checker，也不把 metadata 升级为 verified。
+- `OpenDomainPipeline.run_scoped` 可注入 `LocalScopeStorePort`：自动持久化输入 scope 与 proof、从存储合并当前 scope 的完整 proof 集，在证据图变化后执行 CAS expansion，再从持久化闭包重读 proof 集构建 revalidation plan；旧 scope 的迟到 proof 会被拒绝，避免绕过 impact closure。
 
 截至迁移 015，PostgreSQL 已覆盖八个核心 registry/store。仍未覆盖 RuleExpressionStore、identity/authority state、worker lease/fencing、服务端认证 API、真实 PKI/KMS/WORM、provider execution/readback 与灾备验收。
