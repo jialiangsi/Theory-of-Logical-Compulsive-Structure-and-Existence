@@ -290,6 +290,15 @@ class HMACReadbackVerifier:
       or len(receipt.observed_state_hash)!=64
       or any(ch not in "0123456789abcdef" for ch in receipt.observed_state_hash)):
    return False
+  if record.target_structure_ref and receipt.target_structure_ref != record.target_structure_ref:
+   return False
+  if record.readback_contracts:
+   matching=[item for item in record.readback_contracts if item[0]==receipt.readback_contract_ref]
+   if len(matching)!=1:
+    return False
+   _,expected_target,expected_version,_,_=matching[0]
+   if receipt.target_structure_ref!=expected_target or receipt.observed_version!=expected_version:
+    return False
   try:
    observed=datetime.fromisoformat(receipt.observed_at.replace("Z","+00:00"))
    if observed.tzinfo is None or observed>now.astimezone(timezone.utc):
