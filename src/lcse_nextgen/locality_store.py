@@ -50,6 +50,16 @@ def _proof_from_payload(value: dict[str, Any]) -> LocalProofRecord:
     return LocalProofRecord(**raw)
 
 
+def _delta_from_payload(value: dict[str, Any]) -> ScopeExpansionDelta:
+    raw = dict(value)
+    raw["new_scope"] = _scope_from_payload(raw["new_scope"])
+    for name in ("added_object_refs", "changed_object_refs", "removed_object_refs",
+                 "changed_dependency_refs", "added_evidence_refs", "changed_evidence_refs",
+                 "revoked_evidence_refs", "changed_assumption_refs"):
+        raw[name] = tuple(raw.get(name, ()))
+    return ScopeExpansionDelta(**raw)
+
+
 def _impact_payload(impact: ProofImpact) -> dict[str, Any]:
     value = asdict(impact)
     value["impact"] = impact.impact.value
@@ -373,6 +383,7 @@ class SQLiteLocalScopeStore:
                 "new_scope_digest": new_digest,
                 "parent_scope_digest": head["current_scope_digest"],
                 "delta_digest": digest(asdict(delta)),
+                "delta": asdict(delta),
                 "proof_impacts": [{"proof_ref": x["proof_ref"],
                     "impact_digest": digest(x["impact"])} for x in impacts],
             }
@@ -510,10 +521,27 @@ class SQLiteLocalScopeStore:
                         or payload.get("new_scope_digest") != version_row["scope_digest"]
                         or payload.get("parent_scope_digest") != version_row["parent_scope_digest"]):
                         return False
+                    try:
+                        delta = _delta_from_payload(payload["delta"])
+                    except (TypeError, ValueError, KeyError, AttributeError):
+                        return False
+                    if (delta.validate() or digest(asdict(delta)) != payload.get("delta_digest")
+                        or delta.new_scope.scope_digest != version_row["scope_digest"]
+                        or _canonical(_scope_payload(delta.new_scope)) != version_row["payload_json"]):
+                        return False
+                    expected = set()
+                    for proof_ref in seen_proofs:
+                        proof = proof_map.get(proof_ref)
+                        if proof is None or proof.scope.scope_id != row["scope_id"]:
+                            continue
+                        expected_impact = assess_proof_impact(proof, delta)
+                        expected_payload = _impact_payload(expected_impact)
+                        expected_digest = digest(expected_payload)
+                        expected.add((proof_ref, expected_digest))
+                        if impact_map.get((proof_ref, version_row["scope_digest"])) != expected_digest:
+                            return False
                     declared = {(x["proof_ref"], x["impact_digest"]) for x in payload.get("proof_impacts", ())}
-                    actual = {(proof_ref, value) for (proof_ref, scope_digest), value in impact_map.items()
-                        if scope_digest == version_row["scope_digest"]}
-                    if declared != actual:
+                    if declared != expected:
                         return False
                     seen_scope_versions.add(key)
                 elif action == "PROOF_RECORDED":
