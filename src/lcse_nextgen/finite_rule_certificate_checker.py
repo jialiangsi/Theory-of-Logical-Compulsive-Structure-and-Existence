@@ -15,6 +15,7 @@ from .model import CheckStatus
 from .open_domain_scope import EvidenceDomainSnapshot
 from .proof_certificate import ProofCertificate
 from .proof_revalidation import ProofRevalidationStatus
+from .locality import ProofKind
 from .rules import RuleRecord, rule_record_digest, rule_ref_for_record
 
 
@@ -100,6 +101,9 @@ class FiniteRuleCertificateChecker:
             candidate_ref = root_output.get("structure_ref") if hasattr(root_output, "get") else ""
             if isinstance(candidate_ref, str) and candidate_ref.startswith("structure:"):
                 instance_ref = candidate_ref
+        if proof.proof_kind is not ProofKind.INSTANCE:
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                  instance_ref if task.requires_instance_validation else "")
         if len(certificate.nodes) != 1 or certificate.nodes[0].input_node_refs or proof.dependency_refs:
             heartbeat()
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
