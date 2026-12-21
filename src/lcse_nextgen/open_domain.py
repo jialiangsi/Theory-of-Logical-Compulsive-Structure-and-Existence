@@ -125,10 +125,6 @@ class OpenDomainPipeline:
                     if bundle.record.scope_id != request.scope_id:
                         raise ValueError("EVIDENCE_SCOPE_MISMATCH")
                 for bundle in bundles:
-                    if bundle.verifier is not None and not bundle.verifier.verify(
-                        bundle.receipt, bundle.record, now=now
-                    ):
-                        raise ValueError("EVIDENCE_BUNDLE_VERIFIER_REJECTED")
                     self.evidence_store.append_evidence(
                         bundle.record, receipt=bundle.receipt, now=now
                     )
