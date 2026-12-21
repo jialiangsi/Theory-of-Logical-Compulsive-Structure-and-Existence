@@ -24,6 +24,7 @@ from lcse_nextgen.postgres_open_domain_run_store import PostgresOpenDomainRunSto
 from lcse_nextgen.postgres_tenant_rate_limiter import (
     PostgresTenantRateLimiter, TenantRateLimitPolicy,
 )
+from lcse_nextgen.postgres_claim_authorizer import PostgresClaimAuthorizer
 from lcse_nextgen.open_domain_application import TenantContextProvider
 from lcse_nextgen.backend_registry import (
     BackendProfileRecord, BackendResolutionStatus, HMACBackendAuthorityVerifier,
@@ -93,6 +94,7 @@ def migrated_postgres_runtime():
         return psycopg.connect(
             dsn, user=role, password=password, options=f"-c search_path={schema}",
         )
+    app_factory.admin_factory = migration_factory
     try:
         yield app_factory, applied, replay
     finally:
@@ -1636,3 +1638,84 @@ def test_postgres_tenant_rate_limiter_is_atomic_tenant_scoped_and_clock_monotoni
     with ThreadPoolExecutor(max_workers=10) as pool:
         outcomes = list(pool.map(lambda _: consume_once(), range(10)))
     assert sum(outcomes) == 5
+
+
+def test_postgres_claim_authorizer_is_tenant_scoped_immutable_and_time_aware(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    tenant_context = TenantContextProvider()
+    authorizer = PostgresClaimAuthorizer(
+        app_factory, tenant_context=tenant_context.current,
+    )
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    with app_factory.admin_factory() as admin:
+        admin.execute(
+            "INSERT INTO lcse_claim_access_grant "
+            "(tenant_id,grant_id,claim_id,scope_id,subject_ref,action,valid_from,valid_until,issuer_ref,created_at) "
+            "VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                "tenant:auth-a", "claim-grant:active", "claim:auth-a", "scope:auth-a",
+                "subject:alice", "open_domain:execute", now - timedelta(hours=1),
+                now + timedelta(hours=2), "issuer:admin", now - timedelta(hours=1),
+            ),
+        )
+        admin.execute(
+            "INSERT INTO lcse_claim_access_grant "
+            "(tenant_id,grant_id,claim_id,scope_id,subject_ref,action,valid_from,valid_until,issuer_ref,created_at) "
+            "VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                "tenant:auth-a", "claim-grant:expired", "claim:auth-a", "scope:auth-a",
+                "subject:alice", "open_domain:execute", now - timedelta(hours=2),
+                now - timedelta(seconds=1), "issuer:admin", now - timedelta(hours=2),
+            ),
+        )
+        admin.execute(
+            "INSERT INTO lcse_claim_access_revocation "
+            "(tenant_id,grant_id,revoked_at,revoked_by,reason_ref,created_at) "
+            "VALUES(%s,%s,%s,%s,%s,%s)",
+            (
+                "tenant:auth-a", "claim-grant:active", now + timedelta(hours=1),
+                "issuer:admin", "reason:scheduled-revocation", now,
+            ),
+        )
+    alice = SimpleNamespace(tenant_ref="tenant:auth-a", subject_ref="subject:alice")
+    with tenant_context.bind("tenant:auth-a"):
+        assert authorizer.authorize(
+            alice, claim_id="claim:auth-a", scope_id="scope:auth-a",
+            action="open_domain:execute", now=now,
+        )
+        assert not authorizer.authorize(
+            alice, claim_id="claim:auth-a", scope_id="scope:other",
+            action="open_domain:execute", now=now,
+        )
+        assert not authorizer.authorize(
+            alice, claim_id="claim:auth-a", scope_id="scope:auth-a",
+            action="other:action", now=now,
+        )
+        assert not authorizer.authorize(
+            alice, claim_id="claim:auth-a", scope_id="scope:auth-a",
+            action="open_domain:execute", now=now + timedelta(hours=3),
+        )
+        with pytest.raises(ValueError, match="CLAIM_AUTH_PRINCIPAL_TENANT_MISMATCH"):
+            authorizer.authorize(
+                SimpleNamespace(tenant_ref="tenant:auth-b", subject_ref="subject:alice"),
+                claim_id="claim:auth-a", scope_id="scope:auth-a",
+                action="open_domain:execute", now=now,
+            )
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with app_factory() as runtime:
+                runtime.execute(
+                    "INSERT INTO lcse_claim_access_grant "
+                    "(tenant_id,grant_id,claim_id,scope_id,subject_ref,action,valid_from,issuer_ref,created_at) "
+                    "VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (
+                        "tenant:auth-a", "claim-grant:forbidden", "claim:auth-a",
+                        "scope:auth-a", "subject:alice", "open_domain:execute",
+                        now, "issuer:admin", now,
+                    ),
+                )
+    with tenant_context.bind("tenant:auth-b"):
+        bob = SimpleNamespace(tenant_ref="tenant:auth-b", subject_ref="subject:alice")
+        assert not authorizer.authorize(
+            bob, claim_id="claim:auth-a", scope_id="scope:auth-a",
+            action="open_domain:execute", now=now,
+        )
