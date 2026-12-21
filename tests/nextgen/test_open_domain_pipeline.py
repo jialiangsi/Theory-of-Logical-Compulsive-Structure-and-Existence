@@ -285,6 +285,10 @@ def test_scoped_open_domain_run_returns_verified_evidence_scope_expansion(tmp_pa
     )
 
     assert result.candidates[0].admissible
+    admitted = pipeline.candidate_store.get("candidate:pipeline")
+    assert admitted.candidate.scope_digest == scope.scope_digest
+    assert admitted.formal_receipt is not None
+    assert admitted.formal_receipt.scope_digest == scope.scope_digest
     assert result.input_scope_digest == scope.scope_digest
     assert result.scope_expansion_delta is not None
     assert result.scope_expansion_delta.validate_against(scope) == ()
@@ -344,3 +348,17 @@ def test_open_domain_pipeline_supports_in_memory_candidate_registry(tmp_path):
     result = pipeline.run(request(), now=NOW)
     assert result.candidates[0].admissible
     assert candidate_store.is_admissible("candidate:pipeline", now=NOW)
+
+
+
+def test_scoped_open_domain_run_rejects_candidate_prebound_to_different_scope_before_mutation(tmp_path):
+    import pytest
+    pipeline, evidence_store, candidate_store, _ = build_pipeline(
+        tmp_path, candidate=replace(make_candidate(), scope_digest="0" * 64),
+    )
+    evidence_store.register_claim(CLAIM)
+    scope = make_scope_snapshot(evidence_store)
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_MISMATCH"):
+        pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
+    assert candidate_store.snapshot().records == ()
+    assert evidence_store.snapshot().claims == (CLAIM,)
