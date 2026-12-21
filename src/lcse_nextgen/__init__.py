@@ -91,3 +91,6 @@ __all__ += ["PlanContextStoreSnapshot", "SQLitePlanContextStore"]
 
 from .finite_rule_logic import (RuleExpressionDocument, RuleExpressionProvider, InMemoryRuleExpressionProvider, rule_expression_body, rule_expression_digest, FiniteDomainRuleLogicChecker)
 __all__ += ["RuleExpressionDocument", "RuleExpressionProvider", "InMemoryRuleExpressionProvider", "rule_expression_body", "rule_expression_digest", "FiniteDomainRuleLogicChecker"]
+
+from .rule_expression_store import RuleExpressionStoreSnapshot, SQLiteRuleExpressionStore
+__all__ += ["RuleExpressionStoreSnapshot", "SQLiteRuleExpressionStore"]
