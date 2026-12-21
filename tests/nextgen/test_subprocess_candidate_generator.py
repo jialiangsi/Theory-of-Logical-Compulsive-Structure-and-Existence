@@ -91,3 +91,17 @@ def test_subprocess_candidate_generator_rejects_candidate_scope_escape():
     )
     with pytest.raises(ValueError, match="SUBPROCESS_GENERATOR_CANDIDATE_SCOPE_MISMATCH"):
         generator(script).generate(request())
+
+
+def test_subprocess_candidate_generator_kills_orphaned_descendants(tmp_path):
+    marker = tmp_path / "orphaned-child.txt"
+    child_code = f"import time; time.sleep(0.5); open({str(marker)!r}, 'w').write('escaped')"
+    script = (
+        "import subprocess,sys,json; "
+        "subprocess.Popen([sys.executable,'-c'," + repr(child_code) + "]); "
+        "print(json.dumps({'candidates':[]}))"
+    )
+    assert generator(script).generate(request()) == ()
+    import time
+    time.sleep(0.7)
+    assert not marker.exists()
