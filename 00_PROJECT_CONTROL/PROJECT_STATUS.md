@@ -381,3 +381,16 @@ The source review phase is complete. Engineering is now back in code-audit / har
 - CI on source HEAD `12acd81e2ab3cfbaff2e756d954e70ecc2188d60a72573377622175636446d2b`: Python 3.11/3.12/3.13 each **512 passed, 3 skipped**; PostgreSQL 16 **42 passed**. Reference-kernel run for the same code tree: **559 passed**.
 - Trust boundary: CI uses synthetic providers and test Ed25519 keys. This does not establish production KMS/PKI, independent checker service, third-party atomic fencing, external provider readback, deployment hardening, disaster recovery or Production GA. Prepared request snapshots may remain as immutable orphans if a process crashes before lifecycle creation; retrying the identical request is safe, while conflicting protocol/idempotency/nonce bindings are rejected.
 - Current maturity remains Research Kernel / Engineering Candidate, not Production GA.
+
+
+## 2026-12-21 Recovery checkpoint — tenant-bound evidence snapshots
+
+- Current branch HEAD: `64f3449fe7be02d33d05947ac957932ed8cfd3cb1c97676523ad92199455ad4a` (`research/m0-source-integration`).
+- Latest research-kernel CI: run `50820090090`; Python 3.11/3.12/3.13 each **521 passed / 3 skipped**; compileall and all three SIR/RuleProtocol schema JSON checks passed.
+- Latest PostgreSQL 16.16 integration: run `50820090090`, job `156840082653`: **42 passed**. Latest reference-kernel workflow `50820090143`, job `156840082989`: **568 passed**. All jobs succeeded.
+- Added explicit `tenant_ref` binding to evidence snapshots. SQLite snapshots include tenant identity when configured; all PostgreSQL snapshot paths (single-claim, multi-claim, and full) bind tenant identity into the canonical digest and returned snapshot. Evidence-domain projection digest preserves the source tenant binding.
+- Open-domain replay now checks the frozen input evidence snapshot against the authenticated scope tenant before replay comparison. Finite proof checking rejects evidence snapshots whose tenant binding differs from the proof scope. Relation graph construction now requires an exact evidence-snapshot tenant match with the local scope; untagged or cross-tenant snapshots fail closed.
+- Fixed multi-claim scope decoding so tuple-typed related-claim refs survive SQLite/PostgreSQL journal replay; corrected relation evidence aggregation to preserve support/refutation bits (including CONFLICT); corrected the optional journal path and ensured the same frozen evidence snapshot is used for scoped replay validation.
+- Added regression coverage for multi-claim PostgreSQL evidence snapshots, tenant identity in snapshot digests, related-claim lineage, and rejection of untagged/cross-tenant relation evidence.
+- The latest green CI is evidence for the current research kernel and PostgreSQL integration fixtures only. It is not an external production deployment, penetration test, formal proof, or Production GA.
+- Next gate remains the V2 compositional certificate path described in `02_ENGINEERING/PROOF_CERTIFICATE_V2_COMPOSITIONAL_SEMANTICS.md`: typed node input slots, finite-rule/2 deterministic bindings, per-node claim/evidence/assumption verification, trusted root target contract, strict resource limits, and independent differential replay. Until then, multi-node proof certificates remain INCONCLUSIVE.
