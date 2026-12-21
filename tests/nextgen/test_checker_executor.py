@@ -159,3 +159,12 @@ def test_checker_executor_rejects_naive_clock():
         executor.execute(
             plan, task, proof, idempotency_key=task.task_id, heartbeat=lambda: None,
         )
+
+
+def test_checker_executor_rejects_pass_without_evidence():
+    proof, plan, task = make_plan()
+    executor, _ = make_executor(valid_decision(evidence_refs=()))
+    with pytest.raises(ValueError, match="CHECKER_EXECUTOR_DECISION_INVALID"):
+        executor.execute(
+            plan, task, proof, idempotency_key=task.task_id, heartbeat=lambda: None,
+        )
