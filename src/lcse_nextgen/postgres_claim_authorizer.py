@@ -89,15 +89,15 @@ class PostgresClaimAuthorizer:
                 cursor.execute(
                     "SELECT g.grant_id FROM lcse_claim_access_grant g "
                     "LEFT JOIN lcse_claim_access_revocation r "
-                    "ON r.tenant_id=g.tenant_id AND r.grant_id=g.grant_id "
+                    "ON r.tenant_id=g.tenant_id AND r.grant_id=g.grant_id AND r.revoked_at <= %s "
                     "WHERE g.tenant_id=%s AND g.claim_id=%s AND g.scope_id=%s "
                     "AND g.subject_ref=%s AND g.action=%s "
-                    "AND g.valid_from <= %s "
+                    "AND g.created_at <= %s AND g.valid_from <= %s "
                     "AND (g.valid_until IS NULL OR g.valid_until > %s) "
                     "AND r.grant_id IS NULL ORDER BY g.valid_from DESC LIMIT 1",
                     (
-                        tenant_id, claim_id, scope_id, subject_ref, action,
-                        instant, instant,
+                        instant, tenant_id, claim_id, scope_id, subject_ref, action,
+                        instant, instant, instant,
                     ),
                 )
                 allowed = cursor.fetchone() is not None
