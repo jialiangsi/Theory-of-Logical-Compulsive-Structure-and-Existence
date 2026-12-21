@@ -69,3 +69,12 @@ New tests in `tests/nextgen/test_checker_executor.py` cover happy-path binding, 
 ## 6. Latest PostgreSQL worker integration
 
 The PostgreSQL 16 suite now runs the strict `ProofRevalidationCheckerExecutor` adapter through `ProofRevalidationWorker` and `PostgresProofRevalidationStore`, including lease renewal and receipt application. The reference workflow reports 451 passed; PostgreSQL integration reports 30 passed. This proves the adapter contract composes with the tested PostgreSQL fencing path, not that the checker algorithm or signer is production-grade.
+
+
+## 7. Checker identity is part of the signed receipt
+
+The proof revalidation receipt now optionally carries `checker_ref`, and the field is included in the signed canonical body when non-empty. The executor supplies its configured checker pin to the signer and verifies the returned field. Production verifier configuration must pin the expected checker identity, not merely signer_id or checker_version.
+
+Legacy receipts without checker_ref retain their old signature body, but a verifier configured with a checker_ref intentionally rejects them. Production rollout must explicitly re-attest or invalidate legacy receipts; do not silently treat unbound historical receipts as bound to the new checker identity.
+
+Verified CI at the corresponding code checkpoint: NGM reference 452 passed; Python matrix 417 passed / 3 skipped each; PostgreSQL 16 integration 30 passed.
