@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from lcse_nextgen import (
     CandidateFormalReceipt, CandidateState, CheckStatus, ClaimRecord,
     EvidenceRecord, EvidenceVerification, EvidenceBundle, FourValue,
-    HMACEvidenceVerifier, HMACCandidateFormalVerifier, OpenDomainPipeline,
+    HMACEvidenceVerifier, HMACCandidateFormalVerifier, OpenDomainPipeline, CandidateRegistry,
     OpenDomainRequest, SemanticCandidate, SQLiteCandidateStore, SQLiteEvidenceStore,
     EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot, OpenDomainScopeSnapshot,
     SemanticBinding, SemanticDomainSnapshot,
@@ -306,3 +306,20 @@ def test_scoped_open_domain_run_does_not_mutate_store_when_frozen_claim_is_missi
     with pytest.raises(ValueError, match="OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT"):
         pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
     assert not any(item.claim_id == CLAIM.claim_id for item in evidence_store.snapshot().claims)
+
+
+def test_open_domain_pipeline_supports_in_memory_candidate_registry(tmp_path):
+    evidence_store = SQLiteEvidenceStore(tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER)
+    candidate_store = CandidateRegistry(
+        verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER,
+    )
+    pipeline = OpenDomainPipeline(
+        generator=FakeGenerator(make_candidate()),
+        evidence_provider=FakeEvidenceProvider((make_bundle(),)),
+        formal_checker=FakeFormalChecker((CheckStatus.PASS,)),
+        evidence_store=evidence_store,
+        candidate_store=candidate_store,
+    )
+    result = pipeline.run(request(), now=NOW)
+    assert result.candidates[0].admissible
+    assert candidate_store.is_admissible("candidate:pipeline", now=NOW)
