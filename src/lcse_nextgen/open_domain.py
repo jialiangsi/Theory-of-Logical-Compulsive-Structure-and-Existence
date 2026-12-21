@@ -20,6 +20,8 @@ from .open_domain_scope import (
     EvidenceDomainSnapshot, OpenDomainScopeSnapshot,
     ScopeExpansionDelta as OpenDomainScopeExpansionDelta,
 )
+from .locality import LocalProofRecord
+from .proof_revalidation import ProofRevalidationPlan, build_proof_revalidation_plan
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,7 @@ class OpenDomainRunResult:
     input_scope_digest: str = ""
     result_scope_digest: str = ""
     scope_expansion_delta: OpenDomainScopeExpansionDelta | None = None
+    proof_revalidation_plan: ProofRevalidationPlan | None = None
 
 
 class CandidateGenerator(Protocol):
@@ -230,9 +233,15 @@ class OpenDomainPipeline:
 
     def run_scoped(
         self, request: OpenDomainRequest, scope_snapshot: OpenDomainScopeSnapshot,
-        *, tenant_ref: str, now: datetime | None = None,
+        *, tenant_ref: str, proofs: tuple[LocalProofRecord, ...] = (),
+        now: datetime | None = None,
     ) -> OpenDomainRunResult:
-        """Run candidate admission against a frozen three-axis scope and return its evidence delta."""
+        """Run within a frozen three-axis scope and plan revalidation for its historical proofs."""
+        now = now or datetime.now(timezone.utc)
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            raise ValueError("OPEN_DOMAIN_NOW_MUST_BE_TIMEZONE_AWARE")
+        if not isinstance(proofs, tuple) or any(not isinstance(proof, LocalProofRecord) for proof in proofs):
+            raise ValueError("OPEN_DOMAIN_PROOF_RECORDS_INVALID")
         if not isinstance(request, OpenDomainRequest) or not isinstance(request.claim, ClaimRecord):
             raise ValueError("OPEN_DOMAIN_REQUEST_INVALID")
         if not isinstance(scope_snapshot, OpenDomainScopeSnapshot):
@@ -258,6 +267,13 @@ class OpenDomainPipeline:
         object_refs = {entry.object_ref for entry in scope_snapshot.object_domain.entries}
         if request.claim.subject_ref not in object_refs:
             raise ValueError("OPEN_DOMAIN_TARGET_OUTSIDE_OBJECT_DOMAIN")
+        input_local_scope = scope_snapshot.to_local_scope()
+        for proof in proofs:
+            proof_issues = proof.validate()
+            if proof_issues:
+                raise ValueError("OPEN_DOMAIN_PROOF_RECORD_INVALID|" + "|".join(proof_issues))
+            if proof.scope.scope_digest != input_local_scope.scope_digest:
+                raise ValueError("OPEN_DOMAIN_PROOF_SCOPE_MISMATCH")
 
         input_snapshot = self.evidence_store.snapshot()
         if not any(item.claim_id == request.claim.claim_id for item in input_snapshot.claims):
@@ -274,11 +290,15 @@ class OpenDomainPipeline:
         )
         result_scope = replace(scope_snapshot, evidence_domain=final_evidence_domain)
         delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
+        proof_plan = build_proof_revalidation_plan(
+            proofs, delta.to_locality_delta(), now=now,
+        )
         return replace(
             result,
             input_scope_digest=scope_snapshot.scope_digest,
             result_scope_digest=result_scope.scope_digest,
             scope_expansion_delta=delta,
+            proof_revalidation_plan=proof_plan,
         )
 
     def _mark_formal_receipt(self, candidate_id: str, receipt, *, now: datetime) -> CandidateRecord:
