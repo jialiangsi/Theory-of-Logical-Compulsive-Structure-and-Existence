@@ -336,10 +336,12 @@ __all__ += ["PostgresProtocolRequestStore"]
 from .proof_target_contract import (
     ProofTargetContract, ProofTargetContractProvider, ProofTargetContractVerifier,
     HMACProofTargetContractAuthority, InMemoryProofTargetContractStore,
+    Ed25519ProofTargetContractSigner, Ed25519ProofTargetContractVerifier,
 )
 __all__ += [
     "ProofTargetContract", "ProofTargetContractProvider", "ProofTargetContractVerifier",
     "HMACProofTargetContractAuthority", "InMemoryProofTargetContractStore",
+    "Ed25519ProofTargetContractSigner", "Ed25519ProofTargetContractVerifier",
 ]
 
 
