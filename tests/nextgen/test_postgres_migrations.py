@@ -981,12 +981,8 @@ def test_scoped_open_domain_pipeline_persists_scope_and_proof_impact_in_postgres
     assert result.result_scope_digest != result.input_scope_digest
     assert result.proof_revalidation_plan is not None
     persisted_scope = local_scope_store.get_scope(claim.scope_id)
-    expected_result_scope = replace(
-        scope,
-        evidence_domain=EvidenceDomainSnapshot.from_evidence_store_snapshot(
-            evidence_store.snapshot(), claim_id=claim.claim_id, scope_id=claim.scope_id,
-        ),
-    )
+    assert result.scope_expansion_delta is not None
+    expected_result_scope = result.scope_expansion_delta.new_scope
     assert expected_result_scope.scope_digest == result.result_scope_digest
     assert persisted_scope is not None
     assert persisted_scope.scope == expected_result_scope.to_local_scope()
