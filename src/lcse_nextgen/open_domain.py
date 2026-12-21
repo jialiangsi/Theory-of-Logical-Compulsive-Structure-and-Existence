@@ -15,7 +15,7 @@ from .evidence import (
     ClaimRecord, EvidenceRecord, EvidenceVerificationReceipt,
 )
 from .evidence_store import SQLiteEvidenceStore
-from .model import SemanticCandidate
+from .model import FourValue, SemanticCandidate
 
 
 @dataclass(frozen=True)
