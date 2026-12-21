@@ -737,7 +737,7 @@ class PostgresLocalScopeStore:
                         except (TypeError, ValueError, KeyError, AttributeError):
                             return False
                         if (delta.validate() or delta.new_scope.tenant_ref != tenant_id
-                            or digest(asdict(delta)) != payload.get("delta_digest")
+                            or _delta_digest(delta) != payload.get("delta_digest")
                             or delta.new_scope.scope_digest != version_row["scope_digest"]
                             or _canonical(_scope_payload(delta.new_scope)) != _canonical(
                                 self._json_object(version_row["payload_json"])
