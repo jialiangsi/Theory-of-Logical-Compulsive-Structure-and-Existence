@@ -380,6 +380,8 @@ class ScopeExpansionDelta:
         revoked_evidence = {ref for ref in set(old_evidence) & set(new_evidence)
                             if old_evidence[ref].status == "ACTIVE"
                             and new_evidence[ref].status in {"REVOKED", "EXPIRED"}}
+        old_parameters = dict(previous.parameter_digests)
+        new_parameters = dict(new_scope.parameter_digests)
 
         return cls(
             previous.scope_digest, new_scope,
@@ -396,12 +398,17 @@ class ScopeExpansionDelta:
             tuple(sorted(revoked_evidence)),
             tuple(sorted(set(old_evidence) - set(new_evidence))),
             previous.rule_snapshot_ref != new_scope.rule_snapshot_ref
-                or previous.rule_version != new_scope.rule_version,
+                or previous.rule_version != new_scope.rule_version
+                or old_parameters["rule_snapshot"] != new_parameters["rule_snapshot"],
             previous.assumptions != new_scope.assumptions,
-            previous.anchor_ref != new_scope.anchor_ref,
-            previous.target_ref != new_scope.target_ref,
-            previous.target_contract_ref != new_scope.target_contract_ref,
-            previous.semantic_domain.precision_ref != new_scope.semantic_domain.precision_ref,
+            previous.anchor_ref != new_scope.anchor_ref
+                or old_parameters["anchor"] != new_parameters["anchor"],
+            previous.target_ref != new_scope.target_ref
+                or old_parameters["target"] != new_parameters["target"],
+            previous.target_contract_ref != new_scope.target_contract_ref
+                or old_parameters["target_contract"] != new_parameters["target_contract"],
+            previous.semantic_domain.precision_ref != new_scope.semantic_domain.precision_ref
+                or old_parameters["precision"] != new_parameters["precision"],
             previous.semantic_domain.semantic_version != new_scope.semantic_domain.semantic_version
                 or previous.semantic_domain.dsl_version != new_scope.semantic_domain.dsl_version,
             previous.object_domain.snapshot_digest != new_scope.object_domain.snapshot_digest,
@@ -411,9 +418,12 @@ class ScopeExpansionDelta:
             previous.semantic_domain.type_system_ref != new_scope.semantic_domain.type_system_ref,
             previous.evidence_domain.snapshot_digest != new_scope.evidence_domain.snapshot_digest,
             previous.evidence_domain.evaluated_at != new_scope.evidence_domain.evaluated_at,
-            previous.observation_limit_ref != new_scope.observation_limit_ref,
-            previous.maximum_converged_boundary_ref != new_scope.maximum_converged_boundary_ref,
-            previous.resource_budget_ref != new_scope.resource_budget_ref,
+            previous.observation_limit_ref != new_scope.observation_limit_ref
+                or old_parameters["observation_limit"] != new_parameters["observation_limit"],
+            previous.maximum_converged_boundary_ref != new_scope.maximum_converged_boundary_ref
+                or old_parameters["maximum_converged_boundary"] != new_parameters["maximum_converged_boundary"],
+            previous.resource_budget_ref != new_scope.resource_budget_ref
+                or old_parameters["resource_budget"] != new_parameters["resource_budget"],
             previous.parameter_digests != new_scope.parameter_digests,
         )
 
