@@ -91,7 +91,7 @@ def create_postgres_proof_revalidation_runtime(
         raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_RECEIPT_SIGNER_ID_MISMATCH")
     for authority in (receipt_signer, receipt_verifier):
         pinned_checker_ref = getattr(authority, "checker_ref", None)
-        if pinned_checker_ref is not None and pinned_checker_ref != checker_ref:
+        if pinned_checker_ref != checker_ref:
             raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_RECEIPT_CHECKER_REF_MISMATCH")
     if not isinstance(checker_version, str) or not checker_version.strip():
         raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_CHECKER_VERSION_REQUIRED")
