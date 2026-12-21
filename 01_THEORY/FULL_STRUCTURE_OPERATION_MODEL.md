@@ -66,6 +66,8 @@ M1/M2 是结构运算的普遍约束。M3 只在已锚定的范畴/论域上作�
 统一运算原语至少包括：
 IDENTIFY / REDUCE / RELATE / CONSTRAIN / INFER / PROJECT(ΠΩ) / TRANSFORM / EVOLVE / COMPOSE / VERIFY / LIFECYCLE / EXECUTE。
 
+结构逻辑公式层还包括 AND / OR / NOT / IMPLIES；V2.0 第五章 5.3E 另定义结构模态运算 `M=(W,R,V)`、`◇P` 与 `□P`。模态运算属于公式语义层，不等同于 Nmind 的 OperationCategory。当前 `dsl_modal.py` 提供独立版本 `LCSE-MODAL/0.1.0` 候选配置：对有限 Kripke frame 明确声明世界全集和可达关系闭合性，并在四值证据语义下保留 UNKNOWN/CONFLICT。V2.0 原文只给出基本 Kripke 框架，四值开放帧规则是本工程的候选解释，尚须独立模型检查器差分验证；它不修改 DSL/0.1 的冻结语义，也尚未进入 SIR lowering。
+
 每个操作必须声明输入/输出类型、作用域、身份策略、P_id/P_task/P_exec、前置/后置条件、关系、代数性质、读写集、副作用、资源预算、错误模型、证明义务和可观察回读契约。
 
 ΠΩ 是结构候选经全套约束和元逻辑投影后的候选集合，不是简单删除不合规字段的过滤器。投影结果只有在主 checker 与独立 checker 一致、全部必需条件通过时才可成为 admissible candidate；它仍不是授权或执行成功。
