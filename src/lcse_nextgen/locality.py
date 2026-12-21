@@ -111,10 +111,11 @@ class LocalScope:
             or any(ch not in "0123456789abcdef" for ch in self.parameter_snapshot_digest)
         ):
             issues.append("LOCAL_SCOPE_PARAMETER_SNAPSHOT_DIGEST_INVALID")
-        if self.relation_constraints_digest and (
-            not isinstance(self.relation_constraints_digest, str)
-            or len(self.relation_constraints_digest) != 64
-            or any(ch not in "0123456789abcdef" for ch in self.relation_constraints_digest)
+        if not isinstance(self.relation_constraints_digest, str) or (
+            self.relation_constraints_digest and (
+                len(self.relation_constraints_digest) != 64
+                or any(ch not in "0123456789abcdef" for ch in self.relation_constraints_digest)
+            )
         ):
             issues.append("LOCAL_SCOPE_RELATION_CONSTRAINTS_DIGEST_INVALID")
         if self.claim_ref and (not isinstance(self.claim_ref, str) or not self.claim_ref.strip()):
