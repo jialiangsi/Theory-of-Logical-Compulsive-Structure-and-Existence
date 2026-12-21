@@ -109,6 +109,7 @@ class ProofCertificate:
     evidence_refs: tuple[str, ...]
     assumption_refs: tuple[str, ...]
     created_at: str
+    dependency_refs: tuple[str, ...] = ()
     schema_version: str = "lcse-proof-cert/1"
 
     def body(self) -> dict:
@@ -120,6 +121,7 @@ class ProofCertificate:
             "nodes": [node.body() for node in self.nodes],
             "evidence_refs": list(self.evidence_refs),
             "assumption_refs": list(self.assumption_refs),
+            "dependency_refs": list(self.dependency_refs),
             "created_at": self.created_at,
         }
 
@@ -172,6 +174,8 @@ class ProofCertificate:
             issues.append("PROOF_CERTIFICATE_ASSUMPTION_REFS_INVALID")
         elif set(self.assumption_refs) != node_assumptions:
             issues.append("PROOF_CERTIFICATE_ASSUMPTION_SET_MISMATCH")
+        if not _canonical_refs(self.dependency_refs):
+            issues.append("PROOF_CERTIFICATE_DEPENDENCY_REFS_INVALID")
         try:
             created = datetime.fromisoformat(self.created_at.replace("Z", "+00:00"))
             if created.tzinfo is None:
@@ -212,6 +216,7 @@ class ProofCertificate:
         )
         values["evidence_refs"] = tuple(values.get("evidence_refs", ()))
         values["assumption_refs"] = tuple(values.get("assumption_refs", ()))
+        values["dependency_refs"] = tuple(values.get("dependency_refs", ()))
         certificate = cls(**values)
         issues = certificate.validate()
         if issues:
