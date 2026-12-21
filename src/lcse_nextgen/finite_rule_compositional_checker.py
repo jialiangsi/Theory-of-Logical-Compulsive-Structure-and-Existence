@@ -74,6 +74,7 @@ class FiniteRuleCompositionalCertificateChecker:
         max_certificate_bytes: int = 16 * 1024 * 1024,
         max_evidence_bytes: int = 8 * 1024 * 1024,
         max_rule_expression_bytes: int = 1024 * 1024,
+        scope_snapshot_provider: Any | None = None,
     ):
         if not callable(getattr(rule_store, "get_rule", None)):
             raise ValueError("COMPOSITIONAL_CHECKER_RULE_STORE_REQUIRED")
@@ -116,6 +117,11 @@ class FiniteRuleCompositionalCertificateChecker:
         self.max_certificate_bytes = max_certificate_bytes
         self.max_evidence_bytes = max_evidence_bytes
         self.max_rule_expression_bytes = max_rule_expression_bytes
+        if scope_snapshot_provider is not None and not callable(
+            getattr(scope_snapshot_provider, "get_scope_snapshot_by_ref", None)
+        ):
+            raise ValueError("COMPOSITIONAL_CHECKER_SCOPE_SNAPSHOT_PROVIDER_INVALID")
+        self.scope_snapshot_provider = scope_snapshot_provider
 
     def _decision(
         self, proof: LocalProofRecord, certificate: ProofCertificateV2,
@@ -156,6 +162,28 @@ class FiniteRuleCompositionalCertificateChecker:
         if not self.evidence_store.verify_integrity():
             raise ValueError("COMPOSITIONAL_CHECKER_EVIDENCE_STORE_INTEGRITY_FAILED")
         return self.evidence_store.snapshot()
+
+    def _has_committed_scope_snapshot(self, scope) -> bool:
+        snapshot_ref = getattr(scope, "open_domain_scope_snapshot_ref", "")
+        if not snapshot_ref:
+            return True
+        provider = self.scope_snapshot_provider
+        resolver = getattr(provider, "get_scope_snapshot_by_ref", None)
+        if not callable(resolver):
+            return False
+        try:
+            committed = resolver(snapshot_ref)
+            if committed is None:
+                return False
+            validate = getattr(committed, "validate", None)
+            to_local_scope = getattr(committed, "to_local_scope", None)
+            if not callable(validate) or not callable(to_local_scope):
+                return False
+            if validate():
+                return False
+            return to_local_scope() == scope
+        except Exception:
+            return False
 
     @staticmethod
     def _rule_is_active(rule: RuleRecord, now: datetime) -> bool:
@@ -313,7 +341,11 @@ class FiniteRuleCompositionalCertificateChecker:
             or proof.proof_kind is not ProofKind.INSTANCE
         ):
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
-        if not self._scope_replay_compatible(proof.scope, plan.new_scope):
+        if (
+            not self._has_committed_scope_snapshot(proof.scope)
+            or not self._has_committed_scope_snapshot(plan.new_scope)
+            or not self._scope_replay_compatible(proof.scope, plan.new_scope)
+        ):
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         if (
             not plan.new_scope.tenant_ref
