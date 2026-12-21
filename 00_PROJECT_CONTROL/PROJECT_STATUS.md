@@ -314,3 +314,10 @@ Engineering consequences:
 - A duplicate external_rule_refs property and duplicate required entry were found in the published RuleProtocol schema. Both were corrected; duplicate-key checks now scan every published JSON schema.
 
 The source review phase is complete. Engineering is now back in code-audit / hardening mode, not in a theory-reading loop.
+
+
+## Asymmetric trust checkpoint
+
+- Added Ed25519 P(S) trust receipt signer/verifier with an external KMS/HSM signing port; HMAC remains reference/test only.
+- Added theory-to-code-to-test traceability matrix at 00_PROJECT_CONTROL/THEORY_TO_NGM_TRACEABILITY_MATRIX.md.
+- Verified commit b5c8626750c2a9f688e307412b191fff811dd5c6d59eee750b0f0d0ec3a3b5bf: Python 3.11/3.12/3.13 each 466 passed, 3 skipped; PostgreSQL 16 37 passed. All four jobs succeeded. One Starlette TestClient deprecation warning was subsequently removed by switching API tests to direct ASGITransport; fresh CI is pending.
