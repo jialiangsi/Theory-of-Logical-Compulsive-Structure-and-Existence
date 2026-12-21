@@ -575,7 +575,10 @@ class OpenDomainPipeline:
             if not self.local_scope_store.verify_integrity():
                 raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
 
-        proof_plan = build_proof_revalidation_plan(proofs, local_delta, now=now)
+        plan_time = datetime.fromisoformat(journal.payload["scope_plan_created_at"].replace("Z", "+00:00"))
+        if plan_time.tzinfo is None:
+            raise ValueError("OPEN_DOMAIN_RECOVERY_PLAN_TIME_INVALID")
+        proof_plan = build_proof_revalidation_plan(proofs, local_delta, now=plan_time)
         if journal.state == "SCOPE_PLANNED":
             journal = self.run_store.advance(
                 journal.run_id, expected_version=journal.version,
@@ -735,6 +738,7 @@ class OpenDomainPipeline:
                         local_scope_version.version if local_scope_version is not None else 0
                     ),
                     "scope_delta_digest": digest(asdict(delta)),
+                    "scope_plan_created_at": now.isoformat(),
                 },
                 now=now,
             )
