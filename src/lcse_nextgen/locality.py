@@ -76,6 +76,7 @@ class LocalScope:
     maximum_converged_boundary_ref: str = ""
     resource_budget_ref: str = ""
     parameter_snapshot_digest: str = ""
+    claim_ref: str = ""
 
     def validate(self) -> tuple[str, ...]:
         required = (self.scope_id, self.target_ref, self.anchor_ref, self.universe_ref,
@@ -104,6 +105,8 @@ class LocalScope:
             or any(ch not in "0123456789abcdef" for ch in self.parameter_snapshot_digest)
         ):
             issues.append("LOCAL_SCOPE_PARAMETER_SNAPSHOT_DIGEST_INVALID")
+        if self.claim_ref and (not isinstance(self.claim_ref, str) or not self.claim_ref.strip()):
+            issues.append("LOCAL_SCOPE_CLAIM_REFERENCE_INVALID")
         for name, value in (("tenant", self.tenant_ref), ("rule_snapshot", self.rule_snapshot_ref),
                             ("observation_limit", self.observation_limit_ref),
                             ("maximum_converged_boundary", self.maximum_converged_boundary_ref),
@@ -122,7 +125,7 @@ class LocalScope:
         for name in ("object_domain_digest", "semantic_domain_digest", "evidence_domain_digest",
                      "tenant_ref", "rule_snapshot_ref", "observation_limit_ref",
                      "maximum_converged_boundary_ref", "resource_budget_ref",
-                     "parameter_snapshot_digest"):
+                     "parameter_snapshot_digest", "claim_ref"):
             if not body.get(name):
                 body.pop(name, None)
         return digest(body)
@@ -411,6 +414,8 @@ def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> 
         set(delta.revoked_evidence_refs)
     )
 
+    if old_scope.claim_ref and new_scope.claim_ref and old_scope.claim_ref != new_scope.claim_ref:
+        reasons.append("CLAIM_SCOPE_CHANGED")
     if old_scope.anchor_ref != new_scope.anchor_ref:
         reasons.append("SCOPE_ANCHOR_CHANGED")
     if old_scope.tenant_ref and new_scope.tenant_ref and old_scope.tenant_ref != new_scope.tenant_ref:
