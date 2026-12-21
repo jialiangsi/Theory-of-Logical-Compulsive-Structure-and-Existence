@@ -127,8 +127,9 @@ class ProofRevalidationWorker:
     def run_once(self, *, limit: int = 1) -> tuple[ProofRevalidationWorkerResult, ...]:
         if type(limit) is not int or not 1 <= limit <= 100:
             raise ValueError("PROOF_REVALIDATION_WORKER_LIMIT_INVALID")
+        claim_time = self._now()
         claimed = self.store.claim_tasks(
-            self.worker_id, limit=limit, lease_seconds=self.lease_seconds, now=self._now(),
+            self.worker_id, limit=limit, lease_seconds=self.lease_seconds, now=claim_time,
         )
         results = []
         for leased in claimed:
@@ -168,7 +169,7 @@ class ProofRevalidationWorker:
                     raise ValueError("PROOF_REVALIDATION_WORKER_TASK_NOT_PENDING_OR_INVALID")
                 if not isinstance(leased.plan_id, str) or not leased.plan_id:
                     raise ValueError("PROOF_REVALIDATION_WORKER_PLAN_BINDING_MISSING")
-                now = self._now()
+                now = claim_time
                 if (
                     not isinstance(current_lease, ProofRevalidationLease)
                     or current_lease.task_id != task.task_id
