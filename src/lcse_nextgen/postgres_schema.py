@@ -43,7 +43,7 @@ def verify_tenant_rls_schema(
                 if not enabled or not forced:
                     return False
                 cursor.execute(
-                    "SELECT policyname,qual,with_check,cmd,roles "
+                    "SELECT policyname,qual,with_check,cmd,array_to_string(roles, ',') AS roles_text "
                     "FROM pg_policies WHERE schemaname=current_schema() AND tablename=%s",
                     (table,),
                 )
@@ -54,12 +54,12 @@ def verify_tenant_rls_schema(
                 if isinstance(row, Mapping):
                     name, using, check, command, roles = (
                         row.get("policyname"), row.get("qual"),
-                        row.get("with_check"), row.get("cmd"), row.get("roles"),
+                        row.get("with_check"), row.get("cmd"), row.get("roles_text"),
                     )
                 else:
                     name, using, check, command, roles = row
                 if (name != policy_name or command != "ALL"
-                    or not isinstance(roles, (list, tuple)) or "public" not in roles
+                    or not isinstance(roles, str) or "public" not in roles.split(",")
                     or not isinstance(using, str) or not isinstance(check, str)
                     or "tenant_id" not in using or "lcse.tenant_id" not in using
                     or "tenant_id" not in check or "lcse.tenant_id" not in check):
