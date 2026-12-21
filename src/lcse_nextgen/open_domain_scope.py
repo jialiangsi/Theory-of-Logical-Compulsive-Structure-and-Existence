@@ -417,6 +417,7 @@ class OpenDomainScopeSnapshot:
     resource_budget_ref: str
     parameter_digests: tuple[tuple[str, str], ...]
     related_claim_refs: tuple[str, ...] = ()
+    relation_constraints: tuple[Any, ...] = ()
 
     @property
     def claim_refs(self) -> tuple[str, ...]:
@@ -470,6 +471,39 @@ class OpenDomainScopeSnapshot:
             and self.object_domain.source_scope_id
             and self.object_domain.source_scope_id != self.scope_id):
             issues.append("OPEN_DOMAIN_OBJECT_SCOPE_ID_MISMATCH")
+        if (
+            not isinstance(self.relation_constraints, tuple)
+            or len(self.relation_constraints) > 512
+        ):
+            issues.append("OPEN_DOMAIN_RELATION_CONSTRAINTS_INVALID")
+        elif self.relation_constraints:
+            from types import SimpleNamespace
+            from .relation_constraints import RelationConstraint
+            if not isinstance(self.semantic_domain, SemanticDomainSnapshot) or not isinstance(
+                self.object_domain, ObjectDomainSnapshot
+            ):
+                issues.append("OPEN_DOMAIN_RELATION_CONSTRAINTS_DOMAIN_REQUIRED")
+            else:
+                relation_refs = frozenset(
+                    item.semantic_ref for item in self.semantic_domain.bindings
+                    if item.kind == "RELATION"
+                )
+                object_refs = frozenset(item.object_ref for item in self.object_domain.entries)
+                graph_domain = SimpleNamespace(
+                    relation_refs=relation_refs, object_refs=object_refs,
+                )
+                constraint_refs = []
+                for constraint in self.relation_constraints:
+                    if not isinstance(constraint, RelationConstraint):
+                        issues.append("OPEN_DOMAIN_RELATION_CONSTRAINT_TYPE_INVALID")
+                        continue
+                    issues.extend(constraint.validate(graph_domain))
+                    constraint_refs.append(constraint.constraint_ref)
+                if (
+                    len(constraint_refs) != len(set(constraint_refs))
+                    or constraint_refs != sorted(constraint_refs)
+                ):
+                    issues.append("OPEN_DOMAIN_RELATION_CONSTRAINT_ORDER_INVALID")
         if isinstance(self.evidence_domain, EvidenceDomainSnapshot):
             for entry in self.evidence_domain.entries:
                 if not entry.claim_ref or not entry.scope_ref:
@@ -497,7 +531,34 @@ class OpenDomainScopeSnapshot:
             "assumptions": tuple(sorted(self.assumptions)),
             "parameter_digests": self.parameter_digests,
             **({"related_claim_refs": self.related_claim_refs} if self.related_claim_refs else {}),
+            **({
+                "relation_constraints": [
+                    {
+                        "constraint_ref": item.constraint_ref,
+                        "relation_ref": item.relation_ref,
+                        "kind": item.kind.value,
+                        "source_ref": item.source_ref,
+                        "target_ref": item.target_ref,
+                    }
+                    for item in self.relation_constraints
+                ]
+            } if self.relation_constraints else {}),
         }
+
+    @property
+    def relation_constraints_digest(self) -> str:
+        if not self.relation_constraints:
+            return ""
+        return _digest([
+            {
+                "constraint_ref": item.constraint_ref,
+                "relation_ref": item.relation_ref,
+                "kind": item.kind.value,
+                "source_ref": item.source_ref,
+                "target_ref": item.target_ref,
+            }
+            for item in self.relation_constraints
+        ])
 
     @property
     def scope_digest(self) -> str:
@@ -535,6 +596,7 @@ class OpenDomainScopeSnapshot:
             resource_budget_ref=self.resource_budget_ref,
             parameter_snapshot_digest=_digest(self.parameter_digests),
             related_claim_refs=self.related_claim_refs,
+            relation_constraints_digest=self.relation_constraints_digest,
         )
 
 
@@ -570,6 +632,7 @@ class ScopeExpansionDelta:
     resource_budget_changed: bool
     parameters_changed: bool
     related_claims_changed: bool = False
+    relation_constraints_changed: bool = False
 
     @property
     def scope_digest_changed(self) -> bool:
@@ -590,6 +653,7 @@ class ScopeExpansionDelta:
             self.evidence_evaluation_time_changed, self.observation_limit_changed,
             self.maximum_converged_boundary_changed, self.resource_budget_changed,
             self.parameters_changed, self.related_claims_changed,
+            self.relation_constraints_changed,
         )
         if any(type(value) is not bool for value in bool_fields):
             issues.append("OPEN_DOMAIN_SCOPE_DELTA_FLAGS_INVALID")
@@ -674,6 +738,7 @@ class ScopeExpansionDelta:
                 or old_parameters["resource_budget"] != new_parameters["resource_budget"],
             previous.parameter_digests != new_scope.parameter_digests,
             previous.related_claim_refs != new_scope.related_claim_refs,
+            previous.relation_constraints != new_scope.relation_constraints,
         )
 
     def validate_against(self, previous: OpenDomainScopeSnapshot) -> tuple[str, ...]:
@@ -708,12 +773,20 @@ class ScopeExpansionDelta:
         changed_evidence = tuple(sorted(
             set(self.changed_evidence_refs) | set(self.removed_evidence_refs)
         ))
+        changed_dependencies = set(changed_semantics)
+        if self.relation_constraints_changed:
+            changed_dependencies.update(
+                item.constraint_ref for item in previous.relation_constraints
+            )
+            changed_dependencies.update(
+                item.constraint_ref for item in self.new_scope.relation_constraints
+            )
         return LocalityScopeExpansionDelta(
             new_scope=self.new_scope.to_local_scope(),
             added_object_refs=self.added_object_refs,
             changed_object_refs=self.changed_object_refs,
             removed_object_refs=self.removed_object_refs,
-            changed_dependency_refs=changed_semantics,
+            changed_dependency_refs=tuple(sorted(changed_dependencies)),
             added_evidence_refs=self.added_evidence_refs,
             changed_evidence_refs=changed_evidence,
             revoked_evidence_refs=self.revoked_evidence_refs,
