@@ -317,6 +317,15 @@ def test_postgres_evidence_store_is_tenant_isolated_and_revocations_are_signed(m
     assert tenant_a.revoke_evidence(record_a.evidence_id, receipt=revocation)
     assert tenant_a.snapshot().records[0].verification is EvidenceVerification.REVOKED
     assert tenant_b.snapshot().records[0].verification is EvidenceVerification.VERIFIED
+    scoped_snapshot = tenant_b.snapshot_for_scope(claim_b.claim_id, claim_b.scope_id)
+    scoped_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        scoped_snapshot, claim_id=claim_b.claim_id, scope_id=claim_b.scope_id,
+    )
+    full_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        tenant_b.snapshot(), claim_id=claim_b.claim_id, scope_id=claim_b.scope_id,
+    )
+    assert scoped_domain.snapshot_ref == full_domain.snapshot_ref
+    assert scoped_snapshot.records == (record_b,)
     assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
 
     with app_factory() as connection:
