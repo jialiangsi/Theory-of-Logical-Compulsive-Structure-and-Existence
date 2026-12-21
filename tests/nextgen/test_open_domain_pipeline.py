@@ -170,3 +170,43 @@ def test_open_domain_pipeline_keeps_candidate_evidence_scopes_isolated(tmp_path)
     assert by_id[negative.candidate_id].state is CandidateState.REJECTED
     assert not by_id[negative.candidate_id].admissible
     assert by_id[negative.candidate_id].evidence_value == FourValue.FALSE.value
+
+
+def test_open_domain_pipeline_reassesses_admitted_candidate_after_evidence_revocation(tmp_path):
+    from lcse_nextgen import HMACEvidenceRevocationVerifier
+
+    revocation_verifier = HMACEvidenceRevocationVerifier(
+        b"pipeline-revocation-key-with-at-least-32-bytes!!", "pipeline-revocation:v1"
+    )
+    evidence_store = SQLiteEvidenceStore(
+        tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER,
+        revocation_verifier=revocation_verifier,
+    )
+    candidate_store = SQLiteCandidateStore(
+        tmp_path/"candidate.db", verifier=EVIDENCE_VERIFIER,
+        formal_verifier=FORMAL_VERIFIER,
+    )
+    checker = FakeFormalChecker((CheckStatus.PASS,))
+    pipeline = OpenDomainPipeline(
+        generator=FakeGenerator(make_candidate()),
+        evidence_provider=FakeEvidenceProvider((make_bundle(),)),
+        formal_checker=checker, evidence_store=evidence_store,
+        candidate_store=candidate_store,
+    )
+    first = pipeline.run(request(), now=NOW)
+    assert first.candidates[0].admissible
+
+    revocation = revocation_verifier.sign(
+        "evidence:pipeline", "SOURCE_REVOKED", "authority:security",
+        datetime.now(timezone.utc).isoformat(),
+    )
+    assert evidence_store.revoke_evidence("evidence:pipeline", receipt=revocation)
+
+    second = pipeline.run(request(), now=NOW + timedelta(minutes=2))
+    assert second.evidence_snapshot_digest != first.evidence_snapshot_digest
+    assert not second.candidates[0].admissible
+    assert second.candidates[0].state is CandidateState.UNRESOLVED
+    assert checker.calls == 1
+    assert not candidate_store.is_admissible(
+        "candidate:pipeline", now=NOW + timedelta(minutes=2)
+    )
