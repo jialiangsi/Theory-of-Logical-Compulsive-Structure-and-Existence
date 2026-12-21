@@ -10,7 +10,8 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-test = ["pytest>=8,<10"]
+test = ["pytest>=8,<10", "PyJWT[crypto]>=2.8,<3"]
+auth = ["PyJWT[crypto]>=2.8,<3"]
 postgres = ["psycopg[binary]>=3.2,<4"]
 
 [tool.setuptools]
