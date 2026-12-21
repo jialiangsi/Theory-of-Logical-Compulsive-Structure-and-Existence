@@ -103,3 +103,25 @@ def test_checker_cli_rejects_task_certificate_and_idempotency_substitution():
     payload["idempotency_key"] = "proof-revalidation-task:substituted"
     with pytest.raises(ValueError, match="REQUEST_BINDING_INVALID"):
         decode_request(payload)
+
+
+def test_checker_cli_main_reads_bounded_stdin_and_writes_only_protocol_json(monkeypatch):
+    import io
+    import json
+    import sys
+    import lcse_nextgen.checker_cli as cli
+
+    payload = request_payload()
+    stdin = type("Input", (), {"buffer": io.BytesIO(json.dumps(payload).encode("utf-8"))})()
+    output_buffer = io.BytesIO()
+    stdout = type("Output", (), {
+        "buffer": output_buffer,
+    })()
+    monkeypatch.setattr(sys, "stdin", stdin)
+    monkeypatch.setattr(sys, "stdout", stdout)
+    monkeypatch.setattr(cli, "_load_factory", lambda _spec: FakeChecker())
+
+    assert cli.main(["--factory", "tests:fake"]) == 0
+    response = json.loads(output_buffer.getvalue())
+    assert response["protocol"] == PROTOCOL
+    assert response["decision"]["status"] == "PASS"
