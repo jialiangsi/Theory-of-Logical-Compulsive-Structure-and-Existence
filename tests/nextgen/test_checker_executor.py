@@ -179,7 +179,7 @@ def test_checker_executor_loads_and_binds_content_addressed_certificate():
     node = ProofCertificateNode(
         "proof-node:root", "rule:verified-derivation", "v1", (),
         tuple(sorted(proof.evidence_refs)), tuple(sorted(proof.assumption_refs)),
-        output, digest(output),
+        output, digest(output), digest({"rule": "verified-derivation"}),
     )
     certificate = ProofCertificate(
         proof_ref=proof.proof_ref,
@@ -189,6 +189,7 @@ def test_checker_executor_loads_and_binds_content_addressed_certificate():
         evidence_refs=tuple(sorted(proof.evidence_refs)),
         assumption_refs=tuple(sorted(proof.assumption_refs)),
         created_at=NOW.isoformat(),
+        rule_protocol_digest="d" * 64,
         dependency_refs=tuple(sorted(proof.dependency_refs)),
     )
     proof = replace(proof, certificate_digest=certificate.certificate_digest)
