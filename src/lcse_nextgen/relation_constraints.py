@@ -81,18 +81,27 @@ class RelationGraphSnapshot:
         ):
             issues.append("RELATION_GRAPH_EDGES_INVALID")
         else:
-            expected = {
-                (relation_ref, source_ref, target_ref)
-                for relation_ref in self.relation_refs
-                for source_ref in self.object_refs
-                for target_ref in self.object_refs
-            }
-            actual = {
-                (edge.relation_ref, edge.source_ref, edge.target_ref)
+            edge_refs_valid = all(
+                isinstance(edge.relation_ref, str) and edge.relation_ref
+                and isinstance(edge.source_ref, str) and edge.source_ref
+                and isinstance(edge.target_ref, str) and edge.target_ref
                 for edge in self.edges
-            }
-            if actual != expected or len(actual) != len(self.edges):
-                issues.append("RELATION_GRAPH_EDGE_COVERAGE_INVALID")
+            )
+            if not edge_refs_valid:
+                issues.append("RELATION_GRAPH_EDGE_REFERENCE_INVALID")
+            else:
+                expected = {
+                    (relation_ref, source_ref, target_ref)
+                    for relation_ref in self.relation_refs
+                    for source_ref in self.object_refs
+                    for target_ref in self.object_refs
+                }
+                actual = {
+                    (edge.relation_ref, edge.source_ref, edge.target_ref)
+                    for edge in self.edges
+                }
+                if actual != expected or len(actual) != len(self.edges):
+                    issues.append("RELATION_GRAPH_EDGE_COVERAGE_INVALID")
             if self.edges != tuple(sorted(self.edges, key=lambda edge: (
                 edge.relation_ref, edge.source_ref, edge.target_ref,
             ))):
@@ -102,8 +111,8 @@ class RelationGraphSnapshot:
                     issues.append("RELATION_GRAPH_EDGE_VALUE_INVALID")
                 if (
                     not isinstance(edge.evidence_refs, tuple)
-                    or edge.evidence_refs != tuple(sorted(set(edge.evidence_refs)))
                     or any(not isinstance(ref, str) or not ref.strip() for ref in edge.evidence_refs)
+                    or edge.evidence_refs != tuple(sorted(set(edge.evidence_refs)))
                 ):
                     issues.append("RELATION_GRAPH_EDGE_EVIDENCE_REFS_INVALID")
         return tuple(sorted(set(issues)))
