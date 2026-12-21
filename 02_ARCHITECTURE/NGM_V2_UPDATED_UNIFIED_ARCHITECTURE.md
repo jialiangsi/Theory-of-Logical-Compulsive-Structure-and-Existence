@@ -150,7 +150,7 @@ UNKNOWN 不等于 FALSE；CONFLICT 不等于 TRUE；资源不足不等于 UNSAT�
 - 多结构同步：各参与结构先独立锁定，再证明必要关系及关系约束；
 - 静态/动态与非时态/时态绑定是两条正交轴，形成四种组合。
 
-当前 `locality.py` 提供 scope、proof impact 和 branch guard，不自动完成七步还原，也不宣称开放域全域完备。
+当前 `locality.py` 提供 scope、proof impact、闭合状态和 branch guard；`SQLiteLocalScopeStore` 以 CAS 版本链持久化 scope 扩展、proof metadata 和影响记录。UNKNOWN/CONFLICT 可形成 CLOSED_WITH_UNKNOWN/CLOSED_WITH_CONFLICT：这表示依赖边界已经被完整呈现，不代表确定性闭合或现实事实已知。证据快照变化、未分类 universe 变化和无法解释的 scope digest 变化均使新 scope 下的旧 proof 失效；新增对象只有在 universe snapshot 同步变化时才可作为合法扩展，参数化 proof 仍须实例检查。Store 中的 proof 记录保持 RECORDED_UNVERIFIED，不替代独立 checker。上述实现不自动完成七步还原，也不宣称开放域全域完备。
 
 ## 7. SIR、创世编译器与 RuleProtocol
 
