@@ -111,6 +111,7 @@ def validate_finite_rule_v2(
     *,
     max_assignments: int = 10_000,
     max_input_slots: int = 32,
+    max_fields: int = 128,
 ) -> tuple[str, ...]:
     issues: list[str] = []
     if not isinstance(document, FiniteRuleExpressionV2):
@@ -123,6 +124,8 @@ def validate_finite_rule_v2(
         issues.append("FINITE_RULE_V2_ASSIGNMENT_BUDGET_INVALID")
     if type(max_input_slots) is not int or not 0 <= max_input_slots <= 32:
         issues.append("FINITE_RULE_V2_INPUT_SLOT_BUDGET_INVALID")
+    if type(max_fields) is not int or not 1 <= max_fields <= 128:
+        issues.append("FINITE_RULE_V2_FIELD_BUDGET_INVALID")
 
     slots = document.input_slots
     if not isinstance(slots, tuple) or len(slots) > max_input_slots:
@@ -147,6 +150,8 @@ def validate_finite_rule_v2(
     if not isinstance(domains, tuple) or not domains:
         issues.append("FINITE_RULE_V2_DOMAINS_REQUIRED")
         domains = ()
+    elif len(domains) > max_fields:
+        issues.append("FINITE_RULE_V2_FIELD_BUDGET_EXCEEDED")
     assignments = 1
     domain_names: list[str] = []
     for item in domains:
@@ -192,6 +197,8 @@ def validate_finite_rule_v2(
     if not isinstance(output_bindings, tuple):
         issues.append("FINITE_RULE_V2_OUTPUT_BINDINGS_INVALID")
         output_bindings = ()
+    elif len(output_bindings) > max_fields:
+        issues.append("FINITE_RULE_V2_FIELD_BUDGET_EXCEEDED")
     for item in output_bindings:
         if not isinstance(item, FiniteRuleOutputBindingV2):
             issues.append("FINITE_RULE_V2_OUTPUT_BINDING_TYPE_INVALID")
