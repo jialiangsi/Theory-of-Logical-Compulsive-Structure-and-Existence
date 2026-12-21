@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 from enum import Enum
+import json
 from typing import Iterable
 
 from .eag_ps import digest
@@ -131,6 +132,7 @@ class LocalPresentation:
     critical_dependency_count: int = 0
     unresolved_dependency_count: int = 0
     conflicting_dependency_count: int = 0
+    payload_json: str = ""
 
 
 def present_local_result(
@@ -139,12 +141,13 @@ def present_local_result(
     *,
     computation_state: ComputationState = ComputationState.COMPLETE,
     payload: object = None,
+    result_kind: PresentationKind | None = None,
 ) -> LocalPresentation:
     """Return one deterministic, typed presentation for the declared local task.
 
     UNKNOWN and CONFLICT are closed, reportable dependency states, not FALSE.
     A dependency boundary can therefore be closed while deterministic closure
-    remains false. Resource and undecidable outcomes remain distinct.
+    remains false. Candidate/category payloads are returned as canonical JSON.
     """
     issues = scope.validate()
     try:
@@ -154,6 +157,12 @@ def present_local_result(
         issues += ("DEPENDENCY_COLLECTION_INVALID",)
     if not isinstance(computation_state, ComputationState):
         issues += ("COMPUTATION_STATE_INVALID",)
+    allowed_requested = {
+        PresentationKind.DETERMINATE, PresentationKind.LOCAL_STRUCTURE,
+        PresentationKind.CATEGORY_SET, PresentationKind.CANDIDATES,
+    }
+    if result_kind is not None and result_kind not in allowed_requested:
+        issues += ("REQUESTED_PRESENTATION_KIND_INVALID",)
     if len({d.dependency_ref for d in deps if isinstance(d, Dependency)}) != len(deps):
         issues += ("DEPENDENCY_REFERENCE_DUPLICATE",)
     for dep in deps:
@@ -165,11 +174,12 @@ def present_local_result(
                 issues += ("CRITICAL_DEPENDENCY_CANNOT_BE_IRRELEVANT",)
     if issues:
         issue_status = "|".join(sorted(set(issues)))
+        issue_payload = {"issues": sorted(set(issues))}
         return LocalPresentation(
             PresentationKind.INVALID, scope.scope_id, "", "",
-            issue_status, (), (), (),
-            digest({"issues": sorted(set(issues))}), True,
+            issue_status, (), (), (), digest(issue_payload), True,
             ClosureState.NOT_CLOSED_INVALID, False, 0, 0, 0,
+            json.dumps(issue_payload, sort_keys=True, separators=(",", ":")),
         )
     scope_digest = scope.scope_digest
     ordered = tuple(sorted(deps, key=lambda d: d.dependency_ref))
@@ -202,17 +212,30 @@ def present_local_result(
         kind, status = PresentationKind.RESOURCE_LIMIT, "RESOURCE_LIMIT"
     elif computation_state is ComputationState.UNDECIDABLE:
         kind, status = PresentationKind.UNDECIDABLE, "UNDECIDABLE_WITHIN_DECLARED_FORMAL_SYSTEM"
-    elif computation_state is ComputationState.OUT_OF_SCOPE:
-        kind, status = PresentationKind.OUT_OF_SCOPE, "OUT_OF_SCOPE"
     elif computation_state is ComputationState.INVALID or invalid:
         kind, status = PresentationKind.INVALID, "INVALID_OR_PRECONDITION_FAILED"
+    elif computation_state is ComputationState.OUT_OF_SCOPE:
+        kind, status = PresentationKind.OUT_OF_SCOPE, "OUT_OF_SCOPE"
     elif conflicts:
         kind, status = PresentationKind.CONFLICT, "CONFLICT"
     elif unknown:
         kind, status = PresentationKind.INCOMPLETE, "UNKNOWN_DEPENDENCIES_REMAIN"
     else:
-        kind, status = PresentationKind.LOCAL_STRUCTURE, "RESULT_AVAILABLE_WITHIN_DECLARED_SCOPE"
+        kind = result_kind or PresentationKind.LOCAL_STRUCTURE
+        status = "RESULT_AVAILABLE_WITHIN_DECLARED_SCOPE"
+        if kind is PresentationKind.DETERMINATE and not deterministic:
+            kind, status = PresentationKind.INVALID, "DETERMINATE_PRESENTATION_REQUIRES_DETERMINISTIC_CLOSURE"
+        elif kind in {PresentationKind.CATEGORY_SET, PresentationKind.CANDIDATES}:
+            if not isinstance(payload, (tuple, list)) or not payload:
+                kind, status = PresentationKind.INVALID, "CANDIDATE_PRESENTATION_REQUIRES_NONEMPTY_SEQUENCE"
+            else:
+                encoded_items = [json.dumps(item, sort_keys=True, separators=(",", ":"),
+                    ensure_ascii=False, allow_nan=False) for item in payload]
+                if len(set(encoded_items)) != len(encoded_items):
+                    kind, status = PresentationKind.INVALID, "CANDIDATE_PRESENTATION_ITEMS_MUST_BE_UNIQUE"
     try:
+        payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False)
         payload_digest = digest({
             "payload": payload, "kind": kind.value, "status": status,
             "scope_digest": scope_digest, "dependency_digest": dep_digest,
@@ -222,12 +245,16 @@ def present_local_result(
         return LocalPresentation(
             PresentationKind.INVALID, scope.scope_id, scope_digest, dep_digest,
             "RESULT_PAYLOAD_NOT_CANONICAL_JSON", unknown, conflicts, invalid, "",
-            True, ClosureState.NOT_CLOSED_INVALID, False, len(critical), len(unknown), len(conflicts),
+            True, ClosureState.NOT_CLOSED_INVALID, False, len(critical), len(unknown),
+            len(conflicts), "",
         )
+    if kind is PresentationKind.INVALID:
+        deterministic = False
+        closure_state = ClosureState.NOT_CLOSED_INVALID
     return LocalPresentation(
         kind, scope.scope_id, scope_digest, dep_digest, status,
         unknown, conflicts, invalid, payload_digest, True, closure_state,
-        deterministic, len(critical), len(unknown), len(conflicts),
+        deterministic, len(critical), len(unknown), len(conflicts), payload_json,
     )
 
 
