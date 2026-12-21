@@ -131,3 +131,10 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - 当前 NGM reference kernel：352 passed（run 50716761202）；完整 Python 3.11/3.12/3.13 CI 成功（run 50716761128）。
 - 详细边界见 02_ARCHITECTURE/POSTGRES_TENANT_ISOLATION_AND_RLS.md。
 - 限制：RLS 目前只覆盖 RuleProtocol 两张表；运行时 DDL 初始化需迁移为版本化 schema migration；其他 store 的 PostgreSQL/RLS、生产 KMS/PKI、外部 WORM 审计、真实 Provider、Readback、灾备和性能门禁仍未完成。
+
+
+## 开放域结构运算设计基线（2026-12-21）
+
+- 新增 01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_STRUCTURAL_COMPUTATION_RUNTIME.md：将开放域定义为显式局域边界内可复核、可扩展的结构运算，不把候选生成等同事实发现或全域完备。
+- 规范对象域、语义域、证据域三条独立扩展轴；明确输入前置参数闭合、候选/确证分离、四值证据、P(S) 冻结有限域证书、五要素、关系、完整结构运算、局域证明、结构呈现、增量 proof-impact/revalidation、SIR/RuleProtocol 与执行回读。
+- 当前 open_domain.py 仅是候选 admission pipeline；locality.py 已有 scope 与证明影响分类，但缺少三轴显式快照、传递依赖闭包和自动 proof revalidation。当前 Nmind/ThinkGraph 仍未构成完整的通用结构运算代数。以上列为后续工程实施，不标记已完成。
