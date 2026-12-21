@@ -36,6 +36,8 @@ class PostgresProofCertificateStore:
         verify_on_startup: bool = True,
         max_certificate_bytes: int = 16 * 1024 * 1024,
     ):
+        if connection_factory is not None and dsn is not None:
+            raise ValueError("POSTGRES_PROOF_CERTIFICATE_CONNECTION_CONFIGURATION_AMBIGUOUS")
         if connection_factory is None:
             if not isinstance(dsn, str) or not dsn.strip():
                 raise ValueError("POSTGRES_PROOF_CERTIFICATE_CONNECTION_REQUIRED")
@@ -44,10 +46,8 @@ class PostgresProofCertificateStore:
             except ImportError:
                 raise RuntimeError("PSYCOPG3_OPTIONAL_DEPENDENCY_REQUIRED") from None
             connection_factory = lambda: psycopg.connect(dsn)
-        if connection_factory is not None and not callable(connection_factory):
+        elif not callable(connection_factory):
             raise ValueError("POSTGRES_PROOF_CERTIFICATE_CONNECTION_FACTORY_INVALID")
-        if connection_factory is not None and dsn is not None:
-            raise ValueError("POSTGRES_PROOF_CERTIFICATE_CONNECTION_CONFIGURATION_AMBIGUOUS")
         if not callable(tenant_context):
             raise ValueError("POSTGRES_PROOF_CERTIFICATE_TENANT_CONTEXT_REQUIRED")
         if type(max_certificate_bytes) is not int or not 1024 <= max_certificate_bytes <= 16 * 1024 * 1024:
