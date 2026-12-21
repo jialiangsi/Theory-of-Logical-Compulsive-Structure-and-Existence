@@ -76,6 +76,7 @@ class RuleProtocolRequest:
  conflict_policy:Mapping[str,Any];fallback_policy:Mapping[str,Any];output_contract:Mapping[str,Any]
  audit_policy:Mapping[str,Any];actor_context:Mapping[str,Any];capability_request:Mapping[str,Any]
  nonce:str;issued_at:str;expires_at:str;idempotency_key:str
+ external_rule_refs:tuple[SIRExternalRuleReference,...]=()
 
 def lower_dsl_constraint(*,constraint_id:str,kind:ConstraintKind,owner_ref:str,rule_ref:str,scope_id:str,
  semantic_version:str,formal_expression_ref:str,program:Mapping[str,Any],schema:Mapping[str,Any],
@@ -338,6 +339,24 @@ def _validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]
    issues.append("RULE_PROTOCOL_SEQUENCE_DUPLICATE:"+name)
  if not request.identity_policies or any(x not in {p.value for p in IdentityChangePolicy} for x in request.identity_policies):
   issues.append("RULE_PROTOCOL_IDENTITY_POLICY_INVALID")
+ if not isinstance(request.external_rule_refs,tuple):
+  issues.append("RULE_PROTOCOL_EXTERNAL_RULE_REFS_MUST_BE_TUPLE")
+ else:
+  external_keys=[]
+  for external in request.external_rule_refs:
+   if (not isinstance(external,SIRExternalRuleReference)
+       or not isinstance(external.kind,SIRExternalRuleReferenceKind)
+       or not all(isinstance(x,str) and x.strip() for x in
+        (external.ref,external.source_ref,external.scope_id,external.semantic_version))):
+    issues.append("RULE_PROTOCOL_EXTERNAL_RULE_REF_INVALID")
+    continue
+   if external.scope_id!=request.semantic_scope:
+    issues.append("RULE_PROTOCOL_EXTERNAL_RULE_REF_SCOPE_MISMATCH")
+   external_keys.append((external.kind.value,external.ref,external.source_ref))
+  if len(external_keys)!=len(set(external_keys)):
+   issues.append("RULE_PROTOCOL_EXTERNAL_RULE_REF_DUPLICATE")
+  if external_keys!=sorted(external_keys):
+   issues.append("RULE_PROTOCOL_EXTERNAL_RULE_REFS_NONCANONICAL")
  return tuple(sorted(set(issues)))
 
 
@@ -352,7 +371,7 @@ def _validate_protocol_context(context:Mapping[str,Any],*,require_rule_resolutio
  strings=("protocol_id","protocol_version","request_id","task_id","p_id_certificate_ref","p_id_certificate_digest",
   "operation_type","task_goal","nonce","issued_at","expires_at","idempotency_key")
  if any(not isinstance(context.get(k),str) or not context[k].strip() for k in strings):raise ValueError("RULE_PROTOCOL_CONTEXT_INVALID_STRING_FIELD")
- if context["protocol_version"]!="2.1.0":raise ValueError("RULE_PROTOCOL_VERSION_UNSUPPORTED")
+ if context["protocol_version"]!="2.2.0":raise ValueError("RULE_PROTOCOL_VERSION_UNSUPPORTED")
  if len(context["nonce"])<16:raise ValueError("RULE_PROTOCOL_NONCE_TOO_SHORT")
  if len(context["p_id_certificate_digest"])!=64 or any(x not in "0123456789abcdef" for x in context["p_id_certificate_digest"]):
   raise ValueError("RULE_PROTOCOL_P_ID_CERTIFICATE_DIGEST_INVALID")
@@ -456,7 +475,8 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
   all_constraints,identities,pre,post,context["evidence_policy"],sir.evidence_snapshot_ref,ordered,
   context["permission_policy"],context["risk_policy"],context["retry_policy"],context["conflict_policy"],
   context["fallback_policy"],context["output_contract"],context["audit_policy"],context["actor_context"],
-  context["capability_request"],context["nonce"],context["issued_at"],context["expires_at"],context["idempotency_key"])
+  context["capability_request"],context["nonce"],context["issued_at"],context["expires_at"],context["idempotency_key"],
+  tuple(external_refs))
  issues=validate_rule_protocol_request(request)
  if issues:raise ValueError("RULE_PROTOCOL_REQUEST_INVALID:"+",".join(issues))
  return request
