@@ -15,7 +15,7 @@ from .rule_store import (
 from .rules import (
     RuleAuthorityVerifier, RuleConflictChecker, RuleLevel, RuleRecord,
     RulePublicationReceipt, RuleRegistry, RuleRefinementChecker, RuleResolution, RuleStatus,
-    _canonical, _rule_body, _aware, rule_ref_for_record, rule_record_digest,
+    _canonical, _rule_body, _aware, rule_ref_for_record,
 )
 
 
@@ -290,8 +290,6 @@ class PostgresRuleStore:
                 required_levels=(),
             )
             registry.register(rule, receipt, now=_integrity_time(receipt))
-            if rule_record_digest(rule) != digest(_rule_body(rule)):
-                raise ValueError("POSTGRES_RULE_STORE_RULE_DIGEST_MISMATCH")
             return rule
         return None
 
