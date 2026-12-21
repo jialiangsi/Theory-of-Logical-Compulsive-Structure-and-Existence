@@ -8,7 +8,7 @@ import pytest
 
 from lcse_nextgen.proof_revalidation import ProofRevalidationStatus
 from lcse_nextgen.eag_ps import digest
-from lcse_nextgen.proof_certificate import ProofCertificate, ProofCertificateNode
+from lcse_nextgen.proof_certificate import ProofCertificate, ProofCertificateNode, rule_protocol_digest_for_nodes
 from lcse_nextgen.subprocess_proof_checker import (
     PROTOCOL, SubprocessIndependentProofChecker,
 )
@@ -153,7 +153,7 @@ def test_subprocess_checker_receives_verified_certificate_payload():
         evidence_refs=("evidence:child",),
         assumption_refs=(),
         created_at="2026-12-21T12:00:00+00:00",
-        rule_protocol_digest="e" * 64,
+        rule_protocol_digest=rule_protocol_digest_for_nodes((node,)),
     )
     script = (
         "import json,sys; req=json.loads(sys.stdin.read()); "
