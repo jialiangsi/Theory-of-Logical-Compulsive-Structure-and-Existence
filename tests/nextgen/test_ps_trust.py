@@ -36,8 +36,15 @@ def build_context(*, evidence_claim_id="claim:1", evidence_valid_until=""):
         record, verified_at=(NOW - timedelta(minutes=4)).isoformat(),
         expires_at=(NOW + timedelta(hours=1)).isoformat(),
     )
+    claims = (claim,) if evidence_claim_id == "claim:1" else (
+        claim,
+        ClaimRecord(
+            "claim:other", "structure:other", "contract:other", "identity:other",
+            "scope:1", "sem:1",
+        ),
+    )
     graph = EvidenceGraph(
-        (claim,), (record,), verification_receipts=(evidence_receipt,),
+        claims, (record,), verification_receipts=(evidence_receipt,),
         verifier=EVIDENCE_VERIFIER,
     )
     generation = generate_finite_candidates(
