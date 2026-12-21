@@ -417,6 +417,31 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
  if issues:raise ValueError("RULE_PROTOCOL_REQUEST_INVALID:"+",".join(issues))
  return request
 
+
+def validate_protocol_p_id_trust_binding(sir:Any,protocol:RuleProtocolRequest,receipt:PSTrustReceipt,
+                                           verifier:PSTrustVerifier,*,evidence_snapshot_digest:str,
+                                           now:datetime)->tuple[str,...]:
+ """Revalidate P(S) attestation and all four protocol bindings at the trust boundary."""
+ issues=[]
+ if not isinstance(protocol,RuleProtocolRequest):
+  return ("PROTOCOL_REQUEST_TYPE_INVALID",)
+ if not isinstance(receipt,PSTrustReceipt) or not callable(getattr(verifier,"verify",None)):
+  return ("PROTOCOL_P_ID_TRUST_VERIFIER_REQUIRED",)
+ if protocol.p_id_certificate_ref!=receipt.certificate_ref:
+  issues.append("PROTOCOL_P_ID_CERTIFICATE_REFERENCE_MISMATCH")
+ if protocol.p_id_certificate_digest!=receipt.certificate_digest:
+  issues.append("PROTOCOL_P_ID_CERTIFICATE_DIGEST_MISMATCH")
+ if protocol.p_id_trust_receipt_ref!=receipt.receipt_id:
+  issues.append("PROTOCOL_P_ID_TRUST_RECEIPT_REFERENCE_MISMATCH")
+ if protocol.p_id_trust_receipt_digest!=p_id_trust_receipt_digest(receipt):
+  issues.append("PROTOCOL_P_ID_TRUST_RECEIPT_DIGEST_MISMATCH")
+ if not verifier.verify(receipt,target_structure_ref=sir.target_structure_ref,
+     identity_contract_ref=sir.identity_contract_ref,scope_id=sir.scope_id,
+     semantic_version=sir.semantic_version,evidence_snapshot_ref=sir.evidence_snapshot_ref,
+     evidence_snapshot_digest=evidence_snapshot_digest,now=now):
+  issues.append("PROTOCOL_P_ID_TRUST_RECEIPT_INVALID")
+ return tuple(sorted(set(issues)))
+
 def validate_protocol_sir_alignment(sir:SIRModule,protocol:RuleProtocolRequest)->tuple[str,...]:
  if not isinstance(protocol,RuleProtocolRequest):return ("PROTOCOL_REQUEST_TYPE_INVALID",)
  request_issues=validate_rule_protocol_request(protocol)
