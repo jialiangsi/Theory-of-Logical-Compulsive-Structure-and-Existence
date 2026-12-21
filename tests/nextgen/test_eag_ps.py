@@ -1,0 +1,210 @@
+from lcse_nextgen import FourValue
+from dataclasses import replace
+import math
+import pytest
+from lcse_nextgen.eag_ps import (
+ CandidateGeneration,CandidateManifest,GenerationStatus,PSStatus,check_ps_certificate,check_ps_nonexistence_certificate,evaluate_candidate_table,
+ generate_finite_candidates,mark_generation_incomplete,solve_ps,validate_candidate_generation,digest,
+)
+SCHEMA={"active":"Bool","tier":"String"}
+CONSTANTS={"active":[True],"tier":["gold"]}
+ROWS=[{"id":"good","active":True,"tier":"gold"},{"id":"bad-active","active":False,"tier":"gold"},{"id":"bad-tier","active":True,"tier":"silver"}]
+def run(generation=None,rows=None):
+ g=generation or generate_finite_candidates(SCHEMA,CONSTANTS); rows=rows or ROWS
+ table=evaluate_candidate_table(g,rows)
+ result=solve_ps(g,universe=tuple(r["id"] for r in rows),target=("good",),truth_table=table,
+  anchor_ref="anchor:account",scope_ref="scope:test",evidence_refs=("ev:1","ev:2"))
+ return g,table,result
+def test_finite_candidate_generation_is_explicitly_bounded():
+ g=generate_finite_candidates(SCHEMA,CONSTANTS,max_nodes=100)
+ assert g.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS and g.manifest.complete_within_bounds
+ assert len(g.candidates)==g.manifest.candidate_count
+def test_ps_exact_minimum_and_independent_certificate_check():
+ g,table,r=run(); assert r.status is PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE
+ assert len(r.selected)==2
+ assert check_ps_certificate(r.certificate,generation=g,universe=tuple(x["id"] for x in ROWS),target=("good",),truth_table=table)
+def test_candidate_evaluation_distinguishes_null_missing_and_closed_fields():
+ g=generate_finite_candidates({"label":"String"},{"label":["known"]})
+ rows=[
+  {"id":"explicit-null","label":None},
+  {"id":"open-missing"},
+  {"id":"closed-missing","_complete_fields":["label"]},
+ ]
+ table=evaluate_candidate_table(g,rows)
+ exists=next(c.candidate_id for c in g.candidates if c.op=="EXISTS")
+ eq=next(c.candidate_id for c in g.candidates if c.op=="EQ")
+ ne=next(c.candidate_id for c in g.candidates if c.op=="NE")
+ assert table[exists]["explicit-null"] is FourValue.TRUE
+ assert table[exists]["open-missing"] is FourValue.UNKNOWN
+ assert table[exists]["closed-missing"] is FourValue.FALSE
+ for candidate_id in (eq,ne):
+  assert table[candidate_id]["explicit-null"] is FourValue.UNKNOWN
+  assert table[candidate_id]["open-missing"] is FourValue.UNKNOWN
+  assert table[candidate_id]["closed-missing"] is FourValue.UNKNOWN
+
+
+def test_candidate_evaluation_rejects_runtime_field_type_mismatch():
+ g=generate_finite_candidates({"active":"Bool"},{"active":[True]})
+ with pytest.raises(ValueError,match="ROW_FIELD_TYPE_MISMATCH"):
+  evaluate_candidate_table(g,[{"id":"bad","active":1}])
+
+
+def test_unknown_evidence_is_not_coerced_to_false():
+ rows=[ROWS[0],{"id":"bad-active","active":None,"tier":"gold"},ROWS[2]]
+ assert run(rows=rows)[2].status is PSStatus.INSUFFICIENT_EVIDENCE
+def test_conflicting_evidence_blocks_classical_projection():
+ rows=[ROWS[0],{"id":"bad-active","active":FourValue.CONFLICT,"tier":"gold"},ROWS[2]]
+ assert run(rows=rows)[2].status is PSStatus.EVIDENCE_CONFLICT
+def test_heuristic_generation_cannot_claim_global_finite_completeness():
+ finite=generate_finite_candidates(SCHEMA,CONSTANTS)
+ incomplete=mark_generation_incomplete(finite,reason="llm-proposals")
+ g,table,r=run(generation=incomplete)
+ assert r.status is PSStatus.MINIMAL_WITHIN_GENERATED_CANDIDATES
+ assert check_ps_certificate(r.certificate,generation=g,universe=tuple(x["id"] for x in ROWS),target=("good",),truth_table=table)
+def test_search_budget_exceeded_is_not_reported_complete():
+ g=generate_finite_candidates(SCHEMA,CONSTANTS,max_nodes=1)
+ assert g.status is GenerationStatus.SEARCH_BUDGET_EXCEEDED and not g.manifest.complete_within_bounds
+ assert run(generation=g)[2].status is PSStatus.SEARCH_BUDGET_EXCEEDED
+
+def test_complete_generation_manifest_contains_reconstructible_schema_and_constants():
+ g=generate_finite_candidates({"label":"String"},{"label":["B","A"]})
+ assert g.manifest.schema==( ("label","String"), )
+ assert g.manifest.constants==( ("label",("A","B")), )
+ assert g.manifest.expected_candidate_count==5
+ reordered=generate_finite_candidates({"label":"String"},{"label":["A","B"]})
+ assert g.candidates==reordered.candidates
+ assert g.manifest.manifest_hash==reordered.manifest.manifest_hash
+
+
+def test_independent_generation_validator_rejects_forged_complete_subset():
+ from dataclasses import asdict
+ g=generate_finite_candidates({"label":"String"},{"label":["A","B"]})
+ subset=g.candidates[:-1]
+ body=asdict(g.manifest)
+ body["candidate_count"]=len(subset)
+ body.pop("manifest_hash")
+ forged_manifest=CandidateManifest(**body,manifest_hash=digest(body))
+ forged=CandidateGeneration(GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS,subset,forged_manifest)
+ assert not validate_candidate_generation(forged)
+
+
+def test_generation_manifest_and_atom_identity_are_recomputed():
+ g=generate_finite_candidates(SCHEMA,CONSTANTS)
+ assert validate_candidate_generation(g)
+ bad_manifest=replace(g.manifest,manifest_hash="0"*64)
+ assert not validate_candidate_generation(replace(g,manifest=bad_manifest))
+ bad_atom=replace(g.candidates[0],candidate_id="not-canonical")
+ assert not validate_candidate_generation(replace(g,candidates=(bad_atom,)+g.candidates[1:]))
+
+def test_certificate_truth_table_is_bound_to_external_truth_table_even_if_rehashed():
+ g,table,result=run()
+ bad=dict(result.certificate)
+ bad["truth_table"]={k:dict(v) for k,v in bad["truth_table"].items()}
+ first_id=next(iter(bad["truth_table"]))
+ first_object=next(iter(bad["truth_table"][first_id]))
+ bad["truth_table"][first_id][first_object]="FALSE" if bad["truth_table"][first_id][first_object]=="TRUE" else "TRUE"
+ body=dict(bad);body.pop("certificate_hash")
+ bad["certificate_hash"]=digest(body)
+ assert not check_ps_certificate(bad,generation=g,universe=tuple(x["id"] for x in ROWS),
+  target=("good",),truth_table=table)
+
+def test_certificate_context_can_be_pinned_by_independent_caller():
+ g,table,result=run()
+ assert check_ps_certificate(result.certificate,generation=g,universe=tuple(x["id"] for x in ROWS),
+  target=("good",),truth_table=table,anchor_ref="anchor:account",scope_ref="scope:test",
+  evidence_refs=("ev:1","ev:2"),precision="DECLARED")
+ assert not check_ps_certificate(result.certificate,generation=g,universe=tuple(x["id"] for x in ROWS),
+  target=("good",),truth_table=table,scope_ref="scope:other")
+
+def test_ps_rejects_duplicate_universe_and_target_ids():
+ g,table,_=run()
+ with pytest.raises(ValueError,match="INVALID_UNIVERSE_OR_TARGET"):
+  solve_ps(g,universe=("good","good"),target=("good",),truth_table=table,
+   anchor_ref="anchor:1",scope_ref="scope:1",evidence_refs=())
+ with pytest.raises(ValueError,match="INVALID_UNIVERSE_OR_TARGET"):
+  solve_ps(g,universe=("good","bad"),target=("good","good"),truth_table=table,
+   anchor_ref="anchor:1",scope_ref="scope:1",evidence_refs=())
+
+def test_finite_generator_rejects_duplicate_and_nonfinite_constants():
+ with pytest.raises(ValueError,match="DUPLICATE_CONSTANT"):
+  generate_finite_candidates({"tier":"String"},{"tier":["gold","gold"]})
+ with pytest.raises(ValueError,match="CONSTANT_TYPE_MISMATCH"):
+  generate_finite_candidates({"score":"Real"},{"score":[math.nan]})
+
+def test_incomplete_generation_requires_explicit_reason_and_cannot_hide_budget_failure():
+ g=generate_finite_candidates(SCHEMA,CONSTANTS)
+ with pytest.raises(ValueError,match="REASON_REQUIRED"):
+  mark_generation_incomplete(g,reason="")
+ budget=generate_finite_candidates(SCHEMA,CONSTANTS,max_nodes=1)
+ with pytest.raises(ValueError,match="CANNOT_BE_RELABELLED"):
+  mark_generation_incomplete(budget,reason="heuristic")
+ forged_budget=replace(budget,status=GenerationStatus.GENERATION_INCOMPLETE)
+ assert not validate_candidate_generation(forged_budget)
+
+def test_incomplete_candidate_search_cannot_claim_non_definability():
+ from dataclasses import asdict
+ finite=generate_finite_candidates(SCHEMA,CONSTANTS)
+ one=next(x for x in finite.candidates if x.op=="EQ" and x.field=="active" and x.value is True)
+ partial=mark_generation_incomplete(finite,reason="semantic-proposer")
+ body=asdict(partial.manifest);body["candidate_count"]=1
+ body.pop("manifest_hash")
+ manifest=CandidateManifest(**body,manifest_hash=digest(body))
+ partial=CandidateGeneration(GenerationStatus.GENERATION_INCOMPLETE,(one,),manifest)
+ table=evaluate_candidate_table(partial,ROWS)
+ result=solve_ps(partial,universe=tuple(x["id"] for x in ROWS),target=("good",),
+  truth_table=table,anchor_ref="anchor:account",scope_ref="scope:test",evidence_refs=("ev:1",))
+ assert result.status is PSStatus.NO_REPRESENTATION_FOUND_IN_GENERATED_CANDIDATES
+ assert "certificate_hash" not in result.certificate
+ assert result.certificate["interpretation"]=="NO_REPRESENTATION_FOUND_IN_INCOMPLETE_GENERATED_SUBSET"
+
+def test_complete_finite_language_can_report_no_representation_within_that_language():
+ rows=[{"id":"good","active":True,"tier":"gold"},
+       {"id":"indistinguishable","active":True,"tier":"gold"}]
+ g=generate_finite_candidates(SCHEMA,CONSTANTS)
+ table=evaluate_candidate_table(g,rows)
+ result=solve_ps(g,universe=("good","indistinguishable"),target=("good",),
+  truth_table=table,anchor_ref="anchor:account",scope_ref="scope:test",evidence_refs=())
+ assert result.status is PSStatus.NOT_FINITE_DEFINABLE_IN_LANGUAGE
+ assert check_ps_nonexistence_certificate(result.certificate,generation=g,
+  universe=("good","indistinguishable"),target=("good",),truth_table=table,
+  anchor_ref="anchor:account",scope_ref="scope:test",evidence_refs=(),precision="DECLARED")
+ bad=dict(result.certificate);bad["eligible"]=("forged",)
+ body=dict(bad);body.pop("certificate_hash");bad["certificate_hash"]=digest(body)
+ assert not check_ps_nonexistence_certificate(bad,generation=g,
+  universe=("good","indistinguishable"),target=("good",),truth_table=table)
+
+def test_minimum_report_separates_semantic_uniqueness_from_syntax_uniqueness():
+ schema={"active":"Bool","enabled":"Bool"}
+ constants={"active":[True],"enabled":[True]}
+ rows=[{"id":"good","active":True,"enabled":True},
+       {"id":"bad","active":False,"enabled":False}]
+ g=generate_finite_candidates(schema,constants)
+ table=evaluate_candidate_table(g,rows)
+ result=solve_ps(g,universe=("good","bad"),target=("good",),truth_table=table,
+  anchor_ref="anchor:1",scope_ref="scope:1",evidence_refs=("evidence:1",))
+ assert result.status is PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE
+ properties=result.certificate["property_semantics"]
+ assert properties["existence"]["status"]=="EXISTS_WITHIN_FROZEN_FINITE_LANGUAGE"
+ assert properties["completeness"]["status"]=="BIDIRECTIONAL_EXTENSION_EQUALITY_WITHIN_DECLARED_UNIVERSE"
+ assert properties["minimality"]["criterion"]=="MINIMUM_CARDINALITY"
+ assert properties["minimality"]["inclusion_minimal"]
+ assert properties["uniqueness"]["semantic_extension"]=="UNIQUE_BY_FIXED_FRAME_EXTENSIONALITY"
+ assert properties["uniqueness"]["syntax_minimum"]=="MULTIPLE"
+ assert properties["uniqueness"]["minimum_representation_count"]==2
+ assert check_ps_certificate(result.certificate,generation=g,universe=("good","bad"),
+  target=("good",),truth_table=table,max_search_combinations=100000)
+ assert not check_ps_certificate(result.certificate,generation=g,universe=("good","bad"),
+  target=("good",),truth_table=table,max_search_combinations=1)
+ tampered=dict(result.certificate);tampered["property_semantics"]=dict(properties)
+ tampered["property_semantics"]["uniqueness"]={"semantic_extension":"NOT_UNIQUE","syntax_minimum":"UNIQUE","minimum_representation_count":1}
+ body=dict(tampered);body.pop("certificate_hash");tampered["certificate_hash"]=digest(body)
+ assert not check_ps_certificate(tampered,generation=g,universe=("good","bad"),
+  target=("good",),truth_table=table)
+ 
+def test_ps_solver_search_budget_is_explicit_and_fail_closed():
+ g,table,_=run()
+ result=solve_ps(g,universe=tuple(x["id"] for x in ROWS),target=("good",),
+  truth_table=table,anchor_ref="anchor:account",scope_ref="scope:test",
+  evidence_refs=("ev:1",),max_search_combinations=1)
+ assert result.status is PSStatus.SEARCH_BUDGET_EXCEEDED
+ assert result.certificate["phase"]=="MINIMUM_SEARCH"

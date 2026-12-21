@@ -1,0 +1,171 @@
+# PostgreSQL migration and runtime-role runbook
+
+This runbook covers PostgreSQL RuleProtocol, proof-revalidation, evidence, candidate-admission, L0-L4 rule, structural operation, PlanContext and LocalScope stores.
+
+## Requirements and ordering
+
+- PostgreSQL 16 or newer.
+- Python 3.11+.
+- Optional driver: `pip install "psycopg[binary]>=3.2,<4"`.
+- A dedicated migration-owner login with schema DDL rights and CREATEROLE (migration 003 creates the NOLOGIN group role).
+- A separate runtime login. Never use the migration-owner credentials in the application.
+
+Migrations are forward-only and numbered:
+
+1. `001_protocol_store.sql`: tenant-scoped RuleProtocol lifecycle and append-only transition events.
+2. `002_proof_revalidation_store.sql`: plans, immutable proof records, CAS tasks, receipts, event head and append-only events.
+3. `003_runtime_role_grants.sql`: creates `lcse_runtime` and grants RuleProtocol/proof-revalidation access.
+4. `004_evidence_store.sql`: tenant-scoped claims, evidence, verification receipts, revocations and audit journal.
+5. `005_evidence_runtime_grants.sql`: append-only evidence permissions for `lcse_runtime`.
+6. `006_candidate_store.sql`: tenant-scoped candidate registry, CAS journal and database guards that prevent candidate identity/scope mutation.
+7. `007_candidate_runtime_grants.sql`: column-scoped candidate state updates and append-only event permissions.
+8. `008_rule_store.sql`: signed L0-L4 rule publications and tenant event journal.
+9. `009_rule_runtime_grants.sql`: append-only rule publication permissions.
+10. `010_operation_store.sql`: signed structural operation definitions and tenant event journal.
+11. `011_operation_runtime_grants.sql`: append-only operation definition permissions.
+12. `012_plan_context_store.sql`: signed ThinkGraph budget/termination/merge context.
+13. `013_plan_context_runtime_grants.sql`: append-only planning context permissions.
+14. `014_local_scope_store.sql`: tenant-bound scope versions, proof lineage, proof impacts and audit journal.
+15. `015_local_scope_runtime_grants.sql`: CAS-only scope head and append-only proof/scope grants.
+16. `016_proof_worker_leases.sql`: SKIP LOCKED worker leases, monotonic fencing tokens and lease audit chain.
+17. `017_proof_worker_lease_runtime_grants.sql`: least-privilege worker lease/renewal permissions.
+18. `018_backend_registry_store.sql`: signed backend capability profiles and tenant audit chain.
+19. `019_backend_registry_runtime_grants.sql`: append-only backend registry permissions.
+20. `020_rule_expression_store.sql`: immutable finite rule expression documents and tenant audit chain.
+21. `021_rule_expression_runtime_grants.sql`: append-only rule expression permissions.
+22. `022_proof_worker_lease_runtime_shape.sql`: database-enforced non-empty owner and lease-expiry-after-heartbeat constraints, including INSERT.
+
+Run migrations as the owner against the target schema:
+
+```bash
+export LCSE_MIGRATION_DATABASE_URL='postgresql://migration-owner:…@db/lcse'
+python -m lcse_nextgen.postgres_migrations --dsn-env LCSE_MIGRATION_DATABASE_URL
+```
+
+The migration runner:
+- serializes concurrent runners with a PostgreSQL transaction advisory lock;
+- applies all pending files in one transaction;
+- stores SHA-256 checksums in `lcse_schema_migration`;
+- is idempotent when rerun;
+- rejects modified checksums and unknown history versions rather than silently drifting.
+
+## Runtime role
+
+Migration 003 creates `lcse_runtime` as a NOLOGIN, NOSUPERUSER, NOBYPASSRLS group role. Create the actual login through the secret manager/DBA process, then grant membership:
+
+```sql
+CREATE ROLE lcse_app LOGIN PASSWORD '<managed-secret>'
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
+GRANT lcse_runtime TO lcse_app;
+```
+
+The application login must not own the schema or tables and must not inherit migration-owner privileges. The role receives no DELETE, TRUNCATE, DDL, table ownership, or broad update permission. Updates are column-scoped to protocol/task/candidate/scope-head/worker-lease state fields and per-tenant event-head counters. Audit event tables, evidence records, candidate identity, proof history, plans and receipts are append-only from the runtime role; database triggers enforce immutable bindings and monotonic versions/counters.
+
+## Application startup
+
+Set the runtime DSN separately:
+
+```bash
+export LCSE_DATABASE_URL='postgresql://lcse_app:…@db/lcse'
+```
+
+Construct stores with the authenticated tenant context supplied by server-side authentication middleware:
+
+```python
+protocol_store = PostgresProtocolStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+)
+evidence_store = PostgresEvidenceStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+    verifier=evidence_verifier,
+    revocation_verifier=revocation_verifier,
+)
+candidate_store = PostgresCandidateStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+    verifier=evidence_verifier,
+    formal_verifier=formal_candidate_verifier,
+)
+rule_store = PostgresRuleStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+    authority_verifier=rule_authority_verifier,
+    refinement_checker=refinement_checker,
+    conflict_checker=conflict_checker,
+)
+operation_store = PostgresOperationStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+    authority_verifier=operation_authority_verifier,
+)
+plan_context_store = PostgresPlanContextStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+    authority_verifier=plan_context_authority_verifier,
+)
+local_scope_store = PostgresLocalScopeStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+)
+backend_registry = PostgresBackendRegistryStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+    authority_verifier=backend_authority_verifier,
+)
+rule_expression_store = PostgresRuleExpressionStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+)
+proof_store = PostgresProofRevalidationStore(
+    dsn=os.environ["LCSE_DATABASE_URL"],
+    tenant_context=authenticated_tenant_ref,
+    require_worker_lease=True,
+)
+```
+
+All PostgreSQL stores (RuleProtocol, proof revalidation, evidence, candidate registry, rules, operations, PlanContext, LocalScope, backend profiles and finite rule expressions) default to `initialize_schema=False`: startup performs a read-only check for all required tables, ENABLE/FORCE RLS and the expected PUBLIC tenant policy. It does not run DDL. The tenant context must come from authenticated server state, never from model output or an untrusted request field.
+
+`initialize_schema=True` is an explicit development/test-only escape hatch. Do not enable it in production.
+
+## Operational requirements not covered by these migrations
+
+- Configure TLS, network allowlists, connection pooling, statement/idle-transaction timeouts and secret rotation.
+- Set up backups, point-in-time recovery and restore drills.
+- Anchor audit-chain heads externally (signed KMS/PKI checkpoints or immutable audit storage); database hash chains alone are not WORM.
+- Configure monitoring for RLS/schema readiness, transaction conflicts, task queue age and audit-integrity failures.
+- Remaining PostgreSQL gaps are identity/authority state, multi-node orchestration/recovery, execution receipt reconciliation and service-level authenticated read/write API; all ten core stores/registries are now present.
+- Complete real checker execution, production signer authority, provider execution/readback, load/chaos/security tests and production acceptance.
+
+No migration or CI test in this repository is evidence of a production deployment or customer-data readiness.
+
+
+## Additional migrations
+
+23. `023_open_domain_run_ledger.sql`: tenant-scoped durable OpenDomain saga state, monotonic state/version transitions, append-only per-tenant event chain, immutable request identity and append-only payload fields.
+24. `024_open_domain_run_runtime_grants.sql`: least-privilege runtime grants for run creation, state/payload CAS advancement and append-only event journaling.
+25. `025_proof_certificate_store.sql`: tenant-scoped immutable content-addressed proof certificates, RLS and append-only certificate event chain.
+26. `026_proof_certificate_runtime_grants.sql`: least-privilege certificate read/insert and event-chain permissions.
+
+The OpenDomain run ledger uses server-derived tenant context. `OpenDomainPipeline` persists generated candidates, exact signed evidence bundles, evidence snapshots, admission results, scope plans and completion when a run store is injected. Production composition should use `create_postgres_open_domain_runtime()`, which constructs all four PostgreSQL stores and sets `require_durable_journal=True`. The factory does not execute migrations; migrations remain the responsibility of the separate migration identity.
+
+The proof certificate store is content-addressed by canonical digest and immutable from the runtime role. It stores P(S)/RuleProtocol-aligned certificate DAG artifacts and an append-only audit chain. `ProofRevalidationCheckerExecutor` can be configured with this store to fetch and bind a certificate to the proof record and frozen scope before independent checking. The subprocess adapter receives the verified certificate body over stdin.
+
+Certificate/run payloads may contain sensitive structural, evidence and proof artifacts. Apply encryption at rest, strict tenant isolation, retention/archival, audit-head external anchoring, access logging and data-governance policy. The certificate store does not implement RuleProtocol semantics; unsupported or unavailable rule verification must remain INCONCLUSIVE rather than PASS.
+
+
+The proof-certificate store is migration 025/026 and is included in `create_postgres_open_domain_runtime()`. The runtime bundle now contains evidence, candidate, local-scope, OpenDomain run-ledger and proof-certificate stores. It still requires the deployment to apply migrations separately and supply a server-derived tenant context plus trusted verifier/signer implementations.
+
+
+`PostgresEvidenceStore.snapshot_for_scope(claim_id, scope_id)` verifies store integrity and retrieves only the requested claim/scope records and receipts. The bounded finite-rule checker uses this to avoid materializing the entire tenant evidence store, while preserving the same scope projection as the full snapshot.
+
+
+27. `027_tenant_rate_limit_bucket.sql`: tenant/subject/operation token-bucket state, RLS, immutable bucket identity and monotonic refill timestamp trigger.
+28. `028_tenant_rate_limit_runtime_grants.sql`: least-privilege runtime SELECT/INSERT and column-limited UPDATE for token buckets; no DELETE.
+29. `029_claim_access_grants.sql`: immutable tenant-scoped claim/scope access grants and append-only revocations, with RLS and lookup index.
+30. `030_claim_access_runtime_grants.sql`: read-only runtime access to claim grants and revocations; grant provisioning remains an administrative operation.
+
+The authenticated application composition factory `create_postgres_open_domain_application()` wires the durable NGM runtime, `PostgresClaimAuthorizer`, `PostgresTenantRateLimiter` and `OpenDomainApplicationService` to one ContextVar-backed tenant provider. The application service binds the authenticated tenant before authorization, quota consumption and pipeline execution; it overrides the body request ID with the authenticated idempotency key.
+
+The identity provider verifier is intentionally injected. Production must supply OIDC/JWT signature, issuer, audience, expiry, revocation and token-binding verification. Claim grants are trusted as database-administrator-provisioned immutable records; the runtime role cannot create, modify or revoke grants.

@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lcse:schema:sir:0.1.0",
+  "title": "LCSE-SIR/0.1.0 runtime transport contract",
+  "description": "Exact top-level transport contract for the current SIRModule dataclass. Nested semantic validity is enforced by validate_sir; this schema does not claim SIR/0.2 support.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sir_id",
+    "sir_version",
+    "semantic_version",
+    "scope_id",
+    "target_structure_ref",
+    "target_structure_version",
+    "identity_contract_ref",
+    "structures",
+    "relations",
+    "constraints",
+    "think_graph",
+    "events",
+    "evidence_snapshot_ref",
+    "proof_obligations",
+    "backend_requirements",
+    "readback_contracts",
+    "source_refs",
+    "schema_snapshots"
+  ],
+  "properties": {
+    "sir_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sir_version": {
+      "const": "LCSE-SIR/0.1.0"
+    },
+    "semantic_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_structure_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_structure_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "identity_contract_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "structures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "ref",
+          "information",
+          "attributes",
+          "relations",
+          "evidence_refs",
+          "lineage",
+          "state_hash",
+          "identity_state",
+          "history_ref"
+        ],
+        "properties": {
+          "ref": {
+            "type": "object",
+            "required": [
+              "structure_id",
+              "structure_type",
+              "scope_id",
+              "version",
+              "identity_contract_ref",
+              "static_dynamic",
+              "temporal_type"
+            ],
+            "properties": {
+              "structure_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "structure_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "scope_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "identity_contract_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "static_dynamic": {
+                "enum": [
+                  "STATIC",
+                  "DYNAMIC"
+                ]
+              },
+              "temporal_type": {
+                "enum": [
+                  "NON_TEMPORAL",
+                  "TEMPORAL_BOUND"
+                ]
+              }
+            }
+          },
+          "information": {
+            "type": "object"
+          },
+          "attributes": {
+            "type": "object"
+          },
+          "relations": {
+            "type": "array"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lineage": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state_hash": {
+            "type": "string"
+          },
+          "identity_state": {
+            "enum": [
+              "LOCKED",
+              "BROKEN",
+              "RESTORED_EQUIVALENT",
+              "NEW_ISOMORPHIC",
+              "UNKNOWN"
+            ]
+          },
+          "history_ref": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object"
+      }
+    },
+    "think_graph": {
+      "type": "object"
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "evidence_snapshot_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "proof_obligations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object"
+      }
+    },
+    "backend_requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object"
+      }
+    },
+    "readback_contracts": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "source_refs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "schema_snapshots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "schema_ref",
+          "schema_hash",
+          "semantic_version",
+          "schema_json"
+        ],
+        "properties": {
+          "schema_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "schema_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "semantic_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "schema_json": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

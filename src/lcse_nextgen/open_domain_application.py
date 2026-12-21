@@ -1,0 +1,203 @@
+"""Framework-neutral authenticated tenant boundary for OpenDomain execution."""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
+from typing import Any, Callable, Iterator, Protocol
+
+from .open_domain import OpenDomainRequest, OpenDomainRunResult
+from .evidence import ClaimRecord
+
+
+def _valid_ref(value: object, prefix: str) -> bool:
+    return (
+        isinstance(value, str) and value.startswith(prefix) and len(value) <= 512
+        and not any(ch.isspace() or ord(ch) < 32 for ch in value)
+    )
+
+
+@dataclass(frozen=True)
+class AuthenticatedPrincipal:
+    subject_ref: str
+    tenant_ref: str
+    issuer_ref: str
+    token_id: str
+    credential: str = field(repr=False, compare=False)
+    capabilities: tuple[str, ...]
+    issued_at: str
+    expires_at: str
+
+    def validate(self, *, now: datetime) -> tuple[str, ...]:
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            return ("PRINCIPAL_CHECK_TIME_INVALID",)
+        issues = []
+        if not _valid_ref(self.subject_ref, "subject:"):
+            issues.append("PRINCIPAL_SUBJECT_REF_INVALID")
+        if not _valid_ref(self.tenant_ref, "tenant:"):
+            issues.append("PRINCIPAL_TENANT_REF_INVALID")
+        if not _valid_ref(self.issuer_ref, "issuer:"):
+            issues.append("PRINCIPAL_ISSUER_REF_INVALID")
+        if not _valid_ref(self.token_id, "token:"):
+            issues.append("PRINCIPAL_TOKEN_ID_INVALID")
+        if (
+            not isinstance(self.credential, str) or not self.credential
+            or len(self.credential) > 16384
+            or any(ch.isspace() or ord(ch) < 33 or ord(ch) > 126 for ch in self.credential)
+        ):
+            issues.append("PRINCIPAL_CREDENTIAL_INVALID")
+        if (
+            not isinstance(self.capabilities, tuple)
+            or any(not _valid_ref(value, "capability:") for value in self.capabilities)
+            or self.capabilities != tuple(sorted(set(self.capabilities)))
+        ):
+            issues.append("PRINCIPAL_CAPABILITIES_INVALID")
+        try:
+            issued = datetime.fromisoformat(self.issued_at.replace("Z", "+00:00"))
+            expires = datetime.fromisoformat(self.expires_at.replace("Z", "+00:00"))
+            if issued.tzinfo is None or expires.tzinfo is None or expires <= issued:
+                issues.append("PRINCIPAL_VALIDITY_INTERVAL_INVALID")
+            elif now < issued or now >= expires:
+                issues.append("PRINCIPAL_EXPIRED_OR_NOT_YET_VALID")
+        except (AttributeError, TypeError, ValueError):
+            issues.append("PRINCIPAL_VALIDITY_TIMESTAMP_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+class PrincipalVerifier(Protocol):
+    """Must validate issuer signature, audience, revocation and token binding."""
+
+    def verify(self, principal: AuthenticatedPrincipal, *, now: datetime) -> bool: ...
+
+
+class ClaimAuthorizer(Protocol):
+    def authorize(
+        self, principal: AuthenticatedPrincipal, *, claim_id: str,
+        scope_id: str, action: str, now: datetime,
+    ) -> bool: ...
+
+
+class TenantRateLimiter(Protocol):
+    def allow(
+        self, *, tenant_ref: str, subject_ref: str, operation: str,
+        cost: int, now: datetime,
+    ) -> bool: ...
+
+
+class TenantContextProvider:
+    """ContextVar-backed tenant binding safe across concurrent async tasks."""
+
+    def __init__(self):
+        self._tenant: ContextVar[str | None] = ContextVar(
+            "lcse_authenticated_tenant_context", default=None,
+        )
+
+    def current(self) -> str:
+        tenant_ref = self._tenant.get()
+        if not _valid_ref(tenant_ref, "tenant:"):
+            raise RuntimeError("AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND")
+        return tenant_ref
+
+    @contextmanager
+    def bind(self, tenant_ref: str) -> Iterator[None]:
+        if not _valid_ref(tenant_ref, "tenant:"):
+            raise ValueError("AUTHENTICATED_TENANT_CONTEXT_INVALID")
+        token = self._tenant.set(tenant_ref)
+        try:
+            yield
+        finally:
+            self._tenant.reset(token)
+
+
+class OpenDomainApplicationService:
+    """Enforces identity, tenant, claim authorization and quotas before pipeline entry."""
+
+    def __init__(
+        self,
+        pipeline: Any,
+        tenant_context: TenantContextProvider,
+        principal_verifier: PrincipalVerifier,
+        claim_authorizer: ClaimAuthorizer,
+        rate_limiter: TenantRateLimiter,
+        *,
+        clock: Callable[[], datetime] | None = None,
+    ):
+        if not callable(getattr(pipeline, "run", None)):
+            raise ValueError("OPEN_DOMAIN_APPLICATION_PIPELINE_INVALID")
+        if not isinstance(tenant_context, TenantContextProvider):
+            raise ValueError("OPEN_DOMAIN_APPLICATION_TENANT_CONTEXT_INVALID")
+        for name, dependency, method in (
+            ("principal_verifier", principal_verifier, "verify"),
+            ("claim_authorizer", claim_authorizer, "authorize"),
+            ("rate_limiter", rate_limiter, "allow"),
+        ):
+            if dependency is None:
+                raise ValueError("OPEN_DOMAIN_APPLICATION_" + name.upper() + "_REQUIRED")
+            if not callable(getattr(dependency, method, None)):
+                raise ValueError("OPEN_DOMAIN_APPLICATION_" + name.upper() + "_INVALID")
+        self.pipeline = pipeline
+        self.tenant_context = tenant_context
+        self.principal_verifier = principal_verifier
+        self.claim_authorizer = claim_authorizer
+        self.rate_limiter = rate_limiter
+        if clock is not None and not callable(clock):
+            raise ValueError("OPEN_DOMAIN_APPLICATION_CLOCK_INVALID")
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+
+    def execute(
+        self,
+        principal: AuthenticatedPrincipal,
+        request: OpenDomainRequest,
+        *,
+        idempotency_key: str,
+    ) -> OpenDomainRunResult:
+        instant = self.clock()
+        if not isinstance(instant, datetime) or instant.tzinfo is None:
+            raise ValueError("OPEN_DOMAIN_APPLICATION_TIME_INVALID")
+        if not isinstance(principal, AuthenticatedPrincipal):
+            raise PermissionError("OPEN_DOMAIN_PRINCIPAL_REQUIRED")
+        principal_issues = principal.validate(now=instant)
+        verified = self.principal_verifier.verify(principal, now=instant)
+        if principal_issues or type(verified) is not bool or not verified:
+            raise PermissionError("OPEN_DOMAIN_PRINCIPAL_INVALID")
+        if "capability:open-domain:execute" not in principal.capabilities:
+            raise PermissionError("OPEN_DOMAIN_CAPABILITY_REQUIRED")
+        if not isinstance(request, OpenDomainRequest):
+            raise ValueError("OPEN_DOMAIN_REQUEST_INVALID")
+        if (
+            not isinstance(request.claim, ClaimRecord)
+            or request.claim.scope_id != request.scope_id
+            or not _valid_ref(request.claim.claim_id, "claim:")
+            or not _valid_ref(request.scope_id, "scope:")
+        ):
+            raise ValueError("OPEN_DOMAIN_CLAIM_SCOPE_BINDING_INVALID")
+        if (
+            not isinstance(idempotency_key, str) or not idempotency_key.strip()
+            or len(idempotency_key) > 256
+            or any(ord(ch) < 33 or ord(ch) > 126 for ch in idempotency_key)
+        ):
+            raise ValueError("OPEN_DOMAIN_IDEMPOTENCY_KEY_INVALID")
+        if type(request.max_candidates) is not int or not 1 <= request.max_candidates <= 64:
+            raise ValueError("OPEN_DOMAIN_CANDIDATE_BUDGET_INVALID")
+        # The authenticated idempotency key, not an untrusted body field, owns the run ID.
+        normalized_request = replace(request, request_id=idempotency_key)
+        with self.tenant_context.bind(principal.tenant_ref):
+            if self.tenant_context.current() != principal.tenant_ref:
+                raise RuntimeError("OPEN_DOMAIN_TENANT_CONTEXT_BINDING_FAILED")
+            authorized = self.claim_authorizer.authorize(
+                principal, claim_id=request.claim.claim_id,
+                scope_id=request.scope_id, action="open_domain:execute", now=instant,
+            )
+            if type(authorized) is not bool or not authorized:
+                raise PermissionError("OPEN_DOMAIN_CLAIM_ACCESS_DENIED")
+            allowed = self.rate_limiter.allow(
+                tenant_ref=principal.tenant_ref,
+                subject_ref=principal.subject_ref,
+                operation="open_domain:execute",
+                cost=request.max_candidates,
+                now=instant,
+            )
+            if type(allowed) is not bool or not allowed:
+                raise RuntimeError("OPEN_DOMAIN_TENANT_QUOTA_EXCEEDED")
+            return self.pipeline.run(normalized_request, now=instant)

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lcse.invalid/schemas/modal-frame.schema.json",
+  "title": "LCSE finite modal frame",
+  "description": "Finite Kripke frame with explicit world-universe and accessibility closure declarations.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["frame_id", "semantic_version", "worlds", "accessibility", "world_set_complete", "closed_accessibility_worlds"],
+  "properties": {
+    "frame_id": {"type": "string", "minLength": 1},
+    "semantic_version": {"type": "string", "minLength": 1},
+    "world_set_complete": {"type": "boolean"},
+    "worlds": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["world_id", "object_snapshot"],
+        "properties": {
+          "world_id": {"type": "string", "minLength": 1},
+          "object_snapshot": {"type": "object"},
+          "evidence": {"type": "object"},
+          "events": {"type": "object"},
+          "environment": {"type": "object"}
+        }
+      }
+    },
+    "accessibility": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {"type": "string", "minLength": 1},
+          {"type": "string", "minLength": 1}
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "closed_accessibility_worlds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "closure_receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frame_id", "frame_digest", "world_set_complete", "closed_accessibility_worlds", "issued_at", "expires_at", "receipt_id", "verifier_id", "signature"],
+      "properties": {
+        "frame_id": {"type": "string", "minLength": 1},
+        "frame_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "world_set_complete": {"type": "boolean"},
+        "closed_accessibility_worlds": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "issued_at": {"type": "string", "format": "date-time"},
+        "expires_at": {"type": "string", "format": "date-time"},
+        "receipt_id": {"type": "string", "minLength": 1},
+        "verifier_id": {"type": "string", "minLength": 1},
+        "signature": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    }
+  }
+}
