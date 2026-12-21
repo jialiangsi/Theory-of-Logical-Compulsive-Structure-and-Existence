@@ -61,15 +61,20 @@ class PostgresTokenRevocationChecker:
                 if "lcse_token_revocation_immutable_guard" not in triggers:
                     return False
                 cursor.execute(
-                    "SELECT has_table_privilege(current_user,'lcse_token_revocation','SELECT'), "
-                    "has_table_privilege(current_user,'lcse_token_revocation','INSERT'), "
-                    "has_table_privilege(current_user,'lcse_token_revocation','UPDATE'), "
-                    "has_table_privilege(current_user,'lcse_token_revocation','DELETE'), "
-                    "has_table_privilege(current_user,'lcse_token_revocation','TRUNCATE')"
+                    "SELECT "
+                    "has_table_privilege(current_user,'lcse_token_revocation','SELECT') AS can_select, "
+                    "has_table_privilege(current_user,'lcse_token_revocation','INSERT') AS can_insert, "
+                    "has_table_privilege(current_user,'lcse_token_revocation','UPDATE') AS can_update, "
+                    "has_table_privilege(current_user,'lcse_token_revocation','DELETE') AS can_delete, "
+                    "has_table_privilege(current_user,'lcse_token_revocation','TRUNCATE') AS can_truncate"
                 )
                 row = cursor.fetchone()
                 if isinstance(row, Mapping):
-                    privileges = tuple(row.values())
+                    privileges = (
+                        row.get("can_select"), row.get("can_insert"),
+                        row.get("can_update"), row.get("can_delete"),
+                        row.get("can_truncate"),
+                    )
                 else:
                     privileges = tuple(row)
                 connection.rollback()
