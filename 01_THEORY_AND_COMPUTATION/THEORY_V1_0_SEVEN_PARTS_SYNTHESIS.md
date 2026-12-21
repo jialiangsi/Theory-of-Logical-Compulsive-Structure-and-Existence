@@ -213,12 +213,12 @@ V1.0 对 3.7 的全链路分为七阶段：
 
 ## 5. 当前 NGM 代码的承接状态与必须保留的缺口
 
-现有 NGM 已有 Nmind/ThinkGraph/Event、结构快照、关系断言、双 checker、P(S) 有限求解/证书、EAG-PS 候选、四值证据图、LocalScope/proof-impact、L0–L4 RuleRegistry、OperationRegistry、计划上下文、SIR/0.1 与 SIR/0.2 候选、RuleProtocol 状态机、SQLite 持久化参考适配器及受限 V5 兼容桥。
+现有 NGM 已有 Nmind/ThinkGraph/Event、结构快照、关系断言、双 checker、P(S) 有限求解/证书、EAG-PS 候选、四值证据图、LocalScope/proof-impact、L0–L4 RuleRegistry、OperationRegistry、计划上下文、SIR/0.1 与 SIR/0.2 候选、RuleProtocol 状态机、SQLite 持久化参考适配器及受限 V5 兼容桥。近期新增的开放域代码原型还包括：对象/语义/证据三轴不可变快照；从 NGM StructureSnapshot 与 EvidenceStoreSnapshot 构造对象域/证据域投影；claim_ref + scope_id 绑定；全局证据快照完整性校验后生成局域投影摘要；ScopeExpansionDelta 到 LocalScope proof-impact 的适配；run_scoped 的租户/claim/target/predicate/语义版本校验；单次开放域运行共享一个冻结证据图，并在每次运行重新评估证据而不把旧准入回执当成永久事实。上述仍是研究内核代码原型，不等于开放域完整计算闭环或生产验收。
 
 这些实现不能被误标为完整通用能力。当前明确缺口包括：
 1. 统一元逻辑尚未成为所有运算/编译/执行路径共同强制的可执行契约；
 2. 结构运算原语及组合代数仍需完整形式化和独立验证；
-3. 开放域候选生成不等于候选完整，局域结构组合推广和自动 proof revalidation 未完成；
+3. 开放域候选生成不等于候选完整；三轴 scope 与局域证据投影已具备代码原型，但传递依赖闭包、局域结构组合推广、自动 proof revalidation 和跨域组合证明未完成；
 4. SIR/0.2 schema、五层相邻 lowering pass、优化保持证明及多后端语义保持尚未完成；
 5. 真实 PostgreSQL RLS、多节点事务/幂等/fencing、生产 KMS/PKI、真实 Provider 和独立 Readback 尚未全部验证；
 6. SQLite/HMAC 仅为参考实现，不等于分布式生产存储、WORM 或生产信任根；
@@ -244,7 +244,7 @@ NGM 的下一代架构必须以完整结构运算对象为中心，而非以规�
 1. 把统一元逻辑维度变成不可绕过的 typed contract 和 proof-obligation set，贯穿 Nmind、ThinkGraph、operation registry、SIR lowering、RuleProtocol、授权、执行和 readback。
 2. 统一 Structure / Relation / Operation / Transformation / Evolution / Target / Evidence / Proof 的版本化类型系统。
 3. 将结构运算原语、组合、分支、并行、迭代、合并、终止和反馈定义成可执行操作语义；未证明的代数性质不得用于优化。
-4. 建立对象域/语义域/证据域三轴扩展的 LocalScope 和依赖闭包，明确旧证明保留范围、实例检查和撤销传播。
+4. 在已实现的对象域/语义域/证据域三轴快照、claim/scope 绑定及 ScopeExpansionDelta 原型上，补齐传递依赖闭包、旧证明保留范围、实例检查、自动 proof revalidation 和证据撤销/过期传播。
 5. 建立 SIR/0.2 规范及相邻层 lowering pass，RuleProtocol 只作为请求治理与执行协议。
 6. 最终通过真实数据库、真实授权/密钥、真实 Provider、独立回读、故障恢复、性能/安全/灾备和生产灰度门禁。
 
