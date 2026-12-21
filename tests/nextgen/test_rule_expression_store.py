@@ -51,3 +51,29 @@ def test_finite_rule_checker_can_use_persistent_expression_provider(tmp_path):
     checker=FiniteDomainRuleLogicChecker(target)
     assert checker.proves_tightening(rule(lower,"expr:lower"),rule(higher,"expr:higher")) is CheckStatus.PASS
     assert checker.proves_tightening(rule(higher,"expr:higher"),rule(lower,"expr:lower")) is CheckStatus.FAIL
+
+
+def test_sqlite_rule_expression_store_round_trips_finite_rule_v2(tmp_path):
+    from lcse_nextgen.finite_rule_v2 import (
+        FiniteRuleExpressionV2, FiniteRuleInputSlotV2,
+        FiniteRuleOutputBindingV2, finite_rule_v2_digest,
+    )
+    path = tmp_path / "expressions-v2.db"
+    target = SQLiteRuleExpressionStore(path)
+    document = FiniteRuleExpressionV2(
+        "finite-rule/2",
+        (FiniteRuleInputSlotV2("slot:source", "ALLOW"),),
+        (("amount", (0, 100)),),
+        {"op": "input", "slot_ref": "slot:source", "path": "structure_ref"},
+        (FiniteRuleOutputBindingV2(
+            "amount", {"op": "input", "slot_ref": "slot:source", "path": "assignment.amount"},
+        ),),
+        {"op": "gt", "field": "amount", "value": 0},
+        "ALLOW",
+    )
+    assert target.register("expr:v2", document)
+    assert not target.register("expr:v2", document)
+    reopened = SQLiteRuleExpressionStore(path)
+    assert reopened.resolve("expr:v2") == document
+    assert reopened.verify_integrity()
+    assert finite_rule_v2_digest(reopened.resolve("expr:v2")) == finite_rule_v2_digest(document)
