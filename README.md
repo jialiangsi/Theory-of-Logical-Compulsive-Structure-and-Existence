@@ -63,8 +63,8 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 ## 验证
 
-- 最近一次 NGM reference-kernel workflow：**373 passed**（run 50720824653，commit `228cd4ecd1a2582c306a7bf87b46837f5a22549adc90757830259e4f4449c419`）；该 workflow 在 PostgreSQL 16.16 上实际执行租户 RLS/跨租户隔离测试。
-- Python 3.11/3.12/3.13 完整 CI 矩阵：每个版本 **369 passed / 1 skipped**（run 50720824655）；skip 为普通矩阵未安装 psycopg 时的 PostgreSQL 专项测试，已由 reference workflow 覆盖。
+- 最近一次 NGM reference-kernel workflow：**378 passed**（run 50721850032，commit `6a401c86f3f50103062e35a6e873939eb5eba38659831f567de19d3056632039`）；该 workflow 在 PostgreSQL 16.16 上实际执行租户 RLS/跨租户隔离测试，并覆盖开放域 scope 与 proof-revalidation planner。
+- 最新 Python 3.11/3.12/3.13 完整 CI 矩阵仍在运行；此前每个版本 **369 passed / 1 skipped**（run 50720824655）。skip 为普通矩阵未安装 psycopg 时的 PostgreSQL 专项测试，已由 reference workflow 覆盖。
 - 用户提供的 V5.0 DEV-0.17 归档独立复核：V5 pytest **186 passed / 1 skipped**；其余检查详见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV_0.17_REPRODUCED_BASELINE_AUDIT.md)。
 
 这些结果只覆盖当前测试和离线参考环境，不证明完整语义正确性、开放域完备性、分布式可靠性或生产就绪。
