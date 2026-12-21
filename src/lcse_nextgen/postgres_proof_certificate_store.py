@@ -155,7 +155,7 @@ class PostgresProofCertificateStore:
                     "INSERT INTO lcse_proof_certificate "
                     "(tenant_id,certificate_digest,certificate_ref,proof_ref,scope_digest,rule_protocol_digest,schema_version,certificate_json,created_at) "
                     "VALUES(%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s) "
-                    "ON CONFLICT(tenant_id,certificate_digest) DO NOTHING",
+                    "ON CONFLICT DO NOTHING",
                     (
                         tenant_id, certificate.certificate_digest, certificate.certificate_ref,
                         certificate.proof_ref, certificate.scope_digest, certificate.rule_protocol_digest,
