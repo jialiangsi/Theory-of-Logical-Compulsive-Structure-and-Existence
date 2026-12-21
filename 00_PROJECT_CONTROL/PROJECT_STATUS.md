@@ -242,3 +242,11 @@ Branch HEAD ce6d0f5cd3d292e98a2dad2537cdb1c2d6844d04b729b2cbd4d50549fec26763 pas
 - Added PostgreSQL integration regression coverage proving a correctly signed receipt for a different proof is rejected and the task remains PENDING.
 - Exact source revision CI: reference-kernel run 50757030332 SUCCESS, 433 passed in 9.67s on PostgreSQL 16. Research-kernel run 50757060273 SUCCESS on Python 3.11/3.12/3.13, each 399 passed and 3 skipped.
 - This remains a reference/research kernel. Real checker service, PKI/KMS trust chain, task queue/scheduler, API service, external provider adapters, observability, disaster recovery, and production security/performance/chaos acceptance are not complete.
+
+
+## 2026-12-21 OpenDomain candidate-budget hardening
+
+- OpenDomainRequest now validates an aware datetime, non-empty prompt and identity, and an integer max_candidates in [1, 256]. The generator result is rejected if it exceeds the declared request budget; rejection occurs before claim/evidence/candidate store mutation or formal-checker invocation. No silent truncation is performed.
+- Added tests for invalid request budget and generator overproduction, including assertions that stores remain unchanged.
+- PostgreSQL 16 reference-kernel on source HEAD 950112040423ebc394e6054b7f4732dd4ee83352dff445d63397c70876bbf9d9: SUCCESS, 435 passed in 12.17s. Research matrix is pending at the time of this update.
+- Current maturity remains Engineering Candidate; the post-hoc output cap is not a sandbox or CPU/memory/time quota for untrusted generator code.
