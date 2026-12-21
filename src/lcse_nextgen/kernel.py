@@ -87,6 +87,8 @@ def _validate_nmind(nmind:Nmind)->OperationValidation:
   record("meta_logic.M1_identity",meta.m1_identity)
   record("meta_logic.M2_noncontradiction",meta.m2_noncontradiction)
   record("meta_logic.M3_identity_check",m3_identity)
+  if not isinstance(meta.m3_complement_exhaustiveness,CheckStatus):
+   failed.append("meta_logic.M3_complement_exhaustiveness.invalid_status")
   if meta.protocol_mode is ProtocolMode.CLASSICAL_BIVALENT:
    if meta.target_identity_only or not meta.requires_complement_exhaustiveness:
     failed.append("meta_logic.classical_mode_requires_complement_exhaustiveness")
