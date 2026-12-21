@@ -812,6 +812,12 @@ class OpenDomainPipeline:
                 self.local_scope_store.record_proof(proof, now=now)
 
         input_snapshot = self.evidence_store.snapshot()
+        input_claim_ids = {
+            item.claim_id for item in input_snapshot.claims
+            if item.scope_id == request.scope_id
+        }
+        if not set(scope_snapshot.claim_refs).issubset(input_claim_ids):
+            raise ValueError("OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT")
         input_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             input_snapshot, claim_ids=scope_snapshot.claim_refs, scope_id=request.scope_id
         )
