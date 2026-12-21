@@ -1,0 +1,323 @@
+"""Versioned three-axis scope contracts for open-domain structural computation.
+
+These immutable snapshots make object, semantic and evidence expansion explicit.
+They do not claim global-world completeness or automatically validate domain truth.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from hashlib import sha256
+import json
+from typing import Any
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _digest(value: Any) -> str:
+    return sha256(_canonical(value).encode("utf-8")).hexdigest()
+
+
+def _valid_ref(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip()) and value == value.strip() and "\x00" not in value
+
+
+def _unique_refs(values: Any) -> bool:
+    return isinstance(values, tuple) and all(_valid_ref(x) for x in values) and len(values) == len(set(values))
+
+
+@dataclass(frozen=True, order=True)
+class ObjectDomainEntry:
+    object_ref: str
+    object_version: str
+    type_ref: str
+    content_digest: str
+    source_refs: tuple[str, ...] = ()
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not all(_valid_ref(x) for x in (self.object_ref, self.object_version, self.type_ref)):
+            issues.append("OBJECT_DOMAIN_ENTRY_REFERENCE_INVALID")
+        if not isinstance(self.content_digest, str) or len(self.content_digest) != 64:
+            issues.append("OBJECT_DOMAIN_CONTENT_DIGEST_INVALID")
+        elif any(ch not in "0123456789abcdef" for ch in self.content_digest):
+            issues.append("OBJECT_DOMAIN_CONTENT_DIGEST_INVALID")
+        if not _unique_refs(self.source_refs):
+            issues.append("OBJECT_DOMAIN_SOURCE_REFS_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
+class ObjectDomainSnapshot:
+    snapshot_ref: str
+    entries: tuple[ObjectDomainEntry, ...]
+    inclusion_rule_ref: str
+    exclusion_rule_refs: tuple[str, ...] = ()
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not _valid_ref(self.snapshot_ref) or not _valid_ref(self.inclusion_rule_ref):
+            issues.append("OBJECT_DOMAIN_SNAPSHOT_ANCHOR_REQUIRED")
+        if not isinstance(self.entries, tuple) or any(not isinstance(x, ObjectDomainEntry) for x in self.entries):
+            issues.append("OBJECT_DOMAIN_ENTRIES_INVALID")
+        else:
+            for entry in self.entries:
+                issues.extend(entry.validate())
+            refs = [x.object_ref for x in self.entries]
+            if len(refs) != len(set(refs)):
+                issues.append("OBJECT_DOMAIN_DUPLICATE_OBJECT_REF")
+        if not _unique_refs(self.exclusion_rule_refs):
+            issues.append("OBJECT_DOMAIN_EXCLUSION_RULE_REFS_INVALID")
+        return tuple(sorted(set(issues)))
+
+    @property
+    def snapshot_digest(self) -> str:
+        return _digest(asdict(self))
+
+
+@dataclass(frozen=True, order=True)
+class SemanticBinding:
+    semantic_ref: str
+    kind: str
+    version: str
+    signature_digest: str
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not all(_valid_ref(x) for x in (self.semantic_ref, self.kind, self.version)):
+            issues.append("SEMANTIC_BINDING_REFERENCE_INVALID")
+        if self.kind not in {"TYPE", "PREDICATE", "RELATION", "OPERATION", "CONSTRAINT"}:
+            issues.append("SEMANTIC_BINDING_KIND_INVALID")
+        if not isinstance(self.signature_digest, str) or len(self.signature_digest) != 64:
+            issues.append("SEMANTIC_BINDING_SIGNATURE_DIGEST_INVALID")
+        elif any(ch not in "0123456789abcdef" for ch in self.signature_digest):
+            issues.append("SEMANTIC_BINDING_SIGNATURE_DIGEST_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
+class SemanticDomainSnapshot:
+    snapshot_ref: str
+    semantic_version: str
+    dsl_version: str
+    type_system_ref: str
+    precision_ref: str
+    bindings: tuple[SemanticBinding, ...]
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not all(_valid_ref(x) for x in
+                   (self.snapshot_ref, self.semantic_version, self.dsl_version,
+                    self.type_system_ref, self.precision_ref)):
+            issues.append("SEMANTIC_DOMAIN_ANCHOR_REQUIRED")
+        if not isinstance(self.bindings, tuple) or any(not isinstance(x, SemanticBinding) for x in self.bindings):
+            issues.append("SEMANTIC_DOMAIN_BINDINGS_INVALID")
+        else:
+            for binding in self.bindings:
+                issues.extend(binding.validate())
+            refs = [x.semantic_ref for x in self.bindings]
+            if len(refs) != len(set(refs)):
+                issues.append("SEMANTIC_DOMAIN_DUPLICATE_SEMANTIC_REF")
+        return tuple(sorted(set(issues)))
+
+    @property
+    def snapshot_digest(self) -> str:
+        return _digest(asdict(self))
+
+
+@dataclass(frozen=True, order=True)
+class EvidenceDomainEntry:
+    evidence_ref: str
+    source_family_ref: str
+    payload_digest: str
+    status: str
+    valid_from: str
+    valid_to: str = ""
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not all(_valid_ref(x) for x in
+                   (self.evidence_ref, self.source_family_ref, self.valid_from)):
+            issues.append("EVIDENCE_DOMAIN_ENTRY_REFERENCE_INVALID")
+        if self.status not in {"ACTIVE", "REVOKED", "EXPIRED", "CONFLICT", "UNVERIFIED"}:
+            issues.append("EVIDENCE_DOMAIN_STATUS_INVALID")
+        if self.valid_to and not _valid_ref(self.valid_to):
+            issues.append("EVIDENCE_DOMAIN_VALID_TO_INVALID")
+        if not isinstance(self.payload_digest, str) or len(self.payload_digest) != 64:
+            issues.append("EVIDENCE_DOMAIN_PAYLOAD_DIGEST_INVALID")
+        elif any(ch not in "0123456789abcdef" for ch in self.payload_digest):
+            issues.append("EVIDENCE_DOMAIN_PAYLOAD_DIGEST_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
+class EvidenceDomainSnapshot:
+    snapshot_ref: str
+    evaluated_at: str
+    entries: tuple[EvidenceDomainEntry, ...]
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not _valid_ref(self.snapshot_ref) or not _valid_ref(self.evaluated_at):
+            issues.append("EVIDENCE_DOMAIN_SNAPSHOT_ANCHOR_REQUIRED")
+        if not isinstance(self.entries, tuple) or any(not isinstance(x, EvidenceDomainEntry) for x in self.entries):
+            issues.append("EVIDENCE_DOMAIN_ENTRIES_INVALID")
+        else:
+            for entry in self.entries:
+                issues.extend(entry.validate())
+            refs = [x.evidence_ref for x in self.entries]
+            if len(refs) != len(set(refs)):
+                issues.append("EVIDENCE_DOMAIN_DUPLICATE_EVIDENCE_REF")
+        return tuple(sorted(set(issues)))
+
+    @property
+    def snapshot_digest(self) -> str:
+        return _digest(asdict(self))
+
+
+@dataclass(frozen=True)
+class OpenDomainScopeSnapshot:
+    tenant_ref: str
+    scope_id: str
+    anchor_ref: str
+    target_ref: str
+    target_contract_ref: str
+    object_domain: ObjectDomainSnapshot
+    semantic_domain: SemanticDomainSnapshot
+    evidence_domain: EvidenceDomainSnapshot
+    rule_snapshot_ref: str
+    rule_version: str
+    assumptions: tuple[str, ...]
+    observation_limit_ref: str
+    maximum_converged_boundary_ref: str
+    resource_budget_ref: str
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        required = (self.tenant_ref, self.scope_id, self.anchor_ref, self.target_ref,
+                    self.target_contract_ref, self.rule_snapshot_ref, self.rule_version,
+                    self.observation_limit_ref, self.maximum_converged_boundary_ref,
+                    self.resource_budget_ref)
+        if not all(_valid_ref(x) for x in required):
+            issues.append("OPEN_DOMAIN_SCOPE_REQUIRED_REFERENCE_MISSING")
+        if not _unique_refs(self.assumptions):
+            issues.append("OPEN_DOMAIN_SCOPE_ASSUMPTIONS_INVALID")
+        for name, snapshot in (("object", self.object_domain),
+                               ("semantic", self.semantic_domain),
+                               ("evidence", self.evidence_domain)):
+            if not hasattr(snapshot, "validate"):
+                issues.append("OPEN_DOMAIN_" + name.upper() + "_SNAPSHOT_INVALID")
+            else:
+                issues.extend(snapshot.validate())
+        return tuple(sorted(set(issues)))
+
+    def digest_body(self) -> dict[str, Any]:
+        return {
+            "tenant_ref": self.tenant_ref,
+            "scope_id": self.scope_id,
+            "anchor_ref": self.anchor_ref,
+            "target_ref": self.target_ref,
+            "target_contract_ref": self.target_contract_ref,
+            "object_domain_digest": self.object_domain.snapshot_digest,
+            "semantic_domain_digest": self.semantic_domain.snapshot_digest,
+            "evidence_domain_digest": self.evidence_domain.snapshot_digest,
+            "rule_snapshot_ref": self.rule_snapshot_ref,
+            "rule_version": self.rule_version,
+            "assumptions": self.assumptions,
+            "observation_limit_ref": self.observation_limit_ref,
+            "maximum_converged_boundary_ref": self.maximum_converged_boundary_ref,
+            "resource_budget_ref": self.resource_budget_ref,
+        }
+
+    @property
+    def scope_digest(self) -> str:
+        issues = self.validate()
+        if issues:
+            raise ValueError("|".join(issues))
+        return _digest(self.digest_body())
+
+
+@dataclass(frozen=True)
+class ScopeExpansionDelta:
+    previous_scope_digest: str
+    new_scope: OpenDomainScopeSnapshot
+    added_object_refs: tuple[str, ...]
+    changed_object_refs: tuple[str, ...]
+    removed_object_refs: tuple[str, ...]
+    added_semantic_refs: tuple[str, ...]
+    changed_semantic_refs: tuple[str, ...]
+    removed_semantic_refs: tuple[str, ...]
+    added_evidence_refs: tuple[str, ...]
+    changed_evidence_refs: tuple[str, ...]
+    revoked_evidence_refs: tuple[str, ...]
+    removed_evidence_refs: tuple[str, ...]
+    rules_changed: bool
+    assumptions_changed: bool
+    anchor_changed: bool
+    target_changed: bool
+    target_contract_changed: bool
+    precision_changed: bool
+    semantic_version_changed: bool
+
+    @classmethod
+    def between(cls, previous: OpenDomainScopeSnapshot,
+                new_scope: OpenDomainScopeSnapshot) -> "ScopeExpansionDelta":
+        if not isinstance(previous, OpenDomainScopeSnapshot) or not isinstance(new_scope, OpenDomainScopeSnapshot):
+            raise TypeError("OPEN_DOMAIN_SCOPE_DELTA_INPUT_INVALID")
+        if previous.validate() or new_scope.validate():
+            raise ValueError("OPEN_DOMAIN_SCOPE_DELTA_SCOPE_INVALID")
+        if previous.scope_id != new_scope.scope_id or previous.tenant_ref != new_scope.tenant_ref:
+            raise ValueError("OPEN_DOMAIN_SCOPE_ID_OR_TENANT_CANNOT_CHANGE")
+
+        old_objects = {x.object_ref: x for x in previous.object_domain.entries}
+        new_objects = {x.object_ref: x for x in new_scope.object_domain.entries}
+        old_semantics = {x.semantic_ref: x for x in previous.semantic_domain.bindings}
+        new_semantics = {x.semantic_ref: x for x in new_scope.semantic_domain.bindings}
+        old_evidence = {x.evidence_ref: x for x in previous.evidence_domain.entries}
+        new_evidence = {x.evidence_ref: x for x in new_scope.evidence_domain.entries}
+
+        added_evidence = set(new_evidence) - set(old_evidence)
+        changed_evidence = {ref for ref in set(old_evidence) & set(new_evidence)
+                            if old_evidence[ref] != new_evidence[ref]}
+        revoked_evidence = {ref for ref in set(old_evidence) & set(new_evidence)
+                            if old_evidence[ref].status == "ACTIVE"
+                            and new_evidence[ref].status in {"REVOKED", "EXPIRED"}}
+
+        return cls(
+            previous.scope_digest, new_scope,
+            tuple(sorted(set(new_objects) - set(old_objects))),
+            tuple(sorted(ref for ref in set(old_objects) & set(new_objects)
+                         if old_objects[ref] != new_objects[ref])),
+            tuple(sorted(set(old_objects) - set(new_objects))),
+            tuple(sorted(set(new_semantics) - set(old_semantics))),
+            tuple(sorted(ref for ref in set(old_semantics) & set(new_semantics)
+                         if old_semantics[ref] != new_semantics[ref])),
+            tuple(sorted(set(old_semantics) - set(new_semantics))),
+            tuple(sorted(added_evidence)),
+            tuple(sorted(changed_evidence)),
+            tuple(sorted(revoked_evidence)),
+            tuple(sorted(set(old_evidence) - set(new_evidence))),
+            previous.rule_snapshot_ref != new_scope.rule_snapshot_ref
+                or previous.rule_version != new_scope.rule_version,
+            previous.assumptions != new_scope.assumptions,
+            previous.anchor_ref != new_scope.anchor_ref,
+            previous.target_ref != new_scope.target_ref,
+            previous.target_contract_ref != new_scope.target_contract_ref,
+            previous.semantic_domain.precision_ref != new_scope.semantic_domain.precision_ref,
+            previous.semantic_domain.semantic_version != new_scope.semantic_domain.semantic_version
+                or previous.semantic_domain.dsl_version != new_scope.semantic_domain.dsl_version,
+        )
+
+    def validate_against(self, previous: OpenDomainScopeSnapshot) -> tuple[str, ...]:
+        if not isinstance(previous, OpenDomainScopeSnapshot) or self.new_scope.validate():
+            return ("OPEN_DOMAIN_SCOPE_DELTA_INPUT_INVALID",)
+        if self.previous_scope_digest != previous.scope_digest:
+            return ("OPEN_DOMAIN_SCOPE_DELTA_BASE_MISMATCH",)
+        try:
+            expected = ScopeExpansionDelta.between(previous, self.new_scope)
+        except (TypeError, ValueError):
+            return ("OPEN_DOMAIN_SCOPE_DELTA_NOT_REPRODUCIBLE",)
+        if self != expected:
+            return ("OPEN_DOMAIN_SCOPE_DELTA_NOT_REPRODUCIBLE",)
+        return ()
