@@ -13,6 +13,8 @@ from typing import Callable, Protocol
 
 from .eag_ps import digest
 from .locality import LocalProofRecord
+from .proof_certificate import ProofCertificate
+from .store_ports import ProofCertificateStorePort
 from .proof_revalidation import (
     ProofRevalidationPlan,
     ProofRevalidationReceipt,
@@ -97,6 +99,21 @@ class IndependentProofChecker(Protocol):
     ) -> CheckerDecision: ...
 
 
+class CertificateAwareIndependentProofChecker(Protocol):
+    """Checker port that receives the resolved, digest-verified certificate body."""
+
+    def check_with_certificate(
+        self,
+        plan: ProofRevalidationPlan,
+        task: ProofRevalidationTask,
+        proof: LocalProofRecord,
+        certificate: ProofCertificate,
+        *,
+        idempotency_key: str,
+        heartbeat: Callable[[], ProofRevalidationLease],
+    ) -> CheckerDecision: ...
+
+
 class ProofRevalidationReceiptSigner(Protocol):
     """Signing port; production implementations should delegate to KMS/HSM/PKI."""
 
@@ -135,6 +152,8 @@ class ProofRevalidationCheckerExecutor:
         checker_version: str,
         receipt_ttl_seconds: int = 300,
         clock: Callable[[], datetime] | None = None,
+        certificate_store: ProofCertificateStorePort | None = None,
+        require_certificate_artifact: bool = False,
     ):
         if not callable(getattr(checker, "check", None)):
             raise ValueError("CHECKER_EXECUTOR_CHECKER_REQUIRED")
@@ -144,12 +163,24 @@ class ProofRevalidationCheckerExecutor:
             raise ValueError("CHECKER_EXECUTOR_IDENTITY_REQUIRED")
         if type(receipt_ttl_seconds) is not int or not 1 <= receipt_ttl_seconds <= 86400:
             raise ValueError("CHECKER_EXECUTOR_RECEIPT_TTL_INVALID")
+        if type(require_certificate_artifact) is not bool:
+            raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_REQUIREMENT_INVALID")
+        if require_certificate_artifact and certificate_store is None:
+            raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_STORE_REQUIRED")
+        if certificate_store is not None and not callable(
+            getattr(checker, "check_with_certificate", None)
+        ):
+            raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_AWARE_CHECKER_REQUIRED")
+        if certificate_store is not None and not callable(getattr(certificate_store, "get", None)):
+            raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_STORE_INVALID")
         self.checker = checker
         self.signer = signer
         self.checker_ref = checker_ref
         self.checker_version = checker_version
         self.receipt_ttl_seconds = receipt_ttl_seconds
         self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.certificate_store = certificate_store
+        self.require_certificate_artifact = require_certificate_artifact
 
     def execute(
         self,
@@ -175,9 +206,29 @@ class ProofRevalidationCheckerExecutor:
 
         # Refresh the lease before handing control to a potentially long-running checker.
         heartbeat()
-        decision = self.checker.check(
-            plan, task, proof, idempotency_key=idempotency_key, heartbeat=heartbeat,
-        )
+        if self.certificate_store is not None:
+            certificate = self.certificate_store.get(proof.certificate_digest)
+            if (
+                not isinstance(certificate, ProofCertificate)
+                or certificate.validate()
+                or certificate.certificate_digest != proof.certificate_digest
+                or certificate.proof_ref != proof.proof_ref
+                or certificate.scope_digest != proof.scope.scope_digest
+                or certificate.dependency_refs != tuple(sorted(proof.dependency_refs))
+                or certificate.evidence_refs != tuple(sorted(proof.evidence_refs))
+                or certificate.assumption_refs != tuple(sorted(proof.assumption_refs))
+            ):
+                raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_BINDING_INVALID")
+            decision = self.checker.check_with_certificate(
+                plan, task, proof, certificate,
+                idempotency_key=idempotency_key, heartbeat=heartbeat,
+            )
+        else:
+            if self.require_certificate_artifact:
+                raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_ARTIFACT_REQUIRED")
+            decision = self.checker.check(
+                plan, task, proof, idempotency_key=idempotency_key, heartbeat=heartbeat,
+            )
         if not isinstance(decision, CheckerDecision):
             raise ValueError("CHECKER_EXECUTOR_DECISION_TYPE_INVALID")
         decision_issues = decision.validate(task)
