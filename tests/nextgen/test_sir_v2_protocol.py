@@ -9,6 +9,9 @@ from lcse_nextgen.sir_v2_protocol import (
 )
 from lcse_nextgen.ps_trust import p_id_trust_receipt_digest
 from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.protocol import (
+    HMACReadbackVerifier, ProtocolState, create_protocol_lifecycle, transition_protocol,
+)
 from test_sir_v2_backend import (
     admissible_context, validation_context, signed_backend_registry,
 )
@@ -130,6 +133,77 @@ def test_sir_v2_protocol_rejects_readback_output_contract_drift():
             validation_context=validation_context(context), protocol_context=conflicting_context,
             backend_artifact=backend_artifact, backend_registry=registry,
             p_id_trust_verifier=P_ID_TRUST)
+
+
+def test_sir_v2_protocol_lifecycle_pins_readback_contract_target_and_version():
+    sir, context, registry, backend_artifact, receipt, protocol_context = prepared_inputs()
+    artifact = compile_sir_v2_to_protocol(sir,
+        validation_context=validation_context(context), protocol_context=protocol_context,
+        backend_artifact=backend_artifact, backend_registry=registry,
+        p_id_trust_verifier=P_ID_TRUST)
+    life = create_protocol_lifecycle(artifact.protocol)
+    contract = sorted(sir.readback_contracts, key=lambda item: item.contract_id)[0]
+    assert life.target_structure_ref == sir.target_structure_ref
+    assert life.readback_contracts == ((
+        contract.contract_id, contract.target_structure_ref,
+        contract.expected_structure_version, contract.identity_contract_ref, contract.scope_id,
+    ),)
+    record = replace(
+        life, state=ProtocolState.READBACK_PENDING,
+        authorization_ref="auth:readback", execution_ref="exec:readback",
+    )
+    verifier = HMACReadbackVerifier(
+        b"protocol-readback-key-at-least-32-bytes-long!!", "readback:v1",
+    )
+    now = context.now
+    common = dict(
+        target_structure_ref=sir.target_structure_ref,
+        observed_version=contract.expected_structure_version,
+        observed_state_hash="c" * 64, outcome="MATCH",
+        observed_at=now.isoformat(),
+    )
+    wrong_contract = verifier.sign(
+        record, readback_contract_ref="readback:other", receipt_id="readback:wrong-contract",
+        **common,
+    )
+    with pytest.raises(ValueError, match="READBACK_RECEIPT_INVALID"):
+        transition_protocol(
+            record, ProtocolState.VERIFIED_COMMITTED,
+            readback_receipt=wrong_contract, readback_verifier=verifier, now=now,
+        )
+    wrong_target = verifier.sign(
+        record, readback_contract_ref=contract.contract_id,
+        target_structure_ref="structure:other",
+        observed_version=contract.expected_structure_version,
+        observed_state_hash="c" * 64, outcome="MATCH",
+        observed_at=now.isoformat(), receipt_id="readback:wrong-target",
+    )
+    with pytest.raises(ValueError, match="READBACK_RECEIPT_INVALID"):
+        transition_protocol(
+            record, ProtocolState.VERIFIED_COMMITTED,
+            readback_receipt=wrong_target, readback_verifier=verifier, now=now,
+        )
+    wrong_version = verifier.sign(
+        record, readback_contract_ref=contract.contract_id,
+        target_structure_ref=sir.target_structure_ref,
+        observed_version=contract.expected_structure_version + 1,
+        observed_state_hash="c" * 64, outcome="MATCH",
+        observed_at=now.isoformat(), receipt_id="readback:wrong-version",
+    )
+    with pytest.raises(ValueError, match="READBACK_RECEIPT_INVALID"):
+        transition_protocol(
+            record, ProtocolState.VERIFIED_COMMITTED,
+            readback_receipt=wrong_version, readback_verifier=verifier, now=now,
+        )
+    valid = verifier.sign(
+        record, readback_contract_ref=contract.contract_id, receipt_id="readback:valid-bound",
+        **common,
+    )
+    committed = transition_protocol(
+        record, ProtocolState.VERIFIED_COMMITTED,
+        readback_receipt=valid, readback_verifier=verifier, now=now,
+    )
+    assert committed.state is ProtocolState.VERIFIED_COMMITTED
 
 
 def test_sir_v2_protocol_rejects_external_rule_reference_tampering():
