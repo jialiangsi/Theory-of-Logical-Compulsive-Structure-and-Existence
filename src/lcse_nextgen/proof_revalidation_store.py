@@ -37,6 +37,7 @@ def _scope_to_dict(scope: LocalScope) -> dict[str, Any]:
 def _scope_from_dict(value: dict[str, Any]) -> LocalScope:
     data = dict(value)
     data["assumptions"] = tuple(data.get("assumptions", ()))
+    data["related_claim_refs"] = tuple(data.get("related_claim_refs", ()))
     return LocalScope(**data)
 
 
