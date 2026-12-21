@@ -215,6 +215,7 @@ def test_subprocess_checker_receives_complete_bundle_and_echoes_exact_digest():
     bundle = Bundle()
     script = (
         "import json,sys; req=json.loads(sys.stdin.read()); "
+        "assert set(req)=={'protocol','idempotency_key','input_bundle'}; "
         "decision={'checker_ref':'checker:isolated','checker_version':'2',"
         "'status':'INCONCLUSIVE','certificate_digest':'','dependency_refs':[],"
         "'evidence_refs':[],'assumption_refs':[],"
