@@ -50,9 +50,13 @@ def _canonical_refs(values: object) -> bool:
 
 
 def rule_protocol_digest_for_nodes(nodes: tuple["ProofCertificateNode", ...]) -> str:
+    if not isinstance(nodes, tuple) or not nodes or any(
+        not isinstance(node, ProofCertificateNode) or node.validate()
+        for node in nodes
+    ):
+        raise ValueError("PROOF_CERTIFICATE_RULE_BINDINGS_INVALID")
     bindings = sorted({
-        (node.rule_ref, node.rule_version, node.rule_digest)
-        for node in nodes if isinstance(node, ProofCertificateNode)
+        (node.rule_ref, node.rule_version, node.rule_digest) for node in nodes
     })
     return digest([
         {"rule_ref": rule_ref, "rule_version": rule_version, "rule_digest": rule_digest}
@@ -182,14 +186,16 @@ class ProofCertificate:
             node_evidence.update(node.evidence_refs)
             node_assumptions.update(node.assumption_refs)
         if _valid_digest(self.rule_protocol_digest) and nodes and all(
-            isinstance(node, ProofCertificateNode) and _valid_digest(node.rule_digest)
+            isinstance(node, ProofCertificateNode) and not node.validate()
             for node in nodes
         ):
             if self.rule_protocol_digest != rule_protocol_digest_for_nodes(nodes):
                 issues.append("PROOF_CERTIFICATE_RULE_PROTOCOL_DIGEST_MISMATCH")
         if not _is_ref(self.root_node_ref, "proof-node:") or not nodes or self.root_node_ref not in seen:
             issues.append("PROOF_CERTIFICATE_ROOT_NODE_INVALID")
-        elif nodes and nodes[-1].node_ref != self.root_node_ref:
+        elif not all(isinstance(node, ProofCertificateNode) for node in nodes):
+            issues.append("PROOF_CERTIFICATE_NODE_TYPE_INVALID")
+        elif nodes[-1].node_ref != self.root_node_ref:
             issues.append("PROOF_CERTIFICATE_ROOT_MUST_BE_LAST")
         else:
             by_ref = {node.node_ref: node for node in nodes}
