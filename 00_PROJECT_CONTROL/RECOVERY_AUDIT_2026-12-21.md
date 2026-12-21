@@ -250,3 +250,22 @@ The PostgreSQL job now explicitly runs both `test_postgres_migrations.py` and `t
 - No production environment, real Provider, KMS/PKI, backup/restore, disaster recovery, load/chaos or operational acceptance has been performed. Production GA remains NOT ESTABLISHED.
 
 Next work must resume from this code checkpoint, not reimplement the existing adapters. Immediate priority: bind checker identity explicitly into signed receipt trust semantics, then implement durable OpenDomain run recovery/idempotency and deployment-level sandbox/service boundaries.
+
+
+## 14. Checker identity binding and verified follow-up (2026-12-21)
+
+Latest code checkpoint before this update:
+`148909fbc6a3c3304a392949aef2c30f485a631ab140df62d568f3d1ecf5b699`.
+
+Proof revalidation receipts now include optional `checker_ref` in the signed canonical body. `HMACProofRevalidationVerifier` can pin the expected checker reference at construction and rejects receipts signed for a different checker. `ProofRevalidationCheckerExecutor` passes its pinned checker ref to the signer and verifies that the returned receipt preserves it. The additive field is omitted from the canonical body for legacy receipts when empty, preserving their historical signatures; however, a verifier configured with a checker pin intentionally rejects legacy receipts that lack that identity binding. This is a fail-closed trust upgrade, not silent grandfathering.
+
+Tests:
+- explicit checker-ref pin and wrong-checker rejection;
+- existing legacy no-checker-ref receipt tests continue passing;
+- PostgreSQL worker integration uses a pinned checker identity.
+
+CI:
+- NGM reference run `50769022266`: **452 passed**;
+- NGM research-kernel CI run `50769022449`: Python 3.11/3.12/3.13 each **417 passed, 3 skipped**; PostgreSQL 16 **30 passed**; compileall and JSON schemas passed.
+
+Next: durable OpenDomainPipeline saga/run recovery. Existing evidence append and candidate registration are idempotent individually, but run-scoped scope expansion and proof-plan handoff are not yet one durable resumable unit.
