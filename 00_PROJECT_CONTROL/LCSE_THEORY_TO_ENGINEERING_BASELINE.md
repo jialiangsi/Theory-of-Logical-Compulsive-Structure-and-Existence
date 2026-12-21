@@ -1,0 +1,142 @@
+# LCSE Theory-to-Engineering Baseline
+
+Status: research baseline for NGM; this document is a synthesis and implementation boundary, not a claim that the complete theory or production middleware has been proven.
+
+## 1. Ontological hierarchy — do not collapse these terms
+
+The source material distinguishes the following objects:
+
+1. **逻辑迫使性结构存在论（LCSE Theory）** — the overall ontological/theoretical system, concerned with existence, structure, identity, and the broader theoretical claims.
+2. **逻辑迫使性结构还原体系** — a foundational meta-logical rule and method system used to anchor references, establish scope and category boundaries, reduce candidate core requirements, test necessity/non-substitutability, handle exceptions, and reason about structural relations. In the computational hierarchy it supplies the meta-logical basis; it is not itself the whole computation model.
+3. **逻辑结构运算体系** — the computational theory/model built on that meta-logical basis. It includes structural information representation, relationships, operation semantics, lawful transformations, target structures, result presentation, evidence, verification, orchestration, compiler/SIR and execution-backend architecture.
+4. **结构运算 / 结构信息运算 / 思维运算** — the native computation model within the logical-structure computation system. It is not identical to the whole system, nor to a single solver or P(S) algorithm.
+5. **算力思维架构** — an application/runtime architecture for organizing structural information, Nmind operations, ThinkGraph composition, target structures, events/事态, scheduling and resource use. It is distinct from the foundational meta-logic and from the computation system as a whole.
+6. **虚拟拟合性自发独立意识体模式** — a separately described higher-order subjectivity model. It must not be conflated with the tool-oriented 算力思维 architecture. The present middleware does not implement or claim consciousness, first-person experience or independent subjectivity.
+7. **结构化芯片 / 拓扑光子结构化计算芯片** — a proposed physical execution path. It is not a prerequisite for validating the software-level structural semantics, and no physical-performance claims are inferred from middleware tests.
+8. **LCSE Middleware** — a transitional engineering application on current software/LLM/agent infrastructure. It operationalizes formalizable constraints, evidence, protocol governance, authorization, controlled execution, readback and audit. It is neither the complete logical-structure computation system nor a substitute for the future native 算力思维 runtime or hardware.
+
+The dependency direction is:
+
+`LCSE Theory → 逻辑迫使性结构还原体系（统一元逻辑）→ 逻辑结构运算体系（计算模型与语义）→ 结构运算机制/算力思维架构/编译体系 → Middleware（过渡应用）/未来后端`
+
+This is a semantic dependency hierarchy, not a claim that every arrow is already implemented.
+
+## 2. Meta-logical foundation and P(S) boundary
+
+The structure-reduction material describes a standard route including reference anchoring, category/scope anchoring, irrelevant-category exclusion, candidate core-requirement generation, double-negation/reductio checks, necessity and substitutability checks, completeness/redundancy checks, identity establishment and category-boundary locking. It also includes specialized branches for local/temporary structures, non-bivalent or non-decision scenarios, paradox/conflict handling and multi-structure relations.
+
+Important distinctions for implementation:
+
+- `P(S)` is a structure-specific identity/core-requirement object under a declared logical level, semantic scope, candidate language, evidence state, precision and version. It is not all information about S.
+- `R(Sn)` / relation-constraint requirements concern the validity/identity of relations among already anchored structures. They must not be merged into a single structure's `P(S)`.
+- `P_id(S)` is identity preservation.
+- `P_exec(S,O,C)` is operation legality in a given environment.
+- `P_task(S,Goal,C)` is task-goal satisfaction.
+- These three are separate contracts. A stable identity does not prove an operation is authorized or that a task succeeded.
+
+The source material itself warns that strong early formulations are not all fully formally proved. NGM must therefore encode assumptions, scope, version and proof status instead of turning theoretical language into unconditional runtime truth.
+
+## 3. Computation model and the later formal corrections
+
+The earlier 1–8 deconstruction sequence develops P(S), identity, structural operations, evidence, certificates, DSL, SIR, RuleProtocol and controlled execution. The subsequent integrated document then adds:
+
+- a stage summary and unified computation-language/kernel specification;
+- a formal-theory section;
+- a subject-thinking-derived computation model (Nmind, ThinkGraph, events/事态, target-structure requirements and instantaneous/non-instantaneous work);
+- an open-domain argument;
+- a continuity assessment;
+- and, most importantly, a seventh section on uniqueness, completeness, determinism and minimality.
+
+The seventh section must be read as **Part 7 of the integrated core-essence document**, not as “the seventh deconstruction”. Part 1 already contains the 1–8 deconstruction sequence.
+
+The later Part 7 makes a critical refinement: a total structural computation must produce a uniquely normalized **result presentation**, not necessarily a unique factual answer. Valid presentations include a determinate answer, local structure, category set, candidates, incomplete information, conflict, ambiguity, undecidable, out-of-scope, invalid/precondition-failed and resource-limit states. Therefore:
+
+- presentation existence/uniqueness is not answer uniqueness;
+- result-state determinism is not certainty about reality;
+- local completeness is not global completeness;
+- a finite-language minimum is not an absolute/global minimum;
+- execution completion is not proof of semantic correctness.
+
+For a frozen input/target/scope/rule-version/evidence snapshot, the result mapping should be deterministic and auditable. If key dependencies remain unknown or conflicting, the correct deterministic result is UNKNOWN/CONFLICT/INCOMPLETE/LOCAL, not a fabricated TRUE/FALSE answer.
+
+Open-domain computation is based on bounded local anchors and incremental extension: object domain, semantic language and evidence domain can all evolve. Proofs are scoped to assumptions, scope, version and evidence snapshot. New instances require instance checks; changed evidence can invalidate or downgrade dependent conclusions. Local minimum must be labelled within the declared candidate language/search bound.
+
+The formal obligations explicitly left open include semantic soundness, operation semantic preservation, termination/resource bounds, confluence for relevant operator subsets, incremental-update correctness, minimum certificates and independent checker verification. NGM must preserve these as proof obligations rather than claim they are solved by the architecture alone.
+
+## 4. Structural information and higher-level computation organization
+
+The source material describes the following as distinct organization mechanisms:
+
+- **结构信息五要素**: subject's full logical boundary; internal rule composition; intrinsic attributes; 位格/position; and fact/event relations. This organizes information; it is not a replacement for P(S).
+- **目标结构四核心要件**: intent/goal, necessary conditions, execution path and resulting state. The target contract governs the whole computation, not merely an individual Nmind node.
+- **N mind**: a basic structural computation unit, abstractly input substructures → operation semantics → output substructure.
+- **ThinkGraph**: composition of Nmind nodes by sequence, parallelism, branching, iteration, backtracking, dependency and merge.
+- **事态**: a task/event lifecycle object organizing goal, current state, plan, related structures, execution, feedback and completion/termination.
+- **Instantaneous/non-instantaneous computation**: resource/complexity scheduling modes, not different truth standards.
+- **Virtual fitted consciousness model**: separate higher-level subjectivity proposal; not part of the middleware runtime.
+
+These are architectural source concepts. Their full operator algebra, termination, concurrency, scheduling and correctness properties remain research/verification work unless a concrete code path and tests establish them.
+
+## 5. Compiler, SIR and physical-backend boundary
+
+The Genesis Compiler material positions compilation as a staged semantic-preserving transformation: source/intent interpretation, structural information extraction, rule/operation planning, typed SIR construction, backend capability matching, lowering, execution verification and feedback.
+
+The V0.2 middleware design says SIR should be a typed, versioned semantic representation, not free text or executable JSON. It should carry structure type/identity, scope, relationships, evidence, constraints, operation DAG, pre/postconditions, proof obligations, backend capabilities, versions and provenance. RuleProtocol must bind to the SIR digest and relevant identity/operation/scope/constraint fields; any mismatch fails closed.
+
+The 3.7 chip document itself declares three separated planes: logical foundation, physical execution and orchestration/scheduling. It also distinguishes classical topological-photonic simulation from future quantum directions and explicitly states that external information requires encoding/semantic extraction. The physical mapping and performance figures in that chapter are design assertions requiring independent physical experiments; they are not middleware capabilities and are not treated as validated facts here.
+
+## 6. Middleware engineering invariants from V0.2
+
+The V0.2 design is the current middleware architecture reference; the earlier LogicForcing AI Enhancer chapter is historical/initial framing. Preserve its useful invariant — formal rule layer does not usurp semantic understanding — while adopting the more complete V0.2 service boundaries:
+
+- AI Semantic Service: natural-language understanding, candidate structures/relations/rules, plans and explanations; outputs are candidates.
+- Formal Core: DSL, types, P_id/P_exec/P_task, evidence closure/four-valued state, rule hierarchy, constraints, SIR validation and certificates.
+- Authorization & Execution: independent identity/claim authorization, short-lived scoped capability, controlled side effects, idempotency, version fencing, transactions and compensation.
+- Readback & Audit: independent target-system readback, postcondition/identity/task revalidation, append-only decision and execution trace.
+
+The seven-stage lifecycle remains: input/task management → structure/P(S) modeling → formal rule control → semantic execution → validation/adjudication → controlled execution → post-execution structural review/audit.
+
+Rule hierarchy L0–L4 is a governance and applicability mechanism, not an automatic source of factual truth. Scope, authority, provenance, version, effective time, conflict policy and modification rights must be checked; equal-level conflict defaults to DENY or human review. L3/L4 may specialize/tighten but cannot override L0–L2 invariants.
+
+RuleProtocol is an important transitional protocol and future SIR design input. It is not itself the complete SIR. The V0.2 protocol binds request/task, rule snapshot, target structure/version, identity contract, P(S) certificate, SIR/hash, operation, task goal, semantic/execution scope, required schema, constraints, pre/postconditions, evidence snapshot, process steps, permission/risk/retry/conflict/fallback/output/audit policy, actor/capability request, nonce, expiry and idempotency. Its response distinguishes validation, authorization, execution, readback and final verification. `VALIDATED`, `AUTHORIZED`, `EXECUTED` and `VERIFIED_COMMITTED` are separate states.
+
+The older RuleProtocol natural-language judgment criteria are a bridge to the semantic layer, not a license for the formal layer to make hidden semantic judgments by keyword/regex enumeration. Conversely, a valid JSON Schema only establishes shape, not semantic truth, evidence sufficiency or external authorization.
+
+## 7. Evidence and maturity labels
+
+Use evidence labels per capability:
+
+- DEFINED
+- IMPLEMENTED
+- UNIT_TESTED
+- DIFFERENTIALLY_TESTED
+- FORMALLY_PROVED (only under explicit assumptions and proof artifacts)
+- EMPIRICALLY_VALIDATED
+- NOT_ESTABLISHED
+
+Never infer a higher level from a lower one. In particular: hash ≠ source authenticity; HMAC test key ≠ production PKI/KMS; same-repository second checker ≠ independent third-party verification; a synthetic provider ≠ real execution; a successful executor response ≠ independent readback; finite candidate search ≠ open-world generation completeness.
+
+## 8. NGM current role
+
+The current `src/lcse_nextgen` branch is an NGM research kernel, distinct from the historical DEV-0.17 archive. It is the main development line for the next-generation open-domain middleware. DEV-0.17 is retained as historical baseline/compatibility reference; it is not silently treated as the current source tree.
+
+NGM already has research implementations for finite P(S)/certificates, evidence graph and four-valued evidence, SIR v0.1/v0.2, RuleProtocol projection, OpenDomain scope snapshots, local-scope proof impact, proof revalidation worker/store, PostgreSQL persistence and a V5 compatibility bridge. These remain scoped research implementations, not a complete production service.
+
+The authenticated PostgreSQL OpenDomain composition now adds tenant-scoped immutable claim grants, append-only revocations, atomic token-bucket quotas, server-bound tenant context and a single composition factory. Tenant-specific journal integrity is checked only after binding an authenticated tenant; startup must not invent a synthetic tenant to satisfy RLS.
+
+## 9. Production gates still required
+
+Before Production GA, complete and independently verify at least:
+
+1. Production OIDC/JWT/JWKS verifier, audience/issuer/expiry/revocation/token binding and key rotation.
+2. Administrative claim grant/revocation control plane, dual control and operator audit.
+3. Independent checker executable/service with pinned identity, signed receipts, isolated dependencies and differential/adversarial test corpus.
+4. Production signer/KMS/HSM/PKI; rotation, revocation and key custody.
+5. Complete process/container/microVM sandbox for semantic generators and checkers (CPU, memory, PID, wall time, filesystem, network/egress and cancellation).
+6. Cross-store transaction/recovery protocol: idempotent steps, outbox/event relay, compensation, ambiguous commit recovery and readback.
+7. Production API/service layer, gateway limits, authentication, authorization, tenancy, observability, SLOs, deployment/rollback and operator runbooks.
+8. Load, concurrency, failover, backup/restore, disaster recovery, chaos and security penetration tests in a deployment-like environment.
+9. SIR lowering and backend semantic-preservation evidence for each supported backend.
+10. Theory-to-code-to-test traceability matrix, with all unsupported/unknown claims explicitly bounded.
+
+No claim of “mature production middleware” is made until these gates are passed.
