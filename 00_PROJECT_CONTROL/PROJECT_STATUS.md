@@ -10,8 +10,8 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 
 ## 已验证测试基线
 
-- 最近一次 NGM 专项 workflow：**306 passed**（run 50710881257，SHA `0af64db4b549c2545286a9c021db8c85c6fe842bcd23f87dc63f7de4094ff56a`）。
-- 最近一次完整 Python 3.11/3.12/3.13 CI 矩阵：三个版本均 **306 passed**，compileall 与 JSON schema syntax 检查通过（run 50710881287，branch head `0af64db4b549c2545286a9c021db8c85c6fe842bcd23f87dc63f7de4094ff56a`）。
+- 最近一次 NGM 专项 workflow：**344 passed**（run 50713454679，SHA `7bc8ae30d8dbed9f1f72f20e1167034ca5f75004e4a90fbf8e74bb1a5bd7a935`）。
+- 当前 branch head 的完整 Python 3.11/3.12/3.13 CI 矩阵正在运行；专项 344 项测试已通过，矩阵、compileall 与 JSON schema 检查以最新 workflow 结果为准。
 - 用户提供的 V5.0 DEV-0.17 ZIP 已独立解压复核：V5 pytest 186 passed / 1 skipped；V4.1.0 regression 59 项退出码 0；Adapter Golden 6 passed；ORM 13 表/102 列无结构漂移；三代离线 replay 各 8/8；compileall 与独立合成 E2E 通过。归档 SHA-256：`ed9a3dee59c8cb40c2f24c74d8f6786f1def3b236af067ea0deac9e0b436c60a`。PostgreSQL、Shadow/Canary、真实 Provider、生产 KMS/PKI 未验证；整体 verifier 串行脚本超时，组成检查分别运行，不标记总控 PASS。
 
 ## 理论与来源边界
@@ -35,8 +35,10 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 
 ### SIR 与 RuleProtocol
 
-- SIR/0.1 runtime dataclass 与 JSON Schema 对齐；SIR/0.2 已有候选 dataclass/validator，仍需冻结 schema、编译 lowering 与后端 conformance。
+- SIR/0.1 runtime dataclass 与 JSON Schema 对齐；SIR/0.2 已有类型化 dataclass、独立 validator、DSL lowering 与 ThinkGraph 计划绑定；仍缺冻结的 SIR/0.2 JSON Schema 和完整五层编译 pass。
 - SIR/0.2 验证要求可信 EvidenceGraph、匹配 graph/snapshot 引用和 snapshot digest；每条证据必须通过 EvidenceVerifier 签名验证，不能仅凭调用方传入 `verification=VERIFIED`。
+- SIR/0.2 backend compiler 匹配签名 BackendRegistry，并生成 semantic-preservation certificate；`verify_sir_v2_backend_artifact` 在消费端重算验证、backend match、字段保持声明和证书摘要。该 artifact 是受约束后端能力绑定，不是机器码/硬件指令生成。
+- SIR/0.2 现可直接编译为 RuleProtocol/2.1；协议绑定原始 SIR/0.2 hash、语义版本、P(S) certificate ref/digest、签名 trust receipt ref/digest、RuleSnapshot、backend registry/artifact 摘要，以及带 scope/version 的 operation pre/post、domain rule、target condition、readback postcondition 外部引用；独立 verifier 会重编译并核验。
 - RuleProtocol 编译不再接受调用方自报的 rule_refs/hash 作为信任根；必须注入 RuleRegistry/SQLiteRuleStore resolver，得到 ACCEPTED RuleResolution，验证 RuleSnapshot digest、scope 和 selected IDs 后，才从快照派生 rule_refs 与 rule_snapshot_hash。
 - RuleProtocol 生命周期区分 VALIDATED、AUTHORIZED、EXECUTED、VERIFIED_COMMITTED；授权、执行、readback 和补偿均要求各自绑定请求/执行引用的签名回执。
 - 未知执行结果只能进入 RECONCILIATION_PENDING，不自动重试；已验证正向结果仍需独立 readback；补偿成功/失败也要求回执。
