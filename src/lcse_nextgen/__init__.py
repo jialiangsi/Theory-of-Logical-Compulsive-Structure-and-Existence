@@ -182,3 +182,7 @@ __all__ += ["PostgresEvidenceStore"]
 
 from .postgres_candidate_store import PostgresCandidateStore
 __all__ += ["PostgresCandidateStore"]
+
+
+from .store_ports import EvidenceStorePort, CandidateStorePort
+__all__ += ["EvidenceStorePort", "CandidateStorePort"]
