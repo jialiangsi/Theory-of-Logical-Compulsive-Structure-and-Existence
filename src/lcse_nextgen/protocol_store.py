@@ -223,8 +223,14 @@ class SQLiteProtocolStore:
             if row["version"] != expected_version:
                 raise ValueError("PROTOCOL_STALE_VERSION")
             current = _decode(row["payload_json"])
-            updated = transition_protocol(current, next_state,
-                expected_version=expected_version, **transition_args)
+            args = dict(transition_args)
+            args.setdefault("authorization_verifier", self.authorization_verifier)
+            args.setdefault("execution_verifier", self.execution_verifier)
+            args.setdefault("readback_verifier", self.readback_verifier)
+            args.setdefault("compensation_verifier", self.compensation_verifier)
+            updated = transition_protocol(
+                current, next_state, expected_version=expected_version, **args,
+            )
             now = datetime.now(timezone.utc).isoformat()
             cursor = connection.execute(
                 "UPDATE lcse_protocol_lifecycle SET version=?,state=?,payload_json=?,updated_at=? "
@@ -243,12 +249,12 @@ class SQLiteProtocolStore:
             }
             receipt_evidence = {}
             for key in receipt_fields:
-                receipt = transition_args.get(key)
+                receipt = args.get(key)
                 if receipt is not None:
                     receipt_evidence[key] = asdict(receipt)
             if receipt_evidence:
                 event_payload["receipt_evidence"] = receipt_evidence
-            event_time = transition_args.get("now")
+            event_time = args.get("now")
             occurred_at = event_time.isoformat() if isinstance(event_time, datetime) else None
             self._append_event(connection, protocol_id=protocol_id, version=updated.version,
                 from_state=current.state.value, to_state=updated.state.value, payload=event_payload,
