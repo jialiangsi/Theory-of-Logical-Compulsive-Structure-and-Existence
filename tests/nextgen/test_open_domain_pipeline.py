@@ -109,7 +109,7 @@ def test_open_domain_pipeline_enforces_request_candidate_budget_before_mutation(
         assert "REQUEST_IDENTITY_OR_BUDGET_INVALID" in str(exc)
     else:
         raise AssertionError("invalid candidate budget must fail closed")
-    assert evidence_store.get_claim(CLAIM.claim_id) is None
+    assert CLAIM.claim_id not in evidence_store.graph().claims
     assert candidate_store.get("candidate:pipeline") is None
     assert checker.calls == 0
 
@@ -132,7 +132,7 @@ def test_open_domain_pipeline_rejects_generator_output_above_declared_budget(tmp
         assert "GENERATOR_EXCEEDED_MAX_CANDIDATES" in str(exc)
     else:
         raise AssertionError("over-budget generator output must fail closed")
-    assert evidence_store.get_claim(CLAIM.claim_id) is None
+    assert CLAIM.claim_id not in evidence_store.graph().claims
     assert candidate_store.get("candidate:pipeline") is None
     assert checker.calls == 0
 
