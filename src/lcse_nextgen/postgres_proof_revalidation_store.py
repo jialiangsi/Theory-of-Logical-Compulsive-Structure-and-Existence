@@ -6,7 +6,8 @@ hash-chained audit log. The connection factory is injected; psycopg 3 is optiona
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 import json
 from typing import Any, Callable, Mapping
 
@@ -25,11 +26,26 @@ from .proof_revalidation_store import (
 )
 
 
+@dataclass(frozen=True)
+class ProofRevalidationLease:
+    task_id: str
+    owner_id: str
+    fencing_token: int
+    lease_expires_at: str
+    heartbeat_at: str
+
+
+@dataclass(frozen=True)
+class LeasedProofRevalidationTask:
+    task_record: ProofRevalidationTaskRecord
+    lease: ProofRevalidationLease
+
+
 class PostgresProofRevalidationStore:
     def __init__(
         self, connection_factory: Callable[[], Any] | None = None, *,
         dsn: str | None = None, tenant_context: Callable[[], str] | None = None,
-        initialize_schema: bool = False,
+        initialize_schema: bool = False, require_worker_lease: bool = False,
     ):
         if connection_factory is None:
             if not isinstance(dsn, str) or not dsn.strip():
@@ -43,8 +59,9 @@ class PostgresProofRevalidationStore:
             raise ValueError("POSTGRES_PROOF_REVALIDATION_TENANT_CONTEXT_REQUIRED")
         self.connection_factory = connection_factory
         self.tenant_context = tenant_context
-        if type(initialize_schema) is not bool:
+        if type(initialize_schema) is not bool or type(require_worker_lease) is not bool:
             raise ValueError("POSTGRES_PROOF_REVALIDATION_INITIALIZE_SCHEMA_FLAG_INVALID")
+        self.require_worker_lease = require_worker_lease
         if initialize_schema:
             self.initialize()
         elif not self.verify_schema():
@@ -93,6 +110,9 @@ class PostgresProofRevalidationStore:
             "lcse_proof_revalidation_receipt": "lcse_proof_revalidation_receipt_tenant_policy",
             "lcse_proof_revalidation_event_head": "lcse_proof_revalidation_event_head_tenant_policy",
             "lcse_proof_revalidation_event": "lcse_proof_revalidation_event_tenant_policy",
+            "lcse_proof_revalidation_lease": "lcse_proof_revalidation_lease_tenant_policy",
+            "lcse_proof_revalidation_lease_event_head": "lcse_proof_revalidation_lease_event_head_tenant_policy",
+            "lcse_proof_revalidation_lease_event": "lcse_proof_revalidation_lease_event_tenant_policy",
         })
 
     def initialize(self) -> None:
@@ -162,6 +182,30 @@ class PostgresProofRevalidationStore:
                 FOREIGN KEY(tenant_id, plan_id)
                     REFERENCES lcse_proof_revalidation_plan(tenant_id, plan_id) ON DELETE RESTRICT
             )""",
+            """CREATE TABLE IF NOT EXISTS lcse_proof_revalidation_lease (
+                tenant_id TEXT NOT NULL, task_id TEXT NOT NULL, owner_id TEXT NOT NULL,
+                fencing_token BIGINT NOT NULL CHECK(fencing_token >= 1),
+                lease_expires_at TEXT NOT NULL, heartbeat_at TEXT NOT NULL,
+                PRIMARY KEY(tenant_id,task_id),
+                FOREIGN KEY(tenant_id,task_id)
+                    REFERENCES lcse_proof_revalidation_task(tenant_id,task_id) ON DELETE RESTRICT
+            )""",
+            """CREATE TABLE IF NOT EXISTS lcse_proof_revalidation_lease_event_head (
+                tenant_id TEXT PRIMARY KEY, last_sequence BIGINT NOT NULL DEFAULT 0,
+                last_hash TEXT NOT NULL DEFAULT ''
+            )""",
+            """CREATE TABLE IF NOT EXISTS lcse_proof_revalidation_lease_event (
+                tenant_id TEXT NOT NULL, sequence BIGINT NOT NULL CHECK(sequence >= 1),
+                plan_id TEXT NOT NULL, task_id TEXT NOT NULL,
+                event_type TEXT NOT NULL CHECK(event_type IN ('TASK_LEASED','TASK_LEASE_RENEWED')),
+                previous_hash TEXT NOT NULL, event_hash TEXT NOT NULL,
+                payload_json JSONB NOT NULL, occurred_at TEXT NOT NULL,
+                PRIMARY KEY(tenant_id,sequence),
+                FOREIGN KEY(tenant_id,plan_id)
+                    REFERENCES lcse_proof_revalidation_plan(tenant_id,plan_id) ON DELETE RESTRICT,
+                FOREIGN KEY(tenant_id,task_id)
+                    REFERENCES lcse_proof_revalidation_task(tenant_id,task_id) ON DELETE RESTRICT
+            )""",
             "CREATE INDEX IF NOT EXISTS ix_lcse_revalidation_task_status ON lcse_proof_revalidation_task(tenant_id,status,updated_at)",
             "ALTER TABLE lcse_proof_revalidation_plan ENABLE ROW LEVEL SECURITY",
             "ALTER TABLE lcse_proof_revalidation_plan FORCE ROW LEVEL SECURITY",
@@ -175,11 +219,19 @@ class PostgresProofRevalidationStore:
             "ALTER TABLE lcse_proof_revalidation_event_head FORCE ROW LEVEL SECURITY",
             "ALTER TABLE lcse_proof_revalidation_event ENABLE ROW LEVEL SECURITY",
             "ALTER TABLE lcse_proof_revalidation_event FORCE ROW LEVEL SECURITY",
+            "ALTER TABLE lcse_proof_revalidation_lease ENABLE ROW LEVEL SECURITY",
+            "ALTER TABLE lcse_proof_revalidation_lease FORCE ROW LEVEL SECURITY",
+            "ALTER TABLE lcse_proof_revalidation_lease_event_head ENABLE ROW LEVEL SECURITY",
+            "ALTER TABLE lcse_proof_revalidation_lease_event_head FORCE ROW LEVEL SECURITY",
+            "ALTER TABLE lcse_proof_revalidation_lease_event ENABLE ROW LEVEL SECURITY",
+            "ALTER TABLE lcse_proof_revalidation_lease_event FORCE ROW LEVEL SECURITY",
         )
         tables = (
             "lcse_proof_revalidation_plan", "lcse_proof_revalidation_proof",
             "lcse_proof_revalidation_task", "lcse_proof_revalidation_receipt",
             "lcse_proof_revalidation_event_head", "lcse_proof_revalidation_event",
+            "lcse_proof_revalidation_lease", "lcse_proof_revalidation_lease_event_head",
+            "lcse_proof_revalidation_lease_event",
         )
         connection = self._connect()
         try:
