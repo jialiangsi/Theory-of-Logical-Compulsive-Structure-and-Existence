@@ -118,10 +118,12 @@ __all__ += ["LocalScopeVersion", "LocalProofRecordStatus", "SQLiteLocalScopeStor
 
 from .dsl_modal import (
     MODAL_PROFILE_VERSION, ModalWorld, ModalFrame, ModalStatus, ModalEvaluation,
+    ModalFrameClosureReceipt, ModalFrameClosureVerifier, HMACModalFrameClosureVerifier,
     evaluate_modal_program,
 )
 __all__ += ["MODAL_PROFILE_VERSION", "ModalWorld", "ModalFrame", "ModalStatus",
-    "ModalEvaluation", "evaluate_modal_program"]
+    "ModalEvaluation", "ModalFrameClosureReceipt", "ModalFrameClosureVerifier",
+    "HMACModalFrameClosureVerifier", "evaluate_modal_program"]
 
 from .ps_trust import PSTrustReceipt, PSTrustVerifier, HMACPSTrustVerifier, p_id_trust_receipt_digest
 __all__ += ["PSTrustReceipt", "PSTrustVerifier", "HMACPSTrustVerifier", "p_id_trust_receipt_digest"]
