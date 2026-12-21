@@ -1,9 +1,10 @@
 """Runtime LCSE-SIR/0.2.0: full-operation IR with explicit anchor, scope and provenance."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields, is_dataclass
 from enum import Enum
-from typing import Any, Mapping
+import types
+from typing import Any, Mapping, Union, get_args, get_origin, get_type_hints
 
 from .checker import IndependentStructuralChecker
 from .dsl import DSL_VERSION, SEMANTIC_VERSION, canonical_hash, typecheck
@@ -144,6 +145,100 @@ def sir_v2_payload(sir: SIRModuleV2) -> dict[str, Any]:
 
 def sir_v2_hash(sir: SIRModuleV2) -> str:
     return digest(sir_v2_payload(sir))
+
+
+def _decode_typed_value(value: Any, annotation: Any) -> Any:
+    """Strictly reconstruct JSON-compatible typed dataclasses without coercion."""
+    if annotation is Any:
+        return value
+    origin = get_origin(annotation)
+    args = get_args(annotation)
+    if origin in (Union, types.UnionType):
+        failures = []
+        for option in args:
+            if option is type(None) and value is None:
+                return None
+            try:
+                return _decode_typed_value(value, option)
+            except (TypeError, ValueError):
+                failures.append(option)
+        raise ValueError("SIR_V2_DECODE_UNION_MISMATCH")
+    if origin is tuple:
+        if not isinstance(value, (list, tuple)):
+            raise ValueError("SIR_V2_DECODE_TUPLE_REQUIRED")
+        if len(args) == 2 and args[1] is Ellipsis:
+            return tuple(_decode_typed_value(item, args[0]) for item in value)
+        if len(value) != len(args):
+            raise ValueError("SIR_V2_DECODE_TUPLE_ARITY_MISMATCH")
+        return tuple(_decode_typed_value(item, item_type) for item, item_type in zip(value, args))
+    if origin in (dict, Mapping):
+        if not isinstance(value, Mapping):
+            raise ValueError("SIR_V2_DECODE_MAPPING_REQUIRED")
+        key_type, value_type = args if len(args) == 2 else (Any, Any)
+        return {
+            _decode_typed_value(key, key_type): _decode_typed_value(item, value_type)
+            for key, item in value.items()
+        }
+    if isinstance(annotation, type) and issubclass(annotation, Enum):
+        try:
+            return annotation(value)
+        except (TypeError, ValueError):
+            raise ValueError("SIR_V2_DECODE_ENUM_INVALID") from None
+    if isinstance(annotation, type) and is_dataclass(annotation):
+        if not isinstance(value, Mapping):
+            raise ValueError("SIR_V2_DECODE_DATACLASS_MAPPING_REQUIRED")
+        declared = {field.name for field in fields(annotation)}
+        if set(value) != declared:
+            raise ValueError("SIR_V2_DECODE_DATACLASS_FIELDS_MISMATCH")
+        hints = get_type_hints(annotation)
+        decoded = {
+            name: _decode_typed_value(value[name], hints[name])
+            for name in declared
+        }
+        try:
+            return annotation(**decoded)
+        except (TypeError, ValueError):
+            raise ValueError("SIR_V2_DECODE_DATACLASS_INVALID") from None
+    if annotation is bool:
+        if type(value) is not bool:
+            raise ValueError("SIR_V2_DECODE_BOOL_INVALID")
+        return value
+    if annotation is int:
+        if type(value) is not int:
+            raise ValueError("SIR_V2_DECODE_INT_INVALID")
+        return value
+    if annotation is float:
+        if type(value) not in (int, float):
+            raise ValueError("SIR_V2_DECODE_FLOAT_INVALID")
+        return float(value)
+    if annotation is str:
+        if not isinstance(value, str):
+            raise ValueError("SIR_V2_DECODE_STRING_INVALID")
+        return value
+    if annotation is type(None):
+        if value is not None:
+            raise ValueError("SIR_V2_DECODE_NULL_INVALID")
+        return None
+    if isinstance(annotation, type) and not isinstance(value, annotation):
+        raise ValueError("SIR_V2_DECODE_VALUE_TYPE_MISMATCH")
+    return value
+
+
+def sir_v2_from_mapping(payload: Mapping[str, Any]) -> SIRModuleV2:
+    """Decode a persisted SIR/0.2 JSON object into its exact typed dataclass.
+
+    This reconstructs types only; callers must still run validate_sir_v2 with
+    the current trusted validation context before authorizing execution.
+    """
+    if not isinstance(payload, Mapping):
+        raise ValueError("SIR_V2_PAYLOAD_MUST_BE_MAPPING")
+    expected = {field.name for field in fields(SIRModuleV2)}
+    if set(payload) != expected:
+        raise ValueError("SIR_V2_PAYLOAD_FIELDS_MISMATCH")
+    decoded = _decode_typed_value(payload, SIRModuleV2)
+    if not isinstance(decoded, SIRModuleV2) or decoded.sir_version != SIR_V2_VERSION:
+        raise ValueError("SIR_V2_PAYLOAD_VERSION_INVALID")
+    return decoded
 
 
 def _unique(values: tuple[str, ...], label: str, issues: list[str]) -> set[str]:
