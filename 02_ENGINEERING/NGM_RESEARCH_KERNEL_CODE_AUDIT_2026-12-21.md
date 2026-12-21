@@ -472,3 +472,23 @@ The three general-matrix skips are PostgreSQL-dependent tests; the dedicated Pos
 ### Next engineering gate
 
 The next gate is not another metadata-only proof field. It is an independently replayable proof-input package and checker boundary that can verify the exact frozen scope, rule semantics, target contract, evidence payloads, verification receipts, revocation/time state, and certificate DAG without trusting the worker's in-process objects. The checker must have pinned public trust roots, bounded execution, explicit resource/termination outcomes, and differential/adversarial test vectors. Until that is implemented and independently operated, compositional PASS remains a bounded reference-kernel result, not a production-grade proof guarantee.
+
+---
+
+## 19. Signed evidence revocation is now part of immutable snapshots (2026-12-21)
+
+SQLite and PostgreSQL EvidenceStoreSnapshot now preserve the signed EvidenceRevocationReceipt set, include non-empty revocation receipts in the canonical snapshot digest, and carry the receipt set into scoped multi-claim projections. EvidenceDomainSnapshot validates the source digest and binds the filtered revocation set into the projection reference. EvidenceGraph rejects an evidence ID if any revocation receipt is present, exposes explicit revocation-signature verification, and includes revocations in assessment snapshot digests. Both finite-rule checker profiles receive the independent revocation verifier; a snapshot containing revocations without that verifier, or with an invalid receipt, returns INCONCLUSIVE. Relation graph construction also carries the revocation set.
+
+Regression coverage now verifies:
+- Revocation receipt survives SQLite and PostgreSQL full/scoped snapshots.
+- Scoped evidence-domain projection reports REVOKED and is digest-bound to the revocation receipt.
+- A record cannot be restored to VERIFIED while its revocation receipt remains present.
+- Compositional proof replay without a revocation verifier is INCONCLUSIVE; with a valid revocation receipt for proof evidence it returns FAIL (the prior proof no longer holds).
+
+Verified commit c49740f897cd9e624439d260e681f94b7b50f1a31f46ea908f941ff6ad9229a5:
+- NGM reference kernel: **610 passed**.
+- Python 3.11/3.12/3.13: **563 passed, 3 skipped** each.
+- PostgreSQL 16.16 tenant RLS/store integration: **42 passed**.
+- All workflow jobs SUCCESS.
+
+This strengthens the evidence lifecycle but does not make the HMAC reference verifier a production public-key trust system. The next gate remains an independently replayable proof-input bundle, pinned asymmetric trust roots/KMS integration, and a separately deployed bounded checker.
