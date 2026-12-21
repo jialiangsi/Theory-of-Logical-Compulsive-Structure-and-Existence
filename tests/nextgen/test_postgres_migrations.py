@@ -10,7 +10,14 @@ psycopg = pytest.importorskip("psycopg")
 from lcse_nextgen.postgres_migrations import apply_migrations
 from lcse_nextgen.postgres_protocol_store import PostgresProtocolStore
 from lcse_nextgen.postgres_proof_revalidation_store import PostgresProofRevalidationStore
+from lcse_nextgen.postgres_evidence_store import PostgresEvidenceStore
 from lcse_nextgen.protocol import ProtocolLifecycle, ProtocolState
+from lcse_nextgen.evidence import (
+    ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
+    HMACEvidenceRevocationVerifier,
+)
+from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.model import FourValue
 
 
 @pytest.fixture
@@ -58,7 +65,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == ("001", "002", "003")
+    assert applied == ("001", "002", "003", "004", "005")
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -77,6 +84,16 @@ def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_p
     assert tenant_a.verify_schema()
     assert tenant_b.verify_schema()
     assert proof_store.verify_schema()
+    evidence_store = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: "tenant:migrated-a",
+        verifier=HMACEvidenceVerifier(
+            b"migrated-evidence-verifier-key-at-least-32-bytes", "evidence:migrated:v1",
+        ),
+        revocation_verifier=HMACEvidenceRevocationVerifier(
+            b"migrated-evidence-revocation-key-at-least-32", "revocation:migrated:v1",
+        ),
+    )
+    assert evidence_store.verify_schema()
 
     record_a = make_record("rp:shared-tenant-id", "a", "b")
     record_b = make_record("rp:shared-tenant-id", "c", "d")
@@ -139,3 +156,107 @@ def test_migration_checksum_drift_is_rejected(tmp_path):
     assert len(migration.checksum) == 64
     first.write_text("SELECT 2;", encoding="utf-8")
     assert load_migrations(tmp_path)[0].checksum != migration.checksum
+
+
+def test_postgres_evidence_store_is_tenant_isolated_and_revocations_are_signed(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-evidence-store-verifier-key-at-least-32", "evidence:pg:v1",
+    )
+    revocation_verifier = HMACEvidenceRevocationVerifier(
+        b"postgres-evidence-store-revocation-key-at-least-32", "revocation:pg:v1",
+    )
+    tenant_a = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: "tenant:evidence-a",
+        verifier=evidence_verifier, revocation_verifier=revocation_verifier,
+    )
+    tenant_b = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: "tenant:evidence-b",
+        verifier=evidence_verifier, revocation_verifier=revocation_verifier,
+    )
+    claim_a = ClaimRecord(
+        "claim:shared", "subject:a", "predicate:active", "true", "scope:a", "sem:1",
+    )
+    claim_b = ClaimRecord(
+        "claim:shared", "subject:b", "predicate:active", "true", "scope:b", "sem:1",
+    )
+    assert tenant_a.register_claim(claim_a)
+    assert tenant_b.register_claim(claim_b)
+    assert not tenant_a.register_claim(claim_a)
+
+    def make_record(claim, evidence_id, source):
+        payload = {"source": source, "active": True}
+        return EvidenceRecord(
+            evidence_id, claim.claim_id, "SUPPORTS", "source:" + source, "family:registry",
+            claim.scope_id, (now - timedelta(minutes=1)).isoformat(), payload,
+            digest(payload), EvidenceVerification.VERIFIED,
+            (now + timedelta(hours=1)).isoformat(), ("source-doc:" + source,),
+        )
+    record_a = make_record(claim_a, "evidence:shared", "a")
+    record_b = make_record(claim_b, "evidence:shared", "b")
+    receipt_a = evidence_verifier.sign(
+        record_a, verified_at=now.isoformat(), expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    receipt_b = evidence_verifier.sign(
+        record_b, verified_at=now.isoformat(), expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    assert tenant_a.append_evidence(record_a, receipt=receipt_a, now=now)
+    assert tenant_b.append_evidence(record_b, receipt=receipt_b, now=now)
+    assert not tenant_a.append_evidence(record_a, receipt=receipt_a, now=now)
+    assert tenant_a.graph().assess(
+        claim_a.claim_id, claim_a.scope_id, now=now,
+    ).value is FourValue.TRUE
+    assert tenant_b.graph().assess(
+        claim_b.claim_id, claim_b.scope_id, now=now,
+    ).value is FourValue.TRUE
+
+    revocation = revocation_verifier.sign(
+        record_a.evidence_id, "WITHDRAWN", "revoker:tenant-a", now.isoformat(),
+    )
+    assert tenant_a.revoke_evidence(record_a.evidence_id, receipt=revocation)
+    assert tenant_a.snapshot().records[0].verification is EvidenceVerification.REVOKED
+    assert tenant_b.snapshot().records[0].verification is EvidenceVerification.VERIFIED
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+
+    with app_factory() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM lcse_evidence_claim"
+        ).fetchone()[0] == 0
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_evidence_record SET record_digest='tampered'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_evidence_event SET event_hash='tampered'"
+            )
+        connection.rollback()
+
+
+def test_postgres_evidence_store_rejects_invalid_receipt_without_mutation(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    verifier = HMACEvidenceVerifier(
+        b"postgres-evidence-invalid-receipt-key-at-least-32", "evidence:invalid:v1",
+    )
+    store = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: "tenant:evidence-invalid", verifier=verifier,
+    )
+    claim = ClaimRecord("claim:invalid", "subject:invalid", "predicate:p", "object:o", "scope:invalid", "sem:1")
+    store.register_claim(claim)
+    payload = {"source": "invalid"}
+    record = EvidenceRecord(
+        "evidence:invalid", claim.claim_id, "SUPPORTS", "source:invalid", "family:test",
+        claim.scope_id, now.isoformat(), payload, digest(payload), EvidenceVerification.VERIFIED,
+    )
+    receipt = verifier.sign(
+        record, verified_at=now.isoformat(), expires_at=(now + timedelta(minutes=5)).isoformat(),
+    )
+    from dataclasses import replace
+    forged = replace(receipt, signature="0" * 64)
+    with pytest.raises(ValueError, match="EVIDENCE_VERIFICATION_RECEIPT_INVALID"):
+        store.append_evidence(record, receipt=forged, now=now)
+    assert store.snapshot().records == ()
+    assert store.verify_integrity()
