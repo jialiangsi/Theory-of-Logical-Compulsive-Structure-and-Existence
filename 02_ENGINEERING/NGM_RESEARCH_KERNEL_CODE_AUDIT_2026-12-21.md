@@ -401,3 +401,20 @@ The 3 skipped cases in the general matrix are PostgreSQL-dependent; all such tes
 - Revocation and credential-binding ports still need production implementations.
 - API is a narrow OpenDomain admission endpoint, not the side-effect execution gateway; no generic action execution endpoint is exposed.
 - Production deployment still needs gateway rate limits, request deadlines, TLS, trusted proxy policy, secrets, telemetry, SLOs, rollback and operational controls.
+
+
+## 16. Asymmetric P(S) trust and traceability checkpoint
+
+Added `Ed25519PSTrustSigner` and `Ed25519PSTrustVerifier` in `src/lcse_nextgen/ed25519_ps_trust.py`. The signer accepts a narrow `sign(bytes) -> bytes` port so a deployment can delegate signing to KMS/HSM without exposing private key material to the application. The verifier pins verifier/checker/issuer identity and binds the exact P(S) certificate digest, target, identity contract, scope, semantic version and evidence snapshot digest, plus validity window and Ed25519 signature. HMAC remains a test/reference implementation.
+
+Added `tests/nextgen/test_ed25519_ps_trust.py` for valid signatures, binding tampering, expiry, verifier/key identity and an external signing port. Added `00_PROJECT_CONTROL/THEORY_TO_NGM_TRACEABILITY_MATRIX.md` to map theory obligations to implementation, tests and current maturity.
+
+Verified checkpoint `b5c8626750c2a9f688e307412b191fff811dd5c6d59eee750b0f0d0ec3a3b5bf`, workflow run `50792125855`:
+- Python 3.11: 466 passed, 3 skipped, 1 warning — SUCCESS
+- Python 3.12: 466 passed, 3 skipped, 1 warning — SUCCESS
+- Python 3.13: 466 passed, 3 skipped, 1 warning — SUCCESS
+- PostgreSQL 16: 37 passed — SUCCESS
+
+The remaining Python warning was Starlette's deprecation warning for its TestClient/httpx adapter. The API tests have since been changed to use httpx ASGITransport directly; this test-harness-only adjustment is undergoing a fresh CI run. Node/GitHub Actions runner deprecation notices are external workflow-runtime warnings.
+
+Ed25519 is a reference asymmetric primitive, not a complete trust infrastructure. Production still requires a managed KMS/HSM or isolated signer, public-key registry and rotation/revocation, independent checker service and operational separation.
