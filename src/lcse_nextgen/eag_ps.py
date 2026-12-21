@@ -169,13 +169,30 @@ def mark_generation_incomplete(generation:CandidateGeneration,*,reason:str)->Can
         CandidateManifest(**body,manifest_hash=digest(body)))
 
 def evaluate_candidate(atom:CandidateAtom,row:Mapping[str,Any])->FourValue:
-    if atom.field not in row or row[atom.field] is None: return FourValue.UNKNOWN
+    if not isinstance(atom,CandidateAtom) or not isinstance(row,Mapping):
+        raise ValueError("EAG_PS_CANDIDATE_EVALUATION_INPUT_INVALID")
+    if atom.field not in row:
+        complete_fields = row.get("_complete_fields", ())
+        if not isinstance(complete_fields, (tuple, list, set, frozenset)) or any(
+            not isinstance(name, str) or not name for name in complete_fields
+        ):
+            raise ValueError("EAG_PS_COMPLETE_FIELDS_INVALID")
+        if atom.op == "EXISTS" and atom.field in complete_fields:
+            return FourValue.FALSE
+        return FourValue.UNKNOWN
     raw=row[atom.field]
     if isinstance(raw,FourValue): return raw
     if isinstance(raw,dict) and "__four__" in raw:
         try: return FourValue[raw["__four__"]]
-        except KeyError: return FourValue.UNKNOWN
-    if atom.op=="EXISTS": return FourValue.TRUE
+        except (KeyError, TypeError): return FourValue.UNKNOWN
+    if atom.op=="EXISTS":
+        if raw is None: return FourValue.TRUE
+        if not _valid_value(raw, atom.field_type):
+            raise ValueError("EAG_PS_ROW_FIELD_TYPE_MISMATCH:"+atom.field)
+        return FourValue.TRUE
+    if raw is None: return FourValue.UNKNOWN
+    if not _valid_value(raw, atom.field_type):
+        raise ValueError("EAG_PS_ROW_FIELD_TYPE_MISMATCH:"+atom.field)
     try:
         if atom.op=="EQ": result=(raw==atom.value)
         elif atom.op=="NE": result=(raw!=atom.value)
