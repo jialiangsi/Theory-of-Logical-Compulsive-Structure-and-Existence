@@ -99,3 +99,18 @@ def test_safe_jwks_fetcher_enforces_streamed_size_when_content_length_is_absent(
     ), max_bytes=1024)
     with pytest.raises(RuntimeError, match="JWKS_HTTP_FETCH_FAILED"):
         client(ISSUER)
+
+
+@pytest.mark.parametrize("issuer", [
+    "http://issuer.example.test",
+    "https://",
+    "https://user:pass@issuer.example.test",
+    "https://issuer.example.test?redirect=1",
+    "https://issuer.example.test#fragment",
+])
+def test_safe_jwks_fetcher_rejects_unsafe_issuer_configuration(issuer):
+    with pytest.raises(ValueError, match="JWKS_HTTP_ISSUER_INVALID"):
+        SafeJwksHttpFetcher(
+            issuer=issuer, jwks_url=URL,
+            allowed_hosts=("keys.example.test",),
+        )
