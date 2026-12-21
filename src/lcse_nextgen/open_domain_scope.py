@@ -137,13 +137,17 @@ class ObjectDomainSnapshot:
         entries.sort(key=lambda entry: entry.object_ref)
         snapshot_body = [asdict(item) for item in sorted(snapshots, key=lambda item: item.ref.structure_id)]
         source_scope_id = next(iter(scope_ids), "")
-        return cls(
+        result = cls(
             snapshot_ref="structure-domain-sha256:" + digest(snapshot_body),
             entries=tuple(entries),
             inclusion_rule_ref=inclusion_rule_ref,
             exclusion_rule_refs=exclusion_rule_refs,
             source_scope_id=source_scope_id,
         )
+        issues = result.validate()
+        if issues:
+            raise ValueError("|".join(issues))
+        return result
 
 
 @dataclass(frozen=True, order=True)
@@ -318,11 +322,15 @@ class EvidenceDomainSnapshot:
                     valid_from=record.observed_at,
                     valid_to=record.valid_until,
                 ))
-            return cls(
+            result = cls(
                 snapshot_ref="evidence-store-sha256:" + snapshot.snapshot_digest,
                 evaluated_at=snapshot.created_at,
                 entries=tuple(sorted(entries, key=lambda item: item.evidence_ref)),
             )
+            issues = result.validate()
+            if issues:
+                raise ValueError("EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_INVALID|" + "|".join(issues))
+            return result
         except (AttributeError, TypeError, ValueError, KeyError, OverflowError) as exc:
             if isinstance(exc, ValueError) and str(exc).startswith("EVIDENCE_DOMAIN_"):
                 raise
