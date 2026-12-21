@@ -152,6 +152,7 @@ def validate_finite_rule_v2(
         domains = ()
     elif len(domains) > max_fields:
         issues.append("FINITE_RULE_V2_FIELD_BUDGET_EXCEEDED")
+        domains = domains[:max_fields]
     assignments = 1
     domain_names: list[str] = []
     for item in domains:
@@ -199,6 +200,7 @@ def validate_finite_rule_v2(
         output_bindings = ()
     elif len(output_bindings) > max_fields:
         issues.append("FINITE_RULE_V2_FIELD_BUDGET_EXCEEDED")
+        output_bindings = output_bindings[:max_fields]
     for item in output_bindings:
         if not isinstance(item, FiniteRuleOutputBindingV2):
             issues.append("FINITE_RULE_V2_OUTPUT_BINDING_TYPE_INVALID")
