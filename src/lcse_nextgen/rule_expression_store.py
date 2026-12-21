@@ -12,12 +12,41 @@ from .eag_ps import digest
 from .finite_rule_logic import (
     RuleExpressionDocument, RuleExpressionProvider, rule_expression_body, rule_expression_digest,
 )
+from .finite_rule_v2 import (
+    FiniteRuleExpressionV2, FiniteRuleInputSlotV2, FiniteRuleOutputBindingV2,
+    finite_rule_v2_body, finite_rule_v2_digest,
+)
 
 
-def _document_from_json(raw: str) -> RuleExpressionDocument:
-    value=json.loads(raw)
-    value["domains"]=tuple((field,tuple(values)) for field,values in value["domains"])
-    return RuleExpressionDocument(**value)
+def _document_from_json(raw: str):
+    value = json.loads(raw)
+    if value.get("schema_version") == "finite-rule/1":
+        value["domains"] = tuple((field, tuple(values)) for field, values in value["domains"])
+        return RuleExpressionDocument(**value)
+    if value.get("schema_version") == "finite-rule/2":
+        value["input_slots"] = tuple(FiniteRuleInputSlotV2(**item) for item in value["input_slots"])
+        value["domains"] = tuple((field, tuple(values)) for field, values in value["domains"])
+        value["output_bindings"] = tuple(
+            FiniteRuleOutputBindingV2(**item) for item in value["output_bindings"]
+        )
+        return FiniteRuleExpressionV2(**value)
+    raise ValueError("RULE_EXPRESSION_SCHEMA_UNSUPPORTED")
+
+
+def _document_body(document):
+    if isinstance(document, RuleExpressionDocument):
+        return rule_expression_body(document)
+    if isinstance(document, FiniteRuleExpressionV2):
+        return finite_rule_v2_body(document)
+    raise ValueError("RULE_EXPRESSION_DOCUMENT_TYPE_INVALID")
+
+
+def _document_digest(document) -> str:
+    if isinstance(document, RuleExpressionDocument):
+        return rule_expression_digest(document)
+    if isinstance(document, FiniteRuleExpressionV2):
+        return finite_rule_v2_digest(document)
+    raise ValueError("RULE_EXPRESSION_DOCUMENT_TYPE_INVALID")
 
 
 @dataclass(frozen=True)
@@ -69,12 +98,13 @@ class SQLiteRuleExpressionStore(RuleExpressionProvider):
         finally:
             c.close()
 
-    def register(self,expression_ref:str,document:RuleExpressionDocument)->bool:
-        if not isinstance(expression_ref,str) or not expression_ref.strip() or not isinstance(document,RuleExpressionDocument):
+    def register(self,expression_ref:str,document)->bool:
+        if (not isinstance(expression_ref,str) or not expression_ref.strip()
+            or not isinstance(document, (RuleExpressionDocument, FiniteRuleExpressionV2))):
             raise ValueError("RULE_EXPRESSION_DOCUMENT_REQUIRED")
-        body=rule_expression_body(document)
+        body=_document_body(document)
         document_json=json.dumps(body,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
-        content_digest=rule_expression_digest(document)
+        content_digest=_document_digest(document)
         if not self.verify_integrity():
             raise ValueError("RULE_EXPRESSION_STORE_INTEGRITY_FAILED")
         created_at=datetime.now(timezone.utc).isoformat()
@@ -103,7 +133,7 @@ class SQLiteRuleExpressionStore(RuleExpressionProvider):
         finally:
             c.close()
 
-    def resolve(self,expression_ref:str)->RuleExpressionDocument|None:
+    def resolve(self,expression_ref:str):
         if not self.verify_integrity():
             return None
         c=self._connect()
@@ -116,9 +146,9 @@ class SQLiteRuleExpressionStore(RuleExpressionProvider):
             return None
         try:
             document=_document_from_json(row["document_json"])
-            body=rule_expression_body(document)
+            body=_document_body(document)
             canonical=json.dumps(body,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
-            if canonical!=row["document_json"] or rule_expression_digest(document)!=row["content_digest"]:
+            if canonical!=row["document_json"] or _document_digest(document)!=row["content_digest"]:
                 return None
             return document
         except (TypeError,ValueError,KeyError,json.JSONDecodeError):
