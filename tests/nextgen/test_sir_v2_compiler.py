@@ -16,7 +16,7 @@ from lcse_nextgen.sir import (
     ConstraintKind,SIRBackendRequirement,SIRReadbackContract,
 )
 from lcse_nextgen.sir_v2 import (
-    AbstractionLayer,ComputationPrecision,SIRAnchor,StructuralPrecision,
+    AbstractionLayer,ComputationPrecision,SIRAnchor,StructuralPrecision,validate_sir_v2,
 )
 from test_kernel import sample
 
@@ -132,3 +132,41 @@ def test_sir_v2_assembly_binds_signed_operation_and_plan_context_digests():
     assert len(artifact.sir.execution_plan_digest)==64
     assert len(artifact.sir.plan_context_digest)==64
     assert len(artifact.sir.operation_snapshot_digest)==64
+
+def test_sir_v2_validator_detects_evidence_and_execution_plan_digest_tampering():
+    context=assembly_context()
+    node=context.think_graph.nodes[0]
+    operation=replace(node.operation,resource_cost_ref="resource:sir-v2")
+    node=replace(node,operation=operation)
+    context=replace(context,think_graph=replace(context.think_graph,nodes=(node,)))
+    now=context.now
+    ov=HMACOperationAuthorityVerifier(b"sir-v2-operation-authority-key-at-least-32-bytes!!","sir-v2-operation:v1")
+    ore=OperationDefinitionRecord(operation,"issuer:sir","role:operation-authority","approval:sir",
+        "source:sir-operation","b"*64,(now-timedelta(minutes=2)).isoformat(),
+        (now-timedelta(minutes=1)).isoformat(),(now+timedelta(hours=1)).isoformat())
+    operation_registry=OperationRegistry(ov)
+    operation_registry.register(ore,ov.sign(ore,action="PUBLISH",
+        issued_at=(now-timedelta(minutes=1)).isoformat(),
+        expires_at=(now+timedelta(hours=1)).isoformat()),now=now)
+    pv=HMACPlanContextAuthorityVerifier(b"sir-v2-plan-context-authority-key-at-least-32!!","sir-v2-plan-context:v1")
+    budget=ResourceBudgetSnapshot("budget:1","tenant-a",10,2,10,60000,10,"1.0")
+    termination=TerminationSnapshot("termination:1","tenant-a",10,"proof:termination","1.0")
+    precord=PlanContextDefinitionRecord(budget,termination,(),(("resource:sir-v2",1),),
+        "issuer:plan","role:planner","approval:plan","source:plan","c"*64,
+        (now-timedelta(minutes=2)).isoformat(),(now-timedelta(minutes=1)).isoformat(),
+        (now+timedelta(hours=1)).isoformat())
+    preg=PlanContextRegistry(pv)
+    preg.register(precord,pv.sign(precord,issued_at=(now-timedelta(minutes=1)).isoformat(),
+        expires_at=(now+timedelta(hours=1)).isoformat()),now=now)
+    context=replace(context,operation_registry=operation_registry,plan_context_resolver=preg)
+    artifact=assemble_sir_v2(fragments(),context)
+    validation_context={"schema_registry":context.schema_registry,"evidence_graph":context.evidence_graph,
+        "evidence_graph_ref":context.evidence_graph_ref,"evidence_snapshot_ref":context.evidence_snapshot_ref,
+        "evidence_snapshot_digest":context.evidence_snapshot_digest,"operation_registry":operation_registry,
+        "plan_context_resolver":preg,"now":now}
+    tampered=replace(artifact.sir,execution_plan_digest="0"*64)
+    result=validate_sir_v2(tampered,context=validation_context)
+    assert not result.valid and "SIR_V2_EXECUTION_PLAN_DIGEST_MISMATCH" in result.issues
+    tampered=replace(artifact.sir,evidence_snapshot_digest="0"*64)
+    result=validate_sir_v2(tampered,context=validation_context)
+    assert not result.valid and "SIR_V2_MODULE_EVIDENCE_SNAPSHOT_DIGEST_MISMATCH" in result.issues
