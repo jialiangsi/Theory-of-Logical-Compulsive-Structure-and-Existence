@@ -1,7 +1,7 @@
 # Theory → NGM Traceability Matrix
 
 Baseline branch: research/m0-source-integration  
-Evidence checkpoint before the latest asymmetric-trust increment: Python 3.11/3.12/3.13 460 passed, 3 skipped; PostgreSQL 16 37 passed. Later commits require fresh CI before promotion.
+Verified checkpoint b5c8626750c2a9f688e307412b191fff811dd5c6d59eee750b0f0d0ec3a3b5bf: Python 3.11/3.12/3.13 each 466 passed, 3 skipped; PostgreSQL 16 37 passed. A test-harness-only ASGITransport adjustment is in a fresh CI run.
 
 | Theory / design obligation | NGM implementation | Verification evidence | Current status / boundary |
 |---|---|---|---|
