@@ -75,4 +75,4 @@ GitHub Actions 的 NGM reference kernel workflow 启动 PostgreSQL 16。测试�
 3. 应用进程使用 `lcse_app` 连接；服务端认证中间层注入 tenant_context；构造 PostgreSQL store 时设置 `initialize_schema=False`。
 4. migration-owner 与运行角色不得共用凭据；运行角色不得拥有业务表或 schema 的 CREATE/ALTER/DROP 权限。
 
-当前 PostgreSQL adapter 的参考初始化模式仍为默认值（`initialize_schema=True`），以保持研究测试与旧调用兼容；生产部署必须显式切换为迁移管理模式。迁移脚本目前覆盖 RuleProtocol 与 proof revalidation 两个持久化子系统，不代表 Evidence/Candidate/Rule/Operation/PlanContext/LocalScope 已完成 PostgreSQL 迁移。
+PostgreSQL adapter 现默认 `initialize_schema=False`：构造时只读验证已迁移 schema，不执行 DDL；仅在隔离测试或明确授权的本地开发中显式设置 `initialize_schema=True`。生产默认因此 fail-closed，迁移角色与运行角色分离。迁移脚本目前覆盖 RuleProtocol 与 proof revalidation 两个持久化子系统，不代表 Evidence/Candidate/Rule/Operation/PlanContext/LocalScope 已完成 PostgreSQL 迁移。
