@@ -223,16 +223,21 @@ def validate_sir_transformation(
                 for endpoint in original.source_structure_refs:
                     matches = [key for key in source_struct_by_key if key.startswith(endpoint + "@")]
                     for key in matches:
-                        mapped_source_ids.update(x.split("@", 1)[0] for x in transformation.structure_map.get(key, ()))
+                        mapped = transformation.structure_map.get(key, ())
+                        if isinstance(mapped, tuple):
+                            mapped_source_ids.update(x.split("@", 1)[0] for x in mapped if isinstance(x, str))
                 for endpoint in original.target_structure_refs:
                     matches = [key for key in source_struct_by_key if key.startswith(endpoint + "@")]
                     for key in matches:
-                        mapped_target_ids.update(x.split("@", 1)[0] for x in transformation.structure_map.get(key, ()))
+                        mapped = transformation.structure_map.get(key, ())
+                        if isinstance(mapped, tuple):
+                            mapped_target_ids.update(x.split("@", 1)[0] for x in mapped if isinstance(x, str))
                 for target_id in targets:
                     lowered = target_rel_by_id.get(target_id)
-                    if lowered is None:
+                    if not isinstance(target_id, str) or (lowered := target_rel_by_id.get(target_id)) is None:
                         continue
-                    if (lowered.relation_type != original.relation_type
+                    if (not mapped_source_ids or not mapped_target_ids
+                        or lowered.relation_type != original.relation_type
                         or lowered.scope_id != original.scope_id
                         or lowered.validity is not original.validity
                         or lowered.evidence_refs != original.evidence_refs
@@ -249,7 +254,7 @@ def validate_sir_transformation(
                     continue
                 for target_id in targets:
                     lowered = target_event_by_id.get(target_id)
-                    if lowered is None:
+                    if not isinstance(target_id, str) or (lowered := target_event_by_id.get(target_id)) is None:
                         continue
                     if (lowered.goal_ref != original.goal_ref
                         or lowered.status is not original.status
