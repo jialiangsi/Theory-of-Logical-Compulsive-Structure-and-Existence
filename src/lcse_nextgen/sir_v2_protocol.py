@@ -166,7 +166,7 @@ def validate_protocol_sir_v2_alignment(sir: SIRModuleV2,
         issues.append("PROTOCOL_SIR_V2_P_ID_CERTIFICATE_DIGEST_MISMATCH")
     if protocol.p_id_trust_receipt_ref != receipt.receipt_id:
         issues.append("PROTOCOL_SIR_V2_P_ID_TRUST_RECEIPT_REFERENCE_MISMATCH")
-    if protocol.p_id_trust_receipt_digest != p_id_trust_receipt_digest(receipt):
+    if protocol.p_id_trust_receipt_digest != digest(asdict(receipt)):
         issues.append("PROTOCOL_SIR_V2_P_ID_TRUST_RECEIPT_DIGEST_MISMATCH")
     backend_hash = _backend_artifact_hash(backend_artifact)
     capability = protocol.capability_request
@@ -183,7 +183,7 @@ def _projection(sir: SIRModuleV2, projected: SIRModule,
     projected_hash = sir_hash(projected)
     omitted = tuple(sorted(set(asdict(sir)) - set(PROJECTED_FIELDS)))
     backend_hash = _backend_artifact_hash(backend_artifact)
-    trust_digest = p_id_trust_receipt_digest(receipt)
+    trust_digest = digest(asdict(receipt))
     body = {
         "projection_version": PROJECTION_VERSION,
         "source_sir_v2_hash": sir_v2_hash(sir),
