@@ -182,7 +182,7 @@ class SubprocessCandidateGenerator:
                     self._terminate_group(process)
                     raise TimeoutError("SUBPROCESS_GENERATOR_DEADLINE_EXCEEDED") from None
                 if process.returncode != 0:
-                    raise RuntimeError("SUBPROCESS_GENERATOR_PROCESS_FAILED")
+                    raise RuntimeError("SUBPROCESS_GENERATOR_PROCESS_FAILED:" + str(process.returncode))
                 stdout_file.seek(0)
                 stdout = stdout_file.read(self.max_output_bytes + 1)
                 if len(stdout) > self.max_output_bytes:
