@@ -170,3 +170,7 @@ from .proof_revalidation_store import (
 __all__ += [
     "ProofRevalidationTaskRecord", "ProofRevalidationStoreSnapshot", "SQLiteProofRevalidationStore",
 ]
+
+
+from .postgres_proof_revalidation_store import PostgresProofRevalidationStore
+__all__ += ["PostgresProofRevalidationStore"]
