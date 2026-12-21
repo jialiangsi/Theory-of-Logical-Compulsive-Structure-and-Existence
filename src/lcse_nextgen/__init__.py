@@ -152,9 +152,13 @@ __all__ += ["PostgresProtocolStore"]
 
 from .proof_revalidation import (
     ProofRevalidationAction, ProofRevalidationTask, ProofRevalidationPlan,
-    build_proof_revalidation_plan,
+    build_proof_revalidation_plan, ProofRevalidationStatus, ProofRevalidationReceipt,
+    ProofRevalidationVerifier, HMACProofRevalidationVerifier, ProofRevalidationOutcome,
+    ProofRevalidationCoordinator,
 )
 __all__ += [
     "ProofRevalidationAction", "ProofRevalidationTask", "ProofRevalidationPlan",
-    "build_proof_revalidation_plan",
+    "build_proof_revalidation_plan", "ProofRevalidationStatus", "ProofRevalidationReceipt",
+    "ProofRevalidationVerifier", "HMACProofRevalidationVerifier", "ProofRevalidationOutcome",
+    "ProofRevalidationCoordinator",
 ]
