@@ -119,7 +119,7 @@ def test_application_service_binds_authenticated_tenant_and_overrides_body_reque
 def test_application_service_rejects_untrusted_or_unauthorized_principals(principal_value, valid, match):
     app, _, pipeline, _, _ = service(principal_valid=valid)
     with pytest.raises(PermissionError, match=match):
-        app.execute(principal_value, request(), idempotency_key="idem:001", now=NOW)
+        app.execute(principal_value, request(), idempotency_key="idem:001")
     assert pipeline.calls == []
 
 
@@ -128,20 +128,20 @@ def test_application_service_rejects_cross_scope_claim_and_unauthorized_claim():
     with pytest.raises(ValueError, match="OPEN_DOMAIN_CLAIM_SCOPE_BINDING_INVALID"):
         app.execute(
             principal(), request(scope_id="scope:other"),
-            idempotency_key="idem:001", now=NOW,
+            idempotency_key="idem:001", ,
         )
     denied, _, denied_pipeline, _, _ = service(claim_allowed=False)
     with pytest.raises(PermissionError, match="OPEN_DOMAIN_CLAIM_ACCESS_DENIED"):
-        denied.execute(principal(), request(), idempotency_key="idem:002", now=NOW)
+        denied.execute(principal(), request(), idempotency_key="idem:002")
     assert pipeline.calls == [] and denied_pipeline.calls == []
 
 
 def test_application_service_enforces_tenant_quota_and_idempotency_key_shape():
     app, _, pipeline, _, _ = service(quota_allowed=False)
     with pytest.raises(RuntimeError, match="OPEN_DOMAIN_TENANT_QUOTA_EXCEEDED"):
-        app.execute(principal(), request(), idempotency_key="idem:001", now=NOW)
+        app.execute(principal(), request(), idempotency_key="idem:001")
     with pytest.raises(ValueError, match="OPEN_DOMAIN_IDEMPOTENCY_KEY_INVALID"):
-        service()[0].execute(principal(), request(), idempotency_key="bad\nkey", now=NOW)
+        service()[0].execute(principal(), request(), idempotency_key="bad\nkey")
     assert pipeline.calls == []
 
 
@@ -175,7 +175,7 @@ def test_tenant_context_is_reset_when_pipeline_raises():
     )
     with pytest.raises(RuntimeError, match="pipeline failure"):
         app.execute(
-            principal(), request(), idempotency_key="idem:failure", now=NOW,
+            principal(), request(), idempotency_key="idem:failure", ,
         )
     with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
         tenant_context.current()
