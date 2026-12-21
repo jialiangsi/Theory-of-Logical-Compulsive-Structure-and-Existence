@@ -18,6 +18,7 @@ from .proof_certificate import ProofCertificate
 from .proof_revalidation import ProofRevalidationStatus
 from .locality import ProofKind
 from .rules import RuleRecord, rule_record_digest, rule_ref_for_record
+from .proof_target_contract import ProofTargetContractProvider, ProofTargetContractVerifier
 
 
 class RuleRecordProvider(Protocol):
@@ -36,6 +37,8 @@ class FiniteRuleCertificateChecker:
         finite_rule_checker: FiniteDomainRuleLogicChecker,
         *,
         evidence_verifier: Any,
+        target_contract_store: ProofTargetContractProvider,
+        target_contract_verifier: ProofTargetContractVerifier,
         checker_ref: str,
         checker_version: str,
         clock: Callable[[], datetime] | None = None,
@@ -50,6 +53,10 @@ class FiniteRuleCertificateChecker:
             raise ValueError("FINITE_CERTIFICATE_LOGIC_CHECKER_INVALID")
         if not callable(getattr(evidence_verifier, "verify", None)):
             raise ValueError("FINITE_CERTIFICATE_EVIDENCE_VERIFIER_REQUIRED")
+        if not callable(getattr(target_contract_store, "get", None)):
+            raise ValueError("FINITE_CERTIFICATE_TARGET_CONTRACT_STORE_REQUIRED")
+        if not callable(getattr(target_contract_verifier, "verify", None)):
+            raise ValueError("FINITE_CERTIFICATE_TARGET_CONTRACT_VERIFIER_REQUIRED")
         if not isinstance(checker_ref, str) or not checker_ref.startswith("checker:"):
             raise ValueError("FINITE_CERTIFICATE_CHECKER_REF_INVALID")
         if not isinstance(checker_version, str) or not checker_version.strip():
@@ -61,6 +68,8 @@ class FiniteRuleCertificateChecker:
         # store's hash-chain/integrity check is not a substitute for signature
         # verification of each source attestation.
         self.evidence_verifier = evidence_verifier
+        self.target_contract_store = target_contract_store
+        self.target_contract_verifier = target_contract_verifier
         self.checker_ref = checker_ref
         self.checker_version = checker_version
         self.clock = clock or (lambda: datetime.now(timezone.utc))
@@ -185,6 +194,44 @@ class FiniteRuleCertificateChecker:
                 evidence_ref, plan.new_scope.scope_id, now=now,
             )
         }
+        try:
+            target_contract = self.target_contract_store.get(
+                plan.new_scope.target_contract_ref,
+            )
+        except Exception:
+            target_contract = None
+        if (
+            target_contract is None
+            or target_contract.validate()
+            or not self.target_contract_verifier.verify(target_contract, now=now)
+        ):
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                                  instance_ref if task.requires_instance_validation else "")
+        if (
+            target_contract.contract_ref != plan.new_scope.target_contract_ref
+            or target_contract.tenant_ref != plan.new_scope.tenant_ref
+            or target_contract.scope_id != plan.new_scope.scope_id
+            or target_contract.target_ref != plan.new_scope.target_ref
+            or target_contract.semantic_version != plan.new_scope.semantic_version
+        ):
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
+                                  instance_ref if task.requires_instance_validation else "")
+        if (
+            target_contract.expected_structure_ref != output["structure_ref"]
+            or target_contract.expected_effect != output["effect"]
+            or (
+                target_contract.expected_assignment_digest
+                and target_contract.expected_assignment_digest != digest(output["assignment"])
+            )
+            or not set(target_contract.required_assumption_refs).issubset(
+                certificate.assumption_refs
+            )
+        ):
+            heartbeat()
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL,
+                                  instance_ref if task.requires_instance_validation else "")
         if (
             claim_record.subject_ref != output["structure_ref"]
             or claim_record.semantics_version != plan.new_scope.semantic_version
