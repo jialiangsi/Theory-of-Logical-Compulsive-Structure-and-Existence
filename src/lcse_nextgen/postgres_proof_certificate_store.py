@@ -7,7 +7,10 @@ from typing import Any, Callable, Mapping
 
 from .eag_ps import digest
 from .postgres_schema import verify_tenant_rls_schema
-from .proof_certificate import ProofCertificate
+from .proof_certificate import ProofCertificate, proof_certificate_from_payload
+from .proof_certificate_v2 import ProofCertificateV2
+
+Certificate = ProofCertificate | ProofCertificateV2
 
 
 def _canonical(value: Any) -> str:
@@ -99,7 +102,7 @@ class PostgresProofCertificateStore:
             "lcse_proof_certificate_event": "lcse_proof_certificate_event_tenant_policy",
         })
 
-    def _append_event(self, cursor, *, tenant_id: str, certificate: ProofCertificate, occurred_at: str) -> None:
+    def _append_event(self, cursor, *, tenant_id: str, certificate: Certificate, occurred_at: str) -> None:
         cursor.execute(
             "INSERT INTO lcse_proof_certificate_event_head(tenant_id,last_sequence,last_hash) "
             "VALUES(%s,0,'') ON CONFLICT(tenant_id) DO NOTHING", (tenant_id,),
@@ -138,8 +141,8 @@ class PostgresProofCertificateStore:
             "WHERE tenant_id=%s", (sequence, event_hash, tenant_id),
         )
 
-    def put(self, certificate: ProofCertificate, *, now: datetime | None = None) -> ProofCertificate:
-        if not isinstance(certificate, ProofCertificate):
+    def put(self, certificate: Certificate, *, now: datetime | None = None) -> Certificate:
+        if not isinstance(certificate, (ProofCertificate, ProofCertificateV2)):
             raise ValueError("PROOF_CERTIFICATE_TYPE_INVALID")
         payload = certificate.to_payload()
         canonical = _canonical(payload)
@@ -221,7 +224,7 @@ class PostgresProofCertificateStore:
                 payload = self._json_object(stored["certificate_json"])
                 if len(_canonical(payload).encode("utf-8")) > self.max_certificate_bytes:
                     raise ValueError("POSTGRES_PROOF_CERTIFICATE_READBACK_TOO_LARGE")
-                certificate = ProofCertificate.from_payload(payload)
+                certificate = proof_certificate_from_payload(payload)
                 if (
                     certificate.certificate_digest != certificate_digest
                     or certificate.certificate_ref != stored["certificate_ref"]
