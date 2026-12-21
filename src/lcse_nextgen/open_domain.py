@@ -280,6 +280,8 @@ class OpenDomainPipeline:
             or any(ch not in "0123456789abcdef" for ch in scope_digest)
         ):
             raise ValueError("OPEN_DOMAIN_SCOPE_DIGEST_INVALID")
+        if self.require_durable_journal and self.run_store is None:
+            raise ValueError("OPEN_DOMAIN_DURABLE_RUN_STORE_REQUIRED")
 
         journal = None
         journal_run_id = _journal_run_id or request.request_id
@@ -733,6 +735,8 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_CLAIM_MISMATCH")
         if not isinstance(tenant_ref, str) or tenant_ref != scope_snapshot.tenant_ref:
             raise ValueError("OPEN_DOMAIN_TENANT_MISMATCH")
+        if self.require_durable_journal and self.run_store is None:
+            raise ValueError("OPEN_DOMAIN_DURABLE_RUN_STORE_REQUIRED")
         if scope_snapshot.target_ref != request.claim.subject_ref:
             raise ValueError("OPEN_DOMAIN_TARGET_MISMATCH")
         if scope_snapshot.semantic_domain.semantic_version != request.claim.semantics_version:
