@@ -119,3 +119,10 @@ Before a checker decision can be signed, `ProofRevalidationCheckerExecutor` now 
 - a `PASS` decision is rejected unless the executor retrieved and validated the content-addressed certificate artifact. Metadata-only compatibility mode can return `FAIL` or `INCONCLUSIVE`, but cannot produce an attested success.
 
 These checks are performed by the trusted parent executor before calling the receipt signer; the child process cannot redefine the proof's dependency closure or the certificate being attested. A new evidence set requires a new content-addressed certificate before it can be accepted as PASS.
+
+
+## Asymmetric proof-revalidation receipt authority
+
+The receipt model now accepts either the legacy HMAC-SHA256 reference signature or an Ed25519 signature. The HMAC verifier explicitly rejects Ed25519-length signatures; the Ed25519 verifier explicitly rejects HMAC-length signatures. `Ed25519ProofRevalidationSigner` accepts only a private key and `Ed25519ProofRevalidationVerifier` accepts only a public key, so the worker's verification process does not possess receipt-minting capability.
+
+The signature covers the canonical receipt body, including task/proof/new-scope bindings, checker identity, certificate digest and premise references. The verifier additionally checks the task, proof, new scope, signer identity, checker identity and validity interval. The Ed25519 implementation is a reference asymmetric adapter; production private-key custody and rotation must be backed by KMS/HSM/PKI.
