@@ -369,9 +369,10 @@ class EvidenceDomainSnapshot:
                 "records": [asdict(item) for item in source_records],
                 "verification_receipts": [asdict(item) for item in source_receipts],
                 "claim_id": claim_id,
-                "claim_ids": list(claim_ids) if claim_ids is not None else None,
                 "scope_id": scope_id,
             }
+            if claim_ids is not None:
+                projection_body["claim_ids"] = list(claim_ids)
             result = cls(
                 snapshot_ref="evidence-projection-sha256:" + digest(projection_body),
                 evaluated_at=snapshot.created_at,
@@ -661,6 +662,7 @@ class ScopeExpansionDelta:
             previous.resource_budget_ref != new_scope.resource_budget_ref
                 or old_parameters["resource_budget"] != new_parameters["resource_budget"],
             previous.parameter_digests != new_scope.parameter_digests,
+            previous.related_claim_refs != new_scope.related_claim_refs,
         )
 
     def validate_against(self, previous: OpenDomainScopeSnapshot) -> tuple[str, ...]:
