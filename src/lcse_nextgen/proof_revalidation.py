@@ -450,6 +450,7 @@ class HMACProofRevalidationVerifier:
             or task.new_scope_digest != new_scope.scope_digest
             or task.old_scope_digest != proof.scope.scope_digest
             or (task.requires_instance_validation and not receipt.instance_ref)
+            or (not task.requires_instance_validation and bool(receipt.instance_ref))
         ):
             return False
         try:
