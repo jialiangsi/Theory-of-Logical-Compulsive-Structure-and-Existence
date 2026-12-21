@@ -69,9 +69,7 @@ class CachingJwksKeyResolver:
                 or (kid, alg) in seen or kid in seen_kids
                 or jwk.get("use", "sig") != "sig"
                 or any(name in jwk for name in ("d", "p", "q", "dp", "dq", "qi", "oth", "k"))
-                or ("key_ops" in jwk and (
-                    not isinstance(jwk["key_ops"], list) or "verify" not in jwk["key_ops"]
-                ))
+                or ("key_ops" in jwk and jwk["key_ops"] != ["verify"])
                 or (alg.startswith("RS") and kty != "RSA")
                 or (alg.startswith("ES") and kty != "EC")
                 or (alg == "EdDSA" and kty != "OKP")
