@@ -81,7 +81,9 @@ def make_executor(decision):
 
 def test_checker_executor_binds_independent_decision_and_signed_receipt():
     proof, plan, task = make_plan()
-    executor, checker = make_executor(valid_decision())
+    executor, checker = make_executor(valid_decision(
+        status=ProofRevalidationStatus.INCONCLUSIVE, certificate_digest="",
+    ))
     heartbeats = []
     receipt = executor.execute(
         plan, task, proof, idempotency_key=task.task_id,
@@ -89,7 +91,7 @@ def test_checker_executor_binds_independent_decision_and_signed_receipt():
     )
     assert checker.calls == 1
     assert heartbeats == ["renewed"]
-    assert receipt.status is ProofRevalidationStatus.PASS
+    assert receipt.status is ProofRevalidationStatus.INCONCLUSIVE
     assert receipt.task_id == task.task_id
     assert receipt.proof_ref == proof.proof_ref
     assert receipt.new_scope_digest == plan.new_scope.scope_digest
@@ -109,7 +111,10 @@ def test_checker_executor_rejects_wrong_idempotency_or_scope_binding():
 
 def test_checker_executor_rejects_unregistered_checker_identity():
     proof, plan, task = make_plan()
-    executor, checker = make_executor(valid_decision(checker_ref="checker:attacker"))
+    executor, checker = make_executor(valid_decision(
+        checker_ref="checker:attacker",
+        status=ProofRevalidationStatus.INCONCLUSIVE, certificate_digest="",
+    ))
     with pytest.raises(ValueError, match="CHECKER_EXECUTOR_UNTRUSTED_CHECKER_IDENTITY"):
         executor.execute(
             plan, task, proof, idempotency_key=task.task_id, heartbeat=lambda: None,
@@ -119,7 +124,10 @@ def test_checker_executor_rejects_unregistered_checker_identity():
 
 def test_checker_executor_rejects_noncanonical_or_incomplete_decision():
     proof, plan, task = make_plan()
-    bad_refs = valid_decision(dependency_refs=("dep:z", "dep:a"))
+    bad_refs = valid_decision(
+        dependency_refs=("dep:z", "dep:a"),
+        status=ProofRevalidationStatus.INCONCLUSIVE, certificate_digest="",
+    )
     executor, _ = make_executor(bad_refs)
     with pytest.raises(ValueError, match="CHECKER_EXECUTOR_DECISION_INVALID"):
         executor.execute(
@@ -137,7 +145,9 @@ def test_checker_executor_signer_must_preserve_exact_decision_binding():
             )
             return replace(receipt, evidence_refs=("evidence:forged",))
 
-    checker = FakeChecker(valid_decision())
+    checker = FakeChecker(valid_decision(
+        status=ProofRevalidationStatus.INCONCLUSIVE, certificate_digest="",
+    ))
     executor = ProofRevalidationCheckerExecutor(
         checker, MutatingSigner(),
         checker_ref="checker:isolated-service", checker_version="2.1.0",
@@ -151,7 +161,9 @@ def test_checker_executor_signer_must_preserve_exact_decision_binding():
 
 def test_checker_executor_rejects_naive_clock():
     proof, plan, task = make_plan()
-    checker = FakeChecker(valid_decision())
+    checker = FakeChecker(valid_decision(
+        status=ProofRevalidationStatus.INCONCLUSIVE, certificate_digest="",
+    ))
     signer = HMACProofRevalidationVerifier(KEY, "signer:proof-revalidation")
     executor = ProofRevalidationCheckerExecutor(
         checker, signer,
@@ -250,6 +262,85 @@ def test_checker_executor_fails_closed_when_certificate_artifact_is_missing():
         require_certificate_artifact=True,
     )
     with pytest.raises(ValueError, match="CHECKER_EXECUTOR_CERTIFICATE_BINDING_INVALID"):
+        executor.execute(
+            plan, task, proof, idempotency_key=task.task_id, heartbeat=lambda: None,
+        )
+
+
+
+def test_checker_executor_never_attests_pass_without_content_addressed_certificate():
+    proof, plan, task = make_plan()
+    executor, checker = make_executor(valid_decision())
+    with pytest.raises(ValueError, match="CHECKER_EXECUTOR_PASS_CERTIFICATE_REQUIRED"):
+        executor.execute(
+            plan, task, proof, idempotency_key=task.task_id, heartbeat=lambda: None,
+        )
+    assert checker.calls == 1
+
+
+def test_checker_executor_rejects_decision_that_omits_proof_dependencies_or_evidence():
+    proof, plan, task = make_plan()
+    decision = valid_decision(
+        status=ProofRevalidationStatus.INCONCLUSIVE,
+        certificate_digest="",
+        evidence_refs=(),
+    )
+    executor, checker = make_executor(decision)
+    with pytest.raises(ValueError, match="CHECKER_EXECUTOR_DECISION_PROOF_BINDING_MISMATCH"):
+        executor.execute(
+            plan, task, proof, idempotency_key=task.task_id, heartbeat=lambda: None,
+        )
+    assert checker.calls == 1
+
+
+def test_checker_executor_rejects_certificate_decision_digest_substitution():
+    proof, plan, _task = make_plan()
+    output = {"structure_ref": "structure:proof-root", "truth": "entailed"}
+    node = ProofCertificateNode(
+        "proof-node:root", "rule:verified-derivation", "v1", (),
+        tuple(sorted(proof.evidence_refs)), tuple(sorted(proof.assumption_refs)),
+        output, digest(output), digest({"rule": "verified-derivation"}),
+    )
+    certificate = ProofCertificate(
+        proof_ref=proof.proof_ref,
+        scope_digest=proof.scope.scope_digest,
+        root_node_ref=node.node_ref,
+        nodes=(node,),
+        evidence_refs=tuple(sorted(proof.evidence_refs)),
+        assumption_refs=tuple(sorted(proof.assumption_refs)),
+        created_at=NOW.isoformat(),
+        rule_protocol_digest=rule_protocol_digest_for_nodes((node,)),
+        dependency_refs=tuple(sorted(proof.dependency_refs)),
+    )
+    proof = replace(proof, certificate_digest=certificate.certificate_digest)
+    plan = build_proof_revalidation_plan(
+        (proof,),
+        ScopeExpansionDelta(
+            replace(proof.scope, evidence_snapshot_digest="evidence:checker:2"),
+            revoked_evidence_refs=("evidence:checker:1",),
+        ),
+        now=NOW,
+    )
+    task = plan.tasks[0]
+    store = InMemoryProofCertificateStore()
+    store.put(certificate)
+
+    class CertificateAwareChecker:
+        def check(self, *args, **kwargs):
+            raise AssertionError("certificate-aware path must be used")
+        def check_with_certificate(
+            self, plan, task, proof, certificate, *, idempotency_key, heartbeat,
+        ):
+            return valid_decision(certificate_digest="d" * 64)
+
+    executor = ProofRevalidationCheckerExecutor(
+        CertificateAwareChecker(),
+        HMACProofRevalidationVerifier(KEY, "signer:proof-revalidation"),
+        checker_ref="checker:isolated-service", checker_version="2.1.0",
+        clock=lambda: NOW, certificate_store=store,
+        require_certificate_artifact=True,
+    )
+    with pytest.raises(ValueError, match="CHECKER_EXECUTOR_CERTIFICATE_DECISION_BINDING_MISMATCH"):
         executor.execute(
             plan, task, proof, idempotency_key=task.task_id, heartbeat=lambda: None,
         )
