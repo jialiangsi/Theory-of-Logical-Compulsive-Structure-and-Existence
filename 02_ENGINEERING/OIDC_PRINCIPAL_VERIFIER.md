@@ -1,0 +1,24 @@
+# OIDC Principal Verification Adapter
+
+The NGM application boundary accepts an `AuthenticatedPrincipal` only after an injected `PrincipalVerifier` returns the literal boolean `True`. `PyJWTPrincipalVerifier` is the reference OIDC/JWT adapter.
+
+## Enforced by the adapter
+
+- JWT signature verification with an explicit asymmetric algorithm allowlist (`RS256/384/512`, `ES256/384/512`, `EdDSA`).
+- Header `kid` and algorithm are passed to the trusted signing-key resolver; unknown keys and algorithms fail closed.
+- Required `iss`, `sub`, `aud`, `iat`, `exp`, `jti`, `tenant_ref` and `capabilities` claims.
+- Issuer and audience verification by PyJWT, plus time validation and bounded configurable leeway.
+- Exact binding between verified JWT claims and the application principal's subject, tenant, issuer, token ID, capabilities and validity interval.
+- Required revocation checker and credential/token-binding verifier; either non-boolean or negative result denies access.
+- Any parse, resolver, signature, claim, revocation or binding error returns `False`; token contents are not exposed in exceptions.
+
+## Required deployment trust services
+
+The adapter intentionally does not fetch keys from an arbitrary URL. Production must inject a trusted, issuer-pinned, rotation-aware JWKS/key resolver that validates key use, key type, algorithm binding, cache freshness and rollover behavior. It must also inject:
+- a durable revocation/status service for `jti` or equivalent token identifiers;
+- a credential-binding verifier for the deployment's bearer/mTLS/DPoP or other token-binding policy;
+- protected configuration and operational monitoring.
+
+The resolver, revocation service and binding verifier are trust roots. They must not be supplied by an LLM, request body or tenant-controlled data. Their production deployment and key custody remain release gates.
+
+Install the optional dependency with `pip install .[auth]`; the test extra includes the same crypto support for RSA integration tests. The application service still performs its own principal shape/time validation and separately checks claim/scope authorization and tenant quotas. A valid JWT does not itself grant a claim-specific action.
