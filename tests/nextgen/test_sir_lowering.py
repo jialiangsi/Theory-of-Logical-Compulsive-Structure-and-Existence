@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from lcse_nextgen.dsl_to_sir_v2 import assemble_sir_v2
 from lcse_nextgen.model import CheckStatus
+from lcse_nextgen.sir import ConstraintKind
 from lcse_nextgen.sir import SIRProofObligation
 from lcse_nextgen.sir_v2 import AbstractionLayer, sir_v2_hash
 from lcse_nextgen.sir_lowering import SIRTransformation, validate_sir_transformation
@@ -58,6 +59,14 @@ def test_sir_lowering_requires_adjacent_layer_and_total_mappings():
     assert "SIR_TRANSFORMATION_CONSTRAINT_MAP_NOT_TOTAL" in validate_sir_transformation(
         source, target, incomplete, verifier=AcceptingVerifier(),
         now=datetime.now(timezone.utc)).issues
+
+    changed_constraints = tuple(replace(item, kind=ConstraintKind.P_EXEC)
+        if item.kind is ConstraintKind.P_ID else item for item in target.constraints)
+    changed_class = replace(target, constraints=changed_constraints)
+    changed_class_transform = replace(transform, target_sir_hash=sir_v2_hash(changed_class))
+    assert any(x.startswith("SIR_TRANSFORMATION_CONSTRAINT_CLASSIFICATION_CHANGED")
+        for x in validate_sir_transformation(source, changed_class, changed_class_transform,
+            verifier=AcceptingVerifier(), now=datetime.now(timezone.utc)).issues)
 
 
 def test_sir_lowering_requires_passed_proof_obligations_and_independent_verifier():
