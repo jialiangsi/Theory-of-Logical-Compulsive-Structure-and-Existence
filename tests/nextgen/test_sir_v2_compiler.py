@@ -9,6 +9,9 @@ from lcse_nextgen.dsl_to_sir_v2 import (
 )
 from lcse_nextgen.evidence import EvidenceGraph
 from lcse_nextgen.model import FourValue,StructureSnapshot,StructureRef,IdentityState,ThinkGraph
+from lcse_nextgen.operations import HMACOperationAuthorityVerifier,OperationDefinitionRecord,OperationRegistry
+from lcse_nextgen.plan_context_registry import HMACPlanContextAuthorityVerifier,PlanContextDefinitionRecord,PlanContextRegistry
+from lcse_nextgen.planning_contracts import ResourceBudgetSnapshot,TerminationSnapshot
 from lcse_nextgen.sir import (
     ConstraintKind,SIRBackendRequirement,SIRReadbackContract,
 )
@@ -67,6 +70,9 @@ def test_dsl_fragments_assemble_into_valid_but_non_admissible_sir_v2():
     assert artifact.validation.valid
     assert not artifact.validation.admissible
     assert artifact.sir.sir_version=="LCSE-SIR/0.2.0"
+    assert artifact.sir.evidence_snapshot_digest==assembly_context().evidence_snapshot_digest
+    assert artifact.sir.execution_plan_digest==""
+    assert "SIR_V2_TRUSTED_EXECUTION_PLAN_REQUIRED" in artifact.validation.unresolved
     assert artifact.sir.identity_constraint_refs==("constraint:id",)
     assert artifact.sir.task_constraint_refs==("constraint:task",)
     assert artifact.sir.source_refs==("source:identity","source:task")
@@ -85,3 +91,44 @@ def test_sir_v2_assembly_rejects_schema_snapshot_hash_mismatch():
     bad=replace(context,schema_registry={"compiler-schema/1":{"schema_ref":"other","fields":{}}})
     with pytest.raises(ValueError,match="SCHEMA_SNAPSHOT_HASH_MISMATCH"):
         assemble_sir_v2(fragments(),bad)
+
+def test_sir_v2_assembly_binds_signed_operation_and_plan_context_digests():
+    context=assembly_context()
+    node=context.think_graph.nodes[0]
+    operation=replace(node.operation,resource_cost_ref="resource:sir-v2")
+    node=replace(node,operation=operation)
+    graph=replace(context.think_graph,nodes=(node,))
+    context=replace(context,think_graph=graph)
+    now=context.now
+    operation_verifier=HMACOperationAuthorityVerifier(
+        b"sir-v2-operation-authority-key-at-least-32-bytes!!","sir-v2-operation:v1")
+    operation_record=OperationDefinitionRecord(operation,"issuer:sir","role:operation-authority",
+        "approval:sir","source:sir-operation","b"*64,
+        (now-timedelta(minutes=2)).isoformat(),(now-timedelta(minutes=1)).isoformat(),
+        (now+timedelta(hours=1)).isoformat())
+    operation_receipt=operation_verifier.sign(operation_record,action="PUBLISH",
+        issued_at=(now-timedelta(minutes=1)).isoformat(),
+        expires_at=(now+timedelta(hours=1)).isoformat())
+    operation_registry=OperationRegistry(operation_verifier)
+    operation_registry.register(operation_record,operation_receipt,now=now)
+    context_verifier=HMACPlanContextAuthorityVerifier(
+        b"sir-v2-plan-context-authority-key-at-least-32!!","sir-v2-plan-context:v1")
+    budget=ResourceBudgetSnapshot("budget:1","tenant-a",10,2,10,60000,10,"1.0")
+    termination=TerminationSnapshot("termination:1","tenant-a",10,"proof:termination","1.0")
+    context_record=PlanContextDefinitionRecord(budget,termination,(),
+        (("resource:sir-v2",1),),"issuer:plan","role:planner","approval:plan",
+        "source:plan","c"*64,(now-timedelta(minutes=2)).isoformat(),
+        (now-timedelta(minutes=1)).isoformat(),(now+timedelta(hours=1)).isoformat())
+    context_receipt=context_verifier.sign(context_record,
+        issued_at=(now-timedelta(minutes=1)).isoformat(),
+        expires_at=(now+timedelta(hours=1)).isoformat())
+    context_registry=PlanContextRegistry(context_verifier)
+    context_registry.register(context_record,context_receipt,now=now)
+    context=replace(context,operation_registry=operation_registry,
+        plan_context_resolver=context_registry)
+    artifact=assemble_sir_v2(fragments(),context)
+    assert artifact.validation.valid
+    assert artifact.sir.execution_plan_digest==artifact.validation.execution_plan_digest
+    assert len(artifact.sir.execution_plan_digest)==64
+    assert len(artifact.sir.plan_context_digest)==64
+    assert len(artifact.sir.operation_snapshot_digest)==64
