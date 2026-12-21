@@ -729,7 +729,7 @@ def test_open_domain_scope_rejects_relation_constraints_outside_declared_domains
     assert "RELATION_CONSTRAINT_RELATION_OUT_OF_SCOPE" in make_scope(
         relation_constraints=(bad_relation,),
     ).validate()
-    assert "RELATION_CONSTRAINT_OBJECT_REF_INVALID" in make_scope(
+    assert "RELATION_CONSTRAINT_EDGE_ENDPOINT_OUT_OF_SCOPE" in make_scope(
         relation_constraints=(bad_endpoint,),
     ).validate()
 
