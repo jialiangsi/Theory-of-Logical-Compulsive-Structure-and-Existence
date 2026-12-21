@@ -11,7 +11,7 @@ from .checker import IndependentStructuralChecker
 from .kernel import validate_nmind,validate_think_graph
 from .rules import RuleResolutionStatus,validate_rule_snapshot
 from .model import CheckStatus,Event,EventStatus,IdentityChangePolicy,RelationAssertion,SideEffectClass,StructureDynamics,TemporalBinding,StructureSnapshot,ThinkGraph,Verdict
-from .ps_trust import PSTrustReceipt
+from .ps_trust import PSTrustReceipt, p_id_trust_receipt_digest
 SIR_VERSION="LCSE-SIR/0.1.0"
 class ConstraintKind(str,Enum):
  P_ID="P_ID";P_TASK="P_TASK";P_EXEC="P_EXEC";DOMAIN="DOMAIN";RELATION="RELATION";RESOURCE="RESOURCE"
