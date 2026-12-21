@@ -176,6 +176,19 @@ Proof Bundle 至少绑定 scope digest、对象/语义/证据三轴快照、规�
 | ThinkGraph/运行时 | thinkgraph.py / runtime.py | 有图规划与单节点验证；完整结构运算代数/领域语义仍由 adapters 提供 |
 | PostgreSQL RLS | postgres_protocol_store.py | 仅 RuleProtocol lifecycle/event 两表已实测；其他 store 未统一 |
 
+### 7.1 proof revalidation plan 的执行边界
+
+`proof_revalidation.py` 当前只负责确定性规划，不执行证明。
+
+- `PRESERVED_OLD_SCOPE_ONLY`：保留历史 proof_ref，不生成新 scope 任务。
+- `INVALIDATED_FOR_NEW_SCOPE`：生成 `REVALIDATE` 任务。
+- `PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK`：生成 `INSTANCE_CHECK` 任务。
+- task_id 由 proof_ref、旧/新 scope digest、impact、原因和动作内容寻址；同一输入可复现同一任务 ID。
+- 历史证明必须保留；任务计划不会把旧证明自动升级为新 scope 的有效证明。
+- run_scoped 可接收与输入 LocalScope digest 精确匹配的历史 LocalProofRecord，并把本轮 scope expansion 生成的局域 delta 转换为 proof-revalidation plan。
+
+当前仍缺少可信 checker executor、签名回执 schema/验证、任务持久化队列、CAS/幂等重放、proof registry 更新和独立 readback。没有这些环节，plan 只能表示待处理工作，不能表示证明已重新成立。
+
 ## 8. 验收矩阵
 
 开放域功能至少要覆盖以下正反例，且每项都要检查状态、证书、范围和独立复算：
