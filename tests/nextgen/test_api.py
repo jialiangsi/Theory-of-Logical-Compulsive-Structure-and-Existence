@@ -1,11 +1,32 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+import httpx
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fastapi.testclient import TestClient
 
 from lcse_nextgen.api import create_fastapi_app
+
+
+class APIClient:
+    def __init__(self, app):
+        self.app = app
+
+    def request(self, method, path, **kwargs):
+        async def send():
+            transport = httpx.ASGITransport(app=self.app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://testserver",
+            ) as client:
+                return await client.request(method, path, **kwargs)
+        return asyncio.run(send())
+
+    def get(self, path, **kwargs):
+        return self.request("GET", path, **kwargs)
+
+    def post(self, path, **kwargs):
+        return self.request("POST", path, **kwargs)
 
 
 ISSUER = "https://identity.example.test"
@@ -63,7 +84,7 @@ def client(*, readiness=True, max_body_bytes=1024):
         SimpleNamespace(service=service, verify_schema=lambda: readiness),
         max_body_bytes=max_body_bytes,
     )
-    return TestClient(app), service, make_token(private)
+    return APIClient(app), service, make_token(private)
 
 
 def test_api_accepts_bearer_and_uses_idempotency_header_as_request_id():
@@ -123,7 +144,7 @@ def test_api_maps_tenant_quota_to_429():
     app = create_fastapi_app(SimpleNamespace(
         service=QuotaService(), verify_schema=lambda: True,
     ))
-    response = TestClient(app).post(
+    response = APIClient(app).post(
         "/v1/open-domain/runs",
         headers={
             "Authorization": "Bearer " + make_token(private),
@@ -151,7 +172,7 @@ def test_api_separates_invalid_bearer_from_authorization_denial():
     app = create_fastapi_app(SimpleNamespace(
         service=DeniedService(), verify_schema=lambda: True,
     ))
-    denied = TestClient(app).post(
+    denied = APIClient(app).post(
         "/v1/open-domain/runs",
         headers={
             "Authorization": "Bearer " + make_token(private),
