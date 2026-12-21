@@ -23,16 +23,41 @@ def evidence_record():
         payload, digest(payload), EvidenceVerification.VERIFIED,
         (NOW+timedelta(hours=1)).isoformat(), ("source-doc:sir-v2",))
 
-def make_sir():
+def make_sir(evidence_snapshot_digest=None):
     anchor = SIRAnchor("anchor:1", "target:1", CLAIM.scope_id, 1,
         StructuralPrecision.EXISTENCE, ("evidence:sir-v2",), (), (), (), "context:1", FourValue.TRUE)
     return SIRModuleV2(
-        "sir-v2:1", SIR_V2_VERSION, "sem:1", CLAIM.scope_id,
-        AbstractionLayer.INTENT, StructuralPrecision.EXISTENCE,
-        ComputationPrecision.DEFAULT_BASIC, anchor, (), (), (), (), (),
-        "evidence-graph:1", "target:1", 1, "identity:1", (), (), (),
-        ThinkGraph("graph:1", (), (), (), 1, "budget:1", "termination:1"),
-        (), "evidence-snapshot:1", (), (), (), ("source-doc:sir-v2",)
+        sir_id="sir-v2:1",
+        sir_version=SIR_V2_VERSION,
+        semantic_version="sem:1",
+        scope_id=CLAIM.scope_id,
+        abstraction_layer=AbstractionLayer.INTENT,
+        precision=StructuralPrecision.EXISTENCE,
+        computation_precision=ComputationPrecision.DEFAULT_BASIC,
+        anchor=anchor,
+        identity_constraint_refs=(),
+        task_constraint_refs=(),
+        environment_constraint_refs=(),
+        atom_asts=(),
+        source_map=(),
+        evidence_graph_ref="evidence-graph:1",
+        target_structure_ref="target:1",
+        target_structure_version=1,
+        identity_contract_ref="identity:1",
+        structures=(),
+        relations=(),
+        constraints=(),
+        think_graph=ThinkGraph("graph:1", (), (), (), 1, "budget:1", "termination:1"),
+        events=(),
+        evidence_snapshot_ref="evidence-snapshot:1",
+        evidence_snapshot_digest=evidence_snapshot_digest or digest("evidence-snapshot:1"),
+        execution_plan_digest="",
+        plan_context_digest="",
+        operation_snapshot_digest="",
+        proof_obligations=(),
+        backend_requirements=(),
+        readback_contracts=(),
+        source_refs=("source-doc:sir-v2",),
     )
 
 def context_for(graph):
@@ -53,7 +78,7 @@ def test_sir_v2_rejects_invalid_evidence_attestation_even_if_record_says_verifie
         expires_at=(NOW+timedelta(hours=1)).isoformat())
     graph = EvidenceGraph((CLAIM,), (record,), verification_receipts=(replace(receipt,signature="0"*64),),
         verifier=VERIFIER)
-    result = validate_sir_v2(make_sir(), context=context_for(graph))
+    result = validate_sir_v2(make_sir(graph.snapshot_digest), context=context_for(graph))
     assert "SIR_V2_EVIDENCE_ATTESTATION_INVALID:evidence:sir-v2" in result.issues
 
 def test_sir_v2_accepts_only_matching_signed_evidence_snapshot_reference():
@@ -66,4 +91,4 @@ def test_sir_v2_accepts_only_matching_signed_evidence_snapshot_reference():
     assert "SIR_V2_EVIDENCE_ATTESTATION_INVALID:evidence:sir-v2" not in result.issues
     assert result.valid is False  # other intentionally empty SIR sections remain invalid
     bad_context = dict(context, evidence_snapshot_digest="0"*64)
-    assert "SIR_V2_EVIDENCE_SNAPSHOT_DIGEST_MISMATCH" in validate_sir_v2(make_sir(), context=bad_context).issues
+    assert "SIR_V2_EVIDENCE_SNAPSHOT_DIGEST_MISMATCH" in validate_sir_v2(make_sir(graph.snapshot_digest), context=bad_context).issues
