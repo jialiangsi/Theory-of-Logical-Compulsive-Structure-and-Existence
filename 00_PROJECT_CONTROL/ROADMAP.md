@@ -250,3 +250,15 @@ Added a reference checker for one-node, dependency-free ProofKind.INSTANCE certi
 Added exact immutable rule lookup and a tenant/claim/scope-filtered PostgreSQL evidence snapshot query. CI checkpoint `ecbb1076`: NGM 475 passed; Python 3.11/3.12/3.13 each 436 passed / 3 skipped; PostgreSQL 16 34 passed; compileall/schema checks passed.
 
 **M5 remains PARTIAL:** multi-node proof DAG replay, external proof dependencies, broader RuleProtocol semantics, certificate compiler, process-isolated production checker deployment, KMS/HSM, provider trust, multi-host load/chaos, backup/restore and operational acceptance remain.
+
+### 2026-12-21 — tenant-bound evidence replay hardening
+
+- Evidence snapshots now carry authenticated tenant identity into their canonical digests across SQLite and all PostgreSQL snapshot projections; evidence-domain projection digests retain that binding.
+- Open-domain scoped replay, finite proof checking and relation graph construction reject untagged/cross-tenant evidence snapshots when tenant-scoped proof context is required.
+- Multi-claim scope journal decoding preserves tuple-typed related-claim lineage; relation evidence aggregation now computes support/refutation bits without collapsing contradictory evidence.
+- Regression tests cover multi-claim PostgreSQL snapshots, tenant digest binding, related-claim lineage and cross-tenant/untagged rejection.
+- Verified HEAD 64f3449fe7be02d33d05947ac957932ed8cfd3cb1c97676523ad92199455ad4a: Python 3.11/3.12/3.13 each **521 passed / 3 skipped**; PostgreSQL 16.16 **42 passed**; reference-kernel **568 passed**; all workflow jobs successful.
+
+**Next M5/M3 gate:** implement the V2 compositional proof-certificate schema and deterministic finite-rule/2 evaluator, then integrate per-node claim/evidence/rule/assumption checks and trusted root target-contract verification. Unsupported semantics and any resource-budget breach remain INCONCLUSIVE. Do not enable multi-node PASS until differential replay and adversarial binding tests pass.
+
+**Release boundary unchanged:** NGM remains Research Kernel / Engineering Candidate. KMS/HSM/PKI custody, immutable checker image provenance, external container/network/filesystem/syscall sandboxing, deployed provider/readback, backup/restore, load/chaos/security testing and production operational acceptance remain open.
