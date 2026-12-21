@@ -67,11 +67,14 @@ class ObjectDomainSnapshot:
     entries: tuple[ObjectDomainEntry, ...]
     inclusion_rule_ref: str
     exclusion_rule_refs: tuple[str, ...] = ()
+    source_scope_id: str = ""
 
     def validate(self) -> tuple[str, ...]:
         issues = []
         if not _valid_ref(self.snapshot_ref) or not _valid_ref(self.inclusion_rule_ref):
             issues.append("OBJECT_DOMAIN_SNAPSHOT_ANCHOR_REQUIRED")
+        if self.source_scope_id and not _valid_ref(self.source_scope_id):
+            issues.append("OBJECT_DOMAIN_SOURCE_SCOPE_INVALID")
         if not isinstance(self.entries, tuple) or any(not isinstance(x, ObjectDomainEntry) for x in self.entries):
             issues.append("OBJECT_DOMAIN_ENTRIES_INVALID")
         else:
@@ -91,6 +94,49 @@ class ObjectDomainSnapshot:
     @property
     def snapshot_digest(self) -> str:
         return _digest(asdict(self))
+
+    @classmethod
+    def from_structure_snapshots(
+        cls, snapshots: tuple[Any, ...], *, inclusion_rule_ref: str,
+        exclusion_rule_refs: tuple[str, ...] = (),
+    ) -> "ObjectDomainSnapshot":
+        """Create an object-domain snapshot from immutable NGM StructureSnapshot records."""
+        from .eag_ps import digest
+        from .model import StructureSnapshot
+        if not isinstance(snapshots, tuple) or any(not isinstance(x, StructureSnapshot) for x in snapshots):
+            raise ValueError("OBJECT_DOMAIN_STRUCTURE_SNAPSHOTS_INVALID")
+        scope_ids = {item.ref.scope_id for item in snapshots}
+        if len(scope_ids) > 1:
+            raise ValueError("OBJECT_DOMAIN_STRUCTURE_SCOPE_MISMATCH")
+        entries = []
+        for item in snapshots:
+            if (not isinstance(item.ref.structure_id, str) or not item.ref.structure_id
+                or type(item.ref.version) is not int or item.ref.version < 1
+                or not isinstance(item.ref.structure_type, str) or not item.ref.structure_type):
+                raise ValueError("OBJECT_DOMAIN_STRUCTURE_REFERENCE_INVALID")
+            source_refs = set(item.evidence_refs)
+            if item.history_ref:
+                source_refs.add(item.history_ref)
+            source_refs.update(item.lineage)
+            if any(not _valid_ref(ref) for ref in source_refs):
+                raise ValueError("OBJECT_DOMAIN_STRUCTURE_SOURCE_REFS_INVALID")
+            entries.append(ObjectDomainEntry(
+                object_ref=item.ref.structure_id,
+                object_version=str(item.ref.version),
+                type_ref=item.ref.structure_type,
+                content_digest=digest(asdict(item)),
+                source_refs=tuple(sorted(source_refs)),
+            ))
+        entries.sort(key=lambda entry: entry.object_ref)
+        snapshot_body = [asdict(item) for item in snapshots]
+        source_scope_id = next(iter(scope_ids), "")
+        return cls(
+            snapshot_ref="structure-domain-sha256:" + digest(snapshot_body),
+            entries=tuple(entries),
+            inclusion_rule_ref=inclusion_rule_ref,
+            exclusion_rule_refs=exclusion_rule_refs,
+            source_scope_id=source_scope_id,
+        )
 
 
 @dataclass(frozen=True, order=True)
@@ -332,6 +378,10 @@ class OpenDomainScopeSnapshot:
                 issues.append("OPEN_DOMAIN_" + name.upper() + "_SNAPSHOT_INVALID")
             else:
                 issues.extend(snapshot.validate())
+        if (isinstance(self.object_domain, ObjectDomainSnapshot)
+            and self.object_domain.source_scope_id
+            and self.object_domain.source_scope_id != self.scope_id):
+            issues.append("OPEN_DOMAIN_OBJECT_SCOPE_ID_MISMATCH")
         return tuple(sorted(set(issues)))
 
     def digest_body(self) -> dict[str, Any]:
