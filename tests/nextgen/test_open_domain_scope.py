@@ -295,6 +295,14 @@ def test_three_axis_scope_projects_into_local_proof_impact_without_scope_widenin
     assert evidence_impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
     assert "PROOF_EVIDENCE_CHANGED" in evidence_impact.invalidation_reasons
 
+    parameters = dict(previous.parameter_digests)
+    parameters["resource_budget"] = h("budget:changed-content")
+    budget_change = make_scope(parameter_digests=tuple(sorted(parameters.items())))
+    budget_delta = ScopeExpansionDelta.between(previous, budget_change)
+    budget_impact = assess_proof_impact(proof, budget_delta.to_locality_delta(previous))
+    assert budget_impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert "PRECONDITION_PARAMETER_SNAPSHOT_CHANGED" in budget_impact.invalidation_reasons
+
 
 def test_scope_parameter_digest_detects_content_change_behind_stable_reference():
     previous = make_scope()
