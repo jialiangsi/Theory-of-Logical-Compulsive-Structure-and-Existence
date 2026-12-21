@@ -321,3 +321,13 @@ The source review phase is complete. Engineering is now back in code-audit / har
 - Added Ed25519 P(S) trust receipt signer/verifier with an external KMS/HSM signing port; HMAC remains reference/test only.
 - Added theory-to-code-to-test traceability matrix at 00_PROJECT_CONTROL/THEORY_TO_NGM_TRACEABILITY_MATRIX.md.
 - Verified commit b5c8626750c2a9f688e307412b191fff811dd5c6d59eee750b0f0d0ec3a3b5bf: Python 3.11/3.12/3.13 each 466 passed, 3 skipped; PostgreSQL 16 37 passed. All four jobs succeeded. One Starlette TestClient deprecation warning was subsequently removed by switching API tests to direct ASGITransport; fresh CI is pending.
+
+
+## RuleProtocol coordinator increment
+
+- Added the crash-resumable ProtocolExecutionCoordinator and typed provider contracts. It persists each state transition through versioned CAS, uses the configured receipt verifiers, and resumes safely after a lost provider response using the same idempotency key.
+- Added Ed25519 authorization/execution/compensation/readback receipts and provider identity pinning for execution and compensation verifiers.
+- Added lifecycle tests for success, crash recovery, unknown outcome reconciliation, readback mismatch/compensation, evidence/human review pause, DENY, actor/capability mismatch and manual recovery.
+- Fixed SQLiteProtocolStore so configured receipt verifiers are automatically applied to every transition.
+- Verified checkpoint 06bcdb54f4d8bfab0141a9df642bdfbd0198092bc23163e5b4a3db7e5aa7e62e: NGM reference suite 521 passed; Python 3.11/3.12/3.13 each 479 passed, 3 skipped; PostgreSQL 16 37 passed.
+- Remaining coordinator gates: durable request/SIR loader, actual provider adapters, tenant-bound PostgreSQL end-to-end coordinator test, worker/queue, independent compensation readback and production KMS/provider trust roots.
