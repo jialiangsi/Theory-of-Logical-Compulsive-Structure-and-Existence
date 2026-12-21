@@ -442,6 +442,7 @@ class PostgresEvidenceStore:
                     "verification_receipts": [asdict(item) for item in receipts],
                 }
                 body["tenant_ref"] = tenant_id
+                body["tenant_ref"] = tenant_id
                 snapshot_digest = digest(body)
                 created_at = datetime.now(timezone.utc).isoformat()
             connection.commit()
