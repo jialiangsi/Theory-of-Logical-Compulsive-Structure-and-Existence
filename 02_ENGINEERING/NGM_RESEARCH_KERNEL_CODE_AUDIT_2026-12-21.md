@@ -111,3 +111,27 @@ OpenDomainPipeline 会在独立 store 操作中追加证据、更新候选、扩
 NGM 已经拥有比 DEV-0.17 更完整的开放域局域结构研究内核，包含可追溯的三轴 scope、证据图、P(S) 投影、SIR/0.2、RuleProtocol 投影、局域 proof impact、PostgreSQL stores 和 proof worker 基础。它应当作为下一代中间件的主研发基线。
 
 但当前的关键瓶颈不是继续增加概念模块，而是把已有机制推进到可信执行闭环：真实 PostgreSQL 验收、独立 checker、生产信任根、资源沙箱、跨存储恢复和服务化部署。未完成前只能称为 NGM research kernel，不能称为成熟生产中间件。
+
+
+---
+
+## 8. PostgreSQL 16 CI 实测结果（2026-12-21，后续增量）
+
+为避免 PostgreSQL fixture 因缺少 `LCSE_TEST_POSTGRES_DSN` 而静默 skip，新增独立 GitHub Actions job：
+`PostgreSQL 16 / tenant RLS and store integration`。
+
+首次运行发现本仓库使用 SHA-256 Git object format，PostgreSQL job 的 checkout 未初始化该格式，导致 checkout 失败；已在该 job 增加与原 Python matrix 相同的 `git config --global init.defaultObjectFormat sha256` 步骤后重跑成功。
+
+成功运行：
+- Workflow run：`50763131000`
+- Commit：`30803709cc20e966f5a55a684c6b5ee6ad42e0df747a83df8d2d361a5b7c7d74`
+- PostgreSQL：16.16
+- Python 3.13 PostgreSQL job：`16 passed in 7.41s`
+- Python 3.11 main suite：`401 passed, 3 skipped`
+- Python 3.12 main suite：`401 passed, 3 skipped`
+- Python 3.13 main suite：`401 passed, 3 skipped`
+- 三个 Python job 均完成 compileall 和 JSON schema validation。
+
+PostgreSQL 日志中出现的 immutable binding violation、event-head monotonicity violation、runtime DDL permission denied、RLS/lease shape constraint 等 ERROR，是测试主动执行的负向篡改/越权用例；pytest 最终 16/16 通过，属于预期拒绝，不是测试失败。
+
+**证据边界：** 这是 PostgreSQL 16.16 GitHub Actions 容器中的真实数据库集成测试，足以把先前“PostgreSQL fixture 未运行”的限制更新为“参考内核 PostgreSQL 16 CI 集成测试已通过”。但它仍不是用户生产环境的权限、网络、KMS、备份、灾备、负载、混沌和运营验收，也不构成 Production GA。
