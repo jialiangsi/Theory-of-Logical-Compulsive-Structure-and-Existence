@@ -288,7 +288,7 @@ class PostgresProofTargetContractStore:
                     payload = self._json_object(row["contract_json"])
                     if len(_canonical(payload).encode("utf-8")) > self.max_contract_bytes:
                         return False
-                    contract = ProofTargetContract(**payload)
+                    contract = self._contract_from_payload(payload)
                     if (
                         contract.validate()
                         or contract.contract_ref != row["contract_ref"]
