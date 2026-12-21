@@ -147,8 +147,26 @@ The parent executor must require a content-addressed certificate for PASS and bi
 - crash, timeout, heartbeat loss, lease expiry/fencing, signer substitution and receipt replay;
 - differential tests against a second independently implemented evaluator.
 
-## 9. Current implementation status
+## 9. Implementation status — bounded v2 research kernel
 
-Implemented today: content-addressed v1 certificates, topological DAG shape validation, immutable certificate stores, subprocess transport, lease-aware worker, signer adapter, and a single-node finite-rule/1 checker with independent evidence receipt verification.
+The following v2 implementation slice now exists on the research branch:
 
-Not implemented: the v2 node schema, finite-rule/2 input-slot language, multi-node semantic replay, trusted target-contract resolver, external dependency closure, and production signing/sandbox services. Until those are implemented and independently tested, multi-node certificates remain INCONCLUSIVE and no v2 capability is advertised as available.
+- `ProofCertificateNodeV2` and `ProofCertificateV2` implement typed per-node claim references, ordered predecessor-node/input-slot bindings, content-addressed output structures, per-node evidence/assumption sets, aggregate RuleProtocol digest, strict versioned payload decoding and bounded DAG validation (256 nodes, depth 64, fan-in 16).
+- The immutable in-memory and PostgreSQL proof-certificate stores accept both v1 and v2 artifacts. PostgreSQL migration 035 adds v2 to the schema-version allowlist without rewriting v1 records; tenant RLS, immutable rows and the existing event chain remain in force.
+- `FiniteRuleExpressionV2` and the finite-rule/2 evaluator implement bounded input slots, predecessor effect/structure checks, deterministic structure/output bindings, exact finite assignment domains and the bounded boolean AST. Unsupported schemas/operators and resource exhaustion return UNKNOWN/INCONCLUSIVE; values outside declared finite domains are never extrapolated.
+- SQLite and PostgreSQL rule-expression stores persist, read back and integrity-replay both finite-rule/1 and finite-rule/2 documents.
+- `FiniteRuleCompositionalCertificateChecker` replays nodes in topological order; checks exact RuleRecord/version/body digest and tenant/scope/semantic bindings; checks each node's claim subject and semantics; independently verifies every cited source attestation and its exact output fact; rejects refuting premises and verified active contradictions; binds assumptions to the new LocalScope; and requires an independently signed root target contract.
+- The PostgreSQL proof-revalidation runtime can select this checker with `checker_profile="finite-rule/2"`. The generic immutable certificate transport/store and signed receipt executor accept the versioned v2 artifact.
+- Regression tests cover leaf and two-node composition, input-slot mismatch, predecessor substitution, exact output binding, out-of-domain and resource-limit outcomes, unsupported operators, tenant isolation, forged evidence, target-contract mismatch, certificate round-trip and PostgreSQL persistence.
+
+**Explicit implementation boundary:** v2 currently accepts only `ProofKind.INSTANCE`, no external proof dependencies, no arbitrary runtime lookup, no dynamic paths, no general RuleProtocol semantics and no open-world theorem claim. The root contract and every node's evidence remain mandatory. Any unsupported or unresolved condition returns INCONCLUSIVE. This is a bounded compositional proof-replay kernel, not complete P(S) structural derivation or general LCSE reasoning.
+
+## 10. Remaining acceptance gates
+
+- Differential replay against a separately implemented evaluator, including cross-version deterministic vectors.
+- Adversarial tests for every node/slot/claim/rule/evidence/assumption/target binding, malformed payloads and all DAG budgets.
+- Lease expiry, heartbeat loss, worker restart, receipt replay and signer/checker substitution under PostgreSQL concurrency.
+- Production KMS/HSM/PKI key custody and rotation; immutable checker image provenance and attestation; external container/network/filesystem/syscall isolation.
+- Real source-provider/readback adapters, disaster-recovery backup/restore, multi-tenant load/chaos/security/performance tests and operational acceptance.
+
+Until those gates are independently evidenced, v2 remains Research Kernel / Engineering Candidate and must not be advertised as Production GA.
