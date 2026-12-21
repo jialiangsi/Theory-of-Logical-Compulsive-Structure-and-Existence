@@ -186,6 +186,9 @@ def test_scope_identity_and_tenant_cannot_change_during_expansion():
     other_tenant = replace(previous, tenant_ref="tenant:other")
     with pytest.raises(ValueError, match="OPEN_DOMAIN_SCOPE_ID_OR_TENANT_CANNOT_CHANGE"):
         ScopeExpansionDelta.between(previous, other_tenant)
+    other_claim = replace(previous, claim_ref="claim:other")
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_SCOPE_CLAIM_CANNOT_CHANGE"):
+        ScopeExpansionDelta.between(previous, other_claim)
 
 
 def test_scope_snapshots_reject_noncanonical_or_duplicate_entries():
@@ -442,6 +445,11 @@ def test_evidence_store_snapshot_adapter_preserves_verified_revoked_and_expired_
             "scope:accounts", "2026-12-01T00:00:00Z", {}, h("payload:invalid"),
             EvidenceVerification.INVALID,
         ),
+        EvidenceRecord(
+            "evidence:other-scope", "claim:other", "SUPPORTS", "source:other", "family:other",
+            "scope:other", "2026-12-01T00:00:00Z", {}, h("payload:other"),
+            EvidenceVerification.VERIFIED,
+        ),
     )
     source_body = {
         "claims": [],
@@ -451,7 +459,9 @@ def test_evidence_store_snapshot_adapter_preserves_verified_revoked_and_expired_
     source_snapshot = EvidenceStoreSnapshot(
         (), records, (), digest(source_body), "2026-12-21T00:00:00Z",
     )
-    domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(source_snapshot)
+    domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        source_snapshot, claim_id="claim:1", scope_id="scope:accounts",
+    )
     assert domain.validate() == ()
     assert {item.evidence_ref: item.status for item in domain.entries} == {
         "evidence:active": "ACTIVE",
@@ -459,7 +469,13 @@ def test_evidence_store_snapshot_adapter_preserves_verified_revoked_and_expired_
         "evidence:expired": "EXPIRED",
         "evidence:invalid": "INVALID",
     }
-    assert domain.snapshot_ref == "evidence-store-sha256:" + source_snapshot.snapshot_digest
+    assert domain.snapshot_ref == (
+        "evidence-store-sha256:" + source_snapshot.snapshot_digest
+        + ":claim:claim:1:scope:scope:accounts"
+    )
+    assert len(domain.entries) == 4
+    unfiltered = EvidenceDomainSnapshot.from_evidence_store_snapshot(source_snapshot)
+    assert len(unfiltered.entries) == 5
 
 
 def test_evidence_store_snapshot_adapter_rejects_tampered_source_digest():
