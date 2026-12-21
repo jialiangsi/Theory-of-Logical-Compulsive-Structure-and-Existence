@@ -9,12 +9,10 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Protocol
 
-from .candidate_store import SQLiteCandidateStore
 from .candidates import CandidateFormalReceipt, CandidateRecord, CandidateState
 from .evidence import (
     ClaimRecord, EvidenceRecord, EvidenceVerificationReceipt,
 )
-from .evidence_store import SQLiteEvidenceStore
 from .model import FourValue, SemanticCandidate
 from .open_domain_scope import (
     EvidenceDomainSnapshot, OpenDomainScopeSnapshot,
@@ -22,6 +20,7 @@ from .open_domain_scope import (
 )
 from .locality import LocalProofRecord
 from .proof_revalidation import ProofRevalidationPlan, build_proof_revalidation_plan
+from .store_ports import CandidateStorePort, EvidenceStorePort
 
 
 @dataclass(frozen=True)
@@ -83,8 +82,8 @@ class OpenDomainPipeline:
     """Coordinates independent generator, evidence and formal-checker adapters."""
 
     def __init__(self, *, generator: CandidateGenerator, evidence_provider: EvidenceProvider,
-                 formal_checker: FormalCandidateChecker, evidence_store: SQLiteEvidenceStore,
-                 candidate_store: SQLiteCandidateStore):
+                 formal_checker: FormalCandidateChecker, evidence_store: EvidenceStorePort,
+                 candidate_store: CandidateStorePort):
         if (evidence_store.verifier is None
             or candidate_store.verifier is not evidence_store.verifier
             or candidate_store.formal_verifier is None):
@@ -179,7 +178,7 @@ class OpenDomainPipeline:
         results: list[OpenDomainCandidateResult] = []
         for candidate, final_candidate, evidence_ids, preparation_errors in prepared:
             if preparation_errors:
-                current = self.candidate_store.get(candidate.candidate_id)
+                current = self._get_candidate(candidate.candidate_id)
                 results.append(self._result(
                     current.candidate if current else candidate,
                     current.state if current else CandidateState.UNRESOLVED,
@@ -232,7 +231,7 @@ class OpenDomainPipeline:
                     version=record.version,
                 ))
             except Exception as exc:
-                current = self.candidate_store.get(candidate.candidate_id)
+                current = self._get_candidate(candidate.candidate_id)
                 results.append(self._result(
                     current.candidate if current else candidate,
                     current.state if current else CandidateState.UNRESOLVED,
@@ -323,25 +322,27 @@ class OpenDomainPipeline:
             proof_revalidation_plan=proof_plan,
         )
 
+    def _get_candidate(self, candidate_id: str) -> CandidateRecord | None:
+        try:
+            return self.candidate_store.get(candidate_id)
+        except KeyError:
+            return None
+
     def _mark_formal_receipt(self, candidate_id: str, receipt, *, now: datetime) -> CandidateRecord:
-        if isinstance(self.candidate_store, SQLiteCandidateStore):
-            current = self.candidate_store.get(candidate_id)
-            if current is None:
-                raise KeyError("CANDIDATE_NOT_FOUND")
-            return self.candidate_store.mark_well_formed(
-                candidate_id, expected_version=current.version, receipt=receipt, now=now
-            )
-        return self.candidate_store.mark_well_formed(candidate_id, receipt=receipt, now=now)
+        current = self._get_candidate(candidate_id)
+        if current is None:
+            raise KeyError("CANDIDATE_NOT_FOUND")
+        return self.candidate_store.mark_well_formed(
+            candidate_id, expected_version=current.version, receipt=receipt, now=now
+        )
 
     def _assess_evidence(self, candidate_id: str, assessment, *, now: datetime) -> CandidateRecord:
-        if isinstance(self.candidate_store, SQLiteCandidateStore):
-            current = self.candidate_store.get(candidate_id)
-            if current is None:
-                raise KeyError("CANDIDATE_NOT_FOUND")
-            return self.candidate_store.assess(
-                candidate_id, expected_version=current.version, assessment=assessment, now=now
-            )
-        return self.candidate_store.assess(candidate_id, assessment, now=now)
+        current = self._get_candidate(candidate_id)
+        if current is None:
+            raise KeyError("CANDIDATE_NOT_FOUND")
+        return self.candidate_store.assess(
+            candidate_id, expected_version=current.version, assessment=assessment, now=now
+        )
 
     @staticmethod
     def _assessment_digest(record: CandidateRecord) -> str:
