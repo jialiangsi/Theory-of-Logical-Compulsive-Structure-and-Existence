@@ -20,16 +20,23 @@ def postgres_store():
     if not dsn:
         pytest.skip("LCSE_TEST_POSTGRES_DSN is not configured")
     schema = "lcse_test_" + uuid.uuid4().hex
+    role = "lcse_app_" + uuid.uuid4().hex
+    password = uuid.uuid4().hex + uuid.uuid4().hex
     with psycopg.connect(dsn) as connection:
-        connection.execute(f"CREATE SCHEMA {schema}")
+        connection.execute(
+            f"CREATE ROLE {role} LOGIN PASSWORD '{password}' NOSUPERUSER NOBYPASSRLS"
+        )
+        connection.execute(f"CREATE SCHEMA {schema} AUTHORIZATION {role}")
     def factory():
-        return psycopg.connect(dsn, options=f"-c search_path={schema}")
+        return psycopg.connect(dsn, user=role, password=password,
+            options=f"-c search_path={schema}")
     store = PostgresProtocolStore(factory, tenant_context=lambda: "tenant:pg-test")
     try:
-        yield store, dsn, schema
+        yield store, dsn, schema, factory
     finally:
         with psycopg.connect(dsn) as connection:
             connection.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+            connection.execute(f"DROP ROLE IF EXISTS {role}")
 
 
 def new_record(protocol_id="rp:pg"):
@@ -41,7 +48,7 @@ def new_record(protocol_id="rp:pg"):
 
 
 def test_postgres_protocol_store_idempotency_and_row_lock_cas(postgres_store):
-    store, _, _ = postgres_store
+    store, _, _, _ = postgres_store
     record = new_record("rp:pg-cas")
     created, inserted = store.create(record)
     assert inserted and created == record
@@ -66,7 +73,7 @@ def test_postgres_protocol_store_idempotency_and_row_lock_cas(postgres_store):
 
 
 def test_postgres_protocol_store_reverifies_signed_receipts_and_detects_tampering(postgres_store):
-    store, dsn, schema = postgres_store
+    store, dsn, schema, _ = postgres_store
     now = datetime.now(timezone.utc)
     record = new_record("rp:pg-receipts")
     store.create(record)
@@ -132,7 +139,7 @@ def test_postgres_protocol_store_requires_tenant_context():
 
 
 def test_postgres_protocol_store_row_level_security_isolates_tenants(postgres_store):
-    _, dsn, schema = postgres_store
+    _, dsn, schema, factory = postgres_store
 
     def factory():
         return psycopg.connect(dsn, options=f"-c search_path={schema}")
@@ -149,7 +156,7 @@ def test_postgres_protocol_store_row_level_security_isolates_tenants(postgres_st
     assert tenant_a.get(record_b.protocol_id) is None
     assert tenant_b.get(record_a.protocol_id) is None
 
-    with psycopg.connect(dsn, options=f"-c search_path={schema}") as connection:
+    with factory() as connection:
         connection.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:a",))
         visible = connection.execute(
             "SELECT count(*) FROM lcse_protocol_lifecycle WHERE protocol_id=%s",
