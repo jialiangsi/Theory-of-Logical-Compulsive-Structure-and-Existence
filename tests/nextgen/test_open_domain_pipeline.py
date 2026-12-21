@@ -282,9 +282,10 @@ def test_scoped_open_domain_run_returns_verified_evidence_scope_expansion(tmp_pa
     assert result.scope_expansion_delta.validate_against(scope) == ()
     assert result.scope_expansion_delta.added_evidence_refs == ("evidence:pipeline",)
     assert result.result_scope_digest == result.scope_expansion_delta.new_scope.scope_digest
-    assert result.scope_expansion_delta.new_scope.evidence_domain.snapshot_ref == (
-        "evidence-store-sha256:" + result.evidence_snapshot_digest
+    assert result.scope_expansion_delta.new_scope.evidence_domain.snapshot_ref.startswith(
+        "evidence-projection-sha256:"
     )
+    assert result.evidence_snapshot_digest == evidence_store.snapshot().snapshot_digest
 
 
 def test_scoped_open_domain_run_rejects_tenant_or_input_evidence_snapshot_mismatch(tmp_path):
