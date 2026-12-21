@@ -105,21 +105,27 @@ class ObjectDomainSnapshot:
         from .model import StructureSnapshot
         if not isinstance(snapshots, tuple) or any(not isinstance(x, StructureSnapshot) for x in snapshots):
             raise ValueError("OBJECT_DOMAIN_STRUCTURE_SNAPSHOTS_INVALID")
+        if any(not isinstance(item.ref, StructureRef) for item in snapshots):
+            raise ValueError("OBJECT_DOMAIN_STRUCTURE_REFERENCE_INVALID")
         scope_ids = {item.ref.scope_id for item in snapshots}
+        if any(not _valid_ref(scope_id) for scope_id in scope_ids):
+            raise ValueError("OBJECT_DOMAIN_STRUCTURE_SCOPE_INVALID")
         if len(scope_ids) > 1:
             raise ValueError("OBJECT_DOMAIN_STRUCTURE_SCOPE_MISMATCH")
         entries = []
         for item in snapshots:
-            if (not isinstance(item.ref.structure_id, str) or not item.ref.structure_id
-                or type(item.ref.version) is not int or item.ref.version < 1
-                or not isinstance(item.ref.structure_type, str) or not item.ref.structure_type):
+            if (not _valid_ref(item.ref.structure_id) or type(item.ref.version) is not int
+                or item.ref.version < 1 or not _valid_ref(item.ref.structure_type)
+                or not _valid_ref(item.ref.identity_contract_ref)):
                 raise ValueError("OBJECT_DOMAIN_STRUCTURE_REFERENCE_INVALID")
+            if (not isinstance(item.evidence_refs, tuple) or not isinstance(item.lineage, tuple)
+                or any(not _valid_ref(ref) for ref in item.evidence_refs + item.lineage)
+                or (item.history_ref and not _valid_ref(item.history_ref))):
+                raise ValueError("OBJECT_DOMAIN_STRUCTURE_SOURCE_REFS_INVALID")
             source_refs = set(item.evidence_refs)
             if item.history_ref:
                 source_refs.add(item.history_ref)
             source_refs.update(item.lineage)
-            if any(not _valid_ref(ref) for ref in source_refs):
-                raise ValueError("OBJECT_DOMAIN_STRUCTURE_SOURCE_REFS_INVALID")
             entries.append(ObjectDomainEntry(
                 object_ref=item.ref.structure_id,
                 object_version=str(item.ref.version),
@@ -128,7 +134,7 @@ class ObjectDomainSnapshot:
                 source_refs=tuple(sorted(source_refs)),
             ))
         entries.sort(key=lambda entry: entry.object_ref)
-        snapshot_body = [asdict(item) for item in snapshots]
+        snapshot_body = [asdict(item) for item in sorted(snapshots, key=lambda item: item.ref.structure_id)]
         source_scope_id = next(iter(scope_ids), "")
         return cls(
             snapshot_ref="structure-domain-sha256:" + digest(snapshot_body),
