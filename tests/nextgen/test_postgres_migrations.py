@@ -12,6 +12,7 @@ from lcse_nextgen.postgres_protocol_store import PostgresProtocolStore
 from lcse_nextgen.postgres_proof_revalidation_store import PostgresProofRevalidationStore
 from lcse_nextgen.postgres_evidence_store import PostgresEvidenceStore
 from lcse_nextgen.postgres_candidate_store import PostgresCandidateStore
+from lcse_nextgen.postgres_rule_store import PostgresRuleStore
 from lcse_nextgen.candidates import HMACCandidateFormalVerifier, CandidateState
 from lcse_nextgen.model import CheckStatus, SemanticCandidate
 from lcse_nextgen.evidence import EvidenceGraph
@@ -19,6 +20,10 @@ from lcse_nextgen.open_domain import OpenDomainPipeline, OpenDomainRequest, Evid
 from lcse_nextgen.protocol import ProtocolLifecycle, ProtocolState
 from lcse_nextgen.locality import LocalScope, LocalProofRecord, ProofKind, ScopeExpansionDelta
 from lcse_nextgen.proof_revalidation import build_proof_revalidation_plan
+from lcse_nextgen.rules import (
+    HMACRuleAuthorityVerifier, RuleConflictPolicy, RuleLevel, RuleRecord, RuleStatus,
+    RuleResolutionStatus,
+)
 from lcse_nextgen.evidence import (
     ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
     HMACEvidenceRevocationVerifier,
@@ -72,7 +77,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == ("001", "002", "003", "004", "005", "006", "007")
+    assert applied == ("001", "002", "003", "004", "005", "006", "007", "008", "009")
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -525,3 +530,75 @@ def test_open_domain_pipeline_runs_on_postgres_evidence_and_candidate_ports(migr
     assert result.candidates[0].state is CandidateState.VALIDATED_WITHIN_SCOPE
     assert candidate_store.is_admissible(candidate.candidate_id, now=now)
     assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
+
+
+def test_postgres_rule_store_persists_signed_l0_l2_rules_and_resolves_tenant_locally(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    authority = HMACRuleAuthorityVerifier(
+        b"postgres-rule-authority-key-at-least-32-bytes!!", "rule:postgres:v1",
+    )
+
+    class Refinement:
+        def proves_tightening(self, lower_rule, higher_rule, *, now):
+            return CheckStatus.PASS
+
+    class Conflict:
+        def compatible(self, left, right, *, now):
+            return CheckStatus.PASS
+
+    tenant_a = PostgresRuleStore(
+        app_factory, tenant_context=lambda: "tenant:rules-a",
+        authority_verifier=authority, refinement_checker=Refinement(), conflict_checker=Conflict(),
+    )
+    tenant_b = PostgresRuleStore(
+        app_factory, tenant_context=lambda: "tenant:rules-b",
+        authority_verifier=authority, refinement_checker=Refinement(), conflict_checker=Conflict(),
+    )
+
+    def make_rule(rule_id, level, tenant):
+        return RuleRecord(
+            rule_id, level, "rule " + rule_id, {"tenant": tenant},
+            "issuer:" + level.value, "role:" + level.value, "approval:" + rule_id,
+            "source:" + rule_id, "a" * 64, "1.0.0",
+            (now - timedelta(minutes=1)).isoformat(), "",
+            RuleConflictPolicy.DENY, (), ("source-attestation",), RuleStatus.ACTIVE,
+            "dsl:" + rule_id, "b" * 64, "sem:1",
+            (now - timedelta(minutes=2)).isoformat(),
+        )
+
+    for level in (RuleLevel.L0, RuleLevel.L1, RuleLevel.L2):
+        rule = make_rule("core:" + level.value, level, "tenant:rules-a")
+        receipt = authority.sign(
+            rule, action="PUBLISH", issued_at=(now - timedelta(seconds=30)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+        assert tenant_a.register(rule, receipt, now=now)
+        assert not tenant_a.register(rule, receipt, now=now)
+    rule_b = make_rule("core:L0", RuleLevel.L0, "tenant:rules-b")
+    receipt_b = authority.sign(
+        rule_b, action="PUBLISH", issued_at=(now - timedelta(seconds=30)).isoformat(),
+        expires_at=(now + timedelta(hours=1)).isoformat(),
+    )
+    assert tenant_b.register(rule_b, receipt_b, now=now)
+
+    resolved = tenant_a.resolve({"tenant": "tenant:rules-a"}, now=now)
+    assert resolved.status is RuleResolutionStatus.ACCEPTED
+    assert resolved.selected_rule_ids == ("core:L0", "core:L1", "core:L2")
+    assert tenant_a.snapshot().snapshot_digest
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+    assert tenant_b.snapshot().rules[0].scope["tenant"] == "tenant:rules-b"
+
+    with app_factory() as connection:
+        assert connection.execute("SELECT count(*) FROM lcse_rule_record").fetchone()[0] == 0
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:rules-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_rule_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute("UPDATE lcse_rule_record SET rule_digest='forged'")
+        connection.rollback()
