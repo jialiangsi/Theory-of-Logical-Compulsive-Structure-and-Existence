@@ -207,7 +207,7 @@ def _compile_protocol_request_from_sir_v2(
         selected_rule_refs, rule_snapshot_hash, sir.target_structure_ref, sir.target_structure_version,
         sir.identity_contract_ref, receipt.certificate_ref, receipt.certificate_digest,
         receipt.receipt_id, digest(asdict(receipt)), sir.sir_id, sir_v2_hash(sir),
-        context["operation_type"], context["task_goal"], sir.scope_id, execution,
+        context["operation_type"], context["task_goal"], sir.scope_id, sir.semantic_version, execution,
         sir.target_structure_ref, (targets[0].ref.structure_type,), core, task,
         all_constraints, identities, pre, post, context["evidence_policy"],
         sir.evidence_snapshot_ref, ordered, context["permission_policy"], context["risk_policy"],
@@ -236,6 +236,8 @@ def validate_protocol_sir_v2_alignment(
         issues.append("PROTOCOL_SIR_V2_HASH_MISMATCH")
     if protocol.semantic_scope != sir.scope_id:
         issues.append("PROTOCOL_SIR_V2_SCOPE_MISMATCH")
+    if protocol.semantic_version != sir.semantic_version:
+        issues.append("PROTOCOL_SIR_V2_SEMANTIC_VERSION_MISMATCH")
     if (protocol.target_structure_ref != sir.target_structure_ref
         or protocol.structure_version != sir.target_structure_version
         or protocol.required_structure != sir.target_structure_ref):
