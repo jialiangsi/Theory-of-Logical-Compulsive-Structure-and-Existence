@@ -367,6 +367,7 @@ class OpenDomainScopeSnapshot:
     anchor_ref: str
     target_ref: str
     target_contract_ref: str
+    claim_ref: str
     object_domain: ObjectDomainSnapshot
     semantic_domain: SemanticDomainSnapshot
     evidence_domain: EvidenceDomainSnapshot
@@ -381,7 +382,7 @@ class OpenDomainScopeSnapshot:
     def validate(self) -> tuple[str, ...]:
         issues = []
         required = (self.tenant_ref, self.scope_id, self.anchor_ref, self.target_ref,
-                    self.target_contract_ref, self.rule_snapshot_ref, self.rule_version,
+                    self.target_contract_ref, self.claim_ref, self.rule_snapshot_ref, self.rule_version,
                     self.observation_limit_ref, self.maximum_converged_boundary_ref,
                     self.resource_budget_ref)
         if not all(_valid_ref(x) for x in required):
@@ -420,6 +421,12 @@ class OpenDomainScopeSnapshot:
             and self.object_domain.source_scope_id
             and self.object_domain.source_scope_id != self.scope_id):
             issues.append("OPEN_DOMAIN_OBJECT_SCOPE_ID_MISMATCH")
+        if isinstance(self.evidence_domain, EvidenceDomainSnapshot):
+            for entry in self.evidence_domain.entries:
+                if not entry.claim_ref or not entry.scope_ref:
+                    issues.append("OPEN_DOMAIN_EVIDENCE_SCOPE_BINDING_REQUIRED")
+                elif entry.claim_ref != self.claim_ref or entry.scope_ref != self.scope_id:
+                    issues.append("OPEN_DOMAIN_EVIDENCE_SCOPE_BINDING_MISMATCH")
         return tuple(sorted(set(issues)))
 
     def digest_body(self) -> dict[str, Any]:
@@ -429,6 +436,7 @@ class OpenDomainScopeSnapshot:
             "anchor_ref": self.anchor_ref,
             "target_ref": self.target_ref,
             "target_contract_ref": self.target_contract_ref,
+            "claim_ref": self.claim_ref,
             "object_domain_digest": self.object_domain.snapshot_digest,
             "semantic_domain_digest": self.semantic_domain.snapshot_digest,
             "evidence_domain_digest": self.evidence_domain.snapshot_digest,
@@ -461,6 +469,7 @@ class OpenDomainScopeSnapshot:
             anchor_ref=self.anchor_ref,
             universe_ref=self.object_domain.snapshot_ref,
             target_contract_ref=self.target_contract_ref,
+            claim_ref=self.claim_ref,
             semantic_version=self.semantic_domain.semantic_version,
             rule_version=self.rule_version,
             evidence_snapshot_digest=evidence_digest,
@@ -551,6 +560,8 @@ class ScopeExpansionDelta:
             raise ValueError("OPEN_DOMAIN_SCOPE_DELTA_SCOPE_INVALID")
         if previous.scope_id != new_scope.scope_id or previous.tenant_ref != new_scope.tenant_ref:
             raise ValueError("OPEN_DOMAIN_SCOPE_ID_OR_TENANT_CANNOT_CHANGE")
+        if previous.claim_ref != new_scope.claim_ref:
+            raise ValueError("OPEN_DOMAIN_SCOPE_CLAIM_CANNOT_CHANGE")
 
         old_objects = {x.object_ref: x for x in previous.object_domain.entries}
         new_objects = {x.object_ref: x for x in new_scope.object_domain.entries}
