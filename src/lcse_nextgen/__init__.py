@@ -257,3 +257,6 @@ __all__ += ["SubprocessIndependentProofChecker"]
 from .proof_certificate import ProofCertificate, ProofCertificateNode
 from .proof_certificate_store import InMemoryProofCertificateStore
 __all__ += ["ProofCertificate", "ProofCertificateNode", "InMemoryProofCertificateStore"]
+
+from .postgres_proof_certificate_store import PostgresProofCertificateStore
+__all__ += ["PostgresProofCertificateStore"]
