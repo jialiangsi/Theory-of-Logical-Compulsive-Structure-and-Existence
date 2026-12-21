@@ -317,3 +317,8 @@ __all__ += [
     "Ed25519ExecutionVerifier", "Ed25519CompensationVerifier",
     "Ed25519ReadbackVerifier",
 ]
+
+from .protocol_coordinator import (
+    ProtocolExecutionCoordinator, ProtocolValidationDecision,
+)
+__all__ += ["ProtocolExecutionCoordinator", "ProtocolValidationDecision"]
