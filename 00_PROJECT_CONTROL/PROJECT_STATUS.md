@@ -331,3 +331,12 @@ The source review phase is complete. Engineering is now back in code-audit / har
 - Fixed SQLiteProtocolStore so configured receipt verifiers are automatically applied to every transition.
 - Verified checkpoint 06bcdb54f4d8bfab0141a9df642bdfbd0198092bc23163e5b4a3db7e5aa7e62e: NGM reference suite 521 passed; Python 3.11/3.12/3.13 each 479 passed, 3 skipped; PostgreSQL 16 37 passed.
 - Remaining coordinator gates: durable request/SIR loader, actual provider adapters, tenant-bound PostgreSQL end-to-end coordinator test, worker/queue, independent compensation readback and production KMS/provider trust roots.
+
+
+## Clean mainline integration snapshot prepared
+
+- Created branch integration/ngm-research-kernel-2026-12-21 from main using a clean snapshot commit, avoiding the divergent 1,497-commit research history.
+- Snapshot head: 1b8d965f7f98be81cda19bcf1cc8c0da0edf02fc0211947a72ab4d5c5dc8164a.
+- Compare against main: ahead by 2 commits, behind by 0; 227 changed files, +17,539 / -15. The original LICENSE and legacy mainline test file were preserved.
+- Created research/ngm-integration-snapshot-2026-12-21 at the same commit to run the CI workflows against the exact clean snapshot tree.
+- Main has not been modified or merged. The pull-request creation action was rejected by the current GitHub integration permissions; the clean branch is ready for owner-side PR/review. Do not force-push or merge without review.
