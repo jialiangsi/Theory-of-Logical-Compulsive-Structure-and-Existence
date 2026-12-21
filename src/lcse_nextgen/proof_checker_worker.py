@@ -1,0 +1,372 @@
+"""Process-isolated reference worker for LCSE proof replay bundle protocol v2.
+
+This worker is a reference implementation using HMAC test/reference trust roots.
+It is not a production public-key trust service or a hardened OS sandbox.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+from dataclasses import replace
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import stat
+import sys
+from typing import Any
+
+from .evidence import HMACEvidenceRevocationVerifier, HMACEvidenceVerifier
+from .finite_rule_compositional_checker import FiniteRuleCompositionalCertificateChecker
+from .finite_rule_v2 import finite_rule_v2_digest, validate_finite_rule_v2
+from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
+from .proof_replay_bundle import ProofReplayInputBundle
+from .proof_target_contract import HMACProofTargetContractAuthority
+from .rules import (
+    HMACRuleAuthorityVerifier, RuleStatus, _aware, _integrity_time,
+    rule_ref_for_record,
+)
+from .subprocess_proof_checker import BUNDLE_PROTOCOL
+from .eag_ps import digest
+
+
+MAX_TRUST_PROFILE_BYTES = 64 * 1024
+MAX_WORKER_REQUEST_BYTES = 32 * 1024 * 1024
+
+
+def _reject_duplicate_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("DUPLICATE_JSON_KEY")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value):
+    raise ValueError("NONFINITE_JSON_NUMBER")
+
+
+def _load_json_bytes(raw: bytes) -> dict[str, Any]:
+    value = json.loads(
+        raw.decode("utf-8"),
+        object_pairs_hook=_reject_duplicate_pairs,
+        parse_constant=_reject_json_constant,
+    )
+    if not isinstance(value, dict):
+        raise ValueError("JSON_OBJECT_REQUIRED")
+    return value
+
+
+def _decode_key(value: Any, code: str) -> bytes:
+    if not isinstance(value, str) or len(value) > 512:
+        raise ValueError(code)
+    try:
+        key = base64.b64decode(value, validate=True)
+    except Exception as exc:
+        raise ValueError(code) from exc
+    if len(key) < 32:
+        raise ValueError(code)
+    return key
+
+
+class HMACReferenceTrustProfile:
+    def __init__(self, raw: dict[str, Any]):
+        expected = {
+            "schema_version", "trust_profile_ref", "checker_ref", "checker_version",
+            "evidence_verifier", "revocation_verifier", "rule_authority_verifier",
+            "target_contract_verifier", "max_total_assignments",
+            "allow_legacy_scope_snapshots",
+        }
+        if set(raw) != expected or raw.get("schema_version") != "lcse-checker-trust-profile-hmac/1":
+            raise ValueError("TRUST_PROFILE_SCHEMA_INVALID")
+        self.trust_profile_ref = raw["trust_profile_ref"]
+        self.checker_ref = raw["checker_ref"]
+        self.checker_version = raw["checker_version"]
+        if (
+            not isinstance(self.trust_profile_ref, str)
+            or not self.trust_profile_ref.startswith("checker-trust-profile:")
+            or not isinstance(self.checker_ref, str) or not self.checker_ref.startswith("checker:")
+            or not isinstance(self.checker_version, str) or not self.checker_version.strip()
+            or type(raw["allow_legacy_scope_snapshots"]) is not bool
+        ):
+            raise ValueError("TRUST_PROFILE_IDENTITY_INVALID")
+        self.allow_legacy_scope_snapshots = raw["allow_legacy_scope_snapshots"]
+        self.max_total_assignments = raw["max_total_assignments"]
+        if (
+            type(self.max_total_assignments) is not int
+            or not 1 <= self.max_total_assignments <= 2_560_000
+        ):
+            raise ValueError("TRUST_PROFILE_BUDGET_INVALID")
+
+        def verifier_config(name: str, expected_keys: set[str]):
+            value = raw[name]
+            if not isinstance(value, dict) or set(value) != expected_keys:
+                raise ValueError("TRUST_PROFILE_" + name.upper() + "_INVALID")
+            return value
+
+        evidence = verifier_config("evidence_verifier", {"verifier_id", "key_b64"})
+        revocation = verifier_config("revocation_verifier", {"verifier_id", "key_b64"})
+        rule = verifier_config("rule_authority_verifier", {"verifier_id", "key_b64"})
+        target = verifier_config("target_contract_verifier", {"issuer_ref", "key_b64"})
+        self.evidence_verifier = HMACEvidenceVerifier(
+            _decode_key(evidence["key_b64"], "TRUST_PROFILE_EVIDENCE_KEY_INVALID"),
+            evidence["verifier_id"],
+        )
+        self.revocation_verifier = HMACEvidenceRevocationVerifier(
+            _decode_key(revocation["key_b64"], "TRUST_PROFILE_REVOCATION_KEY_INVALID"),
+            revocation["verifier_id"],
+        )
+        self.rule_authority_verifier = HMACRuleAuthorityVerifier(
+            _decode_key(rule["key_b64"], "TRUST_PROFILE_RULE_KEY_INVALID"),
+            rule["verifier_id"],
+        )
+        self.target_contract_verifier = HMACProofTargetContractAuthority(
+            _decode_key(target["key_b64"], "TRUST_PROFILE_TARGET_CONTRACT_KEY_INVALID"),
+            target["issuer_ref"],
+        )
+
+    @classmethod
+    def from_file(cls, path: str | Path) -> "HMACReferenceTrustProfile":
+        target = Path(path)
+        if not target.is_absolute():
+            raise ValueError("TRUST_PROFILE_PATH_MUST_BE_ABSOLUTE")
+        stat_result = target.stat()
+        if not target.is_file() or stat.S_IMODE(stat_result.st_mode) & 0o077:
+            raise ValueError("TRUST_PROFILE_FILE_PERMISSIONS_INVALID")
+        if stat_result.st_size <= 0 or stat_result.st_size > MAX_TRUST_PROFILE_BYTES:
+            raise ValueError("TRUST_PROFILE_FILE_SIZE_INVALID")
+        return cls(_load_json_bytes(target.read_bytes()))
+
+
+class _BundleEvidenceStore:
+    def __init__(self, bundle: ProofReplayInputBundle):
+        self.snapshot_value = bundle.evidence_snapshot
+        self.scope_id = bundle.plan.new_scope.scope_id
+        self.tenant_ref = bundle.plan.new_scope.tenant_ref
+
+    def tenant_context(self) -> str:
+        return self.tenant_ref
+
+    def verify_integrity(self) -> bool:
+        try:
+            claim_ids = tuple(sorted(item.claim_id for item in self.snapshot_value.claims))
+            projection = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+                self.snapshot_value, claim_ids=claim_ids, scope_id=self.scope_id,
+            )
+            return not projection.validate()
+        except Exception:
+            return False
+
+    def snapshot(self):
+        return self.snapshot_value
+
+
+class _BundleRuleStore:
+    def __init__(self, bundle: ProofReplayInputBundle, verifier: HMACRuleAuthorityVerifier):
+        self.snapshot_value = bundle.rule_snapshot
+        self.verifier = verifier
+        self.tenant_ref = bundle.plan.new_scope.tenant_ref
+
+    def tenant_context(self) -> str:
+        return self.tenant_ref
+
+    def verify_integrity(self) -> bool:
+        if self.snapshot_value.tenant_ref != self.tenant_ref or self.snapshot_value.validate():
+            return False
+        for rule, receipt in zip(
+            self.snapshot_value.rules, self.snapshot_value.publication_receipts,
+        ):
+            try:
+                if self.verifier.verify(receipt, rule, now=_integrity_time(receipt)) is not True:
+                    return False
+            except Exception:
+                return False
+        return True
+
+    def snapshot(self):
+        return self.snapshot_value
+
+    def get_rule(self, rule_ref: str, rule_version: str, *, now: datetime):
+        if not self.verify_integrity():
+            raise ValueError("BUNDLE_RULE_SNAPSHOT_UNTRUSTED")
+        current = now.astimezone(timezone.utc)
+        for rule in self.snapshot_value.rules:
+            if rule_ref_for_record(rule) != rule_ref or rule.version != rule_version:
+                continue
+            if rule.status is not RuleStatus.ACTIVE:
+                return None
+            if _aware(rule.effective_at) > current:
+                return None
+            if rule.expires_at and _aware(rule.expires_at) <= current:
+                return None
+            return rule
+        return None
+
+    def get_rule_with_receipt(self, rule_ref: str, rule_version: str, *, now: datetime):
+        rule = self.get_rule(rule_ref, rule_version, now=now)
+        if rule is None:
+            return None
+        for candidate, receipt in zip(
+            self.snapshot_value.rules, self.snapshot_value.publication_receipts,
+        ):
+            if candidate.rule_id == rule.rule_id and candidate.version == rule.version:
+                return candidate, receipt
+        return None
+
+
+class _BundleExpressionProvider:
+    def __init__(self, bundle: ProofReplayInputBundle):
+        self.tenant_ref = bundle.plan.new_scope.tenant_ref
+        self.documents = {
+            item.rule.formal_expression_ref: item.expression
+            for item in bundle.rule_artifacts
+        }
+
+    def tenant_context(self) -> str:
+        return self.tenant_ref
+
+    def verify_integrity(self) -> bool:
+        return all(
+            not validate_finite_rule_v2(expression)
+            for expression in self.documents.values()
+        )
+
+    def resolve(self, expression_ref: str):
+        try:
+            return self.documents[expression_ref]
+        except KeyError as exc:
+            raise ValueError("BUNDLE_RULE_EXPRESSION_MISSING") from exc
+
+
+class _BundleTargetContractStore:
+    def __init__(self, bundle: ProofReplayInputBundle):
+        self.contract = bundle.target_contract
+
+    def tenant_context(self) -> str:
+        return self.contract.tenant_ref
+
+    def verify_integrity(self) -> bool:
+        return not self.contract.validate()
+
+    def get(self, contract_ref: str):
+        return self.contract if self.contract.contract_ref == contract_ref else None
+
+
+class _BundleScopeSnapshotProvider:
+    def __init__(self, bundle: ProofReplayInputBundle):
+        self.bundle = bundle
+        self.tenant_ref = bundle.plan.new_scope.tenant_ref
+        self.snapshots = {}
+        for snapshot in (bundle.old_scope_snapshot, bundle.new_scope_snapshot):
+            if snapshot is not None:
+                self.snapshots["open-domain-scope-sha256:" + snapshot.scope_digest] = snapshot
+
+    def tenant_context(self) -> str:
+        return self.tenant_ref
+
+    def verify_integrity(self) -> bool:
+        try:
+            for ref, snapshot in self.snapshots.items():
+                if snapshot.validate() or (
+                    "open-domain-scope-sha256:" + snapshot.scope_digest
+                ) != ref:
+                    return False
+            return True
+        except Exception:
+            return False
+
+    def get_scope_snapshot_by_ref(self, snapshot_ref: str):
+        return self.snapshots.get(snapshot_ref)
+
+
+def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustProfile):
+    if bundle.trust_profile_ref != profile.trust_profile_ref:
+        raise ValueError("TRUST_PROFILE_REFERENCE_MISMATCH")
+    if not bundle.committed_scope_snapshots_required and not profile.allow_legacy_scope_snapshots:
+        raise ValueError("LEGACY_SCOPE_SNAPSHOT_NOT_ALLOWED")
+    if bundle.validate():
+        raise ValueError("PROOF_REPLAY_BUNDLE_INVALID")
+
+    evidence_store = _BundleEvidenceStore(bundle)
+    rule_store = _BundleRuleStore(bundle, profile.rule_authority_verifier)
+    expression_provider = _BundleExpressionProvider(bundle)
+    target_store = _BundleTargetContractStore(bundle)
+    scope_provider = _BundleScopeSnapshotProvider(bundle)
+    checker = FiniteRuleCompositionalCertificateChecker(
+        rule_store, expression_provider, evidence_store,
+        evidence_verifier=profile.evidence_verifier,
+        revocation_verifier=profile.revocation_verifier,
+        target_contract_store=target_store,
+        target_contract_verifier=profile.target_contract_verifier,
+        checker_ref=profile.checker_ref,
+        checker_version=profile.checker_version,
+        scope_snapshot_provider=scope_provider,
+        max_total_assignments=profile.max_total_assignments,
+        clock=lambda: datetime.now(timezone.utc),
+    )
+    decision = checker.check_with_certificate(
+        bundle.plan, bundle.task, bundle.proof, bundle.certificate,
+        idempotency_key=bundle.task.task_id, heartbeat=lambda: None,
+    )
+    decision = replace(decision, input_bundle_digest=bundle.bundle_digest)
+    issues = decision.validate(bundle.task)
+    if issues:
+        raise ValueError("CHECKER_DECISION_INVALID|" + "|".join(issues))
+    return decision
+
+
+def _response(request: dict[str, Any], decision):
+    body = {
+        "checker_ref": decision.checker_ref,
+        "checker_version": decision.checker_version,
+        "status": decision.status.value,
+        "certificate_digest": decision.certificate_digest,
+        "dependency_refs": list(decision.dependency_refs),
+        "evidence_refs": list(decision.evidence_refs),
+        "assumption_refs": list(decision.assumption_refs),
+        "input_bundle_digest": decision.input_bundle_digest,
+    }
+    if decision.instance_ref:
+        body["instance_ref"] = decision.instance_ref
+    return {
+        "protocol": BUNDLE_PROTOCOL,
+        "idempotency_key": request["idempotency_key"],
+        "decision": body,
+    }
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="lcse-proof-checker-worker")
+    parser.add_argument("--trust-profile-file", required=True)
+    args = parser.parse_args(argv)
+    try:
+        profile = HMACReferenceTrustProfile.from_file(args.trust_profile_file)
+        raw = sys.stdin.buffer.read(MAX_WORKER_REQUEST_BYTES + 1)
+        if len(raw) > MAX_WORKER_REQUEST_BYTES:
+            raise ValueError("WORKER_REQUEST_SIZE_EXCEEDED")
+        request = _load_json_bytes(raw)
+        if (
+            set(request) != {"protocol", "idempotency_key", "input_bundle"}
+            or request.get("protocol") != BUNDLE_PROTOCOL
+            or not isinstance(request.get("idempotency_key"), str)
+            or not isinstance(request.get("input_bundle"), dict)
+        ):
+            raise ValueError("WORKER_REQUEST_SCHEMA_INVALID")
+        bundle = ProofReplayInputBundle.from_payload(request["input_bundle"])
+        if request["idempotency_key"] != bundle.task.task_id:
+            raise ValueError("WORKER_IDEMPOTENCY_KEY_MISMATCH")
+        decision = evaluate_bundle(bundle, profile)
+        response = _response(request, decision)
+        sys.stdout.write(json.dumps(
+            response, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+            allow_nan=False,
+        ))
+        sys.stdout.write("\n")
+        return 0
+    except Exception:
+        sys.stderr.write("LCSE_PROOF_CHECKER_WORKER_FAILED\n")
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
