@@ -131,3 +131,22 @@ PostgreSQL adapter 现默认 `initialize_schema=False`：构造时只读验证�
 ### Proof worker fencing
 
 Migration 016/017 adds a tenant-scoped worker lease row and a separate lease event chain. Acquisition uses `FOR UPDATE SKIP LOCKED`; lease reassignment increments a monotonic fencing token and rotates a cryptographically random capability. Only the SHA-256 digest is stored. Renewal preserves the fencing token and capability while extending expiry; stale owner/token/capability tuples cannot apply a proof receipt. Production must set `require_worker_lease=True`, derive worker identity from authenticated service credentials, and never log or expose the lease capability.
+
+
+## 11. Backend capability profile registry（2026-12-21）
+
+迁移 018/019 与 `PostgresBackendRegistryStore` 将已签名的 backend capability profile 纳入租户隔离持久化：
+
+- backend_id/version/scope 三键不可变；重复相同 profile/receipt 幂等，内容或 receipt 冲突拒绝。
+- resolve 重新验证 authority receipt，并通过 `BackendRegistry` 做有效期与 capability profile 检查。
+- tenant RLS/FORCE RLS、append-only profile/event、hash-chained audit、单调 event-head trigger 与 runtime 最小权限。
+
+## 12. Finite Rule Expression provider（2026-12-21）
+
+迁移 020/021 与 `PostgresRuleExpressionStore` 提供 tenant-scoped immutable expression documents：
+
+- expression_ref 一经绑定 content digest 不可改写；重复相同内容幂等。
+- provider 实现 `RuleExpressionProvider`，可直接注入 `FiniteDomainRuleLogicChecker`；RuleRecord 的 formal_expression_hash 仍是表达式内容绑定依据。
+- 表与事件均受 RLS/FORCE RLS 保护，具备 hash-chain audit 与 append-only runtime grants。
+
+截至迁移 021，PostgreSQL 已覆盖十个核心 store/registry。仍未覆盖 identity/authority state、外部 WORM/KMS、真实 provider/readback、服务端认证 API、灾备与性能验收。
