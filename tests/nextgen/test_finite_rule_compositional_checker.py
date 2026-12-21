@@ -578,3 +578,79 @@ def test_proof_replay_input_bundle_rejects_digest_tampering_and_missing_rule_art
     assert "PROOF_REPLAY_BUNDLE_RULE_SET_MISMATCH" in replace(
         bundle, rule_artifacts=bundle.rule_artifacts[:1],
     ).validate()
+
+
+def test_process_isolated_reference_worker_replays_canonical_bundle_end_to_end():
+    import base64
+    import json
+    import os
+    import sys
+    import tempfile
+    from pathlib import Path
+    from lcse_nextgen.proof_replay_bundle import ProofReplayInputBundleBuilder
+    from lcse_nextgen.subprocess_proof_checker import SubprocessIndependentProofChecker
+
+    checker, loose_plan, _loose_task, proof, certificate = make_case()
+    plan, task = _make_typed_revalidation_plan(loose_plan.new_scope, proof)
+    trust_ref = "checker-trust-profile:worker-test-v1"
+    builder = ProofReplayInputBundleBuilder(
+        evidence_store=checker.evidence_store,
+        rule_store=checker.rule_store,
+        rule_expression_provider=checker.rule_expression_provider,
+        target_contract_store=checker.target_contract_store,
+        scope_snapshot_provider=None,
+        trust_profile_ref=trust_ref,
+        clock=lambda: NOW,
+        require_committed_scope_snapshots=False,
+    )
+    bundle = builder.build(plan, task, proof, certificate)
+
+    def b64(value):
+        return base64.b64encode(value).decode("ascii")
+
+    profile = {
+        "schema_version": "lcse-checker-trust-profile-hmac/1",
+        "trust_profile_ref": trust_ref,
+        "checker_ref": "checker:compositional",
+        "checker_version": "1.0.0",
+        "evidence_verifier": {
+            "verifier_id": "verifier:compositional",
+            "key_b64": b64(b"compositional-evidence-key-at-least-32-bytes"),
+        },
+        "revocation_verifier": {
+            "verifier_id": "revoker:compositional",
+            "key_b64": b64(b"compositional-revocation-key-at-least-32-bytes"),
+        },
+        "rule_authority_verifier": {
+            "verifier_id": "authority:compositional",
+            "key_b64": b64(b"compositional-rule-key-at-least-32-bytes"),
+        },
+        "target_contract_verifier": {
+            "issuer_ref": "issuer:compositional-target",
+            "key_b64": b64(b"compositional-target-key-at-least-32-bytes"),
+        },
+        "max_total_assignments": 100000,
+        "allow_legacy_scope_snapshots": True,
+        "evaluation_time": NOW.isoformat(),
+    }
+    with tempfile.TemporaryDirectory() as temp_dir:
+        profile_path = Path(temp_dir) / "trust-profile.json"
+        profile_path.write_text(json.dumps(profile), encoding="utf-8")
+        os.chmod(profile_path, 0o600)
+        isolated = SubprocessIndependentProofChecker(
+            (sys.executable, "-m", "lcse_nextgen.proof_checker_worker",
+             "--trust-profile-file", str(profile_path)),
+            checker_ref="checker:compositional",
+            checker_version="1.0.0",
+            timeout_seconds=8,
+            heartbeat_interval_seconds=0.2,
+            cpu_seconds=5,
+            memory_bytes=512 * 1024 * 1024,
+        )
+        decision = isolated.check_with_bundle(
+            plan, task, proof, certificate, bundle,
+            idempotency_key=task.task_id, heartbeat=lambda: None,
+        )
+    assert decision.validate(task) == ()
+    assert decision.status is ProofRevalidationStatus.PASS
+    assert decision.input_bundle_digest == bundle.bundle_digest
