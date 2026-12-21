@@ -15,7 +15,7 @@ from lcse_nextgen.plan_context_registry import HMACPlanContextAuthorityVerifier,
 from lcse_nextgen.planning_contracts import ResourceBudgetSnapshot,TerminationSnapshot
 from lcse_nextgen.sir import SIRBackendRequirement
 from lcse_nextgen.sir_v2 import SIRAnchor
-from lcse_nextgen.sir_v2_backend import compile_sir_v2_to_backend
+from lcse_nextgen.sir_v2_backend import compile_sir_v2_to_backend, verify_sir_v2_backend_artifact
 
 from test_sir_v2_compiler import assembly_context,fragments
 
@@ -163,3 +163,28 @@ def test_sir_v2_backend_compiler_accepts_persistent_signed_backend_registry(tmp_
     compiled=compile_sir_v2_to_backend(artifact.sir,validation_context(context),registry)
     assert compiled.backend_match.matched
     assert len(compiled.backend_registry_digest)==64
+
+def test_sir_v2_backend_preservation_certificate_is_independently_recomputed():
+    context=admissible_context()
+    from lcse_nextgen.dsl_to_sir_v2 import assemble_sir_v2
+    artifact=assemble_sir_v2(fragments(),context)
+    operation=context.think_graph.nodes[0].operation
+    profile=BackendCapabilityProfile("backend:python","python","1.0.0","tenant-a",
+        ("cap:structural",),(operation.operation_id,),("Account",),("budget:1",),
+        (operation.footprint.side_effect_class,),True,True)
+    registry=signed_backend_registry(profile,context.now)
+    compiled=compile_sir_v2_to_backend(artifact.sir,validation_context(context),registry)
+    verified=verify_sir_v2_backend_artifact(artifact.sir,compiled,validation_context(context),registry)
+    assert verified.valid and not verified.issues
+
+    tampered_certificate=replace(compiled.preservation_certificate,
+        preserved_fields=compiled.preservation_certificate.preserved_fields[:-1])
+    tampered=replace(compiled,preservation_certificate=tampered_certificate)
+    rejected=verify_sir_v2_backend_artifact(artifact.sir,tampered,validation_context(context),registry)
+    assert not rejected.valid
+    assert "BACKEND_PRESERVATION_CERTIFICATE_INVALID" in rejected.issues
+
+    changed_registry_digest=replace(compiled,backend_registry_digest="0"*64)
+    rejected=verify_sir_v2_backend_artifact(artifact.sir,changed_registry_digest,
+        validation_context(context),registry)
+    assert "BACKEND_REGISTRY_SNAPSHOT_DRIFT" in rejected.issues
