@@ -797,6 +797,9 @@ def test_postgres_local_scope_store_preserves_tenant_bound_proof_lineage(migrate
     assert impact is not None and impact.impact is ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY
     assert tenant_a.get_scope("scope:shared").scope == expanded_scope
     assert tenant_b.get_scope("scope:shared").scope == scope_b
+    late_proof = replace(make_proof(scope_a), proof_ref="proof:late-old-scope")
+    with pytest.raises(ValueError, match="SCOPE_VERSION_NOT_CURRENT"):
+        tenant_a.record_proof(late_proof, now=now)
     assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
     assert any(event["action"] == "PROOF_IMPACT_ASSESSED" for event in tenant_a.events("scope:shared"))
 
