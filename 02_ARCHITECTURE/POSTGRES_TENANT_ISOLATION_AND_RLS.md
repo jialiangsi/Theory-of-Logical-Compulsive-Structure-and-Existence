@@ -54,3 +54,25 @@ GitHub Actions 的 NGM reference kernel workflow 启动 PostgreSQL 16。测试�
 - 增加角色权限负向测试：BYPASSRLS 禁用、表所有者 FORCE RLS、缺失 GUC、空租户、租户上下文切换。
 - 增加并发读/写线性化与故障注入测试。
 - 引入生产密钥管理、外部审计锚定和真实 Provider Readback。
+
+
+## 6. 版本化迁移与非所有者运行角色（2026-12-21 增量）
+
+新增组件：
+
+- `src/lcse_nextgen/postgres_migrations.py`：按 `001/002/003` 顺序加载 SQL，SHA-256 固定迁移内容；在 PostgreSQL advisory transaction lock 下原子应用；重复运行不重复执行；已应用版本 checksum 改变或数据库记录未知版本时拒绝启动。
+- `migrations/postgres/001_protocol_store.sql`：RuleProtocol lifecycle/event 结构、租户复合主键/唯一约束、复合外键、FORCE RLS。
+- `migrations/postgres/002_proof_revalidation_store.sql`：plan/proof/task/receipt/event-head/event 六表、租户复合外键、状态一致性 CHECK、FORCE RLS。
+- `migrations/postgres/003_runtime_role_grants.sql`：创建无登录的 `lcse_runtime` 最小权限组角色，并仅授予存储操作所需的 SELECT/INSERT/UPDATE；不授予 DDL、DROP 或表所有权。
+- `src/lcse_nextgen/postgres_schema.py`：只读检查每张表是否启用并 FORCE RLS，且仅存在预期租户策略。
+- `PostgresProtocolStore` 与 `PostgresProofRevalidationStore` 新增 `initialize_schema=False` 模式；此模式不执行 DDL，只验证迁移后的 schema。生产运行应采用此模式。
+
+部署顺序：
+
+1. 使用独立 migration-owner 账号设置专用 schema/search_path，执行：
+   `python -m lcse_nextgen.postgres_migrations --dsn-env LCSE_MIGRATION_DATABASE_URL`
+2. 由密钥管理系统创建登录角色 `lcse_app`（NOSUPERUSER、NOBYPASSRLS），并执行 `GRANT lcse_runtime TO lcse_app`。
+3. 应用进程使用 `lcse_app` 连接；服务端认证中间层注入 tenant_context；构造 PostgreSQL store 时设置 `initialize_schema=False`。
+4. migration-owner 与运行角色不得共用凭据；运行角色不得拥有业务表或 schema 的 CREATE/ALTER/DROP 权限。
+
+当前 PostgreSQL adapter 的参考初始化模式仍为默认值（`initialize_schema=True`），以保持研究测试与旧调用兼容；生产部署必须显式切换为迁移管理模式。迁移脚本目前覆盖 RuleProtocol 与 proof revalidation 两个持久化子系统，不代表 Evidence/Candidate/Rule/Operation/PlanContext/LocalScope 已完成 PostgreSQL 迁移。
