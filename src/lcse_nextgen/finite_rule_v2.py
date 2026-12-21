@@ -253,9 +253,14 @@ def evaluate_finite_rule_v2(
     """Recompute one node output from verified predecessor outputs and its finite rule."""
     issues = validate_finite_rule_v2(document, max_assignments=max_assignments)
     if issues:
-        if "FINITE_RULE_V2_CONDITION_OPERATOR_UNSUPPORTED" in issues or any(
-            "BUDGET_EXCEEDED" in issue for issue in issues
-        ):
+        unsupported = {
+            "FINITE_RULE_V2_SCHEMA_UNSUPPORTED",
+            "FINITE_RULE_V2_STRUCTURE_BINDING_UNSUPPORTED",
+            "FINITE_RULE_V2_OUTPUT_SOURCE_UNSUPPORTED",
+            "FINITE_RULE_V2_OUTPUT_INPUT_BINDING_UNSUPPORTED",
+            "FINITE_RULE_V2_CONDITION_OPERATOR_UNSUPPORTED",
+        }
+        if any(issue in unsupported or "BUDGET_EXCEEDED" in issue for issue in issues):
             return FiniteRuleV2Evaluation(CheckStatus.UNKNOWN, errors=issues)
         return FiniteRuleV2Evaluation(CheckStatus.FAIL, errors=issues)
     if not isinstance(inputs, Mapping) or set(inputs) != {
