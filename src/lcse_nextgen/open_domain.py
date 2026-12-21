@@ -165,6 +165,10 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
         ],
         "completed_at": result.completed_at,
         "evidence_snapshot_digest": result.evidence_snapshot_digest,
+        "overall_status": result.overall_status,
+        "relation_value": result.relation_value,
+        "relation_graph_digest": result.relation_graph_digest,
+        "relation_evaluation_digest": result.relation_evaluation_digest,
     }
 
 
@@ -180,6 +184,10 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
     return OpenDomainRunResult(
         payload["request_id"], payload["claim_id"], payload["scope_id"], candidates,
         payload["completed_at"], payload.get("evidence_snapshot_digest", ""),
+        payload.get("overall_status", "COMPLETED"),
+        payload.get("relation_value", "NOT_REQUIRED"),
+        payload.get("relation_graph_digest", ""),
+        payload.get("relation_evaluation_digest", ""),
     )
 
 
