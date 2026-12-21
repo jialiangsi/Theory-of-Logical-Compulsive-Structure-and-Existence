@@ -242,8 +242,15 @@ class ProofReplayInputBundle:
                 if not set(node.claim_ref for node in self.certificate.nodes).issubset(available_claims):
                     issues.append("PROOF_REPLAY_BUNDLE_CERTIFICATE_CLAIM_MISSING")
 
-        if not isinstance(self.rule_snapshot, RuleStoreSnapshot) or self.rule_snapshot.validate():
+        if (
+            not isinstance(self.rule_snapshot, RuleStoreSnapshot)
+            or self.rule_snapshot.validate()
+        ):
             issues.append("PROOF_REPLAY_BUNDLE_RULE_SNAPSHOT_INVALID")
+        elif isinstance(self.plan, ProofRevalidationPlan) and (
+            self.rule_snapshot.tenant_ref != self.plan.new_scope.tenant_ref
+        ):
+            issues.append("PROOF_REPLAY_BUNDLE_RULE_SNAPSHOT_TENANT_MISMATCH")
         elif isinstance(self.rule_artifacts, tuple) and all(
             isinstance(item, ProofReplayRuleArtifact) for item in self.rule_artifacts
         ):
@@ -421,7 +428,11 @@ class ProofReplayInputBundleBuilder:
             plan.new_scope.claim_refs, plan.new_scope.scope_id,
         )
         rule_snapshot = self.rule_store.snapshot()
-        if not isinstance(rule_snapshot, RuleStoreSnapshot) or rule_snapshot.validate():
+        if (
+            not isinstance(rule_snapshot, RuleStoreSnapshot)
+            or rule_snapshot.validate()
+            or rule_snapshot.tenant_ref != plan.new_scope.tenant_ref
+        ):
             raise ValueError("PROOF_REPLAY_BUNDLE_RULE_SNAPSHOT_INVALID")
         artifacts = []
         seen = set()
