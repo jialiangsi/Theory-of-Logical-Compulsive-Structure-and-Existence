@@ -25,6 +25,7 @@
     "operation_type",
     "task_goal",
     "semantic_scope",
+    "semantic_version",
     "execution_scope",
     "required_structure",
     "required_schema",
@@ -138,6 +139,10 @@
       "minLength": 1
     },
     "semantic_scope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "semantic_version": {
       "type": "string",
       "minLength": 1
     },
