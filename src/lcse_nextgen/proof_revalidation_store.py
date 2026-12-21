@@ -267,7 +267,9 @@ class SQLiteProofRevalidationStore:
                 (plan.plan_id,),
             ).fetchone()
             if existing is not None:
-                if existing["plan_digest"] == plan_digest and existing["plan_json"] == plan_json:
+                stored_plan = _plan_from_dict(json.loads(existing["plan_json"]))
+                if (existing["plan_digest"] == plan_digest
+                    and _canonical(stored_plan.body()) == _canonical(plan.body())):
                     for proof in proofs:
                         stored = connection.execute(
                             "SELECT proof_digest,proof_json FROM lcse_revalidation_proof WHERE proof_ref=?",
