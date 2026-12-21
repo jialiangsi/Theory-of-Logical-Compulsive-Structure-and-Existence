@@ -282,6 +282,55 @@ class PostgresOpenDomainRunStore:
         finally:
             connection.close()
 
+    def get_scope_snapshot_by_ref(self, snapshot_ref: str):
+        """Resolve an immutable completed scope snapshot under the active tenant."""
+        prefix = "open-domain-scope-sha256:"
+        if (
+            not isinstance(snapshot_ref, str) or not snapshot_ref.startswith(prefix)
+            or len(snapshot_ref) != len(prefix) + 64
+            or any(ch not in "0123456789abcdef" for ch in snapshot_ref[len(prefix):])
+        ):
+            raise ValueError("OPEN_DOMAIN_SCOPE_SNAPSHOT_REF_INVALID")
+        if not self.verify_integrity():
+            raise ValueError("OPEN_DOMAIN_SCOPE_SNAPSHOT_STORE_INTEGRITY_FAILED")
+        tenant_id = self._tenant_id()
+        scope_digest = snapshot_ref[len(prefix):]
+        connection = self._connect()
+        try:
+            with connection.cursor() as cursor:
+                self._set_tenant(cursor, tenant_id)
+                cursor.execute(
+                    "SELECT tenant_id,run_id,scope_id,request_digest,state,version,payload_json,"
+                    "payload_digest,created_at,updated_at FROM lcse_open_domain_run "
+                    "WHERE tenant_id=%s AND state IN ('SCOPE_COMMITTED','COMPLETED') "
+                    "AND payload_json->>'result_scope_digest'=%s "
+                    "ORDER BY updated_at DESC,run_id DESC LIMIT 1",
+                    (tenant_id, scope_digest),
+                )
+                row = cursor.fetchone()
+                record = self._record(self._row_dict(cursor, row)) if row is not None else None
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+        if record is None:
+            return None
+        from .open_domain import _scope_snapshot_from_payload
+        raw_scope = record.payload.get("result_scope")
+        if not isinstance(raw_scope, Mapping):
+            raise ValueError("OPEN_DOMAIN_SCOPE_SNAPSHOT_PAYLOAD_MISSING")
+        scope = _scope_snapshot_from_payload(raw_scope)
+        if (
+            scope.validate()
+            or scope.tenant_ref != tenant_id
+            or scope.scope_digest != scope_digest
+            or scope.to_local_scope().open_domain_scope_snapshot_ref != snapshot_ref
+        ):
+            raise ValueError("OPEN_DOMAIN_SCOPE_SNAPSHOT_BINDING_INVALID")
+        return scope
+
     def advance(
         self, run_id: str, *, expected_version: int, new_state: str,
         payload_delta: Mapping[str, Any], now: datetime | None = None,
