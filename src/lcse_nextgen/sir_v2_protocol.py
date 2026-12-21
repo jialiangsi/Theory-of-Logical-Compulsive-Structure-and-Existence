@@ -17,7 +17,8 @@ from .model import CheckStatus
 from .ps_trust import PSTrustReceipt, PSTrustVerifier
 from .rules import RuleResolutionStatus, validate_rule_snapshot
 from .sir import (
-    ConstraintKind, RuleProtocolRequest, _validate_protocol_context,
+    ConstraintKind, SIRExternalRuleReference, SIRExternalRuleReferenceKind,
+    RuleProtocolRequest, _validate_protocol_context,
     protocol_hash, validate_rule_protocol_request,
     validate_protocol_p_id_trust_binding, SIRExternalRuleReference,
     SIRExternalRuleReferenceKind,
@@ -259,6 +260,8 @@ def validate_protocol_sir_v2_alignment(
         issues.append("PROTOCOL_SIR_V2_POSTCONDITION_MISMATCH")
     if protocol.process_steps != validate_think_graph(sir.think_graph):
         issues.append("PROTOCOL_SIR_V2_PROCESS_STEPS_MISMATCH")
+    if protocol.external_rule_refs != derive_sir_v2_external_rule_refs(sir):
+        issues.append("PROTOCOL_SIR_V2_EXTERNAL_RULE_REFERENCE_MISMATCH")
     targets = [x for x in sir.structures if x.ref.structure_id == sir.target_structure_ref
         and x.ref.version == sir.target_structure_version]
     if len(targets) != 1 or protocol.required_schema != (targets[0].ref.structure_type,):
