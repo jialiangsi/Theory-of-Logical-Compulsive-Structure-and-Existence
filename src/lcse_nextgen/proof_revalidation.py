@@ -56,7 +56,10 @@ class ProofRevalidationTask:
             "new_scope_digest": self.new_scope_digest,
             "impact": self.impact.value if isinstance(self.impact, ProofImpactKind) else str(self.impact),
             "action": self.action.value if isinstance(self.action, ProofRevalidationAction) else str(self.action),
-            "invalidation_reasons": list(self.invalidation_reasons),
+            "invalidation_reasons": (
+                list(self.invalidation_reasons)
+                if isinstance(self.invalidation_reasons, tuple) else []
+            ),
             "requires_instance_validation": self.requires_instance_validation,
             "historical_proof_retained": self.historical_proof_retained,
         }
@@ -105,14 +108,24 @@ class ProofRevalidationPlan:
     created_at: str
 
     def body(self) -> dict:
+        try:
+            try:
+            new_scope_digest = self.new_scope.scope_digest if isinstance(self.new_scope, LocalScope) else ""
+        except (TypeError, ValueError):
+            new_scope_digest = ""
+        except (TypeError, ValueError):
+            new_scope_digest = ""
         return {
-            "new_scope_digest": self.new_scope.scope_digest if isinstance(self.new_scope, LocalScope) else "",
+            "new_scope_digest": new_scope_digest,
             "task_ids": [
-                task.task_id if isinstance(task, ProofRevalidationTask) else ""
+                task.task_id if isinstance(task, ProofRevalidationTask) and _valid_ref(task.task_id) else ""
                 for task in self.tasks
             ] if isinstance(self.tasks, tuple) else [],
-            "retained_old_scope_proof_refs": list(self.retained_old_scope_proof_refs),
-            "created_at": self.created_at,
+            "retained_old_scope_proof_refs": (
+                list(self.retained_old_scope_proof_refs)
+                if isinstance(self.retained_old_scope_proof_refs, tuple) else []
+            ),
+            "created_at": self.created_at if isinstance(self.created_at, str) else "",
         }
 
     @property
@@ -126,8 +139,14 @@ class ProofRevalidationPlan:
         if not isinstance(self.tasks, tuple):
             issues.append("PROOF_REVALIDATION_TASKS_MUST_BE_TUPLE")
         else:
-            task_refs = [task.proof_ref for task in self.tasks if isinstance(task, ProofRevalidationTask)]
-            task_ids = [task.task_id for task in self.tasks if isinstance(task, ProofRevalidationTask)]
+            task_refs = [
+                task.proof_ref for task in self.tasks
+                if isinstance(task, ProofRevalidationTask) and _valid_ref(task.proof_ref)
+            ]
+            task_ids = [
+                task.task_id for task in self.tasks
+                if isinstance(task, ProofRevalidationTask) and _valid_ref(task.task_id)
+            ]
             if len(task_refs) != len(set(task_refs)) or len(task_ids) != len(set(task_ids)):
                 issues.append("PROOF_REVALIDATION_TASKS_DUPLICATE")
             if task_refs != sorted(task_refs):
