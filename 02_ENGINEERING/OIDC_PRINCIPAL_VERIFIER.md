@@ -31,3 +31,15 @@ The optional `SafeJwksHttpFetcher` can be installed with `pip install .[auth-htt
 It uses one statically configured JWKS URL for one configured issuer; it never derives a URL from the untrusted JWT issuer claim. It requires HTTPS, port 443, no user-info/query/fragment, an exact hostname allowlist, no redirects, certificate verification, no environment proxy inheritance, strict content types, a bounded timeout and a decompressed response byte limit. Duplicate JSON object keys and non-finite numbers are rejected.
 
 The fetcher supports an injected httpx transport for tests or a deployment-managed certificate-pinned transport. Do not inject an untrusted transport in production. Host allowlisting is not a substitute for network egress policy: production must also enforce DNS/IP egress controls, approved issuer metadata, certificate/CA policy, monitoring and key rotation.
+
+
+## Durable token revocation
+
+The OIDC adapter no longer requires a wholly custom revocation data plane: `PostgresTokenRevocationChecker` implements the TokenRevocationChecker port using migration 031. It uses a global `(issuer_ref, token_id)` key because signature verification occurs before tenant trust and issuer/JTI is the token revocation identity. Runtime has read-only access; administrative provisioning is append-only and updates/deletes are blocked.
+
+A production verifier can be composed with:
+- `CachingJwksKeyResolver(fetch_jwks=SafeJwksHttpFetcher(...))`
+- `PostgresTokenRevocationChecker(runtime_connection_factory)`
+- a deployment-specific CredentialBindingVerifier
+
+The credential/token-binding verifier remains a required external trust service. Revocation provisioning, emergency operations and external audit are also deployment control-plane responsibilities.
