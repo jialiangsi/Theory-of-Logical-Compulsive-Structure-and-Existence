@@ -94,6 +94,11 @@ def _validate_expr(expr: Any, domains: Mapping[str, tuple[Any, ...]], *, depth: 
             raise ValueError("RULE_EXPRESSION_FIELD_OR_VALUE_OUT_OF_DOMAIN")
         if any(type(x) is not type(value) for x in domains[field]):
             raise ValueError("RULE_EXPRESSION_COMPARISON_TYPE_MISMATCH")
+        if op in ("lt","lte","gt","gte") and (
+            type(value) not in (int,float) or type(value) is bool
+            or any(type(x) not in (int,float) or type(x) is bool for x in domains[field])
+        ):
+            raise ValueError("RULE_EXPRESSION_ORDERING_REQUIRES_NUMERIC_DOMAIN")
         return
     if op in ("in", "not_in"):
         if set(expr) != {"op", "field", "values"}:
@@ -190,6 +195,8 @@ class FiniteDomainRuleLogicChecker:
         if low_status is not CheckStatus.PASS or high_status is not CheckStatus.PASS:
             return CheckStatus.FAIL if CheckStatus.FAIL in (low_status,high_status) else CheckStatus.UNKNOWN
         if low_domains!=high_domains:
+            return CheckStatus.UNKNOWN
+        if low.effect != high.effect:
             return CheckStatus.UNKNOWN
         found_lower=False
         try:
