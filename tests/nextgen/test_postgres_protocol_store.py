@@ -175,3 +175,22 @@ def test_postgres_protocol_store_row_level_security_isolates_tenants(postgres_st
         connection.rollback()
     assert visible == 0
     assert event_visible == 0
+
+    migration_managed = PostgresProtocolStore(
+        app_factory, tenant_context=lambda: "tenant:a", initialize_schema=False,
+    )
+    assert migration_managed.verify_schema()
+
+
+def test_postgres_protocol_store_namespaces_identifiers_per_tenant(postgres_store):
+    _, _, _, app_factory = postgres_store
+    tenant_a = PostgresProtocolStore(app_factory, tenant_context=lambda: "tenant:a")
+    tenant_b = PostgresProtocolStore(app_factory, tenant_context=lambda: "tenant:b")
+    shared_a = new_record("rp:shared-tenant-local-id")
+    shared_b = new_record("rp:shared-tenant-local-id")
+    assert shared_a.idempotency_key == shared_b.idempotency_key
+    assert shared_a.nonce == shared_b.nonce
+    assert tenant_a.create(shared_a)[1]
+    assert tenant_b.create(shared_b)[1]
+    assert tenant_a.get(shared_a.protocol_id) == shared_a
+    assert tenant_b.get(shared_b.protocol_id) == shared_b
