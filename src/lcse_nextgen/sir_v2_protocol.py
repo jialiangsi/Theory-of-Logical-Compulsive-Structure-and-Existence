@@ -1,38 +1,35 @@
-"""SIR/0.2 to RuleProtocol/2.1 projection and trust-boundary compiler.
+"""Direct SIR/0.2 to RuleProtocol/2.1 compiler and independent verifier.
 
-The compatibility projection is not treated as the canonical SIR. RuleProtocol
-always binds the original SIR/0.2 hash; the projection is only used to reuse
-the already validated RuleProtocol request derivation.
+SIR/0.2 remains the canonical IR. This module does not downgrade it to SIR/0.1:
+the RuleProtocol request binds the original SIR/0.2 hash and explicitly projects
+only the fields required by the protocol contract. All remaining SIR/0.2 fields
+remain bound by that canonical hash.
 """
 from __future__ import annotations
 
-import json
 from dataclasses import asdict, dataclass, replace
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Mapping
 
-from .dsl import canonical_hash
 from .eag_ps import digest
-from .ps_trust import PSTrustReceipt, PSTrustVerifier, p_id_trust_receipt_digest
+from .kernel import validate_think_graph
+from .model import CheckStatus
+from .ps_trust import PSTrustReceipt, PSTrustVerifier
+from .rules import RuleResolutionStatus, validate_rule_snapshot
 from .sir import (
-    SIRModule, SIRSchemaSnapshot, SIR_VERSION, ConstraintKind, RuleProtocolRequest,
-    compile_rule_protocol_request, protocol_hash, validate_rule_protocol_request,
-    validate_protocol_p_id_trust_binding, validate_sir, sir_hash,
+    ConstraintKind, RuleProtocolRequest, _validate_protocol_context,
+    protocol_hash, validate_rule_protocol_request,
+    validate_protocol_p_id_trust_binding,
 )
 from .sir_v2 import SIRModuleV2, sir_v2_hash, validate_sir_v2
-from .sir_v2_backend import (
-    SIRV2BackendArtifact, verify_sir_v2_backend_artifact,
-)
-from .kernel import validate_think_graph
+from .sir_v2_backend import SIRV2BackendArtifact, verify_sir_v2_backend_artifact
 
 
-PROJECTION_VERSION = "LCSE-SIR-V2-RULEPROTOCOL-PROJECTION/0.1.0"
-PROJECTED_FIELDS = (
+PROJECTION_VERSION = "LCSE-SIR-V2-RULEPROTOCOL-BINDING/0.2.0"
+BOUND_SOURCE_FIELDS = (
     "sir_id", "semantic_version", "scope_id", "target_structure_ref",
-    "target_structure_version", "identity_contract_ref", "structures", "relations",
-    "constraints", "think_graph", "events", "evidence_snapshot_ref",
-    "proof_obligations", "backend_requirements", "readback_contracts",
-    "source_refs", "schema_snapshots",
+    "target_structure_version", "identity_contract_ref", "structures",
+    "constraints", "think_graph", "evidence_snapshot_ref",
 )
 
 
@@ -40,8 +37,8 @@ PROJECTED_FIELDS = (
 class SIRV2ProtocolProjection:
     projection_version: str
     source_sir_v2_hash: str
-    projected_sir_v1_hash: str
-    projected_fields: tuple[str, ...]
+    protocol_basis_digest: str
+    bound_source_fields: tuple[str, ...]
     omitted_v2_fields: tuple[str, ...]
     backend_artifact_hash: str
     p_id_trust_receipt_digest: str
@@ -65,29 +62,6 @@ class SIRV2ProtocolVerification:
     sir_v2_hash: str
     protocol_hash: str
     projection_digest: str
-
-
-def project_sir_v2_to_protocol_sir(sir: SIRModuleV2,
-                                   schema_registry: Mapping[str, Any]) -> SIRModule:
-    """Create a narrow compatibility view; never use its hash as the protocol's SIR hash."""
-    if not isinstance(sir, SIRModuleV2) or not isinstance(schema_registry, Mapping):
-        raise ValueError("SIR_V2_PROTOCOL_PROJECTION_INPUT_INVALID")
-    snapshots = []
-    for schema_ref, schema in sorted(schema_registry.items()):
-        if not isinstance(schema_ref, str) or not schema_ref or not isinstance(schema, Mapping):
-            raise ValueError("SIR_V2_PROTOCOL_SCHEMA_REGISTRY_INVALID")
-        snapshot_json = json.dumps(schema, sort_keys=True, separators=(",", ":"),
-            ensure_ascii=False, allow_nan=False)
-        snapshots.append(SIRSchemaSnapshot(schema_ref, canonical_hash(schema),
-            sir.semantic_version, snapshot_json))
-    projected = SIRModule(
-        sir.sir_id, SIR_VERSION, sir.semantic_version, sir.scope_id,
-        sir.target_structure_ref, sir.target_structure_version, sir.identity_contract_ref,
-        sir.structures, sir.relations, sir.constraints, sir.think_graph, sir.events,
-        sir.evidence_snapshot_ref, sir.proof_obligations, sir.backend_requirements,
-        sir.readback_contracts, sir.source_refs, tuple(snapshots),
-    )
-    return projected
 
 
 def _backend_artifact_hash(artifact: SIRV2BackendArtifact) -> str:
@@ -123,10 +97,105 @@ def _protocol_context(sir: SIRModuleV2, context: Mapping[str, Any],
     return result
 
 
-def validate_protocol_sir_v2_alignment(sir: SIRModuleV2,
-                                       protocol: RuleProtocolRequest,
-                                       receipt: PSTrustReceipt,
-                                       backend_artifact: SIRV2BackendArtifact) -> tuple[str, ...]:
+def _compile_protocol_request_from_sir_v2(
+    sir: SIRModuleV2,
+    context: Mapping[str, Any],
+    receipt: PSTrustReceipt,
+    verifier: PSTrustVerifier,
+) -> RuleProtocolRequest:
+    required = {
+        "protocol_id", "protocol_version", "request_id", "task_id", "rule_scope_context",
+        "p_id_certificate_ref", "p_id_certificate_digest", "operation_type", "task_goal",
+        "evidence_policy", "permission_policy", "risk_policy", "retry_policy", "conflict_policy",
+        "fallback_policy", "output_contract", "audit_policy", "actor_context", "capability_request",
+        "nonce", "issued_at", "expires_at", "idempotency_key", "rule_resolver",
+        "p_id_trust_receipt", "p_id_trust_verifier", "evidence_snapshot_digest",
+    }
+    if not isinstance(context, Mapping):
+        raise ValueError("RULE_PROTOCOL_CONTEXT_MUST_BE_OBJECT")
+    missing = required - set(context)
+    if missing:
+        raise ValueError("RULE_PROTOCOL_CONTEXT_MISSING:" + ",".join(sorted(missing)))
+    try:
+        _validate_protocol_context(context)
+    except ValueError:
+        raise
+    except (TypeError, KeyError, AttributeError, IndexError, OverflowError, RecursionError):
+        raise ValueError("RULE_PROTOCOL_CONTEXT_MALFORMED") from None
+    now = context.get("now") or datetime.now(timezone.utc)
+    if not isinstance(now, datetime) or now.tzinfo is None:
+        raise ValueError("RULE_PROTOCOL_RULE_RESOLUTION_TIME_INVALID")
+    if (context["p_id_trust_receipt"] != receipt
+        or context["p_id_trust_verifier"] is not verifier
+        or context["p_id_certificate_ref"] != receipt.certificate_ref
+        or context["p_id_certificate_digest"] != receipt.certificate_digest
+        or context["evidence_snapshot_digest"] != sir.evidence_snapshot_digest):
+        raise ValueError("RULE_PROTOCOL_P_ID_TRUST_CONTEXT_INVALID")
+    if not verifier.verify(receipt,
+        target_structure_ref=sir.target_structure_ref,
+        identity_contract_ref=sir.identity_contract_ref,
+        scope_id=sir.scope_id, semantic_version=sir.semantic_version,
+        evidence_snapshot_ref=sir.evidence_snapshot_ref,
+        evidence_snapshot_digest=sir.evidence_snapshot_digest, now=now):
+        raise ValueError("RULE_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID")
+    try:
+        resolution = context["rule_resolver"].resolve(context["rule_scope_context"], now=now)
+    except Exception:
+        raise ValueError("RULE_PROTOCOL_RULE_RESOLUTION_FAILED") from None
+    if (getattr(resolution, "status", None) is not RuleResolutionStatus.ACCEPTED
+        or getattr(resolution, "snapshot", None) is None):
+        raise ValueError("RULE_PROTOCOL_RULE_RESOLUTION_NOT_ACCEPTED")
+    snapshot = resolution.snapshot
+    selected_rule_refs = tuple(resolution.selected_rule_ids)
+    if not selected_rule_refs or snapshot.selected_rule_ids != selected_rule_refs:
+        raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_SELECTED_SET_MISMATCH")
+    if snapshot.scope_context != tuple(sorted((str(k), str(v)) for k, v in context["rule_scope_context"].items())):
+        raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_SCOPE_MISMATCH")
+    if not validate_rule_snapshot(snapshot):
+        raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_DIGEST_INVALID")
+    rule_snapshot_hash = snapshot.snapshot_digest
+    if context.get("rule_snapshot_hash") and context["rule_snapshot_hash"] != rule_snapshot_hash:
+        raise ValueError("RULE_PROTOCOL_RULE_SNAPSHOT_HASH_MISMATCH")
+    if "rule_refs" in context and tuple(sorted(context["rule_refs"])) != tuple(sorted(selected_rule_refs)):
+        raise ValueError("RULE_PROTOCOL_RULE_REFS_MISMATCH")
+    targets = [x for x in sir.structures
+        if x.ref.structure_id == sir.target_structure_ref and x.ref.version == sir.target_structure_version]
+    if len(targets) != 1:
+        raise ValueError("SIR_V2_PROTOCOL_TARGET_STRUCTURE_NOT_UNIQUE")
+    ordered = validate_think_graph(sir.think_graph)
+    all_constraints = tuple(c.constraint_id for c in sir.constraints)
+    core = tuple(c.constraint_id for c in sir.constraints if c.kind is ConstraintKind.P_ID)
+    task = tuple(c.constraint_id for c in sir.constraints if c.kind is ConstraintKind.P_TASK)
+    execution = tuple(c.constraint_id for c in sir.constraints if c.kind is ConstraintKind.P_EXEC)
+    identities = tuple(sorted({n.identity_policy.value for n in sir.think_graph.nodes}))
+    pre = tuple(sorted({x for n in sir.think_graph.nodes for x in n.operation.precondition_ids}))
+    post = tuple(sorted({x for n in sir.think_graph.nodes for x in n.operation.postcondition_ids}))
+    request = RuleProtocolRequest(
+        context["protocol_id"], context["protocol_version"], context["request_id"], context["task_id"],
+        selected_rule_refs, rule_snapshot_hash, sir.target_structure_ref, sir.target_structure_version,
+        sir.identity_contract_ref, receipt.certificate_ref, receipt.certificate_digest,
+        receipt.receipt_id, digest(asdict(receipt)), sir.sir_id, sir_v2_hash(sir),
+        context["operation_type"], context["task_goal"], sir.scope_id, execution,
+        sir.target_structure_ref, (targets[0].ref.structure_type,), core, task,
+        all_constraints, identities, pre, post, context["evidence_policy"],
+        sir.evidence_snapshot_ref, ordered, context["permission_policy"], context["risk_policy"],
+        context["retry_policy"], context["conflict_policy"], context["fallback_policy"],
+        context["output_contract"], context["audit_policy"], context["actor_context"],
+        context["capability_request"], context["nonce"], context["issued_at"],
+        context["expires_at"], context["idempotency_key"],
+    )
+    request_issues = validate_rule_protocol_request(request)
+    if request_issues:
+        raise ValueError("RULE_PROTOCOL_REQUEST_INVALID:" + ",".join(request_issues))
+    return request
+
+
+def validate_protocol_sir_v2_alignment(
+    sir: SIRModuleV2,
+    protocol: RuleProtocolRequest,
+    receipt: PSTrustReceipt,
+    backend_artifact: SIRV2BackendArtifact,
+) -> tuple[str, ...]:
     issues = list(validate_rule_protocol_request(protocol))
     if protocol.sir_ref != sir.sir_id or protocol.sir_hash != sir_v2_hash(sir):
         issues.append("PROTOCOL_SIR_V2_HASH_MISMATCH")
@@ -177,24 +246,29 @@ def validate_protocol_sir_v2_alignment(sir: SIRModuleV2,
     return tuple(sorted(set(issues)))
 
 
-def _projection(sir: SIRModuleV2, projected: SIRModule,
+def _projection(sir: SIRModuleV2, protocol: RuleProtocolRequest,
                 backend_artifact: SIRV2BackendArtifact,
                 receipt: PSTrustReceipt) -> SIRV2ProtocolProjection:
-    projected_hash = sir_hash(projected)
-    omitted = tuple(sorted(set(asdict(sir)) - set(PROJECTED_FIELDS)))
+    source_hash = sir_v2_hash(sir)
+    omitted = tuple(sorted(set(asdict(sir)) - set(BOUND_SOURCE_FIELDS)))
     backend_hash = _backend_artifact_hash(backend_artifact)
     trust_digest = digest(asdict(receipt))
+    basis = digest({
+        "sir_v2_hash": source_hash,
+        "protocol_hash": protocol_hash(protocol),
+        "bound_source_fields": list(BOUND_SOURCE_FIELDS),
+    })
     body = {
         "projection_version": PROJECTION_VERSION,
-        "source_sir_v2_hash": sir_v2_hash(sir),
-        "projected_sir_v1_hash": projected_hash,
-        "projected_fields": list(PROJECTED_FIELDS),
+        "source_sir_v2_hash": source_hash,
+        "protocol_basis_digest": basis,
+        "bound_source_fields": list(BOUND_SOURCE_FIELDS),
         "omitted_v2_fields": list(omitted),
         "backend_artifact_hash": backend_hash,
         "p_id_trust_receipt_digest": trust_digest,
     }
-    return SIRV2ProtocolProjection(PROJECTION_VERSION, sir_v2_hash(sir), projected_hash,
-        PROJECTED_FIELDS, omitted, backend_hash, trust_digest, digest(body))
+    return SIRV2ProtocolProjection(PROJECTION_VERSION, source_hash, basis,
+        BOUND_SOURCE_FIELDS, omitted, backend_hash, trust_digest, digest(body))
 
 
 def verify_sir_v2_protocol_artifact(
@@ -206,10 +280,9 @@ def verify_sir_v2_protocol_artifact(
     backend_registry: Any,
     p_id_trust_verifier: PSTrustVerifier,
 ) -> SIRV2ProtocolVerification:
-    issues = []
     if not isinstance(sir, SIRModuleV2) or not isinstance(artifact, SIRV2ProtocolArtifact):
         return SIRV2ProtocolVerification(False, ("SIR_V2_PROTOCOL_VERIFICATION_INPUT_INVALID",), "", "", "")
-    now = protocol_context.get("now") or validation_context.get("now")
+    issues = []
     try:
         validation = validate_sir_v2(sir, context=validation_context)
         if not validation.valid or not validation.admissible:
@@ -219,33 +292,21 @@ def verify_sir_v2_protocol_artifact(
         if not backend_check.valid:
             issues.extend(backend_check.issues)
         receipt = artifact.p_id_trust_receipt
-        if not p_id_trust_verifier.verify(receipt,
-            target_structure_ref=sir.target_structure_ref,
-            identity_contract_ref=sir.identity_contract_ref,
-            scope_id=sir.scope_id, semantic_version=sir.semantic_version,
-            evidence_snapshot_ref=sir.evidence_snapshot_ref,
-            evidence_snapshot_digest=sir.evidence_snapshot_digest, now=now):
-            issues.append("SIR_V2_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID")
-        projected = project_sir_v2_to_protocol_sir(sir, validation_context["schema_registry"])
-        projected_validation = validate_sir(projected)
-        if not projected_validation.valid:
-            issues.extend("SIR_V2_PROTOCOL_PROJECTION_INVALID:" + x for x in projected_validation.issues)
-            issues.extend("SIR_V2_PROJECTED_SIR:" + issue for issue in projected_validation.issues)
         context = _protocol_context(sir, protocol_context, artifact.backend_artifact,
             receipt, p_id_trust_verifier)
-        expected = compile_rule_protocol_request(projected, context)
-        expected = replace(expected, sir_ref=sir.sir_id, sir_hash=sir_v2_hash(sir))
+        expected = _compile_protocol_request_from_sir_v2(sir, context, receipt, p_id_trust_verifier)
         if expected != artifact.protocol:
             issues.append("SIR_V2_PROTOCOL_REQUEST_DRIFT")
         if protocol_hash(artifact.protocol) != artifact.protocol_hash:
             issues.append("SIR_V2_PROTOCOL_HASH_INVALID")
         issues.extend(validate_protocol_sir_v2_alignment(sir, artifact.protocol,
             receipt, artifact.backend_artifact))
+        now = context.get("now") or validation_context.get("now")
         issues.extend(validate_protocol_p_id_trust_binding(sir, artifact.protocol,
             receipt, p_id_trust_verifier, evidence_snapshot_digest=sir.evidence_snapshot_digest, now=now))
-        expected_projection = _projection(sir, projected, artifact.backend_artifact, receipt)
+        expected_projection = _projection(sir, artifact.protocol, artifact.backend_artifact, receipt)
         if expected_projection != artifact.projection:
-            issues.append("SIR_V2_PROTOCOL_PROJECTION_RECEIPT_INVALID")
+            issues.append("SIR_V2_PROTOCOL_BINDING_RECEIPT_INVALID")
         return SIRV2ProtocolVerification(not issues, tuple(sorted(set(issues))),
             sir_v2_hash(sir), protocol_hash(artifact.protocol), artifact.projection.projection_digest)
     except (TypeError, ValueError, KeyError, AttributeError, IndexError, OverflowError):
@@ -269,25 +330,15 @@ def compile_sir_v2_to_protocol(
         validation_context, backend_registry)
     if not backend_check.valid:
         raise ValueError("SIR_V2_BACKEND_ARTIFACT_INVALID:" + ",".join(backend_check.issues))
-    now = protocol_context.get("now") or validation_context.get("now")
     receipt = protocol_context.get("p_id_trust_receipt")
-    if not isinstance(receipt, PSTrustReceipt) or not p_id_trust_verifier.verify(receipt,
-        target_structure_ref=sir.target_structure_ref,
-        identity_contract_ref=sir.identity_contract_ref, scope_id=sir.scope_id,
-        semantic_version=sir.semantic_version, evidence_snapshot_ref=sir.evidence_snapshot_ref,
-        evidence_snapshot_digest=sir.evidence_snapshot_digest, now=now):
-        raise ValueError("SIR_V2_P_ID_TRUST_RECEIPT_INVALID")
-    projected = project_sir_v2_to_protocol_sir(sir, validation_context["schema_registry"])
-    projected_validation = validate_sir(projected)
-    if not projected_validation.valid:
-        raise ValueError("SIR_V2_PROTOCOL_PROJECTION_INVALID:" + ",".join(projected_validation.issues))
+    if not isinstance(receipt, PSTrustReceipt):
+        raise ValueError("SIR_V2_P_ID_TRUST_RECEIPT_REQUIRED")
     context = _protocol_context(sir, protocol_context, backend_artifact, receipt, p_id_trust_verifier)
-    protocol = compile_rule_protocol_request(projected, context)
-    protocol = replace(protocol, sir_ref=sir.sir_id, sir_hash=sir_v2_hash(sir))
+    protocol = _compile_protocol_request_from_sir_v2(sir, context, receipt, p_id_trust_verifier)
     alignment = validate_protocol_sir_v2_alignment(sir, protocol, receipt, backend_artifact)
     if alignment:
         raise ValueError("SIR_V2_PROTOCOL_ALIGNMENT_FAILED:" + ",".join(alignment))
-    projection = _projection(sir, projected, backend_artifact, receipt)
+    projection = _projection(sir, protocol, backend_artifact, receipt)
     artifact = SIRV2ProtocolArtifact(sir_v2_hash(sir), protocol, protocol_hash(protocol),
         projection, backend_artifact, receipt)
     verification = verify_sir_v2_protocol_artifact(sir, artifact,
