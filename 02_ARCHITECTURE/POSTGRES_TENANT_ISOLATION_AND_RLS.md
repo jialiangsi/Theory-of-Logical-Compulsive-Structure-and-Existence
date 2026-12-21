@@ -126,3 +126,8 @@ PostgreSQL adapter 现默认 `initialize_schema=False`：构造时只读验证�
 - `OpenDomainPipeline.run_scoped` 可注入 `LocalScopeStorePort`：自动持久化输入 scope 与 proof、从存储合并当前 scope 的完整 proof 集，在证据图变化后执行 CAS expansion，再从持久化闭包重读 proof 集构建 revalidation plan；旧 scope 的迟到 proof 会被拒绝，避免绕过 impact closure。
 
 截至迁移 015，PostgreSQL 已覆盖八个核心 registry/store。仍未覆盖 RuleExpressionStore、identity/authority state、worker lease/fencing、服务端认证 API、真实 PKI/KMS/WORM、provider execution/readback 与灾备验收。
+
+
+### Proof worker fencing
+
+Migration 016/017 adds a tenant-scoped worker lease row and a separate lease event chain. Acquisition uses `FOR UPDATE SKIP LOCKED`; lease reassignment increments a monotonic fencing token and rotates a cryptographically random capability. Only the SHA-256 digest is stored. Renewal preserves the fencing token and capability while extending expiry; stale owner/token/capability tuples cannot apply a proof receipt. Production must set `require_worker_lease=True`, derive worker identity from authenticated service credentials, and never log or expose the lease capability.
