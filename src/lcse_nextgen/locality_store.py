@@ -477,10 +477,11 @@ class SQLiteLocalScopeStore:
             for row in impacts:
                 impact = _impact_from_payload(json.loads(row["payload_json"]))
                 payload = _impact_payload(impact)
-                if (impact.proof_ref != row["proof_ref"] or row["proof_ref"] not in proof_map
+                proof = proof_map.get(row["proof_ref"])
+                if (impact.proof_ref != row["proof_ref"] or proof is None
                     or impact.new_scope_digest != row["new_scope_digest"]
                     or _canonical(payload) != row["payload_json"]
-                    or not any(scope_digest == row["new_scope_digest"] for _, scope_digest in scope_digests)):
+                    or (proof.scope.scope_id, row["new_scope_digest"]) not in scope_digests):
                     return False
                 impact_map[(row["proof_ref"], row["new_scope_digest"])] = digest(payload)
 
@@ -559,7 +560,8 @@ class SQLiteLocalScopeStore:
                     proof = proof_map.get(proof_ref)
                     target_scope = next((x for x in by_scope.get(row["scope_id"], ())
                         if x["scope_digest"] == new_digest), None)
-                    if (proof is None or target_scope is None or row["version"] != target_scope["version"]
+                    if (proof is None or proof.scope.scope_id != row["scope_id"]
+                        or target_scope is None or row["version"] != target_scope["version"]
                         or row["version"] < 2 or (proof_ref, new_digest) not in impact_map
                         or payload.get("impact_digest") != impact_map[(proof_ref, new_digest)]):
                         return False
