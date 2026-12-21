@@ -94,3 +94,6 @@ __all__ += ["RuleExpressionDocument", "RuleExpressionProvider", "InMemoryRuleExp
 
 from .rule_expression_store import RuleExpressionStoreSnapshot, SQLiteRuleExpressionStore
 __all__ += ["RuleExpressionStoreSnapshot", "SQLiteRuleExpressionStore"]
+
+from .dsl_to_sir_v2 import (DSLConstraintBinding, DSLToSIRFragment, compile_dsl_constraint, validate_dsl_to_sir_fragment, SIRV2AssemblyContext, SIRV2CompilationArtifact, assemble_sir_v2)
+__all__ += ["DSLConstraintBinding", "DSLToSIRFragment", "compile_dsl_constraint", "validate_dsl_to_sir_fragment", "SIRV2AssemblyContext", "SIRV2CompilationArtifact", "assemble_sir_v2"]
