@@ -78,6 +78,11 @@ def test_sqlite_evidence_revocation_is_append_only_and_effective(tmp_path):
         store.revoke_evidence(record.evidence_id, receipt=conflicting)
     snapshot = store.snapshot()
     assert snapshot.revocation_receipts == (revocation,)
+    from lcse_nextgen.open_domain_scope import EvidenceDomainSnapshot
+    projected = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        snapshot, claim_id=CLAIM.claim_id, scope_id=CLAIM.scope_id,
+    )
+    assert projected.entries[0].status == "REVOKED"
     graph = store.graph()
     assert graph.verify_revocation(record.evidence_id, now=NOW)
     result = graph.assess(CLAIM.claim_id, CLAIM.scope_id, now=NOW)
