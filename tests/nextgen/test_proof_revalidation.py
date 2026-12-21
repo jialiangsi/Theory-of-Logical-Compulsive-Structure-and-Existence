@@ -89,8 +89,12 @@ def test_revalidation_plan_and_task_ids_are_deterministic_and_tamper_evident():
     )
     first = build_proof_revalidation_plan((parameterized,), delta, now=NOW)
     second = build_proof_revalidation_plan((parameterized,), delta, now=NOW)
+    later = build_proof_revalidation_plan(
+        (parameterized,), delta, now=NOW + timedelta(days=1),
+    )
     assert first == second
-    assert first.plan_id == second.plan_id
+    assert first.plan_id == second.plan_id == later.plan_id
+    assert first.created_at != later.created_at
 
     tampered_task = replace(first.tasks[0], task_id="proof-revalidation-task:" + "0" * 64)
     tampered_plan = replace(first, tasks=(tampered_task,))
