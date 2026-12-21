@@ -54,7 +54,7 @@ for _level in (RuleLevel.L0,RuleLevel.L1,RuleLevel.L2):
   expires_at=(RULE_NOW+timedelta(days=1)).isoformat())
  RULE_REGISTRY.register(_rule,_receipt,now=RULE_NOW)
 
-CTX={"protocol_id":"rp:1","protocol_version":"2.0.0","request_id":"req:1","task_id":"task:1",
+CTX={"protocol_id":"rp:1","protocol_version":"2.1.0","request_id":"req:1","task_id":"task:1",
  "rule_refs":["rule:L0","rule:L1","rule:L2"],"rule_resolver":RULE_REGISTRY,
  "rule_scope_context":{"tenant":"tenant-a"},"now":RULE_NOW,
  "p_id_certificate_ref":"cert:p-id:1","p_id_certificate_digest":"c"*64,"operation_type":"STRUCTURAL_OPERATION","task_goal":"goal:1",
