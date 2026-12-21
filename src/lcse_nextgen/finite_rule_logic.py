@@ -204,7 +204,7 @@ class FiniteDomainRuleLogicChecker:
         if not isinstance(instant, datetime) or instant.tzinfo is None:
             return CheckStatus.UNKNOWN
         try:
-            effective_from = datetime.fromisoformat(record.effective_from.replace("Z", "+00:00"))
+            effective_from = datetime.fromisoformat(record.effective_at.replace("Z", "+00:00"))
             if effective_from.tzinfo is None or instant < effective_from:
                 return CheckStatus.UNKNOWN
             if record.expires_at:
