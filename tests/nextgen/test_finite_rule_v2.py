@@ -158,3 +158,18 @@ def test_finite_rule_v2_unsupported_condition_operator_is_unknown():
     result = evaluate_finite_rule_v2(document, {})
     assert result.status is CheckStatus.UNKNOWN
     assert "FINITE_RULE_V2_CONDITION_OPERATOR_UNSUPPORTED" in result.errors
+
+
+def test_finite_rule_v2_rejects_unbounded_scalar_values():
+    document = FiniteRuleExpressionV2(
+        schema_version="finite-rule/2",
+        input_slots=(),
+        domains=(("amount", (1 << 5000,)),),
+        structure_ref_binding={"op": "const", "value": "structure:invoice"},
+        output_bindings=(
+            FiniteRuleOutputBindingV2("amount", {"op": "const", "value": 1 << 5000}),
+        ),
+        condition={"op": "const", "value": True},
+        effect="ALLOW",
+    )
+    assert "FINITE_RULE_V2_DOMAIN_VALUE_INVALID" in validate_finite_rule_v2(document)
