@@ -350,6 +350,41 @@ def test_postgres_proof_revalidation_worker_failure_leaves_task_retryable(postgr
     assert store.verify_integrity()
 
 
+
+def test_postgres_proof_worker_rejects_executor_receipt_for_another_proof(postgres_revalidation_store):
+    _, _, _, app_factory = postgres_revalidation_store
+    store = PostgresProofRevalidationStore(
+        app_factory, tenant_context=lambda: "tenant:proof-test",
+        initialize_schema=False, require_worker_lease=True,
+    )
+    proof, plan, task = make_plan()
+    store.register_plan(plan, (proof,), now=NOW)
+    verifier = HMACProofRevalidationVerifier(KEY, "postgres-checker:v1")
+
+    class MismatchedExecutor:
+        def execute(self, received_plan, received_task, received_proof, *, idempotency_key, heartbeat):
+            assert idempotency_key == task.task_id
+            signed = verifier.sign(
+                task, status=ProofRevalidationStatus.PASS, checker_version="checker:2",
+                issued_at=NOW.isoformat(), expires_at=(NOW + timedelta(hours=1)).isoformat(),
+                certificate_digest="e" * 64, dependency_refs=("dep:identity",),
+                evidence_refs=("evidence:proof:2",), assumption_refs=("assumption:bounded",),
+            )
+            return replace(signed, proof_ref="proof:another")
+
+    worker = ProofRevalidationWorker(
+        store, MismatchedExecutor(), verifier,
+        worker_id="proof-worker:mismatched-receipt", lease_seconds=30,
+        clock=lambda: NOW,
+    )
+    results = worker.run_once(limit=1)
+    assert len(results) == 1
+    assert results[0].disposition is ProofRevalidationWorkerDisposition.RETRYABLE_FAILURE
+    assert results[0].error_type == "ValueError"
+    pending = store.get_task_record(task.task_id)
+    assert pending is not None and pending.status == "PENDING" and pending.version == 1
+
+
 def test_postgres_proof_worker_lease_fencing_rejects_stale_owner(postgres_revalidation_store):
     _, _, _, app_factory = postgres_revalidation_store
     store = PostgresProofRevalidationStore(
