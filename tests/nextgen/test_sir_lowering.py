@@ -2,7 +2,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 
 from lcse_nextgen.dsl_to_sir_v2 import assemble_sir_v2
-from lcse_nextgen.model import CheckStatus
+from lcse_nextgen.model import CheckStatus, Event, EventStatus, RelationAssertion
 from lcse_nextgen.sir import ConstraintKind
 from lcse_nextgen.sir import SIRProofObligation
 from lcse_nextgen.sir_v2 import AbstractionLayer, sir_v2_hash
@@ -23,7 +23,11 @@ class AcceptingVerifier:
 def fixture():
     source = assemble_sir_v2(fragments(), assembly_context()).sir
     source = replace(source, proof_obligations=tuple(
-        replace(item, status=CheckStatus.PASS) for item in source.proof_obligations))
+        replace(item, status=CheckStatus.PASS) for item in source.proof_obligations),
+        relations=(RelationAssertion("relation:owns", "OWNS", ("account-1",), ("account-1",),
+            "tenant-a", ("evidence:relation",), CheckStatus.PASS, {}),),
+        events=(Event("event:1", "goal:1", "account-1", EventStatus.PLANNED,
+            "graph:sir-v2", ("evidence:event",), "result:1", 1),))
     target = replace(source, abstraction_layer=AbstractionLayer.COGNITION)
     transform = SIRTransformation(
         "transform:intent-cognition", sir_v2_hash(source), sir_v2_hash(target),
