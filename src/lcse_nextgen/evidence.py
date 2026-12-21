@@ -303,26 +303,42 @@ def _freeze_json(value: Any) -> Any:
 class EvidenceGraph:
     def __init__(self, claims: tuple[ClaimRecord, ...], records: tuple[EvidenceRecord, ...], *,
                  verification_receipts: tuple[EvidenceVerificationReceipt, ...] = (),
-                 verifier: EvidenceVerifier | None = None):
+                 revocation_receipts: tuple[EvidenceRevocationReceipt, ...] = (),
+                 verifier: EvidenceVerifier | None = None,
+                 revocation_verifier: EvidenceRevocationVerifier | None = None):
         if any(not isinstance(x, ClaimRecord) for x in claims):
             raise ValueError("EVIDENCE_CLAIM_TYPE_INVALID")
         if any(not isinstance(x, EvidenceRecord) for x in records):
             raise ValueError("EVIDENCE_RECORD_TYPE_INVALID")
         if any(not isinstance(x, EvidenceVerificationReceipt) for x in verification_receipts):
             raise ValueError("EVIDENCE_RECEIPT_TYPE_INVALID")
+        if any(not isinstance(x, EvidenceRevocationReceipt) for x in revocation_receipts):
+            raise ValueError("EVIDENCE_REVOCATION_RECEIPT_TYPE_INVALID")
         claim_map = {c.claim_id: c for c in claims}
         record_map = {r.evidence_id: replace(r, payload=_freeze_json(r.payload)) for r in records}
         receipt_map = {r.evidence_id: r for r in verification_receipts}
+        revocation_map = {r.evidence_id: r for r in revocation_receipts}
         self.claims = MappingProxyType(claim_map)
         self.records = MappingProxyType(record_map)
         self.receipts = MappingProxyType(receipt_map)
+        self.revocations = MappingProxyType(revocation_map)
         self.verifier = verifier
-        self.snapshot_digest = digest({
+        self.revocation_verifier = revocation_verifier
+        snapshot_body = {
             "claims": [asdict(x) for x in sorted(self.claims.values(), key=lambda x: x.claim_id)],
             "records": [asdict(x) for x in sorted(self.records.values(), key=lambda x: x.evidence_id)],
             "verification_receipts": [asdict(x) for x in sorted(self.receipts.values(), key=lambda x: x.evidence_id)],
-        })
-        if len(self.claims) != len(claims) or len(self.records) != len(records) or len(self.receipts) != len(verification_receipts):
+        }
+        if self.revocations:
+            snapshot_body["revocation_receipts"] = [
+                asdict(x) for x in sorted(self.revocations.values(), key=lambda x: x.evidence_id)
+            ]
+        self.snapshot_digest = digest(snapshot_body)
+        if (
+            len(self.claims) != len(claims) or len(self.records) != len(records)
+            or len(self.receipts) != len(verification_receipts)
+            or len(self.revocations) != len(revocation_receipts)
+        ):
             raise ValueError("EVIDENCE_GRAPH_DUPLICATE_IDS")
         if any(not all((c.claim_id, c.subject_ref, c.predicate_ref, c.object_ref, c.scope_id, c.semantics_version)) for c in claims):
             raise ValueError("EVIDENCE_CLAIM_FIELDS_REQUIRED")
@@ -330,6 +346,8 @@ class EvidenceGraph:
             raise ValueError("EVIDENCE_RECORD_CLAIM_REFERENCE_INVALID")
         if any(ref not in self.records for ref in self.receipts):
             raise ValueError("EVIDENCE_RECEIPT_RECORD_REFERENCE_INVALID")
+        if any(ref not in self.records for ref in self.revocations):
+            raise ValueError("EVIDENCE_REVOCATION_RECORD_REFERENCE_INVALID")
 
     def verify_record(self, evidence_id: str, scope_id: str, *, now: datetime) -> bool:
         """Verify one evidence record without aggregating its semantic polarity."""
@@ -340,6 +358,8 @@ class EvidenceGraph:
         record = self.records.get(evidence_id)
         receipt = self.receipts.get(evidence_id)
         if record is None or receipt is None or self.verifier is None:
+            return False
+        if evidence_id in self.revocations:
             return False
         if record.scope_id != scope_id or record.verification is not EvidenceVerification.VERIFIED:
             return False
@@ -353,6 +373,16 @@ class EvidenceGraph:
             if observed > current or (record.valid_until and current > _dt(record.valid_until)):
                 return False
             return bool(self.verifier.verify(receipt, record, now=now))
+        except Exception:
+            return False
+
+    def verify_revocation(self, evidence_id: str, *, now: datetime) -> bool:
+        receipt = self.revocations.get(evidence_id)
+        verifier = self.revocation_verifier
+        if receipt is None or verifier is None or not isinstance(now, datetime) or now.tzinfo is None:
+            return False
+        try:
+            return bool(verifier.verify(receipt, now=now))
         except Exception:
             return False
 
@@ -378,11 +408,18 @@ class EvidenceGraph:
             if any(r.claim_id != claim_id for r in selected):
                 raise ValueError("EVIDENCE_ASSESSMENT_CLAIM_MISMATCH")
         selected = tuple(sorted(selected, key=lambda x: x.evidence_id))
-        scoped_snapshot_digest = digest({
+        scoped_snapshot_body = {
             "claim": asdict(self.claims[claim_id]),
             "records": [asdict(r) for r in selected],
             "receipts": [asdict(self.receipts[r.evidence_id]) for r in selected if r.evidence_id in self.receipts],
-        })
+        }
+        selected_revocations = [
+            asdict(self.revocations[r.evidence_id]) for r in selected
+            if r.evidence_id in self.revocations
+        ]
+        if selected_revocations:
+            scoped_snapshot_body["revocation_receipts"] = selected_revocations
+        scoped_snapshot_digest = digest(scoped_snapshot_body)
         supports: dict[str, str] = {}
         refutes: dict[str, str] = {}
         excluded: list[tuple[str, str]] = []
@@ -390,7 +427,7 @@ class EvidenceGraph:
             reason = ""
             if rec.scope_id != scope_id:
                 reason = "SCOPE_MISMATCH"
-            elif rec.verification is EvidenceVerification.REVOKED:
+            elif rec.verification is EvidenceVerification.REVOKED or rec.evidence_id in self.revocations:
                 reason = "REVOKED"
             elif rec.verification is EvidenceVerification.INVALID:
                 reason = "INVALID_VERIFICATION"
