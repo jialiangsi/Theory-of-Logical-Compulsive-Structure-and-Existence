@@ -14,8 +14,11 @@ INTENT → COGNITION → SCHEDULING → COMPUTE_PRIMITIVE → HARDWARE_PRIMITIVE
 - source_sir_hash / target_sir_hash；
 - source_layer / target_layer；
 - versioned rule_ref；
-- constraint_map：源约束到目标约束的映射；
+- structure_map：源结构实例（ID@version）到目标结构实例的映射；
+- relation_map：源关系到目标关系的映射；
+- constraint_map：源约束到目标约束的映射，并保持 P_ID/P_TASK/P_EXEC 分类；
 - operation_map：源 Nmind 到目标 Nmind 的映射；
+- event_map：源事件到目标事件的映射；
 - source_map_ref；
 - proof_obligation_refs；
 - preservation_certificate_ref；
@@ -40,7 +43,8 @@ INTENT → COGNITION → SCHEDULING → COMPUTE_PRIMITIVE → HARDWARE_PRIMITIVE
 `src/lcse_nextgen/sir_lowering.py` 已实现相邻层转换契约校验：
 - 只允许 INTENT → COGNITION → SCHEDULING → COMPUTE_PRIMITIVE → HARDWARE_PRIMITIVE 的相邻推进；
 - 源/目标 SIR hash、层级、scope、锚点、目标结构/版本、身份契约、证据快照和精度绑定；
-- constraint_map 与 operation_map 必须覆盖全部源约束/源 Nmind，且目标引用必须存在；
+- structure/relation/constraint/operation/event maps 必须覆盖全部源对象，且目标引用必须存在；
+- 结构类型、身份契约、scope、静态/动态与时间绑定轴，关系语义/证据、事件状态及 P_ID/P_TASK/P_EXEC 分类不得在无证明情况下改变；
 - source map 必须绑定目标 SIR；
 - proof obligation 必须在目标 SIR 中存在且状态为 PASS；
 - 必须注入独立 `SIRTransformationCertificateVerifier`，checker_ref 必须与 verifier 身份一致，缺失或失败均拒绝。
