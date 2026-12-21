@@ -97,3 +97,6 @@ __all__ += ["RuleExpressionStoreSnapshot", "SQLiteRuleExpressionStore"]
 
 from .dsl_to_sir_v2 import (DSLConstraintBinding, DSLToSIRFragment, compile_dsl_constraint, validate_dsl_to_sir_fragment, SIRV2AssemblyContext, SIRV2CompilationArtifact, assemble_sir_v2)
 __all__ += ["DSLConstraintBinding", "DSLToSIRFragment", "compile_dsl_constraint", "validate_dsl_to_sir_fragment", "SIRV2AssemblyContext", "SIRV2CompilationArtifact", "assemble_sir_v2"]
+
+from .sir_v2_backend import (SemanticPreservationCertificateV2, SIRV2BackendArtifact, compile_sir_v2_to_backend)
+__all__ += ["SemanticPreservationCertificateV2", "SIRV2BackendArtifact", "compile_sir_v2_to_backend"]
