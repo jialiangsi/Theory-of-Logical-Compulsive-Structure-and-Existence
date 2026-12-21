@@ -343,3 +343,18 @@ P1:
 - Deployment-like load/failover/backup/restore/chaos/security testing.
 
 The current evidence level is research implementation + unit tests + PostgreSQL 16 CI integration. It is not Production GA.
+
+
+## 14. OIDC/JWT principal verifier increment (2026-12-21)
+
+Added:
+- `src/lcse_nextgen/oidc_principal_verifier.py`
+- `tests/nextgen/test_oidc_principal_verifier.py`
+- optional `auth` extra and PyJWT crypto test dependency
+- `02_ENGINEERING/OIDC_PRINCIPAL_VERIFIER.md`
+
+The adapter verifies asymmetric JWT signatures against an injected trusted key resolver, enforces issuer/audience/time claims, binds subject/tenant/issuer/token ID/capabilities/validity to the application principal, and requires injected revocation and credential-binding verifiers. Unknown key IDs, unsupported algorithms, malformed claims, signature failures, revoked tokens and binding failures all deny by default. The resolver is not permitted to be chosen by the request or LLM.
+
+This closes the application-level JWT verification port with a tested reference adapter. It does **not** implement production JWKS retrieval/cache/rotation itself and does not establish a production trust root. A deployment still needs an issuer-pinned resolver, durable revocation, token-binding policy and KMS/key custody. Claim-specific access remains a separate authorization check.
+
+Latest code checkpoint containing the adapter is commit `03cc0f2eded5f265cd19eb643ae23626c5fab0f4b0b579c419b8f0a127f54511`; CI is running at the time of this audit update. Do not mark the increment passed until the Python matrix and PostgreSQL job complete.
