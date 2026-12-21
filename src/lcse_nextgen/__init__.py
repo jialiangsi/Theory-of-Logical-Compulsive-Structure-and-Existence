@@ -322,3 +322,6 @@ from .protocol_coordinator import (
     ProtocolExecutionCoordinator, ProtocolValidationDecision,
 )
 __all__ += ["ProtocolExecutionCoordinator", "ProtocolValidationDecision"]
+
+from .jwks_http import SafeJwksHttpFetcher
+__all__ += ["SafeJwksHttpFetcher"]
