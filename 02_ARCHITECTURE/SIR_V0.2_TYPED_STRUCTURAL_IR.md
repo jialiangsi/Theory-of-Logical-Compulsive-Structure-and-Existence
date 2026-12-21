@@ -52,4 +52,4 @@ TargetStructureContract 显式锁定四个要素：意图、必须条件、方�
 
 ## 8. 当前实现状态
 
-NGM 研究内核已具备：有限 EAG-PS、四值证据图、候选生命周期、类型化 SIR、DSL AST/schema hash 绑定、RuleProtocol 状态机、后端能力匹配、ΠΩ 主/独立 checker 投影。另已新增 `sir_lowering.py` 的相邻层 transformation contract validator，要求 total constraint/operation maps、source map、PASS proof obligations 和注入式独立 preservation verifier。仍缺少 schema registry、五层真实 lowering passes、可检查语义保持证明、完整语义候选前端、SIR 所有操作族的 lowering、数据库持久化状态机、真实 provider 执行/回读、分布式 fencing 和生产级安全验收。
+NGM 研究内核已具备：有限 EAG-PS、四值证据图、候选生命周期、类型化 SIR、DSL AST/schema hash 绑定、RuleProtocol 状态机、后端能力匹配、ΠΩ 主/独立 checker 投影。另已新增 `sir_lowering.py` 的相邻层 transformation contract validator，要求 total structure/relation/constraint/operation/event maps、P_ID/P_TASK/P_EXEC 分类保持、anchor/evidence/readback contract 不漂移、source map、PASS proof obligations 和注入式独立 preservation verifier。仍缺少 schema registry、五层真实 lowering passes、可检查语义保持证明、完整语义候选前端、SIR 所有操作族的 lowering、数据库持久化状态机、真实 provider 执行/回读、分布式 fencing 和生产级安全验收。
