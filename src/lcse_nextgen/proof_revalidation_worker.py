@@ -56,6 +56,8 @@ class ProofRevalidationWorkerStore(Protocol):
 
     def get_proof(self, proof_ref: str) -> LocalProofRecord | None: ...
 
+    def get_task_record(self, task_id: str): ...
+
     def apply_receipt(
         self, plan_id: str, task_id: str, receipt: ProofRevalidationReceipt,
         verifier: ProofRevalidationVerifier, *, expected_version: int,
@@ -155,6 +157,7 @@ class ProofRevalidationWorker:
                     current_lease = renewed
                     return renewed
 
+            receipt = None
             try:
                 if task_record.status != "PENDING" or task_record.version < 1:
                     raise ValueError("PROOF_REVALIDATION_WORKER_TASK_NOT_PENDING")
@@ -183,6 +186,27 @@ class ProofRevalidationWorker:
             except Exception as exc:
                 with lease_lock:
                     execution_active = False
+                # A connection can fail after PostgreSQL committed. Reconcile the
+                # durable task before reporting a retryable failure.
+                if receipt is not None and isinstance(leased.plan_id, str) and leased.plan_id:
+                    try:
+                        durable = self.store.get_task_record(task.task_id)
+                        if (
+                            durable is not None
+                            and durable.status != "PENDING"
+                            and durable.receipt_digest == receipt.receipt_digest
+                        ):
+                            outcome = self.store.apply_receipt(
+                                leased.plan_id, task.task_id, receipt, self.verifier,
+                                expected_version=task_record.version,
+                                lease=current_lease, now=self._now(),
+                            )
+                            results.append(ProofRevalidationWorkerResult(
+                                task.task_id, ProofRevalidationWorkerDisposition.APPLIED, outcome,
+                            ))
+                            continue
+                    except Exception:
+                        pass
                 results.append(ProofRevalidationWorkerResult(
                     task.task_id, ProofRevalidationWorkerDisposition.RETRYABLE_FAILURE,
                     error_type=type(exc).__name__,
