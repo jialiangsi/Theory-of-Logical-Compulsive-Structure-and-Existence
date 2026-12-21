@@ -131,7 +131,6 @@ class ProofRevalidationPlan:
             "new_scope_digest": new_scope_digest,
             "task_digests": task_digests,
             "retained_old_scope_proof_refs": retained_refs,
-            "created_at": self.created_at if isinstance(self.created_at, str) else "",
         }
 
     @property
