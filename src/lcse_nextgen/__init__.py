@@ -148,3 +148,13 @@ __all__ += ["SIRV2ProtocolProjection", "SIRV2ProtocolArtifact", "SIRV2ProtocolVe
 
 from .postgres_protocol_store import PostgresProtocolStore
 __all__ += ["PostgresProtocolStore"]
+
+
+from .proof_revalidation import (
+    ProofRevalidationAction, ProofRevalidationTask, ProofRevalidationPlan,
+    build_proof_revalidation_plan,
+)
+__all__ += [
+    "ProofRevalidationAction", "ProofRevalidationTask", "ProofRevalidationPlan",
+    "build_proof_revalidation_plan",
+]
