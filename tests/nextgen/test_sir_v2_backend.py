@@ -111,3 +111,18 @@ def test_sir_v2_backend_compiler_rejects_unresolved_anchor_and_missing_backend_c
     bad=replace(profile,capability_refs=())
     with pytest.raises(ValueError,match="BACKEND_MATCH_FAILED"):
         compile_sir_v2_to_backend(artifact.sir,validation_context(context),(bad,))
+
+def test_sir_v2_backend_rejects_malformed_profiles_and_uncovered_graph_operations():
+    from lcse_nextgen.dsl_to_sir_v2 import assemble_sir_v2
+    context=admissible_context();artifact=assemble_sir_v2(fragments(),context)
+    operation=context.think_graph.nodes[0].operation
+    profile=BackendCapabilityProfile("backend:python","python","1.0.0","tenant-a",
+        ("cap:structural",),(operation.operation_id,),("Account",),("budget:1",),
+        (operation.footprint.side_effect_class,),True,True)
+    malformed=replace(profile,supported_operation_ids=(operation.operation_id,operation.operation_id))
+    with pytest.raises(ValueError,match="PROFILES_INVALID"):
+        compile_sir_v2_to_backend(artifact.sir,validation_context(context),(malformed,))
+    req=artifact.sir.backend_requirements[0]
+    tampered=replace(artifact.sir,backend_requirements=(replace(req,supported_operation_refs=()),))
+    with pytest.raises(ValueError,match="SEMANTIC_PRESERVATION_FAILED"):
+        compile_sir_v2_to_backend(tampered,validation_context(context),(profile,))
