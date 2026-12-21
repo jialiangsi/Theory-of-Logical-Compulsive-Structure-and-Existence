@@ -108,3 +108,15 @@ def test_jwks_resolver_rejects_symmetric_or_duplicate_kid_keys():
     assert resolver.resolve(
         issuer=ISSUER, key_id="key-1", algorithm="RS256", now=NOW,
     ) is None
+
+
+def test_jwks_resolver_rejects_signing_capable_key_ops():
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    jwk = jwks_for(private.public_key())["keys"][0]
+    jwk["key_ops"] = ["sign", "verify"]
+    resolver = CachingJwksKeyResolver(
+        issuer=ISSUER, fetch_jwks=lambda _issuer: {"keys": [jwk]},
+    )
+    assert resolver.resolve(
+        issuer=ISSUER, key_id="key-1", algorithm="RS256", now=NOW,
+    ) is None
