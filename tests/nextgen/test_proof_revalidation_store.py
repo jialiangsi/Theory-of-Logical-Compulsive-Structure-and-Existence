@@ -152,3 +152,19 @@ def test_sqlite_store_requires_all_plan_proofs_and_detects_audit_tampering(tmp_p
     finally:
         connection.close()
     assert not store.verify_integrity()
+
+
+def test_sqlite_store_rejects_impossible_task_version_tampering(tmp_path):
+    proof, plan, task = make_plan()
+    store = SQLiteProofRevalidationStore(tmp_path / "version-tamper.db")
+    store.register_plan(plan, (proof,), now=NOW)
+    connection = sqlite3.connect(store.path)
+    try:
+        connection.execute(
+            "UPDATE lcse_revalidation_task SET version=7 WHERE task_id=?",
+            (task.task_id,),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    assert not store.verify_integrity()
