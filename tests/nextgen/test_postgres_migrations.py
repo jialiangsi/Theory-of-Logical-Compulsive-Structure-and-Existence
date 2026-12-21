@@ -1292,6 +1292,26 @@ def test_postgres_rule_expression_store_is_immutable_and_usable_by_finite_checke
         rule(lower, "expr:lower"), rule(higher, "expr:higher"),
     ) is CheckStatus.PASS
 
+    from lcse_nextgen.finite_rule_v2 import (
+        FiniteRuleExpressionV2, FiniteRuleInputSlotV2,
+        FiniteRuleOutputBindingV2,
+    )
+    compositional = FiniteRuleExpressionV2(
+        "finite-rule/2",
+        (FiniteRuleInputSlotV2("slot:source", "ALLOW"),),
+        (("amount", (0, 100)),),
+        {"op": "input", "slot_ref": "slot:source", "path": "structure_ref"},
+        (FiniteRuleOutputBindingV2(
+            "amount", {"op": "input", "slot_ref": "slot:source", "path": "assignment.amount"},
+        ),),
+        {"op": "gt", "field": "amount", "value": 0},
+        "ALLOW",
+    )
+    assert tenant_a.register("expr:compositional-v2", compositional)
+    assert tenant_a.resolve("expr:compositional-v2") == compositional
+    assert tenant_b.resolve("expr:compositional-v2") is None
+    assert tenant_a.verify_integrity()
+
     with app_factory() as connection:
         assert connection.execute("SELECT count(*) FROM lcse_rule_expression").fetchone()[0] == 0
         connection.execute(
