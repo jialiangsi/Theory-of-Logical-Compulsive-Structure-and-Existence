@@ -42,7 +42,7 @@
 - ScopeExpansionDelta、前置参数内容 digest 和到 LocalScope proof-impact 的适配；
 - 确定性 proof-revalidation planner、签名 receipt schema、HMAC reference verifier、PASS-only 新 proof 协调器和 SQLite 单机持久化参考实现（CAS/幂等/hash-chain audit）；不执行 checker，HMAC 不作为生产 PKI/KMS；
 - 单次运行冻结证据图、候选级证据重评和撤销/过期影响传播；
-- 尚待完成传递依赖闭包、真实 proof checker executor、生产 PKI/KMS 与 signer 授权、PostgreSQL/多节点任务队列与 proof registry/readback、跨域组合证明和结构呈现完整状态机；
+- PostgreSQL ProofRevalidationStore 已有 plan/task/proof/receipt 持久化、RLS、task row-lock CAS、幂等回执和 per-tenant audit chain；001–003 迁移与最小权限 runtime role 已有真实 PostgreSQL 集成测试。尚待完成 worker lease/fencing、分布式任务调度、跨服务 proof registry/readback、真实 checker executor、生产 PKI/KMS 与 signer 授权、跨域组合证明和结构呈现完整状态机；
 - 结构关系图及影响分析；
 - 独立 checker 与可复核证书。
 
@@ -57,7 +57,7 @@
 
 要求：可靠 API、租户隔离、权限最小化、持久化、幂等、并发控制、分布式 fencing、Outbox、Saga、回放、故障恢复、可观测性、审计与版本迁移。
 
-## M5 — 真实适配与验证（PARTIAL：PostgreSQL 16.16 的 RuleProtocol RLS 已有真实引擎测试，其余适配未完成）
+## M5 — 真实适配与验证（PARTIAL：PostgreSQL 16.16 的 RuleProtocol 与 proof revalidation RLS/迁移已有真实引擎测试，其余适配未完成）
 
 先选择边界明确、风险可控的真实场景；完成真实数据库、身份权限、外部 Provider、故障注入、性能和安全测试。合成测试仅作为一类证据。
 
@@ -68,3 +68,12 @@
 ## 研发优先级
 
 优先实现可证明、可复现、可部署、可监控、可回滚的结构约束中间件能力。算力思维、虚拟拟合意识模式、芯片物理映射作为独立研究分支管理，不能挤占中间件生产化验收，也不能将其未经验证的主张写入产品承诺。
+
+
+### PostgreSQL migration-managed runtime 增量（2026-12-21）
+
+- 版本化迁移 001–003：RuleProtocol schema、proof revalidation schema、least-privilege runtime role。
+- checksum 固定与 drift 拒绝、advisory transaction lock、迁移批次原子提交。
+- runtime 通过 `initialize_schema=False` 禁止 DDL，并只读验证 ENABLE/FORCE RLS 和租户策略。
+- 集成测试覆盖非表所有者应用角色、无 DDL 权限、跨租户相同业务键隔离及迁移重放。
+- 该实现是生产部署路径原型，尚未完成真实部署环境的密钥、网络、权限审计、备份灾备、压力/混沌和运维验收。
