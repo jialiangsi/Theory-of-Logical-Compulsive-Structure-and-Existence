@@ -1504,6 +1504,7 @@ def test_postgres_scoped_open_domain_recovers_after_scope_commit_before_journal_
 
 def test_postgres_proof_certificate_store_is_tenant_scoped_immutable_and_idempotent(migrated_postgres_runtime):
     from concurrent.futures import ThreadPoolExecutor
+    from psycopg.errors import InsufficientPrivilege
     from lcse_nextgen.proof_certificate import ProofCertificate, ProofCertificateNode
     from lcse_nextgen.postgres_proof_certificate_store import PostgresProofCertificateStore
 
@@ -1542,7 +1543,7 @@ def test_postgres_proof_certificate_store_is_tenant_scoped_immutable_and_idempot
     with app_factory() as connection:
         with connection.cursor() as cursor:
             cursor.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:proof-cert-a",))
-            with pytest.raises(Exception):
+            with pytest.raises(InsufficientPrivilege):
                 cursor.execute(
                     "UPDATE lcse_proof_certificate SET proof_ref='proof:tampered' "
                     "WHERE certificate_digest=%s", (certificate.certificate_digest,),
