@@ -310,14 +310,14 @@ def _evaluate_expr(expr: dict[str, Any], world_id: str, frame: ModalFrame,
         return result
     if op == "IMPLIES":
         left = _evaluate_expr(expr["left"], world_id, frame, schema, worlds,
-            successors, closed, env, budget, max_steps=max_steps, max_depth=max_depth, depth=depth+1)
+            successors, closed, closure_attested, env, budget, max_steps=max_steps, max_depth=max_depth, depth=depth+1)
         right = _evaluate_expr(expr["right"], world_id, frame, schema, worlds,
-            successors, closed, env, budget, max_steps=max_steps, max_depth=max_depth, depth=depth+1)
+            successors, closed, closure_attested, env, budget, max_steps=max_steps, max_depth=max_depth, depth=depth+1)
         return dsl.fv_implies(left, right)
     if op in {"POSSIBLE", "NECESSARY"}:
         targets = successors[world_id]
         values = [_evaluate_expr(expr["arg"], target, frame, schema, worlds,
-            successors, closed, env, budget, max_steps=max_steps,
+            successors, closed, closure_attested, env, budget, max_steps=max_steps,
             max_depth=max_depth, depth=depth+1) for target in targets]
         complete = closure_attested and frame.world_set_complete and world_id in closed
         if not complete:
@@ -366,8 +366,11 @@ def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: 
     if type(max_edges) is not int or not 0 <= max_edges <= 1000000:
         raise ValueError("MODAL_MAX_EDGES_INVALID")
     evaluation_time = now or datetime.now(timezone.utc)
-    closure_attested = bool(frame.closure_receipt is not None and closure_verifier is not None
-        and closure_verifier.verify(frame.closure_receipt, frame, now=evaluation_time))
+    try:
+        closure_attested = bool(frame.closure_receipt is not None and closure_verifier is not None
+            and closure_verifier.verify(frame.closure_receipt, frame, now=evaluation_time))
+    except Exception:
+        closure_attested = False
     if len(frame.worlds) > max_worlds or len(frame.accessibility) > max_edges:
         return ModalEvaluation(world_id, FourValue.UNKNOWN, ModalStatus.RESOURCE_LIMIT,
             "", "", 0, closure_attested and frame.world_set_complete,
