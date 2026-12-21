@@ -42,7 +42,7 @@
 - ScopeExpansionDelta、前置参数内容 digest 和到 LocalScope proof-impact 的适配；
 - 确定性 proof-revalidation planner、签名 receipt schema、HMAC reference verifier、PASS-only 新 proof 协调器和 SQLite 单机持久化参考实现（CAS/幂等/hash-chain audit）；不执行 checker，HMAC 不作为生产 PKI/KMS；
 - 单次运行冻结证据图、候选级证据重评和撤销/过期影响传播；
-- PostgreSQL ProofRevalidationStore 已有 plan/task/proof/receipt 持久化、RLS、task row-lock CAS、幂等回执和 per-tenant audit chain；001–003 迁移与最小权限 runtime role 已有真实 PostgreSQL 集成测试。尚待完成 worker lease/fencing、分布式任务调度、跨服务 proof registry/readback、真实 checker executor、生产 PKI/KMS 与 signer 授权、跨域组合证明和结构呈现完整状态机；
+- PostgreSQL RuleProtocol、ProofRevalidationStore、EvidenceStore、CandidateStore 已有 tenant RLS、CAS/幂等、不可变数据与 audit chain；迁移 001–007 提供 checksum runner、migration-owner/runtime-role 分离、列级 grants 与 DB trigger guard。OpenDomainPipeline 已使用通用 EvidenceStorePort/CandidateStorePort，可组合 PostgreSQL evidence/candidate adapter。尚待完成 worker lease/fencing、分布式任务调度、跨服务 proof registry/readback、真实 checker executor、生产 PKI/KMS 与 signer 授权、跨域组合证明和结构呈现完整状态机；
 - 结构关系图及影响分析；
 - 独立 checker 与可复核证书。
 
@@ -72,8 +72,8 @@
 
 ### PostgreSQL migration-managed runtime 增量（2026-12-21）
 
-- 版本化迁移 001–003：RuleProtocol schema、proof revalidation schema、least-privilege runtime role。
+- 版本化迁移 001–007：RuleProtocol、proof revalidation、evidence、candidate registry schemas 与 least-privilege runtime grants。
 - checksum 固定与 drift 拒绝、advisory transaction lock、迁移批次原子提交。
 - runtime 通过 `initialize_schema=False` 禁止 DDL，并只读验证 ENABLE/FORCE RLS 和租户策略。
-- 集成测试覆盖非表所有者应用角色、无 DDL 权限、跨租户相同业务键隔离及迁移重放。
-- 该实现是生产部署路径原型，尚未完成真实部署环境的密钥、网络、权限审计、备份灾备、压力/混沌和运维验收。
+- 集成测试覆盖非表所有者应用角色、无 DDL 权限、跨租户相同业务键隔离、迁移重放、Evidence/Candidate 真实 adapter 和 OpenDomainPipeline PostgreSQL ports。
+- 该实现是生产部署路径原型，尚未完成真实部署环境的密钥、网络、权限审计、备份灾备、压力/混沌和运维验收；Rule/Operation/PlanContext/LocalScope stores 与服务端 API 也尚未迁移。
