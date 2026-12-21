@@ -224,7 +224,8 @@ class OpenDomainPipeline:
 
     def run(
         self, request: OpenDomainRequest, *, now: datetime | None = None,
-        scope_digest: str = "",
+        scope_digest: str = "", _journal_request_digest: str = "",
+        _journal_complete: bool = True, _journal_run_id: str = "",
     ) -> OpenDomainRunResult:
         now = datetime.now(timezone.utc) if now is None else now
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -247,20 +248,79 @@ class OpenDomainPipeline:
             or any(ch not in "0123456789abcdef" for ch in scope_digest)
         ):
             raise ValueError("OPEN_DOMAIN_SCOPE_DIGEST_INVALID")
-        generated = self.generator.generate(request)
-        if not isinstance(generated, tuple) or any(not isinstance(x, SemanticCandidate) for x in generated):
-            raise ValueError("OPEN_DOMAIN_GENERATOR_OUTPUT_INVALID")
-        if len(generated) > request.max_candidates:
-            raise ValueError("OPEN_DOMAIN_GENERATOR_EXCEEDED_MAX_CANDIDATES")
-        if scope_digest:
-            bound = []
-            for candidate in generated:
-                if not isinstance(candidate.scope_digest, str):
-                    raise ValueError("OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_INVALID")
-                if candidate.scope_digest and candidate.scope_digest != scope_digest:
-                    raise ValueError("OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_MISMATCH")
-                bound.append(replace(candidate, scope_digest=scope_digest))
-            generated = tuple(bound)
+
+        journal = None
+        journal_run_id = _journal_run_id or request.request_id
+        if self.run_store is not None:
+            request_digest = _journal_request_digest or digest({
+                "request": asdict(request), "scope_digest": scope_digest,
+            })
+            journal = self.run_store.begin(
+                journal_run_id, request.scope_id, request_digest, now=now,
+            )
+            if journal.state in {
+                "ADMISSION_COMPLETE", "SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED",
+            }:
+                result_payload = journal.payload.get("run_result")
+                if not isinstance(result_payload, dict):
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_RESULT_MISSING")
+                result = _run_result_from_payload(result_payload)
+                if journal.state == "ADMISSION_COMPLETE" and _journal_complete:
+                    journal = self.run_store.advance(
+                        journal_run_id, expected_version=journal.version,
+                        new_state="COMPLETED",
+                        payload_delta={"completion_marker": result.completed_at},
+                        now=now,
+                    )
+                return result
+
+        if journal is not None and journal.state == "PREPARED":
+            generated = self.generator.generate(request)
+            if not isinstance(generated, tuple) or any(not isinstance(x, SemanticCandidate) for x in generated):
+                raise ValueError("OPEN_DOMAIN_GENERATOR_OUTPUT_INVALID")
+            if len(generated) > request.max_candidates:
+                raise ValueError("OPEN_DOMAIN_GENERATOR_EXCEEDED_MAX_CANDIDATES")
+            if scope_digest:
+                bound = []
+                for candidate in generated:
+                    if not isinstance(candidate.scope_digest, str):
+                        raise ValueError("OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_INVALID")
+                    if candidate.scope_digest and candidate.scope_digest != scope_digest:
+                        raise ValueError("OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_MISMATCH")
+                    bound.append(replace(candidate, scope_digest=scope_digest))
+                generated = tuple(bound)
+            candidate_ids = [candidate.candidate_id for candidate in generated]
+            if any(not isinstance(value, str) or not value.strip() for value in candidate_ids):
+                raise ValueError("OPEN_DOMAIN_CANDIDATE_IDS_INVALID")
+            if len(candidate_ids) != len(set(candidate_ids)):
+                raise ValueError("DUPLICATE_CANDIDATE_IDS")
+            journal = self.run_store.advance(
+                journal_run_id, expected_version=journal.version,
+                new_state="GENERATED",
+                payload_delta={"generated_candidates": [asdict(item) for item in generated]},
+                now=now,
+            )
+        elif journal is not None:
+            raw_candidates = journal.payload.get("generated_candidates")
+            if not isinstance(raw_candidates, list):
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_GENERATED_CANDIDATES_MISSING")
+            generated = tuple(_candidate_from_payload(item) for item in raw_candidates)
+        else:
+            generated = self.generator.generate(request)
+            if not isinstance(generated, tuple) or any(not isinstance(x, SemanticCandidate) for x in generated):
+                raise ValueError("OPEN_DOMAIN_GENERATOR_OUTPUT_INVALID")
+            if len(generated) > request.max_candidates:
+                raise ValueError("OPEN_DOMAIN_GENERATOR_EXCEEDED_MAX_CANDIDATES")
+            if scope_digest:
+                bound = []
+                for candidate in generated:
+                    if not isinstance(candidate.scope_digest, str):
+                        raise ValueError("OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_INVALID")
+                    if candidate.scope_digest and candidate.scope_digest != scope_digest:
+                        raise ValueError("OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_MISMATCH")
+                    bound.append(replace(candidate, scope_digest=scope_digest))
+                generated = tuple(bound)
+
         candidate_ids = [candidate.candidate_id for candidate in generated]
         if any(not isinstance(value, str) or not value.strip() for value in candidate_ids):
             raise ValueError("OPEN_DOMAIN_CANDIDATE_IDS_INVALID")
@@ -268,50 +328,104 @@ class OpenDomainPipeline:
             raise ValueError("DUPLICATE_CANDIDATE_IDS")
         self.evidence_store.register_claim(request.claim)
 
-        # Phase 1: collect and append every candidate's evidence before taking the
-        # run snapshot. All candidate assessments below therefore share one frozen
-        # evidence graph rather than observing order-dependent intermediate states.
-        prepared: list[tuple[SemanticCandidate, SemanticCandidate, tuple[str, ...], tuple[str, ...]]] = []
-        for candidate in generated:
-            final_candidate = candidate
-            evidence_ids: tuple[str, ...] = ()
-            errors: list[str] = []
-            try:
-                if candidate.scope_id != request.scope_id:
-                    raise ValueError("CANDIDATE_SCOPE_MISMATCH")
-                bundles = self.evidence_provider.collect(candidate, request.claim, now=now)
-                if not isinstance(bundles, (tuple, list)) or any(
-                    not isinstance(bundle, EvidenceBundle) for bundle in bundles
-                ):
-                    raise ValueError("EVIDENCE_PROVIDER_OUTPUT_INVALID")
-                evidence_ids = tuple(sorted(bundle.record.evidence_id for bundle in bundles))
-                if len(evidence_ids) != len(set(evidence_ids)):
-                    raise ValueError("DUPLICATE_EVIDENCE_ID_IN_CANDIDATE_BUNDLE")
-                if candidate.source_refs and set(candidate.source_refs) != set(evidence_ids):
-                    raise ValueError("CANDIDATE_SOURCE_REFS_MISMATCH")
-                final_candidate = replace(candidate, source_refs=evidence_ids)
-                for bundle in bundles:
-                    if bundle.record.claim_id != request.claim.claim_id:
-                        raise ValueError("EVIDENCE_CLAIM_MISMATCH")
-                    if bundle.record.scope_id != request.scope_id:
-                        raise ValueError("EVIDENCE_SCOPE_MISMATCH")
-                for bundle in bundles:
-                    self.evidence_store.append_evidence(
-                        bundle.record, receipt=bundle.receipt, now=now
-                    )
-            except Exception as exc:
-                errors.append(str(exc))
-            prepared.append((candidate, final_candidate, evidence_ids, tuple(errors)))
+        # Persist the exact provider bundles before the first evidence write. A
+        # crash halfway through appends therefore replays the same signed bundle,
+        # not a fresh provider response with a potentially different receipt.
+        if journal is not None and journal.state in {"EVIDENCE_PREPARED", "EVIDENCE_APPENDED"}:
+            raw_prepared = journal.payload.get("prepared")
+            if not isinstance(raw_prepared, list):
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_PREPARED_EVIDENCE_MISSING")
+            prepared = _prepared_from_payload(raw_prepared)
+        elif journal is None or journal.state == "GENERATED":
+            prepared = []
+            for candidate in generated:
+                final_candidate = candidate
+                evidence_ids: tuple[str, ...] = ()
+                errors: list[str] = []
+                bundles: tuple[EvidenceBundle, ...] = ()
+                try:
+                    if candidate.scope_id != request.scope_id:
+                        raise ValueError("CANDIDATE_SCOPE_MISMATCH")
+                    collected = self.evidence_provider.collect(candidate, request.claim, now=now)
+                    if not isinstance(collected, (tuple, list)) or any(
+                        not isinstance(bundle, EvidenceBundle) for bundle in collected
+                    ):
+                        raise ValueError("EVIDENCE_PROVIDER_OUTPUT_INVALID")
+                    bundles = tuple(collected)
+                    evidence_ids = tuple(sorted(bundle.record.evidence_id for bundle in bundles))
+                    if len(evidence_ids) != len(set(evidence_ids)):
+                        raise ValueError("DUPLICATE_EVIDENCE_ID_IN_CANDIDATE_BUNDLE")
+                    if candidate.source_refs and set(candidate.source_refs) != set(evidence_ids):
+                        raise ValueError("CANDIDATE_SOURCE_REFS_MISMATCH")
+                    final_candidate = replace(candidate, source_refs=evidence_ids)
+                    for bundle in bundles:
+                        if bundle.record.claim_id != request.claim.claim_id:
+                            raise ValueError("EVIDENCE_CLAIM_MISMATCH")
+                        if bundle.record.scope_id != request.scope_id:
+                            raise ValueError("EVIDENCE_SCOPE_MISMATCH")
+                except Exception as exc:
+                    errors.append(str(exc))
+                    bundles = ()
+                    evidence_ids = ()
+                    final_candidate = candidate
+                prepared.append((candidate, final_candidate, evidence_ids, tuple(errors), bundles))
+            if journal is not None:
+                prepared_payload = _prepared_to_payload(prepared)
+                journal = self.run_store.advance(
+                    journal_run_id, expected_version=journal.version,
+                    new_state="EVIDENCE_PREPARED",
+                    payload_delta={
+                        "prepared": prepared_payload,
+                        "prepared_evidence_digest": digest(prepared_payload),
+                    },
+                    now=now,
+                )
+        else:
+            raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_STATE_UNSUPPORTED")
 
-        graph = self.evidence_store.graph()
-        run_evidence_snapshot_digest = graph.snapshot_digest
+        if journal is None or journal.state == "EVIDENCE_PREPARED":
+            updated_prepared = []
+            for candidate, final_candidate, evidence_ids, preparation_errors, bundles in prepared:
+                errors = list(preparation_errors)
+                if not errors:
+                    for bundle in bundles:
+                        try:
+                            self.evidence_store.append_evidence(
+                                bundle.record, receipt=bundle.receipt, now=now,
+                            )
+                        except Exception as exc:
+                            errors.append(str(exc))
+                            break
+                updated_prepared.append((
+                    candidate, final_candidate, evidence_ids, tuple(errors), bundles,
+                ))
+            prepared = updated_prepared
+            graph = self.evidence_store.graph()
+            run_evidence_snapshot_digest = graph.snapshot_digest
+            if journal is not None:
+                prepared_payload = _prepared_to_payload(prepared)
+                journal = self.run_store.advance(
+                    journal_run_id, expected_version=journal.version,
+                    new_state="EVIDENCE_APPENDED",
+                    payload_delta={
+                        "prepared": prepared_payload,
+                        "evidence_snapshot_digest": run_evidence_snapshot_digest,
+                    },
+                    now=now,
+                )
+        elif journal is not None and journal.state == "EVIDENCE_APPENDED":
+            graph = self.evidence_store.graph()
+            run_evidence_snapshot_digest = graph.snapshot_digest
+            if run_evidence_snapshot_digest != journal.payload.get("evidence_snapshot_digest"):
+                raise ValueError("OPEN_DOMAIN_RUN_EVIDENCE_SNAPSHOT_CHANGED")
+        else:
+            graph = self.evidence_store.graph()
+            run_evidence_snapshot_digest = graph.snapshot_digest
 
-        # Phase 2: formal admission and evidence assessment all read the same
-        # immutable graph snapshot. Evidence is re-assessed on every run, even if
-        # a prior admission receipt remains valid, so revocation/conflict/new
-        # evidence cannot be hidden behind a stale CandidateStore admission.
+        # Formal admission and evidence assessment all read the same immutable
+        # graph snapshot. Replaying after EVIDENCE_APPENDED reuses exact bundles.
         results: list[OpenDomainCandidateResult] = []
-        for candidate, final_candidate, evidence_ids, preparation_errors in prepared:
+        for candidate, final_candidate, evidence_ids, preparation_errors, _bundles in prepared:
             if preparation_errors:
                 current = self._get_candidate(candidate.candidate_id)
                 results.append(self._result(
@@ -377,10 +491,29 @@ class OpenDomainPipeline:
                     (str(exc),),
                     version=current.version if current else 0,
                 ))
-        return OpenDomainRunResult(
+        result = OpenDomainRunResult(
             request.request_id, request.claim.claim_id, request.scope_id, tuple(results),
             datetime.now(timezone.utc).isoformat(), run_evidence_snapshot_digest,
         )
+        if journal is not None:
+            result_payload = _run_result_to_payload(result)
+            journal = self.run_store.advance(
+                journal_run_id, expected_version=journal.version,
+                new_state="ADMISSION_COMPLETE",
+                payload_delta={
+                    "run_result": result_payload,
+                    "result_digest": digest(result_payload),
+                },
+                now=now,
+            )
+            if _journal_complete:
+                self.run_store.advance(
+                    journal_run_id, expected_version=journal.version,
+                    new_state="COMPLETED",
+                    payload_delta={"completion_marker": result.completed_at},
+                    now=now,
+                )
+        return result
 
     def run_scoped(
         self, request: OpenDomainRequest, scope_snapshot: OpenDomainScopeSnapshot,
