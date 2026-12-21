@@ -275,6 +275,9 @@ def test_unadmitted_or_paradox_branch_cannot_be_bound_to_generic_operation_meta_
     denied = anchor(ReductionBranch.NON_DECISIONAL)
     with pytest.raises(ValueError, match="NOT_ADMITTED"):
         bind_reduction_branch_meta_logic(base, denied, select_reduction_branch(denied))
+    forged = replace(select_reduction_branch(denied), allowed=True, issues=())
+    with pytest.raises(ValueError, match="NOT_REPRODUCIBLE"):
+        bind_reduction_branch_meta_logic(base, denied, forged)
     paradox = anchor(ReductionBranch.PARADOX_CONFLICT,
         paradox_trigger=ParadoxTrigger.SELF_REFERENCE, paradox_structure_refs=("cycle:1",))
     with pytest.raises(ValueError, match="PARADOX_PROTOCOL_NOT_IMPLEMENTED"):
