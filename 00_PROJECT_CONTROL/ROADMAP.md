@@ -40,9 +40,9 @@
 - 局域 scope 闭合/结果呈现状态、scope CAS 扩展和 proof lineage 持久化；
 - 对象域、语义域、证据域三轴不可变快照，claim_ref/scope_ref 绑定与局域证据投影；
 - ScopeExpansionDelta、前置参数内容 digest 和到 LocalScope proof-impact 的适配；
-- 确定性 proof-revalidation planner、签名 receipt schema、HMAC reference verifier 和 PASS-only 新 proof 协调器；不执行 checker，HMAC 不作为生产 PKI/KMS；
+- 确定性 proof-revalidation planner、签名 receipt schema、HMAC reference verifier、PASS-only 新 proof 协调器和 SQLite 单机持久化参考实现（CAS/幂等/hash-chain audit）；不执行 checker，HMAC 不作为生产 PKI/KMS；
 - 单次运行冻结证据图、候选级证据重评和撤销/过期影响传播；
-- 尚待完成传递依赖闭包、真实 proof checker executor、生产 PKI/KMS 与 signer 授权、持久化任务队列与 CAS/幂等、proof registry/readback、跨域组合证明和结构呈现完整状态机；
+- 尚待完成传递依赖闭包、真实 proof checker executor、生产 PKI/KMS 与 signer 授权、PostgreSQL/多节点任务队列与 proof registry/readback、跨域组合证明和结构呈现完整状态机；
 - 结构关系图及影响分析；
 - 独立 checker 与可复核证书。
 
