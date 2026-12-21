@@ -36,6 +36,37 @@ CREATE TABLE lcse_protocol_transition_event (
 CREATE INDEX ix_lcse_protocol_state
     ON lcse_protocol_lifecycle (tenant_id, state, updated_at);
 
+CREATE OR REPLACE FUNCTION lcse_guard_protocol_lifecycle_update()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+    IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+        OR NEW.protocol_id IS DISTINCT FROM OLD.protocol_id
+        OR NEW.request_hash IS DISTINCT FROM OLD.request_hash
+        OR NEW.sir_hash IS DISTINCT FROM OLD.sir_hash
+        OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key
+        OR NEW.nonce IS DISTINCT FROM OLD.nonce
+        OR NEW.created_at IS DISTINCT FROM OLD.created_at
+        OR NEW.payload_json->>'protocol_id' IS DISTINCT FROM NEW.protocol_id
+        OR NEW.payload_json->>'request_hash' IS DISTINCT FROM NEW.request_hash
+        OR NEW.payload_json->>'sir_hash' IS DISTINCT FROM NEW.sir_hash
+        OR NEW.payload_json->>'idempotency_key' IS DISTINCT FROM NEW.idempotency_key
+        OR NEW.payload_json->>'nonce' IS DISTINCT FROM NEW.nonce
+        OR NEW.payload_json->>'issued_at' IS DISTINCT FROM OLD.payload_json->>'issued_at'
+        OR NEW.payload_json->>'expires_at' IS DISTINCT FROM OLD.payload_json->>'expires_at'
+        OR NEW.version <> OLD.version + 1
+        OR NEW.payload_json->>'version' IS DISTINCT FROM NEW.version::text
+        OR NEW.payload_json->>'state' IS DISTINCT FROM NEW.state THEN
+        RAISE EXCEPTION 'LCSE_PROTOCOL_IMMUTABLE_BINDING_OR_VERSION_VIOLATION'
+            USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END
+$;
+
+CREATE TRIGGER lcse_protocol_lifecycle_immutable_update_guard
+BEFORE UPDATE ON lcse_protocol_lifecycle
+FOR EACH ROW EXECUTE FUNCTION lcse_guard_protocol_lifecycle_update();
+
 ALTER TABLE lcse_protocol_lifecycle ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lcse_protocol_lifecycle FORCE ROW LEVEL SECURITY;
 CREATE POLICY lcse_protocol_lifecycle_tenant_policy ON lcse_protocol_lifecycle
