@@ -8,6 +8,7 @@ from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.evidence import (
     ClaimRecord, EvidenceRecord, EvidenceVerification,
     EvidenceVerificationReceipt, HMACEvidenceVerifier,
+    HMACEvidenceRevocationVerifier,
 )
 from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
 from lcse_nextgen.finite_rule_compositional_checker import (
@@ -105,6 +106,7 @@ def make_case(
     *, tenant_ref=TENANT, forged_evidence=False, wrong_root_target=False,
     contradiction=None, relation_constraints_digest="", object_domain_change=False,
     open_domain_snapshot_ref="", committed_scope_matches=False,
+    revoked_evidence=False, provide_revocation_verifier=True,
 ):
     leaf_expression = FiniteRuleExpressionV2(
         "finite-rule/2",
@@ -192,14 +194,29 @@ def make_case(
                 verified_at=(NOW - timedelta(minutes=1)).isoformat(),
                 expires_at=(NOW + timedelta(hours=1)).isoformat(),
             ))
+    revocation_verifier = HMACEvidenceRevocationVerifier(
+        b"compositional-revocation-key-at-least-32-bytes",
+        "revoker:compositional",
+    )
+    revocation_receipts = ()
+    if revoked_evidence:
+        revoked_id = LEAF_EVIDENCE
+        revocation_receipts = (revocation_verifier.sign(
+            revoked_id, "SOURCE_WITHDRAWN", "revoker:compositional",
+            (NOW - timedelta(seconds=30)).isoformat(),
+        ),)
+        records[0] = replace(records[0], verification=EvidenceVerification.REVOKED)
     body = {
         "claims": [asdict(item) for item in claims],
         "records": [asdict(item) for item in records],
         "verification_receipts": [asdict(item) for item in receipts],
         "tenant_ref": tenant_ref,
     }
+    if revocation_receipts:
+        body["revocation_receipts"] = [asdict(item) for item in revocation_receipts]
     snapshot = EvidenceStoreSnapshot(
         claims, tuple(records), tuple(receipts), digest(body), NOW.isoformat(), tenant_ref,
+        revocation_receipts,
     )
     from lcse_nextgen.open_domain_scope import EvidenceDomainSnapshot
     projection = EvidenceDomainSnapshot.from_evidence_store_snapshot(
@@ -279,6 +296,7 @@ def make_case(
         FakeExpressionProvider({"expr:leaf": leaf_expression, "expr:root": root_expression}),
         FakeEvidenceStore(snapshot),
         evidence_verifier=evidence_verifier,
+        revocation_verifier=(revocation_verifier if provide_revocation_verifier else None),
         target_contract_store=target_store,
         target_contract_verifier=target_authority,
         checker_ref="checker:compositional",
@@ -425,3 +443,21 @@ def test_compositional_checker_rejects_mismatched_committed_open_domain_scope_sn
         idempotency_key=task.task_id, heartbeat=lambda: None,
     )
     assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+
+
+def test_compositional_checker_requires_and_verifies_signed_evidence_revocations():
+    checker, plan, task, proof, certificate = make_case(
+        revoked_evidence=True, provide_revocation_verifier=False,
+    )
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+
+    checker, plan, task, proof, certificate = make_case(revoked_evidence=True)
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.FAIL
