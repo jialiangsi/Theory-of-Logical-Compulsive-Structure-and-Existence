@@ -150,6 +150,18 @@ def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_p
         ).fetchone()
         assert runtime_flags == (False, False, False, False)
 
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:migrated-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_protocol_lifecycle "
+                "SET payload_json=jsonb_set(payload_json,'{request_hash}',to_jsonb(%s::text)) "
+                "WHERE protocol_id=%s",
+                ("f" * 64, record_a.protocol_id),
+            )
+        connection.rollback()
+
 
 def test_migration_checksum_drift_is_rejected(tmp_path):
     from lcse_nextgen.postgres_migrations import load_migrations
