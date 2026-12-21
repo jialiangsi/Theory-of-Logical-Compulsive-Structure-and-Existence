@@ -9,8 +9,11 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from enum import Enum
+from datetime import datetime, timezone
+import hashlib
+import hmac
 import json
-from typing import Any, Mapping
+from typing import Any, Mapping, Protocol
 
 from . import dsl
 from .eag_ps import digest
@@ -23,6 +26,99 @@ class ModalStatus(str, Enum):
     EVALUATED = "EVALUATED"
     EVALUATED_WITH_OPEN_FRAME = "EVALUATED_WITH_OPEN_FRAME"
     RESOURCE_LIMIT = "RESOURCE_LIMIT"
+
+
+@dataclass(frozen=True)
+class ModalFrameClosureReceipt:
+    frame_id: str
+    frame_digest: str
+    world_set_complete: bool
+    closed_accessibility_worlds: tuple[str, ...]
+    issued_at: str
+    expires_at: str
+    receipt_id: str
+    verifier_id: str
+    signature: str
+
+
+class ModalFrameClosureVerifier(Protocol):
+    def verify(self, receipt: ModalFrameClosureReceipt, frame: "ModalFrame",
+               *, now: datetime) -> bool: ...
+
+
+def _parse_aware(value: str) -> datetime:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("MODAL_CLOSURE_TIME_INVALID")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError("MODAL_CLOSURE_TIME_MUST_BE_AWARE")
+    return parsed.astimezone(timezone.utc)
+
+
+def _closure_body(frame: "ModalFrame", *, issued_at: str, expires_at: str,
+                  receipt_id: str, verifier_id: str) -> dict[str, Any]:
+    return {
+        "frame_id": frame.frame_id,
+        "frame_digest": frame.frame_digest,
+        "world_set_complete": frame.world_set_complete,
+        "closed_accessibility_worlds": sorted(frame.closed_accessibility_worlds),
+        "issued_at": issued_at,
+        "expires_at": expires_at,
+        "receipt_id": receipt_id,
+        "verifier_id": verifier_id,
+    }
+
+
+class HMACModalFrameClosureVerifier:
+    """Reference closure attestation verifier; production must use a trusted authority/KMS."""
+
+    def __init__(self, key: bytes, verifier_id: str):
+        if not isinstance(key, bytes) or len(key) < 32 or not isinstance(verifier_id, str) or not verifier_id.strip():
+            raise ValueError("MODAL_CLOSURE_VERIFIER_CONFIGURATION_INVALID")
+        self._key = key
+        self.verifier_id = verifier_id
+
+    def sign(self, frame: "ModalFrame", *, issued_at: str, expires_at: str,
+             receipt_id: str) -> ModalFrameClosureReceipt:
+        if not isinstance(frame, ModalFrame) or frame.validate():
+            raise ValueError("MODAL_CLOSURE_FRAME_INVALID")
+        issued, expires = _parse_aware(issued_at), _parse_aware(expires_at)
+        if expires <= issued or not isinstance(receipt_id, str) or not receipt_id.strip():
+            raise ValueError("MODAL_CLOSURE_RECEIPT_WINDOW_INVALID")
+        body = _closure_body(frame, issued_at=issued_at, expires_at=expires_at,
+            receipt_id=receipt_id, verifier_id=self.verifier_id)
+        signature = hmac.new(self._key, json.dumps(body, sort_keys=True,
+            separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8"),
+            hashlib.sha256).hexdigest()
+        return ModalFrameClosureReceipt(frame.frame_id, frame.frame_digest,
+            frame.world_set_complete, tuple(sorted(frame.closed_accessibility_worlds)),
+            issued_at, expires_at, receipt_id, self.verifier_id, signature)
+
+    def verify(self, receipt: ModalFrameClosureReceipt, frame: "ModalFrame",
+               *, now: datetime) -> bool:
+        if (not isinstance(receipt, ModalFrameClosureReceipt) or not isinstance(frame, ModalFrame)
+            or not isinstance(now, datetime) or now.tzinfo is None
+            or frame.validate() or receipt.verifier_id != self.verifier_id):
+            return False
+        try:
+            issued, expires = _parse_aware(receipt.issued_at), _parse_aware(receipt.expires_at)
+            current = now.astimezone(timezone.utc)
+            if not issued <= current < expires:
+                return False
+            if (receipt.frame_id, receipt.frame_digest, receipt.world_set_complete,
+                receipt.closed_accessibility_worlds) != (
+                frame.frame_id, frame.frame_digest, frame.world_set_complete,
+                tuple(sorted(frame.closed_accessibility_worlds))):
+                return False
+            body = _closure_body(frame, issued_at=receipt.issued_at,
+                expires_at=receipt.expires_at, receipt_id=receipt.receipt_id,
+                verifier_id=receipt.verifier_id)
+            expected = hmac.new(self._key, json.dumps(body, sort_keys=True,
+                separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8"),
+                hashlib.sha256).hexdigest()
+            return hmac.compare_digest(expected, receipt.signature)
+        except (TypeError, ValueError, AttributeError):
+            return False
 
 
 @dataclass(frozen=True)
@@ -62,6 +158,7 @@ class ModalFrame:
     accessibility: tuple[tuple[str, str], ...]
     world_set_complete: bool
     closed_accessibility_worlds: tuple[str, ...] = ()
+    closure_receipt: ModalFrameClosureReceipt | None = None
 
     def validate(self) -> tuple[str, ...]:
         issues = []
@@ -100,6 +197,8 @@ class ModalFrame:
         elif (any(not isinstance(x, str) or x not in known for x in self.closed_accessibility_worlds)
             or len(set(self.closed_accessibility_worlds)) != len(self.closed_accessibility_worlds)):
             issues.append("MODAL_CLOSED_ACCESSIBILITY_WORLD_INVALID")
+        if self.closure_receipt is not None and not isinstance(self.closure_receipt, ModalFrameClosureReceipt):
+            issues.append("MODAL_CLOSURE_RECEIPT_TYPE_INVALID")
         return tuple(sorted(set(issues)))
 
     @property
@@ -135,6 +234,7 @@ class ModalEvaluation:
     evaluated_nodes: int
     world_set_complete: bool
     root_accessibility_closed: bool
+    closure_attested: bool = False
     open_modal_nodes: int = 0
     error: str = ""
 
@@ -189,7 +289,7 @@ def _typecheck_expr(expr: dict[str, Any], schema: Mapping[str, Any], env: Mappin
 def _evaluate_expr(expr: dict[str, Any], world_id: str, frame: ModalFrame,
                    schema: Mapping[str, Any], worlds: Mapping[str, ModalWorld],
                    successors: Mapping[str, tuple[str, ...]],
-                   closed: set[str], env: Mapping[str, Any], budget: dict[str, int],
+                   closed: set[str], closure_attested: bool, env: Mapping[str, Any], budget: dict[str, int],
                    *, max_steps: int, max_depth: int, depth: int) -> FourValue:
     if depth > max_depth:
         raise _ModalBudgetExceeded("MODAL_MAX_DEPTH_EXCEEDED")
@@ -199,7 +299,7 @@ def _evaluate_expr(expr: dict[str, Any], world_id: str, frame: ModalFrame,
     op = expr["op"]
     if op == "NOT":
         return dsl.fv_not(_evaluate_expr(expr["arg"], world_id, frame, schema, worlds,
-            successors, closed, env, budget, max_steps=max_steps, max_depth=max_depth, depth=depth+1))
+            successors, closed, closure_attested, env, budget, max_steps=max_steps, max_depth=max_depth, depth=depth+1))
     if op in {"AND", "OR"}:
         fn = dsl.fv_and if op == "AND" else dsl.fv_or
         result = dsl.TRUE if op == "AND" else dsl.FALSE
@@ -219,7 +319,7 @@ def _evaluate_expr(expr: dict[str, Any], world_id: str, frame: ModalFrame,
         values = [_evaluate_expr(expr["arg"], target, frame, schema, worlds,
             successors, closed, env, budget, max_steps=max_steps,
             max_depth=max_depth, depth=depth+1) for target in targets]
-        complete = frame.world_set_complete and world_id in closed
+        complete = closure_attested and frame.world_set_complete and world_id in closed
         if not complete:
             budget["open_modal_nodes"] += 1
         if op == "POSSIBLE":
@@ -240,7 +340,9 @@ def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: 
                            world_id: str, *, type_env: Mapping[str, str] | None = None,
                            env: Mapping[str, Any] | None = None, max_steps: int = 10000,
                            max_depth: int = 64, max_worlds: int = 1000,
-                           max_edges: int = 10000) -> ModalEvaluation:
+                           max_edges: int = 10000,
+                           closure_verifier: ModalFrameClosureVerifier | None = None,
+                           now: datetime | None = None) -> ModalEvaluation:
     """Evaluate a DSL formula over a finite, explicitly scoped Kripke frame.
 
     The schema is passed to the atom evaluator; modal truth is four-valued. A
@@ -263,10 +365,14 @@ def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: 
         raise ValueError("MODAL_MAX_WORLDS_INVALID")
     if type(max_edges) is not int or not 0 <= max_edges <= 1000000:
         raise ValueError("MODAL_MAX_EDGES_INVALID")
+    evaluation_time = now or datetime.now(timezone.utc)
+    closure_attested = bool(frame.closure_receipt is not None and closure_verifier is not None
+        and closure_verifier.verify(frame.closure_receipt, frame, now=evaluation_time))
     if len(frame.worlds) > max_worlds or len(frame.accessibility) > max_edges:
         return ModalEvaluation(world_id, FourValue.UNKNOWN, ModalStatus.RESOURCE_LIMIT,
-            "", "", 0, frame.world_set_complete, world_id in frame.closed_accessibility_worlds,
-            0, "MODAL_FRAME_RESOURCE_BUDGET_EXCEEDED")
+            "", "", 0, closure_attested and frame.world_set_complete,
+            closure_attested and world_id in frame.closed_accessibility_worlds,
+            closure_attested, 0, "MODAL_FRAME_RESOURCE_BUDGET_EXCEEDED")
     if not isinstance(schema, Mapping):
         raise ValueError("MODAL_SCHEMA_TYPE_INVALID")
     program = dsl.parse_program(program_data)
@@ -298,7 +404,7 @@ def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: 
     budget = {"steps": 0, "open_modal_nodes": 0}
     try:
         value = _evaluate_expr(normalized, world_id, frame, schema_data, worlds, successors,
-            closed, env or {}, budget, max_steps=max_steps, max_depth=max_depth, depth=0)
+            closed, closure_attested, env or {}, budget, max_steps=max_steps, max_depth=max_depth, depth=0)
         status = (ModalStatus.EVALUATED_WITH_OPEN_FRAME if budget["open_modal_nodes"]
             else ModalStatus.EVALUATED)
         error = ""
@@ -308,5 +414,7 @@ def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: 
         error = str(exc)
     return ModalEvaluation(
         world_id, value, status, frame.frame_digest, ast_hash, budget["steps"],
-        frame.world_set_complete, world_id in closed, budget["open_modal_nodes"], error,
+        closure_attested and frame.world_set_complete,
+        closure_attested and world_id in closed, closure_attested,
+        budget["open_modal_nodes"], error,
     )
