@@ -607,9 +607,11 @@ class OpenDomainPipeline:
                     if type(expected_version) is not int or current_scope.version != expected_version:
                         raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_VERSION_CONFLICT")
                     if result_local_digest != input_local_scope.scope_digest:
-                        self.local_scope_store.expand_scope(
+                        expanded = self.local_scope_store.expand_scope(
                             local_delta, expected_version=current_scope.version, now=now,
                         )
+                        if expanded.scope.scope_digest != result_local_digest:
+                            raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_READBACK_MISMATCH")
                 elif current_scope.scope.scope_digest != result_local_digest:
                     raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_HEAD_CONFLICT")
             elif current_scope.scope.scope_digest != result_local_digest:
@@ -811,9 +813,11 @@ class OpenDomainPipeline:
 
         if self.local_scope_store is not None and local_scope_version is not None:
             if result_scope.scope_digest != frozen_scope_digest:
-                self.local_scope_store.expand_scope(
+                expanded = self.local_scope_store.expand_scope(
                     local_delta, expected_version=local_scope_version.version, now=now,
                 )
+                if expanded.scope.scope_digest != result_scope.to_local_scope().scope_digest:
+                    raise ValueError("OPEN_DOMAIN_SCOPE_EXPANSION_READBACK_MISMATCH")
             # Scope expansion and proof registration serialize on the scope head.
             stored_proofs = self.local_scope_store.list_proofs(
                 scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
