@@ -270,7 +270,9 @@ class PostgresProofRevalidationStore:
                 existing = cursor.fetchone()
                 if existing is not None:
                     row = self._row_dict(cursor, existing)
-                    if row["plan_digest"] == plan.plan_digest and _canonical(self._json_object(row["plan_json"])) == _canonical(plan_value):
+                    stored_plan = _plan_from_dict(self._json_object(row["plan_json"]))
+                    if (row["plan_digest"] == plan.plan_digest
+                        and _canonical(stored_plan.body()) == _canonical(plan.body())):
                         for proof in proofs:
                             cursor.execute(
                                 "SELECT proof_digest,proof_json FROM lcse_proof_revalidation_proof "
