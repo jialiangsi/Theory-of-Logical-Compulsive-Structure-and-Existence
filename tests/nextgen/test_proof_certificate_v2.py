@@ -86,11 +86,7 @@ def test_v2_certificate_rejects_slot_arity_parent_substitution_and_unbound_claim
     root = certificate.nodes[-1]
     bad_arity = replace(root, input_slot_refs=())
     bad_nodes = (certificate.nodes[0], bad_arity)
-    bad = replace(
-        certificate,
-        nodes=bad_nodes,
-        rule_protocol_digest=rule_protocol_digest_v2(bad_nodes),
-    )
+    bad = replace(certificate, nodes=bad_nodes)
     assert "PROOF_CERTIFICATE_V2_INPUT_SLOT_ARITY_MISMATCH" in bad.validate()
 
     substituted = replace(root, input_node_refs=("proof-node:missing",))
