@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from dataclasses import replace
 
 from lcse_nextgen.eag_ps import (
-    digest, generate_finite_candidates, mark_generation_incomplete, solve_ps,
+    canonical_json, digest, generate_finite_candidates, mark_generation_incomplete, solve_ps,
 )
 from lcse_nextgen.evidence import (
     ClaimRecord, EvidenceGraph, EvidenceRecord, EvidenceVerification,
@@ -22,9 +22,12 @@ TRUST_VERIFIER = HMACPSTrustVerifier(
 
 
 def build_context(*, evidence_valid_until=""):
+    universe = ("object:other", "object:target")
+    target = ("object:target",)
     claims = (
         ClaimRecord(
-            "claim:identity", "structure:target", "contract:identity", "identity:stable",
+            "claim:identity", "structure:target", "contract:identity",
+            canonical_json({"universe": universe, "target": target}),
             "scope:1", "sem:1",
         ),
         ClaimRecord(
@@ -46,6 +49,7 @@ def build_context(*, evidence_valid_until=""):
     )
     claim_by_id = {claim.claim_id: claim for claim in claims}
     specifications = (
+        ("evidence:identity", "claim:identity", "SUPPORTS"),
         ("evidence:exists:target", "claim:exists:target", "SUPPORTS"),
         ("evidence:value:target:A", "claim:value:target:A", "SUPPORTS"),
         ("evidence:exists:other", "claim:exists:other", "SUPPORTS"),
@@ -58,7 +62,8 @@ def build_context(*, evidence_valid_until=""):
         record = EvidenceRecord(
             evidence_id, claim_id, polarity, "source:" + evidence_id, "registry",
             "scope:1", (NOW - timedelta(minutes=5)).isoformat(), payload,
-            digest(payload), EvidenceVerification.VERIFIED, evidence_valid_until,
+            digest(payload), EvidenceVerification.VERIFIED,
+            evidence_valid_until if claim_id != "claim:identity" else "",
         )
         records.append(record)
         receipts.append(EVIDENCE_VERIFIER.sign(
@@ -72,8 +77,6 @@ def build_context(*, evidence_valid_until=""):
     generation = generate_finite_candidates(
         {"kind": "String"}, {"kind": ["A"]},
     )
-    universe = ("object:other", "object:target")
-    target = ("object:target",)
     bindings = build_ps_evidence_bindings(
         graph, universe=universe, schema={"kind": "String"},
         scope_id="scope:1", semantic_version="sem:1",
@@ -120,7 +123,7 @@ def test_ps_trust_admission_checks_derived_truth_table_evidence_and_signature():
     graph, generation, universe, target, bindings, projection, result, receipt = build_context()
     assert result.status.value == "CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE"
     assert projection.evidence_refs == tuple(sorted({
-        "evidence:exists:target", "evidence:value:target:A",
+        "evidence:identity", "evidence:exists:target", "evidence:value:target:A",
         "evidence:exists:other", "evidence:value:other:A",
     }))
     assert verify(graph, generation, universe, target, bindings, projection, result, receipt)
@@ -150,5 +153,6 @@ def test_ps_trust_admission_rejects_expired_evidence_even_with_valid_checker_rec
     graph, generation, universe, target, bindings, projection, result, receipt = build_context(
         evidence_valid_until="2026-12-20T00:00:00Z",
     )
-    assert not projection.evidence_refs
+    assert projection.evidence_refs == ("evidence:identity",)
+    assert result.status.value != "CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE"
     assert not verify(graph, generation, universe, target, bindings, projection, result, receipt)
