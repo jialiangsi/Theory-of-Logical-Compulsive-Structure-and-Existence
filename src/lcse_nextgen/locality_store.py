@@ -268,11 +268,13 @@ class SQLiteLocalScopeStore:
         try:
             connection.execute("BEGIN IMMEDIATE")
             scope_row = connection.execute(
-                "SELECT 1 FROM lcse_local_scope_version WHERE scope_id=? AND scope_digest=?",
-                (proof.scope.scope_id, proof.scope.scope_digest),
+                "SELECT current_scope_digest FROM lcse_local_scope_head WHERE scope_id=?",
+                (proof.scope.scope_id,),
             ).fetchone()
             if scope_row is None:
                 raise ValueError("LOCAL_PROOF_SCOPE_VERSION_NOT_FOUND")
+            if scope_row["current_scope_digest"] != proof.scope.scope_digest:
+                raise ValueError("LOCAL_PROOF_SCOPE_VERSION_NOT_CURRENT")
             old = connection.execute(
                 "SELECT payload_json,recorded_at FROM lcse_local_proof_record WHERE proof_ref=?",
                 (proof.proof_ref,),
