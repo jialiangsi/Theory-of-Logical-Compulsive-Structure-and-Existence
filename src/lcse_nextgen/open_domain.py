@@ -277,6 +277,10 @@ class OpenDomainPipeline:
         self, request: OpenDomainRequest, *, now: datetime | None = None,
         scope_digest: str = "", _journal_request_digest: str = "",
         _journal_complete: bool = True, _journal_run_id: str = "",
+        _relation_gate_status: str = "NOT_REQUIRED",
+        _relation_value: str = "NOT_REQUIRED",
+        _relation_graph_digest: str = "",
+        _relation_evaluation_digest: str = "",
     ) -> OpenDomainRunResult:
         now = datetime.now(timezone.utc) if now is None else now
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -301,6 +305,12 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_SCOPE_DIGEST_INVALID")
         if self.require_durable_journal and self.run_store is None:
             raise ValueError("OPEN_DOMAIN_DURABLE_RUN_STORE_REQUIRED")
+        if _relation_gate_status not in {
+            "NOT_REQUIRED", "SATISFIED", "BLOCKED_FALSE",
+            "INCONCLUSIVE_UNKNOWN", "INCONCLUSIVE_CONFLICT",
+            "INCONCLUSIVE_GRAPH_INVALID",
+        }:
+            raise ValueError("OPEN_DOMAIN_RELATION_GATE_STATUS_INVALID")
 
         journal = None
         journal_run_id = _journal_run_id or request.request_id
@@ -335,7 +345,10 @@ class OpenDomainPipeline:
                 return result
 
         if journal is not None and journal.state == "PREPARED":
-            generated = self.generator.generate(request)
+            generated = (
+                self.generator.generate(request)
+                if _relation_gate_status in {"NOT_REQUIRED", "SATISFIED"} else ()
+            )
             if not isinstance(generated, tuple) or any(not isinstance(x, SemanticCandidate) for x in generated):
                 raise ValueError("OPEN_DOMAIN_GENERATOR_OUTPUT_INVALID")
             if len(generated) > request.max_candidates:
@@ -357,16 +370,38 @@ class OpenDomainPipeline:
             journal = self.run_store.advance(
                 journal_run_id, expected_version=journal.version,
                 new_state="GENERATED",
-                payload_delta={"generated_candidates": [_to_jsonable(item) for item in generated]},
+                payload_delta={
+                    "generated_candidates": [_to_jsonable(item) for item in generated],
+                    "relation_gate": {
+                        "status": _relation_gate_status,
+                        "value": _relation_value,
+                        "graph_digest": _relation_graph_digest,
+                        "evaluation_digest": _relation_evaluation_digest,
+                    },
+                },
                 now=now,
             )
         elif journal is not None:
+            expected_gate = {
+                "status": _relation_gate_status,
+                "value": _relation_value,
+                "graph_digest": _relation_graph_digest,
+                "evaluation_digest": _relation_evaluation_digest,
+            }
+            if journal.payload.get("relation_gate", {
+                "status": "NOT_REQUIRED", "value": "NOT_REQUIRED",
+                "graph_digest": "", "evaluation_digest": "",
+            }) != expected_gate:
+                raise ValueError("OPEN_DOMAIN_RUN_RELATION_GATE_REPLAY_MISMATCH")
             raw_candidates = journal.payload.get("generated_candidates")
             if not isinstance(raw_candidates, list):
                 raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_GENERATED_CANDIDATES_MISSING")
             generated = tuple(_candidate_from_payload(item) for item in raw_candidates)
         else:
-            generated = self.generator.generate(request)
+            generated = (
+                self.generator.generate(request)
+                if _relation_gate_status in {"NOT_REQUIRED", "SATISFIED"} else ()
+            )
             if not isinstance(generated, tuple) or any(not isinstance(x, SemanticCandidate) for x in generated):
                 raise ValueError("OPEN_DOMAIN_GENERATOR_OUTPUT_INVALID")
             if len(generated) > request.max_candidates:
@@ -561,9 +596,19 @@ class OpenDomainPipeline:
                     (str(exc),),
                     version=current.version if current else 0,
                 ))
+        overall_status = {
+            "NOT_REQUIRED": "COMPLETED",
+            "SATISFIED": "COMPLETED",
+            "BLOCKED_FALSE": "BLOCKED_RELATION_FALSE",
+            "INCONCLUSIVE_UNKNOWN": "INCONCLUSIVE_RELATION_UNKNOWN",
+            "INCONCLUSIVE_CONFLICT": "INCONCLUSIVE_RELATION_CONFLICT",
+            "INCONCLUSIVE_GRAPH_INVALID": "INCONCLUSIVE_RELATION_GRAPH_INVALID",
+        }[_relation_gate_status]
         result = OpenDomainRunResult(
             request.request_id, request.claim.claim_id, request.scope_id, tuple(results),
             datetime.now(timezone.utc).isoformat(), run_evidence_snapshot_digest,
+            overall_status, _relation_value, _relation_graph_digest,
+            _relation_evaluation_digest,
         )
         if journal is not None:
             result_payload = _run_result_to_payload(result)
