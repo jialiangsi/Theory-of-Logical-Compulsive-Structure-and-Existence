@@ -2144,6 +2144,46 @@ def test_postgres_proof_revalidation_runtime_wires_all_tenant_stores_and_trust_r
     )
     assert compositional_runtime.verify_schema() is True
 
+    class IndependentChecker:
+        checker_ref = "checker:isolated-runtime"
+        checker_version = "2.1.0"
+        def check(self, *args, **kwargs):
+            raise AssertionError("bundle-aware checker path required")
+        def check_with_certificate(self, *args, **kwargs):
+            raise AssertionError("bundle-aware checker path required")
+        def check_with_bundle(self, *args, **kwargs):
+            raise AssertionError("test only validates runtime wiring")
+
+    external_receipt_authority = HMACProofRevalidationVerifier(
+        b"runtime-independent-receipt-key-32-bytes-min",
+        "signer:runtime-independent",
+        checker_ref="checker:isolated-runtime",
+    )
+    independent_checker = IndependentChecker()
+    independent_runtime = create_postgres_proof_revalidation_runtime(
+        app_factory,
+        tenant_context=lambda: tenant_id,
+        evidence_verifier=evidence_verifier,
+        evidence_revocation_verifier=revocation_verifier,
+        rule_authority_verifier=rule_authority,
+        target_contract_verifier=target_authority,
+        receipt_signer=external_receipt_authority,
+        receipt_verifier=external_receipt_authority,
+        checker_ref=independent_checker.checker_ref,
+        checker_version=independent_checker.checker_version,
+        worker_id="worker:independent-runtime",
+        clock=lambda: datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc),
+        checker_profile="finite-rule/2",
+        independent_checker=independent_checker,
+        trust_profile_ref="checker-trust-profile:runtime-v1",
+    )
+    from lcse_nextgen.proof_replay_bundle import ProofReplayInputBundleBuilder
+    assert independent_runtime.independent_checker is independent_checker
+    assert independent_runtime.executor.checker is independent_checker
+    assert isinstance(independent_runtime.input_bundle_builder, ProofReplayInputBundleBuilder)
+    assert independent_runtime.executor.input_bundle_provider is independent_runtime.input_bundle_builder
+    assert independent_runtime.verify_schema() is True
+
 
 def test_postgres_protocol_runtime_persists_request_pair_and_resumes_after_restart(migrated_postgres_runtime):
     app_factory, _, _ = migrated_postgres_runtime
