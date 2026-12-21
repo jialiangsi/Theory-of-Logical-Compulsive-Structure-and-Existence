@@ -297,3 +297,6 @@ __all__ += [
     "PyJWTPrincipalVerifier", "SigningKeyResolver", "TokenRevocationChecker",
     "CredentialBindingVerifier",
 ]
+
+from .jwks_resolver import CachingJwksKeyResolver
+__all__ += ["CachingJwksKeyResolver"]
