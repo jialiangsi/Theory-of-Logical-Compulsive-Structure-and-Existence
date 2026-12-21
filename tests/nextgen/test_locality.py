@@ -1,4 +1,5 @@
 from dataclasses import replace
+import json
 
 import pytest
 
@@ -356,3 +357,44 @@ def test_unclassified_scope_change_is_not_silently_reused():
     impact = assess_proof_impact(p, ScopeExpansionDelta(changed))
     assert impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
     assert "STRUCTURAL_PRECISION_CHANGED" in impact.invalidation_reasons
+
+
+def test_local_presentation_returns_canonical_determinate_payload():
+    result = present_local_result(scope(), (dependency("dep:known"),),
+        payload={"answer": 42}, result_kind=PresentationKind.DETERMINATE)
+    assert result.kind is PresentationKind.DETERMINATE
+    assert json.loads(result.payload_json) == {"answer": 42}
+    assert len(result.payload_digest) == 64 and result.deterministic_closure
+
+def test_local_presentation_supports_category_sets_and_candidate_sets():
+    categories = present_local_result(scope(), (dependency("dep:known"),),
+        payload=["A", "B"], result_kind=PresentationKind.CATEGORY_SET)
+    candidates = present_local_result(scope(), (dependency("dep:known"),),
+        payload=[{"candidate_id": "c1"}, {"candidate_id": "c2"}],
+        result_kind=PresentationKind.CANDIDATES)
+    assert categories.kind is PresentationKind.CATEGORY_SET
+    assert json.loads(categories.payload_json) == ["A", "B"]
+    assert candidates.kind is PresentationKind.CANDIDATES
+    assert len(json.loads(candidates.payload_json)) == 2
+
+def test_local_presentation_rejects_determinate_promotion_when_dependencies_unknown():
+    result = present_local_result(scope(),
+        (dependency("dep:unknown", DependencyState.UNKNOWN),),
+        payload={"answer": 42}, result_kind=PresentationKind.DETERMINATE)
+    assert result.kind is PresentationKind.INCOMPLETE
+    assert not result.deterministic_closure
+
+def test_local_presentation_rejects_empty_or_duplicate_candidate_sets():
+    empty = present_local_result(scope(), (dependency("dep:known"),),
+        payload=[], result_kind=PresentationKind.CANDIDATES)
+    duplicate = present_local_result(scope(), (dependency("dep:known"),),
+        payload=["A", "A"], result_kind=PresentationKind.CATEGORY_SET)
+    assert empty.kind is PresentationKind.INVALID
+    assert duplicate.kind is PresentationKind.INVALID
+    assert duplicate.closure_state is ClosureState.NOT_CLOSED_INVALID
+
+def test_out_of_scope_does_not_hide_invalid_critical_dependencies():
+    result = present_local_result(scope(),
+        (dependency("dep:bad", DependencyState.INVALID),),
+        computation_state=ComputationState.OUT_OF_SCOPE)
+    assert result.kind is PresentationKind.INVALID
