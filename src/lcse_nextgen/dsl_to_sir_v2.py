@@ -48,6 +48,16 @@ def validate_dsl_to_sir_fragment(fragment: DSLToSIRFragment) -> tuple[str, ...]:
         return ("DSL_SIR_FRAGMENT_COMPONENT_TYPE_INVALID",)
     if atom.constraint_id!=constraint.constraint_id or source.target_ref!=constraint.constraint_id:
         issues.append("DSL_SIR_FRAGMENT_REFERENCE_BINDING_MISMATCH")
+    if (not isinstance(constraint.constraint_id,str) or not constraint.constraint_id.strip()
+        or not isinstance(constraint.kind,ConstraintKind) or not constraint.scope_id
+        or not constraint.owner_ref or not constraint.rule_ref or not constraint.formal_expression_ref):
+        issues.append("DSL_SIR_FRAGMENT_CONSTRAINT_HEADER_INVALID")
+    if (not isinstance(source.source_ref,str) or not source.source_ref.strip()
+        or type(source.start_page) is not int or type(source.end_page) is not int
+        or source.start_page<1 or source.end_page<source.start_page
+        or not isinstance(source.content_hash,str) or len(source.content_hash)!=64
+        or any(x not in "0123456789abcdef" for x in source.content_hash)):
+        issues.append("DSL_SIR_FRAGMENT_SOURCE_MAP_INVALID")
     try:
         ast_hash=canonical_hash(atom.ast)
     except Exception:
@@ -55,9 +65,12 @@ def validate_dsl_to_sir_fragment(fragment: DSLToSIRFragment) -> tuple[str, ...]:
     if not ast_hash or ast_hash!=atom.ast_hash or ast_hash!=constraint.formal_expression_hash:
         issues.append("DSL_SIR_FRAGMENT_AST_HASH_MISMATCH")
     if (constraint.formal_expression_ast!=atom.ast or constraint.schema_ref!=atom.schema_ref
-        or constraint.schema_hash!=atom.schema_hash or constraint.formal_semantic_version!=atom.semantic_version):
+        or constraint.schema_hash!=atom.schema_hash or constraint.formal_semantic_version!=atom.semantic_version
+        or not isinstance(atom.semantic_version,str) or not atom.semantic_version
+        or not isinstance(atom.schema_ref,str) or not atom.schema_ref):
         issues.append("DSL_SIR_FRAGMENT_SEMANTIC_BINDING_MISMATCH")
-    if fragment.schema_hash!=atom.schema_hash or len(fragment.normalized_program_hash)!=64:
+    if (fragment.schema_hash!=atom.schema_hash or len(fragment.normalized_program_hash)!=64
+        or fragment.normalized_program_hash!=atom.ast_hash):
         issues.append("DSL_SIR_FRAGMENT_PROGRAM_HASH_INVALID")
     if not isinstance(fragment.proof_obligations,tuple) or not fragment.proof_obligations:
         issues.append("DSL_SIR_FRAGMENT_PROOF_OBLIGATIONS_REQUIRED")
