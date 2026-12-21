@@ -139,7 +139,7 @@ def test_acyclic_constraint_rejects_a_proven_directed_cycle():
 
 
 def test_conflicting_relation_evidence_remains_conflict():
-    graph, _ = make_relation_graph((
+    graph, _scope, _snapshot = make_relation_graph((
         ("object:a", "object:b", "SUPPORTS", "source-family:registry-a"),
         ("object:a", "object:b", "REFUTES", "source-family:registry-b"),
     ))
