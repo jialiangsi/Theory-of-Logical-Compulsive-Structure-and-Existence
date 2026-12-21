@@ -12,6 +12,7 @@ from lcse_nextgen import (
 from test_kernel import sample
 from lcse_nextgen.dsl import canonical_hash
 from lcse_nextgen.rules import (RuleResolution,RuleResolutionStatus,RuleSnapshot,RuleRegistry,RuleLevel,RuleRecord,RuleStatus,RuleConflictPolicy,HMACRuleAuthorityVerifier)
+from lcse_nextgen.ps_trust import HMACPSTrustVerifier
 DSL_SCHEMA={"schema_ref":"sir-schema/1","fields":{"active":"Bool"},"types":[],"relations":{},"sets":{}}
 DSL_SCHEMA_JSON=json.dumps(DSL_SCHEMA,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
 DSL_SCHEMA_HASH=canonical_hash(DSL_SCHEMA)
@@ -54,10 +55,18 @@ for _level in (RuleLevel.L0,RuleLevel.L1,RuleLevel.L2):
   expires_at=(RULE_NOW+timedelta(days=1)).isoformat())
  RULE_REGISTRY.register(_rule,_receipt,now=RULE_NOW)
 
+P_ID_TRUST=HMACPSTrustVerifier(b"p-id-trust-authority-key-at-least-32-bytes!!","p-id-trust:v1")
+P_ID_RECEIPT=P_ID_TRUST.sign(receipt_id="p-id-receipt:1",certificate_ref="cert:p-id:1",
+ certificate_digest="c"*64,target_structure_ref="account-1",identity_contract_ref="acct-id-v1",
+ scope_id="tenant-a",semantic_version="sem:1",evidence_snapshot_ref="evidence:snapshot:1",
+ evidence_snapshot_digest="d"*64,checker_ref="checker:p-id:v1",issuer_ref="issuer:p-id:v1",
+ issued_at=RULE_NOW.isoformat(),expires_at=(RULE_NOW+timedelta(days=1)).isoformat())
 CTX={"protocol_id":"rp:1","protocol_version":"2.1.0","request_id":"req:1","task_id":"task:1",
  "rule_refs":["rule:L0","rule:L1","rule:L2"],"rule_resolver":RULE_REGISTRY,
  "rule_scope_context":{"tenant":"tenant-a"},"now":RULE_NOW,
- "p_id_certificate_ref":"cert:p-id:1","p_id_certificate_digest":"c"*64,"operation_type":"STRUCTURAL_OPERATION","task_goal":"goal:1",
+ "p_id_certificate_ref":"cert:p-id:1","p_id_certificate_digest":"c"*64,
+ "p_id_trust_receipt":P_ID_RECEIPT,"p_id_trust_verifier":P_ID_TRUST,"evidence_snapshot_digest":"d"*64,
+ "operation_type":"STRUCTURAL_OPERATION","task_goal":"goal:1",
  "evidence_policy":{"minimum_sources":1},"permission_policy":{"mode":"least-privilege"},"risk_policy":{"level":"low"},
  "retry_policy":{"max_attempts":2},"conflict_policy":{"on_conflict":"deny"},"fallback_policy":{"on_unknown":"human"},
  "output_contract":{"target":"account-1"},"audit_policy":{"required":True},"actor_context":{"actor":"agent:1"},
