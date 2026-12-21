@@ -755,6 +755,25 @@ class PostgresProofRevalidationStore:
         finally:
             connection.close()
 
+    def get_plan(self, plan_id: str) -> ProofRevalidationPlan | None:
+        tenant_id = self._tenant_id()
+        if not self.verify_integrity():
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_STORE_INTEGRITY_FAILED")
+        connection = self._connect()
+        try:
+            with connection.cursor() as cursor:
+                self._set_tenant(cursor, tenant_id)
+                cursor.execute(
+                    "SELECT plan_json FROM lcse_proof_revalidation_plan "
+                    "WHERE tenant_id=%s AND plan_id=%s", (tenant_id, plan_id),
+                )
+                raw = cursor.fetchone()
+                if raw is None:
+                    return None
+                return _plan_from_dict(self._json_object(self._row_dict(cursor, raw)["plan_json"]))
+        finally:
+            connection.close()
+
     def get_task_record(self, task_id: str) -> ProofRevalidationTaskRecord | None:
         tenant_id = self._tenant_id()
         if not self.verify_integrity():
