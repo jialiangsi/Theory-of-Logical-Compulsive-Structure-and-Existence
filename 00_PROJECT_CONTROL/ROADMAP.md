@@ -232,3 +232,12 @@ CI checkpoint `e1e502e4`: NGM 462 passed; Python 3.11/3.12/3.13 each 424 passed 
 Added `02_ARCHITECTURE/PROOF_CERTIFICATE_V1_DESIGN.md`. It specifies a proposed content-addressed derivation DAG bound to P(S), frozen scope, RuleProtocol versions, evidence and assumptions, and defines PASS/FAIL/INCONCLUSIVE boundaries plus the PostgreSQL certificate-store and checker-executor integration sequence.
 
 **This is a proposal, not implemented functionality.** Current LocalProofRecord has a certificate digest but no certificate-body artifact store; the subprocess adapter receives metadata only. A complete independently replayable proof system remains a blocking production gap.
+
+
+### Proof certificate v1 artifact pipeline
+
+Implemented the canonical certificate model (scope/proof binding, RuleProtocol digest, per-node rule digest, derivation DAG validation), immutable in-memory and PostgreSQL stores, tenant RLS/event-chain audit, executor artifact lookup/binding and subprocess certificate handoff. PostgreSQL runtime composition now exposes the certificate store as part of the NGM runtime bundle.
+
+CI checkpoint `3d1712e0`: NGM 469 passed; Python 3.11/3.12/3.13 each 430 passed / 3 skipped; PostgreSQL 16 34 passed; compileall/schema checks passed.
+
+**Still open:** independent deterministic RuleProtocol evaluator, certificate compiler from SIR/P(S), source evidence verification in the checker, KMS/HSM attestation and complete sandbox deployment. A structurally valid certificate must not be treated as a valid proof.
