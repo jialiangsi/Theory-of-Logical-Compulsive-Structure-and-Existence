@@ -1,0 +1,582 @@
+from dataclasses import replace
+from hashlib import sha256
+
+import pytest
+
+from lcse_nextgen.open_domain_scope import (
+    EvidenceDomainEntry,
+    EvidenceDomainSnapshot,
+    ObjectDomainEntry,
+    ObjectDomainSnapshot,
+    OpenDomainScopeSnapshot,
+    ScopeExpansionDelta,
+    SemanticBinding,
+    SemanticDomainSnapshot,
+)
+
+
+def h(value: str) -> str:
+    return sha256(value.encode("utf-8")).hexdigest()
+
+
+def make_scope(*, version="1", object_entries=None, semantic_bindings=None,
+               evidence_entries=None, object_snapshot_ref=None,
+               semantic_snapshot_ref=None, evidence_snapshot_ref=None,
+               inclusion_rule_ref="objects:all", type_system_ref="types:v1",
+               semantic_version="sem:v1", dsl_version="dsl:v1",
+               precision_ref="precision:standard", evaluated_at="2026-12-21T00:00:00Z",
+               rule_snapshot_ref="rules:v1", rule_version="1",
+               assumptions=("assumption:bounded",), anchor_ref="anchor:target",
+               target_ref="target:account", target_contract_ref="contract:account",
+               observation_limit_ref="observation:local",
+               maximum_converged_boundary_ref="boundary:local",
+               resource_budget_ref="budget:1000", parameter_digests=None,
+               claim_ref="claim:accounts"):
+    object_entries = object_entries if object_entries is not None else (
+        ObjectDomainEntry("object:a", "v1", "type:account", h("object:a:v1")),
+        ObjectDomainEntry("object:b", "v1", "type:account", h("object:b:v1")),
+    )
+    semantic_bindings = semantic_bindings if semantic_bindings is not None else (
+        SemanticBinding("operation:transfer", "OPERATION", "v1", h("op:transfer")),
+        SemanticBinding("predicate:active", "PREDICATE", "v1", h("pred:active")),
+        SemanticBinding("relation:owns", "RELATION", "v1", h("rel:owns")),
+    )
+    evidence_entries = evidence_entries if evidence_entries is not None else (
+        EvidenceDomainEntry("evidence:1", "source:registry", h("evidence:1"), "ACTIVE", "2026-12-01T00:00:00Z", claim_ref=claim_ref, scope_ref="scope:accounts"),
+        EvidenceDomainEntry("evidence:2", "source:invoice", h("evidence:2"), "ACTIVE", "2026-12-01T00:00:00Z", claim_ref=claim_ref, scope_ref="scope:accounts"),
+    )
+    if parameter_digests is None:
+        parameter_digests = tuple(sorted((
+            ("anchor", h(anchor_ref)),
+            ("target", h(target_ref)),
+            ("target_contract", h(target_contract_ref)),
+            ("rule_snapshot", h(rule_snapshot_ref + "|" + rule_version)),
+            ("precision", h(precision_ref)),
+            ("observation_limit", h(observation_limit_ref)),
+            ("maximum_converged_boundary", h(maximum_converged_boundary_ref)),
+            ("resource_budget", h(resource_budget_ref)),
+        )))
+    return OpenDomainScopeSnapshot(
+        tenant_ref="tenant:acme",
+        scope_id="scope:accounts",
+        anchor_ref=anchor_ref,
+        target_ref=target_ref,
+        target_contract_ref=target_contract_ref,
+        claim_ref=claim_ref,
+        object_domain=ObjectDomainSnapshot(
+            object_snapshot_ref or f"objects:{version}", tuple(object_entries),
+            inclusion_rule_ref, ("objects:exclude-deleted",),
+        ),
+        semantic_domain=SemanticDomainSnapshot(
+            semantic_snapshot_ref or f"semantics:{version}", semantic_version,
+            dsl_version, type_system_ref, precision_ref, tuple(semantic_bindings),
+        ),
+        evidence_domain=EvidenceDomainSnapshot(
+            evidence_snapshot_ref or f"evidence-snapshot:{version}", evaluated_at,
+            tuple(evidence_entries),
+        ),
+        rule_snapshot_ref=rule_snapshot_ref,
+        rule_version=rule_version,
+        assumptions=assumptions,
+        observation_limit_ref=observation_limit_ref,
+        maximum_converged_boundary_ref=maximum_converged_boundary_ref,
+        resource_budget_ref=resource_budget_ref,
+        parameter_digests=tuple(parameter_digests),
+    )
+
+
+def test_three_axis_scope_snapshot_is_valid_and_digest_binds_each_axis():
+    base = make_scope()
+    assert base.validate() == ()
+    assert len(base.scope_digest) == 64
+
+    changed_objects = make_scope(version="2", object_entries=base.object_domain.entries,
+                                semantic_bindings=base.semantic_domain.bindings,
+                                evidence_entries=base.evidence_domain.entries)
+    changed_semantics = make_scope(version="2", object_entries=base.object_domain.entries,
+                                   semantic_bindings=base.semantic_domain.bindings,
+                                   evidence_entries=base.evidence_domain.entries,
+                                   type_system_ref="types:v2")
+    changed_evidence = make_scope(version="2", object_entries=base.object_domain.entries,
+                                  semantic_bindings=base.semantic_domain.bindings,
+                                  evidence_entries=base.evidence_domain.entries,
+                                  evaluated_at="2026-12-22T00:00:00Z")
+    assert len({base.scope_digest, changed_objects.scope_digest,
+                changed_semantics.scope_digest, changed_evidence.scope_digest}) == 4
+
+
+def test_scope_expansion_delta_classifies_object_semantic_and_evidence_changes():
+    previous = make_scope()
+    old_objects = {x.object_ref: x for x in previous.object_domain.entries}
+    new_objects = (
+        replace(old_objects["object:a"], object_version="v2", content_digest=h("object:a:v2")),
+        ObjectDomainEntry("object:c", "v1", "type:account", h("object:c:v1")),
+    )
+    old_semantics = {x.semantic_ref: x for x in previous.semantic_domain.bindings}
+    new_semantics = (
+        replace(old_semantics["operation:transfer"], version="v2", signature_digest=h("op:transfer:v2")),
+        old_semantics["predicate:active"],
+        SemanticBinding("relation:manages", "RELATION", "v1", h("rel:manages")),
+        SemanticBinding("relation:owns", "RELATION", "v1", h("rel:owns")),
+    )
+    old_evidence = {x.evidence_ref: x for x in previous.evidence_domain.entries}
+    new_evidence = (
+        replace(old_evidence["evidence:1"], status="REVOKED"),
+        old_evidence["evidence:2"],
+        EvidenceDomainEntry("evidence:3", "source:registry", h("evidence:3"),
+                            "ACTIVE", "2026-12-21T00:00:00Z",
+                            claim_ref="claim:accounts", scope_ref="scope:accounts"),
+    )
+    new_scope = make_scope(
+        version="2",
+        object_entries=new_objects,
+        semantic_bindings=new_semantics,
+        evidence_entries=new_evidence,
+        inclusion_rule_ref="objects:active-only",
+        type_system_ref="types:v2",
+        semantic_version="sem:v2",
+        dsl_version="dsl:v2",
+        precision_ref="precision:high",
+        evaluated_at="2026-12-22T00:00:00Z",
+        rule_snapshot_ref="rules:v2",
+        rule_version="2",
+        assumptions=("assumption:bounded", "assumption:audited"),
+        resource_budget_ref="budget:2000",
+    )
+
+    delta = ScopeExpansionDelta.between(previous, new_scope)
+    assert delta.validate() == ()
+    assert delta.validate_against(previous) == ()
+    assert delta.added_object_refs == ("object:c",)
+    assert delta.changed_object_refs == ("object:a",)
+    assert delta.removed_object_refs == ("object:b",)
+    assert delta.changed_semantic_refs == ("operation:transfer",)
+    assert delta.added_semantic_refs == ("relation:manages",)
+    assert delta.revoked_evidence_refs == ("evidence:1",)
+    assert delta.added_evidence_refs == ("evidence:3",)
+    assert delta.object_selection_rules_changed
+    assert delta.semantic_type_system_changed
+    assert delta.semantic_version_changed
+    assert delta.evidence_evaluation_time_changed
+    assert delta.evidence_snapshot_changed
+    assert delta.rules_changed
+    assert delta.assumptions_changed
+    assert delta.precision_changed
+    assert delta.resource_budget_changed
+    assert delta.scope_digest_changed
+
+
+def test_scope_delta_is_not_trusted_when_declared_changes_are_tampered():
+    previous = make_scope()
+    new_scope = make_scope(version="2", object_entries=(
+        *previous.object_domain.entries,
+        ObjectDomainEntry("object:c", "v1", "type:account", h("object:c:v1")),
+    ))
+    delta = ScopeExpansionDelta.between(previous, new_scope)
+    forged = replace(delta, added_object_refs=())
+    assert forged.validate() == ()
+    assert forged.validate_against(previous) == ("OPEN_DOMAIN_SCOPE_DELTA_NOT_REPRODUCIBLE",)
+
+
+def test_scope_identity_and_tenant_cannot_change_during_expansion():
+    previous = make_scope()
+    changed_anchor = ScopeExpansionDelta.between(previous, make_scope(version="2", anchor_ref="anchor:new"))
+    assert changed_anchor.anchor_changed
+    other_scope_evidence = replace(
+        previous.evidence_domain,
+        entries=tuple(replace(item, scope_ref="scope:new")
+                      for item in previous.evidence_domain.entries),
+    )
+    other_scope_id = replace(
+        previous, scope_id="scope:new", evidence_domain=other_scope_evidence,
+    )
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_SCOPE_ID_OR_TENANT_CANNOT_CHANGE"):
+        ScopeExpansionDelta.between(previous, other_scope_id)
+    other_tenant = replace(previous, tenant_ref="tenant:other")
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_SCOPE_ID_OR_TENANT_CANNOT_CHANGE"):
+        ScopeExpansionDelta.between(previous, other_tenant)
+    other_claim_evidence = replace(
+        previous.evidence_domain,
+        entries=tuple(replace(item, claim_ref="claim:other")
+                      for item in previous.evidence_domain.entries),
+    )
+    other_claim = replace(
+        previous, claim_ref="claim:other", evidence_domain=other_claim_evidence,
+    )
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_SCOPE_CLAIM_CANNOT_CHANGE"):
+        ScopeExpansionDelta.between(previous, other_claim)
+
+
+def test_scope_snapshots_reject_noncanonical_or_duplicate_entries():
+    base = make_scope()
+    reversed_objects = replace(base.object_domain, entries=tuple(reversed(base.object_domain.entries)))
+    assert "OBJECT_DOMAIN_ENTRIES_NOT_CANONICAL" in reversed_objects.validate()
+
+    duplicate_evidence = replace(base.evidence_domain,
+        entries=base.evidence_domain.entries + (base.evidence_domain.entries[0],))
+    assert "EVIDENCE_DOMAIN_DUPLICATE_EVIDENCE_REF" in duplicate_evidence.validate()
+
+    bad_digest = replace(base.object_domain.entries[0], content_digest="not-a-digest")
+    bad_objects = replace(base.object_domain, entries=(bad_digest, base.object_domain.entries[1]))
+    assert "OBJECT_DOMAIN_CONTENT_DIGEST_INVALID" in bad_objects.validate()
+
+
+def test_open_domain_scope_contracts_are_public_package_exports():
+    from lcse_nextgen import (
+        EvidenceDomainSnapshot as PublicEvidenceDomainSnapshot,
+        ObjectDomainSnapshot as PublicObjectDomainSnapshot,
+        OpenDomainScopeSnapshot as PublicOpenDomainScopeSnapshot,
+        OpenDomainScopeExpansionDelta as PublicScopeExpansionDelta,
+        SemanticDomainSnapshot as PublicSemanticDomainSnapshot,
+    )
+
+    assert PublicEvidenceDomainSnapshot is EvidenceDomainSnapshot
+    assert PublicObjectDomainSnapshot is ObjectDomainSnapshot
+    assert PublicOpenDomainScopeSnapshot is OpenDomainScopeSnapshot
+    assert PublicScopeExpansionDelta is ScopeExpansionDelta
+    assert PublicSemanticDomainSnapshot is SemanticDomainSnapshot
+
+
+def test_three_axis_scope_projects_into_local_proof_impact_without_scope_widening():
+    from lcse_nextgen.locality import (
+        LocalProofRecord, ProofImpactKind, ProofKind, assess_proof_impact,
+    )
+
+    previous = make_scope()
+    added_object = ObjectDomainEntry("object:c", "v1", "type:account", h("object:c:v1"))
+    expanded = make_scope(
+        version="2",
+        object_entries=(*previous.object_domain.entries, added_object),
+        semantic_bindings=previous.semantic_domain.bindings,
+        evidence_entries=previous.evidence_domain.entries,
+        semantic_snapshot_ref=previous.semantic_domain.snapshot_ref,
+        evidence_snapshot_ref=previous.evidence_domain.snapshot_ref,
+    )
+    delta = ScopeExpansionDelta.between(previous, expanded)
+    assert delta.validate_against(previous) == ()
+
+    proof = LocalProofRecord(
+        proof_ref="proof:parameterized-accounts",
+        scope=previous.to_local_scope(),
+        proof_kind=ProofKind.PARAMETERIZED,
+        dependency_refs=("predicate:active",),
+        evidence_refs=("evidence:1",),
+        assumption_refs=previous.assumptions,
+        certificate_digest=h("proof:certificate"),
+        checker_version="checker:1.0",
+        parameter_domain_ref="domain:account-instances",
+    )
+    impact = assess_proof_impact(proof, delta.to_locality_delta(previous))
+    assert impact.impact is ProofImpactKind.PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK
+    assert impact.new_instance_validation_required
+    assert impact.historical_proof_retained
+    assert impact.old_scope_digest == previous.to_local_scope().scope_digest
+    assert impact.new_scope_digest == expanded.to_local_scope().scope_digest
+
+    changed_binding = replace(
+        previous.semantic_domain.bindings[1],
+        signature_digest=h("predicate:active:v2"),
+        version="v2",
+    )
+    semantic_change = make_scope(
+        version="2",
+        object_entries=previous.object_domain.entries,
+        semantic_bindings=tuple(sorted((
+            previous.semantic_domain.bindings[0],
+            changed_binding,
+            previous.semantic_domain.bindings[2],
+        ), key=lambda x: x.semantic_ref)),
+        evidence_entries=previous.evidence_domain.entries,
+        semantic_version="sem:v2",
+        semantic_snapshot_ref="semantics:v2",
+        object_snapshot_ref=previous.object_domain.snapshot_ref,
+        evidence_snapshot_ref=previous.evidence_domain.snapshot_ref,
+    )
+    semantic_delta = ScopeExpansionDelta.between(previous, semantic_change)
+    semantic_impact = assess_proof_impact(proof, semantic_delta.to_locality_delta(previous))
+    assert semantic_impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert "SEMANTIC_DOMAIN_SNAPSHOT_CHANGED" in semantic_impact.invalidation_reasons
+
+    revoked_entries = (
+        replace(previous.evidence_domain.entries[0], status="REVOKED"),
+        previous.evidence_domain.entries[1],
+    )
+    evidence_change = make_scope(
+        version="2",
+        object_entries=previous.object_domain.entries,
+        semantic_bindings=previous.semantic_domain.bindings,
+        evidence_entries=revoked_entries,
+        object_snapshot_ref=previous.object_domain.snapshot_ref,
+        semantic_snapshot_ref=previous.semantic_domain.snapshot_ref,
+        evidence_snapshot_ref="evidence-snapshot:revoked",
+    )
+    evidence_delta = ScopeExpansionDelta.between(previous, evidence_change)
+    evidence_impact = assess_proof_impact(proof, evidence_delta.to_locality_delta(previous))
+    assert evidence_impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert "PROOF_EVIDENCE_CHANGED" in evidence_impact.invalidation_reasons
+
+    parameters = dict(previous.parameter_digests)
+    parameters["resource_budget"] = h("budget:changed-content")
+    budget_change = make_scope(parameter_digests=tuple(sorted(parameters.items())))
+    budget_delta = ScopeExpansionDelta.between(previous, budget_change)
+    budget_impact = assess_proof_impact(proof, budget_delta.to_locality_delta(previous))
+    assert budget_impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert "PRECONDITION_PARAMETER_SNAPSHOT_CHANGED" in budget_impact.invalidation_reasons
+
+
+def test_scope_parameter_digest_detects_content_change_behind_stable_reference():
+    previous = make_scope()
+    parameters = dict(previous.parameter_digests)
+    parameters["resource_budget"] = h("budget:1000:changed-content")
+    new_scope = make_scope(parameter_digests=tuple(sorted(parameters.items())))
+    delta = ScopeExpansionDelta.between(previous, new_scope)
+
+    assert delta.parameters_changed
+    assert delta.resource_budget_changed
+    assert delta.validate_against(previous) == ()
+    assert delta.to_locality_delta(previous).new_scope.parameter_snapshot_digest != (
+        previous.to_local_scope().parameter_snapshot_digest
+    )
+
+
+def test_legacy_local_scope_digest_remains_stable_after_additive_scope_fields():
+    from lcse_nextgen.eag_ps import digest
+    from lcse_nextgen.locality import LocalScope
+
+    legacy = LocalScope(
+        scope_id="scope:legacy",
+        target_ref="target:legacy",
+        anchor_ref="anchor:legacy",
+        universe_ref="universe:legacy",
+        target_contract_ref="contract:legacy",
+        semantic_version="sem:1",
+        rule_version="rules:1",
+        evidence_snapshot_digest="evidence-snapshot:legacy",
+        precision_ref="precision:legacy",
+        assumptions=("assumption:legacy",),
+    )
+    legacy_body = {
+        "scope_id": "scope:legacy",
+        "target_ref": "target:legacy",
+        "anchor_ref": "anchor:legacy",
+        "universe_ref": "universe:legacy",
+        "target_contract_ref": "contract:legacy",
+        "semantic_version": "sem:1",
+        "rule_version": "rules:1",
+        "evidence_snapshot_digest": "evidence-snapshot:legacy",
+        "precision_ref": "precision:legacy",
+        "assumptions": ("assumption:legacy",),
+    }
+    assert legacy.scope_digest == digest(legacy_body)
+
+
+def test_evidence_domain_requires_timezone_aware_non_reversed_validity():
+    invalid = EvidenceDomainEntry(
+        "evidence:bad", "source:bad", h("evidence:bad"), "ACTIVE",
+        "2026-12-22T00:00:00", "2026-12-21T00:00:00Z",
+    )
+    issues = invalid.validate()
+    assert "EVIDENCE_DOMAIN_VALID_FROM_INVALID" in issues
+    assert "EVIDENCE_DOMAIN_VALIDITY_INTERVAL_INVALID" not in issues
+
+    reversed_interval = EvidenceDomainEntry(
+        "evidence:reversed", "source:bad", h("evidence:reversed"), "ACTIVE",
+        "2026-12-22T00:00:00Z", "2026-12-21T00:00:00Z",
+    )
+    assert "EVIDENCE_DOMAIN_VALIDITY_INTERVAL_INVALID" in reversed_interval.validate()
+
+
+def test_evidence_snapshot_rejects_active_or_expired_status_outside_evaluation_time():
+    future_active = EvidenceDomainEntry(
+        "evidence:future", "source:future", h("evidence:future"), "ACTIVE",
+        "2026-12-22T00:00:00Z",
+    )
+    expired_but_marked_active = EvidenceDomainEntry(
+        "evidence:old", "source:old", h("evidence:old"), "ACTIVE",
+        "2026-12-01T00:00:00Z", "2026-12-20T00:00:00Z",
+    )
+    snapshot = EvidenceDomainSnapshot(
+        "evidence-snapshot:invalid", "2026-12-21T00:00:00Z",
+        (expired_but_marked_active, future_active),
+    )
+    issues = snapshot.validate()
+    assert "EVIDENCE_DOMAIN_ACTIVE_STATUS_OUTSIDE_VALIDITY" in issues
+
+    invalid_expired = EvidenceDomainEntry(
+        "evidence:expired", "source:old", h("evidence:expired"), "EXPIRED",
+        "2026-12-01T00:00:00Z", "2026-12-22T00:00:00Z",
+    )
+    assert "EVIDENCE_DOMAIN_EXPIRED_STATUS_INVALID" in EvidenceDomainSnapshot(
+        "evidence-snapshot:bad-expired", "2026-12-21T00:00:00Z", (invalid_expired,)
+    ).validate()
+
+
+def test_scope_validation_fails_closed_on_unhashable_untrusted_fields():
+    base = make_scope()
+    bad_object = replace(base.object_domain.entries[0], object_ref=["not", "a", "ref"])
+    object_snapshot = replace(
+        base.object_domain,
+        entries=(bad_object, base.object_domain.entries[1]),
+    )
+    assert "OBJECT_DOMAIN_ENTRY_REFERENCE_INVALID" in object_snapshot.validate()
+
+    bad_binding = replace(base.semantic_domain.bindings[0], kind=["OPERATION"])
+    semantic_snapshot = replace(
+        base.semantic_domain,
+        bindings=tuple(sorted(
+            (bad_binding, *base.semantic_domain.bindings[1:]),
+            key=lambda item: str(item.semantic_ref),
+        )),
+    )
+    assert "SEMANTIC_BINDING_KIND_INVALID" in semantic_snapshot.validate()
+
+    bad_scope = replace(base, parameter_digests=((["anchor"], h("bad")), *base.parameter_digests[1:]))
+    assert "OPEN_DOMAIN_SCOPE_PARAMETER_DIGEST_KEYS_INVALID" in bad_scope.validate()
+
+
+def test_evidence_store_snapshot_adapter_preserves_verified_revoked_and_expired_states():
+    from dataclasses import asdict
+    from lcse_nextgen.eag_ps import digest
+    from lcse_nextgen.evidence import ClaimRecord, EvidenceRecord, EvidenceVerification
+    from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
+
+    claims = (
+        ClaimRecord("claim:1", "subject:1", "predicate:active", "object:1", "scope:accounts", "sem:1"),
+        ClaimRecord("claim:other", "subject:other", "predicate:active", "object:other", "scope:other", "sem:1"),
+    )
+    records = (
+        EvidenceRecord(
+            "evidence:active", "claim:1", "SUPPORTS", "source:active", "family:registry",
+            "scope:accounts", "2026-12-01T00:00:00Z", {}, h("payload:active"),
+            EvidenceVerification.VERIFIED,
+        ),
+        EvidenceRecord(
+            "evidence:revoked", "claim:1", "SUPPORTS", "source:revoked", "family:registry",
+            "scope:accounts", "2026-12-01T00:00:00Z", {}, h("payload:revoked"),
+            EvidenceVerification.REVOKED,
+        ),
+        EvidenceRecord(
+            "evidence:expired", "claim:1", "SUPPORTS", "source:expired", "family:invoice",
+            "scope:accounts", "2026-12-01T00:00:00Z", {}, h("payload:expired"),
+            EvidenceVerification.VERIFIED, "2026-12-20T00:00:00Z",
+        ),
+        EvidenceRecord(
+            "evidence:invalid", "claim:1", "SUPPORTS", "source:invalid", "family:invoice",
+            "scope:accounts", "2026-12-01T00:00:00Z", {}, h("payload:invalid"),
+            EvidenceVerification.INVALID,
+        ),
+        EvidenceRecord(
+            "evidence:other-scope", "claim:other", "SUPPORTS", "source:other", "family:other",
+            "scope:other", "2026-12-01T00:00:00Z", {}, h("payload:other"),
+            EvidenceVerification.VERIFIED,
+        ),
+    )
+    source_body = {
+        "claims": [asdict(claim) for claim in claims],
+        "records": [asdict(record) for record in records],
+        "verification_receipts": [],
+    }
+    source_snapshot = EvidenceStoreSnapshot(
+        claims, records, (), digest(source_body), "2026-12-21T00:00:00Z",
+    )
+    domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        source_snapshot, claim_id="claim:1", scope_id="scope:accounts",
+    )
+    assert domain.validate() == ()
+    assert {item.evidence_ref: item.status for item in domain.entries} == {
+        "evidence:active": "ACTIVE",
+        "evidence:revoked": "REVOKED",
+        "evidence:expired": "EXPIRED",
+        "evidence:invalid": "INVALID",
+    }
+    assert domain.snapshot_ref.startswith("evidence-projection-sha256:")
+    assert len(domain.entries) == 4
+    unfiltered = EvidenceDomainSnapshot.from_evidence_store_snapshot(source_snapshot)
+    assert len(unfiltered.entries) == 5
+
+    unrelated = EvidenceRecord(
+        "evidence:other-2", "claim:other", "SUPPORTS", "source:other-2", "family:other",
+        "scope:other", "2026-12-01T00:00:00Z", {}, h("payload:other-2"),
+        EvidenceVerification.VERIFIED,
+    )
+    extended_records = records + (unrelated,)
+    extended_body = {
+        "claims": [asdict(claim) for claim in claims],
+        "records": [asdict(record) for record in extended_records],
+        "verification_receipts": [],
+    }
+    extended_snapshot = EvidenceStoreSnapshot(
+        claims, extended_records, (), digest(extended_body), "2026-12-21T00:00:00Z",
+    )
+    extended_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        extended_snapshot, claim_id="claim:1", scope_id="scope:accounts",
+    )
+    assert extended_domain.snapshot_ref == domain.snapshot_ref
+
+
+def test_evidence_store_snapshot_adapter_rejects_tampered_source_digest():
+    from dataclasses import asdict
+    from lcse_nextgen.evidence import EvidenceRecord, EvidenceVerification
+    from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
+
+    record = EvidenceRecord(
+        "evidence:1", "claim:1", "SUPPORTS", "source:1", "family:1", "scope:1",
+        "2026-12-01T00:00:00Z", {}, h("payload"), EvidenceVerification.VERIFIED,
+    )
+    snapshot = EvidenceStoreSnapshot(
+        (), (record,), (), "0" * 64, "2026-12-21T00:00:00Z",
+    )
+    with pytest.raises(ValueError, match="EVIDENCE_DOMAIN_SOURCE_SNAPSHOT_DIGEST_MISMATCH"):
+        EvidenceDomainSnapshot.from_evidence_store_snapshot(snapshot)
+
+
+def test_object_domain_adapter_binds_canonical_ngm_structure_snapshots():
+    from lcse_nextgen.model import StructureRef, StructureSnapshot, StructuralInformation
+
+    first = StructureSnapshot(
+        StructureRef("structure:a", "Account", "scope:accounts", 1, "identity:account"),
+        information=StructuralInformation(boundary={"tenant": "acme"}),
+        evidence_refs=("evidence:1",),
+        lineage=("lineage:root",),
+        state_hash=h("state:a"),
+    )
+    second = StructureSnapshot(
+        StructureRef("structure:b", "Account", "scope:accounts", 2, "identity:account"),
+        information=StructuralInformation(boundary={"tenant": "acme", "active": True}),
+        evidence_refs=("evidence:2",),
+        state_hash=h("state:b"),
+    )
+    forward = ObjectDomainSnapshot.from_structure_snapshots(
+        (first, second), inclusion_rule_ref="objects:accounts",
+    )
+    reverse = ObjectDomainSnapshot.from_structure_snapshots(
+        (second, first), inclusion_rule_ref="objects:accounts",
+    )
+    assert forward.validate() == ()
+    assert forward.snapshot_digest == reverse.snapshot_digest
+    assert forward.source_scope_id == "scope:accounts"
+    assert tuple(entry.object_ref for entry in forward.entries) == (
+        "structure:a", "structure:b",
+    )
+    assert forward.entries[0].source_refs == ("evidence:1", "lineage:root")
+
+
+def test_object_domain_adapter_rejects_mixed_scopes_and_malformed_sources():
+    from dataclasses import replace
+    from lcse_nextgen.model import StructureRef, StructureSnapshot
+
+    one = StructureSnapshot(
+        StructureRef("structure:a", "Account", "scope:a", 1, "identity:account"),
+    )
+    other_scope = StructureSnapshot(
+        StructureRef("structure:b", "Account", "scope:b", 1, "identity:account"),
+    )
+    with pytest.raises(ValueError, match="OBJECT_DOMAIN_STRUCTURE_SCOPE_MISMATCH"):
+        ObjectDomainSnapshot.from_structure_snapshots(
+            (one, other_scope), inclusion_rule_ref="objects:all",
+        )
+    malformed = replace(one, evidence_refs=["not-a-tuple"])
+    with pytest.raises(ValueError, match="OBJECT_DOMAIN_STRUCTURE_SOURCE_REFS_INVALID"):
+        ObjectDomainSnapshot.from_structure_snapshots(
+            (malformed,), inclusion_rule_ref="objects:all",
+        )

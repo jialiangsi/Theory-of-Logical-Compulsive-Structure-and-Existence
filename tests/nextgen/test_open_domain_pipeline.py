@@ -1,0 +1,596 @@
+from dataclasses import replace
+from types import SimpleNamespace
+from datetime import datetime, timedelta, timezone
+
+from lcse_nextgen import (
+    CandidateFormalReceipt, CandidateState, CheckStatus, ClaimRecord,
+    EvidenceRecord, EvidenceVerification, EvidenceBundle, FourValue,
+    HMACEvidenceVerifier, HMACCandidateFormalVerifier, OpenDomainPipeline, CandidateRegistry,
+    OpenDomainRequest, SemanticCandidate, SQLiteCandidateStore, SQLiteEvidenceStore,
+    EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot, OpenDomainScopeSnapshot,
+    SemanticBinding, SemanticDomainSnapshot,
+)
+from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.locality_store import SQLiteLocalScopeStore
+
+NOW = datetime.now(timezone.utc)
+CLAIM = ClaimRecord("claim:pipeline", "entity:pipeline", "predicate:active", "true", "tenant-p", "sem:1")
+EVIDENCE_VERIFIER = HMACEvidenceVerifier(b"pipeline-evidence-key-with-at-least-32-bytes!!", "pipeline-evidence:v1")
+FORMAL_VERIFIER = HMACCandidateFormalVerifier(b"pipeline-formal-key-with-at-least-32-bytes!!", "pipeline-formal:v1")
+
+class FakeGenerator:
+    def __init__(self, candidate):
+        self.candidate = candidate
+    def generate(self, request):
+        return (self.candidate,)
+
+class FakeEvidenceProvider:
+    def __init__(self, bundles):
+        self.bundles = bundles
+    def collect(self, candidate, claim, *, now):
+        return self.bundles
+
+class FakeFormalChecker:
+    def __init__(self, statuses):
+        self.statuses = list(statuses)
+        self.calls = 0
+    def assess(self, candidate, *, scope_id, now):
+        self.calls += 1
+        status = self.statuses.pop(0)
+        return FORMAL_VERIFIER.sign(candidate, scope_id=scope_id, status=status,
+            checked_at=now.isoformat(), expires_at=(now+timedelta(hours=1)).isoformat())
+
+
+
+class MemoryRunStore:
+    transitions = {
+        "PREPARED": {"GENERATED"},
+        "GENERATED": {"EVIDENCE_PREPARED"},
+        "EVIDENCE_PREPARED": {"EVIDENCE_APPENDED"},
+        "EVIDENCE_APPENDED": {"ADMISSION_COMPLETE"},
+        "ADMISSION_COMPLETE": {"SCOPE_PLANNED", "COMPLETED"},
+        "SCOPE_PLANNED": {"SCOPE_COMMITTED"},
+        "SCOPE_COMMITTED": {"COMPLETED"},
+        "COMPLETED": set(),
+    }
+
+    def __init__(self):
+        self.records = {}
+
+    def begin(self, run_id, scope_id, request_digest, *, now=None):
+        record = self.records.get(run_id)
+        if record is not None:
+            if record.scope_id != scope_id or record.request_digest != request_digest:
+                raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_CONFLICT")
+            return record
+        record = SimpleNamespace(
+            run_id=run_id, scope_id=scope_id, request_digest=request_digest,
+            state="PREPARED", version=1, payload={},
+        )
+        self.records[run_id] = record
+        return record
+
+    def get(self, run_id):
+        return self.records.get(run_id)
+
+    def advance(self, run_id, *, expected_version, new_state, payload_delta, now=None):
+        record = self.records[run_id]
+        if record.state == new_state:
+            if all(record.payload.get(k) == v for k, v in payload_delta.items()):
+                return record
+            raise ValueError("OPEN_DOMAIN_RUN_STATE_PAYLOAD_CONFLICT")
+        if record.version != expected_version:
+            raise ValueError("OPEN_DOMAIN_RUN_STALE_VERSION")
+        if new_state not in self.transitions[record.state]:
+            raise ValueError("OPEN_DOMAIN_RUN_TRANSITION_INVALID")
+        for key, value in payload_delta.items():
+            if key in record.payload and record.payload[key] != value:
+                raise ValueError("OPEN_DOMAIN_RUN_PAYLOAD_IMMUTABLE_CONFLICT")
+        record.payload.update(dict(payload_delta))
+        record.state = new_state
+        record.version += 1
+        return record
+
+    def verify_integrity(self):
+        return True
+
+
+def make_candidate():
+    return SemanticCandidate("candidate:pipeline", "RELATION", {"predicate":"active"},
+        (), "generator:test", "1.0", "tenant-p")
+
+def make_bundle():
+    payload = {"assertion":"active"}
+    record = EvidenceRecord("evidence:pipeline", CLAIM.claim_id, "SUPPORTS",
+        "source:pipeline", "family:pipeline", CLAIM.scope_id, (NOW-timedelta(minutes=1)).isoformat(),
+        payload, digest(payload), EvidenceVerification.VERIFIED,
+        (NOW+timedelta(hours=1)).isoformat(), ("source-doc:pipeline",))
+    receipt = EVIDENCE_VERIFIER.sign(record, verified_at=(NOW-timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW+timedelta(hours=1)).isoformat())
+    return EvidenceBundle(record, receipt)
+
+def build_pipeline(tmp_path, statuses=(CheckStatus.PASS,), *, candidate=None, bundle=None):
+    candidate = candidate or make_candidate()
+    bundle = bundle or make_bundle()
+    evidence_store = SQLiteEvidenceStore(tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER)
+    candidate_store = SQLiteCandidateStore(tmp_path/"candidate.db",
+        verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER)
+    checker = FakeFormalChecker(statuses)
+    pipeline = OpenDomainPipeline(generator=FakeGenerator(candidate),
+        evidence_provider=FakeEvidenceProvider((bundle,)), formal_checker=checker,
+        evidence_store=evidence_store, candidate_store=candidate_store)
+    return pipeline, evidence_store, candidate_store, checker
+
+def request():
+    return OpenDomainRequest("request:pipeline", CLAIM, CLAIM.scope_id,
+        "determine whether the relation is supported", max_candidates=4)
+
+def test_open_domain_pipeline_runs_generator_evidence_formal_and_candidate_admission(tmp_path):
+    pipeline, evidence_store, candidate_store, _ = build_pipeline(tmp_path)
+    result = pipeline.run(request(), now=NOW)
+    assert result.evidence_snapshot_digest == evidence_store.snapshot().snapshot_digest
+    assert len(result.candidates) == 1
+    candidate = result.candidates[0]
+    assert candidate.state is CandidateState.VALIDATED_WITHIN_SCOPE
+    assert candidate.admissible and candidate.evidence_value == FourValue.TRUE.value
+    assert candidate.evidence_snapshot_digest == result.evidence_snapshot_digest
+    assert candidate_store.is_admissible("candidate:pipeline", now=NOW)
+
+def test_open_domain_pipeline_resumes_unknown_formal_result_idempotently(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(
+        tmp_path, statuses=(CheckStatus.UNKNOWN, CheckStatus.PASS))
+    first = pipeline.run(request(), now=NOW).candidates[0]
+    assert first.state is CandidateState.UNRESOLVED and not first.admissible
+    second = pipeline.run(request(), now=NOW).candidates[0]
+    assert second.state is CandidateState.VALIDATED_WITHIN_SCOPE and second.admissible
+    assert checker.calls == 2
+    assert candidate_store.get("candidate:pipeline").version == 4
+    assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
+
+def test_open_domain_pipeline_never_admits_invalid_evidence_receipt(tmp_path):
+    bundle = make_bundle()
+    bad_bundle = EvidenceBundle(bundle.record, replace(bundle.receipt, signature="0"*64))
+    pipeline, _evidence_store, candidate_store, _ = build_pipeline(tmp_path, bundle=bad_bundle)
+    result = pipeline.run(request(), now=NOW).candidates[0]
+    assert not result.admissible and result.state is CandidateState.UNRESOLVED
+    assert "EVIDENCE_VERIFICATION_RECEIPT_INVALID" in result.errors[0]
+    assert candidate_store.get("candidate:pipeline") is None
+
+
+def test_open_domain_pipeline_enforces_request_candidate_budget_before_mutation(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
+    too_small = replace(request(), max_candidates=0)
+    try:
+        pipeline.run(too_small, now=NOW)
+    except ValueError as exc:
+        assert "REQUEST_IDENTITY_OR_BUDGET_INVALID" in str(exc)
+    else:
+        raise AssertionError("invalid candidate budget must fail closed")
+    assert CLAIM.claim_id not in evidence_store.graph().claims
+    assert candidate_store.get("candidate:pipeline") is None
+    assert checker.calls == 0
+
+
+def test_open_domain_pipeline_rejects_generator_output_above_declared_budget(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
+    candidate = make_candidate()
+
+    class OverBudgetGenerator:
+        def generate(self, request):
+            return tuple(
+                replace(candidate, candidate_id=f"candidate:{index}")
+                for index in range(request.max_candidates + 1)
+            )
+
+    pipeline.generator = OverBudgetGenerator()
+    try:
+        pipeline.run(request(), now=NOW)
+    except ValueError as exc:
+        assert "GENERATOR_EXCEEDED_MAX_CANDIDATES" in str(exc)
+    else:
+        raise AssertionError("over-budget generator output must fail closed")
+    assert CLAIM.claim_id not in evidence_store.graph().claims
+    assert candidate_store.get("candidate:pipeline") is None
+    assert checker.calls == 0
+
+
+def test_open_domain_pipeline_rejects_scope_mismatch_and_duplicate_candidates(tmp_path):
+    bad_candidate = replace(make_candidate(), scope_id="tenant-other")
+    pipeline, _evidence_store, _candidate_store, _ = build_pipeline(tmp_path, candidate=bad_candidate)
+    result = pipeline.run(request(), now=NOW).candidates[0]
+    assert not result.admissible and "CANDIDATE_SCOPE_MISMATCH" in result.errors[0]
+
+def test_open_domain_pipeline_rejects_duplicate_candidate_ids(tmp_path):
+    candidate = make_candidate()
+    class DuplicateGenerator:
+        def generate(self, request):
+            return (candidate, candidate)
+    pipeline, _evidence_store, _candidate_store, _ = build_pipeline(tmp_path)
+    pipeline.generator = DuplicateGenerator()
+    try:
+        pipeline.run(request(), now=NOW)
+    except ValueError as exc:
+        assert "DUPLICATE_CANDIDATE_IDS" in str(exc)
+    else:
+        raise AssertionError("duplicate candidate ids must fail closed")
+
+def test_open_domain_pipeline_refreshes_expired_evidence_assessment_without_rechecking_valid_formal_receipt(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(
+        tmp_path, statuses=(CheckStatus.PASS, CheckStatus.PASS))
+    first = pipeline.run(request(), now=NOW).candidates[0]
+    assert first.admissible and first.version == 3
+    refreshed = pipeline.run(request(), now=NOW+timedelta(minutes=6)).candidates[0]
+    assert refreshed.admissible and refreshed.state is CandidateState.VALIDATED_WITHIN_SCOPE
+    assert refreshed.version == 4 and checker.calls == 1
+    assert candidate_store.is_admissible("candidate:pipeline", now=NOW+timedelta(minutes=6))
+    assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
+
+
+def test_open_domain_pipeline_keeps_candidate_evidence_scopes_isolated(tmp_path):
+    positive = make_candidate()
+    negative = replace(positive, candidate_id="candidate:negative")
+    support = make_bundle()
+    payload = {"assertion":"inactive"}
+    negative_record = EvidenceRecord("evidence:negative", CLAIM.claim_id, "REFUTES",
+        "source:negative", "family:negative", CLAIM.scope_id,
+        (NOW-timedelta(minutes=1)).isoformat(), payload, digest(payload),
+        EvidenceVerification.VERIFIED, (NOW+timedelta(hours=1)).isoformat(),
+        ("source-doc:negative",))
+    negative_receipt = EVIDENCE_VERIFIER.sign(negative_record,
+        verified_at=(NOW-timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW+timedelta(hours=1)).isoformat())
+    negative_bundle = EvidenceBundle(negative_record, negative_receipt)
+
+    class TwoCandidates:
+        def generate(self, request):
+            return (positive, negative)
+
+    class CandidateEvidence:
+        def collect(self, candidate, claim, *, now):
+            return (support,) if candidate.candidate_id == positive.candidate_id else (negative_bundle,)
+
+    evidence_store = SQLiteEvidenceStore(tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER)
+    candidate_store = SQLiteCandidateStore(tmp_path/"candidate.db",
+        verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER)
+    pipeline = OpenDomainPipeline(generator=TwoCandidates(), evidence_provider=CandidateEvidence(),
+        formal_checker=FakeFormalChecker((CheckStatus.PASS, CheckStatus.PASS)),
+        evidence_store=evidence_store, candidate_store=candidate_store)
+    run_result = pipeline.run(request(), now=NOW)
+    results = run_result.candidates
+    assert run_result.evidence_snapshot_digest == evidence_store.snapshot().snapshot_digest
+    assert len({item.evidence_snapshot_digest for item in results}) == 1
+    assert all(item.evidence_snapshot_digest == run_result.evidence_snapshot_digest for item in results)
+    by_id = {item.candidate_id:item for item in results}
+    assert by_id[positive.candidate_id].state is CandidateState.VALIDATED_WITHIN_SCOPE
+    assert by_id[positive.candidate_id].admissible
+    assert by_id[positive.candidate_id].evidence_value == FourValue.TRUE.value
+    assert by_id[negative.candidate_id].state is CandidateState.REJECTED
+    assert not by_id[negative.candidate_id].admissible
+    assert by_id[negative.candidate_id].evidence_value == FourValue.FALSE.value
+
+
+def test_open_domain_pipeline_reassesses_admitted_candidate_after_evidence_revocation(tmp_path):
+    from lcse_nextgen import HMACEvidenceRevocationVerifier
+
+    revocation_verifier = HMACEvidenceRevocationVerifier(
+        b"pipeline-revocation-key-with-at-least-32-bytes!!", "pipeline-revocation:v1"
+    )
+    evidence_store = SQLiteEvidenceStore(
+        tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER,
+        revocation_verifier=revocation_verifier,
+    )
+    candidate_store = SQLiteCandidateStore(
+        tmp_path/"candidate.db", verifier=EVIDENCE_VERIFIER,
+        formal_verifier=FORMAL_VERIFIER,
+    )
+    checker = FakeFormalChecker((CheckStatus.PASS,))
+    pipeline = OpenDomainPipeline(
+        generator=FakeGenerator(make_candidate()),
+        evidence_provider=FakeEvidenceProvider((make_bundle(),)),
+        formal_checker=checker, evidence_store=evidence_store,
+        candidate_store=candidate_store,
+    )
+    first = pipeline.run(request(), now=NOW)
+    assert first.candidates[0].admissible
+
+    revocation = revocation_verifier.sign(
+        "evidence:pipeline", "SOURCE_REVOKED", "authority:security",
+        datetime.now(timezone.utc).isoformat(),
+    )
+    assert evidence_store.revoke_evidence("evidence:pipeline", receipt=revocation)
+
+    second = pipeline.run(request(), now=NOW + timedelta(minutes=2))
+    assert second.evidence_snapshot_digest != first.evidence_snapshot_digest
+    assert not second.candidates[0].admissible
+    assert second.candidates[0].state is CandidateState.UNRESOLVED
+    assert checker.calls == 1
+    assert not candidate_store.is_admissible(
+        "candidate:pipeline", now=NOW + timedelta(minutes=2)
+    )
+
+
+def make_scope_snapshot(evidence_store, *, filter_claim=True):
+    snapshot = evidence_store.snapshot()
+    evidence_domain = (
+        EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            snapshot, claim_id=CLAIM.claim_id, scope_id=CLAIM.scope_id,
+        )
+        if filter_claim else EvidenceDomainSnapshot.from_evidence_store_snapshot(snapshot)
+    )
+    object_domain = ObjectDomainSnapshot(
+        "objects:pipeline",
+        (ObjectDomainEntry(
+            CLAIM.subject_ref, "v1", "type:entity", digest({"entity": CLAIM.subject_ref}),
+        ),),
+        "objects:all",
+        source_scope_id=CLAIM.scope_id,
+    )
+    semantic_domain = SemanticDomainSnapshot(
+        "semantics:pipeline", CLAIM.semantics_version, "dsl:1", "types:1", "precision:1",
+        (SemanticBinding(
+            CLAIM.predicate_ref, "PREDICATE", "v1", digest({"predicate": CLAIM.predicate_ref}),
+        ),),
+    )
+    refs = {
+        "anchor": "anchor:pipeline",
+        "target": CLAIM.subject_ref,
+        "target_contract": "contract:pipeline",
+        "rule_snapshot": "rules:pipeline",
+        "precision": "precision:1",
+        "observation_limit": "observation:local",
+        "maximum_converged_boundary": "boundary:local",
+        "resource_budget": "budget:1000",
+    }
+    parameter_digests = tuple(sorted(
+        (key, digest({"parameter": key, "ref": value}))
+        for key, value in refs.items()
+    ))
+    return OpenDomainScopeSnapshot(
+        tenant_ref="tenant-p",
+        scope_id=CLAIM.scope_id,
+        anchor_ref=refs["anchor"],
+        target_ref=CLAIM.subject_ref,
+        target_contract_ref=refs["target_contract"],
+        claim_ref=CLAIM.claim_id,
+        object_domain=object_domain,
+        semantic_domain=semantic_domain,
+        evidence_domain=evidence_domain,
+        rule_snapshot_ref=refs["rule_snapshot"],
+        rule_version="1",
+        assumptions=("assumption:bounded",),
+        observation_limit_ref=refs["observation_limit"],
+        maximum_converged_boundary_ref=refs["maximum_converged_boundary"],
+        resource_budget_ref=refs["resource_budget"],
+        parameter_digests=parameter_digests,
+    )
+
+
+def test_scoped_open_domain_run_returns_verified_evidence_scope_expansion(tmp_path):
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind
+
+    pipeline, evidence_store, _, _ = build_pipeline(tmp_path)
+    evidence_store.register_claim(CLAIM)
+    scope = make_scope_snapshot(evidence_store)
+    historical_proof = LocalProofRecord(
+        "proof:pipeline", scope.to_local_scope(), ProofKind.INSTANCE,
+        (), (), (), "a" * 64, "checker:1",
+    )
+    result = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant-p", proofs=(historical_proof,), now=NOW,
+    )
+
+    assert result.candidates[0].admissible
+    admitted = pipeline.candidate_store.get("candidate:pipeline")
+    assert admitted.candidate.scope_digest == scope.scope_digest
+    assert admitted.formal_receipt is not None
+    assert admitted.formal_receipt.scope_digest == scope.scope_digest
+    assert result.input_scope_digest == scope.scope_digest
+    assert result.scope_expansion_delta is not None
+    assert result.scope_expansion_delta.validate_against(scope) == ()
+    assert result.scope_expansion_delta.added_evidence_refs == ("evidence:pipeline",)
+    assert result.result_scope_digest == result.scope_expansion_delta.new_scope.scope_digest
+    assert result.proof_revalidation_plan is not None
+    assert result.proof_revalidation_plan.validate() == ()
+    assert len(result.proof_revalidation_plan.tasks) == 1
+    assert result.proof_revalidation_plan.tasks[0].proof_ref == "proof:pipeline"
+    assert result.proof_revalidation_plan.tasks[0].action.value == "REVALIDATE"
+    assert result.scope_expansion_delta.new_scope.evidence_domain.snapshot_ref.startswith(
+        "evidence-projection-sha256:"
+    )
+    assert result.evidence_snapshot_digest == evidence_store.snapshot().snapshot_digest
+
+
+def test_scoped_open_domain_run_rejects_tenant_or_input_evidence_snapshot_mismatch(tmp_path):
+    from dataclasses import replace
+    import pytest
+
+    pipeline, evidence_store, _, _ = build_pipeline(tmp_path)
+    evidence_store.register_claim(CLAIM)
+    scope = make_scope_snapshot(evidence_store)
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_TENANT_MISMATCH"):
+        pipeline.run_scoped(request(), scope, tenant_ref="tenant:attacker", now=NOW)
+
+    bad_evidence = replace(
+        scope.evidence_domain,
+        snapshot_ref="evidence-store-sha256:" + "0" * 64,
+    )
+    bad_scope = replace(scope, evidence_domain=bad_evidence)
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH"):
+        pipeline.run_scoped(request(), bad_scope, tenant_ref="tenant-p", now=NOW)
+
+
+def test_scoped_open_domain_run_does_not_mutate_store_when_frozen_claim_is_missing(tmp_path):
+    import pytest
+    pipeline, evidence_store, _, _ = build_pipeline(tmp_path)
+    scope = make_scope_snapshot(evidence_store, filter_claim=False)
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT"):
+        pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
+    assert not any(item.claim_id == CLAIM.claim_id for item in evidence_store.snapshot().claims)
+
+
+def test_open_domain_pipeline_supports_in_memory_candidate_registry(tmp_path):
+    evidence_store = SQLiteEvidenceStore(tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER)
+    candidate_store = CandidateRegistry(
+        verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER,
+    )
+    pipeline = OpenDomainPipeline(
+        generator=FakeGenerator(make_candidate()),
+        evidence_provider=FakeEvidenceProvider((make_bundle(),)),
+        formal_checker=FakeFormalChecker((CheckStatus.PASS,)),
+        evidence_store=evidence_store,
+        candidate_store=candidate_store,
+    )
+    result = pipeline.run(request(), now=NOW)
+    assert result.candidates[0].admissible
+    assert candidate_store.is_admissible("candidate:pipeline", now=NOW)
+
+
+
+def test_scoped_open_domain_run_rejects_candidate_prebound_to_different_scope_before_mutation(tmp_path):
+    import pytest
+    pipeline, evidence_store, candidate_store, _ = build_pipeline(
+        tmp_path, candidate=replace(make_candidate(), scope_digest="0" * 64),
+    )
+    evidence_store.register_claim(CLAIM)
+    scope = make_scope_snapshot(evidence_store)
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_MISMATCH"):
+        pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
+    assert candidate_store.snapshot().records == ()
+    assert evidence_store.snapshot().claims == (CLAIM,)
+
+
+def test_formal_candidate_receipt_is_bound_to_full_scope_digest():
+    candidate = replace(make_candidate(), scope_digest="a" * 64)
+    receipt = FORMAL_VERIFIER.sign(
+        candidate, scope_id=CLAIM.scope_id, status=CheckStatus.PASS,
+        checked_at=NOW.isoformat(), expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    assert receipt.scope_digest == candidate.scope_digest
+    assert FORMAL_VERIFIER.verify(
+        receipt, candidate, scope_id=CLAIM.scope_id, now=NOW,
+    )
+    changed_scope = replace(candidate, scope_digest="b" * 64)
+    assert not FORMAL_VERIFIER.verify(
+        receipt, changed_scope, scope_id=CLAIM.scope_id, now=NOW,
+    )
+
+
+def test_open_domain_run_journal_replays_exact_evidence_bundle_after_append_crash(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
+    journal = MemoryRunStore()
+    pipeline.run_store = journal
+    provider = pipeline.evidence_provider
+    generator = pipeline.generator
+
+    class CrashAfterAppend:
+        def __init__(self, delegate):
+            self.delegate = delegate
+            self.crash = True
+        def __getattr__(self, name):
+            return getattr(self.delegate, name)
+        def append_evidence(self, record, *, receipt=None, now=None):
+            result = self.delegate.append_evidence(record, receipt=receipt, now=now)
+            if self.crash:
+                self.crash = False
+                raise SystemExit("simulated process termination after evidence commit")
+            return result
+
+    pipeline.evidence_store = CrashAfterAppend(evidence_store)
+    try:
+        pipeline.run(request(), now=NOW)
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("simulated crash must interrupt the run")
+    assert journal.get("request:pipeline").state == "EVIDENCE_PREPARED"
+    assert evidence_store.graph().records.get("evidence:pipeline") is not None
+
+    class MustNotRegenerate:
+        def generate(self, request):
+            raise AssertionError("recovery must reuse journaled generated candidates")
+    class MustNotRecollect:
+        def collect(self, candidate, claim, *, now):
+            raise AssertionError("recovery must reuse journaled signed evidence bundles")
+
+    pipeline.generator = MustNotRegenerate()
+    pipeline.evidence_provider = MustNotRecollect()
+    pipeline.evidence_store = evidence_store
+    recovered = pipeline.run(request(), now=NOW)
+    assert recovered.candidates[0].admissible
+    assert journal.get("request:pipeline").state == "COMPLETED"
+    assert checker.calls == 1
+    assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
+    assert provider is not None and generator is not None
+
+
+def test_scoped_open_domain_run_recovers_when_scope_commit_precedes_journal_commit(tmp_path):
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind
+
+    pipeline, evidence_store, _, _ = build_pipeline(tmp_path)
+    journal = MemoryRunStore()
+    pipeline.run_store = journal
+    local_store = SQLiteLocalScopeStore(tmp_path / "local-scope.db")
+    pipeline.local_scope_store = local_store
+    evidence_store.register_claim(CLAIM)
+    scope = make_scope_snapshot(evidence_store)
+    proof = LocalProofRecord(
+        "proof:crash-recovery", scope.to_local_scope(), ProofKind.INSTANCE,
+        (), (), (), "a" * 64, "checker:1",
+    )
+
+    class CrashAfterScopeCommit:
+        def __init__(self, delegate):
+            self.delegate = delegate
+            self.crash = True
+        def __getattr__(self, name):
+            return getattr(self.delegate, name)
+        def expand_scope(self, delta, *, expected_version, now=None):
+            result = self.delegate.expand_scope(delta, expected_version=expected_version, now=now)
+            if self.crash:
+                self.crash = False
+                raise SystemExit("simulated crash after scope expansion commit")
+            return result
+
+    pipeline.local_scope_store = CrashAfterScopeCommit(local_store)
+    try:
+        pipeline.run_scoped(
+            request(), scope, tenant_ref="tenant-p", proofs=(proof,), now=NOW,
+        )
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("simulated crash must interrupt after scope commit")
+    assert journal.get("request:pipeline").state == "SCOPE_PLANNED"
+    committed_scope = local_store.get_scope(scope.scope_id)
+    assert committed_scope is not None and committed_scope.version == 2
+
+    pipeline.local_scope_store = local_store
+    recovered = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant-p", proofs=(proof,), now=NOW + timedelta(minutes=1),
+    )
+    assert recovered.candidates[0].admissible
+    assert recovered.proof_revalidation_plan is not None
+    assert recovered.proof_revalidation_plan.validate() == ()
+    assert journal.get("request:pipeline").state == "COMPLETED"
+    assert local_store.get_scope(scope.scope_id).version == 2
+    assert local_store.verify_integrity()
+
+
+def test_open_domain_run_journal_returns_immutable_completed_result_without_regeneration(tmp_path):
+    pipeline, _evidence_store, _candidate_store, _checker = build_pipeline(tmp_path)
+    journal = MemoryRunStore()
+    pipeline.run_store = journal
+    first = pipeline.run(request(), now=NOW)
+    assert journal.get("request:pipeline").state == "COMPLETED"
+
+    class MustNotRun:
+        def generate(self, request):
+            raise AssertionError("completed journal replay must not regenerate")
+    class MustNotCollect:
+        def collect(self, candidate, claim, *, now):
+            raise AssertionError("completed journal replay must not recollect evidence")
+
+    pipeline.generator = MustNotRun()
+    pipeline.evidence_provider = MustNotCollect()
+    second = pipeline.run(request(), now=NOW + timedelta(minutes=1))
+    assert second == first

@@ -1,0 +1,372 @@
+# 项目状态（NGM Research Kernel）
+
+更新：2026-12-21
+开发分支：`research/m0-source-integration`
+仓库：`jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`（private）
+
+## 当前结论
+
+NGM 已形成可重复测试的研究内核和多项本地持久化参考适配器；尚未成为 V5 生产运行时，也未达到 Production GA。当前主要价值是把结构语义、规则治理、证据可信链、候选准入、协议状态机和回读证明分离，并建立可审计的工程边界。
+
+## 已验证测试基线
+
+- 最新 NGM reference-kernel workflow：**387 passed**（run 50723161721，SHA `499aa11b0187a33a6de6a6c962671c6bcd905f6a77ea5a06b8df83f96d360eb5`）；该 workflow 安装 psycopg 并连接 PostgreSQL 16.16，实际执行 RLS/跨租户隔离测试，并覆盖开放域三轴 scope、proof-revalidation planner、签名回执与 SQLite 持久化审计。
+- Python 3.11/3.12/3.13 完整 CI 矩阵：每个版本 **383 passed / 1 skipped**（run 50723161658，SHA 同上）；skip 为普通矩阵未安装 psycopg 时的 PostgreSQL 专项测试，已由 reference workflow 的真实 PostgreSQL 环境覆盖。
+- 当前分支代码测试基线为上述 499aa1 SHA；后续提交仅为项目/理论文档同步。
+- 用户提供的 V5.0 DEV-0.17 ZIP 已独立解压复核：V5 pytest 186 passed / 1 skipped；V4.1.0 regression 59 项退出码 0；Adapter Golden 6 passed；ORM 13 表/102 列无结构漂移；三代离线 replay 各 8/8；compileall 与独立合成 E2E 通过。归档 SHA-256：`ed9a3dee59c8cb40c2f24c74d8f6786f1def3b236af067ea0deac9e0b436c60a`。PostgreSQL、Shadow/Canary、真实 Provider、生产 KMS/PKI 未验证；整体 verifier 串行脚本超时，组成检查分别运行，不标记总控 PASS。
+
+## 理论与来源边界
+
+- 已将《爱与存在——逻辑迫使性结构存在论》V1.0 PDF 8–14 页作为作者立场/文本性质边界，不把该段中的作者立场、论述设定或假设直接提升为已证明定理。
+- 已梳理逻辑结构运算体系与逻辑迫使性结构还原体系的层级差异；P(S) 是结构身份/核心要件的重要形式对象，不代表完整结构运算的全部。
+- 本轮从 DEV-0.17 ZIP 的 `vendor/v4_1_0/reference_sources/` 定位并读取《逻辑结构运算体系核心本质解构——修订整合版》与《LCSE 中间件工程设计 V2.0》两份 PDF；重点对照第4）存在性、第5）最小性、第6）唯一性、第7）四项性质逻辑关系。
+- 新增 `PS_FOUR_PROPERTIES_AND_EAG_PS_CERTIFICATION.md` 与 `NGM_V2_UPDATED_UNIFIED_ARCHITECTURE.md`，并将 SRC-010/SRC-011 的来源与 SHA-256 写入登记。
+- 统一底层元逻辑约束完整结构运算链：结构指称、身份、关系、具体运算、结构变化、目标结构、输入输出对应、结果验证与反馈更新。
+- 《拓扑光子结构化计算芯片技术体系》的结构化计算运转机制与创世编译器基础架构作为理论/编译架构参考，不作为当前软件实现已具备相应硬件能力的证据。
+- M1/M2 与 M3 的适用边界、四值证据与经典范畴成员判断、静态/动态与时态/非时态正交、P_id/P_task/P_exec 分离，均保持为设计不变量；专项分支不能被误写为普遍默认路径。
+
+## 当前已实现的研究内核
+
+### 完整结构运算与运行时
+
+- Nmind、StructureSnapshot、RelationAssertion、ThinkGraph、Event、OperationContract 和目标结构契约。
+- 主结构验证器与 IndependentStructuralChecker 分离，并通过差分结果比较；未知、冲突和不一致不升级为候选接纳。
+- StructuralRuntime 对请求 scope、输入类型/版本、证据引用、身份策略、adapter 输出和 checker 结果进行 fail-closed 校验。
+- Runtime 仅返回候选验证结果和审计 trace；`executable=False`、`authorization=NOT_GRANTED`，不执行外部副作用。
+
+### SIR 与 RuleProtocol
+
+- SIR/0.1 runtime dataclass 与 JSON Schema 对齐；SIR/0.2 已有类型化 dataclass、独立 validator、DSL lowering 与 ThinkGraph 计划绑定；仍缺冻结的 SIR/0.2 JSON Schema 和完整五层编译 pass。
+- SIR/0.2 验证要求可信 EvidenceGraph、匹配 graph/snapshot 引用和 snapshot digest；每条证据必须通过 EvidenceVerifier 签名验证，不能仅凭调用方传入 `verification=VERIFIED`。
+- SIR/0.2 backend compiler 匹配签名 BackendRegistry，并生成 semantic-preservation certificate；`verify_sir_v2_backend_artifact` 在消费端重算验证、backend match、字段保持声明和证书摘要。该 artifact 是受约束后端能力绑定，不是机器码/硬件指令生成。
+- SIR/0.2 现可直接编译为 RuleProtocol/2.1；协议绑定原始 SIR/0.2 hash、语义版本、P(S) certificate ref/digest、签名 trust receipt ref/digest、RuleSnapshot、backend registry/artifact 摘要，以及带 scope/version 的 operation pre/post、domain rule、target condition、readback postcondition 外部引用；独立 verifier 会重编译并核验。
+- RuleProtocol 编译不再接受调用方自报的 rule_refs/hash 作为信任根；必须注入 RuleRegistry/SQLiteRuleStore resolver，得到 ACCEPTED RuleResolution，验证 RuleSnapshot digest、scope 和 selected IDs 后，才从快照派生 rule_refs 与 rule_snapshot_hash。
+- RuleProtocol 生命周期区分 VALIDATED、AUTHORIZED、EXECUTED、VERIFIED_COMMITTED；授权、执行、readback 和补偿均要求各自绑定请求/执行引用的签名回执。
+- 未知执行结果只能进入 RECONCILIATION_PENDING，不自动重试；已验证正向结果仍需独立 readback；补偿成功/失败也要求回执。
+
+### 开放域证据与候选准入
+
+- EvidenceGraph 只采信由注入 verifier 验签的 evidence receipt，并检查 scope、payload digest、来源、时间和有效期。
+- EvidenceRevocationVerifier 与 EvidenceVerifier 分离，避免证据来源验证密钥自动拥有撤销权。
+- OpenDomainPipeline 以 CandidateGenerator、EvidenceProvider、FormalCandidateChecker 三类适配器串联候选生成、证据收集、形式检查、四值评估和范围内准入；生成文本不直接成为事实，pipeline 不执行候选动作。
+- CandidateStore 保留 formal receipt 与 evidence assessment receipt；准入时重新检查签名、scope、claim、source refs 和有效期。
+
+### L0–L4 规则治理
+
+- 新增 `FiniteDomainRuleLogicChecker`：对 `finite-rule/1` 声明的显式有限域进行穷举蕴含和冲突判定；下层规则须蕴含上层条件，且当前要求 effect 相同，未知域/超限/不兼容均 UNKNOWN。
+- 新增 `SQLiteRuleExpressionStore`：不可变表达式文档、内容摘要和发布事件 hash chain；RuleRecord 的签名回执绑定 formal_expression_hash。
+- 该证明只适用于声明有限域，不外推到开放域；完整 DSL、SMT/证明对象独立重放、effect 偏序和表达式撤销仍未完成。
+
+- 新增 RuleRecord、RulePublicationReceipt、RuleRegistry 和 SQLiteRuleStore。
+- 规则记录绑定层级、scope、issuer/role、审批引用、来源哈希、形式表达哈希、版本、有效期、冲突策略、修改权限与证据要求。
+- 规则发布需 authority receipt；L0/L1/L2 是默认必需层级；L3/L4 只能在 scope 不宽于高层规则且注入的 refinement checker 证明其为收紧时参与解析。
+- 同层冲突需要显式 conflict checker 与冲突策略；缺失 checker、未知、冲突或权限越级 fail-closed。
+- 当前没有内置完整 DSL 蕴含证明器，也没有生产 authority/KMS；HMAC signer 是测试/参考实现。
+
+### 签名 Operation Registry 与 StructuralRuntime 信任门
+
+- OperationDefinitionRecord 绑定完整 OperationContract、issuer/role/approval、source hash、版本和有效期；OperationPublicationReceipt 对不可变定义摘要签名。
+- StructuralRuntime 必须先解析 OperationRegistry/SQLiteOperationStore 的精确 operation_id + semantic_version + scope，并要求请求契约与注册版本完全相等。
+- 代数律声明必须有 proof_refs；parallel_safe 要求 deterministic；非 PURE 副作用要求幂等键；可补偿/可逆操作必须提供补偿引用；不可补偿操作不得声明 parallel_safe。
+- SQLiteOperationStore 提供不可变版本和签名发布事件 hash chain。HMAC 仍是参考签名器，尚无生产 ACL/KMS/HSM、暂停/撤销生命周期和真实副作用执行器。
+
+### ThinkGraph DAG Planner 与计划上下文
+
+- ThinkGraphPlanner 对每个节点执行主 checker + 独立 checker，并要求结果一致；每个节点必须通过签名 OperationRegistry 精确解析。
+- 并行批次要求 deterministic + parallel_safe + proof_refs，且读写 footprint 不冲突；max_parallelism 限制实际批次宽度。
+- PlanContextRegistry/SQLitePlanContextStore 管理签名预算、终止契约、merge refs 和 resource_cost_ref 成本目录；Planner 强制 max_nodes、max_parallelism、max_iterations、max_cost_units，并把预算/终止快照与逐节点成本纳入 plan_digest。
+- 当前 max_runtime_ms 仅保留在计划预算快照中，尚无执行器强制；merge/termination refs 尚未接入完整形式语义解释器；HMAC/SQLite 仍是单机参考实现。
+
+### 持久化参考适配器
+
+- SQLiteEvidenceStore：不可覆盖证据记录、签名验证回执、独立撤销回执、快照摘要与事件 hash chain。
+- SQLiteCandidateStore：候选版本、CAS 状态转换、保留正式/证据收据、审计 hash chain。
+- SQLiteProtocolStore：事务状态转换、expected-version CAS、nonce/idempotency 唯一约束、签名回执归档与审计时重新验签。
+- SQLiteRuleStore：不可变规则版本、签名发布回执、hash-chain 发布事件、重启后重建解析器。
+- SQLiteRuleExpressionStore：不可变 finite-rule/1 表达式文档与内容摘要、hash-chain 发布事件。
+- SQLiteOperationStore：不可变操作定义版本、签名发布回执、hash-chain 发布事件。
+- SQLitePlanContextStore：预算/终止/merge/cost 计划上下文、签名发布回执和 hash-chain 发布事件。
+- SQLiteLocalScopeStore：局域 scope 版本、CAS 扩展、proof metadata、proof-impact 记录与追加式事件 hash chain；记录的 proof 明确保持 `RECORDED_UNVERIFIED`，不等同于独立证明通过。
+- PostgresProtocolStore：PostgreSQL 16+ lifecycle/event、租户 RLS、行锁 CAS、事务一致性审计快照和签名回执复核。
+- PostgresProofRevalidationStore：PostgreSQL 16+ plan/task/proof/receipt/event/lease、租户 RLS、task row-lock CAS、并发幂等回执、不可变 proof 历史、SKIP LOCKED worker leases、monotonic fencing token、lease renewal 与独立 lease audit chain；生产配置 require_worker_lease=True 后，只有当前有效 lease holder 可应用 receipt。
+- PostgresEvidenceStore：tenant-scoped claim/evidence/verification receipt/revocation/event head/event；复合外键、RLS、append-only 数据、独立撤销 verifier、REPEATABLE READ snapshot 与完整审计链。
+- PostgresCandidateStore：tenant-scoped candidate registry、formal/evidence receipts、row-lock CAS、snapshot 与审计链；数据库触发器保护候选内容/scope/claim 不可变和版本单调性。
+- PostgresRuleStore：tenant-scoped L0-L4 signed rule publication、authority receipt re-verification、版本有效期重叠拒绝、refinement/conflict checker 接入与 per-tenant audit chain。
+- PostgresOperationStore：signed operation definition、authority receipt re-verification、per-tenant append-only event chain。
+- PostgresPlanContextStore：signed ThinkGraph budget/termination/merge context、scope-bound resolution 与 audit chain。
+- PostgresLocalScopeStore：tenant-bound immutable scope versions、CAS expansion、proof metadata lineage、proof-impact recomputation 与 audit chain；proof 始终保持 RECORDED_UNVERIFIED。
+- OpenDomainPipeline 已改为 EvidenceStorePort/CandidateStorePort/LocalScopeStorePort，不再绑定 SQLite 具体实现；run_scoped 可持久化输入 scope、当前 scope 的 proof 集、扩张和 proof-impact closure，再构建重验计划。
+- SQLite 实现仍为单机参考后端；其 hash chain 未签名，不等于 WORM、防管理员篡改或生产灾备。PostgreSQL hash chain 也不是外部不可变审计锚定。
+
+### V5 DEV-0.17 兼容桥
+
+- 已有受限 NGM SIR/0.1 → V5 SIR/1.0.0 / 十字段 RuleProtocol 桥。
+- 仅允许显式字段映射、单目标、受限身份策略、明确约束 bucket 与精确 readback contract。
+- 多结构、split/merge、未映射语义、未知/冲突证据和歧义回读均拒绝。
+- `semantic_equivalence_claim=false`、`authorization=NOT_GRANTED`、`execution=NOT_STARTED`；不宣称全语义等价。
+
+## 当前仍未达到生产级的关键缺口
+
+1. **规则语义证明**：已实现有限域 `finite-rule/1` 穷举蕴含/冲突 checker；仍需完整 DSL/开放域可组合逻辑、SMT/证明对象重放、effect 偏序、规则撤销/暂停/紧急失效及权限治理。
+2. **完整编译器**：DSL→SIR/0.2 AST→ThinkGraph/operation DAG→backend IR 的五层 pass、优化保持证明、schema registry 和版本迁移。
+3. **V5 集成**：真实 V5 API/ProofBundle 独立重算、mapping ledger 全覆盖、差分/属性测试和 Shadow/Canary；受限桥不能替代这些步骤。
+4. **生产存储**：当前新增 OperationStore/PlanContextStore 仍为 SQLite 单机参考实现；还需 PostgreSQL schema/migrations、RLS、租户隔离、事务 CAS、outbox、lease/fencing、跨节点并发与恢复。
+5. **真实信任根**：生产 KMS/HSM、PKI、外部来源验证、可信时间、签名 Provider receipt、授权服务和 capability 撤销。
+6. **执行与读回**：真实 backend adapter、超时/重复/部分成功故障注入、独立 readback、Saga/补偿与人工恢复工作台。
+7. **生产运维**：OpenTelemetry、审计留存/WORM、供应链安全、威胁建模、渗透测试、性能/压力/混沌测试、备份恢复与灾备演练。
+8. **计划语义**：merge policy 与 termination proof 当前受签名引用保护，尚无完整 AST、形式语义解释器和独立证明器；max_runtime_ms 还需执行器落实。
+9. **理论与证书边界**：P(S) 第4）—7）已拆分为存在性、完备性、不可约/基数最小性、语义/语法唯一性，并映射到有限 EAG-PS 证书；证书只对冻结有限语言、声明 universe、目标标签、证据快照和预算成立，不证明目标标签的现实真实性，也不证明开放域全局完备/最小。
+
+## 当前发布状态
+
+**Research Kernel / Engineering Candidate。不是 Production GA。**
+所有未证明、未映射、未授权、未回读或未验证的情况继续 fail-closed。
+
+
+## 2026-12-21 恢复研发增量
+
+- 已复核 V1.0 七部分整合目录：印刷页 79–623；重点核对第4）—7）部分，并对照结构还原体系 624–772、芯片 3.7/第五章、算力思维架构及中间件章节。
+- 新增 `01_THEORY_AND_COMPUTATION/THEORY_V1_0_SEVEN_PARTS_SYNTHESIS.md`，固定三大理论层级、七部分映射、开放域局域证明、四项性质、SIR/RuleProtocol 边界及工程缺口。
+- 已修复包导出初始化顺序（commit `8da285ff9df794591d86826c166c9f712d88254f54622141c678c4a5c2866285`），并纠正 SIR target-condition 测试中 source_ref 应绑定 target contract identity、而非 target structure identity 的测试夹具（commit `429c7a34e92d1407e1dac7d3a6cb002df9d04db453f3893fdd2251c4e16e7cd2`）。没有放宽 validator 的来源绑定校验。
+- 最新完整 reference kernel：387 passed（run 50723161721，含真实 PostgreSQL 16.16 RLS）；Python 3.11/3.12/3.13 矩阵每版 383 passed / 1 skipped（run 50723161658）。这是研究内核测试证据，不等于生产 GA。
+- 当前仍处于 Research Kernel / Engineering Candidate；PostgreSQL RLS 真实引擎、多节点执行、生产 KMS/PKI、真实 Provider、独立 Readback、Shadow/Canary、性能/安全/灾备均不得标记已验收。
+
+
+## PostgreSQL 租户隔离增量（2026-12-21）
+
+- PostgresProtocolStore 已增加强制 tenant_context 注入；缺少租户上下文时 fail closed。
+- lifecycle/event 两张表启用并 FORCE ROW LEVEL SECURITY，策略绑定事务局部 GUC；查询显式带 tenant_id，protocol_id/idempotency_key/nonce 均在租户内唯一，事件哈希纳入 tenant_id。
+- get/events/verify_audit_chain 采用 REPEATABLE READ 读取一致审计快照；events() 先校验审计链再返回事件。
+- 测试夹具使用 NOSUPERUSER、NOBYPASSRLS 应用角色验证两个租户的 lifecycle/event 行不可见，避免超级用户绕过 RLS 造成假阳性。
+- 当前 NGM reference kernel：387 passed（run 50723161721，PostgreSQL 16.16 实际 RLS 测试）；Python 3.11/3.12/3.13 每版 383 passed / 1 skipped（run 50723161658）。
+- 详细边界见 02_ARCHITECTURE/POSTGRES_TENANT_ISOLATION_AND_RLS.md。
+- 限制：RLS 目前只覆盖 RuleProtocol 两张表；运行时 DDL 初始化需迁移为版本化 schema migration；其他 store 的 PostgreSQL/RLS、生产 KMS/PKI、外部 WORM 审计、真实 Provider、Readback、灾备和性能门禁仍未完成。
+
+
+## 开放域结构运算设计基线（2026-12-21）
+
+- 新增 01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_STRUCTURAL_COMPUTATION_RUNTIME.md：将开放域定义为显式局域边界内可复核、可扩展的结构运算，不把候选生成等同事实发现或全域完备。
+- 规范对象域、语义域、证据域三条独立扩展轴；明确输入前置参数闭合、候选/确证分离、四值证据、P(S) 冻结有限域证书、五要素、关系、完整结构运算、局域证明、结构呈现、增量 proof-impact/revalidation、SIR/RuleProtocol 与执行回读。
+- 当前开放域已从单一候选 admission pipeline 推进到 claim-bound scope 原型：新增 `open_domain_scope.py`，包含对象域/语义域/证据域不可变快照、前置参数内容 digest、claim_ref/scope_ref 绑定、ScopeExpansionDelta 和到 LocalScope proof-impact 的适配。
+- 对象域可由 NGM StructureSnapshot 构造；证据域适配器先验证 EvidenceStoreSnapshot 全局摘要，再按 claim_id + scope_id 构造局域投影摘要，避免其他局域证据变化扰动本地 scope 身份。评估时间单独进入 evidence snapshot digest，证据过期仍会触发影响分析。
+- OpenDomainPipeline 已采用两阶段运行：先收集候选证据，再以单一冻结 EvidenceGraph 评估本轮所有候选；每次运行重新评估证据，不因旧 formal receipt 仍有效而跳过证据更新。正式回执有效性与证据准入新鲜度分离。
+- run_scoped 可接收与输入 LocalScope 精确匹配的历史 LocalProofRecord；运行完成后将三轴 ScopeExpansionDelta 转为 proof-impact，并返回确定性 ProofRevalidationPlan。
+- `run_scoped` 校验外部可信 tenant_ref、claim、target、predicate、semantic_version 和输入证据投影，并返回 claim/scope 局域的 ScopeExpansionDelta。候选生成仍不等于候选完整或现实事实确证。
+- 已新增确定性 proof-revalidation planner、签名 receipt/coordinator 与 SQLite 持久化参考实现：旧证明分类为仅保留旧 scope、完整 revalidate、参数化 instance-check；外部 checker 的签名 receipt 经 verifier 验证后，只有 PASS 才生成新的 LocalProofRecord，历史证明始终保留。SQLite store 提供 task CAS、同回执幂等、终态冲突拒绝、不可变 proof 历史、hash-chained audit 和可选签名回执复核。HMAC 仅为参考实现，不是生产 PKI/KMS；系统仍不执行 checker 本身。
+- 尚缺：传递依赖闭包、真实 checker executor、生产 PKI/KMS 与 signer 授权、多节点任务调度与 worker crash recovery、跨服务 proof registry/readback、RuleExpressionStore 与 identity/authority state PostgreSQL adapters、服务端认证 API、跨域组合证明、完整结构运算代数及其组合/终止/合流语义；当前仍是 Research Kernel 原型，不标记为生产完成。
+
+
+## PostgreSQL 生产迁移边界增量（2026-12-21）
+
+- 新增 checksum-pinned、advisory-lock、单事务 migration runner；迁移 001–021 覆盖 RuleProtocol、proof revalidation、evidence、candidate、rule、operation、PlanContext、LocalScope 与最小权限 runtime grants。
+- 十个 PostgreSQL store（RuleProtocol、proof revalidation、evidence、candidate、rule、operation、PlanContext、LocalScope、BackendRegistry、RuleExpression）默认 `initialize_schema=False`，只读检查所需表的 ENABLE/FORCE RLS 与唯一租户策略；生产部署必须由 migration-owner 先行建表，runtime role 不持有 DDL 权限。
+- RuleProtocol 数据键改为租户复合唯一：同一 protocol_id/idempotency_key/nonce 可在不同租户命名空间独立存在，租户内部仍严格唯一。
+- proof store 的完整性核验切换到单个 REPEATABLE READ 快照，避免跨表多次 READ COMMITTED 查询观察到不一致状态。
+- 已新增真实 PostgreSQL 迁移集成测试：覆盖 001–021、重复迁移幂等、非所有者 runtime role、无 DDL 权限、跨租户同键隔离、十类 store adapter、LocalScope proof-impact 与 OpenDomainPipeline 端到端路径；当前 HEAD 的 CI 尚待 runner 执行。
+- PostgreSQL persistence 已覆盖 RuleProtocol、proof revalidation、EvidenceStore、CandidateStore、RuleStore、OperationStore、PlanContextStore、LocalScopeStore、BackendRegistryStore、RuleExpressionStore 十个关键子系统；OpenDomainPipeline 的持久化证据/候选路径可接入 PostgreSQL。identity/authority state、外部 WORM/KMS、真实 provider/readback、灾备与性能验收尚未完成。
+
+
+## 2026-12-21 工程恢复与 Proof Worker Lease 缺陷修复
+
+- 本轮恢复确认工作分支为 research/m0-source-integration；当前 HEAD 为 3623bc2d3bb49eaa0991d701c666808487304a7c6177e6c6e191827b7da816f6。不得把历史 387/399 passed 或 499aa1 的结果当作当前 HEAD 的验证结果。
+- 代码复核发现 Proof Worker Lease PostgreSQL DDL 存在真实 SQL 损坏：lease_token_digest CHECK 正则字符串未闭合；postgres_proof_revalidation_store.py 与 migration 016 中还残留重复拼接的 SQL 尾段。已修复运行时开发/测试 DDL，删除重复源码尾段，并修复 migration 016 的 CHECK 约束及重复尾段。
+- 关键提交：3b6caaef20189ec99344e7f6a120aab4afb74e63e69d8a1715a60d6cc30672fc（首次约束修复，后续核验发现字符串替换副作用）；cd9f8b257a4ad0099657581d646bf946a12d395227ae2a93ed38a010e9062f8e（恢复完整约束行）；1860f456a85c1422319423fc6e9fa8148a12da77542695459cf848a48460bf7f（恢复 lease expiry/heartbeat 字段）；b642e0f66f16b71ccbc7ecf0743f3f701a32602f659d0f8ffbe5e4d625069012（删除剩余重复源码尾段）；d5fa634130e0a855724cb8033cee73bed36defeaa9fa5dd3185afe48cc563818（修复 migration 016 并删除重复尾段）；fc6b005640a80b451a5eedb731a1fbe9f40d854feafb3bb140a05210913cbdf6（新增 worker lease fencing/renewal PostgreSQL 集成测试）；3623bc2d3bb49eaa0991d701c666808487304a7c6177e6c6e191827b7da816f6（写入强制中断恢复协议）。
+- 新增 PostgreSQL 集成测试覆盖：lease 到期后重新分配时 fencing token 单调递增；旧 worker 的 lease 不得应用回执；生产配置 require_worker_lease=True 时缺少 lease 必须拒绝；当前 lease holder 可应用有效 PASS 回执；renewal 保持 fencing token 和秘密 token 并延长过期时间。
+- 最后一份包含上述代码/测试的提交为 fc6b005...。其 GitHub Actions runs 50738904205（Python 3.11/3.12/3.13）和 50738904185（PostgreSQL reference kernel）均报告 failure，但所有 jobs 的 steps=null、logs_url=null，runner 未分配/无执行步骤；因此这是 CI 执行基础设施阻塞，不能判定代码测试通过，也不能从该结果判定代码测试失败。已对失败 job 发起重跑，尚无实际执行证据。
+- migration 016 修复提交 d5fa634... 的 CI run 50738817815 同样在 runner 分配前失败（steps=null）。随后提交 3623bc2... 写入恢复纪律，cd2776f... 更新本状态记录；这些均为文档提交，不能替代代码测试证据。
+- 下一个工作项：等待/重试 GitHub Actions runner 正常分配，在当前 HEAD 上实际运行 Python 3.11/3.12/3.13 全量测试与 PostgreSQL 16 reference kernel；若真实执行后失败，再依据日志修复。随后继续审计 proof receipt 的幂等重放验签、lease 与 task 状态原子约束、migration/adapter 全量一致性，以及开放域 proof revalidation 执行器闭环。
+- 发布状态保持 Research Kernel / Engineering Candidate；不得宣称 Production GA。
+
+
+
+## 2026-12-21 Proof Receipt Replay 安全性修复与 CI 恢复
+
+- 恢复起点核验：研究分支 `research/m0-source-integration`；本轮起始 HEAD `c8e443333452a529c7253d664b089b976e972aff7eedcb81747c5181cbb9710a`。本轮只操作本仓库，没有访问或引用其他仓库。
+- 在 PostgreSQL 与 SQLite ProofRevalidationStore 中发现并修复终态幂等重放的验签缺口：原实现只按 receipt_digest 返回已有 outcome，没有重新核验持久化 receipt 与请求内容，也没有调用 verifier；这会使终态重放绕过签名验证。现在两种 adapter 都要求持久化 receipt 完整匹配，重建 plan/task/historical proof，并在 receipt 原始 issued_at 重新执行 ProofRevalidationCoordinator 验签与结果重算；仅当重算 outcome 与持久化 outcome 完全相同时才返回幂等结果。使用 issued_at 只用于验证原先已接受的签名，不延长凭据的执行有效期，不产生新的状态变更。
+- 代码提交：PostgreSQL adapter `e2e74cabc963aa30461ab1ead402b82b492dd0050e745393a7e812efcbf57995`；SQLite adapter `83ce0f1de2635a3548bffe061c1b03c97d6772faa03aff24528ae19d4a074905`。
+- 新增 SQLite 与 PostgreSQL 回归测试：覆盖凭据过期后的同回执幂等重放、错误 verifier 必须拒绝。测试提交 `6d5f5d5124e53fac6847034d18e36767a93992df2521d2220f8b312be59a895a`、`5bd19eff1a7fcff59fb1cdc6fa0f5a0fd53014a2e02b4505ce6955dc2c11ef30`、`9956d9188163949b28e974bacc67459095b425c4b2a0cdbab2aa4a362b90c810`、`cfc197c808500d0ed215ba8b6aeed1ec0a695d4f513b6f2b7115f3cb0bdd7b6f`。
+- 第一次真实 runner CI（commit `cfc197c...`，run 50748869598）执行了 Python 3.11/3.13 测试，均为 387 passed / 1 failed / 3 skipped；失败不是本次 replay 变更，而是既有 LocalScope 测试仍期待旧错误码 `SCOPE_VERSION_NOT_FOUND`，实际实现对“scope_id 存在但 proof digest 非当前版本”正确返回 `LOCAL_PROOF_SCOPE_VERSION_NOT_CURRENT`。已核对实现分支语义，修正测试断言，不改动运行时代码。该 run 的 Python 3.12 job 尚在执行时记录，最终状态需以 GitHub run 结果为准。
+- 修正断言提交：`97ea995bf529733080a9f52b390c3360091c2ab48597040b7c67ad69df1cb1fb`。该提交触发 CI：research-kernel run 50748965258；PostgreSQL 16 reference-kernel run 50748965375。状态更新时均处于 queued，尚无通过证据。
+- 较早 commit `cfc197c...` 的 PostgreSQL reference-kernel run 50748869724 已实际分配 runner，正在启动 PostgreSQL 容器；尚未得到测试结论。不可把它记作通过。
+- 本轮静态复核确认：SQLite/PostgreSQL receipt replay 现有逻辑不改变任务版本、租约、事件链或证明历史；原始 receipt 签名有效性由 verifier 再次核验。HMAC 仍只是测试/参考 verifier，不是生产 PKI/KMS。
+- 当前分支 HEAD 应以本节最后的后续提交为准；本节写入后仍需核实状态文档提交产生的新 HEAD 和 CI。发布成熟度仍为 Research Kernel / Engineering Candidate，不是 Production GA。
+
+
+## 2026-12-21 本轮理论恢复、P(S) 信任闭环与 Proof Worker 增量（以本节覆盖旧状态）
+
+- 当前唯一工作仓库仍为 `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`；唯一工作分支 `research/m0-source-integration`。本轮未读取、引用或操作用户其他仓库。
+- 当前 HEAD：`ebe94a93bee5eff4da63940e883fb61d01d1d100c638941cdb7c5672d6e6553f`。
+- 本轮恢复阅读了 Library 中《爱与存在——逻辑迫使性结构存在论》V1.0 的核心整合部分：逻辑结构运算体系七部分（印刷页 79–623，重点第4–7部分与第7部分最终四性质论证）、结构还原体系核心章节（624–717）、算力思维架构核心章节（953–1017）、拓扑光子芯片 3.7（1291–1317）、创世编译器第五章主要章节（1374–1415）、中间件 V0.1（1433–1490）、V0.2（1534–1566）及位阶分离/工程边界（1662–1775）。这些是核心章节复核，不宣称通读 1947 页 PDF 的所有其他分支。
+- 理论边界重新核对：P(S) 的“完备/最小”只可相对于冻结的有限 grammar/schema/constants/universe/precision/scope 声称；不得外推为全局开放域完备。P_repr 与 P_ont 不等同；固定框架下的语义扩展唯一，不意味着语法最小表示唯一。独立位阶结构仍是待证明的理论构件，不可作为已证实公理。芯片物理拓扑、量子/光子性能主张与软件仿真/形式模型分开，不把纸面指标写成实测。
+- PostgreSQL ProofRevalidationStore 已从恢复基线干净重建并重新应用所有必要增量，避免前一轮字符串编辑造成的重复方法/SQL 尾段。终态幂等回放现在要求持久化 receipt 完整匹配、重建 plan/task/historical proof、按 receipt 原始 issued_at 重新验签与重算 outcome，只有重算结果与已持久化 outcome 完全一致才返回；SQLite adapter 同步实现。过期后只允许对既有终态做无副作用幂等读取，不延长执行授权。
+- 新增 ProofRevalidationWorker 编排层：领取 fenced lease、读取 plan/proof、向 checker executor 提供稳定 task_id 幂等键和 heartbeat、提交外部签名 receipt；worker 不生成结论、不签名、不直接写 proof。checker 失败时任务仍为 PENDING，租约过期后可由更高 fencing token 重领。增加数据库提交确认丢失后的 durable readback + 同回执重放恢复，避免“已提交但客户端误报失败”。
+- 新增 P(S) trust admission verifier：要求有限候选生成完整、独立 checker 可复核的最小证书、证书摘要与签名回执匹配、EvidenceGraph snapshot digest 匹配、证据引用属于目标 claim 且当前签名/时效有效，并绑定 target structure、identity contract、scope、semantic version、checker 与 issuer。此入口不把不完整候选生成冒充完整 P(S) 证明；truth-table 到证据语义的独立推导仍由签名 checker 的可信执行实现负责，尚未接入真实外部 checker/KMS。
+- 修正 EAG-PS 行求值边界：明确区分 MISSING、显式 NULL、FourValue.UNKNOWN；EXISTS(NULL)=TRUE，MISSING 默认 UNKNOWN，只有显式 `_complete_fields` 才能将 EXISTS(MISSING) 判为 FALSE；EQ/NE 对 MISSING/NULL 保持 UNKNOWN；运行值类型不匹配 fail-closed。新增相应测试。
+- 新增 PostgreSQL migration 022：数据库级强制 lease owner 非空且 lease_expires_at 必须晚于 heartbeat_at，覆盖 INSERT 与 UPDATE；runtime schema DDL 镜像该约束，`verify_schema` 会检查约束存在且已验证。PostgreSQL 001/002/004 中 PL/pgSQL dollar-quote 分隔符错误已修复；nextgen CI 的 path filter 现在包含 `migrations/postgres/**`。
+- 真实 GitHub Actions 验证：当前 HEAD `ebe94a9...` 的 PostgreSQL 16 reference-kernel run 50752514468 成功，**427 passed**（13.58s）；research-kernel run 50752514432 成功。更早的历史失败均已按日志修复，不能再用历史失败状态覆盖当前通过证据。
+- 本轮测试覆盖新增：PostgreSQL/SQLite 过期回执重放验签；PostgreSQL worker heartbeat、失败后租约过期重领与 fencing token 递增、提交确认丢失恢复；migration 022 无效 lease INSERT 拒绝；P(S) 证书/证据图/签名 admission；P(S) NULL/MISSING/type mismatch 语义。
+- 仍未达到 Production GA：HMAC verifier 仅为测试/参考；真实 KMS/HSM/PKI、独立 checker 服务、truth-table 与证据图的可重复语义推导、后台调度器/队列、超时取消与资源隔离、服务端认证 API、metrics/tracing/告警、WORM 外部审计、备份灾备、真实 provider/readback、生产环境压力/安全/混沌验收均未完成。EAG-PS 当前 grammar 仍限 EQ/NE/EXISTS 有限原子，不是完整结构运算代数。
+- 下一优先工作：先将 P(S) truth-table 构造从外部任意 Mapping 收敛为显式 claim/evidence-bound derivation API，并加入关系原子/关系约束；随后完成独立 checker executor 的真实服务接口与 PKI trust chain，再做 worker scheduler、readback 和真实服务适配。M0–M5 仍 PARTIAL，M6 NOT_STARTED；当前状态为 Research Kernel / Engineering Candidate。
+
+
+## 2026-12-21 P(S) 有限语言可复核性与证据投影闭环（最新代码状态）
+
+- 当前研究分支 HEAD：`b947fd108d46417d6d9db8f4283080f1c6b31fcf02325fe6d82d0498d952da1d`。
+- EAG-PS grammar 升级到 `LCSE-EAG-PS/0.2.0-EQ-NE-EXISTS`。CandidateManifest 现在包含规范化 schema/constants 本体、实际 candidate_count、expected_candidate_count、max_nodes 与 manifest hash；独立 validator 从冻结 schema/constants 重新枚举完整候选语言，核对 CandidateAtom、顺序、candidate_id 与状态。COMPLETE 必须与完整枚举完全一致；INCOMPLETE 只能是有序子集且不能掩盖 budget overflow；SEARCH_BUDGET_EXCEEDED 必须是精确前缀。仅重算 hash 或缩小 candidate_count 已不能伪造完整候选语言。
+- 新增 `ps_evidence.py`：通过显式 `exists:<field>` presence claim 和字段值 canonical-JSON claim，将 EvidenceGraph 评估结果投影为 CandidateAtom × universe 的 FourValue truth table。缺失 claim 保持 UNKNOWN；明确反驳才是 FALSE；冲突不被压成二值。每个投影携带实际使用的 evidence refs 与 EvidenceGraph snapshot digest。
+- P(S) trust admission 现在会从 generation manifest schema 和 EvidenceGraph 重新构造 canonical bindings，拒绝调用方自选映射；重新推导 truth table 并与输入表/证书逐项比对；再独立检查最小性、证据引用、scope、semantic version、目标结构身份、identity contract 和签名回执。证据绑定不是由任意外部 Mapping 直接决定。
+- 增加了伪造 COMPLETE 子集、budget overflow 冒充 INCOMPLETE、NULL/MISSING/type mismatch、跨 claim 绑定、证据过期、证书篡改和 incomplete language admission 拒绝测试。
+- 最新 GitHub Actions：reference-kernel run 50753985484 成功，**429 passed in 11.72s**；research-kernel run 50753985450 成功。
+- 仍有明确边界：当前 grammar 只有 EXISTS/EQ/NE 有限原子；尚未实现关系原子、一般关系约束、任意布尔组合与完整结构运算代数。target/universe 的语义成员关系目前仍依赖受信任 checker receipt 与调用上下文，尚未完全改成独立 membership-evidence projection。HMAC 仍仅为参考实现。
+- 工程阶段不变：M0–M5 PARTIAL，M6 NOT_STARTED；这是通过 429 项参考内核测试的 Research Kernel / Engineering Candidate，不是 Production GA。
+
+
+## 2026-12-21 P(S) frame claim 与 checker 身份固定（最新代码验证）
+
+- 当前代码 HEAD：`c731d86bc1ea270cc37ae3f0eef076b3457288441aa7bfc272af7f9b0af7aea1`。
+- P(S) trust admission 增加 signed frame claim：其 subject_ref 必须为 target_structure_ref，predicate_ref 必须为 identity_contract_ref，object_ref 必须精确等于 canonical_json(`{"universe": universe, "target": target}`)；该 claim 的 EvidenceGraph 四值评估必须为 TRUE，且其 supporting evidence refs 纳入证书。这样证书的有限 universe/target 不再只依赖调用方口头参数。
+- HMACPSTrustVerifier 可配置固定 checker_ref 与 issuer_ref；配置后 sign/verify 均拒绝其他 checker 或 issuer。该能力仅是参考实现的信任策略钩子，生产仍需 KMS/HSM/PKI 与可信 checker 注册表。
+- 最新 reference-kernel run 50754587112 成功，**430 passed in 9.05s**；research-kernel run 50754587134 成功。
+- 仍未完成逐对象 membership edge 证明、关系原子/关系约束、真实独立 checker 服务和生产 PKI。当前 P(S) 结论严格限定在已签名 frame 与冻结有限 grammar 内。
+
+
+## 2026-12-21 regression closure
+
+Branch HEAD ce6d0f5cd3d292e98a2dad2537cdb1c2d6844d04b729b2cbd4d50549fec26763 passed the PostgreSQL 16 reference kernel (432 passed) and the Python 3.11/3.12/3.13 research matrix (399 passed, 3 skipped on each matrix leg). A JSON persistence regression that converted immutable readback contract tuples into lists was fixed in the shared decoder and both SQLite/PostgreSQL audit replay paths. Subsequent worker preflight hardening validates task/plan/proof/lease/receipt bindings before apply; its latest commit is 181c859c0ea235cb23c4c4325a5121622120748824ca9621345ff292f715cfd1 and awaits CI. This is not Production GA.
+
+
+## 2026-12-21 08:10 UTC — worker preflight verification
+
+- Current branch HEAD: e3468b2c566bf0c7f1992aa94d685a3d5e1b7752500e16ffc88ba7824f551a79.
+- ProofRevalidationWorker now validates the task record/version, task invariants, plan identity and membership, proof record integrity and reference, lease owner/task/fencing/token/time binding, and executor receipt task/proof/scope binding before attempting receipt application. The lease timestamp check uses the exact claim transaction clock so worker clock sequencing remains deterministic.
+- Added PostgreSQL integration regression coverage proving a correctly signed receipt for a different proof is rejected and the task remains PENDING.
+- Exact source revision CI: reference-kernel run 50757030332 SUCCESS, 433 passed in 9.67s on PostgreSQL 16. Research-kernel run 50757060273 SUCCESS on Python 3.11/3.12/3.13, each 399 passed and 3 skipped.
+- This remains a reference/research kernel. Real checker service, PKI/KMS trust chain, task queue/scheduler, API service, external provider adapters, observability, disaster recovery, and production security/performance/chaos acceptance are not complete.
+
+
+## 2026-12-21 OpenDomain candidate-budget hardening
+
+- OpenDomainRequest now validates an aware datetime, non-empty prompt and identity, and an integer max_candidates in [1, 256]. The generator result is rejected if it exceeds the declared request budget; rejection occurs before claim/evidence/candidate store mutation or formal-checker invocation. No silent truncation is performed.
+- Added tests for invalid request budget and generator overproduction, including assertions that stores remain unchanged.
+- PostgreSQL 16 reference-kernel on source HEAD 950112040423ebc394e6054b7f4732dd4ee83352dff445d63397c70876bbf9d9: SUCCESS, 435 passed in 12.17s. Research matrix is pending at the time of this update.
+- Current maturity remains Engineering Candidate; the post-hoc output cap is not a sandbox or CPU/memory/time quota for untrusted generator code.
+
+## 2026-12-21 NGM authenticated OpenDomain service increment — latest status
+
+- Work remains confined to jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence; no other user repositories were accessed.
+- Working branch: research/m0-source-integration. This branch is intentionally kept separate from main while the full integration snapshot is reviewed. A comparison showed main contains only a small legacy tree while this research branch carries the full NGM project tree and a divergent 1,497-commit history. Do not open a normal PR from this branch as-is or merge it blindly; prepare a clean snapshot branch based on main after validation.
+- Verified source checkpoint: f9dda94ba5cfcfeea5f7f6eb52cfd107ced34a336e856ee180d41a9b8cfd4fc3.
+- CI at that checkpoint: Python 3.11/3.12/3.13 each 460 passed, 3 skipped; PostgreSQL 16 integration 37 passed. All four jobs SUCCESS. PostgreSQL-dependent skips in the general matrix are run in the dedicated PostgreSQL job.
+- New application boundary: OpenDomainApplicationService validates principal shape/time, delegates JWT signature/issuer/audience/revocation/token-binding to an injected verifier, binds tenant via ContextVar, enforces claim/scope/action authorization and atomic tenant quotas, and binds run identity to an authenticated idempotency key.
+- New identity components: PyJWTPrincipalVerifier validates asymmetric JWT signatures, claims and temporal data against the injected trusted clock; CachingJwksKeyResolver adds issuer pinning, bounded cache, strict JWK metadata and unknown-kid refresh throttling. Actual JWKS transport, durable revocation and token-binding implementation remain deployment trust services.
+- New HTTP boundary: optional FastAPI service exposes liveness, schema readiness and an authenticated OpenDomain run endpoint. It has a body-byte cap and distinct authentication/authorization/quota status mapping. It does not expose generic side-effect execution.
+- PostgreSQL migrations 027–030 add tenant/subject/operation token buckets and immutable claim grants/append-only revocations with RLS and least-privilege runtime grants. PostgresOpenDomainApplication.verify_schema() checks all stores; verify_tenant_integrity() checks all five tenant-scoped journals only after binding an authenticated tenant.
+- Theory baseline now exists at 00_PROJECT_CONTROL/LCSE_THEORY_TO_ENGINEERING_BASELINE.md; it separates LCSE ontology, structural reduction meta-logic, logical-structure computation, compute-thinking architecture, subjectivity proposal, chip path and middleware transitional application. It incorporates the seventh part's result-presentation distinction and the P(S) scope/finite-language limitations.
+- Additional service docs: 02_ENGINEERING/OIDC_PRINCIPAL_VERIFIER.md, 02_ENGINEERING/OPEN_DOMAIN_API.md, 02_ENGINEERING/OPEN_DOMAIN_APPLICATION_BOUNDARY.md.
+- Research maturity remains Research Kernel / Engineering Candidate, not Production GA. Outstanding production gates include real trust roots/key custody, independent checker service, full sandbox/egress, cross-store recovery and outbox, actual provider/readback and side-effect execution, observability/SLO, backup/DR, load/failover/chaos/security testing.
+- Repository integration: because main has only 5 tree entries and the research branch has 232, with 1,497 commits ahead and 3 behind, the next integration step should create a clean one-commit snapshot branch from main by reusing the verified research tree. Do not merge the divergent branch history wholesale.
+
+
+## Theory recovery checkpoint — core-essence source read completed
+
+The current compilation's complete core-essence and formal-theory range has now been read page-by-page in the following contiguous ranges:
+
+- Integrated core deconstruction 1–8: pages 79–356.
+- Stage summary: pages 357–376.
+- Formal theory and DSL/Core/SIR/RuleProtocol specification and proof review: pages 378–427.
+- Core-essence Part 4 (subject-thinking computation model, meta-logic, Nmind, ThinkGraph, target structure, compiler and middleware positioning): pages 428–510.
+- Part 5: pages 511–550.
+- Part 6: pages 551–591.
+- Part 7 (the separate uniqueness/completeness/determinism/minimality argument and open-domain local computation): pages 592–623.
+
+Key corrections carried into the engineering baseline:
+- The theory ontology, the structural-reduction system, the logical-structure computation system, the native structural operation model, compute-thinking architecture, virtual fitted subjectivity, chip backend and middleware are different layers.
+- The structural-reduction system is a unified meta-logical foundation that constrains the entire operation, not merely a pre-processing identity lookup.
+- P(S) is a scoped identity/core-requirement artifact, not the entire meta-logic, all structural information or task/execution constraints.
+- P_id, P_exec and P_task remain separate.
+- The Nmind/ThinkGraph/event and instant/non-instant mechanisms are higher-level compute organization; the virtual fitted subjectivity model is a separate application category and is not consciousness.
+- SIR is the typed, versioned carrier for structure/operation semantics; RuleProtocol binds and governs a specific operation against the SIR and its proof/authorization/readback obligations. RuleProtocol is a predecessor/reference for future SIR evolution, not the entire SIR.
+- Part 7's unique object is the canonical result presentation, not necessarily a unique factual answer. Closure differs from deterministic closure; UNKNOWN, CONFLICT, UNDECIDABLE, OUT_OF_SCOPE and RESOURCE_LIMIT remain distinct.
+- Open-domain computation is local and versioned across object, semantic and evidence domains; new instances require checks and evidence changes may invalidate dependent conclusions.
+- Mathematical proof obligations remain: soundness, semantic preservation, termination, confluence where applicable, incremental update correctness, minimum certificates and independent checker verification.
+
+The next mandatory reading block is the complete chip chapter 3.7, compiler chapter 5, and the entire middleware-related sixth part/V0.2 specification, then a direct comparison against DEV-0.17 source and the current NGM branch before changing core semantics further.
+
+
+## Mandatory engineering-source review completed
+
+The additional required source block has now been read through its full relevant ranges:
+
+- Topological-photonic structural computation operation mechanism, section 3.7: pages 1291–1315.
+- Genesis Compiler, Chapter 5: pages 1374–1412.
+- LCSE Middleware V0.2 flow/process/engineering design: pages 1534–1660.
+- DEV-0.17 evaluation and continuity report: pages 1661–1720.
+- Historical RuleProtocol meta/core/domain rule catalogue and middleware-related domain extension material: pages 1721–1868.
+
+Engineering consequences:
+- Treat SIR/0.2.0 as canonical typed IR and RuleProtocol/2.2.0 as a request/projection binding SIR, P_id trust receipt, backend artifact, rule snapshot, evidence and execution/readback policies. Do not treat RuleProtocol as an access permit or a substitute for SIR.
+- The historical natural-language judgment criteria and boolean fields in RuleProtocol are semantic obligations/claims, not proof. Formal schema checks cannot establish semantic truth.
+- Four structural-reduction branches are distinguished. The current kernel admits guarded temporary-local, non-decisional and multi-structure paths. Paradox path selection is recognized but operation execution remains explicitly unsupported and fail-closed until a typed protocol is implemented.
+- Temporary-local structures must bind observation limit, maximum converged boundary, falsifiability refs and update policy; scope expansion or falsifiability triggers re-reduction/proof impact review.
+- P(S) and R(Sn) remain distinct; each participating structure must be independently anchored before relation constraints are checked.
+- Classical ontological meta-logic is not the same as epistemic evidence state. Four-valued evidence support/refutation/unknown/conflict must not be collapsed into a Boolean truth claim.
+- Chapter 3.7 separates logical foundation, physical execution and orchestration/scheduling. Physical/quantum/chip performance claims remain design assertions until independently measured; software CI is not physical validation.
+- A duplicate external_rule_refs property and duplicate required entry were found in the published RuleProtocol schema. Both were corrected; duplicate-key checks now scan every published JSON schema.
+
+The source review phase is complete. Engineering is now back in code-audit / hardening mode, not in a theory-reading loop.
+
+
+## Asymmetric trust checkpoint
+
+- Added Ed25519 P(S) trust receipt signer/verifier with an external KMS/HSM signing port; HMAC remains reference/test only.
+- Added theory-to-code-to-test traceability matrix at 00_PROJECT_CONTROL/THEORY_TO_NGM_TRACEABILITY_MATRIX.md.
+- Verified commit b5c8626750c2a9f688e307412b191fff811dd5c6d59eee750b0f0d0ec3a3b5bf: Python 3.11/3.12/3.13 each 466 passed, 3 skipped; PostgreSQL 16 37 passed. All four jobs succeeded. One Starlette TestClient deprecation warning was subsequently removed by switching API tests to direct ASGITransport; fresh CI is pending.
+
+
+## RuleProtocol coordinator increment
+
+- Added the crash-resumable ProtocolExecutionCoordinator and typed provider contracts. It persists each state transition through versioned CAS, uses the configured receipt verifiers, and resumes safely after a lost provider response using the same idempotency key.
+- Added Ed25519 authorization/execution/compensation/readback receipts and provider identity pinning for execution and compensation verifiers.
+- Added lifecycle tests for success, crash recovery, unknown outcome reconciliation, readback mismatch/compensation, evidence/human review pause, DENY, actor/capability mismatch and manual recovery.
+- Fixed SQLiteProtocolStore so configured receipt verifiers are automatically applied to every transition.
+- Verified checkpoint 06bcdb54f4d8bfab0141a9df642bdfbd0198092bc23163e5b4a3db7e5aa7e62e: NGM reference suite 521 passed; Python 3.11/3.12/3.13 each 479 passed, 3 skipped; PostgreSQL 16 37 passed.
+- Remaining coordinator gates: durable request/SIR loader, actual provider adapters, tenant-bound PostgreSQL end-to-end coordinator test, worker/queue, independent compensation readback and production KMS/provider trust roots.
+
+
+## Clean mainline integration snapshot prepared
+
+- Created branch integration/ngm-research-kernel-2026-12-21 from main using a clean snapshot commit, avoiding the divergent 1,497-commit research history.
+- Snapshot head: 1b8d965f7f98be81cda19bcf1cc8c0da0edf02fc0211947a72ab4d5c5dc8164a.
+- Compare against main: ahead by 2 commits, behind by 0; 227 changed files, +17,539 / -15. The original LICENSE and legacy mainline test file were preserved.
+- Created research/ngm-integration-snapshot-2026-12-21 at the same commit to run the CI workflows against the exact clean snapshot tree.
+- Main has not been modified or merged. The pull-request creation action was rejected by the current GitHub integration permissions; the clean branch is ready for owner-side PR/review. Do not force-push or merge without review.
+
+
+## 2026-12-21 — Independent Proof Checker trust-boundary hardening
+
+- Current working branch: `research/m0-source-integration`. Current HEAD: `ef8b9e9187decc6558c5d1fea6d5e407ee42546c7ffe8f6ba1e2854af5706fdc`. The active repository remains only `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`.
+- Recovered and audited the existing checker stack before extending it: `ProofCertificate`, `FiniteRuleCertificateChecker`, `ProofRevalidationCheckerExecutor`, `SubprocessIndependentProofChecker`, worker lease/fencing, EvidenceStore and RuleStore. The current semantic checker remains intentionally bounded to one finite-rule/1 instance node; multi-node derivation replay and general/open-domain proof semantics are not claimed.
+- Closed an evidence-authenticity gap: storage integrity/hash-chain verification alone was not enough to authenticate evidence receipts at the checker boundary. `FiniteRuleCertificateChecker` now requires a separately injected `evidence_verifier`, constructs an EvidenceGraph from the immutable snapshot, and independently re-verifies each supporting EvidenceVerificationReceipt at check time. Invalid or missing signatures, expired/future evidence and wrong-scope attestations cannot produce PASS.
+- Strengthened semantic anchoring: the claim subject must equal the certificate output structure reference; claim semantic version must equal the new LocalScope semantic version; the selected RuleRecord must be explicitly tenant-bound; proof premises must have SUPPORTS polarity. Invalid anchors remain INCONCLUSIVE; a REFUTES premise cannot be accepted as support.
+- Strengthened the signer boundary in `ProofRevalidationCheckerExecutor`: dependency and assumption references are pinned to the historical proof; a configured content-addressed certificate must match the decision digest; PASS requires a retrieved and validated certificate artifact and exact certificate dependency/evidence/assumption bindings. Metadata-only compatibility mode can no longer sign PASS. Non-PASS outcomes may report new-scope evidence references for diagnostics, but those references cannot create an accepted proof without a new certificate.
+- Updated the independent-checker protocol and finite-certificate checker engineering specifications. Added regression tests for forged source signatures, refuting evidence, proof-reference substitution, certificate-digest substitution and metadata-only PASS rejection.
+- Exact CI evidence:
+  - NGM reference-kernel workflow 50802242889, source/test SHA `73f0b2b90b41451d983f5bc8297d09f2e5caaee22fe403218c1ded33d4dccd64`: **545 passed**; PostgreSQL 16-backed reference run succeeded.
+  - Research-kernel workflow 50802295298, HEAD `ef8b9e9187decc6558c5d1fea6d5e407ee42546c7ffe8f6ba1e2854af5706fdc`: Python 3.11, 3.12 and 3.13 each **501 passed / 3 skipped**; PostgreSQL 16 tenant RLS/store integration **39 passed**. All four jobs succeeded.
+- Maturity remains Research Kernel / Engineering Candidate, not Production GA. The finite checker does not yet replay multi-node proof DAGs; HMAC remains the default/reference receipt signer; the subprocess launcher is not a complete OS sandbox; production KMS/HSM/PKI, immutable checker image provenance, network/filesystem/syscall isolation, complete DSL/SIR compiler, real provider/readback and disaster-recovery/security/performance acceptance remain open.
+- Next engineering gate: define and freeze compositional proof-certificate semantics before implementing multi-node replay. Do not infer parent/child output semantics from graph edges alone. The next checker version must specify typed input/output contracts, rule-body digest binding, dependency closure, evidence/assumption propagation, resource budgets and an independently replayable result before it can accept multi-node PASS.
+
+
+## 2026-12-21 — Target-contract gate, asymmetric receipts and PostgreSQL runtime integration
+
+- Added `ProofTargetContract`: immutable, content-addressed target contract binding tenant, scope, target, semantic version, expected output structure/effect, optional exact assignment digest, required assumptions, issuer and validity interval.
+- Added HMAC reference authority plus separate Ed25519 private-key signer/public-key verifier. The finite-rule checker now requires a target-contract provider and independent verifier. Missing/invalid authority evidence returns INCONCLUSIVE; a trusted contract/output mismatch returns FAIL. The checker can no longer PASS solely because a finite rule evaluates true.
+- Added PostgreSQL target-contract persistence in migrations 033–034: tenant RLS with FORCE RLS, immutable contract rows, append-only event chain/head, content-address checks, least-privilege runtime grants and integrity replay. A tenant-context runtime cannot update/delete contract rows.
+- Added `PostgresProofRevalidationRuntime` and `create_postgres_proof_revalidation_runtime`, wiring EvidenceStore, RuleStore, RuleExpressionStore, ProofCertificateStore, ProofTargetContractStore and lease-enforced ProofRevalidationStore to the finite checker, certificate-required executor and worker. The factory pins receipt signer/verifier identity and checker identity and performs schema verification. It does not run migrations implicitly.
+- Added Ed25519 proof-revalidation receipt signer and public-key-only verifier. HMAC verification explicitly rejects Ed25519 signatures; Ed25519 verification rejects HMAC signatures. This is an asymmetric reference adapter; private-key custody still requires deployment KMS/HSM/PKI.
+- Added `PROOF_CERTIFICATE_V2_COMPOSITIONAL_SEMANTICS.md` as a bounded design draft. It defines typed input slots, deterministic output bindings, per-node claim/evidence binding, target contract, resource limits and PASS/FAIL/INCONCLUSIVE rules. This is a design specification only; V2 multi-node replay is not implemented.
+- CI validation:
+  - Reference kernel run 50805705353 (code/test tree at `2d8130862f9608c99017b636516c0905d179172568d99f6d29c00995f01e2b4c`): **557 passed**.
+  - Research-kernel CI run 50805733339 (docs/runtime checkpoint `7b89733c61561a362a68e0f2e11a39ccf408c0e101357dd00c27966953d15fe7`): Python 3.11 **511 passed / 3 skipped**; Python 3.12 **511 passed / 3 skipped**; Python 3.13 **511 passed / 3 skipped**; PostgreSQL 16 **41 passed**. All four jobs succeeded; compileall and JSON schema validation succeeded.
+- Current maturity remains Research Kernel / Engineering Candidate, not Production GA. The finite semantic checker remains single-node finite-rule/1. The compositional V2 design is not yet executable. The process adapter is not by itself a hardened OS/container sandbox; the runtime factory is a reference integration, not a deployed service. KMS/HSM key custody/rotation, immutable checker image provenance/attestation, network/filesystem/syscall isolation, a concrete checker CLI/service entrypoint, production provider/readback adapters, disaster recovery, load/chaos/security/performance testing and end-to-end production acceptance remain open.
+- Next engineering gate: implement and independently test the V2 typed certificate/node schema and deterministic finite-rule/2 evaluator. Only after the evaluator, target contract and evidence/rule trust paths pass differential replay tests should multi-node PASS be enabled. Keep unsupported/open-world cases INCONCLUSIVE.

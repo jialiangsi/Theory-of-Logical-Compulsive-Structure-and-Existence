@@ -1,0 +1,953 @@
+"""Open-domain candidate admission orchestration.
+
+The pipeline only generates, verifies, records and admits scoped candidates.
+It deliberately has no execution capability.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, fields, is_dataclass, replace
+from enum import Enum
+from datetime import datetime, timezone
+from collections.abc import Mapping
+from typing import Protocol
+
+from .candidates import CandidateFormalReceipt, CandidateRecord, CandidateState
+from .evidence import (
+    ClaimRecord, EvidenceRecord, EvidenceVerification, EvidenceVerificationReceipt,
+)
+from .model import FourValue, SemanticCandidate
+from .open_domain_scope import (
+    EvidenceDomainEntry, EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot,
+    OpenDomainScopeSnapshot, SemanticBinding, SemanticDomainSnapshot,
+    ScopeExpansionDelta as OpenDomainScopeExpansionDelta,
+)
+from .locality import LocalProofRecord
+from .proof_revalidation import ProofRevalidationPlan, build_proof_revalidation_plan
+from .eag_ps import digest
+from .store_ports import (
+    CandidateStorePort, EvidenceStorePort, LocalScopeStorePort, OpenDomainRunStorePort,
+)
+
+
+@dataclass(frozen=True)
+class OpenDomainRequest:
+    request_id: str
+    claim: ClaimRecord
+    scope_id: str
+    prompt: str
+    max_candidates: int = 8
+
+
+@dataclass(frozen=True)
+class EvidenceBundle:
+    record: EvidenceRecord
+    receipt: EvidenceVerificationReceipt
+
+
+@dataclass(frozen=True)
+class OpenDomainCandidateResult:
+    candidate_id: str
+    state: CandidateState
+    version: int
+    admissible: bool
+    evidence_value: str
+    evidence_snapshot_digest: str
+    assessment_digest: str
+    errors: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class OpenDomainRunResult:
+    request_id: str
+    claim_id: str
+    scope_id: str
+    candidates: tuple[OpenDomainCandidateResult, ...]
+    completed_at: str
+    evidence_snapshot_digest: str = ""
+    input_scope_digest: str = ""
+    result_scope_digest: str = ""
+    scope_expansion_delta: OpenDomainScopeExpansionDelta | None = None
+    proof_revalidation_plan: ProofRevalidationPlan | None = None
+
+
+def _to_jsonable(value):
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            raise ValueError("OPEN_DOMAIN_JOURNAL_DATETIME_MUST_BE_AWARE")
+        return value.isoformat()
+    if is_dataclass(value):
+        return {item.name: _to_jsonable(getattr(value, item.name)) for item in fields(value)}
+    if isinstance(value, Mapping):
+        if any(not isinstance(key, str) for key in value):
+            raise ValueError("OPEN_DOMAIN_JOURNAL_MAPPING_KEY_INVALID")
+        return {key: _to_jsonable(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_to_jsonable(item) for item in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    raise ValueError("OPEN_DOMAIN_JOURNAL_VALUE_NOT_JSON_SERIALIZABLE")
+
+
+def _candidate_from_payload(payload: dict) -> SemanticCandidate:
+    values = dict(payload)
+    values["source_refs"] = tuple(values.get("source_refs", ()))
+    return SemanticCandidate(**values)
+
+
+def _evidence_record_from_payload(payload: dict) -> EvidenceRecord:
+    values = dict(payload)
+    values["verification"] = EvidenceVerification(values["verification"])
+    values["provenance_refs"] = tuple(values.get("provenance_refs", ()))
+    return EvidenceRecord(**values)
+
+
+def _evidence_receipt_from_payload(payload: dict) -> EvidenceVerificationReceipt:
+    values = dict(payload)
+    values["provenance_refs"] = tuple(values.get("provenance_refs", ()))
+    return EvidenceVerificationReceipt(**values)
+
+
+def _prepared_to_payload(prepared) -> list[dict]:
+    return [
+        {
+            "candidate": _to_jsonable(candidate),
+            "final_candidate": _to_jsonable(final_candidate),
+            "evidence_ids": list(evidence_ids),
+            "errors": list(errors),
+            "bundles": [
+                {"record": _to_jsonable(bundle.record), "receipt": _to_jsonable(bundle.receipt)}
+                for bundle in bundles
+            ],
+        }
+        for candidate, final_candidate, evidence_ids, errors, bundles in prepared
+    ]
+
+
+def _prepared_from_payload(payload: list[dict]):
+    prepared = []
+    for item in payload:
+        bundles = tuple(
+            EvidenceBundle(
+                _evidence_record_from_payload(bundle["record"]),
+                _evidence_receipt_from_payload(bundle["receipt"]),
+            )
+            for bundle in item.get("bundles", ())
+        )
+        prepared.append((
+            _candidate_from_payload(item["candidate"]),
+            _candidate_from_payload(item["final_candidate"]),
+            tuple(item.get("evidence_ids", ())),
+            tuple(item.get("errors", ())),
+            bundles,
+        ))
+    return prepared
+
+
+def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
+    return {
+        "request_id": result.request_id,
+        "claim_id": result.claim_id,
+        "scope_id": result.scope_id,
+        "candidates": [
+            {
+                "candidate_id": item.candidate_id,
+                "state": item.state.value,
+                "version": item.version,
+                "admissible": item.admissible,
+                "evidence_value": item.evidence_value,
+                "evidence_snapshot_digest": item.evidence_snapshot_digest,
+                "assessment_digest": item.assessment_digest,
+                "errors": list(item.errors),
+            }
+            for item in result.candidates
+        ],
+        "completed_at": result.completed_at,
+        "evidence_snapshot_digest": result.evidence_snapshot_digest,
+    }
+
+
+def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
+    candidates = tuple(
+        OpenDomainCandidateResult(
+            item["candidate_id"], CandidateState(item["state"]), item["version"],
+            item["admissible"], item["evidence_value"], item["evidence_snapshot_digest"],
+            item["assessment_digest"], tuple(item.get("errors", ())),
+        )
+        for item in payload["candidates"]
+    )
+    return OpenDomainRunResult(
+        payload["request_id"], payload["claim_id"], payload["scope_id"], candidates,
+        payload["completed_at"], payload.get("evidence_snapshot_digest", ""),
+    )
+
+
+def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
+    semantic = dict(payload["semantic_domain"])
+    semantic["bindings"] = tuple(SemanticBinding(**item) for item in semantic["bindings"])
+    object_domain = dict(payload["object_domain"])
+    object_domain["entries"] = tuple(
+        ObjectDomainEntry(
+            **{**item, "source_refs": tuple(item.get("source_refs", ()))}
+        )
+        for item in object_domain["entries"]
+    )
+    object_domain["exclusion_rule_refs"] = tuple(object_domain.get("exclusion_rule_refs", ()))
+    evidence_domain = dict(payload["evidence_domain"])
+    evidence_domain["entries"] = tuple(
+        EvidenceDomainEntry(**item) for item in evidence_domain["entries"]
+    )
+    return OpenDomainScopeSnapshot(
+        **{
+            **payload,
+            "semantic_domain": SemanticDomainSnapshot(**semantic),
+            "object_domain": ObjectDomainSnapshot(**object_domain),
+            "evidence_domain": EvidenceDomainSnapshot(**evidence_domain),
+            "assumptions": tuple(payload.get("assumptions", ())),
+            "parameter_digests": tuple(tuple(item) for item in payload.get("parameter_digests", ())),
+        }
+    )
+
+
+class CandidateGenerator(Protocol):
+    def generate(self, request: OpenDomainRequest) -> tuple[SemanticCandidate, ...]: ...
+
+
+class EvidenceProvider(Protocol):
+    def collect(self, candidate: SemanticCandidate, claim: ClaimRecord,
+                *, now: datetime) -> tuple[EvidenceBundle, ...]: ...
+
+
+class FormalCandidateChecker(Protocol):
+    def assess(self, candidate: SemanticCandidate, *, scope_id: str,
+               now: datetime) -> CandidateFormalReceipt: ...
+
+
+class OpenDomainPipeline:
+    """Coordinates independent generator, evidence and formal-checker adapters."""
+
+    def __init__(self, *, generator: CandidateGenerator, evidence_provider: EvidenceProvider,
+                 formal_checker: FormalCandidateChecker, evidence_store: EvidenceStorePort,
+                 candidate_store: CandidateStorePort,
+                 local_scope_store: LocalScopeStorePort | None = None,
+                 run_store: OpenDomainRunStorePort | None = None,
+                 require_durable_journal: bool = False):
+        if (evidence_store.verifier is None
+            or candidate_store.verifier is not evidence_store.verifier
+            or candidate_store.formal_verifier is None):
+            raise ValueError("OPEN_DOMAIN_TRUST_VERIFIERS_MUST_BE_CONFIGURED_AND_SHARED")
+        self.generator = generator
+        self.evidence_provider = evidence_provider
+        self.formal_checker = formal_checker
+        self.evidence_store = evidence_store
+        self.candidate_store = candidate_store
+        self.local_scope_store = local_scope_store
+        if type(require_durable_journal) is not bool:
+            raise ValueError("OPEN_DOMAIN_DURABLE_JOURNAL_REQUIREMENT_INVALID")
+        if run_store is not None and not all(
+            callable(getattr(run_store, name, None)) for name in ("begin", "get", "advance")
+        ):
+            raise ValueError("OPEN_DOMAIN_RUN_STORE_PORT_INVALID")
+        if require_durable_journal and run_store is None:
+            raise ValueError("OPEN_DOMAIN_DURABLE_RUN_STORE_REQUIRED")
+        self.run_store = run_store
+        self.require_durable_journal = require_durable_journal
+
+    def run(
+        self, request: OpenDomainRequest, *, now: datetime | None = None,
+        scope_digest: str = "", _journal_request_digest: str = "",
+        _journal_complete: bool = True, _journal_run_id: str = "",
+    ) -> OpenDomainRunResult:
+        now = datetime.now(timezone.utc) if now is None else now
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            raise ValueError("OPEN_DOMAIN_NOW_MUST_BE_TIMEZONE_AWARE")
+        if not isinstance(request, OpenDomainRequest) or not isinstance(request.claim, ClaimRecord):
+            raise ValueError("OPEN_DOMAIN_REQUEST_INVALID")
+        if (
+            not isinstance(request.request_id, str) or not request.request_id.strip()
+            or not isinstance(request.scope_id, str) or not request.scope_id.strip()
+            or not isinstance(request.prompt, str) or not request.prompt.strip()
+            or not isinstance(request.claim.claim_id, str) or not request.claim.claim_id.strip()
+            or type(request.max_candidates) is not int
+            or not 1 <= request.max_candidates <= 256
+        ):
+            raise ValueError("OPEN_DOMAIN_REQUEST_IDENTITY_OR_BUDGET_INVALID")
+        if request.claim.scope_id != request.scope_id:
+            raise ValueError("OPEN_DOMAIN_REQUEST_SCOPE_MISMATCH")
+        if scope_digest and (
+            not isinstance(scope_digest, str) or len(scope_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in scope_digest)
+        ):
+            raise ValueError("OPEN_DOMAIN_SCOPE_DIGEST_INVALID")
+        if self.require_durable_journal and self.run_store is None:
+            raise ValueError("OPEN_DOMAIN_DURABLE_RUN_STORE_REQUIRED")
+
+        journal = None
+        journal_run_id = _journal_run_id or request.request_id
+        if self.run_store is not None:
+            request_digest = _journal_request_digest or digest({
+                "request": asdict(request), "scope_digest": scope_digest,
+            })
+            journal = self.run_store.begin(
+                journal_run_id, request.scope_id, request_digest, now=now,
+            )
+            if journal.state in {
+                "ADMISSION_COMPLETE", "SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED",
+            }:
+                result_payload = journal.payload.get("run_result")
+                if not isinstance(result_payload, dict):
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_RESULT_MISSING")
+                if digest(result_payload) != journal.payload.get("result_digest"):
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_RESULT_DIGEST_MISMATCH")
+                result = _run_result_from_payload(result_payload)
+                if (
+                    journal.state == "ADMISSION_COMPLETE"
+                    and self.evidence_store.graph().snapshot_digest != result.evidence_snapshot_digest
+                ):
+                    raise ValueError("OPEN_DOMAIN_RUN_EVIDENCE_SNAPSHOT_CHANGED")
+                if journal.state == "ADMISSION_COMPLETE" and _journal_complete:
+                    journal = self.run_store.advance(
+                        journal_run_id, expected_version=journal.version,
+                        new_state="COMPLETED",
+                        payload_delta={"completion_marker": result.completed_at},
+                        now=now,
+                    )
+                return result
+
+        if journal is not None and journal.state == "PREPARED":
+            generated = self.generator.generate(request)
+            if not isinstance(generated, tuple) or any(not isinstance(x, SemanticCandidate) for x in generated):
+                raise ValueError("OPEN_DOMAIN_GENERATOR_OUTPUT_INVALID")
+            if len(generated) > request.max_candidates:
+                raise ValueError("OPEN_DOMAIN_GENERATOR_EXCEEDED_MAX_CANDIDATES")
+            if scope_digest:
+                bound = []
+                for candidate in generated:
+                    if not isinstance(candidate.scope_digest, str):
+                        raise ValueError("OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_INVALID")
+                    if candidate.scope_digest and candidate.scope_digest != scope_digest:
+                        raise ValueError("OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_MISMATCH")
+                    bound.append(replace(candidate, scope_digest=scope_digest))
+                generated = tuple(bound)
+            candidate_ids = [candidate.candidate_id for candidate in generated]
+            if any(not isinstance(value, str) or not value.strip() for value in candidate_ids):
+                raise ValueError("OPEN_DOMAIN_CANDIDATE_IDS_INVALID")
+            if len(candidate_ids) != len(set(candidate_ids)):
+                raise ValueError("DUPLICATE_CANDIDATE_IDS")
+            journal = self.run_store.advance(
+                journal_run_id, expected_version=journal.version,
+                new_state="GENERATED",
+                payload_delta={"generated_candidates": [_to_jsonable(item) for item in generated]},
+                now=now,
+            )
+        elif journal is not None:
+            raw_candidates = journal.payload.get("generated_candidates")
+            if not isinstance(raw_candidates, list):
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_GENERATED_CANDIDATES_MISSING")
+            generated = tuple(_candidate_from_payload(item) for item in raw_candidates)
+        else:
+            generated = self.generator.generate(request)
+            if not isinstance(generated, tuple) or any(not isinstance(x, SemanticCandidate) for x in generated):
+                raise ValueError("OPEN_DOMAIN_GENERATOR_OUTPUT_INVALID")
+            if len(generated) > request.max_candidates:
+                raise ValueError("OPEN_DOMAIN_GENERATOR_EXCEEDED_MAX_CANDIDATES")
+            if scope_digest:
+                bound = []
+                for candidate in generated:
+                    if not isinstance(candidate.scope_digest, str):
+                        raise ValueError("OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_INVALID")
+                    if candidate.scope_digest and candidate.scope_digest != scope_digest:
+                        raise ValueError("OPEN_DOMAIN_CANDIDATE_SCOPE_DIGEST_MISMATCH")
+                    bound.append(replace(candidate, scope_digest=scope_digest))
+                generated = tuple(bound)
+
+        candidate_ids = [candidate.candidate_id for candidate in generated]
+        if any(not isinstance(value, str) or not value.strip() for value in candidate_ids):
+            raise ValueError("OPEN_DOMAIN_CANDIDATE_IDS_INVALID")
+        if len(candidate_ids) != len(set(candidate_ids)):
+            raise ValueError("DUPLICATE_CANDIDATE_IDS")
+        self.evidence_store.register_claim(request.claim)
+
+        # Persist the exact provider bundles before the first evidence write. A
+        # crash halfway through appends therefore replays the same signed bundle,
+        # not a fresh provider response with a potentially different receipt.
+        if journal is not None and journal.state == "EVIDENCE_PREPARED":
+            raw_prepared = journal.payload.get("prepared_bundles")
+            if not isinstance(raw_prepared, list):
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_PREPARED_EVIDENCE_MISSING")
+            if digest(raw_prepared) != journal.payload.get("prepared_bundles_digest"):
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_PREPARED_EVIDENCE_DIGEST_MISMATCH")
+            prepared = _prepared_from_payload(raw_prepared)
+        elif journal is not None and journal.state == "EVIDENCE_APPENDED":
+            raw_prepared = journal.payload.get("prepared_results")
+            if not isinstance(raw_prepared, list):
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_APPENDED_EVIDENCE_MISSING")
+            if digest(raw_prepared) != journal.payload.get("prepared_results_digest"):
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_APPENDED_EVIDENCE_DIGEST_MISMATCH")
+            prepared = _prepared_from_payload(raw_prepared)
+        elif journal is None or journal.state == "GENERATED":
+            prepared = []
+            for candidate in generated:
+                final_candidate = candidate
+                evidence_ids: tuple[str, ...] = ()
+                errors: list[str] = []
+                bundles: tuple[EvidenceBundle, ...] = ()
+                try:
+                    if candidate.scope_id != request.scope_id:
+                        raise ValueError("CANDIDATE_SCOPE_MISMATCH")
+                    collected = self.evidence_provider.collect(candidate, request.claim, now=now)
+                    if not isinstance(collected, (tuple, list)) or any(
+                        not isinstance(bundle, EvidenceBundle) for bundle in collected
+                    ):
+                        raise ValueError("EVIDENCE_PROVIDER_OUTPUT_INVALID")
+                    bundles = tuple(collected)
+                    evidence_ids = tuple(sorted(bundle.record.evidence_id for bundle in bundles))
+                    if len(evidence_ids) != len(set(evidence_ids)):
+                        raise ValueError("DUPLICATE_EVIDENCE_ID_IN_CANDIDATE_BUNDLE")
+                    if candidate.source_refs and set(candidate.source_refs) != set(evidence_ids):
+                        raise ValueError("CANDIDATE_SOURCE_REFS_MISMATCH")
+                    final_candidate = replace(candidate, source_refs=evidence_ids)
+                    for bundle in bundles:
+                        if bundle.record.claim_id != request.claim.claim_id:
+                            raise ValueError("EVIDENCE_CLAIM_MISMATCH")
+                        if bundle.record.scope_id != request.scope_id:
+                            raise ValueError("EVIDENCE_SCOPE_MISMATCH")
+                except Exception as exc:
+                    errors.append(str(exc))
+                    bundles = ()
+                    evidence_ids = ()
+                    final_candidate = candidate
+                prepared.append((candidate, final_candidate, evidence_ids, tuple(errors), bundles))
+            if journal is not None:
+                prepared_payload = _prepared_to_payload(prepared)
+                journal = self.run_store.advance(
+                    journal_run_id, expected_version=journal.version,
+                    new_state="EVIDENCE_PREPARED",
+                    payload_delta={
+                        "prepared_bundles": prepared_payload,
+                        "prepared_bundles_digest": digest(prepared_payload),
+                    },
+                    now=now,
+                )
+        else:
+            raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_STATE_UNSUPPORTED")
+
+        if journal is None or journal.state == "EVIDENCE_PREPARED":
+            updated_prepared = []
+            for candidate, final_candidate, evidence_ids, preparation_errors, bundles in prepared:
+                errors = list(preparation_errors)
+                if not errors:
+                    for bundle in bundles:
+                        try:
+                            self.evidence_store.append_evidence(
+                                bundle.record, receipt=bundle.receipt, now=now,
+                            )
+                        except Exception as exc:
+                            errors.append(str(exc))
+                            break
+                updated_prepared.append((
+                    candidate, final_candidate, evidence_ids, tuple(errors), bundles,
+                ))
+            prepared = updated_prepared
+            graph = self.evidence_store.graph()
+            run_evidence_snapshot_digest = graph.snapshot_digest
+            if journal is not None:
+                prepared_payload = _prepared_to_payload(prepared)
+                journal = self.run_store.advance(
+                    journal_run_id, expected_version=journal.version,
+                    new_state="EVIDENCE_APPENDED",
+                    payload_delta={
+                        "prepared_results": prepared_payload,
+                        "prepared_results_digest": digest(prepared_payload),
+                        "evidence_snapshot_digest": run_evidence_snapshot_digest,
+                    },
+                    now=now,
+                )
+        elif journal is not None and journal.state == "EVIDENCE_APPENDED":
+            graph = self.evidence_store.graph()
+            run_evidence_snapshot_digest = graph.snapshot_digest
+            if run_evidence_snapshot_digest != journal.payload.get("evidence_snapshot_digest"):
+                raise ValueError("OPEN_DOMAIN_RUN_EVIDENCE_SNAPSHOT_CHANGED")
+        else:
+            graph = self.evidence_store.graph()
+            run_evidence_snapshot_digest = graph.snapshot_digest
+
+        # Formal admission and evidence assessment all read the same immutable
+        # graph snapshot. Replaying after EVIDENCE_APPENDED reuses exact bundles.
+        results: list[OpenDomainCandidateResult] = []
+        for candidate, final_candidate, evidence_ids, preparation_errors, _bundles in prepared:
+            if preparation_errors:
+                current = self._get_candidate(candidate.candidate_id)
+                results.append(self._result(
+                    current.candidate if current else candidate,
+                    current.state if current else CandidateState.UNRESOLVED,
+                    False,
+                    current.evidence_value if current else FourValue.UNKNOWN,
+                    self._assessment_digest(current) if current else "",
+                    run_evidence_snapshot_digest,
+                    preparation_errors,
+                    version=current.version if current else 0,
+                ))
+                continue
+            try:
+                registration = self.candidate_store.register(
+                    final_candidate, scope_id=request.scope_id, claim_id=request.claim.claim_id
+                )
+                record = registration[0] if isinstance(registration, tuple) else registration
+                if record.state is CandidateState.REJECTED:
+                    results.append(self._result(
+                        record.candidate, record.state, False, record.evidence_value,
+                        self._assessment_digest(record), run_evidence_snapshot_digest, (),
+                        version=record.version,
+                    ))
+                    continue
+
+                if not self.candidate_store.is_formally_well_formed(candidate.candidate_id, now=now):
+                    formal_receipt = self.formal_checker.assess(final_candidate, scope_id=request.scope_id, now=now)
+                    record = self._mark_formal_receipt(
+                        candidate.candidate_id, formal_receipt, now=now
+                    )
+                if record.formal_status.value != "PASS":
+                    results.append(self._result(
+                        record.candidate, record.state, False, record.evidence_value,
+                        self._assessment_digest(record), run_evidence_snapshot_digest, (),
+                        version=record.version,
+                    ))
+                    continue
+
+                assessment = graph.assess(
+                    request.claim.claim_id, request.scope_id,
+                    evidence_ids=evidence_ids, subject_ref=candidate.candidate_id, now=now,
+                )
+                record = self._assess_evidence(
+                    candidate.candidate_id, assessment, now=now
+                )
+                results.append(self._result(
+                    record.candidate, record.state, self.candidate_store.is_admissible(
+                        candidate.candidate_id, now=now
+                    ), record.evidence_value, self._assessment_digest(record),
+                    run_evidence_snapshot_digest, (),
+                    version=record.version,
+                ))
+            except Exception as exc:
+                current = self._get_candidate(candidate.candidate_id)
+                results.append(self._result(
+                    current.candidate if current else candidate,
+                    current.state if current else CandidateState.UNRESOLVED,
+                    False,
+                    current.evidence_value if current else FourValue.UNKNOWN,
+                    self._assessment_digest(current) if current else "",
+                    run_evidence_snapshot_digest,
+                    (str(exc),),
+                    version=current.version if current else 0,
+                ))
+        result = OpenDomainRunResult(
+            request.request_id, request.claim.claim_id, request.scope_id, tuple(results),
+            datetime.now(timezone.utc).isoformat(), run_evidence_snapshot_digest,
+        )
+        if journal is not None:
+            result_payload = _run_result_to_payload(result)
+            journal = self.run_store.advance(
+                journal_run_id, expected_version=journal.version,
+                new_state="ADMISSION_COMPLETE",
+                payload_delta={
+                    "run_result": result_payload,
+                    "result_digest": digest(result_payload),
+                },
+                now=now,
+            )
+            if _journal_complete:
+                self.run_store.advance(
+                    journal_run_id, expected_version=journal.version,
+                    new_state="COMPLETED",
+                    payload_delta={"completion_marker": result.completed_at},
+                    now=now,
+                )
+        return result
+
+    def _recover_scoped_run(
+        self, journal, scope_snapshot: OpenDomainScopeSnapshot,
+        input_local_scope, proofs: tuple[LocalProofRecord, ...], *, now: datetime,
+    ) -> OpenDomainRunResult:
+        if self.run_store is None:
+            raise ValueError("OPEN_DOMAIN_RUN_STORE_REQUIRED_FOR_RECOVERY")
+        run_result_payload = journal.payload.get("run_result")
+        result_scope_payload = journal.payload.get("result_scope")
+        if not isinstance(run_result_payload, dict) or not isinstance(result_scope_payload, dict):
+            raise ValueError("OPEN_DOMAIN_SCOPED_RUN_RECOVERY_PAYLOAD_MISSING")
+        base_result = _run_result_from_payload(run_result_payload)
+        if journal.state != "COMPLETED":
+            if self.evidence_store.graph().snapshot_digest != base_result.evidence_snapshot_digest:
+                raise ValueError("OPEN_DOMAIN_RUN_EVIDENCE_SNAPSHOT_CHANGED")
+        result_scope = _scope_snapshot_from_payload(result_scope_payload)
+        issues = result_scope.validate()
+        if issues:
+            raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_INVALID|" + "|".join(issues))
+        if (
+            result_scope.scope_id != scope_snapshot.scope_id
+            or result_scope.tenant_ref != scope_snapshot.tenant_ref
+            or journal.payload.get("input_scope_digest") != scope_snapshot.scope_digest
+        ):
+            raise ValueError("OPEN_DOMAIN_SCOPED_RUN_RECOVERY_SCOPE_BINDING_INVALID")
+
+        if result_scope.scope_digest != journal.payload.get("result_scope_digest"):
+            raise ValueError("OPEN_DOMAIN_RECOVERY_RESULT_SCOPE_DIGEST_MISMATCH")
+        delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
+        if digest(_to_jsonable(delta)) != journal.payload.get("scope_delta_digest"):
+            raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_DELTA_DIGEST_MISMATCH")
+        if (
+            journal.state in {"SCOPE_COMMITTED", "COMPLETED"}
+            and journal.payload.get("committed_scope_digest") != result_scope.scope_digest
+        ):
+            raise ValueError("OPEN_DOMAIN_RECOVERY_COMMITTED_SCOPE_DIGEST_MISMATCH")
+        local_delta = delta.to_locality_delta(scope_snapshot)
+        if self.local_scope_store is not None:
+            if not self.local_scope_store.verify_integrity():
+                raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
+            current_scope = self.local_scope_store.get_scope(scope_snapshot.scope_id)
+            if current_scope is None:
+                raise ValueError("OPEN_DOMAIN_RECOVERY_LOCAL_SCOPE_MISSING")
+            result_local_digest = result_scope.to_local_scope().scope_digest
+            if journal.state == "SCOPE_PLANNED":
+                if current_scope.scope.scope_digest == input_local_scope.scope_digest:
+                    expected_version = journal.payload.get("local_scope_expected_version")
+                    if type(expected_version) is not int or current_scope.version != expected_version:
+                        raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_VERSION_CONFLICT")
+                    if result_local_digest != input_local_scope.scope_digest:
+                        expanded = self.local_scope_store.expand_scope(
+                            local_delta, expected_version=current_scope.version, now=now,
+                        )
+                        if expanded.scope.scope_digest != result_local_digest:
+                            raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_READBACK_MISMATCH")
+                elif current_scope.scope.scope_digest != result_local_digest:
+                    raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_HEAD_CONFLICT")
+            elif current_scope.scope.scope_digest != result_local_digest:
+                raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_HEAD_CONFLICT")
+
+            stored_proofs = self.local_scope_store.list_proofs(
+                scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
+            )
+            proofs = tuple(sorted(
+                (item.proof for item in stored_proofs), key=lambda proof: proof.proof_ref,
+            ))
+            for proof in proofs:
+                impact = self.local_scope_store.get_proof_impact(
+                    proof.proof_ref, result_local_digest,
+                )
+                if (
+                    result_local_digest != input_local_scope.scope_digest
+                    and impact is None
+                ):
+                    raise ValueError("OPEN_DOMAIN_RECOVERY_PERSISTED_PROOF_IMPACT_MISSING")
+            if not self.local_scope_store.verify_integrity():
+                raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
+
+        plan_time = datetime.fromisoformat(journal.payload["scope_plan_created_at"].replace("Z", "+00:00"))
+        if plan_time.tzinfo is None:
+            raise ValueError("OPEN_DOMAIN_RECOVERY_PLAN_TIME_INVALID")
+        proof_plan = build_proof_revalidation_plan(proofs, local_delta, now=plan_time)
+        if journal.state == "SCOPE_PLANNED":
+            journal = self.run_store.advance(
+                journal.run_id, expected_version=journal.version,
+                new_state="SCOPE_COMMITTED",
+                payload_delta={"committed_scope_digest": result_scope.scope_digest},
+                now=now,
+            )
+        if journal.state == "SCOPE_COMMITTED":
+            self.run_store.advance(
+                journal.run_id, expected_version=journal.version,
+                new_state="COMPLETED",
+                payload_delta={
+                    "result_scope_digest": result_scope.scope_digest,
+                    "proof_plan_digest": proof_plan.plan_digest,
+                    "completion_marker": base_result.completed_at,
+                },
+                now=now,
+            )
+        elif journal.state == "COMPLETED" and (
+            journal.payload.get("result_scope_digest") != result_scope.scope_digest
+            or journal.payload.get("proof_plan_digest") != proof_plan.plan_digest
+        ):
+            raise ValueError("OPEN_DOMAIN_RECOVERY_COMPLETED_PLAN_DIGEST_MISMATCH")
+        return replace(
+            base_result,
+            input_scope_digest=scope_snapshot.scope_digest,
+            result_scope_digest=result_scope.scope_digest,
+            scope_expansion_delta=delta,
+            proof_revalidation_plan=proof_plan,
+        )
+
+    def _verify_scoped_evidence_replay_snapshot(
+        self, journal, scope_snapshot: OpenDomainScopeSnapshot,
+        request: OpenDomainRequest,
+    ) -> None:
+        if journal.state not in {"EVIDENCE_PREPARED", "EVIDENCE_APPENDED", "ADMISSION_COMPLETE"}:
+            return
+        payload_key = (
+            "prepared_bundles" if journal.state == "EVIDENCE_PREPARED"
+            else "prepared_results"
+        )
+        prepared = journal.payload.get(payload_key)
+        if not isinstance(prepared, list):
+            raise ValueError("OPEN_DOMAIN_REPLAY_EVIDENCE_PAYLOAD_MISSING")
+        allowed_refs = {
+            evidence_ref
+            for item in prepared if isinstance(item, dict)
+            for evidence_ref in item.get("evidence_ids", ())
+            if isinstance(evidence_ref, str)
+        }
+        current_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            self.evidence_store.snapshot(),
+            claim_id=request.claim.claim_id,
+            scope_id=request.scope_id,
+        )
+        baseline = {item.evidence_ref: item for item in scope_snapshot.evidence_domain.entries}
+        current = {item.evidence_ref: item for item in current_domain.entries}
+        for evidence_ref, entry in baseline.items():
+            if current.get(evidence_ref) != entry:
+                raise ValueError("OPEN_DOMAIN_REPLAY_BASELINE_EVIDENCE_DRIFT")
+        unexpected = set(current) - set(baseline) - allowed_refs
+        if unexpected:
+            raise ValueError("OPEN_DOMAIN_REPLAY_UNRELATED_EVIDENCE_DRIFT")
+
+    def run_scoped(
+        self, request: OpenDomainRequest, scope_snapshot: OpenDomainScopeSnapshot,
+        *, tenant_ref: str, proofs: tuple[LocalProofRecord, ...] = (),
+        now: datetime | None = None,
+    ) -> OpenDomainRunResult:
+        """Run in a frozen three-axis scope and durably journal every saga phase."""
+        now = now or datetime.now(timezone.utc)
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            raise ValueError("OPEN_DOMAIN_NOW_MUST_BE_TIMEZONE_AWARE")
+        if not isinstance(proofs, tuple) or any(not isinstance(proof, LocalProofRecord) for proof in proofs):
+            raise ValueError("OPEN_DOMAIN_PROOF_RECORDS_INVALID")
+        if not isinstance(request, OpenDomainRequest) or not isinstance(request.claim, ClaimRecord):
+            raise ValueError("OPEN_DOMAIN_REQUEST_INVALID")
+        if not isinstance(scope_snapshot, OpenDomainScopeSnapshot):
+            raise ValueError("OPEN_DOMAIN_SCOPE_SNAPSHOT_INVALID")
+        issues = scope_snapshot.validate()
+        if issues:
+            raise ValueError("OPEN_DOMAIN_SCOPE_SNAPSHOT_INVALID|" + "|".join(issues))
+        if scope_snapshot.scope_id != request.scope_id or request.claim.scope_id != request.scope_id:
+            raise ValueError("OPEN_DOMAIN_SCOPE_ID_MISMATCH")
+        if scope_snapshot.claim_ref != request.claim.claim_id:
+            raise ValueError("OPEN_DOMAIN_CLAIM_MISMATCH")
+        if not isinstance(tenant_ref, str) or tenant_ref != scope_snapshot.tenant_ref:
+            raise ValueError("OPEN_DOMAIN_TENANT_MISMATCH")
+        if self.require_durable_journal and self.run_store is None:
+            raise ValueError("OPEN_DOMAIN_DURABLE_RUN_STORE_REQUIRED")
+        if scope_snapshot.target_ref != request.claim.subject_ref:
+            raise ValueError("OPEN_DOMAIN_TARGET_MISMATCH")
+        if scope_snapshot.semantic_domain.semantic_version != request.claim.semantics_version:
+            raise ValueError("OPEN_DOMAIN_SEMANTIC_VERSION_MISMATCH")
+        if not any(
+            binding.semantic_ref == request.claim.predicate_ref and binding.kind == "PREDICATE"
+            for binding in scope_snapshot.semantic_domain.bindings
+        ):
+            raise ValueError("OPEN_DOMAIN_PREDICATE_OUTSIDE_SEMANTIC_DOMAIN")
+        object_refs = {entry.object_ref for entry in scope_snapshot.object_domain.entries}
+        if request.claim.subject_ref not in object_refs:
+            raise ValueError("OPEN_DOMAIN_TARGET_OUTSIDE_OBJECT_DOMAIN")
+
+        input_local_scope = scope_snapshot.to_local_scope()
+        for proof in proofs:
+            proof_issues = proof.validate()
+            if proof_issues:
+                raise ValueError("OPEN_DOMAIN_PROOF_RECORD_INVALID|" + "|".join(proof_issues))
+            if proof.scope.scope_digest != input_local_scope.scope_digest:
+                raise ValueError("OPEN_DOMAIN_PROOF_SCOPE_MISMATCH")
+        proofs = tuple(sorted(proofs, key=lambda proof: proof.proof_ref))
+        proof_refs = [proof.proof_ref for proof in proofs]
+        if len(proof_refs) != len(set(proof_refs)):
+            raise ValueError("OPEN_DOMAIN_DUPLICATE_PROOF_REF")
+
+        # Read the old-scope proof set before checking the current scope head. This
+        # remains available after an expansion commit and is required for recovery.
+        if self.local_scope_store is not None:
+            if not self.local_scope_store.verify_integrity():
+                raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
+            stored_proofs = self.local_scope_store.list_proofs(
+                scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
+            )
+            proof_map = {item.proof.proof_ref: item.proof for item in stored_proofs}
+            for proof in proofs:
+                previous = proof_map.get(proof.proof_ref)
+                if previous is not None and previous != proof:
+                    raise ValueError("OPEN_DOMAIN_LOCAL_PROOF_IMMUTABLE_CONFLICT")
+                proof_map[proof.proof_ref] = proof
+            proofs = tuple(proof_map[key] for key in sorted(proof_map))
+
+        journal = None
+        journal_request_digest = ""
+        if self.run_store is not None:
+            run_store_tenant = getattr(self.run_store, "tenant_context", None)
+            if callable(run_store_tenant) and run_store_tenant() != tenant_ref:
+                raise ValueError("OPEN_DOMAIN_RUN_STORE_TENANT_CONTEXT_MISMATCH")
+            journal_request_digest = digest({
+                "request": asdict(request),
+                "tenant_ref": tenant_ref,
+                "input_scope_digest": scope_snapshot.scope_digest,
+                "proofs": [_to_jsonable(proof) for proof in proofs],
+            })
+            journal = self.run_store.begin(
+                request.request_id, request.scope_id, journal_request_digest, now=now,
+            )
+            if journal.state in {"SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED"}:
+                return self._recover_scoped_run(
+                    journal, scope_snapshot, input_local_scope, proofs, now=now,
+                )
+
+        local_scope_version = None
+        if self.local_scope_store is not None:
+            existing_scope = self.local_scope_store.get_scope(scope_snapshot.scope_id)
+            if existing_scope is None:
+                local_scope_version = self.local_scope_store.create_scope(input_local_scope, now=now)
+            elif existing_scope.scope.scope_digest != input_local_scope.scope_digest:
+                raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_HEAD_MISMATCH")
+            else:
+                local_scope_version = existing_scope
+            for proof in proofs:
+                self.local_scope_store.record_proof(proof, now=now)
+
+        input_snapshot = self.evidence_store.snapshot()
+        if not any(item.claim_id == request.claim.claim_id for item in input_snapshot.claims):
+            raise ValueError("OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT")
+        input_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            input_snapshot, claim_id=request.claim.claim_id, scope_id=request.scope_id
+        )
+        if (
+            (journal is None or journal.state in {"PREPARED", "GENERATED"})
+            and scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref
+        ):
+            raise ValueError("OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH")
+        if journal is not None:
+            self._verify_scoped_evidence_replay_snapshot(journal, scope_snapshot, request)
+
+        frozen_scope_digest = scope_snapshot.scope_digest
+        result = self.run(
+            request, now=now, scope_digest=frozen_scope_digest,
+            _journal_request_digest=journal_request_digest,
+            _journal_complete=False,
+            _journal_run_id=request.request_id,
+        )
+        if self.run_store is not None:
+            journal = self.run_store.get(request.request_id)
+            if journal is None:
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_READBACK_MISSING")
+            self._verify_scoped_evidence_replay_snapshot(journal, scope_snapshot, request)
+        final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            self.evidence_store.snapshot(), claim_id=request.claim.claim_id, scope_id=request.scope_id
+        )
+        result_scope = replace(scope_snapshot, evidence_domain=final_evidence_domain)
+        delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
+        local_delta = delta.to_locality_delta(scope_snapshot)
+
+        if self.run_store is not None:
+            journal = self.run_store.get(request.request_id)
+            if journal is None or journal.state != "ADMISSION_COMPLETE":
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_ADMISSION_PHASE_MISSING")
+            journal = self.run_store.advance(
+                request.request_id, expected_version=journal.version,
+                new_state="SCOPE_PLANNED",
+                payload_delta={
+                    "input_scope_digest": frozen_scope_digest,
+                    "result_scope": _to_jsonable(result_scope),
+                    "result_scope_digest": result_scope.scope_digest,
+                    "local_scope_expected_version": (
+                        local_scope_version.version if local_scope_version is not None else 0
+                    ),
+                    "scope_delta_digest": digest(_to_jsonable(delta)),
+                    "scope_plan_created_at": now.isoformat(),
+                },
+                now=now,
+            )
+
+        if self.local_scope_store is not None and local_scope_version is not None:
+            if result_scope.scope_digest != frozen_scope_digest:
+                expanded = self.local_scope_store.expand_scope(
+                    local_delta, expected_version=local_scope_version.version, now=now,
+                )
+                if expanded.scope.scope_digest != result_scope.to_local_scope().scope_digest:
+                    raise ValueError("OPEN_DOMAIN_SCOPE_EXPANSION_READBACK_MISMATCH")
+            # Scope expansion and proof registration serialize on the scope head.
+            stored_proofs = self.local_scope_store.list_proofs(
+                scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
+            )
+            proofs = tuple(item.proof for item in stored_proofs)
+            for proof in proofs:
+                impact = self.local_scope_store.get_proof_impact(
+                    proof.proof_ref, result_scope.to_local_scope().scope_digest,
+                )
+                if result_scope.scope_digest != frozen_scope_digest and impact is None:
+                    raise ValueError("OPEN_DOMAIN_PERSISTED_PROOF_IMPACT_MISSING")
+            if not self.local_scope_store.verify_integrity():
+                raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
+
+        proof_plan = build_proof_revalidation_plan(proofs, local_delta, now=now)
+        if self.run_store is not None:
+            journal = self.run_store.get(request.request_id)
+            if journal is None or journal.state != "SCOPE_PLANNED":
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_SCOPE_PLAN_MISSING")
+            journal = self.run_store.advance(
+                request.request_id, expected_version=journal.version,
+                new_state="SCOPE_COMMITTED",
+                payload_delta={"committed_scope_digest": result_scope.scope_digest},
+                now=now,
+            )
+            self.run_store.advance(
+                request.request_id, expected_version=journal.version,
+                new_state="COMPLETED",
+                payload_delta={
+                    "result_scope_digest": result_scope.scope_digest,
+                    "proof_plan_digest": proof_plan.plan_digest,
+                    "completion_marker": result.completed_at,
+                },
+                now=now,
+            )
+        return replace(
+            result,
+            input_scope_digest=frozen_scope_digest,
+            result_scope_digest=result_scope.scope_digest,
+            scope_expansion_delta=delta,
+            proof_revalidation_plan=proof_plan,
+        )
+
+    def _get_candidate(self, candidate_id: str) -> CandidateRecord | None:
+        try:
+            return self.candidate_store.get(candidate_id)
+        except KeyError:
+            return None
+
+    def _mark_formal_receipt(self, candidate_id: str, receipt, *, now: datetime) -> CandidateRecord:
+        current = self._get_candidate(candidate_id)
+        if current is None:
+            raise KeyError("CANDIDATE_NOT_FOUND")
+        return self.candidate_store.mark_well_formed(
+            candidate_id, expected_version=current.version, receipt=receipt, now=now
+        )
+
+    def _assess_evidence(self, candidate_id: str, assessment, *, now: datetime) -> CandidateRecord:
+        current = self._get_candidate(candidate_id)
+        if current is None:
+            raise KeyError("CANDIDATE_NOT_FOUND")
+        return self.candidate_store.assess(
+            candidate_id, expected_version=current.version, assessment=assessment, now=now
+        )
+
+    @staticmethod
+    def _assessment_digest(record: CandidateRecord) -> str:
+        return (
+            record.evidence_assessment.assessment_digest
+            if record.evidence_assessment is not None else ""
+        )
+
+    @staticmethod
+    def _result(candidate: SemanticCandidate, state: CandidateState, admissible: bool,
+                evidence_value: FourValue, assessment_digest: str, snapshot_digest: str,
+                errors: tuple[str, ...] = (), *, version: int = 0) -> OpenDomainCandidateResult:
+        value = evidence_value.value if isinstance(evidence_value, FourValue) else str(evidence_value)
+        return OpenDomainCandidateResult(
+            candidate.candidate_id, state, version, admissible, value,
+            snapshot_digest, assessment_digest, errors,
+        )

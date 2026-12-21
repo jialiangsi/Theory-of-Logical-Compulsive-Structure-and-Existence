@@ -1,0 +1,172 @@
+from dataclasses import replace
+from datetime import datetime,timedelta,timezone
+
+import pytest
+
+from lcse_nextgen.dsl import DSL_VERSION,SEMANTIC_VERSION
+from lcse_nextgen.dsl_to_sir_v2 import (
+    DSLConstraintBinding,SIRV2AssemblyContext,assemble_sir_v2,compile_dsl_constraint,
+)
+from lcse_nextgen.evidence import EvidenceGraph
+from lcse_nextgen.model import FourValue,StructureSnapshot,StructureRef,IdentityState,ThinkGraph
+from lcse_nextgen.operations import HMACOperationAuthorityVerifier,OperationDefinitionRecord,OperationRegistry
+from lcse_nextgen.plan_context_registry import HMACPlanContextAuthorityVerifier,PlanContextDefinitionRecord,PlanContextRegistry
+from lcse_nextgen.planning_contracts import ResourceBudgetSnapshot,TerminationSnapshot
+from lcse_nextgen.sir import (
+    ConstraintKind,SIRBackendRequirement,SIRReadbackContract,
+)
+from lcse_nextgen.sir_v2 import (
+    AbstractionLayer,ComputationPrecision,SIRAnchor,StructuralPrecision,validate_sir_v2,
+)
+from test_kernel import sample
+
+SCHEMA={"schema_ref":"compiler-schema/1","fields":{"name":"String","cpu":"Int"},
+    "types":[],"relations":{},"sets":{}}
+def program(expr):
+    return {"dsl_version":DSL_VERSION,"semantic_version":SEMANTIC_VERSION,
+        "schema_ref":"compiler-schema/1","expr":expr}
+def binding(cid,kind,source):
+    return DSLConstraintBinding(cid,kind,"owner:"+cid,"rule:"+cid,"tenant-a",
+        SEMANTIC_VERSION,(),"expression:"+cid,"compiler-schema/1",source,1,2,"a"*64)
+
+def fragments():
+    identity=compile_dsl_constraint(program({"op":"EQ","args":[
+        {"field":"name"},{"const":"api","type":"String"}]}),SCHEMA,
+        binding("constraint:id",ConstraintKind.P_ID,"source:identity"))
+    task=compile_dsl_constraint(program({"op":"GE","args":[
+        {"field":"cpu"},{"const":2,"type":"Int"}]}),SCHEMA,
+        binding("constraint:task",ConstraintKind.P_TASK,"source:task"))
+    return identity,task
+
+def assembly_context():
+    node=sample()
+    locks={"intent":"LOCKED","required_conditions":"LOCKED",
+        "method_path":"LOCKED","result_contract":"LOCKED"}
+    node=replace(node,target_contract=replace(node.target_contract,
+        result_contract_ref="completion:readback",lock_statuses=locks))
+    graph=ThinkGraph("graph:sir-v2",(node,),(),(),0,"budget:1","termination:1")
+    evidence=EvidenceGraph((),(),verifier=None)
+    structures=(
+        StructureSnapshot(StructureRef("account-1","Account","tenant-a",3,"acct-id-v1"),
+            identity_state=IdentityState.UNKNOWN),
+        StructureSnapshot(StructureRef("account-1","Account","tenant-a",4,"acct-id-v1"),
+            identity_state=IdentityState.UNKNOWN),
+    )
+    anchor=SIRAnchor("anchor:account","account-1","tenant-a",4,
+        StructuralPrecision.EXISTENCE,(),(),(),(),"context:account",FourValue.UNKNOWN)
+    backend=(SIRBackendRequirement("python",("cap:structural",),("set-balance",),
+        ("Account",),"budget:1",True),)
+    readback=(SIRReadbackContract("readback:account","account-1",4,
+        "observe:account",("balance-updated",),"acct-id-v1","tenant-a"),)
+    return SIRV2AssemblyContext("sir:compiled","LCSE-SEM/0.1.0","tenant-a",
+        AbstractionLayer.INTENT,StructuralPrecision.EXISTENCE,
+        ComputationPrecision.DEFAULT_BASIC,anchor,"evidence-graph:1",
+        "account-1",4,"acct-id-v1",structures,(),graph,(),
+        "evidence-snapshot:1",{"compiler-schema/1":SCHEMA},evidence,
+        evidence.snapshot_digest,datetime.now(timezone.utc),backend,readback)
+
+def test_dsl_fragments_assemble_into_valid_but_non_admissible_sir_v2():
+    artifact=assemble_sir_v2(fragments(),assembly_context())
+    assert artifact.validation.valid
+    assert not artifact.validation.admissible
+    assert artifact.sir.sir_version=="LCSE-SIR/0.2.0"
+    assert artifact.sir.evidence_snapshot_digest==assembly_context().evidence_snapshot_digest
+    assert artifact.sir.execution_plan_digest==""
+    assert "SIR_V2_TRUSTED_EXECUTION_PLAN_REQUIRED" in artifact.validation.unresolved
+    assert artifact.sir.identity_constraint_refs==("constraint:id",)
+    assert artifact.sir.task_constraint_refs==("constraint:task",)
+    assert artifact.sir.source_refs==("source:identity","source:task")
+    assert len(artifact.sir_hash)==64
+
+def test_sir_v2_assembly_rejects_missing_fragments_and_duplicate_constraints():
+    with pytest.raises(ValueError,match="AT_LEAST_TWO"):
+        assemble_sir_v2((fragments()[0],),assembly_context())
+    first=fragments()[0]
+    with pytest.raises(ValueError,match="DUPLICATE_CONSTRAINT_FRAGMENT"):
+        assemble_sir_v2((first,replace(first,atom_ast=replace(first.atom_ast,atom_id="atom:duplicate"))),
+            assembly_context())
+
+def test_sir_v2_assembly_rejects_schema_snapshot_hash_mismatch():
+    context=assembly_context()
+    bad=replace(context,schema_registry={"compiler-schema/1":{"schema_ref":"other","fields":{}}})
+    with pytest.raises(ValueError,match="SCHEMA_SNAPSHOT_HASH_MISMATCH"):
+        assemble_sir_v2(fragments(),bad)
+
+def test_sir_v2_assembly_binds_signed_operation_and_plan_context_digests():
+    context=assembly_context()
+    node=context.think_graph.nodes[0]
+    operation=replace(node.operation,resource_cost_ref="resource:sir-v2")
+    node=replace(node,operation=operation)
+    graph=replace(context.think_graph,nodes=(node,))
+    context=replace(context,think_graph=graph)
+    now=context.now
+    operation_verifier=HMACOperationAuthorityVerifier(
+        b"sir-v2-operation-authority-key-at-least-32-bytes!!","sir-v2-operation:v1")
+    operation_record=OperationDefinitionRecord(operation,"issuer:sir","role:operation-authority",
+        "approval:sir","source:sir-operation","b"*64,
+        (now-timedelta(minutes=2)).isoformat(),(now-timedelta(minutes=1)).isoformat(),
+        (now+timedelta(hours=1)).isoformat())
+    operation_receipt=operation_verifier.sign(operation_record,action="PUBLISH",
+        issued_at=(now-timedelta(minutes=1)).isoformat(),
+        expires_at=(now+timedelta(hours=1)).isoformat())
+    operation_registry=OperationRegistry(operation_verifier)
+    operation_registry.register(operation_record,operation_receipt,now=now)
+    context_verifier=HMACPlanContextAuthorityVerifier(
+        b"sir-v2-plan-context-authority-key-at-least-32!!","sir-v2-plan-context:v1")
+    budget=ResourceBudgetSnapshot("budget:1","tenant-a",10,2,10,60000,10,"1.0")
+    termination=TerminationSnapshot("termination:1","tenant-a",10,"proof:termination","1.0")
+    context_record=PlanContextDefinitionRecord(budget,termination,(),
+        (("resource:sir-v2",1),),"issuer:plan","role:planner","approval:plan",
+        "source:plan","c"*64,(now-timedelta(minutes=2)).isoformat(),
+        (now-timedelta(minutes=1)).isoformat(),(now+timedelta(hours=1)).isoformat())
+    context_receipt=context_verifier.sign(context_record,
+        issued_at=(now-timedelta(minutes=1)).isoformat(),
+        expires_at=(now+timedelta(hours=1)).isoformat())
+    context_registry=PlanContextRegistry(context_verifier)
+    context_registry.register(context_record,context_receipt,now=now)
+    context=replace(context,operation_registry=operation_registry,
+        plan_context_resolver=context_registry)
+    artifact=assemble_sir_v2(fragments(),context)
+    assert artifact.validation.valid
+    assert artifact.sir.execution_plan_digest==artifact.validation.execution_plan_digest
+    assert len(artifact.sir.execution_plan_digest)==64
+    assert len(artifact.sir.plan_context_digest)==64
+    assert len(artifact.sir.operation_snapshot_digest)==64
+
+def test_sir_v2_validator_detects_evidence_and_execution_plan_digest_tampering():
+    context=assembly_context()
+    node=context.think_graph.nodes[0]
+    operation=replace(node.operation,resource_cost_ref="resource:sir-v2")
+    node=replace(node,operation=operation)
+    context=replace(context,think_graph=replace(context.think_graph,nodes=(node,)))
+    now=context.now
+    ov=HMACOperationAuthorityVerifier(b"sir-v2-operation-authority-key-at-least-32-bytes!!","sir-v2-operation:v1")
+    ore=OperationDefinitionRecord(operation,"issuer:sir","role:operation-authority","approval:sir",
+        "source:sir-operation","b"*64,(now-timedelta(minutes=2)).isoformat(),
+        (now-timedelta(minutes=1)).isoformat(),(now+timedelta(hours=1)).isoformat())
+    operation_registry=OperationRegistry(ov)
+    operation_registry.register(ore,ov.sign(ore,action="PUBLISH",
+        issued_at=(now-timedelta(minutes=1)).isoformat(),
+        expires_at=(now+timedelta(hours=1)).isoformat()),now=now)
+    pv=HMACPlanContextAuthorityVerifier(b"sir-v2-plan-context-authority-key-at-least-32!!","sir-v2-plan-context:v1")
+    budget=ResourceBudgetSnapshot("budget:1","tenant-a",10,2,10,60000,10,"1.0")
+    termination=TerminationSnapshot("termination:1","tenant-a",10,"proof:termination","1.0")
+    precord=PlanContextDefinitionRecord(budget,termination,(),(("resource:sir-v2",1),),
+        "issuer:plan","role:planner","approval:plan","source:plan","c"*64,
+        (now-timedelta(minutes=2)).isoformat(),(now-timedelta(minutes=1)).isoformat(),
+        (now+timedelta(hours=1)).isoformat())
+    preg=PlanContextRegistry(pv)
+    preg.register(precord,pv.sign(precord,issued_at=(now-timedelta(minutes=1)).isoformat(),
+        expires_at=(now+timedelta(hours=1)).isoformat()),now=now)
+    context=replace(context,operation_registry=operation_registry,plan_context_resolver=preg)
+    artifact=assemble_sir_v2(fragments(),context)
+    validation_context={"schema_registry":context.schema_registry,"evidence_graph":context.evidence_graph,
+        "evidence_graph_ref":context.evidence_graph_ref,"evidence_snapshot_ref":context.evidence_snapshot_ref,
+        "evidence_snapshot_digest":context.evidence_snapshot_digest,"operation_registry":operation_registry,
+        "plan_context_resolver":preg,"now":now}
+    tampered=replace(artifact.sir,execution_plan_digest="0"*64)
+    result=validate_sir_v2(tampered,context=validation_context)
+    assert not result.valid and "SIR_V2_EXECUTION_PLAN_DIGEST_MISMATCH" in result.issues
+    tampered=replace(artifact.sir,evidence_snapshot_digest="0"*64)
+    result=validate_sir_v2(tampered,context=validation_context)
+    assert not result.valid and "SIR_V2_MODULE_EVIDENCE_SNAPSHOT_DIGEST_MISMATCH" in result.issues

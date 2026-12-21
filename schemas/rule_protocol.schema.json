@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lcse:schema:rule-protocol:2.2.0",
+  "title": "LCSE RuleProtocol/2.2.0 runtime request contract",
+  "description": "Exact request transport contract for RuleProtocolRequest. This is a request, never an authorization permit or capability.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol_id",
+    "protocol_version",
+    "request_id",
+    "task_id",
+    "rule_refs",
+    "rule_snapshot_hash",
+    "target_structure_ref",
+    "structure_version",
+    "identity_contract_ref",
+    "p_id_certificate_ref",
+    "p_id_certificate_digest",
+    "p_id_trust_receipt_ref",
+    "p_id_trust_receipt_digest",
+    "external_rule_refs",
+    "sir_ref",
+    "sir_hash",
+    "operation_type",
+    "task_goal",
+    "semantic_scope",
+    "semantic_version",
+    "execution_scope",
+    "required_structure",
+    "required_schema",
+    "core_constraints",
+    "task_constraints",
+    "formal_constraints",
+    "identity_policies",
+    "preconditions",
+    "postconditions",
+    "evidence_policy",
+    "evidence_snapshot_ref",
+    "process_steps",
+    "permission_policy",
+    "risk_policy",
+    "retry_policy",
+    "conflict_policy",
+    "fallback_policy",
+    "output_contract",
+    "audit_policy",
+    "actor_context",
+    "capability_request",
+    "nonce",
+    "issued_at",
+    "expires_at",
+    "idempotency_key"
+  ],
+  "properties": {
+    "protocol_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "protocol_version": {
+      "const": "2.2.0"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rule_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rule_snapshot_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "target_structure_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "structure_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "identity_contract_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "p_id_certificate_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "p_id_certificate_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "p_id_trust_receipt_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "p_id_trust_receipt_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "external_rule_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": ["ref", "kind", "source_ref", "scope_id", "semantic_version"],
+        "properties": {
+          "ref": {"type": "string", "minLength": 1},
+          "kind": {"type": "string", "enum": ["PRECONDITION", "POSTCONDITION", "DOMAIN_RULE", "TARGET_CONDITION", "READBACK_POSTCONDITION"]},
+          "source_ref": {"type": "string", "minLength": 1},
+          "scope_id": {"type": "string", "minLength": 1},
+          "semantic_version": {"type": "string", "minLength": 1}
+        },
+        "additionalProperties": false
+      }
+    },
+    "sir_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sir_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "operation_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "task_goal": {
+      "type": "string",
+      "minLength": 1
+    },
+    "semantic_scope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "semantic_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "execution_scope": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "required_structure": {
+      "type": "string",
+      "minLength": 1
+    },
+    "required_schema": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "core_constraints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "task_constraints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "formal_constraints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "identity_policies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "preconditions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "postconditions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence_policy": {
+      "type": "object"
+    },
+    "evidence_snapshot_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "process_steps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "permission_policy": {
+      "type": "object"
+    },
+    "risk_policy": {
+      "type": "object"
+    },
+    "retry_policy": {
+      "type": "object"
+    },
+    "conflict_policy": {
+      "type": "object"
+    },
+    "fallback_policy": {
+      "type": "object"
+    },
+    "output_contract": {
+      "type": "object"
+    },
+    "audit_policy": {
+      "type": "object"
+    },
+    "actor_context": {
+      "type": "object"
+    },
+    "capability_request": {
+      "type": "object",
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "token"
+            ]
+          },
+          {
+            "required": [
+              "access_token"
+            ]
+          },
+          {
+            "required": [
+              "authorization_token"
+            ]
+          },
+          {
+            "required": [
+              "capability_token"
+            ]
+          },
+          {
+            "required": [
+              "secret"
+            ]
+          }
+        ]
+      }
+    },
+    "nonce": {
+      "type": "string",
+      "minLength": 16
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

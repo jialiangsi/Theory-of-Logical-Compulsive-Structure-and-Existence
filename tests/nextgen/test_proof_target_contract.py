@@ -1,0 +1,80 @@
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from lcse_nextgen.proof_target_contract import (
+    Ed25519ProofTargetContractSigner,
+    Ed25519ProofTargetContractVerifier,
+    HMACProofTargetContractAuthority,
+)
+
+
+NOW = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+ISSUER = "issuer:target-contract-test"
+
+
+def _signer():
+    private = Ed25519PrivateKey.generate()
+    return private, Ed25519ProofTargetContractSigner(private, ISSUER)
+
+
+def _arguments():
+    return {
+        "tenant_ref": "tenant:target-contract",
+        "scope_id": "scope:target-contract",
+        "target_ref": "target:target-contract",
+        "semantic_version": "sem:target-contract:1",
+        "expected_structure_ref": "structure:target-contract",
+        "expected_effect": "ALLOW",
+        "expected_assignment_digest": "a" * 64,
+        "required_assumption_refs": ("assumption:a", "assumption:b"),
+        "issued_at": (NOW - timedelta(minutes=1)).isoformat(),
+        "expires_at": (NOW + timedelta(hours=1)).isoformat(),
+    }
+
+
+def test_ed25519_target_contract_signer_and_public_verifier_are_separate():
+    private, signer = _signer()
+    contract = signer.sign(**_arguments())
+    verifier = Ed25519ProofTargetContractVerifier(private.public_key(), ISSUER)
+    assert contract.signature_algorithm == "ed25519"
+    assert len(contract.signature) == 128
+    assert contract.contract_ref == "proof-target-contract:" + contract.content_digest
+    assert verifier.verify(contract, now=NOW)
+    assert not Ed25519ProofTargetContractVerifier(
+        Ed25519PrivateKey.generate().public_key(), ISSUER,
+    ).verify(contract, now=NOW)
+
+
+def test_ed25519_target_contract_rejects_tampered_body_or_signature():
+    private, signer = _signer()
+    contract = signer.sign(**_arguments())
+    verifier = Ed25519ProofTargetContractVerifier(private.public_key(), ISSUER)
+    tampered_body = replace(contract, expected_effect="DENY")
+    tampered_signature = replace(contract, signature="0" * 128)
+    assert not verifier.verify(tampered_body, now=NOW)
+    assert not verifier.verify(tampered_signature, now=NOW)
+
+
+def test_ed25519_target_contract_enforces_issuer_and_validity_window():
+    private, signer = _signer()
+    contract = signer.sign(**_arguments())
+    assert not Ed25519ProofTargetContractVerifier(
+        private.public_key(), "issuer:other",
+    ).verify(contract, now=NOW)
+    assert not Ed25519ProofTargetContractVerifier(
+        private.public_key(), ISSUER,
+    ).verify(contract, now=NOW + timedelta(hours=2))
+
+
+def test_hmac_target_contract_remains_reference_compatible_and_algorithm_pinned():
+    authority = HMACProofTargetContractAuthority(
+        b"hmac-target-contract-authority-key-at-least-32-bytes", ISSUER,
+    )
+    contract = authority.sign(**_arguments())
+    assert contract.signature_algorithm == "hmac-sha256"
+    assert authority.verify(contract, now=NOW)
+    private, signer = _signer()
+    asymmetric = signer.sign(**_arguments())
+    assert not authority.verify(asymmetric, now=NOW)

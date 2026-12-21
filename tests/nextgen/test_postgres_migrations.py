@@ -1,0 +1,2002 @@
+from concurrent.futures import ThreadPoolExecutor
+import os
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+import uuid
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+psycopg = pytest.importorskip("psycopg")
+
+from lcse_nextgen.postgres_migrations import apply_migrations
+from lcse_nextgen.postgres_protocol_store import PostgresProtocolStore
+from lcse_nextgen.postgres_proof_revalidation_store import PostgresProofRevalidationStore
+from lcse_nextgen.postgres_evidence_store import PostgresEvidenceStore
+from lcse_nextgen.postgres_candidate_store import PostgresCandidateStore
+from lcse_nextgen.postgres_rule_store import PostgresRuleStore
+from lcse_nextgen.postgres_operation_store import PostgresOperationStore
+from lcse_nextgen.postgres_plan_context_store import PostgresPlanContextStore
+from lcse_nextgen.postgres_locality_store import PostgresLocalScopeStore
+from lcse_nextgen.postgres_backend_registry_store import PostgresBackendRegistryStore
+from lcse_nextgen.postgres_rule_expression_store import PostgresRuleExpressionStore
+from lcse_nextgen.postgres_open_domain_run_store import PostgresOpenDomainRunStore
+from lcse_nextgen.postgres_tenant_rate_limiter import (
+    PostgresTenantRateLimiter, TenantRateLimitPolicy,
+)
+from lcse_nextgen.postgres_claim_authorizer import PostgresClaimAuthorizer
+from lcse_nextgen.postgres_token_revocation_checker import PostgresTokenRevocationChecker
+from lcse_nextgen.postgres_protocol_request_store import PostgresProtocolRequestStore
+from lcse_nextgen.postgres_proof_target_contract_store import PostgresProofTargetContractStore
+from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
+from lcse_nextgen.proof_revalidation import HMACProofRevalidationVerifier
+from lcse_nextgen.rules import HMACRuleAuthorityVerifier
+from lcse_nextgen.postgres_proof_revalidation_runtime import (
+    create_postgres_proof_revalidation_runtime,
+)
+from test_protocol_coordinator import make_request_and_sir
+from lcse_nextgen.postgres_open_domain_application import create_postgres_open_domain_application
+from lcse_nextgen.open_domain_application import TenantContextProvider
+from lcse_nextgen.backend_registry import (
+    BackendProfileRecord, BackendResolutionStatus, HMACBackendAuthorityVerifier,
+)
+from lcse_nextgen.compiler import BackendCapabilityProfile
+from lcse_nextgen.candidates import HMACCandidateFormalVerifier, CandidateState
+from lcse_nextgen.evidence import HMACEvidenceVerifier, HMACEvidenceRevocationVerifier
+from lcse_nextgen.model import CheckStatus, SemanticCandidate
+from lcse_nextgen.evidence import EvidenceGraph
+from lcse_nextgen.open_domain import OpenDomainPipeline, OpenDomainRequest, EvidenceBundle
+from lcse_nextgen.open_domain_scope import (
+    EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot,
+    OpenDomainScopeSnapshot, SemanticBinding, SemanticDomainSnapshot,
+)
+from lcse_nextgen.protocol import ProtocolLifecycle, ProtocolState
+from lcse_nextgen.locality import LocalScope, LocalProofRecord, ProofKind, ScopeExpansionDelta
+from lcse_nextgen.proof_revalidation import (
+    build_proof_revalidation_plan, HMACProofRevalidationVerifier, ProofRevalidationStatus,
+)
+from lcse_nextgen.locality import LocalScope, LocalProofRecord, ProofKind, ScopeExpansionDelta, ProofImpactKind
+from lcse_nextgen.rules import (
+    HMACRuleAuthorityVerifier, RuleConflictPolicy, RuleLevel, RuleRecord, RuleStatus,
+    RuleResolutionStatus,
+)
+from lcse_nextgen.model import (
+    IdentityChangePolicy, OperationCategory, OperationContract, OperationFootprint,
+    OperationLawProfile,
+)
+from lcse_nextgen.operations import (
+    HMACOperationAuthorityVerifier, OperationDefinitionRecord, OperationResolutionStatus,
+)
+from lcse_nextgen.plan_context_registry import (
+    HMACPlanContextAuthorityVerifier, PlanContextDefinitionRecord,
+)
+from lcse_nextgen.planning_contracts import (
+    ResourceBudgetSnapshot, TerminationSnapshot, PlanContextStatus,
+)
+from lcse_nextgen.model import ThinkGraph
+from lcse_nextgen.evidence import (
+    ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
+    HMACEvidenceRevocationVerifier,
+)
+from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.model import FourValue, SideEffectClass
+
+
+@pytest.fixture
+def migrated_postgres_runtime():
+    dsn = os.environ.get("LCSE_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("LCSE_TEST_POSTGRES_DSN is not configured")
+    schema = "lcse_migrated_" + uuid.uuid4().hex
+    role = "lcse_app_" + uuid.uuid4().hex
+    password = uuid.uuid4().hex + uuid.uuid4().hex
+    with psycopg.connect(dsn) as admin:
+        admin.execute(f"CREATE SCHEMA {schema}")
+    def migration_factory():
+        return psycopg.connect(dsn, options=f"-c search_path={schema}")
+    migration_dir = Path(__file__).resolve().parents[2] / "migrations" / "postgres"
+    applied = apply_migrations(migration_factory, migration_dir)
+    replay = apply_migrations(migration_factory, migration_dir)
+    with psycopg.connect(dsn) as admin:
+        admin.execute(
+            f"CREATE ROLE {role} LOGIN PASSWORD '{password}' NOSUPERUSER NOBYPASSRLS"
+        )
+        admin.execute(f"GRANT lcse_runtime TO {role}")
+    def app_factory():
+        return psycopg.connect(
+            dsn, user=role, password=password, options=f"-c search_path={schema}",
+        )
+    app_factory.admin_factory = migration_factory
+    try:
+        yield app_factory, applied, replay
+    finally:
+        with psycopg.connect(dsn) as admin:
+            admin.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+            admin.execute(f"DROP ROLE IF EXISTS {role}")
+
+
+def make_record(protocol_id: str, request_hash: str, sir_hash: str):
+    now = datetime.now(timezone.utc)
+    return ProtocolLifecycle(
+        protocol_id, state=ProtocolState.DRAFT, version=1,
+        request_hash=request_hash * 64, sir_hash=sir_hash * 64,
+        idempotency_key="idem:" + protocol_id,
+        nonce=("nonce:" + protocol_id).ljust(20, "x"),
+        issued_at=now.isoformat(), expires_at=(now + timedelta(hours=1)).isoformat(),
+    )
+
+
+def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
+    app_factory, applied, replay = migrated_postgres_runtime
+    assert applied == tuple(f"{version:03d}" for version in range(1, 35))
+    assert replay == ()
+
+    tenant_a = PostgresProtocolStore(
+        app_factory, tenant_context=lambda: "tenant:migrated-a", initialize_schema=False,
+    )
+    tenant_b = PostgresProtocolStore(
+        app_factory, tenant_context=lambda: "tenant:migrated-b", initialize_schema=False,
+    )
+    proof_store = PostgresProofRevalidationStore(
+        app_factory, tenant_context=lambda: "tenant:migrated-a", initialize_schema=False,
+    )
+    default_mode = PostgresProtocolStore(
+        app_factory, tenant_context=lambda: "tenant:migrated-default",
+    )
+    assert default_mode.verify_schema()
+    assert tenant_a.verify_schema()
+    assert tenant_b.verify_schema()
+    assert proof_store.verify_schema()
+    evidence_store = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: "tenant:migrated-a",
+        verifier=HMACEvidenceVerifier(
+            b"migrated-evidence-verifier-key-at-least-32-bytes", "evidence:migrated:v1",
+        ),
+        revocation_verifier=HMACEvidenceRevocationVerifier(
+            b"migrated-evidence-revocation-key-at-least-32", "revocation:migrated:v1",
+        ),
+    )
+    assert evidence_store.verify_schema()
+
+    proof_now = datetime.now(timezone.utc)
+    old_scope = LocalScope(
+        "tenant:migrated-a", "target:proof-migration", "anchor:proof-migration",
+        "universe:proof-migration:1", "goal:proof-migration", "sem:proof-migration",
+        "rules:proof-migration", "evidence:proof-migration:1", "precision:exact",
+        ("assumption:bounded",), tenant_ref="tenant:migrated-a",
+    )
+    historical_proof = LocalProofRecord(
+        "proof:migration", old_scope, ProofKind.INSTANCE,
+        ("dep:identity",), ("evidence:proof-migration:1",),
+        ("assumption:bounded",), "a" * 64, "checker:1",
+    )
+    from dataclasses import replace as dataclass_replace
+    new_scope = dataclass_replace(
+        old_scope, evidence_snapshot_digest="evidence:proof-migration:2",
+    )
+    proof_plan = build_proof_revalidation_plan(
+        (historical_proof,),
+        ScopeExpansionDelta(new_scope, revoked_evidence_refs=("evidence:proof-migration:1",)),
+        now=proof_now,
+    )
+    proof_store.register_plan(proof_plan, (historical_proof,), now=proof_now)
+    assert len(proof_plan.tasks) == 1
+    assert proof_store.verify_integrity()
+    with app_factory() as connection:
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:migrated-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_proof_revalidation_task SET version=version+2 WHERE task_id=%s",
+                (proof_plan.tasks[0].task_id,),
+            )
+        connection.rollback()
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:migrated-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_proof_revalidation_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+
+    record_a = make_record("rp:shared-tenant-id", "a", "b")
+    record_b = make_record("rp:shared-tenant-id", "c", "d")
+    assert tenant_a.create(record_a)[1]
+    assert tenant_b.create(record_b)[1]
+    assert tenant_a.get(record_a.protocol_id) == record_a
+    assert tenant_b.get(record_b.protocol_id) == record_b
+
+    with app_factory() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM lcse_protocol_lifecycle"
+        ).fetchone()[0] == 0
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute("CREATE TABLE runtime_must_not_own_ddl(id INTEGER)")
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_protocol_transition_event SET event_hash='tampered'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_proof_revalidation_plan SET plan_digest='tampered'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_protocol_lifecycle SET protocol_id='forged-id'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_proof_revalidation_task SET task_json='{}'::jsonb"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_proof_revalidation_event_head SET tenant_id='forged-tenant'"
+            )
+        connection.rollback()
+        role_flags = connection.execute(
+            "SELECT rolsuper,rolbypassrls,rolcreatedb,rolcreaterole "
+            "FROM pg_roles WHERE rolname=current_user"
+        ).fetchone()
+        assert role_flags == (False, False, False, False)
+        runtime_flags = connection.execute(
+            "SELECT rolcanlogin,rolsuper,rolbypassrls,rolinherit "
+            "FROM pg_roles WHERE rolname='lcse_runtime'"
+        ).fetchone()
+        assert runtime_flags == (False, False, False, False)
+
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:migrated-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_protocol_lifecycle "
+                "SET payload_json=jsonb_set(payload_json,'{request_hash}',to_jsonb(%s::text)) "
+                "WHERE protocol_id=%s",
+                ("f" * 64, record_a.protocol_id),
+            )
+        connection.rollback()
+
+
+def test_migration_checksum_drift_is_rejected(tmp_path):
+    from lcse_nextgen.postgres_migrations import load_migrations
+
+    first = tmp_path / "001_first.sql"
+    first.write_text("SELECT 1;", encoding="utf-8")
+    migration = load_migrations(tmp_path)[0]
+    assert migration.version == "001"
+    assert len(migration.checksum) == 64
+    first.write_text("SELECT 2;", encoding="utf-8")
+    assert load_migrations(tmp_path)[0].checksum != migration.checksum
+
+
+def test_postgres_evidence_store_is_tenant_isolated_and_revocations_are_signed(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-evidence-store-verifier-key-at-least-32", "evidence:pg:v1",
+    )
+    revocation_verifier = HMACEvidenceRevocationVerifier(
+        b"postgres-evidence-store-revocation-key-at-least-32", "revocation:pg:v1",
+    )
+    tenant_a = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: "tenant:evidence-a",
+        verifier=evidence_verifier, revocation_verifier=revocation_verifier,
+    )
+    tenant_b = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: "tenant:evidence-b",
+        verifier=evidence_verifier, revocation_verifier=revocation_verifier,
+    )
+    claim_a = ClaimRecord(
+        "claim:shared", "subject:a", "predicate:active", "true", "scope:a", "sem:1",
+    )
+    claim_b = ClaimRecord(
+        "claim:shared", "subject:b", "predicate:active", "true", "scope:b", "sem:1",
+    )
+    assert tenant_a.register_claim(claim_a)
+    assert tenant_b.register_claim(claim_b)
+    assert not tenant_a.register_claim(claim_a)
+
+    def make_record(claim, evidence_id, source):
+        payload = {"source": source, "active": True}
+        return EvidenceRecord(
+            evidence_id, claim.claim_id, "SUPPORTS", "source:" + source, "family:registry",
+            claim.scope_id, (now - timedelta(minutes=1)).isoformat(), payload,
+            digest(payload), EvidenceVerification.VERIFIED,
+            (now + timedelta(hours=1)).isoformat(), ("source-doc:" + source,),
+        )
+    record_a = make_record(claim_a, "evidence:shared", "a")
+    record_b = make_record(claim_b, "evidence:shared", "b")
+    receipt_a = evidence_verifier.sign(
+        record_a, verified_at=now.isoformat(), expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    receipt_b = evidence_verifier.sign(
+        record_b, verified_at=now.isoformat(), expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    assert tenant_a.append_evidence(record_a, receipt=receipt_a, now=now)
+    assert tenant_b.append_evidence(record_b, receipt=receipt_b, now=now)
+    assert not tenant_a.append_evidence(record_a, receipt=receipt_a, now=now)
+    assert tenant_a.graph().assess(
+        claim_a.claim_id, claim_a.scope_id, now=now,
+    ).value is FourValue.TRUE
+    assert tenant_b.graph().assess(
+        claim_b.claim_id, claim_b.scope_id, now=now,
+    ).value is FourValue.TRUE
+
+    revocation = revocation_verifier.sign(
+        record_a.evidence_id, "WITHDRAWN", "revoker:tenant-a", now.isoformat(),
+    )
+    assert tenant_a.revoke_evidence(record_a.evidence_id, receipt=revocation)
+    assert tenant_a.snapshot().records[0].verification is EvidenceVerification.REVOKED
+    assert tenant_b.snapshot().records[0].verification is EvidenceVerification.VERIFIED
+    scoped_snapshot = tenant_b.snapshot_for_scope(claim_b.claim_id, claim_b.scope_id)
+    scoped_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        scoped_snapshot, claim_id=claim_b.claim_id, scope_id=claim_b.scope_id,
+    )
+    full_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        tenant_b.snapshot(), claim_id=claim_b.claim_id, scope_id=claim_b.scope_id,
+    )
+    assert scoped_domain.snapshot_ref == full_domain.snapshot_ref
+    assert scoped_snapshot.records == (record_b,)
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+
+    with app_factory() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM lcse_evidence_claim"
+        ).fetchone()[0] == 0
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_evidence_record SET record_digest='tampered'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_evidence_event SET event_hash='tampered'"
+            )
+        connection.rollback()
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:evidence-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_evidence_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+
+
+def test_postgres_evidence_store_rejects_invalid_receipt_without_mutation(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    verifier = HMACEvidenceVerifier(
+        b"postgres-evidence-invalid-receipt-key-at-least-32", "evidence:invalid:v1",
+    )
+    store = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: "tenant:evidence-invalid", verifier=verifier,
+    )
+    claim = ClaimRecord("claim:invalid", "subject:invalid", "predicate:p", "object:o", "scope:invalid", "sem:1")
+    store.register_claim(claim)
+    payload = {"source": "invalid"}
+    record = EvidenceRecord(
+        "evidence:invalid", claim.claim_id, "SUPPORTS", "source:invalid", "family:test",
+        claim.scope_id, now.isoformat(), payload, digest(payload), EvidenceVerification.VERIFIED,
+    )
+    receipt = verifier.sign(
+        record, verified_at=now.isoformat(), expires_at=(now + timedelta(minutes=5)).isoformat(),
+    )
+    from dataclasses import replace
+    forged = replace(receipt, signature="0" * 64)
+    with pytest.raises(ValueError, match="EVIDENCE_VERIFICATION_RECEIPT_INVALID"):
+        store.append_evidence(record, receipt=forged, now=now)
+    assert store.snapshot().records == ()
+    assert store.verify_integrity()
+
+
+def test_postgres_candidate_store_persists_cas_receipts_and_tenant_identity(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-candidate-evidence-key-at-least-32-bytes", "candidate:evidence:v1",
+    )
+    formal_verifier = HMACCandidateFormalVerifier(
+        b"postgres-candidate-formal-key-at-least-32-bytes", "candidate:formal:v1",
+    )
+    tenant_a = PostgresCandidateStore(
+        app_factory, tenant_context=lambda: "tenant:candidate-a",
+        verifier=evidence_verifier, formal_verifier=formal_verifier,
+    )
+    tenant_b = PostgresCandidateStore(
+        app_factory, tenant_context=lambda: "tenant:candidate-b",
+        verifier=evidence_verifier, formal_verifier=formal_verifier,
+    )
+    candidate_a = SemanticCandidate(
+        "candidate:shared", "RELATION", {"predicate": "active"},
+        ("evidence:candidate-a",), "generator:test", "1.0", "scope:a",
+        scope_digest="a" * 64,
+    )
+    candidate_b = SemanticCandidate(
+        "candidate:shared", "RELATION", {"predicate": "inactive"},
+        ("evidence:candidate-b",), "generator:test", "1.0", "scope:b",
+        scope_digest="b" * 64,
+    )
+    claim_a = ClaimRecord("claim:candidate-a", "subject:a", "predicate:active", "true", "scope:a", "sem:1")
+    claim_b = ClaimRecord("claim:candidate-b", "subject:b", "predicate:active", "true", "scope:b", "sem:1")
+    record_a, created = tenant_a.register(candidate_a, scope_id="scope:a", claim_id=claim_a.claim_id)
+    assert created and record_a.version == 1
+    assert tenant_b.register(candidate_b, scope_id="scope:b", claim_id=claim_b.claim_id)[1]
+    assert not tenant_a.register(candidate_a, scope_id="scope:a", claim_id=claim_a.claim_id)[1]
+
+    formal_receipt = formal_verifier.sign(
+        candidate_a, scope_id="scope:a", status=CheckStatus.PASS,
+        checked_at=now.isoformat(), expires_at=(now + timedelta(hours=1)).isoformat(),
+    )
+    second = tenant_a.mark_well_formed(
+        candidate_a.candidate_id, expected_version=1, receipt=formal_receipt, now=now,
+    )
+    assert second.state is CandidateState.WELL_FORMED and second.version == 2
+
+    payload = {"assertion": "active"}
+    evidence_record = EvidenceRecord(
+        "evidence:candidate-a", claim_a.claim_id, "SUPPORTS", "source:candidate-a",
+        "family:registry", "scope:a", now.isoformat(), payload, digest(payload),
+        EvidenceVerification.VERIFIED, (now + timedelta(hours=1)).isoformat(),
+    )
+    evidence_receipt = evidence_verifier.sign(
+        evidence_record, verified_at=now.isoformat(),
+        expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    graph = EvidenceGraph(
+        (claim_a,), (evidence_record,), verification_receipts=(evidence_receipt,),
+        verifier=evidence_verifier,
+    )
+    assessment = graph.assess(
+        claim_a.claim_id, "scope:a", now=now,
+        evidence_ids=("evidence:candidate-a",), subject_ref=candidate_a.candidate_id,
+    )
+    third = tenant_a.assess(
+        candidate_a.candidate_id, expected_version=2, assessment=assessment, now=now,
+    )
+    assert third.state is CandidateState.VALIDATED_WITHIN_SCOPE and third.version == 3
+    assert tenant_a.is_admissible(candidate_a.candidate_id, now=now)
+    assert tenant_a.get(candidate_a.candidate_id) == third
+    assert tenant_b.get(candidate_b.candidate_id).candidate == candidate_b
+    assert tenant_a.snapshot().snapshot_digest
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+
+    with app_factory() as connection:
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:candidate-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_candidate SET record_json=jsonb_set(record_json,'{candidate,kind}','\"FORGED\"') "
+                "WHERE candidate_id=%s", (candidate_a.candidate_id,),
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_candidate_event SET event_hash='tampered'"
+            )
+        connection.rollback()
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:candidate-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_candidate_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+
+
+def test_postgres_candidate_store_rejects_stale_versions_without_mutation(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    verifier = HMACCandidateFormalVerifier(
+        b"postgres-candidate-cas-formal-key-at-least-32-bytes", "candidate:cas:v1",
+    )
+    evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-candidate-cas-evidence-key-at-least-32", "candidate:cas-evidence:v1",
+    )
+    store = PostgresCandidateStore(
+        app_factory, tenant_context=lambda: "tenant:candidate-cas",
+        verifier=evidence_verifier, formal_verifier=verifier,
+    )
+    candidate = SemanticCandidate(
+        "candidate:cas", "OBJECT", {}, (), "generator:test", "1", "scope:cas",
+    )
+    store.register(candidate, scope_id="scope:cas", claim_id="claim:cas")
+    receipt = verifier.sign(
+        candidate, scope_id="scope:cas", status=CheckStatus.PASS,
+        checked_at=datetime.now(timezone.utc).isoformat(),
+        expires_at=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+    )
+    with pytest.raises(ValueError, match="STALE_VERSION"):
+        store.mark_well_formed(
+            candidate.candidate_id, expected_version=2, receipt=receipt,
+        )
+    assert store.get(candidate.candidate_id).version == 1
+    assert store.verify_integrity()
+
+
+def test_open_domain_pipeline_runs_on_postgres_evidence_and_candidate_ports(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-open-domain-evidence-key-at-least-32", "open-domain:evidence:v1",
+    )
+    formal_verifier = HMACCandidateFormalVerifier(
+        b"postgres-open-domain-formal-key-at-least-32", "open-domain:formal:v1",
+    )
+    claim = ClaimRecord(
+        "claim:postgres-open-domain", "subject:postgres", "predicate:active",
+        "true", "scope:postgres-open-domain", "sem:1",
+    )
+    payload = {"assertion": "active", "source": "postgres"}
+    record = EvidenceRecord(
+        "evidence:postgres-open-domain", claim.claim_id, "SUPPORTS",
+        "source:postgres", "family:registry", claim.scope_id,
+        now.isoformat(), payload, digest(payload), EvidenceVerification.VERIFIED,
+        (now + timedelta(hours=1)).isoformat(), ("source-doc:postgres",),
+    )
+    receipt = evidence_verifier.sign(
+        record, verified_at=now.isoformat(),
+        expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    candidate = SemanticCandidate(
+        "candidate:postgres-open-domain", "RELATION", {"predicate": "active"},
+        (), "generator:postgres", "1.0", claim.scope_id,
+    )
+    class Generator:
+        calls = 0
+        def generate(self, request):
+            self.calls += 1
+            return (candidate,)
+
+    class Provider:
+        calls = 0
+        def collect(self, candidate, claim, *, now):
+            self.calls += 1
+            return (EvidenceBundle(record, receipt),)
+
+    class Checker:
+        def assess(self, candidate, *, scope_id, now):
+            return formal_verifier.sign(
+                candidate, scope_id=scope_id, status=CheckStatus.PASS,
+                checked_at=now.isoformat(), expires_at=(now + timedelta(minutes=20)).isoformat(),
+            )
+
+    from lcse_nextgen.postgres_open_domain_runtime import create_postgres_open_domain_runtime
+    runtime = create_postgres_open_domain_runtime(
+        generator=Generator(), evidence_provider=Provider(), formal_checker=Checker(),
+        connection_factory=app_factory, tenant_context=lambda: "tenant:open-domain",
+        evidence_verifier=evidence_verifier, formal_verifier=formal_verifier,
+    )
+    pipeline = runtime.pipeline
+    evidence_store = runtime.evidence_store
+    candidate_store = runtime.candidate_store
+    run_store = runtime.run_store
+    certificate_store = runtime.proof_certificate_store
+    assert pipeline.require_durable_journal
+    request = OpenDomainRequest(
+        "request:postgres-open-domain", claim, claim.scope_id,
+        "validate the candidate against the frozen evidence graph",
+    )
+    result = pipeline.run(request, now=now)
+    assert len(result.candidates) == 1
+    assert result.candidates[0].admissible
+    assert result.candidates[0].state is CandidateState.VALIDATED_WITHIN_SCOPE
+    assert candidate_store.is_admissible(candidate.candidate_id, now=now)
+    assert run_store.get(request.request_id).state == "COMPLETED"
+    assert run_store.verify_integrity()
+    assert certificate_store.verify_integrity()
+    replay = pipeline.run(request, now=now + timedelta(minutes=1))
+    assert replay == result
+    assert pipeline.generator.calls == 1
+    assert pipeline.evidence_provider.calls == 1
+    assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
+
+
+def test_postgres_rule_store_persists_signed_l0_l2_rules_and_resolves_tenant_locally(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    authority = HMACRuleAuthorityVerifier(
+        b"postgres-rule-authority-key-at-least-32-bytes!!", "rule:postgres:v1",
+    )
+
+    class Refinement:
+        def proves_tightening(self, lower_rule, higher_rule, *, now):
+            return CheckStatus.PASS
+
+    class Conflict:
+        def compatible(self, left, right, *, now):
+            return CheckStatus.PASS
+
+    tenant_a = PostgresRuleStore(
+        app_factory, tenant_context=lambda: "tenant:rules-a",
+        authority_verifier=authority, refinement_checker=Refinement(), conflict_checker=Conflict(),
+    )
+    tenant_b = PostgresRuleStore(
+        app_factory, tenant_context=lambda: "tenant:rules-b",
+        authority_verifier=authority, refinement_checker=Refinement(), conflict_checker=Conflict(),
+    )
+
+    def make_rule(rule_id, level, tenant):
+        return RuleRecord(
+            rule_id, level, "rule " + rule_id, {"tenant": tenant},
+            "issuer:" + level.value, "role:" + level.value, "approval:" + rule_id,
+            "source:" + rule_id, "a" * 64, "1.0.0",
+            (now - timedelta(minutes=1)).isoformat(), "",
+            RuleConflictPolicy.DENY, (), ("source-attestation",), RuleStatus.ACTIVE,
+            "dsl:" + rule_id, "b" * 64, "sem:1",
+            (now - timedelta(minutes=2)).isoformat(),
+        )
+
+    for level in (RuleLevel.L0, RuleLevel.L1, RuleLevel.L2):
+        rule = make_rule("core:" + level.value, level, "tenant:rules-a")
+        receipt = authority.sign(
+            rule, action="PUBLISH", issued_at=(now - timedelta(seconds=30)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+        assert tenant_a.register(rule, receipt, now=now)
+        assert not tenant_a.register(rule, receipt, now=now)
+    rule_b = make_rule("core:L0", RuleLevel.L0, "tenant:rules-b")
+    receipt_b = authority.sign(
+        rule_b, action="PUBLISH", issued_at=(now - timedelta(seconds=30)).isoformat(),
+        expires_at=(now + timedelta(hours=1)).isoformat(),
+    )
+    assert tenant_b.register(rule_b, receipt_b, now=now)
+
+    resolved = tenant_a.resolve({"tenant": "tenant:rules-a"}, now=now)
+    assert resolved.status is RuleResolutionStatus.ACCEPTED
+    assert resolved.selected_rule_ids == ("core:L0", "core:L1", "core:L2")
+    exact_rule = tenant_a.get_rule("rule:core:L0", "1.0.0", now=now)
+    assert exact_rule is not None and exact_rule.rule_id == "core:L0"
+    assert tenant_a.get_rule("rule:missing", "1.0.0", now=now) is None
+    assert tenant_a.snapshot().snapshot_digest
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+    assert tenant_b.snapshot().rules[0].scope["tenant"] == "tenant:rules-b"
+
+    with app_factory() as connection:
+        assert connection.execute("SELECT count(*) FROM lcse_rule_record").fetchone()[0] == 0
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:rules-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_rule_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute("UPDATE lcse_rule_record SET rule_digest='forged'")
+        connection.rollback()
+
+
+def test_postgres_operation_store_persists_signed_definitions_per_tenant(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    authority = HMACOperationAuthorityVerifier(
+        b"postgres-operation-authority-key-at-least-32-bytes", "operation:postgres:v1",
+    )
+    tenant_a = PostgresOperationStore(
+        app_factory, tenant_context=lambda: "tenant:operations-a", authority_verifier=authority,
+    )
+    tenant_b = PostgresOperationStore(
+        app_factory, tenant_context=lambda: "tenant:operations-b", authority_verifier=authority,
+    )
+
+    def make_record(operation_id, scope_id):
+        operation = OperationContract(
+            operation_id, "1.0.0", ("Account",), "Account",
+            (IdentityChangePolicy.PRESERVE,), ("pre:account",), ("post:account",),
+            "domain:account", scope_id, "effect:account", "error:account", "resource:account",
+            False, OperationLawProfile(), OperationFootprint(), OperationCategory.TRANSFORM,
+        )
+        return OperationDefinitionRecord(
+            operation, "issuer:postgres", "role:operations", "approval:" + scope_id,
+            "source:operation", "a" * 64, (now - timedelta(minutes=2)).isoformat(),
+            (now - timedelta(minutes=1)).isoformat(), (now + timedelta(hours=1)).isoformat(),
+        )
+
+    record_a = make_record("operation:shared", "scope:operations-a")
+    record_b = make_record("operation:shared", "scope:operations-b")
+    def sign(record):
+        return authority.sign(
+            record, action="PUBLISH", issued_at=(now - timedelta(seconds=30)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+    receipt_a, receipt_b = sign(record_a), sign(record_b)
+    assert tenant_a.register(record_a, receipt_a, now=now)
+    assert not tenant_a.register(record_a, receipt_a, now=now)
+    assert tenant_b.register(record_b, receipt_b, now=now)
+    resolved = tenant_a.resolve(
+        "operation:shared", "1.0.0", "scope:operations-a", now=now,
+    )
+    assert resolved.status is OperationResolutionStatus.ACCEPTED
+    assert resolved.record.operation == record_a.operation
+    assert tenant_a.snapshot().records == (record_a,)
+    assert tenant_b.snapshot().records == (record_b,)
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+
+    with app_factory() as connection:
+        assert connection.execute("SELECT count(*) FROM lcse_operation_definition").fetchone()[0] == 0
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:operations-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_operation_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute("UPDATE lcse_operation_definition SET definition_digest='forged'")
+        connection.rollback()
+
+
+def test_postgres_plan_context_store_resolves_signed_thinkgraph_contracts_per_tenant(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    authority = HMACPlanContextAuthorityVerifier(
+        b"postgres-plan-context-authority-key-at-least-32", "plan-context:postgres:v1",
+    )
+    tenant_a = PostgresPlanContextStore(
+        app_factory, tenant_context=lambda: "tenant:plan-context-a", authority_verifier=authority,
+    )
+    tenant_b = PostgresPlanContextStore(
+        app_factory, tenant_context=lambda: "tenant:plan-context-b", authority_verifier=authority,
+    )
+
+    def make_record(scope_id):
+        budget = ResourceBudgetSnapshot(
+            "budget:shared", scope_id, 10, 4, 10, 60000, 20, "1.0",
+        )
+        termination = TerminationSnapshot(
+            "termination:shared", scope_id, 10, "proof:termination", "1.0",
+        )
+        return PlanContextDefinitionRecord(
+            budget, termination, ("merge:union",), (("resource:one", 2),),
+            "issuer:plan", "role:planner", "approval:" + scope_id,
+            "source:plan-context", "a" * 64,
+            (now - timedelta(minutes=2)).isoformat(),
+            (now - timedelta(minutes=1)).isoformat(),
+            (now + timedelta(hours=1)).isoformat(),
+        )
+
+    record_a = make_record("scope:plan-a")
+    record_b = make_record("scope:plan-b")
+    def sign(record):
+        return authority.sign(
+            record, issued_at=(now - timedelta(minutes=1)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+    assert tenant_a.register(record_a, sign(record_a), now=now)
+    assert not tenant_a.register(record_a, sign(record_a), now=now)
+    assert tenant_b.register(record_b, sign(record_b), now=now)
+
+    graph = ThinkGraph("graph:plan", (), (), (), 0, "budget:shared", "termination:shared")
+    result_a = tenant_a.resolve(graph, "scope:plan-a", now=now)
+    result_b = tenant_b.resolve(graph, "scope:plan-b", now=now)
+    assert result_a.status is PlanContextStatus.ACCEPTED
+    assert result_b.status is PlanContextStatus.ACCEPTED
+    assert result_a.snapshot.resource_budget == record_a.resource_budget
+    assert tenant_a.snapshot().records == (record_a,)
+    assert tenant_b.snapshot().records == (record_b,)
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+
+    with app_factory() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM lcse_plan_context_definition"
+        ).fetchone()[0] == 0
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:plan-context-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_plan_context_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_plan_context_definition SET definition_digest='forged'"
+            )
+        connection.rollback()
+
+
+def test_postgres_local_scope_store_preserves_tenant_bound_proof_lineage(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    tenant_a = PostgresLocalScopeStore(
+        app_factory, tenant_context=lambda: "tenant:local-a",
+    )
+    tenant_b = PostgresLocalScopeStore(
+        app_factory, tenant_context=lambda: "tenant:local-b",
+    )
+
+    def make_scope(tenant_ref, *, universe="universe:v1"):
+        return LocalScope(
+            "scope:shared", "target:1", "anchor:1", universe,
+            "target-contract:v1", "semantic:v1", "rules:v1",
+            "evidence:snapshot:v1", "precision:exact", ("assumption:bounded",),
+            tenant_ref=tenant_ref,
+        )
+
+    def make_proof(scope):
+        return LocalProofRecord(
+            "proof:shared", scope, ProofKind.INSTANCE,
+            ("dependency:identity",), ("evidence:1",), ("assumption:bounded",),
+            "a" * 64, "checker:reference:1",
+        )
+
+    scope_a, scope_b = make_scope("tenant:local-a"), make_scope("tenant:local-b")
+    first_a = tenant_a.create_scope(scope_a, now=now)
+    first_b = tenant_b.create_scope(scope_b, now=now)
+    assert first_a.version == first_b.version == 1
+    assert tenant_a.create_scope(scope_a, now=now) == first_a
+    proof_status = tenant_a.record_proof(make_proof(scope_a), now=now)
+    assert proof_status.verification_status == "RECORDED_UNVERIFIED"
+    assert tenant_a.get_proof("proof:shared") == proof_status
+
+    expanded_scope = make_scope("tenant:local-a", universe="universe:v2")
+    expanded = tenant_a.expand_scope(
+        ScopeExpansionDelta(expanded_scope, added_object_refs=("object:new",)),
+        expected_version=1, now=now,
+    )
+    impact = tenant_a.get_proof_impact("proof:shared", expanded.scope_digest)
+    assert expanded.version == 2
+    assert impact is not None and impact.impact is ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY
+    assert tenant_a.get_scope("scope:shared").scope == expanded_scope
+    assert tenant_b.get_scope("scope:shared").scope == scope_b
+    late_proof = replace(make_proof(scope_a), proof_ref="proof:late-old-scope")
+    with pytest.raises(ValueError, match="SCOPE_VERSION_NOT_CURRENT"):
+        tenant_a.record_proof(late_proof, now=now)
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+    assert any(event["action"] == "PROOF_IMPACT_ASSESSED" for event in tenant_a.events("scope:shared"))
+
+    with app_factory() as connection:
+        assert connection.execute("SELECT count(*) FROM lcse_local_scope_version").fetchone()[0] == 0
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:local-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_local_scope_head SET current_version=999 WHERE scope_id='scope:shared'"
+            )
+        connection.rollback()
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:local-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_local_scope_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_local_scope_version SET scope_digest='forged'"
+            )
+        connection.rollback()
+
+
+def test_postgres_local_scope_store_rejects_stale_expansion_and_cross_tenant_proof(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    store = PostgresLocalScopeStore(app_factory, tenant_context=lambda: "tenant:local-cas")
+    scope = LocalScope(
+        "scope:cas", "target:cas", "anchor:cas", "universe:cas:v1",
+        "target-contract:cas", "semantic:cas", "rules:cas", "evidence:cas",
+        "precision:exact", ("assumption:bounded",), tenant_ref="tenant:local-cas",
+    )
+    store.create_scope(scope, now=now)
+    foreign = LocalProofRecord(
+        "proof:foreign", replace(scope, tenant_ref="tenant:foreign"),
+        ProofKind.INSTANCE, (), (), (), "a" * 64, "checker:1",
+    )
+    with pytest.raises(ValueError, match="TENANT_MISMATCH"):
+        store.record_proof(foreign, now=now)
+    with pytest.raises(ValueError, match="VERSION_CONFLICT"):
+        store.expand_scope(
+            ScopeExpansionDelta(replace(scope, universe_ref="universe:cas:v2"),
+                added_object_refs=("object:cas",)),
+            expected_version=2, now=now,
+        )
+    assert store.get_scope("scope:cas").version == 1
+    assert store.verify_integrity()
+
+
+def test_scoped_open_domain_pipeline_persists_scope_and_proof_impact_in_postgres(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-scoped-open-domain-evidence-key-32", "scoped-open-domain:evidence:v1",
+    )
+    formal_verifier = HMACCandidateFormalVerifier(
+        b"postgres-scoped-open-domain-formal-key-32", "scoped-open-domain:formal:v1",
+    )
+    evidence_store = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: "tenant:scoped-open-domain",
+        verifier=evidence_verifier,
+    )
+    candidate_store = PostgresCandidateStore(
+        app_factory, tenant_context=lambda: "tenant:scoped-open-domain",
+        verifier=evidence_verifier, formal_verifier=formal_verifier,
+    )
+    local_scope_store = PostgresLocalScopeStore(
+        app_factory, tenant_context=lambda: "tenant:scoped-open-domain",
+    )
+    claim = ClaimRecord(
+        "claim:scoped-postgres", "entity:scoped-postgres", "predicate:active",
+        "true", "scope:scoped-postgres", "sem:1",
+    )
+    evidence_store.register_claim(claim)
+    input_snapshot = evidence_store.snapshot()
+    evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        input_snapshot, claim_id=claim.claim_id, scope_id=claim.scope_id,
+    )
+    object_domain = ObjectDomainSnapshot(
+        "objects:scoped-postgres",
+        (ObjectDomainEntry(
+            claim.subject_ref, "v1", "type:entity", digest({"entity": claim.subject_ref}),
+        ),),
+        "objects:all", source_scope_id=claim.scope_id,
+    )
+    semantic_domain = SemanticDomainSnapshot(
+        "semantics:scoped-postgres", claim.semantics_version, "dsl:1", "types:1", "precision:1",
+        (SemanticBinding(
+            claim.predicate_ref, "PREDICATE", "v1", digest({"predicate": claim.predicate_ref}),
+        ),),
+    )
+    scope_refs = {
+        "anchor": "anchor:scoped-postgres", "target": claim.subject_ref,
+        "target_contract": "contract:scoped-postgres",
+        "rule_snapshot": "rules:scoped-postgres", "precision": "precision:1",
+        "observation_limit": "observation:local", "maximum_converged_boundary": "boundary:local",
+        "resource_budget": "budget:scoped-postgres",
+    }
+    parameter_digests = tuple(sorted(
+        (key, digest({"parameter": key, "ref": value}))
+        for key, value in scope_refs.items()
+    ))
+    scope = OpenDomainScopeSnapshot(
+        tenant_ref="tenant:scoped-open-domain", scope_id=claim.scope_id,
+        anchor_ref=scope_refs["anchor"], target_ref=claim.subject_ref,
+        target_contract_ref=scope_refs["target_contract"], claim_ref=claim.claim_id,
+        object_domain=object_domain, semantic_domain=semantic_domain,
+        evidence_domain=evidence_domain, rule_snapshot_ref=scope_refs["rule_snapshot"],
+        rule_version="1", assumptions=("assumption:bounded",),
+        observation_limit_ref=scope_refs["observation_limit"],
+        maximum_converged_boundary_ref=scope_refs["maximum_converged_boundary"],
+        resource_budget_ref=scope_refs["resource_budget"], parameter_digests=parameter_digests,
+    )
+    payload = {"assertion": "active"}
+    evidence_record = EvidenceRecord(
+        "evidence:scoped-postgres", claim.claim_id, "SUPPORTS", "source:scoped-postgres",
+        "family:registry", claim.scope_id, now.isoformat(), payload, digest(payload),
+        EvidenceVerification.VERIFIED, (now + timedelta(hours=1)).isoformat(),
+    )
+    evidence_receipt = evidence_verifier.sign(
+        evidence_record, verified_at=now.isoformat(),
+        expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    candidate = SemanticCandidate(
+        "candidate:scoped-postgres", "RELATION", {"predicate": "active"},
+        (), "generator:scoped-postgres", "1.0", claim.scope_id,
+    )
+
+    class Generator:
+        def generate(self, request):
+            return (candidate,)
+
+    class Provider:
+        def collect(self, candidate, claim, *, now):
+            return (EvidenceBundle(evidence_record, evidence_receipt),)
+
+    class Checker:
+        def assess(self, candidate, *, scope_id, now):
+            return formal_verifier.sign(
+                candidate, scope_id=scope_id, status=CheckStatus.PASS,
+                checked_at=now.isoformat(), expires_at=(now + timedelta(minutes=20)).isoformat(),
+            )
+
+    pipeline = OpenDomainPipeline(
+        generator=Generator(), evidence_provider=Provider(), formal_checker=Checker(),
+        evidence_store=evidence_store, candidate_store=candidate_store,
+        local_scope_store=local_scope_store,
+    )
+    proof = LocalProofRecord(
+        "proof:scoped-postgres", scope.to_local_scope(), ProofKind.INSTANCE,
+        (), (), (), "a" * 64, "checker:reference:1",
+    )
+    result = pipeline.run_scoped(
+        OpenDomainRequest(
+            "request:scoped-postgres", claim, claim.scope_id,
+            "admit candidate only within the frozen structural scope",
+        ),
+        scope, tenant_ref="tenant:scoped-open-domain", proofs=(proof,), now=now,
+    )
+    assert result.candidates[0].admissible
+    assert result.input_scope_digest == scope.scope_digest
+    assert result.result_scope_digest != result.input_scope_digest
+    assert result.proof_revalidation_plan is not None
+    persisted_scope = local_scope_store.get_scope(claim.scope_id)
+    assert result.scope_expansion_delta is not None
+    expected_result_scope = result.scope_expansion_delta.new_scope
+    assert expected_result_scope.scope_digest == result.result_scope_digest
+    assert persisted_scope is not None
+    assert persisted_scope.scope == expected_result_scope.to_local_scope()
+    impact = local_scope_store.get_proof_impact(
+        proof.proof_ref, persisted_scope.scope.scope_digest,
+    )
+    assert impact is not None and impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    admitted = candidate_store.get(candidate.candidate_id)
+    assert admitted.formal_receipt.scope_digest == scope.scope_digest
+    assert (evidence_store.verify_integrity() and candidate_store.verify_integrity()
+            and local_scope_store.verify_integrity())
+
+
+def test_postgres_proof_worker_leases_fence_expired_workers(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    store = PostgresProofRevalidationStore(
+        app_factory, tenant_context=lambda: "tenant:proof-workers",
+        require_worker_lease=True,
+    )
+    old_scope = LocalScope(
+        "scope:proof-workers", "target:workers", "anchor:workers", "universe:workers:v1",
+        "goal:workers", "sem:workers", "rules:workers", "evidence:workers:v1",
+        "precision:exact", ("assumption:bounded",), tenant_ref="tenant:proof-workers",
+    )
+    proof = LocalProofRecord(
+        "proof:worker-task", old_scope, ProofKind.INSTANCE,
+        ("dep:identity",), ("evidence:workers:v1",), ("assumption:bounded",),
+        "a" * 64, "checker:1",
+    )
+    new_scope = replace(old_scope, evidence_snapshot_digest="evidence:workers:v2")
+    plan = build_proof_revalidation_plan(
+        (proof,), ScopeExpansionDelta(new_scope, revoked_evidence_refs=("evidence:workers:v1",)),
+        now=now,
+    )
+    task = plan.tasks[0]
+    store.register_plan(plan, (proof,), now=now)
+    with app_factory() as connection:
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:proof-workers",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "INSERT INTO lcse_proof_revalidation_lease "
+                "(tenant_id,task_id,owner_id,fencing_token,lease_token_digest,lease_expires_at,heartbeat_at) "
+                "VALUES(%s,%s,%s,%s,%s,%s,%s)",
+                (
+                    "tenant:proof-workers", task.task_id, "worker:invalid", 1, "a" * 64,
+                    (now - timedelta(seconds=1)).isoformat(), now.isoformat(),
+                ),
+            )
+        connection.rollback()
+    verifier = HMACProofRevalidationVerifier(
+        b"postgres-proof-worker-revalidation-key-at-least-32-bytes", "worker-checker:v1",
+    )
+    first_receipt = verifier.sign(
+        task, status=ProofRevalidationStatus.PASS, checker_version="checker:2",
+        issued_at=(now + timedelta(seconds=1)).isoformat(),
+        expires_at=(now + timedelta(hours=1)).isoformat(), certificate_digest="b" * 64,
+        dependency_refs=("dep:identity",), evidence_refs=("evidence:workers:v2",),
+        assumption_refs=("assumption:bounded",),
+    )
+    with pytest.raises(ValueError, match="WORKER_LEASE_REQUIRED"):
+        store.apply_receipt(
+            plan.plan_id, task.task_id, first_receipt, verifier,
+            expected_version=1, now=now + timedelta(seconds=1),
+        )
+
+    first_claim = store.claim_tasks(
+        "worker:a", limit=1, lease_seconds=30, now=now + timedelta(seconds=2),
+    )
+    assert len(first_claim) == 1
+    lease_a = first_claim[0].lease
+    assert lease_a.fencing_token == 1
+    assert store.claim_tasks(
+        "worker:b", limit=1, lease_seconds=30, now=now + timedelta(seconds=3),
+    ) == ()
+    renewed_a = store.renew_lease(
+        lease_a, lease_seconds=30, now=now + timedelta(seconds=4),
+    )
+    assert renewed_a.fencing_token == 1
+    reclaim_time = datetime.fromisoformat(renewed_a.lease_expires_at) + timedelta(seconds=1)
+    second_claim = store.claim_tasks(
+        "worker:b", limit=1, lease_seconds=30, now=reclaim_time,
+    )
+    assert len(second_claim) == 1
+    lease_b = second_claim[0].lease
+    assert lease_b.fencing_token == 2 and lease_b.owner_id == "worker:b"
+    forged_lease_b = replace(lease_b, lease_token="x" * 64)
+    with pytest.raises(ValueError, match="LEASE_FENCED"):
+        store.apply_receipt(
+            plan.plan_id, task.task_id, first_receipt, verifier,
+            expected_version=1, lease=forged_lease_b, now=reclaim_time,
+        )
+
+    with pytest.raises(ValueError, match="LEASE_FENCED"):
+        store.apply_receipt(
+            plan.plan_id, task.task_id, first_receipt, verifier,
+            expected_version=1, lease=lease_a, now=reclaim_time,
+        )
+    receipt_b = verifier.sign(
+        task, status=ProofRevalidationStatus.PASS, checker_version="checker:2",
+        issued_at=(reclaim_time + timedelta(seconds=1)).isoformat(),
+        expires_at=(reclaim_time + timedelta(hours=1)).isoformat(), certificate_digest="c" * 64,
+        dependency_refs=("dep:identity",), evidence_refs=("evidence:workers:v2",),
+        assumption_refs=("assumption:bounded",),
+    )
+    outcome = store.apply_receipt(
+        plan.plan_id, task.task_id, receipt_b, verifier,
+        expected_version=1, lease=lease_b, now=reclaim_time + timedelta(seconds=1),
+    )
+    assert outcome.status is ProofRevalidationStatus.PASS
+    assert store.get_task_record(task.task_id).status == "PASS"
+    assert store.verify_integrity(verifier)
+    assert store.claim_tasks(
+        "worker:c", limit=1, lease_seconds=30, now=reclaim_time + timedelta(seconds=2),
+    ) == ()
+
+
+def test_postgres_backend_registry_is_signed_immutable_and_tenant_isolated(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    authority = HMACBackendAuthorityVerifier(
+        b"postgres-backend-authority-key-at-least-32-bytes!!", "postgres-backend:v1",
+    )
+    tenant_a = PostgresBackendRegistryStore(
+        app_factory, tenant_context=lambda: "tenant:backend-a", authority_verifier=authority,
+    )
+    tenant_b = PostgresBackendRegistryStore(
+        app_factory, tenant_context=lambda: "tenant:backend-b", authority_verifier=authority,
+    )
+
+    def make_record(scope_id):
+        profile = BackendCapabilityProfile(
+            "backend:shared", "python", "1.0.0", scope_id,
+            ("cap:structural",), ("operation:one",), ("Account",), ("budget:one",),
+            (SideEffectClass.PURE,), True, True,
+        )
+        return BackendProfileRecord(
+            profile, "issuer:backend", "role:backend-authority", "approval:" + scope_id,
+            "source:backend", "a" * 64, (now - timedelta(minutes=2)).isoformat(),
+            (now - timedelta(minutes=1)).isoformat(), (now + timedelta(hours=1)).isoformat(),
+        )
+
+    record_a, record_b = make_record("tenant:backend-a"), make_record("tenant:backend-b")
+    def sign(record):
+        return authority.sign(
+            record, issued_at=(now - timedelta(minutes=1)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+    receipt_a, receipt_b = sign(record_a), sign(record_b)
+    assert tenant_a.register(record_a, receipt_a, now=now)
+    assert not tenant_a.register(record_a, receipt_a, now=now)
+    assert tenant_b.register(record_b, receipt_b, now=now)
+    result = tenant_a.resolve("tenant:backend-a", now=now)
+    assert result.status is BackendResolutionStatus.ACCEPTED
+    assert result.profiles == (record_a.profile,)
+    assert tenant_a.snapshot().records == (record_a,)
+    assert tenant_b.snapshot().records == (record_b,)
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+
+    with app_factory() as connection:
+        assert connection.execute("SELECT count(*) FROM lcse_backend_profile").fetchone()[0] == 0
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:backend-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_backend_profile_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_backend_profile SET profile_digest='forged'"
+            )
+        connection.rollback()
+
+
+def test_postgres_rule_expression_store_is_immutable_and_usable_by_finite_checker(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    from lcse_nextgen.finite_rule_logic import (
+        FiniteDomainRuleLogicChecker, RuleExpressionDocument, rule_expression_digest,
+    )
+    from lcse_nextgen.rules import RuleLevel, RuleRecord, RuleConflictPolicy, RuleStatus
+
+    tenant_a = PostgresRuleExpressionStore(
+        app_factory, tenant_context=lambda: "tenant:expressions-a",
+    )
+    tenant_b = PostgresRuleExpressionStore(
+        app_factory, tenant_context=lambda: "tenant:expressions-b",
+    )
+    domains = (("amount", (0, 50, 100, 200)),)
+    higher = RuleExpressionDocument(
+        "finite-rule/1", domains, {"op": "gt", "field": "amount", "value": 50}, "ALLOW",
+    )
+    lower = RuleExpressionDocument(
+        "finite-rule/1", domains, {"op": "gt", "field": "amount", "value": 100}, "ALLOW",
+    )
+    assert tenant_a.register("expr:higher", higher)
+    assert tenant_a.register("expr:lower", lower)
+    assert not tenant_a.register("expr:higher", higher)
+    assert tenant_a.resolve("expr:higher") == higher
+    assert tenant_b.resolve("expr:higher") is None
+    assert tenant_a.snapshot().expression_refs == ("expr:higher", "expr:lower")
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+
+    def rule(document, ref):
+        return RuleRecord(
+            "rule:" + ref, RuleLevel.L3, "finite expression rule", {"tenant": "tenant:expressions-a"},
+            "issuer", "role", "approval", "source", "a" * 64, "1.0.0",
+            "2026-01-01T00:00:00+00:00", "", RuleConflictPolicy.DENY, (),
+            ("source",), RuleStatus.ACTIVE, ref, rule_expression_digest(document),
+            "finite-rule/1", "2025-12-31T00:00:00+00:00",
+        )
+    checker = FiniteDomainRuleLogicChecker(tenant_a)
+    assert checker.proves_tightening(
+        rule(lower, "expr:lower"), rule(higher, "expr:higher"),
+    ) is CheckStatus.PASS
+
+    with app_factory() as connection:
+        assert connection.execute("SELECT count(*) FROM lcse_rule_expression").fetchone()[0] == 0
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:expressions-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_rule_expression_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_rule_expression SET content_digest='forged'"
+            )
+        connection.rollback()
+
+
+def test_postgres_open_domain_run_ledger_is_idempotent_monotonic_and_tenant_isolated(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    tenant_a = PostgresOpenDomainRunStore(
+        app_factory, tenant_context=lambda: "tenant:open-domain-a",
+    )
+    request_digest = digest({"request": "same logical request", "scope": "scope:1"})
+    record = tenant_a.begin("run:1", "scope:1", request_digest, now=now)
+    assert (record.state, record.version, dict(record.payload)) == ("PREPARED", 1, {})
+    assert tenant_a.begin("run:1", "scope:1", request_digest, now=now) == record
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_RUN_IDEMPOTENCY_CONFLICT"):
+        tenant_a.begin("run:1", "scope:other", request_digest, now=now)
+
+    generated = tenant_a.advance(
+        "run:1", expected_version=1, new_state="GENERATED",
+        payload_delta={"generated_candidates": [{"candidate_id": "candidate:1"}]},
+        now=now + timedelta(seconds=1),
+    )
+    assert (generated.state, generated.version) == ("GENERATED", 2)
+    assert tenant_a.advance(
+        "run:1", expected_version=1, new_state="GENERATED",
+        payload_delta={"generated_candidates": [{"candidate_id": "candidate:1"}]},
+        now=now + timedelta(seconds=2),
+    ) == generated
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_RUN_STATE_PAYLOAD_CONFLICT"):
+        tenant_a.advance(
+            "run:1", expected_version=2, new_state="GENERATED",
+            payload_delta={"generated_candidates": [{"candidate_id": "candidate:tampered"}]},
+            now=now + timedelta(seconds=2),
+        )
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_RUN_TRANSITION_INVALID"):
+        tenant_a.advance(
+            "run:1", expected_version=2, new_state="SCOPE_PLANNED",
+            payload_delta={}, now=now + timedelta(seconds=2),
+        )
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_RUN_STALE_VERSION"):
+        tenant_a.advance(
+            "run:1", expected_version=1, new_state="EVIDENCE_APPENDED",
+            payload_delta={"evidence_snapshot_digest": "a" * 64},
+            now=now + timedelta(seconds=2),
+        )
+
+    current = generated
+    for next_state, delta in (
+        ("EVIDENCE_PREPARED", {"prepared_evidence_digest": "9" * 64}),
+        ("EVIDENCE_APPENDED", {"evidence_snapshot_digest": "a" * 64}),
+        ("ADMISSION_COMPLETE", {"admission_result_digest": "b" * 64}),
+        ("SCOPE_PLANNED", {"scope_transition_digest": "c" * 64}),
+        ("SCOPE_COMMITTED", {"committed_scope_digest": "d" * 64}),
+        ("COMPLETED", {"result_digest": "e" * 64}),
+    ):
+        current = tenant_a.advance(
+            "run:1", expected_version=current.version, new_state=next_state,
+            payload_delta=delta, now=now + timedelta(seconds=current.version + 1),
+        )
+    assert current.state == "COMPLETED" and current.version == 8
+    assert tenant_a.verify_integrity()
+    assert tenant_a.get("run:1") == current
+
+    tamper = tenant_a.begin(
+        "run:tamper", "scope:1", digest({"run": "tamper"}), now=now,
+    )
+    tamper = tenant_a.advance(
+        "run:tamper", expected_version=tamper.version, new_state="GENERATED",
+        payload_delta={"sealed": {"value": "original"}},
+        now=now + timedelta(seconds=1),
+    )
+    with app_factory() as connection:
+        connection.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:open-domain-a",))
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_open_domain_run SET state='EVIDENCE_PREPARED',version=3,"
+                "payload_json='{\"sealed\":{\"value\":\"tampered\"}}'::jsonb,"
+                "payload_digest=%s,updated_at=%s WHERE run_id='run:tamper'",
+                (digest({"sealed": {"value": "tampered"}}), (now + timedelta(seconds=2)).isoformat()),
+            )
+        connection.rollback()
+    assert tenant_a.verify_integrity()
+
+    tenant_b = PostgresOpenDomainRunStore(
+        app_factory, tenant_context=lambda: "tenant:open-domain-b",
+    )
+    assert tenant_b.get("run:1") is None
+    tenant_b.begin("run:1", "scope:b", digest({"tenant": "b"}), now=now)
+    assert tenant_b.get("run:1") is not None
+    assert tenant_b.verify_integrity()
+    assert tenant_a.get("run:1") == current
+
+    with app_factory() as connection:
+        connection.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:open-domain-a",))
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_open_domain_run_event SET payload_json='{}' WHERE run_id='run:1'"
+            )
+        connection.rollback()
+
+
+def test_postgres_open_domain_run_concurrent_begin_is_idempotent(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    store = PostgresOpenDomainRunStore(
+        app_factory, tenant_context=lambda: "tenant:open-domain-race",
+    )
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    request_digest = digest({"run": "concurrent"})
+    def begin():
+        return store.begin("run:race", "scope:race", request_digest, now=now)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        records = [future.result() for future in [pool.submit(begin) for _ in range(4)]]
+    assert all(record == records[0] for record in records)
+    assert records[0].state == "PREPARED" and records[0].version == 1
+    assert store.verify_integrity()
+
+
+def test_postgres_scoped_open_domain_recovers_after_scope_commit_before_journal_commit(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    tenant = "tenant:scoped-open-domain-recovery"
+    evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-scoped-recovery-evidence-key-at-least-32", "scoped-recovery:evidence:v1",
+    )
+    formal_verifier = HMACCandidateFormalVerifier(
+        b"postgres-scoped-recovery-formal-key-at-least-32", "scoped-recovery:formal:v1",
+    )
+    evidence_store = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: tenant, verifier=evidence_verifier,
+    )
+    candidate_store = PostgresCandidateStore(
+        app_factory, tenant_context=lambda: tenant,
+        verifier=evidence_verifier, formal_verifier=formal_verifier,
+    )
+    local_scope_store = PostgresLocalScopeStore(
+        app_factory, tenant_context=lambda: tenant,
+    )
+    run_store = PostgresOpenDomainRunStore(
+        app_factory, tenant_context=lambda: tenant,
+    )
+    claim = ClaimRecord(
+        "claim:scoped-recovery", "subject:scoped-recovery", "predicate:active",
+        "true", "scope:scoped-recovery", "sem:1",
+    )
+    evidence_store.register_claim(claim)
+    payload = {"assertion": "active", "origin": "scoped-recovery"}
+    evidence_record = EvidenceRecord(
+        "evidence:scoped-recovery", claim.claim_id, "SUPPORTS",
+        "source:scoped-recovery", "family:registry", claim.scope_id,
+        now.isoformat(), payload, digest(payload), EvidenceVerification.VERIFIED,
+        (now + timedelta(hours=1)).isoformat(), ("source-doc:scoped-recovery",),
+    )
+    evidence_receipt = evidence_verifier.sign(
+        evidence_record, verified_at=now.isoformat(),
+        expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    candidate = SemanticCandidate(
+        "candidate:scoped-recovery", "RELATION", {"predicate": "active"},
+        (), "generator:scoped-recovery", "1", claim.scope_id,
+    )
+
+    refs = {
+        "anchor": "anchor:scoped-recovery",
+        "target": claim.subject_ref,
+        "target_contract": "contract:scoped-recovery",
+        "rule_snapshot": "rules:scoped-recovery",
+        "precision": "precision:exact",
+        "observation_limit": "observation:local",
+        "maximum_converged_boundary": "boundary:local",
+        "resource_budget": "budget:1000",
+    }
+    object_domain = ObjectDomainSnapshot(
+        "objects:scoped-recovery",
+        (ObjectDomainEntry(
+            claim.subject_ref, "v1", "type:entity",
+            digest({"subject": claim.subject_ref}),
+        ),),
+        "objects:all", source_scope_id=claim.scope_id,
+    )
+    semantic_domain = SemanticDomainSnapshot(
+        "semantics:scoped-recovery", claim.semantics_version,
+        "dsl:1", "types:1", "precision:exact",
+        (SemanticBinding(
+            claim.predicate_ref, "PREDICATE", "v1",
+            digest({"predicate": claim.predicate_ref}),
+        ),),
+    )
+    evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        evidence_store.snapshot(), claim_id=claim.claim_id, scope_id=claim.scope_id,
+    )
+    scope = OpenDomainScopeSnapshot(
+        tenant_ref=tenant, scope_id=claim.scope_id,
+        anchor_ref=refs["anchor"], target_ref=claim.subject_ref,
+        target_contract_ref=refs["target_contract"], claim_ref=claim.claim_id,
+        object_domain=object_domain, semantic_domain=semantic_domain,
+        evidence_domain=evidence_domain,
+        rule_snapshot_ref=refs["rule_snapshot"], rule_version="1",
+        assumptions=("assumption:bounded",),
+        observation_limit_ref=refs["observation_limit"],
+        maximum_converged_boundary_ref=refs["maximum_converged_boundary"],
+        resource_budget_ref=refs["resource_budget"],
+        parameter_digests=tuple(sorted(
+            (key, digest({"parameter": key, "ref": value}))
+            for key, value in refs.items()
+        )),
+    )
+    historical_proof = LocalProofRecord(
+        "proof:scoped-recovery", scope.to_local_scope(), ProofKind.INSTANCE,
+        (), (), (), "a" * 64, "checker:1",
+    )
+
+    class Generator:
+        calls = 0
+        def generate(self, request):
+            self.calls += 1
+            return (candidate,)
+
+    class Provider:
+        calls = 0
+        def collect(self, candidate, claim, *, now):
+            self.calls += 1
+            return (EvidenceBundle(evidence_record, evidence_receipt),)
+
+    class Checker:
+        def assess(self, candidate, *, scope_id, now):
+            return formal_verifier.sign(
+                candidate, scope_id=scope_id, status=CheckStatus.PASS,
+                checked_at=now.isoformat(), expires_at=(now + timedelta(minutes=20)).isoformat(),
+            )
+
+    generator = Generator()
+    provider = Provider()
+    pipeline = OpenDomainPipeline(
+        generator=generator, evidence_provider=provider, formal_checker=Checker(),
+        evidence_store=evidence_store, candidate_store=candidate_store,
+        local_scope_store=local_scope_store, run_store=run_store,
+    )
+    request = OpenDomainRequest(
+        "request:scoped-recovery", claim, claim.scope_id,
+        "recover the scope transition after the local scope commit",
+    )
+
+    class CrashAfterScopeCommit:
+        def __init__(self, delegate):
+            self.delegate = delegate
+        def __getattr__(self, name):
+            return getattr(self.delegate, name)
+        def expand_scope(self, delta, *, expected_version, now=None):
+            result = self.delegate.expand_scope(
+                delta, expected_version=expected_version, now=now,
+            )
+            raise SystemExit("simulated process death after PostgreSQL scope commit")
+
+    pipeline.local_scope_store = CrashAfterScopeCommit(local_scope_store)
+    with pytest.raises(SystemExit):
+        pipeline.run_scoped(
+            request, scope, tenant_ref=tenant, proofs=(historical_proof,), now=now,
+        )
+    journal = run_store.get(request.request_id)
+    assert journal is not None and journal.state == "SCOPE_PLANNED"
+    committed = local_scope_store.get_scope(scope.scope_id)
+    assert committed is not None and committed.version == 2
+
+    pipeline.local_scope_store = local_scope_store
+    recovered = pipeline.run_scoped(
+        request, scope, tenant_ref=tenant, proofs=(historical_proof,),
+        now=now + timedelta(minutes=1),
+    )
+    assert recovered.candidates[0].admissible
+    assert recovered.proof_revalidation_plan is not None
+    assert recovered.proof_revalidation_plan.validate() == ()
+    assert run_store.get(request.request_id).state == "COMPLETED"
+    assert local_scope_store.get_scope(scope.scope_id).version == 2
+    assert generator.calls == 1 and provider.calls == 1
+    assert run_store.verify_integrity()
+    assert local_scope_store.verify_integrity()
+    assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
+
+
+def test_postgres_proof_certificate_store_is_tenant_scoped_immutable_and_idempotent(migrated_postgres_runtime):
+    from concurrent.futures import ThreadPoolExecutor
+    from psycopg.errors import InsufficientPrivilege
+    from lcse_nextgen.proof_certificate import ProofCertificate, ProofCertificateNode, rule_protocol_digest_for_nodes
+    from lcse_nextgen.postgres_proof_certificate_store import PostgresProofCertificateStore
+
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    output = {"structure_ref": "structure:postgres-cert", "value": "valid"}
+    node = ProofCertificateNode(
+        "proof-node:postgres-cert", "rule:verified-premise", "v1", (),
+        ("evidence:postgres-cert",), (), output, digest(output), digest({"rule": "verified-premise"}),
+    )
+    certificate = ProofCertificate(
+        proof_ref="proof:postgres-cert",
+        scope_digest="b" * 64,
+        root_node_ref=node.node_ref,
+        nodes=(node,),
+        evidence_refs=("evidence:postgres-cert",),
+        assumption_refs=(),
+        created_at=now.isoformat(),
+        rule_protocol_digest=rule_protocol_digest_for_nodes((node,)),
+    )
+    store_a = PostgresProofCertificateStore(
+        app_factory, tenant_context=lambda: "tenant:proof-cert-a",
+    )
+    store_b = PostgresProofCertificateStore(
+        app_factory, tenant_context=lambda: "tenant:proof-cert-b",
+    )
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = tuple(pool.map(lambda _index: store_a.put(certificate, now=now), range(8)))
+    assert all(item == certificate for item in results)
+    assert store_a.get(certificate.certificate_digest) == certificate
+    assert store_b.get(certificate.certificate_digest) is None
+    assert store_a.verify_integrity()
+    assert store_b.verify_integrity()
+
+    with app_factory() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:proof-cert-a",))
+            with pytest.raises(InsufficientPrivilege):
+                cursor.execute(
+                    "UPDATE lcse_proof_certificate SET proof_ref='proof:tampered' "
+                    "WHERE certificate_digest=%s", (certificate.certificate_digest,),
+                )
+        connection.rollback()
+
+    with app_factory() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:proof-cert-a",))
+            with pytest.raises(Exception):
+                cursor.execute(
+                    "DELETE FROM lcse_proof_certificate WHERE certificate_digest=%s",
+                    (certificate.certificate_digest,),
+                )
+        connection.rollback()
+
+    assert store_a.verify_integrity()
+
+
+def test_postgres_tenant_rate_limiter_is_atomic_tenant_scoped_and_clock_monotonic(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    tenant_context = TenantContextProvider()
+    limiter = PostgresTenantRateLimiter(
+        app_factory,
+        tenant_context=tenant_context.current,
+        policies={
+            "open_domain:execute": TenantRateLimitPolicy(
+                capacity=5, refill_per_second="0.5", max_cost=5, version="v1",
+            ),
+        },
+    )
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    with tenant_context.bind("tenant:rate-a"):
+        assert limiter.allow(
+            tenant_ref="tenant:rate-a", subject_ref="subject:alice",
+            operation="open_domain:execute", cost=3, now=now,
+        )
+        assert not limiter.allow(
+            tenant_ref="tenant:rate-a", subject_ref="subject:alice",
+            operation="open_domain:execute", cost=3, now=now,
+        )
+        assert limiter.allow(
+            tenant_ref="tenant:rate-a", subject_ref="subject:alice",
+            operation="open_domain:execute", cost=2, now=now,
+        )
+        assert not limiter.allow(
+            tenant_ref="tenant:rate-a", subject_ref="subject:alice",
+            operation="open_domain:execute", cost=1, now=now,
+        )
+        assert limiter.allow(
+            tenant_ref="tenant:rate-a", subject_ref="subject:alice",
+            operation="open_domain:execute", cost=2,
+            now=now + timedelta(seconds=4),
+        )
+        with pytest.raises(ValueError, match="TENANT_RATE_LIMIT_TENANT_BINDING_MISMATCH"):
+            limiter.allow(
+                tenant_ref="tenant:rate-b", subject_ref="subject:alice",
+                operation="open_domain:execute", cost=1, now=now,
+            )
+    with tenant_context.bind("tenant:rate-b"):
+        assert limiter.allow(
+            tenant_ref="tenant:rate-b", subject_ref="subject:alice",
+            operation="open_domain:execute", cost=5, now=now,
+        )
+
+    def consume_once():
+        with tenant_context.bind("tenant:rate-concurrent"):
+            return limiter.allow(
+                tenant_ref="tenant:rate-concurrent", subject_ref="subject:parallel",
+                operation="open_domain:execute", cost=1, now=now,
+            )
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        outcomes = list(pool.map(lambda _: consume_once(), range(10)))
+    assert sum(outcomes) == 5
+
+
+def test_postgres_claim_authorizer_is_tenant_scoped_immutable_and_time_aware(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    tenant_context = TenantContextProvider()
+    authorizer = PostgresClaimAuthorizer(
+        app_factory, tenant_context=tenant_context.current,
+    )
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    with app_factory.admin_factory() as admin:
+        admin.execute(
+            "INSERT INTO lcse_claim_access_grant "
+            "(tenant_id,grant_id,claim_id,scope_id,subject_ref,action,valid_from,valid_until,issuer_ref,created_at) "
+            "VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                "tenant:auth-a", "claim-grant:active", "claim:auth-a", "scope:auth-a",
+                "subject:alice", "open_domain:execute", now - timedelta(hours=1),
+                now + timedelta(hours=2), "issuer:admin", now - timedelta(hours=1),
+            ),
+        )
+        admin.execute(
+            "INSERT INTO lcse_claim_access_grant "
+            "(tenant_id,grant_id,claim_id,scope_id,subject_ref,action,valid_from,valid_until,issuer_ref,created_at) "
+            "VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                "tenant:auth-a", "claim-grant:expired", "claim:auth-a", "scope:auth-a",
+                "subject:alice", "open_domain:execute", now - timedelta(hours=2),
+                now - timedelta(seconds=1), "issuer:admin", now - timedelta(hours=2),
+            ),
+        )
+        admin.execute(
+            "INSERT INTO lcse_claim_access_revocation "
+            "(tenant_id,grant_id,revoked_at,revoked_by,reason_ref,created_at) "
+            "VALUES(%s,%s,%s,%s,%s,%s)",
+            (
+                "tenant:auth-a", "claim-grant:active", now + timedelta(hours=1),
+                "issuer:admin", "reason:scheduled-revocation", now,
+            ),
+        )
+    alice = SimpleNamespace(tenant_ref="tenant:auth-a", subject_ref="subject:alice")
+    with tenant_context.bind("tenant:auth-a"):
+        assert authorizer.authorize(
+            alice, claim_id="claim:auth-a", scope_id="scope:auth-a",
+            action="open_domain:execute", now=now,
+        )
+        assert not authorizer.authorize(
+            alice, claim_id="claim:auth-a", scope_id="scope:other",
+            action="open_domain:execute", now=now,
+        )
+        assert not authorizer.authorize(
+            alice, claim_id="claim:auth-a", scope_id="scope:auth-a",
+            action="other:action", now=now,
+        )
+        assert not authorizer.authorize(
+            alice, claim_id="claim:auth-a", scope_id="scope:auth-a",
+            action="open_domain:execute", now=now + timedelta(hours=3),
+        )
+        with pytest.raises(ValueError, match="CLAIM_AUTH_PRINCIPAL_TENANT_MISMATCH"):
+            authorizer.authorize(
+                SimpleNamespace(tenant_ref="tenant:auth-b", subject_ref="subject:alice"),
+                claim_id="claim:auth-a", scope_id="scope:auth-a",
+                action="open_domain:execute", now=now,
+            )
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with app_factory() as runtime:
+                runtime.execute(
+                    "INSERT INTO lcse_claim_access_grant "
+                    "(tenant_id,grant_id,claim_id,scope_id,subject_ref,action,valid_from,issuer_ref,created_at) "
+                    "VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (
+                        "tenant:auth-a", "claim-grant:forbidden", "claim:auth-a",
+                        "scope:auth-a", "subject:alice", "open_domain:execute",
+                        now, "issuer:admin", now,
+                    ),
+                )
+    with tenant_context.bind("tenant:auth-b"):
+        bob = SimpleNamespace(tenant_ref="tenant:auth-b", subject_ref="subject:alice")
+        assert not authorizer.authorize(
+            bob, claim_id="claim:auth-a", scope_id="scope:auth-a",
+            action="open_domain:execute", now=now,
+        )
+
+
+def test_postgres_open_domain_application_factory_wires_one_tenant_context(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    bundle = create_postgres_open_domain_application(
+        SimpleNamespace(verify=lambda principal, *, now: True),
+        {
+            "open_domain:execute": TenantRateLimitPolicy(
+                capacity=10, refill_per_second="1", max_cost=10, version="v1",
+            ),
+        },
+        connection_factory=app_factory,
+        generator=SimpleNamespace(generate=lambda request: ()),
+        evidence_provider=SimpleNamespace(collect=lambda candidate, claim, *, now: ()),
+        formal_checker=SimpleNamespace(assess=lambda candidate, *, scope_id, now: None),
+        evidence_verifier=HMACEvidenceVerifier(
+            b"application-evidence-verifier-key-32bytes",
+            "evidence:application-test:v1",
+        ),
+        formal_verifier=HMACCandidateFormalVerifier(
+            b"application-formal-verifier-key-32bytes",
+            "formal:application-test:v1",
+        ),
+    )
+    assert bundle.runtime.pipeline.require_durable_journal is True
+    assert bundle.verify_schema() is True
+    assert bundle.service.tenant_context is bundle.tenant_context
+    assert bundle.claim_authorizer.tenant_context == bundle.tenant_context.current
+    assert bundle.rate_limiter.tenant_context == bundle.tenant_context.current
+    with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
+        bundle.tenant_context.current()
+    with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
+        bundle.verify_tenant_integrity()
+    with bundle.tenant_context.bind("tenant:composition-health"):
+        assert bundle.verify_tenant_integrity()
+
+
+def test_postgres_token_revocation_checker_is_read_only_global_and_time_aware(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    checker = PostgresTokenRevocationChecker(app_factory)
+    assert checker.verify_schema() is True
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    revoked_at = now + timedelta(hours=1)
+    with app_factory.admin_factory() as admin:
+        admin.execute(
+            "INSERT INTO lcse_token_revocation "
+            "(issuer_ref,token_id,revoked_at,revoked_by,reason_ref,created_at) "
+            "VALUES(%s,%s,%s,%s,%s,%s)",
+            (
+                "issuer:oidc", "token:revoked-1", revoked_at,
+                "issuer:security", "reason:compromised", now,
+            ),
+        )
+    assert not checker.is_revoked(
+        issuer_ref="issuer:oidc", token_id="token:revoked-1", now=now,
+    )
+    assert checker.is_revoked(
+        issuer_ref="issuer:oidc", token_id="token:revoked-1",
+        now=revoked_at + timedelta(seconds=1),
+    )
+    assert not checker.is_revoked(
+        issuer_ref="issuer:other", token_id="token:revoked-1",
+        now=revoked_at + timedelta(seconds=1),
+    )
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        with app_factory() as runtime:
+            runtime.execute(
+                "INSERT INTO lcse_token_revocation "
+                "(issuer_ref,token_id,revoked_at,revoked_by,reason_ref,created_at) "
+                "VALUES(%s,%s,%s,%s,%s,%s)",
+                (
+                    "issuer:oidc", "token:forbidden", now,
+                    "issuer:security", "reason:forbidden", now,
+                ),
+            )
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with app_factory.admin_factory() as admin:
+            admin.execute(
+                "UPDATE lcse_token_revocation SET reason_ref=%s "
+                "WHERE issuer_ref=%s AND token_id=%s",
+                ("reason:mutated", "issuer:oidc", "token:revoked-1"),
+            )
+
+
+def test_postgres_protocol_request_store_is_immutable_tenant_scoped_and_hash_bound(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    tenant_context = TenantContextProvider()
+    request, sir = make_request_and_sir()
+    store = PostgresProtocolRequestStore(
+        app_factory,
+        tenant_context=tenant_context.current,
+        request_decoder=lambda payload: request if payload["protocol_id"] == request.protocol_id else None,
+        sir_decoder=lambda payload: sir if payload["target_structure_ref"] == sir.target_structure_ref else None,
+    )
+    assert store.verify_schema() is True
+    with tenant_context.bind("tenant:protocol-store-a"):
+        assert store.put(request, sir) is True
+        assert store.put(request, sir) is False
+        loaded_request, loaded_sir = store.load_pair(request.protocol_id)
+        assert loaded_request.protocol_id == request.protocol_id
+        assert loaded_request.sir_hash == request.sir_hash
+        assert loaded_sir.target_structure_ref == sir.target_structure_ref
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with app_factory() as runtime:
+                runtime.execute(
+                    "UPDATE lcse_protocol_request_snapshot SET request_hash=%s "
+                    "WHERE tenant_id=%s AND protocol_id=%s",
+                    ("0" * 64, "tenant:protocol-store-a", request.protocol_id),
+                )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            with app_factory.admin_factory() as admin:
+                admin.execute(
+                    "UPDATE lcse_protocol_request_snapshot SET request_hash=%s "
+                    "WHERE tenant_id=%s AND protocol_id=%s",
+                    ("0" * 64, "tenant:protocol-store-a", request.protocol_id),
+                )
+    with tenant_context.bind("tenant:protocol-store-b"):
+        with pytest.raises(KeyError):
+            store.load_request(request.protocol_id)
+
+    conflicting = replace(
+        request,
+        protocol_id="rp:coordinator:conflict",
+        request_id="request:coordinator:conflict",
+        task_id="task:coordinator:conflict",
+        nonce="nonce:coordinator:conflict:long",
+    )
+    with tenant_context.bind("tenant:protocol-store-a"):
+        with pytest.raises(ValueError, match="IDEMPOTENCY_OR_NONCE_CONFLICT"):
+            store.put(conflicting, sir)
+
+
+
+def test_postgres_proof_target_contract_store_is_immutable_tenant_scoped_and_hash_bound(
+    migrated_postgres_runtime,
+):
+    app_factory, _, _ = migrated_postgres_runtime
+    tenant_a = "tenant:target-contract-a"
+    tenant_b = "tenant:target-contract-b"
+    store_a = PostgresProofTargetContractStore(
+        app_factory, tenant_context=lambda: tenant_a,
+    )
+    authority = HMACProofTargetContractAuthority(
+        b"postgres-proof-target-contract-authority-key-32",
+        "issuer:postgres-target-contract-test",
+    )
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    contract = authority.sign(
+        tenant_ref=tenant_a,
+        scope_id="scope:target-contract",
+        target_ref="target:target-contract",
+        semantic_version="sem:target-contract:1",
+        expected_structure_ref="structure:target-contract",
+        expected_effect="ALLOW",
+        expected_assignment_digest=digest({"decision": "allow"}),
+        required_assumption_refs=("assumption:target-contract",),
+        issued_at=(now - timedelta(minutes=1)).isoformat(),
+        expires_at=(now + timedelta(hours=1)).isoformat(),
+    )
+    assert store_a.verify_schema() is True
+    assert store_a.put(contract, now=now) is True
+    assert store_a.put(contract, now=now) is False
+    assert store_a.get(contract.contract_ref) == contract
+    with app_factory() as runtime:
+        runtime.execute("SELECT set_config('lcse.tenant_id', %s, true)", (tenant_a,))
+        contract_row = runtime.execute(
+            "SELECT contract_ref,content_digest,contract_json FROM lcse_proof_target_contract "
+            "WHERE tenant_id=%s AND contract_ref=%s",
+            (tenant_a, contract.contract_ref),
+        ).fetchone()
+        event_row = runtime.execute(
+            "SELECT sequence,contract_ref,action,previous_hash,event_hash,payload_json,occurred_at "
+            "FROM lcse_proof_target_contract_event WHERE tenant_id=%s ORDER BY sequence",
+            (tenant_a,),
+        ).fetchone()
+        head_row = runtime.execute(
+            "SELECT last_sequence,last_hash FROM lcse_proof_target_contract_event_head WHERE tenant_id=%s",
+            (tenant_a,),
+        ).fetchone()
+    assert contract_row is not None
+    assert event_row is not None
+    event_payload = event_row[5]
+    event_body = {
+        "tenant_id": tenant_a, "sequence": event_row[0],
+        "contract_ref": event_row[1], "action": event_row[2],
+        "previous_hash": event_row[3], "payload": event_payload,
+        "occurred_at": event_row[6],
+    }
+    assert event_row[4] == digest(event_body), (event_row[4], digest(event_body), event_body)
+    assert head_row == (1, event_row[4])
+    assert store_a.verify_integrity() is True
+    assert store_a.snapshot().snapshot_digest
+
+    store_b = PostgresProofTargetContractStore(
+        app_factory, tenant_context=lambda: tenant_b,
+    )
+    assert store_b.get(contract.contract_ref) is None
+    with pytest.raises(ValueError, match="TENANT_BINDING_MISMATCH"):
+        store_b.put(contract, now=now)
+
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        with app_factory() as runtime:
+            runtime.execute(
+                "UPDATE lcse_proof_target_contract SET contract_json='{}'::jsonb "
+                "WHERE tenant_id=%s AND contract_ref=%s",
+                (tenant_a, contract.contract_ref),
+            )
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with app_factory.admin_factory() as admin:
+            admin.execute(
+                "UPDATE lcse_proof_target_contract SET contract_json='{}'::jsonb "
+                "WHERE tenant_id=%s AND contract_ref=%s",
+                (tenant_a, contract.contract_ref),
+            )
+
+
+
+def test_postgres_proof_revalidation_runtime_wires_all_tenant_stores_and_trust_roles(
+    migrated_postgres_runtime,
+):
+    app_factory, _, _ = migrated_postgres_runtime
+    tenant_id = "tenant:proof-revalidation-runtime"
+    evidence_verifier = HMACEvidenceVerifier(
+        b"runtime-evidence-verifier-key-at-least-32-bytes",
+        "verifier:runtime-evidence",
+    )
+    revocation_verifier = HMACEvidenceRevocationVerifier(
+        b"runtime-evidence-revocation-key-32-bytes-min",
+        "verifier:runtime-revocation",
+    )
+    rule_authority = HMACRuleAuthorityVerifier(
+        b"runtime-rule-authority-key-at-least-32-bytes",
+        "verifier:runtime-rules",
+    )
+    target_authority = HMACProofTargetContractAuthority(
+        b"runtime-target-contract-authority-key-32-bytes",
+        "issuer:runtime-target-contract",
+    )
+    receipt_authority = HMACProofRevalidationVerifier(
+        b"runtime-proof-revalidation-receipt-key-32-bytes",
+        "signer:runtime-proof-revalidation",
+        checker_ref="checker:runtime",
+    )
+    runtime = create_postgres_proof_revalidation_runtime(
+        app_factory,
+        tenant_context=lambda: tenant_id,
+        evidence_verifier=evidence_verifier,
+        evidence_revocation_verifier=revocation_verifier,
+        rule_authority_verifier=rule_authority,
+        target_contract_verifier=target_authority,
+        receipt_signer=receipt_authority,
+        receipt_verifier=receipt_authority,
+        checker_ref="checker:runtime",
+        checker_version="2.0.0",
+        worker_id="worker:runtime",
+        clock=lambda: datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc),
+    )
+    assert runtime.verify_schema() is True
+    assert runtime.verify_integrity() == {
+        "evidence": True,
+        "rules": True,
+        "rule_expressions": True,
+        "certificates": True,
+        "target_contracts": True,
+        "revalidation": True,
+    }
+    assert runtime.worker.worker_id == "worker:runtime"
+    assert runtime.executor.require_certificate_artifact is True
