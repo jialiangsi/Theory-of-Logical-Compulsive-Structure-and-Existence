@@ -73,3 +73,11 @@ The SQLite reference protocol store initially did not pass its configured receip
 | Proof replay must bind to a committed OpenDomain scope snapshot, not caller-supplied scope metadata alone | FiniteRuleCompositionalCertificateChecker.scope_snapshot_provider; PostgresOpenDomainRunStore.get_scope_snapshot_by_ref | test_finite_rule_compositional_checker; test_postgres_migrations | Verified committed snapshot is compared to exact proof scope; absent/mismatch is INCONCLUSIVE. This authenticates scope lineage, not the truth of external evidence. |
 
 Verified commit 1d65e303bb1cde2cf38cf44f4fe18f993f74851a5a125f012da51a868f0a456e: NGM reference kernel 609 passed; Python 3.11/3.12/3.13 each 562 passed / 3 skipped; PostgreSQL 16.16 42 passed. All workflow jobs succeeded.
+
+## Evidence revocation lifecycle binding
+
+| Requirement | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Signed evidence revocations must survive snapshotting, projection and independent proof replay | EvidenceStoreSnapshot.revocation_receipts; EvidenceDomainSnapshot source/projection digests; EvidenceGraph; both finite-rule checkers | test_evidence_store; test_postgres_migrations; test_finite_rule_compositional_checker | Revoked evidence cannot support PASS. Missing/invalid revocation trust is INCONCLUSIVE. Current HMAC verifiers remain reference implementations, not production PKI. |
+
+Verified commit c49740f897cd9e624439d260e681f94b7b50f1a31f46ea908f941ff6ad9229a5: NGM reference kernel 610 passed; Python 3.11/3.12/3.13 each 563 passed / 3 skipped; PostgreSQL 16.16 42 passed. All workflow jobs succeeded.
