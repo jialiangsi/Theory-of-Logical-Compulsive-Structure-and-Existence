@@ -30,7 +30,7 @@ def make_scope(*, version="1", object_entries=None, semantic_bindings=None,
                target_ref="target:account", target_contract_ref="contract:account",
                observation_limit_ref="observation:local",
                maximum_converged_boundary_ref="boundary:local",
-               resource_budget_ref="budget:1000"):
+               resource_budget_ref="budget:1000", parameter_digests=None):
     object_entries = object_entries if object_entries is not None else (
         ObjectDomainEntry("object:a", "v1", "type:account", h("object:a:v1")),
         ObjectDomainEntry("object:b", "v1", "type:account", h("object:b:v1")),
@@ -44,6 +44,17 @@ def make_scope(*, version="1", object_entries=None, semantic_bindings=None,
         EvidenceDomainEntry("evidence:1", "source:registry", h("evidence:1"), "ACTIVE", "2026-12-01T00:00:00Z"),
         EvidenceDomainEntry("evidence:2", "source:invoice", h("evidence:2"), "ACTIVE", "2026-12-01T00:00:00Z"),
     )
+    if parameter_digests is None:
+        parameter_digests = tuple(sorted((
+            ("anchor", h(anchor_ref)),
+            ("target", h(target_ref)),
+            ("target_contract", h(target_contract_ref)),
+            ("rule_snapshot", h(rule_snapshot_ref + "|" + rule_version)),
+            ("precision", h(precision_ref)),
+            ("observation_limit", h(observation_limit_ref)),
+            ("maximum_converged_boundary", h(maximum_converged_boundary_ref)),
+            ("resource_budget", h(resource_budget_ref)),
+        )))
     return OpenDomainScopeSnapshot(
         tenant_ref="tenant:acme",
         scope_id="scope:accounts",
@@ -68,6 +79,7 @@ def make_scope(*, version="1", object_entries=None, semantic_bindings=None,
         observation_limit_ref=observation_limit_ref,
         maximum_converged_boundary_ref=maximum_converged_boundary_ref,
         resource_budget_ref=resource_budget_ref,
+        parameter_digests=tuple(parameter_digests),
     )
 
 
