@@ -572,7 +572,7 @@ class SQLiteProofRevalidationStore:
                     or expected_tasks[task.task_id][0] != row["plan_id"]
                     or task.old_scope_digest != proof.scope.scope_digest
                     or task.new_scope_digest != plan.new_scope.scope_digest
-                    or row["version"] < 1 or row["status"] not in
+                    or row["version"] != (1 if row["status"] == "PENDING" else 2) or row["status"] not in
                     ("PENDING", "PASS", "FAIL", "INCONCLUSIVE")):
                     return False
                 referenced_proofs.add(task.proof_ref)
