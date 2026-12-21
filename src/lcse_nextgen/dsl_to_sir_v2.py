@@ -7,9 +7,13 @@ from typing import Any, Mapping
 from .dsl import (
     DSL_VERSION, SEMANTIC_VERSION, canonical_hash, normalize, parse_program, typecheck,
 )
-from .model import CheckStatus
-from .sir import ConstraintKind, SIRConstraint, SIRProofObligation
-from .sir_v2 import SIRAtomAST, SIRSourceMapEntry
+from datetime import datetime
+from .evidence import EvidenceGraph
+from .model import CheckStatus, Event, RelationAssertion, StructureSnapshot, ThinkGraph
+from .sir import (ConstraintKind, SIRBackendRequirement, SIRConstraint, SIRProofObligation, SIRReadbackContract)
+from .sir_v2 import (AbstractionLayer, ComputationPrecision, SIRAnchor, SIRAtomAST,
+    SIRModuleV2, SIRSourceMapEntry, SIRValidationV2, StructuralPrecision,
+    sir_v2_hash, validate_sir_v2)
 
 
 @dataclass(frozen=True)
@@ -141,3 +145,95 @@ def compile_dsl_constraint(program: Any, schema: Mapping[str, Any],
     if issues:
         raise ValueError("DSL_SIR_FRAGMENT_INVALID:"+",".join(issues))
     return fragment
+
+
+@dataclass(frozen=True)
+class SIRV2AssemblyContext:
+    sir_id: str
+    semantic_version: str
+    scope_id: str
+    abstraction_layer: AbstractionLayer
+    precision: StructuralPrecision
+    computation_precision: ComputationPrecision
+    anchor: SIRAnchor
+    evidence_graph_ref: str
+    target_structure_ref: str
+    target_structure_version: int
+    identity_contract_ref: str
+    structures: tuple[StructureSnapshot, ...]
+    relations: tuple[RelationAssertion, ...]
+    think_graph: ThinkGraph
+    events: tuple[Event, ...]
+    evidence_snapshot_ref: str
+    schema_registry: Mapping[str, Mapping[str, Any]]
+    evidence_graph: EvidenceGraph
+    evidence_snapshot_digest: str
+    now: datetime
+    backend_requirements: tuple[SIRBackendRequirement, ...]
+    readback_contracts: tuple[SIRReadbackContract, ...]
+    additional_proof_obligations: tuple[SIRProofObligation, ...] = ()
+
+
+@dataclass(frozen=True)
+class SIRV2CompilationArtifact:
+    sir: SIRModuleV2
+    validation: SIRValidationV2
+    sir_hash: str
+
+
+def assemble_sir_v2(fragments: tuple[DSLToSIRFragment, ...],
+                    context: SIRV2AssemblyContext) -> SIRV2CompilationArtifact:
+    """Assemble verified DSL fragments into SIR/0.2 without fabricating evidence or execution rights."""
+    if not isinstance(context,SIRV2AssemblyContext):
+        raise TypeError("SIR_V2_ASSEMBLY_CONTEXT_REQUIRED")
+    if not isinstance(fragments,tuple) or len(fragments)<2:
+        raise ValueError("SIR_V2_REQUIRES_AT_LEAST_TWO_CONSTRAINT_FRAGMENTS")
+    fragment_issues=[]
+    for fragment in fragments:
+        fragment_issues.extend(validate_dsl_to_sir_fragment(fragment))
+    if fragment_issues:
+        raise ValueError("SIR_V2_FRAGMENT_INVALID:"+",".join(sorted(set(fragment_issues))))
+    constraints=tuple(sorted((x.constraint for x in fragments),key=lambda x:x.constraint_id))
+    if len({x.constraint_id for x in constraints})!=len(constraints):
+        raise ValueError("SIR_V2_DUPLICATE_CONSTRAINT_FRAGMENT")
+    if any(x.scope_id!=context.scope_id or x.semantic_version!=context.semantic_version for x in constraints):
+        raise ValueError("SIR_V2_FRAGMENT_SCOPE_OR_SEMANTIC_VERSION_MISMATCH")
+    schema_refs={x.atom_ast.schema_ref for x in fragments}
+    if any(ref not in context.schema_registry for ref in schema_refs):
+        raise ValueError("SIR_V2_ASSEMBLY_SCHEMA_SNAPSHOT_MISSING")
+    for fragment in fragments:
+        schema=context.schema_registry[fragment.atom_ast.schema_ref]
+        if canonical_hash(schema)!=fragment.schema_hash:
+            raise ValueError("SIR_V2_ASSEMBLY_SCHEMA_SNAPSHOT_HASH_MISMATCH")
+    identity_refs=tuple(x.constraint_id for x in constraints if x.kind is ConstraintKind.P_ID)
+    task_refs=tuple(x.constraint_id for x in constraints if x.kind is ConstraintKind.P_TASK)
+    environment_refs=tuple(x.constraint_id for x in constraints if x.kind is ConstraintKind.P_EXEC)
+    if not identity_refs and not task_refs and not environment_refs:
+        raise ValueError("SIR_V2_CONSTRAINT_CLASSIFICATION_REQUIRED")
+    source_refs=tuple(sorted({x.source_map.source_ref for x in fragments}))
+    source_map=tuple(sorted((x.source_map for x in fragments),key=lambda x:x.map_id))
+    atom_asts=tuple(sorted((x.atom_ast for x in fragments),key=lambda x:x.atom_id))
+    proof_obligations=tuple(sorted(
+        tuple(item for fragment in fragments for item in fragment.proof_obligations)
+        + context.additional_proof_obligations,key=lambda x:x.obligation_id))
+    sir=SIRModuleV2(
+        context.sir_id,"LCSE-SIR/0.2.0",context.semantic_version,context.scope_id,
+        context.abstraction_layer,context.precision,context.computation_precision,
+        context.anchor,identity_refs,task_refs,environment_refs,atom_asts,source_map,
+        context.evidence_graph_ref,context.target_structure_ref,context.target_structure_version,
+        context.identity_contract_ref,context.structures,context.relations,constraints,
+        context.think_graph,context.events,context.evidence_snapshot_ref,proof_obligations,
+        context.backend_requirements,context.readback_contracts,source_refs,
+    )
+    validation_context={
+        "schema_registry":context.schema_registry,
+        "evidence_graph":context.evidence_graph,
+        "evidence_graph_ref":context.evidence_graph_ref,
+        "evidence_snapshot_ref":context.evidence_snapshot_ref,
+        "evidence_snapshot_digest":context.evidence_snapshot_digest,
+        "now":context.now,
+    }
+    validation=validate_sir_v2(sir,context=validation_context)
+    if not validation.valid:
+        raise ValueError("SIR_V2_ASSEMBLY_INVALID:"+",".join(validation.issues))
+    return SIRV2CompilationArtifact(sir,validation,sir_v2_hash(sir))
