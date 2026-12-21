@@ -5,7 +5,7 @@ CREATE TABLE lcse_open_domain_run (
     scope_id TEXT NOT NULL CHECK (length(btrim(scope_id)) > 0),
     request_digest TEXT NOT NULL CHECK (length(request_digest) = 64),
     state TEXT NOT NULL CHECK (state IN (
-        'PREPARED','GENERATED','EVIDENCE_APPENDED','ADMISSION_COMPLETE',
+        'PREPARED','GENERATED','EVIDENCE_PREPARED','EVIDENCE_APPENDED','ADMISSION_COMPLETE',
         'SCOPE_PLANNED','SCOPE_COMMITTED','COMPLETED'
     )),
     version INTEGER NOT NULL CHECK (version >= 1),
@@ -56,7 +56,8 @@ BEGIN
         OR NEW.updated_at::timestamptz < OLD.updated_at::timestamptz
         OR NOT (
             (OLD.state = 'PREPARED' AND NEW.state = 'GENERATED')
-            OR (OLD.state = 'GENERATED' AND NEW.state = 'EVIDENCE_APPENDED')
+            OR (OLD.state = 'GENERATED' AND NEW.state = 'EVIDENCE_PREPARED')
+            OR (OLD.state = 'EVIDENCE_PREPARED' AND NEW.state = 'EVIDENCE_APPENDED')
             OR (OLD.state = 'EVIDENCE_APPENDED' AND NEW.state = 'ADMISSION_COMPLETE')
             OR (OLD.state = 'ADMISSION_COMPLETE' AND NEW.state IN ('SCOPE_PLANNED','COMPLETED'))
             OR (OLD.state = 'SCOPE_PLANNED' AND NEW.state = 'SCOPE_COMMITTED')
