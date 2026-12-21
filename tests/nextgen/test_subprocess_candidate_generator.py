@@ -58,7 +58,7 @@ def test_subprocess_candidate_generator_kills_process_group_on_deadline():
 
 
 def test_subprocess_candidate_generator_rejects_oversized_input():
-    script = "import sys; sys.stdin.read(); print('{\\"candidates\\":[]}')"
+    script = "pass"
     with pytest.raises(ValueError, match="SUBPROCESS_GENERATOR_INPUT_LIMIT_EXCEEDED"):
         generator(script, max_input_bytes=1024).generate(request(prompt="x" * 2000))
 
