@@ -626,6 +626,9 @@ def test_postgres_rule_store_persists_signed_l0_l2_rules_and_resolves_tenant_loc
     resolved = tenant_a.resolve({"tenant": "tenant:rules-a"}, now=now)
     assert resolved.status is RuleResolutionStatus.ACCEPTED
     assert resolved.selected_rule_ids == ("core:L0", "core:L1", "core:L2")
+    exact_rule = tenant_a.get_rule("rule:core:L0", "1.0.0", now=now)
+    assert exact_rule is not None and exact_rule.rule_id == "core:L0"
+    assert tenant_a.get_rule("rule:missing", "1.0.0", now=now) is None
     assert tenant_a.snapshot().snapshot_digest
     assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
     assert tenant_b.snapshot().rules[0].scope["tenant"] == "tenant:rules-b"
