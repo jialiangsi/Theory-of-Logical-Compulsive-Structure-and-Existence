@@ -29,7 +29,7 @@
 
 同一套规则必须约束结构识别、关系建立、运算、投影、变换、演化、组合、调度、编译、执行、回读和生命周期。新证据、冲突、关系失效、目标变更或验证失败可触发回溯、重算和结构重构；所有回溯都必须重新核对 scope 和版本。
 
-内核的 M1/M2/M3 检查必须在每个 Nmind 运算节点上执行，而不能只存在于结构还原入口。CLASSICAL_BIVALENT 要求 M1、M2、M3 身份检查及 M3 补集穷尽检查全部通过。NON_JUDGMENTAL_SINGLE_STRUCTURE 仅可在显式切换、同一 operation scope 锚定、target_identity_only=true、requires_complement_exhaustiveness=false 时启用；M1、M2 与 M3 核心身份检查仍必须通过。概率单结构与悖论特殊模式在专用概率语义/悖论拓扑协议实现前 fail-closed，不允许仅凭枚举值绕过经典校验。
+内核的 M1/M2/M3 检查必须在每个 Nmind 运算节点上执行，而不能只存在于结构还原入口。CLASSICAL_BIVALENT 要求 M1、M2、M3 身份检查及 M3 补集穷尽检查全部通过。NON_JUDGMENTAL_SINGLE_STRUCTURE 仅可在显式切换、同一 operation scope 锚定、target_identity_only=true、requires_complement_exhaustiveness=false 时启用；M1、M2 与 M3 核心身份检查仍必须通过。概率单结构与悖论特殊模式在专用概率语义/悖论拓扑协议实现前 fail-closed，不允许仅凭枚举值绕过经典校验。代码将 M3 拆为 `m3_identity_check` 与 `m3_complement_exhaustiveness`；旧字段 `m3_excluded_middle` 仅作为身份检查的兼容别名。局域分支通过 `bind_reduction_branch_meta_logic` 重新计算分支准入后绑定到 Nmind，避免只在 locality 注释层切换而运行时仍按另一套逻辑执行。
 
 ## 3. 与 V2.0 七层架构的统一映射
 
