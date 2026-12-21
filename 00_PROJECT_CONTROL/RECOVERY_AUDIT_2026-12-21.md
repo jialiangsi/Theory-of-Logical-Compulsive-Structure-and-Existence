@@ -319,3 +319,20 @@ CI at checkpoint `c393210d...`:
 - compileall and JSON Schema validation passed.
 
 **Boundary:** this is verified reference-kernel behavior. The pipeline still permits `run_store=None` for compatibility; production composition must make durable journaling mandatory. KMS/HSM, external identity/provider trust, multi-host stress/chaos, backup/restore, deployment and operational SLO/security gates remain open.
+
+
+## 17. Runtime composition and independent checker process adapter (2026-12-21)
+
+Checkpoint: `e1e502e4` (branch `research/m0-source-integration`).
+
+Added `create_postgres_open_domain_runtime()`, which composes PostgreSQL evidence, candidate, local-scope and run stores, injects the durable journal, and sets `require_durable_journal=True`. The pipeline enforces this requirement again at call time. The factory does not auto-run migrations and requires an externally supplied tenant-context callback and trust verifiers.
+
+Added `SubprocessIndependentProofChecker`: absolute executable, no shell, minimal environment, strict JSON/idempotency envelope, duplicate-key rejection, bounded input/output, wall-clock timeout, POSIX rlimits (prefers `prlimit` to avoid threaded `preexec_fn`), lease heartbeat and process-group kill on timeout/lease loss. The protocol and isolation limitations are documented separately.
+
+CI at `e1e502e4`:
+- NGM reference: 462 passed;
+- Python 3.11/3.12/3.13: 424 passed, 3 skipped each;
+- PostgreSQL 16: 33 passed;
+- compileall and JSON syntax validation passed.
+
+**Remaining:** checker algorithm/certificate semantics are still external; the subprocess adapter is not a complete sandbox. Production requires container/network/seccomp/cgroup isolation, KMS/HSM signing, production auth/tenant context, real provider trust, multi-host stress/chaos, backup/restore, SLO/observability and security review.
