@@ -377,7 +377,7 @@ class ProofRevalidationReceipt:
                 issues.append("PROOF_REVALIDATION_RECEIPT_VALIDITY_INTERVAL_INVALID")
         except (AttributeError, TypeError, ValueError):
             issues.append("PROOF_REVALIDATION_RECEIPT_TIME_INVALID")
-        if not isinstance(self.signature, str) or len(self.signature) != 64 or any(
+        if not isinstance(self.signature, str) or len(self.signature) not in {64, 128} or any(
             ch not in "0123456789abcdef" for ch in self.signature
         ):
             issues.append("PROOF_REVALIDATION_RECEIPT_SIGNATURE_INVALID")
@@ -452,6 +452,7 @@ class HMACProofRevalidationVerifier:
         proof: LocalProofRecord, new_scope: LocalScope, *, now: datetime,
     ) -> bool:
         if (not isinstance(receipt, ProofRevalidationReceipt)
+            or len(receipt.signature) != 64
             or not isinstance(task, ProofRevalidationTask)
             or not isinstance(proof, LocalProofRecord)
             or not isinstance(new_scope, LocalScope)
@@ -590,3 +591,122 @@ class ProofRevalidationCoordinator:
         if issues:
             raise ValueError("|".join(issues))
         return outcome
+
+
+
+class Ed25519ProofRevalidationSigner:
+    """Asymmetric proof-revalidation signer; private key custody is deployment-owned."""
+
+    def __init__(
+        self, private_key: Ed25519PrivateKey, signer_id: str, *,
+        checker_ref: str | None = None,
+    ):
+        if not isinstance(private_key, Ed25519PrivateKey) or not _valid_ref(signer_id):
+            raise ValueError("ED25519_PROOF_REVALIDATION_SIGNER_INVALID")
+        if checker_ref is not None and not _valid_ref(checker_ref):
+            raise ValueError("ED25519_PROOF_REVALIDATION_CHECKER_REF_INVALID")
+        self._private_key = private_key
+        self.signer_id = signer_id
+        self.checker_ref = checker_ref
+
+    def sign(
+        self, task: ProofRevalidationTask, *, status: ProofRevalidationStatus,
+        checker_version: str, issued_at: str, expires_at: str,
+        certificate_digest: str = "", dependency_refs: tuple[str, ...] = (),
+        evidence_refs: tuple[str, ...] = (), assumption_refs: tuple[str, ...] = (),
+        instance_ref: str = "", checker_ref: str = "",
+    ) -> ProofRevalidationReceipt:
+        if task.validate():
+            raise ValueError("PROOF_REVALIDATION_TASK_INVALID")
+        resolved_checker_ref = checker_ref or self.checker_ref or ""
+        if self.checker_ref is not None and resolved_checker_ref != self.checker_ref:
+            raise ValueError("ED25519_PROOF_REVALIDATION_CHECKER_REF_NOT_TRUSTED")
+        provisional = ProofRevalidationReceipt(
+            task_id=task.task_id,
+            proof_ref=task.proof_ref,
+            new_scope_digest=task.new_scope_digest,
+            status=status,
+            checker_version=checker_version,
+            certificate_digest=certificate_digest,
+            dependency_refs=tuple(dependency_refs),
+            evidence_refs=tuple(evidence_refs),
+            assumption_refs=tuple(assumption_refs),
+            instance_ref=instance_ref,
+            issued_at=issued_at,
+            expires_at=expires_at,
+            signer_id=self.signer_id,
+            signature="0" * 128,
+            checker_ref=resolved_checker_ref,
+        )
+        unsigned_issues = tuple(
+            issue for issue in provisional.validate()
+            if issue != "PROOF_REVALIDATION_RECEIPT_SIGNATURE_INVALID"
+        )
+        if unsigned_issues:
+            raise ValueError("|".join(unsigned_issues))
+        signature = self._private_key.sign(
+            digest(provisional.body()).encode("ascii"),
+        ).hex()
+        receipt = replace(provisional, signature=signature)
+        issues = receipt.validate()
+        if issues:
+            raise ValueError("|".join(issues))
+        return receipt
+
+
+class Ed25519ProofRevalidationVerifier:
+    """Public-key-only verifier; cannot mint checker receipts."""
+
+    def __init__(
+        self, public_key: Ed25519PublicKey, signer_id: str, *,
+        checker_ref: str | None = None,
+    ):
+        if not isinstance(public_key, Ed25519PublicKey) or not _valid_ref(signer_id):
+            raise ValueError("ED25519_PROOF_REVALIDATION_VERIFIER_INVALID")
+        if checker_ref is not None and not _valid_ref(checker_ref):
+            raise ValueError("ED25519_PROOF_REVALIDATION_CHECKER_REF_INVALID")
+        self._public_key = public_key
+        self.signer_id = signer_id
+        self.checker_ref = checker_ref
+
+    def verify(
+        self, receipt: ProofRevalidationReceipt, task: ProofRevalidationTask,
+        proof: LocalProofRecord, new_scope: LocalScope, *, now: datetime,
+    ) -> bool:
+        if (
+            not isinstance(receipt, ProofRevalidationReceipt)
+            or len(receipt.signature) != 128
+            or not isinstance(task, ProofRevalidationTask)
+            or not isinstance(proof, LocalProofRecord)
+            or not isinstance(new_scope, LocalScope)
+            or not isinstance(now, datetime)
+            or now.tzinfo is None
+        ):
+            return False
+        if receipt.validate() or task.validate() or proof.validate() or new_scope.validate():
+            return False
+        if (
+            receipt.signer_id != self.signer_id
+            or (self.checker_ref is not None and receipt.checker_ref != self.checker_ref)
+            or receipt.task_id != task.task_id
+            or receipt.proof_ref != proof.proof_ref
+            or receipt.new_scope_digest != new_scope.scope_digest
+            or task.new_scope_digest != new_scope.scope_digest
+            or task.old_scope_digest != proof.scope.scope_digest
+            or (task.requires_instance_validation and not receipt.instance_ref)
+            or (not task.requires_instance_validation and bool(receipt.instance_ref))
+        ):
+            return False
+        try:
+            issued = datetime.fromisoformat(receipt.issued_at.replace("Z", "+00:00"))
+            expires = datetime.fromisoformat(receipt.expires_at.replace("Z", "+00:00"))
+            current = now.astimezone(timezone.utc)
+            if not issued <= current <= expires:
+                return False
+            self._public_key.verify(
+                bytes.fromhex(receipt.signature),
+                digest(receipt.body()).encode("ascii"),
+            )
+            return True
+        except (AttributeError, TypeError, ValueError, InvalidSignature):
+            return False
