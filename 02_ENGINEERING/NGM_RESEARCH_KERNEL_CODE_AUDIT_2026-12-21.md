@@ -163,3 +163,28 @@ PostgreSQL 日志中出现的 immutable binding violation、event-head monotonic
 新增 `00_PROJECT_CONTROL/OPEN_DOMAIN_GENERATOR_SANDBOX.md`，明确进程级限制与完整容器/microVM 沙箱之间的边界。
 
 **证据/安全限制：**当前 adapter 不阻断网络、不提供 seccomp/AppArmor/cgroup、只读根文件系统、PID quota 或容器级身份隔离。必须由生产部署层补齐；不得称为完整沙箱。CandidateGenerator 仍是不可信候选来源，形式 checker/evidence/trust/admission 流程不变。
+
+
+---
+
+## 11. Latest hardening CI and implementation evidence (2026-12-21)
+
+Code checkpoint: `4ac60ce307531a2a83a7402938394e74507bfa1a9de41e6e3d496392d459dffa`.
+
+New files:
+- `src/lcse_nextgen/checker_executor.py`
+- `tests/nextgen/test_checker_executor.py`
+- `src/lcse_nextgen/subprocess_candidate_generator.py`
+- `tests/nextgen/test_subprocess_candidate_generator.py`
+- `00_PROJECT_CONTROL/OPEN_DOMAIN_GENERATOR_SANDBOX.md`
+
+Additional test:
+- `tests/nextgen/test_postgres_proof_revalidation_store.py::test_postgres_worker_runs_strict_checker_executor_adapter`
+
+CI:
+- NGM reference run `50768590688`: 451 passed.
+- Research-kernel CI `50768590333`: Python 3.11/3.12/3.13 each 416 passed, 3 skipped; PostgreSQL 16 integration 30 passed; compileall and JSON schema validation passed.
+
+The process adapter's first bootstrap implementation had a literal-newline escaping defect, discovered by CI and fixed before this checkpoint. The final tested implementation constructs a newline-delimited bootstrap and applies limits before `execvpe`, avoiding unsafe `Popen(preexec_fn=...)` in multithreaded services. A follow-up process-group cleanup kills descendants even if the generator leader exits normally; dedicated regression test passed.
+
+Remaining limitations are explicit: no actual independently implemented checker algorithm/service, no production KMS/HSM/PKI, no complete container/microVM sandbox, and no production acceptance. Do not elevate reference CI to Production GA.
