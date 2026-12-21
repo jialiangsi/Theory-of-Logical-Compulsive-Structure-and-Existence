@@ -13,6 +13,7 @@ from lcse_nextgen.postgres_proof_revalidation_store import PostgresProofRevalida
 from lcse_nextgen.postgres_evidence_store import PostgresEvidenceStore
 from lcse_nextgen.postgres_candidate_store import PostgresCandidateStore
 from lcse_nextgen.postgres_rule_store import PostgresRuleStore
+from lcse_nextgen.postgres_operation_store import PostgresOperationStore
 from lcse_nextgen.candidates import HMACCandidateFormalVerifier, CandidateState
 from lcse_nextgen.model import CheckStatus, SemanticCandidate
 from lcse_nextgen.evidence import EvidenceGraph
@@ -23,6 +24,13 @@ from lcse_nextgen.proof_revalidation import build_proof_revalidation_plan
 from lcse_nextgen.rules import (
     HMACRuleAuthorityVerifier, RuleConflictPolicy, RuleLevel, RuleRecord, RuleStatus,
     RuleResolutionStatus,
+)
+from lcse_nextgen.model import (
+    IdentityChangePolicy, OperationCategory, OperationContract, OperationFootprint,
+    OperationLawProfile,
+)
+from lcse_nextgen.operations import (
+    HMACOperationAuthorityVerifier, OperationDefinitionRecord, OperationResolutionStatus,
 )
 from lcse_nextgen.evidence import (
     ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
@@ -77,7 +85,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == ("001", "002", "003", "004", "005", "006", "007", "008", "009")
+    assert applied == ("001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011")
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -601,4 +609,65 @@ def test_postgres_rule_store_persists_signed_l0_l2_rules_and_resolves_tenant_loc
         connection.rollback()
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute("UPDATE lcse_rule_record SET rule_digest='forged'")
+        connection.rollback()
+
+
+def test_postgres_operation_store_persists_signed_definitions_per_tenant(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    now = datetime.now(timezone.utc)
+    authority = HMACOperationAuthorityVerifier(
+        b"postgres-operation-authority-key-at-least-32-bytes", "operation:postgres:v1",
+    )
+    tenant_a = PostgresOperationStore(
+        app_factory, tenant_context=lambda: "tenant:operations-a", authority_verifier=authority,
+    )
+    tenant_b = PostgresOperationStore(
+        app_factory, tenant_context=lambda: "tenant:operations-b", authority_verifier=authority,
+    )
+
+    def make_record(operation_id, scope_id):
+        operation = OperationContract(
+            operation_id, "1.0.0", ("Account",), "Account",
+            (IdentityChangePolicy.PRESERVE,), ("pre:account",), ("post:account",),
+            "domain:account", scope_id, "effect:account", "error:account", "resource:account",
+            False, OperationLawProfile(), OperationFootprint(), OperationCategory.TRANSFORM,
+        )
+        return OperationDefinitionRecord(
+            operation, "issuer:postgres", "role:operations", "approval:" + scope_id,
+            "source:operation", "a" * 64, (now - timedelta(minutes=2)).isoformat(),
+            (now - timedelta(minutes=1)).isoformat(), (now + timedelta(hours=1)).isoformat(),
+        )
+
+    record_a = make_record("operation:shared", "scope:operations-a")
+    record_b = make_record("operation:shared", "scope:operations-b")
+    def sign(record):
+        return authority.sign(
+            record, action="PUBLISH", issued_at=(now - timedelta(seconds=30)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+    receipt_a, receipt_b = sign(record_a), sign(record_b)
+    assert tenant_a.register(record_a, receipt_a, now=now)
+    assert not tenant_a.register(record_a, receipt_a, now=now)
+    assert tenant_b.register(record_b, receipt_b, now=now)
+    resolved = tenant_a.resolve(
+        "operation:shared", "1.0.0", "scope:operations-a", now=now,
+    )
+    assert resolved.status is OperationResolutionStatus.ACCEPTED
+    assert resolved.record.operation == record_a.operation
+    assert tenant_a.snapshot().records == (record_a,)
+    assert tenant_b.snapshot().records == (record_b,)
+    assert tenant_a.verify_integrity() and tenant_b.verify_integrity()
+
+    with app_factory() as connection:
+        assert connection.execute("SELECT count(*) FROM lcse_operation_definition").fetchone()[0] == 0
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:operations-a",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_operation_event_head SET last_sequence=999,last_hash='forged'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute("UPDATE lcse_operation_definition SET definition_digest='forged'")
         connection.rollback()
