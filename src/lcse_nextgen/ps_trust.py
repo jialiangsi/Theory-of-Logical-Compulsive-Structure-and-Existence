@@ -14,6 +14,7 @@ from typing import Mapping, Protocol
 
 from .eag_ps import CandidateGeneration, GenerationStatus, PSStatus, check_ps_certificate
 from .evidence import EvidenceGraph
+from .ps_evidence import PSEvidenceBinding, derive_ps_truth_table
 
 from .eag_ps import digest
 
@@ -153,6 +154,7 @@ def verify_ps_trust_admission(
     target: tuple[str, ...],
     truth_table: Mapping[str, Mapping[str, object]],
     evidence_graph: EvidenceGraph,
+    evidence_bindings: tuple[PSEvidenceBinding, ...],
     verifier: PSTrustVerifier,
     certificate_ref: str,
     target_structure_ref: str,
@@ -224,10 +226,23 @@ def verify_ps_trust_admission(
                 or not evidence_graph.verify_record(evidence_id, scope_id, now=now)
             ):
                 return False
+        projection = derive_ps_truth_table(
+            generation, universe=universe, evidence_graph=evidence_graph,
+            bindings=evidence_bindings, scope_id=scope_id,
+            semantic_version=semantic_version, now=now,
+        )
+        if (
+            projection.evidence_snapshot_digest != receipt.evidence_snapshot_digest
+            or projection.evidence_refs != refs
+            or dict(projection.truth_table) != {
+                candidate_id: dict(row) for candidate_id, row in truth_table.items()
+            }
+        ):
+            return False
         if not check_ps_certificate(
             certificate, generation=generation, universe=universe, target=target,
-            truth_table=truth_table, anchor_ref=anchor_ref, scope_ref=scope_id,
-            evidence_refs=refs, precision=precision,
+            truth_table=projection.truth_table, anchor_ref=anchor_ref, scope_ref=scope_id,
+            evidence_refs=projection.evidence_refs, precision=precision,
         ):
             return False
         return verifier.verify(
