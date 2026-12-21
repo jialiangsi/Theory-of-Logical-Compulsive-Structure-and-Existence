@@ -160,12 +160,6 @@ class ProofCertificate:
             issues.append("PROOF_CERTIFICATE_SCOPE_DIGEST_INVALID")
         if not _valid_digest(self.rule_protocol_digest):
             issues.append("PROOF_CERTIFICATE_RULE_PROTOCOL_DIGEST_INVALID")
-        elif nodes and all(
-            isinstance(node, ProofCertificateNode) and _valid_digest(node.rule_digest)
-            for node in nodes
-        ):
-            if self.rule_protocol_digest != rule_protocol_digest_for_nodes(nodes):
-                issues.append("PROOF_CERTIFICATE_RULE_PROTOCOL_DIGEST_MISMATCH")
         if not isinstance(self.nodes, tuple) or not 1 <= len(self.nodes) <= 10000:
             issues.append("PROOF_CERTIFICATE_NODE_BUDGET_INVALID")
             nodes = ()
@@ -187,6 +181,12 @@ class ProofCertificate:
             seen.add(node.node_ref)
             node_evidence.update(node.evidence_refs)
             node_assumptions.update(node.assumption_refs)
+        if _valid_digest(self.rule_protocol_digest) and nodes and all(
+            isinstance(node, ProofCertificateNode) and _valid_digest(node.rule_digest)
+            for node in nodes
+        ):
+            if self.rule_protocol_digest != rule_protocol_digest_for_nodes(nodes):
+                issues.append("PROOF_CERTIFICATE_RULE_PROTOCOL_DIGEST_MISMATCH")
         if not _is_ref(self.root_node_ref, "proof-node:") or not nodes or self.root_node_ref not in seen:
             issues.append("PROOF_CERTIFICATE_ROOT_NODE_INVALID")
         elif nodes and nodes[-1].node_ref != self.root_node_ref:
