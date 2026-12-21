@@ -25,7 +25,7 @@ def admissible_context():
         b"sir-v2-evidence-authority-key-at-least-32-bytes!!","sir-v2-evidence:v1")
     claim=ClaimRecord("claim:account-exists","account-1","exists","account-1","tenant-a","1.0")
     payload={"assertion":"account-exists","source":"verified-registry"}
-    evidence=EvidenceRecord("evidence:anchor","claim:account-exists","SUPPORT",
+    evidence=EvidenceRecord("evidence:anchor","claim:account-exists","SUPPORTS",
         "source:anchor","PRIMARY","tenant-a",now.isoformat(),payload,digest(payload),
         EvidenceVerification.VERIFIED,(now+timedelta(hours=1)).isoformat(),())
     receipt=evidence_verifier.sign(evidence,verified_at=now.isoformat(),
