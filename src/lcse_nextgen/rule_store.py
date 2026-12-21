@@ -44,6 +44,44 @@ class RuleStoreSnapshot:
     rules: tuple[RuleRecord, ...]
     snapshot_digest: str
     created_at: str
+    publication_receipts: tuple[RulePublicationReceipt, ...] = ()
+
+    def body(self) -> dict:
+        return {
+            "rules": [_rule_body(rule) for rule in self.rules],
+            "publication_receipts": [asdict(receipt) for receipt in self.publication_receipts],
+        }
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not isinstance(self.rules, tuple) or any(not isinstance(x, RuleRecord) for x in self.rules):
+            issues.append("RULE_STORE_SNAPSHOT_RULES_INVALID")
+        if (
+            not isinstance(self.publication_receipts, tuple)
+            or any(not isinstance(x, RulePublicationReceipt) for x in self.publication_receipts)
+            or len(self.rules) != len(self.publication_receipts)
+        ):
+            issues.append("RULE_STORE_SNAPSHOT_RECEIPTS_INVALID")
+        else:
+            rule_keys = {(x.rule_id, x.version): x for x in self.rules}
+            receipt_keys = {(x.rule_id, x.rule_version): x for x in self.publication_receipts}
+            if len(rule_keys) != len(self.rules) or len(receipt_keys) != len(self.publication_receipts):
+                issues.append("RULE_STORE_SNAPSHOT_DUPLICATE_ARTIFACTS")
+            if set(rule_keys) != set(receipt_keys):
+                issues.append("RULE_STORE_SNAPSHOT_RECEIPT_BINDING_INVALID")
+            for key, rule in rule_keys.items():
+                receipt = receipt_keys.get(key)
+                if receipt is None or (
+                    receipt.rule_digest != rule_record_digest(rule)
+                    or receipt.action not in {"PUBLISH", "SUSPEND", "REVOKE"}
+                ):
+                    issues.append("RULE_STORE_SNAPSHOT_RECEIPT_BINDING_INVALID")
+        try:
+            if digest(self.body()) != self.snapshot_digest:
+                issues.append("RULE_STORE_SNAPSHOT_DIGEST_MISMATCH")
+        except (TypeError, ValueError):
+            issues.append("RULE_STORE_SNAPSHOT_NOT_CANONICAL")
+        return tuple(sorted(set(issues)))
 
 
 class SQLiteRuleStore:
@@ -223,8 +261,14 @@ class SQLiteRuleStore:
             raise ValueError("RULE_STORE_INTEGRITY_FAILED")
         pairs = self._load_rules()
         rules = tuple(x[0] for x in pairs)
-        body = [_rule_body(x) for x in rules]
-        return RuleStoreSnapshot(rules, digest(body), datetime.now(timezone.utc).isoformat())
+        receipts = tuple(x[1] for x in pairs)
+        body = {
+            "rules": [_rule_body(x) for x in rules],
+            "publication_receipts": [asdict(x) for x in receipts],
+        }
+        return RuleStoreSnapshot(
+            rules, digest(body), datetime.now(timezone.utc).isoformat(), receipts,
+        )
 
     def verify_integrity(self) -> bool:
         c = self._connect()
