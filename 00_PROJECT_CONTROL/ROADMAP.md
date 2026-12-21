@@ -95,3 +95,31 @@
 - frame claim 的 supporting evidence refs 并入 P(S) certificate，过期/缺失/冲突均 fail-closed。
 - HMAC reference verifier 支持 pin checker_ref 与 issuer_ref；生产仍需独立 trust registry、KMS/HSM/PKI 和真实 checker。
 - 最新 PostgreSQL 16 reference-kernel：435 passed；Python 3.11/3.12/3.13 research matrix 各 399 passed、3 skipped；仍为有限域研究内核。
+
+
+---
+
+## 恢复审计校正（2026-12-21）
+
+本轮新增：
+- `00_PROJECT_CONTROL/RECOVERY_AUDIT_2026-12-21.md`：资料哈希、理论位阶、七部分编号、DEV-0.17 实测结果、路线图与代码快照差异及恢复顺序。
+- `01_THEORY/M1_UNIFIED_STRUCTURE_COMPUTATION_AND_OPEN_DOMAIN_DRAFT.md`：统一结构计算元模型、结构还原元逻辑职责、开放域局域结构三轴范围、增量扩展/证明重验证、RuleProtocol/SIR 分层契约草案。
+
+本轮实际复跑（Python 3.13.5）：
+- DEV-0.17 主测试：186 passed / 1 skipped；
+- V4.1.0 frozen source regression：59 passed；
+- Adapter Golden：6 passed。
+- 完整 `verify_dev17_release.py` 本轮执行超出当前工具执行时限，故不能把历史 14/14 记录写成本轮完整复跑结果。
+
+**关键进度校正：** 当前可取得的 DEV-0.17 ZIP 只有 0001—0003 三个迁移文件，且没有检索到 `OpenDomainPipeline`、`LocalScopeStore`、`ScopeExpansionDelta`、`PSEvidenceBinding`。路线图中记载的 migration 001—022、435 passed 等后续增量尚未在本轮可取得代码快照中定位。仓库搜索仅找到一个 SIR/0.2 证据测试提交；其测试依赖 `lcse_nextgen`，但该提交未包含被测实现文件，且该测试文件无法从当前研究分支内容路径取得。因此这些进展标记为 **CODE_PROVENANCE_BLOCKED**，不能归入 DEV-0.17 或作为已复核源码。
+
+阶段状态（以本轮可核验材料为准）：
+- M0：PARTIAL；核心资料已取得并完成重点章节抽取，完整逐段交叉追溯仍在进行。
+- M1：PARTIAL；统一元模型和反例/未决问题草案已建立，形式语义与运算代数未冻结。
+- M2：PARTIAL / CODE_PROVENANCE_BLOCKED；开放域机制已有设计基础，但最新研究实现尚未定位。
+- M3：PARTIAL；RuleProtocol/SIR 关系已有设计，映射和语义保持契约未冻结。
+- M4：PARTIAL；DEV-0.17 候选代码具备有限模拟闭环，非生产运行时。
+- M5：BLOCKED；当前未取得真实部署与外部系统验收证据。
+- M6：NOT_STARTED。
+
+下一执行任务：先恢复/定位路线图所述 M1/M2 源码快照及其提交来源，再开展差异审计；不重复实现已经存在且可复核的功能。
