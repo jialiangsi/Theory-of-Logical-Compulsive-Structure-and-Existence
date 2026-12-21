@@ -187,7 +187,14 @@ def test_scope_identity_and_tenant_cannot_change_during_expansion():
     other_tenant = replace(previous, tenant_ref="tenant:other")
     with pytest.raises(ValueError, match="OPEN_DOMAIN_SCOPE_ID_OR_TENANT_CANNOT_CHANGE"):
         ScopeExpansionDelta.between(previous, other_tenant)
-    other_claim = replace(previous, claim_ref="claim:other")
+    other_claim_evidence = replace(
+        previous.evidence_domain,
+        entries=tuple(replace(item, claim_ref="claim:other")
+                      for item in previous.evidence_domain.entries),
+    )
+    other_claim = replace(
+        previous, claim_ref="claim:other", evidence_domain=other_claim_evidence,
+    )
     with pytest.raises(ValueError, match="OPEN_DOMAIN_SCOPE_CLAIM_CANNOT_CHANGE"):
         ScopeExpansionDelta.between(previous, other_claim)
 
