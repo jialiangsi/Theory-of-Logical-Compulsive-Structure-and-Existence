@@ -23,6 +23,7 @@ from typing import Callable, Mapping as TypingMapping, Sequence
 
 from .checker_executor import CheckerDecision
 from .proof_revalidation import ProofRevalidationStatus
+from .proof_certificate import ProofCertificate
 
 
 PROTOCOL = "LCSE-PROOF-CHECKER/1"
@@ -156,6 +157,9 @@ class SubprocessIndependentProofChecker:
             or len(idempotency_key) > 256 or "\x00" in idempotency_key
             or not callable(heartbeat)
             or getattr(task, "task_id", idempotency_key) != idempotency_key
+            or (certificate is not None and (
+                not isinstance(certificate, ProofCertificate) or certificate.validate()
+            ))
         ):
             raise ValueError("CHECKER_PROCESS_REQUEST_BINDING_INVALID")
         request = {
@@ -164,7 +168,9 @@ class SubprocessIndependentProofChecker:
             "plan": _jsonable(plan),
             "task": _jsonable(task),
             "proof": _jsonable(proof),
-            "certificate": _jsonable(certificate),
+            "certificate": (
+                certificate.to_payload() if isinstance(certificate, ProofCertificate) else None
+            ),
         }
         try:
             input_bytes = json.dumps(
