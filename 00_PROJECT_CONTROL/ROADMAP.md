@@ -203,3 +203,14 @@ Added PostgreSQL migrations 023/024 and `PostgresOpenDomainRunStore` with tenant
 CI: NGM reference 454 passed; Python 3.11/3.12/3.13 each 417 passed / 3 skipped; PostgreSQL 16.16 32 passed.
 
 **PARTIAL:** ledger is not yet integrated into `OpenDomainPipeline.run/run_scoped`; end-to-end crash recovery remains open.
+
+
+### OpenDomain durable saga integration — reference kernel complete
+
+`OpenDomainPipeline.run()` / `run_scoped()` now accept the durable run-store port and persist generation, exact evidence bundles, evidence snapshot, admission result, scope plan, scope commit and completion. Added `EVIDENCE_PREPARED` to the SQL/Python state machine. Replay reuses signed evidence bundles; scoped replay checks evidence drift and reconciles a scope commit that succeeded before the journal update. Proof-plan rebuild uses the persisted original timestamp.
+
+A PostgreSQL end-to-end scoped recovery test now uses PostgreSQL run/evidence/candidate/local-scope stores and simulates process death after scope commit. Recovery finalizes without duplicate scope version.
+
+CI checkpoint `c393210d...`: NGM 458 passed; Python 3.11/3.12/3.13 each 420 passed / 3 skipped; PostgreSQL 16 33 passed; compileall/schema validation passed.
+
+**M4/M5 status:** reference-kernel crash recovery is implemented and tested. Production GA remains blocked on mandatory service composition, production auth/tenant context, KMS/HSM, real provider trust, multi-host load/chaos, backup/restore, deployment hardening, SLO/observability and security review.
