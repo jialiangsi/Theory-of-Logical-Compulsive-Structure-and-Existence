@@ -60,9 +60,11 @@ class SQLiteEvidenceStore:
         self.path = str(path)
         if self.path == ":memory:":
             raise ValueError("EVIDENCE_STORE_MEMORY_DATABASE_UNSUPPORTED")
-        if tenant_ref and (
-            not isinstance(tenant_ref, str) or not tenant_ref.startswith("tenant:")
-            or any(ch.isspace() or ord(ch) < 32 for ch in tenant_ref)
+        if not isinstance(tenant_ref, str) or (
+            tenant_ref and (
+                not tenant_ref.startswith("tenant:")
+                or any(ch.isspace() or ord(ch) < 32 for ch in tenant_ref)
+            )
         ):
             raise ValueError("EVIDENCE_STORE_TENANT_REF_INVALID")
         self.tenant_ref = tenant_ref
