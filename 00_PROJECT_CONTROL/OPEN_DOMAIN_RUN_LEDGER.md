@@ -100,3 +100,8 @@ The runtime bundle now also exposes `PostgresProofCertificateStore`. The certifi
 `ProofRevalidationCheckerExecutor` can be configured with `certificate_store` and `require_certificate_artifact=True`. It fetches by the existing LocalProofRecord.certificate_digest, verifies proof/scope/dependency/evidence/assumption binding, and requires a certificate-aware checker. `SubprocessIndependentProofChecker.check_with_certificate()` passes the complete verified certificate payload to the child.
 
 PostgreSQL migration 025/026 provides immutable tenant-scoped certificate rows, RLS, a per-tenant append-only event chain, payload-size constraints and least-privilege runtime grants. A real PostgreSQL integration test covers concurrent idempotent put, tenant isolation, readback and runtime UPDATE/DELETE denial.
+
+
+## Finite-rule checker integration
+
+The reference `FiniteRuleCertificateChecker` consumes the certificate store artifact, exact rule lookup and tenant/claim/scope evidence slice. It only supports one-node, dependency-free ProofKind.INSTANCE proofs and requires every cited evidence payload to attest the exact `lcse_fact`. This is an explicit finite subset; unsupported proof forms remain INCONCLUSIVE.
