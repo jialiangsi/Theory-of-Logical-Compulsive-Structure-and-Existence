@@ -206,7 +206,7 @@ class OpenDomainPipeline:
                 results.append(self._result(
                     record.candidate, record.state, self.candidate_store.is_admissible(
                         candidate.candidate_id, now=now
-                    ), record.evidence_value, record.evidence_assessment_digest,
+                    ), record.evidence_value, self._assessment_digest(record),
                     run_evidence_snapshot_digest, (),
                     version=record.version,
                 ))
