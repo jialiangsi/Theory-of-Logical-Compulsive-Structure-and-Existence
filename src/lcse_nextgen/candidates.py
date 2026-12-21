@@ -157,8 +157,14 @@ class CandidateRegistry:
         return record
 
     def mark_well_formed(self, candidate_id: str, *, receipt: CandidateFormalReceipt,
+                         expected_version: int | None = None,
                          now: datetime | None = None) -> CandidateRecord:
         current = self._get(candidate_id)
+        if expected_version is not None:
+            if type(expected_version) is not int or expected_version < 1:
+                raise ValueError("CANDIDATE_EXPECTED_VERSION_INVALID")
+            if current.version != expected_version:
+                raise ValueError("CANDIDATE_STALE_VERSION")
         now = now or datetime.now(timezone.utc)
         if now.tzinfo is None:
             raise ValueError("CANDIDATE_VALIDATION_TIME_MUST_BE_AWARE")
@@ -197,8 +203,14 @@ class CandidateRegistry:
         return record
 
     def assess(self, candidate_id: str, assessment: EvidenceAssessment, *,
+               expected_version: int | None = None,
                now: datetime | None = None) -> CandidateRecord:
         current = self._get(candidate_id)
+        if expected_version is not None:
+            if type(expected_version) is not int or expected_version < 1:
+                raise ValueError("CANDIDATE_EXPECTED_VERSION_INVALID")
+            if current.version != expected_version:
+                raise ValueError("CANDIDATE_STALE_VERSION")
         now = now or datetime.now(timezone.utc)
         if now.tzinfo is None:
             raise ValueError("CANDIDATE_ASSESSMENT_TIME_MUST_BE_AWARE")
