@@ -186,7 +186,8 @@ def _typecheck_expr(expr: dict[str, Any], schema: Mapping[str, Any], env: Mappin
 
 
 def _evaluate_expr(expr: dict[str, Any], world_id: str, frame: ModalFrame,
-                   worlds: Mapping[str, ModalWorld], successors: Mapping[str, tuple[str, ...]],
+                   schema: Mapping[str, Any], worlds: Mapping[str, ModalWorld],
+                   successors: Mapping[str, tuple[str, ...]],
                    closed: set[str], env: Mapping[str, Any], budget: dict[str, int],
                    *, max_steps: int, max_depth: int, depth: int) -> FourValue:
     if depth > max_depth:
@@ -196,25 +197,25 @@ def _evaluate_expr(expr: dict[str, Any], world_id: str, frame: ModalFrame,
         raise _ModalBudgetExceeded("MODAL_MAX_EVALUATION_STEPS_EXCEEDED")
     op = expr["op"]
     if op == "NOT":
-        return dsl.fv_not(_evaluate_expr(expr["arg"], world_id, frame, worlds,
+        return dsl.fv_not(_evaluate_expr(expr["arg"], world_id, frame, schema, worlds,
             successors, closed, env, budget, max_steps=max_steps, max_depth=max_depth, depth=depth+1))
     if op in {"AND", "OR"}:
         fn = dsl.fv_and if op == "AND" else dsl.fv_or
         result = dsl.TRUE if op == "AND" else dsl.FALSE
         for item in expr["args"]:
-            value = _evaluate_expr(item, world_id, frame, worlds, successors,
+            value = _evaluate_expr(item, world_id, frame, schema, worlds, successors,
                 closed, env, budget, max_steps=max_steps, max_depth=max_depth, depth=depth+1)
             result = fn(result, value)
         return result
     if op == "IMPLIES":
-        left = _evaluate_expr(expr["left"], world_id, frame, worlds,
+        left = _evaluate_expr(expr["left"], world_id, frame, schema, worlds,
             successors, closed, env, budget, max_steps=max_steps, max_depth=max_depth, depth=depth+1)
-        right = _evaluate_expr(expr["right"], world_id, frame, worlds,
+        right = _evaluate_expr(expr["right"], world_id, frame, schema, worlds,
             successors, closed, env, budget, max_steps=max_steps, max_depth=max_depth, depth=depth+1)
         return dsl.fv_implies(left, right)
     if op in {"POSSIBLE", "NECESSARY"}:
         targets = successors[world_id]
-        values = [_evaluate_expr(expr["arg"], target, frame, worlds,
+        values = [_evaluate_expr(expr["arg"], target, frame, schema, worlds,
             successors, closed, env, budget, max_steps=max_steps,
             max_depth=max_depth, depth=depth+1) for target in targets]
         complete = frame.world_set_complete and world_id in closed
@@ -226,7 +227,7 @@ def _evaluate_expr(expr: dict[str, Any], world_id: str, frame: ModalFrame,
             refutation = any(value.bits[1] for value in values)
         return FourValue.from_bits(support, refutation)
     world = worlds[world_id]
-    return dsl.evaluate_atom(expr, dict(world.object_snapshot), {},  # replaced below
+    return dsl.evaluate_atom(expr, dict(world.object_snapshot), dict(schema),
         evidence=dict(world.evidence or {}), events=dict(world.events or {}), env=dict(env))
 
 
@@ -275,7 +276,7 @@ def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: 
     closed = set(frame.closed_accessibility_worlds)
     budget = {"steps": 0}
     try:
-        value = _evaluate_expr(normalized, world_id, frame, worlds, successors,
+        value = _evaluate_expr(normalized, world_id, frame, schema, worlds, successors,
             closed, env or {}, budget, max_steps=max_steps, max_depth=max_depth, depth=0)
         status = (ModalStatus.EVALUATED if frame.world_set_complete
             and world_id in closed else ModalStatus.EVALUATED_WITH_OPEN_FRAME)
