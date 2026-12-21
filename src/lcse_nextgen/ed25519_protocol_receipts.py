@@ -14,7 +14,7 @@ from typing import Any
 
 from .protocol import (
     AuthorizationReceipt, CompensationReceipt, ExecutionReceipt,
-    ProtocolLifecycle, ReadbackReceipt,
+    ProtocolLifecycle, ProtocolState, ReadbackReceipt,
 )
 
 
@@ -299,8 +299,3 @@ class Ed25519ReadbackVerifier(_Ed25519Verifier):
             return self._verify_signature(receipt)
         except Exception:
             return False
-
-
-# ProtocolState is referenced by the execution verifier; import it after the
-# shared protocol module to avoid duplicating lifecycle definitions.
-from .protocol import ProtocolState
