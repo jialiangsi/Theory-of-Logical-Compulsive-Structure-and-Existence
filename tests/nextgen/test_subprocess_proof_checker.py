@@ -7,6 +7,8 @@ import time
 import pytest
 
 from lcse_nextgen.proof_revalidation import ProofRevalidationStatus
+from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.proof_certificate import ProofCertificate, ProofCertificateNode
 from lcse_nextgen.subprocess_proof_checker import (
     PROTOCOL, SubprocessIndependentProofChecker,
 )
@@ -134,3 +136,38 @@ def test_subprocess_checker_does_not_inherit_unapproved_environment(monkeypatch)
         idempotency_key="task:env", heartbeat=lambda: None,
     )
     assert decision.checker_version == "absent"
+
+
+
+def test_subprocess_checker_receives_verified_certificate_payload():
+    output = {"structure_ref": "structure:child", "value": True}
+    node = ProofCertificateNode(
+        "proof-node:child", "rule:child", "v1", (), ("evidence:child",), (),
+        output, digest(output),
+    )
+    certificate = ProofCertificate(
+        proof_ref="proof:child",
+        scope_digest="c" * 64,
+        root_node_ref=node.node_ref,
+        nodes=(node,),
+        evidence_refs=("evidence:child",),
+        assumption_refs=(),
+        created_at="2026-12-21T12:00:00+00:00",
+    )
+    script = (
+        "import json,sys; req=json.loads(sys.stdin.read()); "
+        "decision={'checker_ref':'checker:isolated','checker_version':'1',"
+        "'status':'PASS','certificate_digest':req['certificate']['certificate_digest'],"
+        "'dependency_refs':[],'evidence_refs':['evidence:child'],'assumption_refs':[]}; "
+        "print(json.dumps({'protocol':'" + PROTOCOL + "',"
+        "'idempotency_key':req['idempotency_key'],'decision':decision}))"
+    )
+    checker = SubprocessIndependentProofChecker(
+        command(script), timeout_seconds=2, heartbeat_interval_seconds=0.1,
+        cpu_seconds=5, memory_bytes=256 * 1024 * 1024,
+    )
+    decision = checker.check_with_certificate(
+        None, Task("task:certificate"), None, certificate,
+        idempotency_key="task:certificate", heartbeat=lambda: None,
+    )
+    assert decision.certificate_digest == certificate.certificate_digest
