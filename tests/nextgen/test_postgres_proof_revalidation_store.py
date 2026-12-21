@@ -187,3 +187,68 @@ def test_postgres_proof_revalidation_store_rejects_impossible_task_version(postg
             (task.task_id,),
         )
     assert not store.verify_integrity()
+
+
+def test_postgres_proof_worker_lease_fencing_rejects_stale_owner(postgres_revalidation_store):
+    _, _, _, app_factory = postgres_revalidation_store
+    store = PostgresProofRevalidationStore(
+        app_factory, tenant_context=lambda: "tenant:proof-test",
+        initialize_schema=False, require_worker_lease=True,
+    )
+    proof, plan, task = make_plan()
+    store.register_plan(plan, (proof,), now=NOW)
+
+    first = store.claim_tasks("worker-a", now=NOW, lease_seconds=30)
+    assert len(first) == 1
+    first_lease = first[0].lease
+    assert first_lease.fencing_token == 1
+
+    second_now = NOW + timedelta(seconds=31)
+    second = store.claim_tasks("worker-b", now=second_now, lease_seconds=30)
+    assert len(second) == 1
+    second_lease = second[0].lease
+    assert second_lease.fencing_token == 2
+    assert store.verify_integrity()
+
+    verifier, receipt = make_receipt(task)
+    with pytest.raises(ValueError, match="PROOF_REVALIDATION_LEASE_FENCED"):
+        store.apply_receipt(
+            plan.plan_id, task.task_id, receipt, verifier,
+            expected_version=1, lease=first_lease,
+            now=second_now + timedelta(seconds=1),
+        )
+    with pytest.raises(ValueError, match="PROOF_REVALIDATION_WORKER_LEASE_REQUIRED"):
+        store.apply_receipt(
+            plan.plan_id, task.task_id, receipt, verifier,
+            expected_version=1, now=second_now + timedelta(seconds=1),
+        )
+
+    outcome = store.apply_receipt(
+        plan.plan_id, task.task_id, receipt, verifier,
+        expected_version=1, lease=second_lease,
+        now=second_now + timedelta(seconds=1),
+    )
+    assert outcome.status is ProofRevalidationStatus.PASS
+    assert store.verify_integrity(verifier)
+
+
+def test_postgres_proof_worker_lease_renewal_preserves_fencing_and_rotates_expiry(postgres_revalidation_store):
+    _, _, _, app_factory = postgres_revalidation_store
+    store = PostgresProofRevalidationStore(
+        app_factory, tenant_context=lambda: "tenant:proof-test",
+        initialize_schema=False, require_worker_lease=True,
+    )
+    proof, plan, _ = make_plan()
+    store.register_plan(plan, (proof,), now=NOW)
+
+    claimed = store.claim_tasks("worker-renew", now=NOW, lease_seconds=30)
+    assert len(claimed) == 1
+    original = claimed[0].lease
+    renewed = store.renew_lease(
+        original, lease_seconds=60, now=NOW + timedelta(seconds=5),
+    )
+    assert renewed.fencing_token == original.fencing_token
+    assert renewed.lease_token == original.lease_token
+    assert renewed.heartbeat_at > original.heartbeat_at
+    assert renewed.lease_expires_at > original.lease_expires_at
+    assert store.verify_integrity()
