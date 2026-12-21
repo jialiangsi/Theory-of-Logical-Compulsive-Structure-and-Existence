@@ -190,3 +190,20 @@ NGM 已形成可重复测试的研究内核和多项本地持久化参考适配�
 - 较早 commit `cfc197c...` 的 PostgreSQL reference-kernel run 50748869724 已实际分配 runner，正在启动 PostgreSQL 容器；尚未得到测试结论。不可把它记作通过。
 - 本轮静态复核确认：SQLite/PostgreSQL receipt replay 现有逻辑不改变任务版本、租约、事件链或证明历史；原始 receipt 签名有效性由 verifier 再次核验。HMAC 仍只是测试/参考 verifier，不是生产 PKI/KMS。
 - 当前分支 HEAD 应以本节最后的后续提交为准；本节写入后仍需核实状态文档提交产生的新 HEAD 和 CI。发布成熟度仍为 Research Kernel / Engineering Candidate，不是 Production GA。
+
+
+## 2026-12-21 本轮理论恢复、P(S) 信任闭环与 Proof Worker 增量（以本节覆盖旧状态）
+
+- 当前唯一工作仓库仍为 `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`；唯一工作分支 `research/m0-source-integration`。本轮未读取、引用或操作用户其他仓库。
+- 当前 HEAD：`ebe94a93bee5eff4da63940e883fb61d01d1d100c638941cdb7c5672d6e6553f`。
+- 本轮恢复阅读了 Library 中《爱与存在——逻辑迫使性结构存在论》V1.0 的核心整合部分：逻辑结构运算体系七部分（印刷页 79–623，重点第4–7部分与第7部分最终四性质论证）、结构还原体系核心章节（624–717）、算力思维架构核心章节（953–1017）、拓扑光子芯片 3.7（1291–1317）、创世编译器第五章主要章节（1374–1415）、中间件 V0.1（1433–1490）、V0.2（1534–1566）及位阶分离/工程边界（1662–1775）。这些是核心章节复核，不宣称通读 1947 页 PDF 的所有其他分支。
+- 理论边界重新核对：P(S) 的“完备/最小”只可相对于冻结的有限 grammar/schema/constants/universe/precision/scope 声称；不得外推为全局开放域完备。P_repr 与 P_ont 不等同；固定框架下的语义扩展唯一，不意味着语法最小表示唯一。独立位阶结构仍是待证明的理论构件，不可作为已证实公理。芯片物理拓扑、量子/光子性能主张与软件仿真/形式模型分开，不把纸面指标写成实测。
+- PostgreSQL ProofRevalidationStore 已从恢复基线干净重建并重新应用所有必要增量，避免前一轮字符串编辑造成的重复方法/SQL 尾段。终态幂等回放现在要求持久化 receipt 完整匹配、重建 plan/task/historical proof、按 receipt 原始 issued_at 重新验签与重算 outcome，只有重算结果与已持久化 outcome 完全一致才返回；SQLite adapter 同步实现。过期后只允许对既有终态做无副作用幂等读取，不延长执行授权。
+- 新增 ProofRevalidationWorker 编排层：领取 fenced lease、读取 plan/proof、向 checker executor 提供稳定 task_id 幂等键和 heartbeat、提交外部签名 receipt；worker 不生成结论、不签名、不直接写 proof。checker 失败时任务仍为 PENDING，租约过期后可由更高 fencing token 重领。增加数据库提交确认丢失后的 durable readback + 同回执重放恢复，避免“已提交但客户端误报失败”。
+- 新增 P(S) trust admission verifier：要求有限候选生成完整、独立 checker 可复核的最小证书、证书摘要与签名回执匹配、EvidenceGraph snapshot digest 匹配、证据引用属于目标 claim 且当前签名/时效有效，并绑定 target structure、identity contract、scope、semantic version、checker 与 issuer。此入口不把不完整候选生成冒充完整 P(S) 证明；truth-table 到证据语义的独立推导仍由签名 checker 的可信执行实现负责，尚未接入真实外部 checker/KMS。
+- 修正 EAG-PS 行求值边界：明确区分 MISSING、显式 NULL、FourValue.UNKNOWN；EXISTS(NULL)=TRUE，MISSING 默认 UNKNOWN，只有显式 `_complete_fields` 才能将 EXISTS(MISSING) 判为 FALSE；EQ/NE 对 MISSING/NULL 保持 UNKNOWN；运行值类型不匹配 fail-closed。新增相应测试。
+- 新增 PostgreSQL migration 022：数据库级强制 lease owner 非空且 lease_expires_at 必须晚于 heartbeat_at，覆盖 INSERT 与 UPDATE；runtime schema DDL 镜像该约束，`verify_schema` 会检查约束存在且已验证。PostgreSQL 001/002/004 中 PL/pgSQL dollar-quote 分隔符错误已修复；nextgen CI 的 path filter 现在包含 `migrations/postgres/**`。
+- 真实 GitHub Actions 验证：当前 HEAD `ebe94a9...` 的 PostgreSQL 16 reference-kernel run 50752514468 成功，**427 passed**（13.58s）；research-kernel run 50752514432 成功。更早的历史失败均已按日志修复，不能再用历史失败状态覆盖当前通过证据。
+- 本轮测试覆盖新增：PostgreSQL/SQLite 过期回执重放验签；PostgreSQL worker heartbeat、失败后租约过期重领与 fencing token 递增、提交确认丢失恢复；migration 022 无效 lease INSERT 拒绝；P(S) 证书/证据图/签名 admission；P(S) NULL/MISSING/type mismatch 语义。
+- 仍未达到 Production GA：HMAC verifier 仅为测试/参考；真实 KMS/HSM/PKI、独立 checker 服务、truth-table 与证据图的可重复语义推导、后台调度器/队列、超时取消与资源隔离、服务端认证 API、metrics/tracing/告警、WORM 外部审计、备份灾备、真实 provider/readback、生产环境压力/安全/混沌验收均未完成。EAG-PS 当前 grammar 仍限 EQ/NE/EXISTS 有限原子，不是完整结构运算代数。
+- 下一优先工作：先将 P(S) truth-table 构造从外部任意 Mapping 收敛为显式 claim/evidence-bound derivation API，并加入关系原子/关系约束；随后完成独立 checker executor 的真实服务接口与 PKI trust chain，再做 worker scheduler、readback 和真实服务适配。M0–M5 仍 PARTIAL，M6 NOT_STARTED；当前状态为 Research Kernel / Engineering Candidate。
