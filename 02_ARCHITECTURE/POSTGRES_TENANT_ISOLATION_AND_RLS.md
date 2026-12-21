@@ -103,3 +103,25 @@ PostgreSQL adapter 现默认 `initialize_schema=False`：构造时只读验证�
 - runtime 无权 UPDATE/DELETE candidate event；候选表仅开放 version/state/record_json/record_digest/updated_at 列更新，触发器再保护 record_json 内的不可变部分。
 
 到此，RuleProtocol、proof revalidation、evidence、candidate admission 四个关键持久化子系统有 PostgreSQL adapter 与版本化迁移。OpenDomainPipeline 的核心持久化路径可组合这些 adapter，但尚未完成多节点 worker lease/fencing、外部 PKI/KMS、规则/操作/PlanContext/LocalScope PostgreSQL adapters、服务端认证 API 与生产运行/灾备验收。
+
+
+## 9. PostgreSQL signed Rule / Operation / PlanContext stores（2026-12-21）
+
+迁移 008–013 与 adapter：
+
+- `PostgresRuleStore` 保存 L0-L4 signed rule definitions 与 publication receipts；版本有效期重叠拒绝，签名在每次 integrity audit 与 resolve 时重新验证，并可接入 refinement/conflict checker。
+- `PostgresOperationStore` 保存 signed structural operation definitions；operation id + semantic version 在租户内不可变，resolve 重新验证 authority receipt。
+- `PostgresPlanContextStore` 保存 ThinkGraph resource budget、termination、merge policy 与 cost catalog 的签名快照；resolution 按 budget/termination/scope 三键绑定。
+- 每个 store 都有 per-tenant event head/event hash chain、RLS/FORCE RLS、append-only records、runtime least-privilege grants 与单调 event-head trigger。
+
+## 10. PostgreSQL LocalScope / proof-lineage store（2026-12-21）
+
+迁移 014/015 与 `PostgresLocalScopeStore`：
+
+- 所有 scope/proof 操作必须匹配可信 tenant context；tenant_ref 不由模型或请求 payload 决定。
+- scope version immutable；head 使用 row lock + expected_version CAS；DB trigger 强制版本只增一、scope digest 变化。
+- proof metadata 与 scope version 通过复合外键绑定；proof impact 必须指向同租户的新 scope version。
+- proof recording 与 scope expansion 通过 head 的 SHARE/UPDATE row lock 串行化：旧 scope 扩张提交后，迟到的旧 scope proof 不能绕过刚完成的 impact closure。
+- proof 永远只记为 `RECORDED_UNVERIFIED`；该 store 不执行 proof checker，也不把 metadata 升级为 verified。
+
+截至迁移 015，PostgreSQL 已覆盖八个核心 registry/store。仍未覆盖 RuleExpressionStore、identity/authority state、worker lease/fencing、服务端认证 API、真实 PKI/KMS/WORM、provider execution/readback 与灾备验收。
