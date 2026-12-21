@@ -343,7 +343,7 @@ class LocalProofRecord:
             issues.append("PROOF_KIND_INVALID")
         if self.proof_kind is ProofKind.PARAMETERIZED and not self.parameter_domain_ref:
             issues.append("PARAMETERIZED_PROOF_DOMAIN_REQUIRED")
-        if self.instance_ref and (not isinstance(self.instance_ref, str) or not self.instance_ref.strip()):
+        if not isinstance(self.instance_ref, str) or (self.instance_ref and not self.instance_ref.strip()):
             issues.append("PROOF_INSTANCE_REF_INVALID")
         return tuple(issues)
 
