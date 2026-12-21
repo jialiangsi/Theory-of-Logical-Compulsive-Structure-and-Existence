@@ -117,6 +117,10 @@ def derive_ps_truth_table(
     scope_id: str,
     semantic_version: str,
     now: datetime,
+    frame_claim_id: str | None = None,
+    target_structure_ref: str | None = None,
+    identity_contract_ref: str | None = None,
+    target: tuple[str, ...] | None = None,
 ) -> PSEvidenceProjection:
     """Derive every candidate/object cell from verified, claim-bound evidence."""
     if not validate_candidate_generation(generation):
@@ -173,6 +177,36 @@ def derive_ps_truth_table(
 
     assessment_cache = {}
     evidence_refs: set[str] = set()
+    frame_args=(frame_claim_id,target_structure_ref,identity_contract_ref,target)
+    if any(value is not None for value in frame_args):
+        if (
+            not isinstance(frame_claim_id,str) or not frame_claim_id
+            or not isinstance(target_structure_ref,str) or not target_structure_ref
+            or not isinstance(identity_contract_ref,str) or not identity_contract_ref
+            or not isinstance(target,tuple)
+            or any(not isinstance(x,str) or not x for x in target)
+            or len(target)!=len(set(target))
+            or not set(target).issubset(set(universe))
+        ):
+            raise ValueError("PS_EVIDENCE_FRAME_CONTEXT_INVALID")
+        frame_claim=evidence_graph.claims.get(frame_claim_id)
+        expected_frame=canonical_json({"universe":universe,"target":target})
+        if (
+            frame_claim is None
+            or frame_claim.subject_ref!=target_structure_ref
+            or frame_claim.predicate_ref!=identity_contract_ref
+            or frame_claim.object_ref!=expected_frame
+            or frame_claim.scope_id!=scope_id
+            or frame_claim.semantics_version!=semantic_version
+        ):
+            raise ValueError("PS_EVIDENCE_FRAME_CLAIM_BINDING_MISMATCH")
+        frame_assessment=evidence_graph.assess(
+            frame_claim_id,scope_id,now=now,subject_ref=target_structure_ref,
+        )
+        if frame_assessment.value is not FourValue.TRUE:
+            raise ValueError("PS_EVIDENCE_FRAME_CLAIM_NOT_SUPPORTED")
+        evidence_refs.update(frame_assessment.supporting_refs)
+        evidence_refs.update(frame_assessment.refuting_refs)
 
     def assess_claim(claim_id: str, object_ref: str, predicate_ref: str, object_value: str) -> FourValue:
         claim = evidence_graph.claims.get(claim_id)
