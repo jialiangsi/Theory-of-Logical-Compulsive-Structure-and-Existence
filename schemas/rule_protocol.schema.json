@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:lcse:schema:rule-protocol:2.1.0",
-  "title": "LCSE RuleProtocol/2.1.0 runtime request contract",
+  "$id": "urn:lcse:schema:rule-protocol:2.2.0",
+  "title": "LCSE RuleProtocol/2.2.0 runtime request contract",
   "description": "Exact request transport contract for RuleProtocolRequest. This is a request, never an authorization permit or capability.",
   "type": "object",
   "additionalProperties": false,
@@ -49,7 +49,8 @@
     "nonce",
     "issued_at",
     "expires_at",
-    "idempotency_key"
+    "idempotency_key",
+    "external_rule_refs"
   ],
   "properties": {
     "protocol_id": {
@@ -57,7 +58,7 @@
       "minLength": 1
     },
     "protocol_version": {
-      "const": "2.1.0"
+      "const": "2.2.0"
     },
     "request_id": {
       "type": "string",
@@ -276,6 +277,22 @@
     "idempotency_key": {
       "type": "string",
       "minLength": 1
+    },
+    "external_rule_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "kind", "source_ref", "scope_id", "semantic_version"],
+        "properties": {
+          "ref": {"type": "string", "minLength": 1},
+          "kind": {"enum": ["PRECONDITION", "POSTCONDITION", "DOMAIN_RULE", "TARGET_CONDITION", "READBACK_POSTCONDITION"]},
+          "source_ref": {"type": "string", "minLength": 1},
+          "scope_id": {"type": "string", "minLength": 1},
+          "semantic_version": {"type": "string", "minLength": 1}
+        }
+      }
     }
   }
 }
