@@ -66,6 +66,7 @@ class FiniteRuleCompositionalCertificateChecker:
         evidence_verifier: Any,
         target_contract_store: ProofTargetContractProvider,
         target_contract_verifier: ProofTargetContractVerifier,
+        revocation_verifier: Any | None = None,
         checker_ref: str,
         checker_version: str,
         clock: Callable[[], datetime] | None = None,
@@ -109,6 +110,11 @@ class FiniteRuleCompositionalCertificateChecker:
         self.evidence_verifier = evidence_verifier
         self.target_contract_store = target_contract_store
         self.target_contract_verifier = target_contract_verifier
+        if revocation_verifier is not None and not callable(
+            getattr(revocation_verifier, "verify", None)
+        ):
+            raise ValueError("COMPOSITIONAL_CHECKER_REVOCATION_VERIFIER_INVALID")
+        self.revocation_verifier = revocation_verifier
         self.checker_ref = checker_ref
         self.checker_version = checker_version
         self.clock = clock or (lambda: datetime.now(timezone.utc))
@@ -400,12 +406,24 @@ class FiniteRuleCompositionalCertificateChecker:
         if len(evidence_payload) > self.max_evidence_bytes:
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
 
+        revocation_receipts = getattr(source_snapshot, "revocation_receipts", ())
+        if revocation_receipts and self.revocation_verifier is None:
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+        if self.revocation_verifier is not None:
+            for revocation in revocation_receipts:
+                try:
+                    if self.revocation_verifier.verify(revocation, now=now) is not True:
+                        return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+                except Exception:
+                    return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         try:
             graph = EvidenceGraph(
                 source_snapshot.claims,
                 source_snapshot.records,
                 verification_receipts=source_snapshot.verification_receipts,
+                revocation_receipts=revocation_receipts,
                 verifier=self.evidence_verifier,
+                revocation_verifier=self.revocation_verifier,
             )
         except (TypeError, ValueError):
             raise ValueError("COMPOSITIONAL_CHECKER_EVIDENCE_GRAPH_INVALID") from None
