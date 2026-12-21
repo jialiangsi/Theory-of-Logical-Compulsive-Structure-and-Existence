@@ -54,7 +54,7 @@ class ObjectDomainEntry:
             issues.append("OBJECT_DOMAIN_CONTENT_DIGEST_INVALID")
         elif any(ch not in "0123456789abcdef" for ch in self.content_digest):
             issues.append("OBJECT_DOMAIN_CONTENT_DIGEST_INVALID")
-        if not _unique_refs(self.source_refs):
+        if not _unique_refs(self.source_refs) or self.source_refs != tuple(sorted(self.source_refs)):
             issues.append("OBJECT_DOMAIN_SOURCE_REFS_INVALID")
         return tuple(sorted(set(issues)))
 
@@ -80,7 +80,8 @@ class ObjectDomainSnapshot:
                 issues.append("OBJECT_DOMAIN_DUPLICATE_OBJECT_REF")
             if refs != sorted(refs):
                 issues.append("OBJECT_DOMAIN_ENTRIES_NOT_CANONICAL")
-        if not _unique_refs(self.exclusion_rule_refs):
+        if (not _unique_refs(self.exclusion_rule_refs)
+            or self.exclusion_rule_refs != tuple(sorted(self.exclusion_rule_refs))):
             issues.append("OBJECT_DOMAIN_EXCLUSION_RULE_REFS_INVALID")
         return tuple(sorted(set(issues)))
 
@@ -187,8 +188,21 @@ class EvidenceDomainSnapshot:
         if not isinstance(self.entries, tuple) or any(not isinstance(x, EvidenceDomainEntry) for x in self.entries):
             issues.append("EVIDENCE_DOMAIN_ENTRIES_INVALID")
         else:
+            evaluated_at = datetime.fromisoformat(self.evaluated_at.replace("Z", "+00:00")) if _valid_timestamp(self.evaluated_at) else None
             for entry in self.entries:
                 issues.extend(entry.validate())
+                if evaluated_at is not None and _valid_timestamp(entry.valid_from):
+                    valid_from = datetime.fromisoformat(entry.valid_from.replace("Z", "+00:00"))
+                    valid_to = (datetime.fromisoformat(entry.valid_to.replace("Z", "+00:00"))
+                                if entry.valid_to and _valid_timestamp(entry.valid_to) else None)
+                    if entry.status == "ACTIVE" and (
+                        evaluated_at < valid_from or (valid_to is not None and evaluated_at > valid_to)
+                    ):
+                        issues.append("EVIDENCE_DOMAIN_ACTIVE_STATUS_OUTSIDE_VALIDITY")
+                    if entry.status == "EXPIRED" and (
+                        valid_to is None or evaluated_at <= valid_to
+                    ):
+                        issues.append("EVIDENCE_DOMAIN_EXPIRED_STATUS_INVALID")
             refs = [x.evidence_ref for x in self.entries]
             if len(refs) != len(set(refs)):
                 issues.append("EVIDENCE_DOMAIN_DUPLICATE_EVIDENCE_REF")
@@ -420,7 +434,7 @@ class ScopeExpansionDelta:
             previous.rule_snapshot_ref != new_scope.rule_snapshot_ref
                 or previous.rule_version != new_scope.rule_version
                 or old_parameters["rule_snapshot"] != new_parameters["rule_snapshot"],
-            previous.assumptions != new_scope.assumptions,
+            set(previous.assumptions) != set(new_scope.assumptions),
             previous.anchor_ref != new_scope.anchor_ref
                 or old_parameters["anchor"] != new_parameters["anchor"],
             previous.target_ref != new_scope.target_ref
