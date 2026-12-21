@@ -47,7 +47,8 @@ BEGIN
         OR NEW.version <> OLD.version + 1
         OR NEW.record_json->>'version' IS DISTINCT FROM NEW.version::text
         OR NEW.record_json->>'state' IS DISTINCT FROM NEW.state THEN
-        RAISE EXCEPTION 'LCSE_CANDIDATE_IMMUTABLE_BINDING_OR_VERSION_VIOLATION';
+        RAISE EXCEPTION 'LCSE_CANDIDATE_IMMUTABLE_BINDING_OR_VERSION_VIOLATION'
+            USING ERRCODE = '23514';
     END IF;
     RETURN NEW;
 END
@@ -63,7 +64,8 @@ BEGIN
     IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
         OR NEW.last_sequence <> OLD.last_sequence + 1
         OR NEW.last_hash IS NULL OR NEW.last_hash = OLD.last_hash THEN
-        RAISE EXCEPTION 'LCSE_CANDIDATE_EVENT_HEAD_MONOTONICITY_VIOLATION';
+        RAISE EXCEPTION 'LCSE_CANDIDATE_EVENT_HEAD_MONOTONICITY_VIOLATION'
+            USING ERRCODE = '23514';
     END IF;
     RETURN NEW;
 END
