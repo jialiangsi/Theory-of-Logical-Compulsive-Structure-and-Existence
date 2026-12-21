@@ -8,6 +8,7 @@ import pytest
 
 psycopg = pytest.importorskip("psycopg")
 
+from lcse_nextgen.checker_executor import CheckerDecision, ProofRevalidationCheckerExecutor
 from lcse_nextgen.locality import LocalProofRecord, LocalScope, ProofKind, ScopeExpansionDelta
 from lcse_nextgen.proof_revalidation import (
     HMACProofRevalidationVerifier, ProofRevalidationStatus, build_proof_revalidation_plan,
@@ -448,3 +449,49 @@ def test_postgres_proof_worker_lease_renewal_preserves_fencing_and_rotates_expir
     assert renewed.heartbeat_at > original.heartbeat_at
     assert renewed.lease_expires_at > original.lease_expires_at
     assert store.verify_integrity()
+
+
+def test_postgres_worker_runs_strict_checker_executor_adapter(postgres_revalidation_store):
+    _, _, _, app_factory = postgres_revalidation_store
+    store = PostgresProofRevalidationStore(
+        app_factory, tenant_context=lambda: "tenant:proof-test",
+        initialize_schema=False, require_worker_lease=True,
+    )
+    proof, plan, task = make_plan()
+    store.register_plan(plan, (proof,), now=NOW)
+    signer_and_verifier = HMACProofRevalidationVerifier(KEY, "postgres-checker:v1")
+
+    class IndependentChecker:
+        def check(self, received_plan, received_task, received_proof, *, idempotency_key, heartbeat):
+            assert received_plan == plan
+            assert received_task == task
+            assert received_proof == proof
+            assert idempotency_key == task.task_id
+            return CheckerDecision(
+                checker_ref="checker:isolated",
+                checker_version="checker:2",
+                status=ProofRevalidationStatus.PASS,
+                certificate_digest="e" * 64,
+                dependency_refs=("dep:identity",),
+                evidence_refs=("evidence:proof:2",),
+                assumption_refs=("assumption:bounded",),
+            )
+
+    issued_at = NOW + timedelta(seconds=5)
+    executor = ProofRevalidationCheckerExecutor(
+        IndependentChecker(), signer_and_verifier,
+        checker_ref="checker:isolated", checker_version="checker:2",
+        receipt_ttl_seconds=300, clock=lambda: issued_at,
+    )
+    times = iter((NOW, issued_at, issued_at + timedelta(seconds=1)))
+    worker = ProofRevalidationWorker(
+        store, executor, signer_and_verifier,
+        worker_id="proof-worker:strict-checker", lease_seconds=30,
+        clock=lambda: next(times),
+    )
+    results = worker.run_once(limit=1)
+    assert len(results) == 1
+    assert results[0].disposition is ProofRevalidationWorkerDisposition.APPLIED
+    assert results[0].outcome is not None
+    assert results[0].outcome.status is ProofRevalidationStatus.PASS
+    assert store.verify_integrity(signer_and_verifier)
