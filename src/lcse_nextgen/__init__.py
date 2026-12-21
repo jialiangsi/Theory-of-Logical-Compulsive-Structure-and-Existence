@@ -108,3 +108,8 @@ __all__ += ["BackendResolutionStatus", "BackendProfileRecord", "BackendProfilePu
 
 from .backend_registry_store import BackendRegistryStoreSnapshot, SQLiteBackendRegistryStore
 __all__ += ["BackendRegistryStoreSnapshot", "SQLiteBackendRegistryStore"]
+
+from .locality_store import (
+    LocalScopeVersion, LocalProofRecordStatus, SQLiteLocalScopeStore,
+)
+__all__ += ["LocalScopeVersion", "LocalProofRecordStatus", "SQLiteLocalScopeStore"]
