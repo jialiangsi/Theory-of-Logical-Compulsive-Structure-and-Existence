@@ -5,22 +5,26 @@ It deliberately has no execution capability.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from typing import Protocol
 
 from .candidates import CandidateFormalReceipt, CandidateRecord, CandidateState
 from .evidence import (
-    ClaimRecord, EvidenceRecord, EvidenceVerificationReceipt,
+    ClaimRecord, EvidenceRecord, EvidenceVerification, EvidenceVerificationReceipt,
 )
 from .model import FourValue, SemanticCandidate
 from .open_domain_scope import (
-    EvidenceDomainSnapshot, OpenDomainScopeSnapshot,
+    EvidenceDomainEntry, EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot,
+    OpenDomainScopeSnapshot, SemanticBinding, SemanticDomainSnapshot,
     ScopeExpansionDelta as OpenDomainScopeExpansionDelta,
 )
 from .locality import LocalProofRecord
 from .proof_revalidation import ProofRevalidationPlan, build_proof_revalidation_plan
-from .store_ports import CandidateStorePort, EvidenceStorePort, LocalScopeStorePort
+from .eag_ps import digest
+from .store_ports import (
+    CandidateStorePort, EvidenceStorePort, LocalScopeStorePort, OpenDomainRunStorePort,
+)
 
 
 @dataclass(frozen=True)
@@ -62,6 +66,126 @@ class OpenDomainRunResult:
     result_scope_digest: str = ""
     scope_expansion_delta: OpenDomainScopeExpansionDelta | None = None
     proof_revalidation_plan: ProofRevalidationPlan | None = None
+
+
+def _candidate_from_payload(payload: dict) -> SemanticCandidate:
+    values = dict(payload)
+    values["source_refs"] = tuple(values.get("source_refs", ()))
+    return SemanticCandidate(**values)
+
+
+def _evidence_record_from_payload(payload: dict) -> EvidenceRecord:
+    values = dict(payload)
+    values["verification"] = EvidenceVerification(values["verification"])
+    values["provenance_refs"] = tuple(values.get("provenance_refs", ()))
+    return EvidenceRecord(**values)
+
+
+def _evidence_receipt_from_payload(payload: dict) -> EvidenceVerificationReceipt:
+    values = dict(payload)
+    values["provenance_refs"] = tuple(values.get("provenance_refs", ()))
+    return EvidenceVerificationReceipt(**values)
+
+
+def _prepared_to_payload(prepared) -> list[dict]:
+    return [
+        {
+            "candidate": asdict(candidate),
+            "final_candidate": asdict(final_candidate),
+            "evidence_ids": list(evidence_ids),
+            "errors": list(errors),
+            "bundles": [
+                {"record": asdict(bundle.record), "receipt": asdict(bundle.receipt)}
+                for bundle in bundles
+            ],
+        }
+        for candidate, final_candidate, evidence_ids, errors, bundles in prepared
+    ]
+
+
+def _prepared_from_payload(payload: list[dict]):
+    prepared = []
+    for item in payload:
+        bundles = tuple(
+            EvidenceBundle(
+                _evidence_record_from_payload(bundle["record"]),
+                _evidence_receipt_from_payload(bundle["receipt"]),
+            )
+            for bundle in item.get("bundles", ())
+        )
+        prepared.append((
+            _candidate_from_payload(item["candidate"]),
+            _candidate_from_payload(item["final_candidate"]),
+            tuple(item.get("evidence_ids", ())),
+            tuple(item.get("errors", ())),
+            bundles,
+        ))
+    return prepared
+
+
+def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
+    return {
+        "request_id": result.request_id,
+        "claim_id": result.claim_id,
+        "scope_id": result.scope_id,
+        "candidates": [
+            {
+                "candidate_id": item.candidate_id,
+                "state": item.state.value,
+                "version": item.version,
+                "admissible": item.admissible,
+                "evidence_value": item.evidence_value,
+                "evidence_snapshot_digest": item.evidence_snapshot_digest,
+                "assessment_digest": item.assessment_digest,
+                "errors": list(item.errors),
+            }
+            for item in result.candidates
+        ],
+        "completed_at": result.completed_at,
+        "evidence_snapshot_digest": result.evidence_snapshot_digest,
+    }
+
+
+def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
+    candidates = tuple(
+        OpenDomainCandidateResult(
+            item["candidate_id"], CandidateState(item["state"]), item["version"],
+            item["admissible"], item["evidence_value"], item["evidence_snapshot_digest"],
+            item["assessment_digest"], tuple(item.get("errors", ())),
+        )
+        for item in payload["candidates"]
+    )
+    return OpenDomainRunResult(
+        payload["request_id"], payload["claim_id"], payload["scope_id"], candidates,
+        payload["completed_at"], payload.get("evidence_snapshot_digest", ""),
+    )
+
+
+def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
+    semantic = dict(payload["semantic_domain"])
+    semantic["bindings"] = tuple(SemanticBinding(**item) for item in semantic["bindings"])
+    object_domain = dict(payload["object_domain"])
+    object_domain["entries"] = tuple(
+        ObjectDomainEntry(
+            **{**item, "source_refs": tuple(item.get("source_refs", ()))}
+        )
+        for item in object_domain["entries"]
+    )
+    object_domain["exclusion_rule_refs"] = tuple(object_domain.get("exclusion_rule_refs", ()))
+    evidence_domain = dict(payload["evidence_domain"])
+    evidence_domain["entries"] = tuple(
+        EvidenceDomainEntry(**item) for item in evidence_domain["entries"]
+    )
+    return OpenDomainScopeSnapshot(
+        **{
+            **payload,
+            "semantic_domain": SemanticDomainSnapshot(**semantic),
+            "object_domain": ObjectDomainSnapshot(**object_domain),
+            "evidence_domain": EvidenceDomainSnapshot(**evidence_domain),
+            "assumptions": tuple(payload.get("assumptions", ())),
+            "parameter_digests": tuple(tuple(item) for item in payload.get("parameter_digests", ())),
+        }
+    )
 
 
 class CandidateGenerator(Protocol):
