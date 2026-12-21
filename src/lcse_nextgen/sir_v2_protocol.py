@@ -15,7 +15,7 @@ from .dsl import canonical_hash
 from .eag_ps import digest
 from .ps_trust import PSTrustReceipt, PSTrustVerifier, p_id_trust_receipt_digest
 from .sir import (
-    SIRModule, SIRSchemaSnapshot, SIR_VERSION, RuleProtocolRequest,
+    SIRModule, SIRSchemaSnapshot, SIR_VERSION, ConstraintKind, RuleProtocolRequest,
     compile_rule_protocol_request, protocol_hash, validate_rule_protocol_request,
     validate_protocol_p_id_trust_binding, validate_sir, sir_hash,
 )
@@ -24,7 +24,6 @@ from .sir_v2_backend import (
     SIRV2BackendArtifact, verify_sir_v2_backend_artifact,
 )
 from .kernel import validate_think_graph
-from .model import ConstraintKind
 
 
 PROJECTION_VERSION = "LCSE-SIR-V2-RULEPROTOCOL-PROJECTION/0.1.0"
