@@ -55,7 +55,7 @@ class ClaimAuthorizer:
     def __init__(self, allowed=True):
         self.allowed = allowed
         self.calls = []
-    def authorize(self, principal, *, claim_id, scope_id, action):
+    def authorize(self, principal, *, claim_id, scope_id, action, now):
         self.calls.append((principal.tenant_ref, claim_id, scope_id, action))
         return self.allowed
 
