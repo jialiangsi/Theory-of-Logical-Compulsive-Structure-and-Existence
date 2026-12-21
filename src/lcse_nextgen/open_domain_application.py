@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterator, Protocol
 
@@ -24,6 +24,7 @@ class AuthenticatedPrincipal:
     tenant_ref: str
     issuer_ref: str
     token_id: str
+    credential: str = field(repr=False, compare=False)
     capabilities: tuple[str, ...]
     issued_at: str
     expires_at: str
@@ -40,6 +41,12 @@ class AuthenticatedPrincipal:
             issues.append("PRINCIPAL_ISSUER_REF_INVALID")
         if not _valid_ref(self.token_id, "token:"):
             issues.append("PRINCIPAL_TOKEN_ID_INVALID")
+        if (
+            not isinstance(self.credential, str) or not self.credential
+            or len(self.credential) > 16384
+            or any(ch.isspace() or ord(ch) < 33 or ord(ch) > 126 for ch in self.credential)
+        ):
+            issues.append("PRINCIPAL_CREDENTIAL_INVALID")
         if (
             not isinstance(self.capabilities, tuple)
             or any(not _valid_ref(value, "capability:") for value in self.capabilities)
