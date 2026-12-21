@@ -156,3 +156,6 @@ Certificate/run payloads may contain sensitive structural, evidence and proof ar
 
 
 The proof-certificate store is migration 025/026 and is included in `create_postgres_open_domain_runtime()`. The runtime bundle now contains evidence, candidate, local-scope, OpenDomain run-ledger and proof-certificate stores. It still requires the deployment to apply migrations separately and supply a server-derived tenant context plus trusted verifier/signer implementations.
+
+
+`PostgresEvidenceStore.snapshot_for_scope(claim_id, scope_id)` verifies store integrity and retrieves only the requested claim/scope records and receipts. The bounded finite-rule checker uses this to avoid materializing the entire tenant evidence store, while preserving the same scope projection as the full snapshot.
