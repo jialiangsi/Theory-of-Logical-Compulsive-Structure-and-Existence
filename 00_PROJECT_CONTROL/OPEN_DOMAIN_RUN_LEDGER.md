@@ -79,3 +79,10 @@ Crash tests cover (a) evidence append committed before simulated process death, 
 ## Remaining productionization work
 
 The reference-kernel saga is now integrated and tested, but Production GA still requires operational rollout controls: mandatory run-store injection in the service composition root, production identity/authz and tenant-context integration, KMS/HSM-backed signing and key rotation, external provider trust configuration, retention/archival, multi-host contention/load/chaos tests, backup/restore and disaster recovery, deployment hardening, observability/SLOs and security review. The current CI evidence does not substitute for those environment-specific gates.
+
+
+## PostgreSQL runtime composition root
+
+`create_postgres_open_domain_runtime()` in `src/lcse_nextgen/postgres_open_domain_runtime.py` now constructs the PostgreSQL evidence, candidate, local-scope and run stores from one connection configuration and one server-derived tenant-context callback. It returns a `PostgresOpenDomainRuntime` bundle and creates the pipeline with `require_durable_journal=True`. The pipeline checks this requirement again at invocation time, so accidentally clearing the run-store dependency fails closed.
+
+The factory does not run migrations. Deployments must apply migrations with the separate migration identity, then provide a least-privilege runtime connection, evidence/formal verifiers and an authenticated tenant-context callback. Run-store integrity audit is enabled at startup by default; deployments that defer it must provide an equivalent scheduled per-tenant audit.
