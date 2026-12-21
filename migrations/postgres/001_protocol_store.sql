@@ -37,7 +37,7 @@ CREATE INDEX ix_lcse_protocol_state
     ON lcse_protocol_lifecycle (tenant_id, state, updated_at);
 
 CREATE OR REPLACE FUNCTION lcse_guard_protocol_lifecycle_update()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
         OR NEW.protocol_id IS DISTINCT FROM OLD.protocol_id
@@ -61,7 +61,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END
-$;
+$$;
 
 CREATE TRIGGER lcse_protocol_lifecycle_immutable_update_guard
 BEFORE UPDATE ON lcse_protocol_lifecycle
