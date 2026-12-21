@@ -121,9 +121,11 @@ class PyJWTPrincipalVerifier:
                         "tenant_ref", "capabilities",
                     ],
                     "verify_signature": True,
-                    "verify_exp": True,
-                    "verify_iat": True,
-                    "verify_nbf": True,
+                    # Time is checked below against the injected trusted clock,
+                    # not the host wall clock used internally by PyJWT.
+                    "verify_exp": False,
+                    "verify_iat": False,
+                    "verify_nbf": False,
                     "verify_iss": True,
                     "verify_aud": True,
                 },
@@ -158,6 +160,18 @@ class PyJWTPrincipalVerifier:
                 return False
             issued = datetime.fromtimestamp(issued_at, timezone.utc)
             expires = datetime.fromtimestamp(expires_at, timezone.utc)
+            not_before = claims.get("nbf", issued_at)
+            if type(not_before) not in (int, float):
+                return False
+            instant_seconds = instant.timestamp()
+            leeway = self.leeway_seconds
+            if (
+                expires_at <= issued_at
+                or issued_at > instant_seconds + leeway
+                or expires_at <= instant_seconds - leeway
+                or not_before > instant_seconds + leeway
+            ):
+                return False
             principal_issued = datetime.fromisoformat(principal.issued_at.replace("Z", "+00:00"))
             principal_expires = datetime.fromisoformat(principal.expires_at.replace("Z", "+00:00"))
             if (
