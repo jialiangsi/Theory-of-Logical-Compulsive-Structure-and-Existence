@@ -242,6 +242,10 @@ class OpenDomainPipeline:
         self.evidence_store = evidence_store
         self.candidate_store = candidate_store
         self.local_scope_store = local_scope_store
+        if run_store is not None and not all(
+            callable(getattr(run_store, name, None)) for name in ("begin", "get", "advance")
+        ):
+            raise ValueError("OPEN_DOMAIN_RUN_STORE_PORT_INVALID")
         self.run_store = run_store
 
     def run(
@@ -729,6 +733,9 @@ class OpenDomainPipeline:
         journal = None
         journal_request_digest = ""
         if self.run_store is not None:
+            run_store_tenant = getattr(self.run_store, "tenant_context", None)
+            if callable(run_store_tenant) and run_store_tenant() != tenant_ref:
+                raise ValueError("OPEN_DOMAIN_RUN_STORE_TENANT_CONTEXT_MISMATCH")
             journal_request_digest = digest({
                 "request": asdict(request),
                 "tenant_ref": tenant_ref,
