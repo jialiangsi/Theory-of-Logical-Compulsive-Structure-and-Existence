@@ -422,9 +422,13 @@ def test_scope_validation_fails_closed_on_unhashable_untrusted_fields():
 def test_evidence_store_snapshot_adapter_preserves_verified_revoked_and_expired_states():
     from dataclasses import asdict
     from lcse_nextgen.eag_ps import digest
-    from lcse_nextgen.evidence import EvidenceRecord, EvidenceVerification
+    from lcse_nextgen.evidence import ClaimRecord, EvidenceRecord, EvidenceVerification
     from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
 
+    claims = (
+        ClaimRecord("claim:1", "subject:1", "predicate:active", "object:1", "scope:accounts", "sem:1"),
+        ClaimRecord("claim:other", "subject:other", "predicate:active", "object:other", "scope:other", "sem:1"),
+    )
     records = (
         EvidenceRecord(
             "evidence:active", "claim:1", "SUPPORTS", "source:active", "family:registry",
@@ -453,12 +457,12 @@ def test_evidence_store_snapshot_adapter_preserves_verified_revoked_and_expired_
         ),
     )
     source_body = {
-        "claims": [],
+        "claims": [asdict(claim) for claim in claims],
         "records": [asdict(record) for record in records],
         "verification_receipts": [],
     }
     source_snapshot = EvidenceStoreSnapshot(
-        (), records, (), digest(source_body), "2026-12-21T00:00:00Z",
+        claims, records, (), digest(source_body), "2026-12-21T00:00:00Z",
     )
     domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
         source_snapshot, claim_id="claim:1", scope_id="scope:accounts",
@@ -470,13 +474,29 @@ def test_evidence_store_snapshot_adapter_preserves_verified_revoked_and_expired_
         "evidence:expired": "EXPIRED",
         "evidence:invalid": "INVALID",
     }
-    assert domain.snapshot_ref == (
-        "evidence-store-sha256:" + source_snapshot.snapshot_digest
-        + ":claim:claim:1:scope:scope:accounts"
-    )
+    assert domain.snapshot_ref.startswith("evidence-projection-sha256:")
     assert len(domain.entries) == 4
     unfiltered = EvidenceDomainSnapshot.from_evidence_store_snapshot(source_snapshot)
     assert len(unfiltered.entries) == 5
+
+    unrelated = EvidenceRecord(
+        "evidence:other-2", "claim:other", "SUPPORTS", "source:other-2", "family:other",
+        "scope:other", "2026-12-01T00:00:00Z", {}, h("payload:other-2"),
+        EvidenceVerification.VERIFIED,
+    )
+    extended_records = records + (unrelated,)
+    extended_body = {
+        "claims": [asdict(claim) for claim in claims],
+        "records": [asdict(record) for record in extended_records],
+        "verification_receipts": [],
+    }
+    extended_snapshot = EvidenceStoreSnapshot(
+        claims, extended_records, (), digest(extended_body), "2026-12-21T00:00:00Z",
+    )
+    extended_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        extended_snapshot, claim_id="claim:1", scope_id="scope:accounts",
+    )
+    assert extended_domain.snapshot_ref == domain.snapshot_ref
 
 
 def test_evidence_store_snapshot_adapter_rejects_tampered_source_digest():
