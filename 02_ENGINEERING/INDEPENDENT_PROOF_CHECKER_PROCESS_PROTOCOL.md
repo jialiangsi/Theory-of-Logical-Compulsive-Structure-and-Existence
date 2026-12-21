@@ -93,3 +93,8 @@ CI at checkpoint `e1e502e4`:
 - compileall and JSON syntax validation passed.
 
 **Do not overstate the result:** the adapter is not a proof algorithm and not a complete sandbox. Network/filesystem/syscall isolation and a separately implemented checker remain deployment and verification requirements.
+
+
+## Proof artifact gap
+
+The current adapter serializes the `LocalProofRecord` supplied by the executor. The present record includes certificate digest metadata but does not yet carry a certificate body/reference that the executor resolves. Consequently, this protocol is not yet a complete proof-certificate replay channel. The proposed certificate model/store and executor handoff are specified in `02_ARCHITECTURE/PROOF_CERTIFICATE_V1_DESIGN.md`; implementation remains open.
