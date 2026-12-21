@@ -1,6 +1,7 @@
 """Pinned HTTPS JWKS transport with redirect, host and response-size controls."""
 from __future__ import annotations
 
+import ipaddress
 import json
 from typing import Any
 from urllib.parse import urlsplit
@@ -31,7 +32,14 @@ class SafeJwksHttpFetcher:
             raise ValueError("JWKS_HTTP_URL_INVALID")
         parsed = urlsplit(jwks_url)
         host = (parsed.hostname or "").lower().rstrip(".")
+        try:
+            ipaddress.ip_address(host)
+            host_is_ip = True
+        except ValueError:
+            host_is_ip = False
         if (
+            host_is_ip
+            or
             parsed.scheme != "https" or not host
             or parsed.port not in (None, 443)
             or parsed.username is not None or parsed.password is not None
@@ -99,7 +107,21 @@ class SafeJwksHttpFetcher:
                         chunks.append(chunk)
                     if total == 0:
                         raise ValueError("JWKS_HTTP_RESPONSE_EMPTY")
-            document = json.loads(b"".join(chunks).decode("utf-8"))
+            def reject_duplicate_keys(pairs):
+                result = {}
+                for key, value in pairs:
+                    if key in result:
+                        raise ValueError("JWKS_HTTP_DUPLICATE_JSON_KEY")
+                    result[key] = value
+                return result
+
+            document = json.loads(
+                b"".join(chunks).decode("utf-8"),
+                object_pairs_hook=reject_duplicate_keys,
+                parse_constant=lambda _value: (_ for _ in ()).throw(
+                    ValueError("JWKS_HTTP_NONFINITE_JSON_NUMBER")
+                ),
+            )
             if not isinstance(document, dict):
                 raise ValueError("JWKS_HTTP_DOCUMENT_INVALID")
             return document
