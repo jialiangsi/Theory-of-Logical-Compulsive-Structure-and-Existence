@@ -147,7 +147,7 @@ class SQLiteEvidenceStore:
                 c.rollback()
                 return False
             c.execute("INSERT INTO lcse_claim(claim_id,record_json,record_digest,created_at) VALUES(?,?,?,?)",
-                (claim.claim_id, raw, record_digest, now))
+                (claim.claim_id, raw, record_digest, created_at))
             self._append_event(c, "CLAIM_REGISTERED", claim.claim_id, {"record_digest": record_digest})
             c.commit()
             return True
@@ -180,7 +180,7 @@ class SQLiteEvidenceStore:
         raw = _canonical(asdict(record)); record_digest = digest(asdict(record))
         receipt_raw = _canonical(asdict(receipt)) if receipt is not None else None
         receipt_digest = digest(asdict(receipt)) if receipt is not None else None
-        now = datetime.now(timezone.utc).isoformat()
+        created_at = datetime.now(timezone.utc).isoformat()
         c = self._connect()
         try:
             c.execute("BEGIN IMMEDIATE")
