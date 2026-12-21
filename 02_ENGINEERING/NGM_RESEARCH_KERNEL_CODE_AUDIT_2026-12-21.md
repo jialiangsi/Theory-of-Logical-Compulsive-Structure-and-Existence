@@ -135,3 +135,20 @@ NGM 已经拥有比 DEV-0.17 更完整的开放域局域结构研究内核，包
 PostgreSQL 日志中出现的 immutable binding violation、event-head monotonicity violation、runtime DDL permission denied、RLS/lease shape constraint 等 ERROR，是测试主动执行的负向篡改/越权用例；pytest 最终 16/16 通过，属于预期拒绝，不是测试失败。
 
 **证据边界：** 这是 PostgreSQL 16.16 GitHub Actions 容器中的真实数据库集成测试，足以把先前“PostgreSQL fixture 未运行”的限制更新为“参考内核 PostgreSQL 16 CI 集成测试已通过”。但它仍不是用户生产环境的权限、网络、KMS、备份、灾备、负载、混沌和运营验收，也不构成 Production GA。
+
+
+---
+
+## 9. 严格 Checker Executor 适配器增量（2026-12-21）
+
+新增：
+- `src/lcse_nextgen/checker_executor.py`
+- `tests/nextgen/test_checker_executor.py`
+
+适配器实现 `ProofRevalidationCheckerExecutor`，通过独立 checker port 和独立 signer port 组合，不在 worker 中自行推导 proof verdict。执行前验证 plan/task/proof/scope/幂等键绑定，刷新 lease；执行后验证 checker 身份 pin、checker version、规范化依赖/证据/假设引用、PASS 证书摘要、instance binding；签名后逐字段检查 receipt 是否与 checker decision 完全一致。Malformed response、身份不匹配、引用非规范化、签名器篡改和 naive clock 均 fail-closed。
+
+测试覆盖：正常签发、错误幂等键、checker 身份冒充、非规范化引用、签名器改写和无时区时钟。
+
+**证据边界：**该实现闭合的是 worker—checker—signer 的协议适配与防错边界，不是独立 checker 本身。实际证明算法、可信输入/证据解析、独立进程/服务隔离、CPU/内存/网络预算、取消机制及生产 KMS/HSM/PKI 仍未实现/验收。HMAC 仍仅用于参考测试。
+
+另修正 PostgreSQL CI 的覆盖范围：此前专用 job 只执行 migration aggregate 测试，未执行单独的 fenced proof revalidation store/worker 测试文件。现将 `tests/nextgen/test_postgres_proof_revalidation_store.py` 加入 PostgreSQL 16 job，确保 worker heartbeat、歧义提交恢复、失败重试、错配 receipt 和 stale fencing 用例进入真实 PostgreSQL 执行。
