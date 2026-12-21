@@ -40,9 +40,9 @@
 - 局域 scope 闭合/结果呈现状态、scope CAS 扩展和 proof lineage 持久化；
 - 对象域、语义域、证据域三轴不可变快照，claim_ref/scope_ref 绑定与局域证据投影；
 - ScopeExpansionDelta、前置参数内容 digest 和到 LocalScope proof-impact 的适配；
-- 确定性 proof-revalidation planner、签名 receipt schema、HMAC reference verifier、PASS-only 新 proof 协调器和 SQLite 单机持久化参考实现（CAS/幂等/hash-chain audit）；不执行 checker，HMAC 不作为生产 PKI/KMS；
+- 确定性 proof-revalidation planner、签名 receipt schema、SQLite/PostgreSQL 持久化、PASS-only 新 proof 协调器；PostgreSQL 已有 fenced worker lease、heartbeat、过期重领、幂等回执重放验签与 ambiguous-commit readback recovery；checker executor 仍为外部接口，HMAC 不作为生产 PKI/KMS；
 - 单次运行冻结证据图、候选级证据重评和撤销/过期影响传播；
-- PostgreSQL RuleProtocol、ProofRevalidationStore、EvidenceStore、CandidateStore、RuleStore、OperationStore、PlanContextStore、LocalScopeStore 已有 tenant RLS、CAS/幂等、不可变数据与 audit chain；迁移 001–021 提供 checksum runner、migration-owner/runtime-role 分离、列级 grants 与 DB trigger guard。OpenDomainPipeline 已使用通用 EvidenceStorePort/CandidateStorePort，可组合 PostgreSQL evidence/candidate adapter。尚待完成多节点任务调度、worker crash recovery、跨服务 proof registry/readback、真实 checker executor、生产 PKI/KMS 与 signer 授权、跨域组合证明和结构呈现完整状态机；
+- PostgreSQL RuleProtocol、ProofRevalidationStore、EvidenceStore、CandidateStore、RuleStore、OperationStore、PlanContextStore、LocalScopeStore 已有 tenant RLS、CAS/幂等、不可变数据与 audit chain；迁移 001–022 提供 checksum runner、migration-owner/runtime-role 分离、列级 grants、DB trigger guard 与 lease 时间形态约束。OpenDomainPipeline 已使用通用 EvidenceStorePort/CandidateStorePort，可组合 PostgreSQL evidence/candidate adapter。尚待完成生产任务调度器/队列、真实 checker executor、生产 PKI/KMS 与 signer 授权、跨服务 proof registry/readback、跨域组合证明和结构呈现完整状态机；worker 级 crash retry/fencing 与提交确认丢失恢复已有参考实现和 PostgreSQL 测试。
 - 结构关系图及影响分析；
 - 独立 checker 与可复核证书。
 
@@ -57,7 +57,7 @@
 
 要求：可靠 API、租户隔离、权限最小化、持久化、幂等、并发控制、分布式 fencing、Outbox、Saga、回放、故障恢复、可观测性、审计与版本迁移。
 
-## M5 — 真实适配与验证（PARTIAL：PostgreSQL 16.16 的 RuleProtocol 与 proof revalidation RLS/迁移已有真实引擎测试，其余适配未完成）
+## M5 — 真实适配与验证（PARTIAL：PostgreSQL 16 reference-kernel 当前 427 passed；仍属集成测试环境，非生产环境验收）
 
 先选择边界明确、风险可控的真实场景；完成真实数据库、身份权限、外部 Provider、故障注入、性能和安全测试。合成测试仅作为一类证据。
 
@@ -72,7 +72,7 @@
 
 ### PostgreSQL migration-managed runtime 增量（2026-12-21）
 
-- 版本化迁移 001–021：RuleProtocol、proof revalidation、evidence、candidate、rule、operation、PlanContext、LocalScope、fenced proof worker leases、backend profiles、finite rule expressions 与 least-privilege runtime grants。
+- 版本化迁移 001–022：RuleProtocol、proof revalidation、evidence、candidate、rule、operation、PlanContext、LocalScope、fenced proof worker leases、backend profiles、finite rule expressions 与 least-privilege runtime grants。
 - checksum 固定与 drift 拒绝、advisory transaction lock、迁移批次原子提交。
 - runtime 通过 `initialize_schema=False` 禁止 DDL，并只读验证 ENABLE/FORCE RLS 和租户策略。
 - 集成测试覆盖非表所有者应用角色、无 DDL 权限、跨租户相同业务键隔离、迁移重放、Evidence/Candidate/Rule/Operation/PlanContext/LocalScope adapters 和 OpenDomainPipeline PostgreSQL ports。
