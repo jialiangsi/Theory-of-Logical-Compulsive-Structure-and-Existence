@@ -26,6 +26,7 @@ from lcse_nextgen.postgres_tenant_rate_limiter import (
     PostgresTenantRateLimiter, TenantRateLimitPolicy,
 )
 from lcse_nextgen.postgres_claim_authorizer import PostgresClaimAuthorizer
+from lcse_nextgen.postgres_open_domain_application import create_postgres_open_domain_application
 from lcse_nextgen.open_domain_application import TenantContextProvider
 from lcse_nextgen.backend_registry import (
     BackendProfileRecord, BackendResolutionStatus, HMACBackendAuthorityVerifier,
@@ -1720,3 +1721,22 @@ def test_postgres_claim_authorizer_is_tenant_scoped_immutable_and_time_aware(mig
             bob, claim_id="claim:auth-a", scope_id="scope:auth-a",
             action="open_domain:execute", now=now,
         )
+
+
+def test_postgres_open_domain_application_factory_wires_one_tenant_context(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    bundle = create_postgres_open_domain_application(
+        SimpleNamespace(verify=lambda principal, *, now: True),
+        {
+            "open_domain:execute": TenantRateLimitPolicy(
+                capacity=10, refill_per_second="1", max_cost=10, version="v1",
+            ),
+        },
+        connection_factory=app_factory,
+    )
+    assert bundle.runtime.pipeline.require_durable_journal is True
+    assert bundle.service.tenant_context is bundle.tenant_context
+    assert bundle.claim_authorizer.tenant_context == bundle.tenant_context.current
+    assert bundle.rate_limiter.tenant_context == bundle.tenant_context.current
+    with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
+        bundle.tenant_context.current()
