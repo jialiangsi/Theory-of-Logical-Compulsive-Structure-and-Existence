@@ -29,6 +29,8 @@ class AuthenticatedPrincipal:
     expires_at: str
 
     def validate(self, *, now: datetime) -> tuple[str, ...]:
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            return ("PRINCIPAL_CHECK_TIME_INVALID",)
         issues = []
         if not _valid_ref(self.subject_ref, "subject:"):
             issues.append("PRINCIPAL_SUBJECT_REF_INVALID")
@@ -53,8 +55,6 @@ class AuthenticatedPrincipal:
                 issues.append("PRINCIPAL_EXPIRED_OR_NOT_YET_VALID")
         except (AttributeError, TypeError, ValueError):
             issues.append("PRINCIPAL_VALIDITY_TIMESTAMP_INVALID")
-        if not isinstance(now, datetime) or now.tzinfo is None:
-            issues.append("PRINCIPAL_CHECK_TIME_INVALID")
         return tuple(sorted(set(issues)))
 
 
