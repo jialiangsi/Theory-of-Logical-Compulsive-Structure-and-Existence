@@ -106,3 +106,15 @@ def test_real_finite_checker_is_usable_as_rule_registry_refinement_and_conflict_
     result=registry.resolve({"tenant":"tenant-a"},now=NOW)
     assert result.status is RuleResolutionStatus.ACCEPTED
     assert "domain:L3" in result.selected_rule_ids
+
+def test_finite_refinement_does_not_infer_effect_ordering_and_rejects_string_order():
+    higher=document("higher",{"op":"gt","field":"amount","value":50},"ALLOW")
+    lower=document("lower",{"op":"gt","field":"amount","value":100},"DENY")
+    provider=InMemoryRuleExpressionProvider({"expr:higher":higher,"expr:lower":lower})
+    checker=FiniteDomainRuleLogicChecker(provider)
+    assert checker.proves_tightening(record("lower",RuleLevel.L3,lower),
+        record("higher",RuleLevel.L2,higher),now=NOW) is CheckStatus.UNKNOWN
+    string_order=RuleExpressionDocument("finite-rule/1",(("region",("EU","US")),),
+        {"op":"lt","field":"region","value":"US"},"ALLOW")
+    provider.register("expr:string-order",string_order)
+    assert checker._resolve(record("string-order",RuleLevel.L3,string_order))[2] is CheckStatus.FAIL
