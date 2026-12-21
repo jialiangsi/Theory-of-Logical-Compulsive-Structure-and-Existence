@@ -122,7 +122,7 @@ def test_finite_rule_v2_does_not_coerce_wrong_types_or_expand_domains():
         effect="ALLOW",
     )
     result = evaluate_finite_rule_v2(document, {})
-    assert result.status is CheckStatus.UNKNOWN
+    assert result.status is CheckStatus.FAIL
     assert result.errors == ("FINITE_RULE_V2_OUTPUT_VALUE_OUT_OF_DOMAIN",)
 
 
