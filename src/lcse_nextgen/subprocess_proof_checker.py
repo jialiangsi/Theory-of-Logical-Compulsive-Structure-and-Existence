@@ -28,6 +28,7 @@ from .proof_certificate_v2 import ProofCertificateV2
 
 
 PROTOCOL = "LCSE-PROOF-CHECKER/1"
+BUNDLE_PROTOCOL = "LCSE-PROOF-CHECKER/2"
 
 
 def _jsonable(value):
@@ -149,9 +150,27 @@ class SubprocessIndependentProofChecker:
             heartbeat=heartbeat, certificate=certificate,
         )
 
+    def check_with_bundle(
+        self, plan, task, proof, certificate, bundle, *,
+        idempotency_key: str, heartbeat: Callable[[], object],
+    ) -> CheckerDecision:
+        if (
+            not isinstance(certificate, ProofCertificateV2)
+            or not callable(getattr(bundle, "validate", None))
+            or bundle.validate()
+            or not callable(getattr(bundle, "to_payload", None))
+            or bundle.plan != plan or bundle.task != task
+            or bundle.proof != proof or bundle.certificate != certificate
+        ):
+            raise ValueError("CHECKER_PROCESS_INPUT_BUNDLE_INVALID")
+        return self.check(
+            plan, task, proof, idempotency_key=idempotency_key,
+            heartbeat=heartbeat, certificate=certificate, input_bundle=bundle,
+        )
+
     def check(
         self, plan, task, proof, *, idempotency_key: str,
-        heartbeat: Callable[[], object], certificate=None,
+        heartbeat: Callable[[], object], certificate=None, input_bundle=None,
     ) -> CheckerDecision:
         if (
             not isinstance(idempotency_key, str) or not idempotency_key.strip()
@@ -161,10 +180,17 @@ class SubprocessIndependentProofChecker:
             or (certificate is not None and (
                 not isinstance(certificate, (ProofCertificate, ProofCertificateV2)) or certificate.validate()
             ))
+            or (input_bundle is not None and (
+                not isinstance(certificate, ProofCertificateV2)
+                or not callable(getattr(input_bundle, "validate", None))
+                or input_bundle.validate()
+                or input_bundle.plan != plan or input_bundle.task != task
+                or input_bundle.proof != proof or input_bundle.certificate != certificate
+            ))
         ):
             raise ValueError("CHECKER_PROCESS_REQUEST_BINDING_INVALID")
         request = {
-            "protocol": PROTOCOL,
+            "protocol": BUNDLE_PROTOCOL if input_bundle is not None else PROTOCOL,
             "idempotency_key": idempotency_key,
             "plan": _jsonable(plan),
             "task": _jsonable(task),
@@ -173,6 +199,8 @@ class SubprocessIndependentProofChecker:
                 certificate.to_payload() if isinstance(certificate, (ProofCertificate, ProofCertificateV2)) else None
             ),
         }
+        if input_bundle is not None:
+            request["input_bundle"] = input_bundle.to_payload()
         try:
             input_bytes = json.dumps(
                 request, sort_keys=True, separators=(",", ":"),
@@ -286,10 +314,11 @@ class SubprocessIndependentProofChecker:
             )
         except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
             raise ValueError("CHECKER_PROCESS_RESPONSE_INVALID_JSON") from None
+        expected_protocol = BUNDLE_PROTOCOL if input_bundle is not None else PROTOCOL
         if (
             not isinstance(response, dict)
             or set(response) != {"protocol", "idempotency_key", "decision"}
-            or response.get("protocol") != PROTOCOL
+            or response.get("protocol") != expected_protocol
             or response.get("idempotency_key") != idempotency_key
             or not isinstance(response.get("decision"), dict)
         ):
@@ -299,8 +328,13 @@ class SubprocessIndependentProofChecker:
             "checker_ref", "checker_version", "status", "certificate_digest",
             "dependency_refs", "evidence_refs", "assumption_refs",
         }
-        if set(decision) not in (required, required | {"instance_ref"}):
+        allowed_shapes = (required, required | {"instance_ref"})
+        if input_bundle is not None:
+            allowed_shapes = tuple(shape | {"input_bundle_digest"} for shape in allowed_shapes)
+        if set(decision) not in allowed_shapes:
             raise ValueError("CHECKER_PROCESS_DECISION_SHAPE_INVALID")
+        if input_bundle is not None and decision.get("input_bundle_digest") != input_bundle.bundle_digest:
+            raise ValueError("CHECKER_PROCESS_INPUT_BUNDLE_DIGEST_MISMATCH")
         if any(not isinstance(decision[key], list) for key in (
             "dependency_refs", "evidence_refs", "assumption_refs",
         )):
@@ -318,4 +352,5 @@ class SubprocessIndependentProofChecker:
             evidence_refs=tuple(decision["evidence_refs"]),
             assumption_refs=tuple(decision["assumption_refs"]),
             instance_ref=decision.get("instance_ref", ""),
+            input_bundle_digest=decision.get("input_bundle_digest", ""),
         )
