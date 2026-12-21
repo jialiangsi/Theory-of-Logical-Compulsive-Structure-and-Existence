@@ -81,7 +81,7 @@ def test_sir_v2_protocol_rejects_projection_and_trust_receipt_tampering():
         validation_context=validation_context(context), protocol_context=protocol_context,
         backend_registry=registry, p_id_trust_verifier=P_ID_TRUST)
     assert not result.valid
-    assert "SIR_V2_PROTOCOL_PROJECTION_RECEIPT_INVALID" in result.issues
+    assert "SIR_V2_PROTOCOL_BINDING_RECEIPT_INVALID" in result.issues
 
     wrong_receipt = replace(receipt, scope_id="tenant-other")
     altered = replace(artifact, p_id_trust_receipt=wrong_receipt)
