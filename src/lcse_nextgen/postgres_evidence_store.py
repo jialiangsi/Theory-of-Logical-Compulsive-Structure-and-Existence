@@ -441,6 +441,7 @@ class PostgresEvidenceStore:
                     "records": [asdict(item) for item in records],
                     "verification_receipts": [asdict(item) for item in receipts],
                 }
+                body["tenant_ref"] = tenant_id
                 snapshot_digest = digest(body)
                 created_at = datetime.now(timezone.utc).isoformat()
             connection.commit()
@@ -602,7 +603,7 @@ class PostgresEvidenceStore:
                 snapshot_digest = digest(body)
                 created_at = datetime.now(timezone.utc).isoformat()
             connection.commit()
-            return EvidenceStoreSnapshot(claims, records, receipts, snapshot_digest, created_at)
+            return EvidenceStoreSnapshot(claims, records, receipts, snapshot_digest, created_at, tenant_id)
         except Exception:
             connection.rollback()
             raise
