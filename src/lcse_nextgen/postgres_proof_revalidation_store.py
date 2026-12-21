@@ -640,7 +640,43 @@ class PostgresProofRevalidationStore:
                 task_row = self._row_dict(cursor, raw_task)
                 if task_row["status"] != "PENDING":
                     if task_row["receipt_digest"] == receipt.receipt_digest:
+                        cursor.execute(
+                            "SELECT task_id,receipt_json FROM lcse_proof_revalidation_receipt "
+                            "WHERE tenant_id=%s AND receipt_digest=%s",
+                            (tenant_id, receipt.receipt_digest),
+                        )
+                        raw_stored_receipt = cursor.fetchone()
+                        if raw_stored_receipt is None:
+                            raise ValueError("POSTGRES_PROOF_REVALIDATION_REPLAY_RECEIPT_MISSING")
+                        stored_receipt = self._row_dict(cursor, raw_stored_receipt)
+                        if (stored_receipt["task_id"] != task_id
+                            or _canonical(self._json_object(stored_receipt["receipt_json"]))
+                            != _canonical(_receipt_to_dict(receipt))):
+                            raise ValueError("POSTGRES_PROOF_REVALIDATION_REPLAY_RECEIPT_MISMATCH")
+                        cursor.execute(
+                            "SELECT plan_json FROM lcse_proof_revalidation_plan "
+                            "WHERE tenant_id=%s AND plan_id=%s",
+                            (tenant_id, plan_id),
+                        )
+                        raw_plan = cursor.fetchone()
+                        cursor.execute(
+                            "SELECT proof_json FROM lcse_proof_revalidation_proof "
+                            "WHERE tenant_id=%s AND proof_ref=%s",
+                            (tenant_id, task_row["proof_ref"]),
+                        )
+                        raw_proof = cursor.fetchone()
+                        if raw_plan is None or raw_proof is None:
+                            raise ValueError("POSTGRES_PROOF_REVALIDATION_REPLAY_REFERENCE_MISSING")
+                        plan = _plan_from_dict(self._json_object(self._row_dict(cursor, raw_plan)["plan_json"]))
+                        task = _task_from_dict(self._json_object(task_row["task_json"]))
+                        proof = _proof_from_dict(self._json_object(self._row_dict(cursor, raw_proof)["proof_json"]))
+                        issued_at = datetime.fromisoformat(receipt.issued_at.replace("Z", "+00:00"))
+                        verified_outcome = ProofRevalidationCoordinator.apply_receipt(
+                            plan, task, proof, receipt, verifier, now=issued_at,
+                        )
                         outcome = _outcome_from_dict(self._json_object(task_row["outcome_json"]))
+                        if verified_outcome != outcome:
+                            raise ValueError("POSTGRES_PROOF_REVALIDATION_REPLAY_OUTCOME_MISMATCH")
                         connection.rollback()
                         return outcome
                     raise ValueError("POSTGRES_PROOF_REVALIDATION_TASK_ALREADY_TERMINAL")
