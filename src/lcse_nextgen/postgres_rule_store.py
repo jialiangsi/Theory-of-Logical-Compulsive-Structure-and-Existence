@@ -14,7 +14,7 @@ from .rule_store import (
 )
 from .rules import (
     RuleAuthorityVerifier, RuleConflictChecker, RuleLevel, RuleRecord,
-    RulePublicationReceipt, RuleRegistry, RuleRefinementChecker, RuleStatus,
+    RulePublicationReceipt, RuleRegistry, RuleRefinementChecker, RuleResolution, RuleStatus,
     _canonical, _rule_body, _aware,
 )
 
