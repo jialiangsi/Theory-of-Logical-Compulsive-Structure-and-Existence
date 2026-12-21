@@ -1,0 +1,279 @@
+from dataclasses import asdict, replace
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from lcse_nextgen import (
+    Ed25519AuthorizationVerifier, Ed25519CompensationVerifier,
+    Ed25519ExecutionVerifier, Ed25519ProtocolReceiptSigner,
+    Ed25519ReadbackVerifier, SIRReadbackContract, SideEffectClass,
+    compile_rule_protocol_request,
+)
+from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.protocol import ProtocolState
+from lcse_nextgen.protocol_coordinator import (
+    ProtocolExecutionCoordinator, ProtocolValidationDecision,
+)
+from lcse_nextgen.protocol_store import SQLiteProtocolStore
+from test_kernel import sample
+from test_sir_protocol import CTX, P_ID_RECEIPT, RULE_NOW, module
+
+
+VERIFIER_ID = "ed25519:coordinator:key-2026-01"
+PROVIDER_REF = "provider:target"
+
+
+def make_request():
+    node = sample()
+    footprint = replace(
+        node.operation.footprint,
+        side_effect_class=SideEffectClass.IDEMPOTENT,
+        idempotency_scope="tenant-a",
+        idempotency_key_ref="key:target:1",
+    )
+    law = replace(
+        node.operation.law_profile,
+        idempotent=True,
+        proof_refs=("proof:idempotent",),
+    )
+    node = replace(
+        node, operation=replace(node.operation, footprint=footprint, law_profile=law),
+    )
+    readback = SIRReadbackContract(
+        "readback:coord:1", "account-1", 4, "observer:account",
+        ("balance-updated",), "acct-id-v1", "tenant-a",
+    )
+    sir = module(node, readbacks=(readback,))
+    raw_contracts = [asdict(readback)]
+    now = RULE_NOW + timedelta(seconds=2)
+    context = {
+        **CTX,
+        "protocol_id": "protocol:coordinator:001",
+        "request_id": "request:coordinator:001",
+        "task_id": "task:coordinator:001",
+        "nonce": "nonce:coordinator:001:long",
+        "idempotency_key": "idempotency:coordinator:001",
+        "issued_at": now.isoformat(),
+        "expires_at": (now + timedelta(hours=1)).isoformat(),
+        "now": now,
+        "p_id_trust_receipt": P_ID_RECEIPT,
+        "output_contract": {
+            "target": "account-1",
+            "sir_readback_contracts": raw_contracts,
+            "sir_readback_contract_refs": ["readback:coord:1"],
+            "sir_readback_contracts_digest": digest(raw_contracts),
+            "sir_readback_target_structure_ref": "account-1",
+            "sir_readback_identity_contract_ref": "acct-id-v1",
+            "sir_readback_scope_id": "tenant-a",
+            "sir_readback_semantic_version": "sem:1",
+        },
+        "capability_request": {
+            "actions": ["read"],
+            "required_capability_refs": ["capability:account:update"],
+        },
+    }
+    return compile_rule_protocol_request(sir, context)
+
+
+class Validation:
+    def validate(self, request, record, *, now):
+        return ProtocolValidationDecision(
+            "VALIDATED", validation_ref="validation:coordinator:001",
+        )
+
+
+class Authorization:
+    def __init__(self, signer, *, actor="agent:1", capabilities=("capability:account:update",)):
+        self.signer = signer
+        self.actor = actor
+        self.capabilities = capabilities
+
+    def authorize(self, request, record, *, now):
+        return self.signer.sign_authorization(
+            record, actor_ref=self.actor, decision="ALLOW",
+            capability_refs=self.capabilities, issued_at=now.isoformat(),
+            expires_at=(now + timedelta(minutes=5)).isoformat(),
+            receipt_id="authorization:coordinator:001",
+        )
+
+
+class Execution:
+    def __init__(self, signer, *, outcome="SUCCESS", crash_once=False, reconcile_outcome="SUCCESS"):
+        self.signer = signer
+        self.outcome = outcome
+        self.crash_once = crash_once
+        self.reconcile_outcome = reconcile_outcome
+        self.started_at = None
+        self.execute_calls = 0
+        self.reconcile_calls = 0
+
+    def begin(self, request, record, *, now):
+        self.started_at = now
+        return self.signer.sign_execution(
+            record, execution_ref="execution:coordinator:001",
+            provider_ref=PROVIDER_REF, provider_request_id=record.idempotency_key,
+            outcome="STARTED", started_at=now.isoformat(),
+            receipt_id="execution-start:coordinator:001",
+        )
+
+    def execute_idempotently(self, request, record, *, now):
+        self.execute_calls += 1
+        if self.crash_once:
+            self.crash_once = False
+            raise TimeoutError("simulated lost response after idempotent provider submission")
+        return self.signer.sign_execution(
+            record, execution_ref="execution:coordinator:001",
+            provider_ref=PROVIDER_REF, provider_request_id=record.idempotency_key,
+            outcome=self.outcome, started_at=self.started_at.isoformat(),
+            completed_at=now.isoformat(),
+            receipt_id="execution-result:coordinator:001",
+        )
+
+    def reconcile(self, request, record, *, now):
+        self.reconcile_calls += 1
+        return self.signer.sign_execution(
+            record, execution_ref="execution:coordinator:001",
+            provider_ref=PROVIDER_REF, provider_request_id=record.idempotency_key,
+            outcome=self.reconcile_outcome, started_at=self.started_at.isoformat(),
+            completed_at=now.isoformat(),
+            reconciliation_ref=record.reconciliation_ref,
+            receipt_id="execution-reconciled:coordinator:001",
+        )
+
+
+class Readback:
+    def __init__(self, signer, *, outcome="MATCH"):
+        self.signer = signer
+        self.outcome = outcome
+
+    def readback(self, request, record, *, now):
+        contract_id, target, version, _, _ = record.readback_contracts[0]
+        return self.signer.sign_readback(
+            record, readback_contract_ref=contract_id,
+            target_structure_ref=target, observed_version=version,
+            observed_state_hash="c" * 64, outcome=self.outcome,
+            observed_at=now.isoformat(), receipt_id="readback:coordinator:001",
+        )
+
+
+class Compensation:
+    def __init__(self, signer, *, outcome="SUCCESS"):
+        self.signer = signer
+        self.outcome = outcome
+
+    def compensate(self, request, record, *, now):
+        return self.signer.sign_compensation(
+            record, compensation_ref="compensation:coordinator:001",
+            provider_ref=PROVIDER_REF, provider_request_id=record.idempotency_key,
+            outcome=self.outcome, completed_at=now.isoformat(),
+            receipt_id="compensation:coordinator:001",
+        )
+
+
+def build_coordinator(tmp_path, *, execution_outcome="SUCCESS", readback_outcome="MATCH",
+                      compensation_outcome="SUCCESS", crash_once=False,
+                      reconcile_outcome="SUCCESS", actor="agent:1",
+                      capabilities=("capability:account:update",)):
+    private = Ed25519PrivateKey.generate()
+    signer = Ed25519ProtocolReceiptSigner(private, VERIFIER_ID)
+    auth_verifier = Ed25519AuthorizationVerifier(private.public_key(), VERIFIER_ID)
+    execution_verifier = Ed25519ExecutionVerifier(
+        private.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
+    )
+    compensation_verifier = Ed25519CompensationVerifier(
+        private.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
+    )
+    readback_verifier = Ed25519ReadbackVerifier(private.public_key(), VERIFIER_ID)
+    store = SQLiteProtocolStore(
+        tmp_path / "protocol.sqlite",
+        authorization_verifier=auth_verifier,
+        execution_verifier=execution_verifier,
+        readback_verifier=readback_verifier,
+        compensation_verifier=compensation_verifier,
+    )
+    execution = Execution(
+        signer, outcome=execution_outcome, crash_once=crash_once,
+        reconcile_outcome=reconcile_outcome,
+    )
+    coordinator = ProtocolExecutionCoordinator(
+        store,
+        request_loader=None,
+        validation_provider=Validation(),
+        authorization_provider=Authorization(
+            signer, actor=actor, capabilities=capabilities,
+        ),
+        execution_provider=execution,
+        readback_provider=Readback(signer, outcome=readback_outcome),
+        compensation_provider=Compensation(signer, outcome=compensation_outcome),
+        clock=lambda: datetime.now(timezone.utc),
+    )
+    return coordinator, store, execution
+
+
+def test_protocol_coordinator_drives_full_signed_commit(tmp_path):
+    request = make_request()
+    coordinator, store, _ = build_coordinator(tmp_path)
+    result = coordinator.create_and_run(request)
+    assert result.state is ProtocolState.VERIFIED_COMMITTED
+    assert store.verify_audit_chain(request.protocol_id)
+
+
+def test_protocol_coordinator_resumes_after_lost_provider_response(tmp_path):
+    request = make_request()
+    coordinator, store, execution = build_coordinator(tmp_path, crash_once=True)
+    with pytest.raises(TimeoutError):
+        coordinator.create_and_run(request)
+    pending = store.get(request.protocol_id)
+    assert pending.state is ProtocolState.EXECUTING
+    result = coordinator.resume(request.protocol_id, request=request)
+    assert result.state is ProtocolState.VERIFIED_COMMITTED
+    assert execution.execute_calls == 2
+    assert store.verify_audit_chain(request.protocol_id)
+
+
+def test_protocol_coordinator_reconciles_unknown_execution_before_readback(tmp_path):
+    request = make_request()
+    coordinator, store, execution = build_coordinator(
+        tmp_path, execution_outcome="UNKNOWN", reconcile_outcome="SUCCESS",
+    )
+    result = coordinator.create_and_run(request)
+    assert result.state is ProtocolState.VERIFIED_COMMITTED
+    assert execution.reconcile_calls == 1
+    assert result.reconciliation_ref.startswith("reconciliation:")
+    assert store.verify_audit_chain(request.protocol_id)
+
+
+def test_protocol_coordinator_compensates_readback_mismatch(tmp_path):
+    request = make_request()
+    coordinator, store, _ = build_coordinator(
+        tmp_path, readback_outcome="MISMATCH",
+    )
+    result = coordinator.create_and_run(request)
+    assert result.state is ProtocolState.COMPENSATED
+    assert result.compensation_receipt_digest
+    assert store.verify_audit_chain(request.protocol_id)
+
+
+def test_protocol_coordinator_fails_closed_on_actor_or_capability_mismatch(tmp_path):
+    request = make_request()
+    coordinator, store, _ = build_coordinator(tmp_path, actor="agent:other")
+    with pytest.raises(ValueError, match="ACTOR_BINDING_MISMATCH"):
+        coordinator.create_and_run(request)
+    pending = store.get(request.protocol_id)
+    assert pending.state is ProtocolState.AUTH_PENDING
+
+    request2 = replace(
+        request,
+        protocol_id="protocol:coordinator:002",
+        request_id="request:coordinator:002",
+        task_id="task:coordinator:002",
+        nonce="nonce:coordinator:002:long",
+        idempotency_key="idempotency:coordinator:002",
+    )
+    coordinator2, store2, _ = build_coordinator(
+        tmp_path, capabilities=(),
+    )
+    with pytest.raises(ValueError, match="CAPABILITY_BINDING_MISMATCH"):
+        coordinator2.create_and_run(request2)
+    assert store2.get(request2.protocol_id).state is ProtocolState.AUTH_PENDING
