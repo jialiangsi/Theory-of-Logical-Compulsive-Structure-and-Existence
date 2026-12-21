@@ -67,7 +67,7 @@ class RuleProtocolRequest:
  protocol_id:str;protocol_version:str;request_id:str;task_id:str;rule_refs:tuple[str,...]
  rule_snapshot_hash:str;target_structure_ref:str;structure_version:int;identity_contract_ref:str
  p_id_certificate_ref:str;p_id_certificate_digest:str;p_id_trust_receipt_ref:str;p_id_trust_receipt_digest:str
- sir_ref:str;sir_hash:str;operation_type:str;task_goal:str;semantic_scope:str
+ sir_ref:str;sir_hash:str;operation_type:str;task_goal:str;semantic_scope:str;semantic_version:str
  execution_scope:tuple[str,...];required_structure:str;required_schema:tuple[str,...]
  core_constraints:tuple[str,...];task_constraints:tuple[str,...];formal_constraints:tuple[str,...]
  identity_policies:tuple[str,...];preconditions:tuple[str,...];postconditions:tuple[str,...]
@@ -352,6 +352,8 @@ def _validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]
     continue
    if external.scope_id!=request.semantic_scope:
     issues.append("RULE_PROTOCOL_EXTERNAL_RULE_REF_SCOPE_MISMATCH")
+   if external.semantic_version!=request.semantic_version:
+    issues.append("RULE_PROTOCOL_EXTERNAL_RULE_REF_SEMANTIC_VERSION_MISMATCH")
    external_keys.append((external.kind.value,external.ref,external.source_ref))
   if len(external_keys)!=len(set(external_keys)):
    issues.append("RULE_PROTOCOL_EXTERNAL_RULE_REF_DUPLICATE")
@@ -471,7 +473,7 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
   selected_rule_refs,rule_snapshot_hash,sir.target_structure_ref,sir.target_structure_version,
   sir.identity_contract_ref,context["p_id_certificate_ref"],context["p_id_certificate_digest"],
   receipt.receipt_id,digest(asdict(receipt)),sir.sir_id,validation.sir_hash,context["operation_type"],
-  context["task_goal"],sir.scope_id,execution,sir.target_structure_ref,(target.ref.structure_type,),core,task,
+  context["task_goal"],sir.scope_id,sir.semantic_version,execution,sir.target_structure_ref,(target.ref.structure_type,),core,task,
   all_constraints,identities,pre,post,context["evidence_policy"],sir.evidence_snapshot_ref,ordered,
   context["permission_policy"],context["risk_policy"],context["retry_policy"],context["conflict_policy"],
   context["fallback_policy"],context["output_contract"],context["audit_policy"],context["actor_context"],
@@ -514,6 +516,7 @@ def validate_protocol_sir_alignment(sir:SIRModule,protocol:RuleProtocolRequest)-
  if not v.valid:issues.append("SIR_INVALID")
  if protocol.sir_ref!=sir.sir_id or protocol.sir_hash!=v.sir_hash:issues.append("PROTOCOL_SIR_HASH_MISMATCH")
  if protocol.semantic_scope!=sir.scope_id:issues.append("PROTOCOL_SIR_SCOPE_MISMATCH")
+ if protocol.semantic_version!=sir.semantic_version:issues.append("PROTOCOL_SIR_SEMANTIC_VERSION_MISMATCH")
  if protocol.target_structure_ref!=sir.target_structure_ref or protocol.structure_version!=sir.target_structure_version:issues.append("PROTOCOL_SIR_TARGET_MISMATCH")
  if protocol.identity_contract_ref!=sir.identity_contract_ref:issues.append("PROTOCOL_SIR_IDENTITY_MISMATCH")
  if protocol.evidence_snapshot_ref!=sir.evidence_snapshot_ref:issues.append("PROTOCOL_SIR_EVIDENCE_MISMATCH")
