@@ -128,3 +128,18 @@ The certificate structure is now persisted and delivered to a checker, but a che
 8. Only then consider production checker approval.
 
 This proposal does not authorize treating the finite-rule checker or structural operation checker as a complete general proof checker.
+
+
+## Implemented artifact-store and executor handoff
+
+The v1 model now includes a top-level RuleProtocol digest and per-node rule-body digest. The PostgreSQL store persists and verifies these bindings, enforces a 16 MiB payload cap, uses tenant RLS and immutable rows, and maintains an append-only per-tenant hash chain. The executor resolves certificates by the LocalProofRecord's existing certificate digest and checks proof_ref, scope digest, dependency refs, evidence refs and assumption refs before invoking `check_with_certificate`.
+
+The subprocess request now includes the complete verified certificate payload and its content address. A certificate-aware executor test verifies the artifact is delivered; a PostgreSQL test verifies concurrent idempotent insertion, tenant isolation and immutable runtime permissions.
+
+CI checkpoint `3d1712e0`:
+- NGM reference suite: 469 passed;
+- Python 3.11/3.12/3.13: 430 passed, 3 skipped each;
+- PostgreSQL 16: 34 passed;
+- compileall and JSON validation passed.
+
+The deterministic RuleProtocol evaluator and certificate-authoring/compiler path remain open. Structural validity and correct artifact handoff do not prove derivation semantics; unsupported rules must remain INCONCLUSIVE.
