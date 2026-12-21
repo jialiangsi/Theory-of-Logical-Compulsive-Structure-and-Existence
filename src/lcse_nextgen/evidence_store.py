@@ -48,16 +48,24 @@ class EvidenceStoreSnapshot:
     verification_receipts: tuple[EvidenceVerificationReceipt, ...]
     snapshot_digest: str
     created_at: str
+    tenant_ref: str = ""
 
 
 class SQLiteEvidenceStore:
     """Immutable claim/evidence/receipt storage with append-only revocation events."""
 
     def __init__(self, path: str | Path, *, verifier: EvidenceVerifier | None = None,
-                 revocation_verifier: EvidenceRevocationVerifier | None = None):
+                 revocation_verifier: EvidenceRevocationVerifier | None = None,
+                 tenant_ref: str = ""):
         self.path = str(path)
         if self.path == ":memory:":
             raise ValueError("EVIDENCE_STORE_MEMORY_DATABASE_UNSUPPORTED")
+        if tenant_ref and (
+            not isinstance(tenant_ref, str) or not tenant_ref.startswith("tenant:")
+            or any(ch.isspace() or ord(ch) < 32 for ch in tenant_ref)
+        ):
+            raise ValueError("EVIDENCE_STORE_TENANT_REF_INVALID")
+        self.tenant_ref = tenant_ref
         self.verifier = verifier
         self.revocation_verifier = revocation_verifier
         self.initialize()
@@ -263,10 +271,14 @@ class SQLiteEvidenceStore:
             records = tuple(replace(x, verification=EvidenceVerification.REVOKED) if x.evidence_id in revoked else x for x in records)
             body = {"claims": [asdict(x) for x in claims], "records": [asdict(x) for x in records],
                 "verification_receipts": [asdict(x) for x in receipts]}
+            if self.tenant_ref:
+                body["tenant_ref"] = self.tenant_ref
             snapshot_digest = digest(body)
             created_at = datetime.now(timezone.utc).isoformat()
             c.commit()
-            return EvidenceStoreSnapshot(claims, records, receipts, snapshot_digest, created_at)
+            return EvidenceStoreSnapshot(
+                claims, records, receipts, snapshot_digest, created_at, self.tenant_ref,
+            )
         except Exception:
             c.rollback()
             raise
@@ -308,8 +320,10 @@ class SQLiteEvidenceStore:
             "records": [asdict(item) for item in records],
             "verification_receipts": [asdict(item) for item in receipts],
         }
+        if source.tenant_ref:
+            body["tenant_ref"] = source.tenant_ref
         return EvidenceStoreSnapshot(
-            claims, records, receipts, digest(body), source.created_at,
+            claims, records, receipts, digest(body), source.created_at, source.tenant_ref,
         )
 
     def graph(self) -> EvidenceGraph:
