@@ -252,15 +252,22 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
             "max_search_combinations":max_search_combinations,
             "combinations_examined":min(examined,max_search_combinations+1)})
     if not minima:
-        status=(PSStatus.NOT_FINITE_DEFINABLE_IN_LANGUAGE
-            if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
-            else PSStatus.NO_REPRESENTATION_FOUND_IN_GENERATED_CANDIDATES)
-        return PSResult(status,(),(),{
-            "generation_status":generation.status.value,"candidate_ids":tuple(sorted(truth_table)),
-            "universe":U,"target":T,"anchor_ref":anchor_ref,"scope_ref":scope_ref,
-            "precision":precision,"search_exhausted":True,
-            "interpretation":"NO_REPRESENTATION_IN_FROZEN_LANGUAGE" if generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
-                else "NO_REPRESENTATION_FOUND_IN_INCOMPLETE_GENERATED_SUBSET"})
+        if generation.status is GenerationStatus.GENERATION_INCOMPLETE:
+            return PSResult(PSStatus.NO_REPRESENTATION_FOUND_IN_GENERATED_CANDIDATES,(),(),{
+                "generation_status":generation.status.value,"candidate_ids":tuple(sorted(truth_table)),
+                "universe":U,"target":T,"anchor_ref":anchor_ref,"scope_ref":scope_ref,
+                "precision":precision,"search_exhausted":True,
+                "interpretation":"NO_REPRESENTATION_FOUND_IN_INCOMPLETE_GENERATED_SUBSET"})
+        body={"schema":"LCSE-EAG-PS-NONEXISTENCE/0.1.0","status":PSStatus.NOT_FINITE_DEFINABLE_IN_LANGUAGE.value,
+            "anchor_ref":anchor_ref,"scope_ref":scope_ref,"precision":precision,"universe":U,"target":T,
+            "generation_status":generation.status.value,"manifest":asdict(generation.manifest),
+            "candidate_ids":tuple(sorted(truth_table)),"truth_table":normalized,"eligible":eligible,
+            "evidence_refs":tuple(sorted(evidence_refs)),
+            "search":{"max_search_combinations":max_search_combinations,"combinations_examined":examined},
+            "property_semantics":{"existence":"NO_COMPLETE_REPRESENTATION_WITHIN_FROZEN_FINITE_LANGUAGE",
+                "completeness":"NO_COMPLETE_REPRESENTATION_TO_ASSESS","minimality":"NOT_APPLICABLE",
+                "uniqueness":"SEMANTIC_TARGET_EXTENSION_UNIQUE_BY_FIXED_FRAME"}}
+        return PSResult(PSStatus.NOT_FINITE_DEFINABLE_IN_LANGUAGE,(),(),{**body,"certificate_hash":digest(body)})
     selected=minima[0]
     witnesses={x:next(cid for cid in selected if x in coverage[cid]) for x in N}
     status=(PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE
@@ -374,6 +381,75 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
             "minimum_representation_count":len(optima)},
     }
     return cert.get("status")==status and cert.get("property_semantics")==expected_properties
+
+
+
+def check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
+                         universe:tuple[str,...],target:tuple[str,...],
+                         truth_table:Mapping[str,Mapping[str,FourValue]],
+                         anchor_ref:str|None=None,scope_ref:str|None=None,
+                         evidence_refs:tuple[str,...]|None=None,precision:str|None=None,
+                         max_search_combinations:int|None=None)->bool:
+    """Independently verify that no subset of a complete frozen finite language defines the target."""
+    if (not validate_candidate_generation(generation)
+        or generation.status is not GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
+        or not isinstance(certificate,Mapping) or not isinstance(universe,tuple)
+        or not isinstance(target,tuple) or not isinstance(truth_table,Mapping)
+        or any(not isinstance(row,Mapping) for row in truth_table.values())):
+        return False
+    cert=dict(certificate);claimed=cert.pop("certificate_hash",None)
+    try:
+        if claimed!=digest(cert): return False
+    except (TypeError,ValueError):
+        return False
+    if cert.get("schema")!="LCSE-EAG-PS-NONEXISTENCE/0.1.0" or cert.get("status")!=PSStatus.NOT_FINITE_DEFINABLE_IN_LANGUAGE.value:
+        return False
+    if not all(isinstance(cert.get(k),str) and cert.get(k) for k in ("anchor_ref","scope_ref","precision")):
+        return False
+    if anchor_ref is not None and cert.get("anchor_ref")!=anchor_ref: return False
+    if scope_ref is not None and cert.get("scope_ref")!=scope_ref: return False
+    if precision is not None and cert.get("precision")!=precision: return False
+    refs=tuple(cert.get("evidence_refs",()))
+    if any(not isinstance(x,str) or not x for x in refs) or refs!=tuple(sorted(set(refs))): return False
+    if evidence_refs is not None and refs!=tuple(sorted(evidence_refs)): return False
+    U=tuple(sorted(universe));T=tuple(sorted(target));N=tuple(sorted(set(U)-set(T)))
+    if not U or not T or not N or len(U)!=len(set(U)) or len(T)!=len(set(T)) or not set(T).issubset(set(U)):
+        return False
+    if tuple(cert.get("universe",()))!=U or tuple(cert.get("target",()))!=T:
+        return False
+    if cert.get("manifest")!=asdict(generation.manifest) or cert.get("generation_status")!=generation.status.value:
+        return False
+    if set(truth_table)!={x.candidate_id for x in generation.candidates} or tuple(cert.get("candidate_ids",()))!=tuple(sorted(truth_table)):
+        return False
+    eligible=[]
+    for cid,row in truth_table.items():
+        if set(row)!=set(U) or any(value not in {FourValue.TRUE,FourValue.FALSE} for value in row.values()):
+            return False
+        if all(row[x] is FourValue.TRUE for x in T):
+            eligible.append(cid)
+    eligible=tuple(sorted(eligible))
+    normalized={cid:{oid:value.value for oid,value in row.items()} for cid,row in truth_table.items()}
+    if tuple(cert.get("eligible",()))!=eligible or cert.get("truth_table")!=normalized:
+        return False
+    search=cert.get("search")
+    if not isinstance(search,Mapping): return False
+    limit=search.get("max_search_combinations")
+    if type(limit) is not int or limit<1 or (max_search_combinations is not None and limit!=max_search_combinations):
+        return False
+    examined=2**len(eligible)
+    if search.get("combinations_examined")!=examined or examined>limit:
+        return False
+    bit={x:1<<i for i,x in enumerate(N)};full=(1<<len(N))-1
+    reachable={0}
+    for cid in eligible:
+        mask=sum(bit[x] for x in N if truth_table[cid][x] is FourValue.FALSE)
+        reachable |= {old|mask for old in tuple(reachable)}
+    if full in reachable:
+        return False
+    expected={"existence":"NO_COMPLETE_REPRESENTATION_WITHIN_FROZEN_FINITE_LANGUAGE",
+        "completeness":"NO_COMPLETE_REPRESENTATION_TO_ASSESS","minimality":"NOT_APPLICABLE",
+        "uniqueness":"SEMANTIC_TARGET_EXTENSION_UNIQUE_BY_FIXED_FRAME"}
+    return cert.get("property_semantics")==expected
 
 
 def check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
