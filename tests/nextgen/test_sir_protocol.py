@@ -575,3 +575,12 @@ def test_ruleprotocol_22_json_codec_rejects_missing_extra_and_invalid_external_r
     }]
     with pytest.raises(ValueError, match="EXTERNAL_REF_INVALID"):
         rule_protocol_request_from_mapping(invalid)
+
+
+def test_sir_rejects_unused_external_rule_reference_even_with_matching_scope():
+    original = module()
+    operation = sample().operation
+    unused = SIRExternalRuleReference("not-declared", SIRExternalRuleReferenceKind.POSTCONDITION,
+        operation.operation_id, original.scope_id, original.semantic_version)
+    result = validate_sir(original, external_rule_refs=(unused,))
+    assert "SIR_EXTERNAL_RULE_REFERENCE_UNUSED_OR_SOURCE_MISMATCH" in result.issues
