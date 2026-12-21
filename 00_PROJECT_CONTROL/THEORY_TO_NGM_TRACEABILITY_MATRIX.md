@@ -64,3 +64,12 @@ The SQLite reference protocol store initially did not pass its configured receip
 | Target contract persistence is tenant-isolated and tamper-evident | `PostgresProofTargetContractStore`, migrations 033–034 | FORCE RLS, immutable rows, content address, append-only event hash chain and least-privilege grants | Implemented and PostgreSQL-tested |
 | Complete worker/runtime wiring | `create_postgres_proof_revalidation_runtime` | Wires six PostgreSQL stores, checker, artifact-required executor and lease-enforced worker | Reference runtime factory; service deployment pending |
 | Multi-node compositional derivation semantics | `PROOF_CERTIFICATE_V2_COMPOSITIONAL_SEMANTICS.md` | Typed input slots, deterministic bindings and bounded DAG replay specified | Draft only; no V2 PASS implementation |
+
+
+## Immutable scope snapshot binding
+
+| Requirement | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Proof replay must bind to a committed OpenDomain scope snapshot, not caller-supplied scope metadata alone | FiniteRuleCompositionalCertificateChecker.scope_snapshot_provider; PostgresOpenDomainRunStore.get_scope_snapshot_by_ref | test_finite_rule_compositional_checker; test_postgres_migrations | Verified committed snapshot is compared to exact proof scope; absent/mismatch is INCONCLUSIVE. This authenticates scope lineage, not the truth of external evidence. |
+
+Verified commit 1d65e303bb1cde2cf38cf44f4fe18f993f74851a5a125f012da51a868f0a456e: NGM reference kernel 609 passed; Python 3.11/3.12/3.13 each 562 passed / 3 skipped; PostgreSQL 16.16 42 passed. All workflow jobs succeeded.
