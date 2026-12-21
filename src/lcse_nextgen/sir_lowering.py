@@ -192,6 +192,72 @@ def validate_sir_transformation(
                     for target_id in targets:
                         if target_id in target_by_id and target_by_id[target_id].kind is not source_by_id[source_id].kind:
                             issues.append("SIR_TRANSFORMATION_CONSTRAINT_CLASSIFICATION_CHANGED:" + str(source_id))
+        if isinstance(transformation.structure_map, Mapping):
+            source_by_key = {f"{x.ref.structure_id}@{x.ref.version}": x for x in source.structures}
+            target_by_key = {f"{x.ref.structure_id}@{x.ref.version}": x for x in target.structures}
+            for source_key, targets in transformation.structure_map.items():
+                original = source_by_key.get(source_key)
+                if original is None or not isinstance(targets, tuple):
+                    continue
+                for target_key in targets:
+                    lowered = target_by_key.get(target_key)
+                    if lowered is None:
+                        continue
+                    if (lowered.ref.structure_type != original.ref.structure_type
+                        or lowered.ref.scope_id != original.ref.scope_id
+                        or lowered.ref.identity_contract_ref != original.ref.identity_contract_ref
+                        or lowered.ref.static_dynamic is not original.ref.static_dynamic
+                        or lowered.ref.temporal_type is not original.ref.temporal_type
+                        or lowered.identity_state is not original.identity_state):
+                        issues.append("SIR_TRANSFORMATION_STRUCTURE_SEMANTICS_CHANGED:" + str(source_key))
+        if isinstance(transformation.relation_map, Mapping):
+            source_rel_by_id = {x.relation_id: x for x in source.relations}
+            target_rel_by_id = {x.relation_id: x for x in target.relations}
+            source_struct_by_key = {f"{x.ref.structure_id}@{x.ref.version}": x for x in source.structures}
+            for source_id, targets in transformation.relation_map.items():
+                original = source_rel_by_id.get(source_id)
+                if original is None or not isinstance(targets, tuple):
+                    continue
+                mapped_source_ids = set()
+                mapped_target_ids = set()
+                for endpoint in original.source_structure_refs:
+                    matches = [key for key in source_struct_by_key if key.startswith(endpoint + "@")]
+                    for key in matches:
+                        mapped_source_ids.update(x.split("@", 1)[0] for x in transformation.structure_map.get(key, ()))
+                for endpoint in original.target_structure_refs:
+                    matches = [key for key in source_struct_by_key if key.startswith(endpoint + "@")]
+                    for key in matches:
+                        mapped_target_ids.update(x.split("@", 1)[0] for x in transformation.structure_map.get(key, ()))
+                for target_id in targets:
+                    lowered = target_rel_by_id.get(target_id)
+                    if lowered is None:
+                        continue
+                    if (lowered.relation_type != original.relation_type
+                        or lowered.scope_id != original.scope_id
+                        or lowered.validity is not original.validity
+                        or lowered.evidence_refs != original.evidence_refs
+                        or lowered.parameters != original.parameters
+                        or not set(lowered.source_structure_refs).issubset(mapped_source_ids)
+                        or not set(lowered.target_structure_refs).issubset(mapped_target_ids)):
+                        issues.append("SIR_TRANSFORMATION_RELATION_SEMANTICS_CHANGED:" + str(source_id))
+        if isinstance(transformation.event_map, Mapping):
+            source_event_by_id = {x.event_id: x for x in source.events}
+            target_event_by_id = {x.event_id: x for x in target.events}
+            for source_id, targets in transformation.event_map.items():
+                original = source_event_by_id.get(source_id)
+                if original is None or not isinstance(targets, tuple):
+                    continue
+                for target_id in targets:
+                    lowered = target_event_by_id.get(target_id)
+                    if lowered is None:
+                        continue
+                    if (lowered.goal_ref != original.goal_ref
+                        or lowered.status is not original.status
+                        or lowered.think_graph_ref != original.think_graph_ref
+                        or lowered.evidence_refs != original.evidence_refs
+                        or lowered.result_ref != original.result_ref
+                        or lowered.version != original.version):
+                        issues.append("SIR_TRANSFORMATION_EVENT_SEMANTICS_CHANGED:" + str(source_id))
         if source.anchor != target.anchor:
             issues.append("SIR_TRANSFORMATION_ANCHOR_CONTENT_CHANGED")
         if source.readback_contracts != target.readback_contracts:
