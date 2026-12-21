@@ -57,8 +57,10 @@ def _ref(value: object, prefix: str | None = None) -> bool:
 
 
 def _scalar(value: Any) -> bool:
-    if value is None or isinstance(value, (str, bool)):
+    if value is None or isinstance(value, bool):
         return True
+    if isinstance(value, str):
+        return len(value) <= 4096
     if type(value) is int:
         return value.bit_length() <= 4096
     return isinstance(value, float) and isfinite(value)
@@ -115,7 +117,7 @@ def validate_finite_rule_v2(
         return ("FINITE_RULE_V2_DOCUMENT_TYPE_INVALID",)
     if document.schema_version != "finite-rule/2":
         issues.append("FINITE_RULE_V2_SCHEMA_UNSUPPORTED")
-    if not isinstance(document.effect, str) or not document.effect.strip():
+    if not _ref(document.effect):
         issues.append("FINITE_RULE_V2_EFFECT_INVALID")
     if type(max_assignments) is not int or not 1 <= max_assignments <= 100_000:
         issues.append("FINITE_RULE_V2_ASSIGNMENT_BUDGET_INVALID")
