@@ -138,6 +138,8 @@ def test_incomplete_generation_requires_explicit_reason_and_cannot_hide_budget_f
  budget=generate_finite_candidates(SCHEMA,CONSTANTS,max_nodes=1)
  with pytest.raises(ValueError,match="CANNOT_BE_RELABELLED"):
   mark_generation_incomplete(budget,reason="heuristic")
+ forged_budget=replace(budget,status=GenerationStatus.GENERATION_INCOMPLETE)
+ assert not validate_candidate_generation(forged_budget)
 
 def test_incomplete_candidate_search_cannot_claim_non_definability():
  from dataclasses import asdict
