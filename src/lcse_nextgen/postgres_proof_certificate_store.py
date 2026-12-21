@@ -116,6 +116,7 @@ class PostgresProofCertificateStore:
             "certificate_ref": certificate.certificate_ref,
             "proof_ref": certificate.proof_ref,
             "scope_digest": certificate.scope_digest,
+            "rule_protocol_digest": certificate.rule_protocol_digest,
             "schema_version": certificate.schema_version,
         }
         body = {
@@ -152,13 +153,13 @@ class PostgresProofCertificateStore:
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute(
                     "INSERT INTO lcse_proof_certificate "
-                    "(tenant_id,certificate_digest,certificate_ref,proof_ref,scope_digest,schema_version,certificate_json,created_at) "
-                    "VALUES(%s,%s,%s,%s,%s,%s,%s::jsonb,%s) "
+                    "(tenant_id,certificate_digest,certificate_ref,proof_ref,scope_digest,rule_protocol_digest,schema_version,certificate_json,created_at) "
+                    "VALUES(%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s) "
                     "ON CONFLICT(tenant_id,certificate_digest) DO NOTHING",
                     (
                         tenant_id, certificate.certificate_digest, certificate.certificate_ref,
-                        certificate.proof_ref, certificate.scope_digest, certificate.schema_version,
-                        canonical, occurred_at,
+                        certificate.proof_ref, certificate.scope_digest, certificate.rule_protocol_digest,
+                        certificate.schema_version, canonical, occurred_at,
                     ),
                 )
                 inserted = cursor.rowcount == 1
@@ -168,7 +169,7 @@ class PostgresProofCertificateStore:
                         occurred_at=occurred_at,
                     )
                 cursor.execute(
-                    "SELECT certificate_ref,proof_ref,scope_digest,schema_version,certificate_json "
+                    "SELECT certificate_ref,proof_ref,scope_digest,rule_protocol_digest,schema_version,certificate_json "
                     "FROM lcse_proof_certificate WHERE tenant_id=%s AND certificate_digest=%s",
                     (tenant_id, certificate.certificate_digest),
                 )
@@ -183,6 +184,7 @@ class PostgresProofCertificateStore:
                     stored["certificate_ref"] != certificate.certificate_ref
                     or stored["proof_ref"] != certificate.proof_ref
                     or stored["scope_digest"] != certificate.scope_digest
+                    or stored["rule_protocol_digest"] != certificate.rule_protocol_digest
                     or stored["schema_version"] != certificate.schema_version
                     or _canonical(stored_payload) != canonical
                 ):
@@ -225,6 +227,7 @@ class PostgresProofCertificateStore:
                     or certificate.certificate_ref != stored["certificate_ref"]
                     or certificate.proof_ref != stored["proof_ref"]
                     or certificate.scope_digest != stored["scope_digest"]
+                    or certificate.rule_protocol_digest != stored["rule_protocol_digest"]
                     or certificate.schema_version != stored["schema_version"]
                 ):
                     raise ValueError("POSTGRES_PROOF_CERTIFICATE_READBACK_BINDING_MISMATCH")
@@ -244,7 +247,7 @@ class PostgresProofCertificateStore:
                 tenant_id = self._tenant_id()
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute(
-                    "SELECT certificate_digest,certificate_ref,proof_ref,scope_digest,schema_version,certificate_json "
+                    "SELECT certificate_digest,certificate_ref,proof_ref,scope_digest,rule_protocol_digest,schema_version,certificate_json "
                     "FROM lcse_proof_certificate WHERE tenant_id=%s ORDER BY certificate_digest",
                     (tenant_id,),
                 )
@@ -260,6 +263,7 @@ class PostgresProofCertificateStore:
                         or certificate.certificate_ref != row["certificate_ref"]
                         or certificate.proof_ref != row["proof_ref"]
                         or certificate.scope_digest != row["scope_digest"]
+                        or certificate.rule_protocol_digest != row["rule_protocol_digest"]
                         or certificate.schema_version != row["schema_version"]
                     ):
                         return False
@@ -301,6 +305,7 @@ class PostgresProofCertificateStore:
                         "certificate_ref": certificate.certificate_ref,
                         "proof_ref": certificate.proof_ref,
                         "scope_digest": certificate.scope_digest,
+                        "rule_protocol_digest": certificate.rule_protocol_digest,
                         "schema_version": certificate.schema_version,
                     }:
                         return False
