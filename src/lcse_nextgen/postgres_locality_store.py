@@ -39,6 +39,7 @@ def _delta_digest(delta: ScopeExpansionDelta) -> str:
 def _scope_from_payload(value: dict[str, Any]) -> LocalScope:
     raw = dict(value)
     raw["assumptions"] = tuple(raw.get("assumptions", ()))
+    raw["related_claim_refs"] = tuple(raw.get("related_claim_refs", ()))
     return LocalScope(**raw)
 
 
