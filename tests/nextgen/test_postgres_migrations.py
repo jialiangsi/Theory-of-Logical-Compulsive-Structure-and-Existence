@@ -1020,6 +1020,21 @@ def test_postgres_proof_worker_leases_fence_expired_workers(migrated_postgres_ru
     )
     task = plan.tasks[0]
     store.register_plan(plan, (proof,), now=now)
+    with app_factory() as connection:
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:proof-workers",),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "INSERT INTO lcse_proof_revalidation_lease "
+                "(tenant_id,task_id,owner_id,fencing_token,lease_token_digest,lease_expires_at,heartbeat_at) "
+                "VALUES(%s,%s,%s,%s,%s,%s,%s)",
+                (
+                    "tenant:proof-workers", task.task_id, "worker:invalid", 1, "a" * 64,
+                    (now - timedelta(seconds=1)).isoformat(), now.isoformat(),
+                ),
+            )
+        connection.rollback()
     verifier = HMACProofRevalidationVerifier(
         b"postgres-proof-worker-revalidation-key-at-least-32-bytes", "worker-checker:v1",
     )
