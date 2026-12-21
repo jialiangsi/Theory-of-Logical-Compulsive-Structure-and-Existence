@@ -359,3 +359,6 @@ from .postgres_proof_revalidation_runtime import (
 __all__ += [
     "PostgresProofRevalidationRuntime", "create_postgres_proof_revalidation_runtime",
 ]
+
+from .postgres_protocol_runtime import PostgresProtocolRuntime, create_postgres_protocol_runtime
+__all__ += ["PostgresProtocolRuntime", "create_postgres_protocol_runtime"]
