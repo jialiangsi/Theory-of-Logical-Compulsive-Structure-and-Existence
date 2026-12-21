@@ -362,9 +362,40 @@ class ReductionBranchDecision:
 
 def select_reduction_branch(anchor: ReductionAnchor) -> ReductionBranchDecision:
     """Validate explicit special-branch triggers; default to the standard path."""
+    if not isinstance(anchor, ReductionAnchor):
+        raise TypeError("REDUCTION_ANCHOR_TYPE_INVALID")
     issues = []
-    if not all((anchor.target_ref, anchor.semantic_base_ref, anchor.scope_id, anchor.semantic_version)):
+    if not all(isinstance(x, str) and x.strip() for x in
+        (anchor.target_ref, anchor.semantic_base_ref, anchor.scope_id, anchor.semantic_version)):
         issues.append("REDUCTION_ANCHOR_FIELDS_REQUIRED")
+    if not isinstance(anchor.requested_branch, ReductionBranch):
+        issues.append("REDUCTION_BRANCH_INVALID")
+    for name, value in (("step1_complete", anchor.step1_complete),
+        ("steps1_to3_complete", anchor.steps1_to3_complete), ("stable_reference", anchor.stable_reference),
+        ("target_identity_only", anchor.target_identity_only),
+        ("requires_complement_exhaustiveness", anchor.requires_complement_exhaustiveness),
+        ("participants_independently_locked", anchor.participants_independently_locked),
+        ("truth_repair_requested", anchor.truth_repair_requested)):
+        if type(value) is not bool:
+            issues.append("REDUCTION_ANCHOR_FLAG_INVALID:" + name)
+    for name, value in (("m1_status", anchor.m1_status), ("m2_status", anchor.m2_status),
+        ("m3_status", anchor.m3_status)):
+        if not isinstance(value, CheckStatus):
+            issues.append("REDUCTION_ANCHOR_CHECK_STATUS_INVALID:" + name)
+    for name, values in (("falsifiability", anchor.falsifiability_refs),
+        ("paradox_structure", anchor.paradox_structure_refs),
+        ("participant_structure", anchor.participant_structure_refs),
+        ("necessary_relation_evidence", anchor.necessary_relation_evidence_refs)):
+        if (not isinstance(values, tuple) or any(not isinstance(x, str) or not x.strip() for x in values)
+            or len(set(values)) != len(values)):
+            issues.append("REDUCTION_ANCHOR_REFERENCE_SET_INVALID:" + name)
+    for name, value in (("objective_observation_limit_ref", anchor.objective_observation_limit_ref),
+        ("maximum_converged_boundary_ref", anchor.maximum_converged_boundary_ref),
+        ("update_policy_ref", anchor.update_policy_ref)):
+        if not isinstance(value, str):
+            issues.append("REDUCTION_ANCHOR_REFERENCE_INVALID:" + name)
+    if anchor.paradox_trigger is not None and not isinstance(anchor.paradox_trigger, ParadoxTrigger):
+        issues.append("REDUCTION_PARADOX_TRIGGER_INVALID")
     if not isinstance(anchor.logic_layer, LogicLayer):
         issues.append("REDUCTION_LOGIC_LAYER_INVALID")
     if not isinstance(anchor.dynamics, StructureDynamics) or not isinstance(anchor.temporal_binding, TemporalBinding):
@@ -413,8 +444,9 @@ def select_reduction_branch(anchor: ReductionAnchor) -> ReductionBranchDecision:
     elif branch is ReductionBranch.MULTI_STRUCTURE:
         if not anchor.step1_complete:
             issues.append("MULTI_STRUCTURE_BRANCH_REQUIRES_STEP1_ANCHOR")
-        if (len(set(anchor.participant_structure_refs)) < 2 or
-            any(not isinstance(x, str) or not x.strip() for x in anchor.participant_structure_refs)):
+        if (not isinstance(anchor.participant_structure_refs, tuple)
+            or any(not isinstance(x, str) or not x.strip() for x in anchor.participant_structure_refs)
+            or len(set(anchor.participant_structure_refs)) < 2):
             issues.append("MULTI_STRUCTURE_BRANCH_REQUIRES_TWO_DISTINCT_STRUCTURES")
         if not anchor.participants_independently_locked:
             issues.append("MULTI_STRUCTURE_BRANCH_REQUIRES_INDEPENDENT_STRUCTURE_LOCKS")
@@ -443,7 +475,7 @@ def select_reduction_branch(anchor: ReductionAnchor) -> ReductionBranchDecision:
     }
     return ReductionBranchDecision(branch, allowed, tuple(sorted(set(issues))), m1, m2,
         allowed and m3, m3_exhaustive, labels[branch] if branch in labels else "INVALID",
-        anchor.scope_id, invalidations.get(branch, ()))
+        anchor.scope_id, invalidations.get(branch, ()) if isinstance(branch, ReductionBranch) else ())
 
 
 def bind_reduction_branch_meta_logic(
