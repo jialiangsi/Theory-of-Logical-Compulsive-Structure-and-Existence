@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import asdict,dataclass
 from typing import Any,Mapping
 
-from .backend_registry import BackendRegistry,BackendResolutionStatus
+from .backend_registry import BackendProfileResolver,BackendResolutionStatus
 from .compiler import BackendCapabilityProfile,BackendMatch,match_backends
 from .eag_ps import digest
 from .model import SideEffectClass
@@ -87,10 +87,10 @@ def _validate_backend_profile(profile:BackendCapabilityProfile)->bool:
 
 
 def compile_sir_v2_to_backend(sir:SIRModuleV2,context:Mapping[str,Any],
-                              backend_registry:BackendRegistry)->SIRV2BackendArtifact:
+                              backend_registry:BackendProfileResolver)->SIRV2BackendArtifact:
     if not isinstance(sir,SIRModuleV2) or not isinstance(context,Mapping):
         raise TypeError("SIR_V2_BACKEND_COMPILATION_INPUT_INVALID")
-    if not isinstance(backend_registry,BackendRegistry):
+    if not callable(getattr(backend_registry,"resolve",None)):
         raise TypeError("SIR_V2_SIGNED_BACKEND_REGISTRY_REQUIRED")
     now=context.get("now")
     backend_resolution=backend_registry.resolve(sir.scope_id,now=now)
