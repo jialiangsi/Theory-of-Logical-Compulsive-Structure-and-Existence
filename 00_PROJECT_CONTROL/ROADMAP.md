@@ -57,7 +57,7 @@
 
 要求：可靠 API、租户隔离、权限最小化、持久化、幂等、并发控制、分布式 fencing、Outbox、Saga、回放、故障恢复、可观测性、审计与版本迁移。
 
-## M5 — 真实适配与验证（PARTIAL：PostgreSQL 16 reference-kernel 当前 427 passed；仍属集成测试环境，非生产环境验收）
+## M5 — 真实适配与验证（PARTIAL：PostgreSQL 16 reference-kernel 最新 433 passed；仍属集成测试环境，非生产环境验收）
 
 先选择边界明确、风险可控的真实场景；完成真实数据库、身份权限、外部 Provider、故障注入、性能和安全测试。合成测试仅作为一类证据。
 
@@ -84,7 +84,7 @@
 - EAG-PS 有限 grammar 升级为 `LCSE-EAG-PS/0.2.0-EQ-NE-EXISTS`。CandidateManifest 保存 schema/constants 本体及 expected count，独立 validator 重新枚举候选集合；COMPLETE / INCOMPLETE / SEARCH_BUDGET_EXCEEDED 三种状态具有互不混淆的验证条件。
 - 新增 `PSEvidenceBinding` 与 `derive_ps_truth_table`，由 EvidenceGraph claim 评估生成 FourValue truth table；缺失不推断为 FALSE，过期/未验证证据不能进入支持/反驳投影。
 - P(S) trust admission 重建 canonical bindings、重算 truth table、复核证书与证据 snapshot，并拒绝不完整候选语言。
-- 测试：reference-kernel 429 passed；该结果只证明当前有限 grammar 与测试夹具范围，不证明开放域全局完备。
+- 测试：EAG-PS/P(S) 的有限域测试纳入 PostgreSQL 16 reference-kernel，最新整套 reference-kernel 为 433 passed；该结果只证明当前有限 grammar 与测试夹具范围，不证明开放域全局完备。
 - 未完成：relation atoms/constraints、结构代数闭包、target/universe membership evidence、真实独立 checker、生产 PKI/KMS 与部署验收。
 
 
@@ -93,4 +93,4 @@
 - trust admission 要求 EvidenceGraph 中存在签名 frame claim，精确绑定 target_structure_ref、identity_contract_ref、universe、target、scope 与 semantic version；其四值结果必须为 TRUE。
 - frame claim 的 supporting evidence refs 并入 P(S) certificate，过期/缺失/冲突均 fail-closed。
 - HMAC reference verifier 支持 pin checker_ref 与 issuer_ref；生产仍需独立 trust registry、KMS/HSM/PKI 和真实 checker。
-- 最新 PostgreSQL reference-kernel：430 passed；仍为有限域研究内核。
+- 最新 PostgreSQL 16 reference-kernel：433 passed；Python 3.11/3.12/3.13 research matrix 各 399 passed、3 skipped；仍为有限域研究内核。
