@@ -76,9 +76,16 @@ class RuleStoreSnapshot:
                 issues.append("RULE_STORE_SNAPSHOT_RECEIPT_BINDING_INVALID")
             for key, rule in rule_keys.items():
                 receipt = receipt_keys.get(key)
+                expected_action = {
+                    RuleStatus.ACTIVE: "PUBLISH",
+                    RuleStatus.EXPIRED: "PUBLISH",
+                    RuleStatus.SUSPENDED: "SUSPEND",
+                    RuleStatus.REVOKED: "REVOKE",
+                }.get(rule.status)
                 if receipt is None or (
                     receipt.rule_digest != rule_record_digest(rule)
                     or receipt.action not in {"PUBLISH", "SUSPEND", "REVOKE"}
+                    or receipt.action != expected_action
                 ):
                     issues.append("RULE_STORE_SNAPSHOT_RECEIPT_BINDING_INVALID")
         if self.tenant_ref and (
