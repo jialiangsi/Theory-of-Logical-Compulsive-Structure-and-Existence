@@ -310,9 +310,10 @@ class ProofRevalidationReceipt:
     expires_at: str
     signer_id: str
     signature: str
+    checker_ref: str = ""
 
     def body(self) -> dict:
-        return {
+        body = {
             "task_id": self.task_id,
             "proof_ref": self.proof_ref,
             "new_scope_digest": self.new_scope_digest,
@@ -327,6 +328,11 @@ class ProofRevalidationReceipt:
             "expires_at": self.expires_at,
             "signer_id": self.signer_id,
         }
+        # Omit the additive field for legacy receipts so their signatures remain
+        # verifiable during the compatibility window.
+        if self.checker_ref:
+            body["checker_ref"] = self.checker_ref
+        return body
 
     @property
     def receipt_digest(self) -> str:
@@ -344,6 +350,8 @@ class ProofRevalidationReceipt:
             issues.append("PROOF_REVALIDATION_RECEIPT_STATUS_INVALID")
         if not _valid_ref(self.checker_version) or not _valid_ref(self.signer_id):
             issues.append("PROOF_REVALIDATION_RECEIPT_AUTHORITY_INVALID")
+        if self.checker_ref and not _valid_ref(self.checker_ref):
+            issues.append("PROOF_REVALIDATION_RECEIPT_CHECKER_REF_INVALID")
         if self.status is ProofRevalidationStatus.PASS:
             if not _valid_digest(self.certificate_digest):
                 issues.append("PROOF_REVALIDATION_RECEIPT_CERTIFICATE_REQUIRED")
@@ -386,21 +394,27 @@ class ProofRevalidationVerifier(Protocol):
 class HMACProofRevalidationVerifier:
     """Reference HMAC verifier; production deployments should use KMS/PKI-backed authority."""
 
-    def __init__(self, key: bytes, signer_id: str):
+    def __init__(self, key: bytes, signer_id: str, *, checker_ref: str | None = None):
         if not isinstance(key, bytes) or len(key) < 32 or not _valid_ref(signer_id):
             raise ValueError("PROOF_REVALIDATION_HMAC_AUTHORITY_INVALID")
+        if checker_ref is not None and not _valid_ref(checker_ref):
+            raise ValueError("PROOF_REVALIDATION_HMAC_CHECKER_REF_INVALID")
         self.key = key
         self.signer_id = signer_id
+        self.checker_ref = checker_ref
 
     def sign(
         self, task: ProofRevalidationTask, *, status: ProofRevalidationStatus,
         checker_version: str, issued_at: str, expires_at: str,
         certificate_digest: str = "", dependency_refs: tuple[str, ...] = (),
         evidence_refs: tuple[str, ...] = (), assumption_refs: tuple[str, ...] = (),
-        instance_ref: str = "",
+        instance_ref: str = "", checker_ref: str = "",
     ) -> ProofRevalidationReceipt:
         if task.validate():
             raise ValueError("PROOF_REVALIDATION_TASK_INVALID")
+        resolved_checker_ref = checker_ref or self.checker_ref or ""
+        if self.checker_ref is not None and resolved_checker_ref != self.checker_ref:
+            raise ValueError("PROOF_REVALIDATION_HMAC_CHECKER_REF_NOT_TRUSTED")
         provisional = ProofRevalidationReceipt(
             task_id=task.task_id,
             proof_ref=task.proof_ref,
@@ -416,6 +430,7 @@ class HMACProofRevalidationVerifier:
             expires_at=expires_at,
             signer_id=self.signer_id,
             signature="0" * 64,
+            checker_ref=resolved_checker_ref,
         )
         unsigned_issues = tuple(
             issue for issue in provisional.validate()
@@ -446,6 +461,7 @@ class HMACProofRevalidationVerifier:
             return False
         if (
             receipt.signer_id != self.signer_id
+            or (self.checker_ref is not None and receipt.checker_ref != self.checker_ref)
             or receipt.task_id != task.task_id
             or receipt.proof_ref != proof.proof_ref
             or receipt.new_scope_digest != new_scope.scope_digest
