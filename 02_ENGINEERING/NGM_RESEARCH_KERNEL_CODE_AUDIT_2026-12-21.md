@@ -441,3 +441,34 @@ All jobs succeeded.
 - Validation, authorization, provider, readback and compensation implementations are injected; the coordinator does not supply their external trust roots.
 - `COMPENSATED` currently means the compensation provider signed SUCCESS. It does not yet prove independently that the original target state was restored; a compensation-readback contract and verifier are still required.
 - The coordinator is tested against SQLite reference persistence. A full PostgreSQL tenant-bound coordinator end-to-end test and deployment worker/queue are still required.
+
+
+---
+
+## 18. Committed open-domain scope replay binding (2026-12-21)
+
+The finite-rule compositional proof checker now accepts an explicit scope_snapshot_provider. When a proof's old scope or proposed new scope carries an open_domain_scope_snapshot_ref, the checker resolves that immutable reference through the durable OpenDomain run journal, verifies the snapshot, converts it back to LocalScope, and requires exact equality with the scope being revalidated. Missing provider, absent/malformed snapshot, validation errors, or any scope mismatch return INCONCLUSIVE; they do not become a PASS or a guessed failure. The PostgreSQL runtime composition wires PostgresOpenDomainRunStore as this provider.
+
+Regression coverage includes:
+- Open-domain scope ref without a committed snapshot provider → INCONCLUSIVE.
+- Exact committed scope snapshot → normal compositional proof evaluation.
+- Snapshot resolves to a different scope → INCONCLUSIVE.
+- Runtime factory binds the same tenant-scoped durable run store as the checker resolver.
+
+This closes an important trust gap between a caller-supplied LocalScope and the immutable OpenDomain scope record. It does not by itself prove that the underlying semantic claims/evidence are true; those remain governed by independent evidence and proof checks.
+
+Verified checkpoint:
+- Commit: 1d65e303bb1cde2cf38cf44f4fe18f993f74851a5a125f012da51a868f0a456e
+- Reference-kernel run 50844705855: **609 passed**.
+- Research-kernel CI run 50844705602:
+  - Python 3.11: **562 passed, 3 skipped**
+  - Python 3.12: **562 passed, 3 skipped**
+  - Python 3.13: **562 passed, 3 skipped**
+  - PostgreSQL 16.16 tenant RLS/store integration: **42 passed**
+- All jobs SUCCESS.
+
+The three general-matrix skips are PostgreSQL-dependent tests; the dedicated PostgreSQL 16.16 job executes the relevant integration suite. This is research-kernel CI evidence, not production deployment acceptance.
+
+### Next engineering gate
+
+The next gate is not another metadata-only proof field. It is an independently replayable proof-input package and checker boundary that can verify the exact frozen scope, rule semantics, target contract, evidence payloads, verification receipts, revocation/time state, and certificate DAG without trusting the worker's in-process objects. The checker must have pinned public trust roots, bounded execution, explicit resource/termination outcomes, and differential/adversarial test vectors. Until that is implemented and independently operated, compositional PASS remains a bounded reference-kernel result, not a production-grade proof guarantee.
