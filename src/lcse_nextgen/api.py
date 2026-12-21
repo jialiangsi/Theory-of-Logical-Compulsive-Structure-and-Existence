@@ -205,22 +205,22 @@ def create_fastapi_app(
                 scope_id=claim_payload["scope_id"],
                 semantics_version=claim_payload["semantics_version"],
             )
+            if not isinstance(idempotency_key, str):
+                raise ValueError("IDEMPOTENCY_KEY_REQUIRED")
             request = OpenDomainRequest(
-                request_id="untrusted-body-request-id",
+                request_id=idempotency_key,
                 claim=claim,
                 scope_id=payload["scope_id"],
                 prompt=payload["prompt"],
                 max_candidates=payload.get("max_candidates", 8),
             )
-            if not isinstance(idempotency_key, str):
-                raise ValueError("IDEMPOTENCY_KEY_REQUIRED")
             result = application.service.execute(
                 principal, request, idempotency_key=idempotency_key,
             )
             return _jsonable(result)
         except PermissionError:
             raise HTTPException(status_code=401, detail="authentication_or_authorization_failed") from None
-        except ValueError:
+        except (ValueError, KeyError, TypeError):
             raise HTTPException(status_code=422, detail="invalid_open_domain_request") from None
         except RuntimeError as exc:
             if str(exc) == "OPEN_DOMAIN_TENANT_QUOTA_EXCEEDED":
