@@ -1,4 +1,5 @@
-from dataclasses import replace
+from dataclasses import asdict, replace
+import pytest
 from datetime import timedelta
 
 from lcse_nextgen.dsl_to_sir_v2 import assemble_sir_v2
@@ -7,6 +8,7 @@ from lcse_nextgen.sir_v2_protocol import (
     compile_sir_v2_to_protocol, verify_sir_v2_protocol_artifact, derive_sir_v2_external_rule_refs,
 )
 from lcse_nextgen.ps_trust import p_id_trust_receipt_digest
+from lcse_nextgen.eag_ps import digest
 from test_sir_v2_backend import (
     admissible_context, validation_context, signed_backend_registry,
 )
@@ -61,6 +63,12 @@ def test_sir_v2_compiles_to_ruleprotocol_21_while_binding_original_sir_hash():
     assert artifact.protocol.p_id_certificate_digest == receipt.certificate_digest
     assert artifact.protocol.p_id_trust_receipt_ref == receipt.receipt_id
     assert artifact.protocol.p_id_trust_receipt_digest == p_id_trust_receipt_digest(receipt)
+    readback_rows = [asdict(item) for item in sorted(sir.readback_contracts, key=lambda item: item.contract_id)]
+    assert artifact.protocol.output_contract["sir_readback_contracts"] == readback_rows
+    assert artifact.protocol.output_contract["sir_readback_contracts_digest"] == digest(readback_rows)
+    assert artifact.protocol.output_contract["sir_readback_contract_refs"] == [
+        item.contract_id for item in sorted(sir.readback_contracts, key=lambda item: item.contract_id)
+    ]
     assert artifact.protocol.capability_request["backend_profile_ids"] == list(
         backend_artifact.backend_match.selected_backend_ids)
     assert artifact.protocol.external_rule_refs == derive_sir_v2_external_rule_refs(sir)
@@ -95,6 +103,33 @@ def test_sir_v2_protocol_rejects_projection_and_trust_receipt_tampering():
         backend_registry=registry, p_id_trust_verifier=P_ID_TRUST)
     assert not result.valid
     assert "SIR_V2_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID" in result.issues
+
+
+def test_sir_v2_protocol_rejects_readback_output_contract_drift():
+    sir, context, registry, backend_artifact, receipt, protocol_context = prepared_inputs()
+    artifact = compile_sir_v2_to_protocol(sir,
+        validation_context=validation_context(context), protocol_context=protocol_context,
+        backend_artifact=backend_artifact, backend_registry=registry,
+        p_id_trust_verifier=P_ID_TRUST)
+    altered_output = dict(artifact.protocol.output_contract)
+    altered_output["sir_readback_contracts_digest"] = "0" * 64
+    altered_protocol = replace(artifact.protocol, output_contract=altered_output)
+    altered = replace(artifact, protocol=altered_protocol)
+    result = verify_sir_v2_protocol_artifact(sir, altered,
+        validation_context=validation_context(context), protocol_context=protocol_context,
+        backend_registry=registry, p_id_trust_verifier=P_ID_TRUST)
+    assert not result.valid
+    assert any("OUTPUT_CONTRACT" in issue for issue in result.issues)
+
+    conflicting_context = dict(protocol_context)
+    conflicting_context["output_contract"] = {
+        **protocol_context["output_contract"], "sir_readback_contracts_digest": "0" * 64,
+    }
+    with pytest.raises(ValueError, match="OUTPUT_CONTRACT_CONFLICT"):
+        compile_sir_v2_to_protocol(sir,
+            validation_context=validation_context(context), protocol_context=conflicting_context,
+            backend_artifact=backend_artifact, backend_registry=registry,
+            p_id_trust_verifier=P_ID_TRUST)
 
 
 def test_sir_v2_protocol_rejects_external_rule_reference_tampering():
