@@ -107,9 +107,10 @@ class ObjectDomainSnapshot:
             raise ValueError("OBJECT_DOMAIN_STRUCTURE_SNAPSHOTS_INVALID")
         if any(not isinstance(item.ref, StructureRef) for item in snapshots):
             raise ValueError("OBJECT_DOMAIN_STRUCTURE_REFERENCE_INVALID")
-        scope_ids = {item.ref.scope_id for item in snapshots}
-        if any(not _valid_ref(scope_id) for scope_id in scope_ids):
+        scope_values = tuple(item.ref.scope_id for item in snapshots)
+        if any(not _valid_ref(scope_id) for scope_id in scope_values):
             raise ValueError("OBJECT_DOMAIN_STRUCTURE_SCOPE_INVALID")
+        scope_ids = set(scope_values)
         if len(scope_ids) > 1:
             raise ValueError("OBJECT_DOMAIN_STRUCTURE_SCOPE_MISMATCH")
         entries = []
