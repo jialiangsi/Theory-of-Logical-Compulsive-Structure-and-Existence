@@ -362,3 +362,19 @@ def test_scoped_open_domain_run_rejects_candidate_prebound_to_different_scope_be
         pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
     assert candidate_store.snapshot().records == ()
     assert evidence_store.snapshot().claims == (CLAIM,)
+
+
+def test_formal_candidate_receipt_is_bound_to_full_scope_digest():
+    candidate = replace(make_candidate(), scope_digest="a" * 64)
+    receipt = FORMAL_VERIFIER.sign(
+        candidate, scope_id=CLAIM.scope_id, status=CheckStatus.PASS,
+        checked_at=NOW.isoformat(), expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    assert receipt.scope_digest == candidate.scope_digest
+    assert FORMAL_VERIFIER.verify(
+        receipt, candidate, scope_id=CLAIM.scope_id, now=NOW,
+    )
+    changed_scope = replace(candidate, scope_digest="b" * 64)
+    assert not FORMAL_VERIFIER.verify(
+        receipt, changed_scope, scope_id=CLAIM.scope_id, now=NOW,
+    )
