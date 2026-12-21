@@ -123,3 +123,22 @@
 - M6：NOT_STARTED。
 
 下一执行任务：先恢复/定位路线图所述 M1/M2 源码快照及其提交来源，再开展差异审计；不重复实现已经存在且可复核的功能。
+
+
+### 研究内核代码恢复校正（2026-12-21）
+
+此前仅检查 DEV-0.17 ZIP 时，将 NGM 研究代码误判为未定位；继续枚举研究分支目录后，已定位 `src/lcse_nextgen/` 58 个条目、`tests/nextgen/` 38 个测试文件及 `migrations/postgres/` 001—022 共 22 个迁移。该代码属于独立的 NGM research kernel，不属于 DEV-0.17 ZIP，现阶段应作为新一代中间件研究基线继续审计。
+
+关键实现已存在：OpenDomainPipeline、三轴 OpenDomainScopeSnapshot、ScopeExpansionDelta、LocalScope/ProofImpact、SQLite/PostgreSQL LocalScope stores、proof revalidation plan/worker/lease、SIR/0.2、RuleProtocol projection、SIR backend/compiler、P(S) Evidence projection/trust admission。
+
+CI：研究分支 commit `dfbdf07beed0aa56e98727a87c934c632cbe82cef2751b4771a64dfd9ec4ae9e` 对应 GitHub Actions run `50762279803`，Python 3.11/3.12/3.13 三个 job 均 SUCCESS。注意 `tests/nextgen/test_postgres_migrations.py` 在 `LCSE_TEST_POSTGRES_DSN` 未配置时 skip；当前 workflow 未配置 PostgreSQL service/DSN，因此 CI 通过不能算 PostgreSQL 集成测试已运行。
+
+修正状态：
+- M1：PARTIAL（已有研究内核原型；代数/语义闭包仍需审计）。
+- M2：PARTIAL（开放域/局域结构机制已有代码；生产级 checker 与真实环境尚未验收）。
+- M3：PARTIAL（SIR/0.2、RuleProtocol projection 和 compiler 已有代码；规范及语义保持未冻结）。
+- M4：PARTIAL（多种 stores/worker 原型已存在；完整服务与生产部署未完成）。
+- M5：PARTIAL / NOT_EMPIRICALLY_VALIDATED（真实 PostgreSQL 测试代码存在，但当前 CI 未配置 DSN 而跳过）。
+- M6：NOT_STARTED。
+
+下一步从 DEV-0.17 基线审计切换到 NGM research kernel 的模块级安全、语义、并发一致性与测试覆盖审计；不得重复实现已经存在的模块。
