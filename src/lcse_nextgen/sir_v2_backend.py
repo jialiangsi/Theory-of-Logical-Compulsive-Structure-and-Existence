@@ -6,6 +6,7 @@ from typing import Any,Mapping
 
 from .compiler import BackendCapabilityProfile,BackendMatch,match_backends
 from .eag_ps import digest
+from .model import SideEffectClass
 from .sir_v2 import SIRModuleV2,SIRValidationV2,sir_v2_hash,validate_sir_v2
 
 
@@ -64,12 +65,30 @@ def _preserved_fields(sir:SIRModuleV2,validation:SIRValidationV2,
     return tuple(sorted(key for key,value in checks.items() if value))
 
 
+def _validate_backend_profile(profile:BackendCapabilityProfile)->bool:
+    if any(not isinstance(x,str) or not x.strip() for x in (
+        profile.backend_id,profile.backend_family,profile.version,profile.scope_id)):
+        return False
+    for values in (profile.capability_refs,profile.supported_operation_ids,
+        profile.supported_structure_types,profile.resource_budget_refs):
+        if not isinstance(values,tuple) or any(not isinstance(x,str) or not x.strip() for x in values):
+            return False
+        if len(set(values))!=len(values):
+            return False
+    if not isinstance(profile.side_effect_classes,tuple) or any(
+        not isinstance(x,SideEffectClass) for x in profile.side_effect_classes):
+        return False
+    if len(set(profile.side_effect_classes))!=len(profile.side_effect_classes):
+        return False
+    return type(profile.readback_supported) is bool and type(profile.deterministic) is bool
+
+
 def compile_sir_v2_to_backend(sir:SIRModuleV2,context:Mapping[str,Any],
                               profiles:tuple[BackendCapabilityProfile,...])->SIRV2BackendArtifact:
     if not isinstance(sir,SIRModuleV2) or not isinstance(context,Mapping):
         raise TypeError("SIR_V2_BACKEND_COMPILATION_INPUT_INVALID")
     if not isinstance(profiles,tuple) or not profiles or any(
-        not isinstance(x,BackendCapabilityProfile) for x in profiles):
+        not isinstance(x,BackendCapabilityProfile) or not _validate_backend_profile(x) for x in profiles):
         raise ValueError("SIR_V2_BACKEND_PROFILES_INVALID")
     profile_keys=[(x.backend_id,x.version) for x in profiles]
     if len(set(profile_keys))!=len(profile_keys):
