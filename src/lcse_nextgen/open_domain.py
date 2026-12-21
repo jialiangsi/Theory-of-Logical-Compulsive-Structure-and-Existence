@@ -198,6 +198,15 @@ def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
     evidence_domain["entries"] = tuple(
         EvidenceDomainEntry(**item) for item in evidence_domain["entries"]
     )
+    from .relation_constraints import RelationConstraint, RelationConstraintKind
+    relation_constraints = tuple(
+        RelationConstraint(
+            item["constraint_ref"], item["relation_ref"],
+            RelationConstraintKind(item["kind"]),
+            item.get("source_ref", ""), item.get("target_ref", ""),
+        )
+        for item in payload.get("relation_constraints", ())
+    )
     return OpenDomainScopeSnapshot(
         **{
             **payload,
@@ -207,6 +216,7 @@ def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
             "assumptions": tuple(payload.get("assumptions", ())),
             "parameter_digests": tuple(tuple(item) for item in payload.get("parameter_digests", ())),
             "related_claim_refs": tuple(payload.get("related_claim_refs", ())),
+            "relation_constraints": relation_constraints,
         }
     )
 
