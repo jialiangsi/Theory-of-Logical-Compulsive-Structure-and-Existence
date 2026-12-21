@@ -30,7 +30,7 @@ class PostgresProofRevalidationRuntime:
     certificate_store: PostgresProofCertificateStore
     target_contract_store: PostgresProofTargetContractStore
     revalidation_store: PostgresProofRevalidationStore
-    semantic_checker: FiniteRuleCertificateChecker
+    semantic_checker: Any
     executor: ProofRevalidationCheckerExecutor
     worker: ProofRevalidationWorker
     receipt_verifier: Any
