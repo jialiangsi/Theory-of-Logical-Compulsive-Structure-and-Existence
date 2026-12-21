@@ -273,6 +273,45 @@ class SQLiteEvidenceStore:
         finally:
             c.close()
 
+    def snapshot_for_claims(
+        self, claim_ids: tuple[str, ...], scope_id: str,
+    ) -> EvidenceStoreSnapshot:
+        """Return a verified immutable slice for an explicit multi-claim scope."""
+        if (
+            not isinstance(claim_ids, tuple) or not claim_ids
+            or claim_ids != tuple(sorted(set(claim_ids)))
+            or len(claim_ids) > 1024
+            or any(not isinstance(ref, str) or not ref.startswith("claim:") for ref in claim_ids)
+            or not isinstance(scope_id, str) or not scope_id.startswith("scope:")
+        ):
+            raise ValueError("EVIDENCE_MULTI_CLAIM_SNAPSHOT_ARGUMENT_INVALID")
+        if not self.verify_integrity():
+            raise ValueError("EVIDENCE_STORE_INTEGRITY_FAILED")
+        source = self.snapshot()
+        requested = set(claim_ids)
+        claims = tuple(item for item in source.claims if item.claim_id in requested)
+        if {item.claim_id for item in claims} != requested or any(
+            item.scope_id != scope_id for item in claims
+        ):
+            raise ValueError("EVIDENCE_MULTI_CLAIM_SCOPE_MISMATCH")
+        records = tuple(
+            item for item in source.records
+            if item.claim_id in requested and item.scope_id == scope_id
+        )
+        evidence_ids = {item.evidence_id for item in records}
+        receipts = tuple(
+            item for item in source.verification_receipts
+            if item.evidence_id in evidence_ids
+        )
+        body = {
+            "claims": [asdict(item) for item in claims],
+            "records": [asdict(item) for item in records],
+            "verification_receipts": [asdict(item) for item in receipts],
+        }
+        return EvidenceStoreSnapshot(
+            claims, records, receipts, digest(body), source.created_at,
+        )
+
     def graph(self) -> EvidenceGraph:
         if not self.verify_integrity():
             raise ValueError("EVIDENCE_STORE_INTEGRITY_FAILED")
