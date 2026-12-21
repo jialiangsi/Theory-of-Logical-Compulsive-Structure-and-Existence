@@ -1,4 +1,5 @@
 from dataclasses import replace
+from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
 
 from lcse_nextgen import (
@@ -10,6 +11,7 @@ from lcse_nextgen import (
     SemanticBinding, SemanticDomainSnapshot,
 )
 from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.locality_store import SQLiteLocalScopeStore
 
 NOW = datetime.now(timezone.utc)
 CLAIM = ClaimRecord("claim:pipeline", "entity:pipeline", "predicate:active", "true", "tenant-p", "sem:1")
@@ -37,6 +39,61 @@ class FakeFormalChecker:
         status = self.statuses.pop(0)
         return FORMAL_VERIFIER.sign(candidate, scope_id=scope_id, status=status,
             checked_at=now.isoformat(), expires_at=(now+timedelta(hours=1)).isoformat())
+
+
+
+class MemoryRunStore:
+    transitions = {
+        "PREPARED": {"GENERATED"},
+        "GENERATED": {"EVIDENCE_PREPARED"},
+        "EVIDENCE_PREPARED": {"EVIDENCE_APPENDED"},
+        "EVIDENCE_APPENDED": {"ADMISSION_COMPLETE"},
+        "ADMISSION_COMPLETE": {"SCOPE_PLANNED", "COMPLETED"},
+        "SCOPE_PLANNED": {"SCOPE_COMMITTED"},
+        "SCOPE_COMMITTED": {"COMPLETED"},
+        "COMPLETED": set(),
+    }
+
+    def __init__(self):
+        self.records = {}
+
+    def begin(self, run_id, scope_id, request_digest, *, now=None):
+        record = self.records.get(run_id)
+        if record is not None:
+            if record.scope_id != scope_id or record.request_digest != request_digest:
+                raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_CONFLICT")
+            return record
+        record = SimpleNamespace(
+            run_id=run_id, scope_id=scope_id, request_digest=request_digest,
+            state="PREPARED", version=1, payload={},
+        )
+        self.records[run_id] = record
+        return record
+
+    def get(self, run_id):
+        return self.records.get(run_id)
+
+    def advance(self, run_id, *, expected_version, new_state, payload_delta, now=None):
+        record = self.records[run_id]
+        if record.state == new_state:
+            if all(record.payload.get(k) == v for k, v in payload_delta.items()):
+                return record
+            raise ValueError("OPEN_DOMAIN_RUN_STATE_PAYLOAD_CONFLICT")
+        if record.version != expected_version:
+            raise ValueError("OPEN_DOMAIN_RUN_STALE_VERSION")
+        if new_state not in self.transitions[record.state]:
+            raise ValueError("OPEN_DOMAIN_RUN_TRANSITION_INVALID")
+        for key, value in payload_delta.items():
+            if key in record.payload and record.payload[key] != value:
+                raise ValueError("OPEN_DOMAIN_RUN_PAYLOAD_IMMUTABLE_CONFLICT")
+        record.payload.update(dict(payload_delta))
+        record.state = new_state
+        record.version += 1
+        return record
+
+    def verify_integrity(self):
+        return True
+
 
 def make_candidate():
     return SemanticCandidate("candidate:pipeline", "RELATION", {"predicate":"active"},
@@ -416,3 +473,104 @@ def test_formal_candidate_receipt_is_bound_to_full_scope_digest():
     assert not FORMAL_VERIFIER.verify(
         receipt, changed_scope, scope_id=CLAIM.scope_id, now=NOW,
     )
+
+
+def test_open_domain_run_journal_replays_exact_evidence_bundle_after_append_crash(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
+    journal = MemoryRunStore()
+    pipeline.run_store = journal
+    provider = pipeline.evidence_provider
+    generator = pipeline.generator
+
+    class CrashAfterAppend:
+        def __init__(self, delegate):
+            self.delegate = delegate
+            self.crash = True
+        def __getattr__(self, name):
+            return getattr(self.delegate, name)
+        def append_evidence(self, record, *, receipt=None, now=None):
+            result = self.delegate.append_evidence(record, receipt=receipt, now=now)
+            if self.crash:
+                self.crash = False
+                raise SystemExit("simulated process termination after evidence commit")
+            return result
+
+    pipeline.evidence_store = CrashAfterAppend(evidence_store)
+    try:
+        pipeline.run(request(), now=NOW)
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("simulated crash must interrupt the run")
+    assert journal.get("request:pipeline").state == "EVIDENCE_PREPARED"
+    assert evidence_store.graph().get_evidence("evidence:pipeline") is not None
+
+    class MustNotRegenerate:
+        def generate(self, request):
+            raise AssertionError("recovery must reuse journaled generated candidates")
+    class MustNotRecollect:
+        def collect(self, candidate, claim, *, now):
+            raise AssertionError("recovery must reuse journaled signed evidence bundles")
+
+    pipeline.generator = MustNotRegenerate()
+    pipeline.evidence_provider = MustNotRecollect()
+    pipeline.evidence_store = evidence_store
+    recovered = pipeline.run(request(), now=NOW)
+    assert recovered.candidates[0].admissible
+    assert journal.get("request:pipeline").state == "COMPLETED"
+    assert checker.calls == 1
+    assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
+    assert provider is not None and generator is not None
+
+
+def test_scoped_open_domain_run_recovers_when_scope_commit_precedes_journal_commit(tmp_path):
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind
+
+    pipeline, evidence_store, _, _ = build_pipeline(tmp_path)
+    journal = MemoryRunStore()
+    pipeline.run_store = journal
+    local_store = SQLiteLocalScopeStore(tmp_path / "local-scope.db")
+    pipeline.local_scope_store = local_store
+    evidence_store.register_claim(CLAIM)
+    scope = make_scope_snapshot(evidence_store)
+    proof = LocalProofRecord(
+        "proof:crash-recovery", scope.to_local_scope(), ProofKind.INSTANCE,
+        (), (), (), "a" * 64, "checker:1",
+    )
+
+    class CrashAfterScopeCommit:
+        def __init__(self, delegate):
+            self.delegate = delegate
+            self.crash = True
+        def __getattr__(self, name):
+            return getattr(self.delegate, name)
+        def expand_scope(self, delta, *, expected_version, now=None):
+            result = self.delegate.expand_scope(delta, expected_version=expected_version, now=now)
+            if self.crash:
+                self.crash = False
+                raise SystemExit("simulated crash after scope expansion commit")
+            return result
+
+    pipeline.local_scope_store = CrashAfterScopeCommit(local_store)
+    try:
+        pipeline.run_scoped(
+            request(), scope, tenant_ref="tenant-p", proofs=(proof,), now=NOW,
+        )
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("simulated crash must interrupt after scope commit")
+    assert journal.get("request:pipeline").state == "SCOPE_PLANNED"
+    committed_scope = local_store.get_scope(scope.scope_id)
+    assert committed_scope is not None and committed_scope.version == 2
+
+    pipeline.local_scope_store = local_store
+    recovered = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant-p", proofs=(proof,), now=NOW + timedelta(minutes=1),
+    )
+    assert recovered.candidates[0].admissible
+    assert recovered.proof_revalidation_plan is not None
+    assert recovered.proof_revalidation_plan.validate() == ()
+    assert journal.get("request:pipeline").state == "COMPLETED"
+    assert local_store.get_scope(scope.scope_id).version == 2
+    assert local_store.verify_integrity()
