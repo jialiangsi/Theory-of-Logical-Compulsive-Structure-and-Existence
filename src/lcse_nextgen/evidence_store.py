@@ -41,6 +41,10 @@ def _receipt_from_json(raw: str) -> EvidenceVerificationReceipt:
     return EvidenceVerificationReceipt(**value)
 
 
+def _revocation_from_json(raw: str) -> EvidenceRevocationReceipt:
+    return EvidenceRevocationReceipt(**json.loads(raw))
+
+
 @dataclass(frozen=True)
 class EvidenceStoreSnapshot:
     claims: tuple[ClaimRecord, ...]
@@ -49,6 +53,7 @@ class EvidenceStoreSnapshot:
     snapshot_digest: str
     created_at: str
     tenant_ref: str = ""
+    revocation_receipts: tuple[EvidenceRevocationReceipt, ...] = ()
 
 
 class SQLiteEvidenceStore:
@@ -265,14 +270,19 @@ class SQLiteEvidenceStore:
             claim_rows = c.execute("SELECT record_json,record_digest FROM lcse_claim ORDER BY claim_id").fetchall()
             evidence_rows = c.execute("SELECT evidence_id,record_json,record_digest FROM lcse_evidence ORDER BY evidence_id").fetchall()
             receipt_rows = c.execute("SELECT evidence_id,receipt_json,receipt_digest FROM lcse_evidence_verification_receipt ORDER BY evidence_id").fetchall()
-            revoked_rows = c.execute("SELECT evidence_id FROM lcse_evidence_revocation").fetchall()
+            revoked_rows = c.execute(
+                "SELECT evidence_id,receipt_json FROM lcse_evidence_revocation ORDER BY evidence_id"
+            ).fetchall()
             claims = tuple(_claim_from_json(x["record_json"]) for x in claim_rows)
             records = tuple(_record_from_json(x["record_json"]) for x in evidence_rows)
             receipts = tuple(_receipt_from_json(x["receipt_json"]) for x in receipt_rows)
+            revocation_receipts = tuple(_revocation_from_json(x["receipt_json"]) for x in revoked_rows)
             revoked = {x["evidence_id"] for x in revoked_rows}
             records = tuple(replace(x, verification=EvidenceVerification.REVOKED) if x.evidence_id in revoked else x for x in records)
             body = {"claims": [asdict(x) for x in claims], "records": [asdict(x) for x in records],
                 "verification_receipts": [asdict(x) for x in receipts]}
+            if revocation_receipts:
+                body["revocation_receipts"] = [asdict(x) for x in revocation_receipts]
             if self.tenant_ref:
                 body["tenant_ref"] = self.tenant_ref
             snapshot_digest = digest(body)
@@ -280,6 +290,7 @@ class SQLiteEvidenceStore:
             c.commit()
             return EvidenceStoreSnapshot(
                 claims, records, receipts, snapshot_digest, created_at, self.tenant_ref,
+                revocation_receipts,
             )
         except Exception:
             c.rollback()
@@ -317,23 +328,34 @@ class SQLiteEvidenceStore:
             item for item in source.verification_receipts
             if item.evidence_id in evidence_ids
         )
+        revocation_receipts = tuple(
+            item for item in source.revocation_receipts if item.evidence_id in evidence_ids
+        )
         body = {
             "claims": [asdict(item) for item in claims],
             "records": [asdict(item) for item in records],
             "verification_receipts": [asdict(item) for item in receipts],
         }
+        if revocation_receipts:
+            body["revocation_receipts"] = [asdict(item) for item in revocation_receipts]
         if source.tenant_ref:
             body["tenant_ref"] = source.tenant_ref
         return EvidenceStoreSnapshot(
             claims, records, receipts, digest(body), source.created_at, source.tenant_ref,
+            revocation_receipts,
         )
 
     def graph(self) -> EvidenceGraph:
         if not self.verify_integrity():
             raise ValueError("EVIDENCE_STORE_INTEGRITY_FAILED")
         snap = self.snapshot()
-        return EvidenceGraph(snap.claims, snap.records,
-            verification_receipts=snap.verification_receipts, verifier=self.verifier)
+        return EvidenceGraph(
+            snap.claims, snap.records,
+            verification_receipts=snap.verification_receipts,
+            revocation_receipts=snap.revocation_receipts,
+            verifier=self.verifier,
+            revocation_verifier=self.revocation_verifier,
+        )
 
     def verify_integrity(self) -> bool:
         c = self._connect()
