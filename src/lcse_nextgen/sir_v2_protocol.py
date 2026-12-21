@@ -350,7 +350,6 @@ def verify_sir_v2_protocol_artifact(
             issues.append("SIR_V2_PROTOCOL_HASH_INVALID")
         issues.extend(validate_protocol_sir_v2_alignment(sir, artifact.protocol,
             receipt, artifact.backend_artifact))
-        now = context.get("now") or validation_context.get("now")
         issues.extend(validate_protocol_p_id_trust_binding(sir, artifact.protocol,
             receipt, p_id_trust_verifier, evidence_snapshot_digest=sir.evidence_snapshot_digest, now=now))
         expected_projection = _projection(sir, artifact.protocol, artifact.backend_artifact, receipt)
