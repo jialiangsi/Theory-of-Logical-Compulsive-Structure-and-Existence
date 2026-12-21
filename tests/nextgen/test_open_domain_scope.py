@@ -124,7 +124,8 @@ def test_scope_expansion_delta_classifies_object_semantic_and_evidence_changes()
         replace(old_evidence["evidence:1"], status="REVOKED"),
         old_evidence["evidence:2"],
         EvidenceDomainEntry("evidence:3", "source:registry", h("evidence:3"),
-                            "ACTIVE", "2026-12-21T00:00:00Z"),
+                            "ACTIVE", "2026-12-21T00:00:00Z",
+                            claim_ref="claim:accounts", scope_ref="scope:accounts"),
     )
     new_scope = make_scope(
         version="2",
