@@ -93,3 +93,17 @@ The checker verifies the target-contract authority signature independently of th
 
 
 The target-contract model supports HMAC-SHA256 reference authority and asymmetric Ed25519 signing/verification. The Ed25519 signer holds only a private key; the verifier holds only the public key and pins the issuer reference. The PostgreSQL target-contract store is tenant-isolated, append-only, content-addressed, RLS-enforced and hash-chain audited (migrations 033–034). Storage integrity remains separate from cryptographic authority verification performed by the checker.
+
+## Compositional finite-rule/2 checker
+
+A separate `FiniteRuleCompositionalCertificateChecker` now implements the bounded `lcse-proof-cert/2` / `finite-rule/2` subset described in `PROOF_CERTIFICATE_V2_COMPOSITIONAL_SEMANTICS.md`.
+
+Unlike the v1 checker, v2 resolves and replays each node in topological order. Each node binds an exact RuleRecord digest/version, a typed ordered input-slot list, one claim, a finite-rule/2 expression, evidence and assumptions, and a deterministically recomputed output. A child receives only the output of an already independently replayed predecessor. Input slots must match the predecessor effect and any required structure identity.
+
+Every node's claim must bind the recomputed output structure and exact semantic/scope version. Every cited evidence record must belong to that node's claim and scope, carry SUPPORTS polarity, independently verify under the configured EvidenceVerifier, and attest the exact recomputed `lcse_fact`. Verified active contradictions fail; unresolved or unverified contradictions remain INCONCLUSIVE. Evidence snapshots must be tenant-bound and their projection digest must match the new LocalScope.
+
+The root output is accepted only when it satisfies the separately signed ProofTargetContract. The checker currently supports only ProofKind.INSTANCE and an internal certificate DAG with no external dependency refs. It has fixed node/depth/fan-in, certificate-byte, evidence-byte and aggregate assignment budgets. It does not infer beyond declared finite domains.
+
+The PostgreSQL runtime selects the checker explicitly with `checker_profile="finite-rule/2"`; the default remains `finite-rule/1` for compatibility. Both proof certificate versions share the immutable tenant-scoped certificate store, with additive migration 035 permitting v2 schema records. The SQLite/PostgreSQL rule-expression stores persist both expression versions.
+
+This implementation is a bounded research-kernel capability, not a Production GA claim. Independent differential evaluation, production key custody, checker-image attestation, complete OS/container isolation, multi-host recovery/load/security tests and operational acceptance remain open.
