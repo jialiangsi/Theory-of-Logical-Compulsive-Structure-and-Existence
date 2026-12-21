@@ -34,6 +34,7 @@ class PostgresProofCertificateStore:
         dsn: str | None = None,
         tenant_context: Callable[[], str],
         verify_on_startup: bool = True,
+        max_certificate_bytes: int = 16 * 1024 * 1024,
     ):
         if connection_factory is None:
             if not isinstance(dsn, str) or not dsn.strip():
@@ -43,12 +44,19 @@ class PostgresProofCertificateStore:
             except ImportError:
                 raise RuntimeError("PSYCOPG3_OPTIONAL_DEPENDENCY_REQUIRED") from None
             connection_factory = lambda: psycopg.connect(dsn)
+        if connection_factory is not None and not callable(connection_factory):
+            raise ValueError("POSTGRES_PROOF_CERTIFICATE_CONNECTION_FACTORY_INVALID")
+        if connection_factory is not None and dsn is not None:
+            raise ValueError("POSTGRES_PROOF_CERTIFICATE_CONNECTION_CONFIGURATION_AMBIGUOUS")
         if not callable(tenant_context):
             raise ValueError("POSTGRES_PROOF_CERTIFICATE_TENANT_CONTEXT_REQUIRED")
+        if type(max_certificate_bytes) is not int or not 1024 <= max_certificate_bytes <= 16 * 1024 * 1024:
+            raise ValueError("POSTGRES_PROOF_CERTIFICATE_SIZE_LIMIT_INVALID")
         if type(verify_on_startup) is not bool:
             raise ValueError("POSTGRES_PROOF_CERTIFICATE_STARTUP_AUDIT_FLAG_INVALID")
         self.connection_factory = connection_factory
         self.tenant_context = tenant_context
+        self.max_certificate_bytes = max_certificate_bytes
         if not self.verify_schema():
             raise RuntimeError("POSTGRES_PROOF_CERTIFICATE_SCHEMA_NOT_READY")
         if verify_on_startup and not self.verify_integrity():
@@ -134,6 +142,8 @@ class PostgresProofCertificateStore:
             raise ValueError("PROOF_CERTIFICATE_TYPE_INVALID")
         payload = certificate.to_payload()
         canonical = _canonical(payload)
+        if len(canonical.encode("utf-8")) > self.max_certificate_bytes:
+            raise ValueError("PROOF_CERTIFICATE_PAYLOAD_TOO_LARGE")
         occurred_at = _aware_text(now)
         tenant_id = self._tenant_id()
         connection = self._connect()
@@ -167,6 +177,8 @@ class PostgresProofCertificateStore:
                     raise RuntimeError("POSTGRES_PROOF_CERTIFICATE_WRITE_READBACK_MISSING")
                 stored = self._row_dict(cursor, row)
                 stored_payload = self._json_object(stored["certificate_json"])
+                if len(_canonical(stored_payload).encode("utf-8")) > self.max_certificate_bytes:
+                    raise ValueError("POSTGRES_PROOF_CERTIFICATE_READBACK_TOO_LARGE")
                 if (
                     stored["certificate_ref"] != certificate.certificate_ref
                     or stored["proof_ref"] != certificate.proof_ref
@@ -205,6 +217,8 @@ class PostgresProofCertificateStore:
                     return None
                 stored = self._row_dict(cursor, row)
                 payload = self._json_object(stored["certificate_json"])
+                if len(_canonical(payload).encode("utf-8")) > self.max_certificate_bytes:
+                    raise ValueError("POSTGRES_PROOF_CERTIFICATE_READBACK_TOO_LARGE")
                 certificate = ProofCertificate.from_payload(payload)
                 if (
                     certificate.certificate_digest != certificate_digest
@@ -238,6 +252,8 @@ class PostgresProofCertificateStore:
                 certificates = {}
                 for row in cert_rows:
                     payload = self._json_object(row["certificate_json"])
+                    if len(_canonical(payload).encode("utf-8")) > self.max_certificate_bytes:
+                        return False
                     certificate = ProofCertificate.from_payload(payload)
                     if (
                         certificate.certificate_digest != row["certificate_digest"]
