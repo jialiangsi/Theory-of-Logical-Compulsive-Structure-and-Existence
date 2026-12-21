@@ -328,3 +328,6 @@ __all__ += ["SafeJwksHttpFetcher"]
 
 from .postgres_token_revocation_checker import PostgresTokenRevocationChecker
 __all__ += ["PostgresTokenRevocationChecker"]
+
+from .postgres_protocol_request_store import PostgresProtocolRequestStore
+__all__ += ["PostgresProtocolRequestStore"]
