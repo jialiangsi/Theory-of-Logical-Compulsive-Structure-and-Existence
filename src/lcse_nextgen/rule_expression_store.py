@@ -142,6 +142,8 @@ class SQLiteRuleExpressionStore(RuleExpressionProvider):
                 if row["sequence"]!=expected or row["previous_hash"]!=previous_hash or row["action"]!="EXPRESSION_PUBLISHED":
                     return False
                 payload=json.loads(row["payload_json"])
+                if json.dumps(payload,sort_keys=True,separators=(",",":"))!=row["payload_json"]:
+                    return False
                 if row["expression_ref"] not in records or payload.get("content_digest")!=records[row["expression_ref"]]:
                     return False
                 event_body={"sequence":row["sequence"],"expression_ref":row["expression_ref"],
