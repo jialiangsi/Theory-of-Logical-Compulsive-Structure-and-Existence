@@ -579,7 +579,7 @@ class PostgresProofRevalidationStore:
                         or task.proof_ref != row["proof_ref"]
                         or task.old_scope_digest != proof.scope.scope_digest
                         or task.new_scope_digest != plan.new_scope.scope_digest
-                        or row["version"] < 1 or row["status"] not in ("PENDING", "PASS", "FAIL", "INCONCLUSIVE")):
+                        or row["version"] != (1 if row["status"] == "PENDING" else 2) or row["status"] not in ("PENDING", "PASS", "FAIL", "INCONCLUSIVE")):
                         return False
                     referenced_proofs.add(task.proof_ref)
                     if row["status"] == "PENDING":
