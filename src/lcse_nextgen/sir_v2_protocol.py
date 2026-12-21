@@ -230,6 +230,7 @@ def verify_sir_v2_protocol_artifact(
         projected_validation = validate_sir(projected)
         if not projected_validation.valid:
             issues.append("SIR_V2_PROTOCOL_PROJECTION_INVALID")
+            issues.extend("SIR_V2_PROJECTED_SIR:" + issue for issue in projected_validation.issues)
         context = _protocol_context(sir, protocol_context, artifact.backend_artifact,
             receipt, p_id_trust_verifier)
         expected = compile_rule_protocol_request(projected, context)
@@ -277,8 +278,9 @@ def compile_sir_v2_to_protocol(
         evidence_snapshot_digest=sir.evidence_snapshot_digest, now=now):
         raise ValueError("SIR_V2_P_ID_TRUST_RECEIPT_INVALID")
     projected = project_sir_v2_to_protocol_sir(sir, validation_context["schema_registry"])
-    if not validate_sir(projected).valid:
-        raise ValueError("SIR_V2_PROTOCOL_PROJECTION_INVALID")
+    projected_validation = validate_sir(projected)
+    if not projected_validation.valid:
+        raise ValueError("SIR_V2_PROTOCOL_PROJECTION_INVALID:" + ",".join(projected_validation.issues))
     context = _protocol_context(sir, protocol_context, backend_artifact, receipt, p_id_trust_verifier)
     protocol = compile_rule_protocol_request(projected, context)
     protocol = replace(protocol, sir_ref=sir.sir_id, sir_hash=sir_v2_hash(sir))
