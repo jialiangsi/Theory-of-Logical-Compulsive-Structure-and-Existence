@@ -137,8 +137,13 @@ class FiniteRuleCertificateChecker:
             heartbeat()
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                                   instance_ref if task.requires_instance_validation else "")
+        scoped_claims_snapshot = getattr(self.evidence_store, "snapshot_for_claims", None)
         scoped_snapshot = getattr(self.evidence_store, "snapshot_for_scope", None)
-        if callable(scoped_snapshot):
+        if callable(scoped_claims_snapshot):
+            source_snapshot = scoped_claims_snapshot(
+                plan.new_scope.claim_refs, plan.new_scope.scope_id,
+            )
+        elif len(plan.new_scope.claim_refs) == 1 and callable(scoped_snapshot):
             source_snapshot = scoped_snapshot(
                 plan.new_scope.claim_ref, plan.new_scope.scope_id,
             )
@@ -148,7 +153,7 @@ class FiniteRuleCertificateChecker:
             source_snapshot = self.evidence_store.snapshot()
         evidence_snapshot = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             source_snapshot,
-            claim_id=plan.new_scope.claim_ref,
+            claim_ids=plan.new_scope.claim_refs,
             scope_id=plan.new_scope.scope_id,
         )
         if evidence_snapshot.validate():
