@@ -1,0 +1,197 @@
+"""Adjacent-layer SIR lowering contract and independent preservation gate.
+
+This module validates compiler-pass claims. It does not invent lowering semantics:
+a concrete pass and an independent certificate verifier must be injected.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Mapping, Protocol
+
+from .eag_ps import digest
+from .model import CheckStatus
+from .sir_v2 import AbstractionLayer, SIRModuleV2, sir_v2_hash
+
+
+LAYER_ORDER = (
+    AbstractionLayer.INTENT,
+    AbstractionLayer.COGNITION,
+    AbstractionLayer.SCHEDULING,
+    AbstractionLayer.COMPUTE_PRIMITIVE,
+    AbstractionLayer.HARDWARE_PRIMITIVE,
+)
+
+
+@dataclass(frozen=True)
+class SIRTransformation:
+    transformation_id: str
+    source_sir_hash: str
+    target_sir_hash: str
+    source_layer: AbstractionLayer
+    target_layer: AbstractionLayer
+    rule_ref: str
+    rule_version: str
+    constraint_map: Mapping[str, tuple[str, ...]]
+    operation_map: Mapping[str, tuple[str, ...]]
+    source_map_ref: str
+    proof_obligation_refs: tuple[str, ...]
+    preservation_certificate_ref: str
+    checker_ref: str
+
+    def payload(self) -> dict:
+        return {
+            "transformation_id": self.transformation_id,
+            "source_sir_hash": self.source_sir_hash,
+            "target_sir_hash": self.target_sir_hash,
+            "source_layer": self.source_layer.value,
+            "target_layer": self.target_layer.value,
+            "rule_ref": self.rule_ref,
+            "rule_version": self.rule_version,
+            "constraint_map": {k: list(v) for k, v in sorted(self.constraint_map.items())},
+            "operation_map": {k: list(v) for k, v in sorted(self.operation_map.items())},
+            "source_map_ref": self.source_map_ref,
+            "proof_obligation_refs": list(self.proof_obligation_refs),
+            "preservation_certificate_ref": self.preservation_certificate_ref,
+            "checker_ref": self.checker_ref,
+        }
+
+    @property
+    def transformation_digest(self) -> str:
+        return digest(self.payload())
+
+
+@dataclass(frozen=True)
+class TransformationValidation:
+    valid: bool
+    issues: tuple[str, ...]
+    source_sir_hash: str
+    target_sir_hash: str
+    transformation_digest: str
+
+
+class SIRTransformationCertificateVerifier(Protocol):
+    checker_id: str
+
+    def verify(self, transformation: SIRTransformation, source: SIRModuleV2,
+               target: SIRModuleV2, *, now: datetime) -> bool: ...
+
+
+def next_layer(layer: AbstractionLayer) -> AbstractionLayer | None:
+    if not isinstance(layer, AbstractionLayer):
+        raise ValueError("SIR_LAYER_INVALID")
+    index = LAYER_ORDER.index(layer)
+    return LAYER_ORDER[index + 1] if index + 1 < len(LAYER_ORDER) else None
+
+
+def validate_sir_transformation(
+    source: SIRModuleV2,
+    target: SIRModuleV2,
+    transformation: SIRTransformation,
+    *,
+    verifier: SIRTransformationCertificateVerifier | None,
+    now: datetime,
+) -> TransformationValidation:
+    """Fail closed unless a complete adjacent-layer mapping is independently attested."""
+    issues: list[str] = []
+    source_hash = sir_v2_hash(source) if isinstance(source, SIRModuleV2) else ""
+    target_hash = sir_v2_hash(target) if isinstance(target, SIRModuleV2) else ""
+
+    if not isinstance(source, SIRModuleV2) or not isinstance(target, SIRModuleV2):
+        issues.append("SIR_TRANSFORMATION_MODULE_TYPES_INVALID")
+    if not isinstance(transformation, SIRTransformation):
+        issues.append("SIR_TRANSFORMATION_CONTRACT_REQUIRED")
+        return TransformationValidation(False, tuple(issues), source_hash, target_hash, "")
+    if not isinstance(now, datetime) or now.tzinfo is None:
+        issues.append("SIR_TRANSFORMATION_TIME_MUST_BE_AWARE")
+
+    required = (
+        transformation.transformation_id, transformation.rule_ref,
+        transformation.rule_version, transformation.source_map_ref,
+        transformation.preservation_certificate_ref, transformation.checker_ref,
+    )
+    if any(not isinstance(x, str) or not x.strip() for x in required):
+        issues.append("SIR_TRANSFORMATION_REQUIRED_REFERENCE_MISSING")
+    for value in (transformation.source_sir_hash, transformation.target_sir_hash):
+        if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+            issues.append("SIR_TRANSFORMATION_HASH_INVALID")
+    if transformation.source_sir_hash != source_hash or transformation.target_sir_hash != target_hash:
+        issues.append("SIR_TRANSFORMATION_HASH_MISMATCH")
+
+    if isinstance(source, SIRModuleV2) and isinstance(target, SIRModuleV2):
+        expected_next = next_layer(source.abstraction_layer)
+        if transformation.source_layer is not source.abstraction_layer:
+            issues.append("SIR_TRANSFORMATION_SOURCE_LAYER_MISMATCH")
+        if transformation.target_layer is not target.abstraction_layer:
+            issues.append("SIR_TRANSFORMATION_TARGET_LAYER_MISMATCH")
+        if expected_next is None or target.abstraction_layer is not expected_next:
+            issues.append("SIR_LOWERING_MUST_ADVANCE_ONE_ADJACENT_LAYER")
+        if source.abstraction_layer is not transformation.source_layer or target.abstraction_layer is not transformation.target_layer:
+            issues.append("SIR_TRANSFORMATION_LAYER_BINDING_MISMATCH")
+        stable_fields = (
+            ("sir_version", source.sir_version, target.sir_version),
+            ("semantic_version", source.semantic_version, target.semantic_version),
+            ("scope_id", source.scope_id, target.scope_id),
+            ("anchor_reference", source.anchor.reference_ref, target.anchor.reference_ref),
+            ("anchor_scope", source.anchor.scope_id, target.anchor.scope_id),
+            ("anchor_version", source.anchor.version, target.anchor.version),
+            ("target_structure", source.target_structure_ref, target.target_structure_ref),
+            ("target_structure_version", source.target_structure_version, target.target_structure_version),
+            ("identity_contract", source.identity_contract_ref, target.identity_contract_ref),
+            ("evidence_snapshot_digest", source.evidence_snapshot_digest, target.evidence_snapshot_digest),
+            ("precision", source.precision, target.precision),
+        )
+        for label, left, right in stable_fields:
+            if left != right:
+                issues.append("SIR_TRANSFORMATION_UNPRESERVED_" + label.upper())
+
+        source_constraints = {x.constraint_id for x in source.constraints}
+        target_constraints = {x.constraint_id for x in target.constraints}
+        source_operations = {x.nmind_id for x in source.think_graph.nodes}
+        target_operations = {x.nmind_id for x in target.think_graph.nodes}
+        if not isinstance(transformation.constraint_map, Mapping) or set(transformation.constraint_map) != source_constraints:
+            issues.append("SIR_TRANSFORMATION_CONSTRAINT_MAP_NOT_TOTAL")
+        else:
+            for source_id, targets in transformation.constraint_map.items():
+                if (not isinstance(targets, tuple) or not targets
+                    or any(not isinstance(x, str) or x not in target_constraints for x in targets)
+                    or len(set(targets)) != len(targets)):
+                    issues.append("SIR_TRANSFORMATION_CONSTRAINT_MAP_TARGET_INVALID:" + str(source_id))
+        if not isinstance(transformation.operation_map, Mapping) or set(transformation.operation_map) != source_operations:
+            issues.append("SIR_TRANSFORMATION_OPERATION_MAP_NOT_TOTAL")
+        else:
+            for source_id, targets in transformation.operation_map.items():
+                if (not isinstance(targets, tuple) or not targets
+                    or any(not isinstance(x, str) or x not in target_operations for x in targets)
+                    or len(set(targets)) != len(targets)):
+                    issues.append("SIR_TRANSFORMATION_OPERATION_MAP_TARGET_INVALID:" + str(source_id))
+
+        target_source_refs = set(target.source_refs)
+        target_map_refs = {x.map_id for x in target.source_map} | {x.source_ref for x in target.source_map}
+        if transformation.source_map_ref not in target_source_refs | target_map_refs:
+            issues.append("SIR_TRANSFORMATION_SOURCE_MAP_REFERENCE_UNBOUND")
+        if (not isinstance(transformation.proof_obligation_refs, tuple)
+            or not transformation.proof_obligation_refs
+            or len(set(transformation.proof_obligation_refs)) != len(transformation.proof_obligation_refs)):
+            issues.append("SIR_TRANSFORMATION_PROOF_OBLIGATIONS_REQUIRED")
+        else:
+            obligations = {x.obligation_id: x for x in target.proof_obligations}
+            for ref in transformation.proof_obligation_refs:
+                item = obligations.get(ref)
+                if item is None or item.status is not CheckStatus.PASS:
+                    issues.append("SIR_TRANSFORMATION_PROOF_OBLIGATION_NOT_PASSED:" + str(ref))
+
+    if verifier is None or not callable(getattr(verifier, "verify", None)):
+        issues.append("SIR_TRANSFORMATION_INDEPENDENT_VERIFIER_REQUIRED")
+    elif isinstance(source, SIRModuleV2) and isinstance(target, SIRModuleV2):
+        if transformation.checker_ref != getattr(verifier, "checker_id", None):
+            issues.append("SIR_TRANSFORMATION_CHECKER_ID_MISMATCH")
+        elif not issues:
+            try:
+                if verifier.verify(transformation, source, target, now=now) is not True:
+                    issues.append("SIR_TRANSFORMATION_PRESERVATION_CERTIFICATE_INVALID")
+            except Exception:
+                issues.append("SIR_TRANSFORMATION_PRESERVATION_VERIFIER_ERROR")
+
+    return TransformationValidation(not issues, tuple(sorted(set(issues))),
+        source_hash, target_hash, transformation.transformation_digest)
