@@ -6,7 +6,7 @@ from lcse_nextgen import (
  AuthorizationReceipt,HMACAuthorizationVerifier,ExecutionReceipt,HMACExecutionVerifier,CompensationReceipt,HMACCompensationVerifier,ReadbackReceipt,HMACReadbackVerifier,CheckStatus,ConstraintKind,DSL_VERSION,SEMANTIC_VERSION,Event,ProtocolLifecycle,ProtocolState,SideEffectClass,
  SIRBackendRequirement,SIRConstraint,SIRModule,SIRProofObligation,SIRReadbackContract,SIRSchemaSnapshot,ThinkGraph,
  compile_rule_protocol_request,compile_sir_to_protocol,create_protocol_lifecycle,lower_dsl_constraint,
- protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_rule_protocol_request,validate_sir,sir_hash,
+ protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_protocol_p_id_trust_binding,validate_rule_protocol_request,validate_sir,sir_hash,
  BackendCapabilityProfile,verify_compilation_artifact,DSLConstraintDeclaration,compile_dsl_to_protocol,
 )
 from test_kernel import sample
@@ -495,3 +495,13 @@ def test_ruleprotocol_requires_valid_p_id_trust_receipt_for_exact_identity_and_e
         compile_rule_protocol_request(module(), {**CTX, "p_id_trust_receipt": wrong_scope})
     with pytest.raises(ValueError, match="P_ID_TRUST_CONTEXT_INVALID"):
         compile_rule_protocol_request(module(), {**CTX, "p_id_certificate_digest": "e"*64})
+
+def test_p_id_trust_receipt_can_be_revalidated_after_protocol_compilation():
+    sir = module()
+    request = compile_rule_protocol_request(sir, CTX)
+    assert validate_protocol_p_id_trust_binding(sir, request, P_ID_RECEIPT, P_ID_TRUST,
+        evidence_snapshot_digest=CTX["evidence_snapshot_digest"], now=RULE_NOW) == ()
+    altered = replace(P_ID_RECEIPT, signature="0"*64)
+    issues = validate_protocol_p_id_trust_binding(sir, request, altered, P_ID_TRUST,
+        evidence_snapshot_digest=CTX["evidence_snapshot_digest"], now=RULE_NOW)
+    assert "PROTOCOL_P_ID_TRUST_RECEIPT_INVALID" in issues
