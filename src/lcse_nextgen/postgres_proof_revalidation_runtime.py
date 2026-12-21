@@ -145,7 +145,6 @@ def create_postgres_proof_revalidation_runtime(
             rule_store, evidence_store,
             FiniteDomainRuleLogicChecker(rule_expression_store, max_assignments=max_assignments),
             evidence_verifier=evidence_verifier,
-            revocation_verifier=evidence_revocation_verifier,
             target_contract_store=target_contract_store,
             target_contract_verifier=target_contract_verifier,
             checker_ref=checker_ref,
@@ -156,6 +155,7 @@ def create_postgres_proof_revalidation_runtime(
         semantic_checker = FiniteRuleCompositionalCertificateChecker(
             rule_store, rule_expression_store, evidence_store,
             evidence_verifier=evidence_verifier,
+            revocation_verifier=evidence_revocation_verifier,
             target_contract_store=target_contract_store,
             target_contract_verifier=target_contract_verifier,
             checker_ref=checker_ref,
