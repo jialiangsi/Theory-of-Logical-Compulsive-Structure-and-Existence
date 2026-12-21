@@ -6,15 +6,19 @@ revalidation executor and receipt contract.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+import hashlib
+import hmac
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from enum import Enum
+from typing import Protocol
 
 from .eag_ps import digest
 from .locality import (
     LocalProofRecord,
     LocalScope,
     ProofImpactKind,
+    ProofKind,
     ScopeExpansionDelta,
     assess_proof_impact,
 )
@@ -278,3 +282,275 @@ def build_proof_revalidation_plan(
     if issues:
         raise ValueError("|".join(issues))
     return plan
+
+
+class ProofRevalidationStatus(str, Enum):
+    PASS = "PASS"
+    FAIL = "FAIL"
+    INCONCLUSIVE = "INCONCLUSIVE"
+
+
+@dataclass(frozen=True)
+class ProofRevalidationReceipt:
+    task_id: str
+    proof_ref: str
+    new_scope_digest: str
+    status: ProofRevalidationStatus
+    checker_version: str
+    certificate_digest: str
+    dependency_refs: tuple[str, ...]
+    evidence_refs: tuple[str, ...]
+    assumption_refs: tuple[str, ...]
+    instance_ref: str
+    issued_at: str
+    expires_at: str
+    signer_id: str
+    signature: str
+
+    def body(self) -> dict:
+        return {
+            "task_id": self.task_id,
+            "proof_ref": self.proof_ref,
+            "new_scope_digest": self.new_scope_digest,
+            "status": self.status.value if isinstance(self.status, ProofRevalidationStatus) else str(self.status),
+            "checker_version": self.checker_version,
+            "certificate_digest": self.certificate_digest,
+            "dependency_refs": list(self.dependency_refs) if isinstance(self.dependency_refs, tuple) else [],
+            "evidence_refs": list(self.evidence_refs) if isinstance(self.evidence_refs, tuple) else [],
+            "assumption_refs": list(self.assumption_refs) if isinstance(self.assumption_refs, tuple) else [],
+            "instance_ref": self.instance_ref,
+            "issued_at": self.issued_at,
+            "expires_at": self.expires_at,
+            "signer_id": self.signer_id,
+        }
+
+    @property
+    def receipt_digest(self) -> str:
+        return digest({"body": self.body(), "signature": self.signature})
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not _valid_ref(self.task_id) or not self.task_id.startswith("proof-revalidation-task:"):
+            issues.append("PROOF_REVALIDATION_RECEIPT_TASK_ID_INVALID")
+        if not _valid_ref(self.proof_ref):
+            issues.append("PROOF_REVALIDATION_RECEIPT_PROOF_REF_INVALID")
+        if not _valid_digest(self.new_scope_digest):
+            issues.append("PROOF_REVALIDATION_RECEIPT_SCOPE_DIGEST_INVALID")
+        if not isinstance(self.status, ProofRevalidationStatus):
+            issues.append("PROOF_REVALIDATION_RECEIPT_STATUS_INVALID")
+        if not _valid_ref(self.checker_version) or not _valid_ref(self.signer_id):
+            issues.append("PROOF_REVALIDATION_RECEIPT_AUTHORITY_INVALID")
+        if self.status is ProofRevalidationStatus.PASS:
+            if not _valid_digest(self.certificate_digest):
+                issues.append("PROOF_REVALIDATION_RECEIPT_CERTIFICATE_REQUIRED")
+        elif self.certificate_digest and not _valid_digest(self.certificate_digest):
+            issues.append("PROOF_REVALIDATION_RECEIPT_CERTIFICATE_INVALID")
+        for name, values in (
+            ("DEPENDENCY", self.dependency_refs),
+            ("EVIDENCE", self.evidence_refs),
+            ("ASSUMPTION", self.assumption_refs),
+        ):
+            if not isinstance(values, tuple) or any(not _valid_ref(item) for item in values):
+                issues.append("PROOF_REVALIDATION_RECEIPT_" + name + "_REFS_INVALID")
+            elif tuple(sorted(set(values))) != values:
+                issues.append("PROOF_REVALIDATION_RECEIPT_" + name + "_REFS_NOT_CANONICAL")
+        if self.instance_ref and not _valid_ref(self.instance_ref):
+            issues.append("PROOF_REVALIDATION_RECEIPT_INSTANCE_REF_INVALID")
+        try:
+            issued = datetime.fromisoformat(self.issued_at.replace("Z", "+00:00"))
+            expires = datetime.fromisoformat(self.expires_at.replace("Z", "+00:00"))
+            if issued.tzinfo is None or expires.tzinfo is None:
+                issues.append("PROOF_REVALIDATION_RECEIPT_TIME_MUST_BE_AWARE")
+            elif expires <= issued:
+                issues.append("PROOF_REVALIDATION_RECEIPT_VALIDITY_INTERVAL_INVALID")
+        except (AttributeError, TypeError, ValueError):
+            issues.append("PROOF_REVALIDATION_RECEIPT_TIME_INVALID")
+        if not isinstance(self.signature, str) or len(self.signature) != 64 or any(
+            ch not in "0123456789abcdef" for ch in self.signature
+        ):
+            issues.append("PROOF_REVALIDATION_RECEIPT_SIGNATURE_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+class ProofRevalidationVerifier(Protocol):
+    def verify(
+        self, receipt: ProofRevalidationReceipt, task: ProofRevalidationTask,
+        proof: LocalProofRecord, new_scope: LocalScope, *, now: datetime,
+    ) -> bool: ...
+
+
+class HMACProofRevalidationVerifier:
+    """Reference HMAC verifier; production deployments should use KMS/PKI-backed authority."""
+
+    def __init__(self, key: bytes, signer_id: str):
+        if not isinstance(key, bytes) or len(key) < 32 or not _valid_ref(signer_id):
+            raise ValueError("PROOF_REVALIDATION_HMAC_AUTHORITY_INVALID")
+        self.key = key
+        self.signer_id = signer_id
+
+    def sign(
+        self, task: ProofRevalidationTask, *, status: ProofRevalidationStatus,
+        checker_version: str, issued_at: str, expires_at: str,
+        certificate_digest: str = "", dependency_refs: tuple[str, ...] = (),
+        evidence_refs: tuple[str, ...] = (), assumption_refs: tuple[str, ...] = (),
+        instance_ref: str = "",
+    ) -> ProofRevalidationReceipt:
+        if task.validate():
+            raise ValueError("PROOF_REVALIDATION_TASK_INVALID")
+        provisional = ProofRevalidationReceipt(
+            task_id=task.task_id,
+            proof_ref=task.proof_ref,
+            new_scope_digest=task.new_scope_digest,
+            status=status,
+            checker_version=checker_version,
+            certificate_digest=certificate_digest,
+            dependency_refs=tuple(dependency_refs),
+            evidence_refs=tuple(evidence_refs),
+            assumption_refs=tuple(assumption_refs),
+            instance_ref=instance_ref,
+            issued_at=issued_at,
+            expires_at=expires_at,
+            signer_id=self.signer_id,
+            signature="0" * 64,
+        )
+        unsigned_issues = tuple(
+            issue for issue in provisional.validate()
+            if issue != "PROOF_REVALIDATION_RECEIPT_SIGNATURE_INVALID"
+        )
+        if unsigned_issues:
+            raise ValueError("|".join(unsigned_issues))
+        signature = hmac.new(
+            self.key, digest(provisional.body()).encode("ascii"), hashlib.sha256
+        ).hexdigest()
+        receipt = replace(provisional, signature=signature)
+        issues = receipt.validate()
+        if issues:
+            raise ValueError("|".join(issues))
+        return receipt
+
+    def verify(
+        self, receipt: ProofRevalidationReceipt, task: ProofRevalidationTask,
+        proof: LocalProofRecord, new_scope: LocalScope, *, now: datetime,
+    ) -> bool:
+        if (not isinstance(receipt, ProofRevalidationReceipt)
+            or not isinstance(task, ProofRevalidationTask)
+            or not isinstance(proof, LocalProofRecord)
+            or not isinstance(new_scope, LocalScope)
+            or not isinstance(now, datetime) or now.tzinfo is None):
+            return False
+        if receipt.validate() or task.validate() or proof.validate() or new_scope.validate():
+            return False
+        if (
+            receipt.signer_id != self.signer_id
+            or receipt.task_id != task.task_id
+            or receipt.proof_ref != proof.proof_ref
+            or receipt.new_scope_digest != new_scope.scope_digest
+            or task.new_scope_digest != new_scope.scope_digest
+            or task.old_scope_digest != proof.scope.scope_digest
+            or (task.requires_instance_validation and not receipt.instance_ref)
+        ):
+            return False
+        try:
+            issued = datetime.fromisoformat(receipt.issued_at.replace("Z", "+00:00"))
+            expires = datetime.fromisoformat(receipt.expires_at.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError):
+            return False
+        if not issued <= now.astimezone(timezone.utc) <= expires:
+            return False
+        expected = hmac.new(
+            self.key, digest(receipt.body()).encode("ascii"), hashlib.sha256
+        ).hexdigest()
+        return hmac.compare_digest(expected, receipt.signature)
+
+
+@dataclass(frozen=True)
+class ProofRevalidationOutcome:
+    plan_id: str
+    task_id: str
+    status: ProofRevalidationStatus
+    historical_proof_ref: str
+    historical_proof_retained: bool
+    new_proof: LocalProofRecord | None
+    receipt_digest: str
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not _valid_ref(self.plan_id) or not self.plan_id.startswith("proof-revalidation-plan:"):
+            issues.append("PROOF_REVALIDATION_OUTCOME_PLAN_ID_INVALID")
+        if not _valid_ref(self.task_id) or not self.task_id.startswith("proof-revalidation-task:"):
+            issues.append("PROOF_REVALIDATION_OUTCOME_TASK_ID_INVALID")
+        if not isinstance(self.status, ProofRevalidationStatus):
+            issues.append("PROOF_REVALIDATION_OUTCOME_STATUS_INVALID")
+        if not _valid_ref(self.historical_proof_ref) or self.historical_proof_retained is not True:
+            issues.append("PROOF_REVALIDATION_OUTCOME_HISTORY_NOT_RETAINED")
+        if not _valid_digest(self.receipt_digest):
+            issues.append("PROOF_REVALIDATION_OUTCOME_RECEIPT_DIGEST_INVALID")
+        if self.status is ProofRevalidationStatus.PASS:
+            if not isinstance(self.new_proof, LocalProofRecord):
+                issues.append("PROOF_REVALIDATION_OUTCOME_NEW_PROOF_REQUIRED")
+            elif self.new_proof.validate():
+                issues.append("PROOF_REVALIDATION_OUTCOME_NEW_PROOF_INVALID")
+        elif self.new_proof is not None:
+            issues.append("PROOF_REVALIDATION_OUTCOME_NONPASS_MUST_NOT_CREATE_PROOF")
+        return tuple(sorted(set(issues)))
+
+
+class ProofRevalidationCoordinator:
+    """Apply a trusted checker receipt without mutating or deleting the historical proof."""
+
+    @staticmethod
+    def apply_receipt(
+        plan: ProofRevalidationPlan, task: ProofRevalidationTask,
+        proof: LocalProofRecord, receipt: ProofRevalidationReceipt,
+        verifier: ProofRevalidationVerifier, *, now: datetime,
+    ) -> ProofRevalidationOutcome:
+        plan_issues = plan.validate()
+        if plan_issues:
+            raise ValueError("PROOF_REVALIDATION_PLAN_INVALID|" + "|".join(plan_issues))
+        if task not in plan.tasks:
+            raise ValueError("PROOF_REVALIDATION_TASK_NOT_IN_PLAN")
+        if proof.validate():
+            raise ValueError("PROOF_REVALIDATION_PROOF_INVALID")
+        if proof.proof_ref != task.proof_ref or proof.scope.scope_digest != task.old_scope_digest:
+            raise ValueError("PROOF_REVALIDATION_HISTORICAL_PROOF_MISMATCH")
+        if plan.new_scope.scope_digest != task.new_scope_digest:
+            raise ValueError("PROOF_REVALIDATION_TARGET_SCOPE_MISMATCH")
+        if not verifier.verify(receipt, task, proof, plan.new_scope, now=now):
+            raise ValueError("PROOF_REVALIDATION_RECEIPT_REJECTED")
+
+        new_proof = None
+        if receipt.status is ProofRevalidationStatus.PASS:
+            instance_check = task.requires_instance_validation
+            new_proof = LocalProofRecord(
+                proof_ref="proof:revalidated:" + digest({
+                    "historical_proof_ref": proof.proof_ref,
+                    "task_id": task.task_id,
+                    "receipt_digest": receipt.receipt_digest,
+                }),
+                scope=plan.new_scope,
+                proof_kind=ProofKind.INSTANCE if instance_check else proof.proof_kind,
+                dependency_refs=receipt.dependency_refs,
+                evidence_refs=receipt.evidence_refs,
+                assumption_refs=receipt.assumption_refs,
+                certificate_digest=receipt.certificate_digest,
+                checker_version=receipt.checker_version,
+                parameter_domain_ref="" if instance_check else proof.parameter_domain_ref,
+                instance_ref=receipt.instance_ref if instance_check else proof.instance_ref,
+            )
+            new_issues = new_proof.validate()
+            if new_issues:
+                raise ValueError("PROOF_REVALIDATION_NEW_PROOF_INVALID|" + "|".join(new_issues))
+
+        outcome = ProofRevalidationOutcome(
+            plan_id=plan.plan_id,
+            task_id=task.task_id,
+            status=receipt.status,
+            historical_proof_ref=proof.proof_ref,
+            historical_proof_retained=True,
+            new_proof=new_proof,
+            receipt_digest=receipt.receipt_digest,
+        )
+        issues = outcome.validate()
+        if issues:
+            raise ValueError("|".join(issues))
+        return outcome
