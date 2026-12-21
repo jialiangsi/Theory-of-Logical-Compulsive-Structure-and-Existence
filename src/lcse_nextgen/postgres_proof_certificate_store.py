@@ -209,7 +209,7 @@ class PostgresProofCertificateStore:
             with connection.cursor() as cursor:
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute(
-                    "SELECT certificate_ref,proof_ref,scope_digest,schema_version,certificate_json "
+                    "SELECT certificate_ref,proof_ref,scope_digest,rule_protocol_digest,schema_version,certificate_json "
                     "FROM lcse_proof_certificate WHERE tenant_id=%s AND certificate_digest=%s",
                     (tenant_id, certificate_digest),
                 )
