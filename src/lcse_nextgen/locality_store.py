@@ -352,11 +352,11 @@ class SQLiteLocalScopeStore:
                 (scope.scope_id, next_version, new_digest, head["current_scope_digest"],
                  _canonical(_scope_payload(scope)), occurred_at),
             )
-            connection.execute(
+            updated = connection.execute(
                 "UPDATE lcse_local_scope_head SET current_version=?,current_scope_digest=? WHERE scope_id=? AND current_version=?",
                 (next_version, new_digest, scope.scope_id, expected_version),
             )
-            if connection.total_changes == 0:
+            if updated.rowcount != 1:
                 raise ValueError("LOCAL_SCOPE_VERSION_CONFLICT")
             for item in impacts:
                 proof_ref = item["proof_ref"]
@@ -519,7 +519,7 @@ class SQLiteLocalScopeStore:
                 elif action == "PROOF_RECORDED":
                     proof_ref = payload.get("proof_ref")
                     proof = proof_map.get(proof_ref)
-                    if (proof is None or row["version"] != 0
+                    if (proof is None or row["version"] != 0 or row["scope_id"] != proof.scope.scope_id
                         or payload.get("scope_digest") != proof.scope.scope_digest
                         or payload.get("proof_digest") != digest(_proof_payload(proof))
                         or payload.get("verification_status") != "RECORDED_UNVERIFIED"):
@@ -528,7 +528,11 @@ class SQLiteLocalScopeStore:
                 elif action == "PROOF_IMPACT_ASSESSED":
                     proof_ref = payload.get("proof_ref")
                     new_digest = payload.get("new_scope_digest")
-                    if (row["version"] < 2 or (proof_ref, new_digest) not in impact_map
+                    proof = proof_map.get(proof_ref)
+                    target_scope = next((x for x in by_scope.get(row["scope_id"], ())
+                        if x["scope_digest"] == new_digest), None)
+                    if (proof is None or target_scope is None or row["version"] != target_scope["version"]
+                        or row["version"] < 2 or (proof_ref, new_digest) not in impact_map
                         or payload.get("impact_digest") != impact_map[(proof_ref, new_digest)]):
                         return False
                     seen_impacts.add((proof_ref, new_digest))
