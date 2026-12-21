@@ -102,7 +102,7 @@ class ObjectDomainSnapshot:
     ) -> "ObjectDomainSnapshot":
         """Create an object-domain snapshot from immutable NGM StructureSnapshot records."""
         from .eag_ps import digest
-        from .model import StructureSnapshot
+        from .model import StructureRef, StructureSnapshot
         if not isinstance(snapshots, tuple) or any(not isinstance(x, StructureSnapshot) for x in snapshots):
             raise ValueError("OBJECT_DOMAIN_STRUCTURE_SNAPSHOTS_INVALID")
         if any(not isinstance(item.ref, StructureRef) for item in snapshots):
