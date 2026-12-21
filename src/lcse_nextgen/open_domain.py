@@ -644,6 +644,36 @@ class OpenDomainPipeline:
         if self.run_store is None:
             raise ValueError("OPEN_DOMAIN_RUN_STORE_REQUIRED_FOR_RECOVERY")
         run_result_payload = journal.payload.get("run_result")
+        relation_gate = journal.payload.get("relation_gate")
+        if isinstance(relation_gate, Mapping) and relation_gate.get("status") not in {
+            "NOT_REQUIRED", "SATISFIED",
+        }:
+            if journal.state != "COMPLETED":
+                if journal.state != "ADMISSION_COMPLETE":
+                    raise ValueError("OPEN_DOMAIN_BLOCKED_RELATION_JOURNAL_STATE_INVALID")
+                run_payload = journal.payload.get("run_result")
+                if not isinstance(run_payload, Mapping) or digest(run_payload) != journal.payload.get("result_digest"):
+                    raise ValueError("OPEN_DOMAIN_BLOCKED_RELATION_RESULT_DIGEST_MISMATCH")
+                journal = self.run_store.advance(
+                    journal.run_id, expected_version=journal.version,
+                    new_state="COMPLETED",
+                    payload_delta={
+                        "relation_gate_terminal": True,
+                        "completion_marker": run_payload["completed_at"],
+                    },
+                    now=now,
+                )
+            run_payload = journal.payload.get("run_result")
+            if not isinstance(run_payload, Mapping) or digest(run_payload) != journal.payload.get("result_digest"):
+                raise ValueError("OPEN_DOMAIN_BLOCKED_RELATION_RESULT_DIGEST_MISMATCH")
+            blocked_result = _run_result_from_payload(dict(run_payload))
+            if blocked_result.relation_value != relation_gate.get("value"):
+                raise ValueError("OPEN_DOMAIN_BLOCKED_RELATION_RESULT_BINDING_MISMATCH")
+            return replace(
+                blocked_result,
+                input_scope_digest=scope_snapshot.scope_digest,
+                result_scope_digest=scope_snapshot.scope_digest,
+            )
         result_scope_payload = journal.payload.get("result_scope")
         if not isinstance(run_result_payload, dict) or not isinstance(result_scope_payload, dict):
             raise ValueError("OPEN_DOMAIN_SCOPED_RUN_RECOVERY_PAYLOAD_MISSING")
@@ -957,6 +987,19 @@ class OpenDomainPipeline:
                     relation_evaluation_digest = digest({
                         "error": code, "scope_digest": scope_snapshot.scope_digest,
                     })
+        if journal is not None and journal.state != "PREPARED":
+            expected_gate = {
+                "status": relation_gate_status,
+                "value": relation_value,
+                "graph_digest": relation_graph_digest,
+                "evaluation_digest": relation_evaluation_digest,
+            }
+            saved_gate = journal.payload.get("relation_gate", {
+                "status": "NOT_REQUIRED", "value": "NOT_REQUIRED",
+                "graph_digest": "", "evaluation_digest": "",
+            })
+            if saved_gate != expected_gate:
+                raise ValueError("OPEN_DOMAIN_RUN_RELATION_GATE_REPLAY_MISMATCH")
         if (
             (journal is None or journal.state in {"PREPARED", "GENERATED"})
             and scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref
