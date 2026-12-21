@@ -29,7 +29,7 @@ class PostgresProofRevalidationStore:
     def __init__(
         self, connection_factory: Callable[[], Any] | None = None, *,
         dsn: str | None = None, tenant_context: Callable[[], str] | None = None,
-        initialize_schema: bool = True,
+        initialize_schema: bool = False,
     ):
         if connection_factory is None:
             if not isinstance(dsn, str) or not dsn.strip():
