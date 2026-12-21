@@ -226,7 +226,12 @@ def test_checker_executor_loads_and_binds_content_addressed_certificate():
         ):
             self.received = certificate
             assert certificate.certificate_digest == proof.certificate_digest
-            return valid_decision(certificate_digest=certificate.certificate_digest)
+            return valid_decision(
+                certificate_digest=certificate.certificate_digest,
+                dependency_refs=certificate.dependency_refs,
+                evidence_refs=certificate.evidence_refs,
+                assumption_refs=certificate.assumption_refs,
+            )
 
     checker = CertificateAwareChecker()
     signer = HMACProofRevalidationVerifier(KEY, "signer:proof-revalidation")
@@ -283,7 +288,7 @@ def test_checker_executor_rejects_decision_that_omits_proof_dependencies_or_evid
     decision = valid_decision(
         status=ProofRevalidationStatus.INCONCLUSIVE,
         certificate_digest="",
-        evidence_refs=(),
+        dependency_refs=(),
     )
     executor, checker = make_executor(decision)
     with pytest.raises(ValueError, match="CHECKER_EXECUTOR_DECISION_PROOF_BINDING_MISMATCH"):
@@ -331,7 +336,12 @@ def test_checker_executor_rejects_certificate_decision_digest_substitution():
         def check_with_certificate(
             self, plan, task, proof, certificate, *, idempotency_key, heartbeat,
         ):
-            return valid_decision(certificate_digest="d" * 64)
+            return valid_decision(
+                certificate_digest="d" * 64,
+                dependency_refs=certificate.dependency_refs,
+                evidence_refs=certificate.evidence_refs,
+                assumption_refs=certificate.assumption_refs,
+            )
 
     executor = ProofRevalidationCheckerExecutor(
         CertificateAwareChecker(),
