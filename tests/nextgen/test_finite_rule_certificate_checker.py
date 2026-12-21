@@ -126,7 +126,7 @@ def make_case(*, fact_override=None, assignment=None):
     )
     new_scope = LocalScope(
         SCOPE, "target:finite", "anchor:finite", "universe:finite",
-        "contract:finite", "sem:1", "rules:1", evidence_snapshot.snapshot_digest,
+        "contract:finite", "finite-rule/1", "rules:1", evidence_snapshot.snapshot_digest,
         "precision:finite", assumptions=(ASSUMPTION,),
         evidence_domain_digest=evidence_snapshot.snapshot_digest,
         tenant_ref=TENANT, claim_ref=CLAIM,
