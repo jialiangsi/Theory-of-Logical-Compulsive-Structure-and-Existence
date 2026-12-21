@@ -104,6 +104,7 @@ def make_rule(rule_id, expression_ref, expression):
 def make_case(
     *, tenant_ref=TENANT, forged_evidence=False, wrong_root_target=False,
     contradiction=None, relation_constraints_digest="", object_domain_change=False,
+    open_domain_snapshot_ref="", committed_scope_matches=False,
 ):
     leaf_expression = FiniteRuleExpressionV2(
         "finite-rule/2",
@@ -238,6 +239,7 @@ def make_case(
         tenant_ref=TENANT, claim_ref=ROOT_CLAIM,
         related_claim_refs=(LEAF_CLAIM,),
         relation_constraints_digest=relation_constraints_digest,
+        open_domain_scope_snapshot_ref=open_domain_snapshot_ref,
     )
     leaf = ProofCertificateNodeV2(
         "proof-node:leaf", rule_ref_for_record(leaf_rule), leaf_rule.version,
@@ -282,6 +284,16 @@ def make_case(
         checker_ref="checker:compositional",
         checker_version="2.0",
         clock=lambda: NOW,
+        scope_snapshot_provider=(
+            SimpleNamespace(
+                get_scope_snapshot_by_ref=lambda ref: (
+                    SimpleNamespace(
+                        validate=lambda: (),
+                        to_local_scope=lambda: new_scope,
+                    ) if ref == open_domain_snapshot_ref else None
+                ),
+            ) if committed_scope_matches else None
+        ),
     )
     return checker, plan, task, proof, certificate
 
@@ -368,6 +380,44 @@ def test_compositional_checker_is_inconclusive_for_relation_constrained_scopes()
 
 def test_compositional_checker_is_inconclusive_when_object_domain_changes():
     checker, plan, task, proof, certificate = make_case(object_domain_change=True)
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+
+
+def test_compositional_checker_requires_committed_open_domain_scope_snapshot():
+    snapshot_ref = "open-domain-scope-sha256:" + "a" * 64
+    checker, plan, task, proof, certificate = make_case(
+        open_domain_snapshot_ref=snapshot_ref,
+    )
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+
+    checker, plan, task, proof, certificate = make_case(
+        open_domain_snapshot_ref=snapshot_ref,
+        committed_scope_matches=True,
+    )
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.PASS
+
+
+def test_compositional_checker_rejects_mismatched_committed_open_domain_scope_snapshot():
+    snapshot_ref = "open-domain-scope-sha256:" + "b" * 64
+    checker, plan, task, proof, certificate = make_case(
+        open_domain_snapshot_ref=snapshot_ref,
+        committed_scope_matches=True,
+    )
+    wrong_scope = replace(plan.new_scope, universe_ref="universe:forged")
+    plan = SimpleNamespace(new_scope=wrong_scope)
+    task = replace(task, new_scope_digest=wrong_scope.scope_digest)
     decision = checker.check_with_certificate(
         plan, task, proof, certificate,
         idempotency_key=task.task_id, heartbeat=lambda: None,
