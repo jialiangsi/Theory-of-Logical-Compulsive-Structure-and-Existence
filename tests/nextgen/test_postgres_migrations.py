@@ -88,6 +88,16 @@ def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_p
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute("CREATE TABLE runtime_must_not_own_ddl(id INTEGER)")
         connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_protocol_transition_event SET event_hash='tampered'"
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "UPDATE lcse_proof_revalidation_plan SET plan_digest='tampered'"
+            )
+        connection.rollback()
 
 
 def test_migration_checksum_drift_is_rejected(tmp_path):
