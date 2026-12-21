@@ -358,3 +358,18 @@ The adapter verifies asymmetric JWT signatures against an injected trusted key r
 This closes the application-level JWT verification port with a tested reference adapter. It does **not** implement production JWKS retrieval/cache/rotation itself and does not establish a production trust root. A deployment still needs an issuer-pinned resolver, durable revocation, token-binding policy and KMS/key custody. Claim-specific access remains a separate authorization check.
 
 Latest code checkpoint containing the adapter is commit `03cc0f2eded5f265cd19eb643ae23626c5fab0f4b0b579c419b8f0a127f54511`; CI is running at the time of this audit update. Do not mark the increment passed until the Python matrix and PostgreSQL job complete.
+
+
+### OIDC verifier CI result and temporal-check correction
+
+The first OIDC test run exposed an important clock-boundary bug: PyJWT's default temporal validation used the runner's wall clock instead of the injected trusted application clock. The verifier was corrected to disable PyJWT's host-clock temporal checks and validate `iat`, `exp`, and optional `nbf` explicitly against the injected aware timestamp and bounded leeway. It also validates the principal's own shape/time interval before key resolution.
+
+Final verified checkpoint: commit `c00a5cb92092946f9c5380d5baff8cfd3a9e68bb29403c3de2a5349e03cfcab2`, workflow run `50788342556`:
+- Python 3.11: 450 passed, 3 skipped — SUCCESS
+- Python 3.12: 450 passed, 3 skipped — SUCCESS
+- Python 3.13: 450 passed, 3 skipped — SUCCESS
+- PostgreSQL 16: 37 passed — SUCCESS
+
+The three skips in the general Python matrix are PostgreSQL-dependent tests, which are executed in the dedicated PostgreSQL 16 job. The PostgreSQL job passed all 37 tests.
+
+This is reproducible CI evidence for the reference kernel and the new JWT verifier adapter. It does not remove the production trust-root requirements: deployment-pinned JWKS resolver, durable revocation, token-binding implementation, key custody and operational rotation remain mandatory.
