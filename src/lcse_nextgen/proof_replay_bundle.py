@@ -11,7 +11,8 @@ from datetime import datetime, timezone
 from enum import Enum
 import json
 import math
-from typing import Any, Mapping
+import types
+from typing import Any, Mapping, get_args, get_origin, get_type_hints
 
 from .eag_ps import digest
 from .evidence_store import EvidenceStoreSnapshot
@@ -58,6 +59,67 @@ def _canonical_bytes(value: Any) -> bytes:
         _jsonable(value), sort_keys=True, separators=(",", ":"),
         ensure_ascii=False, allow_nan=False,
     ).encode("utf-8")
+
+
+def _hydrate(annotation: Any, value: Any) -> Any:
+    if annotation is Any:
+        return value
+    if value is None:
+        args = get_args(annotation)
+        if annotation is type(None) or type(None) in args:
+            return None
+        raise ValueError("PROOF_REPLAY_BUNDLE_NULL_FOR_REQUIRED_FIELD")
+    origin = get_origin(annotation)
+    args = get_args(annotation)
+    if origin in (types.UnionType, getattr(__import__("typing"), "Union")):
+        for candidate in args:
+            if candidate is type(None):
+                continue
+            try:
+                return _hydrate(candidate, value)
+            except (TypeError, ValueError, KeyError):
+                continue
+        raise ValueError("PROOF_REPLAY_BUNDLE_UNION_FIELD_INVALID")
+    if origin is tuple:
+        if not isinstance(value, list):
+            raise ValueError("PROOF_REPLAY_BUNDLE_TUPLE_FIELD_INVALID")
+        if len(args) == 2 and args[1] is Ellipsis:
+            return tuple(_hydrate(args[0], item) for item in value)
+        if args and len(args) != len(value):
+            raise ValueError("PROOF_REPLAY_BUNDLE_TUPLE_ARITY_INVALID")
+        return tuple(_hydrate(kind, item) for kind, item in zip(args, value)) if args else tuple(value)
+    if origin in (dict, Mapping):
+        if not isinstance(value, Mapping):
+            raise ValueError("PROOF_REPLAY_BUNDLE_MAPPING_FIELD_INVALID")
+        key_type, value_type = args if len(args) == 2 else (str, Any)
+        result = {}
+        for key, item in value.items():
+            result[_hydrate(key_type, key)] = _hydrate(value_type, item)
+        return result
+    if origin is list:
+        if not isinstance(value, list):
+            raise ValueError("PROOF_REPLAY_BUNDLE_LIST_FIELD_INVALID")
+        item_type = args[0] if args else Any
+        return [_hydrate(item_type, item) for item in value]
+    if origin in (set, frozenset):
+        if not isinstance(value, list):
+            raise ValueError("PROOF_REPLAY_BUNDLE_SET_FIELD_INVALID")
+        item_type = args[0] if args else Any
+        return origin(_hydrate(item_type, item) for item in value)
+    if isinstance(annotation, type) and issubclass(annotation, Enum):
+        return annotation(value)
+    if isinstance(annotation, type) and is_dataclass(annotation):
+        if not isinstance(value, Mapping):
+            raise ValueError("PROOF_REPLAY_BUNDLE_DATACLASS_FIELD_INVALID")
+        hints = get_type_hints(annotation)
+        declared = {field.name for field in fields(annotation) if field.init}
+        if set(value) != declared:
+            raise ValueError("PROOF_REPLAY_BUNDLE_DATACLASS_FIELDS_INVALID")
+        return annotation(**{
+            field.name: _hydrate(hints.get(field.name, Any), value[field.name])
+            for field in fields(annotation) if field.init
+        })
+    return value
 
 
 def _valid_digest(value: Any) -> bool:
@@ -138,6 +200,25 @@ class ProofReplayInputBundle:
 
     def to_payload(self) -> dict[str, Any]:
         return {**self.body(), "bundle_digest": self.bundle_digest}
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> "ProofReplayInputBundle":
+        if not isinstance(payload, Mapping):
+            raise ValueError("PROOF_REPLAY_BUNDLE_PAYLOAD_INVALID")
+        expected = {
+            "schema_version", "trust_profile_ref", "created_at", "plan", "task",
+            "proof", "certificate", "old_scope_snapshot", "new_scope_snapshot",
+            "evidence_snapshot", "rule_snapshot", "rule_artifacts", "target_contract",
+            "committed_scope_snapshots_required", "bundle_digest",
+        }
+        if set(payload) != expected:
+            raise ValueError("PROOF_REPLAY_BUNDLE_PAYLOAD_FIELDS_INVALID")
+        bundle = _hydrate(cls, payload)
+        if not isinstance(bundle, cls) or bundle.validate():
+            raise ValueError("PROOF_REPLAY_BUNDLE_PAYLOAD_INVALID")
+        if bundle.to_payload() != dict(payload):
+            raise ValueError("PROOF_REPLAY_BUNDLE_PAYLOAD_NOT_CANONICAL")
+        return bundle
 
     @property
     def canonical_size(self) -> int:
