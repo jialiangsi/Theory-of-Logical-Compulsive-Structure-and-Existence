@@ -284,13 +284,22 @@ class EvidenceDomainSnapshot:
 
     @classmethod
     def from_evidence_store_snapshot(
-        cls, snapshot: Any, *, claim_id: str | None = None, scope_id: str | None = None,
+        cls, snapshot: Any, *, claim_id: str | None = None,
+        claim_ids: tuple[str, ...] | None = None, scope_id: str | None = None,
     ) -> "EvidenceDomainSnapshot":
-        """Adapt a verified immutable EvidenceStoreSnapshot without losing scope or revocation state."""
+        """Adapt an immutable evidence snapshot, optionally over a closed set of claims."""
         from .eag_ps import digest
-        if (claim_id is None) != (scope_id is None):
+        if claim_id is not None and claim_ids is not None:
+            raise ValueError("EVIDENCE_DOMAIN_FILTER_AMBIGUOUS")
+        requested_claim_ids = (claim_id,) if claim_id is not None else claim_ids
+        if (requested_claim_ids is None) != (scope_id is None):
             raise ValueError("EVIDENCE_DOMAIN_FILTER_REQUIRES_CLAIM_AND_SCOPE")
-        if claim_id is not None and (not _valid_ref(claim_id) or not _valid_ref(scope_id)):
+        if requested_claim_ids is not None and (
+            not isinstance(requested_claim_ids, tuple) or not requested_claim_ids
+            or any(not _valid_ref(ref) for ref in requested_claim_ids)
+            or requested_claim_ids != tuple(sorted(set(requested_claim_ids)))
+            or not _valid_ref(scope_id)
+        ):
             raise ValueError("EVIDENCE_DOMAIN_FILTER_INVALID")
         required = ("claims", "records", "verification_receipts", "snapshot_digest", "created_at")
         if any(not hasattr(snapshot, name) for name in required):
@@ -314,16 +323,17 @@ class EvidenceDomainSnapshot:
             evaluated_at = datetime.fromisoformat(snapshot.created_at.replace("Z", "+00:00"))
             source_records = snapshot.records
             source_claims = snapshot.claims
-            if claim_id is not None:
+            if requested_claim_ids is not None:
+                requested = set(requested_claim_ids)
                 source_records = tuple(
                     record for record in snapshot.records
-                    if record.claim_id == claim_id and record.scope_id == scope_id
+                    if record.claim_id in requested and record.scope_id == scope_id
                 )
                 source_claims = tuple(
                     claim for claim in snapshot.claims
-                    if claim.claim_id == claim_id and claim.scope_id == scope_id
+                    if claim.claim_id in requested and claim.scope_id == scope_id
                 )
-                if len(source_claims) != 1:
+                if {claim.claim_id for claim in source_claims} != requested:
                     raise ValueError("EVIDENCE_DOMAIN_FILTER_CLAIM_NOT_FOUND")
             source_evidence_ids = {record.evidence_id for record in source_records}
             source_receipts = tuple(
@@ -359,6 +369,7 @@ class EvidenceDomainSnapshot:
                 "records": [asdict(item) for item in source_records],
                 "verification_receipts": [asdict(item) for item in source_receipts],
                 "claim_id": claim_id,
+                "claim_ids": list(claim_ids) if claim_ids is not None else None,
                 "scope_id": scope_id,
             }
             result = cls(
@@ -394,6 +405,11 @@ class OpenDomainScopeSnapshot:
     maximum_converged_boundary_ref: str
     resource_budget_ref: str
     parameter_digests: tuple[tuple[str, str], ...]
+    related_claim_refs: tuple[str, ...] = ()
+
+    @property
+    def claim_refs(self) -> tuple[str, ...]:
+        return tuple(sorted((self.claim_ref, *self.related_claim_refs)))
 
     def validate(self) -> tuple[str, ...]:
         issues = []
@@ -405,6 +421,12 @@ class OpenDomainScopeSnapshot:
             issues.append("OPEN_DOMAIN_SCOPE_REQUIRED_REFERENCE_MISSING")
         if not _unique_refs(self.assumptions):
             issues.append("OPEN_DOMAIN_SCOPE_ASSUMPTIONS_INVALID")
+        if (
+            not _unique_refs(self.related_claim_refs)
+            or self.related_claim_refs != tuple(sorted(self.related_claim_refs))
+            or self.claim_ref in self.related_claim_refs
+        ):
+            issues.append("OPEN_DOMAIN_SCOPE_RELATED_CLAIMS_INVALID")
         required_parameter_keys = {
             "anchor", "target", "target_contract", "rule_snapshot", "precision",
             "observation_limit", "maximum_converged_boundary", "resource_budget",
@@ -441,7 +463,7 @@ class OpenDomainScopeSnapshot:
             for entry in self.evidence_domain.entries:
                 if not entry.claim_ref or not entry.scope_ref:
                     issues.append("OPEN_DOMAIN_EVIDENCE_SCOPE_BINDING_REQUIRED")
-                elif entry.claim_ref != self.claim_ref or entry.scope_ref != self.scope_id:
+                elif entry.claim_ref not in self.claim_refs or entry.scope_ref != self.scope_id:
                     issues.append("OPEN_DOMAIN_EVIDENCE_SCOPE_BINDING_MISMATCH")
         return tuple(sorted(set(issues)))
 
@@ -463,6 +485,7 @@ class OpenDomainScopeSnapshot:
             "resource_budget_ref": self.resource_budget_ref,
             "assumptions": tuple(sorted(self.assumptions)),
             "parameter_digests": self.parameter_digests,
+            **({"related_claim_refs": self.related_claim_refs} if self.related_claim_refs else {}),
         }
 
     @property
@@ -534,6 +557,7 @@ class ScopeExpansionDelta:
     maximum_converged_boundary_changed: bool
     resource_budget_changed: bool
     parameters_changed: bool
+    related_claims_changed: bool = False
 
     @property
     def scope_digest_changed(self) -> bool:
@@ -553,7 +577,7 @@ class ScopeExpansionDelta:
             self.semantic_type_system_changed, self.evidence_snapshot_changed,
             self.evidence_evaluation_time_changed, self.observation_limit_changed,
             self.maximum_converged_boundary_changed, self.resource_budget_changed,
-            self.parameters_changed,
+            self.parameters_changed, self.related_claims_changed,
         )
         if any(type(value) is not bool for value in bool_fields):
             issues.append("OPEN_DOMAIN_SCOPE_DELTA_FLAGS_INVALID")
