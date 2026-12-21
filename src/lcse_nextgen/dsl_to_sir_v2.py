@@ -13,7 +13,7 @@ from .model import CheckStatus, Event, RelationAssertion, StructureSnapshot, Thi
 from .sir import (ConstraintKind, SIRBackendRequirement, SIRConstraint, SIRProofObligation, SIRReadbackContract)
 from .sir_v2 import (AbstractionLayer, ComputationPrecision, SIRAnchor, SIRAtomAST,
     SIRModuleV2, SIRSourceMapEntry, SIRValidationV2, StructuralPrecision,
-    sir_v2_hash, validate_sir_v2)
+    SIR_V2_VERSION, sir_v2_hash, validate_sir_v2)
 
 
 @dataclass(frozen=True)
@@ -52,6 +52,11 @@ def validate_dsl_to_sir_fragment(fragment: DSLToSIRFragment) -> tuple[str, ...]:
         return ("DSL_SIR_FRAGMENT_COMPONENT_TYPE_INVALID",)
     if atom.constraint_id!=constraint.constraint_id or source.target_ref!=constraint.constraint_id:
         issues.append("DSL_SIR_FRAGMENT_REFERENCE_BINDING_MISMATCH")
+    if (not isinstance(atom.atom_id,str) or not atom.atom_id.strip()
+        or not isinstance(source.map_id,str) or not source.map_id.strip()):
+        issues.append("DSL_SIR_FRAGMENT_IDENTIFIER_INVALID")
+    if constraint.semantic_version!=SEMANTIC_VERSION or constraint.formal_semantic_version!=SEMANTIC_VERSION:
+        issues.append("DSL_SIR_FRAGMENT_SEMANTIC_VERSION_INVALID")
     if (not isinstance(constraint.constraint_id,str) or not constraint.constraint_id.strip()
         or not isinstance(constraint.kind,ConstraintKind) or not constraint.scope_id
         or not constraint.owner_ref or not constraint.rule_ref or not constraint.formal_expression_ref):
@@ -73,7 +78,8 @@ def validate_dsl_to_sir_fragment(fragment: DSLToSIRFragment) -> tuple[str, ...]:
         or not isinstance(atom.semantic_version,str) or not atom.semantic_version
         or not isinstance(atom.schema_ref,str) or not atom.schema_ref):
         issues.append("DSL_SIR_FRAGMENT_SEMANTIC_BINDING_MISMATCH")
-    if (fragment.schema_hash!=atom.schema_hash or len(fragment.normalized_program_hash)!=64
+    if (not isinstance(fragment.schema_hash,str) or fragment.schema_hash!=atom.schema_hash
+        or not isinstance(fragment.normalized_program_hash,str) or len(fragment.normalized_program_hash)!=64
         or fragment.normalized_program_hash!=atom.ast_hash):
         issues.append("DSL_SIR_FRAGMENT_PROGRAM_HASH_INVALID")
     if not isinstance(fragment.proof_obligations,tuple) or not fragment.proof_obligations:
@@ -186,6 +192,13 @@ def assemble_sir_v2(fragments: tuple[DSLToSIRFragment, ...],
     """Assemble verified DSL fragments into SIR/0.2 without fabricating evidence or execution rights."""
     if not isinstance(context,SIRV2AssemblyContext):
         raise TypeError("SIR_V2_ASSEMBLY_CONTEXT_REQUIRED")
+    if (not isinstance(context.now,datetime) or context.now.tzinfo is None
+        or not isinstance(context.evidence_graph,EvidenceGraph)
+        or not isinstance(context.schema_registry,Mapping)
+        or not isinstance(context.additional_proof_obligations,tuple)):
+        raise ValueError("SIR_V2_ASSEMBLY_TRUST_CONTEXT_INVALID")
+    if context.evidence_snapshot_digest!=context.evidence_graph.snapshot_digest:
+        raise ValueError("SIR_V2_ASSEMBLY_EVIDENCE_SNAPSHOT_MISMATCH")
     if not isinstance(fragments,tuple) or len(fragments)<2:
         raise ValueError("SIR_V2_REQUIRES_AT_LEAST_TWO_CONSTRAINT_FRAGMENTS")
     fragment_issues=[]
@@ -217,7 +230,7 @@ def assemble_sir_v2(fragments: tuple[DSLToSIRFragment, ...],
         tuple(item for fragment in fragments for item in fragment.proof_obligations)
         + context.additional_proof_obligations,key=lambda x:x.obligation_id))
     sir=SIRModuleV2(
-        context.sir_id,"LCSE-SIR/0.2.0",context.semantic_version,context.scope_id,
+        context.sir_id,SIR_V2_VERSION,context.semantic_version,context.scope_id,
         context.abstraction_layer,context.precision,context.computation_precision,
         context.anchor,identity_refs,task_refs,environment_refs,atom_asts,source_map,
         context.evidence_graph_ref,context.target_structure_ref,context.target_structure_version,
