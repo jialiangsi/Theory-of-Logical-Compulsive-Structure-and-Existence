@@ -247,6 +247,8 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_TENANT_MISMATCH")
         if scope_snapshot.target_ref != request.claim.subject_ref:
             raise ValueError("OPEN_DOMAIN_TARGET_MISMATCH")
+        if scope_snapshot.semantic_domain.semantic_version != request.claim.semantics_version:
+            raise ValueError("OPEN_DOMAIN_SEMANTIC_VERSION_MISMATCH")
         if not any(
             binding.semantic_ref == request.claim.predicate_ref and binding.kind == "PREDICATE"
             for binding in scope_snapshot.semantic_domain.bindings
