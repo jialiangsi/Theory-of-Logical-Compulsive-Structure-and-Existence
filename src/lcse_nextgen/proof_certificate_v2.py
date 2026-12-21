@@ -229,6 +229,8 @@ class ProofCertificateV2:
             issues.append("PROOF_CERTIFICATE_V2_ROOT_INVALID")
         elif not all(isinstance(node, ProofCertificateNodeV2) for node in nodes):
             issues.append("PROOF_CERTIFICATE_V2_NODE_TYPE_INVALID")
+        elif any(node.validate() for node in nodes):
+            issues.append("PROOF_CERTIFICATE_V2_DAG_NODE_INVALID")
         elif nodes[-1].node_ref != self.root_node_ref:
             issues.append("PROOF_CERTIFICATE_V2_ROOT_MUST_BE_LAST")
         elif set(by_ref) != seen:
