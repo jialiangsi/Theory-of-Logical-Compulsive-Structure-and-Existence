@@ -236,3 +236,20 @@ Test evidence:
 CI: reference 458 passed; Python 3.11/3.12/3.13 each 420 passed / 3 skipped; PostgreSQL 16 33 passed; compileall/schema validation passed.
 
 **Production limitation:** pipeline journaling remains optional for backward compatibility. Production service composition must require a tenant-bound PostgreSQL run store. KMS/HSM, external identity/provider trust, multi-host load/chaos, disaster recovery, observability/SLO and security review remain unverified.
+
+
+---
+
+## 15. PostgreSQL runtime composition and isolated checker process adapter (2026-12-21)
+
+Checkpoint `e1e502e4`.
+
+- Added `create_postgres_open_domain_runtime()` composing Postgres evidence, candidate, local-scope and run stores; sets `require_durable_journal=True`; migration execution remains separate.
+- Pipeline invocation enforces durable journaling when configured.
+- Added `SubprocessIndependentProofChecker` with absolute command/no shell, strict protocol and idempotency binding, duplicate JSON-key rejection, non-secret environment allowlist, input/output bounds, timeout, lease heartbeat, POSIX rlimits and process-group termination.
+- `prlimit` is preferred over `preexec_fn` when available; fallback remains POSIX-only.
+- Documented that the adapter is neither a proof algorithm nor a complete OS sandbox.
+
+CI: reference 462 passed; Python 3.11/3.12/3.13 each 424 passed/3 skipped; PostgreSQL 16 33 passed; compileall and JSON validation passed.
+
+**Open production gaps:** independently implemented checker and certificate semantics; container/network/seccomp/cgroup isolation; KMS/HSM; production identity and provider trust; multi-host load/chaos; backup/restore; observability/SLO; security review.
