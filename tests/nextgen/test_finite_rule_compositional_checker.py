@@ -612,7 +612,7 @@ def test_process_isolated_reference_worker_replays_canonical_bundle_end_to_end()
         "schema_version": "lcse-checker-trust-profile-hmac/1",
         "trust_profile_ref": trust_ref,
         "checker_ref": "checker:compositional",
-        "checker_version": "1.0.0",
+        "checker_version": "2.0",
         "evidence_verifier": {
             "verifier_id": "verifier:compositional",
             "key_b64": b64(b"compositional-evidence-key-at-least-32-bytes"),
@@ -641,7 +641,7 @@ def test_process_isolated_reference_worker_replays_canonical_bundle_end_to_end()
             (sys.executable, "-m", "lcse_nextgen.proof_checker_worker",
              "--trust-profile-file", str(profile_path)),
             checker_ref="checker:compositional",
-            checker_version="1.0.0",
+            checker_version="2.0",
             timeout_seconds=8,
             heartbeat_interval_seconds=0.2,
             cpu_seconds=5,
