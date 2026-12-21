@@ -4,7 +4,8 @@ import json
 import pytest
 from lcse_nextgen import (
  AuthorizationReceipt,HMACAuthorizationVerifier,ExecutionReceipt,HMACExecutionVerifier,CompensationReceipt,HMACCompensationVerifier,ReadbackReceipt,HMACReadbackVerifier,CheckStatus,ConstraintKind,DSL_VERSION,SEMANTIC_VERSION,Event,ProtocolLifecycle,ProtocolState,SideEffectClass,
- SIRBackendRequirement,SIRConstraint,SIRModule,SIRProofObligation,SIRReadbackContract,SIRSchemaSnapshot,ThinkGraph,
+ SIRBackendRequirement,SIRConstraint,SIRModule,SIRProofObligation,SIRReadbackContract,SIRSchemaSnapshot,
+ SIRExternalRuleReference,SIRExternalRuleReferenceKind,ThinkGraph,
  compile_rule_protocol_request,compile_sir_to_protocol,create_protocol_lifecycle,lower_dsl_constraint,
  protocol_hash,transition_protocol,validate_protocol_sir_alignment,validate_protocol_p_id_trust_binding,validate_rule_protocol_request,validate_sir,sir_hash,
  BackendCapabilityProfile,verify_compilation_artifact,DSLConstraintDeclaration,compile_dsl_to_protocol,
@@ -505,3 +506,39 @@ def test_p_id_trust_receipt_can_be_revalidated_after_protocol_compilation():
     issues = validate_protocol_p_id_trust_binding(sir, request, altered, P_ID_TRUST,
         evidence_snapshot_digest=CTX["evidence_snapshot_digest"], now=RULE_NOW)
     assert "PROTOCOL_P_ID_TRUST_RECEIPT_INVALID" in issues
+
+
+def test_sir_external_operation_refs_are_explicit_and_bound_in_ruleprotocol_22():
+    original = module()
+    retained = tuple(x for x in original.constraints
+        if x.constraint_id not in {"account-active", "balance-updated", "domain-rule"})
+    projected = replace(original, constraints=retained)
+    assert not validate_sir(projected).valid
+    operation = sample().operation
+    refs = (
+        SIRExternalRuleReference("account-active", SIRExternalRuleReferenceKind.PRECONDITION,
+            operation.operation_id, original.scope_id, original.semantic_version),
+        SIRExternalRuleReference("balance-updated", SIRExternalRuleReferenceKind.POSTCONDITION,
+            operation.operation_id, original.scope_id, original.semantic_version),
+        SIRExternalRuleReference("banking.balance-update.v1", SIRExternalRuleReferenceKind.DOMAIN_RULE,
+            operation.operation_id, original.scope_id, original.semantic_version),
+        SIRExternalRuleReference("balance-updated", SIRExternalRuleReferenceKind.TARGET_CONDITION,
+            original.target_structure_ref, original.scope_id, original.semantic_version),
+    )
+    refs = tuple(sorted(refs, key=lambda x: (x.kind.value, x.ref, x.source_ref)))
+    assert validate_sir(projected, external_rule_refs=refs).valid
+    context = dict(CTX, external_rule_refs=refs)
+    request = compile_rule_protocol_request(projected, context)
+    assert request.protocol_version == "2.2.0"
+    assert request.external_rule_refs == refs
+    assert "account-active" in request.preconditions
+    assert "balance-updated" in request.postconditions
+
+def test_sir_external_rule_refs_fail_closed_on_scope_or_semantic_version_mismatch():
+    original = module()
+    operation = sample().operation
+    bad = SIRExternalRuleReference("account-active", SIRExternalRuleReferenceKind.PRECONDITION,
+        operation.operation_id, "tenant:other", original.semantic_version)
+    assert "SIR_EXTERNAL_RULE_REFERENCE_SCOPE_OR_SEMANTIC_VERSION_MISMATCH" in (
+        validate_sir(original, external_rule_refs=(bad,)).issues
+    )
