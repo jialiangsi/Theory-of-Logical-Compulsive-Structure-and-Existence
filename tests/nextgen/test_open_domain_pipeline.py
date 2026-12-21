@@ -297,3 +297,12 @@ def test_scoped_open_domain_run_rejects_tenant_or_input_evidence_snapshot_mismat
     bad_scope = replace(scope, evidence_domain=bad_evidence)
     with pytest.raises(ValueError, match="OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH"):
         pipeline.run_scoped(request(), bad_scope, tenant_ref="tenant-p", now=NOW)
+
+
+def test_scoped_open_domain_run_does_not_mutate_store_when_frozen_claim_is_missing(tmp_path):
+    import pytest
+    pipeline, evidence_store, _, _ = build_pipeline(tmp_path)
+    scope = make_scope_snapshot(evidence_store)
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT"):
+        pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
+    assert not any(item.claim_id == CLAIM.claim_id for item in evidence_store.snapshot().claims)
