@@ -216,3 +216,15 @@ Proof Bundle 至少绑定 scope digest、对象/语义/证据三轴快照、规�
 - OD-6：真实 Provider、授权、PostgreSQL 多租户、Readback、Shadow/Canary 和生产门禁。
 
 每阶段单独记录 DEFINED / FORMALIZED / IMPLEMENTED / TESTED / EMPIRICALLY_VALIDATED / PRODUCTION_ACCEPTED，禁止跨级宣称。
+
+
+## 2026-12-21：三轴 Scope Digest 向候选形式确证闭环传播
+
+新增约束：`SemanticCandidate.scope_digest` 与 `CandidateFormalReceipt.scope_digest`。
+
+- `run_scoped` 在冻结 `OpenDomainScopeSnapshot` 后计算唯一 `scope_digest`；生成器返回空 scope digest 的候选由运行时绑定到该快照，已绑定但不一致的候选直接拒绝。
+- 绑定发生在 claim/evidence 存储写入前的生成候选预检阶段；错误 scope 不得产生 candidate admission 或 evidence 副作用。
+- `HMACCandidateFormalVerifier` 将 scope digest 纳入签名正文；候选内容摘要与完整三轴 scope 共同构成形式回执的绑定对象。
+- 因此，同一 `scope_id` 在对象域、语义域、证据域或参数快照变化后，旧候选形式回执不能跨快照复用。
+- 未启用三轴 `run_scoped` 的旧调用仍保留空 digest 兼容模式；生产开放域入口必须使用非空 scope digest。
+- 该绑定仅证明 checker 回执针对该候选及声明 scope，不证明候选的现实语义为真；语义候选生成完整性、真实 checker 身份与生产 PKI/KMS 仍是独立缺口。
