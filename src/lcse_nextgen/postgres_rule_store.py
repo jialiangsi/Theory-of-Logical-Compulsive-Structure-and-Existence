@@ -357,7 +357,8 @@ class PostgresRuleStore:
             "publication_receipts": [asdict(receipt) for receipt in receipts],
         }
         return RuleStoreSnapshot(
-            rules, digest(body), datetime.now(timezone.utc).isoformat(), receipts,
+            rules, digest({**body, "tenant_ref": self._tenant_id()}),
+            datetime.now(timezone.utc).isoformat(), receipts, self._tenant_id(),
         )
 
     def verify_integrity(self) -> bool:
