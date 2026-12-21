@@ -14,7 +14,7 @@ The NGM application boundary accepts an `AuthenticatedPrincipal` only after an i
 
 ## Required deployment trust services
 
-The adapter intentionally does not fetch keys from an arbitrary URL. Production must inject a trusted, issuer-pinned, rotation-aware JWKS/key resolver that validates key use, key type, algorithm binding, cache freshness and rollover behavior. It must also inject:
+The adapter intentionally does not fetch keys from an arbitrary URL. The repository also includes `CachingJwksKeyResolver`, which accepts a deployment-supplied JWKS fetch function, pins the issuer, validates asymmetric key type/use/algorithm metadata, rejects private key material and duplicate key IDs, caches keys with a bounded TTL, and rate-limits forced refreshes for unknown key IDs. Production must still supply the trusted fetch function and enforce TLS, issuer metadata pinning, redirect/DNS/egress policy, response-size limits and monitoring. It must also inject:
 - a durable revocation/status service for `jti` or equivalent token identifiers;
 - a credential-binding verifier for the deployment's bearer/mTLS/DPoP or other token-binding policy;
 - protected configuration and operational monitoring.
