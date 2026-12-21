@@ -358,7 +358,6 @@ class EvidenceDomainSnapshot:
                 "claims": [asdict(item) for item in source_claims],
                 "records": [asdict(item) for item in source_records],
                 "verification_receipts": [asdict(item) for item in source_receipts],
-                "evaluated_at": snapshot.created_at,
                 "claim_id": claim_id,
                 "scope_id": scope_id,
             }
