@@ -1279,6 +1279,26 @@ def test_postgres_open_domain_run_ledger_is_idempotent_monotonic_and_tenant_isol
     assert tenant_a.verify_integrity()
     assert tenant_a.get("run:1") == current
 
+    tamper = tenant_a.begin(
+        "run:tamper", "scope:1", digest({"run": "tamper"}), now=now,
+    )
+    tamper = tenant_a.advance(
+        "run:tamper", expected_version=tamper.version, new_state="GENERATED",
+        payload_delta={"sealed": {"value": "original"}},
+        now=now + timedelta(seconds=1),
+    )
+    with app_factory() as connection:
+        connection.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:open-domain-a",))
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_open_domain_run SET state='EVIDENCE_APPENDED',version=3,"
+                "payload_json='{\"sealed\":{\"value\":\"tampered\"}}'::jsonb,"
+                "payload_digest=%s,updated_at=%s WHERE run_id='run:tamper'",
+                (digest({"sealed": {"value": "tampered"}}), (now + timedelta(seconds=2)).isoformat()),
+            )
+        connection.rollback()
+    assert tenant_a.verify_integrity()
+
     tenant_b = PostgresOpenDomainRunStore(
         app_factory, tenant_context=lambda: "tenant:open-domain-b",
     )
