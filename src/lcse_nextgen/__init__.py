@@ -194,3 +194,7 @@ __all__ += ["PostgresRuleStore"]
 
 from .postgres_operation_store import PostgresOperationStore
 __all__ += ["PostgresOperationStore"]
+
+
+from .postgres_plan_context_store import PostgresPlanContextStore
+__all__ += ["PostgresPlanContextStore"]
