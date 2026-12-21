@@ -1,8 +1,15 @@
-from dataclasses import replace
+from dataclasses import replace, asdict
 from hashlib import sha256
+from types import SimpleNamespace
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.evidence import (
+    ClaimRecord, EvidenceRecord, EvidenceVerification, EvidenceVerificationReceipt,
+    HMACEvidenceVerifier,
+)
 from lcse_nextgen.open_domain_scope import (
     EvidenceDomainEntry,
     EvidenceDomainSnapshot,
@@ -31,7 +38,7 @@ def make_scope(*, version="1", object_entries=None, semantic_bindings=None,
                observation_limit_ref="observation:local",
                maximum_converged_boundary_ref="boundary:local",
                resource_budget_ref="budget:1000", parameter_digests=None,
-               claim_ref="claim:accounts"):
+               claim_ref="claim:accounts", related_claim_refs=()):
     object_entries = object_entries if object_entries is not None else (
         ObjectDomainEntry("object:a", "v1", "type:account", h("object:a:v1")),
         ObjectDomainEntry("object:b", "v1", "type:account", h("object:b:v1")),
@@ -82,6 +89,7 @@ def make_scope(*, version="1", object_entries=None, semantic_bindings=None,
         maximum_converged_boundary_ref=maximum_converged_boundary_ref,
         resource_budget_ref=resource_budget_ref,
         parameter_digests=tuple(parameter_digests),
+        related_claim_refs=tuple(related_claim_refs),
     )
 
 
@@ -580,3 +588,95 @@ def test_object_domain_adapter_rejects_mixed_scopes_and_malformed_sources():
         ObjectDomainSnapshot.from_structure_snapshots(
             (malformed,), inclusion_rule_ref="objects:all",
         )
+
+
+def test_scope_can_bind_a_closed_set_of_related_relation_claims():
+    base = make_scope()
+    edge_claim = "claim:edge:owns:a:b"
+    edge_evidence = EvidenceDomainEntry(
+        "evidence:edge:a:b", "source:registry", h("edge:a:b"),
+        "ACTIVE", "2026-12-01T00:00:00Z",
+        claim_ref=edge_claim, scope_ref="scope:accounts",
+    )
+    scoped = make_scope(
+        related_claim_refs=(edge_claim,),
+        evidence_entries=(*base.evidence_domain.entries, edge_evidence),
+    )
+    assert scoped.validate() == ()
+    assert scoped.claim_refs == ("claim:accounts", edge_claim)
+    assert scoped.scope_digest != base.scope_digest
+
+    expanded_claim = "claim:edge:owns:b:a"
+    expanded_evidence = EvidenceDomainEntry(
+        "evidence:edge:b:a", "source:registry", h("edge:b:a"),
+        "ACTIVE", "2026-12-01T00:00:00Z",
+        claim_ref=expanded_claim, scope_ref="scope:accounts",
+    )
+    expanded = make_scope(
+        version="2",
+        related_claim_refs=tuple(sorted((edge_claim, expanded_claim))),
+        evidence_entries=(*base.evidence_domain.entries, edge_evidence, expanded_evidence),
+    )
+    delta = ScopeExpansionDelta.between(scoped, expanded)
+    assert delta.related_claims_changed is True
+    assert delta.validate_against(scoped) == ()
+    forged = replace(delta, related_claims_changed=False)
+    assert forged.validate_against(scoped) == ("OPEN_DOMAIN_SCOPE_DELTA_NOT_REPRODUCIBLE",)
+
+
+def test_evidence_domain_projects_multiple_claims_without_cross_scope_leakage():
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    verifier = HMACEvidenceVerifier(b"relation-evidence-key-32-bytes-minimum!!", "relation-verifier:v1")
+    claims = (
+        ClaimRecord("claim:accounts", "target:account", "identity:account", "frame:v1",
+                    "scope:accounts", "sem:v1"),
+        ClaimRecord("claim:edge:owns:a:b", "object:a", "relation:owns", "object:b",
+                    "scope:accounts", "sem:v1"),
+        ClaimRecord("claim:other-scope", "object:a", "relation:owns", "object:b",
+                    "scope:other", "sem:v1"),
+    )
+    records = (
+        EvidenceRecord(
+            "evidence:frame", "claim:accounts", "SUPPORTS", "source:frame",
+            "source-family:registry", "scope:accounts",
+            (now - timedelta(minutes=5)).isoformat(), {"frame": "v1"},
+            digest({"frame": "v1"}), EvidenceVerification.VERIFIED,
+        ),
+        EvidenceRecord(
+            "evidence:edge", "claim:edge:owns:a:b", "SUPPORTS", "source:edge",
+            "source-family:registry", "scope:accounts",
+            (now - timedelta(minutes=5)).isoformat(), {"edge": ["object:a", "object:b"]},
+            digest({"edge": ["object:a", "object:b"]}), EvidenceVerification.VERIFIED,
+        ),
+        EvidenceRecord(
+            "evidence:other", "claim:other-scope", "SUPPORTS", "source:other",
+            "source-family:registry", "scope:other",
+            (now - timedelta(minutes=5)).isoformat(), {"edge": ["object:a", "object:b"]},
+            digest({"edge": ["object:a", "object:b"]}), EvidenceVerification.VERIFIED,
+        ),
+    )
+    receipts = tuple(
+        verifier.sign(record, verified_at=(now - timedelta(minutes=1)).isoformat(),
+                      expires_at=(now + timedelta(hours=1)).isoformat())
+        for record in records
+    )
+    body = {
+        "claims": [asdict(item) for item in claims],
+        "records": [asdict(item) for item in records],
+        "verification_receipts": [asdict(item) for item in receipts],
+    }
+    snapshot = SimpleNamespace(
+        claims=claims, records=records, verification_receipts=receipts,
+        snapshot_digest=digest(body), created_at=now.isoformat(),
+    )
+    projection = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        snapshot,
+        claim_ids=("claim:accounts", "claim:edge:owns:a:b"),
+        scope_id="scope:accounts",
+    )
+    assert {item.claim_ref for item in projection.entries} == {
+        "claim:accounts", "claim:edge:owns:a:b",
+    }
+    assert {item.evidence_ref for item in projection.entries} == {
+        "evidence:frame", "evidence:edge",
+    }
