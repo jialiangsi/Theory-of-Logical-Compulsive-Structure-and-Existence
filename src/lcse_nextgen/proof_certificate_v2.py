@@ -233,7 +233,10 @@ class ProofCertificateV2:
             issues.append("PROOF_CERTIFICATE_V2_DAG_NODE_INVALID")
         elif nodes[-1].node_ref != self.root_node_ref:
             issues.append("PROOF_CERTIFICATE_V2_ROOT_MUST_BE_LAST")
-        elif set(by_ref) != seen:
+        elif set(by_ref) != seen or any(
+            ref not in by_ref
+            for node in nodes for ref in node.input_node_refs
+        ):
             issues.append("PROOF_CERTIFICATE_V2_DAG_INVALID")
         else:
             reachable: set[str] = set()
