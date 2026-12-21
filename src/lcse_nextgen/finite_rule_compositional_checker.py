@@ -1,0 +1,454 @@
+"""Compositional finite-rule/2 proof replay with per-node trust and target binding.
+
+The checker is intentionally bounded. It replays only the declared finite-rule/2
+language, verifies every predecessor before using it, authenticates each node's
+evidence, and requires a separately signed root target contract. Unsupported or
+resource-limited cases are INCONCLUSIVE.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, is_dataclass
+from datetime import datetime, timezone
+from enum import Enum
+import json
+from math import prod
+from typing import Any, Callable, Mapping
+
+from .checker_executor import CheckerDecision
+from .eag_ps import digest
+from .evidence import EvidenceGraph
+from .finite_rule_v2 import (
+    FiniteRuleExpressionV2, evaluate_finite_rule_v2, finite_rule_v2_digest,
+)
+from .locality import LocalProofRecord, ProofKind
+from .model import CheckStatus
+from .open_domain_scope import EvidenceDomainSnapshot
+from .proof_certificate_v2 import ProofCertificateV2
+from .proof_revalidation import ProofRevalidationStatus
+from .proof_target_contract import (
+    ProofTargetContract, ProofTargetContractProvider, ProofTargetContractVerifier,
+)
+from .rules import RuleRecord, RuleStatus, rule_record_digest, rule_ref_for_record
+
+
+def _jsonable(value: Any) -> Any:
+    if isinstance(value, Enum):
+        return value.value
+    if is_dataclass(value):
+        return {key: _jsonable(item) for key, item in asdict(value).items()}
+    if isinstance(value, Mapping):
+        if any(not isinstance(key, str) for key in value):
+            raise ValueError("COMPOSITIONAL_CHECKER_MAPPING_KEY_INVALID")
+        return {key: _jsonable(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_jsonable(item) for item in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    raise ValueError("COMPOSITIONAL_CHECKER_VALUE_NOT_JSON")
+
+
+def _utc_time(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError("COMPOSITIONAL_CHECKER_TIMESTAMP_MUST_BE_AWARE")
+    return parsed.astimezone(timezone.utc)
+
+
+class FiniteRuleCompositionalCertificateChecker:
+    """Replay a typed v2 proof DAG over a frozen tenant evidence snapshot."""
+
+    def __init__(
+        self,
+        rule_store: Any,
+        rule_expression_provider: Any,
+        evidence_store: Any,
+        *,
+        evidence_verifier: Any,
+        target_contract_store: ProofTargetContractProvider,
+        target_contract_verifier: ProofTargetContractVerifier,
+        checker_ref: str,
+        checker_version: str,
+        clock: Callable[[], datetime] | None = None,
+        max_nodes: int = 256,
+        max_total_assignments: int = 100_000,
+        max_certificate_bytes: int = 16 * 1024 * 1024,
+        max_evidence_bytes: int = 8 * 1024 * 1024,
+    ):
+        if not callable(getattr(rule_store, "get_rule", None)):
+            raise ValueError("COMPOSITIONAL_CHECKER_RULE_STORE_REQUIRED")
+        if not callable(getattr(rule_expression_provider, "resolve", None)):
+            raise ValueError("COMPOSITIONAL_CHECKER_EXPRESSION_PROVIDER_REQUIRED")
+        if not callable(getattr(evidence_store, "snapshot", None)) or not callable(
+            getattr(evidence_store, "verify_integrity", None)
+        ):
+            raise ValueError("COMPOSITIONAL_CHECKER_EVIDENCE_STORE_REQUIRED")
+        if not callable(getattr(evidence_verifier, "verify", None)):
+            raise ValueError("COMPOSITIONAL_CHECKER_EVIDENCE_VERIFIER_REQUIRED")
+        if not callable(getattr(target_contract_store, "get", None)):
+            raise ValueError("COMPOSITIONAL_CHECKER_TARGET_STORE_REQUIRED")
+        if not callable(getattr(target_contract_verifier, "verify", None)):
+            raise ValueError("COMPOSITIONAL_CHECKER_TARGET_VERIFIER_REQUIRED")
+        if not isinstance(checker_ref, str) or not checker_ref.startswith("checker:"):
+            raise ValueError("COMPOSITIONAL_CHECKER_REF_INVALID")
+        if not isinstance(checker_version, str) or not checker_version.strip():
+            raise ValueError("COMPOSITIONAL_CHECKER_VERSION_INVALID")
+        for name, value, minimum, maximum in (
+            ("NODES", max_nodes, 1, 256),
+            ("ASSIGNMENTS", max_total_assignments, 1, 2_560_000),
+            ("CERTIFICATE_BYTES", max_certificate_bytes, 1024, 16 * 1024 * 1024),
+            ("EVIDENCE_BYTES", max_evidence_bytes, 1024, 8 * 1024 * 1024),
+        ):
+            if type(value) is not int or not minimum <= value <= maximum:
+                raise ValueError("COMPOSITIONAL_CHECKER_" + name + "_BUDGET_INVALID")
+        self.rule_store = rule_store
+        self.rule_expression_provider = rule_expression_provider
+        self.evidence_store = evidence_store
+        self.evidence_verifier = evidence_verifier
+        self.target_contract_store = target_contract_store
+        self.target_contract_verifier = target_contract_verifier
+        self.checker_ref = checker_ref
+        self.checker_version = checker_version
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.max_nodes = max_nodes
+        self.max_total_assignments = max_total_assignments
+        self.max_certificate_bytes = max_certificate_bytes
+        self.max_evidence_bytes = max_evidence_bytes
+
+    def _decision(
+        self, proof: LocalProofRecord, certificate: ProofCertificateV2,
+        status: ProofRevalidationStatus, instance_ref: str = "",
+    ) -> CheckerDecision:
+        return CheckerDecision(
+            checker_ref=self.checker_ref,
+            checker_version=self.checker_version,
+            status=status,
+            certificate_digest=certificate.certificate_digest,
+            dependency_refs=tuple(sorted(proof.dependency_refs)),
+            evidence_refs=tuple(sorted(proof.evidence_refs)),
+            assumption_refs=tuple(sorted(proof.assumption_refs)),
+            instance_ref=instance_ref,
+        )
+
+    def _snapshot(self, scope):
+        snapshot_for_claims = getattr(self.evidence_store, "snapshot_for_claims", None)
+        if callable(snapshot_for_claims):
+            return snapshot_for_claims(scope.claim_refs, scope.scope_id)
+        if not self.evidence_store.verify_integrity():
+            raise ValueError("COMPOSITIONAL_CHECKER_EVIDENCE_STORE_INTEGRITY_FAILED")
+        return self.evidence_store.snapshot()
+
+    @staticmethod
+    def _rule_is_active(rule: RuleRecord, now: datetime) -> bool:
+        if getattr(rule.status, "value", rule.status) != RuleStatus.ACTIVE.value:
+            return False
+        try:
+            effective = _utc_time(rule.effective_at)
+            expires = _utc_time(rule.expires_at) if rule.expires_at else None
+            return effective <= now and (expires is None or now < expires)
+        except (TypeError, ValueError, AttributeError):
+            return False
+
+    def _load_rule_and_expression(self, node, scope, now):
+        try:
+            rule = self.rule_store.get_rule(node.rule_ref, node.rule_version, now=now)
+            document = (
+                self.rule_expression_provider.resolve(rule.formal_expression_ref)
+                if isinstance(rule, RuleRecord) else None
+            )
+        except Exception:
+            return None, None, ProofRevalidationStatus.INCONCLUSIVE
+        if rule is None or not isinstance(document, FiniteRuleExpressionV2):
+            return None, None, ProofRevalidationStatus.INCONCLUSIVE
+        if (
+            rule_ref_for_record(rule) != node.rule_ref
+            or rule.version != node.rule_version
+            or rule_record_digest(rule) != node.rule_digest
+            or rule.formal_expression_hash != finite_rule_v2_digest(document)
+        ):
+            return None, None, ProofRevalidationStatus.FAIL
+        if (
+            not self._rule_is_active(rule, now)
+            or rule.semantic_version != scope.semantic_version
+            or not isinstance(rule.scope, Mapping)
+            or not rule.scope
+            or rule.scope.get("tenant") != scope.tenant_ref
+        ):
+            return None, None, ProofRevalidationStatus.INCONCLUSIVE
+        context = {
+            "tenant": scope.tenant_ref,
+            "scope": scope.scope_id,
+            "target": scope.target_ref,
+            "anchor": scope.anchor_ref,
+            "semantic_version": scope.semantic_version,
+        }
+        if any(context.get(key) != value for key, value in rule.scope.items()):
+            return None, None, ProofRevalidationStatus.INCONCLUSIVE
+        if tuple(slot.slot_ref for slot in document.input_slots) != node.input_slot_refs:
+            return None, None, ProofRevalidationStatus.FAIL
+        return rule, document, None
+
+    def _verify_node_evidence(
+        self, node, output, claim, records, entries, graph, scope, now,
+    ) -> ProofRevalidationStatus | None:
+        if (
+            claim.scope_id != scope.scope_id
+            or claim.semantics_version != scope.semantic_version
+            or claim.subject_ref != output["structure_ref"]
+        ):
+            return ProofRevalidationStatus.FAIL
+        if not node.evidence_refs:
+            return ProofRevalidationStatus.INCONCLUSIVE
+        for evidence_ref in node.evidence_refs:
+            record = records.get(evidence_ref)
+            entry = entries.get(evidence_ref)
+            if record is None or entry is None:
+                return ProofRevalidationStatus.INCONCLUSIVE
+            if (
+                record.claim_id != node.claim_ref
+                or record.scope_id != scope.scope_id
+                or entry.claim_ref != node.claim_ref
+                or entry.scope_id != scope.scope_id
+            ):
+                return ProofRevalidationStatus.FAIL
+            if entry.status in {"REVOKED", "EXPIRED", "INVALID"}:
+                return ProofRevalidationStatus.FAIL
+            if entry.status != "ACTIVE" or not graph.verify_record(
+                evidence_ref, scope.scope_id, now=now,
+            ):
+                return ProofRevalidationStatus.INCONCLUSIVE
+            polarity = getattr(record.polarity, "value", record.polarity)
+            verification = getattr(record.verification, "value", record.verification)
+            if polarity not in {"SUPPORTS", "SUPPORT"}:
+                return ProofRevalidationStatus.FAIL
+            if verification != "VERIFIED" or digest(record.payload) != record.payload_digest:
+                return ProofRevalidationStatus.INCONCLUSIVE
+            if record.payload.get("lcse_fact") != output:
+                return ProofRevalidationStatus.FAIL
+
+        # A verified active contradiction in this claim/scope invalidates the node.
+        for evidence_ref, record in records.items():
+            if evidence_ref in node.evidence_refs or record.claim_id != node.claim_ref:
+                continue
+            if record.scope_id != scope.scope_id:
+                continue
+            fact = record.payload.get("lcse_fact") if isinstance(record.payload, Mapping) else None
+            if not isinstance(fact, Mapping):
+                continue
+            same_identity = (
+                fact.get("structure_ref") == output["structure_ref"]
+                and fact.get("assignment") == output["assignment"]
+            )
+            if not same_identity:
+                continue
+            polarity = getattr(record.polarity, "value", record.polarity)
+            contradicts = (
+                (fact.get("effect") != output["effect"] and polarity in {"SUPPORTS", "SUPPORT"})
+                or (fact.get("effect") == output["effect"] and polarity in {"REFUTES", "CONTRADICTS"})
+            )
+            if not contradicts:
+                continue
+            entry = entries.get(evidence_ref)
+            if entry is None or entry.status in {"REVOKED", "EXPIRED", "INVALID"}:
+                continue
+            if entry.status == "ACTIVE" and graph.verify_record(
+                evidence_ref, scope.scope_id, now=now,
+            ):
+                return ProofRevalidationStatus.FAIL
+            if entry.status in {"ACTIVE", "UNVERIFIED"}:
+                return ProofRevalidationStatus.INCONCLUSIVE
+        return None
+
+    def check_with_certificate(
+        self, plan, task, proof, certificate: ProofCertificateV2, *,
+        idempotency_key: str, heartbeat: Callable[[], object],
+    ) -> CheckerDecision:
+        if (
+            not isinstance(certificate, ProofCertificateV2)
+            or certificate.validate()
+            or idempotency_key != task.task_id
+            or task.proof_ref != proof.proof_ref
+            or certificate.proof_ref != proof.proof_ref
+            or certificate.scope_digest != proof.scope.scope_digest
+            or certificate.scope_digest != task.old_scope_digest
+            or certificate.certificate_digest != proof.certificate_digest
+            or certificate.dependency_refs != tuple(sorted(proof.dependency_refs))
+            or certificate.evidence_refs != tuple(sorted(proof.evidence_refs))
+            or certificate.assumption_refs != tuple(sorted(proof.assumption_refs))
+        ):
+            raise ValueError("COMPOSITIONAL_CHECKER_PROOF_BINDING_INVALID")
+        if (
+            not isinstance(plan.new_scope, type(proof.scope))
+            or task.new_scope_digest != plan.new_scope.scope_digest
+            or plan.new_scope.scope_id != proof.scope.scope_id
+            or plan.new_scope.tenant_ref != proof.scope.tenant_ref
+            or proof.proof_kind is not ProofKind.INSTANCE
+        ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+        if (
+            not plan.new_scope.tenant_ref
+            or not plan.new_scope.claim_refs
+            or not set(node.claim_ref for node in certificate.nodes).issubset(
+                set(plan.new_scope.claim_refs)
+            )
+            or not set(certificate.assumption_refs).issubset(set(plan.new_scope.assumptions))
+        ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+
+        try:
+            payload = json.dumps(
+                _jsonable(certificate.to_payload()), sort_keys=True,
+                separators=(",", ":"), ensure_ascii=False, allow_nan=False,
+            ).encode("utf-8")
+        except (TypeError, ValueError):
+            raise ValueError("COMPOSITIONAL_CHECKER_CERTIFICATE_NOT_CANONICAL") from None
+        if len(payload) > self.max_certificate_bytes or len(certificate.nodes) > self.max_nodes:
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+
+        heartbeat()
+        instant = self.clock()
+        if not isinstance(instant, datetime) or instant.tzinfo is None:
+            raise ValueError("COMPOSITIONAL_CHECKER_CLOCK_INVALID")
+        now = instant.astimezone(timezone.utc)
+
+        source_snapshot = self._snapshot(plan.new_scope)
+        tenant_ref = getattr(source_snapshot, "tenant_ref", "")
+        if tenant_ref != plan.new_scope.tenant_ref:
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+        if not self.evidence_store.verify_integrity():
+            raise ValueError("COMPOSITIONAL_CHECKER_EVIDENCE_STORE_INTEGRITY_FAILED")
+        evidence_projection = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            source_snapshot,
+            claim_ids=plan.new_scope.claim_refs,
+            scope_id=plan.new_scope.scope_id,
+        )
+        if (
+            evidence_projection.validate()
+            or evidence_projection.snapshot_digest != plan.new_scope.evidence_domain_digest
+            or evidence_projection.snapshot_digest != plan.new_scope.evidence_snapshot_digest
+        ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+        try:
+            evidence_payload = json.dumps(
+                _jsonable(source_snapshot), sort_keys=True,
+                separators=(",", ":"), ensure_ascii=False, allow_nan=False,
+            ).encode("utf-8")
+        except (TypeError, ValueError):
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+        if len(evidence_payload) > self.max_evidence_bytes:
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+
+        try:
+            graph = EvidenceGraph(
+                source_snapshot.claims,
+                source_snapshot.records,
+                verification_receipts=source_snapshot.verification_receipts,
+                verifier=self.evidence_verifier,
+            )
+        except (TypeError, ValueError):
+            raise ValueError("COMPOSITIONAL_CHECKER_EVIDENCE_GRAPH_INVALID") from None
+        claims = graph.claims
+        records = {
+            item.evidence_id: item for item in source_snapshot.records
+            if item.scope_id == plan.new_scope.scope_id
+        }
+        entries = {item.evidence_ref: item for item in evidence_projection.entries}
+        if len(claims) != len(source_snapshot.claims):
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+
+        outputs: dict[str, Mapping[str, Any]] = {}
+        total_assignments = 0
+        for node in certificate.nodes:
+            heartbeat()
+            claim = claims.get(node.claim_ref)
+            if claim is None:
+                return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+            rule, document, load_status = self._load_rule_and_expression(
+                node, plan.new_scope, now,
+            )
+            if load_status is not None:
+                return self._decision(proof, certificate, load_status)
+            total_assignments += prod(len(values) for _, values in document.domains)
+            if total_assignments > self.max_total_assignments:
+                return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+
+            input_outputs: dict[str, Mapping[str, Any]] = {}
+            for parent_ref, slot_ref in zip(node.input_node_refs, node.input_slot_refs):
+                parent_output = outputs.get(parent_ref)
+                if parent_output is None:
+                    return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+                input_outputs[slot_ref] = parent_output
+            evaluation = evaluate_finite_rule_v2(
+                document, input_outputs, max_assignments=10_000,
+            )
+            if evaluation.status is CheckStatus.UNKNOWN:
+                return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+            if evaluation.status is CheckStatus.FAIL:
+                return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+            if (
+                evaluation.output != dict(node.output_structure)
+                or evaluation.output_digest != node.output_digest
+            ):
+                return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+            evidence_status = self._verify_node_evidence(
+                node, evaluation.output, claim, records, entries, graph,
+                plan.new_scope, now,
+            )
+            if evidence_status is not None:
+                return self._decision(proof, certificate, evidence_status)
+            if not set(node.assumption_refs).issubset(set(plan.new_scope.assumptions)):
+                return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+            outputs[node.node_ref] = evaluation.output
+
+        root_output = outputs.get(certificate.root_node_ref)
+        if root_output is None:
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+        try:
+            target = self.target_contract_store.get(plan.new_scope.target_contract_ref)
+        except Exception:
+            target = None
+        try:
+            trusted_target = (
+                isinstance(target, ProofTargetContract)
+                and not target.validate()
+                and bool(self.target_contract_verifier.verify(target, now=now))
+            )
+        except Exception:
+            trusted_target = False
+        if not trusted_target:
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+        if (
+            target.contract_ref != plan.new_scope.target_contract_ref
+            or target.tenant_ref != plan.new_scope.tenant_ref
+            or target.scope_id != plan.new_scope.scope_id
+            or target.target_ref != plan.new_scope.target_ref
+            or target.semantic_version != plan.new_scope.semantic_version
+        ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+        if (
+            target.expected_structure_ref != root_output["structure_ref"]
+            or target.expected_effect != root_output["effect"]
+            or (
+                target.expected_assignment_digest
+                and target.expected_assignment_digest != digest(root_output["assignment"])
+            )
+            or not set(target.required_assumption_refs).issubset(
+                certificate.assumption_refs
+            )
+        ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+
+        root_claim = claims.get(certificate.nodes[-1].claim_ref)
+        if (
+            root_claim is None
+            or root_claim.subject_ref != root_output["structure_ref"]
+            or root_claim.semantics_version != plan.new_scope.semantic_version
+        ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+        heartbeat()
+        return self._decision(
+            proof, certificate, ProofRevalidationStatus.PASS,
+            root_output["structure_ref"],
+        )
+
+    def check(self, plan, task, proof, *, idempotency_key: str, heartbeat):
+        raise ValueError("COMPOSITIONAL_CHECKER_CERTIFICATE_ARTIFACT_REQUIRED")
