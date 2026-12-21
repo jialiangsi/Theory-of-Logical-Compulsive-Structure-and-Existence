@@ -142,6 +142,7 @@ class RelationGraphSnapshot:
         *,
         evidence_verifier: Any,
         now: datetime,
+        revocation_verifier: Any | None = None,
     ) -> "RelationGraphSnapshot":
         """Build the finite relation matrix from signed evidence in the declared scope."""
         if not isinstance(scope, OpenDomainScopeSnapshot) or scope.validate():
@@ -175,7 +176,9 @@ class RelationGraphSnapshot:
             evidence_snapshot.claims,
             evidence_snapshot.records,
             verification_receipts=evidence_snapshot.verification_receipts,
+            revocation_receipts=getattr(evidence_snapshot, "revocation_receipts", ()),
             verifier=evidence_verifier,
+            revocation_verifier=revocation_verifier,
         )
         object_refs = tuple(sorted(entry.object_ref for entry in scope.object_domain.entries))
         relation_refs = tuple(sorted(
