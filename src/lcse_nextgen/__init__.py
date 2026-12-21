@@ -303,3 +303,6 @@ __all__ += ["CachingJwksKeyResolver"]
 
 from .api import create_fastapi_app
 __all__ += ["create_fastapi_app"]
+
+from .ed25519_ps_trust import Ed25519PSTrustSigner, Ed25519PSTrustVerifier
+__all__ += ["Ed25519PSTrustSigner", "Ed25519PSTrustVerifier"]
