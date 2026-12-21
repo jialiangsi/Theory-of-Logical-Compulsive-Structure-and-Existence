@@ -49,14 +49,14 @@ from .open_domain import (OpenDomainRequest, EvidenceBundle, OpenDomainCandidate
 __all__ += ["OpenDomainRequest", "EvidenceBundle", "OpenDomainCandidateResult", "OpenDomainRunResult", "CandidateGenerator", "EvidenceProvider", "FormalCandidateChecker", "OpenDomainPipeline"]
 
 from .locality import (
-    DependencyState, PresentationKind, ComputationState, LocalScope, Dependency,
+    DependencyState, PresentationKind, ComputationState, ClosureState, LocalScope, Dependency,
     LocalPresentation, present_local_result, ProofKind, ProofImpactKind,
     LocalProofRecord, ScopeExpansionDelta, ProofImpact, assess_proof_impact,
     ReductionBranch, StructureDynamics, TemporalBinding, LogicLayer, ParadoxTrigger,
     ReductionAnchor, ReductionBranchDecision, select_reduction_branch, bind_reduction_branch_meta_logic,
 )
 __all__ += [
-    "DependencyState", "PresentationKind", "ComputationState", "LocalScope", "Dependency",
+    "DependencyState", "PresentationKind", "ComputationState", "ClosureState", "LocalScope", "Dependency",
     "LocalPresentation", "present_local_result", "ProofKind", "ProofImpactKind",
     "LocalProofRecord", "ScopeExpansionDelta", "ProofImpact", "assess_proof_impact",
     "ReductionBranch", "StructureDynamics", "TemporalBinding", "LogicLayer", "ParadoxTrigger",
