@@ -21,6 +21,10 @@ from lcse_nextgen.postgres_locality_store import PostgresLocalScopeStore
 from lcse_nextgen.postgres_backend_registry_store import PostgresBackendRegistryStore
 from lcse_nextgen.postgres_rule_expression_store import PostgresRuleExpressionStore
 from lcse_nextgen.postgres_open_domain_run_store import PostgresOpenDomainRunStore
+from lcse_nextgen.postgres_tenant_rate_limiter import (
+    PostgresTenantRateLimiter, TenantRateLimitPolicy,
+)
+from lcse_nextgen.open_domain_application import TenantContextProvider
 from lcse_nextgen.backend_registry import (
     BackendProfileRecord, BackendResolutionStatus, HMACBackendAuthorityVerifier,
 )
@@ -1575,3 +1579,60 @@ def test_postgres_proof_certificate_store_is_tenant_scoped_immutable_and_idempot
         connection.rollback()
 
     assert store_a.verify_integrity()
+
+
+def test_postgres_tenant_rate_limiter_is_atomic_tenant_scoped_and_clock_monotonic(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    tenant_context = TenantContextProvider()
+    limiter = PostgresTenantRateLimiter(
+        app_factory,
+        tenant_context=tenant_context.current,
+        policies={
+            "open_domain:execute": TenantRateLimitPolicy(
+                capacity=5, refill_per_second="0.5", max_cost=5, version="v1",
+            ),
+        },
+    )
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    with tenant_context.bind("tenant:rate-a"):
+        assert limiter.allow(
+            tenant_ref="tenant:rate-a", subject_ref="subject:alice",
+            operation="open_domain:execute", cost=3, now=now,
+        )
+        assert not limiter.allow(
+            tenant_ref="tenant:rate-a", subject_ref="subject:alice",
+            operation="open_domain:execute", cost=3, now=now,
+        )
+        assert limiter.allow(
+            tenant_ref="tenant:rate-a", subject_ref="subject:alice",
+            operation="open_domain:execute", cost=2, now=now,
+        )
+        assert not limiter.allow(
+            tenant_ref="tenant:rate-a", subject_ref="subject:alice",
+            operation="open_domain:execute", cost=1, now=now,
+        )
+        assert limiter.allow(
+            tenant_ref="tenant:rate-a", subject_ref="subject:alice",
+            operation="open_domain:execute", cost=2,
+            now=now + timedelta(seconds=4),
+        )
+        with pytest.raises(ValueError, match="TENANT_RATE_LIMIT_TENANT_BINDING_MISMATCH"):
+            limiter.allow(
+                tenant_ref="tenant:rate-b", subject_ref="subject:alice",
+                operation="open_domain:execute", cost=1, now=now,
+            )
+    with tenant_context.bind("tenant:rate-b"):
+        assert limiter.allow(
+            tenant_ref="tenant:rate-b", subject_ref="subject:alice",
+            operation="open_domain:execute", cost=5, now=now,
+        )
+
+    def consume_once():
+        with tenant_context.bind("tenant:rate-concurrent"):
+            return limiter.allow(
+                tenant_ref="tenant:rate-concurrent", subject_ref="subject:parallel",
+                operation="open_domain:execute", cost=1, now=now,
+            )
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        outcomes = list(pool.map(lambda _: consume_once(), range(10)))
+    assert sum(outcomes) == 5
