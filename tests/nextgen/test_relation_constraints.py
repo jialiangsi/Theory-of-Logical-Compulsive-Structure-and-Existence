@@ -125,7 +125,7 @@ def test_relation_constraints_preserve_unknown_and_separate_ps_from_r_sn():
 
 
 def test_acyclic_constraint_rejects_a_proven_directed_cycle():
-    graph, _ = make_relation_graph((
+    graph, _scope, _snapshot = make_relation_graph((
         ("object:a", "object:b", "SUPPORTS", "source-family:registry"),
         ("object:b", "object:a", "SUPPORTS", "source-family:registry"),
     ))
@@ -203,7 +203,7 @@ def test_relation_graph_enforces_finite_edge_cell_budget():
         )
         for index in range(257)
     )
-    graph, scope = make_relation_graph(())
+    graph, scope, _snapshot = make_relation_graph(())
     large_scope = replace(
         scope,
         object_domain=replace(scope.object_domain, entries=entries),
