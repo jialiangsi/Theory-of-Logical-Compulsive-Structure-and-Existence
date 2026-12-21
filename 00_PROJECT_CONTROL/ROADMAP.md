@@ -194,3 +194,12 @@ PostgreSQL 16 CI 扩展为同时运行 `test_postgres_migrations.py` 与 `test_p
 Proof revalidation receipts now optionally sign `checker_ref`. The executor pins the checker reference, asks the signer to include it, and validates it after signing. A verifier can pin the expected checker identity and reject other/legacy-unbound receipts. Legacy receipts with empty checker_ref retain their original canonical signature shape; enabling checker pinning intentionally requires re-issuance/revalidation for old receipts.
 
 Latest CI: NGM reference 452 passed; Python 3.11/3.12/3.13 each 417 passed / 3 skipped; PostgreSQL 16 30 passed.
+
+
+### Durable OpenDomain run ledger storage primitive
+
+Added PostgreSQL migrations 023/024 and `PostgresOpenDomainRunStore` with tenant RLS, least-privilege runtime grants, monotonic saga state transitions, CAS versions, append-only payload fields, per-tenant event hash chain, idempotent begin/advance and repeatable-read integrity audit. Tests cover tenant isolation, concurrent begin, immutable payload and runtime event write denial.
+
+CI: NGM reference 454 passed; Python 3.11/3.12/3.13 each 417 passed / 3 skipped; PostgreSQL 16.16 32 passed.
+
+**PARTIAL:** ledger is not yet integrated into `OpenDomainPipeline.run/run_scoped`; end-to-end crash recovery remains open.
