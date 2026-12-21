@@ -54,8 +54,8 @@ class ProofRevalidationTask:
             "proof_ref": self.proof_ref,
             "old_scope_digest": self.old_scope_digest,
             "new_scope_digest": self.new_scope_digest,
-            "impact": self.impact.value,
-            "action": self.action.value,
+            "impact": self.impact.value if isinstance(self.impact, ProofImpactKind) else str(self.impact),
+            "action": self.action.value if isinstance(self.action, ProofRevalidationAction) else str(self.action),
             "invalidation_reasons": list(self.invalidation_reasons),
             "requires_instance_validation": self.requires_instance_validation,
             "historical_proof_retained": self.historical_proof_retained,
@@ -106,8 +106,11 @@ class ProofRevalidationPlan:
 
     def body(self) -> dict:
         return {
-            "new_scope_digest": self.new_scope.scope_digest,
-            "task_ids": [task.task_id for task in self.tasks],
+            "new_scope_digest": self.new_scope.scope_digest if isinstance(self.new_scope, LocalScope) else "",
+            "task_ids": [
+                task.task_id if isinstance(task, ProofRevalidationTask) else ""
+                for task in self.tasks
+            ] if isinstance(self.tasks, tuple) else [],
             "retained_old_scope_proof_refs": list(self.retained_old_scope_proof_refs),
             "created_at": self.created_at,
         }
@@ -119,6 +122,7 @@ class ProofRevalidationPlan:
     def validate(self) -> tuple[str, ...]:
         issues = list(self.new_scope.validate() if isinstance(self.new_scope, LocalScope)
                       else ("PROOF_REVALIDATION_NEW_SCOPE_INVALID",))
+        new_scope_digest = self.new_scope.scope_digest if isinstance(self.new_scope, LocalScope) else ""
         if not isinstance(self.tasks, tuple):
             issues.append("PROOF_REVALIDATION_TASKS_MUST_BE_TUPLE")
         else:
@@ -133,7 +137,7 @@ class ProofRevalidationPlan:
                     issues.append("PROOF_REVALIDATION_TASK_INVALID")
                     continue
                 issues.extend(task.validate())
-                if task.new_scope_digest != self.new_scope.scope_digest:
+                if new_scope_digest and task.new_scope_digest != new_scope_digest:
                     issues.append("PROOF_REVALIDATION_TASK_SCOPE_MISMATCH")
         if (not isinstance(self.retained_old_scope_proof_refs, tuple)
             or any(not _valid_ref(item) for item in self.retained_old_scope_proof_refs)):
@@ -166,9 +170,15 @@ def build_proof_revalidation_plan(
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
         raise ValueError("PROOF_REVALIDATION_NOW_MUST_BE_TIMEZONE_AWARE")
+    if not isinstance(now, datetime) or now.tzinfo is None:
+        raise ValueError("PROOF_REVALIDATION_NOW_MUST_BE_TIMEZONE_AWARE")
     if not isinstance(proofs, tuple) or any(not isinstance(proof, LocalProofRecord) for proof in proofs):
         raise ValueError("PROOF_REVALIDATION_PROOFS_INVALID")
-    delta_issues = delta.validate() + delta.new_scope.validate()
+    if not isinstance(delta, ScopeExpansionDelta):
+        raise ValueError("PROOF_REVALIDATION_SCOPE_DELTA_INVALID")
+    delta_issues = delta.validate()
+    if isinstance(delta.new_scope, LocalScope):
+        delta_issues += delta.new_scope.validate()
     if delta_issues:
         raise ValueError("|".join(sorted(set(delta_issues))))
 
