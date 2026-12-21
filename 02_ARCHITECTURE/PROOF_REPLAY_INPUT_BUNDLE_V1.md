@@ -19,7 +19,7 @@ The canonical body contains:
 3. Historical LocalProofRecord and typed ProofCertificateV2 DAG.
 4. Immutable old/new OpenDomainScopeSnapshot objects when scope references exist. Production mode requires both snapshots and exact equality between each snapshot's LocalScope projection and the scope being replayed.
 5. Tenant-bound EvidenceStoreSnapshot, including claims, evidence records, source verification receipts and signed revocation receipts. Source snapshot and scoped projection digests are rechecked.
-6. Exact RuleRecord + RulePublicationReceipt + FiniteRuleExpressionV2 artifacts for every unique rule/version/digest referenced by the certificate.
+6. Full tenant-scoped RuleStoreSnapshot, including every RuleRecord and its RulePublicationReceipt, plus exact RuleRecord + RulePublicationReceipt + FiniteRuleExpressionV2 artifacts for every unique rule/version/digest referenced by the certificate. The full registry snapshot allows the receiving checker to replay active/suspended/revoked rule state and conflict/refinement policy, not merely trust the worker's selected rule subset.
 7. Signed ProofTargetContract for the proposed new scope.
 8. Canonical SHA-256 bundle digest over the complete body.
 
@@ -32,7 +32,7 @@ The worker is not a trust authority. The independent checker must:
 - Recompute the canonical bundle digest.
 - Validate the schema and every cross-reference independently.
 - Verify old/new scope snapshots against its own trusted OpenDomain snapshot chain or pinned snapshot-verification policy.
-- Verify rule publication receipts, evidence source receipts, revocation receipts and target-contract signatures using keys from its own pinned trust profile.
+- Verify every rule publication receipt in the complete rule registry snapshot, then enforce rule status, validity windows, conflict/refinement constraints and exact certificate rule bindings. Also verify evidence source receipts, revocation receipts and target-contract signatures using keys from its own pinned trust profile.
 - Re-evaluate the finite-rule expressions and certificate DAG; never accept a worker-supplied PASS flag.
 - Return exact dependency/evidence/assumption sets and the bundle digest it actually replayed.
 - Return INCONCLUSIVE on unsupported schema/semantics, missing trust material, resource exhaustion, invalid signatures, ambiguous evidence or timeout.
@@ -42,7 +42,7 @@ No signing key or secret is included in the bundle. The trust_profile_ref is onl
 ## Checker process protocol
 
 - Legacy metadata-only request: LCSE-PROOF-CHECKER/1.
-- Bundle-aware request: LCSE-PROOF-CHECKER/2, carrying input_bundle.
+- Bundle-aware request: LCSE-PROOF-CHECKER/2, carrying input_bundle (including the full rule registry snapshot).
 - A bundle-aware response must include input_bundle_digest inside the decision. The subprocess adapter rejects missing or mismatched echoes.
 - The executor additionally requires the returned CheckerDecision.input_bundle_digest to equal the exact bundle digest built for the task before asking the receipt signer to attest the result.
 
@@ -52,6 +52,7 @@ The process adapter enforces command allowlisting, no shell, a restricted enviro
 
 - Bundle construction is implemented; an independently deployed checker that consumes and semantically replays this bundle is not yet delivered in this repository.
 - The rule/evidence/target reference verifiers still include HMAC reference implementations. A production public-key key registry, rotation/revocation policy, KMS/HSM signing and independent trust-root distribution remain.
+- The PostgreSQL runtime factory can opt into the independent path by supplying an independent checker and a pinned trust_profile_ref. It then constructs the bundle builder from the same tenant-scoped stores and requires committed old/new scope snapshots. The default remains the in-process reference checker.
 - The bundle is currently scoped to finite-rule/2 compositional proof replay. It is not a universal SIR execution artifact and does not establish arbitrary-domain completeness.
 - Passing unit/CI tests does not establish production deployment acceptance.
 
