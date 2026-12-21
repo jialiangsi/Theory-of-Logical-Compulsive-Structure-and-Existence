@@ -187,3 +187,19 @@ def test_scope_snapshots_reject_noncanonical_or_duplicate_entries():
     bad_digest = replace(base.object_domain.entries[0], content_digest="not-a-digest")
     bad_objects = replace(base.object_domain, entries=(bad_digest, base.object_domain.entries[1]))
     assert "OBJECT_DOMAIN_CONTENT_DIGEST_INVALID" in bad_objects.validate()
+
+
+def test_open_domain_scope_contracts_are_public_package_exports():
+    from lcse_nextgen import (
+        EvidenceDomainSnapshot as PublicEvidenceDomainSnapshot,
+        ObjectDomainSnapshot as PublicObjectDomainSnapshot,
+        OpenDomainScopeSnapshot as PublicOpenDomainScopeSnapshot,
+        ScopeExpansionDelta as PublicScopeExpansionDelta,
+        SemanticDomainSnapshot as PublicSemanticDomainSnapshot,
+    )
+
+    assert PublicEvidenceDomainSnapshot is EvidenceDomainSnapshot
+    assert PublicObjectDomainSnapshot is ObjectDomainSnapshot
+    assert PublicOpenDomainScopeSnapshot is OpenDomainScopeSnapshot
+    assert PublicScopeExpansionDelta is ScopeExpansionDelta
+    assert PublicSemanticDomainSnapshot is SemanticDomainSnapshot
