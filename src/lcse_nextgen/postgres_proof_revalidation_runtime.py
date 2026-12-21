@@ -14,6 +14,7 @@ from .finite_rule_certificate_checker import FiniteRuleCertificateChecker
 from .finite_rule_compositional_checker import FiniteRuleCompositionalCertificateChecker
 from .finite_rule_logic import FiniteDomainRuleLogicChecker
 from .postgres_evidence_store import PostgresEvidenceStore
+from .postgres_open_domain_run_store import PostgresOpenDomainRunStore
 from .postgres_proof_certificate_store import PostgresProofCertificateStore
 from .postgres_proof_revalidation_store import PostgresProofRevalidationStore
 from .postgres_proof_target_contract_store import PostgresProofTargetContractStore
@@ -29,6 +30,7 @@ class PostgresProofRevalidationRuntime:
     rule_expression_store: PostgresRuleExpressionStore
     certificate_store: PostgresProofCertificateStore
     target_contract_store: PostgresProofTargetContractStore
+    open_domain_run_store: PostgresOpenDomainRunStore
     revalidation_store: PostgresProofRevalidationStore
     semantic_checker: Any
     executor: ProofRevalidationCheckerExecutor
@@ -38,7 +40,8 @@ class PostgresProofRevalidationRuntime:
     def verify_schema(self) -> bool:
         return all(store.verify_schema() for store in (
             self.evidence_store, self.rule_store, self.rule_expression_store,
-            self.certificate_store, self.target_contract_store, self.revalidation_store,
+            self.certificate_store, self.target_contract_store, self.open_domain_run_store,
+            self.revalidation_store,
         ))
 
     def verify_integrity(self) -> dict[str, bool]:
@@ -48,6 +51,7 @@ class PostgresProofRevalidationRuntime:
             "rule_expressions": self.rule_expression_store.verify_integrity(),
             "certificates": self.certificate_store.verify_integrity(),
             "target_contracts": self.target_contract_store.verify_integrity(),
+            "open_domain_runs": self.open_domain_run_store.verify_integrity(),
             "revalidation": self.revalidation_store.verify_integrity(self.receipt_verifier),
         }
 
@@ -129,6 +133,9 @@ def create_postgres_proof_revalidation_runtime(
     target_contract_store = PostgresProofTargetContractStore(
         connection_factory, tenant_context=tenant_context, verify_on_startup=True,
     )
+    open_domain_run_store = PostgresOpenDomainRunStore(
+        connection_factory, tenant_context=tenant_context, verify_on_startup=False,
+    )
     revalidation_store = PostgresProofRevalidationStore(
         connection_factory, tenant_context=tenant_context,
         require_worker_lease=True,
@@ -154,6 +161,7 @@ def create_postgres_proof_revalidation_runtime(
             checker_version=checker_version,
             clock=clock,
             max_total_assignments=max_total_assignments,
+            scope_snapshot_provider=open_domain_run_store,
         )
     executor = ProofRevalidationCheckerExecutor(
         semantic_checker, receipt_signer,
@@ -170,8 +178,8 @@ def create_postgres_proof_revalidation_runtime(
     )
     runtime = PostgresProofRevalidationRuntime(
         evidence_store, rule_store, rule_expression_store, certificate_store,
-        target_contract_store, revalidation_store, semantic_checker, executor, worker,
-        receipt_verifier,
+        target_contract_store, open_domain_run_store, revalidation_store,
+        semantic_checker, executor, worker, receipt_verifier,
     )
     if not runtime.verify_schema():
         raise RuntimeError("POSTGRES_PROOF_REVALIDATION_RUNTIME_SCHEMA_NOT_READY")
