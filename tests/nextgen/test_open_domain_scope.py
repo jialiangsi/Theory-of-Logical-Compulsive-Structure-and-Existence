@@ -30,7 +30,8 @@ def make_scope(*, version="1", object_entries=None, semantic_bindings=None,
                target_ref="target:account", target_contract_ref="contract:account",
                observation_limit_ref="observation:local",
                maximum_converged_boundary_ref="boundary:local",
-               resource_budget_ref="budget:1000", parameter_digests=None):
+               resource_budget_ref="budget:1000", parameter_digests=None,
+               claim_ref="claim:accounts"):
     object_entries = object_entries if object_entries is not None else (
         ObjectDomainEntry("object:a", "v1", "type:account", h("object:a:v1")),
         ObjectDomainEntry("object:b", "v1", "type:account", h("object:b:v1")),
@@ -41,8 +42,8 @@ def make_scope(*, version="1", object_entries=None, semantic_bindings=None,
         SemanticBinding("relation:owns", "RELATION", "v1", h("rel:owns")),
     )
     evidence_entries = evidence_entries if evidence_entries is not None else (
-        EvidenceDomainEntry("evidence:1", "source:registry", h("evidence:1"), "ACTIVE", "2026-12-01T00:00:00Z"),
-        EvidenceDomainEntry("evidence:2", "source:invoice", h("evidence:2"), "ACTIVE", "2026-12-01T00:00:00Z"),
+        EvidenceDomainEntry("evidence:1", "source:registry", h("evidence:1"), "ACTIVE", "2026-12-01T00:00:00Z", claim_ref=claim_ref, scope_ref="scope:accounts"),
+        EvidenceDomainEntry("evidence:2", "source:invoice", h("evidence:2"), "ACTIVE", "2026-12-01T00:00:00Z", claim_ref=claim_ref, scope_ref="scope:accounts"),
     )
     if parameter_digests is None:
         parameter_digests = tuple(sorted((
