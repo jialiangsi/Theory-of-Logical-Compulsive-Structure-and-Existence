@@ -44,6 +44,16 @@ class ComputationState(str, Enum):
     INVALID = "INVALID"
 
 
+class ClosureState(str, Enum):
+    CLOSED_DETERMINATE = "CLOSED_DETERMINATE"
+    CLOSED_WITH_UNKNOWN = "CLOSED_WITH_UNKNOWN"
+    CLOSED_WITH_CONFLICT = "CLOSED_WITH_CONFLICT"
+    CLOSED_RESOURCE_LIMIT = "CLOSED_RESOURCE_LIMIT"
+    CLOSED_UNDECIDABLE = "CLOSED_UNDECIDABLE"
+    NOT_CLOSED_INVALID = "NOT_CLOSED_INVALID"
+    NOT_APPLICABLE = "NOT_APPLICABLE"
+
+
 @dataclass(frozen=True)
 class LocalScope:
     scope_id: str
@@ -116,6 +126,11 @@ class LocalPresentation:
     invalid_dependencies: tuple[str, ...]
     payload_digest: str
     applicable_only_within_scope: bool = True
+    closure_state: ClosureState = ClosureState.CLOSED_DETERMINATE
+    deterministic_closure: bool = False
+    critical_dependency_count: int = 0
+    unresolved_dependency_count: int = 0
+    conflicting_dependency_count: int = 0
 
 
 def present_local_result(
@@ -125,7 +140,12 @@ def present_local_result(
     computation_state: ComputationState = ComputationState.COMPLETE,
     payload: object = None,
 ) -> LocalPresentation:
-    """Return one deterministic, typed presentation for the declared local task."""
+    """Return one deterministic, typed presentation for the declared local task.
+
+    UNKNOWN and CONFLICT are closed, reportable dependency states, not FALSE.
+    A dependency boundary can therefore be closed while deterministic closure
+    remains false. Resource and undecidable outcomes remain distinct.
+    """
     issues = scope.validate()
     try:
         deps = tuple(dependencies)
@@ -141,15 +161,43 @@ def present_local_result(
             issues += ("DEPENDENCY_RECORD_TYPE_INVALID",)
         else:
             issues += dep.validate()
+            if dep.critical and dep.state is DependencyState.IRRELEVANT:
+                issues += ("CRITICAL_DEPENDENCY_CANNOT_BE_IRRELEVANT",)
     if issues:
-        return LocalPresentation(PresentationKind.INVALID, scope.scope_id, "", "",
-            "|".join(sorted(set(issues))), (), (), (), digest({"issues": sorted(set(issues))}))
+        issue_status = "|".join(sorted(set(issues)))
+        return LocalPresentation(
+            PresentationKind.INVALID, scope.scope_id, "", "",
+            issue_status, (), (), (),
+            digest({"issues": sorted(set(issues))}), True,
+            ClosureState.NOT_CLOSED_INVALID, False, 0, 0, 0,
+        )
     scope_digest = scope.scope_digest
-    critical = tuple(sorted((d for d in deps if d.critical), key=lambda d: d.dependency_ref))
-    dep_digest = digest([asdict(d) for d in sorted(deps, key=lambda d: d.dependency_ref)])
+    ordered = tuple(sorted(deps, key=lambda d: d.dependency_ref))
+    critical = tuple(d for d in ordered if d.critical)
+    dep_digest = digest([asdict(d) for d in ordered])
     invalid = tuple(d.dependency_ref for d in critical if d.state is DependencyState.INVALID)
     unknown = tuple(d.dependency_ref for d in critical if d.state is DependencyState.UNKNOWN)
     conflicts = tuple(d.dependency_ref for d in critical if d.state is DependencyState.CONFLICT)
+    closure = not invalid
+    deterministic = closure and not unknown and not conflicts and computation_state is ComputationState.COMPLETE
+
+    if not closure:
+        closure_state = ClosureState.NOT_CLOSED_INVALID
+    elif computation_state is ComputationState.RESOURCE_LIMIT:
+        closure_state = ClosureState.CLOSED_RESOURCE_LIMIT
+    elif computation_state is ComputationState.UNDECIDABLE:
+        closure_state = ClosureState.CLOSED_UNDECIDABLE
+    elif computation_state is ComputationState.OUT_OF_SCOPE:
+        closure_state = ClosureState.NOT_APPLICABLE
+    elif computation_state is ComputationState.INVALID:
+        closure_state = ClosureState.NOT_CLOSED_INVALID
+    elif conflicts:
+        closure_state = ClosureState.CLOSED_WITH_CONFLICT
+    elif unknown:
+        closure_state = ClosureState.CLOSED_WITH_UNKNOWN
+    else:
+        closure_state = ClosureState.CLOSED_DETERMINATE
+
     if computation_state is ComputationState.RESOURCE_LIMIT:
         kind, status = PresentationKind.RESOURCE_LIMIT, "RESOURCE_LIMIT"
     elif computation_state is ComputationState.UNDECIDABLE:
@@ -165,13 +213,22 @@ def present_local_result(
     else:
         kind, status = PresentationKind.LOCAL_STRUCTURE, "RESULT_AVAILABLE_WITHIN_DECLARED_SCOPE"
     try:
-        payload_digest = digest({"payload": payload, "kind": kind.value, "status": status,
-            "scope_digest": scope_digest, "dependency_digest": dep_digest})
+        payload_digest = digest({
+            "payload": payload, "kind": kind.value, "status": status,
+            "scope_digest": scope_digest, "dependency_digest": dep_digest,
+            "closure_state": closure_state.value,
+        })
     except (TypeError, ValueError):
-        return LocalPresentation(PresentationKind.INVALID, scope.scope_id, scope_digest, dep_digest,
-            "RESULT_PAYLOAD_NOT_CANONICAL_JSON", unknown, conflicts, invalid, "")
-    return LocalPresentation(kind, scope.scope_id, scope_digest, dep_digest, status,
-        unknown, conflicts, invalid, payload_digest, True)
+        return LocalPresentation(
+            PresentationKind.INVALID, scope.scope_id, scope_digest, dep_digest,
+            "RESULT_PAYLOAD_NOT_CANONICAL_JSON", unknown, conflicts, invalid, "",
+            True, ClosureState.NOT_CLOSED_INVALID, False, len(critical), len(unknown), len(conflicts),
+        )
+    return LocalPresentation(
+        kind, scope.scope_id, scope_digest, dep_digest, status,
+        unknown, conflicts, invalid, payload_digest, True, closure_state,
+        deterministic, len(critical), len(unknown), len(conflicts),
+    )
 
 
 class ProofKind(str, Enum):
@@ -220,8 +277,11 @@ class LocalProofRecord:
 class ScopeExpansionDelta:
     new_scope: LocalScope
     added_object_refs: tuple[str, ...] = ()
+    changed_object_refs: tuple[str, ...] = ()
+    removed_object_refs: tuple[str, ...] = ()
     changed_dependency_refs: tuple[str, ...] = ()
     added_evidence_refs: tuple[str, ...] = ()
+    changed_evidence_refs: tuple[str, ...] = ()
     revoked_evidence_refs: tuple[str, ...] = ()
     changed_assumption_refs: tuple[str, ...] = ()
     rules_changed: bool = False
@@ -231,9 +291,16 @@ class ScopeExpansionDelta:
         if not isinstance(self.new_scope, LocalScope):
             return ("SCOPE_DELTA_NEW_SCOPE_INVALID",)
         issues = []
-        for name, values in (("object", self.added_object_refs),
-            ("dependency", self.changed_dependency_refs), ("evidence", self.added_evidence_refs),
-            ("revoked_evidence", self.revoked_evidence_refs), ("assumption", self.changed_assumption_refs)):
+        for name, values in (
+            ("object", self.added_object_refs),
+            ("changed_object", self.changed_object_refs),
+            ("removed_object", self.removed_object_refs),
+            ("dependency", self.changed_dependency_refs),
+            ("evidence", self.added_evidence_refs),
+            ("changed_evidence", self.changed_evidence_refs),
+            ("revoked_evidence", self.revoked_evidence_refs),
+            ("assumption", self.changed_assumption_refs),
+        ):
             if not isinstance(values, tuple) or any(not isinstance(x, str) or not x.strip() for x in values):
                 issues.append("SCOPE_DELTA_" + name.upper() + "_REF_INVALID")
             elif len(set(values)) != len(values):
@@ -241,6 +308,8 @@ class ScopeExpansionDelta:
         if type(self.rules_changed) is not bool or type(self.semantic_version_changed) is not bool:
             issues.append("SCOPE_DELTA_CHANGE_FLAGS_INVALID")
         return tuple(issues)
+
+
 
 
 @dataclass(frozen=True)
@@ -255,7 +324,7 @@ class ProofImpact:
 
 
 def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> ProofImpact:
-    """Never silently widen an old proof to a newly expanded scope."""
+    """Classify proof reuse without silently widening an old proof to a new scope."""
     if not isinstance(proof, LocalProofRecord) or not isinstance(delta, ScopeExpansionDelta):
         raise ValueError("PROOF_IMPACT_INPUT_INVALID")
     issues = proof.validate() + delta.validate() + delta.new_scope.validate()
@@ -263,37 +332,64 @@ def assess_proof_impact(proof: LocalProofRecord, delta: ScopeExpansionDelta) -> 
         raise ValueError("|".join(sorted(set(issues))))
     if proof.scope.scope_id != delta.new_scope.scope_id:
         raise ValueError("PROOF_SCOPE_ID_CANNOT_CHANGE_DURING_EXPANSION")
-    delta_issues = delta.validate()
-    if delta_issues:
-        raise ValueError("|".join(delta_issues))
+
     reasons = []
-    if proof.scope.anchor_ref != delta.new_scope.anchor_ref:
+    old_scope = proof.scope
+    new_scope = delta.new_scope
+    object_changes = set(delta.added_object_refs) | set(delta.changed_object_refs) | set(delta.removed_object_refs)
+    evidence_changes = (
+        set(delta.added_evidence_refs) | set(delta.changed_evidence_refs) |
+        set(delta.revoked_evidence_refs)
+    )
+
+    if old_scope.anchor_ref != new_scope.anchor_ref:
         reasons.append("SCOPE_ANCHOR_CHANGED")
-    if proof.scope.target_ref != delta.new_scope.target_ref or proof.scope.target_contract_ref != delta.new_scope.target_contract_ref:
+    if old_scope.target_ref != new_scope.target_ref or old_scope.target_contract_ref != new_scope.target_contract_ref:
         reasons.append("TARGET_CONTRACT_CHANGED")
-    if proof.scope.precision_ref != delta.new_scope.precision_ref:
+    if old_scope.precision_ref != new_scope.precision_ref:
         reasons.append("STRUCTURAL_PRECISION_CHANGED")
-    if set(proof.scope.assumptions) != set(delta.new_scope.assumptions):
+    if set(old_scope.assumptions) != set(new_scope.assumptions):
         reasons.append("SCOPE_ASSUMPTIONS_CHANGED")
-    if delta.rules_changed or proof.scope.rule_version != delta.new_scope.rule_version:
+    if delta.rules_changed or old_scope.rule_version != new_scope.rule_version:
         reasons.append("RULE_SEMANTICS_CHANGED")
-    if delta.semantic_version_changed or proof.scope.semantic_version != delta.new_scope.semantic_version:
+    if delta.semantic_version_changed or old_scope.semantic_version != new_scope.semantic_version:
         reasons.append("STRUCTURAL_SEMANTICS_CHANGED")
     if set(proof.dependency_refs) & set(delta.changed_dependency_refs):
         reasons.append("PROOF_DEPENDENCY_CHANGED")
-    if set(proof.evidence_refs) & set(delta.revoked_evidence_refs):
-        reasons.append("PROOF_EVIDENCE_REVOKED")
     if set(proof.assumption_refs) & set(delta.changed_assumption_refs):
         reasons.append("PROOF_ASSUMPTION_CHANGED")
+    if set(proof.evidence_refs) & (set(delta.revoked_evidence_refs) | set(delta.changed_evidence_refs)):
+        reasons.append("PROOF_EVIDENCE_CHANGED")
+
+    universe_changed = old_scope.universe_ref != new_scope.universe_ref
+    if universe_changed and not object_changes:
+        reasons.append("UNIVERSE_SNAPSHOT_CHANGED_WITHOUT_OBJECT_DELTA")
+    elif object_changes and not universe_changed:
+        reasons.append("OBJECT_DELTA_WITHOUT_UNIVERSE_SNAPSHOT_CHANGE")
+
+    evidence_snapshot_changed = old_scope.evidence_snapshot_digest != new_scope.evidence_snapshot_digest
+    if evidence_snapshot_changed:
+        reasons.append("EVIDENCE_SNAPSHOT_CHANGED")
+    elif evidence_changes:
+        reasons.append("EVIDENCE_DELTA_WITHOUT_SNAPSHOT_CHANGE")
+
+    scope_changed = old_scope.scope_digest != new_scope.scope_digest
+    if scope_changed and not reasons and not object_changes and not evidence_changes:
+        reasons.append("UNCLASSIFIED_SCOPE_CHANGE")
+    if not scope_changed and (object_changes or evidence_changes or delta.changed_dependency_refs
+        or delta.changed_assumption_refs or delta.rules_changed or delta.semantic_version_changed):
+        reasons.append("DELTA_REPORTED_WITHOUT_SCOPE_VERSION_CHANGE")
+
     if reasons:
         impact = ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
-    elif proof.proof_kind is ProofKind.PARAMETERIZED and delta.added_object_refs:
+    elif object_changes and proof.proof_kind is ProofKind.PARAMETERIZED:
         impact = ProofImpactKind.PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK
     else:
         impact = ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY
-    return ProofImpact(proof.proof_ref, impact, proof.scope.scope_digest,
-        delta.new_scope.scope_digest, tuple(sorted(reasons)),
-        True, True)
+    return ProofImpact(
+        proof.proof_ref, impact, old_scope.scope_digest, new_scope.scope_digest,
+        tuple(sorted(set(reasons))), True, True,
+    )
 
 
 class ReductionBranch(str, Enum):
