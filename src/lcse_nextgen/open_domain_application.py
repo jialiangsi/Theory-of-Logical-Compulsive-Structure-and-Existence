@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Iterator, Protocol
 
 from .open_domain import OpenDomainRequest, OpenDomainRunResult
+from .evidence import ClaimRecord
 
 
 def _valid_ref(value: object, prefix: str) -> bool:
@@ -117,13 +118,15 @@ class OpenDomainApplicationService:
             raise ValueError("OPEN_DOMAIN_APPLICATION_PIPELINE_INVALID")
         if not isinstance(tenant_context, TenantContextProvider):
             raise ValueError("OPEN_DOMAIN_APPLICATION_TENANT_CONTEXT_INVALID")
-        for name, dependency in (
-            ("principal_verifier", principal_verifier),
-            ("claim_authorizer", claim_authorizer),
-            ("rate_limiter", rate_limiter),
+        for name, dependency, method in (
+            ("principal_verifier", principal_verifier, "verify"),
+            ("claim_authorizer", claim_authorizer, "authorize"),
+            ("rate_limiter", rate_limiter, "allow"),
         ):
             if dependency is None:
                 raise ValueError("OPEN_DOMAIN_APPLICATION_" + name.upper() + "_REQUIRED")
+            if not callable(getattr(dependency, method, None)):
+                raise ValueError("OPEN_DOMAIN_APPLICATION_" + name.upper() + "_INVALID")
         self.pipeline = pipeline
         self.tenant_context = tenant_context
         self.principal_verifier = principal_verifier
@@ -151,7 +154,8 @@ class OpenDomainApplicationService:
         if not isinstance(request, OpenDomainRequest):
             raise ValueError("OPEN_DOMAIN_REQUEST_INVALID")
         if (
-            request.claim.scope_id != request.scope_id
+            not isinstance(request.claim, ClaimRecord)
+            or request.claim.scope_id != request.scope_id
             or not _valid_ref(request.claim.claim_id, "claim:")
             or not _valid_ref(request.scope_id, "scope:")
         ):
