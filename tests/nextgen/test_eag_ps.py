@@ -69,7 +69,7 @@ def test_search_budget_exceeded_is_not_reported_complete():
 def test_complete_generation_manifest_contains_reconstructible_schema_and_constants():
  g=generate_finite_candidates({"label":"String"},{"label":["B","A"]})
  assert g.manifest.schema==( ("label","String"), )
- assert g.manifest.constants==( ("label",('"A"','"B"')), )
+ assert g.manifest.constants==( ("label",("A","B")), )
  assert g.manifest.expected_candidate_count==5
  reordered=generate_finite_candidates({"label":"String"},{"label":["A","B"]})
  assert g.candidates==reordered.candidates
