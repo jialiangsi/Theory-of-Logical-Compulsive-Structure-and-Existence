@@ -230,8 +230,10 @@ def _evaluate_expr(expr: dict[str, Any], world_id: str, frame: ModalFrame,
             refutation = any(value.bits[1] for value in values)
         return FourValue.from_bits(support, refutation)
     world = worlds[world_id]
+    atom_env = dict(world.environment or {})
+    atom_env.update(dict(env))
     return dsl.evaluate_atom(expr, dict(world.object_snapshot), dict(schema),
-        evidence=dict(world.evidence or {}), events=dict(world.events or {}), env=dict(env))
+        evidence=dict(world.evidence or {}), events=dict(world.events or {}), env=atom_env)
 
 
 def evaluate_modal_program(program_data: Any, schema: Mapping[str, Any], frame: ModalFrame,
