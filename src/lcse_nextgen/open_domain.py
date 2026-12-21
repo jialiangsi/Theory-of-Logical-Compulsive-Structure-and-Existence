@@ -226,7 +226,7 @@ class OpenDomainPipeline:
 
     def run_scoped(
         self, request: OpenDomainRequest, scope_snapshot: OpenDomainScopeSnapshot,
-        *, now: datetime | None = None,
+        *, tenant_ref: str, now: datetime | None = None,
     ) -> OpenDomainRunResult:
         """Run candidate admission against a frozen three-axis scope and return its evidence delta."""
         if not isinstance(request, OpenDomainRequest) or not isinstance(request.claim, ClaimRecord):
@@ -238,12 +238,12 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_SCOPE_SNAPSHOT_INVALID|" + "|".join(issues))
         if scope_snapshot.scope_id != request.scope_id or request.claim.scope_id != request.scope_id:
             raise ValueError("OPEN_DOMAIN_SCOPE_ID_MISMATCH")
-        if scope_snapshot.tenant_ref != request.claim.tenant_id:
+        if not isinstance(tenant_ref, str) or tenant_ref != scope_snapshot.tenant_ref:
             raise ValueError("OPEN_DOMAIN_TENANT_MISMATCH")
         if scope_snapshot.target_ref != request.claim.subject_ref:
             raise ValueError("OPEN_DOMAIN_TARGET_MISMATCH")
         if not any(
-            binding.semantic_ref == request.claim.predicate and binding.kind == "PREDICATE"
+            binding.semantic_ref == request.claim.predicate_ref and binding.kind == "PREDICATE"
             for binding in scope_snapshot.semantic_domain.bindings
         ):
             raise ValueError("OPEN_DOMAIN_PREDICATE_OUTSIDE_SEMANTIC_DOMAIN")
