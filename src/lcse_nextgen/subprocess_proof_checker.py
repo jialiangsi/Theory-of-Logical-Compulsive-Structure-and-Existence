@@ -122,7 +122,6 @@ class SubprocessIndependentProofChecker:
             if (
                 not isinstance(key, str) or not isinstance(value, str)
                 or key not in {"PATH", "LANG", "LC_ALL", "TZ"}
-                   and not key.startswith("LCSE_CHECKER_")
                 or "\x00" in key or "\x00" in value
                 or "\n" in key or "\n" in value
             ):
@@ -184,11 +183,6 @@ class SubprocessIndependentProofChecker:
         }
         if "TZ" in self.environment:
             env["TZ"] = self.environment["TZ"]
-        env.update({
-            key: value for key, value in self.environment.items()
-            if key.startswith("LCSE_CHECKER_")
-        })
-
         with tempfile.TemporaryDirectory(prefix="lcse-checker-") as cwd:
             with tempfile.TemporaryFile() as stdout_file:
                 process = subprocess.Popen(
