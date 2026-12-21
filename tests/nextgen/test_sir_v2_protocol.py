@@ -219,3 +219,22 @@ def test_sir_v2_protocol_rejects_external_rule_reference_tampering():
         backend_registry=registry, p_id_trust_verifier=P_ID_TRUST)
     assert not result.valid
     assert "PROTOCOL_SIR_V2_EXTERNAL_RULE_REFERENCES_MISMATCH" in result.issues
+
+
+def test_sir_v2_snapshot_decoder_round_trips_exact_typed_payload():
+    from lcse_nextgen.sir_v2 import sir_v2_from_mapping, sir_v2_hash
+
+    sir, *_ = prepared_inputs()
+    decoded = sir_v2_from_mapping(asdict(sir))
+    assert decoded == sir
+    assert sir_v2_hash(decoded) == sir_v2_hash(sir)
+
+    malformed = asdict(sir)
+    malformed["target_structure_version"] = True
+    with pytest.raises(ValueError, match="SIR_V2_DECODE_INT_INVALID"):
+        sir_v2_from_mapping(malformed)
+
+    unknown_field = asdict(sir)
+    unknown_field["unrecognized"] = "must-not-be-ignored"
+    with pytest.raises(ValueError, match="SIR_V2_PAYLOAD_FIELDS_MISMATCH"):
+        sir_v2_from_mapping(unknown_field)
