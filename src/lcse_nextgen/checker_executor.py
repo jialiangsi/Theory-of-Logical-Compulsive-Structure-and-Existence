@@ -232,17 +232,27 @@ class ProofRevalidationCheckerExecutor:
         heartbeat()
         if self.certificate_store is not None:
             certificate = self.certificate_store.get(proof.certificate_digest)
-            if (
-                not isinstance(certificate, (ProofCertificate, ProofCertificateV2))
-                or certificate.validate()
-                or certificate.certificate_digest != proof.certificate_digest
-                or certificate.proof_ref != proof.proof_ref
-                or certificate.scope_digest != proof.scope.scope_digest
-                or certificate.dependency_refs != tuple(sorted(proof.dependency_refs))
-                or certificate.evidence_refs != tuple(sorted(proof.evidence_refs))
-                or certificate.assumption_refs != tuple(sorted(proof.assumption_refs))
-            ):
-                raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_BINDING_INVALID")
+            certificate_issues = (
+                certificate.validate()
+                if isinstance(certificate, (ProofCertificate, ProofCertificateV2))
+                else ("CHECKER_EXECUTOR_CERTIFICATE_TYPE_INVALID",)
+            )
+            binding_issues = []
+            if isinstance(certificate, (ProofCertificate, ProofCertificateV2)):
+                if certificate.certificate_digest != proof.certificate_digest:
+                    binding_issues.append("DIGEST_MISMATCH")
+                if certificate.proof_ref != proof.proof_ref:
+                    binding_issues.append("PROOF_REF_MISMATCH")
+                if certificate.scope_digest != proof.scope.scope_digest:
+                    binding_issues.append("SCOPE_DIGEST_MISMATCH")
+                if certificate.dependency_refs != tuple(sorted(proof.dependency_refs)):
+                    binding_issues.append("DEPENDENCY_REFS_MISMATCH")
+                if certificate.evidence_refs != tuple(sorted(proof.evidence_refs)):
+                    binding_issues.append("EVIDENCE_REFS_MISMATCH")
+                if certificate.assumption_refs != tuple(sorted(proof.assumption_refs)):
+                    binding_issues.append("ASSUMPTION_REFS_MISMATCH")
+            if certificate_issues or binding_issues:
+                raise ValueError("CHECKER_EXECUTOR_CERTIFICATE_BINDING_INVALID|" + "|".join((*certificate_issues, *binding_issues)))
             if self.input_bundle_provider is not None:
                 if not isinstance(certificate, ProofCertificateV2):
                     raise ValueError("CHECKER_EXECUTOR_V2_CERTIFICATE_REQUIRED_FOR_BUNDLE")
