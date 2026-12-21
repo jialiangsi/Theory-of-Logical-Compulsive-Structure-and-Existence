@@ -6,6 +6,8 @@ from lcse_nextgen import (
     EvidenceRecord, EvidenceVerification, EvidenceBundle, FourValue,
     HMACEvidenceVerifier, HMACCandidateFormalVerifier, OpenDomainPipeline,
     OpenDomainRequest, SemanticCandidate, SQLiteCandidateStore, SQLiteEvidenceStore,
+    EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot, OpenDomainScopeSnapshot,
+    SemanticBinding, SemanticDomainSnapshot,
 )
 from lcse_nextgen.eag_ps import digest
 
@@ -210,3 +212,88 @@ def test_open_domain_pipeline_reassesses_admitted_candidate_after_evidence_revoc
     assert not candidate_store.is_admissible(
         "candidate:pipeline", now=NOW + timedelta(minutes=2)
     )
+
+
+def make_scope_snapshot(evidence_store):
+    evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(evidence_store.snapshot())
+    object_domain = ObjectDomainSnapshot(
+        "objects:pipeline",
+        (ObjectDomainEntry(
+            CLAIM.subject_ref, "v1", "type:entity", digest({"entity": CLAIM.subject_ref}),
+        ),),
+        "objects:all",
+        source_scope_id=CLAIM.scope_id,
+    )
+    semantic_domain = SemanticDomainSnapshot(
+        "semantics:pipeline", CLAIM.semantics_version, "dsl:1", "types:1", "precision:1",
+        (SemanticBinding(
+            CLAIM.predicate_ref, "PREDICATE", "v1", digest({"predicate": CLAIM.predicate_ref}),
+        ),),
+    )
+    refs = {
+        "anchor": "anchor:pipeline",
+        "target": CLAIM.subject_ref,
+        "target_contract": "contract:pipeline",
+        "rule_snapshot": "rules:pipeline",
+        "precision": "precision:1",
+        "observation_limit": "observation:local",
+        "maximum_converged_boundary": "boundary:local",
+        "resource_budget": "budget:1000",
+    }
+    parameter_digests = tuple(sorted(
+        (key, digest({"parameter": key, "ref": value}))
+        for key, value in refs.items()
+    ))
+    return OpenDomainScopeSnapshot(
+        tenant_ref="tenant-p",
+        scope_id=CLAIM.scope_id,
+        anchor_ref=refs["anchor"],
+        target_ref=CLAIM.subject_ref,
+        target_contract_ref=refs["target_contract"],
+        object_domain=object_domain,
+        semantic_domain=semantic_domain,
+        evidence_domain=evidence_domain,
+        rule_snapshot_ref=refs["rule_snapshot"],
+        rule_version="1",
+        assumptions=("assumption:bounded",),
+        observation_limit_ref=refs["observation_limit"],
+        maximum_converged_boundary_ref=refs["maximum_converged_boundary"],
+        resource_budget_ref=refs["resource_budget"],
+        parameter_digests=parameter_digests,
+    )
+
+
+def test_scoped_open_domain_run_returns_verified_evidence_scope_expansion(tmp_path):
+    pipeline, evidence_store, _, _ = build_pipeline(tmp_path)
+    evidence_store.register_claim(CLAIM)
+    scope = make_scope_snapshot(evidence_store)
+    result = pipeline.run_scoped(request(), scope, tenant_ref="tenant-p", now=NOW)
+
+    assert result.candidates[0].admissible
+    assert result.input_scope_digest == scope.scope_digest
+    assert result.scope_expansion_delta is not None
+    assert result.scope_expansion_delta.validate_against(scope) == ()
+    assert result.scope_expansion_delta.added_evidence_refs == ("evidence:pipeline",)
+    assert result.result_scope_digest == result.scope_expansion_delta.new_scope.scope_digest
+    assert result.scope_expansion_delta.new_scope.evidence_domain.snapshot_ref == (
+        "evidence-store-sha256:" + result.evidence_snapshot_digest
+    )
+
+
+def test_scoped_open_domain_run_rejects_tenant_or_input_evidence_snapshot_mismatch(tmp_path):
+    from dataclasses import replace
+    import pytest
+
+    pipeline, evidence_store, _, _ = build_pipeline(tmp_path)
+    evidence_store.register_claim(CLAIM)
+    scope = make_scope_snapshot(evidence_store)
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_TENANT_MISMATCH"):
+        pipeline.run_scoped(request(), scope, tenant_ref="tenant:attacker", now=NOW)
+
+    bad_evidence = replace(
+        scope.evidence_domain,
+        snapshot_ref="evidence-store-sha256:" + "0" * 64,
+    )
+    bad_scope = replace(scope, evidence_domain=bad_evidence)
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH"):
+        pipeline.run_scoped(request(), bad_scope, tenant_ref="tenant-p", now=NOW)
