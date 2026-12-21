@@ -299,9 +299,7 @@ class OpenDomainPipeline:
             return self.candidate_store.assess(
                 candidate_id, expected_version=current.version, assessment=assessment, now=now
             )
-        return self.candidate_store.assess(
-            candidate_id, assessment, self.candidate_store.verifier, now=now
-        )
+        return self.candidate_store.assess(candidate_id, assessment, now=now)
 
     @staticmethod
     def _assessment_digest(record: CandidateRecord) -> str:
