@@ -503,7 +503,7 @@ def test_open_domain_run_journal_replays_exact_evidence_bundle_after_append_cras
     else:
         raise AssertionError("simulated crash must interrupt the run")
     assert journal.get("request:pipeline").state == "EVIDENCE_PREPARED"
-    assert evidence_store.graph().get_evidence("evidence:pipeline") is not None
+    assert evidence_store.graph().records.get("evidence:pipeline") is not None
 
     class MustNotRegenerate:
         def generate(self, request):
