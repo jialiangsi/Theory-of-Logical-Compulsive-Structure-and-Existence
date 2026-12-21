@@ -435,6 +435,39 @@ class PostgresLocalScopeStore:
         finally:
             connection.close()
 
+    def list_proofs(
+        self, scope_id: str, *, scope_digest: str | None = None,
+    ) -> tuple[LocalProofRecordStatus, ...]:
+        if not self.verify_integrity():
+            raise ValueError("LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
+        tenant_id = self._tenant_id()
+        connection = self._connect()
+        try:
+            with connection.cursor() as cursor:
+                self._set_tenant(cursor, tenant_id)
+                if scope_digest is None:
+                    cursor.execute(
+                        "SELECT payload_json,recorded_at FROM lcse_local_proof_record "
+                        "WHERE tenant_id=%s AND scope_id=%s ORDER BY proof_ref",
+                        (tenant_id, scope_id),
+                    )
+                else:
+                    cursor.execute(
+                        "SELECT payload_json,recorded_at FROM lcse_local_proof_record "
+                        "WHERE tenant_id=%s AND scope_id=%s AND scope_digest=%s ORDER BY proof_ref",
+                        (tenant_id, scope_id, scope_digest),
+                    )
+                rows = cursor.fetchall()
+                return tuple(
+                    LocalProofRecordStatus(
+                        _proof_from_payload(self._json_object(self._row_dict(cursor, row)["payload_json"])),
+                        self._row_dict(cursor, row)["recorded_at"],
+                    )
+                    for row in rows
+                )
+        finally:
+            connection.close()
+
     def expand_scope(
         self, delta: ScopeExpansionDelta, *, expected_version: int,
         now: datetime | None = None,
