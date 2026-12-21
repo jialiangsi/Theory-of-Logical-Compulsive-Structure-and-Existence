@@ -99,8 +99,10 @@ class PostgresTenantRateLimiter:
 
     def _tenant_id(self) -> str:
         tenant_id = self.tenant_context()
-        if not isinstance(tenant_id, str) or not tenant_id.startswith("tenant:") or any(
-            ch.isspace() or ord(ch) < 32 for ch in tenant_id
+        if (
+            not isinstance(tenant_id, str) or not tenant_id.startswith("tenant:")
+            or len(tenant_id) > 512
+            or any(ch.isspace() or ord(ch) < 32 for ch in tenant_id)
         ):
             raise ValueError("TENANT_RATE_LIMIT_TENANT_CONTEXT_INVALID")
         return tenant_id
@@ -133,6 +135,11 @@ class PostgresTenantRateLimiter:
             or any(ch.isspace() or ord(ch) < 32 for ch in subject_ref)
         ):
             raise ValueError("TENANT_RATE_LIMIT_SUBJECT_REF_INVALID")
+        if (
+            not isinstance(operation, str) or not operation or len(operation) > 128
+            or any(ch.isspace() or ord(ch) < 33 or ord(ch) > 126 for ch in operation)
+        ):
+            raise ValueError("TENANT_RATE_LIMIT_OPERATION_INVALID")
         policy = self.policies.get(operation)
         if policy is None:
             raise ValueError("TENANT_RATE_LIMIT_OPERATION_UNCONFIGURED")
