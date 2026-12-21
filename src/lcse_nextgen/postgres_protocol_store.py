@@ -326,6 +326,10 @@ class PostgresProtocolStore:
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
+                # Keep the lifecycle row and its transition events on one MVCC snapshot.
+                # Under READ COMMITTED, a concurrent transition between these SELECTs
+                # could otherwise validate a newer chain while returning an older payload.
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
                 cursor.execute(
                     "SELECT payload_json FROM lcse_protocol_lifecycle WHERE protocol_id=%s",
                     (protocol_id,),
@@ -399,6 +403,9 @@ class PostgresProtocolStore:
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+                if not self._verify_audit_chain_on_connection(cursor, protocol_id):
+                    raise ValueError("PROTOCOL_STORE_INTEGRITY_FAILED")
                 return self._events_on_connection(cursor, protocol_id)
         finally:
             connection.close()
@@ -407,6 +414,7 @@ class PostgresProtocolStore:
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
                 return self._verify_audit_chain_on_connection(cursor, protocol_id)
         except (TypeError, ValueError, KeyError, AttributeError, IndexError,
                 json.JSONDecodeError, RecursionError):
