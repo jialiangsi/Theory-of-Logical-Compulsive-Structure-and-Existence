@@ -311,7 +311,7 @@ def evaluate_finite_rule_v2(
             value = assignment[field]
             if not _scalar(value) or type(value) is not type(values[0]) or value not in values:
                 return FiniteRuleV2Evaluation(
-                    CheckStatus.UNKNOWN,
+                    CheckStatus.FAIL,
                     errors=("FINITE_RULE_V2_OUTPUT_VALUE_OUT_OF_DOMAIN",),
                 )
         if not _evaluate(document.condition, assignment):
@@ -327,5 +327,5 @@ def evaluate_finite_rule_v2(
         return FiniteRuleV2Evaluation(CheckStatus.PASS, output, output_digest)
     except (KeyError, TypeError, ValueError, OverflowError):
         return FiniteRuleV2Evaluation(
-            CheckStatus.UNKNOWN, errors=("FINITE_RULE_V2_BINDING_UNRESOLVED",),
+            CheckStatus.FAIL, errors=("FINITE_RULE_V2_BINDING_CONTRADICTION",),
         )
