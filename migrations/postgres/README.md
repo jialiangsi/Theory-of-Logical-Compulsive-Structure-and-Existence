@@ -172,3 +172,6 @@ The identity provider verifier is intentionally injected. Production must supply
 
 
 31. `031_global_token_revocation.sql`: immutable global issuer/JTI revocation registry. Runtime has SELECT only; issuer/security administration provisions append-only revocations. The table is global rather than tenant-RLS scoped because issuer + JWT ID is the token's revocation identity and verification occurs before the authenticated tenant is trusted.
+
+
+32. `032_protocol_request_snapshot.sql`: immutable tenant-scoped RuleProtocol request and SIR JSONB snapshots, canonical request/SIR hashes, unique idempotency key and nonce, RLS, runtime SELECT/INSERT only, and an immutability trigger.
