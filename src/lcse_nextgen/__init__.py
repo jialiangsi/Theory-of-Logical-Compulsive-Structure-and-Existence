@@ -250,3 +250,6 @@ __all__ += [
     "PostgresOpenDomainRunStore", "OpenDomainRunRecord",
     "PostgresOpenDomainRuntime", "create_postgres_open_domain_runtime",
 ]
+
+from .subprocess_proof_checker import SubprocessIndependentProofChecker
+__all__ += ["SubprocessIndependentProofChecker"]
