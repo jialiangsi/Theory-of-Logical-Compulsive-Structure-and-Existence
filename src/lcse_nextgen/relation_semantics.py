@@ -260,7 +260,7 @@ class EcologicalRelationConstraint:
             if not set(self.participant_refs).issubset(set(object_refs)):
                 issues.append("ECOLOGICAL_RELATION_CONSTRAINT_PARTICIPANT_OUT_OF_SCOPE")
         relation_refs = getattr(graph_domain, "relation_refs", frozenset())
-        if self.relation_ref not in relation_refs:
+        if isinstance(self.relation_ref, str) and self.relation_ref not in relation_refs:
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_RELATION_OUT_OF_SCOPE")
         for name, value in (
             ("BASIS_DIGEST", self.relation_constraint_basis_digest),
