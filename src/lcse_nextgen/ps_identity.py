@@ -476,6 +476,11 @@ class PSIdentityReductionService:
         if target_ref not in {item.object_ref for item in scope.object_domain.entries}:
             issues.append("P_ID_TARGET_OUTSIDE_OBJECT_DOMAIN")
             return result(PSIdentityLockStatus.REJECTED)
+        if scope.identity_lock_required and target_ref not in (
+            scope.identity_target_refs or (scope.target_ref,)
+        ):
+            issues.append("P_ID_TARGET_NOT_DECLARED_IN_SCOPE")
+            return result(PSIdentityLockStatus.REJECTED)
         if not scope.object_domain.is_closed_proven:
             issues.append("P_ID_LOCAL_OBJECT_UNIVERSE_NOT_CLOSED_PROVEN")
             return result(PSIdentityLockStatus.INCONCLUSIVE)
