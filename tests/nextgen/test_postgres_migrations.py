@@ -1922,6 +1922,12 @@ def test_postgres_open_domain_application_factory_wires_one_tenant_context(migra
             b"application-formal-verifier-key-32bytes",
             "formal:application-test:v1",
         ),
+        scope_resolver=SimpleNamespace(
+            resolve=lambda principal, request, *, now: None,
+            verify=lambda snapshot, principal, *, now: True,
+            verify_schema=lambda: True,
+            verify_integrity=lambda: True,
+        ),
     )
     assert bundle.runtime.pipeline.require_durable_journal is True
     assert bundle.verify_schema() is True
