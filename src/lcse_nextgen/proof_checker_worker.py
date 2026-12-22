@@ -1,4 +1,4 @@
-"""Process-isolated reference worker for LCSE proof replay bundle protocol v4.
+"""Process-isolated reference worker for LCSE proof replay bundle protocol v5.
 
 This worker is a reference implementation using HMAC test/reference trust roots.
 It is not a production public-key trust service or a hardened OS sandbox.
