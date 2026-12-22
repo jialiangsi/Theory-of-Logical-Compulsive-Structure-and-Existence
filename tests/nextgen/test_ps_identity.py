@@ -1,0 +1,239 @@
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+from types import SimpleNamespace
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from lcse_nextgen.eag_ps import (
+    digest, evaluate_candidate_table, generate_finite_candidates,
+)
+from lcse_nextgen.model import FourValue
+from lcse_nextgen.open_domain_scope import (
+    EvidenceDomainEntry, EvidenceDomainSnapshot, ObjectDomainClosureStatus,
+    ObjectDomainEntry, ObjectDomainSnapshot, OpenDomainScopeSnapshot,
+    SemanticBinding, SemanticDomainSnapshot,
+)
+from lcse_nextgen.ps_identity import (
+    Ed25519PSIdentityReceiptSigner, Ed25519PSIdentityReceiptVerifier,
+    PSIdentityLockStatus, PSIdentityRecord, PSIdentityReductionService,
+    PSReductionProjection,
+)
+
+NOW = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
+CHECKER = "checker:eag-ps-independent:v2"
+ISSUER = "issuer:p-id-control-plane:v2"
+VERIFIER_ID = "ed25519:p-id-receipts:key-v2"
+
+
+def h(value):
+    return sha256(value.encode()).hexdigest()
+
+
+def make_scope(*, closed=True):
+    objects = (
+        ObjectDomainEntry("object:a", "v1", "type:entity", h("a")),
+        ObjectDomainEntry("object:b", "v1", "type:entity", h("b")),
+    )
+    object_domain = ObjectDomainSnapshot(
+        "objects:alpha", objects, "rule:include", (),
+        "scope:alpha",
+        ObjectDomainClosureStatus.CLOSED_PROVEN if closed else ObjectDomainClosureStatus.OPEN,
+        "proof:universe-closure" if closed else "",
+    )
+    semantic = SemanticDomainSnapshot(
+        "semantics:alpha", "sem:v1", "dsl:v1", "types:v1", "precision:local",
+        (SemanticBinding("predicate:identity", "PREDICATE", "v1", h("predicate")),),
+    )
+    evidence = EvidenceDomainSnapshot(
+        "evidence-domain:alpha", NOW.isoformat(),
+        (EvidenceDomainEntry(
+            "evidence:a", "source:registry", h("evidence:a"), "ACTIVE",
+            NOW.isoformat(), claim_ref="claim:alpha", scope_ref="scope:alpha",
+        ),),
+    )
+    params = tuple(sorted((
+        ("anchor", h("anchor:alpha")),
+        ("target", h("structure:alpha")),
+        ("target_contract", h("contract:alpha")),
+        ("rule_snapshot", h("rules:alpha|v1")),
+        ("precision", h("precision:local")),
+        ("observation_limit", h("observation:local")),
+        ("maximum_converged_boundary", h("boundary:local")),
+        ("resource_budget", h("budget:local")),
+    )))
+    return OpenDomainScopeSnapshot(
+        tenant_ref="tenant:alpha", scope_id="scope:alpha",
+        anchor_ref="anchor:alpha", target_ref="structure:alpha",
+        target_contract_ref="contract:alpha", claim_ref="claim:alpha",
+        object_domain=object_domain, semantic_domain=semantic,
+        evidence_domain=evidence, rule_snapshot_ref="rules:alpha",
+        rule_version="v1", assumptions=("assumption:bounded",),
+        observation_limit_ref="observation:local",
+        maximum_converged_boundary_ref="boundary:local",
+        resource_budget_ref="budget:local", parameter_digests=params,
+        logic_layer_ref="logic:structure-computation",
+        limiting_standard_ref="limit:local",
+        application_range_ref="range:entity-set",
+        time_window_ref="time-window:2026-12",
+        rank_ref="rank:local-domain",
+    )
+
+
+class Projector:
+    def __init__(self, *, unknown=False, tamper_scope=False):
+        self.unknown = unknown
+        self.tamper_scope = tamper_scope
+        self.rows = [
+            {"id": "object:a", "name": "A", "active": True},
+            {"id": "object:b", "name": "B", "active": False},
+        ]
+
+    def tenant_context(self):
+        return "tenant:alpha"
+
+    def verify_integrity(self):
+        return True
+
+    def project(self, scope, evidence_snapshot, *, generation, now):
+        schema = (("active", "Bool"), ("name", "String"))
+        constants = (("active", (False, True)), ("name", ("A", "B")))
+        generated = generate_finite_candidates(dict(schema), dict(constants))
+        table = evaluate_candidate_table(generated, self.rows)
+        if self.unknown:
+            candidate = sorted(table)[0]
+            table[candidate]["object:a"] = FourValue.UNKNOWN
+        truth_table = tuple(
+            (candidate, tuple(sorted(values.items())))
+            for candidate, values in sorted(table.items())
+        )
+        return PSReductionProjection(
+            projection_ref="projection:alpha",
+            tenant_ref=scope.tenant_ref,
+            scope_digest=("0" * 64 if self.tamper_scope else scope.scope_digest),
+            target_structure_ref=scope.target_ref,
+            candidate_language_ref="language:eag-ps",
+            candidate_language_version="0.2.0",
+            schema=schema, constants=constants,
+            generation_manifest_digest=generated.manifest.manifest_hash,
+            universe=("object:a", "object:b"),
+            target_extension=("object:a",),
+            truth_table=truth_table,
+            evidence_refs=("evidence:a",),
+            source_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+            scope_evidence_snapshot_digest=scope.evidence_domain.snapshot_digest,
+            rule_snapshot_ref=scope.rule_snapshot_ref,
+            rule_version=scope.rule_version,
+            rule_snapshot_digest=dict(scope.parameter_digests)["rule_snapshot"],
+        )
+
+    def verify(self, projection, scope, evidence_snapshot, *, generation, now):
+        return (
+            projection.scope_digest == scope.scope_digest
+            and projection.generation_manifest_digest == generation.manifest.manifest_hash
+            and projection.source_evidence_snapshot_digest == evidence_snapshot.snapshot_digest
+        )
+
+
+class MemoryIdentityStore:
+    def __init__(self):
+        self.records = {}
+
+    def tenant_context(self):
+        return "tenant:alpha"
+
+    def verify_integrity(self):
+        return True
+
+    def put(self, record, *, now=None):
+        assert record.validate() == ()
+        existing = self.records.get(record.receipt.receipt_ref)
+        if existing is not None and existing != record:
+            raise ValueError("IMMUTABLE_CONFLICT")
+        self.records[record.receipt.receipt_ref] = record
+        return record
+
+    def get(self, receipt_ref):
+        return self.records.get(receipt_ref)
+
+
+def make_service(*, projector=None, store=None):
+    private = Ed25519PrivateKey.generate()
+    signer = Ed25519PSIdentityReceiptSigner(
+        private, VERIFIER_ID, issuer_ref=ISSUER, checker_ref=CHECKER,
+    )
+    verifier = Ed25519PSIdentityReceiptVerifier(
+        private.public_key(), VERIFIER_ID, issuer_ref=ISSUER, checker_ref=CHECKER,
+    )
+    return PSIdentityReductionService(
+        projector=projector or Projector(), signer=signer,
+        receipt_verifier=verifier, record_store=store or MemoryIdentityStore(),
+        checker_version="eag-ps-checker:0.2.0",
+    ), verifier
+
+
+def evidence_snapshot():
+    return SimpleNamespace(snapshot_digest=h("source-evidence-snapshot"), tenant_ref="tenant:alpha")
+
+
+def test_ps_identity_service_issues_scope_bound_receipt_only_after_checker_and_readback():
+    scope = make_scope()
+    store = MemoryIdentityStore()
+    service, verifier = make_service(store=store)
+    result = service.reduce(scope, evidence_snapshot(), now=NOW)
+
+    assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
+    assert result.locked
+    assert result.checker_status == "PASS"
+    assert result.receipt_ref in store.records
+    record = store.get(result.receipt_ref)
+    assert isinstance(record, PSIdentityRecord)
+    assert record.validate() == ()
+    assert record.receipt.scope_digest == scope.scope_digest
+    assert record.receipt.logic_layer_ref == scope.logic_layer_ref
+    assert record.receipt.limiting_standard_ref == scope.limiting_standard_ref
+    assert record.receipt.application_range_ref == scope.application_range_ref
+    assert record.receipt.time_window_ref == scope.time_window_ref
+    assert record.receipt.rank_ref == scope.rank_ref
+    assert verifier.verify(
+        result.receipt,
+        {**result.receipt.body(), "verifier_id": VERIFIER_ID},
+        now=NOW,
+    )
+
+
+def test_ps_identity_service_never_locks_open_universe_or_unknown_evidence():
+    open_scope = make_scope(closed=False)
+    projector = Projector()
+    store = MemoryIdentityStore()
+    service, _ = make_service(projector=projector, store=store)
+    open_result = service.reduce(open_scope, evidence_snapshot(), now=NOW)
+    assert open_result.status == PSIdentityLockStatus.INCONCLUSIVE
+    assert "P_ID_LOCAL_OBJECT_UNIVERSE_NOT_CLOSED_PROVEN" in open_result.issues
+    assert projector.verify_integrity()
+    assert store.records == {}
+
+    unknown_service, _ = make_service(projector=Projector(unknown=True), store=store)
+    unknown_result = unknown_service.reduce(make_scope(), evidence_snapshot(), now=NOW)
+    assert unknown_result.status == PSIdentityLockStatus.INCONCLUSIVE
+    assert unknown_result.ps_status == "INSUFFICIENT_EVIDENCE"
+    assert store.records == {}
+
+
+def test_ps_identity_service_rejects_projection_scope_substitution():
+    service, _ = make_service(projector=Projector(tamper_scope=True))
+    result = service.reduce(make_scope(), evidence_snapshot(), now=NOW)
+    assert result.status == PSIdentityLockStatus.REJECTED
+    assert "P_ID_PROJECTION_SCOPE_OR_SNAPSHOT_BINDING_MISMATCH" in result.issues
+
+
+def test_ps_identity_service_fails_closed_when_durable_readback_is_missing():
+    class BrokenReadbackStore(MemoryIdentityStore):
+        def get(self, receipt_ref):
+            return None
+
+    store = BrokenReadbackStore()
+    service, _ = make_service(store=store)
+    result = service.reduce(make_scope(), evidence_snapshot(), now=NOW)
+    assert result.status == PSIdentityLockStatus.REJECTED
+    assert "P_ID_RECEIPT_DURABLE_READBACK_FAILED" in result.issues
