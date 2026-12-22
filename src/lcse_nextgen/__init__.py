@@ -478,3 +478,13 @@ from .postgres_ps_identity_contract_store import (
 __all__ += [
     "PostgresPSIdentityTargetContractStore", "PSIdentityTargetContractStoreSnapshot",
 ]
+
+
+from .ecological_relation_replay import (
+    EcologicalParticipantIdentityProofBinding,
+    build_ecological_participant_identity_bindings,
+)
+__all__ += [
+    "EcologicalParticipantIdentityProofBinding",
+    "build_ecological_participant_identity_bindings",
+]
