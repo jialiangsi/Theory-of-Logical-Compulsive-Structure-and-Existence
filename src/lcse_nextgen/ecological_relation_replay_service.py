@@ -67,6 +67,9 @@ class EcologicalRelationProofReplayService:
                 raise ValueError("ECOLOGICAL_REPLAY_" + code)
         if getattr(worker, "store", None) is not revalidation_store:
             raise ValueError("ECOLOGICAL_REPLAY_WORKER_STORE_MISMATCH")
+        receipt_verifier = getattr(worker, "verifier", None)
+        if not callable(getattr(receipt_verifier, "verify", None)):
+            raise ValueError("ECOLOGICAL_REPLAY_RECEIPT_VERIFIER_REQUIRED")
         if type(max_tasks) is not int or not 1 <= max_tasks <= 100:
             raise ValueError("ECOLOGICAL_REPLAY_TASK_LIMIT_INVALID")
         self.revalidation_store = revalidation_store
@@ -109,7 +112,7 @@ class EcologicalRelationProofReplayService:
         )):
             raise ValueError("ECOLOGICAL_REPLAY_TENANT_MISMATCH")
         if (
-            not self.revalidation_store.verify_integrity()
+            not self.revalidation_store.verify_integrity(self.worker.verifier)
             or not self.local_scope_store.verify_integrity()
         ):
             raise ValueError("ECOLOGICAL_REPLAY_SOURCE_STORE_INTEGRITY_FAILED")
@@ -188,7 +191,10 @@ class EcologicalRelationProofReplayService:
                 continue
             new_proofs.append(proof)
 
-        if not self.local_scope_store.verify_integrity():
+        if (
+            not self.revalidation_store.verify_integrity(self.worker.verifier)
+            or not self.local_scope_store.verify_integrity()
+        ):
             issues.append("ECOLOGICAL_REPLAY_LOCAL_SCOPE_INTEGRITY_FAILED")
             overall = ProofRevalidationStatus.INCONCLUSIVE
         elif any(status is ProofRevalidationStatus.FAIL for status in statuses):
