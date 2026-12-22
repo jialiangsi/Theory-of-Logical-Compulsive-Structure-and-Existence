@@ -483,6 +483,7 @@ class OpenDomainScopeSnapshot:
     time_window_ref: str = ""
     rank_ref: str = ""
     identity_lock_required: bool = False
+    identity_target_refs: tuple[str, ...] = ()
 
     @property
     def claim_refs(self) -> tuple[str, ...]:
@@ -500,6 +501,14 @@ class OpenDomainScopeSnapshot:
             issues.append("OPEN_DOMAIN_SCOPE_ASSUMPTIONS_INVALID")
         if type(self.identity_lock_required) is not bool:
             issues.append("OPEN_DOMAIN_IDENTITY_LOCK_FLAG_INVALID")
+        if (not isinstance(self.identity_target_refs, tuple)
+            or not _unique_refs(self.identity_target_refs)
+            or self.identity_target_refs != tuple(sorted(self.identity_target_refs))):
+            issues.append("OPEN_DOMAIN_IDENTITY_TARGET_REFS_INVALID")
+        elif self.identity_target_refs and not set(self.identity_target_refs).issubset(
+            {item.object_ref for item in self.object_domain.entries}
+        ):
+            issues.append("OPEN_DOMAIN_IDENTITY_TARGET_OUTSIDE_OBJECT_DOMAIN")
         structural_refs = (
             self.logic_layer_ref, self.limiting_standard_ref,
             self.application_range_ref, self.time_window_ref, self.rank_ref,
@@ -630,6 +639,7 @@ class OpenDomainScopeSnapshot:
                 "time_window_ref": self.time_window_ref,
                 "rank_ref": self.rank_ref,
                 "identity_lock_required": self.identity_lock_required,
+                "identity_target_refs": self.identity_target_refs,
             },
             **({"related_claim_refs": self.related_claim_refs} if self.related_claim_refs else {}),
             **({
@@ -735,6 +745,7 @@ class OpenDomainScopeSnapshot:
                     "time_window_ref": self.time_window_ref,
                     "rank_ref": self.rank_ref,
                     "identity_lock_required": self.identity_lock_required,
+                    "identity_target_refs": self.identity_target_refs,
                 },
             }),
             related_claim_refs=self.related_claim_refs,
@@ -884,10 +895,12 @@ class ScopeExpansionDelta:
                     previous.logic_layer_ref, previous.limiting_standard_ref,
                     previous.application_range_ref, previous.time_window_ref,
                     previous.rank_ref, previous.identity_lock_required,
+                    previous.identity_target_refs,
                 ) != (
                     new_scope.logic_layer_ref, new_scope.limiting_standard_ref,
                     new_scope.application_range_ref, new_scope.time_window_ref,
                     new_scope.rank_ref, new_scope.identity_lock_required,
+                    new_scope.identity_target_refs,
                 ),
             previous.related_claim_refs != new_scope.related_claim_refs,
             previous.relation_constraints != new_scope.relation_constraints,
