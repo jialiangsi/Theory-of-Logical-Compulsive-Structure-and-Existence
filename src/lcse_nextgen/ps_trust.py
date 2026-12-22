@@ -474,8 +474,8 @@ def verify_ps_trust_admission_detailed(
         return PSTrustAdmissionResult(PSTrustAdmissionStatus.PASS, ())
     except PSResourceLimitError as exc:
         return inconclusive("P_ID_RESOURCE_LIMIT:" + str(exc))
-    except (TypeError, ValueError, KeyError, AttributeError, IndexError):
-        return rejected("P_ID_TRUST_ADMISSION_VALIDATION_ERROR")
+    except (TypeError, ValueError, KeyError, AttributeError, IndexError) as exc:
+        return rejected("P_ID_TRUST_ADMISSION_VALIDATION_ERROR:" + type(exc).__name__ + ":" + str(exc))
 
 
 def verify_ps_trust_admission(
