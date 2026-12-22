@@ -167,3 +167,37 @@ def test_operation_law_verifier_can_authorize_exact_signed_operation_law_claims(
     result=registry.resolve(record.operation.operation_id,
         record.operation.semantic_version,record.operation.scope_id,now=NOW)
     assert result.status is OperationResolutionStatus.ACCEPTED
+
+
+
+def test_operation_law_receipt_must_bind_definition_digest_and_exact_proof_refs():
+    class MismatchedReceiptVerifier:
+        def verify(self, record, *, now):
+            return replace(law_receipt(record),operation_definition_digest="0"*64)
+
+    record=make_record(make_operation(law_profile=OperationLawProfile(
+        parallel_safe=True,deterministic=True,
+        proof_refs=("proof:determinism","proof:parallel-safe"))))
+    registry=OperationRegistry(VERIFIER,law_proof_verifier=MismatchedReceiptVerifier())
+    registry.register(record,sign(record),now=NOW)
+    result=registry.resolve(record.operation.operation_id,
+        record.operation.semantic_version,record.operation.scope_id,now=NOW)
+    assert result.status is OperationResolutionStatus.DENIED
+    assert result.reason=="OPERATION_LAW_VERIFICATION_RECEIPT_INVALID"
+
+
+def test_unresolved_operation_law_receipt_does_not_authorize_graph_planning():
+    class UnresolvedVerifier:
+        def verify(self, record, *, now):
+            return law_receipt(record,OperationLawVerificationStatus.UNRESOLVED)
+
+    record=make_record(make_operation(law_profile=OperationLawProfile(
+        parallel_safe=True,deterministic=True,
+        proof_refs=("proof:determinism","proof:parallel-safe"))))
+    registry=OperationRegistry(VERIFIER,law_proof_verifier=UnresolvedVerifier())
+    registry.register(record,sign(record),now=NOW)
+    result=registry.resolve(record.operation.operation_id,
+        record.operation.semantic_version,record.operation.scope_id,now=NOW)
+    assert result.status is OperationResolutionStatus.UNRESOLVED
+    assert result.reason=="OPERATION_LAW_PROOF_UNRESOLVED"
+    assert result.law_verification.status is OperationLawVerificationStatus.UNRESOLVED
