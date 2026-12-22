@@ -970,16 +970,24 @@ def test_scoped_structure_admission_consumes_verified_p_id_proof_before_candidat
         def reduce(self, scope, evidence_snapshot, *, target_structure_ref, now):
             self.calls += 1
             from hashlib import sha256
+            receipt_digest = sha256(target_structure_ref.encode()).hexdigest()
             proof = LocalProofRecord(
-                "proof:p-id:" + sha256(target_structure_ref.encode()).hexdigest(), scope.to_local_scope(),
+                "proof:p-id:" + receipt_digest, scope.to_local_scope(),
                 ProofKind.STRUCTURAL_IDENTITY, (), tuple(sorted(
                     item.evidence_ref for item in scope.evidence_domain.entries
                 )), (), "b" * 64, "checker:eag-ps:v1",
                 instance_ref=target_structure_ref,
             )
             receipt = SimpleNamespace(
+                receipt_ref="p-id-receipt-sha256:" + receipt_digest,
                 scope_digest=scope.scope_digest,
                 target_structure_ref=target_structure_ref,
+                identity_contract_ref=(
+                    scope.target_contract_ref if target_structure_ref == scope.target_ref
+                    else "contract:" + target_structure_ref
+                ),
+                certificate_digest="b" * 64,
+                checker_version="checker:eag-ps:v1",
             )
             return SimpleNamespace(
                 locked=True, status=PSIdentityLockStatus.LOCKED_WITHIN_SCOPE,
