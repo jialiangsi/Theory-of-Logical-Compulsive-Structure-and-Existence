@@ -160,12 +160,12 @@ class PSReductionProjection:
 class PSReductionProjector(Protocol):
     def project(
         self, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any,
-        *, generation: Any, now: datetime,
+        *, target_structure_ref: str, generation: Any, now: datetime,
     ) -> PSReductionProjection: ...
 
     def verify(
         self, projection: PSReductionProjection, scope: OpenDomainScopeSnapshot,
-        evidence_snapshot: Any, *, generation: Any, now: datetime,
+        evidence_snapshot: Any, *, target_structure_ref: str, generation: Any, now: datetime,
     ) -> bool: ...
 
     def verify_integrity(self) -> bool: ...
@@ -437,10 +437,13 @@ class PSIdentityReductionService:
 
     def reduce(
         self, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any, *,
-        now: datetime | None = None,
+        target_structure_ref: str | None = None, now: datetime | None = None,
     ) -> PSIdentityReductionResult:
         instant = now or datetime.now(timezone.utc)
-        target_ref = getattr(scope, "target_ref", "") if isinstance(scope, OpenDomainScopeSnapshot) else ""
+        target_ref = (
+            target_structure_ref or getattr(scope, "target_ref", "")
+            if isinstance(scope, OpenDomainScopeSnapshot) else ""
+        )
         scope_digest = ""
         issues: list[str] = []
 
@@ -467,6 +470,9 @@ class PSIdentityReductionService:
         if any(not isinstance(x, str) or not x.strip() for x in structural_refs):
             issues.append("P_ID_STRUCTURAL_SCOPE_PARAMETERS_REQUIRED")
             return result(PSIdentityLockStatus.INCONCLUSIVE)
+        if target_ref not in {item.object_ref for item in scope.object_domain.entries}:
+            issues.append("P_ID_TARGET_OUTSIDE_OBJECT_DOMAIN")
+            return result(PSIdentityLockStatus.REJECTED)
         if not scope.object_domain.is_closed_proven:
             issues.append("P_ID_LOCAL_OBJECT_UNIVERSE_NOT_CLOSED_PROVEN")
             return result(PSIdentityLockStatus.INCONCLUSIVE)
@@ -485,7 +491,10 @@ class PSIdentityReductionService:
             return result(PSIdentityLockStatus.REJECTED)
         try:
             from .eag_ps import generate_finite_candidates
-            projection = self.projector.project(scope, evidence_snapshot, generation=None, now=instant)
+            projection = self.projector.project(
+                scope, evidence_snapshot, target_structure_ref=target_ref,
+                generation=None, now=instant,
+            )
             if not isinstance(projection, PSReductionProjection) or projection.validate():
                 issues.extend(projection.validate() if isinstance(projection, PSReductionProjection)
                               else ("P_ID_PROJECTION_TYPE_INVALID",))
@@ -512,8 +521,10 @@ class PSIdentityReductionService:
                 )):
                 issues.append("P_ID_PROJECTION_SCOPE_OR_SNAPSHOT_BINDING_MISMATCH")
                 return result(PSIdentityLockStatus.REJECTED)
-            if self.projector.verify(projection, scope, evidence_snapshot,
-                                     generation=generation, now=instant) is not True:
+            if self.projector.verify(
+                projection, scope, evidence_snapshot, target_structure_ref=target_ref,
+                generation=generation, now=instant,
+            ) is not True:
                 issues.append("P_ID_PROJECTION_PROVENANCE_VERIFICATION_FAILED")
                 return result(PSIdentityLockStatus.REJECTED)
             table = projection.truth_table_mapping()
