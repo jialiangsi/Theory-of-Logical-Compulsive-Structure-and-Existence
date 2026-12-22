@@ -912,3 +912,20 @@ def test_structural_parameter_change_invalidates_old_scope_proofs():
     impact = assess_proof_impact(proof, local_delta)
     assert impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
     assert "PRECONDITION_PARAMETER_SNAPSHOT_CHANGED" in impact.invalidation_reasons
+
+
+def test_identity_lock_mode_is_digest_bound_and_invalidates_prior_scope_proofs():
+    previous = make_scope()
+    locked = replace(
+        previous,
+        logic_layer_ref="logic:structure-computation",
+        limiting_standard_ref="limit:local",
+        application_range_ref="range:local",
+        time_window_ref="time-window:2026-12",
+        rank_ref="rank:local",
+        identity_lock_required=True,
+    )
+    delta = ScopeExpansionDelta.between(previous, locked)
+    assert delta.parameters_changed
+    assert previous.scope_digest != locked.scope_digest
+    assert previous.to_local_scope().parameter_snapshot_digest != locked.to_local_scope().parameter_snapshot_digest
