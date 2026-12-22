@@ -22,7 +22,7 @@ from .finite_rule_v2 import (
 )
 from .locality import LocalProofRecord, LocalScope
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
-from .proof_certificate_v2 import ProofCertificateV2
+from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
 from .ecological_relation_replay import EcologicalRelationProofArtifact
 from .ecological_proof_reference_attestations import EcologicalProofReferenceAttestation
 from .proof_revalidation import ProofRevalidationPlan, ProofRevalidationTask
