@@ -18,7 +18,8 @@ from .evidence import (
 from .model import FourValue, SemanticCandidate
 from .open_domain_scope import (
     EvidenceDomainEntry, EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot,
-    OpenDomainScopeSnapshot, SemanticBinding, SemanticDomainSnapshot,
+    OpenDomainScopeSnapshot, OpenDomainScopeMode, TemporaryLocalOntologyContract,
+    SemanticBinding, SemanticDomainSnapshot,
     ScopeExpansionDelta as OpenDomainScopeExpansionDelta,
 )
 from .locality import LocalProofRecord, ProofKind
@@ -245,6 +246,14 @@ def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
             "related_claim_refs": tuple(payload.get("related_claim_refs", ())),
             "relation_constraints": relation_constraints,
             "identity_target_refs": tuple(payload.get("identity_target_refs", ())),
+            "scope_mode": OpenDomainScopeMode(payload.get("scope_mode", "UNCLASSIFIED")),
+            "temporary_local_contract": (
+                TemporaryLocalOntologyContract(**{
+                    **payload["temporary_local_contract"],
+                    "objective_limit_evidence_refs": tuple(payload["temporary_local_contract"].get("objective_limit_evidence_refs", ())),
+                    "falsifiable_condition_refs": tuple(payload["temporary_local_contract"].get("falsifiable_condition_refs", ())),
+                }) if isinstance(payload.get("temporary_local_contract"), Mapping) else None
+            ),
         }
     )
 
