@@ -611,9 +611,10 @@ class OpenDomainPipeline:
         # frozen assessment graph and admission completion. If the evidence store
         # advanced during formal admission, reassess every previously assessed
         # candidate against the latest immutable graph before publishing results.
-        latest_graph = self.evidence_store.graph()
-        if latest_graph.snapshot_digest != run_evidence_snapshot_digest:
-            run_evidence_snapshot_digest = latest_graph.snapshot_digest
+        latest_snapshot = self.evidence_store.snapshot()
+        if latest_snapshot.snapshot_digest != run_evidence_snapshot_digest:
+            latest_graph = self.evidence_store.graph()
+            run_evidence_snapshot_digest = latest_snapshot.snapshot_digest
             prepared_by_id = {
                 candidate.candidate_id: (evidence_ids, preparation_errors)
                 for candidate, _final, evidence_ids, preparation_errors, _bundles in prepared
