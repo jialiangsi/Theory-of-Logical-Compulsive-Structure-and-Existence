@@ -181,11 +181,12 @@ def evidence_snapshot():
 
 def test_ps_identity_service_issues_scope_bound_receipt_only_after_checker_and_readback():
     scope = make_scope()
+    assert scope.validate() == ()
     store = MemoryIdentityStore()
     service, verifier = make_service(store=store)
     result = service.reduce(scope, evidence_snapshot(), now=NOW)
 
-    assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
+    assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE, result.issues
     assert result.locked
     assert result.checker_status == "PASS"
     assert result.receipt_ref in store.records
@@ -207,11 +208,12 @@ def test_ps_identity_service_issues_scope_bound_receipt_only_after_checker_and_r
 
 def test_ps_identity_service_never_locks_open_universe_or_unknown_evidence():
     open_scope = make_scope(closed=False)
+    assert open_scope.validate() == ()
     projector = Projector()
     store = MemoryIdentityStore()
     service, _ = make_service(projector=projector, store=store)
     open_result = service.reduce(open_scope, evidence_snapshot(), now=NOW)
-    assert open_result.status == PSIdentityLockStatus.INCONCLUSIVE
+    assert open_result.status == PSIdentityLockStatus.INCONCLUSIVE, open_result.issues
     assert "P_ID_LOCAL_OBJECT_UNIVERSE_NOT_CLOSED_PROVEN" in open_result.issues
     assert projector.verify_integrity()
     assert store.records == {}
