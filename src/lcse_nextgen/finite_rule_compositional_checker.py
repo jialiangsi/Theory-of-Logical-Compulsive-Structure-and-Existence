@@ -213,15 +213,24 @@ class FiniteRuleCompositionalCertificateChecker:
                 if key in artifact_map:
                     return inconclusive()
                 artifact_map[key] = artifact
-            for node in certificate.nodes:
-                artifact = artifact_map.get((node.rule_ref, node.rule_version))
-                if (
-                    artifact is None
-                    or rule_record_digest(artifact.rule) != node.rule_digest
-                    or finite_rule_v2_digest(artifact.expression)
-                    != artifact.rule.formal_expression_hash
-                ):
+            certificates_to_bind = [certificate]
+            certificates_to_bind.extend(
+                item.source_certificate
+                for item in bundle.ecological_proof_reference_attestations
+                if item.source_certificate is not None
+            )
+            for source_certificate in certificates_to_bind:
+                if source_certificate.validate():
                     return inconclusive()
+                for node in source_certificate.nodes:
+                    artifact = artifact_map.get((node.rule_ref, node.rule_version))
+                    if (
+                        artifact is None
+                        or rule_record_digest(artifact.rule) != node.rule_digest
+                        or finite_rule_v2_digest(artifact.expression)
+                        != artifact.rule.formal_expression_hash
+                    ):
+                        return inconclusive()
 
             if bundle.ecological_relation_artifacts:
                 verifier = self.ecological_relation_profile_verifier
