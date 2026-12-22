@@ -77,6 +77,8 @@ class EcologicalProofReferenceAttestation:
                 receipt = self.identity_record.receipt
                 if (
                     self.identity_contract.contract_ref != self.binding.source_contract_ref
+                    or self.identity_contract.scope_digest != self.binding.source_scope_digest
+                    or self.identity_contract.target_structure_ref != self.binding.participant_ref
                     or self.identity_record.tenant_ref != self.identity_contract.tenant_ref
                     or receipt.receipt_ref != self.binding.source_receipt_ref
                     or receipt.identity_contract_ref != self.binding.source_contract_ref
@@ -112,6 +114,10 @@ class EcologicalProofReferenceAttestation:
                 issues.extend(contract.validate())
                 issues.extend(task.validate())
                 issues.extend(receipt.validate())
+                try:
+                    projected_scope = snapshot.to_local_scope()
+                except Exception:
+                    projected_scope = None
                 if (
                     proof.proof_ref != self.binding.proof_ref
                     or proof.scope.scope_digest != self.binding.source_scope_digest
@@ -123,7 +129,7 @@ class EcologicalProofReferenceAttestation:
                     or snapshot.scope_digest != proof.scope.scope_digest
                     or ("open-domain-scope-sha256:" + snapshot.scope_digest)
                         != proof.scope.open_domain_scope_snapshot_ref
-                    or snapshot.to_local_scope() != proof.scope
+                    or projected_scope != proof.scope
                     or contract.contract_ref != proof.scope.target_contract_ref
                     or contract.tenant_ref != proof.scope.tenant_ref
                     or contract.scope_id != proof.scope.scope_id
