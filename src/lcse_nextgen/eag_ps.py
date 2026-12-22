@@ -486,6 +486,11 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
                 if examined>max_search_combinations:
                     budget_exceeded=True
                     break
+                coverage_ops+=sum(len(coverage[c]) for c in combo)
+                if coverage_ops>MAX_COVERAGE_OPS:
+                    budget_exceeded=True
+                    budget_phase="COVERAGE_OPERATION_LIMIT"
+                    break
                 covered=frozenset().union(*(coverage[c] for c in combo)) if combo else frozenset()
                 if covered==frozenset(N):
                     if found_witness_refs+len(combo)>MAX_MINIMUM_WITNESS_REFS:
@@ -594,10 +599,13 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
     if tuple(cert.get("eligible",()))!=eligible: return False
     bit={x:1<<i for i,x in enumerate(N)}; full=(1<<len(N))-1
     masks={cid:sum(bit[x] for x in N if truth_table[cid][x] is FourValue.FALSE) for cid in eligible}
-    states={0:0}
+    states={0:0}; dp_transitions=0
     for cid in eligible:
         nxt=dict(states)
         for mask,cost in states.items():
+            dp_transitions+=1
+            if dp_transitions>MAX_DP_TRANSITIONS:
+                raise PSResourceLimitError("EAG_PS_CHECKER_DP_TRANSITION_LIMIT_EXCEEDED")
             combined=mask|masks[cid]; nxt[combined]=min(nxt.get(combined,10**9),cost+1)
         if len(nxt)>MAX_DP_STATES:
             raise PSResourceLimitError("EAG_PS_CHECKER_DP_STATE_LIMIT_EXCEEDED")
