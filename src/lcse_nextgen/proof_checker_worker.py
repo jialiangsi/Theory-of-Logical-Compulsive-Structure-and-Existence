@@ -121,6 +121,33 @@ class HMACReferenceTrustProfile:
             raw.get("ecological_rule_profiles", []),
         )
 
+        def verifier_config(name: str, expected_keys: set[str]):
+            value = raw[name]
+            if not isinstance(value, dict) or set(value) != expected_keys:
+                raise ValueError("TRUST_PROFILE_" + name.upper() + "_INVALID")
+            return value
+
+        evidence = verifier_config("evidence_verifier", {"verifier_id", "key_b64"})
+        revocation = verifier_config("revocation_verifier", {"verifier_id", "key_b64"})
+        rule = verifier_config("rule_authority_verifier", {"verifier_id", "key_b64"})
+        target = verifier_config("target_contract_verifier", {"issuer_ref", "key_b64"})
+        self.evidence_verifier = HMACEvidenceVerifier(
+            _decode_key(evidence["key_b64"], "TRUST_PROFILE_EVIDENCE_KEY_INVALID"),
+            evidence["verifier_id"],
+        )
+        self.revocation_verifier = HMACEvidenceRevocationVerifier(
+            _decode_key(revocation["key_b64"], "TRUST_PROFILE_REVOCATION_KEY_INVALID"),
+            revocation["verifier_id"],
+        )
+        self.rule_authority_verifier = HMACRuleAuthorityVerifier(
+            _decode_key(rule["key_b64"], "TRUST_PROFILE_RULE_KEY_INVALID"),
+            rule["verifier_id"],
+        )
+        self.target_contract_verifier = HMACProofTargetContractAuthority(
+            _decode_key(target["key_b64"], "TRUST_PROFILE_TARGET_CONTRACT_KEY_INVALID"),
+            target["issuer_ref"],
+        )
+
     @staticmethod
     def _parse_ecological_rule_profiles(raw):
         if not isinstance(raw, list) or len(raw) > 64:
@@ -189,33 +216,6 @@ class HMACReferenceTrustProfile:
                 if not observed or not observed.issubset(allowed):
                     return False
         return True
-
-        def verifier_config(name: str, expected_keys: set[str]):
-            value = raw[name]
-            if not isinstance(value, dict) or set(value) != expected_keys:
-                raise ValueError("TRUST_PROFILE_" + name.upper() + "_INVALID")
-            return value
-
-        evidence = verifier_config("evidence_verifier", {"verifier_id", "key_b64"})
-        revocation = verifier_config("revocation_verifier", {"verifier_id", "key_b64"})
-        rule = verifier_config("rule_authority_verifier", {"verifier_id", "key_b64"})
-        target = verifier_config("target_contract_verifier", {"issuer_ref", "key_b64"})
-        self.evidence_verifier = HMACEvidenceVerifier(
-            _decode_key(evidence["key_b64"], "TRUST_PROFILE_EVIDENCE_KEY_INVALID"),
-            evidence["verifier_id"],
-        )
-        self.revocation_verifier = HMACEvidenceRevocationVerifier(
-            _decode_key(revocation["key_b64"], "TRUST_PROFILE_REVOCATION_KEY_INVALID"),
-            revocation["verifier_id"],
-        )
-        self.rule_authority_verifier = HMACRuleAuthorityVerifier(
-            _decode_key(rule["key_b64"], "TRUST_PROFILE_RULE_KEY_INVALID"),
-            rule["verifier_id"],
-        )
-        self.target_contract_verifier = HMACProofTargetContractAuthority(
-            _decode_key(target["key_b64"], "TRUST_PROFILE_TARGET_CONTRACT_KEY_INVALID"),
-            target["issuer_ref"],
-        )
 
     def now(self) -> datetime:
         return self.evaluation_time.astimezone(timezone.utc) if self.evaluation_time else datetime.now(timezone.utc)
