@@ -133,7 +133,7 @@ class EcologicalProofReferenceBinding:
         issues = []
         if not _ref(self.proof_ref, "proof:"):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_PROOF_REF_INVALID")
-        if self.source_kind not in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}:
+        if not isinstance(self.source_kind, str) or self.source_kind not in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_SOURCE_KIND_INVALID")
         if self.participant_ref and not _ref(self.participant_ref):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_PARTICIPANT_INVALID")
@@ -160,7 +160,8 @@ class EcologicalProofReferenceBinding:
         elif self.source_kind == "LOCAL_PROOF_CERTIFICATE":
             if (
                 not _ref(self.source_contract_ref, "proof-target-contract:")
-                or self.source_receipt_ref
+                or not isinstance(self.source_receipt_ref, str)
+                or self.source_receipt_ref != ""
                 or self.proof_ref.startswith("proof:p-id:")
             ):
                 issues.append("ECOLOGICAL_PROOF_REFERENCE_LOCAL_SOURCE_INVALID")
