@@ -88,65 +88,84 @@ class PostgresOpenDomainScopeResolver:
             raise PermissionError("OPEN_DOMAIN_SCOPE_SNAPSHOT_RESOLUTION_BINDING_MISMATCH")
         return snapshot
 
-    def verify(
+    def verification_issues(
         self, snapshot: OpenDomainScopeSnapshot,
         principal: AuthenticatedPrincipal, *, now: datetime,
-    ) -> bool:
-        if (
-            not isinstance(snapshot, OpenDomainScopeSnapshot)
-            or snapshot.validate()
-            or not isinstance(principal, AuthenticatedPrincipal)
-            or not isinstance(now, datetime) or now.tzinfo is None
-            or self.tenant_context() != principal.tenant_ref
-            or snapshot.tenant_ref != principal.tenant_ref
-            or snapshot.scope_mode not in {OpenDomainScopeMode.TEMPORARY_LOCAL, OpenDomainScopeMode.CLOSED_PROVEN}
-            or not self.verify_integrity()
-        ):
-            return False
+    ) -> tuple[str, ...]:
+        issues = []
+        if not isinstance(snapshot, OpenDomainScopeSnapshot):
+            return ("OPEN_DOMAIN_SCOPE_SNAPSHOT_TYPE_INVALID",)
+        issues.extend(snapshot.validate())
+        if not isinstance(principal, AuthenticatedPrincipal):
+            issues.append("OPEN_DOMAIN_SCOPE_PRINCIPAL_TYPE_INVALID")
+            return tuple(sorted(set(issues)))
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            issues.append("OPEN_DOMAIN_SCOPE_VERIFICATION_TIME_INVALID")
+            return tuple(sorted(set(issues)))
+        if self.tenant_context() != principal.tenant_ref or snapshot.tenant_ref != principal.tenant_ref:
+            issues.append("OPEN_DOMAIN_SCOPE_TENANT_CONTEXT_MISMATCH")
+        if snapshot.scope_mode not in {OpenDomainScopeMode.TEMPORARY_LOCAL, OpenDomainScopeMode.CLOSED_PROVEN}:
+            issues.append("OPEN_DOMAIN_SCOPE_MODE_NOT_ADMISSIBLE")
+        if not self.verify_integrity():
+            issues.append("OPEN_DOMAIN_SCOPE_STORE_INTEGRITY_FAILED")
         snapshot_ref = _SCOPE_REF_PREFIX + snapshot.scope_digest
         committed = self.run_store.get_scope_snapshot_by_ref(snapshot_ref)
         if committed != snapshot:
-            return False
+            issues.append("OPEN_DOMAIN_SCOPE_SNAPSHOT_READBACK_MISMATCH")
         if snapshot.scope_mode is OpenDomainScopeMode.TEMPORARY_LOCAL:
             local_contract = snapshot.temporary_local_contract
-            if (
-                local_contract is None
-                or not local_contract.validate()
-                or datetime.fromisoformat(local_contract.expires_at.replace("Z", "+00:00")) <= now
-            ):
-                return False
+            if local_contract is None:
+                issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_CONTRACT_REQUIRED")
+            else:
+                if local_contract.validate():
+                    issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_CONTRACT_INVALID")
+                try:
+                    expiry = datetime.fromisoformat(local_contract.expires_at.replace("Z", "+00:00"))
+                    if expiry <= now:
+                        issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_CONTRACT_EXPIRED")
+                except (AttributeError, TypeError, ValueError):
+                    issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_EXPIRY_INVALID")
         contract = self.target_contract_store.get(snapshot.target_contract_ref)
-        if (
-            not isinstance(contract, ProofTargetContract)
-            or contract.validate()
-            or contract.contract_ref != snapshot.target_contract_ref
-            or contract.tenant_ref != snapshot.tenant_ref
-            or contract.scope_id != snapshot.scope_id
-            or contract.target_ref != snapshot.target_ref
-            or contract.semantic_version != snapshot.semantic_domain.semantic_version
-            or self.target_contract_verifier.verify(contract, now=now) is not True
-        ):
-            return False
+        if not isinstance(contract, ProofTargetContract):
+            issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_MISSING")
+            return tuple(sorted(set(issues)))
+        if contract.validate():
+            issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_INVALID")
+        if contract.contract_ref != snapshot.target_contract_ref:
+            issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_REF_MISMATCH")
+        if contract.tenant_ref != snapshot.tenant_ref:
+            issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_TENANT_MISMATCH")
+        if contract.scope_id != snapshot.scope_id:
+            issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_SCOPE_MISMATCH")
+        if contract.target_ref != snapshot.target_ref:
+            issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_TARGET_MISMATCH")
+        if contract.semantic_version != snapshot.semantic_domain.semantic_version:
+            issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_SEMANTICS_MISMATCH")
+        if self.target_contract_verifier.verify(contract, now=now) is not True:
+            issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_SIGNATURE_OR_VALIDITY_FAILED")
         expected_assumptions = set(snapshot.assumptions)
         for item in snapshot.relation_constraints:
             expected_assumptions.update(getattr(item, "required_proof_refs", ()))
         if contract.required_assumption_refs != tuple(sorted(expected_assumptions)):
-            return False
+            issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_ASSUMPTION_BINDING_MISMATCH")
         ecological = tuple(snapshot.relation_constraints)
         if ecological:
             if len(ecological) != 1:
-                return False
-            constraint = ecological[0]
-            if (
-                contract.relation_constraint_assignment_digest
-                    != constraint.proof_target_assignment_digest
-                or not set(constraint.required_proof_refs).issubset(contract.required_assumption_refs)
-                or not contract.ecological_relation_artifact_digest
-            ):
-                return False
-        elif (
-            contract.relation_constraint_assignment_digest
-            or contract.ecological_relation_artifact_digest
-        ):
-            return False
-        return True
+                issues.append("OPEN_DOMAIN_SCOPE_RELATION_CONSTRAINT_CARDINALITY_INVALID")
+            else:
+                constraint = ecological[0]
+                if contract.relation_constraint_assignment_digest != constraint.proof_target_assignment_digest:
+                    issues.append("OPEN_DOMAIN_SCOPE_RELATION_ASSIGNMENT_BINDING_MISMATCH")
+                if not set(constraint.required_proof_refs).issubset(contract.required_assumption_refs):
+                    issues.append("OPEN_DOMAIN_SCOPE_RELATION_PROOF_BINDING_MISMATCH")
+                if not contract.ecological_relation_artifact_digest:
+                    issues.append("OPEN_DOMAIN_SCOPE_RELATION_ARTIFACT_DIGEST_REQUIRED")
+        elif contract.relation_constraint_assignment_digest or contract.ecological_relation_artifact_digest:
+            issues.append("OPEN_DOMAIN_SCOPE_UNEXPECTED_RELATION_AUTHORITY")
+        return tuple(sorted(set(issues)))
+
+    def verify(
+        self, snapshot: OpenDomainScopeSnapshot,
+        principal: AuthenticatedPrincipal, *, now: datetime,
+    ) -> bool:
+        return not self.verification_issues(snapshot, principal, now=now)
