@@ -427,7 +427,7 @@ def _evidence_backed_fixture(*, conflicting=False, missing_second=False):
         record = EvidenceRecord(
             evidence_id, claim.claim_id, "SUPPORTS",
             "source:" + evidence_id, "family:" + evidence_id,
-            scope.tenant_ref, (NOW - timedelta(minutes=5)).isoformat(),
+            scope.scope_id, (NOW - timedelta(minutes=5)).isoformat(),
             payload, digest(payload), EvidenceVerification.VERIFIED, "",
         )
         records.append(record)
