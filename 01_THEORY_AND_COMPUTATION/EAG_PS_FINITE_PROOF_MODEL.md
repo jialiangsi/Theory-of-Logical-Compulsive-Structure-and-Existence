@@ -17,7 +17,9 @@ src/lcse_nextgen/eag_ps.py 提供：
 - 有限候选集上的精确最小覆盖求解；
 - 负例排除 witness；
 - 证书哈希和独立 bit-mask DP 检查器；
-- 区分冻结有限语言内认证最小，与生成候选集内最小。
+- 区分冻结有限语言内认证最小，与生成候选集内最小；
+- 硬资源边界：schema 字段最多 256、常量最多 4096、候选最多 10000、universe 最多 4096、truth-table 最多 200 万 cells、搜索组合最多 100000、DP 状态最多 100000、证书 payload 最多 32 MB；
+- 独立 checker 的详细结果区分 PASS / FAIL / INCONCLUSIVE_RESOURCE_LIMIT，避免把资源耗尽伪装成数学反例。
 
 ## 3. 结果状态
 
@@ -30,8 +32,10 @@ src/lcse_nextgen/eag_ps.py 提供：
 
 ## 4. 独立性边界
 
+布尔兼容接口 `check_ps_certificate` / `check_ps_nonexistence_certificate` 在资源上限触发时返回 False；需要区分“证书错误”和“检查器资源不足”的调用方必须使用 `check_ps_certificate_detailed` / `check_ps_nonexistence_certificate_detailed`。资源不足结果是 INCONCLUSIVE_RESOURCE_LIMIT，不是 FAIL，也不是证明结论。
+
 当前主求解使用组合枚举；证书 checker 使用独立 bit-mask DP 重新计算最小基数并枚举最优集合。这比单纯重复读取求解器输出更强，但同属同一代码库，不构成第三方/独立团队实现。生产等级需有独立实现者根据冻结规范重写 checker，并使用隐藏测试集。
 
 ## 5. 适用限制
 
-当前语法仅含 EQ/NE/EXISTS，不支持一般关系逻辑、递归谓词、任意函数、时间演化、复杂类型和通用 DSL。它是 EAG-PS/P(S) 的最小研究原型，不是开放域本体学习器或完整结构还原系统。证书只证明声明的有限样本/论域、语义和候选语言内的性质，不自动证明现实因果、物理存在或无界完备性。
+当前语法仅含 EQ/NE/EXISTS，不支持一般关系逻辑、递归谓词、任意函数、时间演化、复杂类型和通用 DSL。资源上限是版本化实现边界，不代表数学问题本身的复杂度已经消失。它是 EAG-PS/P(S) 的最小研究原型，不是开放域本体学习器或完整结构还原系统。证书只证明声明的有限样本/论域、语义和候选语言内的性质，不自动证明现实因果、物理存在或无界完备性。
