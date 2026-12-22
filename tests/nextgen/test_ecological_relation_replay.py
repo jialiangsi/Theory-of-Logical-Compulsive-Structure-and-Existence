@@ -732,6 +732,26 @@ def test_proof_source_closure_graph_detects_transitive_dependency_cycle():
 
 
 
+@dataclass(frozen=True)
+class _WorkerAttestationFixture:
+    relation_ref: str
+    binding: EcologicalProofReferenceBinding
+    parent_proof_ref: str = ""
+    identity_contract: object = None
+    identity_record: object = None
+    identity_revocation_snapshot: object = None
+    source_proof: object = None
+    source_certificate: object = None
+    source_scope_snapshot: object = None
+    source_target_contract: object = None
+    source_revalidation_task: object = None
+    source_revalidation_receipt: object = None
+    source_replay_bundle_digest: str = ""
+
+    def validate(self):
+        return ()
+
+
 def test_independent_worker_recursively_verifies_nested_proof_source_attestations():
     from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
 
@@ -741,20 +761,26 @@ def test_independent_worker_recursively_verifies_nested_proof_source_attestation
     )
     parent_ref = "proof:parent-worker"
     parent_binding = _closure_binding(parent_ref, marker="2")
-    parent_attestation = _attestation_for_source(
+    parent_source = _attestation_for_source(
         relation_ref, parent_binding,
         dependencies=(child_binding.proof_ref,), certificate=parent_certificate,
     )
-    child_attestation = _attestation_for_source(
+    child_source = _attestation_for_source(
         relation_ref, child_binding, parent_ref=parent_ref,
     )
-    # The isolated worker's source trust functions are independently tested elsewhere;
-    # this test focuses on complete graph traversal and edge consumption.
-    parent_attestation = replace(
-        parent_attestation,
-        source_revalidation_task=None,
+    parent_attestation = _WorkerAttestationFixture(
+        relation_ref=parent_source.relation_ref,
+        binding=parent_source.binding,
+        parent_proof_ref=parent_source.parent_proof_ref,
+        source_proof=parent_source.source_proof,
+        source_certificate=parent_source.source_certificate,
+        source_target_contract=parent_source.source_target_contract,
     )
-    child_attestation = replace(child_attestation)
+    child_attestation = _WorkerAttestationFixture(
+        relation_ref=child_source.relation_ref,
+        binding=child_source.binding,
+        parent_proof_ref=child_source.parent_proof_ref,
+    )
     artifact = SimpleNamespace(
         schema_version="lcse-ecological-relation-proof/3",
         relation_ref=relation_ref,
