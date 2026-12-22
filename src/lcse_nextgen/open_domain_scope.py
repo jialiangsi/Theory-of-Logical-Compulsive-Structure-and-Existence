@@ -646,6 +646,7 @@ class OpenDomainScopeSnapshot:
         """Digest the anchored scope before adding the ecological relation constraint."""
         body = self.digest_body()
         body.pop("relation_constraints", None)
+        body.pop("target_contract_ref", None)
         return _digest(body)
 
     @property
