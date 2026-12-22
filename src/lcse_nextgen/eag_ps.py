@@ -12,12 +12,35 @@ import math
 import json
 from typing import Any,Mapping
 from .model import FourValue
+
 GRAMMAR_VERSION="LCSE-EAG-PS/0.2.0-EQ-NE-EXISTS"
+MAX_SCHEMA_FIELDS=256
+MAX_TOTAL_CONSTANTS=4096
+MAX_CANDIDATE_NODES=10000
+MAX_UNIVERSE_OBJECTS=4096
+MAX_TRUTH_TABLE_CELLS=2000000
+MAX_SEARCH_COMBINATIONS=100000
+MAX_DP_STATES=100000
+MAX_REF_LENGTH=512
+MAX_STRING_VALUE_LENGTH=4096
 
 class GenerationStatus(str,Enum):
     GENERATION_COMPLETE_WITHIN_BOUNDS="GENERATION_COMPLETE_WITHIN_BOUNDS"
     GENERATION_INCOMPLETE="GENERATION_INCOMPLETE"
     SEARCH_BUDGET_EXCEEDED="SEARCH_BUDGET_EXCEEDED"
+class PSCheckStatus(str,Enum):
+    PASS="PASS"
+    FAIL="FAIL"
+    INCONCLUSIVE_RESOURCE_LIMIT="INCONCLUSIVE_RESOURCE_LIMIT"
+
+class PSResourceLimitError(ValueError):
+    pass
+
+@dataclass(frozen=True)
+class PSCheckResult:
+    status:PSCheckStatus
+    issues:tuple[str,...]=()
+
 class PSStatus(str,Enum):
     CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE="CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE"
     MINIMAL_WITHIN_GENERATED_CANDIDATES="MINIMAL_WITHIN_GENERATED_CANDIDATES"
@@ -62,9 +85,9 @@ def _valid_value(value:Any,typ:str)->bool:
     if typ=="Bool": return type(value) is bool
     if typ=="Int": return type(value) is int
     if typ=="Real": return type(value) in (int,float) and type(value) is not bool and (type(value) is int or math.isfinite(value))
-    if typ=="String": return isinstance(value,str)
+    if typ=="String": return isinstance(value,str) and len(value)<=MAX_STRING_VALUE_LENGTH
     if typ in {"Entity","Event","State","Relation","Time","Space"}:
-        return isinstance(value,str) or (type(value) in (int,float) and (type(value) is int or math.isfinite(value)))
+        return (isinstance(value,str) and len(value)<=MAX_REF_LENGTH) or (type(value) in (int,float) and (type(value) is int or math.isfinite(value)))
     return False
 def _make_atom(op:str,field:str,typ:str,value:Any=None)->CandidateAtom:
     body={"grammar":GRAMMAR_VERSION,"op":op,"field":field,"field_type":typ,"value":value}
@@ -81,6 +104,8 @@ def generate_finite_candidates(
     supported_types={"Bool","Int","Real","String","Entity","Event","State","Relation","Time","Space"}
     if type(max_nodes) is not int or max_nodes<1:
         raise ValueError("EAG_PS_INVALID_SEARCH_BUDGET")
+    if max_nodes>MAX_CANDIDATE_NODES:
+        raise ValueError("EAG_PS_CANDIDATE_NODE_LIMIT_EXCEEDED")
     if (
         not isinstance(schema,Mapping) or not isinstance(constants,Mapping) or not schema
         or any(not isinstance(k,str) or not k.strip() for k in schema)
@@ -88,12 +113,16 @@ def generate_finite_candidates(
         raise ValueError("EAG_PS_INVALID_SCHEMA")
     if not all(isinstance(v,str) and v in supported_types for v in schema.values()):
         raise ValueError("EAG_PS_UNSUPPORTED_FIELD_TYPE")
-    if not all(isinstance(v,str) and v.strip() for v in (generator,generator_version)):
+    if len(schema)>MAX_SCHEMA_FIELDS or any(len(k)>MAX_REF_LENGTH for k in schema):
+        raise ValueError("EAG_PS_SCHEMA_FIELD_LIMIT_EXCEEDED")
+    if not all(isinstance(v,str) and v.strip() and len(v)<=128 for v in (generator,generator_version)):
         raise ValueError("EAG_PS_GENERATOR_PROVENANCE_REQUIRED")
     if not set(constants).issubset(set(schema)):
         raise ValueError("EAG_PS_CONSTANT_FIELD_OUTSIDE_SCHEMA")
     if any(not isinstance(v,(list,tuple)) for v in constants.values()):
         raise ValueError("EAG_PS_CONSTANTS_MUST_BE_SEQUENCES")
+    if sum(len(v) for v in constants.values())>MAX_TOTAL_CONSTANTS:
+        raise ValueError("EAG_PS_TOTAL_CONSTANT_LIMIT_EXCEEDED")
 
     schema_items=tuple(sorted((field,typ) for field,typ in schema.items()))
     normalized_constants={}
@@ -174,13 +203,15 @@ def validate_candidate_generation(generation:CandidateGeneration)->bool:
         )):
             return False
         if (
-            type(manifest.max_nodes) is not int or manifest.max_nodes<1
-            or type(manifest.candidate_count) is not int or manifest.candidate_count<0
+            type(manifest.max_nodes) is not int or manifest.max_nodes<1 or manifest.max_nodes>MAX_CANDIDATE_NODES
+            or type(manifest.candidate_count) is not int or manifest.candidate_count<0 or manifest.candidate_count>MAX_CANDIDATE_NODES
             or type(manifest.expected_candidate_count) is not int or manifest.expected_candidate_count<1
             or type(manifest.complete_within_bounds) is not bool
         ):
             return False
         schema_items=manifest.schema
+        if len(schema_items)>MAX_SCHEMA_FIELDS:
+            return False
         schema_fields=[]
         schema_map={}
         for item in schema_items:
@@ -210,7 +241,7 @@ def validate_candidate_generation(generation:CandidateGeneration)->bool:
                 return False
             constant_fields.append(field)
             constants_map[field]=values
-        if constant_fields!=schema_fields:
+        if constant_fields!=schema_fields or sum(len(values) for values in constants_map.values())>MAX_TOTAL_CONSTANTS:
             return False
         if digest(schema_map)!=manifest.schema_hash:
             return False
@@ -308,6 +339,10 @@ def evaluate_candidate(atom:CandidateAtom,row:Mapping[str,Any])->FourValue:
 def evaluate_candidate_table(generation:CandidateGeneration,rows:list[Mapping[str,Any]],*,id_field:str="id")->dict[str,dict[str,FourValue]]:
     if not validate_candidate_generation(generation): raise ValueError("EAG_PS_GENERATION_INVALID")
     if not isinstance(rows,list) or any(not isinstance(row,Mapping) for row in rows): raise ValueError("EAG_PS_ROWS_INVALID")
+    if len(rows)>MAX_UNIVERSE_OBJECTS or len(generation.candidates)>MAX_CANDIDATE_NODES:
+        raise ValueError("EAG_PS_UNIVERSE_OR_CANDIDATE_LIMIT_EXCEEDED")
+    if len(rows)*len(generation.candidates)>MAX_TRUTH_TABLE_CELLS:
+        raise ValueError("EAG_PS_TRUTH_TABLE_CELL_LIMIT_EXCEEDED")
     ids=[row.get(id_field) for row in rows]
     if any(not isinstance(x,str) or not x for x in ids) or len(ids)!=len(set(ids)):
         raise ValueError("EAG_PS_ROW_IDENTITIES_INVALID")
@@ -326,11 +361,17 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
     if not all(isinstance(x,str) and x for x in (anchor_ref,scope_ref,precision)): raise ValueError("EAG_PS_CERTIFICATE_CONTEXT_REQUIRED")
     if type(max_search_combinations) is not int or max_search_combinations<1:
         raise ValueError("EAG_PS_INVALID_SEARCH_COMBINATION_BUDGET")
+    if max_search_combinations>MAX_SEARCH_COMBINATIONS:
+        raise ValueError("EAG_PS_SEARCH_COMBINATION_LIMIT_EXCEEDED")
     if not isinstance(evidence_refs,tuple) or any(not isinstance(x,str) or not x for x in evidence_refs) or len(evidence_refs)!=len(set(evidence_refs)):
         raise ValueError("EAG_PS_EVIDENCE_REFERENCES_INVALID")
     if not isinstance(universe,tuple) or not isinstance(target,tuple): raise ValueError("EAG_PS_UNIVERSE_TARGET_MUST_BE_TUPLES")
     if any(not isinstance(x,str) or not x for x in (*universe,*target)): raise ValueError("EAG_PS_UNIVERSE_TARGET_INVALID")
     U=tuple(sorted(universe)); T=tuple(sorted(target)); N=tuple(sorted(set(U)-set(T)))
+    if len(U)>MAX_UNIVERSE_OBJECTS or len(generation.candidates)>MAX_CANDIDATE_NODES:
+        return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"phase":"INPUT_RESOURCE_LIMIT","max_universe_objects":MAX_UNIVERSE_OBJECTS,"max_candidate_nodes":MAX_CANDIDATE_NODES})
+    if len(U)*len(generation.candidates)>MAX_TRUTH_TABLE_CELLS:
+        return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"phase":"TRUTH_TABLE_RESOURCE_LIMIT","max_truth_table_cells":MAX_TRUTH_TABLE_CELLS})
     if generation.status is GenerationStatus.SEARCH_BUDGET_EXCEEDED:
         return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"phase":"CANDIDATE_GENERATION","generation_status":generation.status.value})
     if not U or not T or len(U)!=len(set(U)) or len(T)!=len(set(T)) or not set(T).issubset(set(U)):
@@ -443,6 +484,10 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
     refs=tuple(cert.get("evidence_refs",()))
     if any(not isinstance(x,str) or not x for x in refs) or refs!=tuple(sorted(set(refs))): return False
     U=tuple(sorted(universe)); T=tuple(sorted(target)); N=tuple(sorted(set(U)-set(T)))
+    if len(U)>MAX_UNIVERSE_OBJECTS or len(generation.candidates)>MAX_CANDIDATE_NODES:
+        raise PSResourceLimitError("EAG_PS_CHECKER_UNIVERSE_OR_CANDIDATE_LIMIT_EXCEEDED")
+    if len(U)*len(generation.candidates)>MAX_TRUTH_TABLE_CELLS:
+        raise PSResourceLimitError("EAG_PS_CHECKER_TRUTH_TABLE_CELL_LIMIT_EXCEEDED")
     if len(U)!=len(set(U)) or len(T)!=len(set(T)) or not U or not T or not set(T).issubset(set(U)): return False
     if tuple(cert.get("universe",()))!=U or tuple(cert.get("target",()))!=T: return False
     if cert.get("manifest")!=asdict(generation.manifest) or cert.get("generation_status")!=generation.status.value: return False
@@ -464,6 +509,8 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
         nxt=dict(states)
         for mask,cost in states.items():
             combined=mask|masks[cid]; nxt[combined]=min(nxt.get(combined,10**9),cost+1)
+        if len(nxt)>MAX_DP_STATES:
+            raise PSResourceLimitError("EAG_PS_CHECKER_DP_STATE_LIMIT_EXCEEDED")
         states=nxt
     if full not in states: return False
     k=states[full]
@@ -471,7 +518,7 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
     search=cert.get("search")
     if not isinstance(search,Mapping): return False
     search_limit=search.get("max_search_combinations")
-    if type(search_limit) is not int or search_limit<1 or (max_search_combinations is not None and search_limit!=max_search_combinations):
+    if type(search_limit) is not int or search_limit<1 or search_limit>MAX_SEARCH_COMBINATIONS or (max_search_combinations is not None and search_limit!=max_search_combinations):
         return False
     expected_examined=sum(math.comb(len(eligible),size) for size in range(k+1)) if N else 0
     if search.get("combinations_examined")!=expected_examined or expected_examined>search_limit:
@@ -506,7 +553,7 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
 
 
 
-def check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
+def _check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
                          universe:tuple[str,...],target:tuple[str,...],
                          truth_table:Mapping[str,Mapping[str,FourValue]],
                          anchor_ref:str|None=None,scope_ref:str|None=None,
@@ -535,6 +582,10 @@ def check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation:
     if any(not isinstance(x,str) or not x for x in refs) or refs!=tuple(sorted(set(refs))): return False
     if evidence_refs is not None and refs!=tuple(sorted(evidence_refs)): return False
     U=tuple(sorted(universe));T=tuple(sorted(target));N=tuple(sorted(set(U)-set(T)))
+    if len(U)>MAX_UNIVERSE_OBJECTS or len(generation.candidates)>MAX_CANDIDATE_NODES:
+        raise PSResourceLimitError("EAG_PS_NONEXISTENCE_UNIVERSE_OR_CANDIDATE_LIMIT_EXCEEDED")
+    if len(U)*len(generation.candidates)>MAX_TRUTH_TABLE_CELLS:
+        raise PSResourceLimitError("EAG_PS_NONEXISTENCE_TRUTH_TABLE_CELL_LIMIT_EXCEEDED")
     if not U or not T or not N or len(U)!=len(set(U)) or len(T)!=len(set(T)) or not set(T).issubset(set(U)):
         return False
     if tuple(cert.get("universe",()))!=U or tuple(cert.get("target",()))!=T:
@@ -556,7 +607,7 @@ def check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation:
     search=cert.get("search")
     if not isinstance(search,Mapping): return False
     limit=search.get("max_search_combinations")
-    if type(limit) is not int or limit<1 or (max_search_combinations is not None and limit!=max_search_combinations):
+    if type(limit) is not int or limit<1 or limit>MAX_SEARCH_COMBINATIONS or (max_search_combinations is not None and limit!=max_search_combinations):
         return False
     examined=2**len(eligible)
     if search.get("combinations_examined")!=examined or examined>limit:
@@ -566,6 +617,8 @@ def check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation:
     for cid in eligible:
         mask=sum(bit[x] for x in N if truth_table[cid][x] is FourValue.FALSE)
         reachable |= {old|mask for old in tuple(reachable)}
+        if len(reachable)>MAX_DP_STATES:
+            raise PSResourceLimitError("EAG_PS_NONEXISTENCE_STATE_LIMIT_EXCEEDED")
     if full in reachable:
         return False
     expected={"existence":"NO_COMPLETE_REPRESENTATION_WITHIN_FROZEN_FINITE_LANGUAGE",
@@ -574,17 +627,66 @@ def check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation:
     return cert.get("property_semantics")==expected
 
 
+def check_ps_certificate_detailed(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
+                         universe:tuple[str,...],target:tuple[str,...],
+                         truth_table:Mapping[str,Mapping[str,FourValue]],
+                         anchor_ref:str|None=None,scope_ref:str|None=None,
+                         evidence_refs:tuple[str,...]|None=None,precision:str|None=None,
+                         max_search_combinations:int|None=None)->PSCheckResult:
+    try:
+        valid=_check_ps_certificate(certificate,generation=generation,universe=universe,
+            target=target,truth_table=truth_table,anchor_ref=anchor_ref,scope_ref=scope_ref,
+            evidence_refs=evidence_refs,precision=precision,
+            max_search_combinations=max_search_combinations)
+    except PSResourceLimitError as exc:
+        return PSCheckResult(PSCheckStatus.INCONCLUSIVE_RESOURCE_LIMIT,(str(exc),))
+    except (TypeError,ValueError,KeyError,AttributeError,IndexError):
+        return PSCheckResult(PSCheckStatus.FAIL,("EAG_PS_CERTIFICATE_INVALID",))
+    return PSCheckResult(PSCheckStatus.PASS if valid else PSCheckStatus.FAIL,())
+
+
 def check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
                          universe:tuple[str,...],target:tuple[str,...],
                          truth_table:Mapping[str,Mapping[str,FourValue]],
                          anchor_ref:str|None=None,scope_ref:str|None=None,
                          evidence_refs:tuple[str,...]|None=None,precision:str|None=None,
                          max_search_combinations:int|None=None)->bool:
-    """Fail-closed public wrapper around the independent certificate checker."""
+    """Boolean compatibility wrapper; use the detailed API to distinguish resource limits."""
+    return check_ps_certificate_detailed(
+        certificate, generation=generation, universe=universe, target=target,
+        truth_table=truth_table, anchor_ref=anchor_ref, scope_ref=scope_ref,
+        evidence_refs=evidence_refs, precision=precision,
+        max_search_combinations=max_search_combinations,
+    ).status is PSCheckStatus.PASS
+
+
+def check_ps_nonexistence_certificate_detailed(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
+                         universe:tuple[str,...],target:tuple[str,...],
+                         truth_table:Mapping[str,Mapping[str,FourValue]],
+                         anchor_ref:str|None=None,scope_ref:str|None=None,
+                         evidence_refs:tuple[str,...]|None=None,precision:str|None=None,
+                         max_search_combinations:int|None=None)->PSCheckResult:
     try:
-        return _check_ps_certificate(certificate, generation=generation, universe=universe,
-            target=target, truth_table=truth_table, anchor_ref=anchor_ref, scope_ref=scope_ref,
-            evidence_refs=evidence_refs, precision=precision,
+        valid=_check_ps_nonexistence_certificate(certificate,generation=generation,
+            universe=universe,target=target,truth_table=truth_table,anchor_ref=anchor_ref,
+            scope_ref=scope_ref,evidence_refs=evidence_refs,precision=precision,
             max_search_combinations=max_search_combinations)
-    except (TypeError, ValueError, KeyError, AttributeError, IndexError):
-        return False
+    except PSResourceLimitError as exc:
+        return PSCheckResult(PSCheckStatus.INCONCLUSIVE_RESOURCE_LIMIT,(str(exc),))
+    except (TypeError,ValueError,KeyError,AttributeError,IndexError):
+        return PSCheckResult(PSCheckStatus.FAIL,("EAG_PS_NONEXISTENCE_CERTIFICATE_INVALID",))
+    return PSCheckResult(PSCheckStatus.PASS if valid else PSCheckStatus.FAIL,())
+
+
+def check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
+                         universe:tuple[str,...],target:tuple[str,...],
+                         truth_table:Mapping[str,Mapping[str,FourValue]],
+                         anchor_ref:str|None=None,scope_ref:str|None=None,
+                         evidence_refs:tuple[str,...]|None=None,precision:str|None=None,
+                         max_search_combinations:int|None=None)->bool:
+    return check_ps_nonexistence_certificate_detailed(
+        certificate,generation=generation,universe=universe,target=target,
+        truth_table=truth_table,anchor_ref=anchor_ref,scope_ref=scope_ref,
+        evidence_refs=evidence_refs,precision=precision,
+        max_search_combinations=max_search_combinations,
+    ).status is PSCheckStatus.PASS
