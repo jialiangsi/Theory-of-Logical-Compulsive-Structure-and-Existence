@@ -12,6 +12,9 @@ def _artifact():
     binding = EcologicalProofObligationBinding(
         obligation_kind="SOURCE_CORE_PRESERVED",
         certificate_node_refs=("proof-node:source-core",),
+        rule_refs=("rule:lcse.ecological.environment_derivation.source_core_preserved",),
+        rule_versions=("1.0.0",),
+        rule_digests=("2" * 64,),
         required_proof_refs=("proof:source-core-preserved",),
         expected_effect="ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
         expected_output_digests=("a" * 64,),
@@ -54,6 +57,9 @@ def test_ecological_relation_artifact_rejects_node_reuse_between_obligations():
     second = EcologicalProofObligationBinding(
         obligation_kind="TARGET_INDEPENDENT_IDENTITY",
         certificate_node_refs=("proof-node:source-core",),
+        rule_refs=("rule:lcse.ecological.environment_derivation.target_independent",),
+        rule_versions=("1.0.0",),
+        rule_digests=("3" * 64,),
         required_proof_refs=("proof:target-independent",),
         expected_effect="ECOLOGICAL_OBLIGATION:TARGET_INDEPENDENT_IDENTITY:PROVEN",
         expected_output_digests=("2" * 64,),
