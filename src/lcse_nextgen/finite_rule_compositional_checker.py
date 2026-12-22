@@ -367,6 +367,28 @@ class FiniteRuleCompositionalCertificateChecker:
         if not isinstance(instant, datetime) or instant.tzinfo is None:
             raise ValueError("COMPOSITIONAL_CHECKER_CLOCK_INVALID")
         now = instant.astimezone(timezone.utc)
+        try:
+            target = self.target_contract_store.get(plan.new_scope.target_contract_ref)
+        except Exception:
+            target = None
+        try:
+            trusted_target = (
+                isinstance(target, ProofTargetContract)
+                and not target.validate()
+                and self.target_contract_verifier.verify(target, now=now) is True
+            )
+        except Exception:
+            trusted_target = False
+        if not trusted_target:
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+        if (
+            target.contract_ref != plan.new_scope.target_contract_ref
+            or target.tenant_ref != plan.new_scope.tenant_ref
+            or target.scope_id != plan.new_scope.scope_id
+            or target.target_ref != plan.new_scope.target_ref
+            or target.semantic_version != plan.new_scope.semantic_version
+        ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if (
             plan.new_scope.relation_constraints_digest
             and target.expected_assignment_digest != plan.new_scope.relation_constraints_digest
