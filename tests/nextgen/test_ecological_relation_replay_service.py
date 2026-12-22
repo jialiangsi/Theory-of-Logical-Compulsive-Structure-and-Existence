@@ -155,7 +155,7 @@ def test_ecological_replay_persists_only_checker_attested_new_scope_proofs():
         now=NOW,
     )
     assert result.status is ProofRevalidationStatus.PASS
-    assert result.admissible
+    assert result.replay_passed
     assert len(result.new_proofs) == 1
     new_proof = result.new_proofs[0]
     assert new_proof.proof_ref != "proof:historical-eco"
@@ -172,7 +172,7 @@ def test_ecological_replay_never_persists_new_proof_for_nonpass_receipt():
         now=NOW,
     )
     assert result.status is ProofRevalidationStatus.INCONCLUSIVE
-    assert not result.admissible
+    assert not result.replay_passed
     assert result.new_proofs == ()
     assert local_store.proofs == {}
 
