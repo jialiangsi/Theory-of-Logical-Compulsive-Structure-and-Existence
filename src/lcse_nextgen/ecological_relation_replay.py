@@ -407,18 +407,18 @@ class EcologicalRelationProofArtifact:
                     issues.extend(item.validate())
                 proof_refs = tuple(item.proof_ref for item in self.proof_reference_bindings)
                 node_refs = tuple(item.certificate_node_ref for item in self.proof_reference_bindings)
-                if (
-                    proof_refs != self.required_proof_refs
-                    or len(node_refs) != len(set(node_refs))
-                ):
-                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_PROOF_REFERENCE_COVERAGE_MISMATCH")
                 p_id_refs = tuple(
                     item.proof_ref for item in self.proof_reference_bindings
                     if item.source_kind == "P_ID_RECEIPT"
                 )
                 identity_refs = tuple(sorted(item.proof_ref for item in self.participant_identity_bindings))
-                if p_id_refs != identity_refs:
-                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_P_ID_PROOF_REFERENCE_COVERAGE_MISMATCH")
+                expected_proof_refs = tuple(sorted(set(self.required_proof_refs).union(identity_refs)))
+                if (
+                    proof_refs != expected_proof_refs
+                    or p_id_refs != identity_refs
+                    or len(node_refs) != len(set(node_refs))
+                ):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_PROOF_REFERENCE_COVERAGE_MISMATCH")
                 identity_by_proof_ref = {
                     item.proof_ref: item for item in self.participant_identity_bindings
                 }
