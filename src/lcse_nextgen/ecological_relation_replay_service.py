@@ -56,6 +56,7 @@ class EcologicalRelationProofReplayService:
         for value, method, code in (
             (revalidation_store, "register_plan", "REVALIDATION_STORE_REQUIRED"),
             (revalidation_store, "get_task_record", "REVALIDATION_TASK_READBACK_REQUIRED"),
+            (revalidation_store, "get_receipt", "REVALIDATION_RECEIPT_READBACK_REQUIRED"),
             (revalidation_store, "verify_integrity", "REVALIDATION_STORE_INTEGRITY_REQUIRED"),
             (worker, "run_once", "WORKER_REQUIRED"),
             (local_scope_store, "get_scope", "LOCAL_SCOPE_READBACK_REQUIRED"),
@@ -175,12 +176,26 @@ class EcologicalRelationProofReplayService:
                 task_statuses[-1] = (task.task_id, ProofRevalidationStatus.INCONCLUSIVE.value)
                 issues.append("ECOLOGICAL_REPLAY_PASS_OUTCOME_BINDING_INVALID")
                 continue
+            receipt = self.revalidation_store.get_receipt(record.receipt_digest)
             proof = outcome.new_proof
             if (
-                not isinstance(proof, LocalProofRecord)
+                receipt is None
+                or receipt.validate()
+                or receipt.task_id != task.task_id
+                or receipt.proof_ref != task.proof_ref
+                or receipt.new_scope_digest != new_scope.scope_digest
+                or receipt.status is not ProofRevalidationStatus.PASS
+                or not receipt.input_bundle_digest
+                or outcome.receipt_digest != receipt.receipt_digest
+                or not isinstance(proof, LocalProofRecord)
                 or proof.validate()
                 or proof.scope.scope_digest != new_scope.scope_digest
                 or proof.proof_ref == task.proof_ref
+                or proof.certificate_digest != receipt.certificate_digest
+                or proof.dependency_refs != receipt.dependency_refs
+                or proof.evidence_refs != receipt.evidence_refs
+                or proof.assumption_refs != receipt.assumption_refs
+                or proof.checker_version != receipt.checker_version
             ):
                 statuses[-1] = ProofRevalidationStatus.INCONCLUSIVE
                 task_statuses[-1] = (task.task_id, ProofRevalidationStatus.INCONCLUSIVE.value)
