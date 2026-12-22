@@ -238,7 +238,8 @@ class HMACReferenceTrustProfile:
                     rule["rule_ref"], rule["rule_version"], rule["rule_digest"],
                 )
                 if (
-                    source_kind not in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}
+                    not isinstance(source_kind, str)
+                    or source_kind not in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}
                     or not isinstance(ref, str) or not ref.startswith("rule:")
                     or not isinstance(version, str) or not version
                     or not isinstance(rule_digest, str) or len(rule_digest) != 64
@@ -265,6 +266,14 @@ class HMACReferenceTrustProfile:
                 "receipt_key_b64",
             }
             if not isinstance(item, dict) or set(item) != expected:
+                raise ValueError("TRUST_PROFILE_PS_IDENTITY_AUTHORITY_INVALID")
+            if any(
+                not isinstance(item[name], str) or not item[name].strip()
+                for name in (
+                    "contract_issuer_ref", "contract_verifier_id",
+                    "receipt_issuer_ref", "receipt_verifier_id", "receipt_checker_ref",
+                )
+            ):
                 raise ValueError("TRUST_PROFILE_PS_IDENTITY_AUTHORITY_INVALID")
             contract_key = _decode_key(item["contract_key_b64"], "TRUST_PROFILE_PS_IDENTITY_CONTRACT_KEY_INVALID")
             receipt_key = _decode_key(item["receipt_key_b64"], "TRUST_PROFILE_PS_IDENTITY_RECEIPT_KEY_INVALID")
