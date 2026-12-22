@@ -3,6 +3,7 @@ from dataclasses import replace
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalProofObligationBinding,
     EcologicalRelationProofArtifact,
+    InMemoryEcologicalRelationProofArtifactStore,
     seal_ecological_relation_proof_artifact,
 )
 from lcse_nextgen.relation_semantics import EcologicalRelationKind
@@ -259,3 +260,21 @@ def test_ecological_relation_artifact_binds_replayed_certificate_node_and_all_sn
             target_contract=target, **snapshots,
         )
     )
+
+
+
+def test_ecological_relation_artifact_store_is_tenant_scoped_immutable_and_content_addressed():
+    artifact = seal_ecological_relation_proof_artifact(_artifact())
+    store = InMemoryEcologicalRelationProofArtifactStore("tenant:ecology")
+    assert store.put(artifact) is True
+    assert store.put(artifact) is False
+    assert store.get_by_digest(artifact.content_digest) == artifact
+    assert store.verify_integrity() is True
+
+    other_tenant = InMemoryEcologicalRelationProofArtifactStore("tenant:other")
+    try:
+        other_tenant.put(artifact)
+    except ValueError as exc:
+        assert "ECOLOGICAL_PROOF_ARTIFACT_STORE_TENANT_MISMATCH" in str(exc)
+    else:
+        raise AssertionError("cross-tenant artifact write was accepted")
