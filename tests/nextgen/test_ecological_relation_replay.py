@@ -1,6 +1,13 @@
 from dataclasses import replace
 import hashlib
 
+from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.proof_certificate_v2 import (
+    ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
+)
+from lcse_nextgen.ecological_proof_reference_attestations import (
+    EcologicalProofReferenceAttestation, validate_nested_proof_source_edge,
+)
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalProofObligationBinding,
     EcologicalParticipantIdentityProofBinding,
@@ -445,3 +452,124 @@ def test_ecological_relation_artifact_rejects_p_id_source_substitution():
         assert "ECOLOGICAL_PROOF_ARTIFACT_P_ID_SOURCE_BINDING_MISMATCH" in str(exc)
     else:
         raise AssertionError("P_id source substitution was accepted")
+
+
+
+def _nested_source_binding():
+    return EcologicalProofReferenceBinding(
+        proof_ref="proof:child-source",
+        source_kind="LOCAL_PROOF_CERTIFICATE",
+        participant_ref="",
+        source_scope_digest="a" * 64,
+        source_certificate_digest="b" * 64,
+        source_contract_ref="proof-target-contract:" + "c" * 64,
+        source_receipt_ref="",
+        certificate_node_ref="proof-node:child-source",
+        rule_ref="rule:source:proof-reference",
+        rule_version="1.0.0",
+        rule_digest="d" * 64,
+        expected_output_digest="",
+    )
+
+
+def _parent_certificate_for_nested_binding(binding):
+    child_output = {
+        "structure_ref": "structure:proof-reference",
+        "assignment": {
+            "proof_ref": binding.proof_ref,
+            "source_kind": binding.source_kind,
+            "participant_ref": binding.participant_ref,
+            "source_scope_digest": binding.source_scope_digest,
+            "source_certificate_digest": binding.source_certificate_digest,
+            "source_contract_ref": binding.source_contract_ref,
+            "source_receipt_ref": binding.source_receipt_ref,
+        },
+        "effect": binding.expected_effect,
+    }
+    child = ProofCertificateNodeV2(
+        node_ref=binding.certificate_node_ref,
+        rule_ref=binding.rule_ref,
+        rule_version=binding.rule_version,
+        rule_digest=binding.rule_digest,
+        input_node_refs=(),
+        input_slot_refs=(),
+        claim_ref="claim:child-source",
+        evidence_refs=(),
+        assumption_refs=(),
+        output_structure=child_output,
+        output_digest=digest(child_output),
+    )
+    root_output = {
+        "structure_ref": "structure:parent-proof",
+        "assignment": {"closed": True},
+        "effect": "LOCAL_PROOF:PROVEN",
+    }
+    root = ProofCertificateNodeV2(
+        node_ref="proof-node:parent-root",
+        rule_ref="rule:source:parent-root",
+        rule_version="1.0.0",
+        rule_digest="e" * 64,
+        input_node_refs=(child.node_ref,),
+        input_slot_refs=("slot:child-proof",),
+        claim_ref="claim:parent-source",
+        evidence_refs=(),
+        assumption_refs=(),
+        output_structure=root_output,
+        output_digest=digest(root_output),
+    )
+    nodes = (child, root)
+    return ProofCertificateV2(
+        proof_ref="proof:parent-source",
+        scope_digest="f" * 64,
+        root_node_ref=root.node_ref,
+        nodes=nodes,
+        evidence_refs=(),
+        assumption_refs=(),
+        created_at="2026-12-23T00:00:00+00:00",
+        rule_protocol_digest=rule_protocol_digest_v2(nodes),
+    )
+
+
+def test_nested_source_edge_requires_typed_node_consumed_by_parent_certificate():
+    binding = _nested_source_binding()
+    child_output_digest = None
+    # Rebuild the node with the digest of the exact typed output assignment.
+    provisional = _parent_certificate_for_nested_binding(binding)
+    child_node = provisional.nodes[0]
+    binding = replace(binding, expected_output_digest=child_node.output_digest)
+    certificate = _parent_certificate_for_nested_binding(binding)
+    assert certificate.validate() == ()
+    assert validate_nested_proof_source_edge(certificate, binding) == ()
+
+
+def test_nested_source_edge_rejects_output_substitution_and_unconsumed_nodes():
+    binding = _nested_source_binding()
+    provisional = _parent_certificate_for_nested_binding(binding)
+    binding = replace(binding, expected_output_digest=provisional.nodes[0].output_digest)
+    certificate = _parent_certificate_for_nested_binding(binding)
+
+    substituted = replace(binding, source_certificate_digest="9" * 64)
+    assert "PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH" in validate_nested_proof_source_edge(
+        certificate, substituted,
+    )
+
+    disconnected_root = replace(certificate.nodes[-1], input_node_refs=(), input_slot_refs=())
+    disconnected_nodes = (certificate.nodes[0], disconnected_root)
+    disconnected = replace(
+        certificate,
+        nodes=disconnected_nodes,
+        rule_protocol_digest=rule_protocol_digest_v2(disconnected_nodes),
+    )
+    assert "PROOF_SOURCE_PARENT_CERTIFICATE_INVALID" in validate_nested_proof_source_edge(
+        disconnected, binding,
+    )
+
+
+def test_nested_source_attestation_rejects_self_parent_reference():
+    binding = _nested_source_binding()
+    attestation = EcologicalProofReferenceAttestation(
+        relation_ref="relation:test:source-closure",
+        binding=binding,
+        parent_proof_ref=binding.proof_ref,
+    )
+    assert "ECOLOGICAL_PROOF_REFERENCE_PARENT_PROOF_REF_INVALID" in attestation.validate()
