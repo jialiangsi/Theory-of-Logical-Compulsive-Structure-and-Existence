@@ -13,7 +13,7 @@ from typing import Any
 
 from .locality import LocalProofRecord, ScopeExpansionDelta
 from .proof_revalidation import (
-    ProofRevalidationStatus,
+    ProofRevalidationOutcome, ProofRevalidationStatus,
     build_proof_revalidation_plan,
 )
 
@@ -161,9 +161,19 @@ class EcologicalRelationProofReplayService:
             statuses.append(status)
             task_statuses.append((task.task_id, status.value))
             outcome = record.outcome
-            if status is not ProofRevalidationStatus.PASS or outcome is None:
-                if status is ProofRevalidationStatus.PASS:
-                    issues.append("ECOLOGICAL_REPLAY_PASS_OUTCOME_MISSING")
+            if status is not ProofRevalidationStatus.PASS:
+                continue
+            if (
+                not isinstance(outcome, ProofRevalidationOutcome)
+                or outcome.validate()
+                or outcome.plan_id != plan.plan_id
+                or outcome.task_id != task.task_id
+                or outcome.historical_proof_ref != task.proof_ref
+                or outcome.status is not ProofRevalidationStatus.PASS
+            ):
+                statuses[-1] = ProofRevalidationStatus.INCONCLUSIVE
+                task_statuses[-1] = (task.task_id, ProofRevalidationStatus.INCONCLUSIVE.value)
+                issues.append("ECOLOGICAL_REPLAY_PASS_OUTCOME_BINDING_INVALID")
                 continue
             proof = outcome.new_proof
             if (
