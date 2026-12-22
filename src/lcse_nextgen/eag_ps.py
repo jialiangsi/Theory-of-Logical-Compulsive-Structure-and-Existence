@@ -241,8 +241,14 @@ def validate_candidate_generation(generation:CandidateGeneration)->bool:
     if len(generation.candidates)>MAX_CANDIDATE_NODES:
         return False
     manifest=generation.manifest
-    if (len(manifest.schema)>MAX_SCHEMA_FIELDS or len(manifest.constants)>MAX_SCHEMA_FIELDS
-        or sum(len(values) for _,values in manifest.constants if isinstance(values,tuple))>MAX_TOTAL_CONSTANTS):
+    if not isinstance(manifest.schema,tuple) or not isinstance(manifest.constants,tuple):
+        return False
+    if len(manifest.schema)>MAX_SCHEMA_FIELDS or len(manifest.constants)>MAX_SCHEMA_FIELDS:
+        return False
+    if any(not isinstance(item,tuple) or len(item)!=2 or not isinstance(item[1],tuple)
+           for item in manifest.constants):
+        return False
+    if sum(len(item[1]) for item in manifest.constants)>MAX_TOTAL_CONSTANTS:
         return False
     try:
         body=asdict(manifest)
