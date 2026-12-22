@@ -192,6 +192,7 @@ class EcologicalRelationProofInputs:
     parameter_boundary_digest: str
     environment_parameter_ref: str = ""
     target_independence_proof_refs: tuple[str, ...] = ()
+    transition_necessity_proof_refs: tuple[str, ...] = ()
     source_core_preservation_proof_ref: str = ""
     source_non_alienation_proof_ref: str = ""
     source_core_breakage_proof_ref: str = ""
@@ -202,6 +203,7 @@ class EcologicalRelationProofInputs:
     target_dependency_proof_ref: str = ""
     target_nonreverse_precedence_proof_ref: str = ""
     source_unique_generation_proof_ref: str = ""
+    target_empirical_failure_nonfalsifies_source_proof_ref: str = ""
     mutual_necessity_proof_refs: tuple[str, ...] = ()
     synchronous_generation_proof_ref: str = ""
     synchronous_failure_proof_ref: str = ""
@@ -312,6 +314,17 @@ def resolve_ecological_relation_preconditions(
         if not isinstance(value, str) or not value.strip():
             issues.append("ECOLOGICAL_RELATION_PROOF_REQUIRED:" + name)
 
+    if inputs.kind in {
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+    } and (
+        not isinstance(inputs.transition_necessity_proof_refs, tuple)
+        or len(inputs.transition_necessity_proof_refs) != len(targets)
+        or any(not isinstance(ref, str) or not ref.strip()
+               for ref in inputs.transition_necessity_proof_refs)
+    ):
+        issues.append("ECOLOGICAL_RELATION_TRANSITION_NECESSITY_PROOFS_REQUIRED")
+
     if inputs.kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION:
         require("environment_parameter_ref", inputs.environment_parameter_ref)
         require("source_core_preservation_proof_ref", inputs.source_core_preservation_proof_ref)
@@ -335,6 +348,10 @@ def resolve_ecological_relation_preconditions(
         require("target_dependency_proof_ref", inputs.target_dependency_proof_ref)
         require("target_nonreverse_precedence_proof_ref", inputs.target_nonreverse_precedence_proof_ref)
         require("source_unique_generation_proof_ref", inputs.source_unique_generation_proof_ref)
+        require(
+            "target_empirical_failure_nonfalsifies_source_proof_ref",
+            inputs.target_empirical_failure_nonfalsifies_source_proof_ref,
+        )
     elif inputs.kind is EcologicalRelationKind.SYMBIOSIS:
         if len(participants) != 2:
             issues.append("SYMBIOSIS_REQUIRES_EXACTLY_TWO_PARTICIPANTS")
@@ -380,6 +397,7 @@ def resolve_ecological_relation_preconditions(
         inputs.relation_constraint_proof_refs,
         p_id_refs,
         target_independence_refs,
+        inputs.transition_necessity_proof_refs,
         inputs.target_identity_noninheritance_proof_refs,
         inputs.mutual_necessity_proof_refs,
     ):
@@ -394,7 +412,9 @@ def resolve_ecological_relation_preconditions(
         inputs.source_categorical_alienation_proof_ref,
         inputs.no_external_environment_proof_ref, inputs.source_precedence_proof_ref,
         inputs.target_dependency_proof_ref, inputs.target_nonreverse_precedence_proof_ref,
-        inputs.source_unique_generation_proof_ref, inputs.synchronous_generation_proof_ref,
+        inputs.source_unique_generation_proof_ref,
+        inputs.target_empirical_failure_nonfalsifies_source_proof_ref,
+        inputs.synchronous_generation_proof_ref,
         inputs.synchronous_failure_proof_ref, inputs.same_logic_layer_ref,
         inputs.same_goal_ref, inputs.same_boundary_ref,
     ):
