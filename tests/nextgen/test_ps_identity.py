@@ -17,7 +17,7 @@ from lcse_nextgen.open_domain_scope import (
 from lcse_nextgen.ps_identity import (
     Ed25519PSIdentityReceiptSigner, Ed25519PSIdentityReceiptVerifier,
     PSIdentityLockStatus, PSIdentityRecord, PSIdentityReductionService,
-    PSReductionProjection,
+    PSReductionProjection, PSReductionSourceSnapshot, SnapshotPSReductionProjector,
 )
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
@@ -266,3 +266,113 @@ def test_ps_identity_service_binds_each_secondary_participant_to_its_own_identit
     assert result.receipt.target_structure_ref == "object:b"
     assert result.receipt.identity_contract_ref == "contract:object:b"
     assert result.proof_record.instance_ref == "object:b"
+
+
+class AuthenticatedSourceResolver:
+    def __init__(self, *, trusted=True, language_complete=True, unknown=False):
+        self.trusted = trusted
+        self.language_complete = language_complete
+        self.unknown = unknown
+
+    def tenant_context(self):
+        return "tenant:alpha"
+
+    def verify_integrity(self):
+        return True
+
+    def resolve(self, scope, evidence_snapshot, *, target_structure_ref, now):
+        rows = (
+            ("object:a", (("active", True), ("name", "A"))),
+            ("object:b", (("active", FourValue.UNKNOWN if self.unknown else False),
+                          ("name", "B"))),
+        )
+        schema = (("active", "Bool"), ("name", "String"))
+        constants = (("active", (False, True)), ("name", ("A", "B")))
+        return PSReductionSourceSnapshot(
+            source_snapshot_ref="source-snapshot:alpha",
+            tenant_ref=scope.tenant_ref,
+            scope_digest=scope.scope_digest,
+            target_structure_ref=target_structure_ref,
+            identity_contract_ref=(
+                scope.target_contract_ref if target_structure_ref == scope.target_ref
+                else "contract:" + target_structure_ref
+            ),
+            logic_layer_ref=scope.logic_layer_ref,
+            precision_ref=scope.semantic_domain.precision_ref,
+            limiting_standard_ref=scope.limiting_standard_ref,
+            application_range_ref=scope.application_range_ref,
+            time_window_ref=scope.time_window_ref,
+            rank_ref=scope.rank_ref,
+            candidate_language_ref="language:eag-ps",
+            candidate_language_version="0.2.0",
+            schema=schema, constants=constants,
+            candidate_language_complete=self.language_complete,
+            universe=("object:a", "object:b"),
+            target_extension=(target_structure_ref,),
+            rows=rows,
+            evidence_refs=("evidence:a",),
+            source_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+            scope_evidence_snapshot_digest=scope.evidence_domain.snapshot_digest,
+            rule_snapshot_ref=scope.rule_snapshot_ref,
+            rule_version=scope.rule_version,
+            rule_snapshot_digest=dict(scope.parameter_digests)["rule_snapshot"],
+        )
+
+    def verify(self, source, scope, evidence_snapshot, *, target_structure_ref, now):
+        return self.trusted and (
+            source.scope_digest == scope.scope_digest
+            and source.target_structure_ref == target_structure_ref
+            and source.source_evidence_snapshot_digest == evidence_snapshot.snapshot_digest
+            and source.identity_contract_ref == (
+                scope.target_contract_ref if target_structure_ref == scope.target_ref
+                else "contract:" + target_structure_ref
+            )
+        )
+
+
+def test_snapshot_ps_projector_builds_complete_deterministic_truth_table_and_identity_lock():
+    resolver = AuthenticatedSourceResolver()
+    projector = SnapshotPSReductionProjector(resolver)
+    service, _ = make_service(projector=projector)
+    scope = make_scope()
+    projection = projector.project(
+        scope, evidence_snapshot(), target_structure_ref=scope.target_ref,
+        generation=None, now=NOW,
+    )
+    assert projection.validate() == ()
+    assert projection.candidate_language_complete
+    assert len(projection.truth_table) > 0
+    result = service.reduce(scope, evidence_snapshot(), now=NOW)
+    assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
+    assert result.proof_record.proof_kind.value == "STRUCTURAL_IDENTITY"
+
+
+def test_snapshot_ps_projector_preserves_incomplete_language_and_unknown_evidence():
+    incomplete_service, _ = make_service(
+        projector=SnapshotPSReductionProjector(
+            AuthenticatedSourceResolver(language_complete=False),
+        ),
+    )
+    incomplete = incomplete_service.reduce(make_scope(), evidence_snapshot(), now=NOW)
+    assert incomplete.status == PSIdentityLockStatus.BOUNDED_ONLY
+    assert incomplete.ps_status == "MINIMAL_WITHIN_GENERATED_CANDIDATES"
+
+    unknown_service, _ = make_service(
+        projector=SnapshotPSReductionProjector(
+            AuthenticatedSourceResolver(unknown=True),
+        ),
+    )
+    unknown = unknown_service.reduce(make_scope(), evidence_snapshot(), now=NOW)
+    assert unknown.status == PSIdentityLockStatus.INCONCLUSIVE
+    assert unknown.ps_status == "INSUFFICIENT_EVIDENCE"
+
+
+def test_snapshot_ps_projector_rejects_untrusted_source_resolver():
+    service, _ = make_service(
+        projector=SnapshotPSReductionProjector(
+            AuthenticatedSourceResolver(trusted=False),
+        ),
+    )
+    result = service.reduce(make_scope(), evidence_snapshot(), now=NOW)
+    assert result.status == PSIdentityLockStatus.REJECTED
+    assert "PS_SOURCE_SNAPSHOT_PROVENANCE_VERIFICATION_FAILED" in result.issues
