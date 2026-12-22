@@ -359,3 +359,52 @@ Design and implement the bounded transitive source-proof closure graph first, in
 6. Production PKI/KMS/HSM, real provider authenticity, cross-service consistency, backup/restore, chaos/load/security testing and SLO/operations remain outstanding.
 
 Next priority: design the bounded transitive proof-source closure graph and independently replay its complete DAG; keep all unsupported cases INCONCLUSIVE and do not promote ecological relation status.
+
+
+## 23. Proof replay bundle v6 — bounded transitive source-proof closure (2026-12-23 23:23 UTC)
+
+### Implemented
+
+- Added parent_proof_ref to typed EcologicalProofReferenceAttestation; empty denotes a direct relation-artifact source, non-empty denotes a nested source bound to a local parent proof.
+- Bumped strict replay schema to lcse-proof-replay-input/6 and isolated checker protocol to LCSE-PROOF-CHECKER/5.
+- Added shared validate_nested_proof_source_edge:
+  - validates the parent ProofCertificateV2 DAG;
+  - binds the exact child proof ref, source kind, participant, source scope digest, source certificate digest, contract ref and receipt ref;
+  - verifies rule ref/version/digest, expected effect and output digest;
+  - requires a non-root child node actually consumed by a downstream node.
+- Added validate_proof_source_closure_graph:
+  - exact direct artifact coverage;
+  - canonical ordering and unique (parent, proof) edges;
+  - same proof ref must carry identical canonical source payload across parents;
+  - local proof dependency refs = signed target-contract required refs = nested child attestation refs;
+  - P_id source leaves cannot have children;
+  - parent refs must resolve to local proof sources;
+  - cycles, missing dependencies, orphan attestations, duplicate edges, over-depth and over-budget graphs fail closed.
+- Limits: 512 source attestations and depth 32.
+- Bundle validation and independent worker both use the same nested edge validator.
+- Worker recursively traverses the full source graph, applies pinned source-kind rules at every edge, verifies P_id sources (including v5 revocation) and local source replay receipts, and rejects any unvisited/orphan source. Missing trust remains INCONCLUSIVE; malformed/mismatched/revoked/cyclic sources FAIL.
+- FiniteRuleCompositionalCertificateChecker.check_with_bundle now binds rule artifacts for the relation certificate and every carried source certificate.
+- Added tests for typed node consumption, source substitution, disconnected parent cert, self-parent refs, exact nested leaf coverage, missing/orphan sources, cycle detection and recursive worker traversal.
+
+### Verified CI
+
+- Code baseline: 250c841d0ae8ad22a99708489c61c985614ccad78bcac7b725067d89bba62865.
+- Workflow 51196205520: Python 3.11/3.12/3.13 each 699 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 50 passed.
+- New graph tests and worker recursion passed in all three Python versions.
+
+### Honest implementation boundary
+
+- This is a structural closure validator and recursive trust-verification path, not yet a complete multi-hop cryptographic integration test. Current worker traversal test uses test doubles for source signature verifiers; P_id signature/revocation and local replay receipt verifiers are covered separately. A single end-to-end multi-hop fixture using real Ed25519 identity/revocation keys, real signed local target contracts, real source replay receipts and the subprocess worker remains required.
+- The proof graph is complete only relative to declared dependency refs and typed source bindings. It does not prove that the dependency language itself is complete for every open-world domain.
+- The revocation snapshot's configured sequence floor and freshness window are not a production transparency/checkpoint distribution system.
+
+### Remaining release blockers
+
+1. Full multi-hop cryptographic end-to-end integration using real authority keys and signed receipts.
+2. Production revocation snapshot provider, transparency/checkpoint distribution, sequence persistence and rollback monitoring.
+3. Formal semantics and independent falsifiers for each ecological relation kind; no shape or signature check alone may produce SATISFIED.
+4. Durable two-phase OpenDomainPipeline admission, journal/outbox, recoverable linearization and authoritative post-commit readback.
+5. Hardened OS sandboxing and resource/network/syscall isolation for the checker.
+6. Production PKI/KMS/HSM, key lifecycle, real provider authenticity, cross-service consistency, backup/restore, chaos/load/security testing and SLO/operations.
+
+Next action: build a real multi-hop cryptographic integration fixture, then close the two-phase admission/readback gap. Maintain UNKNOWN/INCONCLUSIVE for any unsupported relation or source; do not claim Production GA or global open-domain completeness.
