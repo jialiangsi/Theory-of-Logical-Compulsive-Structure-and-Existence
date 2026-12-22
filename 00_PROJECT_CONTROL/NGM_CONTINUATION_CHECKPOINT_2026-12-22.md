@@ -129,3 +129,12 @@ The new relation registry is not a complete implementation of all thirteen basic
 - This still does not supply a production cryptographic signer for verifier receipts or a production independent proof-certificate adapter. It binds a trusted verifier's output and identity into the operation snapshot, but production trust-root provisioning, checker sandbox and external proof artifact resolution remain open.
 
 Current source/test HEAD after receipt binding and canonical reference validation: 063b52b4d03457d1add3d6634937cbb6bb202c59577b6e615bbb318bf73ddd7e. Complete CI run 51060962486: 591 passed, 3 skipped on each Python 3.11/3.12/3.13 matrix; PostgreSQL 16 42 passed; all jobs succeeded. The following checkpoint-document commit is documentation-only.
+
+## Open-domain run-ledger idempotency adversarial test — 2026-12-22
+
+- Extended the PostgreSQL run-ledger integration test to reject reuse of the same tenant/run id with a different request digest, even when the scope id is unchanged.
+- Added a concurrent conflicting-begin test: two callers race on the same tenant/run id with different request digests; exactly one PREPARED record may win, the other must receive OPEN_DOMAIN_RUN_IDEMPOTENCY_CONFLICT, the persisted request digest must match one contender, version remains 1, and the event/hash integrity check must pass.
+- Existing tests already cover same-digest concurrent begin, same scope mismatch, monotonic transitions, stale version, immutable payload conflict, tenant isolation, crash after evidence append, crash after scope commit, and evidence revocation/reassessment.
+- Exact current code/test HEAD: 18b8f46f91e5615af166647aac65640a8e05abc2782c9e4eb0736834870e02f3.
+- CI run 51061409185: Python 3.11/3.12/3.13 each 591 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded.
+- Next open-domain adversarial gap to investigate: race between evidence snapshot freeze, signed revocation commit, formal admission, independent proof replay and scope commit. Existing revocation reassessment tests cover a subsequent run, but not every interleaving within a single in-flight run.
