@@ -1,10 +1,13 @@
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 
 from lcse_nextgen.eag_ps import digest
-from lcse_nextgen.evidence import ClaimRecord
+from lcse_nextgen.evidence import (
+    ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
+)
 from lcse_nextgen.open_domain import OpenDomainRequest
 from lcse_nextgen.open_domain_application import AuthenticatedPrincipal
 from lcse_nextgen.open_domain_scope import (
@@ -14,6 +17,7 @@ from lcse_nextgen.open_domain_scope import (
 )
 from lcse_nextgen.postgres_open_domain_scope_resolver import PostgresOpenDomainScopeResolver
 from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
+from lcse_nextgen.temporary_local_ontology import assess_temporary_local_ontology
 
 
 NOW = datetime(2026, 12, 23, 4, 0, tzinfo=timezone.utc)
@@ -92,19 +96,23 @@ def make_fixture():
         ),
         semantic_domain=SemanticDomainSnapshot(
             "semantics:alpha", "sem:1", "dsl:1", "types:alpha", "precision:alpha",
-            (SemanticBinding("predicate:valid", "PREDICATE", "v1", digest({"predicate": "valid"})),),
+            (
+                SemanticBinding("predicate:valid", "PREDICATE", "v1", digest({"predicate": "valid"})),
+                SemanticBinding("predicate:limit", "PREDICATE", "v1", digest({"predicate": "limit"})),
+            ),
         ),
         evidence_domain=EvidenceDomainSnapshot(
             "evidence:alpha", NOW.isoformat(),
             (EvidenceDomainEntry(
                 "evidence:limit", "source-family:limit", digest({"limit": "observed"}),
                 "ACTIVE", (NOW - timedelta(minutes=5)).isoformat(),
-                (NOW + timedelta(hours=1)).isoformat(), "claim:alpha", "scope:alpha",
+                (NOW + timedelta(hours=1)).isoformat(), "claim:limit", "scope:alpha",
             ),),
         ),
         rule_snapshot_ref=refs["rule_snapshot"], rule_version="1",
         scope_mode=OpenDomainScopeMode.TEMPORARY_LOCAL,
         temporary_local_contract=local_contract,
+        related_claim_refs=("claim:limit",),
         assumptions=("assumption:bounded",),
         observation_limit_ref=refs["observation_limit"],
         maximum_converged_boundary_ref=refs["maximum_converged_boundary"],
