@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -115,6 +116,12 @@ class ScopeResolver:
     def resolve(self, principal, request, *, now):
         self.calls.append((principal.tenant_ref, request.request_id, now))
         return self.snapshot
+    def verify(self, snapshot, principal, *, now):
+        return (
+            snapshot.tenant_ref == principal.tenant_ref
+            and snapshot.scope_id == "scope:alpha"
+            and snapshot.claim_ref == "claim:alpha"
+        )
 
 
 class Pipeline:
@@ -233,3 +240,22 @@ def test_tenant_context_is_reset_when_pipeline_raises():
         )
     with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
         tenant_context.current()
+
+
+def test_application_service_rejects_untrusted_or_cross_tenant_scope_snapshot():
+    foreign_scope = replace(scope_snapshot(), tenant_ref="tenant:attacker")
+    app, _, pipeline, _, _, _ = service(scope=foreign_scope)
+    with pytest.raises(PermissionError, match="OPEN_DOMAIN_SCOPE_RESOLVER_BINDING_MISMATCH"):
+        app.execute(principal(), request(), idempotency_key="idem:foreign-scope")
+    assert pipeline.calls == []
+
+
+def test_application_service_rejects_scope_resolver_without_trust_verifier():
+    tenant_context = TenantContextProvider()
+    pipeline = Pipeline(tenant_context)
+    resolver = SimpleNamespace(resolve=lambda principal, request, *, now: scope_snapshot())
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_APPLICATION_SCOPE_RESOLVER_REQUIRED"):
+        OpenDomainApplicationService(
+            pipeline, tenant_context, PrincipalVerifier(), ClaimAuthorizer(), RateLimiter(),
+            scope_resolver=resolver, clock=lambda: NOW,
+        )
