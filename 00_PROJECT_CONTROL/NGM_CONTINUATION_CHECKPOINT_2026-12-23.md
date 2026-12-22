@@ -26,14 +26,14 @@ Relevant sections reviewed in source page ranges:
 
 These are targeted relevant sections, not a claim that every unrelated page of the 1,947-page volume was exhaustively studied. Some chip-document numeric performance statements are explicitly marked by the source itself as early-draft estimates rather than proven results; they remain unverified and must not become engineering claims.
 
-### Engineering documents extracted from DEV-0.17 archive (documentation only; source code not opened in this reading phase)
+### Engineering documents and DEV-0.17 source archive reviewed
 
 - `LCSE_Middleware_V0.2.txt` (801 lines): full design baseline read, including theory/computation/middleware boundaries, P_id/P_exec/P_task, L0–L4, RuleRecord/RuleProtocol, SIR, four service boundaries, seven-layer flow, migration M0–M5, API/data/security/acceptance requirements.
 - `GA_八阶段规范基线.txt` (604 lines): full G0–G7 release and acceptance process reviewed.
 - `LCSE_前八次解构与计算理论_V0.9.txt` (810 lines): full historical unified theory/DSL/core/SIR specification reviewed. This is a historical eight-deconstruction-stage summary, not a replacement for the newer V1.0 seven-part core-deconstruction document.
 - `M1_只读验收与语义映射审查_V1.2.txt`: reviewed the route, governance, Worker/Saga, PostgreSQL and mapping boundaries.
 - DEV-0.17 README, baseline scope, build status, G0/G1, API contract, PostgreSQL security design, architecture mapping, V4.1 architecture, formal core, traceability, design review and final delivery report reviewed.
-- DEV-0.17 verification record confirms 186 V5 tests passed / 1 skipped, 59 V4.1.0 regression tests, 6 Adapter Golden tests and 14/14 release-verifier checks. This is a historical synthetic baseline record, not current NGM branch test evidence.
+- DEV-0.17 source code was then inspected read-only in an isolated extraction. Its own test suite ran **186 passed / 1 skipped**; `scripts/verify_dev17_release.py` ran **14/14 checks passed**. The archive documents 59 V4.1.0 regression tests and 6 Adapter Golden tests; these are historical archive records, not the current NGM branch test evidence. No archive files were modified. See `00_PROJECT_CONTROL/DEV017_BASELINE_CODE_AUDIT.md`.
 
 ## 3. Unified conceptual boundary
 
@@ -97,7 +97,7 @@ Until those steps pass, ecological relation outcomes remain UNKNOWN/INCONCLUSIVE
 - No claim that open-world P(S) discovery is complete.
 - No claim that the current ecological proof-admission path is production-complete.
 - No claim that DEV-0.17 or the NGM branch is Production GA.
-- No source code from the DEV-0.17 ZIP was opened in this documentation/theory recovery phase.
+- DEV-0.17 source code was inspected read-only; no files in the archive were modified.
 - No changes were made to the excluded repositories or the default `main` branch.
 
 ## 9. Additional safety correction after checkpoint review
@@ -106,7 +106,7 @@ The relation-semantics registry currently reports the first-wave ecological rela
 
 The V1 admission prototype's external `LocalProofRecord.dependency_refs` traversal is not compatible with `ProofCertificateV2`, which rejects external dependency refs. It must be replaced by internal DAG proof-reference bindings. V2 certificates and their PostgreSQL persistence already exist (migration 035); the missing piece is the ecological artifact/target-contract/checker protocol that binds every required proof_ref to a checked DAG node/output digest.
 
-The latest code commits after the earlier green CI run are under a fresh workflow run; do not infer their CI status from the earlier green run until the new run completes.
+The later EAG-PS/P(S)-trust hardening has now passed the current CI matrix; see the updated run evidence below.
 
 
 ## 10. Authenticated application boundary hardening
@@ -115,15 +115,15 @@ The authenticated OpenDomain application path previously called the unscoped `pi
 
 This is an interface/security hardening, not a complete resolver implementation. A production host must still supply a durable, tenant-bound resolver whose verification checks snapshot authority, target-contract signature/revocation, rule/evidence snapshot freshness, and scope immutability. The repository does not yet ship a standard PostgreSQL OpenDomainScopeSnapshot registry/resolver. That is an explicit integration item, not something to infer from the injected Protocol.
 
-Latest code HEAD: `c4887e0b2736528e676644efb9eb9737c1be275d6dc68b89684555341aa4e128`.
+Latest code HEAD: `4d019c17f8b7e0c64f167575421cdc675f6d39412146101a1583648e777abde5`.
 
-CI run `51142407856` succeeded on this HEAD:
-- Python 3.11: 642 passed, 3 optional PostgreSQL tests skipped because psycopg is absent from the Python matrix.
-- Python 3.12: 642 passed, 3 optional PostgreSQL tests skipped.
-- Python 3.13: 642 passed, 3 optional PostgreSQL tests skipped.
-- PostgreSQL 16 tenant RLS/store integration: 45 passed.
+CI run `51149792104` succeeded on the code-identical parent tree (the later `e9e91a0` commit is documentation-only):
+- Python 3.11: **656 passed, 3 optional PostgreSQL tests skipped** because psycopg is absent from the Python matrix.
+- Python 3.12: **656 passed, 3 optional PostgreSQL tests skipped**.
+- Python 3.13: **656 passed, 3 optional PostgreSQL tests skipped**.
+- PostgreSQL 16 tenant RLS/store integration: **45 passed**.
 
-The PostgreSQL 16 job is the actual database integration lane; the three Python-matrix skips must not be counted as passing tests.
+The PostgreSQL 16 job is the actual database integration lane; the three Python-matrix skips must not be counted as passing tests. Current branch HEAD after documentation reconciliation: `e9e91a067c7b5ea64f6df19b82161db8728f9b8e8473272fe55ea02265b3b803`. Default `main` remains `a2d15a62c3ac0b17b76ce37690c436b3ca2bafcc3e6ab28d8504be309cccd4bd` and unchanged.
 
 
 ## 11. Full structural-relation taxonomy recovered from the main source
@@ -144,3 +144,53 @@ The repository already contains `ProofCertificateV2`, `PostgresProofCertificateS
 The V2 certificate intentionally uses internal DAG edges and rejects external dependency refs. The current ecological artifact v1 maps required proof refs to `assumption_refs` only. The correct next version must add typed proof-reference-to-node bindings, ensure relation-obligation nodes consume those nodes through `input_node_refs`, keep opaque proof refs out of unresolved assumptions, and bind the proof-ref set separately in a versioned target contract. See `02_ARCHITECTURE/NGM_PROOF_CLOSURE_BUNDLE_V2_REQUIREMENTS.md`.
 
 The authenticated application now routes through a trusted `OpenDomainScopeResolver`, but the repository still has no concrete PostgreSQL scope-snapshot registry/resolver. A production deployment must provide one and must verify its tenant context, snapshot authority, target-contract signature/revocation, evidence/rule snapshot freshness and immutability.
+
+
+## 13. DEV-0.17 source-code audit and current NGM comparison
+
+The DEV-0.17 ZIP was extracted read-only and audited at source level after the required theory sections were reviewed. Its test suite reproduced **186 passed / 1 skipped**, and its release verifier reproduced **14/14**. The audit is recorded in `00_PROJECT_CONTROL/DEV017_BASELINE_CODE_AUDIT.md`.
+
+Critical findings:
+- DEV-0.17 is a V5 bootstrap/V4.1 compatibility candidate, not a production middleware.
+- `solve_reference_ps()` uses a fixed sample problem; the proof-bundle builder compares against that reference certificate. It is not a general runtime P(S) service.
+- SIR validates schema/protocol conformance but consumes caller-provided `constraint_verdicts`; it does not independently derive all rule truths.
+- RuleProtocol conformance is not equivalent to execution/proof of the complete relation semantics.
+- V4.1 transport is read-only and lossless but intentionally leaves source semantics `OPAQUE_UNMAPPED`.
+- Governance uses synthetic HMAC trust; execution uses SQLite and fake providers; production KMS/PKI, real external providers and Shadow/Canary evidence are not established.
+- The archive itself reports `simulated_ga=false` and `production_ga=false`.
+- The archive's “第八次解构” wording refers to one of the eight internal deconstruction iterations within part 1, not an eighth part of the seven-part V1.0 core-deconstruction document.
+
+## 14. EAG-PS finite solver hardening and four-valued checker semantics
+
+The current NGM `eag_ps.py` now has explicit hard resource limits:
+- 256 schema fields; 4096 total constants; 10000 candidate nodes;
+- 4096 universe objects; 2,000,000 truth-table cells;
+- 100,000 search combinations; 100,000 DP states; 2,000,000 DP transitions;
+- 10,000,000 coverage operations; 1,000,000 minimum-witness references;
+- 32 MB certificate payload; 1024 evidence refs; 512-character refs and 4096-character string values.
+
+Detailed checker outcomes are `PASS`, `FAIL`, `INCONCLUSIVE_EVIDENCE` and `INCONCLUSIVE_RESOURCE_LIMIT`. The solver already distinguishes `INSUFFICIENT_EVIDENCE` and `EVIDENCE_CONFLICT`; the checker now also refuses to turn UNKNOWN/CONFLICT truth-table cells into a negative/nonexistence proof. Boolean compatibility wrappers return true only for PASS; callers needing epistemic distinction must use detailed APIs.
+
+P(S) trust admission now has `verify_ps_trust_admission_detailed` with PASS/FAIL/INCONCLUSIVE outcomes. Missing/expired evidence, changed evidence snapshots requiring revalidation, UNKNOWN/CONFLICT and checker resource exhaustion are INCONCLUSIVE. Invalid signatures/bindings or a refuted frame claim are FAIL. The legacy bool wrapper returns true only for PASS and collapses FAIL/INCONCLUSIVE to false.
+
+## 15. Newly documented P(S)-to-runtime integration gap
+
+`02_ARCHITECTURE/NGM_PS_REDUCTION_INTEGRATION_V1.md` records a critical gap found by direct code inspection: EAG-PS is a standalone finite solver/checker and is not yet invoked by `OpenDomainPipeline`. The current OpenDomain path performs bounded candidate/evidence admission and scope/proof-revalidation scaffolding, but does not yet issue a first-class P_id identity lock. Candidate admission must not be represented as proof of P(S).
+
+The next runtime design must add a deterministic evidence-projection service, freeze the finite predicate language and local scope, run EAG-PS, independently check the certificate, and issue a signed P_id receipt bound to scope/evidence/rules before relation R and R(Sn) proof work. The current scope schema also lacks first-class logic-layer, limiting-standard, application-range, time-window and rank fields. The document lists the required statuses, typed request/result contract, tests and production blockers.
+
+## 16. Documentation synchronization and next priorities
+
+- `PROJECT_STATUS.md` and `ROADMAP.md` now explicitly identify themselves as historical snapshots and point to this checkpoint.
+- The DEV-0.17 code audit and P(S)-runtime integration gap are now first-class project documents.
+- Relation admission remains fail-closed: all 13 ecological relation semantic contracts are still `DECLARED_NOT_FORMALIZED`; the multi-proof certificate DAG binding gap remains open.
+- The authenticated OpenDomain application still requires an injected trusted scope resolver; a concrete PostgreSQL scope-snapshot registry/resolver is not yet shipped.
+- No production GA, real external provider readiness, or full open-world P(S) discovery is claimed.
+
+Next priority order:
+1. Integrate P(S) evidence projection, EAG-PS detailed checking and signed P_id identity receipts into the OpenDomain runtime.
+2. Add the missing typed scope parameters and a concrete tenant-bound PostgreSQL scope registry/resolver.
+3. Complete ProofCertificateV2 internal proof-ref-to-node bindings for ecological relation proof closure.
+4. Formalize and independently prove the relation-specific truth conditions; do not promote any relation to SATISFIED before that.
+5. Complete SIR semantic compilation/verification, RuleProtocol execution and proof obligations.
+6. Finish production trust/key management, real provider adapters, isolation, operational failure drills, observability and SLO gates.
