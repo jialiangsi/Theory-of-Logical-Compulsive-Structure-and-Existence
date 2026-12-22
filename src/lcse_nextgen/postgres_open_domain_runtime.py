@@ -17,6 +17,7 @@ from .postgres_evidence_store import PostgresEvidenceStore
 from .postgres_locality_store import PostgresLocalScopeStore
 from .postgres_open_domain_run_store import PostgresOpenDomainRunStore
 from .postgres_proof_certificate_store import PostgresProofCertificateStore
+from .postgres_ps_identity_store import PostgresPSIdentityRecordStore
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,7 @@ class PostgresOpenDomainRuntime:
     local_scope_store: PostgresLocalScopeStore
     run_store: PostgresOpenDomainRunStore
     proof_certificate_store: PostgresProofCertificateStore
+    identity_record_store: PostgresPSIdentityRecordStore | None = None
 
 
 def create_postgres_open_domain_runtime(
@@ -42,6 +44,7 @@ def create_postgres_open_domain_runtime(
     revocation_verifier: Any = None,
     verify_run_integrity_on_startup: bool = True,
     verify_certificate_integrity_on_startup: bool = True,
+    identity_reducer: Any | None = None,
 ) -> PostgresOpenDomainRuntime:
     """Build an OpenDomain pipeline with all four PostgreSQL stores.
 
@@ -91,13 +94,21 @@ def create_postgres_open_domain_runtime(
         **connection_args, tenant_context=tenant_context,
         verify_on_startup=verify_certificate_integrity_on_startup,
     )
+    identity_record_store = None
+    if identity_reducer is not None:
+        identity_record_store = getattr(identity_reducer, "record_store", None)
+        if not isinstance(identity_record_store, PostgresPSIdentityRecordStore):
+            raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_POSTGRES_STORE_REQUIRED")
+        if not identity_record_store.verify_schema():
+            raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_SCHEMA_NOT_READY")
     pipeline = OpenDomainPipeline(
         generator=generator, evidence_provider=evidence_provider,
         formal_checker=formal_checker, evidence_store=evidence_store,
         candidate_store=candidate_store, local_scope_store=local_scope_store,
         run_store=run_store, require_durable_journal=True,
+        identity_reducer=identity_reducer,
     )
     return PostgresOpenDomainRuntime(
         pipeline, evidence_store, candidate_store, local_scope_store, run_store,
-        proof_certificate_store,
+        proof_certificate_store, identity_record_store,
     )
