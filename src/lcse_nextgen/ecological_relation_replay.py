@@ -235,6 +235,13 @@ class EcologicalRelationProofArtifact:
         target_contract,
     ) -> tuple[str, ...]:
         issues = list(self.validate())
+        if issues:
+            return tuple(sorted(set(issues)))
+        if (
+            not isinstance(certificate, ProofCertificateV2)
+            or certificate.validate()
+        ):
+            return ("ECOLOGICAL_PROOF_ARTIFACT_CERTIFICATE_BINDING_MISMATCH",)
         if not isinstance(constraint, EcologicalRelationConstraint):
             return tuple(sorted(set(issues + ["ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_INVALID"])))
         if (
@@ -389,6 +396,8 @@ def build_ecological_relation_proof_artifact(
         or preconditions.relation_kind is None
         or not isinstance(certificate, ProofCertificateV2)
         or certificate.validate()
+        or not isinstance(participant_refs, tuple)
+        or any(not isinstance(ref, str) or not ref.strip() for ref in participant_refs)
     ):
         raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_PRECONDITIONS_INVALID")
     artifact = EcologicalRelationProofArtifact(
