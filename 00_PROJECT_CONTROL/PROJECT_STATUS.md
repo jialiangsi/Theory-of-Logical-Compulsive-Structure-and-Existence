@@ -1,6 +1,6 @@
 # 项目状态（NGM Research Kernel）
 
-> **Current-state authority (2026-12-23):** This document contains a historical planning/status snapshot and some metrics that predate the current NGM branch. For the authoritative current branch, code/test state, theory-to-runtime gaps and next actions, use `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, `00_PROJECT_CONTROL/DEV017_BASELINE_CODE_AUDIT.md`, and `02_ARCHITECTURE/NGM_PS_REDUCTION_INTEGRATION_V1.md`. Do not treat older branch names, test counts or milestone labels below as the current repository state.
+> **Current-state authority (2026-12-23):** This document contains a historical planning/status snapshot and some metrics that predate the current NGM branch. For the authoritative current branch, code/test state, theory-to-runtime gaps and next actions, use section 20 of `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, `00_PROJECT_CONTROL/DEV017_BASELINE_CODE_AUDIT.md`, and `02_ARCHITECTURE/NGM_PS_REDUCTION_INTEGRATION_V1.md`. The latest verified research branch is `research/ngm-proof-closure-admission-gate-2026-12-23`, SHA `bfc3965a443e89d8a3c6a39c14c134f17558071c7b1260ad5c56f9762757085f`: Python 3.11/3.12/3.13 each 687 passed / 3 skipped; PostgreSQL 16 integration 50 passed (workflow 51186196537). This remains Research Kernel, not Production GA. Do not treat older branch names, test counts or milestone labels below as current.
 
 更新：2026-12-21
 开发分支：`research/m0-source-integration`
@@ -396,3 +396,13 @@ The source review phase is complete. Engineering is now back in code-audit / har
 - Added regression coverage for multi-claim PostgreSQL evidence snapshots, tenant identity in snapshot digests, related-claim lineage, and rejection of untagged/cross-tenant relation evidence.
 - The latest green CI is evidence for the current research kernel and PostgreSQL integration fixtures only. It is not an external production deployment, penetration test, formal proof, or Production GA.
 - Next gate remains the V2 compositional certificate path described in `02_ENGINEERING/PROOF_CERTIFICATE_V2_COMPOSITIONAL_SEMANTICS.md`: typed node input slots, finite-rule/2 deterministic bindings, per-node claim/evidence/assumption verification, trusted root target contract, strict resource limits, and independent differential replay. Until then, multi-node proof certificates remain INCONCLUSIVE.
+
+
+## 2026-12-23 proof-reference DAG v3 / recovery checkpoint
+
+- 中断恢复后，已校准当前研究分支、开放域 saga 恢复、P_id contract/evidence 来源校验及生态关系 proof closure 的真实状态；详见 continuation checkpoint 第20节。
+- 新增 artifact v3 typed proof-reference bindings，relation proof refs 与 participant P_id prerequisites 分离；required refs 必须映射到 relation-root ProofCertificateV2 DAG 节点，并由 obligation nodes 通过真实 input_node_refs 消费。
+- 新增 exact scope_snapshot_digest 绑定、ProofTargetContract.required_proof_refs 独立签名字段、PostgreSQL migrations 043/044 及启动时 CHECK constraint 验证。
+- admission gate 增加 P_id signed identity contract 与 receipt 双重校验；replay worker 在 bundle v3 尚无 proof-reference source attestations 时保持 INCONCLUSIVE。
+- 最新完整 CI：Python 3.11/3.12/3.13 各 687 passed / 3 skipped；PostgreSQL 16 integration 50 passed。该测试结果不等于生产级外部来源、KMS/PKI、真实执行与 readback 已验收。
+- 下一最高优先级：proof replay input bundle v4 + 独立 proof-reference source verification；十三类生态关系仍需分别完成正式语义化，不得绕过 proof closure gate。
