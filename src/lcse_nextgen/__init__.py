@@ -436,3 +436,15 @@ from .ecological_relation_admission import (
 __all__ += [
     "EcologicalRelationAdmissionDecision", "EcologicalRelationAdmissionGate",
 ]
+
+
+from .ps_identity import (
+    PSReductionProjection, PSIdentityReceiptV2, PSIdentityRecord,
+    PSIdentityLockStatus, PSIdentityReductionResult, PSIdentityReductionService,
+    Ed25519PSIdentityReceiptSigner, Ed25519PSIdentityReceiptVerifier,
+)
+__all__ += [
+    "PSReductionProjection", "PSIdentityReceiptV2", "PSIdentityRecord",
+    "PSIdentityLockStatus", "PSIdentityReductionResult", "PSIdentityReductionService",
+    "Ed25519PSIdentityReceiptSigner", "Ed25519PSIdentityReceiptVerifier",
+]
