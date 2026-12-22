@@ -466,16 +466,45 @@ class HMACReferenceTrustProfile:
                 if not allowed or not observed or not observed.issubset(allowed):
                     return False
 
+            relation_ref = getattr(artifact, "relation_ref", None)
+            raw_bindings = getattr(artifact, "proof_reference_bindings", None)
+            raw_attestations = getattr(bundle, "ecological_proof_reference_attestations", ())
+            if (not isinstance(relation_ref, str) or not relation_ref.startswith("relation:")
+                or not isinstance(raw_bindings, (tuple, list))
+                or not isinstance(raw_attestations, (tuple, list))):
+                return False
+            expected_bindings = {}
+            for binding in raw_bindings:
+                proof_ref = getattr(binding, "proof_ref", None)
+                node_ref = getattr(binding, "certificate_node_ref", None)
+                validate_binding = getattr(binding, "validate", None)
+                if (not isinstance(proof_ref, str) or not proof_ref
+                    or not isinstance(node_ref, str) or not node_ref
+                    or not callable(validate_binding) or validate_binding()):
+                    return False
+                key = (relation_ref, proof_ref)
+                if key in expected_bindings or any(
+                    existing.certificate_node_ref == node_ref
+                    for existing in expected_bindings.values()
+                ):
+                    return False
+                expected_bindings[key] = binding
+            attestations = {}
+            for attestation in raw_attestations:
+                attestation_relation = getattr(attestation, "relation_ref", None)
+                attestation_binding = getattr(attestation, "binding", None)
+                proof_ref = getattr(attestation_binding, "proof_ref", None)
+                validate_attestation = getattr(attestation, "validate", None)
+                if (not isinstance(attestation_relation, str)
+                    or not isinstance(proof_ref, str)
+                    or not callable(validate_attestation) or validate_attestation()):
+                    return False
+                if attestation_relation == relation_ref:
+                    key = (attestation_relation, proof_ref)
+                    if key in attestations:
+                        return False
+                    attestations[key] = attestation
             proof_rule_profile = self.ecological_proof_reference_rules.get(relation_kind, {})
-            expected_bindings = {
-                (artifact.relation_ref, item.proof_ref): item
-                for item in artifact.proof_reference_bindings
-            }
-            attestations = {
-                (item.relation_ref, item.binding.proof_ref): item
-                for item in bundle.ecological_proof_reference_attestations
-                if item.relation_ref == artifact.relation_ref
-            }
             if set(attestations) != set(expected_bindings):
                 return False
             for key, binding in expected_bindings.items():
