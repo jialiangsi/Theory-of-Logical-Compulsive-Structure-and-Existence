@@ -30,6 +30,14 @@ from lcse_nextgen.postgres_claim_authorizer import PostgresClaimAuthorizer
 from lcse_nextgen.postgres_token_revocation_checker import PostgresTokenRevocationChecker
 from lcse_nextgen.postgres_protocol_request_store import PostgresProtocolRequestStore
 from lcse_nextgen.postgres_proof_target_contract_store import PostgresProofTargetContractStore
+from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
+    PostgresEcologicalRelationProofArtifactStore,
+)
+from lcse_nextgen.ecological_relation_replay import (
+    EcologicalProofObligationBinding, EcologicalRelationProofArtifact,
+    seal_ecological_relation_proof_artifact,
+)
+from lcse_nextgen.relation_semantics import EcologicalRelationKind
 from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
 from lcse_nextgen.proof_revalidation import HMACProofRevalidationVerifier
 from lcse_nextgen.rules import HMACRuleAuthorityVerifier
@@ -2278,3 +2286,68 @@ def test_postgres_protocol_runtime_persists_request_pair_and_resumes_after_resta
         result = restarted.resume(request.protocol_id)
         assert result.state is ProtocolState.VERIFIED_COMMITTED
         assert restarted.verify_protocol_integrity(request.protocol_id)
+
+
+
+def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tenant_scoped(
+    migrated_postgres_runtime,
+):
+    app_factory, _, _ = migrated_postgres_runtime
+    tenant_id = "tenant:ecological-artifact-" + uuid.uuid4().hex
+    store = PostgresEcologicalRelationProofArtifactStore(
+        app_factory, tenant_context=lambda: tenant_id,
+    )
+    binding = EcologicalProofObligationBinding(
+        obligation_kind="SOURCE_CORE_PRESERVED",
+        certificate_node_refs=("proof-node:source-core",),
+        rule_refs=("rule:lcse.ecological.environment_derivation.source_core_preserved",),
+        rule_versions=("1.0.0",),
+        rule_digests=("2" * 64,),
+        required_proof_refs=("proof:source-core-preserved",),
+        expected_effect="ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
+        expected_output_digests=("a" * 64,),
+    )
+    artifact = seal_ecological_relation_proof_artifact(EcologicalRelationProofArtifact(
+        tenant_ref=tenant_id,
+        scope_id="scope:ecological",
+        relation_ref="relation:derivation:A:B",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        participant_refs=("structure:A", "structure:B"),
+        relation_constraint_basis_digest="b" * 64,
+        proof_target_assignment_digest="c" * 64,
+        proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
+        required_proof_refs=("proof:source-core-preserved",),
+        scope_basis_digest="d" * 64,
+        evidence_snapshot_digest="e" * 64,
+        rule_snapshot_digest="f" * 64,
+        certificate_digest="1" * 64,
+        obligation_bindings=(binding,),
+    ))
+    assert store.verify_schema() is True
+    assert store.put(artifact) is True
+    assert store.put(artifact) is False
+    assert store.get_by_digest(artifact.content_digest) == artifact
+    snapshot = store.snapshot()
+    assert snapshot.artifacts == (artifact,)
+    assert store.verify_integrity() is True
+
+    other = PostgresEcologicalRelationProofArtifactStore(
+        app_factory, tenant_context=lambda: "tenant:other-" + uuid.uuid4().hex,
+    )
+    assert other.get_by_digest(artifact.content_digest) is None
+    with pytest.raises(ValueError, match="TENANT_BINDING_MISMATCH"):
+        other.put(artifact)
+
+    with app_factory.admin_factory() as admin:
+        with pytest.raises(psycopg.Error):
+            admin.execute(
+                "UPDATE lcse_ecological_relation_proof_artifact "
+                "SET artifact_json='{}'::jsonb WHERE tenant_id=%s AND content_digest=%s",
+                (tenant_id, artifact.content_digest),
+            )
+        with pytest.raises(psycopg.Error):
+            admin.execute(
+                "DELETE FROM lcse_ecological_relation_proof_artifact "
+                "WHERE tenant_id=%s AND content_digest=%s",
+                (tenant_id, artifact.content_digest),
+            )
