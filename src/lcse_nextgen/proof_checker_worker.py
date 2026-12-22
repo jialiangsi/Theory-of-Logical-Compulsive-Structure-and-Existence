@@ -79,7 +79,12 @@ class HMACReferenceTrustProfile:
             "target_contract_verifier", "max_total_assignments",
             "allow_legacy_scope_snapshots", "evaluation_time",
         }
-        if set(raw) != expected or raw.get("schema_version") != "lcse-checker-trust-profile-hmac/1":
+        allowed = expected | {"ecological_rule_profiles"}
+        if (
+            not expected.issubset(set(raw))
+            or set(raw) - allowed
+            or raw.get("schema_version") != "lcse-checker-trust-profile-hmac/1"
+        ):
             raise ValueError("TRUST_PROFILE_SCHEMA_INVALID")
         self.trust_profile_ref = raw["trust_profile_ref"]
         self.checker_ref = raw["checker_ref"]
@@ -111,6 +116,79 @@ class HMACReferenceTrustProfile:
             or not 1 <= self.max_total_assignments <= 2_560_000
         ):
             raise ValueError("TRUST_PROFILE_BUDGET_INVALID")
+
+        self.ecological_rule_profiles = self._parse_ecological_rule_profiles(
+            raw.get("ecological_rule_profiles", []),
+        )
+
+    @staticmethod
+    def _parse_ecological_rule_profiles(raw):
+        if not isinstance(raw, list) or len(raw) > 64:
+            raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_PROFILES_INVALID")
+        profiles = {}
+        for item in raw:
+            if not isinstance(item, dict) or set(item) != {"relation_kind", "obligations"}:
+                raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_PROFILE_INVALID")
+            relation_kind = item["relation_kind"]
+            obligations = item["obligations"]
+            if (
+                not isinstance(relation_kind, str) or not relation_kind
+                or not isinstance(obligations, list) or not obligations
+                or relation_kind in profiles
+            ):
+                raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_PROFILE_ID_INVALID")
+            mapping = {}
+            for obligation in obligations:
+                if not isinstance(obligation, dict) or set(obligation) != {"obligation_kind", "rules"}:
+                    raise ValueError("TRUST_PROFILE_ECOLOGICAL_OBLIGATION_PROFILE_INVALID")
+                kind, rules = obligation["obligation_kind"], obligation["rules"]
+                if (
+                    not isinstance(kind, str) or not kind or kind in mapping
+                    or not isinstance(rules, list) or not rules
+                ):
+                    raise ValueError("TRUST_PROFILE_ECOLOGICAL_OBLIGATION_PROFILE_ID_INVALID")
+                allowed_rules = set()
+                for rule in rules:
+                    if not isinstance(rule, dict) or set(rule) != {
+                        "rule_ref", "rule_version", "rule_digest",
+                    }:
+                        raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_BINDING_INVALID")
+                    ref, version, rule_digest = (
+                        rule["rule_ref"], rule["rule_version"], rule["rule_digest"],
+                    )
+                    if (
+                        not isinstance(ref, str) or not ref.startswith("rule:")
+                        or not isinstance(version, str) or not version
+                        or not isinstance(rule_digest, str) or len(rule_digest) != 64
+                        or any(ch not in "0123456789abcdef" for ch in rule_digest)
+                    ):
+                        raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_BINDING_INVALID")
+                    allowed_rules.add((ref, version, rule_digest))
+                if len(allowed_rules) != len(rules):
+                    raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_BINDING_DUPLICATE")
+                mapping[kind] = frozenset(allowed_rules)
+            profiles[relation_kind] = mapping
+        return profiles
+
+    def verify_ecological_artifacts(self, bundle: ProofReplayInputBundle):
+        """Return None when unconfigured, False on mismatch, True on exact profile match."""
+        for artifact in bundle.ecological_relation_artifacts:
+            relation_kind = getattr(artifact.relation_kind, "value", artifact.relation_kind)
+            profile = self.ecological_rule_profiles.get(relation_kind)
+            if profile is None:
+                return None
+            if set(profile) != set(artifact.proof_obligation_kinds):
+                return False
+            for binding in artifact.obligation_bindings:
+                allowed = profile.get(binding.obligation_kind)
+                if not allowed:
+                    return False
+                observed = set(zip(
+                    binding.rule_refs, binding.rule_versions, binding.rule_digests,
+                ))
+                if not observed or not observed.issubset(allowed):
+                    return False
+        return True
 
         def verifier_config(name: str, expected_keys: set[str]):
             value = raw[name]
@@ -318,16 +396,21 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
     # that its obligation predicates have approved meanings, so never let the
     # generic finite-rule checker turn one into PASS.
     if bundle.ecological_relation_artifacts:
-        return CheckerDecision(
-            checker_ref=profile.checker_ref,
-            checker_version=profile.checker_version,
-            status=ProofRevalidationStatus.INCONCLUSIVE,
-            certificate_digest=bundle.certificate.certificate_digest,
-            dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
-            evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
-            assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
-            input_bundle_digest=bundle.bundle_digest,
-        )
+        profile_status = profile.verify_ecological_artifacts(bundle)
+        if profile_status is not True:
+            return CheckerDecision(
+                checker_ref=profile.checker_ref,
+                checker_version=profile.checker_version,
+                status=(
+                    ProofRevalidationStatus.INCONCLUSIVE
+                    if profile_status is None else ProofRevalidationStatus.FAIL
+                ),
+                certificate_digest=bundle.certificate.certificate_digest,
+                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                input_bundle_digest=bundle.bundle_digest,
+            )
 
     evidence_store = _BundleEvidenceStore(bundle)
     rule_store = _BundleRuleStore(bundle, profile.rule_authority_verifier)
