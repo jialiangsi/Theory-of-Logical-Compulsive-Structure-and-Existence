@@ -292,7 +292,7 @@ The process adapter and bundle builder already emitted `LCSE-PROOF-CHECKER/2` re
 - V2 response requires the checker decision to echo the exact input bundle digest; the CLI includes that digest in the V2 decision envelope. Missing or substituted digest fails closed.
 - Checker factory loading now permits a bundle-only checker implementation, while each request still requires the exact interface for its protocol.
 - Added CLI tests for V2 dispatch, digest echo, digest substitution rejection and bundle-only factory support. Existing V1 tests remain in place.
-- Source/test commits: `bf648f7` (V2 decode/routing), `bcc2511` (bundle-only factory), `9e6ee0b` (V2 CLI tests). CI for exact HEAD `9e6ee0b` is pending at the time this note is written; do not report it green until the Python matrix and PostgreSQL job complete.
+- Source/test commits: `bf648f7` (V2 decode/routing), `bcc2511` (bundle-only factory), `9e6ee0b` (V2 CLI tests). Validation: CI run `51105855797` on source/test HEAD `9e6ee0b` completed successfully. Python 3.11/3.12/3.13 each `627 passed, 3 skipped`; PostgreSQL 16 `44 passed`; all four jobs succeeded. The subsequent HEAD `c8aab0f` changes only this checkpoint document.
 
 ### Remaining hard boundary
 
