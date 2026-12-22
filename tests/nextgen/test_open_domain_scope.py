@@ -893,3 +893,22 @@ def test_relation_scope_rejects_missing_first_class_structural_parameters():
     invalid = replace(valid, time_window_ref="")
     assert "OPEN_DOMAIN_STRUCTURAL_PARAMETERS_INCOMPLETE" in invalid.validate()
     assert "OPEN_DOMAIN_RELATION_STRUCTURAL_PARAMETERS_REQUIRED" in invalid.validate()
+
+
+def test_structural_parameter_change_invalidates_old_scope_proofs():
+    from lcse_nextgen.locality import (
+        LocalProofRecord, ProofKind, ProofImpactKind, assess_proof_impact,
+    )
+    previous = make_scope()
+    proof = LocalProofRecord(
+        "proof:structure-identity", previous.to_local_scope(), ProofKind.INSTANCE,
+        ("predicate:active",), ("evidence:1",), (),
+        h("proof:structure-identity:certificate"), "checker:1",
+    )
+    changed = replace(previous, logic_layer_ref="logic:application-adaptation")
+    delta = ScopeExpansionDelta.between(previous, changed)
+    assert delta.parameter_digests_changed
+    local_delta = delta.to_locality_delta(previous)
+    impact = assess_proof_impact(proof, local_delta)
+    assert impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+    assert "PRECONDITION_PARAMETER_SNAPSHOT_CHANGED" in impact.invalidation_reasons
