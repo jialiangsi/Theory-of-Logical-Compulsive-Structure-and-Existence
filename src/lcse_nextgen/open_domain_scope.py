@@ -78,6 +78,17 @@ class ObjectDomainSnapshot:
     closure_status: ObjectDomainClosureStatus = ObjectDomainClosureStatus.OPEN
     closure_certificate_ref: str = ""
 
+    def __post_init__(self) -> None:
+        if isinstance(self.closure_status, str) and not isinstance(
+            self.closure_status, ObjectDomainClosureStatus
+        ):
+            try:
+                object.__setattr__(
+                    self, "closure_status", ObjectDomainClosureStatus(self.closure_status),
+                )
+            except ValueError:
+                pass
+
     def validate(self) -> tuple[str, ...]:
         issues = []
         if not _valid_ref(self.snapshot_ref) or not _valid_ref(self.inclusion_rule_ref):
