@@ -36,6 +36,7 @@ class PostgresOpenDomainApplication:
             self.runtime.run_store,
             self.runtime.proof_certificate_store,
             *((self.runtime.identity_record_store,) if self.runtime.identity_record_store is not None else ()),
+            *((self.runtime.identity_contract_store,) if self.runtime.identity_contract_store is not None else ()),
         )
         return (
             all(store.verify_schema() for store in stores)
