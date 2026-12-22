@@ -120,6 +120,12 @@ def assess_temporary_local_ontology(
         source_tenant_ref=evidence_snapshot.tenant_ref,
     )
     contract = scope.temporary_local_contract
+    try:
+        contract_expiry = datetime.fromisoformat(contract.expires_at.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError):
+        raise ValueError("TEMPORARY_LOCAL_CONTRACT_EXPIRY_INVALID") from None
+    if contract_expiry <= now:
+        raise ValueError("TEMPORARY_LOCAL_CONTRACT_EXPIRED")
     evidence_entries = {entry.evidence_ref: entry for entry in scope.evidence_domain.entries}
     for evidence_ref in contract.objective_limit_evidence_refs:
         entry = evidence_entries.get(evidence_ref)
