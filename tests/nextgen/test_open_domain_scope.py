@@ -875,6 +875,7 @@ def test_structural_scope_parameters_are_first_class_digest_bound_and_all_or_non
         "time_window_ref": "time-window:2026-12",
         "rank_ref": "rank:domain-local",
         "identity_lock_required": False,
+        "identity_target_refs": (),
     }
     changed = replace(base, rank_ref="rank:domain-global")
     assert changed.validate() == ()
