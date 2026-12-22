@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
+from types import SimpleNamespace
 
 from .ecological_relation_replay import EcologicalRelationProofArtifact
 from .locality import LocalProofRecord
@@ -152,7 +153,14 @@ class EcologicalRelationAdmissionGate:
                 raise ValueError("ECOLOGICAL_ADMISSION_REQUIRES_ONE_ECOLOGICAL_CONSTRAINT")
             constraint = constraints[0]
             relation_ref = constraint.relation_ref
-            if constraint.validate(scope_snapshot.to_relation_graph_domain()):
+            graph_domain = SimpleNamespace(
+                object_refs=frozenset(item.object_ref for item in scope_snapshot.object_domain.entries),
+                relation_refs=frozenset(
+                    item.semantic_ref for item in scope_snapshot.semantic_domain.bindings
+                    if item.kind == "RELATION"
+                ),
+            )
+            if constraint.validate(graph_domain):
                 raise ValueError("ECOLOGICAL_ADMISSION_CONSTRAINT_INVALID")
             contract = self.target_contract_store.get(scope_snapshot.target_contract_ref)
             if not isinstance(contract, ProofTargetContract) or contract.validate():
@@ -223,7 +231,7 @@ class EcologicalRelationAdmissionGate:
                 if record is None or record.status != "PASS" or record.outcome is None:
                     raise ValueError("ECOLOGICAL_ADMISSION_TASK_NOT_PASS")
                 receipt = self.revalidation_store.get_receipt(record.receipt_digest)
-                if not isinstance(receipt, object) or receipt is None or receipt.validate():
+                if receipt is None or receipt.validate():
                     raise ValueError("ECOLOGICAL_ADMISSION_SIGNED_RECEIPT_MISSING")
                 if (
                     receipt.task_id != task.task_id or receipt.proof_ref != old_proof.proof_ref
