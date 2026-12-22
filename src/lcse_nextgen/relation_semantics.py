@@ -1,0 +1,190 @@
+"""Versioned typed relation contract registry.
+
+This is a schema/typing layer, not a claim that domain relation semantics
+have been fully formalized. Unknown relation kinds remain unresolved.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from enum import Enum
+from typing import Mapping
+
+from .eag_ps import digest
+
+
+RELATION_CONTRACT_VERSION = "LCSE-RELATION-CONTRACT/0.1.0"
+
+
+class RelationKind(str, Enum):
+    COMPOSITION = "COMPOSITION"
+    SUBORDINATION = "SUBORDINATION"
+    DEPENDENCY = "DEPENDENCY"
+    CONSTRAINT = "CONSTRAINT"
+    MUTUAL_EXCLUSION = "MUTUAL_EXCLUSION"
+    EQUIVALENCE = "EQUIVALENCE"
+    SUBSTITUTION = "SUBSTITUTION"
+    MAPPING = "MAPPING"
+    COOPERATION = "COOPERATION"
+    COMPETITION = "COMPETITION"
+    CAUSALITY = "CAUSALITY"
+    TEMPORAL = "TEMPORAL"
+    SPATIAL = "SPATIAL"
+
+
+class RelationResolution(str, Enum):
+    RESOLVED_SCHEMA_ONLY = "RESOLVED_SCHEMA_ONLY"
+    UNKNOWN_KIND = "UNKNOWN_KIND"
+    INVALID_SIGNATURE = "INVALID_SIGNATURE"
+    SCOPE_MISMATCH = "SCOPE_MISMATCH"
+
+
+@dataclass(frozen=True)
+class RelationSemanticContract:
+    kind: RelationKind
+    version: str
+    source_min: int
+    source_max: int | None
+    target_min: int
+    target_max: int | None
+    directed: bool
+    self_reference_allowed: bool
+    required_context: tuple[str, ...]
+    proof_obligation_kinds: tuple[str, ...]
+    semantic_status: str = "SCHEMA_ONLY"
+
+    @property
+    def contract_digest(self) -> str:
+        return digest(asdict(self))
+
+
+@dataclass(frozen=True)
+class RelationContractResolution:
+    status: RelationResolution
+    contract: RelationSemanticContract | None
+    issues: tuple[str, ...]
+    contract_digest: str = ""
+
+
+# Cardinality and context are conservative structural signatures. They do
+# not define the full truth conditions, causal laws, or composition semantics.
+_CONTRACTS: Mapping[RelationKind, RelationSemanticContract] = {
+    RelationKind.COMPOSITION: RelationSemanticContract(
+        RelationKind.COMPOSITION, RELATION_CONTRACT_VERSION, 1, None, 1, 1,
+        True, False, ("composition_boundary", "whole_part_identity"),
+        ("PART_WHOLE_COVERAGE", "COMPOSITION_COHERENCE"),
+    ),
+    RelationKind.SUBORDINATION: RelationSemanticContract(
+        RelationKind.SUBORDINATION, RELATION_CONTRACT_VERSION, 1, 1, 1, 1,
+        True, False, ("category_hierarchy",),
+        ("HIERARCHY_WELL_FOUNDEDNESS", "CATEGORY_COMPATIBILITY"),
+    ),
+    RelationKind.DEPENDENCY: RelationSemanticContract(
+        RelationKind.DEPENDENCY, RELATION_CONTRACT_VERSION, 1, None, 1, None,
+        True, False, ("dependency_context",),
+        ("DEPENDENCY_CLOSURE", "DEPENDENCY_CYCLE_POLICY"),
+    ),
+    RelationKind.CONSTRAINT: RelationSemanticContract(
+        RelationKind.CONSTRAINT, RELATION_CONTRACT_VERSION, 1, None, 1, None,
+        True, False, ("constraint_scope",),
+        ("CONSTRAINT_APPLICABILITY", "CONSTRAINT_CONSISTENCY"),
+    ),
+    RelationKind.MUTUAL_EXCLUSION: RelationSemanticContract(
+        RelationKind.MUTUAL_EXCLUSION, RELATION_CONTRACT_VERSION, 1, None, 1, None,
+        False, False, ("exclusion_universe",),
+        ("EXCLUSION_SYMMETRY", "EXCLUSION_CONSISTENCY"),
+    ),
+    RelationKind.EQUIVALENCE: RelationSemanticContract(
+        RelationKind.EQUIVALENCE, RELATION_CONTRACT_VERSION, 1, None, 1, None,
+        False, True, ("equivalence_criterion",),
+        ("EQUIVALENCE_REFLEXIVITY", "EQUIVALENCE_SYMMETRY", "EQUIVALENCE_TRANSITIVITY"),
+    ),
+    RelationKind.SUBSTITUTION: RelationSemanticContract(
+        RelationKind.SUBSTITUTION, RELATION_CONTRACT_VERSION, 1, 1, 1, 1,
+        True, False, ("substitution_context", "preserved_properties"),
+        ("SUBSTITUTION_ADMISSIBILITY", "PROPERTY_PRESERVATION"),
+    ),
+    RelationKind.MAPPING: RelationSemanticContract(
+        RelationKind.MAPPING, RELATION_CONTRACT_VERSION, 1, None, 1, None,
+        True, False, ("mapping_domain", "mapping_codomain"),
+        ("MAPPING_TOTALITY", "MAPPING_FUNCTIONALITY"),
+    ),
+    RelationKind.COOPERATION: RelationSemanticContract(
+        RelationKind.COOPERATION, RELATION_CONTRACT_VERSION, 2, None, 1, None,
+        False, False, ("shared_goal_or_task",),
+        ("COOPERATION_PARTICIPATION", "GOAL_COMPATIBILITY"),
+    ),
+    RelationKind.COMPETITION: RelationSemanticContract(
+        RelationKind.COMPETITION, RELATION_CONTRACT_VERSION, 2, None, 1, None,
+        False, False, ("shared_resource_or_goal",),
+        ("COMPETITION_PARTICIPATION", "RESOURCE_CONTENTION"),
+    ),
+    RelationKind.CAUSALITY: RelationSemanticContract(
+        RelationKind.CAUSALITY, RELATION_CONTRACT_VERSION, 1, 1, 1, 1,
+        True, False, ("causal_model", "temporal_or_mechanistic_basis"),
+        ("CAUSAL_DIRECTION", "CAUSAL_IDENTIFICATION", "COUNTERFACTUAL_OR_MECHANISTIC_SUPPORT"),
+    ),
+    RelationKind.TEMPORAL: RelationSemanticContract(
+        RelationKind.TEMPORAL, RELATION_CONTRACT_VERSION, 1, 1, 1, 1,
+        True, False, ("time_scale", "temporal_reference"),
+        ("TEMPORAL_ORDER_CONSISTENCY", "INTERVAL_COMPATIBILITY"),
+    ),
+    RelationKind.SPATIAL: RelationSemanticContract(
+        RelationKind.SPATIAL, RELATION_CONTRACT_VERSION, 1, 1, 1, 1,
+        False, True, ("coordinate_or_topological_frame",),
+        ("SPATIAL_FRAME_COMPATIBILITY", "SPATIAL_RELATION_CONSISTENCY"),
+    ),
+}
+
+
+def resolve_relation_contract(
+    relation_type: str,
+    *,
+    source_refs: tuple[str, ...],
+    target_refs: tuple[str, ...],
+    scope_id: str,
+    assertion_scope_id: str,
+    context: Mapping[str, object] | None = None,
+) -> RelationContractResolution:
+    """Resolve a relation's typed schema; never upgrades schema to semantic proof."""
+    try:
+        kind = RelationKind(relation_type)
+    except (TypeError, ValueError):
+        return RelationContractResolution(
+            RelationResolution.UNKNOWN_KIND, None,
+            ("RELATION_KIND_UNREGISTERED",),
+        )
+    contract = _CONTRACTS[kind]
+    issues: list[str] = []
+    if assertion_scope_id != scope_id:
+        issues.append("RELATION_SCOPE_MISMATCH")
+    if not isinstance(source_refs, tuple) or not isinstance(target_refs, tuple):
+        issues.append("RELATION_ENDPOINTS_MUST_BE_TUPLES")
+    else:
+        if not contract.source_min <= len(source_refs) or (
+            contract.source_max is not None and len(source_refs) > contract.source_max
+        ):
+            issues.append("RELATION_SOURCE_CARDINALITY_INVALID")
+        if not contract.target_min <= len(target_refs) or (
+            contract.target_max is not None and len(target_refs) > contract.target_max
+        ):
+            issues.append("RELATION_TARGET_CARDINALITY_INVALID")
+        if any(not isinstance(ref, str) or not ref.strip() for ref in (*source_refs, *target_refs)):
+            issues.append("RELATION_ENDPOINT_REFERENCE_INVALID")
+        if len(set(source_refs)) != len(source_refs) or len(set(target_refs)) != len(target_refs):
+            issues.append("RELATION_ENDPOINT_DUPLICATE")
+        if not contract.self_reference_allowed and set(source_refs) & set(target_refs):
+            issues.append("RELATION_SELF_REFERENCE_FORBIDDEN")
+    supplied_context = context or {}
+    for key in contract.required_context:
+        if key not in supplied_context or supplied_context[key] is None or supplied_context[key] == "":
+            issues.append("RELATION_CONTEXT_REQUIRED:" + key)
+    if issues:
+        return RelationContractResolution(
+            RelationResolution.SCOPE_MISMATCH if "RELATION_SCOPE_MISMATCH" in issues
+            else RelationResolution.INVALID_SIGNATURE,
+            contract, tuple(sorted(set(issues))), contract.contract_digest,
+        )
+    return RelationContractResolution(
+        RelationResolution.RESOLVED_SCHEMA_ONLY, contract, (),
+        contract.contract_digest,
+    )
