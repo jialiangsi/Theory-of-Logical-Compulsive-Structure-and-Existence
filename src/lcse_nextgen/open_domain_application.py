@@ -9,7 +9,6 @@ from typing import Any, Callable, Iterator, Protocol
 
 from .open_domain import OpenDomainRequest, OpenDomainRunResult
 from .open_domain_scope import OpenDomainScopeSnapshot
-from .locality import LocalProofRecord
 from .evidence import ClaimRecord
 
 
@@ -81,6 +80,11 @@ class OpenDomainScopeResolver(Protocol):
         *, now: datetime,
     ) -> OpenDomainScopeSnapshot: ...
 
+    def verify(
+        self, snapshot: OpenDomainScopeSnapshot,
+        principal: AuthenticatedPrincipal, *, now: datetime,
+    ) -> bool: ...
+
 
 class ClaimAuthorizer(Protocol):
     def authorize(
@@ -137,7 +141,7 @@ class OpenDomainApplicationService:
     ):
         if not callable(getattr(pipeline, "run_scoped", None)):
             raise ValueError("OPEN_DOMAIN_APPLICATION_SCOPED_PIPELINE_REQUIRED")
-        if not callable(getattr(scope_resolver, "resolve", None)):
+        if not all(callable(getattr(scope_resolver, name, None)) for name in ("resolve", "verify")):
             raise ValueError("OPEN_DOMAIN_APPLICATION_SCOPE_RESOLVER_REQUIRED")
         if not isinstance(tenant_context, TenantContextProvider):
             raise ValueError("OPEN_DOMAIN_APPLICATION_TENANT_CONTEXT_INVALID")
@@ -232,6 +236,11 @@ class OpenDomainApplicationService:
                 or scope_snapshot.target_ref != normalized_request.claim.subject_ref
             ):
                 raise PermissionError("OPEN_DOMAIN_SCOPE_RESOLVER_BINDING_MISMATCH")
+            trusted_scope = self.scope_resolver.verify(
+                scope_snapshot, principal, now=instant,
+            )
+            if type(trusted_scope) is not bool or not trusted_scope:
+                raise PermissionError("OPEN_DOMAIN_SCOPE_SNAPSHOT_UNTRUSTED")
             return self.pipeline.run_scoped(
                 normalized_request, scope_snapshot,
                 tenant_ref=principal.tenant_ref,
