@@ -431,7 +431,10 @@ class ProofReplayInputBundle:
                 issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ARTIFACT_ORPHANED")
             if (
                 not constraints
-                and self.target_contract.ecological_relation_artifact_digest
+                and (
+                    self.target_contract.ecological_relation_artifact_digest
+                    or self.target_contract.expected_effect.startswith("ECOLOGICAL_RELATION:")
+                )
             ):
                 issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_TARGET_BINDING_ORPHANED")
         elif self.ecological_relation_artifacts:
