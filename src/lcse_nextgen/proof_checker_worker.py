@@ -200,6 +200,14 @@ class HMACReferenceTrustProfile:
     def verify_ecological_artifacts(self, bundle: ProofReplayInputBundle):
         """Return None when unconfigured, False on mismatch, True on exact profile match."""
         for artifact in bundle.ecological_relation_artifacts:
+            # Artifact v3 carries typed DAG proof-reference nodes, but bundle v3
+            # does not yet transport the signed source receipts/contracts and
+            # independent proof-reference verifier inputs needed to authenticate
+            # those nodes. Never let a rule allowlist substitute for that trust.
+            if artifact.schema_version != "lcse-ecological-relation-proof/3":
+                return False
+            if artifact.proof_reference_bindings:
+                return None
             relation_kind = getattr(artifact.relation_kind, "value", artifact.relation_kind)
             profile = self.ecological_rule_profiles.get(relation_kind)
             if profile is None:
