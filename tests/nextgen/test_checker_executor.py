@@ -438,6 +438,7 @@ def test_checker_executor_requires_exact_bundle_digest_from_independent_checker(
         plan, task, proof, idempotency_key=task.task_id, heartbeat=lambda: None,
     )
     assert receipt.status is ProofRevalidationStatus.PASS
+    assert receipt.input_bundle_digest == bundle.bundle_digest
 
 
 def test_checker_executor_rejects_checker_decision_for_different_bundle_digest():
