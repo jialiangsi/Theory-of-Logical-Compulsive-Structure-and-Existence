@@ -5,7 +5,7 @@ from test_kernel import sample
 def node(name,reads,writes,effect=SideEffectClass.PURE):
  n=sample();law=OperationLawProfile(parallel_safe=True,deterministic=True,proof_refs=("proof:parallel-safe",))
  foot=OperationFootprint(tuple(reads),tuple(writes),effect,idempotency_scope="tenant-a" if effect is SideEffectClass.IDEMPOTENT else "",idempotency_key_ref=f"key:{name}" if effect is SideEffectClass.IDEMPOTENT else "")
- return replace(n,nmind_id=name,operation=replace(n.operation,law_profile=law,footprint=foot,resource_cost_ref="cost-model:v1"))
+ return replace(n,nmind_id=name,operation=replace(n.operation,operation_id="operation:"+name,law_profile=law,footprint=foot,resource_cost_ref="cost-model:v1"))
 def test_disjoint_parallel_safe_nodes_share_batch():
  a=node("a",("s1",),("s2",));b=node("b",("s3",),("s4",))
  g=ThinkGraph("g",(a,b),(),resource_budget_ref="budget",termination_condition_ref="term")
