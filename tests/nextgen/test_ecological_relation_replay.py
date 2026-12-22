@@ -2,12 +2,30 @@ from dataclasses import replace
 
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalProofObligationBinding,
+    EcologicalParticipantIdentityProofBinding,
     EcologicalRelationProofArtifact,
     InMemoryEcologicalRelationProofArtifactStore,
     seal_ecological_relation_proof_artifact,
 )
 from lcse_nextgen.relation_semantics import EcologicalRelationKind
 
+
+
+def _p_id_bindings(participants):
+    return tuple(
+        EcologicalParticipantIdentityProofBinding(
+            participant_ref=participant,
+            proof_ref="proof:p-id:" + hashlib.sha256(participant.encode()).hexdigest(),
+            receipt_ref="p-id-receipt-sha256:" + hashlib.sha256(participant.encode()).hexdigest(),
+            identity_contract_ref="ps-identity-contract-sha256:" + hashlib.sha256((participant + ":contract").encode()).hexdigest(),
+            identity_scope_digest=hashlib.sha256((participant + ":scope").encode()).hexdigest(),
+            certificate_digest=hashlib.sha256((participant + ":certificate").encode()).hexdigest(),
+            checker_version="eag-ps-checker:0.2.0",
+            candidate_language_digest=hashlib.sha256((participant + ":language").encode()).hexdigest(),
+            candidate_language_complete="true",
+        )
+        for participant in sorted(participants)
+    )
 
 def _artifact():
     binding = EcologicalProofObligationBinding(
@@ -35,6 +53,7 @@ def _artifact():
         rule_snapshot_digest="f" * 64,
         certificate_digest="1" * 64,
         obligation_bindings=(binding,),
+        participant_identity_bindings=_p_id_bindings(("structure:A", "structure:B")),
     )
 
 
@@ -119,6 +138,8 @@ def test_ecological_relation_artifact_binds_replayed_certificate_node_and_all_sn
     scope_basis = "d" * 64
     evidence_digest = "e" * 64
     rule_snapshot_digest = "f" * 64
+    participant_identity_bindings = _p_id_bindings(participants)
+    participant_identity_bindings_digest = digest([item.body() for item in participant_identity_bindings])
     relation_ref = "relation:derivation:A:B"
     rule_ref = "rule:lcse.ecological.environment_derivation.source_core_preserved"
     rule_version = "1.0.0"
@@ -133,6 +154,7 @@ def test_ecological_relation_artifact_binds_replayed_certificate_node_and_all_sn
             "evidence_snapshot_digest": evidence_digest,
             "rule_snapshot_digest": rule_snapshot_digest,
             "participant_refs_digest": digest(list(participants)),
+            "participant_identity_bindings_digest": participant_identity_bindings_digest,
             "source_core_preserved": True,
         },
         "effect": "ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
@@ -160,6 +182,7 @@ def test_ecological_relation_artifact_binds_replayed_certificate_node_and_all_sn
             "evidence_snapshot_digest": evidence_digest,
             "rule_snapshot_digest": rule_snapshot_digest,
             "participant_refs_digest": digest(list(participants)),
+            "participant_identity_bindings_digest": participant_identity_bindings_digest,
             "obligation_node_digest": node.output_digest,
         },
         "effect": "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
@@ -214,6 +237,7 @@ def test_ecological_relation_artifact_binds_replayed_certificate_node_and_all_sn
             rule_snapshot_digest=rule_snapshot_digest,
             certificate_digest=certificate.certificate_digest,
             obligation_bindings=(binding,),
+            participant_identity_bindings=participant_identity_bindings,
         )
     )
     constraint = EcologicalRelationConstraint(
