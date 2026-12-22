@@ -37,6 +37,7 @@ class OpenDomainRequest:
     scope_id: str
     prompt: str
     max_candidates: int = 8
+    scope_snapshot_ref: str = ""
 
 
 @dataclass(frozen=True)
