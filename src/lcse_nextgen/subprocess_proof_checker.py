@@ -250,7 +250,7 @@ class SubprocessIndependentProofChecker:
         if "TZ" in self.environment:
             env["TZ"] = self.environment["TZ"]
         with tempfile.TemporaryDirectory(prefix="lcse-checker-") as cwd:
-            with tempfile.TemporaryFile() as stdout_file:
+            with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
                 launch_command = self.command
                 preexec = apply_limits
                 if self.prlimit_path is not None:
@@ -268,7 +268,7 @@ class SubprocessIndependentProofChecker:
                     launch_command,
                     stdin=subprocess.PIPE,
                     stdout=stdout_file,
-                    stderr=subprocess.DEVNULL,
+                    stderr=stderr_file,
                     cwd=cwd,
                     env=env,
                     close_fds=True,
@@ -312,7 +312,14 @@ class SubprocessIndependentProofChecker:
                 if timed_out:
                     raise TimeoutError("CHECKER_PROCESS_TIMEOUT")
                 if process.returncode != 0:
-                    raise RuntimeError("CHECKER_PROCESS_EXIT_NONZERO")
+                    stderr_file.seek(0)
+                    diagnostic = stderr_file.read(4096).decode("utf-8", errors="replace")
+                    diagnostic = "".join(
+                        char for char in diagnostic
+                        if char.isalnum() or char in " _:-.\n"
+                    )[:512].strip()
+                    suffix = ("|" + diagnostic) if diagnostic else ""
+                    raise RuntimeError("CHECKER_PROCESS_EXIT_NONZERO" + suffix)
 
                 stdout_file.seek(0, os.SEEK_END)
                 output_size = stdout_file.tell()
