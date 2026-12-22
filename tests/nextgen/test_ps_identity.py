@@ -381,7 +381,9 @@ def test_snapshot_ps_projector_rejects_untrusted_source_resolver():
 
 
 def _evidence_backed_fixture(*, conflicting=False, missing_second=False):
-    scope = replace(make_scope(), identity_target_refs=("object:a",))
+    scope = replace(
+        make_scope(), identity_lock_required=True, identity_target_refs=("object:a",),
+    )
     claim_a = ClaimRecord(
         "claim:active:a", "object:a", "active", "true",
         scope.scope_id, scope.semantic_domain.semantic_version,
