@@ -267,6 +267,7 @@ def make_case(
         expected_structure_ref=("structure:wrong" if wrong_root_target else STRUCTURE),
         expected_effect="ALLOW",
         expected_assignment_digest=digest({"amount": 100}),
+        relation_constraint_assignment_digest=relation_constraints_digest,
         required_assumption_refs=(),
         issued_at=(NOW - timedelta(minutes=1)).isoformat(),
         expires_at=(NOW + timedelta(hours=1)).isoformat(),
