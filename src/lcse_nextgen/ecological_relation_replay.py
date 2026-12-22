@@ -415,7 +415,7 @@ class EcologicalRelationProofArtifact:
                     item.proof_ref for item in self.proof_reference_bindings
                     if item.source_kind == "P_ID_RECEIPT"
                 )
-                identity_refs = tuple(item.proof_ref for item in self.participant_identity_bindings)
+                identity_refs = tuple(sorted(item.proof_ref for item in self.participant_identity_bindings))
                 if p_id_refs != identity_refs:
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_P_ID_PROOF_REFERENCE_COVERAGE_MISMATCH")
         elif self.proof_reference_bindings:
