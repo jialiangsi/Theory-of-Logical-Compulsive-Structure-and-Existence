@@ -318,7 +318,7 @@ class EvidenceBackedPSReductionSourceResolver:
         expected = {
             "tenant_ref": tenant,
             "scope_id": scope.scope_id,
-            "scope_digest": scope.scope_digest,
+            "scope_digest": scope.to_identity_local_scope(target_structure_ref).scope_digest,
             "target_structure_ref": target_structure_ref,
             "object_domain_digest": scope.object_domain.snapshot_digest,
             "semantic_version": scope.semantic_domain.semantic_version,
@@ -424,13 +424,15 @@ class EvidenceBackedPSReductionSourceResolver:
         if not used_evidence_refs.issubset(set(domain_entries)):
             raise ValueError("PS_SOURCE_EVIDENCE_OUTSIDE_SCOPE_SNAPSHOT")
         source_ref = "ps-source-snapshot:" + digest({
-            "scope": scope.scope_digest, "target": target_structure_ref,
+            "scope": scope.to_identity_local_scope(target_structure_ref).scope_digest,
+            "target": target_structure_ref,
             "identity_contract": contract.contract_ref,
             "source_evidence": evidence_snapshot.snapshot_digest,
         })
         source = PSReductionSourceSnapshot(
             source_snapshot_ref=source_ref,
-            tenant_ref=tenant, scope_digest=scope.scope_digest,
+            tenant_ref=tenant,
+            scope_digest=scope.to_identity_local_scope(target_structure_ref).scope_digest,
             target_structure_ref=target_structure_ref,
             identity_contract_ref=contract.contract_ref,
             logic_layer_ref=contract.logic_layer_ref,
