@@ -964,35 +964,41 @@ class OpenDomainPipeline:
         if scope_snapshot.identity_lock_required:
             if self.identity_reducer is None:
                 raise ValueError("OPEN_DOMAIN_P_ID_REDUCER_REQUIRED")
-            identity_result = self.identity_reducer.reduce(
-                scope_snapshot, input_snapshot, now=now,
-            )
-            if not getattr(identity_result, "locked", False):
-                status = getattr(identity_result, "status", "UNKNOWN")
-                issues = tuple(getattr(identity_result, "issues", ()))
-                raise ValueError(
-                    "OPEN_DOMAIN_P_ID_IDENTITY_LOCK_NOT_ESTABLISHED|"
-                    + str(status) + "|" + "|".join(str(item) for item in issues)
-                )
             from .locality import ProofKind
-            identity_proof = getattr(identity_result, "proof_record", None)
-            if (
-                not isinstance(identity_proof, LocalProofRecord)
-                or identity_proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
-                or identity_proof.instance_ref != scope_snapshot.target_ref
-                or identity_proof.scope.scope_digest != scope_snapshot.to_local_scope().scope_digest
-                or identity_result.receipt is None
-                or identity_result.receipt.scope_digest != scope_snapshot.scope_digest
-                or identity_result.receipt.target_structure_ref != scope_snapshot.target_ref
-            ):
-                raise ValueError("OPEN_DOMAIN_P_ID_PROOF_BINDING_INVALID")
-            existing_identity_proof = next(
-                (proof for proof in proofs if proof.proof_ref == identity_proof.proof_ref), None,
-            )
-            if existing_identity_proof is not None and existing_identity_proof != identity_proof:
-                raise ValueError("OPEN_DOMAIN_P_ID_PROOF_IMMUTABLE_CONFLICT")
-            if existing_identity_proof is None:
-                proofs = (*proofs, identity_proof)
+            identity_targets = scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,)
+            identity_proofs = []
+            for identity_target_ref in identity_targets:
+                identity_result = self.identity_reducer.reduce(
+                    scope_snapshot, input_snapshot,
+                    target_structure_ref=identity_target_ref, now=now,
+                )
+                if not getattr(identity_result, "locked", False):
+                    status = getattr(identity_result, "status", "UNKNOWN")
+                    issues = tuple(getattr(identity_result, "issues", ()))
+                    raise ValueError(
+                        "OPEN_DOMAIN_P_ID_IDENTITY_LOCK_NOT_ESTABLISHED|"
+                        + identity_target_ref + "|" + str(status) + "|"
+                        + "|".join(str(item) for item in issues)
+                    )
+                identity_proof = getattr(identity_result, "proof_record", None)
+                if (
+                    not isinstance(identity_proof, LocalProofRecord)
+                    or identity_proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
+                    or identity_proof.instance_ref != identity_target_ref
+                    or identity_proof.scope.scope_digest != scope_snapshot.to_local_scope().scope_digest
+                    or identity_result.receipt is None
+                    or identity_result.receipt.scope_digest != scope_snapshot.scope_digest
+                    or identity_result.receipt.target_structure_ref != identity_target_ref
+                ):
+                    raise ValueError("OPEN_DOMAIN_P_ID_PROOF_BINDING_INVALID")
+                existing_identity_proof = next(
+                    (proof for proof in proofs if proof.proof_ref == identity_proof.proof_ref), None,
+                )
+                if existing_identity_proof is not None and existing_identity_proof != identity_proof:
+                    raise ValueError("OPEN_DOMAIN_P_ID_PROOF_IMMUTABLE_CONFLICT")
+                if existing_identity_proof is None:
+                    identity_proofs.append(identity_proof)
+            proofs = (*proofs, *identity_proofs)
 
         input_local_scope = scope_snapshot.to_local_scope()
         for proof in proofs:
