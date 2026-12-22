@@ -97,3 +97,22 @@ The current V1 gate's recursive `LocalProofRecord.dependency_refs` traversal is 
 ## 9. Current admission gate remains deliberately non-operational
 
 The current relation semantic registry reports `DECLARED_NOT_FORMALIZED` for all thirteen ecological relation kinds. The gate therefore blocks before any proof status can become SATISFIED. In addition, the current V1 artifact does not bind required proof refs to independently checked internal DAG nodes, and the V2 external-dependency restriction prevents the gate's external-closure path from becoming a valid PASS. These are deliberate fail-closed blockers, not a test failure to be bypassed.
+
+
+## 10. Implementation status update — 2026-12-23
+
+This document remains the historical defect/requirements record for bundle v2. The current engineering branch has partially implemented the Strategy B structural foundation as **ecological relation artifact v3**:
+
+- a typed `EcologicalProofReferenceBinding` maps each relation proof ref and each participant P_id prerequisite to a unique certificate DAG node;
+- every obligation node must consume the mapped proof-reference nodes through actual `input_node_refs`;
+- P_id node bindings are cross-checked against the participant identity receipt/contract/certificate bindings;
+- relation-specific `required_proof_refs` are distinct from participant P_id prerequisite refs;
+- `ProofTargetContract.required_proof_refs` is now signed and separate from `required_assumption_refs`;
+- the ecological admission gate requires artifact v3, an empty external dependency list on the relation root, and exact resolution of local proof references and participant P_id references;
+- PostgreSQL migration 043 enforces the v3 proof-reference payload shape while preserving immutable v2 records.
+
+This is **not the complete proof-closure implementation**. The current replay bundle remains schema v3 and does not transport the full signed P_id identity contracts/receipts and all local dependency proof source materials to an isolated checker. The reference worker therefore returns INCONCLUSIVE for artifact-v3 proof-reference bindings rather than treating the typed node metadata as authenticated proof. This fail-closed behavior is intentional.
+
+The next required step is the proof-replay input bundle v4 source-attestation package described in `NGM_PROOF_CLOSURE_BUNDLE_V3_DESIGN.md`. The independent checker must verify each source proof and signature, replay the relation-root DAG, and bind the complete closure digest into the signed receipt. The relation semantics registry also remains a separate mandatory blocker: no relation kind may be admitted while its formal semantics status is not FORMALIZED.
+
+Do not describe artifact v3 as production proof closure, and do not promote any ecological relation to SATISFIED on the basis of the structural artifact alone.
