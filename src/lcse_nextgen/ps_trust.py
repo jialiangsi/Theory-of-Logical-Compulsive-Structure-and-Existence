@@ -458,6 +458,8 @@ def verify_ps_trust_admission_detailed(
         )
         if checked.status is PSCheckStatus.INCONCLUSIVE_RESOURCE_LIMIT:
             return inconclusive("P_ID_CERTIFICATE_CHECKER_RESOURCE_LIMIT:" + ",".join(checked.issues))
+        if checked.status is PSCheckStatus.INCONCLUSIVE_EVIDENCE:
+            return inconclusive("P_ID_CERTIFICATE_EVIDENCE_INCONCLUSIVE:" + ",".join(checked.issues))
         if checked.status is not PSCheckStatus.PASS:
             return rejected("P_ID_CERTIFICATE_CHECK_FAILED:" + ",".join(checked.issues))
 
