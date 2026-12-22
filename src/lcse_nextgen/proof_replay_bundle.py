@@ -471,6 +471,7 @@ class ProofReplayInputBundleBuilder:
         target_contract_store: Any,
         scope_snapshot_provider: Any | None,
         trust_profile_ref: str,
+        ecological_relation_artifact_store: Any | None = None,
         clock=None,
         require_committed_scope_snapshots: bool = True,
         max_bundle_bytes: int = MAX_PROOF_REPLAY_BUNDLE_BYTES,
@@ -502,6 +503,11 @@ class ProofReplayInputBundleBuilder:
         self.rule_expression_provider = rule_expression_provider
         self.target_contract_store = target_contract_store
         self.scope_snapshot_provider = scope_snapshot_provider
+        if ecological_relation_artifact_store is not None and not callable(
+            getattr(ecological_relation_artifact_store, "get_by_digest", None)
+        ):
+            raise ValueError("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ARTIFACT_STORE_INVALID")
+        self.ecological_relation_artifact_store = ecological_relation_artifact_store
         self.trust_profile_ref = trust_profile_ref
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.require_committed_scope_snapshots = require_committed_scope_snapshots
@@ -553,6 +559,7 @@ class ProofReplayInputBundleBuilder:
         for store in (
             self.evidence_store, self.rule_store, self.rule_expression_provider,
             self.target_contract_store, self.scope_snapshot_provider,
+            self.ecological_relation_artifact_store,
         ):
             verify = getattr(store, "verify_integrity", None)
             if callable(verify) and verify() is not True:
@@ -600,6 +607,22 @@ class ProofReplayInputBundleBuilder:
         target_contract = self.target_contract_store.get(plan.new_scope.target_contract_ref)
         if not isinstance(target_contract, ProofTargetContract) or target_contract.validate():
             raise ValueError("PROOF_REPLAY_BUNDLE_TARGET_CONTRACT_UNAVAILABLE")
+        ecological_relation_artifacts: tuple[EcologicalRelationProofArtifact, ...] = ()
+        if target_contract.ecological_relation_artifact_digest:
+            artifact_store = self.ecological_relation_artifact_store
+            if artifact_store is None:
+                raise ValueError("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ARTIFACT_STORE_REQUIRED")
+            artifact = artifact_store.get_by_digest(
+                target_contract.ecological_relation_artifact_digest,
+            )
+            if (
+                not isinstance(artifact, EcologicalRelationProofArtifact)
+                or artifact.validate()
+                or artifact.content_digest != target_contract.ecological_relation_artifact_digest
+                or artifact.tenant_ref != plan.new_scope.tenant_ref
+            ):
+                raise ValueError("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ARTIFACT_UNAVAILABLE")
+            ecological_relation_artifacts = (artifact,)
         bundle = ProofReplayInputBundle(
             trust_profile_ref=self.trust_profile_ref,
             created_at=now.isoformat(),
