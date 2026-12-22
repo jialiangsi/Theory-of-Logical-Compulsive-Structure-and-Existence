@@ -85,6 +85,10 @@ class OpenDomainScopeResolver(Protocol):
         principal: AuthenticatedPrincipal, *, now: datetime,
     ) -> bool: ...
 
+    def verify_schema(self) -> bool: ...
+
+    def verify_integrity(self) -> bool: ...
+
 
 class ClaimAuthorizer(Protocol):
     def authorize(
