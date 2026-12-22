@@ -7,7 +7,7 @@ import json
 from typing import Any, Callable, Mapping
 
 from .eag_ps import digest
-from .postgres_schema import verify_tenant_rls_schema
+from .postgres_schema import verify_tenant_rls_schema, verify_named_check_constraints
 from .ecological_relation_replay import (
     EcologicalProofObligationBinding,
     EcologicalParticipantIdentityProofBinding,
@@ -135,11 +135,26 @@ class PostgresEcologicalRelationProofArtifactStore:
         return EcologicalRelationProofArtifact(**payload)
 
     def verify_schema(self) -> bool:
-        return verify_tenant_rls_schema(self.connection_factory, {
-            "lcse_ecological_relation_proof_artifact": "lcse_ecological_relation_proof_artifact_tenant_policy",
-            "lcse_ecological_relation_proof_artifact_event_head": "lcse_ecological_proof_artifact_event_head_tenant_policy",
-            "lcse_ecological_relation_proof_artifact_event": "lcse_ecological_relation_proof_artifact_event_tenant_policy",
-        })
+        return (
+            verify_tenant_rls_schema(self.connection_factory, {
+                "lcse_ecological_relation_proof_artifact": "lcse_ecological_relation_proof_artifact_tenant_policy",
+                "lcse_ecological_relation_proof_artifact_event_head": "lcse_ecological_proof_artifact_event_head_tenant_policy",
+                "lcse_ecological_relation_proof_artifact_event": "lcse_ecological_relation_proof_artifact_event_tenant_policy",
+            })
+            and verify_named_check_constraints(
+                self.connection_factory,
+                "lcse_ecological_relation_proof_artifact",
+                {
+                    "lcse_ecological_relation_proof_artifact_v3_proof_refs_check": (
+                        "proof_reference_bindings", "required_proof_refs",
+                        "lcse-ecological-relation-proof/3",
+                    ),
+                    "lcse_ecological_relation_proof_artifact_v3_scope_digest_check": (
+                        "scope_snapshot_digest", "^[0-9a-f]+$",
+                    ),
+                },
+            )
+        )
 
     def _append_event(
         self, cursor, *, tenant_id: str, artifact: EcologicalRelationProofArtifact,
