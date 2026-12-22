@@ -18,6 +18,7 @@ from .postgres_open_domain_run_store import PostgresOpenDomainRunStore
 from .postgres_proof_certificate_store import PostgresProofCertificateStore
 from .postgres_proof_revalidation_store import PostgresProofRevalidationStore
 from .postgres_proof_target_contract_store import PostgresProofTargetContractStore
+from .postgres_ecological_relation_proof_artifact_store import PostgresEcologicalRelationProofArtifactStore
 from .postgres_rule_expression_store import PostgresRuleExpressionStore
 from .postgres_rule_store import PostgresRuleStore
 from .proof_revalidation_worker import ProofRevalidationWorker
@@ -173,6 +174,10 @@ def create_postgres_proof_revalidation_runtime(
     target_contract_store = PostgresProofTargetContractStore(
         connection_factory, tenant_context=tenant_context, verify_on_startup=True,
     )
+    if ecological_relation_artifact_store is None:
+        ecological_relation_artifact_store = PostgresEcologicalRelationProofArtifactStore(
+            connection_factory, tenant_context=tenant_context, verify_on_startup=True,
+        )
     open_domain_run_store = PostgresOpenDomainRunStore(
         connection_factory, tenant_context=tenant_context, verify_on_startup=False,
     )
