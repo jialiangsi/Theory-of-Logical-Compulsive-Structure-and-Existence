@@ -217,6 +217,7 @@ def create_fastapi_app(
                 scope_id=payload["scope_id"],
                 prompt=payload["prompt"],
                 max_candidates=payload.get("max_candidates", 8),
+                scope_snapshot_ref=payload["scope_snapshot_ref"],
             )
             result = application.service.execute(
                 principal, request, idempotency_key=idempotency_key,
