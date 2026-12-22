@@ -859,7 +859,8 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
                 (), (), (), "a" * 64, "checker:p-id:v1",
                 instance_ref=target_structure_ref,
             )
-            return SimpleNamespace(locked=True, proof_record=proof, receipt=receipt,
+            return SimpleNamespace(locked=True, scope_digest=identity_scope_digest,
+                                   proof_record=proof, receipt=receipt,
                                    status="LOCKED_WITHIN_SCOPE", issues=())
 
     pipeline, evidence_store, candidate_store, checker = build_pipeline(
@@ -972,7 +973,8 @@ def test_public_open_domain_run_cannot_forge_relation_gate_satisfaction(tmp_path
                 (), (), (), "a" * 64, "checker:p-id:v1",
                 instance_ref=target_structure_ref,
             )
-            return SimpleNamespace(locked=True, proof_record=proof, receipt=receipt,
+            return SimpleNamespace(locked=True, scope_digest=identity_scope_digest,
+                                   proof_record=proof, receipt=receipt,
                                    status="LOCKED_WITHIN_SCOPE", issues=())
 
     pipeline, evidence_store, candidate_store, checker = build_pipeline(
@@ -1057,7 +1059,8 @@ def test_scoped_structure_admission_consumes_verified_p_id_proof_before_candidat
                 checker_version="checker:eag-ps:v1",
             )
             return SimpleNamespace(
-                locked=True, status=PSIdentityLockStatus.LOCKED_WITHIN_SCOPE,
+                locked=True, scope_digest=identity_scope_digest,
+                status=PSIdentityLockStatus.LOCKED_WITHIN_SCOPE,
                 issues=(), proof_record=proof, receipt=receipt,
             )
 
