@@ -581,14 +581,17 @@ class PSIdentityReductionService:
                 "rule_snapshot_digest": projection.rule_snapshot_digest,
                 "certificate_ref": certificate_ref,
                 "certificate_digest": certificate_digest,
-                "checker_ref": self.signer.checker_ref,
                 "checker_version": self.checker_version,
-                "issuer_ref": self.signer.issuer_ref,
                 "issued_at": issued_at,
                 "expires_at": expires_at,
             }
             receipt = self.signer.sign(body)
-            expected = {**body, "verifier_id": self.signer.verifier_id}
+            expected = {
+                **body,
+                "checker_ref": self.signer.checker_ref,
+                "issuer_ref": self.signer.issuer_ref,
+                "verifier_id": self.signer.verifier_id,
+            }
             if (not isinstance(receipt, PSIdentityReceiptV2)
                 or receipt.validate()
                 or not self.receipt_verifier.verify(receipt, expected, now=instant)):
