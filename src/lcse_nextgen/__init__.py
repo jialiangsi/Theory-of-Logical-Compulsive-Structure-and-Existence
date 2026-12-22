@@ -496,3 +496,7 @@ __all__ += [
 
 from .postgres_open_domain_scope_resolver import PostgresOpenDomainScopeResolver
 __all__ += ["PostgresOpenDomainScopeResolver"]
+
+
+from .ecological_proof_reference_attestations import EcologicalProofReferenceAttestation
+__all__ += ["EcologicalProofReferenceAttestation"]
