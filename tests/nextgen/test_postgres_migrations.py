@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 import os
+import hashlib
 from dataclasses import asdict, replace
 from pathlib import Path
 from types import SimpleNamespace
