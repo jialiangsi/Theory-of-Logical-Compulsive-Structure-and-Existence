@@ -423,3 +423,11 @@ from .ecological_relation_replay_service import (
 __all__ += [
     "EcologicalRelationProofReplayService", "EcologicalRelationReplayResult",
 ]
+
+
+from .ecological_relation_admission import (
+    EcologicalRelationAdmissionDecision, EcologicalRelationAdmissionGate,
+)
+__all__ += [
+    "EcologicalRelationAdmissionDecision", "EcologicalRelationAdmissionGate",
+]
