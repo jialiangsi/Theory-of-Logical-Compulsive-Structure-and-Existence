@@ -2541,7 +2541,10 @@ def test_postgres_p_id_identity_contract_store_rejects_tenant_and_immutable_subs
     with pytest.raises(ValueError, match="TENANT_BINDING_MISMATCH"):
         tenant_b.put(contract)
     assert tenant_a.put(contract)
-    altered = replace(contract, rank_ref="rank:tampered")
+    invalid = replace(contract, signature="")
     with pytest.raises(ValueError, match="RECORD_INVALID"):
+        tenant_a.put(invalid)
+    altered = _make_ps_identity_target_contract("tenant:contract-a", private)
+    with pytest.raises(ValueError, match="IMMUTABLE_CONFLICT"):
         tenant_a.put(altered)
     assert tenant_a.verify_integrity()
