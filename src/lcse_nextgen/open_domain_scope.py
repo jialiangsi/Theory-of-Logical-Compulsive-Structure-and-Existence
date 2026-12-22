@@ -482,6 +482,7 @@ class OpenDomainScopeSnapshot:
     application_range_ref: str = ""
     time_window_ref: str = ""
     rank_ref: str = ""
+    identity_lock_required: bool = False
 
     @property
     def claim_refs(self) -> tuple[str, ...]:
@@ -497,10 +498,14 @@ class OpenDomainScopeSnapshot:
             issues.append("OPEN_DOMAIN_SCOPE_REQUIRED_REFERENCE_MISSING")
         if not _unique_refs(self.assumptions):
             issues.append("OPEN_DOMAIN_SCOPE_ASSUMPTIONS_INVALID")
+        if type(self.identity_lock_required) is not bool:
+            issues.append("OPEN_DOMAIN_IDENTITY_LOCK_FLAG_INVALID")
         structural_refs = (
             self.logic_layer_ref, self.limiting_standard_ref,
             self.application_range_ref, self.time_window_ref, self.rank_ref,
         )
+        if self.identity_lock_required and not all(_valid_ref(value) for value in structural_refs):
+            issues.append("OPEN_DOMAIN_IDENTITY_LOCK_STRUCTURAL_PARAMETERS_REQUIRED")
         if any(structural_refs) and not all(_valid_ref(value) for value in structural_refs):
             issues.append("OPEN_DOMAIN_STRUCTURAL_PARAMETERS_INCOMPLETE")
         if (
@@ -624,6 +629,7 @@ class OpenDomainScopeSnapshot:
                 "application_range_ref": self.application_range_ref,
                 "time_window_ref": self.time_window_ref,
                 "rank_ref": self.rank_ref,
+                "identity_lock_required": self.identity_lock_required,
             },
             **({"related_claim_refs": self.related_claim_refs} if self.related_claim_refs else {}),
             **({
@@ -728,6 +734,7 @@ class OpenDomainScopeSnapshot:
                     "application_range_ref": self.application_range_ref,
                     "time_window_ref": self.time_window_ref,
                     "rank_ref": self.rank_ref,
+                    "identity_lock_required": self.identity_lock_required,
                 },
             }),
             related_claim_refs=self.related_claim_refs,
