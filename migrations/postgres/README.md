@@ -176,3 +176,12 @@ The identity provider verifier is intentionally injected. Production must supply
 
 
 32. `032_protocol_request_snapshot.sql`: immutable tenant-scoped RuleProtocol request and SIR JSONB snapshots, canonical request/SIR hashes, unique idempotency key and nonce, RLS, runtime SELECT/INSERT only, and an immutability trigger.
+
+
+33. `033_proof_target_contract_store.sql`: immutable tenant-scoped signed proof target contracts and append-only event chain.
+34. `034_proof_target_contract_runtime_grants.sql`: least-privilege runtime access to target contracts.
+35. `035_proof_certificate_v2_schema.sql`: allow certificate v2 payloads while retaining immutable v1 artifacts.
+36. `036_ecological_relation_proof_artifact_store.sql`: immutable content-addressed ecological relation proof artifacts, tenant RLS, immutable audit events and monotonic event head.
+37. `037_ecological_relation_proof_artifact_runtime_grants.sql`: least-privilege artifact SELECT/INSERT and event-chain grants; no artifact UPDATE/DELETE.
+
+The PostgreSQL proof-revalidation runtime now constructs `PostgresEcologicalRelationProofArtifactStore` by default and injects it into `ProofReplayInputBundleBuilder`. A signed target contract that references an ecological artifact digest must resolve that exact tenant-scoped artifact before a bundle can be constructed. The artifact store is append-only and verifies its event chain at startup; it does not by itself prove the ecological relation. The independent checker still replays the certificate DAG and validates the artifact against the frozen scope/evidence/rule snapshots.
