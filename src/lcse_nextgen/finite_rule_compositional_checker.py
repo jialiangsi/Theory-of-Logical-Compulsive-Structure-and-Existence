@@ -145,8 +145,18 @@ class FiniteRuleCompositionalCertificateChecker:
         )
 
     @staticmethod
-    def _scope_replay_compatible(old_scope, new_scope) -> bool:
-        """Reject structural-domain changes that this checker cannot independently replay."""
+    def _scope_replay_compatible(
+        old_scope, new_scope, *, relation_constraint_assignment_digest: str = "",
+    ) -> bool:
+        """Allow only unchanged or target-contract-bound relation constraint snapshots."""
+        relation_unchanged = (
+            old_scope.relation_constraints_digest == new_scope.relation_constraints_digest
+        )
+        relation_added_with_target_binding = (
+            not old_scope.relation_constraints_digest
+            and bool(new_scope.relation_constraints_digest)
+            and new_scope.relation_constraints_digest == relation_constraint_assignment_digest
+        )
         return (
             old_scope.target_ref == new_scope.target_ref
             and old_scope.anchor_ref == new_scope.anchor_ref
@@ -157,8 +167,7 @@ class FiniteRuleCompositionalCertificateChecker:
             and old_scope.semantic_domain_digest == new_scope.semantic_domain_digest
             and old_scope.parameter_snapshot_digest == new_scope.parameter_snapshot_digest
             and old_scope.precision_ref == new_scope.precision_ref
-            and not old_scope.relation_constraints_digest
-            and not new_scope.relation_constraints_digest
+            and (relation_unchanged or relation_added_with_target_binding)
         )
 
     def _snapshot(self, scope):
