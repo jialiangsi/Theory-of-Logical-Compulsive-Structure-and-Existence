@@ -173,6 +173,215 @@ def resolve_binary_opposition_preconditions(
     )
 
 
+class EcologicalRelationPreconditionStatus(str, Enum):
+    READY_FOR_PROOF_CHECK = "READY_FOR_PROOF_CHECK"
+    UNRESOLVED = "UNRESOLVED"
+    INVALID = "INVALID"
+    RESERVED_NON_OPERATIONAL = "RESERVED_NON_OPERATIONAL"
+
+
+@dataclass(frozen=True)
+class EcologicalRelationProofInputs:
+    kind: EcologicalRelationKind
+    participant_refs: tuple[str, ...]
+    participant_p_id_proof_refs: tuple[str, ...]
+    relation_constraint_proof_refs: tuple[str, ...]
+    scope_digest: str
+    evidence_snapshot_digest: str
+    rule_snapshot_digest: str
+    parameter_digest: str
+    environment_parameter_ref: str = ""
+    target_independence_proof_refs: tuple[str, ...] = ()
+    source_core_preservation_proof_ref: str = ""
+    source_non_alienation_proof_ref: str = ""
+    source_categorical_alienation_proof_ref: str = ""
+    target_identity_noninheritance_proof_refs: tuple[str, ...] = ()
+    no_external_environment_proof_ref: str = ""
+    source_precedence_proof_ref: str = ""
+    target_dependency_proof_ref: str = ""
+    target_nonreverse_precedence_proof_ref: str = ""
+    source_unique_generation_proof_ref: str = ""
+    mutual_necessity_proof_refs: tuple[str, ...] = ()
+    synchronous_generation_proof_ref: str = ""
+    synchronous_failure_proof_ref: str = ""
+    same_logic_layer_ref: str = ""
+    same_goal_ref: str = ""
+    same_boundary_ref: str = ""
+
+
+@dataclass(frozen=True)
+class EcologicalRelationPreconditionResult:
+    status: EcologicalRelationPreconditionStatus
+    relation_constraint_basis_digest: str
+    required_proof_refs: tuple[str, ...]
+    issues: tuple[str, ...]
+
+
+def resolve_ecological_relation_preconditions(
+    inputs: EcologicalRelationProofInputs,
+) -> EcologicalRelationPreconditionResult:
+    """Build source-derived proof obligations for four first-wave ecological forms.
+
+    The relation-constraint basis is derived only from participant P_id proofs,
+    scope/evidence/rule snapshots and parameter bounds. The relation label itself
+    is deliberately excluded to avoid circularly deriving R(S_n) from R(S_n).
+    READY_FOR_PROOF_CHECK is not an admissibility decision.
+    """
+    if not isinstance(inputs, EcologicalRelationProofInputs):
+        return EcologicalRelationPreconditionResult(
+            EcologicalRelationPreconditionStatus.INVALID, "", (),
+            ("ECOLOGICAL_RELATION_INPUT_INVALID",),
+        )
+    if inputs.kind is EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN:
+        return EcologicalRelationPreconditionResult(
+            EcologicalRelationPreconditionStatus.RESERVED_NON_OPERATIONAL, "", (),
+            ("LOGICAL_ABSOLUTE_DOMAIN_RESERVED",),
+        )
+    supported = {
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        EcologicalRelationKind.NECESSARY_CAUSAL_POSITION_GENERATION,
+        EcologicalRelationKind.SYMBIOSIS,
+    }
+    if inputs.kind not in supported:
+        return EcologicalRelationPreconditionResult(
+            EcologicalRelationPreconditionStatus.UNRESOLVED, "", (),
+            ("ECOLOGICAL_RELATION_SEMANTICS_NOT_FORMALIZED",),
+        )
+
+    issues: list[str] = []
+    participants = inputs.participant_refs
+    if (
+        not isinstance(participants, tuple) or len(participants) < 2
+        or any(not isinstance(ref, str) or not ref.strip() for ref in participants)
+        or len(set(participants)) != len(participants)
+    ):
+        issues.append("ECOLOGICAL_RELATION_PARTICIPANTS_INVALID")
+    if (
+        not isinstance(inputs.participant_p_id_proof_refs, tuple)
+        or len(inputs.participant_p_id_proof_refs) != len(participants)
+        or any(not isinstance(ref, str) or not ref.strip()
+               for ref in inputs.participant_p_id_proof_refs)
+    ):
+        issues.append("ECOLOGICAL_RELATION_PARTICIPANT_P_ID_PROOFS_REQUIRED")
+    if (
+        not isinstance(inputs.relation_constraint_proof_refs, tuple)
+        or not inputs.relation_constraint_proof_refs
+        or any(not isinstance(ref, str) or not ref.strip()
+               for ref in inputs.relation_constraint_proof_refs)
+        or inputs.relation_constraint_proof_refs
+            != tuple(sorted(set(inputs.relation_constraint_proof_refs)))
+    ):
+        issues.append("ECOLOGICAL_RELATION_R_SN_PROOFS_REQUIRED")
+    for name, value in (
+        ("scope_digest", inputs.scope_digest),
+        ("evidence_snapshot_digest", inputs.evidence_snapshot_digest),
+        ("rule_snapshot_digest", inputs.rule_snapshot_digest),
+        ("parameter_digest", inputs.parameter_digest),
+    ):
+        if (
+            not isinstance(value, str) or len(value) != 64
+            or any(char not in "0123456789abcdef" for char in value)
+        ):
+            issues.append("ECOLOGICAL_RELATION_" + name.upper() + "_INVALID")
+    targets = participants[1:] if isinstance(participants, tuple) else ()
+    if (
+        not isinstance(inputs.target_independence_proof_refs, tuple)
+        or len(inputs.target_independence_proof_refs) != len(targets)
+        or any(not isinstance(ref, str) or not ref.strip()
+               for ref in inputs.target_independence_proof_refs)
+    ):
+        issues.append("ECOLOGICAL_RELATION_TARGET_INDEPENDENCE_PROOFS_REQUIRED")
+
+    def require(name: str, value: str) -> None:
+        if not isinstance(value, str) or not value.strip():
+            issues.append("ECOLOGICAL_RELATION_PROOF_REQUIRED:" + name)
+
+    if inputs.kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION:
+        require("environment_parameter_ref", inputs.environment_parameter_ref)
+        require("source_core_preservation_proof_ref", inputs.source_core_preservation_proof_ref)
+        require("source_non_alienation_proof_ref", inputs.source_non_alienation_proof_ref)
+    elif inputs.kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
+        require("environment_parameter_ref", inputs.environment_parameter_ref)
+        require("source_categorical_alienation_proof_ref", inputs.source_categorical_alienation_proof_ref)
+        if (
+            not isinstance(inputs.target_identity_noninheritance_proof_refs, tuple)
+            or len(inputs.target_identity_noninheritance_proof_refs) != len(targets)
+            or any(not isinstance(ref, str) or not ref.strip()
+                   for ref in inputs.target_identity_noninheritance_proof_refs)
+        ):
+            issues.append("ECOLOGICAL_RELATION_TARGET_NONINHERITANCE_PROOFS_REQUIRED")
+    elif inputs.kind is EcologicalRelationKind.NECESSARY_CAUSAL_POSITION_GENERATION:
+        if len(participants) != 2:
+            issues.append("CAUSAL_POSITION_REQUIRES_EXACTLY_TWO_PARTICIPANTS")
+        require("no_external_environment_proof_ref", inputs.no_external_environment_proof_ref)
+        require("source_precedence_proof_ref", inputs.source_precedence_proof_ref)
+        require("target_dependency_proof_ref", inputs.target_dependency_proof_ref)
+        require("target_nonreverse_precedence_proof_ref", inputs.target_nonreverse_precedence_proof_ref)
+        require("source_unique_generation_proof_ref", inputs.source_unique_generation_proof_ref)
+    elif inputs.kind is EcologicalRelationKind.SYMBIOSIS:
+        if len(participants) != 2:
+            issues.append("SYMBIOSIS_REQUIRES_EXACTLY_TWO_PARTICIPANTS")
+        if (
+            not isinstance(inputs.mutual_necessity_proof_refs, tuple)
+            or len(inputs.mutual_necessity_proof_refs) != 2
+            or any(not isinstance(ref, str) or not ref.strip()
+                   for ref in inputs.mutual_necessity_proof_refs)
+        ):
+            issues.append("SYMBIOSIS_REQUIRES_BIDIRECTIONAL_NECESSITY_PROOFS")
+        require("synchronous_generation_proof_ref", inputs.synchronous_generation_proof_ref)
+        require("synchronous_failure_proof_ref", inputs.synchronous_failure_proof_ref)
+        require("same_logic_layer_ref", inputs.same_logic_layer_ref)
+        require("same_goal_ref", inputs.same_goal_ref)
+        require("same_boundary_ref", inputs.same_boundary_ref)
+
+    invalid = any(
+        issue in {
+            "ECOLOGICAL_RELATION_PARTICIPANTS_INVALID",
+            "CAUSAL_POSITION_REQUIRES_EXACTLY_TWO_PARTICIPANTS",
+            "SYMBIOSIS_REQUIRES_EXACTLY_TWO_PARTICIPANTS",
+        } for issue in issues
+    )
+    status = (
+        EcologicalRelationPreconditionStatus.INVALID if invalid
+        else EcologicalRelationPreconditionStatus.UNRESOLVED if issues
+        else EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
+    )
+    basis_digest = ""
+    if not any(issue.endswith("_INVALID") for issue in issues) and not any(
+        issue == "ECOLOGICAL_RELATION_PARTICIPANTS_INVALID"
+        or issue == "ECOLOGICAL_RELATION_PARTICIPANT_P_ID_PROOFS_REQUIRED"
+        for issue in issues
+    ):
+        basis_digest = digest({
+            "participant_refs": list(participants),
+            "participant_p_id_proof_refs": list(inputs.participant_p_id_proof_refs),
+            "scope_digest": inputs.scope_digest,
+            "evidence_snapshot_digest": inputs.evidence_snapshot_digest,
+            "rule_snapshot_digest": inputs.rule_snapshot_digest,
+            "parameter_digest": inputs.parameter_digest,
+        })
+    required_refs = set(inputs.relation_constraint_proof_refs)
+    required_refs.update(inputs.participant_p_id_proof_refs)
+    required_refs.update(inputs.target_independence_proof_refs)
+    for value in (
+        inputs.environment_parameter_ref, inputs.source_core_preservation_proof_ref,
+        inputs.source_non_alienation_proof_ref, inputs.source_categorical_alienation_proof_ref,
+        inputs.no_external_environment_proof_ref, inputs.source_precedence_proof_ref,
+        inputs.target_dependency_proof_ref, inputs.target_nonreverse_precedence_proof_ref,
+        inputs.source_unique_generation_proof_ref, inputs.synchronous_generation_proof_ref,
+        inputs.synchronous_failure_proof_ref, inputs.same_logic_layer_ref,
+        inputs.same_goal_ref, inputs.same_boundary_ref,
+    ):
+        if isinstance(value, str) and value.strip():
+            required_refs.add(value)
+    required_refs.update(inputs.target_identity_noninheritance_proof_refs)
+    required_refs.update(inputs.mutual_necessity_proof_refs)
+    return EcologicalRelationPreconditionResult(
+        status, basis_digest, tuple(sorted(required_refs)), tuple(sorted(set(issues))),
+    )
+
+
 def ecological_relation_availability(
     kind: EcologicalRelationKind,
 ) -> EcologicalRelationAvailability:
