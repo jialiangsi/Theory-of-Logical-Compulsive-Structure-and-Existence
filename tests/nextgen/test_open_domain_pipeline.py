@@ -297,28 +297,24 @@ def test_open_domain_pipeline_rechecks_revocation_during_inflight_admission(tmp_
         candidate_store=candidate_store,
     )
 
-    class RevokeImmediatelyAfterCandidateRegistration:
+    class RevokeImmediatelyAfterFormalCheck:
         def __init__(self, delegate):
             self.delegate = delegate
             self.revoked = False
-        def __getattr__(self, name):
-            return getattr(self.delegate, name)
-        def register(self, candidate, *, scope_id, claim_id):
-            result = self.delegate.register(
-                candidate, scope_id=scope_id, claim_id=claim_id,
-            )
+        def assess(self, candidate, *, scope_id, now):
+            receipt = self.delegate.assess(candidate, scope_id=scope_id, now=now)
             if not self.revoked:
-                receipt = revocation_verifier.sign(
+                revocation = revocation_verifier.sign(
                     "evidence:pipeline", "SOURCE_REVOKED",
-                    "authority:security", NOW.isoformat(),
+                    "authority:security", now.isoformat(),
                 )
                 assert evidence_store.revoke_evidence(
-                    "evidence:pipeline", receipt=receipt, now=NOW,
+                    "evidence:pipeline", receipt=revocation, now=now,
                 )
                 self.revoked = True
-            return result
+            return receipt
 
-    pipeline.candidate_store = RevokeImmediatelyAfterCandidateRegistration(candidate_store)
+    pipeline.formal_checker = RevokeImmediatelyAfterFormalCheck(checker)
     result = pipeline.run(request(), now=NOW)
 
     assert checker.calls == 1
