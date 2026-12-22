@@ -36,9 +36,16 @@ EAG-PS grammar 当前版本为 `LCSE-EAG-PS/0.2.0-EQ-NE-EXISTS`。CandidateManif
 4. 重新投影 truth table，并要求其与调用方输入及 certificate 完全一致；
 5. 检查证书引用的 evidence refs 均存在、属于当前 scope、签名有效且未过期；
 6. 检查 target_structure_ref、identity_contract_ref、scope、semantic version、certificate digest、evidence snapshot ref/digest、checker_ref、issuer_ref 与签名回执完全绑定；
-7. 独立调用 `check_ps_certificate` 重算有限语言最小性与证书属性。
+7. 独立调用 `check_ps_certificate_detailed` 重算有限语言最小性与证书属性，并保留资源耗尽状态。
 
 该入口不接纳 incomplete generation，也不把有限语言结论外推成全局开放域结论。
+
+详细入口 `verify_ps_trust_admission_detailed` 返回 `PASS / FAIL / INCONCLUSIVE`：
+- PASS：完整冻结语言、有效证据、签名回执和独立证书检查全部通过；
+- FAIL：证书/签名/绑定无效、框架命题被反驳或证据验证失败；
+- INCONCLUSIVE：候选语言不完整、证书未达到认证状态、证据缺失/过期、frame/predicate 证据为 UNKNOWN/CONFLICT，或 checker 触发资源上限。
+
+旧兼容入口 `verify_ps_trust_admission` 仍返回 bool，只在 PASS 时返回 True；False 同时包含 FAIL 与 INCONCLUSIVE。需要保留认识论状态的调用方必须使用详细入口。EAG-PS checker 本身另有 `PASS / FAIL / INCONCLUSIVE_RESOURCE_LIMIT` 结果。
 
 ## 4. 明确未完成的信任工作
 
@@ -46,6 +53,7 @@ EAG-PS grammar 当前版本为 `LCSE-EAG-PS/0.2.0-EQ-NE-EXISTS`。CandidateManif
 - trust receipt 中的 checker_ref 是签名绑定，不代表真实独立 checker 服务已部署；truth-table 与外部语义事实的独立核验仍需真实 checker executor。
 - target/universe 的精确有限框架已由签名 frame claim 绑定；尚未实现逐对象 membership edge 的独立关系图证明，且 frame claim 的外部语义来源仍依赖受信任 checker/issuer。
 - 当前 grammar 仅有 EXISTS/EQ/NE 原子；尚未覆盖关系原子、结构约束组合、完整结构运算代数或任意逻辑公式。
+- EAG-PS 已加入硬资源边界：schema fields 256、constants 4096、candidate nodes 10000、universe objects 4096、truth-table cells 200 万、search combinations 100000、DP states 100000、DP transitions 200 万、coverage operations 1000 万、minimum-witness references 100 万、certificate payload 32 MB；资源耗尽必须保留为 INCONCLUSIVE。
 - 当前 EvidenceGraph 的字段投影是显式 claim adapter，不等于自动还原任意外部数据源的语义结构。
 
 下一步应增加 universe/target membership claim、关系原子与关系约束投影，再把独立 checker 接到生产 PKI 信任链。
