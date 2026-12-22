@@ -1,5 +1,7 @@
 from dataclasses import replace
 
+import pytest
+
 from lcse_nextgen.relation_semantics import (
     RELATION_CONTRACT_VERSION,
     BoundaryExclusionPreconditionStatus,
