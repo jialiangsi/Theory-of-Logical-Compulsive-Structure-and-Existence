@@ -249,11 +249,11 @@ class EcologicalRelationConstraint:
                 issues.append("ECOLOGICAL_RELATION_CONSTRAINT_" + name + "_REQUIRED")
         if not isinstance(self.relation_kind, EcologicalRelationKind):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_KIND_INVALID")
-        if (
-            not isinstance(self.participant_refs, tuple) or len(self.participant_refs) < 2
-            or any(not isinstance(ref, str) or not ref.strip() for ref in self.participant_refs)
-            or len(set(self.participant_refs)) != len(self.participant_refs)
-        ):
+        participants_valid = (
+            isinstance(self.participant_refs, tuple) and len(self.participant_refs) >= 2
+            and all(isinstance(ref, str) and ref.strip() for ref in self.participant_refs)
+        )
+        if not participants_valid or len(set(self.participant_refs)) != len(self.participant_refs):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_PARTICIPANTS_INVALID")
         else:
             object_refs = getattr(graph_domain, "object_refs", frozenset())
@@ -271,19 +271,18 @@ class EcologicalRelationConstraint:
                 or any(char not in "0123456789abcdef" for char in value)
             ):
                 issues.append("ECOLOGICAL_RELATION_CONSTRAINT_" + name + "_INVALID")
-        if (
-            not isinstance(self.proof_obligation_kinds, tuple)
-            or not self.proof_obligation_kinds
-            or any(not isinstance(item, str) or not item.strip()
-                   for item in self.proof_obligation_kinds)
-            or len(set(self.proof_obligation_kinds)) != len(self.proof_obligation_kinds)
-        ):
+        obligations_valid = (
+            isinstance(self.proof_obligation_kinds, tuple)
+            and bool(self.proof_obligation_kinds)
+            and all(isinstance(item, str) and item.strip() for item in self.proof_obligation_kinds)
+        )
+        if not obligations_valid or len(set(self.proof_obligation_kinds)) != len(self.proof_obligation_kinds):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_OBLIGATIONS_INVALID")
-        if (
-            not isinstance(self.required_proof_refs, tuple)
-            or self.required_proof_refs != tuple(sorted(set(self.required_proof_refs)))
-            or any(not isinstance(ref, str) or not ref.strip() for ref in self.required_proof_refs)
-        ):
+        proof_refs_valid = (
+            isinstance(self.required_proof_refs, tuple)
+            and all(isinstance(ref, str) and ref.strip() for ref in self.required_proof_refs)
+        )
+        if not proof_refs_valid or self.required_proof_refs != tuple(sorted(set(self.required_proof_refs))):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_PROOF_REFS_INVALID")
         if (
             isinstance(self.relation_kind, EcologicalRelationKind)
