@@ -450,8 +450,15 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
         return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"phase":"CANDIDATE_GENERATION","generation_status":generation.status.value})
     if not U or not T or len(U)!=len(set(U)) or len(T)!=len(set(T)) or not set(T).issubset(set(U)):
         raise ValueError("EAG_PS_INVALID_UNIVERSE_OR_TARGET")
-    if not isinstance(truth_table,Mapping) or any(not isinstance(row,Mapping) for row in truth_table.values()):
+    if not isinstance(truth_table,Mapping):
         raise ValueError("EAG_PS_CANDIDATE_TABLE_INVALID")
+    if len(truth_table)>MAX_CANDIDATE_NODES:
+        return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"phase":"CANDIDATE_TABLE_RESOURCE_LIMIT","max_candidate_nodes":MAX_CANDIDATE_NODES})
+    if any(not isinstance(row,Mapping) for row in truth_table.values()):
+        raise ValueError("EAG_PS_CANDIDATE_TABLE_INVALID")
+    table_cells=sum(len(row) for row in truth_table.values())
+    if table_cells>MAX_TRUTH_TABLE_CELLS:
+        return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"phase":"TRUTH_TABLE_RESOURCE_LIMIT","max_truth_table_cells":MAX_TRUTH_TABLE_CELLS})
     if set(truth_table)!={c.candidate_id for c in generation.candidates}: raise ValueError("EAG_PS_CANDIDATE_TABLE_MISMATCH")
     unknown=[]; conflicts=[]; normalized={}
     for cid,row in truth_table.items():
