@@ -684,7 +684,7 @@ class HMACReferenceTrustProfile:
                 return True
 
             roots = sorted(
-                key for key in attestation_by_edge if key[0] == "",
+                key for key in attestation_by_edge if key[0] == ""
             )
             for root in roots:
                 if not verify_source(root, 1):
