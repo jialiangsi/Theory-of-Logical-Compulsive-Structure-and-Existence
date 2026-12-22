@@ -106,3 +106,27 @@ At repository commit 47e60660392d6bf24afb003e69178760dce5fd0628f78f1c73f6c78c77b
 - PostgreSQL 16 tenant/RLS/store integration: 47 passed.
 
 These tests establish the tested software contracts only. They do not establish a production evidence projector, real-world P(S) completeness, universal relation truth, or Production GA.
+
+## 9. Signed participant identity contracts and evidence-backed projector
+
+The projection path now has a concrete deterministic implementation rather than only an abstract projector port:
+
+- PSIdentityTargetContractV1 is a separately signed, content-addressed participant contract. It binds tenant, scope ID/digest, participant target, object-domain digest, semantic version, precision, logic layer, limiting standard, application range, time window, rank, target extension, candidate language, candidate generator, schema/constants, candidate-language completeness, source/scope evidence snapshots and rule snapshot.
+- The participant identity contract is distinct from the scope task/operation target contract. The former establishes the identity-reduction contract for a particular participant; the latter governs the task or proof target. They must never be treated as interchangeable.
+- EvidenceBackedPSReductionSourceResolver resolves and verifies the signed contract, selects only claims in the exact local scope and semantic version, verifies evidence records/receipts and revocation state through EvidenceGraph, binds each evidence payload to claim/tenant/scope/subject/predicate/value, and constructs typed rows.
+- Positive support yields the typed value; multiple incompatible supported values or four-valued conflict yields CONFLICT; absent, refuted-only, expired, revoked or otherwise unverified values remain UNKNOWN. The projector never silently turns missing evidence into FALSE.
+- SnapshotPSReductionProjector independently regenerates the finite candidate manifest and truth table, binds candidate-language identity separately from generator implementation identity, and preserves whether the declared candidate language is complete. An incomplete language can produce only BOUNDED_ONLY, never a P_id lock.
+
+The resolver is still a trust boundary: its contract issuer must be authoritative for the target extension and schema; the scope resolver must authenticate the closed object-domain snapshot and closure certificate; the evidence verifier/revocation verifier must be production-grade. This is bounded local structural reduction, not autonomous global open-world ontology discovery.
+
+## 10. Durable participant-contract persistence
+
+Migrations 041/042 and PostgresPSIdentityTargetContractStore now persist signed participant identity contracts under tenant/scope/target keys. The store is immutable, content-addressed, RLS/FORCE-RLS protected, read-back checked and protected by an append-only event hash chain. The PostgreSQL runtime composition requires both PostgresPSIdentityRecordStore and PostgresPSIdentityTargetContractStore when an identity reducer is configured. Application schema and tenant-integrity checks include both stores.
+
+KMS/HSM integration, key rotation/revocation governance and production issuer authorization remain NOT ESTABLISHED.
+
+## 11. Ecological relation participant gate
+
+An ecological relation scope is invalid unless identity_lock_required is true and identity_target_refs covers every participant in the ecological relation constraint. The scoped pipeline runs P_id independently for each declared participant before candidate generation and fails closed on any missing or non-LOCKED participant result.
+
+The ecological relation proof replay must still bind those generated participant identity proofs into its executable proof-closure artifact. The current proof replay bundle v3 does not yet provide that complete multi-certificate closure; relation semantics are also still DECLARED_NOT_FORMALIZED. Therefore the new participant gate is necessary but not sufficient for ecological relation SATISFIED admission.
