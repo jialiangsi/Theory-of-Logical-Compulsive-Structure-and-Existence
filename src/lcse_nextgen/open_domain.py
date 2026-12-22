@@ -942,6 +942,7 @@ class OpenDomainPipeline:
             result_scope_digest=result_scope.scope_digest,
             scope_expansion_delta=delta,
             proof_revalidation_plan=proof_plan,
+            **_local_ontology_result_fields(final_local_assessment),
         )
 
     def _verify_scoped_evidence_replay_snapshot(
@@ -1276,6 +1277,53 @@ class OpenDomainPipeline:
             if journal is None:
                 raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_READBACK_MISSING")
             self._verify_scoped_evidence_replay_snapshot(journal, scope_snapshot, request)
+        final_evidence_snapshot = self.evidence_store.snapshot()
+        final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            final_evidence_snapshot, claim_ids=scope_snapshot.claim_refs, scope_id=request.scope_id,
+        )
+        result_scope = replace(scope_snapshot, evidence_domain=final_evidence_domain)
+        final_local_assessment = None
+        if scope_snapshot.scope_mode is OpenDomainScopeMode.TEMPORARY_LOCAL:
+            final_local_assessment = assess_temporary_local_ontology(
+                result_scope, final_evidence_snapshot,
+                evidence_verifier=self.evidence_store.verifier,
+                revocation_verifier=getattr(self.evidence_store, "revocation_verifier", None),
+                now=now,
+            )
+            if final_local_assessment.decision != "STABLE_WITHIN_LOCAL_SCOPE":
+                if self.run_store is not None:
+                    journal = self.run_store.get(request.request_id)
+                    if journal is None or journal.state != "ADMISSION_COMPLETE":
+                        raise ValueError("OPEN_DOMAIN_TEMPORARY_LOCAL_REDUCTION_JOURNAL_STATE_INVALID")
+                    self.run_store.advance(
+                        request.request_id, expected_version=journal.version,
+                        new_state="COMPLETED",
+                        payload_delta={
+                            "local_ontology_assessment": _to_jsonable(final_local_assessment),
+                            "local_ontology_proposed_scope": _to_jsonable(result_scope),
+                            "local_ontology_proposed_scope_digest": result_scope.scope_digest,
+                            "local_ontology_reduction_required": True,
+                            "completion_marker": result.completed_at,
+                        },
+                        now=now,
+                    )
+                return replace(
+                    result,
+                    overall_status=final_local_assessment.decision,
+                    input_scope_digest=frozen_scope_digest,
+                    result_scope_digest=frozen_scope_digest,
+                    **_local_ontology_result_fields(
+                        final_local_assessment, reduction_required=True,
+                        proposed_scope_digest=result_scope.scope_digest,
+                    ),
+                )
+        local_assessment_payload_delta = {}
+        if final_local_assessment is not None:
+            local_assessment_payload_delta = {
+                "local_ontology_assessment": _to_jsonable(final_local_assessment),
+                "local_ontology_proposed_scope": _to_jsonable(result_scope),
+                "local_ontology_proposed_scope_digest": result_scope.scope_digest,
+            }
         if relation_gate_status not in {"NOT_REQUIRED", "SATISFIED"}:
             if self.run_store is not None:
                 journal = self.run_store.get(request.request_id)
@@ -1287,6 +1335,7 @@ class OpenDomainPipeline:
                     payload_delta={
                         "relation_gate_terminal": True,
                         "completion_marker": result.completed_at,
+                        **local_assessment_payload_delta,
                     },
                     now=now,
                 )
@@ -1294,13 +1343,13 @@ class OpenDomainPipeline:
                 result,
                 input_scope_digest=frozen_scope_digest,
                 result_scope_digest=frozen_scope_digest,
+                **_local_ontology_result_fields(
+                    final_local_assessment,
+                    proposed_scope_digest=(
+                        result_scope.scope_digest if result_scope.scope_digest != frozen_scope_digest else ""
+                    ),
+                ),
             )
-        final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
-            self.evidence_store.snapshot(),
-            claim_ids=scope_snapshot.claim_refs,
-            scope_id=request.scope_id,
-        )
-        result_scope = replace(scope_snapshot, evidence_domain=final_evidence_domain)
         delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
         local_delta = delta.to_locality_delta(scope_snapshot)
 
@@ -1320,6 +1369,7 @@ class OpenDomainPipeline:
                     ),
                     "scope_delta_digest": digest(_to_jsonable(delta)),
                     "scope_plan_created_at": now.isoformat(),
+                    **local_assessment_payload_delta,
                 },
                 now=now,
             )
@@ -1363,6 +1413,10 @@ class OpenDomainPipeline:
                     "result_scope_digest": result_scope.scope_digest,
                     "proof_plan_digest": proof_plan.plan_digest,
                     "completion_marker": result.completed_at,
+                    **({
+                        "local_ontology_assessment_digest": final_local_assessment.assessment_digest,
+                        "local_ontology_assessment_decision": final_local_assessment.decision,
+                    } if final_local_assessment is not None else {}),
                 },
                 now=now,
             )
