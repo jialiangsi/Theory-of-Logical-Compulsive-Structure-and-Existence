@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from lcse_nextgen.relation_semantics import (
     RELATION_CONTRACT_VERSION,
     BoundaryExclusionPreconditionStatus,
