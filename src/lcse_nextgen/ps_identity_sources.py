@@ -10,7 +10,7 @@ import re
 from typing import Any, Mapping, Protocol
 
 from .eag_ps import digest
-from .evidence import EvidenceGraph
+from .evidence import EvidenceGraph, EvidenceVerification
 from .model import FourValue
 from .open_domain_scope import OpenDomainScopeSnapshot
 from .ps_identity import PSReductionSourceSnapshot
@@ -382,6 +382,14 @@ class EvidenceBackedPSReductionSourceResolver:
                             or (domain_entry.claim_ref and domain_entry.claim_ref != claim.claim_id)
                             or (domain_entry.scope_ref and domain_entry.scope_ref != scope.scope_id)):
                             raise ValueError("PS_SOURCE_EVIDENCE_DOMAIN_BINDING_MISMATCH")
+                        expected_verification = {
+                            "ACTIVE": EvidenceVerification.VERIFIED,
+                            "REVOKED": EvidenceVerification.REVOKED,
+                            "UNVERIFIED": EvidenceVerification.UNVERIFIED,
+                            "INVALID": EvidenceVerification.INVALID,
+                        }.get(domain_entry.status)
+                        if expected_verification is not None and record.verification is not expected_verification:
+                            raise ValueError("PS_SOURCE_EVIDENCE_STATUS_MISMATCH")
                         if (not isinstance(payload, Mapping)
                             or payload.get("claim_id") != claim.claim_id
                             or payload.get("tenant_ref") != tenant
