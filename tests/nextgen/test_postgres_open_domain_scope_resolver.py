@@ -97,8 +97,8 @@ def make_fixture():
         semantic_domain=SemanticDomainSnapshot(
             "semantics:alpha", "sem:1", "dsl:1", "types:alpha", "precision:alpha",
             (
-                SemanticBinding("predicate:valid", "PREDICATE", "v1", digest({"predicate": "valid"})),
                 SemanticBinding("predicate:limit", "PREDICATE", "v1", digest({"predicate": "limit"})),
+                SemanticBinding("predicate:valid", "PREDICATE", "v1", digest({"predicate": "valid"})),
             ),
         ),
         evidence_domain=EvidenceDomainSnapshot(
