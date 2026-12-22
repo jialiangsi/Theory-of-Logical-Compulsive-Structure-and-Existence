@@ -809,6 +809,7 @@ def test_reference_trust_profile_pins_exact_ecological_obligation_rule_bindings(
     )
     artifact = SimpleNamespace(
         schema_version="lcse-ecological-relation-proof/3",
+        relation_ref="relation:test:1",
         proof_reference_bindings=(),
         relation_kind=SimpleNamespace(value="ENVIRONMENT_DERIVATION"),
         proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
