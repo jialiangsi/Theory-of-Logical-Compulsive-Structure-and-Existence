@@ -511,6 +511,10 @@ class EcologicalRelationProofArtifact:
             getattr(scope_snapshot, "tenant_ref", None) != self.tenant_ref
             or getattr(scope_snapshot, "scope_id", None) != self.scope_id
             or getattr(scope_snapshot, "relation_basis_digest", None) != self.scope_basis_digest
+            or (
+                self.schema_version == "lcse-ecological-relation-proof/3"
+                and getattr(scope_snapshot, "scope_digest", None) != self.scope_snapshot_digest
+            )
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCOPE_BINDING_MISMATCH")
         if (
@@ -559,6 +563,8 @@ class EcologicalRelationProofArtifact:
                     "participant_refs_digest": digest(list(self.participant_refs)),
                     "participant_identity_bindings_digest": self.participant_identity_bindings_digest,
                 }
+                if self.schema_version == "lcse-ecological-relation-proof/3":
+                    required_root_assignment["scope_snapshot_digest"] = self.scope_snapshot_digest
                 if (
                     not isinstance(root_assignment, Mapping)
                     or root.output_structure.get("effect")
@@ -596,6 +602,8 @@ class EcologicalRelationProofArtifact:
                         "participant_refs_digest": digest(list(self.participant_refs)),
                         "participant_identity_bindings_digest": self.participant_identity_bindings_digest,
                     }
+                    if self.schema_version == "lcse-ecological-relation-proof/3":
+                        required_assignment["scope_snapshot_digest"] = self.scope_snapshot_digest
                     if (
                         node.output_digest != expected_digest
                         or node.rule_ref != rule_ref
