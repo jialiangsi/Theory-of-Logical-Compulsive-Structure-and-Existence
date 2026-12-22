@@ -798,7 +798,7 @@ def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment(
         EcologicalRelationKind,EcologicalRelationProofInputs,
         build_ecological_relation_constraint,resolve_ecological_relation_preconditions,
     )
-    base_scope=make_scope()
+    base_scope=make_scope(target_ref="object:a")
     inputs=EcologicalRelationProofInputs(
         kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         participant_refs=("object:a","object:b"),
@@ -821,7 +821,8 @@ def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment(
         proof_target_contract_ref="contract:ecological:1",
     )
     scope=replace(base_scope,target_contract_ref="contract:ecological:1",
-        relation_constraints=(constraint,))
+        relation_constraints=(constraint,), identity_lock_required=True,
+        identity_target_refs=("object:a","object:b"))
     assert scope.validate()==()
     assert scope.relation_basis_digest==base_scope.relation_basis_digest
     assert scope.relation_constraints_digest==preconditions.proof_target_assignment_digest
@@ -855,7 +856,9 @@ def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload(
         relation_ref="relation:owns",participant_refs=("object:a","object:b"),
         proof_target_contract_ref="contract:ecological:1",
     )
-    scope=make_scope(relation_constraints=(constraint,))
+    scope=make_scope(target_ref="object:a", relation_constraints=(constraint,))
+    scope=replace(scope, identity_lock_required=True,
+        identity_target_refs=("object:a","object:b"))
     payload=json.loads(json.dumps(asdict(scope)))
     restored=_scope_snapshot_from_payload(payload)
     assert restored.validate()==()
@@ -936,6 +939,7 @@ def test_identity_lock_mode_is_digest_bound_and_invalidates_prior_scope_proofs()
 def test_ecological_relation_scope_requires_p_id_for_every_participant():
     from lcse_nextgen.relation_semantics import (
         EcologicalRelationConstraint, EcologicalRelationKind,
+        ecological_relation_assignment_digest,
     )
     constraint = EcologicalRelationConstraint(
         constraint_ref="constraint:ecological:owns",
@@ -943,7 +947,11 @@ def test_ecological_relation_scope_requires_p_id_for_every_participant():
         relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         participant_refs=("object:a", "object:b"),
         relation_constraint_basis_digest=h("relation-basis"),
-        proof_target_assignment_digest=h("proof-assignment"),
+        proof_target_assignment_digest=ecological_relation_assignment_digest(
+            EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+            h("relation-basis"), ("SOURCE_CORE_PRESERVED",),
+            ("proof:p-id:object-a", "proof:p-id:object-b"),
+        ),
         proof_target_contract_ref="contract:ecological-relation",
         proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
         required_proof_refs=("proof:p-id:object-a", "proof:p-id:object-b"),
