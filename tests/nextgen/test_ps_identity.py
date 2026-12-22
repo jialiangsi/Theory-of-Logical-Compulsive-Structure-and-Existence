@@ -556,7 +556,7 @@ def test_evidence_backed_projector_preserves_conflict_and_missing_attribute_as_u
     )
     conflict = conflict_service.reduce(conflict_scope, conflict_snapshot, now=NOW)
     assert conflict.status == PSIdentityLockStatus.INCONCLUSIVE
-    assert conflict.ps_status == "INSUFFICIENT_EVIDENCE"
+    assert conflict.ps_status == "EVIDENCE_CONFLICT"
 
     missing_scope, missing_snapshot, missing_resolver, _, _ = _evidence_backed_fixture(missing_second=True)
     missing_service, _ = make_service(
