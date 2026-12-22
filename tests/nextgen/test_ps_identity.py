@@ -120,7 +120,7 @@ class Projector:
         return PSReductionProjection(
             projection_ref="projection:alpha",
             tenant_ref=scope.tenant_ref,
-            scope_digest=("0" * 64 if self.tamper_scope else scope.scope_digest),
+            scope_digest=("0" * 64 if self.tamper_scope else scope.to_identity_local_scope(target_structure_ref).scope_digest),
             target_structure_ref=target_structure_ref,
             identity_contract_ref=(
                 scope.target_contract_ref if target_structure_ref == scope.target_ref
@@ -146,7 +146,7 @@ class Projector:
     def verify(self, projection, scope, evidence_snapshot, *, target_structure_ref, generation, now):
         return (
             projection.target_structure_ref == target_structure_ref
-            and projection.scope_digest == scope.scope_digest
+            and projection.scope_digest == scope.to_identity_local_scope(target_structure_ref).scope_digest
             and projection.generation_manifest_digest == generation.manifest.manifest_hash
             and projection.source_evidence_snapshot_digest == evidence_snapshot.snapshot_digest
         )
@@ -210,7 +210,7 @@ def test_ps_identity_service_issues_scope_bound_receipt_only_after_checker_and_r
     record = store.get(result.receipt_ref)
     assert isinstance(record, PSIdentityRecord)
     assert record.validate() == ()
-    assert record.receipt.scope_digest == scope.scope_digest
+    assert record.receipt.scope_digest == scope.to_identity_local_scope("object:a").scope_digest
     assert record.receipt.identity_contract_ref == scope.target_contract_ref
     assert record.receipt.logic_layer_ref == scope.logic_layer_ref
     assert record.receipt.limiting_standard_ref == scope.limiting_standard_ref
@@ -300,7 +300,7 @@ class AuthenticatedSourceResolver:
         return PSReductionSourceSnapshot(
             source_snapshot_ref="source-snapshot:alpha",
             tenant_ref=scope.tenant_ref,
-            scope_digest=scope.scope_digest,
+            scope_digest=scope.to_identity_local_scope(target_structure_ref).scope_digest,
             target_structure_ref=target_structure_ref,
             identity_contract_ref=(
                 scope.target_contract_ref if target_structure_ref == scope.target_ref
@@ -475,7 +475,7 @@ def _evidence_backed_fixture(*, conflicting=False, missing_second=False):
     contract_body = {
         "tenant_ref": scope.tenant_ref,
         "scope_id": scope.scope_id,
-        "scope_digest": scope.scope_digest,
+        "scope_digest": scope.to_identity_local_scope("object:a").scope_digest,
         "target_structure_ref": "object:a",
         "object_domain_digest": scope.object_domain.snapshot_digest,
         "semantic_version": scope.semantic_domain.semantic_version,
@@ -523,7 +523,7 @@ def test_signed_identity_contract_and_evidence_backed_projector_issue_p_id_lock(
         {
             "tenant_ref": scope.tenant_ref,
             "scope_id": scope.scope_id,
-            "scope_digest": scope.scope_digest,
+            "scope_digest": scope.to_identity_local_scope("object:a").scope_digest,
             "target_structure_ref": "object:a",
             "object_domain_digest": scope.object_domain.snapshot_digest,
             "semantic_version": scope.semantic_domain.semantic_version,
