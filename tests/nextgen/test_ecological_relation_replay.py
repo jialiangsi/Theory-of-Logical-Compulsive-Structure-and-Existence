@@ -93,6 +93,7 @@ def _artifact():
         obligation_bindings=(obligation,),
         participant_identity_bindings=identity_bindings,
         proof_reference_bindings=proof_reference_bindings,
+        scope_snapshot_digest="9" * 64,
     )
 
 
@@ -223,6 +224,7 @@ def test_ecological_relation_artifact_binds_typed_proof_reference_nodes_and_all_
                 "source_contract_ref": source["source_contract_ref"],
                 "source_receipt_ref": source["source_receipt_ref"],
                 "relation_scope_basis_digest": scope_basis,
+                "relation_scope_snapshot_digest": "a" * 64,
                 "relation_evidence_snapshot_digest": evidence_digest,
                 "relation_rule_snapshot_digest": rule_snapshot_digest,
             },
@@ -268,6 +270,7 @@ def test_ecological_relation_artifact_binds_typed_proof_reference_nodes_and_all_
             "relation_constraint_basis_digest": basis,
             "proof_target_assignment_digest": assignment_digest,
             "scope_basis_digest": scope_basis,
+            "scope_snapshot_digest": "a" * 64,
             "evidence_snapshot_digest": evidence_digest,
             "rule_snapshot_digest": rule_snapshot_digest,
             "participant_refs_digest": digest(list(participants)),
@@ -357,6 +360,7 @@ def test_ecological_relation_artifact_binds_typed_proof_reference_nodes_and_all_
             obligation_bindings=(obligation_binding,),
             participant_identity_bindings=identity_bindings,
             proof_reference_bindings=proof_reference_bindings,
+            scope_snapshot_digest="a" * 64,
         )
     )
     constraint = EcologicalRelationConstraint(
@@ -380,7 +384,7 @@ def test_ecological_relation_artifact_binds_typed_proof_reference_nodes_and_all_
     snapshots = {
         "scope_snapshot": SimpleNamespace(
             tenant_ref="tenant:ecology", scope_id="scope:ecology",
-            relation_basis_digest=scope_basis,
+            relation_basis_digest=scope_basis, scope_digest="a" * 64,
         ),
         "evidence_snapshot": SimpleNamespace(
             tenant_ref="tenant:ecology", snapshot_digest=evidence_digest,
