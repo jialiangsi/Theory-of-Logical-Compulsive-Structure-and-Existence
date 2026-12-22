@@ -22,7 +22,7 @@ from .finite_rule_v2 import (
 )
 from .locality import LocalProofRecord, LocalScope
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
-from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
+from .proof_certificate_v2 import ProofCertificateV2
 from .ecological_relation_replay import EcologicalRelationProofArtifact
 from .ecological_proof_reference_attestations import (
     EcologicalProofReferenceAttestation, validate_nested_proof_source_edge,
@@ -527,9 +527,6 @@ class ProofReplayInputBundle:
                     ):
                         issues.append("PROOF_REPLAY_BUNDLE_LOCAL_PROOF_DEPENDENCY_CLOSURE_MISMATCH")
                     parent_certificate = attestation.source_certificate
-                    parent_nodes = {
-                        node.node_ref: node for node in parent_certificate.nodes
-                    }
                     for child in children:
                         binding = child.binding
                         edge_issues = validate_nested_proof_source_edge(
