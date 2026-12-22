@@ -9,7 +9,7 @@ Status: theory/design integration checkpoint and isolated research-branch implem
 - Default `main` remains unchanged by this continuation.
 - Work is isolated on `research/ngm-proof-closure-admission-gate-2026-12-23`.
 - Branch base: `4b02d9315052e87bca2bb791ec93b8737040cd484038ab96da5a7ac1ecd77d61` (`research/ngm-ecological-admission-integration-2026-12-23`).
-- Current documentation checkpoint HEAD: `889750c41e169e71188cf433c19addf31f541673ced74909f8e13d1da795746e` (code HEAD remains `c4887e0b2736528e676644efb9eb9737c1be275d6dc68b89684555341aa4e128`).
+- Documentation checkpoint HEAD before this reconciliation: `146678ed3daef00a686463b3303bdb139a3930946533e003328d598308652ca9` (code HEAD remains `c4887e0b2736528e676644efb9eb9737c1be275d6dc68b89684555341aa4e128`).
 - CI run `51139766781`: success; Python 3.11/3.12/3.13 each report 639 passed, 3 skipped; PostgreSQL 16 tenant-RLS/store integration job passed. The three Python-matrix skips are optional psycopg-dependent PostgreSQL tests; the separate PostgreSQL 16 job is the live database integration lane.
 
 ## 2. Source material reviewed before this implementation slice
@@ -21,7 +21,7 @@ Relevant sections reviewed in source page ranges:
 - Logic-compulsive structural reduction system: pp. 624–772.
 - AI computing architecture and virtual consciousness fitting materials: pp. 952–1123.
 - Topological photonic structured-computation material, including section 3.7 and adjacent physical architecture: pp. 1124–1431.
-- Genesis Compiler chapter 5 and its architecture/compilation material: reviewed within the chip/compiler section pp. 1378–1532.
+- Genesis Compiler chapter 5 and its architecture/compilation material: reviewed within the chip/compiler section; the chapter's core range is approximately pp. 1374–1412, with adjacent compiler/physical mapping material reviewed through pp. 1532.
 - Middleware-related content in the main volume: pp. 1533–1947.
 
 These are targeted relevant sections, not a claim that every unrelated page of the 1,947-page volume was exhaustively studied. Some chip-document numeric performance statements are explicitly marked by the source itself as early-draft estimates rather than proven results; they remain unverified and must not become engineering claims.
@@ -72,7 +72,7 @@ The gate is a fail-closed boundary and design/API prototype; it is not yet wired
 Required next design/implementation:
 1. Define a bounded v4 proof-closure bundle that carries each dependency proof/certificate and exact proof-ref-to-certificate/node binding, or a single compositional certificate DAG proving every required proof_ref.
 2. Ensure the root relation proof consumes independently verified dependency conclusions, not opaque assumption strings.
-3. Persist and retrieve V2 certificates under tenant/RLS/immutability controls; current legacy certificate persistence must not be assumed to be a V2 store.
+3. Use the existing `PostgresProofCertificateStore` V2 parser and migration `035_proof_certificate_v2_schema.sql`; finish adversarial PostgreSQL 16 tests for V2 certificate readback, RLS, immutability, event-chain integrity and version pinning.
 4. Add independent checker support for the complete closure package and signed receipt binding the complete closure digest.
 5. Add adversarial tests for omitted/transitive/cyclic/stale/revoked/cross-tenant dependencies, partial PASS, certificate substitution, snapshot drift and readback mismatch.
 6. Only then wire the admission gate into a two-phase OpenDomainPipeline that prevents candidate/evidence mutation from invalidating the scope/proof snapshot between admission and final commit.
@@ -82,7 +82,7 @@ Until those steps pass, ecological relation outcomes remain UNKNOWN/INCONCLUSIVE
 ## 7. Next engineering sequence
 
 1. Finish proof-closure bundle v4 and independent checker semantics.
-2. Add a durable tenant-scoped ProofCertificateV2 store and migration/integrity checks.
+2. Complete PostgreSQL 16 RLS/immutability/integrity verification for the existing tenant-scoped `PostgresProofCertificateStore` V2 support and pin the schema/migration contract.
 3. Integrate dependency-first replay and relation-root replay as a recoverable workflow with immutable request IDs, idempotency, fencing and signed receipts.
 4. Refactor OpenDomainPipeline into candidate preparation, evidence/scope finalization, proof replay/admission and final candidate publication; avoid admitting candidates before the final scope is proven.
 5. Run end-to-end PostgreSQL 16 tests and failure injection; verify restart/replay determinism and no false admission.
@@ -104,7 +104,7 @@ Until those steps pass, ecological relation outcomes remain UNKNOWN/INCONCLUSIVE
 
 The relation-semantics registry currently reports the first-wave ecological relation kinds as `DECLARED_NOT_FORMALIZED`; the precondition resolver's `READY_FOR_PROOF_CHECK` is only a shape/precondition result, not an approved truth-condition contract. The admission gate now explicitly requires relation-semantic status `FORMALIZED` and therefore intentionally returns `INCONCLUSIVE` for all current ecological relation kinds until their truth conditions, rule profile and publication authority are independently formalized. This is separate from the proof-bundle-v4 blocker above.
 
-The root proof's direct `dependency_refs` are checked against the relation constraint's direct required refs; the admission closure is then recursively expanded through each dependency proof's own refs. Direct dependencies and transitive closure are no longer conflated.
+The V1 admission prototype's external `LocalProofRecord.dependency_refs` traversal is not compatible with `ProofCertificateV2`, which rejects external dependency refs. It must be replaced by internal DAG proof-reference bindings. V2 certificates and their PostgreSQL persistence already exist (migration 035); the missing piece is the ecological artifact/target-contract/checker protocol that binds every required proof_ref to a checked DAG node/output digest.
 
 The latest code commits after the earlier green CI run are under a fresh workflow run; do not infer their CI status from the earlier green run until the new run completes.
 
@@ -135,3 +135,12 @@ The source's 13 ecological forms are environment derivation, environment evoluti
 The relation proof process requires relation-level double-negation, dual-dimensional checks, non-substitutability and exclusive-boundary verification. Each relation is bound to logic layer, precision, limit standard/application range, time and rank. Multiple relation forms may coexist for the same structures under different anchored parameters/scopes, so any uniqueness claim must be scope-bound.
 
 The source RuleProtocol atom mapping is now recorded in `01_THEORY_AND_COMPUTATION/STRUCTURAL_RELATION_TAXONOMY_AND_PROOF_OBLIGATIONS.md`: LFRE-CORE-016 through LFRE-CORE-029. The source's schema booleans are protocol fields, not independent proof. Current NGM code recognizes all thirteen ecological kinds in its enum; it builds relation-specific precondition obligations for four (environment derivation, environment evolution, necessary causal-position generation, symbiosis), and has separate shape/precondition gates for boundary exclusion and binary opposition. Seven forms (set, corresponding mapping, isomorphism, interaction, family structure, parasitism/constraint, recursion/self-feedback) remain unresolved. All thirteen relation semantic contracts remain `DECLARED_NOT_FORMALIZED`, so the admission gate intentionally blocks them. Absolute domain remains reserved/non-operational.
+
+
+## 12. Current proof-certificate persistence and compositional gap
+
+The repository already contains `ProofCertificateV2`, `PostgresProofCertificateStore` typed for both V1 and V2 certificates, and migration `035_proof_certificate_v2_schema.sql` allowing schema versions `lcse-proof-cert/1` and `lcse-proof-cert/2`. Do not create a duplicate V2 store without a demonstrated need. The next work is to verify the existing V2 path under PostgreSQL 16 and fix the ecological proof-reference model.
+
+The V2 certificate intentionally uses internal DAG edges and rejects external dependency refs. The current ecological artifact v1 maps required proof refs to `assumption_refs` only. The correct next version must add typed proof-reference-to-node bindings, ensure relation-obligation nodes consume those nodes through `input_node_refs`, keep opaque proof refs out of unresolved assumptions, and bind the proof-ref set separately in a versioned target contract. See `02_ARCHITECTURE/NGM_PROOF_CLOSURE_BUNDLE_V2_REQUIREMENTS.md`.
+
+The authenticated application now routes through a trusted `OpenDomainScopeResolver`, but the repository still has no concrete PostgreSQL scope-snapshot registry/resolver. A production deployment must provide one and must verify its tenant context, snapshot authority, target-contract signature/revocation, evidence/rule snapshot freshness and immutability.
