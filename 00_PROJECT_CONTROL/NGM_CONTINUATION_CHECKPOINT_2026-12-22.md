@@ -155,3 +155,13 @@ Current source/test HEAD after receipt binding and canonical reference validatio
 - This verifies the source snapshot identity is not confused with EvidenceGraph.snapshot_digest (the graph's own normalized content digest).
 - Exact source/test HEAD: ff2dd666722c8f7f6ccffce6d6bd34a81bdc1e953a5b5cbdd6ac5ca90f032c82.
 - CI run 51063697317: Python 3.11/3.12/3.13 each 592 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded.
+## Explicit local object-domain closure and binary-opposition preconditions
+
+- ObjectDomainSnapshot now has explicit closure_status (OPEN by default, UNKNOWN, CLOSED_PROVEN) and closure_certificate_ref. A finite object list never implies closure. CLOSED_PROVEN requires an explicit certificate reference; a certificate ref without CLOSED_PROVEN is rejected.
+- Added closure_basis_digest, which binds the object-domain snapshot identity, entries, inclusion/exclusion rules and source scope without circularly including the closure certificate. An independent checker must validate the certificate against this exact basis before any closed-world inference is authorized.
+- Added binary-opposition precondition gate: it requires a CLOSED_PROVEN object domain, exactly two canonical categories, a closure certificate ref, an exhaustive partition proof ref and a mutual-exclusion proof ref. Its strongest status is PRECONDITIONS_READY_FOR_PROOF_CHECK, explicitly not ADMISSIBLE. Open/unknown domains remain UNRESOLVED; malformed category partitions are INVALID.
+- This formalizes the source's rule that binary opposition is only the complete subset of boundary exclusion within a closed binary universe. General boundary exclusion remains a broader relation and does not imply a closed binary universe.
+- Added JSON payload hydration for ObjectDomainClosureStatus so persisted snapshots can restore enum identity. The first roundtrip test was corrected to preserve tuple-typed fields; the final hydration test passes.
+- Exact code/test HEAD: 9a48ffa622addcfaa99491ac4140133570356ea2b0db7884b7e700756412717f.
+- CI run 51064694701: Python 3.11/3.12/3.13 each 598 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded.
+- Remaining gap: closure_certificate_ref is only a typed reference and precondition; no production independent closure-proof resolver is wired into this helper yet. Binary opposition remains non-admissible until closure, partition and mutual-exclusion proofs are replayed against the same scope/evidence/rule snapshot.
