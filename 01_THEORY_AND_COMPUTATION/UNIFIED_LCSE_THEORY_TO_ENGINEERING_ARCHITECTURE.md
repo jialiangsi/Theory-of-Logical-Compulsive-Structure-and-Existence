@@ -167,3 +167,8 @@ V5.0-GA-SIMULATED requires all declared G0–G7 simulated gates. Production GA a
 ## 12. Proof dependency compatibility blocker
 
 The current `ProofCertificateV2` intentionally rejects external dependency refs and supports internal compositional DAG edges. The ecological artifact v1 currently checks that required proof-ref strings appear in certificate/node `assumption_refs`; this does not establish those proof conclusions. The root LocalProofRecord external-dependency approach is therefore incompatible with V2. The next ecological proof format must map each required proof_ref to an internal, independently checked certificate node/output digest, and relation-obligation nodes must consume those nodes through `input_node_refs`. The target contract must bind this proof-ref set separately from unresolved generic assumptions. Until then, ecological relation admission is not complete.
+## 12. P_id identity lock and participant admission
+
+A typed P_id reduction service now bridges a trusted evidence projection, finite EAG-PS minimization, independent certificate checking, an Ed25519 receipt and immutable tenant/RLS persistence. The scope contract can require P_id and enumerate multiple participant targets. The scoped runtime refuses candidate generation until every declared participant has an identity proof bound to the exact scope, participant identity contract, certificate and checker version.
+
+The new service is not a complete production P(S) discovery implementation: the trusted projector, authoritative closure/identity-contract resolver, KMS/HSM key custody, proof-closure v4 and relation-semantic formalization remain open. A successful result is a finite-language/local-scope result only.
