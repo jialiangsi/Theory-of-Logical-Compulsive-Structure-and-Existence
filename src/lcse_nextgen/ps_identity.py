@@ -824,8 +824,8 @@ class PSIdentityReductionService:
             generation = generate_finite_candidates(
                 dict(projection.schema), dict(projection.constants),
                 max_nodes=self.max_candidate_nodes,
-                generator=projection.candidate_language_ref,
-                generator_version=projection.candidate_language_version,
+                generator=projection.candidate_generator_ref,
+                generator_version=projection.candidate_generator_version,
             )
             if not projection.candidate_language_complete:
                 generation = mark_generation_incomplete(
