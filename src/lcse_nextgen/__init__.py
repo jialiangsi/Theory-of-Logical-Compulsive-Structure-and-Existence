@@ -456,3 +456,17 @@ __all__ += [
 
 from .postgres_ps_identity_store import PostgresPSIdentityRecordStore
 __all__ += ["PostgresPSIdentityRecordStore"]
+
+
+from .ps_identity_sources import (
+    PSIdentityTargetContractV1, PSIdentityTargetContractStore,
+    PSIdentityTargetContractSigner, PSIdentityTargetContractVerifier,
+    Ed25519PSIdentityTargetContractSigner, Ed25519PSIdentityTargetContractVerifier,
+    InMemoryPSIdentityTargetContractStore, EvidenceBackedPSReductionSourceResolver,
+)
+__all__ += [
+    "PSIdentityTargetContractV1", "PSIdentityTargetContractStore",
+    "PSIdentityTargetContractSigner", "PSIdentityTargetContractVerifier",
+    "Ed25519PSIdentityTargetContractSigner", "Ed25519PSIdentityTargetContractVerifier",
+    "InMemoryPSIdentityTargetContractStore", "EvidenceBackedPSReductionSourceResolver",
+]
