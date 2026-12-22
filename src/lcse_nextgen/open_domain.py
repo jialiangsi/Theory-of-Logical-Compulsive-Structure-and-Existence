@@ -986,9 +986,9 @@ class OpenDomainPipeline:
                     not isinstance(identity_proof, LocalProofRecord)
                     or identity_proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
                     or identity_proof.instance_ref != identity_target_ref
-                    or identity_proof.scope.scope_digest != scope_snapshot.to_local_scope().scope_digest
+                    or identity_proof.scope.scope_digest != scope_snapshot.to_identity_local_scope(identity_target_ref).scope_digest
                     or identity_result.receipt is None
-                    or identity_result.receipt.scope_digest != scope_snapshot.scope_digest
+                    or identity_result.receipt.scope_digest != scope_snapshot.to_identity_local_scope(identity_target_ref).scope_digest
                     or identity_result.receipt.target_structure_ref != identity_target_ref
                     or not getattr(identity_result.receipt, "identity_contract_ref", "")
                     or identity_proof.certificate_digest != identity_result.receipt.certificate_digest
@@ -1010,7 +1010,11 @@ class OpenDomainPipeline:
             proof_issues = proof.validate()
             if proof_issues:
                 raise ValueError("OPEN_DOMAIN_PROOF_RECORD_INVALID|" + "|".join(proof_issues))
-            if proof.scope.scope_digest != input_local_scope.scope_digest:
+            if proof.proof_kind is ProofKind.STRUCTURAL_IDENTITY:
+                expected_proof_scope = scope_snapshot.to_identity_local_scope(proof.instance_ref)
+                if proof.scope.scope_digest != expected_proof_scope.scope_digest:
+                    raise ValueError("OPEN_DOMAIN_P_ID_PROOF_SCOPE_MISMATCH")
+            elif proof.scope.scope_digest != input_local_scope.scope_digest:
                 raise ValueError("OPEN_DOMAIN_PROOF_SCOPE_MISMATCH")
         proofs = tuple(sorted(proofs, key=lambda proof: proof.proof_ref))
         proof_refs = [proof.proof_ref for proof in proofs]
