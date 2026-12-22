@@ -347,7 +347,7 @@ def test_environmental_transition_requires_necessity_of_each_generated_structure
 
 
 def test_ecological_relation_proof_target_contract_binds_obligations_and_scope():
-    from datetime import timedelta
+    from datetime import datetime,timedelta,timezone
     from lcse_nextgen.proof_target_contract import (
         HMACProofTargetContractAuthority,InMemoryProofTargetContractStore,
     )
@@ -360,6 +360,8 @@ def test_ecological_relation_proof_target_contract_binds_obligations_and_scope()
         transition_necessity_proof_refs=("proof:denying-B-collapses-A",),
     )
     preconditions=resolve_ecological_relation_preconditions(inputs)
+    now=datetime(2026,12,21,12,0,tzinfo=timezone.utc)
+    now=datetime(2026,12,21,12,0,tzinfo=timezone.utc)
     authority=HMACProofTargetContractAuthority(
         b"ecological-proof-target-key-at-least-32-bytes!!",
         "issuer:ecological-relation",
@@ -368,8 +370,8 @@ def test_ecological_relation_proof_target_contract_binds_obligations_and_scope()
         preconditions,authority=authority,tenant_ref="tenant:ecology",
         scope_id="scope:ecology",target_ref="relation:derivation:A:B",
         expected_structure_ref="structure:relation:derivation:A:B",
-        semantic_version="1.0.0",issued_at=NOW.isoformat(),
-        expires_at=(NOW+timedelta(hours=1)).isoformat(),
+        semantic_version="1.0.0",issued_at=now.isoformat(),
+        expires_at=(now+timedelta(hours=1)).isoformat(),
     )
     assert contract.expected_assignment_digest==preconditions.proof_target_assignment_digest
     assert contract.expected_effect=="ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN"
@@ -381,11 +383,11 @@ def test_ecological_relation_proof_target_contract_binds_obligations_and_scope()
     assert Authority(
         b"ecological-proof-target-key-at-least-32-bytes!!",
         "issuer:ecological-relation",
-    ).verify(contract,now=NOW)
+    ).verify(contract,now=now)
 
 
 def test_ecological_relation_proof_target_builder_rejects_unresolved_preconditions():
-    from datetime import timedelta
+    from datetime import datetime,timedelta,timezone
     from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
 
     unresolved=resolve_ecological_relation_preconditions(ecological_inputs(
@@ -399,6 +401,6 @@ def test_ecological_relation_proof_target_builder_rejects_unresolved_preconditio
             unresolved,authority=authority,tenant_ref="tenant:ecology",
             scope_id="scope:ecology",target_ref="relation:unresolved",
             expected_structure_ref="structure:relation:unresolved",
-            semantic_version="1.0.0",issued_at=NOW.isoformat(),
-            expires_at=(NOW+timedelta(hours=1)).isoformat(),
+            semantic_version="1.0.0",issued_at=now.isoformat(),
+            expires_at=(now+timedelta(hours=1)).isoformat(),
         )
