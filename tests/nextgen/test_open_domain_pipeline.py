@@ -13,6 +13,12 @@ from lcse_nextgen import (
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.locality_store import SQLiteLocalScopeStore
 from lcse_nextgen.relation_constraints import RelationConstraint, RelationConstraintKind
+from lcse_nextgen.relation_semantics import (
+    EcologicalRelationKind,EcologicalRelationProofInputs,
+    build_ecological_relation_constraint,build_ecological_relation_proof_target_contract,
+    resolve_ecological_relation_preconditions,
+)
+from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
 
 NOW = datetime.now(timezone.utc)
 CLAIM = ClaimRecord("claim:pipeline", "entity:pipeline", "predicate:active", "true", "tenant:p", "sem:1")
@@ -818,3 +824,71 @@ def test_journaled_relation_gate_replays_blocked_result_without_scope_commit(tmp
     assert pipeline.generator.calls == 0
     assert checker.calls == 0
     assert candidate_store.snapshot().records == ()
+
+
+
+def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof_replay(tmp_path):
+    pipeline,evidence_store,candidate_store,checker=build_pipeline(tmp_path)
+    evidence_store.register_claim(CLAIM)
+    base=make_scope_snapshot(evidence_store)
+    derived=ObjectDomainEntry(
+        "structure:derived","v1","type:derived",digest({"derived":"v1"}),
+    )
+    object_domain=replace(base.object_domain,
+        entries=tuple(sorted(base.object_domain.entries+(derived,),key=lambda item:item.object_ref)))
+    relation_binding=SemanticBinding(
+        "relation:derived","RELATION","v1",digest({"relation":"derived"}),
+    )
+    semantic_domain=replace(base.semantic_domain,
+        bindings=tuple(sorted(base.semantic_domain.bindings+(relation_binding,),
+            key=lambda item:item.semantic_ref)))
+    base=replace(base,target_ref="relation:derived",
+        object_domain=object_domain,semantic_domain=semantic_domain)
+    preconditions=resolve_ecological_relation_preconditions(EcologicalRelationProofInputs(
+        kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        participant_refs=(CLAIM.subject_ref,"structure:derived"),
+        participant_p_id_proof_refs=("proof:P-id-source","proof:P-id-derived"),
+        participant_independence_proof_refs=("proof:ind-source","proof:ind-derived"),
+        relation_constraint_proof_refs=("proof:Rsn-derived",),
+        scope_digest=base.relation_basis_digest,
+        evidence_snapshot_digest=base.evidence_domain.snapshot_digest,
+        domain_rule_snapshot_digest=digest({
+            "rule_snapshot_ref":base.rule_snapshot_ref,"rule_version":base.rule_version,
+        }),
+        parameter_boundary_digest=digest(base.parameter_digests),
+        environment_parameter_ref="environment:delegated-agency",
+        source_core_preservation_proof_ref="proof:source-core-preserved",
+        source_non_alienation_proof_ref="proof:no-category-alienation",
+        transition_necessity_proof_refs=("proof:denial-collapses-source",),
+    ))
+    authority=HMACProofTargetContractAuthority(
+        b"pipeline-ecological-target-key-at-least-32-bytes!!",
+        "issuer:pipeline-ecological",
+    )
+    contract=build_ecological_relation_proof_target_contract(
+        preconditions,authority=authority,tenant_ref=base.tenant_ref,
+        scope_id=base.scope_id,target_ref=base.target_ref,
+        expected_structure_ref="structure:derived",
+        semantic_version=base.semantic_domain.semantic_version,
+        issued_at=NOW.isoformat(),expires_at=(NOW+timedelta(hours=1)).isoformat(),
+    )
+    base=replace(base,target_contract_ref=contract.contract_ref)
+    constraint=build_ecological_relation_constraint(
+        preconditions,constraint_ref="constraint:ecological:derived",
+        relation_ref="relation:derived",
+        participant_refs=(CLAIM.subject_ref,"structure:derived"),
+        proof_target_contract_ref=contract.contract_ref,
+    )
+    scope=replace(base,relation_constraints=(constraint,))
+    assert scope.validate()==()
+    assert scope.relation_constraints_digest==contract.expected_assignment_digest
+
+    result=pipeline.run_scoped(
+        request(),scope,tenant_ref="tenant:p",proofs=(),now=NOW,
+    )
+    assert result.overall_status=="INCONCLUSIVE_RELATION_PROOF_REPLAY_REQUIRED"
+    assert result.relation_value=="UNKNOWN"
+    assert result.candidates==()
+    assert pipeline.generator.calls==0
+    assert checker.calls==0
+    assert candidate_store.snapshot().records==()
