@@ -94,6 +94,7 @@ def create_postgres_proof_revalidation_runtime(
     independent_checker: Any | None = None,
     trust_profile_ref: str = "",
     ecological_relation_artifact_store: Any | None = None,
+    ecological_relation_profile_verifier: Any | None = None,
 ) -> PostgresProofRevalidationRuntime:
     """Create a fully artifact-bound checker worker over migrated PostgreSQL tables."""
     if not callable(connection_factory) or not callable(tenant_context):
@@ -103,6 +104,10 @@ def create_postgres_proof_revalidation_runtime(
         or not callable(getattr(ecological_relation_artifact_store, "verify_integrity", None))
     ):
         raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_ECOLOGICAL_ARTIFACT_STORE_INVALID")
+    if ecological_relation_profile_verifier is not None and not callable(
+        getattr(ecological_relation_profile_verifier, "verify", None)
+    ):
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_ECOLOGICAL_PROFILE_VERIFIER_INVALID")
     for value, name in (
         (evidence_verifier, "EVIDENCE_VERIFIER"),
         (evidence_revocation_verifier, "EVIDENCE_REVOCATION_VERIFIER"),
@@ -209,6 +214,8 @@ def create_postgres_proof_revalidation_runtime(
             clock=clock,
             max_total_assignments=max_total_assignments,
             scope_snapshot_provider=open_domain_run_store,
+            trust_profile_ref=trust_profile_ref if independent_checker is not None else "",
+            ecological_relation_profile_verifier=ecological_relation_profile_verifier,
         )
     bundle_builder = None
     effective_checker = semantic_checker
