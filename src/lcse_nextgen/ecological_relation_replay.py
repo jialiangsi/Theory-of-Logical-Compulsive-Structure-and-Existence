@@ -78,11 +78,14 @@ class EcologicalProofObligationBinding:
             or self.required_proof_refs != tuple(sorted(set(self.required_proof_refs)))
         ):
             issues.append("ECOLOGICAL_PROOF_BINDING_PROOF_REFS_INVALID")
-        if self.expected_effect != "ECOLOGICAL_OBLIGATION:" + self.obligation_kind + ":PROVEN":
+        if (
+            not isinstance(self.obligation_kind, str)
+            or self.expected_effect != "ECOLOGICAL_OBLIGATION:" + self.obligation_kind + ":PROVEN"
+        ):
             issues.append("ECOLOGICAL_PROOF_BINDING_EFFECT_INVALID")
         if (
             not isinstance(self.expected_output_digests, tuple)
-            or len(self.expected_output_digests) != len(self.certificate_node_refs)
+            or len(self.expected_output_digests) != node_count
             or any(not _sha(value) for value in self.expected_output_digests)
         ):
             issues.append("ECOLOGICAL_PROOF_BINDING_OUTPUT_DIGESTS_INVALID")
@@ -287,6 +290,9 @@ class EcologicalRelationProofArtifact:
                     node = nodes.get(node_ref)
                     if not isinstance(node, ProofCertificateNodeV2):
                         issues.append("ECOLOGICAL_PROOF_ARTIFACT_CERTIFICATE_NODE_MISSING")
+                        continue
+                    if not isinstance(node.output_structure, Mapping):
+                        issues.append("ECOLOGICAL_PROOF_ARTIFACT_CERTIFICATE_NODE_BINDING_MISMATCH")
                         continue
                     assignment = node.output_structure.get("assignment", {})
                     required_assignment = {
