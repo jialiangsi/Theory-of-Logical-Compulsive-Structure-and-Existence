@@ -285,6 +285,8 @@ class ProofRevalidationCheckerExecutor:
         decision_issues = decision.validate(task)
         if decision_issues:
             raise ValueError("CHECKER_EXECUTOR_DECISION_INVALID|" + "|".join(decision_issues))
+        if self.input_bundle_provider is None and decision.input_bundle_digest:
+            raise ValueError("CHECKER_EXECUTOR_UNEXPECTED_INPUT_BUNDLE_DIGEST")
         if self.input_bundle_provider is not None and decision.input_bundle_digest != bundle.bundle_digest:
             raise ValueError("CHECKER_EXECUTOR_INPUT_BUNDLE_BINDING_MISMATCH")
         if (
