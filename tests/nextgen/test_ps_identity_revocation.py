@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives import serialization
 
 from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
 from lcse_nextgen.ps_identity_revocation import (
@@ -86,7 +87,9 @@ def test_worker_p_id_revocation_gate_distinguishes_active_revoked_and_untrusted(
 
 def test_trust_profile_parser_pins_separate_p_id_revocation_authority():
     private = Ed25519PrivateKey.generate()
-    public = private.public_key().public_bytes_raw()
+    public = private.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw,
+    )
     profile = object.__new__(HMACReferenceTrustProfile)
     parsed = profile._parse_ps_identity_revocation_authorities([{
         "issuer_ref": ISSUER,
