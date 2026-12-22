@@ -189,7 +189,7 @@ class EcologicalRelationProofInputs:
     scope_digest: str
     evidence_snapshot_digest: str
     domain_rule_snapshot_digest: str
-    environment_parameter_digest: str
+    parameter_boundary_digest: str
     environment_parameter_ref: str = ""
     target_independence_proof_refs: tuple[str, ...] = ()
     source_core_preservation_proof_ref: str = ""
@@ -288,7 +288,7 @@ def resolve_ecological_relation_preconditions(
         ("scope_digest", inputs.scope_digest),
         ("evidence_snapshot_digest", inputs.evidence_snapshot_digest),
         ("domain_rule_snapshot_digest", inputs.domain_rule_snapshot_digest),
-        ("environment_parameter_digest", inputs.environment_parameter_digest),
+        ("parameter_boundary_digest", inputs.parameter_boundary_digest),
     ):
         if (
             not isinstance(value, str) or len(value) != 64
@@ -373,7 +373,7 @@ def resolve_ecological_relation_preconditions(
             "scope_digest": inputs.scope_digest,
             "evidence_snapshot_digest": inputs.evidence_snapshot_digest,
             "domain_rule_snapshot_digest": inputs.domain_rule_snapshot_digest,
-            "environment_parameter_digest": inputs.environment_parameter_digest,
+            "parameter_boundary_digest": inputs.parameter_boundary_digest,
         })
     required_refs: set[str] = set()
     for collection in (
