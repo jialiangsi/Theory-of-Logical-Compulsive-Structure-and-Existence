@@ -99,7 +99,7 @@ class Projector:
         schema = (("active", "Bool"), ("name", "String"))
         constants = (("active", (False, True)), ("name", ("A", "B")))
         generated = generate_finite_candidates(
-            dict(schema), dict(constants), generator="language:eag-ps",
+            dict(schema), dict(constants), generator="eag-ps-finite-enumerator",
             generator_version="0.2.0",
         )
         table = evaluate_candidate_table(generated, self.rows)
@@ -121,6 +121,8 @@ class Projector:
             ),
             candidate_language_ref="language:eag-ps",
             candidate_language_version="0.2.0",
+            candidate_generator_ref="eag-ps-finite-enumerator",
+            candidate_generator_version="0.2.0",
             schema=schema, constants=constants,
             generation_manifest_digest=generated.manifest.manifest_hash,
             universe=("object:a", "object:b"),
