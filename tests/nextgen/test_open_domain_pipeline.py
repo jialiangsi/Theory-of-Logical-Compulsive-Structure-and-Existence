@@ -894,3 +894,19 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
     assert pipeline.generator.calls==0
     assert checker.calls==0
     assert candidate_store.snapshot().records==()
+
+
+def test_public_open_domain_run_cannot_forge_relation_gate_satisfaction(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
+    try:
+        pipeline.run(
+            request(), now=NOW, _relation_gate_status="SATISFIED",
+        )
+    except TypeError as exc:
+        assert "unexpected keyword" in str(exc)
+    else:
+        raise AssertionError("public run must not accept a caller-supplied relation-gate result")
+    assert pipeline.generator.calls == 0
+    assert checker.calls == 0
+    assert candidate_store.snapshot().records == ()
+    assert evidence_store.snapshot().claims == ()
