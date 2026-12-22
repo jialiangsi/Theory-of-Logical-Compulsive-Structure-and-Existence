@@ -29,14 +29,16 @@ The architecture is deliberately bounded:
 
 ## 3. The G0–G7 status is not a GA claim
 
-The baseline documents report packaging and bounded engineering gates, but explicitly leave important gates incomplete or synthetic:
+The baseline documents report G0 and G1 passing within their explicitly synthetic/local scopes, while later gates remain bounded or unverified:
 
-- G2: formal semantic validation / broad domain correctness is not established.
-- G3: complete source-field semantic mapping is not established; unmapped fields remain opaque.
-- G4: P(S) evidence is finite-domain and sample-bounded, not open-world.
-- G5: trust profiles are TEST_ONLY / HMAC reference implementations, not production KMS/PKI.
-- G6: fake/synthetic providers, not real external execution providers.
-- G7: offline replay coverage is limited; no full production shadow/canary rollout evidence.
+- G0: PASS for the synthetic 14-route contract and selected auth/permission/tenant/rollback evidence; not exhaustive real external WORM failure coverage.
+- G1: PASS for local synthetic runtime, loopback launcher, SQLite backup/restore and fake-provider E2E.
+- G2: PostgreSQL acceptance-harness static consistency PASS; live PostgreSQL RLS/read-only/negative-write behavior NOT_EMPIRICALLY_VALIDATED.
+- G3: 13-table / 102-field lossless opaque transport PASS; all semantic classifications remain OPAQUE_UNMAPPED and domain-owner/canonical-schema approval is NOT_GRANTED.
+- G4: bounded DSL/P(S)/SIR/Proof Bundle tests PASS within a frozen finite scope; this is not open-world structural reduction.
+- G5: synthetic Evidence/RulePack/Approval/Permit tests PASS; production KMS/HSM/PKI and organization-grade key lifecycle are not established.
+- G6: local durable Fake Provider/fencing/idempotency/readback/Saga/outbox workflow PASS; real external provider adapters are not established.
+- G7: offline replay 8/8 exact; Shadow/Canary NOT_ADMITTED.
 - The baseline itself sets `production_ga=false`.
 
 The test suite and release verifier passing must not be described as satisfying these gates.
