@@ -270,10 +270,12 @@ from .finite_rule_certificate_checker import FiniteRuleCertificateChecker
 __all__ += ["FiniteRuleCertificateChecker"]
 
 from .open_domain_application import (
-    AuthenticatedPrincipal, OpenDomainApplicationService, TenantContextProvider,
+    AuthenticatedPrincipal, OpenDomainApplicationService, OpenDomainScopeResolver,
+    TenantContextProvider,
 )
 __all__ += [
-    "AuthenticatedPrincipal", "OpenDomainApplicationService", "TenantContextProvider",
+    "AuthenticatedPrincipal", "OpenDomainApplicationService", "OpenDomainScopeResolver",
+    "TenantContextProvider",
 ]
 
 from .postgres_tenant_rate_limiter import (
