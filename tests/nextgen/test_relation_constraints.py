@@ -262,3 +262,67 @@ def test_relation_graph_rejects_cross_tenant_and_untagged_evidence_snapshots():
         RelationGraphSnapshot.from_scope_and_evidence_snapshot(
             scope, untagged, evidence_verifier=VERIFIER, now=NOW,
         )
+
+def test_reflexive_relation_constraint_preserves_unknown_and_false():
+    graph = snapshot(("a", "b"), {
+        ("a", "a"): FourValue.TRUE,
+        ("a", "b"): FourValue.UNKNOWN,
+        ("b", "a"): FourValue.FALSE,
+        ("b", "b"): FourValue.TRUE,
+    })
+    result = evaluate_relation_constraints(graph, (
+        RelationConstraint("reflexive", "related", RelationConstraintKind.REFLEXIVE),
+    ))
+    assert result.overall is FourValue.TRUE
+
+    not_reflexive = snapshot(("a", "b"), {
+        ("a", "a"): FourValue.TRUE,
+        ("a", "b"): FourValue.UNKNOWN,
+        ("b", "a"): FourValue.FALSE,
+        ("b", "b"): FourValue.FALSE,
+    })
+    result = evaluate_relation_constraints(not_reflexive, (
+        RelationConstraint("reflexive", "related", RelationConstraintKind.REFLEXIVE),
+    ))
+    assert result.overall is FourValue.FALSE
+
+
+def test_asymmetric_and_antisymmetric_are_distinct_for_self_edges():
+    graph = snapshot(("a", "b"), {
+        ("a", "a"): FourValue.TRUE,
+        ("a", "b"): FourValue.TRUE,
+        ("b", "a"): FourValue.FALSE,
+        ("b", "b"): FourValue.FALSE,
+    })
+    asymmetric = evaluate_relation_constraints(graph, (
+        RelationConstraint("asymmetric", "related", RelationConstraintKind.ASYMMETRIC),
+    ))
+    antisymmetric = evaluate_relation_constraints(graph, (
+        RelationConstraint("antisymmetric", "related", RelationConstraintKind.ANTISYMMETRIC),
+    ))
+    assert asymmetric.overall is FourValue.FALSE
+    assert antisymmetric.overall is FourValue.TRUE
+
+
+def test_transitive_relation_constraint_checks_three_object_paths():
+    graph = snapshot(("a", "b", "c"), {
+        ("a", "a"): FourValue.FALSE, ("a", "b"): FourValue.TRUE, ("a", "c"): FourValue.FALSE,
+        ("b", "a"): FourValue.FALSE, ("b", "b"): FourValue.FALSE, ("b", "c"): FourValue.TRUE,
+        ("c", "a"): FourValue.FALSE, ("c", "b"): FourValue.FALSE, ("c", "c"): FourValue.FALSE,
+    })
+    result = evaluate_relation_constraints(graph, (
+        RelationConstraint("transitive", "related", RelationConstraintKind.TRANSITIVE),
+    ))
+    assert result.overall is FourValue.FALSE
+
+
+def test_transitive_relation_constraint_returns_unknown_for_unresolved_premise():
+    graph = snapshot(("a", "b", "c"), {
+        ("a", "a"): FourValue.FALSE, ("a", "b"): FourValue.UNKNOWN, ("a", "c"): FourValue.FALSE,
+        ("b", "a"): FourValue.FALSE, ("b", "b"): FourValue.FALSE, ("b", "c"): FourValue.TRUE,
+        ("c", "a"): FourValue.FALSE, ("c", "b"): FourValue.FALSE, ("c", "c"): FourValue.FALSE,
+    })
+    result = evaluate_relation_constraints(graph, (
+        RelationConstraint("transitive", "related", RelationConstraintKind.TRANSITIVE),
+    ))
+    assert result.overall is FourValue.UNKNOWN
