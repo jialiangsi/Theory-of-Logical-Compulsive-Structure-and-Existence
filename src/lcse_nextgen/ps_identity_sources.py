@@ -378,7 +378,7 @@ class EvidenceBackedPSReductionSourceResolver:
                         domain_entry = domain_entries.get(record.evidence_id)
                         if (domain_entry is None
                             or domain_entry.payload_digest != record.payload_digest
-                            or domain_entry.source_family_ref != record.source_family_ref
+                            or domain_entry.source_family_ref != record.source_family
                             or (domain_entry.claim_ref and domain_entry.claim_ref != claim.claim_id)
                             or (domain_entry.scope_ref and domain_entry.scope_ref != scope.scope_id)):
                             raise ValueError("PS_SOURCE_EVIDENCE_DOMAIN_BINDING_MISMATCH")
