@@ -25,6 +25,7 @@ class PostgresOpenDomainApplication:
     runtime: PostgresOpenDomainRuntime
     claim_authorizer: PostgresClaimAuthorizer
     rate_limiter: PostgresTenantRateLimiter
+    scope_resolver: OpenDomainScopeResolver
     service: OpenDomainApplicationService
 
     def verify_schema(self) -> bool:
@@ -39,6 +40,7 @@ class PostgresOpenDomainApplication:
             all(store.verify_schema() for store in stores)
             and self.claim_authorizer.verify_schema()
             and self.rate_limiter.verify_schema()
+            and self.scope_resolver.verify_schema()
         )
 
     def verify_tenant_integrity(self) -> bool:
@@ -51,7 +53,10 @@ class PostgresOpenDomainApplication:
             self.runtime.run_store,
             self.runtime.proof_certificate_store,
         )
-        return all(store.verify_integrity() for store in stores)
+        return (
+            all(store.verify_integrity() for store in stores)
+            and self.scope_resolver.verify_integrity()
+        )
 
 
 def create_postgres_open_domain_application(
@@ -97,11 +102,15 @@ def create_postgres_open_domain_application(
     )
     claim_authorizer = PostgresClaimAuthorizer(**common)
     rate_limiter = PostgresTenantRateLimiter(**common, policies=policies)
+    if not callable(getattr(scope_resolver, "verify_schema", None)) or not callable(
+        getattr(scope_resolver, "verify_integrity", None)
+    ):
+        raise ValueError("POSTGRES_OPEN_DOMAIN_SCOPE_RESOLVER_DURABLE_CHECKS_REQUIRED")
     service = OpenDomainApplicationService(
         runtime.pipeline, context, principal_verifier,
         claim_authorizer, rate_limiter,
         scope_resolver=scope_resolver,
     )
     return PostgresOpenDomainApplication(
-        context, runtime, claim_authorizer, rate_limiter, service,
+        context, runtime, claim_authorizer, rate_limiter, scope_resolver, service,
     )
