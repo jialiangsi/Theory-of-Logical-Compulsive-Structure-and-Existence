@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Iterator, Protocol
 
 from .open_domain import OpenDomainRequest, OpenDomainRunResult
+from .open_domain_scope import OpenDomainScopeSnapshot
+from .locality import LocalProofRecord
 from .evidence import ClaimRecord
 
 
@@ -71,6 +73,15 @@ class PrincipalVerifier(Protocol):
     def verify(self, principal: AuthenticatedPrincipal, *, now: datetime) -> bool: ...
 
 
+class OpenDomainScopeResolver(Protocol):
+    """Resolve the authoritative, tenant-bound scope snapshot for a request."""
+
+    def resolve(
+        self, principal: AuthenticatedPrincipal, request: OpenDomainRequest,
+        *, now: datetime,
+    ) -> OpenDomainScopeSnapshot: ...
+
+
 class ClaimAuthorizer(Protocol):
     def authorize(
         self, principal: AuthenticatedPrincipal, *, claim_id: str,
@@ -121,10 +132,13 @@ class OpenDomainApplicationService:
         claim_authorizer: ClaimAuthorizer,
         rate_limiter: TenantRateLimiter,
         *,
+        scope_resolver: OpenDomainScopeResolver,
         clock: Callable[[], datetime] | None = None,
     ):
-        if not callable(getattr(pipeline, "run", None)):
-            raise ValueError("OPEN_DOMAIN_APPLICATION_PIPELINE_INVALID")
+        if not callable(getattr(pipeline, "run_scoped", None)):
+            raise ValueError("OPEN_DOMAIN_APPLICATION_SCOPED_PIPELINE_REQUIRED")
+        if not callable(getattr(scope_resolver, "resolve", None)):
+            raise ValueError("OPEN_DOMAIN_APPLICATION_SCOPE_RESOLVER_REQUIRED")
         if not isinstance(tenant_context, TenantContextProvider):
             raise ValueError("OPEN_DOMAIN_APPLICATION_TENANT_CONTEXT_INVALID")
         for name, dependency, method in (
@@ -137,6 +151,7 @@ class OpenDomainApplicationService:
             if not callable(getattr(dependency, method, None)):
                 raise ValueError("OPEN_DOMAIN_APPLICATION_" + name.upper() + "_INVALID")
         self.pipeline = pipeline
+        self.scope_resolver = scope_resolver
         self.tenant_context = tenant_context
         self.principal_verifier = principal_verifier
         self.claim_authorizer = claim_authorizer
@@ -200,4 +215,26 @@ class OpenDomainApplicationService:
             )
             if type(allowed) is not bool or not allowed:
                 raise RuntimeError("OPEN_DOMAIN_TENANT_QUOTA_EXCEEDED")
-            return self.pipeline.run(normalized_request, now=instant)
+            scope_snapshot = self.scope_resolver.resolve(
+                principal, normalized_request, now=instant,
+            )
+            if not isinstance(scope_snapshot, OpenDomainScopeSnapshot):
+                raise ValueError("OPEN_DOMAIN_SCOPE_RESOLVER_RETURNED_INVALID_SNAPSHOT")
+            scope_issues = scope_snapshot.validate()
+            if scope_issues:
+                raise ValueError(
+                    "OPEN_DOMAIN_SCOPE_RESOLVER_SNAPSHOT_INVALID|" + "|".join(scope_issues)
+                )
+            if (
+                scope_snapshot.tenant_ref != principal.tenant_ref
+                or scope_snapshot.scope_id != normalized_request.scope_id
+                or scope_snapshot.claim_ref != normalized_request.claim.claim_id
+                or scope_snapshot.target_ref != normalized_request.claim.subject_ref
+            ):
+                raise PermissionError("OPEN_DOMAIN_SCOPE_RESOLVER_BINDING_MISMATCH")
+            return self.pipeline.run_scoped(
+                normalized_request, scope_snapshot,
+                tenant_ref=principal.tenant_ref,
+                proofs=(),
+                now=instant,
+            )
