@@ -212,7 +212,7 @@ def test_ps_trust_admission_detailed_preserves_incomplete_and_expired_evidence_a
 
 def test_ps_trust_admission_detailed_preserves_checker_resource_exhaustion(monkeypatch):
     graph, generation, universe, target, bindings, projection, result, receipt = build_context()
-    monkeypatch.setattr(eag_ps, "MAX_DP_TRANSITIONS", 1)
+    monkeypatch.setattr(eag_ps, "MAX_DP_TRANSITIONS", 0)
     outcome = verify_detailed(graph, generation, universe, target, bindings, projection, result, receipt)
     assert outcome.status is PSTrustAdmissionStatus.INCONCLUSIVE
     assert outcome.issues[0].startswith("P_ID_CERTIFICATE_CHECKER_RESOURCE_LIMIT:")
