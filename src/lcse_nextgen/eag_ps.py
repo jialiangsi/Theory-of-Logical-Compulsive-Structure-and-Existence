@@ -37,8 +37,12 @@ class PSCheckStatus(str,Enum):
     PASS="PASS"
     FAIL="FAIL"
     INCONCLUSIVE_RESOURCE_LIMIT="INCONCLUSIVE_RESOURCE_LIMIT"
+    INCONCLUSIVE_EVIDENCE="INCONCLUSIVE_EVIDENCE"
 
 class PSResourceLimitError(ValueError):
+    pass
+
+class PSInconclusiveEvidenceError(ValueError):
     pass
 
 @dataclass(frozen=True)
@@ -590,7 +594,10 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
     if tuple(cert.get("candidate_ids",()))!=tuple(sorted(truth_table)): return False
     eligible=[]
     for cid,row in truth_table.items():
-        if set(row)!=set(U) or any(v not in {FourValue.TRUE,FourValue.FALSE} for v in row.values()): return False
+        if set(row)!=set(U): return False
+        if any(v in {FourValue.UNKNOWN,FourValue.CONFLICT} for v in row.values()):
+            raise PSInconclusiveEvidenceError("EAG_PS_TRUTH_TABLE_UNKNOWN_OR_CONFLICT")
+        if any(v not in {FourValue.TRUE,FourValue.FALSE} for v in row.values()): return False
         if all(row[x] is FourValue.TRUE for x in T): eligible.append(cid)
     eligible=tuple(sorted(eligible))
     normalized={cid:{oid:value.value for oid,value in row.items()} for cid,row in truth_table.items()}
@@ -702,7 +709,11 @@ def _check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation
         return False
     eligible=[]
     for cid,row in truth_table.items():
-        if set(row)!=set(U) or any(value not in {FourValue.TRUE,FourValue.FALSE} for value in row.values()):
+        if set(row)!=set(U):
+            return False
+        if any(value in {FourValue.UNKNOWN,FourValue.CONFLICT} for value in row.values()):
+            raise PSInconclusiveEvidenceError("EAG_PS_NONEXISTENCE_TRUTH_TABLE_UNKNOWN_OR_CONFLICT")
+        if any(value not in {FourValue.TRUE,FourValue.FALSE} for value in row.values()):
             return False
         if all(row[x] is FourValue.TRUE for x in T):
             eligible.append(cid)
@@ -752,6 +763,8 @@ def check_ps_certificate_detailed(certificate:Mapping[str,Any],*,generation:Cand
             max_search_combinations=max_search_combinations)
     except PSResourceLimitError as exc:
         return PSCheckResult(PSCheckStatus.INCONCLUSIVE_RESOURCE_LIMIT,(str(exc),))
+    except PSInconclusiveEvidenceError as exc:
+        return PSCheckResult(PSCheckStatus.INCONCLUSIVE_EVIDENCE,(str(exc),))
     except (TypeError,ValueError,KeyError,AttributeError,IndexError):
         return PSCheckResult(PSCheckStatus.FAIL,("EAG_PS_CERTIFICATE_INVALID",))
     return PSCheckResult(PSCheckStatus.PASS if valid else PSCheckStatus.FAIL,())
@@ -785,6 +798,8 @@ def check_ps_nonexistence_certificate_detailed(certificate:Mapping[str,Any],*,ge
             max_search_combinations=max_search_combinations)
     except PSResourceLimitError as exc:
         return PSCheckResult(PSCheckStatus.INCONCLUSIVE_RESOURCE_LIMIT,(str(exc),))
+    except PSInconclusiveEvidenceError as exc:
+        return PSCheckResult(PSCheckStatus.INCONCLUSIVE_EVIDENCE,(str(exc),))
     except (TypeError,ValueError,KeyError,AttributeError,IndexError):
         return PSCheckResult(PSCheckStatus.FAIL,("EAG_PS_NONEXISTENCE_CERTIFICATE_INVALID",))
     return PSCheckResult(PSCheckStatus.PASS if valid else PSCheckStatus.FAIL,())
