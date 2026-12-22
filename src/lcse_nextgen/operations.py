@@ -62,6 +62,18 @@ class OperationAuthorityVerifier(Protocol):
                *, now: datetime) -> bool: ...
 
 
+class OperationLawProofVerifier(Protocol):
+    """Trusted verifier for every algebraic/determinism law claimed by an operation."""
+
+    def verify(self, record: OperationDefinitionRecord, *, now: datetime) -> bool: ...
+
+
+def _has_law_claims(operation: OperationContract) -> bool:
+    law = operation.law_profile
+    return any((law.commutative, law.associative, law.idempotent, law.invertible,
+        law.monotone, law.parallel_safe, law.deterministic))
+
+
 def _canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"),
         ensure_ascii=False, allow_nan=False)
@@ -165,8 +177,13 @@ class OperationResolution:
 
 
 class OperationRegistry:
-    def __init__(self, authority_verifier: OperationAuthorityVerifier):
+    def __init__(
+        self,
+        authority_verifier: OperationAuthorityVerifier,
+        law_proof_verifier: OperationLawProofVerifier | None = None,
+    ):
         self.authority_verifier = authority_verifier
+        self.law_proof_verifier = law_proof_verifier
         self._records: dict[tuple[str, str], tuple[OperationDefinitionRecord, OperationPublicationReceipt]] = {}
 
     @staticmethod
@@ -279,6 +296,21 @@ class OperationRegistry:
             return OperationResolution(OperationResolutionStatus.DENIED, None, "", "OPERATION_EXPIRED")
         if not self.authority_verifier.verify(receipt, record, now=now):
             return OperationResolution(OperationResolutionStatus.DENIED, None, "", "OPERATION_PUBLICATION_ATTESTATION_INVALID")
+        if _has_law_claims(record.operation):
+            if self.law_proof_verifier is None:
+                return OperationResolution(
+                    OperationResolutionStatus.UNRESOLVED, None, "",
+                    "OPERATION_LAW_PROOF_VERIFIER_REQUIRED",
+                )
+            try:
+                law_verified = self.law_proof_verifier.verify(record, now=now)
+            except Exception:
+                law_verified = False
+            if law_verified is not True:
+                return OperationResolution(
+                    OperationResolutionStatus.DENIED, None, "",
+                    "OPERATION_LAW_PROOF_VERIFICATION_FAILED",
+                )
         snapshot = digest({"definition_digest": digest(operation_definition_body(record)),
             "receipt_digest": digest(asdict(receipt)), "scope_id": scope_id})
         return OperationResolution(OperationResolutionStatus.ACCEPTED, record, snapshot, "")
