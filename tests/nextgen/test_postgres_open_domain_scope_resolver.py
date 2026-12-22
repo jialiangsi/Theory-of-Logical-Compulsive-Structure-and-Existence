@@ -240,3 +240,142 @@ def test_postgres_scope_resolver_rejects_unclassified_scope_even_if_snapshot_is_
     )
     with pytest.raises(PermissionError, match="SNAPSHOT_RESOLUTION_BINDING_MISMATCH"):
         resolver.resolve(principal, unclassified_request, now=NOW)
+
+
+
+def _temporary_evidence(scope, *, condition_polarity=None, extra_claims=(), extra_records=()):
+    verifier = HMACEvidenceVerifier(
+        b"temporary-local-evidence-verifier-key-32-bytes!!",
+        "evidence-verifier:temporary-local:test",
+    )
+    claims = [
+        ClaimRecord(
+            "claim:limit", "subject:alpha", "predicate:limit", "observed",
+            scope.scope_id, scope.semantic_domain.semantic_version,
+        ),
+        ClaimRecord(
+            "claim:alpha", "subject:alpha", "predicate:valid", "observed",
+            scope.scope_id, scope.semantic_domain.semantic_version,
+        ),
+        *extra_claims,
+    ]
+    records = []
+    if condition_polarity is not None:
+        payload = {
+            "claim_id": "claim:alpha", "subject_ref": "subject:alpha",
+            "predicate_ref": "predicate:valid", "object_ref": "observed",
+        }
+        records.append(EvidenceRecord(
+            "evidence:condition", "claim:alpha", condition_polarity,
+            "source:condition", "source-family:condition", scope.scope_id,
+            (NOW - timedelta(minutes=5)).isoformat(), payload, digest(payload),
+            EvidenceVerification.VERIFIED, (NOW + timedelta(hours=1)).isoformat(),
+        ))
+    limit_payload = {"limit": "observed"}
+    records.append(EvidenceRecord(
+        "evidence:limit", "claim:limit", "SUPPORTS",
+        "source:limit", "source-family:limit", scope.scope_id,
+        (NOW - timedelta(minutes=5)).isoformat(), limit_payload, digest(limit_payload),
+        EvidenceVerification.VERIFIED, (NOW + timedelta(hours=1)).isoformat(),
+    ))
+    records.extend(extra_records)
+    receipts = tuple(verifier.sign(
+        record, verified_at=(NOW - timedelta(minutes=4)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    ) for record in records)
+    domain_entries = list(scope.evidence_domain.entries)
+    if condition_polarity is not None:
+        condition_record = next(x for x in records if x.evidence_id == "evidence:condition")
+        domain_entries.append(EvidenceDomainEntry(
+            condition_record.evidence_id, condition_record.source_family,
+            condition_record.payload_digest, "ACTIVE",
+            (NOW - timedelta(minutes=5)).isoformat(),
+            (NOW + timedelta(hours=1)).isoformat(), "claim:alpha", scope.scope_id,
+        ))
+    scoped = replace(
+        scope,
+        evidence_domain=EvidenceDomainSnapshot(
+            scope.evidence_domain.snapshot_ref, NOW.isoformat(),
+            tuple(sorted(domain_entries, key=lambda item: item.evidence_ref)),
+        ),
+    )
+    snapshot = SimpleNamespace(
+        claims=tuple(claims), records=tuple(records),
+        verification_receipts=receipts, revocation_receipts=(),
+        snapshot_digest="b" * 64, tenant_ref=scope.tenant_ref,
+    )
+    return scoped, snapshot, verifier
+
+
+def test_temporary_local_falsifiability_distinguishes_false_true_and_unknown():
+    resolver, scope, *_ = make_fixture()
+    stable_scope, stable_snapshot, verifier = _temporary_evidence(
+        scope, condition_polarity="REFUTES",
+    )
+    stable = assess_temporary_local_ontology(
+        stable_scope, stable_snapshot, evidence_verifier=verifier, now=NOW,
+    )
+    assert stable.decision == "STABLE_WITHIN_LOCAL_SCOPE"
+    assert stable.validate() == ()
+
+    trigger_scope, trigger_snapshot, verifier = _temporary_evidence(
+        scope, condition_polarity="SUPPORTS",
+    )
+    triggered = assess_temporary_local_ontology(
+        trigger_scope, trigger_snapshot, evidence_verifier=verifier, now=NOW,
+    )
+    assert triggered.decision == "REOPEN_REQUIRED"
+    assert triggered.triggered_condition_refs == ("predicate:valid",)
+
+    unknown_scope, unknown_snapshot, verifier = _temporary_evidence(scope)
+    unknown = assess_temporary_local_ontology(
+        unknown_scope, unknown_snapshot, evidence_verifier=verifier, now=NOW,
+    )
+    assert unknown.decision == "UNDETERMINED"
+    assert unknown.undetermined_condition_refs == ("predicate:valid",)
+
+
+def test_temporary_local_falsifiability_reopens_on_new_objects_or_unbound_claims():
+    _, scope, *_ = make_fixture()
+    new_claim = ClaimRecord(
+        "claim:new", "subject:outside", "predicate:valid", "observed",
+        scope.scope_id, scope.semantic_domain.semantic_version,
+    )
+    scoped, snapshot, verifier = _temporary_evidence(
+        scope, condition_polarity="REFUTES", extra_claims=(new_claim,),
+    )
+    result = assess_temporary_local_ontology(
+        scoped, snapshot, evidence_verifier=verifier, now=NOW,
+    )
+    assert result.decision == "REOPEN_REQUIRED"
+    assert result.outside_object_refs == ("subject:outside",)
+    assert result.unbound_claim_refs == ("claim:new",)
+
+
+def test_temporary_local_assessment_rejects_unbound_evidence_and_unverified_boundary_basis():
+    _, scope, *_ = make_fixture()
+    payload = {"claim_id": "claim:alpha", "predicate_ref": "predicate:valid"}
+    new_record = EvidenceRecord(
+        "evidence:unbound", "claim:alpha", "SUPPORTS",
+        "source:unbound", "source-family:unbound", scope.scope_id,
+        (NOW - timedelta(minutes=5)).isoformat(), payload, digest(payload),
+        EvidenceVerification.VERIFIED, (NOW + timedelta(hours=1)).isoformat(),
+    )
+    scoped, snapshot, verifier = _temporary_evidence(
+        scope, condition_polarity="REFUTES", extra_records=(new_record,),
+    )
+    result = assess_temporary_local_ontology(
+        scoped, snapshot, evidence_verifier=verifier, now=NOW,
+    )
+    assert result.decision == "REOPEN_REQUIRED"
+    assert result.unbound_evidence_refs == ("evidence:unbound",)
+
+    missing_basis = replace(snapshot, records=tuple(
+        item for item in snapshot.records if item.evidence_id != "evidence:limit"
+    ), verification_receipts=tuple(
+        item for item in snapshot.verification_receipts if item.evidence_id != "evidence:limit"
+    ))
+    with pytest.raises(ValueError, match="OBJECTIVE_LIMIT_EVIDENCE_NOT_VERIFIED"):
+        assess_temporary_local_ontology(
+            scoped, missing_basis, evidence_verifier=verifier, now=NOW,
+        )
