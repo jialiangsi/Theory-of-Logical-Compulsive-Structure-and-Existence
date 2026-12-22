@@ -58,8 +58,12 @@ class PSIdentityTargetContractV1:
         return {key: value for key, value in asdict(self).items() if key != "signature"}
 
     @property
+    def content_digest(self) -> str:
+        return digest(self.body())
+
+    @property
     def contract_ref(self) -> str:
-        return "ps-identity-contract-sha256:" + digest(self.body())
+        return "ps-identity-contract-sha256:" + self.content_digest
 
     def validate(self) -> tuple[str, ...]:
         issues: list[str] = []
