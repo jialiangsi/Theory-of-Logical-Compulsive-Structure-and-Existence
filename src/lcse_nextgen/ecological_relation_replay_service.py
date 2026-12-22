@@ -93,6 +93,7 @@ class EcologicalRelationProofReplayService:
         delta: ScopeExpansionDelta,
         historical_proofs: tuple[LocalProofRecord, ...],
         *,
+        required_proof_refs: tuple[str, ...] = (),
         now: datetime | None = None,
     ) -> EcologicalRelationReplayResult:
         now = now or datetime.now(timezone.utc)
@@ -121,8 +122,24 @@ class EcologicalRelationProofReplayService:
         if committed is None or committed.scope.scope_digest != new_scope.scope_digest:
             raise ValueError("ECOLOGICAL_REPLAY_NEW_SCOPE_NOT_COMMITTED")
 
+        if (
+            not isinstance(required_proof_refs, tuple)
+            or any(not isinstance(ref, str) or not ref.strip() for ref in required_proof_refs)
+            or required_proof_refs != tuple(sorted(set(required_proof_refs)))
+        ):
+            raise ValueError("ECOLOGICAL_REPLAY_REQUIRED_PROOF_REFS_INVALID")
+        historical_by_ref = {proof.proof_ref: proof for proof in historical_proofs}
+        if len(historical_by_ref) != len(historical_proofs):
+            raise ValueError("ECOLOGICAL_REPLAY_HISTORICAL_PROOF_REFS_DUPLICATE")
+        missing_required = set(required_proof_refs) - set(historical_by_ref)
+        if missing_required:
+            return EcologicalRelationReplayResult(
+                "", ProofRevalidationStatus.INCONCLUSIVE, (), (),
+                ("ECOLOGICAL_REPLAY_REQUIRED_PROOF_MISSING",),
+            )
         plan = build_proof_revalidation_plan(
             historical_proofs, delta, now=now,
+            force_revalidate_refs=required_proof_refs,
         )
         if not plan.tasks:
             return EcologicalRelationReplayResult(
@@ -135,6 +152,9 @@ class EcologicalRelationProofReplayService:
                 (), ("ECOLOGICAL_REPLAY_TASK_LIMIT_EXCEEDED",),
             )
 
+        task_proof_refs = {task.proof_ref for task in plan.tasks}
+        if not set(required_proof_refs).issubset(task_proof_refs):
+            raise ValueError("ECOLOGICAL_REPLAY_REQUIRED_PROOF_TASKS_INCOMPLETE")
         self.revalidation_store.register_plan(plan, historical_proofs, now=now)
         try:
             self.worker.run_once(limit=len(plan.tasks))
