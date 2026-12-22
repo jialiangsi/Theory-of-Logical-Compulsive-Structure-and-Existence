@@ -212,6 +212,124 @@ class EcologicalRelationProofInputs:
     same_boundary_ref: str = ""
 
 
+def ecological_relation_assignment_digest(
+    relation_kind: EcologicalRelationKind,
+    relation_constraint_basis_digest: str,
+    proof_obligation_kinds: tuple[str, ...],
+    required_proof_refs: tuple[str, ...],
+) -> str:
+    return digest({
+        "relation_kind": relation_kind.value,
+        "relation_constraint_basis_digest": relation_constraint_basis_digest,
+        "proof_obligation_kinds": list(proof_obligation_kinds),
+        "required_proof_refs": list(required_proof_refs),
+    })
+
+
+@dataclass(frozen=True)
+class EcologicalRelationConstraint:
+    constraint_ref: str
+    relation_ref: str
+    relation_kind: EcologicalRelationKind
+    participant_refs: tuple[str, ...]
+    relation_constraint_basis_digest: str
+    proof_target_assignment_digest: str
+    proof_target_contract_ref: str
+    proof_obligation_kinds: tuple[str, ...]
+    required_proof_refs: tuple[str, ...]
+
+    def validate(self, graph_domain: object) -> tuple[str, ...]:
+        issues: list[str] = []
+        for name, value in (
+            ("CONSTRAINT_REF", self.constraint_ref),
+            ("RELATION_REF", self.relation_ref),
+            ("PROOF_TARGET_CONTRACT_REF", self.proof_target_contract_ref),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                issues.append("ECOLOGICAL_RELATION_CONSTRAINT_" + name + "_REQUIRED")
+        if not isinstance(self.relation_kind, EcologicalRelationKind):
+            issues.append("ECOLOGICAL_RELATION_CONSTRAINT_KIND_INVALID")
+        if (
+            not isinstance(self.participant_refs, tuple) or len(self.participant_refs) < 2
+            or any(not isinstance(ref, str) or not ref.strip() for ref in self.participant_refs)
+            or len(set(self.participant_refs)) != len(self.participant_refs)
+        ):
+            issues.append("ECOLOGICAL_RELATION_CONSTRAINT_PARTICIPANTS_INVALID")
+        else:
+            object_refs = getattr(graph_domain, "object_refs", frozenset())
+            if not set(self.participant_refs).issubset(set(object_refs)):
+                issues.append("ECOLOGICAL_RELATION_CONSTRAINT_PARTICIPANT_OUT_OF_SCOPE")
+        relation_refs = getattr(graph_domain, "relation_refs", frozenset())
+        if self.relation_ref not in relation_refs:
+            issues.append("ECOLOGICAL_RELATION_CONSTRAINT_RELATION_OUT_OF_SCOPE")
+        for name, value in (
+            ("BASIS_DIGEST", self.relation_constraint_basis_digest),
+            ("ASSIGNMENT_DIGEST", self.proof_target_assignment_digest),
+        ):
+            if (
+                not isinstance(value, str) or len(value) != 64
+                or any(char not in "0123456789abcdef" for char in value)
+            ):
+                issues.append("ECOLOGICAL_RELATION_CONSTRAINT_" + name + "_INVALID")
+        if (
+            not isinstance(self.proof_obligation_kinds, tuple)
+            or not self.proof_obligation_kinds
+            or any(not isinstance(item, str) or not item.strip()
+                   for item in self.proof_obligation_kinds)
+            or len(set(self.proof_obligation_kinds)) != len(self.proof_obligation_kinds)
+        ):
+            issues.append("ECOLOGICAL_RELATION_CONSTRAINT_OBLIGATIONS_INVALID")
+        if (
+            not isinstance(self.required_proof_refs, tuple)
+            or self.required_proof_refs != tuple(sorted(set(self.required_proof_refs)))
+            or any(not isinstance(ref, str) or not ref.strip() for ref in self.required_proof_refs)
+        ):
+            issues.append("ECOLOGICAL_RELATION_CONSTRAINT_PROOF_REFS_INVALID")
+        if (
+            isinstance(self.relation_kind, EcologicalRelationKind)
+            and isinstance(self.proof_obligation_kinds, tuple)
+            and isinstance(self.required_proof_refs, tuple)
+            and isinstance(self.relation_constraint_basis_digest, str)
+            and len(self.relation_constraint_basis_digest) == 64
+            and isinstance(self.proof_target_assignment_digest, str)
+            and len(self.proof_target_assignment_digest) == 64
+        ):
+            expected = ecological_relation_assignment_digest(
+                self.relation_kind, self.relation_constraint_basis_digest,
+                self.proof_obligation_kinds, self.required_proof_refs,
+            )
+            if expected != self.proof_target_assignment_digest:
+                issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ASSIGNMENT_DIGEST_MISMATCH")
+        return tuple(sorted(set(issues)))
+
+
+def build_ecological_relation_constraint(
+    preconditions: "EcologicalRelationPreconditionResult",
+    *,
+    constraint_ref: str,
+    relation_ref: str,
+    participant_refs: tuple[str, ...],
+    proof_target_contract_ref: str,
+) -> EcologicalRelationConstraint:
+    if (
+        not isinstance(preconditions, EcologicalRelationPreconditionResult)
+        or preconditions.status is not EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
+        or preconditions.relation_kind is None
+    ):
+        raise ValueError("ECOLOGICAL_RELATION_CONSTRAINT_PRECONDITIONS_NOT_READY")
+    return EcologicalRelationConstraint(
+        constraint_ref=constraint_ref,
+        relation_ref=relation_ref,
+        relation_kind=preconditions.relation_kind,
+        participant_refs=participant_refs,
+        relation_constraint_basis_digest=preconditions.relation_constraint_basis_digest,
+        proof_target_assignment_digest=preconditions.proof_target_assignment_digest,
+        proof_target_contract_ref=proof_target_contract_ref,
+        proof_obligation_kinds=preconditions.proof_obligation_kinds,
+        required_proof_refs=preconditions.required_proof_refs,
+    )
+
+
 @dataclass(frozen=True)
 class EcologicalRelationPreconditionResult:
     status: EcologicalRelationPreconditionStatus
@@ -223,12 +341,12 @@ class EcologicalRelationPreconditionResult:
 
     @property
     def proof_target_assignment_digest(self) -> str:
-        return digest({
-            "relation_kind": self.relation_kind.value if self.relation_kind else None,
-            "relation_constraint_basis_digest": self.relation_constraint_basis_digest,
-            "proof_obligation_kinds": list(self.proof_obligation_kinds),
-            "required_proof_refs": list(self.required_proof_refs),
-        })
+        if self.relation_kind is None:
+            return ""
+        return ecological_relation_assignment_digest(
+            self.relation_kind, self.relation_constraint_basis_digest,
+            self.proof_obligation_kinds, self.required_proof_refs,
+        )
 
 
 def resolve_ecological_relation_preconditions(
