@@ -1,4 +1,4 @@
-# Proof Replay Input Bundle v1
+# Proof Replay Input Bundle — current schema v2 (historical v1 filename)
 
 Status: IMPLEMENTED REFERENCE CONTRACT / NOT YET PRODUCTION-ACCEPTED
 
@@ -10,7 +10,7 @@ A bundle is an input package, not a proof. A valid bundle digest proves only tha
 
 ## Payload contents
 
-Schema identifier: `lcse-proof-replay-input/1`.
+Schema identifier: `lcse-proof-replay-input/2`. Schema v1 is superseded because the signed target-contract assignment domains were separated; v1 payloads are not silently reinterpreted as v2.
 
 The canonical body contains:
 
@@ -20,7 +20,7 @@ The canonical body contains:
 4. Immutable old/new OpenDomainScopeSnapshot objects when scope references exist. Production mode requires both snapshots and exact equality between each snapshot's LocalScope projection and the scope being replayed.
 5. Tenant-bound EvidenceStoreSnapshot, including claims, evidence records, source verification receipts and signed revocation receipts. Source snapshot and scoped projection digests are rechecked.
 6. Full tenant-scoped RuleStoreSnapshot, including every RuleRecord and its RulePublicationReceipt, plus exact RuleRecord + RulePublicationReceipt + FiniteRuleExpressionV2 artifacts for every unique rule/version/digest referenced by the certificate. The full registry snapshot allows the receiving checker to replay active/suspended/revoked rule state and conflict/refinement policy, not merely trust the worker's selected rule subset.
-7. Signed ProofTargetContract for the proposed new scope.
+7. Signed ProofTargetContract for the proposed new scope. `expected_assignment_digest` binds only the final proof-output assignment; `relation_constraint_assignment_digest` separately binds `LocalScope.relation_constraints_digest`. The two domains are never interchangeable.
 8. Canonical SHA-256 bundle digest over the complete body.
 
 The builder rejects source-store integrity failures, tenant-context mismatches, missing rule artifacts, missing evidence/claims, mismatched scope snapshots, target-contract scope mismatch, certificate/proof binding mismatch, malformed signatures/receipts and size-limit violations before returning a bundle.
@@ -65,3 +65,10 @@ The process adapter enforces command allowlisting, no shell, a restricted enviro
 5. Timeout, OOM, CPU exhaustion, child-process escape, filesystem/network access and process-kill tests under the actual production sandbox.
 6. Reproducible checker image build, SBOM/signature verification, deployment attestation and trust-profile pinning.
 7. End-to-end PostgreSQL lease fencing, bundle retrieval, independent checker replay, receipt signing and proof registry promotion under crash/retry/duplicate delivery.
+
+
+## Schema v2 target-contract binding
+
+The v2 target contract carries two independent optional digests. `expected_assignment_digest` is checked against the independent checker’s root output assignment. `relation_constraint_assignment_digest` is checked against the new LocalScope relation-constraint snapshot and participates in scope replay compatibility. Ecological precondition builders populate the latter and leave the former unset unless an output assignment is separately specified. The HMAC/Ed25519 signature and contract content address cover both fields. The bundle validator and SIR/0.2 validator enforce the relation-specific field; the compositional checker preserves the proof-output field for final certificate validation.
+
+This schema change does not itself implement ecological relation semantics. The current worker still replays finite-rule/2 certificate DAGs; relation-specific proof-obligation manifests require a typed artifact and independent semantic evaluator before any ecological relation can become admissible.
