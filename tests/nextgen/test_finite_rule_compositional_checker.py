@@ -696,3 +696,18 @@ def test_process_isolated_reference_worker_replays_canonical_bundle_end_to_end()
     assert decision.validate(task) == ()
     assert decision.status is ProofRevalidationStatus.PASS
     assert decision.input_bundle_digest == bundle.bundle_digest
+
+
+
+def test_compositional_checker_separates_relation_binding_from_output_assignment():
+    relation_digest = digest({"relation_constraint": "ecological:derived"})
+    assert relation_digest != digest({"amount": 100})
+    checker, plan, task, proof, certificate = make_case(
+        relation_constraints_digest=relation_digest,
+        old_relation_constraints_digest="",
+    )
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.PASS
