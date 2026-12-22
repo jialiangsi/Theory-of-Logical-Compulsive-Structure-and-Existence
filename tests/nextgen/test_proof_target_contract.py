@@ -31,6 +31,7 @@ def _arguments():
         "relation_constraint_assignment_digest": "b" * 64,
         "ecological_relation_artifact_digest": "c" * 64,
         "required_assumption_refs": ("assumption:a", "assumption:b"),
+        "required_proof_refs": ("proof:dependency:a", "proof:dependency:b"),
         "issued_at": (NOW - timedelta(minutes=1)).isoformat(),
         "expires_at": (NOW + timedelta(hours=1)).isoformat(),
     }
@@ -44,6 +45,9 @@ def test_ed25519_target_contract_signer_and_public_verifier_are_separate():
     assert len(contract.signature) == 128
     assert contract.contract_ref == "proof-target-contract:" + contract.content_digest
     assert verifier.verify(contract, now=NOW)
+    assert contract.required_proof_refs == ("proof:dependency:a", "proof:dependency:b")
+    assert contract.required_assumption_refs == ("assumption:a", "assumption:b")
+    assert "required_proof_refs" in contract.body()
     assert not Ed25519ProofTargetContractVerifier(
         Ed25519PrivateKey.generate().public_key(), ISSUER,
     ).verify(contract, now=NOW)
@@ -60,10 +64,14 @@ def test_ed25519_target_contract_rejects_tampered_body_or_signature():
     tampered_ecological_artifact = replace(
         contract, ecological_relation_artifact_digest="e" * 64,
     )
+    tampered_proof_refs = replace(
+        contract, required_proof_refs=("proof:dependency:substituted",),
+    )
     tampered_signature = replace(contract, signature="0" * 128)
     assert not verifier.verify(tampered_body, now=NOW)
     assert not verifier.verify(tampered_relation_binding, now=NOW)
     assert not verifier.verify(tampered_ecological_artifact, now=NOW)
+    assert not verifier.verify(tampered_proof_refs, now=NOW)
     assert not verifier.verify(tampered_signature, now=NOW)
 
 
@@ -103,3 +111,23 @@ def test_target_contract_validates_relation_constraint_digest_separately():
         assert "PROOF_TARGET_CONTRACT_RELATION_ASSIGNMENT_DIGEST_INVALID" in str(exc)
     else:
         raise AssertionError("invalid relation constraint digest was signed")
+
+
+
+def test_target_contract_keeps_proof_references_separate_from_assumptions():
+    authority = HMACProofTargetContractAuthority(
+        b"hmac-target-contract-authority-key-at-least-32-bytes", ISSUER,
+    )
+    args = _arguments()
+    contract = authority.sign(**args)
+    assert contract.required_assumption_refs == args["required_assumption_refs"]
+    assert contract.required_proof_refs == args["required_proof_refs"]
+    assert not set(contract.required_assumption_refs).intersection(contract.required_proof_refs)
+    invalid = dict(args)
+    invalid["required_proof_refs"] = ("assumption:a",)
+    try:
+        authority.sign(**invalid)
+    except ValueError as exc:
+        assert "PROOF_TARGET_CONTRACT_PROOF_REFS_NOT_CANONICAL_OR_SEPARATE" in str(exc)
+    else:
+        raise AssertionError("proof refs were accepted as generic assumptions")
