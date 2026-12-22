@@ -1,4 +1,4 @@
-# Proof Replay Input Bundle — current schema v2 (historical v1 filename)
+# Proof Replay Input Bundle — current schema v3 (historical v1 filename)
 
 Status: IMPLEMENTED REFERENCE CONTRACT / NOT YET PRODUCTION-ACCEPTED
 
@@ -10,7 +10,7 @@ A bundle is an input package, not a proof. A valid bundle digest proves only tha
 
 ## Payload contents
 
-Schema identifier: `lcse-proof-replay-input/2`. Schema v1 is superseded because the signed target-contract assignment domains were separated; v1 payloads are not silently reinterpreted as v2.
+Schema identifier: `lcse-proof-replay-input/3`. Schema v1 is superseded because signed target-contract assignment domains were separated; schema v2 is superseded by typed ecological-relation proof artifacts. Older payloads are not silently reinterpreted as v3.
 
 The canonical body contains:
 
@@ -20,8 +20,9 @@ The canonical body contains:
 4. Immutable old/new OpenDomainScopeSnapshot objects when scope references exist. Production mode requires both snapshots and exact equality between each snapshot's LocalScope projection and the scope being replayed.
 5. Tenant-bound EvidenceStoreSnapshot, including claims, evidence records, source verification receipts and signed revocation receipts. Source snapshot and scoped projection digests are rechecked.
 6. Full tenant-scoped RuleStoreSnapshot, including every RuleRecord and its RulePublicationReceipt, plus exact RuleRecord + RulePublicationReceipt + FiniteRuleExpressionV2 artifacts for every unique rule/version/digest referenced by the certificate. The full registry snapshot allows the receiving checker to replay active/suspended/revoked rule state and conflict/refinement policy, not merely trust the worker's selected rule subset.
-7. Signed ProofTargetContract for the proposed new scope. `expected_assignment_digest` binds only the final proof-output assignment; `relation_constraint_assignment_digest` separately binds `LocalScope.relation_constraints_digest`. The two domains are never interchangeable.
-8. Canonical SHA-256 bundle digest over the complete body.
+7. Signed ProofTargetContract for the proposed new scope. `expected_assignment_digest` binds only the final proof-output assignment; `relation_constraint_assignment_digest` separately binds `LocalScope.relation_constraints_digest`; `ecological_relation_artifact_digest` binds the typed ecological proof artifact. These domains are never interchangeable.
+8. Optional typed ecological-relation proof artifact(s), required whenever the committed new scope contains an ecological relation constraint. The current implementation permits exactly one such constraint per target contract.
+9. Canonical SHA-256 bundle digest over the complete body.
 
 The builder rejects source-store integrity failures, tenant-context mismatches, missing rule artifacts, missing evidence/claims, mismatched scope snapshots, target-contract scope mismatch, certificate/proof binding mismatch, malformed signatures/receipts and size-limit violations before returning a bundle.
 
@@ -72,3 +73,10 @@ The process adapter enforces command allowlisting, no shell, a restricted enviro
 The v2 target contract carries two independent optional digests. `expected_assignment_digest` is checked against the independent checker’s root output assignment. `relation_constraint_assignment_digest` is checked against the new LocalScope relation-constraint snapshot and participates in scope replay compatibility. Ecological precondition builders populate the latter and leave the former unset unless an output assignment is separately specified. The HMAC/Ed25519 signature and contract content address cover both fields. The bundle validator and SIR/0.2 validator enforce the relation-specific field; the compositional checker preserves the proof-output field for final certificate validation.
 
 This schema change does not itself implement ecological relation semantics. The current worker still replays finite-rule/2 certificate DAGs; relation-specific proof-obligation manifests require a typed artifact and independent semantic evaluator before any ecological relation can become admissible.
+
+
+## Schema v3 ecological relation proof artifact
+
+The v3 bundle can carry a content-addressed `EcologicalRelationProofArtifact`. It binds the relation kind/ref, participant structures, R(Sn) basis, obligation manifest, required proof refs, stable scope-basis digest, raw evidence snapshot digest, complete rule-registry snapshot digest, certificate digest and obligation-to-certificate-node output bindings. Each binding names the exact node(s), expected `ECOLOGICAL_OBLIGATION:<kind>:PROVEN` effect and output digest. The artifact digest is separately covered by the signed ProofTargetContract.
+
+The bundle validator checks artifact/scope/constraint/certificate/snapshot/target-contract consistency and refuses ecological target contracts without artifacts. The isolated finite-rule checker still has to replay the complete certificate DAG; an artifact or its digest is not proof by itself. Production-grade ecological admission additionally requires an independently pinned, trusted ecological rule profile mapping each obligation kind to approved rule identities and versions. That profile and full OpenDomainPipeline gate integration are not yet complete. Until then, ecological constraints remain non-admissible and OpenDomainPipeline returns UNKNOWN/INCONCLUSIVE.
