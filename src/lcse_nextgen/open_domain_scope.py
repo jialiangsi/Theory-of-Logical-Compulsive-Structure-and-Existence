@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
 from datetime import datetime
+from enum import Enum
 from typing import Any
 
 
@@ -61,6 +62,12 @@ class ObjectDomainEntry:
         return tuple(sorted(set(issues)))
 
 
+class ObjectDomainClosureStatus(str, Enum):
+    OPEN = "OPEN"
+    UNKNOWN = "UNKNOWN"
+    CLOSED_PROVEN = "CLOSED_PROVEN"
+
+
 @dataclass(frozen=True)
 class ObjectDomainSnapshot:
     snapshot_ref: str
@@ -68,6 +75,8 @@ class ObjectDomainSnapshot:
     inclusion_rule_ref: str
     exclusion_rule_refs: tuple[str, ...] = ()
     source_scope_id: str = ""
+    closure_status: ObjectDomainClosureStatus = ObjectDomainClosureStatus.OPEN
+    closure_certificate_ref: str = ""
 
     def validate(self) -> tuple[str, ...]:
         issues = []
@@ -75,6 +84,13 @@ class ObjectDomainSnapshot:
             issues.append("OBJECT_DOMAIN_SNAPSHOT_ANCHOR_REQUIRED")
         if self.source_scope_id and not _valid_ref(self.source_scope_id):
             issues.append("OBJECT_DOMAIN_SOURCE_SCOPE_INVALID")
+        if not isinstance(self.closure_status, ObjectDomainClosureStatus):
+            issues.append("OBJECT_DOMAIN_CLOSURE_STATUS_INVALID")
+        elif self.closure_status is ObjectDomainClosureStatus.CLOSED_PROVEN:
+            if not _valid_ref(self.closure_certificate_ref):
+                issues.append("OBJECT_DOMAIN_CLOSURE_CERTIFICATE_REQUIRED")
+        elif self.closure_certificate_ref:
+            issues.append("OBJECT_DOMAIN_CLOSURE_CERTIFICATE_UNEXPECTED")
         if not isinstance(self.entries, tuple) or any(not isinstance(x, ObjectDomainEntry) for x in self.entries):
             issues.append("OBJECT_DOMAIN_ENTRIES_INVALID")
         else:
@@ -92,6 +108,20 @@ class ObjectDomainSnapshot:
         return tuple(sorted(set(issues)))
 
     @property
+    def is_closed_proven(self) -> bool:
+        return self.closure_status is ObjectDomainClosureStatus.CLOSED_PROVEN
+
+    @property
+    def closure_basis_digest(self) -> str:
+        return _digest({
+            "snapshot_ref": self.snapshot_ref,
+            "entries": [asdict(item) for item in self.entries],
+            "inclusion_rule_ref": self.inclusion_rule_ref,
+            "exclusion_rule_refs": list(self.exclusion_rule_refs),
+            "source_scope_id": self.source_scope_id,
+        })
+
+    @property
     def snapshot_digest(self) -> str:
         return _digest(asdict(self))
 
@@ -99,6 +129,8 @@ class ObjectDomainSnapshot:
     def from_structure_snapshots(
         cls, snapshots: tuple[Any, ...], *, inclusion_rule_ref: str,
         exclusion_rule_refs: tuple[str, ...] = (),
+        closure_status: ObjectDomainClosureStatus = ObjectDomainClosureStatus.OPEN,
+        closure_certificate_ref: str = "",
     ) -> "ObjectDomainSnapshot":
         """Create an object-domain snapshot from immutable NGM StructureSnapshot records."""
         from .eag_ps import digest
@@ -143,6 +175,8 @@ class ObjectDomainSnapshot:
             inclusion_rule_ref=inclusion_rule_ref,
             exclusion_rule_refs=exclusion_rule_refs,
             source_scope_id=source_scope_id,
+            closure_status=closure_status,
+            closure_certificate_ref=closure_certificate_ref,
         )
         issues = result.validate()
         if issues:
