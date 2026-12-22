@@ -201,7 +201,7 @@ def ecological_inputs(kind, **changes):
         scope_digest="1"*64,
         evidence_snapshot_digest="2"*64,
         domain_rule_snapshot_digest="3"*64,
-        environment_parameter_digest="4"*64,
+        parameter_boundary_digest="4"*64,
         target_independence_proof_refs=("proof:independent-B",),
     )
     return replace(base,**changes)
