@@ -4,10 +4,13 @@ from lcse_nextgen.relation_semantics import (
     BinaryOppositionPreconditionStatus,
     EcologicalRelationAvailability,
     EcologicalRelationKind,
+    EcologicalRelationPreconditionStatus,
+    EcologicalRelationProofInputs,
     RelationKind,
     ecological_relation_availability,
     RelationResolution,
     resolve_boundary_exclusion_preconditions,
+    resolve_ecological_relation_preconditions,
     resolve_binary_opposition_preconditions,
     resolve_relation_contract,
 )
@@ -183,3 +186,110 @@ def test_boundary_exclusion_requires_multiple_categories_and_proof_reference():
     assert result.status is BoundaryExclusionPreconditionStatus.INVALID
     assert "BOUNDARY_EXCLUSION_REQUIRES_TWO_OR_MORE_CANONICAL_CATEGORIES" in result.issues
     assert "BOUNDARY_EXCLUSION_PROOF_REFERENCE_REQUIRED" in result.issues
+
+
+
+def ecological_inputs(kind, **changes):
+    from dataclasses import replace
+    base=EcologicalRelationProofInputs(
+        kind=kind,
+        participant_refs=("structure:A","structure:B"),
+        participant_p_id_proof_refs=("proof:P-id-A","proof:P-id-B"),
+        relation_constraint_proof_refs=("proof:Rsn-1","proof:Rsn-2"),
+        scope_digest="1"*64,
+        evidence_snapshot_digest="2"*64,
+        domain_rule_snapshot_digest="3"*64,
+        environment_parameter_digest="4"*64,
+        target_independence_proof_refs=("proof:independent-B",),
+    )
+    return replace(base,**changes)
+
+
+def test_environment_derivation_requires_preserved_source_and_independent_target():
+    inputs=ecological_inputs(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        environment_parameter_ref="environment:delegated-agency",
+        source_core_preservation_proof_ref="proof:source-core-intact",
+        source_non_alienation_proof_ref="proof:no-category-alienation",
+    )
+    result=resolve_ecological_relation_preconditions(inputs)
+    assert result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
+    assert result.relation_constraint_basis_digest
+    assert "proof:Rsn-1" in result.required_proof_refs
+    assert "proof:P-id-A" in result.required_proof_refs
+
+    missing=resolve_ecological_relation_preconditions(replace(
+        inputs,source_non_alienation_proof_ref=""))
+    assert missing.status is EcologicalRelationPreconditionStatus.UNRESOLVED
+    assert "ECOLOGICAL_RELATION_PROOF_REQUIRED:source_non_alienation_proof_ref" in missing.issues
+
+
+def test_environment_evolution_requires_core_breakage_alienation_and_no_identity_inheritance():
+    inputs=ecological_inputs(
+        EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        environment_parameter_ref="environment:threshold",
+        source_core_breakage_proof_ref="proof:source-core-broken",
+        source_categorical_alienation_proof_ref="proof:source-category-alienated",
+        target_identity_noninheritance_proof_refs=("proof:no-identity-inheritance",),
+    )
+    result=resolve_ecological_relation_preconditions(inputs)
+    assert result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
+    assert result.relation_constraint_basis_digest
+    missing=resolve_ecological_relation_preconditions(replace(
+        inputs,target_identity_noninheritance_proof_refs=()))
+    assert missing.status is EcologicalRelationPreconditionStatus.UNRESOLVED
+    assert "ECOLOGICAL_RELATION_TARGET_NONINHERITANCE_PROOFS_REQUIRED" in missing.issues
+
+
+def test_causal_position_generation_and_symbiosis_have_noninterchangeable_proofs():
+    causal=ecological_inputs(
+        EcologicalRelationKind.NECESSARY_CAUSAL_POSITION_GENERATION,
+        no_external_environment_proof_ref="proof:no-external-environment",
+        source_precedence_proof_ref="proof:A-before-B",
+        target_dependency_proof_ref="proof:B-depends-on-A",
+        target_nonreverse_precedence_proof_ref="proof:B-cannot-precede-A",
+        source_unique_generation_proof_ref="proof:A-uniquely-generates-B",
+    )
+    causal_result=resolve_ecological_relation_preconditions(causal)
+    assert causal_result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
+
+    symbiosis=ecological_inputs(
+        EcologicalRelationKind.SYMBIOSIS,
+        mutual_necessity_proof_refs=("proof:A-needs-B","proof:B-needs-A"),
+        synchronous_generation_proof_ref="proof:synchronous-generation",
+        synchronous_failure_proof_ref="proof:synchronous-failure",
+        same_logic_layer_ref="layer:1",same_goal_ref="goal:1",
+        same_boundary_ref="boundary:1",
+    )
+    symbiosis_result=resolve_ecological_relation_preconditions(symbiosis)
+    assert symbiosis_result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
+    missing=resolve_ecological_relation_preconditions(replace(
+        symbiosis,mutual_necessity_proof_refs=("proof:A-needs-B",)))
+    assert missing.status is EcologicalRelationPreconditionStatus.UNRESOLVED
+    assert "SYMBIOSIS_REQUIRES_BIDIRECTIONAL_NECESSITY_PROOFS" in missing.issues
+
+
+def test_relation_constraint_basis_excludes_relation_label_to_prevent_circularity():
+    derivation=ecological_inputs(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        environment_parameter_ref="environment:1",
+        source_core_preservation_proof_ref="proof:preserved",
+        source_non_alienation_proof_ref="proof:not-alienated",
+    )
+    evolution=ecological_inputs(
+        EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        environment_parameter_ref="environment:1",
+        source_core_breakage_proof_ref="proof:broken",
+        source_categorical_alienation_proof_ref="proof:alienated",
+        target_identity_noninheritance_proof_refs=("proof:no-inheritance",),
+    )
+    left=resolve_ecological_relation_preconditions(derivation)
+    right=resolve_ecological_relation_preconditions(evolution)
+    assert left.relation_constraint_basis_digest==right.relation_constraint_basis_digest
+
+
+def test_logical_absolute_domain_has_no_same_rank_relation_precondition_path():
+    result=resolve_ecological_relation_preconditions(ecological_inputs(
+        EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN))
+    assert result.status is EcologicalRelationPreconditionStatus.RESERVED_NON_OPERATIONAL
+    assert result.issues==("LOGICAL_ABSOLUTE_DOMAIN_RESERVED",)
