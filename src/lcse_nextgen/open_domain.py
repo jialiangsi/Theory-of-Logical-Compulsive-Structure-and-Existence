@@ -987,6 +987,7 @@ class OpenDomainPipeline:
                     or identity_proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
                     or identity_proof.instance_ref != identity_target_ref
                     or identity_proof.scope.scope_digest != scope_snapshot.to_identity_local_scope(identity_target_ref).scope_digest
+                    or identity_result.scope_digest != scope_snapshot.to_identity_local_scope(identity_target_ref).scope_digest
                     or identity_result.receipt is None
                     or identity_result.receipt.scope_digest != scope_snapshot.to_identity_local_scope(identity_target_ref).scope_digest
                     or identity_result.receipt.target_structure_ref != identity_target_ref
