@@ -604,6 +604,7 @@ def build_ecological_relation_proof_target_contract(
     semantic_version: str,
     issued_at: str,
     expires_at: str,
+    ecological_relation_artifact_digest: str = "",
 ):
     """Create a signed ProofTargetContract bound to this exact ecological obligation set."""
     from .proof_target_contract import ProofTargetContract
@@ -625,6 +626,7 @@ def build_ecological_relation_proof_target_contract(
         expected_structure_ref=expected_structure_ref,
         expected_effect="ECOLOGICAL_RELATION:" + preconditions.relation_kind.value + ":PROVEN",
         relation_constraint_assignment_digest=preconditions.proof_target_assignment_digest,
+        ecological_relation_artifact_digest=ecological_relation_artifact_digest,
         required_assumption_refs=preconditions.required_proof_refs,
         issued_at=issued_at,
         expires_at=expires_at,
