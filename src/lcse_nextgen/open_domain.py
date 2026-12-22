@@ -326,7 +326,7 @@ class OpenDomainPipeline:
         if not isinstance(_relation_gate_status, str) or _relation_gate_status not in {
             "NOT_REQUIRED", "SATISFIED", "BLOCKED_FALSE",
             "INCONCLUSIVE_UNKNOWN", "INCONCLUSIVE_CONFLICT",
-            "INCONCLUSIVE_GRAPH_INVALID",
+            "INCONCLUSIVE_GRAPH_INVALID", "INCONCLUSIVE_PROOF_REPLAY_REQUIRED",
         }:
             raise ValueError("OPEN_DOMAIN_RELATION_GATE_STATUS_INVALID")
 
@@ -679,6 +679,7 @@ class OpenDomainPipeline:
             "INCONCLUSIVE_UNKNOWN": "INCONCLUSIVE_RELATION_UNKNOWN",
             "INCONCLUSIVE_CONFLICT": "INCONCLUSIVE_RELATION_CONFLICT",
             "INCONCLUSIVE_GRAPH_INVALID": "INCONCLUSIVE_RELATION_GRAPH_INVALID",
+            "INCONCLUSIVE_PROOF_REPLAY_REQUIRED": "INCONCLUSIVE_RELATION_PROOF_REPLAY_REQUIRED",
         }[_relation_gate_status]
         result = OpenDomainRunResult(
             request.request_id, request.claim.claim_id, request.scope_id, tuple(results),
