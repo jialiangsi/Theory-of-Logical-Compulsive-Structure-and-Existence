@@ -281,6 +281,27 @@ class EcologicalRelationProofArtifact:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_TARGET_CONTRACT_BINDING_MISMATCH")
         if isinstance(certificate, ProofCertificateV2):
             nodes = {node.node_ref: node for node in certificate.nodes}
+            root = nodes.get(certificate.root_node_ref)
+            if root is None or not isinstance(root.output_structure, Mapping):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_ROOT_NODE_INVALID")
+            else:
+                root_assignment = root.output_structure.get("assignment", {})
+                required_root_assignment = {
+                    "relation_ref": self.relation_ref,
+                    "relation_constraint_basis_digest": self.relation_constraint_basis_digest,
+                    "proof_target_assignment_digest": self.proof_target_assignment_digest,
+                    "scope_basis_digest": self.scope_basis_digest,
+                    "evidence_snapshot_digest": self.evidence_snapshot_digest,
+                    "rule_snapshot_digest": self.rule_snapshot_digest,
+                    "participant_refs_digest": digest(list(self.participant_refs)),
+                }
+                if (
+                    root.output_structure.get("effect")
+                        != "ECOLOGICAL_RELATION:" + self.relation_kind.value + ":PROVEN"
+                    or any(root_assignment.get(key) != value
+                           for key, value in required_root_assignment.items())
+                ):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_ROOT_BINDING_MISMATCH")
             for binding in self.obligation_bindings:
                 for node_ref, rule_ref, rule_version, rule_digest, expected_digest in zip(
                     binding.certificate_node_refs, binding.rule_refs,
