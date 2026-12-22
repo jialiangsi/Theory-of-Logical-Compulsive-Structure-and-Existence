@@ -415,3 +415,11 @@ __all__ += [
     "build_ecological_relation_proof_artifact", "seal_ecological_relation_proof_artifact",
     "PostgresEcologicalRelationProofArtifactStore", "EcologicalRelationProofArtifactStoreSnapshot",
 ]
+
+
+from .ecological_relation_replay_service import (
+    EcologicalRelationProofReplayService, EcologicalRelationReplayResult,
+)
+__all__ += [
+    "EcologicalRelationProofReplayService", "EcologicalRelationReplayResult",
+]
