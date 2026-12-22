@@ -49,6 +49,7 @@ class ProofTargetContract:
     signature: str
     signature_algorithm: str = "hmac-sha256"
     relation_constraint_assignment_digest: str = ""
+    ecological_relation_artifact_digest: str = ""
 
     def body(self) -> dict:
         body = {
@@ -60,6 +61,7 @@ class ProofTargetContract:
             "expected_effect": self.expected_effect,
             "expected_assignment_digest": self.expected_assignment_digest,
             "relation_constraint_assignment_digest": self.relation_constraint_assignment_digest,
+            "ecological_relation_artifact_digest": self.ecological_relation_artifact_digest,
             "required_assumption_refs": list(self.required_assumption_refs),
             "issuer_ref": self.issuer_ref,
             "issued_at": self.issued_at,
@@ -92,6 +94,10 @@ class ProofTargetContract:
             self.relation_constraint_assignment_digest
         ):
             issues.append("PROOF_TARGET_CONTRACT_RELATION_ASSIGNMENT_DIGEST_INVALID")
+        if self.ecological_relation_artifact_digest and not _sha256(
+            self.ecological_relation_artifact_digest
+        ):
+            issues.append("PROOF_TARGET_CONTRACT_ECOLOGICAL_ARTIFACT_DIGEST_INVALID")
         if (
             not isinstance(self.required_assumption_refs, tuple)
             or any(not _ref(x) for x in self.required_assumption_refs)
@@ -147,6 +153,7 @@ class HMACProofTargetContractAuthority:
         expected_effect: str,
         expected_assignment_digest: str = "",
         relation_constraint_assignment_digest: str = "",
+        ecological_relation_artifact_digest: str = "",
         required_assumption_refs: tuple[str, ...] = (),
         issued_at: str,
         expires_at: str,
@@ -161,6 +168,7 @@ class HMACProofTargetContractAuthority:
             expected_effect=expected_effect,
             expected_assignment_digest=expected_assignment_digest,
             relation_constraint_assignment_digest=relation_constraint_assignment_digest,
+            ecological_relation_artifact_digest=ecological_relation_artifact_digest,
             required_assumption_refs=tuple(required_assumption_refs),
             issuer_ref=self.issuer_ref,
             issued_at=issued_at,
@@ -251,6 +259,7 @@ class Ed25519ProofTargetContractSigner:
         expected_effect: str,
         expected_assignment_digest: str = "",
         relation_constraint_assignment_digest: str = "",
+        ecological_relation_artifact_digest: str = "",
         required_assumption_refs: tuple[str, ...] = (),
         issued_at: str,
         expires_at: str,
@@ -265,6 +274,7 @@ class Ed25519ProofTargetContractSigner:
             expected_effect=expected_effect,
             expected_assignment_digest=expected_assignment_digest,
             relation_constraint_assignment_digest=relation_constraint_assignment_digest,
+            ecological_relation_artifact_digest=ecological_relation_artifact_digest,
             required_assumption_refs=tuple(required_assumption_refs),
             issuer_ref=self.issuer_ref,
             issued_at=issued_at,
