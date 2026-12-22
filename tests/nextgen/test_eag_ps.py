@@ -330,3 +330,38 @@ def test_detailed_ps_checker_bounds_optimum_enumeration_work(monkeypatch):
     )
     assert checked.status is PSCheckStatus.INCONCLUSIVE_RESOURCE_LIMIT
     assert checked.issues == ("EAG_PS_CHECKER_OPTIMA_COVERAGE_LIMIT_EXCEEDED",)
+
+
+def test_detailed_ps_certificate_checker_preserves_unknown_and_conflict():
+    g, table, result = run()
+    uncertain = {candidate_id: dict(row) for candidate_id, row in table.items()}
+    first_candidate = next(iter(uncertain))
+    uncertain[first_candidate]["bad-active"] = FourValue.UNKNOWN
+    checked = check_ps_certificate_detailed(
+        result.certificate, generation=g, universe=tuple(row["id"] for row in ROWS),
+        target=("good",), truth_table=uncertain, anchor_ref="anchor:account",
+        scope_ref="scope:test", evidence_refs=("ev:1", "ev:2"),
+    )
+    assert checked.status is PSCheckStatus.INCONCLUSIVE_EVIDENCE
+    assert checked.issues == ("EAG_PS_TRUTH_TABLE_UNKNOWN_OR_CONFLICT",)
+
+
+def test_detailed_nonexistence_checker_does_not_turn_conflict_into_negative_proof():
+    g = generate_finite_candidates({"active": "Bool"}, {"active": [True]})
+    rows = [{"id": "target", "active": True}, {"id": "other", "active": True}]
+    table = evaluate_candidate_table(g, rows)
+    result = solve_ps(
+        g, universe=("target", "other"), target=("target",), truth_table=table,
+        anchor_ref="anchor:account", scope_ref="scope:test", evidence_refs=(),
+    )
+    assert result.status is PSStatus.NOT_FINITE_DEFINABLE_IN_LANGUAGE
+    conflicting = {candidate_id: dict(row) for candidate_id, row in table.items()}
+    first_candidate = next(iter(conflicting))
+    conflicting[first_candidate]["other"] = FourValue.CONFLICT
+    checked = check_ps_nonexistence_certificate_detailed(
+        result.certificate, generation=g, universe=("target", "other"), target=("target",),
+        truth_table=conflicting, anchor_ref="anchor:account", scope_ref="scope:test",
+        evidence_refs=(),
+    )
+    assert checked.status is PSCheckStatus.INCONCLUSIVE_EVIDENCE
+    assert checked.issues == ("EAG_PS_NONEXISTENCE_TRUTH_TABLE_UNKNOWN_OR_CONFLICT",)
