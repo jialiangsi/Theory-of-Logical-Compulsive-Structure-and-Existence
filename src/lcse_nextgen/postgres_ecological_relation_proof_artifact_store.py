@@ -126,7 +126,7 @@ class PostgresEcologicalRelationProofArtifactStore:
     def verify_schema(self) -> bool:
         return verify_tenant_rls_schema(self.connection_factory, {
             "lcse_ecological_relation_proof_artifact": "lcse_ecological_relation_proof_artifact_tenant_policy",
-            "lcse_ecological_relation_proof_artifact_event_head": "lcse_ecological_relation_proof_artifact_event_head_tenant_policy",
+            "lcse_ecological_relation_proof_artifact_event_head": "lcse_ecological_proof_artifact_event_head_tenant_policy",
             "lcse_ecological_relation_proof_artifact_event": "lcse_ecological_relation_proof_artifact_event_tenant_policy",
         })
 
