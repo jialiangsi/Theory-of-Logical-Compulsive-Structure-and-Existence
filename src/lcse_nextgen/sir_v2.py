@@ -355,6 +355,27 @@ def _validate_ecological_relation_assertion(
         return (), tuple(unresolved)
 
     parameters = relation.parameters
+    snapshot_bindings = (
+        ("scope_digest", context.get("scope_snapshot_digest"), inputs.scope_digest),
+        ("domain_rule_snapshot_digest", context.get("domain_rule_snapshot_digest"),
+         inputs.domain_rule_snapshot_digest),
+        ("parameter_boundary_digest", context.get("parameter_boundary_digest"),
+         inputs.parameter_boundary_digest),
+    )
+    if any(not isinstance(expected, str) or not expected.strip()
+           for _name, expected, _actual in snapshot_bindings):
+        unresolved.append("SIR_V2_ECOLOGICAL_RELATION_SNAPSHOT_CONTEXT_REQUIRED:" + relation.relation_id)
+        return (), tuple(unresolved)
+    for name, expected, actual in snapshot_bindings:
+        if expected != actual:
+            issues.append("SIR_V2_ECOLOGICAL_RELATION_SNAPSHOT_BINDING_MISMATCH:"
+                          + relation.relation_id + ":" + name)
+    if issues:
+        return tuple(issues), ()
+    context_evidence_digest = context.get("evidence_snapshot_digest", sir.evidence_snapshot_digest)
+    if context_evidence_digest != sir.evidence_snapshot_digest:
+        issues.append("SIR_V2_ECOLOGICAL_RELATION_EVIDENCE_CONTEXT_MISMATCH:" + relation.relation_id)
+        return tuple(issues), ()
     contract_ref = parameters.get("proof_target_contract_ref")
     expected_structure_ref = parameters.get("expected_structure_ref")
     tenant_ref = context.get("tenant_ref")
