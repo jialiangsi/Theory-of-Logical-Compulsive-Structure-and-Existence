@@ -70,3 +70,28 @@ The source also lists `LOGICAL_ABSOLUTE_DOMAIN`, bringing the displayed catalogu
 - Structural relation axiom A10-1 and identity/collapse formulas A10-2/A10-3: main PDF pp. 692–694.
 - Relation category/parameter/rank/time boundary rules, especially the explicit distinction between derivation/evolution, causal/symbiosis, mutual exclusion/binary opposition and isomorphism/identity: main PDF pp. 718–726.
 - Middleware RuleProtocol relation atoms for the first-wave relation kinds: main PDF approximately pp. 1833–1854.
+
+## 8. Source RuleProtocol atom mapping
+
+The main volume's middleware section supplies the following relation-atom IDs (pp. 1833–1854):
+
+| RuleProtocol atom | Source rule ID | Relation |
+|---|---|---|
+| REL-01-ENV_DERIVATION | LFRE-CORE-016 | Environment derivation |
+| REL-02-ENV_EVOLUTION | LFRE-CORE-017 | Environment evolution |
+| REL-03-CAUSAL_POSITION | LFRE-CORE-018 | Necessary causal-position generation |
+| REL-04-LOGICAL_SET | LFRE-CORE-019 | Set relation |
+| REL-05-BOUNDARY_EXCLUSIVE | LFRE-CORE-020 | Boundary mutual exclusion |
+| REL-06-BINARY_OPPOSITION | LFRE-CORE-021 | Binary opposition |
+| REL-07-CORRESPONDING_MAPPING | LFRE-CORE-022 | Corresponding mapping |
+| REL-08-ISOMORPHISM | LFRE-CORE-023 | Isomorphism |
+| REL-09-INTERACTION | LFRE-CORE-024 | Interaction |
+| REL-10-SYMBIOSIS | LFRE-CORE-025 | Symbiosis |
+| REL-11-FAMILY_STRUCTURE | LFRE-CORE-026 | Family structure |
+| REL-12-PARASITISM | LFRE-CORE-027 | Parasitism / constraint |
+| REL-13-RECURSION_FEEDBACK | LFRE-CORE-028 | Recursion / self-reference feedback |
+| REL-14-ABSOLUTE_DOMAIN | LFRE-CORE-029 | Special independent-rank absolute-domain boundary |
+
+The source RuleProtocol entries define required schema fields and formal boolean consistency constraints (for example, `relation_valid` must equal the conjunction of the relevant flags). These are useful protocol contracts and rule-atom schemas, but a caller-supplied set of booleans is not an independent proof that the relation is true. The runtime must derive the flags from typed participant structures, P(S) certificates, anchored parameters, evidence and a relation-specific R(Sn) proof; it must not trust an LLM or API client to set `relation_valid=true`.
+
+The current NGM code has not implemented all fourteen RuleProtocol atoms. It has first-wave schemas for four ecological kinds and reserves the absolute-domain item. The nine other ecological forms remain an explicit implementation backlog, and the absolute-domain atom remains non-operational pending its separate self-proof.
