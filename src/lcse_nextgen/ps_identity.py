@@ -20,6 +20,7 @@ from .eag_ps import (
 )
 from .model import FourValue
 from .open_domain_scope import OpenDomainScopeSnapshot
+from .locality import LocalProofRecord, ProofKind
 
 
 def _canonical(value: Any) -> str:
@@ -390,10 +391,14 @@ class PSIdentityReductionResult:
     certificate_ref: str = ""
     receipt_ref: str = ""
     receipt: PSIdentityReceiptV2 | None = None
+    proof_record: LocalProofRecord | None = None
 
     @property
     def locked(self) -> bool:
-        return self.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE and self.receipt is not None
+        return (
+            self.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
+            and self.receipt is not None and self.proof_record is not None
+        )
 
 
 class PSIdentityReductionService:
@@ -441,10 +446,11 @@ class PSIdentityReductionService:
 
         def result(status: str, *, ps_status: str = "", checker_status: str = "",
                    certificate_ref: str = "", receipt_ref: str = "",
-                   receipt: PSIdentityReceiptV2 | None = None) -> PSIdentityReductionResult:
+                   receipt: PSIdentityReceiptV2 | None = None,
+                   proof_record: LocalProofRecord | None = None) -> PSIdentityReductionResult:
             return PSIdentityReductionResult(
                 status, scope_digest, target_ref, tuple(sorted(set(issues))),
-                ps_status, checker_status, certificate_ref, receipt_ref, receipt,
+                ps_status, checker_status, certificate_ref, receipt_ref, receipt, proof_record,
             )
 
         if not isinstance(instant, datetime) or instant.tzinfo is None:
@@ -617,11 +623,24 @@ class PSIdentityReductionService:
                 return result(PSIdentityLockStatus.REJECTED, ps_status=solved.status.value,
                               checker_status=checked.status.value, certificate_ref=certificate_ref,
                               receipt_ref=receipt.receipt_ref)
+            proof_record = LocalProofRecord(
+                proof_ref="proof:p-id:" + receipt.receipt_ref.rsplit(":", 1)[-1],
+                scope=scope.to_local_scope(),
+                proof_kind=ProofKind.STRUCTURAL_IDENTITY,
+                dependency_refs=(), evidence_refs=projection.evidence_refs,
+                assumption_refs=(), certificate_digest=certificate_digest,
+                checker_version=self.checker_version, instance_ref=target_ref,
+            )
+            if proof_record.validate():
+                issues.extend(proof_record.validate())
+                return result(PSIdentityLockStatus.REJECTED, ps_status=solved.status.value,
+                              checker_status=checked.status.value, certificate_ref=certificate_ref,
+                              receipt_ref=receipt.receipt_ref, receipt=receipt)
             return result(
                 PSIdentityLockStatus.LOCKED_WITHIN_SCOPE,
                 ps_status=solved.status.value, checker_status=checked.status.value,
                 certificate_ref=certificate_ref, receipt_ref=receipt.receipt_ref,
-                receipt=receipt,
+                receipt=receipt, proof_record=proof_record,
             )
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as exc:
             issues.append("P_ID_REDUCTION_FAILED:" + str(exc)[:256])
