@@ -7,7 +7,8 @@ from lcse_nextgen import (
     EvidenceRecord, EvidenceVerification, EvidenceBundle, FourValue,
     HMACEvidenceVerifier, HMACCandidateFormalVerifier, OpenDomainPipeline, CandidateRegistry,
     OpenDomainRequest, SemanticCandidate, SQLiteCandidateStore, SQLiteEvidenceStore,
-    EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot, OpenDomainScopeSnapshot,
+    EvidenceDomainSnapshot, ObjectDomainClosureStatus, ObjectDomainEntry,
+    ObjectDomainSnapshot, OpenDomainScopeSnapshot,
     SemanticBinding, SemanticDomainSnapshot,
 )
 from lcse_nextgen.eag_ps import digest
