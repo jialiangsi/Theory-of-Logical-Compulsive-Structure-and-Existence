@@ -467,16 +467,13 @@ class ProofReplayInputBundle:
                 else:
                     task = attestation.source_revalidation_task
                     if (
-                        task not in self.plan.tasks
+                        not isinstance(self.plan, ProofRevalidationPlan)
+                        or task not in self.plan.tasks
                         or task.new_scope_digest != self.plan.new_scope.scope_digest
                         or attestation.source_revalidation_receipt.new_scope_digest
                             != self.plan.new_scope.scope_digest
                     ):
                         issues.append("PROOF_REPLAY_BUNDLE_LOCAL_ATTESTATION_TASK_MISMATCH")
-            constraints = tuple(
-                item for item in self.new_scope_snapshot.relation_constraints
-                if isinstance(item, EcologicalRelationConstraint)
-            )
             from .relation_semantics import EcologicalRelationConstraint
             constraints = tuple(
                 item for item in self.new_scope_snapshot.relation_constraints
