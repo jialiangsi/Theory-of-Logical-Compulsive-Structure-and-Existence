@@ -359,7 +359,22 @@ class FiniteRuleCompositionalCertificateChecker:
         if (
             not self._has_committed_scope_snapshot(proof.scope)
             or not self._has_committed_scope_snapshot(plan.new_scope)
-            or not self._scope_replay_compatible(proof.scope, plan.new_scope)
+        ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+
+        heartbeat()
+        instant = self.clock()
+        if not isinstance(instant, datetime) or instant.tzinfo is None:
+            raise ValueError("COMPOSITIONAL_CHECKER_CLOCK_INVALID")
+        now = instant.astimezone(timezone.utc)
+        if (
+            plan.new_scope.relation_constraints_digest
+            and target.expected_assignment_digest != plan.new_scope.relation_constraints_digest
+        ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+        if not self._scope_replay_compatible(
+            proof.scope, plan.new_scope,
+            relation_constraint_assignment_digest=target.expected_assignment_digest,
         ):
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         if (
@@ -381,12 +396,6 @@ class FiniteRuleCompositionalCertificateChecker:
             raise ValueError("COMPOSITIONAL_CHECKER_CERTIFICATE_NOT_CANONICAL") from None
         if len(payload) > self.max_certificate_bytes or len(certificate.nodes) > self.max_nodes:
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
-
-        heartbeat()
-        instant = self.clock()
-        if not isinstance(instant, datetime) or instant.tzinfo is None:
-            raise ValueError("COMPOSITIONAL_CHECKER_CLOCK_INVALID")
-        now = instant.astimezone(timezone.utc)
 
         source_snapshot = self._snapshot(plan.new_scope)
         tenant_ref = getattr(source_snapshot, "tenant_ref", "")
