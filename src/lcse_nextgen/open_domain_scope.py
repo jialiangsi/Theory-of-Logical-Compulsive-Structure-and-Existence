@@ -719,7 +719,17 @@ class OpenDomainScopeSnapshot:
             observation_limit_ref=self.observation_limit_ref,
             maximum_converged_boundary_ref=self.maximum_converged_boundary_ref,
             resource_budget_ref=self.resource_budget_ref,
-            parameter_snapshot_digest=_digest(self.parameter_digests),
+            parameter_snapshot_digest=_digest({
+                "parameter_digests": self.parameter_digests,
+                "structural_parameters": {
+                    "logic_layer_ref": self.logic_layer_ref,
+                    "precision_ref": self.semantic_domain.precision_ref,
+                    "limiting_standard_ref": self.limiting_standard_ref,
+                    "application_range_ref": self.application_range_ref,
+                    "time_window_ref": self.time_window_ref,
+                    "rank_ref": self.rank_ref,
+                },
+            }),
             related_claim_refs=self.related_claim_refs,
             relation_constraints_digest=self.relation_constraints_digest,
             open_domain_scope_snapshot_ref="open-domain-scope-sha256:" + self.scope_digest,
@@ -862,7 +872,16 @@ class ScopeExpansionDelta:
                 or old_parameters["maximum_converged_boundary"] != new_parameters["maximum_converged_boundary"],
             previous.resource_budget_ref != new_scope.resource_budget_ref
                 or old_parameters["resource_budget"] != new_parameters["resource_budget"],
-            previous.parameter_digests != new_scope.parameter_digests,
+            previous.parameter_digests != new_scope.parameter_digests
+                or (
+                    previous.logic_layer_ref, previous.limiting_standard_ref,
+                    previous.application_range_ref, previous.time_window_ref,
+                    previous.rank_ref,
+                ) != (
+                    new_scope.logic_layer_ref, new_scope.limiting_standard_ref,
+                    new_scope.application_range_ref, new_scope.time_window_ref,
+                    new_scope.rank_ref,
+                ),
             previous.related_claim_refs != new_scope.related_claim_refs,
             previous.relation_constraints != new_scope.relation_constraints,
         )
