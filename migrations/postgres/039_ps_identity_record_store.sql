@@ -22,6 +22,7 @@ CREATE TABLE lcse_ps_identity_record (
     CHECK (record_json -> 'receipt' ->> 'tenant_ref' = tenant_id),
     CHECK (record_json -> 'receipt' ->> 'scope_digest' = scope_digest),
     CHECK (record_json -> 'receipt' ->> 'target_structure_ref' = target_structure_ref),
+    CHECK (length(btrim(record_json -> 'receipt' ->> 'identity_contract_ref')) > 0),
     CHECK (record_json -> 'receipt' ->> 'certificate_digest' = certificate_digest),
     CHECK (record_json ->> 'projection_digest' IS NOT NULL),
     CHECK (octet_length(record_json::text) <= 35651584)
