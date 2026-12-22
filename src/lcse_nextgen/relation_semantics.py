@@ -232,6 +232,11 @@ def resolve_ecological_relation_preconditions(
             EcologicalRelationPreconditionStatus.INVALID, "", (),
             ("ECOLOGICAL_RELATION_INPUT_INVALID",),
         )
+    if not isinstance(inputs.kind, EcologicalRelationKind):
+        return EcologicalRelationPreconditionResult(
+            EcologicalRelationPreconditionStatus.INVALID, "", (),
+            ("ECOLOGICAL_RELATION_KIND_INVALID",),
+        )
     if inputs.kind is EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN:
         return EcologicalRelationPreconditionResult(
             EcologicalRelationPreconditionStatus.RESERVED_NON_OPERATIONAL, "", (),
@@ -250,19 +255,24 @@ def resolve_ecological_relation_preconditions(
         )
 
     issues: list[str] = []
-    participants = inputs.participant_refs
-    if (
-        not isinstance(participants, tuple) or len(participants) < 2
-        or any(not isinstance(ref, str) or not ref.strip() for ref in participants)
-        or len(set(participants)) != len(participants)
-    ):
+    participants = inputs.participant_refs if isinstance(inputs.participant_refs, tuple) else ()
+    participants_valid = (
+        len(participants) >= 2
+        and all(isinstance(ref, str) and ref.strip() for ref in participants)
+        and len(set(participants)) == len(participants)
+    )
+    if not participants_valid:
         issues.append("ECOLOGICAL_RELATION_PARTICIPANTS_INVALID")
-    if (
-        not isinstance(inputs.participant_p_id_proof_refs, tuple)
-        or len(inputs.participant_p_id_proof_refs) != len(participants)
-        or any(not isinstance(ref, str) or not ref.strip()
-               for ref in inputs.participant_p_id_proof_refs)
-    ):
+    p_id_refs = (
+        inputs.participant_p_id_proof_refs
+        if isinstance(inputs.participant_p_id_proof_refs, tuple) else ()
+    )
+    p_id_valid = (
+        len(p_id_refs) == len(participants)
+        and all(isinstance(ref, str) and ref.strip() for ref in p_id_refs)
+        and len(set(p_id_refs)) == len(p_id_refs)
+    )
+    if not p_id_valid:
         issues.append("ECOLOGICAL_RELATION_PARTICIPANT_P_ID_PROOFS_REQUIRED")
     if (
         not isinstance(inputs.relation_constraint_proof_refs, tuple)
@@ -285,11 +295,15 @@ def resolve_ecological_relation_preconditions(
         ):
             issues.append("ECOLOGICAL_RELATION_" + name.upper() + "_INVALID")
     targets = participants[1:] if isinstance(participants, tuple) else ()
+    target_independence_refs = (
+        inputs.target_independence_proof_refs
+        if isinstance(inputs.target_independence_proof_refs, tuple) else ()
+    )
     if (
-        not isinstance(inputs.target_independence_proof_refs, tuple)
-        or len(inputs.target_independence_proof_refs) != len(targets)
+        len(target_independence_refs) != len(targets)
         or any(not isinstance(ref, str) or not ref.strip()
-               for ref in inputs.target_independence_proof_refs)
+               for ref in target_independence_refs)
+        or len(set(target_independence_refs)) != len(target_independence_refs)
     ):
         issues.append("ECOLOGICAL_RELATION_TARGET_INDEPENDENCE_PROOFS_REQUIRED")
 
@@ -348,22 +362,30 @@ def resolve_ecological_relation_preconditions(
         else EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
     )
     basis_digest = ""
-    if not any(issue.endswith("_INVALID") for issue in issues) and not any(
-        issue == "ECOLOGICAL_RELATION_PARTICIPANTS_INVALID"
-        or issue == "ECOLOGICAL_RELATION_PARTICIPANT_P_ID_PROOFS_REQUIRED"
-        for issue in issues
+    if participants_valid and p_id_valid and not any(
+        issue.endswith("_INVALID") for issue in issues
     ):
         basis_digest = digest({
             "participant_refs": list(participants),
-            "participant_p_id_proof_refs": list(inputs.participant_p_id_proof_refs),
+            "participant_p_id_proof_refs": list(p_id_refs),
             "scope_digest": inputs.scope_digest,
             "evidence_snapshot_digest": inputs.evidence_snapshot_digest,
             "rule_snapshot_digest": inputs.rule_snapshot_digest,
             "parameter_digest": inputs.parameter_digest,
         })
-    required_refs = set(inputs.relation_constraint_proof_refs)
-    required_refs.update(inputs.participant_p_id_proof_refs)
-    required_refs.update(inputs.target_independence_proof_refs)
+    required_refs: set[str] = set()
+    for collection in (
+        inputs.relation_constraint_proof_refs,
+        p_id_refs,
+        target_independence_refs,
+        inputs.target_identity_noninheritance_proof_refs,
+        inputs.mutual_necessity_proof_refs,
+    ):
+        if isinstance(collection, tuple):
+            required_refs.update(
+                ref for ref in collection
+                if isinstance(ref, str) and ref.strip()
+            )
     for value in (
         inputs.environment_parameter_ref, inputs.source_core_preservation_proof_ref,
         inputs.source_non_alienation_proof_ref, inputs.source_categorical_alienation_proof_ref,
@@ -375,8 +397,6 @@ def resolve_ecological_relation_preconditions(
     ):
         if isinstance(value, str) and value.strip():
             required_refs.add(value)
-    required_refs.update(inputs.target_identity_noninheritance_proof_refs)
-    required_refs.update(inputs.mutual_necessity_proof_refs)
     return EcologicalRelationPreconditionResult(
         status, basis_digest, tuple(sorted(required_refs)), tuple(sorted(set(issues))),
     )
