@@ -99,3 +99,11 @@ Until those steps pass, ecological relation outcomes remain UNKNOWN/INCONCLUSIVE
 - No claim that DEV-0.17 or the NGM branch is Production GA.
 - No source code from the DEV-0.17 ZIP was opened in this documentation/theory recovery phase.
 - No changes were made to the excluded repositories or the default `main` branch.
+
+## 9. Additional safety correction after checkpoint review
+
+The relation-semantics registry currently reports the first-wave ecological relation kinds as `DECLARED_NOT_FORMALIZED`; the precondition resolver's `READY_FOR_PROOF_CHECK` is only a shape/precondition result, not an approved truth-condition contract. The admission gate now explicitly requires relation-semantic status `FORMALIZED` and therefore intentionally returns `INCONCLUSIVE` for all current ecological relation kinds until their truth conditions, rule profile and publication authority are independently formalized. This is separate from the proof-bundle-v4 blocker above.
+
+The root proof's direct `dependency_refs` are checked against the relation constraint's direct required refs; the admission closure is then recursively expanded through each dependency proof's own refs. Direct dependencies and transitive closure are no longer conflated.
+
+The latest code commits after the earlier green CI run are under a fresh workflow run; do not infer their CI status from the earlier green run until the new run completes.
