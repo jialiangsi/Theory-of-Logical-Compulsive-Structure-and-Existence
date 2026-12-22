@@ -228,6 +228,41 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
     )
 
 
+
+def _temporary_local_assessment_from_payload(payload: Mapping[str, Any]) -> TemporaryLocalOntologyAssessment:
+    values = dict(payload)
+    for key in (
+        "triggered_condition_refs", "undetermined_condition_refs",
+        "outside_object_refs", "outside_semantic_refs",
+        "unbound_claim_refs", "unbound_evidence_refs",
+    ):
+        values[key] = tuple(values.get(key, ()))
+    return TemporaryLocalOntologyAssessment(**values)
+
+
+def _local_ontology_result_fields(
+    assessment: TemporaryLocalOntologyAssessment | None, *,
+    reduction_required: bool = False, proposed_scope_digest: str = "",
+) -> dict[str, Any]:
+    if assessment is None:
+        return {
+            "scope_reduction_required": reduction_required,
+            "proposed_scope_digest": proposed_scope_digest,
+        }
+    return {
+        "local_ontology_assessment_digest": assessment.assessment_digest,
+        "local_ontology_assessment_decision": assessment.decision,
+        "local_ontology_triggered_condition_refs": assessment.triggered_condition_refs,
+        "local_ontology_undetermined_condition_refs": assessment.undetermined_condition_refs,
+        "local_ontology_outside_object_refs": assessment.outside_object_refs,
+        "local_ontology_outside_semantic_refs": assessment.outside_semantic_refs,
+        "local_ontology_unbound_claim_refs": assessment.unbound_claim_refs,
+        "local_ontology_unbound_evidence_refs": assessment.unbound_evidence_refs,
+        "scope_reduction_required": reduction_required,
+        "proposed_scope_digest": proposed_scope_digest,
+    }
+
+
 def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
     semantic = dict(payload["semantic_domain"])
     semantic["bindings"] = tuple(SemanticBinding(**item) for item in semantic["bindings"])
