@@ -46,6 +46,8 @@ class PSReductionProjection:
     identity_contract_ref: str
     candidate_language_ref: str
     candidate_language_version: str
+    candidate_generator_ref: str
+    candidate_generator_version: str
     schema: tuple[tuple[str, str], ...]
     constants: tuple[tuple[str, tuple[Any, ...]], ...]
     generation_manifest_digest: str
@@ -144,6 +146,8 @@ class PSReductionProjection:
             "identity_contract_ref": self.identity_contract_ref,
             "candidate_language_ref": self.candidate_language_ref,
             "candidate_language_version": self.candidate_language_version,
+            "candidate_generator_ref": self.candidate_generator_ref,
+            "candidate_generator_version": self.candidate_generator_version,
             "schema": self.schema,
             "constants": self.constants,
             "generation_manifest_digest": self.generation_manifest_digest,
@@ -236,6 +240,8 @@ class PSReductionSourceSnapshot:
             "rank_ref": self.rank_ref,
             "candidate_language_ref": self.candidate_language_ref,
             "candidate_language_version": self.candidate_language_version,
+            "candidate_generator_ref": self.candidate_generator_ref,
+            "candidate_generator_version": self.candidate_generator_version,
             "schema": self.schema,
             "constants": _source_value(self.constants),
             "candidate_language_complete": self.candidate_language_complete,
@@ -265,6 +271,7 @@ class PSReductionSourceSnapshot:
             self.logic_layer_ref, self.precision_ref, self.limiting_standard_ref,
             self.application_range_ref, self.time_window_ref, self.rank_ref,
             self.candidate_language_ref, self.candidate_language_version,
+            self.candidate_generator_ref, self.candidate_generator_version,
             self.rule_snapshot_ref, self.rule_version,
         )
         if any(not isinstance(value, str) or not value.strip() for value in required):
@@ -406,8 +413,8 @@ class SnapshotPSReductionProjector:
         generated = generate_finite_candidates(
             dict(source.schema), dict(source.constants),
             max_nodes=self.max_candidate_nodes,
-            generator=source.candidate_language_ref,
-            generator_version=source.candidate_language_version,
+            generator=source.candidate_generator_ref,
+            generator_version=source.candidate_generator_version,
         )
         if not source.candidate_language_complete:
             generated = mark_generation_incomplete(
@@ -428,6 +435,8 @@ class SnapshotPSReductionProjector:
             identity_contract_ref=source.identity_contract_ref,
             candidate_language_ref=source.candidate_language_ref,
             candidate_language_version=source.candidate_language_version,
+            candidate_generator_ref=source.candidate_generator_ref,
+            candidate_generator_version=source.candidate_generator_version,
             schema=source.schema,
             constants=source.constants,
             generation_manifest_digest=generated.manifest.manifest_hash,
@@ -887,6 +896,8 @@ class PSIdentityReductionService:
                 "language_version": projection.candidate_language_version,
                 "manifest_digest": generation.manifest.manifest_hash,
                 "grammar_version": generation.manifest.grammar_version,
+                "generator_ref": projection.candidate_generator_ref,
+                "generator_version": projection.candidate_generator_version,
                 "complete": projection.candidate_language_complete,
             })
             issued_at = instant.astimezone(timezone.utc).isoformat()
