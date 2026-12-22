@@ -19,6 +19,7 @@ jobs:
   test:
     name: Python ${{ matrix.python-version }} / pytest
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -50,6 +51,7 @@ jobs:
   postgres-integration:
     name: PostgreSQL 16 / tenant RLS and store integration
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
