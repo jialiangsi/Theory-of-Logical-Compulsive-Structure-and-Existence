@@ -418,7 +418,7 @@ def _validate_ecological_relation_assertion(
         or contract.semantic_version != sir.semantic_version
         or contract.expected_structure_ref != expected_structure_ref
         or contract.expected_effect != expected_effect
-        or contract.expected_assignment_digest != preconditions.proof_target_assignment_digest
+        or contract.relation_constraint_assignment_digest != preconditions.proof_target_assignment_digest
         or contract.required_assumption_refs != preconditions.required_proof_refs
     ):
         issues.append("SIR_V2_ECOLOGICAL_RELATION_PROOF_TARGET_BINDING_MISMATCH:" + relation.relation_id)
