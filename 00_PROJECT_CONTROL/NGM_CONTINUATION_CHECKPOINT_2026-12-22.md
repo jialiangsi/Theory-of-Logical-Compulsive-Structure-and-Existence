@@ -219,3 +219,39 @@ Current source/test HEAD after receipt binding and canonical reference validatio
 - Added tests: unbound relation constraint scope digest fails; target-bound relation constraint scope addition can replay successfully; bundle tampering of the relation digest is rejected. The proof certificate root assignment digest must still match the signed target assignment digest and its required assumptions.
 - This creates the first end-to-end binding chain from ecological precondition manifest -> proof_target_assignment_digest -> signed ProofTargetContract.expected_assignment_digest -> LocalScope.relation_constraints_digest -> ProofReplayInputBundle -> independent checker -> root output assignment digest.
 - Exact source/test commit 57bdc020f3e87e7485abf2832e7b476900c5db02bb9853da1ac9db6a15c88f97 validated by CI run 51070908074: Python 3.11/3.12/3.13 each 613 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded.
+
+## ProofTargetContract assignment-domain separation and replay schema v2
+
+### Defect discovered and corrected
+
+The previous ecological bridge overloaded `ProofTargetContract.expected_assignment_digest` with two unrelated meanings:
+1. the digest of the proof's final output assignment; and
+2. the digest binding the local scope's ecological/relation-constraint obligation set.
+
+The compositional checker correctly compares `expected_assignment_digest` to the final certificate root output assignment. Reusing that field for the relation-constraint digest made the ecological contract impossible to satisfy whenever the two digests differed, and obscured the distinction between what is being proven and which constraints govern the proof.
+
+### Implementation
+
+- Added the separately signed `relation_constraint_assignment_digest` field to `ProofTargetContract`, including canonical body, content address, validation, HMAC signing and Ed25519 signing.
+- Ecological relation contract builder now binds `proof_target_assignment_digest` into `relation_constraint_assignment_digest`; it leaves `expected_assignment_digest` empty unless a proof-output assignment is independently specified.
+- `FiniteRuleCompositionalCertificateChecker` now uses the dedicated relation field for scope-compatibility and relation-constraint checks, while preserving `expected_assignment_digest` exclusively for the certificate root output assignment.
+- `ProofReplayInputBundle.validate` checks the new dedicated field against `LocalScope.relation_constraints_digest`.
+- SIR/0.2 ecological relation validation checks the dedicated relation field against the precondition assignment digest.
+- Proof replay bundle schema was bumped from `lcse-proof-replay-input/1` to `lcse-proof-replay-input/2`; process envelope remains `LCSE-PROOF-CHECKER/2`.
+- Added tests for independent Ed25519/HMAC binding, malformed relation digest rejection, bundle mismatch rejection, SIR binding, and a compositional replay where the relation-constraint digest deliberately differs from the final output-assignment digest.
+- Corrected an open-domain pipeline test to preserve the claim-subject target identity; ecological relation IDs are constraints over that target, not replacements for the request's target identity.
+
+### Verification
+
+- A transient test failure exposed two stale assertions/fixtures after the field split; these were corrected without weakening any acceptance condition.
+- Exact source/test HEAD: `583dc010150d90ca9fd36e70d897dc97e94409ffee78c96ca2cadf8220168e91`.
+- CI run `51094161279`: Python 3.11, 3.12 and 3.13 each `618 passed, 3 skipped`; PostgreSQL 16 `43 passed`; all four jobs succeeded.
+- This validates the schema split and the existing finite-rule replay path. It does **not** mean the ecological relation's own semantic obligations have been independently proven: current OpenDomainPipeline intentionally returns UNKNOWN / proof-replay-required for ecological constraints, and the generic finite-rule checker does not yet interpret the ecological proof-obligation manifest as relation-specific semantics.
+
+### Next work (do not skip the semantic boundary)
+
+1. Design an explicit ecological-relation proof artifact and independent checker contract, separate from generic finite-rule output assignment. It must bind relation kind, participants, R(Sn) basis, proof-obligation manifest, required proof refs, scope/evidence/revocation/rule snapshots, and the target relation identity.
+2. Extend ProofReplayInputBundle v2 only with a versioned typed ecological proof artifact (or a separately versioned bundle schema); do not treat `required_assumption_refs` as if their presence proves their contents.
+3. The independent checker must resolve every obligation to certificate nodes/evidence and replay each relation-specific predicate. Missing/unknown/conflicting/revoked evidence returns UNKNOWN/CONFLICT/INCONCLUSIVE as appropriate; no LLM label or opaque proof-ref string may authorize a relation.
+4. Only after independent replay succeeds may the relation gate become TRUE/admissible. Preserve the current fail-closed behavior until then.
+5. Keep generic `expected_assignment_digest` and `relation_constraint_assignment_digest` separate in every SIR, bundle, checker, store and migration path. Never recombine them.
