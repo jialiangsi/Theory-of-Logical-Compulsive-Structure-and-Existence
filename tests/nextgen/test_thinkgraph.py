@@ -8,6 +8,7 @@ from lcse_nextgen.model import (
 )
 from lcse_nextgen.operations import (
     HMACOperationAuthorityVerifier,OperationDefinitionRecord,OperationRegistry,
+    OperationLawVerificationReceipt,OperationLawVerificationStatus,operation_definition_body,
 )
 from lcse_nextgen.thinkgraph import PlanStatus,ThinkGraphPlanner
 from lcse_nextgen.planning_contracts import (PlanContextResolution,PlanContextStatus,ResourceBudgetSnapshot,TerminationSnapshot,PlanContextSnapshot,plan_context_digest)
@@ -30,8 +31,17 @@ def make_node(node_id,*,parallel=True,read=(),write=()):
 
 class StaticOperationLawVerifier:
     def verify(self, record, *, now):
+        from lcse_nextgen.eag_ps import digest
         law=record.operation.law_profile
-        return bool(law.proof_refs) and law.deterministic and law.parallel_safe
+        status=(OperationLawVerificationStatus.VERIFIED
+            if bool(law.proof_refs) and law.deterministic and law.parallel_safe
+            else OperationLawVerificationStatus.REJECTED)
+        refs=tuple(sorted(set(law.proof_refs)))
+        return OperationLawVerificationReceipt(
+            record.operation.operation_id,record.operation.semantic_version,
+            record.operation.scope_id,digest(operation_definition_body(record)),
+            "checker:test-operation-law","1.0.0",refs,
+            digest({"verified_proof_refs":list(refs)}),NOW.isoformat(),status,())
 
 
 def registry_for(nodes):
