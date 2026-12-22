@@ -7,8 +7,8 @@ the independent checker under pinned evidence, rule and target-contract trust.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
-from typing import Any, Mapping
+from dataclasses import dataclass
+from typing import Any
 
 from .eag_ps import digest
 from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
@@ -76,7 +76,7 @@ class EcologicalRelationProofArtifact:
     proof_target_assignment_digest: str
     proof_obligation_kinds: tuple[str, ...]
     required_proof_refs: tuple[str, ...]
-    scope_snapshot_digest: str
+    scope_basis_digest: str
     evidence_snapshot_digest: str
     rule_snapshot_digest: str
     certificate_digest: str
@@ -96,7 +96,7 @@ class EcologicalRelationProofArtifact:
             "proof_target_assignment_digest": self.proof_target_assignment_digest,
             "proof_obligation_kinds": list(self.proof_obligation_kinds),
             "required_proof_refs": list(self.required_proof_refs),
-            "scope_snapshot_digest": self.scope_snapshot_digest,
+            "scope_basis_digest": self.scope_basis_digest,
             "evidence_snapshot_digest": self.evidence_snapshot_digest,
             "rule_snapshot_digest": self.rule_snapshot_digest,
             "certificate_digest": self.certificate_digest,
@@ -137,7 +137,7 @@ class EcologicalRelationProofArtifact:
         for name, value in (
             ("BASIS", self.relation_constraint_basis_digest),
             ("ASSIGNMENT", self.proof_target_assignment_digest),
-            ("SCOPE", self.scope_snapshot_digest),
+            ("SCOPE_BASIS", self.scope_basis_digest),
             ("EVIDENCE", self.evidence_snapshot_digest),
             ("RULE", self.rule_snapshot_digest),
             ("CERTIFICATE", self.certificate_digest),
@@ -206,7 +206,7 @@ class EcologicalRelationProofArtifact:
         if (
             getattr(scope_snapshot, "tenant_ref", None) != self.tenant_ref
             or getattr(scope_snapshot, "scope_id", None) != self.scope_id
-            or getattr(scope_snapshot, "scope_digest", None) != self.scope_snapshot_digest
+            or getattr(scope_snapshot, "relation_basis_digest", None) != self.scope_basis_digest
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCOPE_BINDING_MISMATCH")
         if (
@@ -270,3 +270,54 @@ def seal_ecological_relation_proof_artifact(
     if issues:
         raise ValueError("|".join(issues))
     return sealed
+
+
+def build_ecological_relation_proof_artifact(
+    preconditions,
+    *,
+    tenant_ref: str,
+    scope_id: str,
+    relation_ref: str,
+    participant_refs: tuple[str, ...],
+    scope_basis_digest: str,
+    evidence_snapshot_digest: str,
+    rule_snapshot_digest: str,
+    certificate: ProofCertificateV2,
+    obligation_bindings: tuple[EcologicalProofObligationBinding, ...],
+) -> EcologicalRelationProofArtifact:
+    """Bind preconditions to certificate nodes before signing the target contract.
+
+    The scope basis deliberately excludes the relation constraint and target
+    contract reference, avoiding a content-addressing cycle. The bundle later
+    binds the complete immutable scope snapshot independently.
+    """
+    from .relation_semantics import (
+        EcologicalRelationPreconditionResult,
+        EcologicalRelationPreconditionStatus,
+    )
+
+    if (
+        not isinstance(preconditions, EcologicalRelationPreconditionResult)
+        or preconditions.status is not EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
+        or preconditions.relation_kind is None
+        or not isinstance(certificate, ProofCertificateV2)
+        or certificate.validate()
+    ):
+        raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_PRECONDITIONS_INVALID")
+    artifact = EcologicalRelationProofArtifact(
+        tenant_ref=tenant_ref,
+        scope_id=scope_id,
+        relation_ref=relation_ref,
+        relation_kind=preconditions.relation_kind,
+        participant_refs=tuple(sorted(set(participant_refs))),
+        relation_constraint_basis_digest=preconditions.relation_constraint_basis_digest,
+        proof_target_assignment_digest=preconditions.proof_target_assignment_digest,
+        proof_obligation_kinds=preconditions.proof_obligation_kinds,
+        required_proof_refs=preconditions.required_proof_refs,
+        scope_basis_digest=scope_basis_digest,
+        evidence_snapshot_digest=evidence_snapshot_digest,
+        rule_snapshot_digest=rule_snapshot_digest,
+        certificate_digest=certificate.certificate_digest,
+        obligation_bindings=obligation_bindings,
+    )
+    return seal_ecological_relation_proof_artifact(artifact)
