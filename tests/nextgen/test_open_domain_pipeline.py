@@ -836,7 +836,37 @@ def test_journaled_relation_gate_replays_blocked_result_without_scope_commit(tmp
 
 
 def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof_replay(tmp_path):
-    pipeline,evidence_store,candidate_store,checker=build_pipeline(tmp_path)
+    from types import SimpleNamespace
+    from hashlib import sha256
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind
+
+    class FakeIdentityReducer:
+        def reduce(self, scope, evidence_snapshot, *, target_structure_ref, now):
+            proof_digest = sha256((scope.scope_digest + target_structure_ref).encode()).hexdigest()
+            proof_ref = "proof:p-id:" + proof_digest
+            contract_ref = (
+                scope.target_contract_ref if target_structure_ref == scope.target_ref
+                else "contract:" + target_structure_ref
+            )
+            receipt = SimpleNamespace(
+                receipt_ref="p-id-receipt-sha256:" + proof_digest,
+                scope_digest=scope.scope_digest,
+                target_structure_ref=target_structure_ref,
+                identity_contract_ref=contract_ref,
+                certificate_digest="a" * 64,
+                checker_version="checker:p-id:v1",
+            )
+            proof = LocalProofRecord(
+                proof_ref, scope.to_local_scope(), ProofKind.STRUCTURAL_IDENTITY,
+                (), (), (), "a" * 64, "checker:p-id:v1",
+                instance_ref=target_structure_ref,
+            )
+            return SimpleNamespace(locked=True, proof_record=proof, receipt=receipt,
+                                   status="LOCKED_WITHIN_SCOPE", issues=())
+
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(
+        tmp_path, identity_reducer=FakeIdentityReducer(),
+    )
     evidence_store.register_claim(CLAIM)
     base=make_scope_snapshot(evidence_store)
     derived=ObjectDomainEntry(
