@@ -5,8 +5,10 @@ an independently configured checker trust profile.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
-from typing import Any
+from dataclasses import dataclass, fields, is_dataclass
+from datetime import datetime
+from enum import Enum
+from typing import Any, Mapping
 
 from .ecological_relation_replay import EcologicalProofReferenceBinding
 from .eag_ps import digest
@@ -34,17 +36,39 @@ class EcologicalProofReferenceAttestation:
     source_replay_bundle_digest: str = ""
 
     def body(self) -> dict[str, Any]:
+        def jsonable(value):
+            if isinstance(value, Enum):
+                return value.value
+            if isinstance(value, datetime):
+                if value.tzinfo is None:
+                    raise ValueError("PROOF_REFERENCE_ATTESTATION_DATETIME_MUST_BE_AWARE")
+                return value.isoformat()
+            if is_dataclass(value):
+                return {
+                    field.name: jsonable(getattr(value, field.name))
+                    for field in fields(value) if field.init
+                }
+            if isinstance(value, Mapping):
+                if any(not isinstance(key, str) for key in value):
+                    raise ValueError("PROOF_REFERENCE_ATTESTATION_MAPPING_KEY_INVALID")
+                return {key: jsonable(item) for key, item in value.items()}
+            if isinstance(value, (tuple, list)):
+                return [jsonable(item) for item in value]
+            if value is None or isinstance(value, (str, int, float, bool)):
+                return value
+            raise ValueError("PROOF_REFERENCE_ATTESTATION_VALUE_INVALID")
+
         return {
             "relation_ref": self.relation_ref,
-            "binding": self.binding.body(),
-            "identity_contract": asdict(self.identity_contract) if self.identity_contract else None,
-            "identity_record": asdict(self.identity_record) if self.identity_record else None,
-            "source_proof": asdict(self.source_proof) if self.source_proof else None,
-            "source_certificate": asdict(self.source_certificate) if self.source_certificate else None,
-            "source_scope_snapshot": asdict(self.source_scope_snapshot) if self.source_scope_snapshot else None,
-            "source_target_contract": asdict(self.source_target_contract) if self.source_target_contract else None,
-            "source_revalidation_task": asdict(self.source_revalidation_task) if self.source_revalidation_task else None,
-            "source_revalidation_receipt": asdict(self.source_revalidation_receipt) if self.source_revalidation_receipt else None,
+            "binding": jsonable(self.binding),
+            "identity_contract": jsonable(self.identity_contract),
+            "identity_record": jsonable(self.identity_record),
+            "source_proof": jsonable(self.source_proof),
+            "source_certificate": jsonable(self.source_certificate),
+            "source_scope_snapshot": jsonable(self.source_scope_snapshot),
+            "source_target_contract": jsonable(self.source_target_contract),
+            "source_revalidation_task": jsonable(self.source_revalidation_task),
+            "source_revalidation_receipt": jsonable(self.source_revalidation_receipt),
             "source_replay_bundle_digest": self.source_replay_bundle_digest,
         }
 
