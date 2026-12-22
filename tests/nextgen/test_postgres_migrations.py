@@ -44,6 +44,7 @@ from lcse_nextgen.ps_identity import (
 )
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalProofObligationBinding, EcologicalParticipantIdentityProofBinding,
+    EcologicalProofReferenceBinding,
     EcologicalRelationProofArtifact,
     seal_ecological_relation_proof_artifact,
 )
@@ -2319,7 +2320,7 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
         rule_refs=("rule:lcse.ecological.environment_derivation.source_core_preserved",),
         rule_versions=("1.0.0",),
         rule_digests=("2" * 64,),
-        required_proof_refs=("proof:source-core-preserved",),
+        required_proof_refs=required_refs,
         expected_effect="ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
         expected_output_digests=("a" * 64,),
     )
@@ -2337,6 +2338,33 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
         )
         for participant in ("structure:A", "structure:B")
     )
+    proof_reference_bindings = []
+    for identity in participant_identity_bindings:
+        proof_reference_bindings.append(EcologicalProofReferenceBinding(
+            proof_ref=identity.proof_ref, source_kind="P_ID_RECEIPT",
+            participant_ref=identity.participant_ref,
+            source_scope_digest=identity.identity_scope_digest,
+            source_certificate_digest=identity.certificate_digest,
+            source_contract_ref=identity.identity_contract_ref,
+            source_receipt_ref=identity.receipt_ref,
+            certificate_node_ref="proof-node:p-id:" + identity.participant_ref.rsplit(":", 1)[-1],
+            rule_ref="rule:lcse.ecological.proof_reference.p_id",
+            rule_version="1.0.0", rule_digest="6" * 64,
+            expected_output_digest="c" * 64,
+        ))
+    proof_reference_bindings.append(EcologicalProofReferenceBinding(
+        proof_ref="proof:source-core-preserved", source_kind="LOCAL_PROOF_CERTIFICATE",
+        participant_ref="", source_scope_digest="9" * 64,
+        source_certificate_digest="8" * 64,
+        source_contract_ref="proof-target-contract:" + "7" * 64,
+        source_receipt_ref="", certificate_node_ref="proof-node:source-core-ref",
+        rule_ref="rule:lcse.ecological.proof_reference.local",
+        rule_version="1.0.0", rule_digest="5" * 64,
+        expected_output_digest="b" * 64,
+    ))
+    proof_reference_bindings = tuple(sorted(proof_reference_bindings, key=lambda item: item.proof_ref))
+    required_refs = tuple(item.proof_ref for item in proof_reference_bindings)
+    binding = replace(binding, required_proof_refs=required_refs)
     artifact = seal_ecological_relation_proof_artifact(EcologicalRelationProofArtifact(
         tenant_ref=tenant_id,
         scope_id="scope:ecological",
@@ -2353,6 +2381,7 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
         certificate_digest="1" * 64,
         obligation_bindings=(binding,),
         participant_identity_bindings=participant_identity_bindings,
+        proof_reference_bindings=proof_reference_bindings,
     ))
     assert store.verify_schema() is True
     assert store.put(artifact) is True
