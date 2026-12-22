@@ -275,6 +275,7 @@ class Ed25519ProofTargetContractSigner:
         relation_constraint_assignment_digest: str = "",
         ecological_relation_artifact_digest: str = "",
         required_assumption_refs: tuple[str, ...] = (),
+        required_proof_refs: tuple[str, ...] = (),
         issued_at: str,
         expires_at: str,
     ) -> ProofTargetContract:
@@ -290,6 +291,7 @@ class Ed25519ProofTargetContractSigner:
             relation_constraint_assignment_digest=relation_constraint_assignment_digest,
             ecological_relation_artifact_digest=ecological_relation_artifact_digest,
             required_assumption_refs=tuple(required_assumption_refs),
+            required_proof_refs=tuple(required_proof_refs),
             issuer_ref=self.issuer_ref,
             issued_at=issued_at,
             expires_at=expires_at,
