@@ -2382,6 +2382,7 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
         obligation_bindings=(binding,),
         participant_identity_bindings=participant_identity_bindings,
         proof_reference_bindings=proof_reference_bindings,
+        scope_snapshot_digest="9" * 64,
     ))
     assert store.verify_schema() is True
     assert store.put(artifact) is True
