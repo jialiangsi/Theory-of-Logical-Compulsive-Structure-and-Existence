@@ -356,7 +356,7 @@ def _validate_ecological_relation_assertion(
 
     parameters = relation.parameters
     snapshot_bindings = (
-        ("scope_digest", context.get("scope_snapshot_digest"), inputs.scope_digest),
+        ("scope_digest", context.get("scope_basis_digest"), inputs.scope_digest),
         ("domain_rule_snapshot_digest", context.get("domain_rule_snapshot_digest"),
          inputs.domain_rule_snapshot_digest),
         ("parameter_boundary_digest", context.get("parameter_boundary_digest"),
