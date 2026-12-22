@@ -407,8 +407,8 @@ def verify_ps_trust_admission_detailed(
                 return inconclusive("P_ID_EVIDENCE_RECORD_MISSING:" + str(evidence_id))
             if record.scope_id != scope_id:
                 return rejected("P_ID_EVIDENCE_SCOPE_MISMATCH:" + evidence_id)
-            if record.expires_at:
-                record_expires = datetime.fromisoformat(record.expires_at.replace("Z", "+00:00"))
+            if record.valid_until:
+                record_expires = datetime.fromisoformat(record.valid_until.replace("Z", "+00:00"))
                 if record_expires.tzinfo is None:
                     return rejected("P_ID_EVIDENCE_EXPIRY_INVALID:" + evidence_id)
                 if record_expires.astimezone(timezone.utc) <= now_utc:
@@ -474,8 +474,8 @@ def verify_ps_trust_admission_detailed(
         return PSTrustAdmissionResult(PSTrustAdmissionStatus.PASS, ())
     except PSResourceLimitError as exc:
         return inconclusive("P_ID_RESOURCE_LIMIT:" + str(exc))
-    except (TypeError, ValueError, KeyError, AttributeError, IndexError) as exc:
-        return rejected("P_ID_TRUST_ADMISSION_VALIDATION_ERROR:" + type(exc).__name__ + ":" + str(exc))
+    except (TypeError, ValueError, KeyError, AttributeError, IndexError):
+        return rejected("P_ID_TRUST_ADMISSION_VALIDATION_ERROR")
 
 
 def verify_ps_trust_admission(
