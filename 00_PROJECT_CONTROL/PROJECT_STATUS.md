@@ -1,5 +1,7 @@
 # 项目状态（NGM Research Kernel）
 
+> **Current-state authority (2026-12-23):** This document contains a historical planning/status snapshot and some metrics that predate the current NGM branch. For the authoritative current branch, code/test state, theory-to-runtime gaps and next actions, use `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, `00_PROJECT_CONTROL/DEV017_BASELINE_CODE_AUDIT.md`, and `02_ARCHITECTURE/NGM_PS_REDUCTION_INTEGRATION_V1.md`. Do not treat older branch names, test counts or milestone labels below as the current repository state.
+
 更新：2026-12-21
 开发分支：`research/m0-source-integration`
 仓库：`jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`（private）
