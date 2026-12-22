@@ -798,6 +798,9 @@ def test_reference_trust_profile_pins_exact_ecological_obligation_rule_bindings(
     profile.ecological_rule_profiles = HMACReferenceTrustProfile._parse_ecological_rule_profiles(
         raw_profiles,
     )
+    profile.ecological_proof_reference_rules = HMACReferenceTrustProfile._parse_ecological_proof_reference_rules(
+        raw_profiles,
+    )
     binding = SimpleNamespace(
         obligation_kind="SOURCE_CORE_PRESERVED",
         rule_refs=("rule:ecological:source-core",),
