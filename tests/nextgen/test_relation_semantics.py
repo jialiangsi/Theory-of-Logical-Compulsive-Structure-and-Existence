@@ -108,3 +108,56 @@ def test_logical_absolute_domain_remains_reserved_not_a_same_rank_relation():
     assert ecological_relation_availability(
         EcologicalRelationKind.ENVIRONMENT_DERIVATION
     ) is EcologicalRelationAvailability.DECLARED_NOT_FORMALIZED
+
+
+
+def test_binary_opposition_requires_closed_universe_and_two_categories():
+    from dataclasses import replace
+    from lcse_nextgen.open_domain_scope import (
+        ObjectDomainClosureStatus,ObjectDomainEntry,ObjectDomainSnapshot,
+    )
+
+    object_domain=ObjectDomainSnapshot(
+        "object-domain:1",
+        (ObjectDomainEntry("object:a","v1","type:thing","a"*64),),
+        "rule:include",
+    )
+    open_result=resolve_binary_opposition_preconditions(
+        object_domain,category_refs=("category:a","category:b"),
+        exhaustive_partition_proof_ref="proof:partition",
+        mutual_exclusion_proof_ref="proof:mutual-exclusion")
+    assert open_result.status is BinaryOppositionPreconditionStatus.UNRESOLVED
+    assert "BINARY_OPPOSITION_CLOSED_UNIVERSE_UNPROVEN" in open_result.issues
+
+    closed=replace(object_domain,
+        closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
+        closure_certificate_ref="proof:closure")
+    invalid=resolve_binary_opposition_preconditions(
+        closed,category_refs=("category:a",),
+        exhaustive_partition_proof_ref="proof:partition",
+        mutual_exclusion_proof_ref="proof:mutual-exclusion")
+    assert invalid.status is BinaryOppositionPreconditionStatus.INVALID
+
+
+def test_binary_opposition_ready_means_proof_check_ready_not_admissible():
+    from dataclasses import replace
+    from lcse_nextgen.open_domain_scope import (
+        ObjectDomainClosureStatus,ObjectDomainEntry,ObjectDomainSnapshot,
+    )
+
+    closed=ObjectDomainSnapshot(
+        "object-domain:1",
+        (ObjectDomainEntry("object:a","v1","type:thing","a"*64),),
+        "rule:include",
+        closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
+        closure_certificate_ref="proof:closure",
+    )
+    result=resolve_binary_opposition_preconditions(
+        closed,category_refs=("category:a","category:b"),
+        exhaustive_partition_proof_ref="proof:partition",
+        mutual_exclusion_proof_ref="proof:mutual-exclusion")
+    assert result.status is BinaryOppositionPreconditionStatus.PRECONDITIONS_READY_FOR_PROOF_CHECK
+    assert result.object_domain_snapshot_digest==closed.snapshot_digest
+    assert result.closure_basis_digest==closed.closure_basis_digest
+    assert result.required_proof_refs==(
+        "proof:closure","proof:mutual-exclusion","proof:partition")
