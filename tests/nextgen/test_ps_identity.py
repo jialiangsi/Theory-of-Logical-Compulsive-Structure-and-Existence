@@ -189,6 +189,9 @@ def test_ps_identity_service_issues_scope_bound_receipt_only_after_checker_and_r
     assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE, result.issues
     assert result.locked
     assert result.checker_status == "PASS"
+    assert result.proof_record is not None
+    assert result.proof_record.proof_kind.value == "STRUCTURAL_IDENTITY"
+    assert result.proof_record.instance_ref == scope.target_ref
     assert result.receipt_ref in store.records
     record = store.get(result.receipt_ref)
     assert isinstance(record, PSIdentityRecord)
