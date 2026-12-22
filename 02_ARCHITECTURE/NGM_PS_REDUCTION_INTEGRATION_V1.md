@@ -129,4 +129,14 @@ OpenDomainScopeSnapshot now has identity_lock_required and identity_target_refs.
 
 The new PostgreSQL migrations 039 and 040 create the append-only tenant/RLS identity-record store and least-privilege runtime grants. The standard PostgreSQL open-domain runtime/application factory can accept a reducer only when it uses PostgresPSIdentityRecordStore, and application health/integrity checks include that store.
 
-Important limits: the trusted production evidence projector is still NOT ESTABLISHED; closure-certificate verification and participant-specific identity-contract resolution are delegated to that trusted adapter; KMS/HSM key custody is not integrated; relation semantics and proof-closure bundle v4 remain separate blockers. The P_id lock is bounded to the exact frozen local scope and candidate language, not a global open-world proof.
+Important limits: the trusted production evidence projector is still NOT ESTABLISHED; closure-certificate verification and participant-specific identity-contract resolution are delegated to that trusted adapter; KMS/HSM key custody is not integrated; relation semantics and proof-closure bundle v4 remain separate blockers. The P_id lock is bounded to the exact frozen local scope and candidate language, not a global open-world proof.## 11. Evidence-backed P(S) projection and signed participant contracts
+
+Added PSIdentityTargetContractV1, Ed25519 signer/verifier, an immutable in-memory reference store for tests, and EvidenceBackedPSReductionSourceResolver. The contract is per participant and is separate from the scope's task/operation target contract. It signs the target extension, object-domain digest, semantic version, precision, structural parameters, candidate language and generator, schema/constants, evidence snapshots and rule snapshot.
+
+EvidenceBackedPSReductionSourceResolver uses the exact scoped claim set and EvidenceGraph to verify evidence records, receipts and revocation status. It also checks the payload-to-claim binding (claim, tenant, scope, subject, predicate, value, semantics version). Supported typed values become rows; conflicting supported values remain CONFLICT; absent/refuted-only/unverified evidence remains UNKNOWN. It never infers FALSE from absence.
+
+SnapshotPSReductionProjector deterministically regenerates the finite candidate manifest and truth table. Candidate language and generator implementation are distinct bindings. A contract declaring an incomplete candidate language can yield only BOUNDED_ONLY, not LOCKED.
+
+Added PostgresPSIdentityTargetContractStore and migrations 041/042. PostgreSQL runtime composition now requires both the P_id receipt/certificate store and the signed participant-contract store when a reducer is configured. Ecological relation scopes must require P_id locks for every participant.
+
+Remaining trust boundary: the contract issuer must be authoritative for target extension/schema; the scope resolver must verify the closed object domain and closure certificate; the evidence/revocation verifiers need production trust roots. P_id results remain finite-language/local-scope results.
