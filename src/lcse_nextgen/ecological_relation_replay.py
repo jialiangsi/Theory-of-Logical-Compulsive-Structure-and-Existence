@@ -157,16 +157,20 @@ class EcologicalRelationProofArtifact:
             or self.required_proof_refs != tuple(sorted(set(self.required_proof_refs)))
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_REQUIRED_REFS_INVALID")
-        if (
-            not isinstance(self.obligation_bindings, tuple)
-            or any(not isinstance(item, EcologicalProofObligationBinding) or item.validate()
-                   for item in self.obligation_bindings)
-            or tuple(item.obligation_kind for item in self.obligation_bindings)
-                != self.proof_obligation_kinds
-        ):
+        if not isinstance(self.obligation_bindings, tuple):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_BINDINGS_INVALID")
         else:
-            mapped_refs = tuple(sorted({
+            if any(not isinstance(item, EcologicalProofObligationBinding)
+                   for item in self.obligation_bindings):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_BINDINGS_INVALID")
+            else:
+                for item in self.obligation_bindings:
+                    issues.extend(item.validate())
+                if tuple(item.obligation_kind for item in self.obligation_bindings) != self.proof_obligation_kinds:
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_BINDINGS_INVALID")
+            if all(isinstance(item, EcologicalProofObligationBinding)
+                   for item in self.obligation_bindings):
+                mapped_refs = tuple(sorted({
                 ref for item in self.obligation_bindings for ref in item.required_proof_refs
             }))
             if mapped_refs != self.required_proof_refs:
@@ -174,8 +178,8 @@ class EcologicalRelationProofArtifact:
             node_refs = [
                 ref for item in self.obligation_bindings for ref in item.certificate_node_refs
             ]
-            if len(node_refs) != len(set(node_refs)):
-                issues.append("ECOLOGICAL_PROOF_ARTIFACT_NODE_REUSE_FORBIDDEN")
+                if len(node_refs) != len(set(node_refs)):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_NODE_REUSE_FORBIDDEN")
         if self.artifact_ref != self.expected_artifact_ref:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_CONTENT_ADDRESS_MISMATCH")
         return tuple(sorted(set(issues)))
