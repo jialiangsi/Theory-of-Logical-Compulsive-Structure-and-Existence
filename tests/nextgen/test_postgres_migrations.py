@@ -2331,8 +2331,9 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
     assert snapshot.artifacts == (artifact,)
     assert store.verify_integrity() is True
 
+    other_tenant = "tenant:other-" + uuid.uuid4().hex
     other = PostgresEcologicalRelationProofArtifactStore(
-        app_factory, tenant_context=lambda: "tenant:other-" + uuid.uuid4().hex,
+        app_factory, tenant_context=lambda: other_tenant,
     )
     assert other.get_by_digest(artifact.content_digest) is None
     with pytest.raises(ValueError, match="TENANT_BINDING_MISMATCH"):
@@ -2345,6 +2346,7 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
                 "SET artifact_json='{}'::jsonb WHERE tenant_id=%s AND content_digest=%s",
                 (tenant_id, artifact.content_digest),
             )
+    with app_factory.admin_factory() as admin:
         with pytest.raises(psycopg.Error):
             admin.execute(
                 "DELETE FROM lcse_ecological_relation_proof_artifact "
