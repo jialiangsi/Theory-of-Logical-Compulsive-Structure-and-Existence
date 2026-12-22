@@ -26,6 +26,7 @@ from .proof_certificate_v2 import ProofCertificateV2
 from .ecological_relation_replay import EcologicalRelationProofArtifact
 from .ecological_proof_reference_attestations import (
     EcologicalProofReferenceAttestation, validate_nested_proof_source_edge,
+    validate_proof_source_closure_graph,
 )
 from .proof_revalidation import ProofRevalidationPlan, ProofRevalidationTask
 from .proof_target_contract import ProofTargetContract
@@ -444,56 +445,26 @@ class ProofReplayInputBundle:
             )
             if attestation_order != tuple(sorted(attestation_order)):
                 issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ATTESTATIONS_NOT_CANONICAL")
-            expected_direct = {
-                (artifact.relation_ref, binding.proof_ref): binding
-                for artifact in self.ecological_relation_artifacts
-                for binding in artifact.proof_reference_bindings
-            }
-            attestation_by_edge = {}
-            source_digest_by_proof = {}
-            children_by_parent = {}
-            for attestation in self.ecological_proof_reference_attestations:
-                proof_ref = attestation.binding.proof_ref
-                edge_key = (attestation.parent_proof_ref, proof_ref)
-                if edge_key in attestation_by_edge:
-                    issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_EDGE_DUPLICATE")
-                    continue
-                attestation_by_edge[edge_key] = attestation
-                if attestation.parent_proof_ref:
-                    children_by_parent.setdefault(attestation.parent_proof_ref, []).append(attestation)
-                source_material = digest({
-                    "source_kind": attestation.binding.source_kind,
-                    "identity_contract": _jsonable(attestation.identity_contract),
-                    "identity_record": _jsonable(attestation.identity_record),
-                    "identity_revocation_snapshot": _jsonable(attestation.identity_revocation_snapshot),
-                    "source_proof": _jsonable(attestation.source_proof),
-                    "source_certificate": _jsonable(attestation.source_certificate),
-                    "source_scope_snapshot": _jsonable(attestation.source_scope_snapshot),
-                    "source_target_contract": _jsonable(attestation.source_target_contract),
-                    "source_revalidation_task": _jsonable(attestation.source_revalidation_task),
-                    "source_revalidation_receipt": _jsonable(attestation.source_revalidation_receipt),
-                    "source_replay_bundle_digest": attestation.source_replay_bundle_digest,
-                })
-                previous = source_digest_by_proof.setdefault(proof_ref, source_material)
-                if previous != source_material:
-                    issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_SOURCE_CONFLICT")
-            actual_direct = {
-                (item.relation_ref, item.binding.proof_ref): item.binding
-                for item in self.ecological_proof_reference_attestations
-                if not item.parent_proof_ref
-            }
-            if actual_direct != expected_direct:
-                issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_DIRECT_COVERAGE_MISMATCH")
+            if len(self.ecological_relation_artifacts) == 1:
+                artifact = self.ecological_relation_artifacts[0]
+                expected_direct_bindings = {
+                    binding.proof_ref: binding
+                    for binding in artifact.proof_reference_bindings
+                }
+                if len(expected_direct_bindings) != len(artifact.proof_reference_bindings):
+                    issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_DIRECT_BINDINGS_DUPLICATE")
+                issues.extend(validate_proof_source_closure_graph(
+                    self.ecological_proof_reference_attestations,
+                    expected_direct_bindings,
+                    artifact.relation_ref,
+                    max_nodes=MAX_ECOLOGICAL_PROOF_REFERENCE_ATTESTATIONS,
+                    max_depth=MAX_PROOF_SOURCE_CLOSURE_DEPTH,
+                ))
+            elif self.ecological_proof_reference_attestations:
+                issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ARTIFACT_REQUIRED")
 
             for attestation in self.ecological_proof_reference_attestations:
-                if attestation.relation_ref not in {
-                    artifact.relation_ref for artifact in self.ecological_relation_artifacts
-                }:
-                    issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_RELATION_MISMATCH")
-                children = children_by_parent.get(attestation.binding.proof_ref, [])
                 if attestation.binding.source_kind == "P_ID_RECEIPT":
-                    if children:
-                        issues.append("PROOF_REPLAY_BUNDLE_P_ID_SOURCE_MUST_BE_LEAF")
                     if not isinstance(self.plan, ProofRevalidationPlan):
                         issues.append("PROOF_REPLAY_BUNDLE_P_ID_ATTESTATION_PLAN_INVALID")
                         continue
@@ -523,57 +494,6 @@ class ProofReplayInputBundle:
                             != self.plan.new_scope.scope_digest
                     ):
                         issues.append("PROOF_REPLAY_BUNDLE_LOCAL_ATTESTATION_TASK_MISMATCH")
-                    dependency_refs = attestation.source_proof.dependency_refs
-                    contract_refs = attestation.source_target_contract.required_proof_refs
-                    child_refs = tuple(sorted(item.binding.proof_ref for item in children))
-                    if (
-                        not isinstance(dependency_refs, tuple)
-                        or dependency_refs != tuple(sorted(set(dependency_refs)))
-                        or dependency_refs != contract_refs
-                        or child_refs != dependency_refs
-                    ):
-                        issues.append("PROOF_REPLAY_BUNDLE_LOCAL_PROOF_DEPENDENCY_CLOSURE_MISMATCH")
-                    parent_certificate = attestation.source_certificate
-                    for child in children:
-                        binding = child.binding
-                        edge_issues = validate_nested_proof_source_edge(
-                            parent_certificate, binding,
-                        )
-                        if edge_issues:
-                            issues.extend(
-                                "PROOF_REPLAY_BUNDLE_LOCAL_DEPENDENCY_" + issue
-                                for issue in edge_issues
-                            )
-
-            visited_edges = set()
-            visiting_proofs = set()
-
-            def visit_source(edge_key, depth):
-                if depth > MAX_PROOF_SOURCE_CLOSURE_DEPTH:
-                    issues.append("PROOF_REPLAY_BUNDLE_PROOF_SOURCE_DEPTH_EXCEEDED")
-                    return
-                attestation = attestation_by_edge.get(edge_key)
-                if attestation is None:
-                    issues.append("PROOF_REPLAY_BUNDLE_PROOF_SOURCE_DEPENDENCY_MISSING")
-                    return
-                proof_ref = attestation.binding.proof_ref
-                if proof_ref in visiting_proofs:
-                    issues.append("PROOF_REPLAY_BUNDLE_PROOF_SOURCE_CYCLE")
-                    return
-                if edge_key in visited_edges:
-                    return
-                visited_edges.add(edge_key)
-                visiting_proofs.add(proof_ref)
-                for child in children_by_parent.get(proof_ref, []):
-                    visit_source((proof_ref, child.binding.proof_ref), depth + 1)
-                visiting_proofs.remove(proof_ref)
-
-            for root_key in sorted(
-                key for key in attestation_by_edge if key[0] == ""
-            ):
-                visit_source(root_key, 1)
-            if visited_edges != set(attestation_by_edge):
-                issues.append("PROOF_REPLAY_BUNDLE_PROOF_SOURCE_CLOSURE_HAS_ORPHANS")
             from .relation_semantics import EcologicalRelationConstraint
             constraints = tuple(
                 item for item in self.new_scope_snapshot.relation_constraints
