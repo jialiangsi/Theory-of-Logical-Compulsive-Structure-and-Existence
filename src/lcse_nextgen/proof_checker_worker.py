@@ -386,8 +386,12 @@ def main(argv=None) -> int:
         ))
         sys.stdout.write("\n")
         return 0
-    except Exception:
-        sys.stderr.write("LCSE_PROOF_CHECKER_WORKER_FAILED\n")
+    except Exception as exc:
+        detail = str(exc).split("|", 1)[0]
+        code = detail if detail and all(
+            char.isupper() or char.isdigit() or char == "_" for char in detail
+        ) else "UNCLASSIFIED"
+        sys.stderr.write(type(exc).__name__ + ":" + code + "\n")
         return 2
 
 
