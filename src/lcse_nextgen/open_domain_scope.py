@@ -768,6 +768,60 @@ class OpenDomainScopeSnapshot:
         )
 
 
+    def to_identity_local_scope(self, target_ref: str):
+        """Project the identity-relevant local scope, excluding task/relation contracts.
+
+        P_id receipts must not depend on a relation artifact or task target contract:
+        those artifacts may themselves consume P_id receipts. This stable identity
+        scope is participant-specific and binds the object, semantic, evidence,
+        rule and structural-parameter snapshots without that circular dependency.
+        """
+        from .locality import LocalScope
+        issues = self.validate()
+        if issues:
+            raise ValueError("|".join(issues))
+        if not _valid_ref(target_ref):
+            raise ValueError("OPEN_DOMAIN_P_ID_TARGET_REFERENCE_INVALID")
+        identity_policy_ref = "identity-contract-policy:v1"
+        evidence_digest = self.evidence_domain.snapshot_digest
+        parameter_digest = _digest({
+            "parameter_digests": self.parameter_digests,
+            "structural_parameters": {
+                "logic_layer_ref": self.logic_layer_ref,
+                "precision_ref": self.semantic_domain.precision_ref,
+                "limiting_standard_ref": self.limiting_standard_ref,
+                "application_range_ref": self.application_range_ref,
+                "time_window_ref": self.time_window_ref,
+                "rank_ref": self.rank_ref,
+                "identity_lock_required": self.identity_lock_required,
+                "identity_target_refs": self.identity_target_refs,
+            },
+        })
+        return LocalScope(
+            scope_id=self.scope_id,
+            target_ref=target_ref,
+            anchor_ref=self.anchor_ref,
+            universe_ref=self.object_domain.snapshot_ref,
+            target_contract_ref=identity_policy_ref,
+            claim_ref=self.claim_ref,
+            semantic_version=self.semantic_domain.semantic_version,
+            rule_version=self.rule_version,
+            evidence_snapshot_digest=evidence_digest,
+            precision_ref=self.semantic_domain.precision_ref,
+            assumptions=tuple(sorted(set(self.assumptions))),
+            object_domain_digest=self.object_domain.snapshot_digest,
+            semantic_domain_digest=self.semantic_domain.snapshot_digest,
+            evidence_domain_digest=evidence_digest,
+            tenant_ref=self.tenant_ref,
+            rule_snapshot_ref=self.rule_snapshot_ref,
+            observation_limit_ref=self.observation_limit_ref,
+            maximum_converged_boundary_ref=self.maximum_converged_boundary_ref,
+            resource_budget_ref=self.resource_budget_ref,
+            parameter_snapshot_digest=parameter_digest,
+            related_claim_refs=self.related_claim_refs,
+        )
+
+
 @dataclass(frozen=True)
 class ScopeExpansionDelta:
     previous_scope_digest: str
