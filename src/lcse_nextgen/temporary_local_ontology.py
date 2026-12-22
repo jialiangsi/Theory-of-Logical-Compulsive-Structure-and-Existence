@@ -116,6 +116,21 @@ def assess_temporary_local_ontology(
         source_tenant_ref=evidence_snapshot.tenant_ref,
     )
     contract = scope.temporary_local_contract
+    evidence_entries = {entry.evidence_ref: entry for entry in scope.evidence_domain.entries}
+    for evidence_ref in contract.objective_limit_evidence_refs:
+        entry = evidence_entries.get(evidence_ref)
+        record = graph.records.get(evidence_ref)
+        if (
+            entry is None or record is None
+            or entry.status != "ACTIVE"
+            or entry.payload_digest != record.payload_digest
+            or entry.source_family_ref != record.source_family
+            or entry.claim_ref != record.claim_id
+            or entry.scope_ref != record.scope_id
+            or record.scope_id != scope.scope_id
+            or not graph.verify_record(evidence_ref, scope.scope_id, now=now)
+        ):
+            raise ValueError("TEMPORARY_LOCAL_OBJECTIVE_LIMIT_EVIDENCE_NOT_VERIFIED")
     object_refs = {entry.object_ref for entry in scope.object_domain.entries}
     semantic_refs = {binding.semantic_ref for binding in scope.semantic_domain.bindings}
     scoped_claims = tuple(
