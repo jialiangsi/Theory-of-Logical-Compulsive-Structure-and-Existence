@@ -1,11 +1,13 @@
 from lcse_nextgen.relation_semantics import (
     RELATION_CONTRACT_VERSION,
+    BoundaryExclusionPreconditionStatus,
     BinaryOppositionPreconditionStatus,
     EcologicalRelationAvailability,
     EcologicalRelationKind,
     RelationKind,
     ecological_relation_availability,
     RelationResolution,
+    resolve_boundary_exclusion_preconditions,
     resolve_binary_opposition_preconditions,
     resolve_relation_contract,
 )
@@ -163,3 +165,21 @@ def test_binary_opposition_ready_means_proof_check_ready_not_admissible():
     assert result.closure_basis_digest==closed.closure_basis_digest
     assert result.required_proof_refs==(
         "proof:closure","proof:mutual-exclusion","proof:partition")
+
+
+
+def test_boundary_exclusion_does_not_require_closed_universe():
+    result=resolve_boundary_exclusion_preconditions(
+        category_refs=("category:a","category:b","category:c"),
+        boundary_exclusion_proof_ref="proof:boundary-exclusion")
+    assert result.status is BoundaryExclusionPreconditionStatus.PRECONDITIONS_READY_FOR_PROOF_CHECK
+    assert result.category_refs==("category:a","category:b","category:c")
+    assert result.proof_refs==("proof:boundary-exclusion",)
+
+
+def test_boundary_exclusion_requires_multiple_categories_and_proof_reference():
+    result=resolve_boundary_exclusion_preconditions(
+        category_refs=("category:a",),boundary_exclusion_proof_ref="")
+    assert result.status is BoundaryExclusionPreconditionStatus.INVALID
+    assert "BOUNDARY_EXCLUSION_REQUIRES_TWO_OR_MORE_CANONICAL_CATEGORIES" in result.issues
+    assert "BOUNDARY_EXCLUSION_PROOF_REFERENCE_REQUIRED" in result.issues
