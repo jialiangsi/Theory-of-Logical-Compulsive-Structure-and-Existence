@@ -54,12 +54,14 @@ from .open_domain_scope import (
     ObjectDomainClosureStatus, ObjectDomainEntry, ObjectDomainSnapshot,
     SemanticBinding, SemanticDomainSnapshot,
     EvidenceDomainEntry, EvidenceDomainSnapshot, OpenDomainScopeSnapshot,
+    OpenDomainScopeMode, TemporaryLocalOntologyContract,
     ScopeExpansionDelta as OpenDomainScopeExpansionDelta,
 )
 __all__ += [
     "ObjectDomainClosureStatus", "ObjectDomainEntry", "ObjectDomainSnapshot",
     "SemanticBinding", "SemanticDomainSnapshot",
     "EvidenceDomainEntry", "EvidenceDomainSnapshot", "OpenDomainScopeSnapshot",
+    "OpenDomainScopeMode", "TemporaryLocalOntologyContract",
     "OpenDomainScopeExpansionDelta",
 ]
 
