@@ -103,3 +103,21 @@ The theory requires relation and structure results to be bound to logic layer, p
 - Production key management, independent checker sandbox deployment, provider adapters, observability and operational SLO evidence remain outstanding.
 
 Until these gaps are closed, the middleware must describe its open-domain capability as bounded candidate/evidence processing and scoped proof scaffolding, not complete P(S)-driven structural computation.
+
+
+## 9. First-class structural parameter binding (implemented in NGM scope schema)
+
+The current `OpenDomainScopeSnapshot` now carries explicit, digest-bound fields:
+
+- `logic_layer_ref`;
+- `limiting_standard_ref`;
+- `application_range_ref`;
+- `time_window_ref`;
+- `rank_ref`;
+- `precision_ref` remains sourced from the typed semantic-domain snapshot.
+
+The five new references are all-or-none. A scope may omit them for claim-only candidate workflows, but any scope carrying relation constraints is rejected unless all five are present. The canonical scope digest includes the complete typed parameter tuple, and the projection into `LocalScope.parameter_snapshot_digest` now includes it as well. Therefore a change to logic layer, limiting standard, application range, time window or rank invalidates proofs from the previous scope rather than being silently treated as an unchanged parameter frame.
+
+This is an implemented scope-contract hardening, not yet an identity lock. The fields are references to authoritative immutable contracts; the scope resolver must resolve and authenticate their content. A caller-supplied reference string or its presence is not proof that the parameter contract is true or authorized.
+
+CI evidence at commit `3753841f895edd9caaac257317ded9a22f507df94a0e252825f7e16eed412e6038`: Python 3.11/3.12/3.13 each 659 passed, 3 skipped; PostgreSQL 16 tenant-RLS/store integration passed. This validates the current tests only; it does not establish the missing P(S) runtime path.
