@@ -22,7 +22,7 @@ from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
 from .proof_replay_bundle import ProofReplayInputBundle
 from .proof_target_contract import HMACProofTargetContractAuthority
 from .rules import (
-    HMACRuleAuthorityVerifier, RuleStatus, _aware, _integrity_time,
+    HMACRuleAuthorityVerifier, RuleStatus, _aware,
     rule_ref_for_record,
 )
 from .subprocess_proof_checker import BUNDLE_PROTOCOL
@@ -194,11 +194,11 @@ class _BundleRuleStore:
             try:
                 verify_transition = getattr(self.verifier, "verify_transition", None)
                 if receipt.action == "PUBLISH":
-                    valid = self.verifier.verify(receipt, rule, now=_integrity_time(receipt))
+                    valid = self.verifier.verify(receipt, rule, now=_aware(receipt.issued_at))
                 else:
                     valid = (
                         callable(verify_transition)
-                        and verify_transition(receipt, rule, now=_integrity_time(receipt))
+                        and verify_transition(receipt, rule, now=_aware(receipt.issued_at))
                     )
                 if valid is not True:
                     return False
