@@ -30,6 +30,10 @@ class RelationConstraintKind(str, Enum):
     IRREFLEXIVE = "IRREFLEXIVE"
     SYMMETRIC = "SYMMETRIC"
     ACYCLIC = "ACYCLIC"
+    REFLEXIVE = "REFLEXIVE"
+    ASYMMETRIC = "ASYMMETRIC"
+    ANTISYMMETRIC = "ANTISYMMETRIC"
+    TRANSITIVE = "TRANSITIVE"
 
 
 @dataclass(frozen=True, order=True)
@@ -391,6 +395,50 @@ def _evaluate_one(
                 values.append(FourValue.UNKNOWN)
         value = _conjoin(tuple(values))
         reason = "RECIPROCAL_EDGE_STATUS_MUST_MATCH"
+    elif kind is RelationConstraintKind.REFLEXIVE:
+        values = tuple(graph.edge_value(constraint.relation_ref, ref, ref)
+                       for ref in graph.object_refs)
+        value = _conjoin(values)
+        reason = "EVERY_OBJECT_MUST_HAVE_A_SELF_EDGE"
+    elif kind in {RelationConstraintKind.ASYMMETRIC, RelationConstraintKind.ANTISYMMETRIC}:
+        values = []
+        if kind is RelationConstraintKind.ASYMMETRIC:
+            for ref in graph.object_refs:
+                values.append(graph.edge_value(constraint.relation_ref, ref, ref).negate())
+        for left, right in combinations(graph.object_refs, 2):
+            forward = graph.edge_value(constraint.relation_ref, left, right)
+            reverse = graph.edge_value(constraint.relation_ref, right, left)
+            if FourValue.CONFLICT in (forward, reverse):
+                values.append(FourValue.CONFLICT)
+            elif forward is FourValue.TRUE and reverse is FourValue.TRUE:
+                values.append(FourValue.FALSE)
+            elif FourValue.FALSE in (forward, reverse):
+                values.append(FourValue.TRUE)
+            else:
+                values.append(FourValue.UNKNOWN)
+        value = _conjoin(tuple(values))
+        reason = ("NO_SELF_OR_RECIPROCAL_EDGES" if kind is RelationConstraintKind.ASYMMETRIC
+                  else "NO_RECIPROCAL_EDGES_FOR_DISTINCT_OBJECTS")
+    elif kind is RelationConstraintKind.TRANSITIVE:
+        if len(graph.object_refs) ** 3 > MAX_RELATION_EDGE_CELLS * 16:
+            raise ValueError("RELATION_CONSTRAINT_TRIPLE_BUDGET_EXCEEDED")
+        values = []
+        for left in graph.object_refs:
+            for middle in graph.object_refs:
+                first = graph.edge_value(constraint.relation_ref, left, middle)
+                for right in graph.object_refs:
+                    second = graph.edge_value(constraint.relation_ref, middle, right)
+                    conclusion = graph.edge_value(constraint.relation_ref, left, right)
+                    if FourValue.FALSE in (first, second) or conclusion is FourValue.TRUE:
+                        values.append(FourValue.TRUE)
+                    elif FourValue.CONFLICT in (first, second, conclusion):
+                        values.append(FourValue.CONFLICT)
+                    elif first is FourValue.TRUE and second is FourValue.TRUE:
+                        values.append(conclusion)
+                    else:
+                        values.append(FourValue.UNKNOWN)
+        value = _conjoin(tuple(values))
+        reason = "TWO_STEP_RELATION_PATH_REQUIRES_DIRECT_EDGE"
     elif kind is RelationConstraintKind.ACYCLIC:
         true_edges = {
             (edge.source_ref, edge.target_ref) for edge in edges
