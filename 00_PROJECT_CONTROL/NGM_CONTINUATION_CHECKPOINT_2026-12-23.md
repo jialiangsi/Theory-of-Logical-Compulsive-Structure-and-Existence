@@ -1,0 +1,101 @@
+# NGM continuation checkpoint — 2026-12-23
+
+Status: theory/design integration checkpoint and isolated research-branch implementation. NOT a production release, NOT merged to main, and NOT authorization to claim open-domain ecological admission complete.
+
+## 1. Repository boundary
+
+- Authorized repository only: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`.
+- Explicitly excluded repositories were not accessed.
+- Default `main` remains unchanged by this continuation.
+- Work is isolated on `research/ngm-proof-closure-admission-gate-2026-12-23`.
+- Branch base: `4b02d9315052e87bca2bb791ec93b8737040cd484038ab96da5a7ac1ecd77d61` (`research/ngm-ecological-admission-integration-2026-12-23`).
+- Current checkpoint HEAD: `1154f17bb3338d5e7db7265c232063befab4309a3d9116b0f40a7f74cb897ba5`.
+- CI run `51139766781`: success; Python 3.11/3.12/3.13 each report 639 passed, 3 skipped; PostgreSQL 16 tenant-RLS/store integration job passed. The three Python-matrix skips are optional psycopg-dependent PostgreSQL tests; the separate PostgreSQL 16 job is the live database integration lane.
+
+## 2. Source material reviewed before this implementation slice
+
+### Main Library source: 《爱与存在——逻辑迫使性结构存在论》V1.0
+
+Relevant sections reviewed in source page ranges:
+- Core essence deconstruction, all seven parts: PDF pp. 79–623. Part 1 contains deconstructions 1–8; parts 2–7 are separately read. Part 7 is the further argument on uniqueness, completeness, determinacy and minimality, not a seventh deconstruction.
+- Logic-compulsive structural reduction system: pp. 624–772.
+- AI computing architecture and virtual consciousness fitting materials: pp. 952–1123.
+- Topological photonic structured-computation material, including section 3.7 and adjacent physical architecture: pp. 1124–1431.
+- Genesis Compiler chapter 5 and its architecture/compilation material: reviewed within the chip/compiler section pp. 1378–1532.
+- Middleware-related content in the main volume: pp. 1533–1947.
+
+These are targeted relevant sections, not a claim that every unrelated page of the 1,947-page volume was exhaustively studied. Some chip-document numeric performance statements are explicitly marked by the source itself as early-draft estimates rather than proven results; they remain unverified and must not become engineering claims.
+
+### Engineering documents extracted from DEV-0.17 archive (documentation only; source code not opened in this reading phase)
+
+- `LCSE_Middleware_V0.2.txt` (801 lines): full design baseline read, including theory/computation/middleware boundaries, P_id/P_exec/P_task, L0–L4, RuleRecord/RuleProtocol, SIR, four service boundaries, seven-layer flow, migration M0–M5, API/data/security/acceptance requirements.
+- `GA_八阶段规范基线.txt` (604 lines): full G0–G7 release and acceptance process reviewed.
+- `LCSE_前八次解构与计算理论_V0.9.txt` (810 lines): full historical unified theory/DSL/core/SIR specification reviewed. This is a historical eight-deconstruction-stage summary, not a replacement for the newer V1.0 seven-part core-deconstruction document.
+- `M1_只读验收与语义映射审查_V1.2.txt`: reviewed the route, governance, Worker/Saga, PostgreSQL and mapping boundaries.
+- DEV-0.17 README, baseline scope, build status, G0/G1, API contract, PostgreSQL security design, architecture mapping, V4.1 architecture, formal core, traceability, design review and final delivery report reviewed.
+- DEV-0.17 verification record confirms 186 V5 tests passed / 1 skipped, 59 V4.1.0 regression tests, 6 Adapter Golden tests and 14/14 release-verifier checks. This is a historical synthetic baseline record, not current NGM branch test evidence.
+
+## 3. Unified conceptual boundary
+
+1. `逻辑迫使性结构存在论 / LCSE Theory` is the overarching theoretical ontology.
+2. `逻辑迫使性结构还原体系` is the common bottom-level meta-logical reduction basis and must be understood together with the structure-computation theory.
+3. `逻辑结构运算体系` is the structure-native computation model developed within the theory; its seven-part V1.0 core-deconstruction must not be confused with the historical first-eight-deconstruction sequence.
+4. AI computing architecture / virtual consciousness fitting, photonic structured-computation hardware, Genesis Compiler, SIR, RuleProtocol and Middleware occupy distinct computation, cognition, compilation, physical and engineering layers. None is identical to the LCSE Theory itself.
+5. Middleware is the current practical transition/application entry point, not the whole theory or the whole structure-computation system.
+6. LLM/semantic generation supplies candidates; the formal rule layer independently verifies; authorization is separate; execution is controlled; post-state requires authoritative readback.
+7. P(S) minimality and completeness remain relative to the frozen universe, target extension, language/candidate set, interpretation, evidence snapshot, scope, precision and cost model. Finite-model certificates do not prove open-world ontology discovery.
+8. Classical topological photonic simulation is not quantum computation. Chip performance numbers and universal hardware mapping claims require independent device-level evidence.
+
+## 4. DEV-0.17 archive versus current NGM repository state
+
+These are distinct engineering baselines and must not be silently treated as synchronized:
+
+- DEV-0.17 ZIP: `V5.0-GA-BASELINE-CANDIDATE`, synthetic-only; G2 PostgreSQL RLS engine not empirically validated in that archive's reported environment; 102/102 legacy columns remain `OPAQUE_UNMAPPED`; Shadow/Canary not admitted.
+- NGM research repository: newer `src/lcse_nextgen` kernel, open-domain scope/proof replay, PostgreSQL stores, signed target contracts and ecological relation proof artifacts. Its CI includes a PostgreSQL 16 integration lane. It is not proof that the DEV-0.17 archive has those changes or that all production gates are closed.
+- The repository's default `main` and dated project status documents are not the sole source of truth; branch HEAD, commits, tests and dated checkpoints must be reconciled.
+
+## 5. Work completed on this continuation branch
+
+- Added `NGM_ECOLOGICAL_RELATION_ADMISSION_GATE_V1.md` as a fail-closed acceptance design.
+- Extended proof revalidation planning with canonical `force_revalidate_refs`, so explicitly required dependencies can be forced into new-scope replay even if ordinary impact analysis would retain them as old-scope-only.
+- Extended ecological replay service input with `required_proof_refs`, canonical validation and task-coverage checks.
+- Added `EcologicalRelationAdmissionGate` and decision type; it checks tenant context, store integrity, target-contract signature/bindings, artifact/certificate bindings, proof dependency closure, replay plan/tasks, signed receipts, new-scope proof persistence/readback and certificate consistency.
+- Added tests for forced dependency replay, missing forced proofs, fail-closed admission and bounded dependency limits.
+- Added `NGM_PROOF_CLOSURE_BUNDLE_V2_REQUIREMENTS.md` documenting a further blocker discovered during integration audit.
+
+## 6. Critical unresolved blocker — do not mark ecological relation admission complete
+
+The current `ProofReplayInputBundle` v3 transports one proof record, one certificate and one ecological artifact bound to the relation-root certificate. The builder resolves the same ecological target contract/artifact for each revalidation task. Required dependency proofs usually have distinct certificates. Therefore the current builder does not yet provide a proven executable multi-proof closure path under the same ecological artifact/contract.
+
+The gate is a fail-closed boundary and design/API prototype; it is not yet wired into `OpenDomainPipeline`, and it must not be used to promote ecological relation status to SATISFIED. The multi-proof bundle protocol must be upgraded first.
+
+Required next design/implementation:
+1. Define a bounded v4 proof-closure bundle that carries each dependency proof/certificate and exact proof-ref-to-certificate/node binding, or a single compositional certificate DAG proving every required proof_ref.
+2. Ensure the root relation proof consumes independently verified dependency conclusions, not opaque assumption strings.
+3. Persist and retrieve V2 certificates under tenant/RLS/immutability controls; current legacy certificate persistence must not be assumed to be a V2 store.
+4. Add independent checker support for the complete closure package and signed receipt binding the complete closure digest.
+5. Add adversarial tests for omitted/transitive/cyclic/stale/revoked/cross-tenant dependencies, partial PASS, certificate substitution, snapshot drift and readback mismatch.
+6. Only then wire the admission gate into a two-phase OpenDomainPipeline that prevents candidate/evidence mutation from invalidating the scope/proof snapshot between admission and final commit.
+
+Until those steps pass, ecological relation outcomes remain UNKNOWN/INCONCLUSIVE; no Shadow/Canary or production claim follows from the current branch CI.
+
+## 7. Next engineering sequence
+
+1. Finish proof-closure bundle v4 and independent checker semantics.
+2. Add a durable tenant-scoped ProofCertificateV2 store and migration/integrity checks.
+3. Integrate dependency-first replay and relation-root replay as a recoverable workflow with immutable request IDs, idempotency, fencing and signed receipts.
+4. Refactor OpenDomainPipeline into candidate preparation, evidence/scope finalization, proof replay/admission and final candidate publication; avoid admitting candidates before the final scope is proven.
+5. Run end-to-end PostgreSQL 16 tests and failure injection; verify restart/replay determinism and no false admission.
+6. Reconcile project status/roadmap/architecture docs with actual HEAD and test evidence.
+7. Continue broader open-domain local-structure handling, evidence freshness/revocation, conflict/unknown propagation, relation semantics, proof composition, scope invalidation and resource-bounded search.
+8. Only after all theory-to-engineering traceability and release gates are satisfied, evaluate production deployment requirements and real external providers.
+
+## 8. Non-claims
+
+- No claim that all 1,947 pages of the main volume were read line-by-line; only the relevant theory/technical sections above were targeted.
+- No claim that all LCSE propositions have been mathematically proved.
+- No claim that open-world P(S) discovery is complete.
+- No claim that the current ecological proof-admission path is production-complete.
+- No claim that DEV-0.17 or the NGM branch is Production GA.
+- No source code from the DEV-0.17 ZIP was opened in this documentation/theory recovery phase.
+- No changes were made to the excluded repositories or the default `main` branch.
