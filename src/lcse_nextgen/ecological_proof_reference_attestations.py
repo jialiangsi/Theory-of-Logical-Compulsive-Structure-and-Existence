@@ -26,6 +26,7 @@ from .ps_identity_revocation import PSIdentityRevocationSnapshotV1
 class EcologicalProofReferenceAttestation:
     relation_ref: str
     binding: EcologicalProofReferenceBinding
+    parent_proof_ref: str = ""
     identity_contract: PSIdentityTargetContractV1 | None = None
     identity_record: PSIdentityRecord | None = None
     identity_revocation_snapshot: PSIdentityRevocationSnapshotV1 | None = None
@@ -63,6 +64,7 @@ class EcologicalProofReferenceAttestation:
         return {
             "relation_ref": self.relation_ref,
             "binding": jsonable(self.binding),
+            "parent_proof_ref": self.parent_proof_ref,
             "identity_contract": jsonable(self.identity_contract),
             "identity_record": jsonable(self.identity_record),
             "identity_revocation_snapshot": jsonable(self.identity_revocation_snapshot),
@@ -85,6 +87,12 @@ class EcologicalProofReferenceAttestation:
         ) else ["ECOLOGICAL_PROOF_REFERENCE_ATTESTATION_BINDING_INVALID"]
         if not isinstance(self.relation_ref, str) or not self.relation_ref.startswith("relation:"):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_ATTESTATION_RELATION_INVALID")
+        if (not isinstance(self.parent_proof_ref, str)
+            or (self.parent_proof_ref and (
+                not self.parent_proof_ref.startswith("proof:")
+                or self.parent_proof_ref == getattr(self.binding, "proof_ref", None)
+            ))):
+            issues.append("ECOLOGICAL_PROOF_REFERENCE_PARENT_PROOF_REF_INVALID")
 
         if isinstance(self.binding, EcologicalProofReferenceBinding) and self.binding.source_kind == "P_ID_RECEIPT":
             if (
