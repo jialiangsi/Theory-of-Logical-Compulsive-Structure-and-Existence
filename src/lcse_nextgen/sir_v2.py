@@ -346,7 +346,7 @@ def _validate_ecological_relation_assertion(
             "SIR_V2_ECOLOGICAL_RELATION_PRECONDITION:" + relation.relation_id + ":" + issue
             for issue in preconditions.issues
         )
-        return tuple(issues), (), None, None
+        return tuple(issues), (), None
     if preconditions.status is EcologicalRelationPreconditionStatus.RESERVED_NON_OPERATIONAL:
         return (), ("SIR_V2_ECOLOGICAL_RELATION_RESERVED:" + relation.relation_id,), None
     if preconditions.status is EcologicalRelationPreconditionStatus.UNRESOLVED:
@@ -354,7 +354,7 @@ def _validate_ecological_relation_assertion(
             "SIR_V2_ECOLOGICAL_RELATION_PRECONDITION:" + relation.relation_id + ":" + issue
             for issue in preconditions.issues
         )
-        return (), tuple(unresolved), None, None
+        return (), tuple(unresolved), None
 
     parameters = relation.parameters
     snapshot_bindings = (
@@ -367,13 +367,13 @@ def _validate_ecological_relation_assertion(
     if any(not isinstance(expected, str) or not expected.strip()
            for _name, expected, _actual in snapshot_bindings):
         unresolved.append("SIR_V2_ECOLOGICAL_RELATION_SNAPSHOT_CONTEXT_REQUIRED:" + relation.relation_id)
-        return (), tuple(unresolved), None, None
+        return (), tuple(unresolved), None
     for name, expected, actual in snapshot_bindings:
         if expected != actual:
             issues.append("SIR_V2_ECOLOGICAL_RELATION_SNAPSHOT_BINDING_MISMATCH:"
                           + relation.relation_id + ":" + name)
     if issues:
-        return tuple(issues), (), None, None
+        return tuple(issues), (), None
     context_evidence_digest = context.get("evidence_snapshot_digest", sir.evidence_snapshot_digest)
     if context_evidence_digest != sir.evidence_snapshot_digest:
         issues.append("SIR_V2_ECOLOGICAL_RELATION_EVIDENCE_CONTEXT_MISMATCH:" + relation.relation_id)
@@ -435,7 +435,7 @@ def _validate_ecological_relation_assertion(
         proof_obligation_kinds=preconditions.proof_obligation_kinds,
         required_proof_refs=preconditions.required_proof_refs,
     )
-    return (), tuple(unresolved), None, ecological_constraint
+    return (), tuple(unresolved), ecological_constraint
 
 
 def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValidationV2:
