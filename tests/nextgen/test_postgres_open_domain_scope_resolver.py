@@ -61,6 +61,7 @@ def make_fixture():
         semantic_version="sem:1",
         expected_structure_ref="structure:alpha",
         expected_effect="OPEN_DOMAIN_SCOPE",
+        required_assumption_refs=("assumption:bounded",),
         issued_at=(NOW - timedelta(minutes=1)).isoformat(),
         expires_at=(NOW + timedelta(hours=1)).isoformat(),
     )
@@ -146,6 +147,9 @@ def test_postgres_scope_resolver_resolves_exact_committed_snapshot_and_signed_co
     resolver, snapshot, principal, request, *_ = make_fixture()
     assert resolver.verify_schema()
     assert resolver.verify_integrity()
+    assert contract_store.contract.validate() == ()
+    assert resolver.target_contract_verifier.verify(contract_store.contract, now=NOW)
+    assert run_store.get_scope_snapshot_by_ref(request.scope_snapshot_ref) == snapshot
     assert resolver.resolve(principal, request, now=NOW) == snapshot
     assert resolver.verify(snapshot, principal, now=NOW)
 
@@ -370,11 +374,15 @@ def test_temporary_local_assessment_rejects_unbound_evidence_and_unverified_boun
     assert result.decision == "REOPEN_REQUIRED"
     assert result.unbound_evidence_refs == ("evidence:unbound",)
 
-    missing_basis = replace(snapshot, records=tuple(
-        item for item in snapshot.records if item.evidence_id != "evidence:limit"
-    ), verification_receipts=tuple(
-        item for item in snapshot.verification_receipts if item.evidence_id != "evidence:limit"
-    ))
+    missing_basis = SimpleNamespace(
+        **{
+            **snapshot.__dict__,
+            "records": tuple(item for item in snapshot.records if item.evidence_id != "evidence:limit"),
+            "verification_receipts": tuple(
+                item for item in snapshot.verification_receipts if item.evidence_id != "evidence:limit"
+            ),
+        }
+    )
     with pytest.raises(ValueError, match="OBJECTIVE_LIMIT_EVIDENCE_NOT_VERIFIED"):
         assess_temporary_local_ontology(
             scoped, missing_basis, evidence_verifier=verifier, now=NOW,
