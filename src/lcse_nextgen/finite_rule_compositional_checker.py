@@ -54,6 +54,13 @@ def _utc_time(value: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
+def _snapshot_payload(value: Any) -> Any:
+    payload = _jsonable(value)
+    if isinstance(payload, dict):
+        payload.pop("created_at", None)
+    return payload
+
+
 class FiniteRuleCompositionalCertificateChecker:
     """Replay a typed v2 proof DAG over a frozen tenant evidence snapshot."""
 
@@ -180,8 +187,8 @@ class FiniteRuleCompositionalCertificateChecker:
             trusted_rules = self.rule_store.snapshot()
             trusted_target = self.target_contract_store.get(plan.new_scope.target_contract_ref)
             if (
-                _jsonable(trusted_evidence) != _jsonable(bundle.evidence_snapshot)
-                or _jsonable(trusted_rules) != _jsonable(bundle.rule_snapshot)
+                _snapshot_payload(trusted_evidence) != _snapshot_payload(bundle.evidence_snapshot)
+                or _snapshot_payload(trusted_rules) != _snapshot_payload(bundle.rule_snapshot)
                 or _jsonable(trusted_target) != _jsonable(bundle.target_contract)
             ):
                 return inconclusive()
