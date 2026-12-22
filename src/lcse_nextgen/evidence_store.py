@@ -355,6 +355,8 @@ class SQLiteEvidenceStore:
             revocation_receipts=snap.revocation_receipts,
             verifier=self.verifier,
             revocation_verifier=self.revocation_verifier,
+            source_snapshot_digest=snap.snapshot_digest,
+            source_tenant_ref=snap.tenant_ref,
         )
 
     def verify_integrity(self) -> bool:
