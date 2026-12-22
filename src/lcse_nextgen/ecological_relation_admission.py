@@ -45,7 +45,8 @@ class EcologicalRelationAdmissionGate:
         rule_store: Any, max_dependency_depth: int = 32, max_dependency_count: int = 256,
     ):
         required = (
-            (target_contract_store, "get"), (target_contract_verifier, "verify"),
+            (target_contract_store, "get"), (target_contract_store, "verify_integrity"),
+            (target_contract_verifier, "verify"),
             (artifact_store, "get_by_digest"), (artifact_store, "verify_integrity"),
             (certificate_store, "get"), (certificate_store, "verify_integrity"),
             (revalidation_store, "get_plan"), (revalidation_store, "get_task_record"),
