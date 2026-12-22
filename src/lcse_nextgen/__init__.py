@@ -51,12 +51,14 @@ from .open_domain import (OpenDomainRequest, EvidenceBundle, OpenDomainCandidate
 __all__ += ["OpenDomainRequest", "EvidenceBundle", "OpenDomainCandidateResult", "OpenDomainRunResult", "CandidateGenerator", "EvidenceProvider", "FormalCandidateChecker", "OpenDomainPipeline"]
 
 from .open_domain_scope import (
-    ObjectDomainEntry, ObjectDomainSnapshot, SemanticBinding, SemanticDomainSnapshot,
+    ObjectDomainClosureStatus, ObjectDomainEntry, ObjectDomainSnapshot,
+    SemanticBinding, SemanticDomainSnapshot,
     EvidenceDomainEntry, EvidenceDomainSnapshot, OpenDomainScopeSnapshot,
     ScopeExpansionDelta as OpenDomainScopeExpansionDelta,
 )
 __all__ += [
-    "ObjectDomainEntry", "ObjectDomainSnapshot", "SemanticBinding", "SemanticDomainSnapshot",
+    "ObjectDomainClosureStatus", "ObjectDomainEntry", "ObjectDomainSnapshot",
+    "SemanticBinding", "SemanticDomainSnapshot",
     "EvidenceDomainEntry", "EvidenceDomainSnapshot", "OpenDomainScopeSnapshot",
     "OpenDomainScopeExpansionDelta",
 ]
