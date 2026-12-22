@@ -747,6 +747,11 @@ def make_relation_scope_snapshot(evidence_store, relation_evidence="support"):
         resource_budget_ref=refs["resource_budget"],
         parameter_digests=parameter_digests,
         related_claim_refs=(relation_claim.claim_id,),
+        logic_layer_ref="logic:structure-computation",
+        limiting_standard_ref="limit:declared-local",
+        application_range_ref="range:bounded-objects",
+        time_window_ref="time-window:2026-12",
+        rank_ref="rank:domain-local",
         relation_constraints=(RelationConstraint(
             "constraint:owns-required", "relation:owns",
             RelationConstraintKind.EDGE_REQUIRED, "object:a", "object:b",
@@ -880,7 +885,12 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
         participant_refs=(CLAIM.subject_ref,"structure:derived"),
         proof_target_contract_ref=contract.contract_ref,
     )
-    scope=replace(base,relation_constraints=(constraint,))
+    scope=replace(base,relation_constraints=(constraint,),
+        logic_layer_ref="logic:structure-computation",
+        limiting_standard_ref="limit:declared-local",
+        application_range_ref="range:bounded-objects",
+        time_window_ref="time-window:2026-12",
+        rank_ref="rank:domain-local")
     assert scope.validate()==()
     assert scope.relation_constraints_digest==contract.relation_constraint_assignment_digest
     assert contract.expected_assignment_digest==""
