@@ -249,6 +249,7 @@ def test_sir_v2_ecological_relation_requires_signed_target_and_independent_repla
     assert without_contract.valid
     assert not without_contract.admissible
     assert any("PROOF_TARGET_CONTEXT_REQUIRED" in item for item in without_contract.unresolved)
+    assert without_contract.ecological_relation_constraints==()
 
     preconditions=resolve_ecological_relation_preconditions(
         EcologicalRelationProofInputs(
@@ -293,6 +294,10 @@ def test_sir_v2_ecological_relation_requires_signed_target_and_independent_repla
     assert validated.valid
     assert not validated.admissible
     assert "SIR_V2_ECOLOGICAL_RELATION_PROOF_REPLAY_REQUIRED:relation:derivation:A:B" in validated.unresolved
+    assert len(validated.ecological_relation_constraints)==1
+    ecological_constraint=validated.ecological_relation_constraints[0]
+    assert ecological_constraint.proof_target_assignment_digest==contract.expected_assignment_digest
+    assert ecological_constraint.proof_target_contract_ref==contract.contract_ref
 
 
 def test_sir_v2_ecological_relation_rejects_scope_snapshot_mismatch():
