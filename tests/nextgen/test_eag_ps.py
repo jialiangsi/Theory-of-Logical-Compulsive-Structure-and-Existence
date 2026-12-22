@@ -254,7 +254,7 @@ def test_detailed_certificate_check_reports_resource_limit_as_inconclusive():
         truth_table=oversized_table,
     )
     assert checked.status is PSCheckStatus.INCONCLUSIVE_RESOURCE_LIMIT
-    assert checked.issues == ("EAG_PS_CHECKER_UNIVERSE_OR_CANDIDATE_LIMIT_EXCEEDED",)
+    assert checked.issues == ("EAG_PS_CHECKER_UNIVERSE_OR_TARGET_LIMIT_EXCEEDED",)
     assert not check_ps_certificate(
         result.certificate, generation=g, universe=universe, target=(universe[0],),
         truth_table=oversized_table,
@@ -280,4 +280,4 @@ def test_detailed_nonexistence_check_reports_resource_limit_as_inconclusive():
         truth_table=oversized_table,
     )
     assert checked.status is PSCheckStatus.INCONCLUSIVE_RESOURCE_LIMIT
-    assert checked.issues == ("EAG_PS_NONEXISTENCE_UNIVERSE_OR_CANDIDATE_LIMIT_EXCEEDED",)
+    assert checked.issues == ("EAG_PS_CHECKER_UNIVERSE_OR_TARGET_LIMIT_EXCEEDED",)
