@@ -35,6 +35,7 @@ class PostgresOpenDomainApplication:
             self.runtime.local_scope_store,
             self.runtime.run_store,
             self.runtime.proof_certificate_store,
+            *((self.runtime.identity_record_store,) if self.runtime.identity_record_store is not None else ()),
         )
         return (
             all(store.verify_schema() for store in stores)
@@ -74,6 +75,7 @@ def create_postgres_open_domain_application(
     tenant_context: TenantContextProvider | None = None,
     verify_run_integrity_on_startup: bool = False,
     verify_certificate_integrity_on_startup: bool = False,
+    identity_reducer: Any | None = None,
 ) -> PostgresOpenDomainApplication:
     """Compose stores against one authenticated tenant context.
 
@@ -99,6 +101,7 @@ def create_postgres_open_domain_application(
         formal_verifier=formal_verifier,
         verify_run_integrity_on_startup=verify_run_integrity_on_startup,
         verify_certificate_integrity_on_startup=verify_certificate_integrity_on_startup,
+        identity_reducer=identity_reducer,
     )
     claim_authorizer = PostgresClaimAuthorizer(**common)
     rate_limiter = PostgresTenantRateLimiter(**common, policies=policies)
