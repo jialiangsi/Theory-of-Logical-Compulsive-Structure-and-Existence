@@ -213,8 +213,9 @@ def build_proof_revalidation_plan(
     delta: ScopeExpansionDelta,
     *,
     now: datetime | None = None,
+    force_revalidate_refs: tuple[str, ...] = (),
 ) -> ProofRevalidationPlan:
-    """Classify historical proofs into retained-old-scope, revalidate, or instance-check work."""
+    """Classify proof impact and force explicitly required dependencies into replay."""
     now = now or datetime.now(timezone.utc)
     if not isinstance(now, datetime) or now.tzinfo is None:
         raise ValueError("PROOF_REVALIDATION_NOW_MUST_BE_TIMEZONE_AWARE")
@@ -228,6 +229,13 @@ def build_proof_revalidation_plan(
     if delta_issues:
         raise ValueError("|".join(sorted(set(delta_issues))))
 
+    if (
+        not isinstance(force_revalidate_refs, tuple)
+        or any(not _valid_ref(ref) for ref in force_revalidate_refs)
+        or force_revalidate_refs != tuple(sorted(set(force_revalidate_refs)))
+    ):
+        raise ValueError("PROOF_REVALIDATION_FORCED_REFS_NOT_CANONICAL")
+
     proof_refs = []
     for proof in proofs:
         issues = proof.validate()
@@ -236,28 +244,41 @@ def build_proof_revalidation_plan(
         proof_refs.append(proof.proof_ref)
     if len(proof_refs) != len(set(proof_refs)):
         raise ValueError("PROOF_REVALIDATION_DUPLICATE_PROOF_REF")
+    missing_forced = set(force_revalidate_refs) - set(proof_refs)
+    if missing_forced:
+        raise ValueError("PROOF_REVALIDATION_FORCED_PROOF_MISSING")
 
     tasks = []
     retained = []
     for proof in sorted(proofs, key=lambda item: item.proof_ref):
         impact = assess_proof_impact(proof, delta)
-        if impact.impact is ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY:
+        if (
+            impact.impact is ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY
+            and proof.proof_ref not in force_revalidate_refs
+        ):
             retained.append(proof.proof_ref)
             continue
-        if impact.impact is ProofImpactKind.PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK:
+        if proof.proof_ref in force_revalidate_refs and impact.impact is ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY:
+            action = ProofRevalidationAction.REVALIDATE
+            requires_instance = False
+            impact_kind = ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+            invalidation_reasons = ("ECOLOGICAL_RELATION_DEPENDENCY_REPLAY_REQUIRED",)
+        elif impact.impact is ProofImpactKind.PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK:
             action = ProofRevalidationAction.INSTANCE_CHECK
             requires_instance = True
         else:
             action = ProofRevalidationAction.REVALIDATE
             requires_instance = False
+            impact_kind = impact.impact
+            invalidation_reasons = impact.invalidation_reasons
         tasks.append(ProofRevalidationTask(
             task_id="proof-revalidation-task:pending",
             proof_ref=proof.proof_ref,
             old_scope_digest=impact.old_scope_digest,
             new_scope_digest=impact.new_scope_digest,
-            impact=impact.impact,
+            impact=impact_kind,
             action=action,
-            invalidation_reasons=impact.invalidation_reasons,
+            invalidation_reasons=tuple(sorted(set(invalidation_reasons))),
             requires_instance_validation=requires_instance,
             historical_proof_retained=True,
         ))
