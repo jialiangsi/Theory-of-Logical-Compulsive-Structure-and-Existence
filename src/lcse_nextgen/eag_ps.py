@@ -478,7 +478,7 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
         minima=[tuple()]
     else:
         for k in range(len(eligible)+1):
-            found=[]
+            found=[]; found_witness_refs=0
             for combo in combinations(eligible,k):
                 examined+=1
                 if examined>max_search_combinations:
@@ -486,11 +486,12 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
                     break
                 covered=frozenset().union(*(coverage[c] for c in combo)) if combo else frozenset()
                 if covered==frozenset(N):
-                    if sum(len(item) for item in found)+len(combo)>MAX_MINIMUM_WITNESS_REFS:
+                    if found_witness_refs+len(combo)>MAX_MINIMUM_WITNESS_REFS:
                         budget_exceeded=True
                         budget_phase="MINIMUM_WITNESS_LIMIT"
                         break
                     found.append(combo)
+                    found_witness_refs+=len(combo)
             if budget_exceeded: break
             if found:
                 minima=found
