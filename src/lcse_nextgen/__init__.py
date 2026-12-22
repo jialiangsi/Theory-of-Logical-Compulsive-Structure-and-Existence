@@ -500,3 +500,16 @@ __all__ += ["PostgresOpenDomainScopeResolver"]
 
 from .ecological_proof_reference_attestations import EcologicalProofReferenceAttestation
 __all__ += ["EcologicalProofReferenceAttestation"]
+
+from .ps_identity_revocation import (
+    PSIdentityRevocationSnapshotV1, PSIdentityRevocationSnapshotSigner,
+    PSIdentityRevocationSnapshotVerifier,
+    Ed25519PSIdentityRevocationSnapshotSigner,
+    Ed25519PSIdentityRevocationSnapshotVerifier,
+)
+__all__ += [
+    "PSIdentityRevocationSnapshotV1", "PSIdentityRevocationSnapshotSigner",
+    "PSIdentityRevocationSnapshotVerifier",
+    "Ed25519PSIdentityRevocationSnapshotSigner",
+    "Ed25519PSIdentityRevocationSnapshotVerifier",
+]
