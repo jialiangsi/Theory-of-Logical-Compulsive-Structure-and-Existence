@@ -965,7 +965,6 @@ class OpenDomainPipeline:
         if scope_snapshot.identity_lock_required:
             if self.identity_reducer is None:
                 raise ValueError("OPEN_DOMAIN_P_ID_REDUCER_REQUIRED")
-            from .locality import ProofKind
             identity_targets = scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,)
             identity_proofs = []
             for identity_target_ref in identity_targets:
