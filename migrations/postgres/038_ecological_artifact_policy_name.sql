@@ -1,0 +1,4 @@
+-- PostgreSQL identifiers are limited to 63 bytes; rename the truncated v036 policy.
+ALTER POLICY "lcse_ecological_relation_proof_artifact_event_head_tenant_polic"
+ON lcse_ecological_relation_proof_artifact_event_head
+RENAME TO lcse_ecological_proof_artifact_event_head_tenant_policy;
