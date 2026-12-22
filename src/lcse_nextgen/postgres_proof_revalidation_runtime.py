@@ -97,6 +97,11 @@ def create_postgres_proof_revalidation_runtime(
     """Create a fully artifact-bound checker worker over migrated PostgreSQL tables."""
     if not callable(connection_factory) or not callable(tenant_context):
         raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_CONNECTION_INVALID")
+    if ecological_relation_artifact_store is not None and (
+        not callable(getattr(ecological_relation_artifact_store, "get_by_digest", None))
+        or not callable(getattr(ecological_relation_artifact_store, "verify_integrity", None))
+    ):
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_ECOLOGICAL_ARTIFACT_STORE_INVALID")
     for value, name in (
         (evidence_verifier, "EVIDENCE_VERIFIER"),
         (evidence_revocation_verifier, "EVIDENCE_REVOCATION_VERIFIER"),
