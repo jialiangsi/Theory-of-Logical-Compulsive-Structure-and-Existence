@@ -368,7 +368,7 @@ class EvidenceBackedPSReductionSourceResolver:
                 for claim in matching_claims:
                     selected_records = tuple(sorted(
                         (record for record in evidence_snapshot.records
-                         if record.claim_id == claim.claim_id),
+                         if record.claim_id == claim.claim_id and record.scope_id == scope.scope_id),
                         key=lambda record: record.evidence_id,
                     ))
                     evidence_ids = tuple(record.evidence_id for record in selected_records)
