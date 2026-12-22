@@ -16,6 +16,7 @@ from .open_domain_scope import OpenDomainScopeSnapshot
 from .proof_certificate_v2 import ProofCertificateV2
 from .proof_revalidation import ProofRevalidationStatus
 from .proof_target_contract import ProofTargetContract
+from .ps_identity import PSIdentityRecord
 from .relation_semantics import (
     EcologicalRelationConstraint, ecological_relation_availability,
 )
@@ -44,7 +45,8 @@ class EcologicalRelationAdmissionGate:
         self, *, target_contract_store: Any, target_contract_verifier: Any,
         artifact_store: Any, certificate_store: Any, revalidation_store: Any,
         receipt_verifier: Any, local_scope_store: Any, evidence_store: Any,
-        rule_store: Any, max_dependency_depth: int = 32, max_dependency_count: int = 256,
+        rule_store: Any, identity_record_store: Any, identity_receipt_verifier: Any,
+        max_dependency_depth: int = 32, max_dependency_count: int = 256,
     ):
         required = (
             (target_contract_store, "get"), (target_contract_store, "verify_integrity"),
@@ -58,6 +60,8 @@ class EcologicalRelationAdmissionGate:
             (local_scope_store, "verify_integrity"), (evidence_store, "snapshot"),
             (evidence_store, "verify_integrity"), (rule_store, "snapshot"),
             (rule_store, "verify_integrity"),
+            (identity_record_store, "get"), (identity_record_store, "verify_integrity"),
+            (identity_receipt_verifier, "verify"),
         )
         for value, method in required:
             if not callable(getattr(value, method, None)):
@@ -75,6 +79,8 @@ class EcologicalRelationAdmissionGate:
         self.local_scope_store = local_scope_store
         self.evidence_store = evidence_store
         self.rule_store = rule_store
+        self.identity_record_store = identity_record_store
+        self.identity_receipt_verifier = identity_receipt_verifier
         self.max_dependency_depth = max_dependency_depth
         self.max_dependency_count = max_dependency_count
 
@@ -119,6 +125,60 @@ class EcologicalRelationAdmissionGate:
         visit(root, 0)
         return tuple(resolved[key] for key in sorted(resolved))
 
+
+    def _verify_participant_identity_bindings(
+        self, artifact: EcologicalRelationProofArtifact,
+        scope_snapshot: OpenDomainScopeSnapshot, tenant: str, now: datetime,
+    ) -> tuple[str, ...]:
+        participants = tuple(
+            item.participant_ref for item in artifact.participant_identity_bindings
+        )
+        expected_participants = tuple(sorted(
+            item.participant_ref for item in artifact.participant_identity_bindings
+        ))
+        if (not scope_snapshot.identity_lock_required
+            or not set(scope_snapshot.identity_target_refs).issuperset(set(expected_participants))
+            or expected_participants != artifact.participant_refs
+            or participants != artifact.participant_refs):
+            raise ValueError("ECOLOGICAL_ADMISSION_P_ID_PARTICIPANT_COVERAGE_MISMATCH")
+        verified: list[str] = []
+        for binding in artifact.participant_identity_bindings:
+            identity_scope = scope_snapshot.to_identity_local_scope(binding.participant_ref)
+            if binding.identity_scope_digest != identity_scope.scope_digest:
+                raise ValueError("ECOLOGICAL_ADMISSION_P_ID_SCOPE_BINDING_MISMATCH")
+            record = self.identity_record_store.get(binding.receipt_ref)
+            if not isinstance(record, PSIdentityRecord) or record.validate():
+                raise ValueError("ECOLOGICAL_ADMISSION_P_ID_RECORD_INVALID")
+            receipt = record.receipt
+            expected = {
+                "tenant_ref": tenant,
+                "scope_id": scope_snapshot.scope_id,
+                "scope_digest": identity_scope.scope_digest,
+                "target_structure_ref": binding.participant_ref,
+                "identity_contract_ref": binding.identity_contract_ref,
+                "certificate_digest": binding.certificate_digest,
+                "checker_version": binding.checker_version,
+                "candidate_language_digest": binding.candidate_language_digest,
+                "candidate_language_complete": "true",
+            }
+            receipt_digest = binding.receipt_ref.removeprefix("p-id-receipt-sha256:")
+            if (
+                record.tenant_ref != tenant
+                or receipt.receipt_ref != binding.receipt_ref
+                or "proof:p-id:" + receipt_digest != binding.proof_ref
+                or receipt.identity_contract_ref != binding.identity_contract_ref
+                or receipt.certificate_digest != binding.certificate_digest
+                or receipt.checker_version != binding.checker_version
+                or receipt.candidate_language_digest != binding.candidate_language_digest
+                or receipt.candidate_language_complete != "true"
+                or receipt.scope_digest != identity_scope.scope_digest
+                or receipt.target_structure_ref != binding.participant_ref
+                or not self.identity_receipt_verifier.verify(receipt, expected, now=now)
+            ):
+                raise ValueError("ECOLOGICAL_ADMISSION_P_ID_RECEIPT_BINDING_INVALID")
+            verified.append(binding.proof_ref)
+        return tuple(sorted(verified))
+
     def evaluate(
         self, scope_snapshot: OpenDomainScopeSnapshot, replay_result: Any,
         *, now: datetime | None = None,
@@ -140,6 +200,7 @@ class EcologicalRelationAdmissionGate:
             stores = (
                 self.target_contract_store, self.artifact_store, self.certificate_store,
                 self.revalidation_store, self.local_scope_store, self.evidence_store, self.rule_store,
+                self.identity_record_store,
             )
             if any(self._tenant(store) != tenant for store in stores):
                 raise ValueError("ECOLOGICAL_ADMISSION_TENANT_MISMATCH")
@@ -156,9 +217,6 @@ class EcologicalRelationAdmissionGate:
                 raise ValueError("ECOLOGICAL_ADMISSION_REQUIRES_ONE_ECOLOGICAL_CONSTRAINT")
             constraint = constraints[0]
             relation_ref = constraint.relation_ref
-            semantic_availability = ecological_relation_availability(constraint.relation_kind)
-            if getattr(semantic_availability, "value", semantic_availability) != "FORMALIZED":
-                raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED")
             graph_domain = SimpleNamespace(
                 object_refs=frozenset(item.object_ref for item in scope_snapshot.object_domain.entries),
                 relation_refs=frozenset(
@@ -199,6 +257,12 @@ class EcologicalRelationAdmissionGate:
             )
             if artifact_issues:
                 raise ValueError("ECOLOGICAL_ADMISSION_ARTIFACT_BINDING_INVALID")
+            verified_refs = self._verify_participant_identity_bindings(
+                artifact, scope_snapshot, tenant, now,
+            )
+            semantic_availability = ecological_relation_availability(constraint.relation_kind)
+            if getattr(semantic_availability, "value", semantic_availability) != "FORMALIZED":
+                raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED")
             root = self.revalidation_store.get_proof(certificate.proof_ref)
             if not isinstance(root, LocalProofRecord) or root.validate():
                 raise ValueError("ECOLOGICAL_ADMISSION_ROOT_PROOF_MISSING")
@@ -208,7 +272,7 @@ class EcologicalRelationAdmissionGate:
             ):
                 raise ValueError("ECOLOGICAL_ADMISSION_ROOT_PROOF_DEPENDENCY_BINDING_MISMATCH")
             closure = self._proof_closure(root, tenant)
-            verified_refs = tuple(proof.proof_ref for proof in closure)
+            verified_refs = tuple(sorted(set(verified_refs).union(proof.proof_ref for proof in closure)))
             plan = self.revalidation_store.get_plan(plan_id)
             if plan is None or plan.validate() or plan.new_scope.scope_digest != scope_snapshot.to_local_scope().scope_digest:
                 raise ValueError("ECOLOGICAL_ADMISSION_REPLAY_PLAN_INVALID")
