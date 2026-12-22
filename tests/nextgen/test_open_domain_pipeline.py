@@ -882,7 +882,8 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
     )
     scope=replace(base,relation_constraints=(constraint,))
     assert scope.validate()==()
-    assert scope.relation_constraints_digest==contract.expected_assignment_digest
+    assert scope.relation_constraints_digest==contract.relation_constraint_assignment_digest
+    assert contract.expected_assignment_digest==""
 
     result=pipeline.run_scoped(
         request(),scope,tenant_ref="tenant:p",proofs=(),now=NOW,
