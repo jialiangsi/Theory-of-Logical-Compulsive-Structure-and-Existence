@@ -815,7 +815,9 @@ def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment(
     scope=make_scope(relation_constraints=(constraint,))
     assert scope.validate()==()
     assert scope.relation_constraints_digest==preconditions.proof_target_assignment_digest
-    assert scope.to_local_scope().relation_constraints_digest==preconditions.proof_target_assignment_digest
+    local_scope=scope.to_local_scope()
+    assert local_scope.relation_constraints_digest==preconditions.proof_target_assignment_digest
+    assert set(preconditions.required_proof_refs).issubset(set(local_scope.assumptions))
 
 
 def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload():
