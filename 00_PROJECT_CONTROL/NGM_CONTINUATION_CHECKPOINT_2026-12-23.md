@@ -194,3 +194,12 @@ Next priority order:
 4. Formalize and independently prove the relation-specific truth conditions; do not promote any relation to SATISFIED before that.
 5. Complete SIR semantic compilation/verification, RuleProtocol execution and proof obligations.
 6. Finish production trust/key management, real provider adapters, isolation, operational failure drills, observability and SLO gates.
+
+
+## 17. Structural parameter scope hardening — 2026-12-23
+
+Added first-class `logic_layer_ref`, `limiting_standard_ref`, `application_range_ref`, `time_window_ref` and `rank_ref` to `OpenDomainScopeSnapshot`. They are all-or-none; relation-constrained scopes require all five. The canonical scope digest and `LocalScope.parameter_snapshot_digest` bind the values. `ScopeExpansionDelta.parameters_changed` now reports changes to these fields, and proof-impact classification invalidates previous-scope proofs through the changed parameter snapshot.
+
+Verified at commit `3753841f895edd9caaac257317ded9a22f507df94a0e252825f7e16eed412e6038`: 659 passed / 3 skipped on Python 3.11, 3.12 and 3.13; PostgreSQL 16 tenant-RLS/store integration passed. The prior commit `1262c943` failed because a new test referenced the wrong delta property name; this was corrected and the subsequent run passed. No production identity lock is claimed.
+
+Next, implement a typed deterministic evidence-projection contract and a P_id reduction service that consumes only authenticated projection output, invokes EAG-PS and its independent checker, issues a scope/evidence/rule/language-bound signed identity receipt, and persists it under tenant/RLS/immutability controls. Only after that should OpenDomainPipeline require a current P_id receipt for structure-participant/relation admission.
