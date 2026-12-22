@@ -17,6 +17,7 @@ from .proof_certificate_v2 import ProofCertificateV2
 from .proof_revalidation import ProofRevalidationStatus
 from .proof_target_contract import ProofTargetContract
 from .ps_identity import PSIdentityRecord
+from .ps_identity_sources import PSIdentityTargetContractV1
 from .relation_semantics import (
     EcologicalRelationConstraint, ecological_relation_availability,
 )
@@ -46,6 +47,7 @@ class EcologicalRelationAdmissionGate:
         artifact_store: Any, certificate_store: Any, revalidation_store: Any,
         receipt_verifier: Any, local_scope_store: Any, evidence_store: Any,
         rule_store: Any, identity_record_store: Any, identity_receipt_verifier: Any,
+        identity_contract_store: Any, identity_contract_verifier: Any,
         max_dependency_depth: int = 32, max_dependency_count: int = 256,
     ):
         required = (
@@ -62,6 +64,8 @@ class EcologicalRelationAdmissionGate:
             (rule_store, "verify_integrity"),
             (identity_record_store, "get"), (identity_record_store, "verify_integrity"),
             (identity_receipt_verifier, "verify"),
+            (identity_contract_store, "get"), (identity_contract_store, "verify_integrity"),
+            (identity_contract_verifier, "verify"),
         )
         for value, method in required:
             if not callable(getattr(value, method, None)):
@@ -81,6 +85,8 @@ class EcologicalRelationAdmissionGate:
         self.rule_store = rule_store
         self.identity_record_store = identity_record_store
         self.identity_receipt_verifier = identity_receipt_verifier
+        self.identity_contract_store = identity_contract_store
+        self.identity_contract_verifier = identity_contract_verifier
         self.max_dependency_depth = max_dependency_depth
         self.max_dependency_count = max_dependency_count
 
@@ -150,6 +156,54 @@ class EcologicalRelationAdmissionGate:
             if not isinstance(record, PSIdentityRecord) or record.validate():
                 raise ValueError("ECOLOGICAL_ADMISSION_P_ID_RECORD_INVALID")
             receipt = record.receipt
+            identity_contract = self.identity_contract_store.get(
+                tenant, scope_snapshot.scope_id, binding.participant_ref,
+            )
+            if (
+                not isinstance(identity_contract, PSIdentityTargetContractV1)
+                or identity_contract.validate()
+                or identity_contract.contract_ref != binding.identity_contract_ref
+            ):
+                raise ValueError("ECOLOGICAL_ADMISSION_P_ID_CONTRACT_INVALID")
+            parameter_digests = dict(scope_snapshot.parameter_digests)
+            expected_contract = {
+                "tenant_ref": tenant,
+                "scope_id": scope_snapshot.scope_id,
+                "scope_digest": identity_scope.scope_digest,
+                "target_structure_ref": binding.participant_ref,
+                "object_domain_digest": scope_snapshot.object_domain.snapshot_digest,
+                "semantic_version": scope_snapshot.semantic_domain.semantic_version,
+                "precision_ref": scope_snapshot.semantic_domain.precision_ref,
+                "logic_layer_ref": scope_snapshot.logic_layer_ref,
+                "limiting_standard_ref": scope_snapshot.limiting_standard_ref,
+                "application_range_ref": scope_snapshot.application_range_ref,
+                "time_window_ref": scope_snapshot.time_window_ref,
+                "rank_ref": scope_snapshot.rank_ref,
+                "source_evidence_snapshot_digest": receipt.source_evidence_snapshot_digest,
+                "scope_evidence_snapshot_digest": scope_snapshot.evidence_domain.snapshot_digest,
+                "rule_snapshot_ref": scope_snapshot.rule_snapshot_ref,
+                "rule_version": scope_snapshot.rule_version,
+                "rule_snapshot_digest": parameter_digests.get("rule_snapshot"),
+                "candidate_language_ref": receipt.candidate_language_ref,
+                "candidate_language_version": receipt.candidate_language_version,
+            }
+            object_refs = {
+                item.object_ref for item in scope_snapshot.object_domain.entries
+            }
+            if (
+                not set(identity_contract.target_extension).issubset(object_refs)
+                or binding.participant_ref not in identity_contract.target_extension
+                or identity_contract.candidate_language_complete
+                    != (receipt.candidate_language_complete == "true")
+                or identity_contract.source_evidence_snapshot_digest
+                    != receipt.source_evidence_snapshot_digest
+                or identity_contract.scope_evidence_snapshot_digest
+                    != receipt.scope_evidence_snapshot_digest
+                or not self.identity_contract_verifier.verify(
+                    identity_contract, expected_contract, now=now,
+                )
+            ):
+                raise ValueError("ECOLOGICAL_ADMISSION_P_ID_CONTRACT_BINDING_INVALID")
             expected = {
                 "tenant_ref": tenant,
                 "scope_id": scope_snapshot.scope_id,
@@ -200,7 +254,7 @@ class EcologicalRelationAdmissionGate:
             stores = (
                 self.target_contract_store, self.artifact_store, self.certificate_store,
                 self.revalidation_store, self.local_scope_store, self.evidence_store, self.rule_store,
-                self.identity_record_store,
+                self.identity_record_store, self.identity_contract_store,
             )
             if any(self._tenant(store) != tenant for store in stores):
                 raise ValueError("ECOLOGICAL_ADMISSION_TENANT_MISMATCH")
