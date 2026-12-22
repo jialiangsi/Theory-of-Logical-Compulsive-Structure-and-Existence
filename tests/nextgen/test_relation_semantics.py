@@ -390,6 +390,7 @@ def test_ecological_relation_proof_target_builder_rejects_unresolved_preconditio
     from datetime import datetime,timedelta,timezone
     from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
 
+    now=datetime(2026,12,21,12,0,tzinfo=timezone.utc)
     unresolved=resolve_ecological_relation_preconditions(ecological_inputs(
         EcologicalRelationKind.ENVIRONMENT_DERIVATION))
     authority=HMACProofTargetContractAuthority(
