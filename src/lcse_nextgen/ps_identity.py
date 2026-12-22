@@ -236,6 +236,8 @@ class PSIdentityReceiptV2:
         ):
             if not re.fullmatch(r"[0-9a-f]{64}", getattr(self, key, "")):
                 issues.append("P_ID_RECEIPT_DIGEST_INVALID:" + key)
+        if self.candidate_language_complete not in {"true", "false"}:
+            issues.append("P_ID_RECEIPT_LANGUAGE_COMPLETENESS_FLAG_INVALID")
         if (not _sha256_ref(self.certificate_ref, "ps-certificate-sha256:")
             or self.certificate_ref != "ps-certificate-sha256:" + self.certificate_digest):
             issues.append("P_ID_RECEIPT_CERTIFICATE_REF_INVALID")
