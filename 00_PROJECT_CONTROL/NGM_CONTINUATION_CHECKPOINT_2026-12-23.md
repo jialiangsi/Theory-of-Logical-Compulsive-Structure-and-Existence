@@ -9,7 +9,7 @@ Status: theory/design integration checkpoint and isolated research-branch implem
 - Default `main` remains unchanged by this continuation.
 - Work is isolated on `research/ngm-proof-closure-admission-gate-2026-12-23`.
 - Branch base: `4b02d9315052e87bca2bb791ec93b8737040cd484038ab96da5a7ac1ecd77d61` (`research/ngm-ecological-admission-integration-2026-12-23`).
-- Current checkpoint HEAD: `1154f17bb3338d5e7db7265c232063befab4309a3d9116b0f40a7f74cb897ba5`.
+- Current documentation checkpoint HEAD: `889750c41e169e71188cf433c19addf31f541673ced74909f8e13d1da795746e` (code HEAD remains `c4887e0b2736528e676644efb9eb9737c1be275d6dc68b89684555341aa4e128`).
 - CI run `51139766781`: success; Python 3.11/3.12/3.13 each report 639 passed, 3 skipped; PostgreSQL 16 tenant-RLS/store integration job passed. The three Python-matrix skips are optional psycopg-dependent PostgreSQL tests; the separate PostgreSQL 16 job is the live database integration lane.
 
 ## 2. Source material reviewed before this implementation slice
@@ -124,3 +124,14 @@ CI run `51142407856` succeeded on this HEAD:
 - PostgreSQL 16 tenant RLS/store integration: 45 passed.
 
 The PostgreSQL 16 job is the actual database integration lane; the three Python-matrix skips must not be counted as passing tests.
+
+
+## 11. Full structural-relation taxonomy recovered from the main source
+
+The main PDF's relation chapter (pp. 657–668, 692–694, 718–726) defines thirteen ecological relation forms and a fourteenth special logical-absolute-domain boundary. It separately defines the single-structure identity core `P(S)`, the relation itself `R`, and the minimal relation-constraint set `R(Sn)`. `R(Sn)` is not part of any participant's `P(S)`; the relation itself cannot be used to circularly define its own constraints.
+
+The source's 13 ecological forms are environment derivation, environment evolution, necessary causal-position generation, set relation, boundary mutual exclusion, binary opposition, corresponding mapping, isomorphism, interaction, symbiosis, family structure, parasitism/constraint, and recursion/self-reference feedback. The fourteenth item, logical absolute domain, is not a same-rank relation: it is a placeholder for an independently-ranked invariant structure that is not yet self-proof-complete and must not participate in same-rank relation computation.
+
+The relation proof process requires relation-level double-negation, dual-dimensional checks, non-substitutability and exclusive-boundary verification. Each relation is bound to logic layer, precision, limit standard/application range, time and rank. Multiple relation forms may coexist for the same structures under different anchored parameters/scopes, so any uniqueness claim must be scope-bound.
+
+The source RuleProtocol atom mapping is now recorded in `01_THEORY_AND_COMPUTATION/STRUCTURAL_RELATION_TAXONOMY_AND_PROOF_OBLIGATIONS.md`: LFRE-CORE-016 through LFRE-CORE-029. The source's schema booleans are protocol fields, not independent proof. Current NGM code still formalizes only four first-wave relation schemas; all current first-wave semantic contracts remain `DECLARED_NOT_FORMALIZED`. The gate intentionally blocks them. Nine ecological relation kinds remain unimplemented, and absolute domain remains reserved/non-operational.
