@@ -64,7 +64,7 @@ def make_scope(*, closed=True):
     )))
     return OpenDomainScopeSnapshot(
         tenant_ref="tenant:alpha", scope_id="scope:alpha",
-        anchor_ref="anchor:alpha", target_ref="structure:alpha",
+        anchor_ref="anchor:alpha", target_ref="object:a",
         target_contract_ref="contract:alpha", claim_ref="claim:alpha",
         object_domain=object_domain, semantic_domain=semantic,
         evidence_domain=evidence, rule_snapshot_ref="rules:alpha",
@@ -115,12 +115,16 @@ class Projector:
             tenant_ref=scope.tenant_ref,
             scope_digest=("0" * 64 if self.tamper_scope else scope.scope_digest),
             target_structure_ref=target_structure_ref,
+            identity_contract_ref=(
+                scope.target_contract_ref if target_structure_ref == scope.target_ref
+                else "contract:" + target_structure_ref
+            ),
             candidate_language_ref="language:eag-ps",
             candidate_language_version="0.2.0",
             schema=schema, constants=constants,
             generation_manifest_digest=generated.manifest.manifest_hash,
             universe=("object:a", "object:b"),
-            target_extension=("object:a",),
+            target_extension=(target_structure_ref,),
             truth_table=truth_table,
             evidence_refs=("evidence:a",),
             source_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
@@ -198,6 +202,7 @@ def test_ps_identity_service_issues_scope_bound_receipt_only_after_checker_and_r
     assert isinstance(record, PSIdentityRecord)
     assert record.validate() == ()
     assert record.receipt.scope_digest == scope.scope_digest
+    assert record.receipt.identity_contract_ref == scope.target_contract_ref
     assert record.receipt.logic_layer_ref == scope.logic_layer_ref
     assert record.receipt.limiting_standard_ref == scope.limiting_standard_ref
     assert record.receipt.application_range_ref == scope.application_range_ref
@@ -246,3 +251,15 @@ def test_ps_identity_service_fails_closed_when_durable_readback_is_missing():
     result = service.reduce(make_scope(), evidence_snapshot(), now=NOW)
     assert result.status == PSIdentityLockStatus.REJECTED
     assert "P_ID_RECEIPT_DURABLE_READBACK_FAILED" in result.issues
+
+
+def test_ps_identity_service_binds_each_secondary_participant_to_its_own_identity_contract():
+    scope = make_scope()
+    service, _ = make_service()
+    result = service.reduce(
+        scope, evidence_snapshot(), target_structure_ref="object:b", now=NOW,
+    )
+    assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE, result.issues
+    assert result.receipt.target_structure_ref == "object:b"
+    assert result.receipt.identity_contract_ref == "contract:object:b"
+    assert result.proof_record.instance_ref == "object:b"
