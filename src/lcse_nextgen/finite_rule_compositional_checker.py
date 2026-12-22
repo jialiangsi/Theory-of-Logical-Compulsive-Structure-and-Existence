@@ -7,7 +7,7 @@ resource-limited cases are INCONCLUSIVE.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict, is_dataclass, replace
 from datetime import datetime, timezone
 from enum import Enum
 import json
@@ -76,6 +76,8 @@ class FiniteRuleCompositionalCertificateChecker:
         max_evidence_bytes: int = 8 * 1024 * 1024,
         max_rule_expression_bytes: int = 1024 * 1024,
         scope_snapshot_provider: Any | None = None,
+        trust_profile_ref: str = "",
+        ecological_relation_profile_verifier: Any | None = None,
     ):
         if not callable(getattr(rule_store, "get_rule", None)):
             raise ValueError("COMPOSITIONAL_CHECKER_RULE_STORE_REQUIRED")
@@ -128,6 +130,113 @@ class FiniteRuleCompositionalCertificateChecker:
         ):
             raise ValueError("COMPOSITIONAL_CHECKER_SCOPE_SNAPSHOT_PROVIDER_INVALID")
         self.scope_snapshot_provider = scope_snapshot_provider
+        if trust_profile_ref and (
+            not isinstance(trust_profile_ref, str)
+            or not trust_profile_ref.startswith("checker-trust-profile:")
+            or len(trust_profile_ref) > 512
+        ):
+            raise ValueError("COMPOSITIONAL_CHECKER_TRUST_PROFILE_REF_INVALID")
+        if ecological_relation_profile_verifier is not None and not callable(
+            getattr(ecological_relation_profile_verifier, "verify", None)
+        ):
+            raise ValueError("COMPOSITIONAL_CHECKER_ECOLOGICAL_PROFILE_VERIFIER_INVALID")
+        self.trust_profile_ref = trust_profile_ref
+        self.ecological_relation_profile_verifier = ecological_relation_profile_verifier
+
+    def check_with_bundle(
+        self, plan, task, proof, certificate, bundle, *,
+        idempotency_key: str, heartbeat: Callable[[], object],
+    ) -> CheckerDecision:
+        """Verify the transported bundle against independent trust stores before replay."""
+        from .proof_replay_bundle import ProofReplayInputBundle
+
+        if (
+            not isinstance(bundle, ProofReplayInputBundle)
+            or bundle.validate()
+            or bundle.plan != plan or bundle.task != task
+            or bundle.proof != proof or bundle.certificate != certificate
+            or idempotency_key != task.task_id
+            or not self.trust_profile_ref
+            or bundle.trust_profile_ref != self.trust_profile_ref
+        ):
+            raise ValueError("COMPOSITIONAL_CHECKER_BUNDLE_BINDING_INVALID")
+
+        def inconclusive():
+            return replace(
+                self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE),
+                input_bundle_digest=bundle.bundle_digest,
+            )
+
+        try:
+            heartbeat()
+            if not self.evidence_store.verify_integrity():
+                return inconclusive()
+            snapshot_for_claims = getattr(self.evidence_store, "snapshot_for_claims", None)
+            if not callable(snapshot_for_claims):
+                return inconclusive()
+            trusted_evidence = snapshot_for_claims(
+                plan.new_scope.claim_refs, plan.new_scope.scope_id,
+            )
+            trusted_rules = self.rule_store.snapshot()
+            trusted_target = self.target_contract_store.get(plan.new_scope.target_contract_ref)
+            if (
+                _jsonable(trusted_evidence) != _jsonable(bundle.evidence_snapshot)
+                or _jsonable(trusted_rules) != _jsonable(bundle.rule_snapshot)
+                or _jsonable(trusted_target) != _jsonable(bundle.target_contract)
+            ):
+                return inconclusive()
+            if self.scope_snapshot_provider is None:
+                return inconclusive()
+            for scope, supplied in (
+                (proof.scope, bundle.old_scope_snapshot),
+                (plan.new_scope, bundle.new_scope_snapshot),
+            ):
+                resolver = getattr(self.scope_snapshot_provider, "get_scope_snapshot_by_ref", None)
+                if not callable(resolver) or not scope.open_domain_scope_snapshot_ref:
+                    return inconclusive()
+                trusted_scope = resolver(scope.open_domain_scope_snapshot_ref)
+                if _jsonable(trusted_scope) != _jsonable(supplied):
+                    return inconclusive()
+
+            artifact_map = {}
+            for artifact in bundle.rule_artifacts:
+                if artifact.validate():
+                    return inconclusive()
+                key = (rule_ref_for_record(artifact.rule), artifact.rule.version)
+                if key in artifact_map:
+                    return inconclusive()
+                artifact_map[key] = artifact
+            for node in certificate.nodes:
+                artifact = artifact_map.get((node.rule_ref, node.rule_version))
+                if (
+                    artifact is None
+                    or rule_record_digest(artifact.rule) != node.rule_digest
+                    or finite_rule_v2_digest(artifact.expression)
+                    != artifact.rule.formal_expression_hash
+                ):
+                    return inconclusive()
+
+            if bundle.ecological_relation_artifacts:
+                verifier = self.ecological_relation_profile_verifier
+                if verifier is None:
+                    return inconclusive()
+                try:
+                    profile_result = verifier.verify(bundle, now=self.clock())
+                except Exception:
+                    return inconclusive()
+                if profile_result is not True:
+                    return replace(
+                        self._decision(proof, certificate, ProofRevalidationStatus.FAIL),
+                        input_bundle_digest=bundle.bundle_digest,
+                    )
+
+            decision = self.check_with_certificate(
+                plan, task, proof, certificate,
+                idempotency_key=idempotency_key, heartbeat=heartbeat,
+            )
+            return replace(decision, input_bundle_digest=bundle.bundle_digest)
+        except Exception:
+            return inconclusive()
 
     def _decision(
         self, proof: LocalProofRecord, certificate: ProofCertificateV2,
