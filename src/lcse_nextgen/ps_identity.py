@@ -227,7 +227,8 @@ class PSIdentityReceiptV2:
         ):
             if not re.fullmatch(r"[0-9a-f]{64}", getattr(self, key, "")):
                 issues.append("P_ID_RECEIPT_DIGEST_INVALID:" + key)
-        if not _sha256_ref(self.certificate_ref, "ps-certificate-sha256:"):
+        if (not _sha256_ref(self.certificate_ref, "ps-certificate-sha256:")
+            or self.certificate_ref != "ps-certificate-sha256:" + self.certificate_digest):
             issues.append("P_ID_RECEIPT_CERTIFICATE_REF_INVALID")
         try:
             issued = datetime.fromisoformat(self.issued_at.replace("Z", "+00:00"))
