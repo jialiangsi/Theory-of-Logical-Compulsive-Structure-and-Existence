@@ -17,6 +17,8 @@ from typing import Any
 
 from .evidence import HMACEvidenceRevocationVerifier, HMACEvidenceVerifier
 from .finite_rule_compositional_checker import FiniteRuleCompositionalCertificateChecker
+from .checker_executor import CheckerDecision
+from .proof_revalidation import ProofRevalidationStatus
 from .finite_rule_v2 import finite_rule_v2_digest, validate_finite_rule_v2
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
 from .proof_replay_bundle import ProofReplayInputBundle
@@ -309,6 +311,23 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
         raise ValueError("LEGACY_SCOPE_SNAPSHOT_NOT_ALLOWED")
     if bundle.validate():
         raise ValueError("PROOF_REPLAY_BUNDLE_INVALID")
+
+    # The reference trust profile currently pins only finite-rule/evidence/rule/
+    # target authorities. It does not yet pin an ecological obligation-to-rule
+    # semantic profile. A structurally valid ecological artifact is not proof
+    # that its obligation predicates have approved meanings, so never let the
+    # generic finite-rule checker turn one into PASS.
+    if bundle.ecological_relation_artifacts:
+        return CheckerDecision(
+            checker_ref=profile.checker_ref,
+            checker_version=profile.checker_version,
+            status=ProofRevalidationStatus.INCONCLUSIVE,
+            certificate_digest=bundle.certificate.certificate_digest,
+            dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+            evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+            assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+            input_bundle_digest=bundle.bundle_digest,
+        )
 
     evidence_store = _BundleEvidenceStore(bundle)
     rule_store = _BundleRuleStore(bundle, profile.rule_authority_verifier)
