@@ -111,3 +111,47 @@ def test_idempotent_effect_requires_idempotent_law_and_compensation_class_requir
     record=make_record(make_operation(footprint=compensatable))
     with pytest.raises(ValueError,match="COMPENSATABLE_EFFECT_REQUIRES_COMPENSATION"):
         registry.register(record,sign(record),now=NOW)
+
+
+
+def test_declared_law_proof_references_are_not_trusted_without_independent_verifier():
+    record=make_record(make_operation(law_profile=OperationLawProfile(
+        deterministic=True,proof_refs=("proof:determinism",))))
+    registry=OperationRegistry(VERIFIER)
+    registry.register(record,sign(record),now=NOW)
+    result=registry.resolve(record.operation.operation_id,
+        record.operation.semantic_version,record.operation.scope_id,now=NOW)
+    assert result.status is OperationResolutionStatus.UNRESOLVED
+    assert result.reason=="OPERATION_LAW_PROOF_VERIFIER_REQUIRED"
+
+
+def test_operation_law_verifier_must_accept_claimed_laws_before_resolution():
+    class RejectLawProofs:
+        def verify(self, record, *, now):
+            return False
+
+    record=make_record(make_operation(law_profile=OperationLawProfile(
+        parallel_safe=True,deterministic=True,
+        proof_refs=("proof:parallel-safe","proof:determinism"))))
+    registry=OperationRegistry(VERIFIER,law_proof_verifier=RejectLawProofs())
+    registry.register(record,sign(record),now=NOW)
+    result=registry.resolve(record.operation.operation_id,
+        record.operation.semantic_version,record.operation.scope_id,now=NOW)
+    assert result.status is OperationResolutionStatus.DENIED
+    assert result.reason=="OPERATION_LAW_PROOF_VERIFICATION_FAILED"
+
+
+def test_operation_law_verifier_can_authorize_exact_signed_operation_law_claims():
+    class AcceptLawProofs:
+        def verify(self, record, *, now):
+            return set(record.operation.law_profile.proof_refs)=={
+                "proof:parallel-safe","proof:determinism"}
+
+    record=make_record(make_operation(law_profile=OperationLawProfile(
+        parallel_safe=True,deterministic=True,
+        proof_refs=("proof:determinism","proof:parallel-safe"))))
+    registry=OperationRegistry(VERIFIER,law_proof_verifier=AcceptLawProofs())
+    registry.register(record,sign(record),now=NOW)
+    result=registry.resolve(record.operation.operation_id,
+        record.operation.semantic_version,record.operation.scope_id,now=NOW)
+    assert result.status is OperationResolutionStatus.ACCEPTED
