@@ -391,12 +391,13 @@ class FiniteRuleCompositionalCertificateChecker:
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if (
             plan.new_scope.relation_constraints_digest
-            and target.expected_assignment_digest != plan.new_scope.relation_constraints_digest
+            and target.relation_constraint_assignment_digest
+            != plan.new_scope.relation_constraints_digest
         ):
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if not self._scope_replay_compatible(
             proof.scope, plan.new_scope,
-            relation_constraint_assignment_digest=target.expected_assignment_digest,
+            relation_constraint_assignment_digest=target.relation_constraint_assignment_digest,
         ):
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         if (
