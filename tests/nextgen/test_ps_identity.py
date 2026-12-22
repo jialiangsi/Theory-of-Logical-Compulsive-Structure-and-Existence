@@ -208,7 +208,7 @@ def test_ps_identity_service_issues_scope_bound_receipt_only_after_checker_and_r
     assert isinstance(record, PSIdentityRecord)
     assert record.validate() == ()
     assert record.receipt.scope_digest == scope.to_identity_local_scope("object:a").scope_digest
-    assert record.receipt.identity_contract_ref == scope.target_contract_ref
+    assert record.receipt.identity_contract_ref == "identity-contract:object:a"
     assert record.receipt.logic_layer_ref == scope.logic_layer_ref
     assert record.receipt.limiting_standard_ref == scope.limiting_standard_ref
     assert record.receipt.application_range_ref == scope.application_range_ref
@@ -270,7 +270,7 @@ def test_ps_identity_service_binds_each_secondary_participant_to_its_own_identit
     )
     assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE, result.issues
     assert result.receipt.target_structure_ref == "object:b"
-    assert result.receipt.identity_contract_ref == "contract:object:b"
+    assert result.receipt.identity_contract_ref == "identity-contract:object:b"
     assert result.proof_record.instance_ref == "object:b"
 
 
@@ -299,10 +299,7 @@ class AuthenticatedSourceResolver:
             tenant_ref=scope.tenant_ref,
             scope_digest=scope.to_identity_local_scope(target_structure_ref).scope_digest,
             target_structure_ref=target_structure_ref,
-            identity_contract_ref=(
-                scope.target_contract_ref if target_structure_ref == scope.target_ref
-                else "contract:" + target_structure_ref
-            ),
+            identity_contract_ref="identity-contract:" + target_structure_ref,
             logic_layer_ref=scope.logic_layer_ref,
             precision_ref=scope.semantic_domain.precision_ref,
             limiting_standard_ref=scope.limiting_standard_ref,
