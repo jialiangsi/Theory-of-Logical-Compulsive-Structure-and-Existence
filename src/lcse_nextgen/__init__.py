@@ -448,3 +448,7 @@ __all__ += [
     "PSIdentityLockStatus", "PSIdentityReductionResult", "PSIdentityReductionService",
     "Ed25519PSIdentityReceiptSigner", "Ed25519PSIdentityReceiptVerifier",
 ]
+
+
+from .postgres_ps_identity_store import PostgresPSIdentityRecordStore
+__all__ += ["PostgresPSIdentityRecordStore"]
