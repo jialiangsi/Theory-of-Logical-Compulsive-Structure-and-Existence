@@ -21,6 +21,8 @@ MAX_UNIVERSE_OBJECTS=4096
 MAX_TRUTH_TABLE_CELLS=2000000
 MAX_SEARCH_COMBINATIONS=100000
 MAX_DP_STATES=100000
+MAX_DP_TRANSITIONS=2000000
+MAX_COVERAGE_OPS=10000000
 MAX_CERTIFICATE_BYTES=32000000
 MAX_MINIMUM_WITNESS_REFS=1000000
 MAX_EVIDENCE_REFS=1024
@@ -478,7 +480,7 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
         minima=[tuple()]
     else:
         for k in range(len(eligible)+1):
-            found=[]; found_witness_refs=0
+            found=[]; found_witness_refs=0; coverage_ops=0
             for combo in combinations(eligible,k):
                 examined+=1
                 if examined>max_search_combinations:
@@ -706,10 +708,14 @@ def _check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation
     if examined>limit:
         raise PSResourceLimitError("EAG_PS_NONEXISTENCE_COMBINATION_LIMIT_EXCEEDED")
     bit={x:1<<i for i,x in enumerate(N)};full=(1<<len(N))-1
-    reachable={0}
+    reachable={0}; dp_transitions=0
     for cid in eligible:
         mask=sum(bit[x] for x in N if truth_table[cid][x] is FourValue.FALSE)
-        reachable |= {old|mask for old in tuple(reachable)}
+        for old in tuple(reachable):
+            dp_transitions+=1
+            if dp_transitions>MAX_DP_TRANSITIONS:
+                raise PSResourceLimitError("EAG_PS_NONEXISTENCE_DP_TRANSITION_LIMIT_EXCEEDED")
+            reachable.add(old|mask)
         if len(reachable)>MAX_DP_STATES:
             raise PSResourceLimitError("EAG_PS_NONEXISTENCE_STATE_LIMIT_EXCEEDED")
     if full in reachable:
