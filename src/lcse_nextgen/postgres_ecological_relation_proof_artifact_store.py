@@ -10,6 +10,7 @@ from .eag_ps import digest
 from .postgres_schema import verify_tenant_rls_schema
 from .ecological_relation_replay import (
     EcologicalProofObligationBinding,
+    EcologicalParticipantIdentityProofBinding,
     EcologicalRelationProofArtifact,
 )
 from .relation_semantics import EcologicalRelationKind
@@ -112,6 +113,11 @@ class PostgresEcologicalRelationProofArtifactStore:
         for key in ("participant_refs", "proof_obligation_kinds", "required_proof_refs"):
             payload[key] = tuple(payload[key])
         bindings = []
+        participant_bindings = tuple(
+            EcologicalParticipantIdentityProofBinding(**dict(item))
+            for item in payload["participant_identity_bindings"]
+        )
+        payload["participant_identity_bindings"] = participant_bindings
         for item in payload["obligation_bindings"]:
             item = dict(item)
             for key in (
