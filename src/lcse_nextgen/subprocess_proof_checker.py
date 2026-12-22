@@ -85,6 +85,8 @@ class SubprocessIndependentProofChecker:
         max_output_bytes: int = 1024 * 1024,
         max_processes: int = 4,
         environment: TypingMapping[str, str] | None = None,
+        checker_ref: str | None = None,
+        checker_version: str | None = None,
     ):
         if os.name != "posix":
             raise RuntimeError("CHECKER_PROCESS_REQUIRES_POSIX_RESOURCE_LIMITS")
@@ -121,6 +123,15 @@ class SubprocessIndependentProofChecker:
             raise ValueError("CHECKER_PROCESS_OUTPUT_LIMIT_INVALID")
         if type(max_processes) is not int or not 1 <= max_processes <= 64:
             raise ValueError("CHECKER_PROCESS_COUNT_LIMIT_INVALID")
+        if (checker_ref is None) != (checker_version is None):
+            raise ValueError("CHECKER_PROCESS_IDENTITY_PIN_INCOMPLETE")
+        if checker_ref is not None and (
+            not isinstance(checker_ref, str) or not checker_ref.startswith("checker:")
+            or len(checker_ref) > 512
+            or not isinstance(checker_version, str) or not checker_version.strip()
+            or len(checker_version) > 128
+        ):
+            raise ValueError("CHECKER_PROCESS_IDENTITY_PIN_INVALID")
         env = dict(environment or {})
         for key, value in env.items():
             if (
@@ -139,6 +150,8 @@ class SubprocessIndependentProofChecker:
         self.max_output_bytes = max_output_bytes
         self.max_processes = max_processes
         self.environment = env
+        self.checker_ref = checker_ref
+        self.checker_version = checker_version
         self.prlimit_path = shutil.which("prlimit", path="/usr/bin:/bin:/usr/sbin:/sbin")
 
     def check_with_certificate(
@@ -341,6 +354,11 @@ class SubprocessIndependentProofChecker:
             raise ValueError("CHECKER_PROCESS_DECISION_SHAPE_INVALID")
         if input_bundle is not None and decision.get("input_bundle_digest") != input_bundle.bundle_digest:
             raise ValueError("CHECKER_PROCESS_INPUT_BUNDLE_DIGEST_MISMATCH")
+        if self.checker_ref is not None and (
+            decision.get("checker_ref") != self.checker_ref
+            or decision.get("checker_version") != self.checker_version
+        ):
+            raise ValueError("CHECKER_PROCESS_IDENTITY_MISMATCH")
         if any(not isinstance(decision[key], list) for key in (
             "dependency_refs", "evidence_refs", "assumption_refs",
         )):
