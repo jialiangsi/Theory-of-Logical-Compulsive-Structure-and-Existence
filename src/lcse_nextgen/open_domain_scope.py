@@ -665,6 +665,14 @@ class OpenDomainScopeSnapshot:
         if issues:
             raise ValueError("|".join(issues))
         evidence_digest = self.evidence_domain.snapshot_digest
+        scope_assumptions = set(self.assumptions)
+        for constraint in self.relation_constraints:
+            required_refs = getattr(constraint, "required_proof_refs", ())
+            if isinstance(required_refs, tuple):
+                scope_assumptions.update(
+                    ref for ref in required_refs
+                    if isinstance(ref, str) and ref.strip()
+                )
         return LocalScope(
             scope_id=self.scope_id,
             target_ref=self.target_ref,
@@ -676,7 +684,7 @@ class OpenDomainScopeSnapshot:
             rule_version=self.rule_version,
             evidence_snapshot_digest=evidence_digest,
             precision_ref=self.semantic_domain.precision_ref,
-            assumptions=tuple(sorted(self.assumptions)),
+            assumptions=tuple(sorted(scope_assumptions)),
             object_domain_digest=self.object_domain.snapshot_digest,
             semantic_domain_digest=self.semantic_domain.snapshot_digest,
             evidence_domain_digest=evidence_digest,
