@@ -302,7 +302,7 @@ class EcologicalRelationAdmissionGate:
             local_refs = set(local_dependency_proofs)
             if (
                 p_id_refs != set(verified_refs)
-                or local_refs.union(p_id_refs) != set(artifact.required_proof_refs)
+                or local_refs != set(artifact.required_proof_refs)
             ):
                 raise ValueError("ECOLOGICAL_ADMISSION_PROOF_REFERENCE_COVERAGE_MISMATCH")
             closure = (root, *(
