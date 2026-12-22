@@ -241,7 +241,7 @@ def test_sir_v2_ecological_relation_requires_signed_target_and_independent_repla
     validation_context={
         **context.__dict__,
         "tenant_ref":context.scope_id,
-        "scope_snapshot_digest":"a"*64,
+        "scope_basis_digest":"a"*64,
         "domain_rule_snapshot_digest":"b"*64,
         "parameter_boundary_digest":"c"*64,
     }
@@ -321,7 +321,7 @@ def test_sir_v2_ecological_relation_rejects_scope_snapshot_mismatch():
         relations=(relation,))
     validation=validate_sir_v2(sir,context={
         **context.__dict__,"tenant_ref":context.scope_id,
-        "scope_snapshot_digest":"d"*64,
+        "scope_basis_digest":"d"*64,
         "domain_rule_snapshot_digest":"b"*64,
         "parameter_boundary_digest":"c"*64,
     })
