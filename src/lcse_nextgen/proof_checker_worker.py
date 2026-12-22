@@ -588,26 +588,18 @@ class HMACReferenceTrustProfile:
                 if parent_ref:
                     children_by_parent.setdefault(parent_ref, []).append(attestation)
                 try:
+                    from .proof_replay_bundle import _jsonable
                     source_digest = digest({
                         "source_kind": binding.source_kind,
-                        "identity_contract": attestation.identity_contract.body()
-                            if attestation.identity_contract is not None else None,
-                        "identity_record": attestation.identity_record.receipt.body()
-                            if attestation.identity_record is not None else None,
-                        "identity_revocation_snapshot": attestation.identity_revocation_snapshot.body()
-                            if attestation.identity_revocation_snapshot is not None else None,
-                        "source_proof": attestation.source_proof.proof_ref
-                            if attestation.source_proof is not None else None,
-                        "source_certificate": attestation.source_certificate.certificate_digest
-                            if attestation.source_certificate is not None else None,
-                        "source_scope_snapshot": attestation.source_scope_snapshot.scope_digest
-                            if attestation.source_scope_snapshot is not None else None,
-                        "source_target_contract": attestation.source_target_contract.contract_ref
-                            if attestation.source_target_contract is not None else None,
-                        "source_revalidation_task": attestation.source_revalidation_task.task_id
-                            if attestation.source_revalidation_task is not None else None,
-                        "source_revalidation_receipt": attestation.source_revalidation_receipt.receipt_digest
-                            if attestation.source_revalidation_receipt is not None else None,
+                        "identity_contract": _jsonable(attestation.identity_contract),
+                        "identity_record": _jsonable(attestation.identity_record),
+                        "identity_revocation_snapshot": _jsonable(attestation.identity_revocation_snapshot),
+                        "source_proof": _jsonable(attestation.source_proof),
+                        "source_certificate": _jsonable(attestation.source_certificate),
+                        "source_scope_snapshot": _jsonable(attestation.source_scope_snapshot),
+                        "source_target_contract": _jsonable(attestation.source_target_contract),
+                        "source_revalidation_task": _jsonable(attestation.source_revalidation_task),
+                        "source_revalidation_receipt": _jsonable(attestation.source_revalidation_receipt),
                         "source_replay_bundle_digest": attestation.source_replay_bundle_digest,
                     })
                 except Exception:
