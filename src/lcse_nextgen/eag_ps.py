@@ -21,6 +21,9 @@ MAX_UNIVERSE_OBJECTS=4096
 MAX_TRUTH_TABLE_CELLS=2000000
 MAX_SEARCH_COMBINATIONS=100000
 MAX_DP_STATES=100000
+MAX_CERTIFICATE_BYTES=32000000
+MAX_MINIMUM_WITNESS_REFS=1000000
+MAX_EVIDENCE_REFS=1024
 MAX_REF_LENGTH=512
 MAX_STRING_VALUE_LENGTH=4096
 
@@ -81,6 +84,60 @@ def canonical_json(value:Any)->str:
     return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
 def digest(value:Any)->str:
     return sha256(canonical_json(value).encode("utf-8")).hexdigest()
+def _preflight_certificate_payload(certificate:Mapping[str,Any], universe:tuple[str,...],
+                                  target:tuple[str,...], truth_table:Mapping[str,Mapping[str,FourValue]],
+                                  *, allow_minima:bool)->None:
+    if len(universe)>MAX_UNIVERSE_OBJECTS or len(target)>MAX_UNIVERSE_OBJECTS:
+        raise PSResourceLimitError("EAG_PS_CHECKER_UNIVERSE_OR_TARGET_LIMIT_EXCEEDED")
+    if len(truth_table)>MAX_CANDIDATE_NODES:
+        raise PSResourceLimitError("EAG_PS_CHECKER_CANDIDATE_COUNT_LIMIT_EXCEEDED")
+    cells=0
+    for row in truth_table.values():
+        if not isinstance(row,Mapping):
+            raise ValueError("EAG_PS_CANDIDATE_TABLE_INVALID")
+        cells+=len(row)
+        if cells>MAX_TRUTH_TABLE_CELLS:
+            raise PSResourceLimitError("EAG_PS_CHECKER_TRUTH_TABLE_CELL_LIMIT_EXCEEDED")
+    if not isinstance(certificate,Mapping) or len(certificate)>64:
+        raise ValueError("EAG_PS_CERTIFICATE_SHAPE_INVALID")
+    for key in ("universe","target","candidate_ids","evidence_refs"):
+        value=certificate.get(key,())
+        if not isinstance(value,(tuple,list)):
+            raise ValueError("EAG_PS_CERTIFICATE_SEQUENCE_INVALID:"+key)
+        limit=MAX_CANDIDATE_NODES if key=="candidate_ids" else MAX_EVIDENCE_REFS if key=="evidence_refs" else MAX_UNIVERSE_OBJECTS
+        if len(value)>limit:
+            raise PSResourceLimitError("EAG_PS_CERTIFICATE_SEQUENCE_LIMIT_EXCEEDED:"+key)
+    if allow_minima:
+        minima=certificate.get("all_minima",())
+        if not isinstance(minima,(tuple,list)):
+            raise ValueError("EAG_PS_CERTIFICATE_MINIMA_INVALID")
+        if len(minima)>MAX_SEARCH_COMBINATIONS:
+            raise PSResourceLimitError("EAG_PS_CERTIFICATE_MINIMA_COUNT_LIMIT_EXCEEDED")
+        witness_refs=0
+        for combo in minima:
+            if not isinstance(combo,(tuple,list)):
+                raise ValueError("EAG_PS_CERTIFICATE_MINIMUM_INVALID")
+            witness_refs+=len(combo)
+            if witness_refs>MAX_MINIMUM_WITNESS_REFS:
+                raise PSResourceLimitError("EAG_PS_CERTIFICATE_MINIMUM_WITNESS_LIMIT_EXCEEDED")
+    embedded_table=certificate.get("truth_table",{})
+    if not isinstance(embedded_table,Mapping) or len(embedded_table)>MAX_CANDIDATE_NODES:
+        raise PSResourceLimitError("EAG_PS_EMBEDDED_TRUTH_TABLE_CANDIDATE_LIMIT_EXCEEDED")
+    embedded_cells=0
+    for row in embedded_table.values():
+        if not isinstance(row,Mapping):
+            raise ValueError("EAG_PS_EMBEDDED_TRUTH_TABLE_INVALID")
+        embedded_cells+=len(row)
+        if embedded_cells>MAX_TRUTH_TABLE_CELLS:
+            raise PSResourceLimitError("EAG_PS_EMBEDDED_TRUTH_TABLE_CELL_LIMIT_EXCEEDED")
+    for key in ("anchor_ref","scope_ref","precision"):
+        value=certificate.get(key)
+        if isinstance(value,str) and len(value)>MAX_REF_LENGTH:
+            raise PSResourceLimitError("EAG_PS_CERTIFICATE_CONTEXT_REF_LIMIT_EXCEEDED")
+    if len(canonical_json(certificate).encode("utf-8"))>MAX_CERTIFICATE_BYTES:
+        raise PSResourceLimitError("EAG_PS_CERTIFICATE_BYTE_LIMIT_EXCEEDED")
+
+
 def _valid_value(value:Any,typ:str)->bool:
     if typ=="Bool": return type(value) is bool
     if typ=="Int": return type(value) is int
@@ -181,7 +238,12 @@ def validate_candidate_generation(generation:CandidateGeneration)->bool:
     supported_types={"Bool","Int","Real","String","Entity","Event","State","Relation","Time","Space"}
     if not isinstance(generation,CandidateGeneration) or not isinstance(generation.manifest,CandidateManifest):
         return False
+    if len(generation.candidates)>MAX_CANDIDATE_NODES:
+        return False
     manifest=generation.manifest
+    if (len(manifest.schema)>MAX_SCHEMA_FIELDS or len(manifest.constants)>MAX_SCHEMA_FIELDS
+        or sum(len(values) for _,values in manifest.constants if isinstance(values,tuple))>MAX_TOTAL_CONSTANTS):
+        return False
     try:
         body=asdict(manifest)
         claimed=body.pop("manifest_hash")
@@ -358,15 +420,21 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
     proof that the target is undefinable in the full frozen language.
     """
     if not validate_candidate_generation(generation): raise ValueError("EAG_PS_GENERATION_INVALID")
-    if not all(isinstance(x,str) and x for x in (anchor_ref,scope_ref,precision)): raise ValueError("EAG_PS_CERTIFICATE_CONTEXT_REQUIRED")
+    if not all(isinstance(x,str) and x and len(x)<=MAX_REF_LENGTH for x in (anchor_ref,scope_ref,precision)): raise ValueError("EAG_PS_CERTIFICATE_CONTEXT_REQUIRED")
     if type(max_search_combinations) is not int or max_search_combinations<1:
         raise ValueError("EAG_PS_INVALID_SEARCH_COMBINATION_BUDGET")
     if max_search_combinations>MAX_SEARCH_COMBINATIONS:
         raise ValueError("EAG_PS_SEARCH_COMBINATION_LIMIT_EXCEEDED")
-    if not isinstance(evidence_refs,tuple) or any(not isinstance(x,str) or not x for x in evidence_refs) or len(evidence_refs)!=len(set(evidence_refs)):
+    if (not isinstance(evidence_refs,tuple) or len(evidence_refs)>MAX_EVIDENCE_REFS
+        or any(not isinstance(x,str) or not x or len(x)>MAX_REF_LENGTH for x in evidence_refs)
+        or len(evidence_refs)!=len(set(evidence_refs))):
         raise ValueError("EAG_PS_EVIDENCE_REFERENCES_INVALID")
     if not isinstance(universe,tuple) or not isinstance(target,tuple): raise ValueError("EAG_PS_UNIVERSE_TARGET_MUST_BE_TUPLES")
-    if any(not isinstance(x,str) or not x for x in (*universe,*target)): raise ValueError("EAG_PS_UNIVERSE_TARGET_INVALID")
+    if len(universe)>MAX_UNIVERSE_OBJECTS or len(target)>MAX_UNIVERSE_OBJECTS or len(generation.candidates)>MAX_CANDIDATE_NODES:
+        return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"phase":"INPUT_RESOURCE_LIMIT","max_universe_objects":MAX_UNIVERSE_OBJECTS,"max_candidate_nodes":MAX_CANDIDATE_NODES})
+    if len(universe)*len(generation.candidates)>MAX_TRUTH_TABLE_CELLS:
+        return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"phase":"TRUTH_TABLE_RESOURCE_LIMIT","max_truth_table_cells":MAX_TRUTH_TABLE_CELLS})
+    if any(not isinstance(x,str) or not x or len(x)>MAX_REF_LENGTH for x in (*universe,*target)): raise ValueError("EAG_PS_UNIVERSE_TARGET_INVALID")
     U=tuple(sorted(universe)); T=tuple(sorted(target)); N=tuple(sorted(set(U)-set(T)))
     if len(U)>MAX_UNIVERSE_OBJECTS or len(generation.candidates)>MAX_CANDIDATE_NODES:
         return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{"phase":"INPUT_RESOURCE_LIMIT","max_universe_objects":MAX_UNIVERSE_OBJECTS,"max_candidate_nodes":MAX_CANDIDATE_NODES})
@@ -470,6 +538,7 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
         or not isinstance(universe,tuple) or not isinstance(target,tuple)
         or not isinstance(truth_table,Mapping) or any(not isinstance(row,Mapping) for row in truth_table.values())):
         return False
+    _preflight_certificate_payload(certificate,universe,target,truth_table,allow_minima=True)
     cert=dict(certificate); claimed=cert.pop("certificate_hash",None)
     try:
         if claimed!=digest(cert): return False
@@ -568,6 +637,7 @@ def _check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation
         or not isinstance(target,tuple) or not isinstance(truth_table,Mapping)
         or any(not isinstance(row,Mapping) for row in truth_table.values())):
         return False
+    _preflight_certificate_payload(certificate,universe,target,truth_table,allow_minima=False)
     cert=dict(certificate);claimed=cert.pop("certificate_hash",None)
     try:
         if claimed!=digest(cert): return False
