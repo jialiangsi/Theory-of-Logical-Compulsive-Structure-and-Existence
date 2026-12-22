@@ -48,7 +48,7 @@ def create_postgres_open_domain_runtime(
     verify_certificate_integrity_on_startup: bool = True,
     identity_reducer: Any | None = None,
 ) -> PostgresOpenDomainRuntime:
-    """Build an OpenDomain pipeline with all four PostgreSQL stores.
+    """Build an OpenDomain pipeline with durable PostgreSQL stores.
 
     This function deliberately does not run migrations or create schema. The
     caller must use the separate migration identity, then provide a least-
