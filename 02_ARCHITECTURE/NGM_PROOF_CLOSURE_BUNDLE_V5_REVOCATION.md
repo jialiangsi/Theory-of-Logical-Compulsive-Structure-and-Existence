@@ -1,6 +1,6 @@
 # Proof replay bundle v5 — independent P_id revocation status
 
-Status: IMPLEMENTED RESEARCH TRUST CHECK / PARTIAL REVOCATION FRESHNESS. Code baseline: `5ea53ef20f375b44524f12fe8259e11622dba73c1dcac20fb82d398e7c8f82ef`. This extends bundle v4; it does not complete transitive proof closure or make the middleware production-ready.
+Status: HISTORICAL V5 IMPLEMENTATION RECORD / SUPERSEDED BY V6. V6 retains the signed P_id revocation snapshot and adds bounded transitive source-proof closure. See `NGM_PROOF_CLOSURE_BUNDLE_V6_TRANSITIVE_CLOSURE_IMPLEMENTATION.md` for current status.
 
 ## 1. Why v5 is a new protocol version
 
