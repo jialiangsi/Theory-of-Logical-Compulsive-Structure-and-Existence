@@ -335,6 +335,7 @@ def present_local_result(
 class ProofKind(str, Enum):
     INSTANCE = "INSTANCE"
     PARAMETERIZED = "PARAMETERIZED"
+    STRUCTURAL_IDENTITY = "STRUCTURAL_IDENTITY"
 
 
 class ProofImpactKind(str, Enum):
