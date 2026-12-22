@@ -913,6 +913,17 @@ class OpenDomainPipeline:
 
         if result_scope.scope_digest != journal.payload.get("result_scope_digest"):
             raise ValueError("OPEN_DOMAIN_RECOVERY_RESULT_SCOPE_DIGEST_MISMATCH")
+        recovered_local_assessment = None
+        assessment_payload = journal.payload.get("local_ontology_assessment")
+        if isinstance(assessment_payload, Mapping):
+            recovered_local_assessment = _temporary_local_assessment_from_payload(assessment_payload)
+            if (
+                recovered_local_assessment.validate()
+                or recovered_local_assessment.scope_digest != result_scope.scope_digest
+                or recovered_local_assessment.evidence_snapshot_digest != base_result.evidence_snapshot_digest
+                or recovered_local_assessment.decision != "STABLE_WITHIN_LOCAL_SCOPE"
+            ):
+                raise ValueError("OPEN_DOMAIN_RECOVERY_LOCAL_ONTOLOGY_ASSESSMENT_BINDING_INVALID")
         delta = OpenDomainScopeExpansionDelta.between(scope_snapshot, result_scope)
         if digest(_to_jsonable(delta)) != journal.payload.get("scope_delta_digest"):
             raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_DELTA_DIGEST_MISMATCH")
