@@ -25,8 +25,7 @@ from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
 from .proof_certificate_v2 import ProofCertificateV2
 from .ecological_relation_replay import EcologicalRelationProofArtifact
 from .ecological_proof_reference_attestations import (
-    EcologicalProofReferenceAttestation, validate_nested_proof_source_edge,
-    validate_proof_source_closure_graph,
+    EcologicalProofReferenceAttestation, validate_proof_source_closure_graph,
 )
 from .proof_revalidation import ProofRevalidationPlan, ProofRevalidationTask
 from .proof_target_contract import ProofTargetContract
