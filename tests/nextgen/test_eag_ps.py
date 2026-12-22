@@ -314,7 +314,7 @@ def test_detailed_ps_checker_reports_dp_transition_budget_as_inconclusive(monkey
     checked = eag_ps.check_ps_certificate_detailed(
         result.certificate, generation=g, universe=tuple(row["id"] for row in ROWS),
         target=("good",), truth_table=table, anchor_ref="anchor:account",
-        scope_ref="scope:test", evidence_refs=("ev:1", "ev:2"), precision="p1",
+        scope_ref="scope:test", evidence_refs=("ev:1", "ev:2"),
     )
     assert checked.status is PSCheckStatus.INCONCLUSIVE_RESOURCE_LIMIT
     assert checked.issues == ("EAG_PS_CHECKER_DP_TRANSITION_LIMIT_EXCEEDED",)
