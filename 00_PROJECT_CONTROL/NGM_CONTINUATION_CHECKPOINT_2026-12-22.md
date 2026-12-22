@@ -277,3 +277,23 @@ The compositional checker correctly compares `expected_assignment_digest` to the
 3. Add certificate/evidence revocation and local-scope invalidation tests for every mapped obligation.
 4. Integrate the artifact into OpenDomainPipeline's relation gate. Until the independent worker returns PASS for the exact bundle and the trusted ecological profile validates, the gate must remain UNKNOWN/INCONCLUSIVE and must not generate/admit candidates.
 5. Multi-constraint ecological bundles are intentionally rejected for now; introduce a signed manifest root before supporting multiple relation artifacts under one target contract.
+
+
+## Checker CLI bundle-v2 recovery and protocol closure — 2026-12-23
+
+### Defect found by source-level audit
+
+The process adapter and bundle builder already emitted `LCSE-PROOF-CHECKER/2` requests carrying `input_bundle`, and the bundle contract was at schema v3. However, the shipped `checker_cli.py` entrypoint still accepted only the V1 metadata envelope and called `check_with_certificate`. Therefore a deployment using the repository's CLI as its process entrypoint could not consume the exact v2 bundle emitted by the worker. The earlier checkpoint's statement that the process protocol was integrated was too broad: the parent-side adapter was V2-capable, but the CLI entrypoint was not.
+
+### Changes on the primary research branch
+
+- Added strict `decode_bundle_request`: exact envelope fields, V2 protocol pin, bounded nonblank idempotency key, canonical `ProofReplayInputBundle.from_payload` hydration, bundle schema/digest validation, task/plan/proof/certificate identity checks and scope-digest binding.
+- `handle_request` now routes V1 to `check_with_certificate` and V2 to `check_with_bundle`; it does not silently downgrade V2 to V1.
+- V2 response requires the checker decision to echo the exact input bundle digest; the CLI includes that digest in the V2 decision envelope. Missing or substituted digest fails closed.
+- Checker factory loading now permits a bundle-only checker implementation, while each request still requires the exact interface for its protocol.
+- Added CLI tests for V2 dispatch, digest echo, digest substitution rejection and bundle-only factory support. Existing V1 tests remain in place.
+- Source/test commits: `bf648f7` (V2 decode/routing), `bcc2511` (bundle-only factory), `9e6ee0b` (V2 CLI tests). CI for exact HEAD `9e6ee0b` is pending at the time this note is written; do not report it green until the Python matrix and PostgreSQL job complete.
+
+### Remaining hard boundary
+
+This closes a concrete protocol-entrypoint mismatch; it does not by itself make ecological relation proofs admissible. The deployed factory must still supply an independently governed checker implementation that validates the complete bundle, target/evidence/rule/revocation/scope trust, and relation-specific semantics. The repository's generic finite-rule checker and artifact structure do not constitute an approved ecological semantic rule profile. OpenDomainPipeline must remain fail-closed for ecological constraints until that independent profile and its proof replay are verified, and a revalidation PASS produces a new-scope proof.
