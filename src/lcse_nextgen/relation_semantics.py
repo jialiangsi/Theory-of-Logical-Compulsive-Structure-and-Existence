@@ -624,7 +624,7 @@ def build_ecological_relation_proof_target_contract(
         semantic_version=semantic_version,
         expected_structure_ref=expected_structure_ref,
         expected_effect="ECOLOGICAL_RELATION:" + preconditions.relation_kind.value + ":PROVEN",
-        expected_assignment_digest=preconditions.proof_target_assignment_digest,
+        relation_constraint_assignment_digest=preconditions.proof_target_assignment_digest,
         required_assumption_refs=preconditions.required_proof_refs,
         issued_at=issued_at,
         expires_at=expires_at,
