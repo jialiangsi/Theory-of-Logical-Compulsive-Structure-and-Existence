@@ -373,7 +373,8 @@ def test_ecological_relation_proof_target_contract_binds_obligations_and_scope()
         semantic_version="1.0.0",issued_at=now.isoformat(),
         expires_at=(now+timedelta(hours=1)).isoformat(),
     )
-    assert contract.expected_assignment_digest==preconditions.proof_target_assignment_digest
+    assert contract.expected_assignment_digest==""
+    assert contract.relation_constraint_assignment_digest==preconditions.proof_target_assignment_digest
     assert contract.expected_effect=="ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN"
     assert contract.required_assumption_refs==preconditions.required_proof_refs
     store=InMemoryProofTargetContractStore()
