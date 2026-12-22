@@ -282,3 +282,41 @@ Still NOT ESTABLISHED: production KMS/HSM key custody and rotation; independent 
 ### 本 checkpoint 的关键状态判定
 
 当前进度是 **NGM Research Kernel / typed ecological proof-reference artifact v3 structural foundation**。它不是完整 proof closure、不是完整开放域本体发现系统，也不是生产级中间件 GA。下一项最高优先级为 proof replay bundle v4 与独立 proof-reference source verification；不得先把 relation semantic status 改为 FORMALIZED 来绕过验证缺口。
+
+
+## 21. Proof replay bundle v4 implementation and CI recovery (2026-12-23 22:58 UTC)
+
+### Branch reconciliation
+
+- Continued only on `research/ngm-proof-closure-admission-gate-2026-12-23`; the two explicitly excluded repositories were not accessed.
+- Reconciled the branch HEAD against section 20's earlier checkpoint. The implementation sequence after baseline `bfc3965a443e89d8a3c6a39c14c134f17558071c7b1260ad5c56f9762757085f` added 26 commits by code baseline `e20b5bb75e0dab39928dd9274388f8addbac4838530b615e4fa0600047571356`. The current-state authority is the branch ref and commit history, not older status snapshots.
+- The earlier branch CI failures were investigated from their actual job logs. The P(S) source-family field mismatch belonged to an earlier run; the current source/test fixture uses `EvidenceRecord.source_family`. The remaining current failure was a manually constructed trust-profile test fixture that did not initialize the new typed proof-reference policy fields and omitted newly required bundle/artifact identity fields. Those test fixtures were corrected.
+- A further trust-boundary defect was found: malformed untyped proof-reference binding objects could raise AttributeError while the worker built lookup maps. The trust-profile verifier now validates relation identity, binding/attestation shape, binding validators, duplicate proof refs and duplicate certificate-node refs before indexing. Malformed data returns FAIL/CLOSED rather than escaping as an exception.
+
+### Implemented v4 source-attestation path
+
+- Added `src/lcse_nextgen/ecological_proof_reference_attestations.py` with typed `EcologicalProofReferenceAttestation` records for `P_ID_RECEIPT` and `LOCAL_PROOF_CERTIFICATE` sources.
+- Upgraded `ProofReplayInputBundle` to strict schema `lcse-proof-replay-input/4`; it carries the artifact-v3 proof-reference source attestations, canonical digest, strict typed hydration and exact payload field set.
+- Bundle validation enforces exact coverage between artifact-v3 proof-reference bindings and source attestations; binds P_id participant identity scope and local source replay task membership; checks evidence/claim references for source certificates; and keeps the source rule artifacts within the frozen rule snapshot.
+- The replay worker verifies P_id identity contract/receipt signatures against pinned trust-profile authorities and checks tenant, participant, identity scope, candidate language, certificate digest, evidence/rule snapshots and checker identity. For local source proofs it checks source contract, certificate/proof, scope, task and signed PASS receipt against the pinned proof-revalidation verifier.
+- Added fail-closed handling for malformed proof-reference bundle values and test coverage for exact typed fixture setup and malformed-binding rejection.
+- Added `02_ARCHITECTURE/NGM_PROOF_CLOSURE_BUNDLE_V4_IMPLEMENTATION.md` as the current implementation contract and blocker register.
+
+### Verified state
+
+- Code baseline: `e20b5bb75e0dab39928dd9274388f8addbac4838530b615e4fa0600047571356`.
+- GitHub Actions workflow `51191942586`: Python 3.11/3.12/3.13 each **687 passed / 3 skipped**; PostgreSQL 16 tenant-RLS/store integration **50 passed**.
+- This is NGM Research Kernel evidence only; it is not production deployment validation, proof of open-domain completeness, or Production GA.
+
+### Remaining hard blockers (must not be hidden)
+
+1. Transitive local-proof closure remains unsupported: the checker returns INCONCLUSIVE when a local source proof has non-empty external dependency refs or a target contract has required proof refs. A bounded, canonical, cycle-free transitive source graph and independent replay are still required.
+2. The P_id source-attestation path currently verifies signature, expiry and scope but does not yet enforce an independent P_id revocation source/policy.
+3. The thirteen ecological relation kinds remain unformalized; PRECONDITIONS_READY/shape checks are not semantic proofs.
+4. The admission gate is not yet a complete two-phase OpenDomainPipeline transaction with a durable idempotent journal/outbox and final authoritative readback.
+5. The process-isolated checker is not yet a hardened OS sandbox with syscall/network restrictions and CPU/memory/time quotas.
+6. Production PKI/KMS/HSM, trust-root lifecycle, provider authenticity, cross-service consistency, disaster recovery, load/chaos/security testing and SLO/operations remain outstanding.
+
+### Next action
+
+Design and implement the bounded transitive source-proof closure graph first, including exact proof-ref coverage, scope lineage, node/depth/byte budgets, duplicate/cycle detection and replay-time source trust. In parallel, add the independent P_id revocation contract. Keep every unsupported or untrusted case INCONCLUSIVE/FAIL and do not admit relation SATISFIED.
