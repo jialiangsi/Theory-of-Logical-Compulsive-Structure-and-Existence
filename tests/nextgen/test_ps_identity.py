@@ -98,7 +98,10 @@ class Projector:
     def project(self, scope, evidence_snapshot, *, generation, now):
         schema = (("active", "Bool"), ("name", "String"))
         constants = (("active", (False, True)), ("name", ("A", "B")))
-        generated = generate_finite_candidates(dict(schema), dict(constants))
+        generated = generate_finite_candidates(
+            dict(schema), dict(constants), generator="language:eag-ps",
+            generator_version="0.2.0",
+        )
         table = evaluate_candidate_table(generated, self.rows)
         if self.unknown:
             candidate = sorted(table)[0]
