@@ -11,7 +11,7 @@ from lcse_nextgen.evidence import (
 from lcse_nextgen.model import FourValue
 from lcse_nextgen.open_domain_scope import EvidenceDomainSnapshot
 from lcse_nextgen.relation_constraints import (
-    RelationConstraint, RelationConstraintKind, RelationGraphSnapshot,
+    RelationConstraint, RelationConstraintKind, RelationEdgeValue, RelationGraphSnapshot,
     evaluate_relation_constraints,
 )
 from test_open_domain_scope import make_scope
@@ -80,6 +80,18 @@ def make_relation_graph(edge_facts):
     )
     return graph, scope, snapshot
 
+
+
+def finite_graph(objects, values):
+    edges = tuple(sorted((
+        RelationEdgeValue("related", source, target,
+            values.get((source, target), FourValue.UNKNOWN), ())
+        for source in objects for target in objects
+    ), key=lambda edge: (edge.relation_ref, edge.source_ref, edge.target_ref)))
+    return RelationGraphSnapshot(
+        "a" * 64, "b" * 64, NOW.isoformat(),
+        tuple(sorted(objects)), ("related",), edges,
+    )
 
 def test_relation_edges_are_derived_from_scoped_signed_evidence():
     graph, scope, _snapshot = make_relation_graph((
@@ -264,7 +276,7 @@ def test_relation_graph_rejects_cross_tenant_and_untagged_evidence_snapshots():
         )
 
 def test_reflexive_relation_constraint_preserves_unknown_and_false():
-    graph = snapshot(("a", "b"), {
+    graph = finite_graph(("a", "b"), {
         ("a", "a"): FourValue.TRUE,
         ("a", "b"): FourValue.UNKNOWN,
         ("b", "a"): FourValue.FALSE,
@@ -275,7 +287,7 @@ def test_reflexive_relation_constraint_preserves_unknown_and_false():
     ))
     assert result.overall is FourValue.TRUE
 
-    not_reflexive = snapshot(("a", "b"), {
+    not_reflexive = finite_graph(("a", "b"), {
         ("a", "a"): FourValue.TRUE,
         ("a", "b"): FourValue.UNKNOWN,
         ("b", "a"): FourValue.FALSE,
@@ -305,7 +317,7 @@ def test_asymmetric_and_antisymmetric_are_distinct_for_self_edges():
 
 
 def test_transitive_relation_constraint_checks_three_object_paths():
-    graph = snapshot(("a", "b", "c"), {
+    graph = finite_graph(("a", "b", "c"), {
         ("a", "a"): FourValue.FALSE, ("a", "b"): FourValue.TRUE, ("a", "c"): FourValue.FALSE,
         ("b", "a"): FourValue.FALSE, ("b", "b"): FourValue.FALSE, ("b", "c"): FourValue.TRUE,
         ("c", "a"): FourValue.FALSE, ("c", "b"): FourValue.FALSE, ("c", "c"): FourValue.FALSE,
