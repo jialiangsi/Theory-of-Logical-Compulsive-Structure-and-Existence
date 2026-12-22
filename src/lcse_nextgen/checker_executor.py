@@ -353,6 +353,7 @@ class ProofRevalidationCheckerExecutor:
             or receipt.evidence_refs != decision.evidence_refs
             or receipt.assumption_refs != decision.assumption_refs
             or receipt.instance_ref != decision.instance_ref
+            or receipt.input_bundle_digest != decision.input_bundle_digest
             or receipt.issued_at != issued.isoformat()
             or receipt.expires_at != expires.isoformat()
         ):
