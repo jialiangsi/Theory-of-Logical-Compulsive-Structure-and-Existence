@@ -164,7 +164,6 @@ def test_admission_verifies_signed_participant_identity_contract_and_receipt():
         "rule_snapshot_digest": rule_digest,
         "certificate_ref": "ps-certificate-sha256:" + certificate_digest,
         "certificate_digest": certificate_digest,
-        "checker_ref": "checker:p-id-test",
         "checker_version": "eag-ps-checker:0.2.0",
         "issued_at": issued_at,
         "expires_at": expires_at,
