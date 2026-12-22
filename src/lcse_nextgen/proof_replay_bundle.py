@@ -394,7 +394,7 @@ class ProofReplayInputBundle:
                 issues.append("PROOF_REPLAY_BUNDLE_TARGET_CONTRACT_SCOPE_MISMATCH")
             if (
                 scope.relation_constraints_digest
-                and self.target_contract.expected_assignment_digest
+                and self.target_contract.relation_constraint_assignment_digest
                     != scope.relation_constraints_digest
             ):
                 issues.append("PROOF_REPLAY_BUNDLE_RELATION_CONSTRAINT_TARGET_BINDING_MISMATCH")
