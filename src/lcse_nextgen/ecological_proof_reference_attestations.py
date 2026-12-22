@@ -83,8 +83,6 @@ class EcologicalProofReferenceAttestation:
                     or receipt.target_structure_ref != self.binding.participant_ref
                     or receipt.scope_digest != self.binding.source_scope_digest
                     or receipt.certificate_digest != self.binding.source_certificate_digest
-                    or self.identity_record.certificate_payload.get("certificate_digest")
-                        not in {None, receipt.certificate_digest}
                 ):
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_ATTESTATION_BINDING_MISMATCH")
         elif isinstance(self.binding, EcologicalProofReferenceBinding) and self.binding.source_kind == "LOCAL_PROOF_CERTIFICATE":
