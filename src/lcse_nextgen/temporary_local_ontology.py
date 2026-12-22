@@ -27,6 +27,7 @@ class TemporaryLocalOntologyAssessment:
     outside_object_refs: tuple[str, ...]
     outside_semantic_refs: tuple[str, ...]
     unbound_claim_refs: tuple[str, ...]
+    unbound_evidence_refs: tuple[str, ...]
     decision: str
     assessment_digest: str
 
@@ -40,6 +41,7 @@ class TemporaryLocalOntologyAssessment:
             "outside_object_refs": self.outside_object_refs,
             "outside_semantic_refs": self.outside_semantic_refs,
             "unbound_claim_refs": self.unbound_claim_refs,
+            "unbound_evidence_refs": self.unbound_evidence_refs,
             "decision": self.decision,
         }
 
@@ -61,6 +63,7 @@ class TemporaryLocalOntologyAssessment:
         for values in (
             self.triggered_condition_refs, self.undetermined_condition_refs,
             self.outside_object_refs, self.outside_semantic_refs, self.unbound_claim_refs,
+            self.unbound_evidence_refs,
         ):
             if (
                 not isinstance(values, tuple) or values != tuple(sorted(set(values)))
@@ -71,6 +74,7 @@ class TemporaryLocalOntologyAssessment:
             "REOPEN_REQUIRED" if (
                 self.triggered_condition_refs or self.outside_object_refs
                 or self.outside_semantic_refs or self.unbound_claim_refs
+                or self.unbound_evidence_refs
             ) else "UNDETERMINED" if self.undetermined_condition_refs
             else "STABLE_WITHIN_LOCAL_SCOPE"
         )
@@ -131,6 +135,16 @@ def assess_temporary_local_ontology(
             or not graph.verify_record(evidence_ref, scope.scope_id, now=now)
         ):
             raise ValueError("TEMPORARY_LOCAL_OBJECTIVE_LIMIT_EVIDENCE_NOT_VERIFIED")
+    for evidence_ref, entry in evidence_entries.items():
+        if entry.status == "ACTIVE":
+            record = graph.records.get(evidence_ref)
+            if (
+                record is None or entry.payload_digest != record.payload_digest
+                or entry.source_family_ref != record.source_family
+                or entry.claim_ref != record.claim_id or entry.scope_ref != record.scope_id
+                or not graph.verify_record(evidence_ref, scope.scope_id, now=now)
+            ):
+                raise ValueError("TEMPORARY_LOCAL_ACTIVE_EVIDENCE_NOT_VERIFIED")
     object_refs = {entry.object_ref for entry in scope.object_domain.entries}
     semantic_refs = {binding.semantic_ref for binding in scope.semantic_domain.bindings}
     scoped_claims = tuple(
@@ -139,6 +153,11 @@ def assess_temporary_local_ontology(
     known_claim_refs = set(scope.claim_refs)
     unbound_claim_refs = {
         claim.claim_id for claim in scoped_claims if claim.claim_id not in known_claim_refs
+    }
+    domain_evidence_refs = set(evidence_entries)
+    unbound_evidence_refs = {
+        record.evidence_id for record in graph.records.values()
+        if record.scope_id == scope.scope_id and record.evidence_id not in domain_evidence_refs
     }
     outside_object_refs = {
         claim.subject_ref for claim in scoped_claims if claim.subject_ref not in object_refs
@@ -166,7 +185,8 @@ def assess_temporary_local_ontology(
 
     decision = (
         "REOPEN_REQUIRED" if (
-            triggered or outside_object_refs or outside_semantic_refs or unbound_claim_refs
+            triggered or outside_object_refs or outside_semantic_refs
+            or unbound_claim_refs or unbound_evidence_refs
         ) else "UNDETERMINED" if undetermined else "STABLE_WITHIN_LOCAL_SCOPE"
     )
     provisional = TemporaryLocalOntologyAssessment(
@@ -174,7 +194,7 @@ def assess_temporary_local_ontology(
         now.astimezone(timezone.utc).isoformat(),
         tuple(sorted(triggered)), tuple(sorted(undetermined)),
         tuple(sorted(outside_object_refs)), tuple(sorted(outside_semantic_refs)),
-        tuple(sorted(unbound_claim_refs)), decision, "",
+        tuple(sorted(unbound_claim_refs)), tuple(sorted(unbound_evidence_refs)), decision, "",
     )
     return TemporaryLocalOntologyAssessment(
         **{**provisional.__dict__, "assessment_digest": digest(provisional.digest_body())}
