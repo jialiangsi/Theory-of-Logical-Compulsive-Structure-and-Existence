@@ -975,5 +975,9 @@ class PSIdentityReductionService:
                 receipt=receipt, proof_record=proof_record,
             )
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as exc:
-            issues.append("P_ID_REDUCTION_FAILED:" + str(exc)[:256])
+            failure_code = str(exc)[:256]
+            if re.fullmatch(r"(?:PS|P_ID)_[A-Z0-9_]+", failure_code):
+                issues.append(failure_code)
+            else:
+                issues.append("P_ID_REDUCTION_FAILED:" + failure_code)
             return result(PSIdentityLockStatus.REJECTED)
