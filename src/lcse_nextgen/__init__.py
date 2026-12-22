@@ -138,7 +138,8 @@ __all__ += ["MODAL_PROFILE_VERSION", "ModalWorld", "ModalFrame", "ModalStatus",
     "ModalEvaluation", "ModalFrameClosureReceipt", "ModalFrameClosureVerifier",
     "HMACModalFrameClosureVerifier", "evaluate_modal_program"]
 
-from .ps_trust import PSTrustReceipt, PSTrustVerifier, HMACPSTrustVerifier, p_id_trust_receipt_digest
+from .ps_trust import (PSTrustReceipt, PSTrustVerifier, HMACPSTrustVerifier, PSTrustAdmissionStatus,
+    PSTrustAdmissionResult, p_id_trust_receipt_digest, verify_ps_trust_admission_detailed)
 __all__ += ["PSTrustReceipt", "PSTrustVerifier", "HMACPSTrustVerifier", "p_id_trust_receipt_digest"]
 
 from .sir_v2_protocol import (SIRV2ProtocolProjection, SIRV2ProtocolArtifact,
