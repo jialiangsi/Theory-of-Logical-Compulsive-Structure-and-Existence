@@ -516,7 +516,10 @@ class OpenDomainPipeline:
                 ))
             prepared = updated_prepared
             graph = self.evidence_store.graph()
-            run_evidence_snapshot_digest = self.evidence_store.snapshot().snapshot_digest
+            run_evidence_snapshot_digest = (
+                graph.source_snapshot_digest
+                or self.evidence_store.snapshot().snapshot_digest
+            )
             if journal is not None:
                 prepared_payload = _prepared_to_payload(prepared)
                 journal = self.run_store.advance(
@@ -531,12 +534,18 @@ class OpenDomainPipeline:
                 )
         elif journal is not None and journal.state == "EVIDENCE_APPENDED":
             graph = self.evidence_store.graph()
-            run_evidence_snapshot_digest = graph.snapshot_digest
+            run_evidence_snapshot_digest = (
+                graph.source_snapshot_digest
+                or self.evidence_store.snapshot().snapshot_digest
+            )
             if run_evidence_snapshot_digest != journal.payload.get("evidence_snapshot_digest"):
                 raise ValueError("OPEN_DOMAIN_RUN_EVIDENCE_SNAPSHOT_CHANGED")
         else:
             graph = self.evidence_store.graph()
-            run_evidence_snapshot_digest = graph.snapshot_digest
+            run_evidence_snapshot_digest = (
+                graph.source_snapshot_digest
+                or self.evidence_store.snapshot().snapshot_digest
+            )
 
         # Formal admission and evidence assessment all read the same immutable
         # graph snapshot. Replaying after EVIDENCE_APPENDED reuses exact bundles.
@@ -611,10 +620,13 @@ class OpenDomainPipeline:
         # frozen assessment graph and admission completion. If the evidence store
         # advanced during formal admission, reassess every previously assessed
         # candidate against the latest immutable graph before publishing results.
-        latest_snapshot = self.evidence_store.snapshot()
-        if latest_snapshot.snapshot_digest != run_evidence_snapshot_digest:
-            latest_graph = self.evidence_store.graph()
-            run_evidence_snapshot_digest = latest_snapshot.snapshot_digest
+        latest_graph = self.evidence_store.graph()
+        latest_snapshot_digest = (
+            latest_graph.source_snapshot_digest
+            or self.evidence_store.snapshot().snapshot_digest
+        )
+        if latest_snapshot_digest != run_evidence_snapshot_digest:
+            run_evidence_snapshot_digest = latest_snapshot_digest
             prepared_by_id = {
                 candidate.candidate_id: (evidence_ids, preparation_errors)
                 for candidate, _final, evidence_ids, preparation_errors, _bundles in prepared
