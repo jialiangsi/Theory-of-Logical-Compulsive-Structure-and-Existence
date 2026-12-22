@@ -254,7 +254,10 @@ def test_ps_identity_service_fails_closed_when_durable_readback_is_missing():
 
 
 def test_ps_identity_service_binds_each_secondary_participant_to_its_own_identity_contract():
-    scope = make_scope()
+    scope = replace(
+        make_scope(), identity_lock_required=True,
+        identity_target_refs=("object:a", "object:b"),
+    )
     service, _ = make_service()
     result = service.reduce(
         scope, evidence_snapshot(), target_structure_ref="object:b", now=NOW,
