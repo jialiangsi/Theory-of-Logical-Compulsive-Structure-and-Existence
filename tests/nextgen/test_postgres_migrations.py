@@ -2548,3 +2548,60 @@ def test_postgres_p_id_identity_contract_store_rejects_tenant_and_immutable_subs
     with pytest.raises(ValueError, match="IMMUTABLE_CONFLICT"):
         tenant_a.put(altered)
     assert tenant_a.verify_integrity()
+
+
+def test_postgres_runtime_requires_both_durable_p_id_stores(migrated_postgres_runtime):
+    from types import SimpleNamespace
+    from lcse_nextgen.postgres_open_domain_runtime import create_postgres_open_domain_runtime
+    from lcse_nextgen.ps_identity_sources import InMemoryPSIdentityTargetContractStore
+
+    app_factory, evidence_verifier, formal_verifier = migrated_postgres_runtime
+    tenant = "tenant:runtime-p-id"
+    identity_record_store = PostgresPSIdentityRecordStore(
+        app_factory, tenant_context=lambda: tenant, verify_on_startup=False,
+    )
+    identity_contract_store = PostgresPSIdentityTargetContractStore(
+        app_factory, tenant_context=lambda: tenant, verify_on_startup=False,
+    )
+
+    class Generator:
+        def generate(self, request):
+            return ()
+
+    class Provider:
+        def collect(self, candidate, claim, *, now):
+            return ()
+
+    class Checker:
+        def assess(self, candidate, *, scope_id, now):
+            raise AssertionError("unused in composition test")
+
+    class IdentityReducer:
+        def __init__(self, contract_store):
+            self.record_store = identity_record_store
+            self.projector = SimpleNamespace(
+                resolver=SimpleNamespace(contract_store=contract_store),
+            )
+
+        def reduce(self, scope, evidence_snapshot, *, target_structure_ref, now):
+            raise AssertionError("unused in composition test")
+
+    runtime = create_postgres_open_domain_runtime(
+        generator=Generator(), evidence_provider=Provider(), formal_checker=Checker(),
+        connection_factory=app_factory, tenant_context=lambda: tenant,
+        evidence_verifier=evidence_verifier, formal_verifier=formal_verifier,
+        identity_reducer=IdentityReducer(identity_contract_store),
+    )
+    assert runtime.identity_record_store is identity_record_store
+    assert runtime.identity_contract_store is identity_contract_store
+
+    import pytest
+    with pytest.raises(ValueError, match="P_ID_CONTRACT_POSTGRES_STORE_REQUIRED"):
+        create_postgres_open_domain_runtime(
+            generator=Generator(), evidence_provider=Provider(), formal_checker=Checker(),
+            connection_factory=app_factory, tenant_context=lambda: tenant,
+            evidence_verifier=evidence_verifier, formal_verifier=formal_verifier,
+            identity_reducer=IdentityReducer(
+                InMemoryPSIdentityTargetContractStore(tenant),
+            ),
+        )
