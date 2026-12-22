@@ -1,0 +1,91 @@
+from lcse_nextgen.relation_semantics import (
+    RELATION_CONTRACT_VERSION,
+    RelationKind,
+    RelationResolution,
+    resolve_relation_contract,
+)
+
+
+def test_registered_relation_contract_is_explicitly_schema_only():
+    result = resolve_relation_contract(
+        RelationKind.CAUSALITY.value,
+        source_refs=("cause",),
+        target_refs=("effect",),
+        scope_id="scope:1",
+        assertion_scope_id="scope:1",
+        context={
+            "causal_model": "model:1",
+            "temporal_or_mechanistic_basis": "basis:1",
+        },
+    )
+    assert result.status is RelationResolution.RESOLVED_SCHEMA_ONLY
+    assert result.contract is not None
+    assert result.contract.version == RELATION_CONTRACT_VERSION
+    assert result.contract.semantic_status == "SCHEMA_ONLY"
+    assert "CAUSAL_IDENTIFICATION" in result.contract.proof_obligation_kinds
+
+
+def test_unknown_relation_kind_is_unresolved_not_silently_accepted():
+    result = resolve_relation_contract(
+        "LLM_INVENTED_RELATION",
+        source_refs=("a",),
+        target_refs=("b",),
+        scope_id="scope:1",
+        assertion_scope_id="scope:1",
+    )
+    assert result.status is RelationResolution.UNKNOWN_KIND
+    assert result.contract is None
+    assert result.issues == ("RELATION_KIND_UNREGISTERED",)
+
+
+def test_relation_contract_rejects_invalid_scope_and_endpoint_signature():
+    result = resolve_relation_contract(
+        RelationKind.COOPERATION.value,
+        source_refs=("only-one",),
+        target_refs=("shared-goal",),
+        scope_id="scope:1",
+        assertion_scope_id="scope:other",
+        context={"shared_goal_or_task": "goal:1"},
+    )
+    assert result.status is RelationResolution.SCOPE_MISMATCH
+    assert "RELATION_SCOPE_MISMATCH" in result.issues
+    assert "RELATION_SOURCE_CARDINALITY_INVALID" in result.issues
+
+
+def test_relation_contract_requires_context_and_forbids_unapproved_self_reference():
+    missing_context = resolve_relation_contract(
+        RelationKind.SUBSTITUTION.value,
+        source_refs=("old",),
+        target_refs=("new",),
+        scope_id="scope:1",
+        assertion_scope_id="scope:1",
+        context={},
+    )
+    assert missing_context.status is RelationResolution.INVALID_SIGNATURE
+    assert any(x.startswith("RELATION_CONTEXT_REQUIRED:") for x in missing_context.issues)
+
+    self_edge = resolve_relation_contract(
+        RelationKind.CAUSALITY.value,
+        source_refs=("same",),
+        target_refs=("same",),
+        scope_id="scope:1",
+        assertion_scope_id="scope:1",
+        context={
+            "causal_model": "model:1",
+            "temporal_or_mechanistic_basis": "basis:1",
+        },
+    )
+    assert "RELATION_SELF_REFERENCE_FORBIDDEN" in self_edge.issues
+
+
+def test_relation_contract_does_not_claim_full_relation_semantics():
+    result = resolve_relation_contract(
+        RelationKind.EQUIVALENCE.value,
+        source_refs=("a",),
+        target_refs=("b",),
+        scope_id="scope:1",
+        assertion_scope_id="scope:1",
+        context={"equivalence_criterion": "criterion:1"},
+    )
+    assert result.contract.semantic_status == "SCHEMA_ONLY"
+    assert result.status is RelationResolution.RESOLVED_SCHEMA_ONLY
