@@ -182,3 +182,10 @@ Current source/test HEAD after receipt binding and canonical reference validatio
 - The gate distinguishes READY_FOR_PROOF_CHECK, UNRESOLVED, INVALID and RESERVED_NON_OPERATIONAL. READY_FOR_PROOF_CHECK is not admissibility; all proof references still require independent replay against the same snapshots.
 - LOGICAL_ABSOLUTE_DOMAIN remains reserved/non-operational and cannot enter same-rank ecological relation composition.
 - CI run 51066219723 validated source/test commit 30bfca33465b9050a4b3f5c1eca399e6856403f2ab158d74c41cdd324d304f2d on validation-only branch research/ngm-ecological-preconditions-validation-2026-12-22: Python 3.11/3.12/3.13 each 606 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded. Validation branch includes only an additional note; do not merge it.
+## Refinement of ecological transition proof obligations
+
+- Environmental derivation and evolution now each require a per-generated-target transition-necessity proof: denying each generated structure must collapse the specified source (and for evolution, the source/new-structure identity relation) as defined by the theory.
+- Every participating structure now requires its own independent-identity proof, not only a P_id proof. This applies to causal-position and symbiosis as well as environmental transitions.
+- Necessary causal-position generation additionally requires proof that empirical failure/non-observation of the target does not retroactively falsify the already established source structure. This preserves the source's one-way ontological/evidential asymmetry.
+- The shared digest is named parameter_boundary_digest to avoid implying an external environment is required for the endogenous causal-position relation.
+- Exact source/test commit 4eae40d090e0a7e1cf365567afb0af49aca8e328192ab31a1d82954078486468 validated by CI run 51066755292: Python 3.11/3.12/3.13 each 607 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded.
