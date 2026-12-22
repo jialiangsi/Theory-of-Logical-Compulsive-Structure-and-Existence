@@ -42,6 +42,7 @@ class PSReductionProjection:
     tenant_ref: str
     scope_digest: str
     target_structure_ref: str
+    identity_contract_ref: str
     candidate_language_ref: str
     candidate_language_version: str
     schema: tuple[tuple[str, str], ...]
@@ -61,7 +62,7 @@ class PSReductionProjection:
         issues: list[str] = []
         required = (
             self.projection_ref, self.tenant_ref, self.scope_digest,
-            self.target_structure_ref, self.candidate_language_ref,
+            self.target_structure_ref, self.identity_contract_ref, self.candidate_language_ref,
             self.candidate_language_version, self.generation_manifest_digest,
             self.source_evidence_snapshot_digest, self.scope_evidence_snapshot_digest,
             self.rule_snapshot_ref, self.rule_version, self.rule_snapshot_digest,
@@ -136,6 +137,7 @@ class PSReductionProjection:
             "tenant_ref": self.tenant_ref,
             "scope_digest": self.scope_digest,
             "target_structure_ref": self.target_structure_ref,
+            "identity_contract_ref": self.identity_contract_ref,
             "candidate_language_ref": self.candidate_language_ref,
             "candidate_language_version": self.candidate_language_version,
             "schema": self.schema,
@@ -176,6 +178,7 @@ class PSReductionProjector(Protocol):
 class PSIdentityReceiptV2:
     tenant_ref: str
     target_structure_ref: str
+    identity_contract_ref: str
     scope_id: str
     scope_digest: str
     anchor_ref: str
@@ -510,6 +513,8 @@ class PSIdentityReductionService:
                 return result(PSIdentityLockStatus.REJECTED)
             if (projection.tenant_ref != tenant or projection.scope_digest != scope_digest
                 or projection.target_structure_ref != target_ref
+                or (target_ref == scope.target_ref
+                    and projection.identity_contract_ref != scope.target_contract_ref)
                 or projection.source_evidence_snapshot_digest != evidence_snapshot.snapshot_digest
                 or projection.scope_evidence_snapshot_digest != scope.evidence_domain.snapshot_digest
                 or projection.rule_snapshot_ref != scope.rule_snapshot_ref
@@ -577,6 +582,7 @@ class PSIdentityReductionService:
             body = {
                 "tenant_ref": tenant,
                 "target_structure_ref": target_ref,
+                "identity_contract_ref": projection.identity_contract_ref,
                 "scope_id": scope.scope_id,
                 "scope_digest": scope_digest,
                 "anchor_ref": scope.anchor_ref,
