@@ -1,6 +1,6 @@
 # NGM proof-closure replay bundle v4 — implementation and verified boundary
 
-Status: IMPLEMENTED RESEARCH PROTOCOL / PARTIAL SOURCE-CLOSURE SUPPORT. This document describes the implementation at code baseline `e20b5bb75e0dab39928dd9274388f8addbac4838530b615e4fa0600047571356`. It is not a production trust service, a complete transitive proof-closure engine, or authorization to mark an ecological relation SATISFIED.
+Status: HISTORICAL V4 IMPLEMENTATION RECORD / SUPERSEDED BY V5. V5 adds a separately pinned signed P_id revocation snapshot and bumps the strict bundle/checker protocol. See `NGM_PROOF_CLOSURE_BUNDLE_V5_REVOCATION.md` for the current trust boundary. The v4 transitive-closure limitation remains unresolved.
 
 ## 1. Why bundle v4 exists
 
