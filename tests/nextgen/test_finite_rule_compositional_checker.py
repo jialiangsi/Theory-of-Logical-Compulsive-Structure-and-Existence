@@ -727,6 +727,7 @@ def test_reference_bundle_worker_never_passes_ecological_artifact_without_semant
         allow_legacy_scope_snapshots=True,
         checker_ref="checker:compositional",
         checker_version="2.0",
+        verify_ecological_artifacts=lambda _bundle: None,
     )
     proof = SimpleNamespace(
         dependency_refs=("dependency:one",),
