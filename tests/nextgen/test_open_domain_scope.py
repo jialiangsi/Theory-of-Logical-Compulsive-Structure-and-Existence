@@ -1,4 +1,5 @@
 from dataclasses import replace, asdict
+import json
 from hashlib import sha256
 from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
@@ -773,3 +774,12 @@ def test_object_domain_rejects_closure_certificate_without_closed_status():
     snapshot=make_scope().object_domain
     invalid=replace(snapshot,closure_certificate_ref="proof:closure")
     assert "OBJECT_DOMAIN_CLOSURE_CERTIFICATE_UNEXPECTED" in invalid.validate()
+
+
+
+def test_object_domain_closure_status_roundtrips_through_json_payload():
+    snapshot=make_scope().object_domain
+    payload=json.loads(json.dumps(asdict(snapshot)))
+    restored=ObjectDomainSnapshot(**payload)
+    assert restored.closure_status is ObjectDomainClosureStatus.OPEN
+    assert restored.validate()==()
