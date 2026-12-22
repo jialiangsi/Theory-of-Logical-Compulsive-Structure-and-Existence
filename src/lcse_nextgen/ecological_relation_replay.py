@@ -296,7 +296,8 @@ class EcologicalRelationProofArtifact:
                     "participant_refs_digest": digest(list(self.participant_refs)),
                 }
                 if (
-                    root.output_structure.get("effect")
+                    not isinstance(root_assignment, Mapping)
+                    or root.output_structure.get("effect")
                         != "ECOLOGICAL_RELATION:" + self.relation_kind.value + ":PROVEN"
                     or any(root_assignment.get(key) != value
                            for key, value in required_root_assignment.items())
