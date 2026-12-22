@@ -536,7 +536,6 @@ class ProofReplayInputBundleBuilder:
     def build(
         self, plan: ProofRevalidationPlan, task: ProofRevalidationTask,
         proof: LocalProofRecord, certificate: ProofCertificateV2,
-        *, ecological_relation_artifacts: tuple[EcologicalRelationProofArtifact, ...] = (),
     ) -> ProofReplayInputBundle:
         if (
             not isinstance(plan, ProofRevalidationPlan) or plan.validate()
