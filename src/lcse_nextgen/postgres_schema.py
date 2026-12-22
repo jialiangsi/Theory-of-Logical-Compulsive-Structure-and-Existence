@@ -71,3 +71,54 @@ def verify_tenant_rls_schema(
         return False
     finally:
         connection.close()
+
+
+
+def verify_named_check_constraints(
+    connection_factory: Callable[[], Any],
+    table: str,
+    expected: Mapping[str, tuple[str, ...]],
+) -> bool:
+    """Verify named PostgreSQL CHECK constraints and their required SQL fragments."""
+    if (
+        not callable(connection_factory) or not isinstance(table, str)
+        or not table.isidentifier() or not isinstance(expected, Mapping) or not expected
+    ):
+        return False
+    connection = connection_factory()
+    try:
+        if getattr(connection, "autocommit", False):
+            connection.autocommit = False
+        with connection.cursor() as cursor:
+            cursor.execute("SET TRANSACTION READ ONLY")
+            cursor.execute(
+                "SELECT conname,pg_get_constraintdef(oid) "
+                "FROM pg_constraint WHERE conrelid=to_regclass(%s) AND contype='c'",
+                (table,),
+            )
+            constraints = {}
+            for row in cursor.fetchall():
+                if isinstance(row, Mapping):
+                    name, definition = row.get("conname"), row.get("pg_get_constraintdef")
+                else:
+                    name, definition = row
+                if isinstance(name, str) and isinstance(definition, str):
+                    constraints[name] = " ".join(definition.lower().split())
+            for name, fragments in expected.items():
+                definition = constraints.get(name)
+                if (
+                    definition is None or not isinstance(fragments, tuple)
+                    or not fragments
+                    or any(
+                        not isinstance(fragment, str) or fragment.lower() not in definition
+                        for fragment in fragments
+                    )
+                ):
+                    return False
+            connection.rollback()
+            return True
+    except Exception:
+        connection.rollback()
+        return False
+    finally:
+        connection.close()
