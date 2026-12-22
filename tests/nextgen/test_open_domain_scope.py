@@ -14,6 +14,7 @@ from lcse_nextgen.relation_constraints import RelationConstraint, RelationConstr
 from lcse_nextgen.open_domain_scope import (
     EvidenceDomainEntry,
     EvidenceDomainSnapshot,
+    ObjectDomainClosureStatus,
     ObjectDomainEntry,
     ObjectDomainSnapshot,
     OpenDomainScopeSnapshot,
@@ -744,3 +745,31 @@ def test_relation_constraints_survive_scope_journal_payload_roundtrip():
     restored = _scope_snapshot_from_payload(_to_jsonable(scope))
     assert restored == scope
     assert restored.scope_digest == scope.scope_digest
+
+
+
+def test_object_domain_defaults_to_open_and_never_infers_closure_from_finite_entries():
+    snapshot=make_scope().object_domain
+    assert snapshot.closure_status is ObjectDomainClosureStatus.OPEN
+    assert not snapshot.is_closed_proven
+    assert snapshot.closure_certificate_ref==""
+    assert snapshot.validate()==()
+
+
+def test_object_domain_closed_universe_requires_explicit_closure_certificate():
+    snapshot=make_scope().object_domain
+    invalid=replace(snapshot,closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN)
+    assert "OBJECT_DOMAIN_CLOSURE_CERTIFICATE_REQUIRED" in invalid.validate()
+
+    closed=replace(snapshot,closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
+        closure_certificate_ref="proof:object-domain-closure")
+    assert closed.validate()==()
+    assert closed.is_closed_proven
+    assert closed.closure_basis_digest==snapshot.closure_basis_digest
+    assert closed.snapshot_digest!=snapshot.snapshot_digest
+
+
+def test_object_domain_rejects_closure_certificate_without_closed_status():
+    snapshot=make_scope().object_domain
+    invalid=replace(snapshot,closure_certificate_ref="proof:closure")
+    assert "OBJECT_DOMAIN_CLOSURE_CERTIFICATE_UNEXPECTED" in invalid.validate()
