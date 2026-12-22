@@ -336,3 +336,19 @@ This closes a concrete protocol-entrypoint mismatch; it does not by itself make 
 3. Integrate that coordinator with OpenDomainPipeline without accepting historical-scope proofs as current-scope proofs and without bypassing the current UNKNOWN gate.
 4. Add revocation/scope-change races and crash recovery around relation replay and admission.
 5. Continue production readiness: public-key trust roots, sandbox/network isolation, real provider/readback, cross-store outbox/atomicity, operational deployment and security/SLO testing.
+
+
+## Durable ecological relation replay coordinator — 2026-12-23
+
+- Added `EcologicalRelationProofReplayService` and `EcologicalRelationReplayResult` in `src/lcse_nextgen/ecological_relation_replay_service.py`, exported from the package API.
+- The service requires the new relation-bound LocalScope to already be committed in the tenant's LocalScope store. It rejects missing tenant contexts, mismatched worker/store wiring, store integrity failures, unbound relation target scopes and task counts above the configured bounded limit.
+- It builds the existing deterministic ProofRevalidationPlan from historical-scope proofs and the explicit ScopeExpansionDelta; it does not mutate or widen the historical proof.
+- It registers the plan durably, invokes the existing lease-aware ProofRevalidationWorker, reads back every task outcome, verifies the revalidation store's signed receipts with the worker's configured receipt verifier before and after replay, and accepts only PASS outcomes bound to the exact plan/task/historical proof.
+- Each new-scope proof is persisted into the already committed new-scope head and read back exactly. Non-PASS, missing outcomes, mismatched outcomes, worker errors, persistence failures or integrity failures never produce a replay_passed result. The result property is deliberately named `replay_passed`, not `admissible`: replay success is not itself an OpenDomainPipeline admission decision.
+- Added unit tests for PASS -> new proof persistence/readback, INCONCLUSIVE -> no new proof persistence, and rejection of uncommitted/unbound relation scopes.
+- Exact source/test HEAD: `d7fdd9ca8bd8491d2b0da76dde01711a26faa88a11c4d1ab31faf0b2041ce4de`.
+- CI run `51108966286`: Python 3.11/3.12/3.13 each `634 passed, 3 skipped`; PostgreSQL 16 `44 passed`; all four jobs succeeded.
+
+### Remaining integration boundary
+
+The replay coordinator is a durable orchestration layer, not yet the OpenDomainPipeline ecological gate. The next step is to let the pipeline consume a verified replay result only after it rechecks the exact signed target contract, artifact digest, task receipts and new-scope proofs against its own tenant/scope context. Until that gate integration is complete, ecological relations remain UNKNOWN/INCONCLUSIVE and candidates are not admitted on the basis of this service alone.
