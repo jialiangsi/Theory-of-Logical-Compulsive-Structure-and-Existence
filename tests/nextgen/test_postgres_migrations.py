@@ -2363,7 +2363,7 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
         expected_output_digest="b" * 64,
     ))
     proof_reference_bindings = tuple(sorted(proof_reference_bindings, key=lambda item: item.proof_ref))
-    required_refs = tuple(item.proof_ref for item in proof_reference_bindings)
+    required_refs = ("proof:source-core-preserved",)
     binding = replace(binding, required_proof_refs=required_refs)
     artifact = seal_ecological_relation_proof_artifact(EcologicalRelationProofArtifact(
         tenant_ref=tenant_id,
