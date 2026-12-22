@@ -991,8 +991,6 @@ class OpenDomainPipeline:
                     or identity_result.receipt.scope_digest != scope_snapshot.scope_digest
                     or identity_result.receipt.target_structure_ref != identity_target_ref
                     or not getattr(identity_result.receipt, "identity_contract_ref", "")
-                    or (identity_target_ref == scope_snapshot.target_ref
-                        and identity_result.receipt.identity_contract_ref != scope_snapshot.target_contract_ref)
                     or identity_proof.certificate_digest != identity_result.receipt.certificate_digest
                     or identity_proof.checker_version != identity_result.receipt.checker_version
                     or identity_proof.proof_ref != "proof:p-id:" + identity_result.receipt.receipt_ref.rsplit(":", 1)[-1]
