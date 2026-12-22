@@ -23,7 +23,7 @@ Introduce an immutable `EcologicalProofReferenceBinding` for every member of the
 - `source_proof_ref` and `source_target_contract_ref` for local proof sources;
 - `certificate_node_ref`: the unique internal node in the relation-root ProofCertificateV2 DAG;
 - `rule_ref`, `rule_version`, `rule_digest`, and `expected_output_digest` for that node;
-- the current relation scope/evidence/rule snapshot digests against which the binding is being consumed.
+- the exact current relation `scope_snapshot_digest`, kept distinct from the relation-basis digest, plus evidence/rule snapshot digests against which the binding is being consumed.
 
 The binding set must be canonical, duplicate-free and bounded. It covers the union of relation-specific `required_proof_refs` and the participant P_id proof refs declared by `participant_identity_bindings`, exactly. The target contract's `required_proof_refs` remains the relation-specific set; P_id prerequisites remain a separate typed category. A proof reference cannot be represented solely by a string in `assumption_refs`.
 
