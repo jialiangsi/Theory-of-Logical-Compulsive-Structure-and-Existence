@@ -115,7 +115,8 @@ class PSIdentityTargetContractV1:
         try:
             issued = datetime.fromisoformat(self.issued_at.replace("Z", "+00:00"))
             expires = datetime.fromisoformat(self.expires_at.replace("Z", "+00:00"))
-            if issued.tzinfo is None or expires.tzinfo is None or expires <= issued:
+            if (issued.tzinfo is None or expires.tzinfo is None or expires <= issued
+                or expires - issued > __import__("datetime").timedelta(days=30)):
                 raise ValueError
         except (AttributeError, TypeError, ValueError):
             issues.append("PS_IDENTITY_CONTRACT_TIME_WINDOW_INVALID")
