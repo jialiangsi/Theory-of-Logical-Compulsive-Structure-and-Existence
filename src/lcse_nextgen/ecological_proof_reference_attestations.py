@@ -245,3 +245,141 @@ def validate_nested_proof_source_edge(
     ):
         issues.append("PROOF_SOURCE_CHILD_NODE_NOT_CONSUMED")
     return tuple(sorted(set(issues)))
+
+
+
+def validate_proof_source_closure_graph(
+    attestations: tuple[EcologicalProofReferenceAttestation, ...],
+    expected_direct_bindings: Mapping[str, EcologicalProofReferenceBinding],
+    relation_ref: str,
+    *,
+    max_nodes: int = 512,
+    max_depth: int = 32,
+) -> tuple[str, ...]:
+    """Validate exact direct/nested proof-source coverage and a bounded acyclic closure."""
+    issues: list[str] = []
+    if (
+        not isinstance(attestations, tuple) or len(attestations) > max_nodes
+        or not isinstance(expected_direct_bindings, Mapping)
+        or not isinstance(relation_ref, str) or not relation_ref.startswith("relation:")
+        or type(max_depth) is not int or not 1 <= max_depth <= 64
+    ):
+        return ("PROOF_SOURCE_CLOSURE_INPUT_INVALID",)
+    if any(
+        not isinstance(item, EcologicalProofReferenceAttestation)
+        for item in attestations
+    ):
+        return ("PROOF_SOURCE_CLOSURE_ATTESTATION_TYPE_INVALID",)
+    order = tuple(
+        (item.relation_ref, item.parent_proof_ref, item.binding.proof_ref)
+        for item in attestations
+    )
+    if order != tuple(sorted(order)):
+        issues.append("PROOF_SOURCE_CLOSURE_NOT_CANONICAL")
+    if any(item.relation_ref != relation_ref for item in attestations):
+        issues.append("PROOF_SOURCE_CLOSURE_RELATION_MISMATCH")
+
+    by_edge = {}
+    children_by_parent = {}
+    source_digest_by_proof = {}
+    for item in attestations:
+        proof_ref = item.binding.proof_ref
+        edge = (item.parent_proof_ref, proof_ref)
+        if edge in by_edge:
+            issues.append("PROOF_SOURCE_CLOSURE_DUPLICATE_EDGE")
+            continue
+        by_edge[edge] = item
+        if item.parent_proof_ref:
+            children_by_parent.setdefault(item.parent_proof_ref, []).append(item)
+        try:
+            body = item.body()
+            source_body = {
+                key: value for key, value in body.items()
+                if key not in {"relation_ref", "binding", "parent_proof_ref"}
+            }
+            source_digest = digest(source_body)
+        except Exception:
+            issues.append("PROOF_SOURCE_CLOSURE_SOURCE_NOT_CANONICAL")
+            continue
+        previous = source_digest_by_proof.setdefault(proof_ref, source_digest)
+        if previous != source_digest:
+            issues.append("PROOF_SOURCE_CLOSURE_SOURCE_CONFLICT")
+
+    expected = dict(expected_direct_bindings)
+    actual = {
+        proof_ref: item.binding
+        for (parent_ref, proof_ref), item in by_edge.items()
+        if not parent_ref
+    }
+    if actual != expected:
+        issues.append("PROOF_SOURCE_CLOSURE_DIRECT_COVERAGE_MISMATCH")
+
+    for item in attestations:
+        proof_ref = item.binding.proof_ref
+        children = children_by_parent.get(proof_ref, [])
+        if item.binding.source_kind == "P_ID_RECEIPT":
+            if children:
+                issues.append("PROOF_SOURCE_CLOSURE_P_ID_SOURCE_NOT_LEAF")
+            continue
+        if item.binding.source_kind != "LOCAL_PROOF_CERTIFICATE":
+            issues.append("PROOF_SOURCE_CLOSURE_SOURCE_KIND_INVALID")
+            continue
+        proof = item.source_proof
+        contract = item.source_target_contract
+        if proof is None or contract is None or item.source_certificate is None:
+            issues.append("PROOF_SOURCE_CLOSURE_LOCAL_SOURCE_INCOMPLETE")
+            continue
+        dependencies = proof.dependency_refs
+        child_refs = tuple(sorted(child.binding.proof_ref for child in children))
+        if (
+            not isinstance(dependencies, tuple)
+            or dependencies != tuple(sorted(set(dependencies)))
+            or contract.required_proof_refs != dependencies
+            or child_refs != dependencies
+        ):
+            issues.append("PROOF_SOURCE_CLOSURE_LOCAL_DEPENDENCY_SET_MISMATCH")
+        for child in children:
+            edge_issues = validate_nested_proof_source_edge(
+                item.source_certificate, child.binding,
+            )
+            issues.extend(edge_issues)
+
+    for item in attestations:
+        if not item.parent_proof_ref:
+            continue
+        parents = [
+            candidate for candidate in attestations
+            if candidate.binding.proof_ref == item.parent_proof_ref
+            and candidate.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
+        ]
+        if not parents:
+            issues.append("PROOF_SOURCE_CLOSURE_PARENT_NOT_FOUND")
+
+    visited = set()
+    visiting = set()
+
+    def visit(edge, depth):
+        if depth > max_depth:
+            issues.append("PROOF_SOURCE_CLOSURE_DEPTH_EXCEEDED")
+            return
+        item = by_edge.get(edge)
+        if item is None:
+            issues.append("PROOF_SOURCE_CLOSURE_DEPENDENCY_MISSING")
+            return
+        proof_ref = item.binding.proof_ref
+        if proof_ref in visiting:
+            issues.append("PROOF_SOURCE_CLOSURE_CYCLE")
+            return
+        if edge in visited:
+            return
+        visited.add(edge)
+        visiting.add(proof_ref)
+        for child in children_by_parent.get(proof_ref, []):
+            visit((proof_ref, child.binding.proof_ref), depth + 1)
+        visiting.remove(proof_ref)
+
+    for edge in sorted(key for key in by_edge if key[0] == ""):
+        visit(edge, 1)
+    if visited != set(by_edge):
+        issues.append("PROOF_SOURCE_CLOSURE_ORPHAN_ATTESTATIONS")
+    return tuple(sorted(set(issues)))
