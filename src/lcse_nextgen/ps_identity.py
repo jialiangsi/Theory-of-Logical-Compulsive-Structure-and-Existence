@@ -380,8 +380,6 @@ class SnapshotPSReductionProjector:
             source.tenant_ref != scope.tenant_ref
             or source.scope_digest != scope.scope_digest
             or source.target_structure_ref != target_structure_ref
-            or (target_structure_ref == scope.target_ref
-                and source.identity_contract_ref != scope.target_contract_ref)
             or source.logic_layer_ref != scope.logic_layer_ref
             or source.precision_ref != scope.semantic_domain.precision_ref
             or source.limiting_standard_ref != scope.limiting_standard_ref
