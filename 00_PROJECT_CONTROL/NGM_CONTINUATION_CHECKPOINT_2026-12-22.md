@@ -69,3 +69,41 @@ An initial CI run on the repair branch began before the final diagnostic commits
 5. After CI is green, perform OpenDomain saga + scope expansion + evidence revocation + proof impact + independent bundle replay adversarial/concurrency recovery tests.
 6. Then freeze SIR semantics/schema and formalize complete typed relation and operation algebra; do not expand features before those contracts are coherent.
 7. Keep all work on this research branch until review; do not merge into main automatically.
+## Continuation update — typed relation contracts and SIR admissibility
+
+### Verified current state
+
+- Current branch HEAD: 5fe32e36c63708d7ee4f03c696166dd55f95fde63550f09fc52cc44074501d2e.
+- Latest complete CI run: 51058773820, tied to the exact code/test parent 3354ac562c57cc07c9392f2fd002b15a19ff590e15f289b4f5548c43c1c96; the final 5fe32e36... commit after it changes only the traceability document.
+- Python 3.11/3.12/3.13: 585 passed, 3 skipped each.
+- PostgreSQL 16: 42 passed.
+- All four jobs succeeded. Rerun CI after any subsequent source/test changes.
+
+### Theory clarification from original source pages 655–668 and 719–723
+
+- There are thirteen basic typed relation forms: composition, subordination, dependency, constraint, mutual exclusion, equivalence, substitution, mapping, cooperation, competition, causality, temporal and spatial.
+- The source separately enumerates fourteen ecological relation forms: environment derivation, environment evolution, necessary causal-position generation, set, boundary exclusion, binary opposition, correspondence mapping, isomorphism, interaction, symbiosis, family structure, parasitism/control, recursive/self-referential feedback, and logical absolute domain.
+- Parasitism/control is one numbered item (12), not two. The fourteenth item is logical absolute domain, a reserved independent-rank placeholder in the tool text. Until its structural self-proof is complete, it must not participate in same-rank ecological relation operations; it can only serve as a reserved ultimate adjudication marker.
+- The theory distinguishes derivation from evolution by whether the original structure's P(S) remains intact and categorical alienation is absent/present. It distinguishes necessary causal-position generation from symbiosis by one-way irreversible logical order versus synchronous mutual necessary conditions. Boundary exclusion is broader; binary opposition is its complete subset only in a closed binary universe.
+- R(S_n) relation-constraint sets are independent of each structure's P(S); they must be derived from the participants' actual core-boundary relations, not circularly split from the relation's own definition. Every R(S_n) element must independently cause relation collapse and at least one participant's categorical alienation or category error when denied.
+
+### New implementation on this branch
+
+- Added src/lcse_nextgen/relation_semantics.py: versioned schema-only contracts for all thirteen basic relation kinds; endpoint cardinality, direction/self-reference shape, required contextual fields, and named proof-obligation kinds; explicit fourteen-member ecological taxonomy; LOGICAL_ABSOLUTE_DOMAIN marked RESERVED_NON_OPERATIONAL; other ecological forms marked DECLARED_NOT_FORMALIZED.
+- Added tests in tests/nextgen/test_relation_semantics.py.
+- Integrated contract resolution into validate_sir_v2: unknown relation labels remain unresolved, not silently accepted; invalid endpoint/cardinality/scope signatures are rejected; missing relation-specific context remains unresolved; recognized schema-only relations are non-admissible until their semantics have been formalized and independently checked.
+- Added SIR/0.2 tests proving recognized-but-unformalized and unknown relation labels cannot be admitted.
+- Updated STRUCTURAL_RELATION_MODEL_AND_RSN_2026-12-22.md with the corrected fourteen-form taxonomy and implementation boundary.
+
+### Explicit assurance boundary
+
+The new relation registry is not a complete implementation of all thirteen basic relation truth conditions or fourteen ecological derivation procedures. It establishes a typed schema and fail-closed admissibility boundary. The generic finite relation matrix provides evidence-bound four-valued graph facts and generic mathematical constraints, not proof that an edge is causality, composition, symbiosis, isomorphism, etc. SIR/0.2 deliberately refuses to promote these relations to admissible execution semantics until those semantics exist.
+
+### Next engineering work
+
+1. Implement typed proof/evidence contracts for the first ecological distinctions directly supported by the source: derivation vs evolution; necessary causal-position generation vs symbiosis; boundary exclusion vs closed-universe binary opposition; parasitism/control's unidirectional host-function dependency.
+2. Derive R(S_n) from participants' P(S) boundaries and scoped evidence; do not accept relation labels or booleans as proof.
+3. Add proof-certificate binding, evidence revocation and local-scope invalidation for relation contracts.
+4. Connect relation-specific proof obligations into SIR/0.2 and the independent checker. Only then allow selected relation forms to become admissible.
+5. Separately audit operation-law proof references: current OperationLawProfile.proof_refs are references/claims; the registry checks their presence but does not itself prove commutativity, associativity, idempotence, invertibility, monotonicity, parallel safety or determinism. Scheduler/backend use of such laws needs a trusted proof resolver or must remain non-authorizing.
+6. Keep all work on this research branch. Do not merge main or alter the protected baseline.
