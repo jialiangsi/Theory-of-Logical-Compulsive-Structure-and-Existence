@@ -316,6 +316,7 @@ class ProofRevalidationReceipt:
     signer_id: str
     signature: str
     checker_ref: str = ""
+    input_bundle_digest: str = ""
 
     def body(self) -> dict:
         body = {
@@ -337,6 +338,8 @@ class ProofRevalidationReceipt:
         # verifiable during the compatibility window.
         if self.checker_ref:
             body["checker_ref"] = self.checker_ref
+        if self.input_bundle_digest:
+            body["input_bundle_digest"] = self.input_bundle_digest
         return body
 
     @property
@@ -357,6 +360,8 @@ class ProofRevalidationReceipt:
             issues.append("PROOF_REVALIDATION_RECEIPT_AUTHORITY_INVALID")
         if self.checker_ref and not _valid_ref(self.checker_ref):
             issues.append("PROOF_REVALIDATION_RECEIPT_CHECKER_REF_INVALID")
+        if self.input_bundle_digest and not _valid_digest(self.input_bundle_digest):
+            issues.append("PROOF_REVALIDATION_RECEIPT_INPUT_BUNDLE_DIGEST_INVALID")
         if self.status is ProofRevalidationStatus.PASS:
             if not _valid_digest(self.certificate_digest):
                 issues.append("PROOF_REVALIDATION_RECEIPT_CERTIFICATE_REQUIRED")
@@ -413,7 +418,7 @@ class HMACProofRevalidationVerifier:
         checker_version: str, issued_at: str, expires_at: str,
         certificate_digest: str = "", dependency_refs: tuple[str, ...] = (),
         evidence_refs: tuple[str, ...] = (), assumption_refs: tuple[str, ...] = (),
-        instance_ref: str = "", checker_ref: str = "",
+        instance_ref: str = "", checker_ref: str = "", input_bundle_digest: str = "",
     ) -> ProofRevalidationReceipt:
         if task.validate():
             raise ValueError("PROOF_REVALIDATION_TASK_INVALID")
@@ -436,6 +441,7 @@ class HMACProofRevalidationVerifier:
             signer_id=self.signer_id,
             signature="0" * 64,
             checker_ref=resolved_checker_ref,
+            input_bundle_digest=input_bundle_digest,
         )
         unsigned_issues = tuple(
             issue for issue in provisional.validate()
