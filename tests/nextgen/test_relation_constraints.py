@@ -300,7 +300,7 @@ def test_reflexive_relation_constraint_preserves_unknown_and_false():
 
 
 def test_asymmetric_and_antisymmetric_are_distinct_for_self_edges():
-    graph = snapshot(("a", "b"), {
+    graph = finite_graph(("a", "b"), {
         ("a", "a"): FourValue.TRUE,
         ("a", "b"): FourValue.TRUE,
         ("b", "a"): FourValue.FALSE,
@@ -329,7 +329,7 @@ def test_transitive_relation_constraint_checks_three_object_paths():
 
 
 def test_transitive_relation_constraint_returns_unknown_for_unresolved_premise():
-    graph = snapshot(("a", "b", "c"), {
+    graph = finite_graph(("a", "b", "c"), {
         ("a", "a"): FourValue.FALSE, ("a", "b"): FourValue.UNKNOWN, ("a", "c"): FourValue.FALSE,
         ("b", "a"): FourValue.FALSE, ("b", "b"): FourValue.FALSE, ("b", "c"): FourValue.TRUE,
         ("c", "a"): FourValue.FALSE, ("c", "b"): FourValue.FALSE, ("c", "c"): FourValue.FALSE,
