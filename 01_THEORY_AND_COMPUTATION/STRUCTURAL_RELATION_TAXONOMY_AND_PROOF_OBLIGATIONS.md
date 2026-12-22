@@ -95,3 +95,8 @@ The main volume's middleware section supplies the following relation-atom IDs (p
 The source RuleProtocol entries define required schema fields and formal boolean consistency constraints (for example, `relation_valid` must equal the conjunction of the relevant flags). These are useful protocol contracts and rule-atom schemas, but a caller-supplied set of booleans is not an independent proof that the relation is true. The runtime must derive the flags from typed participant structures, P(S) certificates, anchored parameters, evidence and a relation-specific R(Sn) proof; it must not trust an LLM or API client to set `relation_valid=true`.
 
 The current NGM code has not implemented all fourteen RuleProtocol atoms. It has first-wave schemas for four ecological kinds and reserves the absolute-domain item. The nine other ecological forms remain an explicit implementation backlog, and the absolute-domain atom remains non-operational pending its separate self-proof.
+
+
+### 8.1 Generic graph relations are a different vocabulary
+
+The NGM module also defines a generic `RelationKind` vocabulary (composition, subordination, dependency, constraint, mutual exclusion, equivalence, substitution, mapping, cooperation, competition, causality, temporal and spatial). This is a general graph/relationship vocabulary and is not the same taxonomy as the thirteen LCSE ecological relation forms. For example, generic `MUTUAL_EXCLUSION` is not automatically a proven `LOGICAL_BOUNDARY_MUTUAL_EXCLUSION`, and generic `CAUSALITY` is not automatically `LOGICAL_NECESSARY_CAUSAL_POSITION_GENERATION`. Mapping between them requires an explicit, scope-bound proof contract.
