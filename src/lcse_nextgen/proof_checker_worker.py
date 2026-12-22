@@ -487,8 +487,11 @@ class HMACReferenceTrustProfile:
             or proof.scope.tenant_ref != bundle.plan.new_scope.tenant_ref
         ):
             return False
-        if proof.dependency_refs or contract.required_proof_refs:
-            return None
+        if (
+            tuple(sorted(set(proof.dependency_refs))) != proof.dependency_refs
+            or contract.required_proof_refs != proof.dependency_refs
+        ):
+            return False
         root = next(
             (node for node in certificate.nodes if node.node_ref == certificate.root_node_ref),
             None,
@@ -515,19 +518,23 @@ class HMACReferenceTrustProfile:
         )
 
     def verify_ecological_artifacts(self, bundle: ProofReplayInputBundle):
-        """Return None when trust is unconfigured, False on mismatch, True on full verification."""
+        """Verify the relation artifact and every bounded transitive source attestation."""
+        inconclusive = False
         for artifact in bundle.ecological_relation_artifacts:
             if artifact.schema_version != "lcse-ecological-relation-proof/3":
                 return False
             relation_kind = getattr(artifact.relation_kind, "value", artifact.relation_kind)
             profile = self.ecological_rule_profiles.get(relation_kind)
             if profile is None:
-                return None
+                inconclusive = True
+                continue
             if set(profile) != set(artifact.proof_obligation_kinds):
                 return False
-            for binding in artifact.obligation_bindings:
-                allowed = profile.get(binding.obligation_kind)
-                observed = set(zip(binding.rule_refs, binding.rule_versions, binding.rule_digests))
+            for obligation in artifact.obligation_bindings:
+                allowed = profile.get(obligation.obligation_kind)
+                observed = set(zip(
+                    obligation.rule_refs, obligation.rule_versions, obligation.rule_digests,
+                ))
                 if not allowed or not observed or not observed.issubset(allowed):
                     return False
 
@@ -536,9 +543,11 @@ class HMACReferenceTrustProfile:
             raw_attestations = getattr(bundle, "ecological_proof_reference_attestations", ())
             if (not isinstance(relation_ref, str) or not relation_ref.startswith("relation:")
                 or not isinstance(raw_bindings, (tuple, list))
-                or not isinstance(raw_attestations, (tuple, list))):
+                or not isinstance(raw_attestations, (tuple, list))
+                or len(raw_attestations) > 512):
                 return False
-            expected_bindings = {}
+
+            expected_direct = {}
             for binding in raw_bindings:
                 proof_ref = getattr(binding, "proof_ref", None)
                 node_ref = getattr(binding, "certificate_node_ref", None)
@@ -547,49 +556,181 @@ class HMACReferenceTrustProfile:
                     or not isinstance(node_ref, str) or not node_ref
                     or not callable(validate_binding) or validate_binding()):
                     return False
-                key = (relation_ref, proof_ref)
-                if key in expected_bindings or any(
-                    existing.certificate_node_ref == node_ref
-                    for existing in expected_bindings.values()
+                if proof_ref in expected_direct or any(
+                    item.certificate_node_ref == node_ref
+                    for item in expected_direct.values()
                 ):
                     return False
-                expected_bindings[key] = binding
-            attestations = {}
+                expected_direct[proof_ref] = binding
+
+            attestation_by_edge = {}
+            children_by_parent = {}
+            source_digests = {}
             for attestation in raw_attestations:
-                attestation_relation = getattr(attestation, "relation_ref", None)
-                attestation_binding = getattr(attestation, "binding", None)
-                proof_ref = getattr(attestation_binding, "proof_ref", None)
                 validate_attestation = getattr(attestation, "validate", None)
-                if (not isinstance(attestation_relation, str)
-                    or not isinstance(proof_ref, str)
-                    or not callable(validate_attestation) or validate_attestation()):
+                if (getattr(attestation, "relation_ref", None) != relation_ref
+                    or not callable(validate_attestation)):
                     return False
-                if attestation_relation == relation_ref:
-                    key = (attestation_relation, proof_ref)
-                    if key in attestations:
+                try:
+                    if validate_attestation():
                         return False
-                    attestations[key] = attestation
-            proof_rule_profile = self.ecological_proof_reference_rules.get(relation_kind, {})
-            if set(attestations) != set(expected_bindings):
-                return False
-            for key, binding in expected_bindings.items():
-                attestation = attestations[key]
-                if attestation.binding != binding or attestation.validate():
+                    binding = attestation.binding
+                    proof_ref = binding.proof_ref
+                    parent_ref = attestation.parent_proof_ref
+                except Exception:
                     return False
+                if not isinstance(proof_ref, str) or not isinstance(parent_ref, str):
+                    return False
+                edge = (parent_ref, proof_ref)
+                if edge in attestation_by_edge:
+                    return False
+                attestation_by_edge[edge] = attestation
+                if parent_ref:
+                    children_by_parent.setdefault(parent_ref, []).append(attestation)
+                try:
+                    source_digest = digest({
+                        "source_kind": binding.source_kind,
+                        "identity_contract": attestation.identity_contract.body()
+                            if attestation.identity_contract is not None else None,
+                        "identity_record": attestation.identity_record.receipt.body()
+                            if attestation.identity_record is not None else None,
+                        "identity_revocation_snapshot": attestation.identity_revocation_snapshot.body()
+                            if attestation.identity_revocation_snapshot is not None else None,
+                        "source_proof": attestation.source_proof.proof_ref
+                            if attestation.source_proof is not None else None,
+                        "source_certificate": attestation.source_certificate.certificate_digest
+                            if attestation.source_certificate is not None else None,
+                        "source_scope_snapshot": attestation.source_scope_snapshot.scope_digest
+                            if attestation.source_scope_snapshot is not None else None,
+                        "source_target_contract": attestation.source_target_contract.contract_ref
+                            if attestation.source_target_contract is not None else None,
+                        "source_revalidation_task": attestation.source_revalidation_task.task_id
+                            if attestation.source_revalidation_task is not None else None,
+                        "source_revalidation_receipt": attestation.source_revalidation_receipt.receipt_digest
+                            if attestation.source_revalidation_receipt is not None else None,
+                        "source_replay_bundle_digest": attestation.source_replay_bundle_digest,
+                    })
+                except Exception:
+                    return False
+                previous = source_digests.setdefault(proof_ref, source_digest)
+                if previous != source_digest:
+                    return False
+
+            actual_direct = {
+                proof_ref: attestation.binding
+                for (parent_ref, proof_ref), attestation in attestation_by_edge.items()
+                if not parent_ref
+            }
+            if actual_direct != expected_direct:
+                return False
+
+            proof_rule_profile = self.ecological_proof_reference_rules.get(relation_kind, {})
+            visited_edges = set()
+            visiting = set()
+
+            def verify_nested_edge(parent, child):
+                certificate = parent.source_certificate
+                binding = child.binding
+                nodes = {node.node_ref: node for node in certificate.nodes}
+                node = nodes.get(binding.certificate_node_ref)
+                if node is None or node.node_ref == certificate.root_node_ref:
+                    return False
+                assignment = (
+                    node.output_structure.get("assignment", {})
+                    if isinstance(node.output_structure, dict) else {}
+                )
+                expected_assignment = {
+                    "proof_ref": binding.proof_ref,
+                    "source_kind": binding.source_kind,
+                    "participant_ref": binding.participant_ref,
+                    "source_scope_digest": binding.source_scope_digest,
+                    "source_certificate_digest": binding.source_certificate_digest,
+                    "source_contract_ref": binding.source_contract_ref,
+                    "source_receipt_ref": binding.source_receipt_ref,
+                }
+                return bool(
+                    node.output_digest == binding.expected_output_digest
+                    and node.rule_ref == binding.rule_ref
+                    and node.rule_version == binding.rule_version
+                    and node.rule_digest == binding.rule_digest
+                    and node.output_structure.get("effect") == binding.expected_effect
+                    and isinstance(assignment, dict)
+                    and set(assignment) == set(expected_assignment)
+                    and all(assignment.get(key) == value for key, value in expected_assignment.items())
+                    and any(
+                        node.node_ref in downstream.input_node_refs
+                        for downstream in certificate.nodes
+                        if downstream.node_ref != node.node_ref
+                    )
+                )
+
+            def verify_source(edge, depth):
+                nonlocal inconclusive
+                if depth > 32:
+                    return False
+                attestation = attestation_by_edge.get(edge)
+                if attestation is None:
+                    return False
+                proof_ref = attestation.binding.proof_ref
+                if proof_ref in visiting:
+                    return False
+                if edge in visited_edges:
+                    return True
+                visited_edges.add(edge)
+                visiting.add(proof_ref)
+                binding = attestation.binding
                 allowed = proof_rule_profile.get(binding.source_kind)
                 if not allowed:
-                    return None
-                if (binding.rule_ref, binding.rule_version, binding.rule_digest) not in allowed:
+                    inconclusive = True
+                elif (binding.rule_ref, binding.rule_version, binding.rule_digest) not in allowed:
                     return False
+
                 if binding.source_kind == "P_ID_RECEIPT":
                     verified = self._verify_p_id_attestation(bundle, attestation, self.now())
-                else:
+                elif binding.source_kind == "LOCAL_PROOF_CERTIFICATE":
                     verified = self._verify_local_proof_attestation(bundle, attestation, self.now())
-                if verified is None:
-                    return None
-                if verified is not True:
+                else:
                     return False
-        return True
+                if verified is False:
+                    return False
+                if verified is None:
+                    inconclusive = True
+
+                children = children_by_parent.get(proof_ref, [])
+                if binding.source_kind == "P_ID_RECEIPT":
+                    if children:
+                        return False
+                else:
+                    proof = attestation.source_proof
+                    contract = attestation.source_target_contract
+                    dependencies = proof.dependency_refs
+                    child_refs = tuple(sorted(item.binding.proof_ref for item in children))
+                    if (
+                        tuple(sorted(set(dependencies))) != dependencies
+                        or contract.required_proof_refs != dependencies
+                        or child_refs != dependencies
+                    ):
+                        return False
+                    for child in children:
+                        if not verify_nested_edge(attestation, child):
+                            return False
+                        if not verify_source(
+                            (proof_ref, child.binding.proof_ref), depth + 1,
+                        ):
+                            return False
+                visiting.remove(proof_ref)
+                return True
+
+            roots = sorted(
+                key for key in attestation_by_edge if key[0] == "",
+            )
+            for root in roots:
+                if not verify_source(root, 1):
+                    return False
+            if visited_edges != set(attestation_by_edge):
+                return False
+
+        return None if inconclusive else True
 
     def now(self) -> datetime:
         return self.evaluation_time.astimezone(timezone.utc) if self.evaluation_time else datetime.now(timezone.utc)
