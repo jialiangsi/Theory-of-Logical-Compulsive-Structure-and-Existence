@@ -785,3 +785,68 @@ def test_object_domain_closure_status_roundtrips_through_json_payload():
     restored=ObjectDomainSnapshot(**payload)
     assert restored.closure_status is ObjectDomainClosureStatus.OPEN
     assert restored.validate()==()
+
+
+
+def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment():
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationKind,EcologicalRelationProofInputs,
+        build_ecological_relation_constraint,resolve_ecological_relation_preconditions,
+    )
+    inputs=EcologicalRelationProofInputs(
+        kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        participant_refs=("object:a","object:b"),
+        participant_p_id_proof_refs=("proof:P-id-a","proof:P-id-b"),
+        participant_independence_proof_refs=("proof:ind-a","proof:ind-b"),
+        relation_constraint_proof_refs=("proof:Rsn-a-b",),
+        scope_digest="a"*64,evidence_snapshot_digest="b"*64,
+        domain_rule_snapshot_digest="c"*64,parameter_boundary_digest="d"*64,
+        environment_parameter_ref="environment:1",
+        source_core_preservation_proof_ref="proof:core-preserved",
+        source_non_alienation_proof_ref="proof:not-alienated",
+        transition_necessity_proof_refs=("proof:denial-collapses-source",),
+    )
+    preconditions=resolve_ecological_relation_preconditions(inputs)
+    constraint=build_ecological_relation_constraint(
+        preconditions,constraint_ref="constraint:ecological:1",
+        relation_ref="relation:owns",participant_refs=("object:a","object:b"),
+        proof_target_contract_ref="contract:ecological:1",
+    )
+    scope=make_scope(relation_constraints=(constraint,))
+    assert scope.validate()==()
+    assert scope.relation_constraints_digest==preconditions.proof_target_assignment_digest
+    assert scope.to_local_scope().relation_constraints_digest==preconditions.proof_target_assignment_digest
+
+
+def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload():
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationKind,EcologicalRelationProofInputs,
+        build_ecological_relation_constraint,resolve_ecological_relation_preconditions,
+    )
+    from lcse_nextgen.open_domain import _scope_snapshot_from_payload
+    inputs=EcologicalRelationProofInputs(
+        kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        participant_refs=("object:a","object:b"),
+        participant_p_id_proof_refs=("proof:P-id-a","proof:P-id-b"),
+        participant_independence_proof_refs=("proof:ind-a","proof:ind-b"),
+        relation_constraint_proof_refs=("proof:Rsn-a-b",),
+        scope_digest="a"*64,evidence_snapshot_digest="b"*64,
+        domain_rule_snapshot_digest="c"*64,parameter_boundary_digest="d"*64,
+        environment_parameter_ref="environment:1",
+        source_core_preservation_proof_ref="proof:core-preserved",
+        source_non_alienation_proof_ref="proof:not-alienated",
+        transition_necessity_proof_refs=("proof:denial-collapses-source",),
+    )
+    preconditions=resolve_ecological_relation_preconditions(inputs)
+    constraint=build_ecological_relation_constraint(
+        preconditions,constraint_ref="constraint:ecological:1",
+        relation_ref="relation:owns",participant_refs=("object:a","object:b"),
+        proof_target_contract_ref="contract:ecological:1",
+    )
+    scope=make_scope(relation_constraints=(constraint,))
+    payload=json.loads(json.dumps(asdict(scope)))
+    restored=_scope_snapshot_from_payload(payload)
+    assert restored.validate()==()
+    assert restored.scope_digest==scope.scope_digest
+    assert restored.relation_constraints_digest==scope.relation_constraints_digest
+    assert restored.relation_constraints[0]==constraint
