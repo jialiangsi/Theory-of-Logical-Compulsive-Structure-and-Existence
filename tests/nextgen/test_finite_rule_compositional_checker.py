@@ -570,6 +570,33 @@ def test_proof_replay_input_bundle_freezes_all_rule_evidence_and_target_inputs()
     assert decoded == bundle
 
 
+def test_proof_replay_bundle_binds_relation_constraint_digest_to_signed_target():
+    from lcse_nextgen.proof_replay_bundle import ProofReplayInputBundleBuilder
+
+    assignment_digest = digest({"amount": 100})
+    checker, loose_plan, _loose_task, proof, certificate = make_case(
+        relation_constraints_digest=assignment_digest,
+        old_relation_constraints_digest="",
+    )
+    plan, task = _make_typed_revalidation_plan(loose_plan.new_scope, proof)
+    builder = ProofReplayInputBundleBuilder(
+        evidence_store=checker.evidence_store,
+        rule_store=checker.rule_store,
+        rule_expression_provider=checker.rule_expression_provider,
+        target_contract_store=checker.target_contract_store,
+        scope_snapshot_provider=None,
+        trust_profile_ref="checker-trust-profile:relation-v1",
+        clock=lambda: NOW,
+        require_committed_scope_snapshots=False,
+    )
+    bundle = builder.build(plan, task, proof, certificate)
+    assert bundle.validate() == ()
+    tampered_scope = replace(plan.new_scope, relation_constraints_digest="f"*64)
+    tampered_plan = replace(plan, new_scope=tampered_scope)
+    tampered_bundle = replace(bundle, plan=tampered_plan)
+    assert "PROOF_REPLAY_BUNDLE_RELATION_CONSTRAINT_TARGET_BINDING_MISMATCH" in tampered_bundle.validate()
+
+
 def test_proof_replay_input_bundle_rejects_digest_tampering_and_missing_rule_artifacts():
     from lcse_nextgen.proof_replay_bundle import ProofReplayInputBundleBuilder
 
