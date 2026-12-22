@@ -996,9 +996,14 @@ def test_scoped_structure_admission_consumes_verified_p_id_proof_before_candidat
         base,
         object_domain=replace(
             base.object_domain,
+            entries=tuple(sorted(base.object_domain.entries + (
+                ObjectDomainEntry("entity:participant2", "v1", "type:entity",
+                                  digest({"entity": "entity:participant2"})),
+            ), key=lambda item: item.object_ref)),
             closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
             closure_certificate_ref="proof:object-domain-closure",
         ),
+        identity_target_refs=tuple(sorted((CLAIM.subject_ref, "entity:participant2"))),
         logic_layer_ref="logic:structure-computation",
         limiting_standard_ref="limit:local",
         application_range_ref="range:entity",
