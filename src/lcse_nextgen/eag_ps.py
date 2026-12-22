@@ -622,11 +622,18 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
         return False
     if expected_examined>search_limit:
         raise PSResourceLimitError("EAG_PS_CHECKER_COMBINATION_LIMIT_EXCEEDED")
-    optima=[]
+    optima=[]; optima_witness_refs=0; optima_operations=0
     for combo in combinations(eligible,k):
+        optima_operations+=len(combo)*max(1,(len(N)+63)//64)
+        if optima_operations>MAX_COVERAGE_OPS:
+            raise PSResourceLimitError("EAG_PS_CHECKER_OPTIMA_COVERAGE_LIMIT_EXCEEDED")
         covered=0
         for cid in combo: covered|=masks[cid]
-        if covered==full: optima.append(combo)
+        if covered==full:
+            optima_witness_refs+=len(combo)
+            if optima_witness_refs>MAX_MINIMUM_WITNESS_REFS:
+                raise PSResourceLimitError("EAG_PS_CHECKER_OPTIMA_WITNESS_LIMIT_EXCEEDED")
+            optima.append(combo)
     optima=tuple(optima)
     if tuple(tuple(x) for x in cert.get("all_minima",()))!=optima: return False
     selected=tuple(cert.get("selected",()))
