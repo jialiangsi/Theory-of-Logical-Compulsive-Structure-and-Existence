@@ -32,11 +32,11 @@ def _scopes():
         assumptions=("assumption:source",),
         tenant_ref=TENANT,
         target_contract_ref="proof-target-contract:eco-replay",
-        claim_refs=("claim:eco-replay",),
     )
     new = replace(
         old,
         universe_ref="universe:new",
+        evidence_snapshot_digest="e" * 64,
         relation_constraints_digest="b" * 64,
     )
     return old, new
@@ -151,7 +151,7 @@ def test_ecological_replay_persists_only_checker_attested_new_scope_proofs():
     service, local_store = _service()
     _, new_scope = _scopes()
     result = service.replay(
-        ScopeExpansionDelta(new_scope, added_object_refs=("object:new",)),
+        ScopeExpansionDelta(new_scope, revoked_evidence_refs=("evidence:source",)),
         (_proof(),),
         now=NOW,
     )
@@ -184,7 +184,7 @@ def test_ecological_replay_requires_already_committed_relation_bound_scope():
     uncommitted = replace(new_scope, relation_constraints_digest="")
     try:
         service.replay(
-            ScopeExpansionDelta(uncommitted, added_object_refs=("object:new",)),
+            ScopeExpansionDelta(uncommitted, revoked_evidence_refs=("evidence:source",)),
             (_proof(),),
             now=NOW,
         )
