@@ -238,7 +238,8 @@ class InMemoryPSIdentityTargetContractStore:
     def verify_integrity(self) -> bool:
         return all(
             contract.validate() == ()
-            and contract.contract_ref == key[0] + ":" + digest(contract.body())
+            and key == (contract.tenant_ref, contract.scope_id, contract.target_structure_ref)
+            and contract.contract_ref == "ps-identity-contract-sha256:" + digest(contract.body())
             for key, contract in self._contracts.items()
         )
 
