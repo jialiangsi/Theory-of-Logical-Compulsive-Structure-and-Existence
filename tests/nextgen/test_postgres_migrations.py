@@ -34,6 +34,10 @@ from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
     PostgresEcologicalRelationProofArtifactStore,
 )
 from lcse_nextgen.postgres_ps_identity_store import PostgresPSIdentityRecordStore
+from lcse_nextgen.postgres_ps_identity_contract_store import PostgresPSIdentityTargetContractStore
+from lcse_nextgen.ps_identity_sources import (
+    Ed25519PSIdentityTargetContractSigner, PSIdentityTargetContractV1,
+)
 from lcse_nextgen.ps_identity import (
     Ed25519PSIdentityReceiptSigner, PSIdentityRecord,
 )
@@ -151,7 +155,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == tuple(f"{version:03d}" for version in range(1, 41))
+    assert applied == tuple(f"{version:03d}" for version in range(1, 43))
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -2457,4 +2461,87 @@ def test_postgres_p_id_store_rejects_tenant_substitution_and_immutable_conflict(
     tampered = replace(record_a, projection_digest="9" * 64)
     with pytest.raises(ValueError, match="POSTGRES_P_ID_RECORD_INVALID"):
         tenant_a.put(tampered)
+    assert tenant_a.verify_integrity()
+
+
+def _make_ps_identity_target_contract(tenant_ref: str, private_key):
+    now = datetime.now(timezone.utc)
+    signer = Ed25519PSIdentityTargetContractSigner(
+        private_key, "ed25519:ps-identity-contract:postgres-test",
+        issuer_ref="issuer:ps-identity-contract:postgres-test",
+    )
+    return signer.sign({
+        "tenant_ref": tenant_ref,
+        "scope_id": "scope:postgres-identity-contract",
+        "scope_digest": "a" * 64,
+        "target_structure_ref": "object:postgres-identity-contract",
+        "object_domain_digest": "b" * 64,
+        "semantic_version": "semantics:v1",
+        "precision_ref": "precision:exact",
+        "logic_layer_ref": "logic:structure-computation",
+        "limiting_standard_ref": "limit:local",
+        "application_range_ref": "range:local",
+        "time_window_ref": "time:current",
+        "rank_ref": "rank:local",
+        "target_extension": ("object:postgres-identity-contract",),
+        "candidate_language_ref": "language:eag-ps",
+        "candidate_language_version": "0.2.0",
+        "candidate_generator_ref": "eag-ps-finite-enumerator",
+        "candidate_generator_version": "0.2.0",
+        "schema": (("active", "Bool"),),
+        "constants": (("active", (False, True)),),
+        "candidate_language_complete": True,
+        "source_evidence_snapshot_digest": "c" * 64,
+        "scope_evidence_snapshot_digest": "d" * 64,
+        "rule_snapshot_ref": "rules:postgres-identity-contract",
+        "rule_version": "v1",
+        "rule_snapshot_digest": "e" * 64,
+        "issued_at": (now - timedelta(minutes=1)).isoformat(),
+        "expires_at": (now + timedelta(hours=1)).isoformat(),
+    })
+
+
+def test_postgres_p_id_identity_contract_store_persists_and_isolates_tenants(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    private = Ed25519PrivateKey.generate()
+    tenant_a = PostgresPSIdentityTargetContractStore(
+        app_factory, tenant_context=lambda: "tenant:contract-a",
+        verify_on_startup=False,
+    )
+    tenant_b = PostgresPSIdentityTargetContractStore(
+        app_factory, tenant_context=lambda: "tenant:contract-b",
+        verify_on_startup=False,
+    )
+    contract_a = _make_ps_identity_target_contract("tenant:contract-a", private)
+    contract_b = _make_ps_identity_target_contract("tenant:contract-b", private)
+    assert contract_a.validate() == ()
+    assert contract_b.validate() == ()
+    assert tenant_a.put(contract_a)
+    assert tenant_b.put(contract_b)
+    assert tenant_a.get("tenant:contract-a", contract_a.scope_id, contract_a.target_structure_ref) == contract_a
+    assert tenant_b.get("tenant:contract-b", contract_b.scope_id, contract_b.target_structure_ref) == contract_b
+    assert tenant_a.get("tenant:contract-a", contract_b.scope_id, contract_b.target_structure_ref) is None
+    assert tenant_a.verify_integrity()
+    assert tenant_b.verify_integrity()
+
+
+def test_postgres_p_id_identity_contract_store_rejects_tenant_and_immutable_substitution(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    private = Ed25519PrivateKey.generate()
+    tenant_a = PostgresPSIdentityTargetContractStore(
+        app_factory, tenant_context=lambda: "tenant:contract-a",
+        verify_on_startup=False,
+    )
+    tenant_b = PostgresPSIdentityTargetContractStore(
+        app_factory, tenant_context=lambda: "tenant:contract-b",
+        verify_on_startup=False,
+    )
+    contract = _make_ps_identity_target_contract("tenant:contract-a", private)
+    import pytest
+    with pytest.raises(ValueError, match="TENANT_BINDING_MISMATCH"):
+        tenant_b.put(contract)
+    assert tenant_a.put(contract)
+    altered = replace(contract, rank_ref="rank:tampered")
+    with pytest.raises(ValueError, match="RECORD_INVALID"):
+        tenant_a.put(altered)
     assert tenant_a.verify_integrity()
