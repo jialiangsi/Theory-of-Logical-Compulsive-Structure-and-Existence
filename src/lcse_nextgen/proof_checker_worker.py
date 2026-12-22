@@ -15,10 +15,14 @@ import stat
 import sys
 from typing import Any
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
 from .evidence import HMACEvidenceRevocationVerifier, HMACEvidenceVerifier
 from .finite_rule_compositional_checker import FiniteRuleCompositionalCertificateChecker
 from .checker_executor import CheckerDecision
-from .proof_revalidation import ProofRevalidationStatus
+from .proof_revalidation import HMACProofRevalidationVerifier, ProofRevalidationStatus
+from .ps_identity import Ed25519PSIdentityReceiptVerifier
+from .ps_identity_sources import Ed25519PSIdentityTargetContractVerifier
 from .finite_rule_v2 import finite_rule_v2_digest, validate_finite_rule_v2
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
 from .proof_replay_bundle import ProofReplayInputBundle
@@ -79,7 +83,10 @@ class HMACReferenceTrustProfile:
             "target_contract_verifier", "max_total_assignments",
             "allow_legacy_scope_snapshots", "evaluation_time",
         }
-        allowed = expected | {"ecological_rule_profiles"}
+        allowed = expected | {
+            "ecological_rule_profiles", "ps_identity_authorities",
+            "proof_revalidation_verifier",
+        }
         if (
             not expected.issubset(set(raw))
             or set(raw) - allowed
@@ -120,6 +127,15 @@ class HMACReferenceTrustProfile:
         self.ecological_rule_profiles = self._parse_ecological_rule_profiles(
             raw.get("ecological_rule_profiles", []),
         )
+        self.ecological_proof_reference_rules = self._parse_ecological_proof_reference_rules(
+            raw.get("ecological_rule_profiles", []),
+        )
+        self.ps_identity_authorities = self._parse_ps_identity_authorities(
+            raw.get("ps_identity_authorities", []),
+        )
+        self.proof_revalidation_verifier = self._parse_proof_revalidation_verifier(
+            raw.get("proof_revalidation_verifier"),
+        )
 
         def verifier_config(name: str, expected_keys: set[str]):
             value = raw[name]
@@ -154,7 +170,10 @@ class HMACReferenceTrustProfile:
             raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_PROFILES_INVALID")
         profiles = {}
         for item in raw:
-            if not isinstance(item, dict) or set(item) != {"relation_kind", "obligations"}:
+            if not isinstance(item, dict) or set(item) not in (
+                {"relation_kind", "obligations"},
+                {"relation_kind", "obligations", "proof_reference_rules"},
+            ):
                 raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_PROFILE_INVALID")
             relation_kind = item["relation_kind"]
             obligations = item["obligations"]
@@ -196,6 +215,93 @@ class HMACReferenceTrustProfile:
                 mapping[kind] = frozenset(allowed_rules)
             profiles[relation_kind] = mapping
         return profiles
+
+    @staticmethod
+    def _parse_ecological_proof_reference_rules(raw):
+        profiles = {}
+        if not isinstance(raw, list) or len(raw) > 64:
+            raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_PROFILES_INVALID")
+        for item in raw:
+            if not isinstance(item, dict):
+                raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_PROFILE_INVALID")
+            relation_kind = item.get("relation_kind")
+            if not isinstance(relation_kind, str) or not relation_kind:
+                raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_PROFILE_ID_INVALID")
+            mapping = {}
+            for rule in item.get("proof_reference_rules", []):
+                if not isinstance(rule, dict) or set(rule) != {
+                    "source_kind", "rule_ref", "rule_version", "rule_digest",
+                }:
+                    raise ValueError("TRUST_PROFILE_ECOLOGICAL_PROOF_REFERENCE_RULE_INVALID")
+                source_kind = rule["source_kind"]
+                ref, version, rule_digest = (
+                    rule["rule_ref"], rule["rule_version"], rule["rule_digest"],
+                )
+                if (
+                    source_kind not in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}
+                    or not isinstance(ref, str) or not ref.startswith("rule:")
+                    or not isinstance(version, str) or not version
+                    or not isinstance(rule_digest, str) or len(rule_digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in rule_digest)
+                ):
+                    raise ValueError("TRUST_PROFILE_ECOLOGICAL_PROOF_REFERENCE_RULE_INVALID")
+                mapping.setdefault(source_kind, set()).add((ref, version, rule_digest))
+            if any(len(values) == 0 for values in mapping.values()):
+                raise ValueError("TRUST_PROFILE_ECOLOGICAL_PROOF_REFERENCE_RULE_INVALID")
+            profiles[relation_kind] = {
+                key: frozenset(values) for key, values in mapping.items()
+            }
+        return profiles
+
+    @staticmethod
+    def _parse_ps_identity_authorities(raw):
+        if not isinstance(raw, list) or len(raw) > 64:
+            raise ValueError("TRUST_PROFILE_PS_IDENTITY_AUTHORITIES_INVALID")
+        authorities = {}
+        for item in raw:
+            expected = {
+                "contract_issuer_ref", "contract_verifier_id", "contract_key_b64",
+                "receipt_issuer_ref", "receipt_verifier_id", "receipt_checker_ref",
+                "receipt_key_b64",
+            }
+            if not isinstance(item, dict) or set(item) != expected:
+                raise ValueError("TRUST_PROFILE_PS_IDENTITY_AUTHORITY_INVALID")
+            contract_key = _decode_key(item["contract_key_b64"], "TRUST_PROFILE_PS_IDENTITY_CONTRACT_KEY_INVALID")
+            receipt_key = _decode_key(item["receipt_key_b64"], "TRUST_PROFILE_PS_IDENTITY_RECEIPT_KEY_INVALID")
+            if len(contract_key) != 32 or len(receipt_key) != 32:
+                raise ValueError("TRUST_PROFILE_PS_IDENTITY_ED25519_KEY_SIZE_INVALID")
+            key = (
+                item["receipt_issuer_ref"], item["receipt_verifier_id"],
+                item["receipt_checker_ref"], item["contract_issuer_ref"],
+                item["contract_verifier_id"],
+            )
+            if key in authorities:
+                raise ValueError("TRUST_PROFILE_PS_IDENTITY_AUTHORITY_DUPLICATE")
+            authorities[key] = (
+                Ed25519PSIdentityReceiptVerifier(
+                    Ed25519PublicKey.from_public_bytes(receipt_key),
+                    item["receipt_verifier_id"],
+                    issuer_ref=item["receipt_issuer_ref"],
+                    checker_ref=item["receipt_checker_ref"],
+                ),
+                Ed25519PSIdentityTargetContractVerifier(
+                    Ed25519PublicKey.from_public_bytes(contract_key),
+                    item["contract_verifier_id"],
+                    issuer_ref=item["contract_issuer_ref"],
+                ),
+            )
+        return authorities
+
+    @staticmethod
+    def _parse_proof_revalidation_verifier(raw):
+        if raw is None:
+            return None
+        if not isinstance(raw, dict) or set(raw) != {"signer_id", "checker_ref", "key_b64"}:
+            raise ValueError("TRUST_PROFILE_PROOF_REVALIDATION_VERIFIER_INVALID")
+        return HMACProofRevalidationVerifier(
+            _decode_key(raw["key_b64"], "TRUST_PROFILE_PROOF_REVALIDATION_KEY_INVALID"),
+            raw["signer_id"], raw["checker_ref"],
+        )
 
     def verify_ecological_artifacts(self, bundle: ProofReplayInputBundle):
         """Return None when unconfigured, False on mismatch, True on exact profile match."""
