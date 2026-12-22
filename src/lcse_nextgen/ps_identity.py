@@ -16,7 +16,8 @@ from typing import Any, Mapping, Protocol
 
 from .eag_ps import (
     GenerationStatus, PSCheckStatus, PSStatus, check_ps_certificate_detailed,
-    digest, generate_finite_candidates, solve_ps,
+    digest, evaluate_candidate_table, generate_finite_candidates,
+    mark_generation_incomplete, solve_ps,
 )
 from .model import FourValue
 from .open_domain_scope import OpenDomainScopeSnapshot
@@ -176,6 +177,302 @@ class PSReductionProjector(Protocol):
 
     def verify_integrity(self) -> bool: ...
     def tenant_context(self) -> str: ...
+
+
+
+
+def _source_value(value: Any) -> Any:
+    if isinstance(value, FourValue):
+        return {"__four__": value.name}
+    if isinstance(value, Mapping):
+        return {str(key): _source_value(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_source_value(item) for item in value]
+    return value
+
+
+@dataclass(frozen=True)
+class PSReductionSourceSnapshot:
+    """Authenticated, immutable source projection inputs for one participant."""
+
+    source_snapshot_ref: str
+    tenant_ref: str
+    scope_digest: str
+    target_structure_ref: str
+    identity_contract_ref: str
+    logic_layer_ref: str
+    precision_ref: str
+    limiting_standard_ref: str
+    application_range_ref: str
+    time_window_ref: str
+    rank_ref: str
+    candidate_language_ref: str
+    candidate_language_version: str
+    schema: tuple[tuple[str, str], ...]
+    constants: tuple[tuple[str, tuple[Any, ...]], ...]
+    candidate_language_complete: bool
+    universe: tuple[str, ...]
+    target_extension: tuple[str, ...]
+    rows: tuple[tuple[str, tuple[tuple[str, Any], ...]], ...]
+    evidence_refs: tuple[str, ...]
+    source_evidence_snapshot_digest: str
+    scope_evidence_snapshot_digest: str
+    rule_snapshot_ref: str
+    rule_version: str
+    rule_snapshot_digest: str
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "source_snapshot_ref": self.source_snapshot_ref,
+            "tenant_ref": self.tenant_ref,
+            "scope_digest": self.scope_digest,
+            "target_structure_ref": self.target_structure_ref,
+            "identity_contract_ref": self.identity_contract_ref,
+            "logic_layer_ref": self.logic_layer_ref,
+            "precision_ref": self.precision_ref,
+            "limiting_standard_ref": self.limiting_standard_ref,
+            "application_range_ref": self.application_range_ref,
+            "time_window_ref": self.time_window_ref,
+            "rank_ref": self.rank_ref,
+            "candidate_language_ref": self.candidate_language_ref,
+            "candidate_language_version": self.candidate_language_version,
+            "schema": self.schema,
+            "constants": _source_value(self.constants),
+            "candidate_language_complete": self.candidate_language_complete,
+            "universe": self.universe,
+            "target_extension": self.target_extension,
+            "rows": [
+                (object_ref, tuple((field, _source_value(value)) for field, value in fields))
+                for object_ref, fields in self.rows
+            ],
+            "evidence_refs": self.evidence_refs,
+            "source_evidence_snapshot_digest": self.source_evidence_snapshot_digest,
+            "scope_evidence_snapshot_digest": self.scope_evidence_snapshot_digest,
+            "rule_snapshot_ref": self.rule_snapshot_ref,
+            "rule_version": self.rule_version,
+            "rule_snapshot_digest": self.rule_snapshot_digest,
+        }
+
+    @property
+    def source_digest(self) -> str:
+        return digest(self.body())
+
+    def validate(self) -> tuple[str, ...]:
+        issues: list[str] = []
+        required = (
+            self.source_snapshot_ref, self.tenant_ref, self.scope_digest,
+            self.target_structure_ref, self.identity_contract_ref,
+            self.logic_layer_ref, self.precision_ref, self.limiting_standard_ref,
+            self.application_range_ref, self.time_window_ref, self.rank_ref,
+            self.candidate_language_ref, self.candidate_language_version,
+            self.rule_snapshot_ref, self.rule_version,
+        )
+        if any(not isinstance(value, str) or not value.strip() for value in required):
+            issues.append("PS_SOURCE_SNAPSHOT_REQUIRED_BINDING_MISSING")
+        for name, value in (
+            ("scope", self.scope_digest),
+            ("source_evidence", self.source_evidence_snapshot_digest),
+            ("scope_evidence", self.scope_evidence_snapshot_digest),
+            ("rule", self.rule_snapshot_digest),
+        ):
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                issues.append("PS_SOURCE_SNAPSHOT_" + name.upper() + "_DIGEST_INVALID")
+        if type(self.candidate_language_complete) is not bool:
+            issues.append("PS_SOURCE_SNAPSHOT_LANGUAGE_COMPLETENESS_INVALID")
+        if (not isinstance(self.schema, tuple) or not self.schema
+            or tuple(sorted(self.schema)) != self.schema
+            or len({item[0] for item in self.schema if isinstance(item, tuple) and item}) != len(self.schema)
+            or any(not isinstance(item, tuple) or len(item) != 2
+                   or not isinstance(item[0], str) or not item[0]
+                   or not isinstance(item[1], str) or not item[1] for item in self.schema)):
+            issues.append("PS_SOURCE_SNAPSHOT_SCHEMA_INVALID")
+        if (not isinstance(self.constants, tuple)
+            or tuple(sorted(self.constants, key=lambda item: item[0] if isinstance(item, tuple) and item else "")) != self.constants
+            or any(not isinstance(item, tuple) or len(item) != 2
+                   or not isinstance(item[0], str) or not isinstance(item[1], tuple)
+                   for item in self.constants)):
+            issues.append("PS_SOURCE_SNAPSHOT_CONSTANTS_INVALID")
+        if (not isinstance(self.universe, tuple) or not self.universe
+            or tuple(sorted(self.universe)) != self.universe
+            or len(self.universe) != len(set(self.universe))):
+            issues.append("PS_SOURCE_SNAPSHOT_UNIVERSE_INVALID")
+        if (not isinstance(self.target_extension, tuple) or not self.target_extension
+            or tuple(sorted(self.target_extension)) != self.target_extension
+            or len(self.target_extension) != len(set(self.target_extension))
+            or not set(self.target_extension).issubset(set(self.universe))
+            or self.target_structure_ref not in self.target_extension):
+            issues.append("PS_SOURCE_SNAPSHOT_TARGET_EXTENSION_INVALID")
+        if (not isinstance(self.rows, tuple)
+            or tuple(sorted(self.rows, key=lambda item: item[0] if isinstance(item, tuple) and item else "")) != self.rows):
+            issues.append("PS_SOURCE_SNAPSHOT_ROWS_INVALID")
+        else:
+            row_refs = []
+            expected_fields = tuple(item[0] for item in self.schema) if isinstance(self.schema, tuple) else ()
+            for item in self.rows:
+                if (not isinstance(item, tuple) or len(item) != 2
+                    or not isinstance(item[0], str) or not isinstance(item[1], tuple)):
+                    issues.append("PS_SOURCE_SNAPSHOT_ROW_INVALID")
+                    continue
+                row_refs.append(item[0])
+                fields = item[1]
+                field_refs = tuple(field[0] for field in fields if isinstance(field, tuple) and len(field) == 2)
+                if (len(field_refs) != len(fields) or field_refs != expected_fields
+                    or tuple(sorted(fields, key=lambda field: field[0] if isinstance(field, tuple) and field else "")) != fields):
+                    issues.append("PS_SOURCE_SNAPSHOT_ROW_FIELDS_INVALID")
+            if row_refs != list(self.universe):
+                issues.append("PS_SOURCE_SNAPSHOT_ROWS_UNIVERSE_MISMATCH")
+        if (not isinstance(self.evidence_refs, tuple)
+            or tuple(sorted(self.evidence_refs)) != self.evidence_refs
+            or len(self.evidence_refs) != len(set(self.evidence_refs))
+            or any(not isinstance(value, str) or not value for value in self.evidence_refs)):
+            issues.append("PS_SOURCE_SNAPSHOT_EVIDENCE_REFS_INVALID")
+        if not isinstance(self.source_snapshot_ref, str) or not self.source_snapshot_ref.strip():
+            issues.append("PS_SOURCE_SNAPSHOT_REF_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+class PSReductionSourceResolver(Protocol):
+    def resolve(
+        self, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any, *,
+        target_structure_ref: str, now: datetime,
+    ) -> PSReductionSourceSnapshot: ...
+
+    def verify(
+        self, source: PSReductionSourceSnapshot, scope: OpenDomainScopeSnapshot,
+        evidence_snapshot: Any, *, target_structure_ref: str, now: datetime,
+    ) -> bool: ...
+
+    def verify_integrity(self) -> bool: ...
+    def tenant_context(self) -> str: ...
+
+
+class SnapshotPSReductionProjector:
+    """Deterministic projector over an independently authenticated source resolver."""
+
+    def __init__(self, resolver: PSReductionSourceResolver, *, max_candidate_nodes: int = 10000):
+        for name in ("resolve", "verify", "verify_integrity", "tenant_context"):
+            if not callable(getattr(resolver, name, None)):
+                raise ValueError("PS_SOURCE_RESOLVER_DEPENDENCY_INVALID")
+        if type(max_candidate_nodes) is not int or not 1 <= max_candidate_nodes <= 10000:
+            raise ValueError("PS_SOURCE_CANDIDATE_NODE_BUDGET_INVALID")
+        self.resolver = resolver
+        self.max_candidate_nodes = max_candidate_nodes
+
+    def tenant_context(self) -> str:
+        return self.resolver.tenant_context()
+
+    def verify_integrity(self) -> bool:
+        return self.resolver.verify_integrity()
+
+    def _project(
+        self, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any, *,
+        target_structure_ref: str, now: datetime, generation: Any = None,
+    ) -> PSReductionProjection:
+        if self.tenant_context() != scope.tenant_ref:
+            raise ValueError("PS_SOURCE_RESOLVER_TENANT_MISMATCH")
+        source = self.resolver.resolve(
+            scope, evidence_snapshot, target_structure_ref=target_structure_ref, now=now,
+        )
+        if not isinstance(source, PSReductionSourceSnapshot) or source.validate():
+            raise ValueError("PS_SOURCE_SNAPSHOT_INVALID")
+        parameter_digests = dict(scope.parameter_digests)
+        if (
+            source.tenant_ref != scope.tenant_ref
+            or source.scope_digest != scope.scope_digest
+            or source.target_structure_ref != target_structure_ref
+            or (target_structure_ref == scope.target_ref
+                and source.identity_contract_ref != scope.target_contract_ref)
+            or source.logic_layer_ref != scope.logic_layer_ref
+            or source.precision_ref != scope.semantic_domain.precision_ref
+            or source.limiting_standard_ref != scope.limiting_standard_ref
+            or source.application_range_ref != scope.application_range_ref
+            or source.time_window_ref != scope.time_window_ref
+            or source.rank_ref != scope.rank_ref
+            or source.universe != tuple(sorted(item.object_ref for item in scope.object_domain.entries))
+            or source.source_evidence_snapshot_digest != evidence_snapshot.snapshot_digest
+            or source.scope_evidence_snapshot_digest != scope.evidence_domain.snapshot_digest
+            or source.rule_snapshot_ref != scope.rule_snapshot_ref
+            or source.rule_version != scope.rule_version
+            or source.rule_snapshot_digest != parameter_digests.get("rule_snapshot")
+            or not set(source.evidence_refs).issubset(
+                {item.evidence_ref for item in scope.evidence_domain.entries}
+            )
+        ):
+            raise ValueError("PS_SOURCE_SNAPSHOT_SCOPE_BINDING_MISMATCH")
+        if self.resolver.verify(
+            source, scope, evidence_snapshot,
+            target_structure_ref=target_structure_ref, now=now,
+        ) is not True:
+            raise ValueError("PS_SOURCE_SNAPSHOT_PROVENANCE_VERIFICATION_FAILED")
+        from .eag_ps import generate_finite_candidates
+        generated = generate_finite_candidates(
+            dict(source.schema), dict(source.constants),
+            max_nodes=self.max_candidate_nodes,
+            generator=source.candidate_language_ref,
+            generator_version=source.candidate_language_version,
+        )
+        if not source.candidate_language_complete:
+            generated = mark_generation_incomplete(
+                generated, reason="declared-language-incomplete",
+            )
+        if generation is not None and generation.manifest.manifest_hash != generated.manifest.manifest_hash:
+            raise ValueError("PS_SOURCE_GENERATION_MANIFEST_MISMATCH")
+        rows = [
+            {"id": object_ref, **dict(fields)}
+            for object_ref, fields in source.rows
+        ]
+        truth = evaluate_candidate_table(generated, rows)
+        projection = PSReductionProjection(
+            projection_ref="ps-projection-sha256:" + source.source_digest,
+            tenant_ref=source.tenant_ref,
+            scope_digest=source.scope_digest,
+            target_structure_ref=source.target_structure_ref,
+            identity_contract_ref=source.identity_contract_ref,
+            candidate_language_ref=source.candidate_language_ref,
+            candidate_language_version=source.candidate_language_version,
+            schema=source.schema,
+            constants=source.constants,
+            generation_manifest_digest=generated.manifest.manifest_hash,
+            universe=source.universe,
+            target_extension=source.target_extension,
+            truth_table=tuple(
+                (candidate, tuple(sorted(values.items())))
+                for candidate, values in sorted(truth.items())
+            ),
+            evidence_refs=source.evidence_refs,
+            source_evidence_snapshot_digest=source.source_evidence_snapshot_digest,
+            scope_evidence_snapshot_digest=source.scope_evidence_snapshot_digest,
+            rule_snapshot_ref=source.rule_snapshot_ref,
+            rule_version=source.rule_version,
+            rule_snapshot_digest=source.rule_snapshot_digest,
+            candidate_language_complete=source.candidate_language_complete,
+        )
+        if projection.validate():
+            raise ValueError("PS_REDUCTION_PROJECTION_INVALID")
+        return projection
+
+    def project(
+        self, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any, *,
+        target_structure_ref: str, generation: Any, now: datetime,
+    ) -> PSReductionProjection:
+        return self._project(
+            scope, evidence_snapshot, target_structure_ref=target_structure_ref,
+            generation=generation, now=now,
+        )
+
+    def verify(
+        self, projection: PSReductionProjection, scope: OpenDomainScopeSnapshot,
+        evidence_snapshot: Any, *, target_structure_ref: str, generation: Any,
+        now: datetime,
+    ) -> bool:
+        try:
+            expected = self._project(
+                scope, evidence_snapshot, target_structure_ref=target_structure_ref,
+                generation=generation, now=now,
+            )
+            return expected == projection
+        except (TypeError, ValueError, KeyError, AttributeError):
+            return False
 
 
 @dataclass(frozen=True)
