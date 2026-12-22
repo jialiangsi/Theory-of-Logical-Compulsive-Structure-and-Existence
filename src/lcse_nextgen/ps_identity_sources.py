@@ -348,7 +348,8 @@ class EvidenceBackedPSReductionSourceResolver:
         for claim in evidence_snapshot.claims:
             if claim.scope_id != scope.scope_id:
                 continue
-            if claim.semantics_version != scope.semantic_domain.semantic_version:
+            if (claim.semantics_version != scope.semantic_domain.semantic_version
+                or claim.claim_id not in set(scope.claim_refs)):
                 continue
             if claim.subject_ref in object_refs:
                 claims_by_key.setdefault((claim.subject_ref, claim.predicate_ref), []).append(claim)
@@ -366,7 +367,7 @@ class EvidenceBackedPSReductionSourceResolver:
                 for claim in matching_claims:
                     selected_records = tuple(sorted(
                         (record for record in evidence_snapshot.records
-                         if record.claim_id == claim.claim_id and record.scope_id == scope.scope_id),
+                         if record.claim_id == claim.claim_id),
                         key=lambda record: record.evidence_id,
                     ))
                     evidence_ids = tuple(record.evidence_id for record in selected_records)
