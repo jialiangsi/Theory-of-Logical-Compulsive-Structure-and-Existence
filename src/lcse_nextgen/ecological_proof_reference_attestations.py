@@ -72,10 +72,12 @@ class EcologicalProofReferenceAttestation:
             ):
                 issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_ATTESTATION_SHAPE_INVALID")
             else:
-                issues.extend(self.identity_contract.validate())
-                issues.extend(self.identity_record.validate())
+                contract_issues = self.identity_contract.validate()
+                record_issues = self.identity_record.validate()
+                issues.extend(contract_issues)
+                issues.extend(record_issues)
                 receipt = self.identity_record.receipt
-                if (
+                if not contract_issues and not record_issues and receipt is not None and (
                     self.identity_contract.contract_ref != self.binding.source_contract_ref
                     or self.identity_contract.scope_digest != self.binding.source_scope_digest
                     or self.identity_contract.target_structure_ref != self.binding.participant_ref
@@ -86,6 +88,8 @@ class EcologicalProofReferenceAttestation:
                     or receipt.scope_digest != self.binding.source_scope_digest
                     or receipt.certificate_digest != self.binding.source_certificate_digest
                 ):
+                    issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_ATTESTATION_BINDING_MISMATCH")
+                elif not record_issues and receipt is None:
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_ATTESTATION_BINDING_MISMATCH")
         elif isinstance(self.binding, EcologicalProofReferenceBinding) and self.binding.source_kind == "LOCAL_PROOF_CERTIFICATE":
             required = (
@@ -108,17 +112,16 @@ class EcologicalProofReferenceAttestation:
                 contract = self.source_target_contract
                 task = self.source_revalidation_task
                 receipt = self.source_revalidation_receipt
-                issues.extend(proof.validate())
-                issues.extend(certificate.validate())
-                issues.extend(snapshot.validate())
-                issues.extend(contract.validate())
-                issues.extend(task.validate())
-                issues.extend(receipt.validate())
+                source_issues = (
+                    proof.validate() + certificate.validate() + snapshot.validate()
+                    + contract.validate() + task.validate() + receipt.validate()
+                )
+                issues.extend(source_issues)
                 try:
-                    projected_scope = snapshot.to_local_scope()
+                    projected_scope = snapshot.to_local_scope() if not source_issues else None
                 except Exception:
                     projected_scope = None
-                if (
+                if not source_issues and (
                     proof.proof_ref != self.binding.proof_ref
                     or proof.scope.scope_digest != self.binding.source_scope_digest
                     or proof.certificate_digest != self.binding.source_certificate_digest
