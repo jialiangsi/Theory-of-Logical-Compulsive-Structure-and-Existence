@@ -331,10 +331,16 @@ class PostgresPSIdentityRecordStore:
                 if set(records) != seen:
                     return False
                 if events:
-                    if head is None or head[0] != len(events) or head[1] != previous_hash:
+                    if head is None:
                         return False
-                elif head is not None and (head[0] != 0 or head[1] != ""):
-                    return False
+                    head_row = self._row_dict(cursor, head)
+                    if (head_row["last_sequence"] != len(events)
+                        or head_row["last_hash"] != previous_hash):
+                        return False
+                elif head is not None:
+                    head_row = self._row_dict(cursor, head)
+                    if head_row["last_sequence"] != 0 or head_row["last_hash"] != "":
+                        return False
                 connection.commit()
                 return True
         except Exception:
