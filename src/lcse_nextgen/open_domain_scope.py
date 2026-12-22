@@ -475,6 +475,13 @@ class OpenDomainScopeSnapshot:
     parameter_digests: tuple[tuple[str, str], ...]
     related_claim_refs: tuple[str, ...] = ()
     relation_constraints: tuple[Any, ...] = ()
+    # First-class LCSE structural parameters. Empty values preserve claim-only
+    # workflows; structural identity/relation proof admission must require all five.
+    logic_layer_ref: str = ""
+    limiting_standard_ref: str = ""
+    application_range_ref: str = ""
+    time_window_ref: str = ""
+    rank_ref: str = ""
 
     @property
     def claim_refs(self) -> tuple[str, ...]:
@@ -490,6 +497,12 @@ class OpenDomainScopeSnapshot:
             issues.append("OPEN_DOMAIN_SCOPE_REQUIRED_REFERENCE_MISSING")
         if not _unique_refs(self.assumptions):
             issues.append("OPEN_DOMAIN_SCOPE_ASSUMPTIONS_INVALID")
+        structural_refs = (
+            self.logic_layer_ref, self.limiting_standard_ref,
+            self.application_range_ref, self.time_window_ref, self.rank_ref,
+        )
+        if any(structural_refs) and not all(_valid_ref(value) for value in structural_refs):
+            issues.append("OPEN_DOMAIN_STRUCTURAL_PARAMETERS_INCOMPLETE")
         if (
             not _unique_refs(self.related_claim_refs)
             or self.related_claim_refs != tuple(sorted(self.related_claim_refs))
@@ -534,6 +547,11 @@ class OpenDomainScopeSnapshot:
         ):
             issues.append("OPEN_DOMAIN_RELATION_CONSTRAINTS_INVALID")
         elif self.relation_constraints:
+            if not all(_valid_ref(value) for value in (
+                self.logic_layer_ref, self.limiting_standard_ref,
+                self.application_range_ref, self.time_window_ref, self.rank_ref,
+            )):
+                issues.append("OPEN_DOMAIN_RELATION_STRUCTURAL_PARAMETERS_REQUIRED")
             from types import SimpleNamespace
             from .relation_constraints import RelationConstraint
             from .relation_semantics import EcologicalRelationConstraint
@@ -599,6 +617,14 @@ class OpenDomainScopeSnapshot:
             "resource_budget_ref": self.resource_budget_ref,
             "assumptions": tuple(sorted(self.assumptions)),
             "parameter_digests": self.parameter_digests,
+            "structural_parameters": {
+                "logic_layer_ref": self.logic_layer_ref,
+                "precision_ref": self.semantic_domain.precision_ref,
+                "limiting_standard_ref": self.limiting_standard_ref,
+                "application_range_ref": self.application_range_ref,
+                "time_window_ref": self.time_window_ref,
+                "rank_ref": self.rank_ref,
+            },
             **({"related_claim_refs": self.related_claim_refs} if self.related_claim_refs else {}),
             **({
                 "relation_constraints": [
