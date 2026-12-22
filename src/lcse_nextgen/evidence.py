@@ -305,7 +305,9 @@ class EvidenceGraph:
                  verification_receipts: tuple[EvidenceVerificationReceipt, ...] = (),
                  revocation_receipts: tuple[EvidenceRevocationReceipt, ...] = (),
                  verifier: EvidenceVerifier | None = None,
-                 revocation_verifier: EvidenceRevocationVerifier | None = None):
+                 revocation_verifier: EvidenceRevocationVerifier | None = None,
+                 source_snapshot_digest: str = "",
+                 source_tenant_ref: str = ""):
         if any(not isinstance(x, ClaimRecord) for x in claims):
             raise ValueError("EVIDENCE_CLAIM_TYPE_INVALID")
         if any(not isinstance(x, EvidenceRecord) for x in records):
@@ -324,6 +326,16 @@ class EvidenceGraph:
         self.revocations = MappingProxyType(revocation_map)
         self.verifier = verifier
         self.revocation_verifier = revocation_verifier
+        if source_snapshot_digest and (
+            not isinstance(source_snapshot_digest, str)
+            or len(source_snapshot_digest) != 64
+            or any(char not in "0123456789abcdef" for char in source_snapshot_digest)
+        ):
+            raise ValueError("EVIDENCE_GRAPH_SOURCE_SNAPSHOT_DIGEST_INVALID")
+        if not isinstance(source_tenant_ref, str):
+            raise ValueError("EVIDENCE_GRAPH_SOURCE_TENANT_INVALID")
+        self.source_snapshot_digest = source_snapshot_digest
+        self.source_tenant_ref = source_tenant_ref
         snapshot_body = {
             "claims": [asdict(x) for x in sorted(self.claims.values(), key=lambda x: x.claim_id)],
             "records": [asdict(x) for x in sorted(self.records.values(), key=lambda x: x.evidence_id)],
