@@ -3,7 +3,7 @@ from dataclasses import replace
 import math
 import pytest
 from lcse_nextgen.eag_ps import (
- CandidateGeneration,CandidateManifest,GenerationStatus,PSStatus,check_ps_certificate,check_ps_nonexistence_certificate,evaluate_candidate_table,
+ CandidateGeneration,CandidateManifest,GenerationStatus,PSStatus,PSCheckStatus,MAX_CANDIDATE_NODES,MAX_UNIVERSE_OBJECTS,check_ps_certificate,check_ps_nonexistence_certificate,check_ps_certificate_detailed,check_ps_nonexistence_certificate_detailed,evaluate_candidate_table,
  generate_finite_candidates,mark_generation_incomplete,solve_ps,validate_candidate_generation,digest,
 )
 SCHEMA={"active":"Bool","tier":"String"}
@@ -208,3 +208,76 @@ def test_ps_solver_search_budget_is_explicit_and_fail_closed():
   evidence_refs=("ev:1",),max_search_combinations=1)
  assert result.status is PSStatus.SEARCH_BUDGET_EXCEEDED
  assert result.certificate["phase"]=="MINIMUM_SEARCH"
+
+
+def test_eag_ps_hard_caps_reject_unbounded_generator_and_search_requests():
+    with pytest.raises(ValueError, match="CANDIDATE_NODE_LIMIT_EXCEEDED"):
+        generate_finite_candidates(SCHEMA, CONSTANTS, max_nodes=MAX_CANDIDATE_NODES + 1)
+    too_many_fields = {f"field:{i}": "String" for i in range(257)}
+    with pytest.raises(ValueError, match="SCHEMA_FIELD_LIMIT_EXCEEDED"):
+        generate_finite_candidates(too_many_fields, {})
+    g = generate_finite_candidates(SCHEMA, CONSTANTS)
+    with pytest.raises(ValueError, match="SEARCH_COMBINATION_LIMIT_EXCEEDED"):
+        solve_ps(
+            g, universe=("a", "b"), target=("a",),
+            truth_table={c.candidate_id: {"a": FourValue.TRUE, "b": FourValue.FALSE} for c in g.candidates},
+            anchor_ref="anchor:account", scope_ref="scope:test", evidence_refs=(),
+            max_search_combinations=100001,
+        )
+
+
+def test_eag_ps_solver_returns_budget_exceeded_for_oversized_universe():
+    g = generate_finite_candidates({"active": "Bool"}, {"active": [True]})
+    universe = tuple(f"obj:{i}" for i in range(MAX_UNIVERSE_OBJECTS + 1))
+    truth_table = {
+        candidate.candidate_id: {object_ref: FourValue.TRUE for object_ref in universe}
+        for candidate in g.candidates
+    }
+    result = solve_ps(
+        g, universe=universe, target=(universe[0],), truth_table=truth_table,
+        anchor_ref="anchor:account", scope_ref="scope:large", evidence_refs=(),
+    )
+    assert result.status is PSStatus.SEARCH_BUDGET_EXCEEDED
+    assert result.certificate["phase"] == "INPUT_RESOURCE_LIMIT"
+
+
+def test_detailed_certificate_check_reports_resource_limit_as_inconclusive():
+    g, table, result = run()
+    assert result.status is PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE
+    universe = tuple(f"obj:{i}" for i in range(MAX_UNIVERSE_OBJECTS + 1))
+    oversized_table = {
+        candidate_id: {object_ref: FourValue.TRUE for object_ref in universe}
+        for candidate_id in table
+    }
+    checked = check_ps_certificate_detailed(
+        result.certificate, generation=g, universe=universe, target=(universe[0],),
+        truth_table=oversized_table,
+    )
+    assert checked.status is PSCheckStatus.INCONCLUSIVE_RESOURCE_LIMIT
+    assert checked.issues == ("EAG_PS_CHECKER_UNIVERSE_OR_CANDIDATE_LIMIT_EXCEEDED",)
+    assert not check_ps_certificate(
+        result.certificate, generation=g, universe=universe, target=(universe[0],),
+        truth_table=oversized_table,
+    )
+
+
+def test_detailed_nonexistence_check_reports_resource_limit_as_inconclusive():
+    g = generate_finite_candidates({"active": "Bool"}, {"active": [True]})
+    rows = [{"id": "target", "active": True}, {"id": "other", "active": True}]
+    table = evaluate_candidate_table(g, rows)
+    result = solve_ps(
+        g, universe=("target", "other"), target=("target",), truth_table=table,
+        anchor_ref="anchor:account", scope_ref="scope:test", evidence_refs=(),
+    )
+    assert result.status is PSStatus.NOT_FINITE_DEFINABLE_IN_LANGUAGE
+    universe = tuple(f"obj:{i}" for i in range(MAX_UNIVERSE_OBJECTS + 1))
+    oversized_table = {
+        candidate.candidate_id: {object_ref: FourValue.TRUE for object_ref in universe}
+        for candidate in g.candidates
+    }
+    checked = check_ps_nonexistence_certificate_detailed(
+        result.certificate, generation=g, universe=universe, target=(universe[0],),
+        truth_table=oversized_table,
+    )
+    assert checked.status is PSCheckStatus.INCONCLUSIVE_RESOURCE_LIMIT
+    assert checked.issues == ("EAG_PS_NONEXISTENCE_UNIVERSE_OR_CANDIDATE_LIMIT_EXCEEDED",)
