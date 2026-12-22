@@ -36,6 +36,7 @@ from .rule_store import RuleStoreSnapshot
 MAX_PROOF_REPLAY_BUNDLE_BYTES = 32 * 1024 * 1024
 MAX_PROOF_REPLAY_RULE_ARTIFACTS = 256
 MAX_ECOLOGICAL_PROOF_REFERENCE_ATTESTATIONS = 512
+MAX_PROOF_SOURCE_CLOSURE_DEPTH = 32
 
 
 def _jsonable(value: Any) -> Any:
@@ -437,6 +438,12 @@ class ProofReplayInputBundle:
         ):
             issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ATTESTATIONS_INVALID")
         elif isinstance(self.new_scope_snapshot, OpenDomainScopeSnapshot):
+            attestation_order = tuple(
+                (item.relation_ref, item.parent_proof_ref, item.binding.proof_ref)
+                for item in self.ecological_proof_reference_attestations
+            )
+            if attestation_order != tuple(sorted(attestation_order)):
+                issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ATTESTATIONS_NOT_CANONICAL")
             expected_direct = {
                 (artifact.relation_ref, binding.proof_ref): binding
                 for artifact in self.ecological_relation_artifacts
@@ -542,7 +549,7 @@ class ProofReplayInputBundle:
             visiting_proofs = set()
 
             def visit_source(edge_key, depth):
-                if depth > 32:
+                if depth > MAX_PROOF_SOURCE_CLOSURE_DEPTH:
                     issues.append("PROOF_REPLAY_BUNDLE_PROOF_SOURCE_DEPTH_EXCEEDED")
                     return
                 attestation = attestation_by_edge.get(edge_key)
