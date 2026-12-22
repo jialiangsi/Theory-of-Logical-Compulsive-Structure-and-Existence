@@ -40,7 +40,8 @@
 - [ThinkGraph DAG 规划、资源预算与终止契约](02_ARCHITECTURE/THINKGRAPH_PLANNING_AND_BUDGETS.md)
 - [DEV-0.17 与 NGM 运行时集成边界](02_ARCHITECTURE/DEV_0.17_NGM_RUNTIME_INTEGRATION_BOUNDARY.md)
 - [开放域候选与证据谱系模型](02_ARCHITECTURE/OPEN_DOMAIN_CANDIDATE_AND_EVIDENCE_MODEL.md)
-- [生态关系 Proof Replay Bundle v4 实现与边界](02_ARCHITECTURE/NGM_PROOF_CLOSURE_BUNDLE_V4_IMPLEMENTATION.md)
+- [生态关系 Proof Replay Bundle v4 历史实现记录](02_ARCHITECTURE/NGM_PROOF_CLOSURE_BUNDLE_V4_IMPLEMENTATION.md)
+- [Proof Replay Bundle v5 与 P_id 独立撤销状态](02_ARCHITECTURE/NGM_PROOF_CLOSURE_BUNDLE_V5_REVOCATION.md)
 - [项目章程](00_PROJECT_CONTROL/PROJECT_CHARTER.md)
 - [资料来源登记](00_PROJECT_CONTROL/SOURCE_REGISTER.md)
 - [理论边界与层级](00_PROJECT_CONTROL/THEORY_BOUNDARIES.md)
@@ -59,7 +60,7 @@
 - L0–L4 规则注册/层级解析、有限域蕴含/冲突 checker 与 SQLiteRuleExpressionStore；
 - SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteRuleExpressionStore、SQLiteOperationStore、SQLitePlanContextStore、SQLiteLocalScopeStore 本地参考适配器；
 - PostgreSQL 16+ RuleProtocol、ProofRevalidation、Evidence、Candidate、L0-L4 Rule、Operation、PlanContext、LocalScope、BackendRegistry、RuleExpression 十类租户隔离 store；迁移 001–021、checksum/advisory-lock runner、RLS/FORCE RLS、列级最小权限、不可变记录与单调事件头数据库触发器；OpenDomainPipeline 已改为通用 EvidenceStorePort/CandidateStorePort/LocalScopeStorePort，可组合 PostgreSQL 证据、候选准入与 proof-lineage 存储；run_scoped 会持久化 scope expansion 和 proof-impact closure；PostgreSQL proof queue 具备 SKIP LOCKED lease acquisition、monotonic fencing token、renewal 与独立 lease audit chain；
-- 受限 NGM→V5 DEV-0.17 单结构桥接；生态关系 artifact v3 与 Proof Replay Bundle v4 已有 typed proof-reference source attestation 研究实现，独立 worker 可验证 P_id 合同/回执和 local proof replay receipt；传递 local proof closure 仍明确 INCONCLUSIVE，关系语义未 FORMALIZED。
+- 受限 NGM→V5 DEV-0.17 单结构桥接；生态关系 artifact v3 与 Proof Replay Bundle v5 已有 typed proof-reference source attestation 研究实现，独立 worker 可验证 P_id 合同/回执及独立签名撤销快照，并验证 local proof replay receipt；传递 local proof closure 仍明确 INCONCLUSIVE，关系语义未 FORMALIZED。
 
 SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产 KMS/HSM、外部可信来源或真实 Provider。PostgreSQL adapter 与迁移路径已具备，但未经过真实部署、压力/混沌/灾备与安全验收。当前内核不签发生产 capability，也不执行外部副作用。
 
@@ -67,8 +68,8 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 当前隔离研究分支：`research/ngm-proof-closure-admission-gate-2026-12-23`。
 
-- 最新已验证代码基线：`e20b5bb75e0dab39928dd9274388f8addbac4838530b615e4fa0600047571356`。
-- GitHub Actions workflow `51191942586`：Python 3.11、3.12、3.13 各 **687 passed / 3 skipped**；PostgreSQL 16 tenant-RLS/store integration **50 passed**。
+- 最新已验证代码基线：`5ea53ef20f375b44524f12fe8259e11622dba73c1dcac20fb82d398e7c8f82ef`。
+- GitHub Actions workflow `51193556130`：Python 3.11、3.12、3.13 各 **692 passed / 3 skipped**；PostgreSQL 16 tenant-RLS/store integration **50 passed**。
 - 当前研究分支代码基线与主分支隔离；本次工作没有把研究分支合并到 `main`。
 - DEV-0.17 V5.0 归档是独立历史基线，不能与 NGM 当前代码或测试结果混为一谈；其审计见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV017_BASELINE_CODE_AUDIT.md)。
 
