@@ -22,7 +22,8 @@ from .proof_revalidation import (
     ProofImpactKind, ProofRevalidationAction, ProofRevalidationPlan,
     ProofRevalidationTask,
 )
-from .subprocess_proof_checker import PROTOCOL
+from .subprocess_proof_checker import PROTOCOL, BUNDLE_PROTOCOL
+from .proof_replay_bundle import ProofReplayInputBundle
 
 
 def _strict_dataclass_fields(cls, value: Mapping[str, Any], code: str) -> dict[str, Any]:
@@ -123,15 +124,54 @@ def decode_request(payload: Mapping[str, Any]):
     return plan, task, proof, certificate, payload["idempotency_key"]
 
 
+def decode_bundle_request(payload: Mapping[str, Any]):
+    if (
+        not isinstance(payload, Mapping)
+        or set(payload) != {"protocol", "idempotency_key", "input_bundle"}
+        or payload.get("protocol") != BUNDLE_PROTOCOL
+        or not isinstance(payload.get("idempotency_key"), str)
+        or not payload["idempotency_key"].strip()
+        or len(payload["idempotency_key"]) > 256
+    ):
+        raise ValueError("CHECKER_CLI_BUNDLE_ENVELOPE_INVALID")
+    bundle = ProofReplayInputBundle.from_payload(payload["input_bundle"])
+    if (
+        not isinstance(bundle, ProofReplayInputBundle)
+        or bundle.validate()
+        or bundle.task.task_id != payload["idempotency_key"]
+        or bundle.task not in bundle.plan.tasks
+        or bundle.task.proof_ref != bundle.proof.proof_ref
+        or bundle.task.old_scope_digest != bundle.proof.scope.scope_digest
+        or bundle.task.new_scope_digest != bundle.plan.new_scope.scope_digest
+        or bundle.certificate.proof_ref != bundle.proof.proof_ref
+        or bundle.certificate.scope_digest != bundle.proof.scope.scope_digest
+        or bundle.certificate.certificate_digest != bundle.proof.certificate_digest
+    ):
+        raise ValueError("CHECKER_CLI_BUNDLE_BINDING_INVALID")
+    return bundle.plan, bundle.task, bundle.proof, bundle.certificate, bundle, payload["idempotency_key"]
+
+
 def handle_request(payload: Mapping[str, Any], checker: Any) -> dict[str, Any]:
-    if not callable(getattr(checker, "check_with_certificate", None)):
-        raise ValueError("CHECKER_CLI_CHECKER_INTERFACE_INVALID")
-    plan, task, proof, certificate, idempotency_key = decode_request(payload)
-    decision = checker.check_with_certificate(
-        plan, task, proof, certificate,
-        idempotency_key=idempotency_key,
-        heartbeat=lambda: None,
-    )
+    is_bundle = isinstance(payload, Mapping) and payload.get("protocol") == BUNDLE_PROTOCOL
+    if is_bundle:
+        if not callable(getattr(checker, "check_with_bundle", None)):
+            raise ValueError("CHECKER_CLI_BUNDLE_CHECKER_INTERFACE_INVALID")
+        plan, task, proof, certificate, bundle, idempotency_key = decode_bundle_request(payload)
+        decision = checker.check_with_bundle(
+            plan, task, proof, certificate, bundle,
+            idempotency_key=idempotency_key,
+            heartbeat=lambda: None,
+        )
+    else:
+        if not callable(getattr(checker, "check_with_certificate", None)):
+            raise ValueError("CHECKER_CLI_CHECKER_INTERFACE_INVALID")
+        plan, task, proof, certificate, idempotency_key = decode_request(payload)
+        bundle = None
+        decision = checker.check_with_certificate(
+            plan, task, proof, certificate,
+            idempotency_key=idempotency_key,
+            heartbeat=lambda: None,
+        )
     if (
         not isinstance(decision, CheckerDecision)
         or decision.validate(task)
@@ -139,6 +179,8 @@ def handle_request(payload: Mapping[str, Any], checker: Any) -> dict[str, Any]:
         or decision.dependency_refs != tuple(sorted(proof.dependency_refs))
         or decision.evidence_refs != tuple(sorted(proof.evidence_refs))
         or decision.assumption_refs != tuple(sorted(proof.assumption_refs))
+        or (bundle is not None and decision.input_bundle_digest != bundle.bundle_digest)
+        or (bundle is None and decision.input_bundle_digest)
     ):
         raise ValueError("CHECKER_CLI_DECISION_BINDING_INVALID")
     decision_payload = {
@@ -152,8 +194,10 @@ def handle_request(payload: Mapping[str, Any], checker: Any) -> dict[str, Any]:
     }
     if decision.instance_ref:
         decision_payload["instance_ref"] = decision.instance_ref
+    if bundle is not None:
+        decision_payload["input_bundle_digest"] = bundle.bundle_digest
     return {
-        "protocol": PROTOCOL,
+        "protocol": BUNDLE_PROTOCOL if bundle is not None else PROTOCOL,
         "idempotency_key": idempotency_key,
         "decision": decision_payload,
     }
