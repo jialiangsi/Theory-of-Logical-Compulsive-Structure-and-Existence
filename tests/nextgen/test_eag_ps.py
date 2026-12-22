@@ -2,6 +2,7 @@ from lcse_nextgen import FourValue
 from dataclasses import replace
 import math
 import pytest
+import lcse_nextgen.eag_ps as eag_ps
 from lcse_nextgen.eag_ps import (
  CandidateGeneration,CandidateManifest,GenerationStatus,PSStatus,PSCheckStatus,MAX_CANDIDATE_NODES,MAX_UNIVERSE_OBJECTS,check_ps_certificate,check_ps_nonexistence_certificate,check_ps_certificate_detailed,check_ps_nonexistence_certificate_detailed,evaluate_candidate_table,
  generate_finite_candidates,mark_generation_incomplete,solve_ps,validate_candidate_generation,digest,
@@ -281,3 +282,15 @@ def test_detailed_nonexistence_check_reports_resource_limit_as_inconclusive():
     )
     assert checked.status is PSCheckStatus.INCONCLUSIVE_RESOURCE_LIMIT
     assert checked.issues == ("EAG_PS_CHECKER_UNIVERSE_OR_TARGET_LIMIT_EXCEEDED",)
+
+
+def test_ps_solver_caps_total_minimum_witness_references(monkeypatch):
+    g, table, _ = run()
+    monkeypatch.setattr(eag_ps, "MAX_MINIMUM_WITNESS_REFS", 1)
+    result = eag_ps.solve_ps(
+        g, universe=tuple(row["id"] for row in ROWS), target=("good",),
+        truth_table=table, anchor_ref="anchor:account", scope_ref="scope:test",
+        evidence_refs=("ev:1", "ev:2"),
+    )
+    assert result.status is PSStatus.SEARCH_BUDGET_EXCEEDED
+    assert result.certificate["phase"] == "MINIMUM_WITNESS_LIMIT"
