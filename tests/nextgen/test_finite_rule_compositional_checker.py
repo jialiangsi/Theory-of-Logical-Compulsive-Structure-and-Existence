@@ -136,7 +136,8 @@ def make_rule(rule_id, expression_ref, expression):
 
 def make_case(
     *, tenant_ref=TENANT, forged_evidence=False, wrong_root_target=False,
-    contradiction=None, relation_constraints_digest="", object_domain_change=False,
+    contradiction=None, relation_constraints_digest="", old_relation_constraints_digest="",
+    object_domain_change=False,
     open_domain_snapshot_ref="", committed_scope_matches=False,
     revoked_evidence=False, provide_revocation_verifier=True,
 ):
@@ -278,7 +279,7 @@ def make_case(
         object_domain_digest=("d" * 64 if object_domain_change else ""),
         tenant_ref=TENANT, claim_ref=ROOT_CLAIM,
         related_claim_refs=(LEAF_CLAIM,),
-        relation_constraints_digest=relation_constraints_digest,
+        relation_constraints_digest=old_relation_constraints_digest,
     )
     new_scope = LocalScope(
         SCOPE, TARGET, ANCHOR, "universe:compositional", target_contract.contract_ref,
@@ -417,7 +418,7 @@ def test_compositional_checker_keeps_unverified_contradiction_inconclusive():
     assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
 
 
-def test_compositional_checker_is_inconclusive_for_relation_constrained_scopes():
+def test_compositional_checker_rejects_unbound_relation_constraint_scope_digest():
     checker, plan, task, proof, certificate = make_case(
         relation_constraints_digest="c" * 64,
     )
@@ -425,7 +426,20 @@ def test_compositional_checker_is_inconclusive_for_relation_constrained_scopes()
         plan, task, proof, certificate,
         idempotency_key=task.task_id, heartbeat=lambda: None,
     )
-    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+    assert decision.status is ProofRevalidationStatus.FAIL
+
+
+def test_compositional_checker_replays_relation_scope_when_target_contract_binds_assignment():
+    assignment_digest = digest({"amount": 100})
+    checker, plan, task, proof, certificate = make_case(
+        relation_constraints_digest=assignment_digest,
+        old_relation_constraints_digest="",
+    )
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.PASS
 
 
 def test_compositional_checker_is_inconclusive_when_object_domain_changes():
