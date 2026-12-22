@@ -1,4 +1,4 @@
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from types import SimpleNamespace
@@ -9,6 +9,9 @@ from lcse_nextgen.eag_ps import (
     digest, evaluate_candidate_table, generate_finite_candidates,
 )
 from lcse_nextgen.model import FourValue
+from lcse_nextgen.evidence import (
+    ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
+)
 from lcse_nextgen.open_domain_scope import (
     EvidenceDomainEntry, EvidenceDomainSnapshot, ObjectDomainClosureStatus,
     ObjectDomainEntry, ObjectDomainSnapshot, OpenDomainScopeSnapshot,
@@ -380,3 +383,201 @@ def test_snapshot_ps_projector_rejects_untrusted_source_resolver():
     result = service.reduce(make_scope(), evidence_snapshot(), now=NOW)
     assert result.status == PSIdentityLockStatus.REJECTED
     assert "PS_SOURCE_SNAPSHOT_PROVENANCE_VERIFICATION_FAILED" in result.issues
+
+
+def _evidence_backed_fixture(*, conflicting=False, missing_second=False):
+    scope = make_scope()
+    claim_a = ClaimRecord(
+        "claim:active:a", "object:a", "active", "true",
+        scope.scope_id, scope.semantic_domain.semantic_version,
+    )
+    claim_b = ClaimRecord(
+        "claim:active:b", "object:b", "active", "false",
+        scope.scope_id, scope.semantic_domain.semantic_version,
+    )
+    claims = [claim_a, claim_b]
+    if conflicting:
+        claims.append(ClaimRecord(
+            "claim:active:b-conflict", "object:b", "active", "true",
+            scope.scope_id, scope.semantic_domain.semantic_version,
+        ))
+    evidence_verifier = HMACEvidenceVerifier(
+        b"test-ps-source-evidence-key-32-bytes-minimum!!",
+        "evidence-verifier:ps-source:v1",
+    )
+    records = []
+    receipts = []
+    for index, claim in enumerate(claims):
+        if missing_second and claim.subject_ref == "object:b":
+            continue
+        evidence_id = "evidence:" + ("a" if index == 0 else "b" if index == 1 else "b-conflict")
+        payload = {
+            "subject_ref": claim.subject_ref,
+            "predicate_ref": claim.predicate_ref,
+            "object_ref": claim.object_ref,
+        }
+        record = EvidenceRecord(
+            evidence_id, claim.claim_id, "SUPPORTS",
+            "source:" + evidence_id, "family:" + evidence_id,
+            scope.tenant_ref, (NOW - timedelta(minutes=5)).isoformat(),
+            payload, digest(payload), EvidenceVerification.VERIFIED, "",
+        )
+        records.append(record)
+        receipts.append(evidence_verifier.sign(
+            record, verified_at=(NOW - timedelta(minutes=4)).isoformat(),
+            expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        ))
+    snapshot_body = {
+        "claims": [asdict(item) for item in claims],
+        "records": [asdict(item) for item in records],
+        "verification_receipts": [asdict(item) for item in receipts],
+        "tenant_ref": scope.tenant_ref,
+    }
+    evidence_snapshot = SimpleNamespace(
+        claims=tuple(claims), records=tuple(records),
+        verification_receipts=tuple(receipts), revocation_receipts=(),
+        snapshot_digest=digest(snapshot_body), tenant_ref=scope.tenant_ref,
+    )
+    domain_entries = tuple(sorted((
+        EvidenceDomainEntry(
+            record.evidence_id, record.source_family_ref, record.payload_digest,
+            "ACTIVE", (NOW - timedelta(minutes=5)).isoformat(),
+            (NOW + timedelta(hours=1)).isoformat(),
+            claim_ref=record.claim_id, scope_ref=scope.scope_id,
+        )
+        for record in records
+    ), key=lambda item: item.evidence_ref))
+    scope = replace(
+        scope,
+        claim_ref="claim:active:a",
+        claim_refs=tuple(sorted(item.claim_id for item in claims)),
+        evidence_domain=EvidenceDomainSnapshot(
+            "evidence-domain:ps-source", NOW.isoformat(), domain_entries,
+        ),
+    )
+    contract_private = Ed25519PrivateKey.generate()
+    contract_signer = Ed25519PSIdentityTargetContractSigner(
+        contract_private, "ed25519:ps-identity-contract:test",
+        issuer_ref="issuer:ps-identity-contract:test",
+    )
+    contract_verifier = Ed25519PSIdentityTargetContractVerifier(
+        contract_private.public_key(), "ed25519:ps-identity-contract:test",
+        issuer_ref="issuer:ps-identity-contract:test",
+    )
+    contract_body = {
+        "tenant_ref": scope.tenant_ref,
+        "scope_id": scope.scope_id,
+        "scope_digest": scope.scope_digest,
+        "target_structure_ref": "object:a",
+        "object_domain_digest": scope.object_domain.snapshot_digest,
+        "semantic_version": scope.semantic_domain.semantic_version,
+        "precision_ref": scope.semantic_domain.precision_ref,
+        "logic_layer_ref": scope.logic_layer_ref,
+        "limiting_standard_ref": scope.limiting_standard_ref,
+        "application_range_ref": scope.application_range_ref,
+        "time_window_ref": scope.time_window_ref,
+        "rank_ref": scope.rank_ref,
+        "target_extension": ("object:a",),
+        "candidate_language_ref": "language:eag-ps",
+        "candidate_language_version": "0.2.0",
+        "candidate_generator_ref": "eag-ps-finite-enumerator",
+        "candidate_generator_version": "0.2.0",
+        "schema": (("active", "Bool"),),
+        "constants": (("active", (False, True)),),
+        "candidate_language_complete": True,
+        "source_evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
+        "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
+        "rule_snapshot_ref": scope.rule_snapshot_ref,
+        "rule_version": scope.rule_version,
+        "rule_snapshot_digest": dict(scope.parameter_digests)["rule_snapshot"],
+        "issued_at": (NOW - timedelta(minutes=1)).isoformat(),
+        "expires_at": (NOW + timedelta(hours=1)).isoformat(),
+    }
+    contract = contract_signer.sign(contract_body)
+    contract_store = InMemoryPSIdentityTargetContractStore(scope.tenant_ref)
+    contract_store.put(contract)
+    revocation_verifier = SimpleNamespace(verify=lambda *args, **kwargs: True)
+    source_resolver = EvidenceBackedPSReductionSourceResolver(
+        contract_store=contract_store,
+        contract_verifier=contract_verifier,
+        evidence_verifier=evidence_verifier,
+        revocation_verifier=revocation_verifier,
+    )
+    return scope, evidence_snapshot, source_resolver, contract, contract_verifier
+
+
+def test_signed_identity_contract_and_evidence_backed_projector_issue_p_id_lock():
+    scope, snapshot, resolver, contract, verifier = _evidence_backed_fixture()
+    assert contract.validate() == ()
+    assert resolver.verify_integrity()
+    assert verifier.verify(
+        contract,
+        {
+            "tenant_ref": scope.tenant_ref,
+            "scope_id": scope.scope_id,
+            "scope_digest": scope.scope_digest,
+            "target_structure_ref": "object:a",
+            "object_domain_digest": scope.object_domain.snapshot_digest,
+            "semantic_version": scope.semantic_domain.semantic_version,
+            "precision_ref": scope.semantic_domain.precision_ref,
+            "logic_layer_ref": scope.logic_layer_ref,
+            "limiting_standard_ref": scope.limiting_standard_ref,
+            "application_range_ref": scope.application_range_ref,
+            "time_window_ref": scope.time_window_ref,
+            "rank_ref": scope.rank_ref,
+            "source_evidence_snapshot_digest": snapshot.snapshot_digest,
+            "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
+            "rule_snapshot_ref": scope.rule_snapshot_ref,
+            "rule_version": scope.rule_version,
+            "rule_snapshot_digest": dict(scope.parameter_digests)["rule_snapshot"],
+        },
+        now=NOW,
+    )
+    projector = SnapshotPSReductionProjector(resolver)
+    service, _ = make_service(projector=projector)
+    result = service.reduce(scope, snapshot, now=NOW)
+    assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE, result.issues
+    assert result.receipt.identity_contract_ref == contract.contract_ref
+    assert result.proof_record.instance_ref == "object:a"
+
+
+def test_evidence_backed_projector_preserves_conflict_and_missing_attribute_as_unknown():
+    conflict_scope, conflict_snapshot, conflict_resolver, _, _ = _evidence_backed_fixture(conflicting=True)
+    conflict_service, _ = make_service(
+        projector=SnapshotPSReductionProjector(conflict_resolver),
+    )
+    conflict = conflict_service.reduce(conflict_scope, conflict_snapshot, now=NOW)
+    assert conflict.status == PSIdentityLockStatus.INCONCLUSIVE
+    assert conflict.ps_status == "INSUFFICIENT_EVIDENCE"
+
+    missing_scope, missing_snapshot, missing_resolver, _, _ = _evidence_backed_fixture(missing_second=True)
+    missing_service, _ = make_service(
+        projector=SnapshotPSReductionProjector(missing_resolver),
+    )
+    missing = missing_service.reduce(missing_scope, missing_snapshot, now=NOW)
+    assert missing.status == PSIdentityLockStatus.INCONCLUSIVE
+    assert missing.ps_status == "INSUFFICIENT_EVIDENCE"
+
+
+def test_evidence_backed_projector_rejects_claim_payload_substitution():
+    scope, snapshot, resolver, _, _ = _evidence_backed_fixture()
+    bad_record = replace(snapshot.records[0], payload={
+        "subject_ref": "object:other", "predicate_ref": "active", "object_ref": "true",
+    })
+    bad_records = (bad_record, *snapshot.records[1:])
+    bad_body = {
+        "claims": [asdict(item) for item in snapshot.claims],
+        "records": [asdict(item) for item in bad_records],
+        "verification_receipts": [asdict(item) for item in snapshot.verification_receipts],
+        "tenant_ref": scope.tenant_ref,
+    }
+    bad_snapshot = replace(
+        snapshot, records=bad_records, snapshot_digest=digest(bad_body),
+    )
+    source = resolver.resolve(
+        scope, snapshot, target_structure_ref="object:a", now=NOW,
+    )
+    assert source.validate() == ()
+    assert resolver.verify(
+        source, scope, bad_snapshot, target_structure_ref="object:a", now=NOW,
+    ) is False
