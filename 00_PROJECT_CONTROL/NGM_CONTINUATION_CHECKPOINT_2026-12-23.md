@@ -117,7 +117,7 @@ This is an interface/security hardening, not a complete resolver implementation.
 
 Latest code HEAD: `4d019c17f8b7e0c64f167575421cdc675f6d39412146101a1583648e777abde5`.
 
-CI run `51149792104` succeeded on the code-identical parent tree (the later `e9e91a0` commit is documentation-only):
+CI run `51150271512` succeeded on current branch HEAD `46c3cd43a41ab4ff8a801e0edbf3e72e1c8f9c47b13328756213db9ccf73a516` (code HEAD remains `4d019c17f8b7e0c64f167575421cdc675f6d39412146101a1583648e777abde5`):
 - Python 3.11: **656 passed, 3 optional PostgreSQL tests skipped** because psycopg is absent from the Python matrix.
 - Python 3.12: **656 passed, 3 optional PostgreSQL tests skipped**.
 - Python 3.13: **656 passed, 3 optional PostgreSQL tests skipped**.
