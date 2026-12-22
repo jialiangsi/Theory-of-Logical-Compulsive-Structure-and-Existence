@@ -333,12 +333,18 @@ def test_postgres_evidence_store_is_tenant_isolated_and_revocations_are_signed(m
     assert tenant_a.append_evidence(record_a, receipt=receipt_a, now=now)
     assert tenant_b.append_evidence(record_b, receipt=receipt_b, now=now)
     assert not tenant_a.append_evidence(record_a, receipt=receipt_a, now=now)
-    assert tenant_a.graph().assess(
+    graph_a = tenant_a.graph()
+    graph_b = tenant_b.graph()
+    assert graph_a.assess(
         claim_a.claim_id, claim_a.scope_id, now=now,
     ).value is FourValue.TRUE
-    assert tenant_b.graph().assess(
+    assert graph_b.assess(
         claim_b.claim_id, claim_b.scope_id, now=now,
     ).value is FourValue.TRUE
+    assert graph_a.source_snapshot_digest == tenant_a.snapshot().snapshot_digest
+    assert graph_b.source_snapshot_digest == tenant_b.snapshot().snapshot_digest
+    assert graph_a.source_tenant_ref == "tenant:evidence-a"
+    assert graph_b.source_tenant_ref == "tenant:evidence-b"
 
     revocation = revocation_verifier.sign(
         record_a.evidence_id, "WITHDRAWN", "revoker:tenant-a", now.isoformat(),
