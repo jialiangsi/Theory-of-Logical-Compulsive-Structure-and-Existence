@@ -607,6 +607,45 @@ class OpenDomainPipeline:
                     (str(exc),),
                     version=current.version if current else 0,
                 ))
+        # Final readback closes the in-flight revocation window between the
+        # frozen assessment graph and admission completion. If the evidence store
+        # advanced during formal admission, reassess every previously assessed
+        # candidate against the latest immutable graph before publishing results.
+        latest_graph = self.evidence_store.graph()
+        if latest_graph.snapshot_digest != run_evidence_snapshot_digest:
+            run_evidence_snapshot_digest = latest_graph.snapshot_digest
+            prepared_by_id = {
+                candidate.candidate_id: (evidence_ids, preparation_errors)
+                for candidate, _final, evidence_ids, preparation_errors, _bundles in prepared
+            }
+            refreshed_results = []
+            for item in results:
+                evidence_ids, preparation_errors = prepared_by_id.get(
+                    item.candidate_id, ((), ("OPEN_DOMAIN_PREPARED_CANDIDATE_MISSING",))
+                )
+                if preparation_errors or not item.assessment_digest:
+                    refreshed_results.append(replace(
+                        item, evidence_snapshot_digest=run_evidence_snapshot_digest,
+                    ))
+                    continue
+                assessment = latest_graph.assess(
+                    request.claim.claim_id, request.scope_id,
+                    evidence_ids=evidence_ids,
+                    subject_ref=item.candidate_id,
+                    now=now,
+                )
+                record = self._assess_evidence(
+                    item.candidate_id, assessment, now=now,
+                )
+                refreshed_results.append(self._result(
+                    record.candidate, record.state,
+                    self.candidate_store.is_admissible(item.candidate_id, now=now),
+                    record.evidence_value, self._assessment_digest(record),
+                    run_evidence_snapshot_digest, item.errors,
+                    version=record.version,
+                ))
+            results = refreshed_results
+
         overall_status = {
             "NOT_REQUIRED": "COMPLETED",
             "SATISFIED": "COMPLETED",
