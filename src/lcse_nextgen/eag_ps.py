@@ -475,12 +475,12 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
     if unknown: return PSResult(PSStatus.INSUFFICIENT_EVIDENCE,(),(),{"unknown":unknown})
     eligible=tuple(sorted(cid for cid,row in truth_table.items() if all(row[x] is FourValue.TRUE for x in T)))
     coverage={cid:frozenset(x for x in N if truth_table[cid][x] is FourValue.FALSE) for cid in eligible}
-    minima=[]; examined=0; budget_exceeded=False; budget_phase="MINIMUM_SEARCH"
+    minima=[]; examined=0; budget_exceeded=False; budget_phase="MINIMUM_SEARCH"; coverage_ops=0
     if not N:
         minima=[tuple()]
     else:
         for k in range(len(eligible)+1):
-            found=[]; found_witness_refs=0; coverage_ops=0
+            found=[]; found_witness_refs=0
             for combo in combinations(eligible,k):
                 examined+=1
                 if examined>max_search_combinations:
