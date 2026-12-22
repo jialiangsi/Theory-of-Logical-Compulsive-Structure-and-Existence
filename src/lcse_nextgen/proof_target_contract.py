@@ -50,6 +50,7 @@ class ProofTargetContract:
     signature_algorithm: str = "hmac-sha256"
     relation_constraint_assignment_digest: str = ""
     ecological_relation_artifact_digest: str = ""
+    required_proof_refs: tuple[str, ...] = ()
 
     def body(self) -> dict:
         body = {
@@ -67,6 +68,10 @@ class ProofTargetContract:
             "issued_at": self.issued_at,
             "expires_at": self.expires_at,
         }
+        # Omit the new field when empty so historical contracts retain their
+        # original content address and remain auditable without reinterpretation.
+        if self.required_proof_refs:
+            body["required_proof_refs"] = list(self.required_proof_refs)
         if self.signature_algorithm != "hmac-sha256":
             body["signature_algorithm"] = self.signature_algorithm
         return body
@@ -104,6 +109,13 @@ class ProofTargetContract:
             or self.required_assumption_refs != tuple(sorted(set(self.required_assumption_refs)))
         ):
             issues.append("PROOF_TARGET_CONTRACT_ASSUMPTIONS_NOT_CANONICAL")
+        if (
+            not isinstance(self.required_proof_refs, tuple)
+            or any(not _ref(x) for x in self.required_proof_refs)
+            or self.required_proof_refs != tuple(sorted(set(self.required_proof_refs)))
+            or set(self.required_proof_refs).intersection(self.required_assumption_refs)
+        ):
+            issues.append("PROOF_TARGET_CONTRACT_PROOF_REFS_NOT_CANONICAL_OR_SEPARATE")
         try:
             issued = datetime.fromisoformat(self.issued_at.replace("Z", "+00:00"))
             expires = datetime.fromisoformat(self.expires_at.replace("Z", "+00:00"))
@@ -155,6 +167,7 @@ class HMACProofTargetContractAuthority:
         relation_constraint_assignment_digest: str = "",
         ecological_relation_artifact_digest: str = "",
         required_assumption_refs: tuple[str, ...] = (),
+        required_proof_refs: tuple[str, ...] = (),
         issued_at: str,
         expires_at: str,
     ) -> ProofTargetContract:
@@ -170,6 +183,7 @@ class HMACProofTargetContractAuthority:
             relation_constraint_assignment_digest=relation_constraint_assignment_digest,
             ecological_relation_artifact_digest=ecological_relation_artifact_digest,
             required_assumption_refs=tuple(required_assumption_refs),
+            required_proof_refs=tuple(required_proof_refs),
             issuer_ref=self.issuer_ref,
             issued_at=issued_at,
             expires_at=expires_at,
