@@ -297,3 +297,42 @@ The process adapter and bundle builder already emitted `LCSE-PROOF-CHECKER/2` re
 ### Remaining hard boundary
 
 This closes a concrete protocol-entrypoint mismatch; it does not by itself make ecological relation proofs admissible. The deployed factory must still supply an independently governed checker implementation that validates the complete bundle, target/evidence/rule/revocation/scope trust, and relation-specific semantics. The repository's generic finite-rule checker and artifact structure do not constitute an approved ecological semantic rule profile. OpenDomainPipeline must remain fail-closed for ecological constraints until that independent profile and its proof replay are verified, and a revalidation PASS produces a new-scope proof.
+
+
+## Bundle-aware checker and ecological semantic-profile gate — 2026-12-23
+
+### Bundle-aware in-process checker
+
+- Added `FiniteRuleCompositionalCertificateChecker.check_with_bundle`.
+- It pins the exact `trust_profile_ref`, checks plan/task/proof/certificate equality, independently re-reads the tenant evidence snapshot, full rule registry snapshot and signed target contract, and compares them with the bundle. Volatile top-level `created_at` fields are excluded from snapshot comparison; all content, tenant, receipt and digest fields remain compared.
+- It requires both old/new committed scope snapshots to be independently resolved and compared. Missing resolver, missing scope refs or mismatch returns INCONCLUSIVE.
+- It checks every certificate rule node against the bundle's validated exact rule artifact before invoking the ordinary compositional replay.
+- Ecological artifacts require a configured `ecological_relation_profile_verifier`; absent verifier returns INCONCLUSIVE. The optional verifier is a trusted deployment capability, not a self-authorizing field in the artifact.
+- PostgreSQL runtime factory accepts and validates the ecological profile verifier and pins the configured bundle trust-profile ref in the compositional checker.
+
+### Independent worker ecological rule profile
+
+- The isolated reference worker's deployment-controlled HMAC trust profile now accepts optional `ecological_rule_profiles`.
+- Each relation-kind profile declares the exact obligation-kind set; each obligation maps to approved `(rule_ref, rule_version, rule_digest)` triples.
+- Artifact obligation bindings must match those pinned triples. Missing relation profile -> INCONCLUSIVE; mismatched obligation set/rule binding -> FAIL. If exact mapping matches, the worker still replays all finite-rule certificate nodes, source evidence, revocation receipts, full rule snapshot and signed target contract before returning PASS.
+- This replaces the previous blanket ecological-artifact block with a real, explicit trust-profile gate. The HMAC file-based profile is a reference trust root only; production requires independently governed signed profile publication, PKI/KMS/HSM, rotation/revocation and audit.
+- The OpenDomainPipeline still deliberately keeps ecological constraints UNKNOWN until a full end-to-end admission integration is completed.
+
+### Checker CLI protocol recovery
+
+- Parent subprocess adapter, checker CLI and worker now have explicit V1 metadata and V2 full-bundle routes. V2 never downgrades to V1 and must echo the exact bundle digest.
+- Added strict V2 payload hydration via `ProofReplayInputBundle.from_payload`, task/plan/proof/certificate identity checks, bundle-only checker factory support and digest-substitution rejection tests.
+
+### Validation
+
+- Exact source/test HEAD: `886da1621fdac9aa543b9ca2e1f0e48345e61312ea2b8a8110cfd44359a95328`.
+- CI run `51107583424`: Python 3.11/3.12/3.13 each `631 passed, 3 skipped`; PostgreSQL 16 `44 passed`; all four jobs succeeded.
+- Earlier failed run `51107330800` exposed a misplaced initialization block in the HMAC profile and an incomplete fake profile in a unit test. Both were corrected before the successful exact-HEAD run above. Do not cite the failed run as current status.
+
+### Next engineering stage
+
+1. Complete trusted ecological profile governance and create real end-to-end fixtures: preconditions -> signed target contract -> immutable artifact -> v3 bundle -> isolated checker -> signed receipt -> new-scope proof.
+2. Build the relation replay coordinator that registers proof-revalidation plans, executes leased independent checker tasks, persists PASS-generated new-scope proofs, and exposes a verifiable result to the admission gate.
+3. Integrate that coordinator with OpenDomainPipeline without accepting historical-scope proofs as current-scope proofs and without bypassing the current UNKNOWN gate.
+4. Add revocation/scope-change races and crash recovery around relation replay and admission.
+5. Continue production readiness: public-key trust roots, sandbox/network isolation, real provider/readback, cross-store outbox/atomicity, operational deployment and security/SLO testing.
