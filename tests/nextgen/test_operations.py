@@ -142,7 +142,7 @@ def test_operation_law_verifier_must_accept_claimed_laws_before_resolution():
 
     record=make_record(make_operation(law_profile=OperationLawProfile(
         parallel_safe=True,deterministic=True,
-        proof_refs=("proof:parallel-safe","proof:determinism"))))
+        proof_refs=("proof:determinism","proof:parallel-safe"))))
     registry=OperationRegistry(VERIFIER,law_proof_verifier=RejectLawProofs())
     registry.register(record,sign(record),now=NOW)
     result=registry.resolve(record.operation.operation_id,
