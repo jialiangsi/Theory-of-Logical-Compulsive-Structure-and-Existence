@@ -14,7 +14,7 @@ from .ecological_relation_replay import EcologicalProofReferenceBinding
 from .eag_ps import digest
 from .locality import LocalProofRecord
 from .open_domain_scope import OpenDomainScopeSnapshot
-from .proof_certificate_v2 import ProofCertificateV2
+from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
 from .proof_revalidation import ProofRevalidationReceipt, ProofRevalidationStatus, ProofRevalidationTask
 from .proof_target_contract import ProofTargetContract
 from .ps_identity import PSIdentityRecord
@@ -195,3 +195,53 @@ class EcologicalProofReferenceAttestation:
         else:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_ATTESTATION_SOURCE_KIND_INVALID")
         return tuple(sorted(set(issues)))
+
+
+
+def validate_nested_proof_source_edge(
+    parent_certificate: ProofCertificateV2,
+    child_binding: EcologicalProofReferenceBinding,
+) -> tuple[str, ...]:
+    """Verify that a parent certificate actually consumes one typed child-proof node."""
+    if not isinstance(parent_certificate, ProofCertificateV2) or parent_certificate.validate():
+        return ("PROOF_SOURCE_PARENT_CERTIFICATE_INVALID",)
+    if not isinstance(child_binding, EcologicalProofReferenceBinding) or child_binding.validate():
+        return ("PROOF_SOURCE_CHILD_BINDING_INVALID",)
+    nodes = {node.node_ref: node for node in parent_certificate.nodes}
+    node = nodes.get(child_binding.certificate_node_ref)
+    if not isinstance(node, ProofCertificateNodeV2):
+        return ("PROOF_SOURCE_CHILD_CERTIFICATE_NODE_MISSING",)
+    if node.node_ref == parent_certificate.root_node_ref:
+        return ("PROOF_SOURCE_CHILD_NODE_CANNOT_BE_ROOT",)
+    assignment = (
+        node.output_structure.get("assignment", {})
+        if isinstance(node.output_structure, Mapping) else {}
+    )
+    expected_assignment = {
+        "proof_ref": child_binding.proof_ref,
+        "source_kind": child_binding.source_kind,
+        "participant_ref": child_binding.participant_ref,
+        "source_scope_digest": child_binding.source_scope_digest,
+        "source_certificate_digest": child_binding.source_certificate_digest,
+        "source_contract_ref": child_binding.source_contract_ref,
+        "source_receipt_ref": child_binding.source_receipt_ref,
+    }
+    issues = []
+    if (
+        node.output_digest != child_binding.expected_output_digest
+        or node.rule_ref != child_binding.rule_ref
+        or node.rule_version != child_binding.rule_version
+        or node.rule_digest != child_binding.rule_digest
+        or node.output_structure.get("effect") != child_binding.expected_effect
+        or not isinstance(assignment, Mapping)
+        or set(assignment) != set(expected_assignment)
+        or any(assignment.get(key) != value for key, value in expected_assignment.items())
+    ):
+        issues.append("PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH")
+    if not any(
+        node.node_ref in downstream.input_node_refs
+        for downstream in parent_certificate.nodes
+        if downstream.node_ref != node.node_ref
+    ):
+        issues.append("PROOF_SOURCE_CHILD_NODE_NOT_CONSUMED")
+    return tuple(sorted(set(issues)))
