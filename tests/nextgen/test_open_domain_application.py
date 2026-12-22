@@ -46,6 +46,7 @@ def request(**overrides):
         "scope_id": claim.scope_id,
         "prompt": "Resolve this bounded claim",
         "max_candidates": 4,
+        "scope_snapshot_ref": "open-domain-scope-sha256:" + scope_snapshot().scope_digest,
     }
     values.update(overrides)
     return OpenDomainRequest(**values)
