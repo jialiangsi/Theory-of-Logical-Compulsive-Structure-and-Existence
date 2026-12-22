@@ -95,7 +95,7 @@ class Projector:
     def verify_integrity(self):
         return True
 
-    def project(self, scope, evidence_snapshot, *, generation, now):
+    def project(self, scope, evidence_snapshot, *, target_structure_ref, generation, now):
         schema = (("active", "Bool"), ("name", "String"))
         constants = (("active", (False, True)), ("name", ("A", "B")))
         generated = generate_finite_candidates(
@@ -114,7 +114,7 @@ class Projector:
             projection_ref="projection:alpha",
             tenant_ref=scope.tenant_ref,
             scope_digest=("0" * 64 if self.tamper_scope else scope.scope_digest),
-            target_structure_ref=scope.target_ref,
+            target_structure_ref=target_structure_ref,
             candidate_language_ref="language:eag-ps",
             candidate_language_version="0.2.0",
             schema=schema, constants=constants,
@@ -130,9 +130,10 @@ class Projector:
             rule_snapshot_digest=dict(scope.parameter_digests)["rule_snapshot"],
         )
 
-    def verify(self, projection, scope, evidence_snapshot, *, generation, now):
+    def verify(self, projection, scope, evidence_snapshot, *, target_structure_ref, generation, now):
         return (
-            projection.scope_digest == scope.scope_digest
+            projection.target_structure_ref == target_structure_ref
+            and projection.scope_digest == scope.scope_digest
             and projection.generation_manifest_digest == generation.manifest.manifest_hash
             and projection.source_evidence_snapshot_digest == evidence_snapshot.snapshot_digest
         )
