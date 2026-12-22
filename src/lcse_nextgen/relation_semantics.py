@@ -218,6 +218,8 @@ class EcologicalRelationPreconditionResult:
     relation_constraint_basis_digest: str
     required_proof_refs: tuple[str, ...]
     issues: tuple[str, ...]
+    relation_kind: EcologicalRelationKind | None = None
+    proof_obligation_kinds: tuple[str, ...] = ()
 
 
 def resolve_ecological_relation_preconditions(
@@ -243,7 +245,7 @@ def resolve_ecological_relation_preconditions(
     if inputs.kind is EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN:
         return EcologicalRelationPreconditionResult(
             EcologicalRelationPreconditionStatus.RESERVED_NON_OPERATIONAL, "", (),
-            ("LOGICAL_ABSOLUTE_DOMAIN_RESERVED",),
+            ("LOGICAL_ABSOLUTE_DOMAIN_RESERVED",), inputs.kind, (),
         )
     supported = {
         EcologicalRelationKind.ENVIRONMENT_DERIVATION,
@@ -254,9 +256,48 @@ def resolve_ecological_relation_preconditions(
     if inputs.kind not in supported:
         return EcologicalRelationPreconditionResult(
             EcologicalRelationPreconditionStatus.UNRESOLVED, "", (),
-            ("ECOLOGICAL_RELATION_SEMANTICS_NOT_FORMALIZED",),
+            ("ECOLOGICAL_RELATION_SEMANTICS_NOT_FORMALIZED",), inputs.kind, (),
         )
 
+    common_obligations = (
+        "PARTICIPANT_P_ID_VALID",
+        "PARTICIPANT_IDENTITY_INDEPENDENCE",
+        "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
+        "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING",
+    )
+    relation_obligations = {
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION: (
+            "ENVIRONMENT_PARAMETER_ANCHORED",
+            "SOURCE_CORE_PRESERVED",
+            "SOURCE_NON_ALIENATION",
+            "TARGETS_INDEPENDENT",
+            "TARGET_DENIAL_COLLAPSES_SOURCE_CORE",
+        ),
+        EcologicalRelationKind.ENVIRONMENT_EVOLUTION: (
+            "ENVIRONMENT_PARAMETER_ANCHORED",
+            "SOURCE_CORE_BREAKAGE",
+            "SOURCE_CATEGORICAL_ALIENATION",
+            "TARGET_IDENTITY_NONINHERITANCE",
+            "EVOLUTION_DENIAL_COLLAPSES_SOURCE_AND_TARGET_IDENTITY",
+        ),
+        EcologicalRelationKind.NECESSARY_CAUSAL_POSITION_GENERATION: (
+            "NO_EXTERNAL_ENVIRONMENT",
+            "SOURCE_PRECEDES_TARGET",
+            "TARGET_DEPENDS_ON_SOURCE",
+            "TARGET_CANNOT_PRECEDE_SOURCE",
+            "SOURCE_UNIQUELY_GENERATES_TARGET",
+            "TARGET_EMPIRICAL_FAILURE_DOES_NOT_FALSIFY_SOURCE",
+        ),
+        EcologicalRelationKind.SYMBIOSIS: (
+            "BIDIRECTIONAL_NECESSITY",
+            "SYNCHRONOUS_GENERATION",
+            "SYNCHRONOUS_FAILURE",
+            "SAME_LOGIC_LAYER",
+            "SAME_GOAL",
+            "SAME_BOUNDARY",
+        ),
+    }
+    proof_obligation_kinds = common_obligations + relation_obligations[inputs.kind]
     issues: list[str] = []
     participants = inputs.participant_refs if isinstance(inputs.participant_refs, tuple) else ()
     participants_valid = (
@@ -422,6 +463,7 @@ def resolve_ecological_relation_preconditions(
             required_refs.add(value)
     return EcologicalRelationPreconditionResult(
         status, basis_digest, tuple(sorted(required_refs)), tuple(sorted(set(issues))),
+        inputs.kind, proof_obligation_kinds,
     )
 
 
