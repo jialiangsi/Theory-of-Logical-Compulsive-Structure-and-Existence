@@ -149,3 +149,9 @@ Current source/test HEAD after receipt binding and canonical reference validatio
 - Exact source/test HEAD: e90e834a179513495ad393cf4edcc48aa737a2fccbcc943ca55cc98d87c24936.
 - CI run 51063390869: Python 3.11/3.12/3.13 each 592 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded.
 - Residual race boundary: a revocation committed after the final source snapshot readback is a later event, not one that can be atomically prevented across the evidence and candidate stores. The result is explicitly bound to the final snapshot digest; subsequent reads/reassessment must invalidate stale admission. Full cross-store transactional/outbox coordination remains a production requirement.
+## Evidence graph source-snapshot binding verification
+
+- Added PostgreSQL integration assertions that EvidenceGraph.source_snapshot_digest exactly equals the EvidenceStoreSnapshot.snapshot_digest used to construct it, and source_tenant_ref equals the active tenant for both tenant stores.
+- This verifies the source snapshot identity is not confused with EvidenceGraph.snapshot_digest (the graph's own normalized content digest).
+- Exact source/test HEAD: ff2dd666722c8f7f6ccffce6d6bd34a81bdc1e953a5b5cbdd6ac5ca90f032c82.
+- CI run 51063697317: Python 3.11/3.12/3.13 each 592 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded.
