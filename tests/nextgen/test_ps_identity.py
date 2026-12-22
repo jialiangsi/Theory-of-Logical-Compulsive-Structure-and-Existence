@@ -381,7 +381,7 @@ def test_snapshot_ps_projector_rejects_untrusted_source_resolver():
 
 
 def _evidence_backed_fixture(*, conflicting=False, missing_second=False):
-    scope = make_scope()
+    scope = replace(make_scope(), identity_target_refs=("object:a",))
     claim_a = ClaimRecord(
         "claim:active:a", "object:a", "active", "true",
         scope.scope_id, scope.semantic_domain.semantic_version,
@@ -586,3 +586,92 @@ def test_evidence_backed_projector_rejects_claim_payload_substitution():
     assert resolver.verify(
         source, scope, bad_snapshot, target_structure_ref="object:a", now=NOW,
     ) is False
+
+
+
+def test_worker_verifies_real_signed_p_id_contract_receipt_and_revocation_snapshot():
+    from lcse_nextgen.ecological_proof_reference_attestations import EcologicalProofReferenceAttestation
+    from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
+    from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
+    from lcse_nextgen.ps_identity_revocation import (
+        Ed25519PSIdentityRevocationSnapshotSigner,
+        Ed25519PSIdentityRevocationSnapshotVerifier,
+    )
+
+    scope, source_snapshot, _resolver, identity_contract, contract_verifier = _evidence_backed_fixture()
+    store = MemoryIdentityStore()
+    service, receipt_verifier = make_service(store=store)
+    result = service.reduce(scope, source_snapshot, now=NOW)
+    assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE, result.issues
+    identity_record = store.get(result.receipt_ref)
+    assert isinstance(identity_record, PSIdentityRecord)
+    assert identity_record.validate() == ()
+    receipt = identity_record.receipt
+
+    revocation_private = Ed25519PrivateKey.generate()
+    revocation_verifier_id = "ed25519:p-id-revocation:worker-test"
+    revocation_issuer = "issuer:p-id-revocation:worker-test"
+    revocation_signer = Ed25519PSIdentityRevocationSnapshotSigner(
+        revocation_private, revocation_verifier_id, issuer_ref=revocation_issuer,
+    )
+    revocation_verifier = Ed25519PSIdentityRevocationSnapshotVerifier(
+        revocation_private.public_key(), revocation_verifier_id,
+        issuer_ref=revocation_issuer,
+        max_age=timedelta(minutes=5), max_ttl=timedelta(minutes=10),
+        minimum_sequence=1,
+    )
+    active_snapshot = revocation_signer.sign(
+        tenant_ref=scope.tenant_ref, sequence=1,
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(minutes=2)).isoformat(),
+        revoked_receipt_refs=(),
+    )
+    binding = EcologicalProofReferenceBinding(
+        proof_ref="proof:p-id:" + receipt.receipt_ref.removeprefix("p-id-receipt-sha256:"),
+        source_kind="P_ID_RECEIPT",
+        participant_ref="object:a",
+        source_scope_digest=identity_contract.scope_digest,
+        source_certificate_digest=receipt.certificate_digest,
+        source_contract_ref=identity_contract.contract_ref,
+        source_receipt_ref=receipt.receipt_ref,
+        certificate_node_ref="proof-node:p-id:worker-test",
+        rule_ref="rule:lcse.ecological.proof_reference.p_id",
+        rule_version="1.0.0",
+        rule_digest="a" * 64,
+        expected_output_digest="b" * 64,
+    )
+    attestation = EcologicalProofReferenceAttestation(
+        relation_ref="relation:p-id:worker-test",
+        binding=binding,
+        identity_contract=identity_contract,
+        identity_record=identity_record,
+        identity_revocation_snapshot=active_snapshot,
+    )
+    assert attestation.validate() == ()
+
+    profile = object.__new__(HMACReferenceTrustProfile)
+    profile.ps_identity_authorities = {
+        (
+            receipt.issuer_ref, receipt.verifier_id, receipt.checker_ref,
+            identity_contract.issuer_ref, identity_contract.verifier_id,
+        ): (receipt_verifier, contract_verifier),
+    }
+    profile.ps_identity_revocation_authorities = {
+        (revocation_issuer, revocation_verifier_id): revocation_verifier,
+    }
+    bundle = SimpleNamespace(new_scope_snapshot=scope)
+    assert profile._verify_p_id_attestation(bundle, attestation, NOW) is True
+
+    revoked_snapshot = revocation_signer.sign(
+        tenant_ref=scope.tenant_ref, sequence=2,
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(minutes=2)).isoformat(),
+        revoked_receipt_refs=(receipt.receipt_ref,),
+    )
+    revoked_attestation = replace(
+        attestation, identity_revocation_snapshot=revoked_snapshot,
+    )
+    assert profile._verify_p_id_attestation(bundle, revoked_attestation, NOW) is False
+
+    profile.ps_identity_revocation_authorities = {}
+    assert profile._verify_p_id_attestation(bundle, attestation, NOW) is None
