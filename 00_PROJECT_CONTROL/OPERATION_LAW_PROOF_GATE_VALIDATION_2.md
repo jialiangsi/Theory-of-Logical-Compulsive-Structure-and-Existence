@@ -1,0 +1,1 @@
+Temporary validation-only branch. Source and tests are identical to primary research branch commit ad265fdb311987e1822ed6106f93791eff8aad524051e19de8eb66db2895e4e3. Do not merge; the primary branch is authoritative.
