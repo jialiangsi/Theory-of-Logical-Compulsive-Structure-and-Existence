@@ -61,9 +61,13 @@ Finite P(S) minimization is relative to a frozen `W/T/L/C/M/Gamma/Cost/EvidenceS
 
 An open-domain workflow must not silently turn unknown or conflicting evidence into false exclusion witnesses. If the domain or candidate language is incomplete, the result must remain incomplete/unknown or explicitly bounded.
 
-### 4.3 Four-valued evidence
+### 4.3 Four-valued evidence versus M3
 
-Preserve TRUE, FALSE, UNKNOWN and CONFLICT as evidence states. A binary solver may run only after its declared scope is closed and all relevant inputs have passed source, freshness, revocation, independence and consistency checks. A hash proves payload integrity, not source truth.
+Preserve TRUE, FALSE, UNKNOWN and CONFLICT as **epistemic evidence states**: what the system can currently establish from available, scoped, provenance-bearing evidence. They are not four ontological truth values for a fully anchored structure property. In the source's ordinary reduction mode, M3 remains bivalent for the proposition within its fixed logic layer, semantic boundary and parameter scope; UNKNOWN means the engine lacks sufficient admissible evidence to determine which side obtains, and CONFLICT means the evidence set contains incompatible support that has not been resolved. Neither may be silently converted to FALSE or TRUE.
+
+The source permits a narrowly defined protocol switch for non-deterministic reduction scenarios to suspend M3's *whole-domain category classification* temporarily, while retaining M3's force in core-element verification and categorical-alienation checks. This is not a general license for the runtime to treat an unanchored or incomplete domain as a four-valued ontology. The switch requires explicit trigger validation, scope, expiry and failure conditions.
+
+A binary solver may run only after its declared scope is closed and all relevant inputs have passed source, freshness, revocation, independence and consistency checks. A hash proves payload integrity, not source truth.
 
 ### 4.4 Computation boundary
 
@@ -85,6 +89,8 @@ A local scope should bind at least:
 - resource budgets, search limits and checker trust profile.
 
 Every result is local to that complete scope tuple. Scope expansion, evidence change, rule change, target-contract expiry/revocation or relation change must trigger explicit impact analysis and proof invalidation/revalidation. Historical proofs are not automatically valid in a new scope.
+
+The normal serial workflow first completes each participant's single-structure reduction and P(S) proof, then enters the source's advanced relation-analysis step (step 8) to derive R and R(Sn). The source also defines a separate multi-structure synchronous-reduction branch for cases where the initial semantic anchor already contains several structures with an internally necessary relation; this is not the same as arbitrarily skipping participant identity proof. The runtime must represent the selected workflow branch explicitly.
 
 ### 5.1 Relation semantics
 
