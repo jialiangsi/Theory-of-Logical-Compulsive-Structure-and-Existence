@@ -110,6 +110,8 @@ def test_sir_v2_backend_compiler_requires_admissible_signed_sir_and_emits_preser
     assert compiled.preservation_certificate.execution_plan_digest==artifact.sir.execution_plan_digest
     assert compiled.backend_registry_digest==compiled.preservation_certificate.backend_registry_digest
     assert "evidence_snapshot_digest" in compiled.preservation_certificate.preserved_fields
+    assert "relations" in compiled.preservation_certificate.integrity_bound_only_fields
+    assert "operation_semantics" in compiled.preservation_certificate.integrity_bound_only_fields
     assert len(compiled.preservation_certificate.certificate_hash)==64
 
 def test_sir_v2_backend_compiler_rejects_unresolved_anchor_and_missing_backend_capabilities():
@@ -179,8 +181,15 @@ def test_sir_v2_backend_preservation_certificate_is_independently_recomputed():
 
     tampered_certificate=replace(compiled.preservation_certificate,
         preserved_fields=compiled.preservation_certificate.preserved_fields[:-1])
+    integrity_tampered_certificate=replace(compiled.preservation_certificate,
+        integrity_bound_only_fields=compiled.preservation_certificate.integrity_bound_only_fields[:-1])
     tampered=replace(compiled,preservation_certificate=tampered_certificate)
     rejected=verify_sir_v2_backend_artifact(artifact.sir,tampered,validation_context(context),registry)
+    assert not rejected.valid
+    assert "BACKEND_PRESERVATION_CERTIFICATE_INVALID" in rejected.issues
+
+    integrity_tampered=replace(compiled,preservation_certificate=integrity_tampered_certificate)
+    rejected=verify_sir_v2_backend_artifact(artifact.sir,integrity_tampered,validation_context(context),registry)
     assert not rejected.valid
     assert "BACKEND_PRESERVATION_CERTIFICATE_INVALID" in rejected.issues
 
