@@ -320,3 +320,42 @@ Still NOT ESTABLISHED: production KMS/HSM key custody and rotation; independent 
 ### Next action
 
 Design and implement the bounded transitive source-proof closure graph first, including exact proof-ref coverage, scope lineage, node/depth/byte budgets, duplicate/cycle detection and replay-time source trust. In parallel, add the independent P_id revocation contract. Keep every unsupported or untrusted case INCONCLUSIVE/FAIL and do not admit relation SATISFIED.
+
+
+## 22. Proof replay bundle v5 — independent P_id revocation status (2026-12-23 23:07 UTC)
+
+### Implemented changes
+
+- Added `src/lcse_nextgen/ps_identity_revocation.py`:
+  - immutable tenant-scoped `PSIdentityRevocationSnapshotV1`;
+  - canonical content digest and sorted unique revoked receipt refs;
+  - Ed25519 signer/verifier;
+  - issued-at/expiry validation, maximum snapshot age/TTL and minimum sequence floor.
+- Extended `EcologicalProofReferenceAttestation`: a `P_ID_RECEIPT` source now requires a typed signed revocation snapshot bound to the same tenant; local-proof source attestations reject an unrelated identity revocation snapshot.
+- Extended the independent worker trust profile with a separate `ps_identity_revocation_authorities` trust domain. Its Ed25519 public key is distinct from P_id identity-contract and receipt authorities.
+- The worker checks the revocation snapshot signature, issuer/verifier identity, tenant, sequence floor, freshness and expiry, then rejects a receipt explicitly listed as revoked. Missing authority remains INCONCLUSIVE; invalid or revoked status fails closed.
+- Bumped strict replay envelope to `lcse-proof-replay-input/5` and isolated checker protocol to `LCSE-PROOF-CHECKER/4`; older v4 payloads are not silently reinterpreted.
+- Added `tests/nextgen/test_ps_identity_revocation.py` for signed snapshot, tenant isolation, expiry/staleness, minimum sequence, malformed receipt refs, trust-root pinning and active/revoked/untrusted worker outcomes.
+- Added `02_ARCHITECTURE/NGM_PROOF_CLOSURE_BUNDLE_V5_REVOCATION.md` and marked the v4 document as historical/superseded.
+
+### Verified CI
+
+- Code baseline: `5ea53ef20f375b44524f12fe8259e11622dba73c1dcac20fb82d398e7c8f82ef`.
+- Workflow `51193556130`: Python 3.11/3.12/3.13 each **692 passed / 3 skipped**; PostgreSQL 16 tenant-RLS/store integration **50 passed**.
+
+### Revocation limitations
+
+- The current snapshot has a five-minute reference max-age and ten-minute max-TTL; worker trust configuration can tighten these.
+- The configured minimum sequence is a locally pinned floor, not a globally monotonic transparency checkpoint. A newer snapshot could be published during the accepted freshness window. Production needs an independently operated transparency/checkpoint distribution service, sequence persistence and rollback monitoring.
+- The caller must attach the signed snapshot to each P_id source attestation. A production snapshot provider/cache/availability path is not implemented yet.
+
+### Remaining hard blockers
+
+1. Transitive local-proof closure is still unsupported; external dependency refs or nested required proof refs produce INCONCLUSIVE.
+2. Revocation snapshot distribution and anti-rollback checkpoint operations are not production-complete.
+3. The thirteen ecological relation kinds remain unformalized; no SATISFIED outcome follows from shape or signature checks alone.
+4. Two-phase OpenDomainPipeline admission, durable idempotent journal/outbox and final authoritative readback remain incomplete.
+5. The process-isolated checker is not yet a hardened OS sandbox with enforced syscall/network/CPU/memory/time boundaries.
+6. Production PKI/KMS/HSM, real provider authenticity, cross-service consistency, backup/restore, chaos/load/security testing and SLO/operations remain outstanding.
+
+Next priority: design the bounded transitive proof-source closure graph and independently replay its complete DAG; keep all unsupported cases INCONCLUSIVE and do not promote ecological relation status.
