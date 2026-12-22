@@ -274,6 +274,60 @@ def test_open_domain_pipeline_keeps_candidate_evidence_scopes_isolated(tmp_path)
     assert by_id[negative.candidate_id].evidence_value == FourValue.FALSE.value
 
 
+def test_open_domain_pipeline_rechecks_revocation_during_inflight_admission(tmp_path):
+    from lcse_nextgen import HMACEvidenceRevocationVerifier
+
+    revocation_verifier = HMACEvidenceRevocationVerifier(
+        b"inflight-revocation-key-with-at-least-32-bytes!!",
+        "inflight-revocation:v1",
+    )
+    evidence_store = SQLiteEvidenceStore(
+        tmp_path/"evidence-inflight.db", verifier=EVIDENCE_VERIFIER,
+        revocation_verifier=revocation_verifier,
+    )
+    candidate_store = SQLiteCandidateStore(
+        tmp_path/"candidate-inflight.db", verifier=EVIDENCE_VERIFIER,
+        formal_verifier=FORMAL_VERIFIER,
+    )
+    checker = FakeFormalChecker((CheckStatus.PASS,))
+    pipeline = OpenDomainPipeline(
+        generator=FakeGenerator(make_candidate()),
+        evidence_provider=FakeEvidenceProvider((make_bundle(),)),
+        formal_checker=checker, evidence_store=evidence_store,
+        candidate_store=candidate_store,
+    )
+
+    class RevokeImmediatelyAfterCandidateRegistration:
+        def __init__(self, delegate):
+            self.delegate = delegate
+            self.revoked = False
+        def __getattr__(self, name):
+            return getattr(self.delegate, name)
+        def register(self, candidate, *, scope_id, claim_id):
+            result = self.delegate.register(
+                candidate, scope_id=scope_id, claim_id=claim_id,
+            )
+            if not self.revoked:
+                receipt = revocation_verifier.sign(
+                    "evidence:pipeline", "SOURCE_REVOKED",
+                    "authority:security", NOW.isoformat(),
+                )
+                assert evidence_store.revoke_evidence(
+                    "evidence:pipeline", receipt=receipt, now=NOW,
+                )
+                self.revoked = True
+            return result
+
+    pipeline.candidate_store = RevokeImmediatelyAfterCandidateRegistration(candidate_store)
+    result = pipeline.run(request(), now=NOW)
+
+    assert result.candidates[0].state is CandidateState.UNRESOLVED
+    assert not result.candidates[0].admissible
+    assert result.evidence_snapshot_digest == evidence_store.snapshot().snapshot_digest
+    assert checker.calls == 1
+    assert not candidate_store.is_admissible("candidate:pipeline", now=NOW)
+
+
 def test_open_domain_pipeline_reassesses_admitted_candidate_after_evidence_revocation(tmp_path):
     from lcse_nextgen import HMACEvidenceRevocationVerifier
 
