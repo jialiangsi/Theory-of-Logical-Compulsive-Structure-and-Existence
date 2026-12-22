@@ -842,7 +842,7 @@ def test_reference_trust_profile_pins_exact_ecological_obligation_rule_bindings(
     )
     assert profile.verify_ecological_artifacts(
         SimpleNamespace(ecological_relation_artifacts=(unauthenticated_sources,), ecological_proof_reference_attestations=())
-    ) is None
+    ) is False
 
 
 def test_reference_trust_profile_rejects_malformed_ecological_rule_mapping():
