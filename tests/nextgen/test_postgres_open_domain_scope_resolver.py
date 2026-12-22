@@ -144,7 +144,7 @@ def make_fixture():
 
 
 def test_postgres_scope_resolver_resolves_exact_committed_snapshot_and_signed_contract():
-    resolver, snapshot, principal, request, *_ = make_fixture()
+    resolver, snapshot, principal, request, run_store, contract_store = make_fixture()
     assert resolver.verify_schema()
     assert resolver.verify_integrity()
     assert contract_store.contract.validate() == ()
