@@ -249,7 +249,7 @@ class TemporaryLocalOntologyContract:
             issues.append("TEMPORARY_LOCAL_OBJECTIVE_LIMIT_EVIDENCE_REQUIRED")
         if not _valid_ref(self.maximum_converged_boundary_ref):
             issues.append("TEMPORARY_LOCAL_MAXIMUM_BOUNDARY_REQUIRED")
-        if not _valid_ref(self.transitional_ps_ref, "ps-candidate:"):
+        if not _valid_ref(self.transitional_ps_ref) or not self.transitional_ps_ref.startswith("ps-candidate:"):
             issues.append("TEMPORARY_LOCAL_TRANSITIONAL_PS_REQUIRED")
         if (
             not _unique_refs(self.falsifiable_condition_refs)
