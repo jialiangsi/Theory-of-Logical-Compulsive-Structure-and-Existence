@@ -642,6 +642,13 @@ class OpenDomainScopeSnapshot:
         ])
 
     @property
+    def relation_basis_digest(self) -> str:
+        """Digest the anchored scope before adding the ecological relation constraint."""
+        body = self.digest_body()
+        body.pop("relation_constraints", None)
+        return _digest(body)
+
+    @property
     def scope_digest(self) -> str:
         issues = self.validate()
         if issues:
