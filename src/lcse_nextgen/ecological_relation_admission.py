@@ -16,7 +16,9 @@ from .open_domain_scope import OpenDomainScopeSnapshot
 from .proof_certificate_v2 import ProofCertificateV2
 from .proof_revalidation import ProofRevalidationStatus
 from .proof_target_contract import ProofTargetContract
-from .relation_semantics import EcologicalRelationConstraint
+from .relation_semantics import (
+    EcologicalRelationConstraint, ecological_relation_availability,
+)
 from .eag_ps import digest
 
 
@@ -154,6 +156,9 @@ class EcologicalRelationAdmissionGate:
                 raise ValueError("ECOLOGICAL_ADMISSION_REQUIRES_ONE_ECOLOGICAL_CONSTRAINT")
             constraint = constraints[0]
             relation_ref = constraint.relation_ref
+            semantic_availability = ecological_relation_availability(constraint.relation_kind)
+            if getattr(semantic_availability, "value", semantic_availability) != "FORMALIZED":
+                raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED")
             graph_domain = SimpleNamespace(
                 object_refs=frozenset(item.object_ref for item in scope_snapshot.object_domain.entries),
                 relation_refs=frozenset(
