@@ -137,7 +137,7 @@ def make_rule(rule_id, expression_ref, expression):
 def make_case(
     *, tenant_ref=TENANT, forged_evidence=False, wrong_root_target=False,
     contradiction=None, relation_constraints_digest="", old_relation_constraints_digest="",
-    object_domain_change=False,
+    bind_relation_constraints=True, object_domain_change=False,
     open_domain_snapshot_ref="", committed_scope_matches=False,
     revoked_evidence=False, provide_revocation_verifier=True,
 ):
@@ -267,7 +267,9 @@ def make_case(
         expected_structure_ref=("structure:wrong" if wrong_root_target else STRUCTURE),
         expected_effect="ALLOW",
         expected_assignment_digest=digest({"amount": 100}),
-        relation_constraint_assignment_digest=relation_constraints_digest,
+        relation_constraint_assignment_digest=(
+            relation_constraints_digest if bind_relation_constraints else ""
+        ),
         required_assumption_refs=(),
         issued_at=(NOW - timedelta(minutes=1)).isoformat(),
         expires_at=(NOW + timedelta(hours=1)).isoformat(),
@@ -422,6 +424,7 @@ def test_compositional_checker_keeps_unverified_contradiction_inconclusive():
 def test_compositional_checker_rejects_unbound_relation_constraint_scope_digest():
     checker, plan, task, proof, certificate = make_case(
         relation_constraints_digest="c" * 64,
+        bind_relation_constraints=False,
     )
     decision = checker.check_with_certificate(
         plan, task, proof, certificate,
