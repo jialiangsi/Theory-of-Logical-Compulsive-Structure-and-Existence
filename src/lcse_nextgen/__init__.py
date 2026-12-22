@@ -388,3 +388,30 @@ __all__ += [
     "ProofReplayRuleArtifact", "ProofReplayInputBundle",
     "ProofReplayInputBundleBuilder", "MAX_PROOF_REPLAY_BUNDLE_BYTES",
 ]
+
+
+from .relation_semantics import (
+    EcologicalRelationKind, EcologicalRelationConstraint,
+    EcologicalRelationPreconditionResult, EcologicalRelationPreconditionStatus,
+    EcologicalRelationProofInputs, resolve_ecological_relation_preconditions,
+    build_ecological_relation_constraint, build_ecological_relation_proof_target_contract,
+)
+from .ecological_relation_replay import (
+    EcologicalProofObligationBinding, EcologicalRelationProofArtifact,
+    InMemoryEcologicalRelationProofArtifactStore,
+    build_ecological_relation_proof_artifact, seal_ecological_relation_proof_artifact,
+)
+from .postgres_ecological_relation_proof_artifact_store import (
+    PostgresEcologicalRelationProofArtifactStore,
+    EcologicalRelationProofArtifactStoreSnapshot,
+)
+__all__ += [
+    "EcologicalRelationKind", "EcologicalRelationConstraint",
+    "EcologicalRelationPreconditionResult", "EcologicalRelationPreconditionStatus",
+    "EcologicalRelationProofInputs", "resolve_ecological_relation_preconditions",
+    "build_ecological_relation_constraint", "build_ecological_relation_proof_target_contract",
+    "EcologicalProofObligationBinding", "EcologicalRelationProofArtifact",
+    "InMemoryEcologicalRelationProofArtifactStore",
+    "build_ecological_relation_proof_artifact", "seal_ecological_relation_proof_artifact",
+    "PostgresEcologicalRelationProofArtifactStore", "EcologicalRelationProofArtifactStoreSnapshot",
+]
