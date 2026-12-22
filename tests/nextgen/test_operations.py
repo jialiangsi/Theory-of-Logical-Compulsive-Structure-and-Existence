@@ -3,13 +3,15 @@ from datetime import datetime,timedelta,timezone
 
 import pytest
 
+from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.model import (
     IdentityChangePolicy,OperationCategory,OperationContract,OperationFootprint,
     OperationLawProfile,SideEffectClass,
 )
 from lcse_nextgen.operations import (
     HMACOperationAuthorityVerifier,OperationDefinitionRecord,OperationRegistry,
-    OperationResolutionStatus,
+    OperationResolutionStatus,OperationLawVerificationReceipt,
+    OperationLawVerificationStatus,operation_definition_body,
 )
 
 NOW=datetime.now(timezone.utc)
@@ -34,6 +36,14 @@ def sign(record,*,expires=None):
     return VERIFIER.sign(record,action="PUBLISH",issued_at=(NOW-timedelta(minutes=1)).isoformat(),
         expires_at=expires or (NOW+timedelta(hours=1)).isoformat())
 
+
+def law_receipt(record,status=OperationLawVerificationStatus.VERIFIED):
+    refs=tuple(sorted(set(record.operation.law_profile.proof_refs)))
+    return OperationLawVerificationReceipt(
+        record.operation.operation_id,record.operation.semantic_version,
+        record.operation.scope_id,digest(operation_definition_body(record)),
+        "checker:operation-law","1.0.0",refs,digest({"verified_proof_refs":list(refs)}),
+        NOW.isoformat(),status,())
 def test_operation_registry_requires_signed_definition_and_resolves_exact_version_scope():
     registry=OperationRegistry(VERIFIER);record=make_record();receipt=sign(record)
     assert registry.register(record,receipt,now=NOW)
@@ -128,7 +138,7 @@ def test_declared_law_proof_references_are_not_trusted_without_independent_verif
 def test_operation_law_verifier_must_accept_claimed_laws_before_resolution():
     class RejectLawProofs:
         def verify(self, record, *, now):
-            return False
+            return law_receipt(record,OperationLawVerificationStatus.REJECTED)
 
     record=make_record(make_operation(law_profile=OperationLawProfile(
         parallel_safe=True,deterministic=True,
@@ -144,8 +154,10 @@ def test_operation_law_verifier_must_accept_claimed_laws_before_resolution():
 def test_operation_law_verifier_can_authorize_exact_signed_operation_law_claims():
     class AcceptLawProofs:
         def verify(self, record, *, now):
-            return set(record.operation.law_profile.proof_refs)=={
-                "proof:parallel-safe","proof:determinism"}
+            if set(record.operation.law_profile.proof_refs)=={
+                "proof:parallel-safe","proof:determinism"}:
+                return law_receipt(record)
+            return law_receipt(record,OperationLawVerificationStatus.REJECTED)
 
     record=make_record(make_operation(law_profile=OperationLawProfile(
         parallel_safe=True,deterministic=True,
