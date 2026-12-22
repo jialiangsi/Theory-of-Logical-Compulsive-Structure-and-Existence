@@ -33,6 +33,9 @@ def _sha(value: Any) -> bool:
 class EcologicalProofObligationBinding:
     obligation_kind: str
     certificate_node_refs: tuple[str, ...]
+    rule_refs: tuple[str, ...]
+    rule_versions: tuple[str, ...]
+    rule_digests: tuple[str, ...]
     required_proof_refs: tuple[str, ...]
     expected_effect: str
     expected_output_digests: tuple[str, ...]
@@ -48,6 +51,24 @@ class EcologicalProofObligationBinding:
             or self.certificate_node_refs != tuple(sorted(set(self.certificate_node_refs)))
         ):
             issues.append("ECOLOGICAL_PROOF_BINDING_NODE_REFS_INVALID")
+        if (
+            not isinstance(self.rule_refs, tuple)
+            or len(self.rule_refs) != len(self.certificate_node_refs)
+            or any(not _ref(ref) or not ref.startswith("rule:") for ref in self.rule_refs)
+        ):
+            issues.append("ECOLOGICAL_PROOF_BINDING_RULE_REFS_INVALID")
+        if (
+            not isinstance(self.rule_versions, tuple)
+            or len(self.rule_versions) != len(self.certificate_node_refs)
+            or any(not _ref(version) for version in self.rule_versions)
+        ):
+            issues.append("ECOLOGICAL_PROOF_BINDING_RULE_VERSIONS_INVALID")
+        if (
+            not isinstance(self.rule_digests, tuple)
+            or len(self.rule_digests) != len(self.certificate_node_refs)
+            or any(not _sha(value) for value in self.rule_digests)
+        ):
+            issues.append("ECOLOGICAL_PROOF_BINDING_RULE_DIGESTS_INVALID")
         if (
             not isinstance(self.required_proof_refs, tuple)
             or any(not _ref(ref) for ref in self.required_proof_refs)
@@ -104,6 +125,9 @@ class EcologicalRelationProofArtifact:
                 {
                     "obligation_kind": item.obligation_kind,
                     "certificate_node_refs": list(item.certificate_node_refs),
+                    "rule_refs": list(item.rule_refs),
+                    "rule_versions": list(item.rule_versions),
+                    "rule_digests": list(item.rule_digests),
                     "required_proof_refs": list(item.required_proof_refs),
                     "expected_effect": item.expected_effect,
                     "expected_output_digests": list(item.expected_output_digests),
@@ -248,8 +272,10 @@ class EcologicalRelationProofArtifact:
         if isinstance(certificate, ProofCertificateV2):
             nodes = {node.node_ref: node for node in certificate.nodes}
             for binding in self.obligation_bindings:
-                for node_ref, expected_digest in zip(
-                    binding.certificate_node_refs, binding.expected_output_digests,
+                for node_ref, rule_ref, rule_version, rule_digest, expected_digest in zip(
+                    binding.certificate_node_refs, binding.rule_refs,
+                    binding.rule_versions, binding.rule_digests,
+                    binding.expected_output_digests,
                 ):
                     node = nodes.get(node_ref)
                     if not isinstance(node, ProofCertificateNodeV2):
@@ -267,6 +293,9 @@ class EcologicalRelationProofArtifact:
                     }
                     if (
                         node.output_digest != expected_digest
+                        or node.rule_ref != rule_ref
+                        or node.rule_version != rule_version
+                        or node.rule_digest != rule_digest
                         or node.output_structure.get("effect") != binding.expected_effect
                         or not isinstance(assignment, Mapping)
                         or any(assignment.get(key) != value
