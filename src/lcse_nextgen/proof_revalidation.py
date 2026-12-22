@@ -266,6 +266,8 @@ def build_proof_revalidation_plan(
         elif impact.impact is ProofImpactKind.PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK:
             action = ProofRevalidationAction.INSTANCE_CHECK
             requires_instance = True
+            impact_kind = impact.impact
+            invalidation_reasons = impact.invalidation_reasons
         else:
             action = ProofRevalidationAction.REVALIDATE
             requires_instance = False
