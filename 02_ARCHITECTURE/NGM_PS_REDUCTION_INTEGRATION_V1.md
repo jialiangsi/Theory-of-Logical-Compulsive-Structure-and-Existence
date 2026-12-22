@@ -69,7 +69,7 @@ For a compositional V2 certificate, the P_id proof should be represented by inte
 
 ## 5. Scope fields that must be explicit
 
-The theory requires relation and structure results to be bound to logic layer, precision, limiting standard, application range, time and rank. The current `OpenDomainScopeSnapshot` has explicit semantic/precision, observation-limit, maximum-converged-boundary, evidence time and resource-budget references, but application range and rank are not first-class fields in the current schema. They must be added in a versioned scope schema or represented as typed, mandatory, independently validated parameter fields; opaque untyped `parameter_digests` alone are insufficient for semantic checks.
+The theory requires relation and structure results to be bound to logic layer, precision, limiting standard, application range, time and rank. The current `OpenDomainScopeSnapshot` has anchor/target/contract references, a semantic-domain version/DSL/type-system/precision reference, an evidence snapshot with an `evaluated_at` timestamp, observation-limit, maximum-converged-boundary and resource-budget references. It does not expose first-class `logic_layer_ref`, `limiting_standard_ref`, `application_range_ref`, `time_window_ref` or `rank_ref` fields. The evidence snapshot's `evaluated_at` is not a time-window contract, and `type_system_ref` is not automatically equivalent to a logic-layer identity. These fields must be added in a versioned scope schema or represented as typed, mandatory, independently validated parameters; opaque untyped `parameter_digests` alone are insufficient for semantic checks.
 
 ## 6. AI and formal-core boundary
 
