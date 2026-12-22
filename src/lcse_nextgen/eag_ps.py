@@ -165,15 +165,14 @@ def generate_finite_candidates(
         raise ValueError("EAG_PS_INVALID_SEARCH_BUDGET")
     if max_nodes>MAX_CANDIDATE_NODES:
         raise ValueError("EAG_PS_CANDIDATE_NODE_LIMIT_EXCEEDED")
-    if (
-        not isinstance(schema,Mapping) or not isinstance(constants,Mapping) or not schema
-        or any(not isinstance(k,str) or not k.strip() for k in schema)
-    ):
+    if not isinstance(schema,Mapping) or not isinstance(constants,Mapping) or not schema:
+        raise ValueError("EAG_PS_INVALID_SCHEMA")
+    if len(schema)>MAX_SCHEMA_FIELDS or len(constants)>MAX_SCHEMA_FIELDS:
+        raise ValueError("EAG_PS_SCHEMA_FIELD_LIMIT_EXCEEDED")
+    if any(not isinstance(k,str) or not k.strip() or len(k)>MAX_REF_LENGTH for k in schema):
         raise ValueError("EAG_PS_INVALID_SCHEMA")
     if not all(isinstance(v,str) and v in supported_types for v in schema.values()):
         raise ValueError("EAG_PS_UNSUPPORTED_FIELD_TYPE")
-    if len(schema)>MAX_SCHEMA_FIELDS or any(len(k)>MAX_REF_LENGTH for k in schema):
-        raise ValueError("EAG_PS_SCHEMA_FIELD_LIMIT_EXCEEDED")
     if not all(isinstance(v,str) and v.strip() and len(v)<=128 for v in (generator,generator_version)):
         raise ValueError("EAG_PS_GENERATOR_PROVENANCE_REQUIRED")
     if not set(constants).issubset(set(schema)):
@@ -408,7 +407,7 @@ def evaluate_candidate(atom:CandidateAtom,row:Mapping[str,Any])->FourValue:
 
 def evaluate_candidate_table(generation:CandidateGeneration,rows:list[Mapping[str,Any]],*,id_field:str="id")->dict[str,dict[str,FourValue]]:
     if not validate_candidate_generation(generation): raise ValueError("EAG_PS_GENERATION_INVALID")
-    if not isinstance(rows,list) or any(not isinstance(row,Mapping) for row in rows): raise ValueError("EAG_PS_ROWS_INVALID")
+    if not isinstance(rows,list): raise ValueError("EAG_PS_ROWS_INVALID")
     if len(rows)>MAX_UNIVERSE_OBJECTS or len(generation.candidates)>MAX_CANDIDATE_NODES:
         raise ValueError("EAG_PS_UNIVERSE_OR_CANDIDATE_LIMIT_EXCEEDED")
     if len(rows)*len(generation.candidates)>MAX_TRUTH_TABLE_CELLS:
@@ -562,7 +561,7 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
     """Independent bit-mask DP checker; does not trust solver coverage/minima fields."""
     if (not validate_candidate_generation(generation) or not isinstance(certificate,Mapping)
         or not isinstance(universe,tuple) or not isinstance(target,tuple)
-        or not isinstance(truth_table,Mapping) or any(not isinstance(row,Mapping) for row in truth_table.values())):
+        or not isinstance(truth_table,Mapping)):
         return False
     _preflight_certificate_payload(certificate,universe,target,truth_table,allow_minima=True)
     cert=dict(certificate); claimed=cert.pop("certificate_hash",None)
@@ -663,8 +662,7 @@ def _check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation
     if (not validate_candidate_generation(generation)
         or generation.status is not GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
         or not isinstance(certificate,Mapping) or not isinstance(universe,tuple)
-        or not isinstance(target,tuple) or not isinstance(truth_table,Mapping)
-        or any(not isinstance(row,Mapping) for row in truth_table.values())):
+        or not isinstance(target,tuple) or not isinstance(truth_table,Mapping)):
         return False
     _preflight_certificate_payload(certificate,universe,target,truth_table,allow_minima=False)
     cert=dict(certificate);claimed=cert.pop("certificate_hash",None)
