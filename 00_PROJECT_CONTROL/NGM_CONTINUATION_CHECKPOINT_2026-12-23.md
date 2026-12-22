@@ -203,3 +203,17 @@ Added first-class `logic_layer_ref`, `limiting_standard_ref`, `application_range
 Verified at commit `3753841f895edd9caaac257317ded9a22f507df94a0e252825f7e16eed412e6038`: 659 passed / 3 skipped on Python 3.11, 3.12 and 3.13; PostgreSQL 16 tenant-RLS/store integration passed. The prior commit `1262c943` failed because a new test referenced the wrong delta property name; this was corrected and the subsequent run passed. No production identity lock is claimed.
 
 Next, implement a typed deterministic evidence-projection contract and a P_id reduction service that consumes only authenticated projection output, invokes EAG-PS and its independent checker, issues a scope/evidence/rule/language-bound signed identity receipt, and persists it under tenant/RLS/immutability controls. Only after that should OpenDomainPipeline require a current P_id receipt for structure-participant/relation admission.
+## 18. P_id identity-lock service and scoped-runtime integration — 2026-12-23
+
+Implemented:
+- src/lcse_nextgen/ps_identity.py: trusted projection contract, deterministic finite candidate manifest re-generation, EAG-PS orchestration, independent checker, Ed25519 receipt V2, certificate/receipt record, and typed STRUCTURAL_IDENTITY proof record.
+- src/lcse_nextgen/postgres_ps_identity_store.py: immutable content-addressed tenant-scoped PostgreSQL P_id record store, readback, append-only event chain and integrity verification.
+- migrations 039/040: P_id record/event tables, RLS/FORCE RLS, immutability triggers, monotonic event head and least-privilege runtime grants.
+- OpenDomainScopeSnapshot.identity_lock_required and identity_target_refs, bound into scope and local parameter digests; participant list changes invalidate prior-scope proofs.
+- OpenDomainPipeline.run_scoped() now requires a configured reducer and a verified STRUCTURAL_IDENTITY proof for every declared target before candidate generation; receipt target, identity contract, scope, certificate digest and checker version are cross-checked.
+- PostgreSQL runtime/application factories accept the reducer only with the PostgreSQL P_id record store; health/integrity checks include it.
+- Multi-participant P_id and fail-closed scoped-runtime tests added.
+
+Verification at code commit 47e60660392d6bf24afb003e69178760dce5fd0628f78f1c73f6c78c77b83cda: 667 passed / 3 skipped on Python 3.11, 3.12 and 3.13; PostgreSQL 16 tenant/RLS/store integration 47 passed.
+
+Still NOT ESTABLISHED: production PSReductionProjector; authoritative closure-certificate and participant identity-contract resolution; production KMS/HSM integration; end-to-end proof-closure bundle v4; formalized ecological relation truth conditions; provider/DR/performance/security production gates. The service is not a Production GA claim.
