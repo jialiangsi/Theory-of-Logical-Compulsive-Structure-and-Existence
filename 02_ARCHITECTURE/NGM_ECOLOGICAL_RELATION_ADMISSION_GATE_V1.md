@@ -39,6 +39,8 @@ The gate receives the committed OpenDomainScopeSnapshot, the exact EcologicalRel
 - the evidence and rule stores used by the replay checker.
 
 The gate must verify, under the authenticated tenant context:
+
+0. The relation kind has an independently published and trusted semantic contract whose status is FORMALIZED. The current registry returns DECLARED_NOT_FORMALIZED for the first-wave ecological kinds; therefore the current implementation intentionally returns INCONCLUSIVE for all of them. A READY_FOR_PROOF_CHECK precondition result is not a formalized truth condition and cannot authorize admission.
 1. Exactly one supported ecological constraint is present for this first-wave gate.
 2. The target contract signature, validity interval, tenant, scope, target, semantic version, relation-assignment digest, artifact digest, expected effect and required assumptions match the committed scope and constraint.
 3. The content-addressed artifact matches the constraint and the exact evidence/rule/scope snapshots and certificate.
@@ -75,7 +77,7 @@ The first-wave ecological precondition resolver currently supports only:
 
 Other named ecological relation kinds remain unresolved or reserved. LOGICAL_ABSOLUTE_DOMAIN remains non-operational and must not be instantiated as a same-rank ecological relation.
 
-This gate does not claim open-world completeness, universal relation semantics, automatic discovery of all P(S), or proof of all real-world causal/ecological claims. It establishes a bounded, auditable local proof-admission path with explicit unknown/conflict handling.
+This gate does not claim open-world completeness, universal relation semantics, automatic discovery of all P(S), or proof of all real-world causal/ecological claims. At present, relation-semantic formalization itself is an upstream blocker, so no ecological relation kind is eligible for SATISFIED admission. It establishes a bounded, auditable local proof-admission path with explicit unknown/conflict handling.
 
 ## 7. Required acceptance tests
 
