@@ -977,6 +977,8 @@ class ScopeExpansionDelta:
     parameters_changed: bool
     related_claims_changed: bool = False
     relation_constraints_changed: bool = False
+    scope_mode_changed: bool = False
+    temporary_local_contract_changed: bool = False
 
     @property
     def scope_digest_changed(self) -> bool:
@@ -997,7 +999,8 @@ class ScopeExpansionDelta:
             self.evidence_evaluation_time_changed, self.observation_limit_changed,
             self.maximum_converged_boundary_changed, self.resource_budget_changed,
             self.parameters_changed, self.related_claims_changed,
-            self.relation_constraints_changed,
+            self.relation_constraints_changed, self.scope_mode_changed,
+            self.temporary_local_contract_changed,
         )
         if any(type(value) is not bool for value in bool_fields):
             issues.append("OPEN_DOMAIN_SCOPE_DELTA_FLAGS_INVALID")
@@ -1094,6 +1097,8 @@ class ScopeExpansionDelta:
                 ),
             previous.related_claim_refs != new_scope.related_claim_refs,
             previous.relation_constraints != new_scope.relation_constraints,
+            previous.scope_mode != new_scope.scope_mode,
+            previous.temporary_local_contract != new_scope.temporary_local_contract,
         )
 
     def validate_against(self, previous: OpenDomainScopeSnapshot) -> tuple[str, ...]:
