@@ -862,3 +862,34 @@ def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload(
     assert restored.scope_digest==scope.scope_digest
     assert restored.relation_constraints_digest==scope.relation_constraints_digest
     assert restored.relation_constraints[0]==constraint
+
+
+def test_structural_scope_parameters_are_first_class_digest_bound_and_all_or_none():
+    base = make_scope()
+    assert base.validate() == ()
+    assert base.digest_body()["structural_parameters"] == {
+        "logic_layer_ref": "logic:structure-computation",
+        "precision_ref": "precision:standard",
+        "limiting_standard_ref": "limit:declared-local",
+        "application_range_ref": "range:bounded-objects",
+        "time_window_ref": "time-window:2026-12",
+        "rank_ref": "rank:domain-local",
+    }
+    changed = replace(base, rank_ref="rank:domain-global")
+    assert changed.validate() == ()
+    assert changed.scope_digest != base.scope_digest
+
+    partial = replace(base, logic_layer_ref="", rank_ref="")
+    assert "OPEN_DOMAIN_STRUCTURAL_PARAMETERS_INCOMPLETE" in partial.validate()
+
+
+def test_relation_scope_rejects_missing_first_class_structural_parameters():
+    constraint = RelationConstraint(
+        "constraint:owns-parameters", "relation:owns",
+        RelationConstraintKind.EDGE_REQUIRED, "object:a", "object:b",
+    )
+    valid = make_scope(relation_constraints=(constraint,))
+    assert valid.validate() == ()
+    invalid = replace(valid, time_window_ref="")
+    assert "OPEN_DOMAIN_STRUCTURAL_PARAMETERS_INCOMPLETE" in invalid.validate()
+    assert "OPEN_DOMAIN_RELATION_STRUCTURAL_PARAMETERS_REQUIRED" in invalid.validate()
