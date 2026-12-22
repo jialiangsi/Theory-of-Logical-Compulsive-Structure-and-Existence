@@ -19,6 +19,7 @@ from .proof_revalidation import ProofRevalidationReceipt, ProofRevalidationStatu
 from .proof_target_contract import ProofTargetContract
 from .ps_identity import PSIdentityRecord
 from .ps_identity_sources import PSIdentityTargetContractV1
+from .ps_identity_revocation import PSIdentityRevocationSnapshotV1
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,7 @@ class EcologicalProofReferenceAttestation:
     binding: EcologicalProofReferenceBinding
     identity_contract: PSIdentityTargetContractV1 | None = None
     identity_record: PSIdentityRecord | None = None
+    identity_revocation_snapshot: PSIdentityRevocationSnapshotV1 | None = None
     source_proof: LocalProofRecord | None = None
     source_certificate: ProofCertificateV2 | None = None
     source_scope_snapshot: OpenDomainScopeSnapshot | None = None
@@ -63,6 +65,7 @@ class EcologicalProofReferenceAttestation:
             "binding": jsonable(self.binding),
             "identity_contract": jsonable(self.identity_contract),
             "identity_record": jsonable(self.identity_record),
+            "identity_revocation_snapshot": jsonable(self.identity_revocation_snapshot),
             "source_proof": jsonable(self.source_proof),
             "source_certificate": jsonable(self.source_certificate),
             "source_scope_snapshot": jsonable(self.source_scope_snapshot),
@@ -87,6 +90,7 @@ class EcologicalProofReferenceAttestation:
             if (
                 not isinstance(self.identity_contract, PSIdentityTargetContractV1)
                 or not isinstance(self.identity_record, PSIdentityRecord)
+                or not isinstance(self.identity_revocation_snapshot, PSIdentityRevocationSnapshotV1)
                 or any(value is not None for value in (
                     self.source_proof, self.source_certificate, self.source_scope_snapshot,
                     self.source_target_contract, self.source_revalidation_task,
@@ -98,8 +102,12 @@ class EcologicalProofReferenceAttestation:
             else:
                 contract_issues = self.identity_contract.validate()
                 record_issues = self.identity_record.validate()
+                revocation_issues = self.identity_revocation_snapshot.validate()
                 issues.extend(contract_issues)
                 issues.extend(record_issues)
+                issues.extend(revocation_issues)
+                if self.identity_revocation_snapshot.tenant_ref != self.identity_contract.tenant_ref:
+                    issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_REVOCATION_TENANT_MISMATCH")
                 receipt = self.identity_record.receipt
                 if not contract_issues and not record_issues and receipt is not None and (
                     self.identity_contract.contract_ref != self.binding.source_contract_ref
@@ -123,6 +131,7 @@ class EcologicalProofReferenceAttestation:
             )
             if (
                 self.identity_contract is not None or self.identity_record is not None
+                or self.identity_revocation_snapshot is not None
                 or any(value is None for value in required)
                 or not isinstance(self.source_replay_bundle_digest, str)
                 or len(self.source_replay_bundle_digest) != 64
