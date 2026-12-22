@@ -2379,6 +2379,7 @@ def _make_p_id_record(tenant_ref: str, private_key):
     body = {
         "tenant_ref": tenant_ref,
         "target_structure_ref": "structure:postgres-test",
+        "identity_contract_ref": "identity-contract:postgres-test",
         "scope_id": "scope:postgres-test",
         "scope_digest": "a" * 64,
         "anchor_ref": "anchor:postgres-test",
