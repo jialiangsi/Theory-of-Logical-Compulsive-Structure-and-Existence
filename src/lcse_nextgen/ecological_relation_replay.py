@@ -72,6 +72,8 @@ class EcologicalProofObligationBinding:
             or any(not _sha(value) for value in self.rule_digests)
         ):
             issues.append("ECOLOGICAL_PROOF_BINDING_RULE_DIGESTS_INVALID")
+        if self.schema_version == "lcse-ecological-relation-proof/3" and not _sha(self.scope_snapshot_digest):
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCOPE_SNAPSHOT_DIGEST_INVALID")
         if (
             not isinstance(self.required_proof_refs, tuple)
             or any(not _ref(ref) for ref in self.required_proof_refs)
@@ -295,6 +297,7 @@ class EcologicalRelationProofArtifact:
     obligation_bindings: tuple[EcologicalProofObligationBinding, ...]
     participant_identity_bindings: tuple[EcologicalParticipantIdentityProofBinding, ...]
     proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...] = ()
+    scope_snapshot_digest: str = ""
     schema_version: str = "lcse-ecological-relation-proof/3"
     artifact_ref: str = ""
 
@@ -317,6 +320,7 @@ class EcologicalRelationProofArtifact:
             "participant_identity_bindings": [item.body() for item in self.participant_identity_bindings],
             **({
                 "proof_reference_bindings": [item.body() for item in self.proof_reference_bindings],
+                "scope_snapshot_digest": self.scope_snapshot_digest,
             } if self.schema_version == "lcse-ecological-relation-proof/3" else {}),
             "obligation_bindings": [
                 {
@@ -630,6 +634,7 @@ class EcologicalRelationProofArtifact:
                         "source_contract_ref": proof_binding.source_contract_ref,
                         "source_receipt_ref": proof_binding.source_receipt_ref,
                         "relation_scope_basis_digest": self.scope_basis_digest,
+                        "relation_scope_snapshot_digest": self.scope_snapshot_digest,
                         "relation_evidence_snapshot_digest": self.evidence_snapshot_digest,
                         "relation_rule_snapshot_digest": self.rule_snapshot_digest,
                     }
@@ -683,6 +688,7 @@ def build_ecological_relation_proof_artifact(
     obligation_bindings: tuple[EcologicalProofObligationBinding, ...],
     participant_identity_bindings: tuple[EcologicalParticipantIdentityProofBinding, ...],
     proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...] = (),
+    scope_snapshot_digest: str = "",
 ) -> EcologicalRelationProofArtifact:
     """Bind preconditions to certificate nodes before signing the target contract.
 
@@ -722,6 +728,7 @@ def build_ecological_relation_proof_artifact(
         obligation_bindings=obligation_bindings,
         participant_identity_bindings=participant_identity_bindings,
         proof_reference_bindings=proof_reference_bindings,
+        scope_snapshot_digest=scope_snapshot_digest,
     )
     return seal_ecological_relation_proof_artifact(artifact)
 
