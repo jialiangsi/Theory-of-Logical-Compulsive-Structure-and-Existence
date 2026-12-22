@@ -417,3 +417,48 @@ def build_ecological_relation_proof_artifact(
         obligation_bindings=obligation_bindings,
     )
     return seal_ecological_relation_proof_artifact(artifact)
+
+
+class InMemoryEcologicalRelationProofArtifactStore:
+    """Immutable tenant-scoped reference store; production requires durable PostgreSQL."""
+
+    def __init__(self, tenant_ref: str):
+        if not _ref(tenant_ref):
+            raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_STORE_TENANT_INVALID")
+        self._tenant_ref = tenant_ref
+        self._artifacts: dict[str, EcologicalRelationProofArtifact] = {}
+
+    def tenant_context(self) -> str:
+        return self._tenant_ref
+
+    def put(self, artifact: EcologicalRelationProofArtifact) -> bool:
+        if (
+            not isinstance(artifact, EcologicalRelationProofArtifact)
+            or artifact.validate()
+        ):
+            raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_STORE_ARTIFACT_INVALID")
+        if artifact.tenant_ref != self._tenant_ref:
+            raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_STORE_TENANT_MISMATCH")
+        existing = self._artifacts.get(artifact.content_digest)
+        if existing is not None:
+            if existing != artifact:
+                raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_STORE_IMMUTABLE_CONFLICT")
+            return False
+        self._artifacts[artifact.content_digest] = artifact
+        return True
+
+    def get_by_digest(self, content_digest: str) -> EcologicalRelationProofArtifact | None:
+        if not _sha(content_digest):
+            raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_STORE_DIGEST_INVALID")
+        artifact = self._artifacts.get(content_digest)
+        if artifact is not None and artifact.tenant_ref != self._tenant_ref:
+            raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_STORE_TENANT_MISMATCH")
+        return artifact
+
+    def verify_integrity(self) -> bool:
+        return all(
+            artifact.tenant_ref == self._tenant_ref
+            and not artifact.validate()
+            and artifact.content_digest == key
+            for key, artifact in self._artifacts.items()
+        )
