@@ -18,7 +18,7 @@ src/lcse_nextgen/eag_ps.py 提供：
 - 负例排除 witness；
 - 证书哈希和独立 bit-mask DP 检查器；
 - 区分冻结有限语言内认证最小，与生成候选集内最小；
-- 硬资源边界：schema 字段最多 256、常量最多 4096、候选最多 10000、universe 最多 4096、truth-table 最多 200 万 cells、搜索组合最多 100000、DP 状态最多 100000、证书 payload 最多 32 MB；
+- 硬资源边界：schema 字段最多 256、常量最多 4096、候选最多 10000、universe 最多 4096、truth-table 最多 200 万 cells、搜索组合最多 100000、DP 状态最多 100000、DP transitions 最多 200 万、覆盖运算最多 1000 万、全部最小见证引用最多 100 万、证书 payload 最多 32 MB；
 - 独立 checker 的详细结果区分 PASS / FAIL / INCONCLUSIVE_RESOURCE_LIMIT，避免把资源耗尽伪装成数学反例。
 
 ## 3. 结果状态
