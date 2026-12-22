@@ -121,3 +121,12 @@ The five new references are all-or-none. A scope may omit them for claim-only ca
 This is an implemented scope-contract hardening, not yet an identity lock. The fields are references to authoritative immutable contracts; the scope resolver must resolve and authenticate their content. A caller-supplied reference string or its presence is not proof that the parameter contract is true or authorized.
 
 CI evidence at commit `3753841f895edd9caaac257317ded9a22f507df94a0e252825f7e16eed412e6038`: Python 3.11/3.12/3.13 each 659 passed, 3 skipped; PostgreSQL 16 tenant-RLS/store integration passed. This validates the current tests only; it does not establish the missing P(S) runtime path.
+## 10. P_id identity lock runtime integration
+
+A bounded P_id identity lock service is now implemented in the research kernel. It consumes a trusted PSReductionProjection, independently regenerates the finite candidate manifest, runs EAG-PS and its independent checker, signs a participant/scope/evidence/rule/language-bound PSIdentityReceiptV2, persists the certificate and receipt in an immutable tenant-scoped PostgreSQL record store, reads the record back, verifies the signature and store integrity, and emits a LocalProofRecord with ProofKind.STRUCTURAL_IDENTITY.
+
+OpenDomainScopeSnapshot now has identity_lock_required and identity_target_refs. The latter is a canonical participant set contained in the closed local object domain and must include the scope target. For every declared target, run_scoped() invokes the configured reducer before candidate generation, checks the returned receipt/proof binding, and includes the P_id proofs in the run idempotency digest and local proof set. A missing reducer or any non-LOCKED result fails closed.
+
+The new PostgreSQL migrations 039 and 040 create the append-only tenant/RLS identity-record store and least-privilege runtime grants. The standard PostgreSQL open-domain runtime/application factory can accept a reducer only when it uses PostgresPSIdentityRecordStore, and application health/integrity checks include that store.
+
+Important limits: the trusted production evidence projector is still NOT ESTABLISHED; closure-certificate verification and participant-specific identity-contract resolution are delegated to that trusted adapter; KMS/HSM key custody is not integrated; relation semantics and proof-closure bundle v4 remain separate blockers. The P_id lock is bounded to the exact frozen local scope and candidate language, not a global open-world proof.
