@@ -24,7 +24,9 @@ from .locality import LocalProofRecord, LocalScope
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
 from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
 from .ecological_relation_replay import EcologicalRelationProofArtifact
-from .ecological_proof_reference_attestations import EcologicalProofReferenceAttestation
+from .ecological_proof_reference_attestations import (
+    EcologicalProofReferenceAttestation, validate_nested_proof_source_edge,
+)
 from .proof_revalidation import ProofRevalidationPlan, ProofRevalidationTask
 from .proof_target_contract import ProofTargetContract
 from .rules import RulePublicationReceipt, RuleRecord, rule_record_digest, rule_ref_for_record
@@ -530,40 +532,14 @@ class ProofReplayInputBundle:
                     }
                     for child in children:
                         binding = child.binding
-                        node = parent_nodes.get(binding.certificate_node_ref)
-                        if not isinstance(node, ProofCertificateNodeV2):
-                            issues.append("PROOF_REPLAY_BUNDLE_LOCAL_DEPENDENCY_NODE_MISSING")
-                            continue
-                        assignment = (
-                            node.output_structure.get("assignment", {})
-                            if isinstance(node.output_structure, Mapping) else {}
+                        edge_issues = validate_nested_proof_source_edge(
+                            parent_certificate, binding,
                         )
-                        expected_assignment = {
-                            "proof_ref": binding.proof_ref,
-                            "source_kind": binding.source_kind,
-                            "participant_ref": binding.participant_ref,
-                            "source_scope_digest": binding.source_scope_digest,
-                            "source_certificate_digest": binding.source_certificate_digest,
-                            "source_contract_ref": binding.source_contract_ref,
-                            "source_receipt_ref": binding.source_receipt_ref,
-                        }
-                        if (
-                            node.node_ref == parent_certificate.root_node_ref
-                            or node.output_digest != binding.expected_output_digest
-                            or node.rule_ref != binding.rule_ref
-                            or node.rule_version != binding.rule_version
-                            or node.rule_digest != binding.rule_digest
-                            or node.output_structure.get("effect") != binding.expected_effect
-                            or not isinstance(assignment, Mapping)
-                            or set(assignment) != set(expected_assignment)
-                            or any(assignment.get(key) != value for key, value in expected_assignment.items())
-                            or not any(
-                                node.node_ref in downstream.input_node_refs
-                                for downstream in parent_certificate.nodes
-                                if downstream.node_ref != node.node_ref
+                        if edge_issues:
+                            issues.extend(
+                                "PROOF_REPLAY_BUNDLE_LOCAL_DEPENDENCY_" + issue
+                                for issue in edge_issues
                             )
-                        ):
-                            issues.append("PROOF_REPLAY_BUNDLE_LOCAL_DEPENDENCY_NODE_BINDING_MISMATCH")
 
             visited_edges = set()
             visiting_proofs = set()
