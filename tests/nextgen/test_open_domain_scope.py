@@ -799,6 +799,10 @@ def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment(
         build_ecological_relation_constraint,resolve_ecological_relation_preconditions,
     )
     base_scope=make_scope(target_ref="object:a")
+    base_scope=replace(
+        base_scope, identity_lock_required=True,
+        identity_target_refs=("object:a","object:b"),
+    )
     inputs=EcologicalRelationProofInputs(
         kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         participant_refs=("object:a","object:b"),
