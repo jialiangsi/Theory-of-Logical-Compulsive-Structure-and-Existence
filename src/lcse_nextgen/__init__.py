@@ -488,3 +488,7 @@ __all__ += [
     "EcologicalParticipantIdentityProofBinding",
     "build_ecological_participant_identity_bindings",
 ]
+
+
+from .postgres_open_domain_scope_resolver import PostgresOpenDomainScopeResolver
+__all__ += ["PostgresOpenDomainScopeResolver"]
