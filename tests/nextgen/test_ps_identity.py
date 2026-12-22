@@ -454,7 +454,7 @@ def _evidence_backed_fixture(*, conflicting=False, missing_second=False):
     scope = replace(
         scope,
         claim_ref="claim:active:a",
-        claim_refs=tuple(sorted(item.claim_id for item in claims)),
+        related_claim_refs=tuple(sorted(item.claim_id for item in claims if item.claim_id != "claim:active:a")),
         evidence_domain=EvidenceDomainSnapshot(
             "evidence-domain:ps-source", NOW.isoformat(), domain_entries,
         ),
