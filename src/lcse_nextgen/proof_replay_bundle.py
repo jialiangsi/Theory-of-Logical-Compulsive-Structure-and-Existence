@@ -460,7 +460,9 @@ class ProofReplayInputBundle:
                             attestation.binding.participant_ref,
                         )
                         if (
-                            identity_scope.scope_digest != attestation.binding.source_scope_digest
+                            attestation.identity_contract.tenant_ref != self.plan.new_scope.tenant_ref
+                            or attestation.identity_record.tenant_ref != self.plan.new_scope.tenant_ref
+                            or identity_scope.scope_digest != attestation.binding.source_scope_digest
                             or attestation.identity_record.receipt.scope_digest != identity_scope.scope_digest
                         ):
                             issues.append("PROOF_REPLAY_BUNDLE_P_ID_ATTESTATION_SCOPE_MISMATCH")
