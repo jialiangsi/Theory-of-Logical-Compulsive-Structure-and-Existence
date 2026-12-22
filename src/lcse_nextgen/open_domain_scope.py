@@ -555,10 +555,12 @@ class OpenDomainScopeSnapshot:
                 for constraint in self.relation_constraints:
                     if isinstance(constraint, RelationConstraint):
                         issues.extend(constraint.validate(graph_domain))
-                        constraint_refs.append(constraint.constraint_ref)
+                        if isinstance(constraint.constraint_ref, str):
+                            constraint_refs.append(constraint.constraint_ref)
                     elif isinstance(constraint, EcologicalRelationConstraint):
                         issues.extend(constraint.validate(graph_domain))
-                        constraint_refs.append(constraint.constraint_ref)
+                        if isinstance(constraint.constraint_ref, str):
+                            constraint_refs.append(constraint.constraint_ref)
                         ecological_constraints.append(constraint)
                     else:
                         issues.append("OPEN_DOMAIN_RELATION_CONSTRAINT_TYPE_INVALID")
