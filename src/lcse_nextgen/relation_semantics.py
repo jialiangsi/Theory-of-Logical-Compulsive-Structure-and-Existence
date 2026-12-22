@@ -476,6 +476,45 @@ def resolve_ecological_relation_preconditions(
     )
 
 
+def build_ecological_relation_proof_target_contract(
+    preconditions: EcologicalRelationPreconditionResult,
+    *,
+    authority: object,
+    tenant_ref: str,
+    scope_id: str,
+    target_ref: str,
+    expected_structure_ref: str,
+    semantic_version: str,
+    issued_at: str,
+    expires_at: str,
+):
+    """Create a signed ProofTargetContract bound to this exact ecological obligation set."""
+    from .proof_target_contract import ProofTargetContract
+
+    if (
+        not isinstance(preconditions, EcologicalRelationPreconditionResult)
+        or preconditions.status is not EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
+        or preconditions.relation_kind is None
+        or not preconditions.relation_constraint_basis_digest
+        or not preconditions.proof_obligation_kinds
+        or not isinstance(authority, object)
+        or not callable(getattr(authority, "sign", None))
+    ):
+        raise ValueError("ECOLOGICAL_RELATION_PROOF_TARGET_PRECONDITIONS_NOT_READY")
+    return authority.sign(
+        tenant_ref=tenant_ref,
+        scope_id=scope_id,
+        target_ref=target_ref,
+        semantic_version=semantic_version,
+        expected_structure_ref=expected_structure_ref,
+        expected_effect="ECOLOGICAL_RELATION:" + preconditions.relation_kind.value + ":PROVEN",
+        expected_assignment_digest=preconditions.proof_target_assignment_digest,
+        required_assumption_refs=preconditions.required_proof_refs,
+        issued_at=issued_at,
+        expires_at=expires_at,
+    )
+
+
 def ecological_relation_availability(
     kind: EcologicalRelationKind,
 ) -> EcologicalRelationAvailability:
