@@ -193,3 +193,9 @@ The PostgreSQL proof-revalidation runtime now constructs `PostgresEcologicalRela
 40. 040_ps_identity_record_runtime_grants.sql: least-privilege P_id record SELECT/INSERT and event-head column-limited UPDATE; no record UPDATE/DELETE.
 
 The P_id identity-lock service persists the independently checked finite P(S) certificate and Ed25519-signed scope/participant/evidence/rule/language-bound receipt in this store. The runtime can require one identity proof for every declared participant before candidate generation. The PostgreSQL store verifies content-addressed readback and its append-only hash chain; signature verification, trusted evidence projection, authoritative closure-certificate validation and KMS/HSM key custody remain separate requirements.
+
+
+41. 041_ps_identity_target_contract_store.sql: immutable tenant/scope/participant-keyed identity contracts, content-addressed contract references, RLS/FORCE RLS, append-only event chain and immutable triggers.
+42. 042_ps_identity_target_contract_runtime_grants.sql: least-privilege runtime SELECT/INSERT and column-limited event-head updates for identity contracts.
+
+The PostgreSQL open-domain composition root now requires both the P_id result store and the signed identity-contract store when an identity reducer is configured. The deterministic evidence-backed source resolver reads participant contracts from this store, validates their Ed25519 signatures and binds their target extension, semantic language, candidate generator, evidence snapshot, rule snapshot and structural parameters before constructing four-valued finite P(S) inputs.
