@@ -388,7 +388,7 @@ class SnapshotPSReductionProjector:
         parameter_digests = dict(scope.parameter_digests)
         if (
             source.tenant_ref != scope.tenant_ref
-            or source.scope_digest != scope.scope_digest
+            or source.scope_digest != scope.to_identity_local_scope(target_structure_ref).scope_digest
             or source.target_structure_ref != target_structure_ref
             or source.logic_layer_ref != scope.logic_layer_ref
             or source.precision_ref != scope.semantic_domain.precision_ref
