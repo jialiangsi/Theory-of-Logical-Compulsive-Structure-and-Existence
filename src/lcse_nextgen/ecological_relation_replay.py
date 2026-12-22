@@ -160,24 +160,30 @@ class EcologicalRelationProofArtifact:
         if not isinstance(self.obligation_bindings, tuple):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_BINDINGS_INVALID")
         else:
-            if any(not isinstance(item, EcologicalProofObligationBinding)
-                   for item in self.obligation_bindings):
+            all_bindings_valid_type = all(
+                isinstance(item, EcologicalProofObligationBinding)
+                for item in self.obligation_bindings
+            )
+            if not all_bindings_valid_type:
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_BINDINGS_INVALID")
             else:
                 for item in self.obligation_bindings:
                     issues.extend(item.validate())
-                if tuple(item.obligation_kind for item in self.obligation_bindings) != self.proof_obligation_kinds:
+                if (
+                    tuple(item.obligation_kind for item in self.obligation_bindings)
+                    != self.proof_obligation_kinds
+                ):
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_BINDINGS_INVALID")
-            if all(isinstance(item, EcologicalProofObligationBinding)
-                   for item in self.obligation_bindings):
                 mapped_refs = tuple(sorted({
-                ref for item in self.obligation_bindings for ref in item.required_proof_refs
-            }))
-            if mapped_refs != self.required_proof_refs:
-                issues.append("ECOLOGICAL_PROOF_ARTIFACT_PROOF_REF_COVERAGE_MISMATCH")
-            node_refs = [
-                ref for item in self.obligation_bindings for ref in item.certificate_node_refs
-            ]
+                    ref for item in self.obligation_bindings
+                    for ref in item.required_proof_refs
+                }))
+                if mapped_refs != self.required_proof_refs:
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_PROOF_REF_COVERAGE_MISMATCH")
+                node_refs = [
+                    ref for item in self.obligation_bindings
+                    for ref in item.certificate_node_refs
+                ]
                 if len(node_refs) != len(set(node_refs)):
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_NODE_REUSE_FORBIDDEN")
         if self.artifact_ref != self.expected_artifact_ref:
