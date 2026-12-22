@@ -118,7 +118,8 @@ def make_bundle():
         expires_at=(NOW+timedelta(hours=1)).isoformat())
     return EvidenceBundle(record, receipt)
 
-def build_pipeline(tmp_path, statuses=(CheckStatus.PASS,), *, candidate=None, bundle=None):
+def build_pipeline(tmp_path, statuses=(CheckStatus.PASS,), *, candidate=None, bundle=None,
+                   identity_reducer=None):
     candidate = candidate or make_candidate()
     bundle = bundle or make_bundle()
     evidence_store = SQLiteEvidenceStore(
@@ -129,7 +130,8 @@ def build_pipeline(tmp_path, statuses=(CheckStatus.PASS,), *, candidate=None, bu
     checker = FakeFormalChecker(statuses)
     pipeline = OpenDomainPipeline(generator=FakeGenerator(candidate),
         evidence_provider=FakeEvidenceProvider((bundle,)), formal_checker=checker,
-        evidence_store=evidence_store, candidate_store=candidate_store)
+        evidence_store=evidence_store, candidate_store=candidate_store,
+        identity_reducer=identity_reducer)
     return pipeline, evidence_store, candidate_store, checker
 
 def request():
@@ -920,3 +922,88 @@ def test_public_open_domain_run_cannot_forge_relation_gate_satisfaction(tmp_path
     assert checker.calls == 0
     assert candidate_store.snapshot().records == ()
     assert evidence_store.snapshot().claims == ()
+
+
+def test_scoped_structure_admission_requires_trusted_p_id_reducer_before_candidate_generation(tmp_path):
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
+    evidence_store.register_claim(CLAIM)
+    base = make_scope_snapshot(evidence_store)
+    scope = replace(
+        base,
+        object_domain=replace(
+            base.object_domain,
+            closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
+            closure_certificate_ref="proof:object-domain-closure",
+        ),
+        logic_layer_ref="logic:structure-computation",
+        limiting_standard_ref="limit:local",
+        application_range_ref="range:entity",
+        time_window_ref="time-window:2026-12",
+        rank_ref="rank:local",
+        identity_lock_required=True,
+    )
+    try:
+        pipeline.run_scoped(request(), scope, tenant_ref="tenant:p", now=NOW)
+    except ValueError as exc:
+        assert "OPEN_DOMAIN_P_ID_REDUCER_REQUIRED" in str(exc)
+    else:
+        raise AssertionError("structured scope must require a trusted P_id reducer")
+    assert pipeline.generator.calls == 0
+    assert checker.calls == 0
+    assert candidate_store.get("candidate:pipeline") is None
+
+
+def test_scoped_structure_admission_consumes_verified_p_id_proof_before_candidate_generation(tmp_path):
+    from types import SimpleNamespace
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind
+    from lcse_nextgen.ps_identity import PSIdentityLockStatus
+
+    class FakeIdentityReducer:
+        def __init__(self):
+            self.calls = 0
+        def reduce(self, scope, evidence_snapshot, *, now):
+            self.calls += 1
+            proof = LocalProofRecord(
+                "proof:p-id:" + "a" * 64, scope.to_local_scope(),
+                ProofKind.STRUCTURAL_IDENTITY, (), tuple(sorted(
+                    item.evidence_ref for item in scope.evidence_domain.entries
+                )), (), "b" * 64, "checker:eag-ps:v1",
+                instance_ref=scope.target_ref,
+            )
+            receipt = SimpleNamespace(
+                scope_digest=scope.scope_digest,
+                target_structure_ref=scope.target_ref,
+            )
+            return SimpleNamespace(
+                locked=True, status=PSIdentityLockStatus.LOCKED_WITHIN_SCOPE,
+                issues=(), proof_record=proof, receipt=receipt,
+            )
+
+    reducer = FakeIdentityReducer()
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(
+        tmp_path, identity_reducer=reducer,
+    )
+    evidence_store.register_claim(CLAIM)
+    base = make_scope_snapshot(evidence_store)
+    scope = replace(
+        base,
+        object_domain=replace(
+            base.object_domain,
+            closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
+            closure_certificate_ref="proof:object-domain-closure",
+        ),
+        logic_layer_ref="logic:structure-computation",
+        limiting_standard_ref="limit:local",
+        application_range_ref="range:entity",
+        time_window_ref="time-window:2026-12",
+        rank_ref="rank:local",
+        identity_lock_required=True,
+    )
+    result = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW,
+    )
+    assert reducer.calls == 1
+    assert result.overall_status == "COMPLETED"
+    assert result.candidates[0].admissible
+    assert checker.calls == 1
+    assert candidate_store.get("candidate:pipeline").candidate.scope_digest == scope.scope_digest
