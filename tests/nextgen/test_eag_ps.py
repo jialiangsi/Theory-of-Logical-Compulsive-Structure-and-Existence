@@ -294,3 +294,27 @@ def test_ps_solver_caps_total_minimum_witness_references(monkeypatch):
     )
     assert result.status is PSStatus.SEARCH_BUDGET_EXCEEDED
     assert result.certificate["phase"] == "MINIMUM_WITNESS_LIMIT"
+
+
+def test_ps_solver_returns_inconclusive_when_coverage_work_budget_is_exhausted(monkeypatch):
+    g, table, _ = run()
+    monkeypatch.setattr(eag_ps, "MAX_COVERAGE_OPS", 1)
+    result = eag_ps.solve_ps(
+        g, universe=tuple(row["id"] for row in ROWS), target=("good",),
+        truth_table=table, anchor_ref="anchor:account", scope_ref="scope:test",
+        evidence_refs=("ev:1", "ev:2"),
+    )
+    assert result.status is PSStatus.SEARCH_BUDGET_EXCEEDED
+    assert result.certificate["phase"] == "COVERAGE_OPERATION_LIMIT"
+
+
+def test_detailed_ps_checker_reports_dp_transition_budget_as_inconclusive(monkeypatch):
+    g, table, result = run()
+    monkeypatch.setattr(eag_ps, "MAX_DP_TRANSITIONS", 1)
+    checked = eag_ps.check_ps_certificate_detailed(
+        result.certificate, generation=g, universe=tuple(row["id"] for row in ROWS),
+        target=("good",), truth_table=table, anchor_ref="anchor:account",
+        scope_ref="scope:test", evidence_refs=("ev:1", "ev:2"), precision="p1",
+    )
+    assert checked.status is PSCheckStatus.INCONCLUSIVE_RESOURCE_LIMIT
+    assert checked.issues == ("EAG_PS_CHECKER_DP_TRANSITION_LIMIT_EXCEEDED",)
