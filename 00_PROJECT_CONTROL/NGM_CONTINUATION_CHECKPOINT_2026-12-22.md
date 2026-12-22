@@ -165,3 +165,9 @@ Current source/test HEAD after receipt binding and canonical reference validatio
 - Exact code/test HEAD: 9a48ffa622addcfaa99491ac4140133570356ea2b0db7884b7e700756412717f.
 - CI run 51064694701: Python 3.11/3.12/3.13 each 598 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded.
 - Remaining gap: closure_certificate_ref is only a typed reference and precondition; no production independent closure-proof resolver is wired into this helper yet. Binary opposition remains non-admissible until closure, partition and mutual-exclusion proofs are replayed against the same scope/evidence/rule snapshot.
+## Boundary exclusion versus binary opposition — precondition contracts
+
+- Added resolve_boundary_exclusion_preconditions: it accepts two or more canonical categories plus an exclusion proof reference and does not require a closed universe.
+- Binary opposition remains stricter: exactly two canonical categories, explicitly CLOSED_PROVEN object domain, closure proof, exhaustive partition proof and mutual-exclusion proof.
+- Both helpers return PRECONDITIONS_READY_FOR_PROOF_CHECK at most. Neither makes a relation admissible; independent proof replay and scope/evidence binding are still required.
+- CI run 51065045512, exact source/test HEAD 9bbec1753709b9f5b2cc406781effe5eddf26aa0816d74ca2c9ec2fe204d814b: Python 3.11/3.12/3.13 each 600 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded.
