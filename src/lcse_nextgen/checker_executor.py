@@ -324,19 +324,21 @@ class ProofRevalidationCheckerExecutor:
             raise ValueError("CHECKER_EXECUTOR_CLOCK_MUST_BE_AWARE")
         issued = issued.astimezone(timezone.utc)
         expires = issued + timedelta(seconds=self.receipt_ttl_seconds)
-        receipt = self.signer.sign(
-            task,
-            status=decision.status,
-            checker_version=decision.checker_version,
-            issued_at=issued.isoformat(),
-            expires_at=expires.isoformat(),
-            certificate_digest=decision.certificate_digest,
-            dependency_refs=decision.dependency_refs,
-            evidence_refs=decision.evidence_refs,
-            assumption_refs=decision.assumption_refs,
-            instance_ref=decision.instance_ref,
-            checker_ref=self.checker_ref,
-        )
+        receipt_args = {
+            "status": decision.status,
+            "checker_version": decision.checker_version,
+            "issued_at": issued.isoformat(),
+            "expires_at": expires.isoformat(),
+            "certificate_digest": decision.certificate_digest,
+            "dependency_refs": decision.dependency_refs,
+            "evidence_refs": decision.evidence_refs,
+            "assumption_refs": decision.assumption_refs,
+            "instance_ref": decision.instance_ref,
+            "checker_ref": self.checker_ref,
+        }
+        if decision.input_bundle_digest:
+            receipt_args["input_bundle_digest"] = decision.input_bundle_digest
+        receipt = self.signer.sign(task, **receipt_args)
         if (
             not isinstance(receipt, ProofRevalidationReceipt)
             or receipt.validate()
