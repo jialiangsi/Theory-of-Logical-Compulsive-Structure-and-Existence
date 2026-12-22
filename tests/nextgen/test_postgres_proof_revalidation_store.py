@@ -497,3 +497,25 @@ def test_postgres_worker_rejects_metadata_only_pass_from_checker_executor(postgr
     assert results[0].outcome is None
     assert results[0].error_type == "ValueError"
     assert store.verify_integrity(signer_and_verifier)
+
+
+
+def test_postgres_store_reads_back_signed_input_bundle_digest(postgres_revalidation_store):
+    store, _, _, _ = postgres_revalidation_store
+    proof, plan, task = make_plan()
+    store.register_plan(plan, (proof,), now=NOW)
+    verifier = HMACProofRevalidationVerifier(KEY, "postgres-checker:v1")
+    receipt = verifier.sign(
+        task, status=ProofRevalidationStatus.PASS, checker_version="checker:2",
+        issued_at=NOW.isoformat(), expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        certificate_digest="b" * 64, dependency_refs=("dep:identity",),
+        evidence_refs=("evidence:proof:2",), assumption_refs=("assumption:bounded",),
+        input_bundle_digest="c" * 64,
+    )
+    store.apply_receipt(
+        plan.plan_id, task.task_id, receipt, verifier,
+        expected_version=1, now=NOW + timedelta(minutes=1),
+    )
+    assert store.verify_integrity(verifier)
+    assert store.get_receipt(receipt.receipt_digest) == receipt
+    assert store.get_receipt(receipt.receipt_digest).input_bundle_digest == "c" * 64
