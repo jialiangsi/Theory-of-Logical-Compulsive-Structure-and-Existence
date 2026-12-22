@@ -41,13 +41,19 @@ class PostgresProofRevalidationRuntime:
     receipt_verifier: Any
     independent_checker: Any | None = None
     input_bundle_builder: ProofReplayInputBundleBuilder | None = None
+    ecological_relation_artifact_store: Any | None = None
 
     def verify_schema(self) -> bool:
-        return all(store.verify_schema() for store in (
+        stores = (
             self.evidence_store, self.rule_store, self.rule_expression_store,
             self.certificate_store, self.target_contract_store, self.open_domain_run_store,
             self.revalidation_store,
-        ))
+        )
+        return all(store.verify_schema() for store in stores) and (
+            self.ecological_relation_artifact_store is None
+            or not callable(getattr(self.ecological_relation_artifact_store, "verify_schema", None))
+            or self.ecological_relation_artifact_store.verify_schema()
+        )
 
     def verify_integrity(self) -> dict[str, bool]:
         return {
@@ -56,6 +62,10 @@ class PostgresProofRevalidationRuntime:
             "rule_expressions": self.rule_expression_store.verify_integrity(),
             "certificates": self.certificate_store.verify_integrity(),
             "target_contracts": self.target_contract_store.verify_integrity(),
+            "ecological_relation_artifacts": (
+                True if self.ecological_relation_artifact_store is None
+                else self.ecological_relation_artifact_store.verify_integrity()
+            ),
             "open_domain_runs": self.open_domain_run_store.verify_integrity(),
             "revalidation": self.revalidation_store.verify_integrity(self.receipt_verifier),
         }
@@ -82,6 +92,7 @@ def create_postgres_proof_revalidation_runtime(
     max_total_assignments: int = 100_000,
     independent_checker: Any | None = None,
     trust_profile_ref: str = "",
+    ecological_relation_artifact_store: Any | None = None,
 ) -> PostgresProofRevalidationRuntime:
     """Create a fully artifact-bound checker worker over migrated PostgreSQL tables."""
     if not callable(connection_factory) or not callable(tenant_context):
@@ -204,6 +215,7 @@ def create_postgres_proof_revalidation_runtime(
             trust_profile_ref=trust_profile_ref,
             clock=clock,
             require_committed_scope_snapshots=True,
+            ecological_relation_artifact_store=ecological_relation_artifact_store,
             max_bundle_bytes=min(
                 MAX_PROOF_REPLAY_BUNDLE_BYTES, checker_input_limit - 64 * 1024,
             ),
@@ -227,7 +239,7 @@ def create_postgres_proof_revalidation_runtime(
         evidence_store, rule_store, rule_expression_store, certificate_store,
         target_contract_store, open_domain_run_store, revalidation_store,
         semantic_checker, executor, worker, receipt_verifier,
-        independent_checker, bundle_builder,
+        independent_checker, bundle_builder, ecological_relation_artifact_store,
     )
     if not runtime.verify_schema():
         raise RuntimeError("POSTGRES_PROOF_REVALIDATION_RUNTIME_SCHEMA_NOT_READY")
