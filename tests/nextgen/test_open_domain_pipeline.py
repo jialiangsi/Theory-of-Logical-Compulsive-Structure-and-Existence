@@ -842,19 +842,20 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
 
     class FakeIdentityReducer:
         def reduce(self, scope, evidence_snapshot, *, target_structure_ref, now):
-            proof_digest = sha256((scope.scope_digest + target_structure_ref).encode()).hexdigest()
+            identity_scope_digest = scope.to_identity_local_scope(target_structure_ref).scope_digest
+            proof_digest = sha256((identity_scope_digest + target_structure_ref).encode()).hexdigest()
             proof_ref = "proof:p-id:" + proof_digest
             contract_ref = "identity-contract:" + target_structure_ref
             receipt = SimpleNamespace(
                 receipt_ref="p-id-receipt-sha256:" + proof_digest,
-                scope_digest=scope.scope_digest,
+                scope_digest=scope.to_identity_local_scope(target_structure_ref).scope_digest,
                 target_structure_ref=target_structure_ref,
                 identity_contract_ref=contract_ref,
                 certificate_digest="a" * 64,
                 checker_version="checker:p-id:v1",
             )
             proof = LocalProofRecord(
-                proof_ref, scope.to_local_scope(), ProofKind.STRUCTURAL_IDENTITY,
+                proof_ref, scope.to_identity_local_scope(target_structure_ref), ProofKind.STRUCTURAL_IDENTITY,
                 (), (), (), "a" * 64, "checker:p-id:v1",
                 instance_ref=target_structure_ref,
             )
@@ -951,7 +952,8 @@ def test_public_open_domain_run_cannot_forge_relation_gate_satisfaction(tmp_path
 
     class FakeIdentityReducer:
         def reduce(self, scope, evidence_snapshot, *, target_structure_ref, now):
-            proof_digest = sha256((scope.scope_digest + target_structure_ref).encode()).hexdigest()
+            identity_scope_digest = scope.to_identity_local_scope(target_structure_ref).scope_digest
+            proof_digest = sha256((identity_scope_digest + target_structure_ref).encode()).hexdigest()
             proof_ref = "proof:p-id:" + proof_digest
             contract_ref = (
                 scope.target_contract_ref if target_structure_ref == scope.target_ref
@@ -959,14 +961,14 @@ def test_public_open_domain_run_cannot_forge_relation_gate_satisfaction(tmp_path
             )
             receipt = SimpleNamespace(
                 receipt_ref="p-id-receipt-sha256:" + proof_digest,
-                scope_digest=scope.scope_digest,
+                scope_digest=scope.to_identity_local_scope(target_structure_ref).scope_digest,
                 target_structure_ref=target_structure_ref,
                 identity_contract_ref=contract_ref,
                 certificate_digest="a" * 64,
                 checker_version="checker:p-id:v1",
             )
             proof = LocalProofRecord(
-                proof_ref, scope.to_local_scope(), ProofKind.STRUCTURAL_IDENTITY,
+                proof_ref, scope.to_identity_local_scope(target_structure_ref), ProofKind.STRUCTURAL_IDENTITY,
                 (), (), (), "a" * 64, "checker:p-id:v1",
                 instance_ref=target_structure_ref,
             )
@@ -1035,9 +1037,10 @@ def test_scoped_structure_admission_consumes_verified_p_id_proof_before_candidat
         def reduce(self, scope, evidence_snapshot, *, target_structure_ref, now):
             self.calls += 1
             from hashlib import sha256
-            receipt_digest = sha256(target_structure_ref.encode()).hexdigest()
+            identity_scope_digest = scope.to_identity_local_scope(target_structure_ref).scope_digest
+            receipt_digest = sha256((identity_scope_digest + target_structure_ref).encode()).hexdigest()
             proof = LocalProofRecord(
-                "proof:p-id:" + receipt_digest, scope.to_local_scope(),
+                "proof:p-id:" + receipt_digest, scope.to_identity_local_scope(target_structure_ref),
                 ProofKind.STRUCTURAL_IDENTITY, (), tuple(sorted(
                     item.evidence_ref for item in scope.evidence_domain.entries
                 )), (), "b" * 64, "checker:eag-ps:v1",
@@ -1045,11 +1048,10 @@ def test_scoped_structure_admission_consumes_verified_p_id_proof_before_candidat
             )
             receipt = SimpleNamespace(
                 receipt_ref="p-id-receipt-sha256:" + receipt_digest,
-                scope_digest=scope.scope_digest,
+                scope_digest=scope.to_identity_local_scope(target_structure_ref).scope_digest,
                 target_structure_ref=target_structure_ref,
                 identity_contract_ref=(
-                    scope.target_contract_ref if target_structure_ref == scope.target_ref
-                    else "contract:" + target_structure_ref
+                    "identity-contract:" + target_structure_ref
                 ),
                 certificate_digest="b" * 64,
                 checker_version="checker:eag-ps:v1",
