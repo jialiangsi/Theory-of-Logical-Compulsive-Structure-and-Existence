@@ -274,3 +274,35 @@ def test_signed_receipt_pins_checker_identity_and_rejects_another_checker():
     assert not wrong_checker.verify(
         receipt, task, historical, plan.new_scope, now=NOW + timedelta(minutes=1),
     )
+
+
+def test_explicit_ecological_dependencies_are_replayed_even_when_old_scope_only():
+    root = proof(proof_ref="proof:relation-root")
+    dependency = proof(proof_ref="proof:identity-dependency")
+    plan = build_proof_revalidation_plan(
+        (root, dependency),
+        ScopeExpansionDelta(scope()),
+        now=NOW,
+        force_revalidate_refs=("proof:identity-dependency", "proof:relation-root"),
+    )
+    assert plan.validate() == ()
+    assert plan.retained_old_scope_proof_refs == ()
+    assert {task.proof_ref for task in plan.tasks} == {
+        "proof:identity-dependency", "proof:relation-root",
+    }
+    assert all(
+        task.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
+        and task.action is ProofRevalidationAction.REVALIDATE
+        and "ECOLOGICAL_RELATION_DEPENDENCY_REPLAY_REQUIRED" in task.invalidation_reasons
+        for task in plan.tasks
+    )
+
+
+def test_forced_ecological_dependency_must_resolve_to_historical_proof():
+    with pytest.raises(ValueError, match="PROOF_REVALIDATION_FORCED_PROOF_MISSING"):
+        build_proof_revalidation_plan(
+            (proof(proof_ref="proof:relation-root"),),
+            ScopeExpansionDelta(scope()),
+            now=NOW,
+            force_revalidate_refs=("proof:missing-dependency",),
+        )
