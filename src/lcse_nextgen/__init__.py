@@ -407,6 +407,7 @@ from .relation_semantics import (
 )
 from .ecological_relation_replay import (
     EcologicalProofObligationBinding, EcologicalRelationProofArtifact,
+    EcologicalProofReferenceBinding,
     InMemoryEcologicalRelationProofArtifactStore,
     build_ecological_relation_proof_artifact, seal_ecological_relation_proof_artifact,
 )
@@ -420,6 +421,7 @@ __all__ += [
     "EcologicalRelationProofInputs", "resolve_ecological_relation_preconditions",
     "build_ecological_relation_constraint", "build_ecological_relation_proof_target_contract",
     "EcologicalProofObligationBinding", "EcologicalRelationProofArtifact",
+    "EcologicalProofReferenceBinding",
     "InMemoryEcologicalRelationProofArtifactStore",
     "build_ecological_relation_proof_artifact", "seal_ecological_relation_proof_artifact",
     "PostgresEcologicalRelationProofArtifactStore", "EcologicalRelationProofArtifactStoreSnapshot",
