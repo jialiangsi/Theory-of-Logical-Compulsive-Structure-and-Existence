@@ -321,11 +321,14 @@ def test_open_domain_pipeline_rechecks_revocation_during_inflight_admission(tmp_
     pipeline.candidate_store = RevokeImmediatelyAfterCandidateRegistration(candidate_store)
     result = pipeline.run(request(), now=NOW)
 
+    assert checker.calls == 1
+    stored = candidate_store.get("candidate:pipeline")
+    assert stored is not None and stored.formal_status is CheckStatus.PASS
+    assert stored.evidence_assessment is not None
     assert result.evidence_snapshot_digest == evidence_store.snapshot().snapshot_digest
     assert result.candidates[0].evidence_value == FourValue.UNKNOWN.value
     assert result.candidates[0].state is CandidateState.UNRESOLVED
     assert not result.candidates[0].admissible
-    assert checker.calls == 1
     assert not candidate_store.is_admissible("candidate:pipeline", now=NOW)
 
 
