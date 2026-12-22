@@ -1,4 +1,6 @@
 from dataclasses import dataclass, replace
+from datetime import datetime, timezone
+from types import SimpleNamespace
 import hashlib
 
 from lcse_nextgen.eag_ps import digest
@@ -727,3 +729,64 @@ def test_proof_source_closure_graph_detects_transitive_dependency_cycle():
         attestations, {proof_a: direct_binding}, relation_ref,
     )
     assert "PROOF_SOURCE_CLOSURE_CYCLE" in result
+
+
+
+def test_independent_worker_recursively_verifies_nested_proof_source_attestations():
+    from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
+
+    relation_ref = "relation:test:worker-closure"
+    child_binding, parent_certificate = _bind_expected_output(
+        _closure_binding("proof:p-id:" + "1" * 64, source_kind="P_ID_RECEIPT"),
+    )
+    parent_ref = "proof:parent-worker"
+    parent_binding = _closure_binding(parent_ref, marker="2")
+    parent_attestation = _attestation_for_source(
+        relation_ref, parent_binding,
+        dependencies=(child_binding.proof_ref,), certificate=parent_certificate,
+    )
+    child_attestation = _attestation_for_source(
+        relation_ref, child_binding, parent_ref=parent_ref,
+    )
+    # The isolated worker's source trust functions are independently tested elsewhere;
+    # this test focuses on complete graph traversal and edge consumption.
+    parent_attestation = replace(
+        parent_attestation,
+        source_revalidation_task=None,
+    )
+    child_attestation = replace(child_attestation)
+    artifact = SimpleNamespace(
+        schema_version="lcse-ecological-relation-proof/3",
+        relation_ref=relation_ref,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        proof_obligation_kinds=(),
+        obligation_bindings=(),
+        proof_reference_bindings=(parent_binding,),
+    )
+    bundle = SimpleNamespace(
+        ecological_relation_artifacts=(artifact,),
+        ecological_proof_reference_attestations=tuple(sorted(
+            (parent_attestation, child_attestation),
+            key=lambda item: (item.relation_ref, item.parent_proof_ref, item.binding.proof_ref),
+        )),
+    )
+    profile = object.__new__(HMACReferenceTrustProfile)
+    profile.ecological_rule_profiles = {"ENVIRONMENT_DERIVATION": {}}
+    profile.ecological_proof_reference_rules = {"ENVIRONMENT_DERIVATION": {
+        "LOCAL_PROOF_CERTIFICATE": {
+            (parent_binding.rule_ref, parent_binding.rule_version, parent_binding.rule_digest),
+        },
+        "P_ID_RECEIPT": {
+            (child_binding.rule_ref, child_binding.rule_version, child_binding.rule_digest),
+        },
+    }}
+    profile.now = lambda: datetime(2026, 12, 23, tzinfo=timezone.utc)
+    profile._verify_local_proof_attestation = lambda *_args: True
+    profile._verify_p_id_attestation = lambda *_args: True
+
+    assert profile.verify_ecological_artifacts(bundle) is True
+    incomplete = SimpleNamespace(
+        ecological_relation_artifacts=(artifact,),
+        ecological_proof_reference_attestations=(parent_attestation,),
+    )
+    assert profile.verify_ecological_artifacts(incomplete) is False
