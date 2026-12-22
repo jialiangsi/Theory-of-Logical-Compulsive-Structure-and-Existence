@@ -470,3 +470,11 @@ __all__ += [
     "Ed25519PSIdentityTargetContractSigner", "Ed25519PSIdentityTargetContractVerifier",
     "InMemoryPSIdentityTargetContractStore", "EvidenceBackedPSReductionSourceResolver",
 ]
+
+
+from .postgres_ps_identity_contract_store import (
+    PostgresPSIdentityTargetContractStore, PSIdentityTargetContractStoreSnapshot,
+)
+__all__ += [
+    "PostgresPSIdentityTargetContractStore", "PSIdentityTargetContractStoreSnapshot",
+]
