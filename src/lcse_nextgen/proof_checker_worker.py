@@ -366,6 +366,19 @@ class HMACReferenceTrustProfile:
             raw["signer_id"], raw["checker_ref"],
         )
 
+    def _verify_p_id_revocation(self, snapshot, receipt_ref, tenant_ref, now):
+        if snapshot is None:
+            return None
+        verifier = self.ps_identity_revocation_authorities.get((
+            getattr(snapshot, "issuer_ref", ""),
+            getattr(snapshot, "verifier_id", ""),
+        ))
+        if verifier is None:
+            return None
+        if verifier.verify(snapshot, tenant_ref=tenant_ref, now=now) is not True:
+            return False
+        return receipt_ref not in snapshot.revoked_receipt_refs
+
     def _verify_p_id_attestation(self, bundle, attestation, now):
         contract = attestation.identity_contract
         record = attestation.identity_record
@@ -381,11 +394,13 @@ class HMACReferenceTrustProfile:
             return None
         receipt_verifier, contract_verifier = authority
         revocation_snapshot = attestation.identity_revocation_snapshot
-        revocation_authority = self.ps_identity_revocation_authorities.get((
-            revocation_snapshot.issuer_ref, revocation_snapshot.verifier_id,
-        )) if revocation_snapshot is not None else None
-        if revocation_authority is None:
+        revocation_status = self._verify_p_id_revocation(
+            revocation_snapshot, receipt.receipt_ref, scope.tenant_ref, now,
+        ) if revocation_snapshot is not None else None
+        if revocation_status is None:
             return None
+        if revocation_status is not True:
+            return False
         try:
             identity_scope = scope.to_identity_local_scope(binding.participant_ref)
             parameter_digests = dict(scope.parameter_digests)
@@ -448,12 +463,6 @@ class HMACReferenceTrustProfile:
             "candidate_language_digest": binding.candidate_language_digest,
             "candidate_language_complete": binding.candidate_language_complete,
         }
-        if not revocation_authority.verify(
-            revocation_snapshot, tenant_ref=scope.tenant_ref, now=now,
-        ):
-            return False
-        if receipt.receipt_ref in revocation_snapshot.revoked_receipt_refs:
-            return False
         return bool(
             contract_verifier.verify(contract, expected_contract, now=now)
             and receipt_verifier.verify(receipt, expected_receipt, now=now)
