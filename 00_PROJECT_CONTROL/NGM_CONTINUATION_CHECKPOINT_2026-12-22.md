@@ -138,3 +138,14 @@ Current source/test HEAD after receipt binding and canonical reference validatio
 - Exact current code/test HEAD: 18b8f46f91e5615af166647aac65640a8e05abc2782c9e4eb0736834870e02f3.
 - CI run 51061409185: Python 3.11/3.12/3.13 each 591 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded.
 - Next open-domain adversarial gap to investigate: race between evidence snapshot freeze, signed revocation commit, formal admission, independent proof replay and scope commit. Existing revocation reassessment tests cover a subsequent run, but not every interleaving within a single in-flight run.
+## Evidence snapshot provenance and in-flight revocation readback — 2026-12-22
+
+- Found and fixed a digest-domain ambiguity: EvidenceGraph.snapshot_digest is a graph-content digest, while EvidenceStoreSnapshot.snapshot_digest includes tenant-bound source-store state. These digests are not interchangeable.
+- EvidenceGraph now carries source_snapshot_digest and source_tenant_ref separately. SQLiteEvidenceStore.graph() and PostgresEvidenceStore.graph() bind these fields from the exact immutable store snapshot used to construct the graph.
+- OpenDomainPipeline now uses the source snapshot digest for run-journal identity and final readback, rather than comparing or storing the graph's independent content digest as if it were the store digest.
+- Added a final evidence-store graph readback before publishing ADMISSION_COMPLETE/COMPLETED. If evidence/revocation state advanced during formal admission, previously assessed candidates are reassessed against the latest graph and results are rebound to the latest source snapshot digest.
+- Added test_open_domain_pipeline_rechecks_revocation_during_inflight_admission: a signed revocation is committed immediately after formal checking but before evidence admission completes; final readback must downgrade the candidate to UNKNOWN/UNRESOLVED and prevent admission. This is distinct from the existing subsequent-run revocation test.
+- The initial test harness accidentally used an unsupported now= keyword on SQLiteEvidenceStore.revoke_evidence and was corrected to its actual API; the final test executes the intended race.
+- Exact source/test HEAD: e90e834a179513495ad393cf4edcc48aa737a2fccbcc943ca55cc98d87c24936.
+- CI run 51063390869: Python 3.11/3.12/3.13 each 592 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded.
+- Residual race boundary: a revocation committed after the final source snapshot readback is a later event, not one that can be atomically prevented across the evidence and candidate stores. The result is explicitly bound to the final snapshot digest; subsequent reads/reassessment must invalidate stale admission. Full cross-store transactional/outbox coordination remains a production requirement.
