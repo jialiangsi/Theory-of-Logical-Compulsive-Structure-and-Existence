@@ -836,8 +836,6 @@ class PSIdentityReductionService:
                 return result(PSIdentityLockStatus.REJECTED)
             if (projection.tenant_ref != tenant or projection.scope_digest != scope_digest
                 or projection.target_structure_ref != target_ref
-                or (target_ref == scope.target_ref
-                    and projection.identity_contract_ref != scope.target_contract_ref)
                 or projection.source_evidence_snapshot_digest != evidence_snapshot.snapshot_digest
                 or projection.scope_evidence_snapshot_digest != scope.evidence_domain.snapshot_digest
                 or projection.rule_snapshot_ref != scope.rule_snapshot_ref
