@@ -1,4 +1,4 @@
-"""Process-isolated reference worker for LCSE proof replay bundle protocol v2.
+"""Process-isolated reference worker for LCSE proof replay bundle protocol v4.
 
 This worker is a reference implementation using HMAC test/reference trust roots.
 It is not a production public-key trust service or a hardened OS sandbox.
@@ -412,10 +412,10 @@ class HMACReferenceTrustProfile:
                 and receipt.checker_version != self._proof_revalidation_checker_version
             )
             or proof.scope.tenant_ref != bundle.plan.new_scope.tenant_ref
-            or proof.dependency_refs
-            or contract.required_proof_refs
         ):
             return False
+        if proof.dependency_refs or contract.required_proof_refs:
+            return None
         root = next(
             (node for node in certificate.nodes if node.node_ref == certificate.root_node_ref),
             None,
