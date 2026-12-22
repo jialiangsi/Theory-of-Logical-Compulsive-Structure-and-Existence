@@ -234,7 +234,7 @@ def test_sir_v2_ecological_relation_requires_signed_target_and_independent_repla
         "relation:derivation:A:B",
         EcologicalRelationKind.ENVIRONMENT_DERIVATION.value,
         ("account-1",),("structure:account-2",),context.scope_id,
-        ("evidence:derivation",),CheckStatus.PASS,parameters,
+        (),CheckStatus.PASS,parameters,
     )
     sir=replace(artifact.sir,structures=artifact.sir.structures+(target,),
         relations=(relation,))
