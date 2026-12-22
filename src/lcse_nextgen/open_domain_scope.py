@@ -883,11 +883,11 @@ class ScopeExpansionDelta:
                 or (
                     previous.logic_layer_ref, previous.limiting_standard_ref,
                     previous.application_range_ref, previous.time_window_ref,
-                    previous.rank_ref,
+                    previous.rank_ref, previous.identity_lock_required,
                 ) != (
                     new_scope.logic_layer_ref, new_scope.limiting_standard_ref,
                     new_scope.application_range_ref, new_scope.time_window_ref,
-                    new_scope.rank_ref,
+                    new_scope.rank_ref, new_scope.identity_lock_required,
                 ),
             previous.related_claim_refs != new_scope.related_claim_refs,
             previous.relation_constraints != new_scope.relation_constraints,
