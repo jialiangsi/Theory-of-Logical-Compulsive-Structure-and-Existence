@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from lcse_nextgen.locality import (
-    LocalProofRecord, LocalScope, ProofImpactKind, ProofKind, ScopeExpansionDelta,
+    LocalProofRecord, LocalScope, ProofImpact, ProofImpactKind, ProofKind, ScopeExpansionDelta,
 )
 from lcse_nextgen.proof_revalidation import (
     ProofRevalidationAction, build_proof_revalidation_plan,
@@ -276,12 +276,21 @@ def test_signed_receipt_pins_checker_identity_and_rejects_another_checker():
     )
 
 
-def test_explicit_ecological_dependencies_are_replayed_even_when_old_scope_only():
+def test_explicit_ecological_dependencies_are_replayed_even_when_old_scope_only(monkeypatch):
+    import lcse_nextgen.proof_revalidation as revalidation
     root = proof(proof_ref="proof:relation-root")
     dependency = proof(proof_ref="proof:identity-dependency")
+    expanded = scope(relation_constraints_digest="f" * 64)
+    delta = ScopeExpansionDelta(expanded)
+    monkeypatch.setattr(
+        revalidation, "assess_proof_impact",
+        lambda old, change: ProofImpact(
+            old.proof_ref, ProofImpactKind.PRESERVED_OLD_SCOPE_ONLY,
+            old.scope.scope_digest, change.new_scope.scope_digest, (), False, True,
+        ),
+    )
     plan = build_proof_revalidation_plan(
-        (root, dependency),
-        ScopeExpansionDelta(scope()),
+        (root, dependency), delta,
         now=NOW,
         force_revalidate_refs=("proof:identity-dependency", "proof:relation-root"),
     )
