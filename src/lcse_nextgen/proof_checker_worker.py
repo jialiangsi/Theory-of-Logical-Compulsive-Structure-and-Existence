@@ -292,8 +292,7 @@ class HMACReferenceTrustProfile:
             )
         return authorities
 
-    @staticmethod
-    def _parse_proof_revalidation_verifier(raw):
+    def _parse_proof_revalidation_verifier(self, raw):
         if raw is None:
             return None
         if not isinstance(raw, dict) or set(raw) != {"signer_id", "checker_ref", "key_b64"}:
