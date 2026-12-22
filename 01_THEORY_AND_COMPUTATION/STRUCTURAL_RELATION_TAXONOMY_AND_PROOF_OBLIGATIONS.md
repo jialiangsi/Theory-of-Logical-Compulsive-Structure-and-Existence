@@ -1,0 +1,72 @@
+# Structural relation taxonomy and proof obligations from LCSE V1.0
+
+Status: theory-to-engineering extraction. This document records the source taxonomy; it does not claim that all relation kinds are already formalized or implemented.
+
+## 1. Foundational separation: P(S) is not R(Sn)
+
+The source distinguishes three separate objects:
+
+- `P(S)`: the minimal complete core logical requirement set that maintains one structure's own identity.
+- `R`: the objective relation itself between two or more already-established independent structures.
+- `R(Sn)`: the minimal complete relation-constraint requirement set that maintains the identity of relation R in its anchored scope.
+
+`R(Sn)` must not be inserted into any participant's `P(S)`. The relation itself must not be inserted into its own relation-constraint set. Deriving relation requirements merely by splitting the relation's verbal definition is circular reasoning. Relation constraints must instead be derived from the participants' P(S) exclusive boundaries and the logical boundary between the participants.
+
+Each relation-constraint candidate must pass the source's two-way/two-dimensional double-negation procedure: denying the relation must collapse the relation and affect at least one participant's identity/category; denying each candidate relation requirement must independently collapse the relation and affect at least one participant; then test non-substitutability and exclusive boundary before admitting it to R(Sn). Redundancy is not inferred from causal linkage or mutual dependence; only complete coverage/equivalence of the same exclusive boundary can establish redundancy.
+
+## 2. Thirteen ecological relation forms
+
+| # | Relation | Distinguishing logical condition | Key exclusion / boundary |
+|---:|---|---|---|
+| 1 | `LOGICAL_ENVIRONMENT_DERIVATION` | A remains identity-complete under anchored extra environment parameters; one or more independent B/C structures necessarily emerge; A's P(S) remains unchanged. | B is not part of A's P(S); A is not transformed. |
+| 2 | `LOGICAL_ENVIRONMENT_EVOLUTION` | Under anchored environment parameters, A's core set is reorganized/collapsed/broken, causing category change; new independent B/C structures emerge. | A's former identity is not inherited by B; distinguish from derivation by whether A's P(S) is preserved. |
+| 3 | `LOGICAL_NECESSARY_CAUSAL_POSITION_GENERATION` | Once cause-position A is established, A's own complete logical boundary necessarily generates effect-position B in a one-way, irreversible sequence without external environmental input. | B cannot precede or stand alone from A; B's empirical execution/observation failure does not retroactively negate A's ontological/logical establishment. |
+| 4 | `LOGICAL_SET_RELATION` | A set-structure's P(S) elements can independently constitute complete substructures A1/A2; A's boundary covers theirs and A's operation necessarily carries them. | Child CA entails parent CA; parent CA need not entail child CA. Distinguish child identity from the external set relation. |
+| 5 | `LOGICAL_BOUNDARY_MUTUAL_EXCLUSION` | Two established independent structures have completely conflicting exclusive boundaries in the same anchored logic layer, target and application range; establishing A necessarily zeros/invalidates B. | Root cause must be core exclusive-boundary conflict, not mere functional or empirical incompatibility. |
+| 6 | `LOGICAL_BINARY_OPPOSITION` | A complete subset of boundary mutual exclusion in a closed binary universe: exactly A and B, same semantic basis, no middle state or third option, complete coverage. | Never infer binary opposition from ordinary A/non-A or an open universe. Both sides require synchronous reduction and proof. |
+| 7 | `LOGICAL_CORRESPONDING_MAPPING` | An abstract ontology-level A necessarily maps under anchored application-layer parameters/precision/limits to one or more independent local structures B/C. | A's P(S) and identity remain unchanged; mapped structures are local to the application anchor and do not redefine A. |
+| 8 | `LOGICAL_ISOMORPHISM` | Two or more independent structures have fully matching logical form, constraint rules and topology. | Their semantic bases, ontology boundaries and application ranges remain independent; isomorphism is not identity. The source also asserts transitivity of the isomorphism relation. |
+| 9 | `LOGICAL_INTERACTION` | A's parameter/state change enters B as a legal input within B's local self-consistency boundary and necessarily changes B's parameters/output. | Can be one-way or two-way. If the input breaks B's core, classify the result under boundary mutual exclusion rather than ordinary interaction. |
+| 10 | `LOGICAL_SYMBIOSIS` | In the same anchored logic layer, target and boundary, A and B are mutually necessary and sufficient; they arise and fail synchronously with no causal ordering. | Distinguish from causal-position generation by absence of one-way temporal order. Outside the anchored scope, each may stand independently. |
+| 11 | `LOGICAL_FAMILY_STRUCTURE` | Independent structures share one fixed semantic basis or part of a lower-level core, then necessarily differentiate under distinct application layers, parameters or endorsement mechanisms. | Each family member retains independent P(S) and identity; shared ancestry does not make members identical. |
+| 12 | `LOGICAL_PARASITIC_CONSTRAINT` | B exists as an independent structure, but its operating efficacy/stability/real-world effect is unidirectionally constrained by A's core; A's CA disables B's function. | A's CA does not cause B's ontological CA; B's parameter/function change does not reciprocally CA A. |
+| 13 | `LOGICAL_RECURSION_SELF_REFERENCE_FEEDBACK` | A dynamic structure feeds its own output back as a legal input to its own core constraints, forming positive acceleration, negative divergence or dynamic-balance feedback. | Feedback must remain within A's local self-consistency boundary and preserve P(S); no unanchored self-reference paradox, and M1/M2 remain binding. |
+
+## 3. The fourteenth item is not a same-rank relation
+
+The source also lists `LOGICAL_ABSOLUTE_DOMAIN`, bringing the displayed catalogue to fourteen items. It is not an ordinary ecological relation between same-rank structures. It refers to the exclusive boundary of an independent-rank invariant structure that has completed structural self-proof. In the tool text's current stage it is explicitly only a logical placeholder until that self-proof closure is complete. Such a structure does not participate in same-rank ecological relation computation; it may only serve as an ultimate adjudication standard. Do not instantiate it as an ordinary same-rank relation edge.
+
+## 4. General axioms and relation-graph constraints
+
+1. Only formally established structures with complete, unchanged P(S) and no CA may enter ecological-relation reasoning.
+2. Every relation must be derived from participant boundaries and their exclusive core constraints; empirical co-occurrence, functional similarity or LLM-suggested association is not proof.
+3. Each relation and its R(Sn) are separately identified and anchored to logic layer, precision, limitation standard, application range, time and rank.
+4. Multiple different relations may exist between the same structures under different anchored parameters/scopes. Relation identity and uniqueness must therefore be interpreted within the fixed scope/parameter tuple, not as a context-free single edge.
+5. Temporal relations must preserve temporal ordering and irreversibility; non-temporal relations may have different restoration semantics.
+6. Independent-rank invariant structures are excluded from same-rank relation operations.
+7. Every relation must pass the relation-level double-negation and non-substitutability proof; an unproven candidate remains UNKNOWN/INCONCLUSIVE and is not admitted to the relation graph.
+8. The relation graph is scoped: every node and edge carries the logic layer, precision, limit standard/application range and parameter-adjustment range. A relation proved in one scope is not reusable in another without impact analysis and revalidation.
+
+## 5. Source taxonomy versus current NGM implementation
+
+- Source taxonomy: thirteen ecological relation forms plus the special logical-absolute-domain boundary item.
+- Current NGM code: first-wave schemas for environment derivation, environment evolution, necessary causal-position generation and symbiosis; `LOGICAL_ABSOLUTE_DOMAIN` is reserved/non-operational.
+- Current relation semantic contracts report `DECLARED_NOT_FORMALIZED`. A precondition resolver result such as `READY_FOR_PROOF_CHECK` is not a formal relation proof.
+- The new admission gate requires `FORMALIZED`, so it intentionally blocks all current ecological relation kinds. This is correct until each kind has a published semantic contract and a complete R(Sn) proof/checker profile.
+- The current proof bundle v3 and ProofCertificateV2 do not yet provide a sound complete mapping from required proof refs to independently checked proof nodes. Bundle v4 must map each proof ref to a compositional certificate node/output digest or provide a separately verified dependency closure. Opaque assumption refs are insufficient.
+
+## 6. Recommended implementation order
+
+1. Formalize the shared relation proof kernel: participant P(S) status, relation identity, scope/rank/time binding, R(Sn), double-negation, non-substitutability, exclusive-boundary and CA impact proof obligations.
+2. Formalize the first four implemented relation kinds against the exact source definitions, including derivation/evolution and causal/symbiosis disambiguation.
+3. Implement compositional proof-ref bindings in ProofCertificateV2 and the independent checker; keep external dependency refs out of V2 unless a versioned ProofRegistry closure protocol is added.
+4. Add proof-backed relation-graph storage, scope invalidation, relation status propagation and adversarial tests.
+5. Add the remaining nine ecological relation kinds one by one, each with its own formal semantics and negative tests; do not map all types to one generic relation predicate.
+6. Keep logical absolute domain outside same-rank relation computation until its separate self-proof is completed and approved.
+
+## 7. Source locations
+
+- Relation constraint set R(Sn), relation graph and relation taxonomy: main PDF pp. 657–668.
+- Structural relation axiom A10-1 and identity/collapse formulas A10-2/A10-3: main PDF pp. 692–694.
+- Relation category/parameter/rank/time boundary rules, especially the explicit distinction between derivation/evolution, causal/symbiosis, mutual exclusion/binary opposition and isomorphism/identity: main PDF pp. 718–726.
+- Middleware RuleProtocol relation atoms for the first-wave relation kinds: main PDF approximately pp. 1833–1854.
