@@ -172,7 +172,7 @@ class EcologicalRelationAdmissionGate:
                 contract.tenant_ref != tenant or contract.scope_id != scope_snapshot.scope_id
                 or contract.target_ref != scope_snapshot.target_ref
                 or contract.semantic_version != scope_snapshot.semantic_domain.semantic_version
-                or contract.relation_constraint_assignment_digest != scope_snapshot.relation_constraints_digest
+                or contract.relation_constraint_assignment_digest != constraint.proof_target_assignment_digest
                 or contract.expected_effect != "ECOLOGICAL_RELATION:" + constraint.relation_kind.value + ":PROVEN"
                 or contract.required_assumption_refs != constraint.required_proof_refs
                 or not contract.ecological_relation_artifact_digest
