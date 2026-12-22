@@ -178,7 +178,7 @@ class ProofReplayInputBundle:
     rule_artifacts: tuple[ProofReplayRuleArtifact, ...]
     target_contract: ProofTargetContract
     committed_scope_snapshots_required: bool = True
-    schema_version: str = "lcse-proof-replay-input/1"
+    schema_version: str = "lcse-proof-replay-input/2"
     bundle_digest: str = ""
 
     def body(self) -> dict[str, Any]:
@@ -227,7 +227,7 @@ class ProofReplayInputBundle:
 
     def validate(self) -> tuple[str, ...]:
         issues: list[str] = []
-        if self.schema_version != "lcse-proof-replay-input/1":
+        if self.schema_version != "lcse-proof-replay-input/2":
             issues.append("PROOF_REPLAY_BUNDLE_SCHEMA_UNSUPPORTED")
         if (
             not isinstance(self.trust_profile_ref, str)
