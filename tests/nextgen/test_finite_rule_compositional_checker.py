@@ -774,3 +774,65 @@ def test_bundle_aware_checker_fails_closed_without_independent_scope_snapshot_re
     )
     assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
     assert decision.input_bundle_digest == bundle.bundle_digest
+
+
+
+def test_reference_trust_profile_pins_exact_ecological_obligation_rule_bindings():
+    from types import SimpleNamespace
+    from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
+
+    rule_digest = "a" * 64
+    raw_profiles = [{
+        "relation_kind": "ENVIRONMENT_DERIVATION",
+        "obligations": [{
+            "obligation_kind": "SOURCE_CORE_PRESERVED",
+            "rules": [{
+                "rule_ref": "rule:ecological:source-core",
+                "rule_version": "1.2.0",
+                "rule_digest": rule_digest,
+            }],
+        }],
+    }]
+    profile = object.__new__(HMACReferenceTrustProfile)
+    profile.ecological_rule_profiles = HMACReferenceTrustProfile._parse_ecological_rule_profiles(
+        raw_profiles,
+    )
+    binding = SimpleNamespace(
+        obligation_kind="SOURCE_CORE_PRESERVED",
+        rule_refs=("rule:ecological:source-core",),
+        rule_versions=("1.2.0",),
+        rule_digests=(rule_digest,),
+    )
+    artifact = SimpleNamespace(
+        relation_kind=SimpleNamespace(value="ENVIRONMENT_DERIVATION"),
+        proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
+        obligation_bindings=(binding,),
+    )
+    bundle = SimpleNamespace(ecological_relation_artifacts=(artifact,))
+    assert profile.verify_ecological_artifacts(bundle) is True
+
+    wrong_binding = replace(binding, rule_digests=("b" * 64,))
+    wrong_artifact = replace(artifact, obligation_bindings=(wrong_binding,))
+    assert profile.verify_ecological_artifacts(
+        SimpleNamespace(ecological_relation_artifacts=(wrong_artifact,))
+    ) is False
+    assert profile.verify_ecological_artifacts(
+        SimpleNamespace(ecological_relation_artifacts=(artifact,))
+    ) is True
+
+
+def test_reference_trust_profile_rejects_malformed_ecological_rule_mapping():
+    from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
+
+    with pytest.raises(ValueError, match="ECOLOGICAL_RULE_BINDING_INVALID"):
+        HMACReferenceTrustProfile._parse_ecological_rule_profiles([{
+            "relation_kind": "ENVIRONMENT_DERIVATION",
+            "obligations": [{
+                "obligation_kind": "SOURCE_CORE_PRESERVED",
+                "rules": [{
+                    "rule_ref": "rule:ecological",
+                    "rule_version": "1.0.0",
+                    "rule_digest": "not-a-digest",
+                }],
+            }],
+        }])
