@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -125,5 +126,5 @@ def test_trust_profile_parser_pins_separate_p_id_revocation_authority():
 def test_revocation_snapshot_rejects_noncanonical_and_malformed_receipt_refs():
     snapshot, _, _ = make_snapshot()
     assert snapshot.validate() == ()
-    malformed, _, _ = make_snapshot(revoked=("not-a-receipt-ref",))
+    malformed = replace(snapshot, revoked_receipt_refs=("not-a-receipt-ref",))
     assert "P_ID_REVOCATION_RECEIPTS_NOT_CANONICAL" in malformed.validate()
