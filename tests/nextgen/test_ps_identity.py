@@ -307,6 +307,8 @@ class AuthenticatedSourceResolver:
             rank_ref=scope.rank_ref,
             candidate_language_ref="language:eag-ps",
             candidate_language_version="0.2.0",
+            candidate_generator_ref="eag-ps-finite-enumerator",
+            candidate_generator_version="0.2.0",
             schema=schema, constants=constants,
             candidate_language_complete=self.language_complete,
             universe=("object:a", "object:b"),
