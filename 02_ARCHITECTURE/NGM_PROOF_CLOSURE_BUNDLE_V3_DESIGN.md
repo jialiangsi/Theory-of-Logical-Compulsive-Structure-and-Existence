@@ -1,6 +1,6 @@
 # Ecological proof-closure bundle v3 — typed proof-reference DAG design
 
-Status: DESIGN BASELINE / NOT IMPLEMENTED. The v1 admission prototype and v2 artifact are fail-closed research components. No ecological relation may be marked SATISFIED until this design is implemented, independently replayed, and adversarially tested.
+Status: V3 ARTIFACT STRUCTURE IMPLEMENTED; V4 REPLAY SOURCE-ATTESTATION PATH PARTIALLY IMPLEMENTED. This document remains the design rationale. See `NGM_PROOF_CLOSURE_BUNDLE_V4_IMPLEMENTATION.md` for the current code/test state and explicit blockers. Transitive local-proof closure, P_id revocation, approved relation semantics and the two-phase pipeline gate remain incomplete. No ecological relation may be marked SATISFIED.
 
 ## 1. Why v2 is not a complete proof closure
 
@@ -113,3 +113,10 @@ Do not reinterpret artifact v2 or replay bundle v3 in place. Introduce artifact 
 ## 11. Non-claims
 
 This design does not establish global/open-world P(S) completeness, formal truth for any ecological relation, universal LCSE theorem validity, production key custody, or Production GA. It defines the missing proof-closure protocol needed before ecological relation admission can become operational.
+
+
+## 12. Implementation status at 2026-12-23
+
+The v3 typed artifact binding structure is implemented in the research branch, and the proof replay transport has advanced to strict schema `lcse-proof-replay-input/4`. Bundle v4 transports typed P_id/local-proof source attestations and the independent worker verifies configured source signatures and exact scope bindings.
+
+This does **not** close the transitive local-proof dependency graph: the worker intentionally returns INCONCLUSIVE for source proofs with external dependencies or required proof refs. P_id revocation enforcement, formal semantics for each ecological relation kind, and durable two-phase admission are also outstanding. The current CI evidence and implementation boundary are recorded in `NGM_PROOF_CLOSURE_BUNDLE_V4_IMPLEMENTATION.md` and checkpoint section 21.
