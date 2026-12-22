@@ -89,3 +89,9 @@ This gate does not claim open-world completeness, universal relation semantics, 
 - Confirm generic checker mode remains INCONCLUSIVE for ecological artifacts.
 - Confirm no candidate generation or evidence admission occurs unless the gate returns SATISFIED.
 - Exercise the full path with the independent checker process and PostgreSQL RLS/immutability stores, not only fake workers.
+
+## 8. Compatibility warning: v1 is a fail-closed prototype, not the final V2 gate
+
+This v1 document describes an external proof-registry closure approach. The current `ProofCertificateV2` model instead requires compositional dependencies to be internal DAG nodes and rejects non-empty external `dependency_refs`. The current ecological artifact v1 only records required proof refs as assumptions and does not map each ref to an independently checked proof node. Therefore the v1 external-LocalProofRecord closure path is not a valid production path for the current V2 certificate format.
+
+Do not wire this v1 gate into a production candidate-admission path. It must be replaced or version-gated by a v2 gate that verifies the typed proof-reference-to-node bindings described in `NGM_PROOF_CLOSURE_BUNDLE_V2_REQUIREMENTS.md`. The current code intentionally blocks all relation kinds before SATISFIED because their semantic contracts are not formalized; the additional bundle incompatibility is a separate hard blocker.
