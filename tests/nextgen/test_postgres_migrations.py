@@ -1348,6 +1348,11 @@ def test_postgres_open_domain_run_ledger_is_idempotent_monotonic_and_tenant_isol
     assert tenant_a.begin("run:1", "scope:1", request_digest, now=now) == record
     with pytest.raises(ValueError, match="OPEN_DOMAIN_RUN_IDEMPOTENCY_CONFLICT"):
         tenant_a.begin("run:1", "scope:other", request_digest, now=now)
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_RUN_IDEMPOTENCY_CONFLICT"):
+        tenant_a.begin(
+            "run:1", "scope:1", digest({"request": "different logical request"}),
+            now=now,
+        )
 
     generated = tenant_a.advance(
         "run:1", expected_version=1, new_state="GENERATED",
@@ -1446,6 +1451,40 @@ def test_postgres_open_domain_run_concurrent_begin_is_idempotent(migrated_postgr
         records = [future.result() for future in [pool.submit(begin) for _ in range(4)]]
     assert all(record == records[0] for record in records)
     assert records[0].state == "PREPARED" and records[0].version == 1
+    assert store.verify_integrity()
+
+
+def test_postgres_open_domain_run_concurrent_begin_rejects_request_digest_conflict(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    store = PostgresOpenDomainRunStore(
+        app_factory, tenant_context=lambda: "tenant:open-domain-conflict-race",
+    )
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    digests = (
+        digest({"request": "first"}),
+        digest({"request": "second"}),
+    )
+
+    def begin(request_digest):
+        try:
+            return ("accepted", store.begin(
+                "run:conflict-race", "scope:conflict-race",
+                request_digest, now=now,
+            ))
+        except ValueError as exc:
+            return ("conflict", str(exc))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(begin, digests))
+    accepted = [value for status, value in outcomes if status == "accepted"]
+    conflicts = [value for status, value in outcomes if status == "conflict"]
+    assert len(accepted) == 1
+    assert len(conflicts) == 1
+    assert conflicts[0] == "OPEN_DOMAIN_RUN_IDEMPOTENCY_CONFLICT"
+    persisted = store.get("run:conflict-race")
+    assert persisted is not None
+    assert persisted.request_digest in digests
+    assert persisted.version == 1 and persisted.state == "PREPARED"
     assert store.verify_integrity()
 
 
