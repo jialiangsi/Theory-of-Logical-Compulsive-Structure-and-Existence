@@ -149,15 +149,42 @@ def test_ecological_relation_artifact_binds_replayed_certificate_node_and_all_sn
         output_structure=output,
         output_digest=digest(output),
     )
+    root_output = {
+        "structure_ref": "structure:A",
+        "assignment": {
+            "relation_ref": relation_ref,
+            "relation_constraint_basis_digest": basis,
+            "proof_target_assignment_digest": assignment_digest,
+            "scope_basis_digest": scope_basis,
+            "evidence_snapshot_digest": evidence_digest,
+            "rule_snapshot_digest": rule_snapshot_digest,
+            "participant_refs_digest": digest(list(participants)),
+            "obligation_node_digest": node.output_digest,
+        },
+        "effect": "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+    }
+    root = ProofCertificateNodeV2(
+        node_ref="proof-node:relation-conclusion",
+        rule_ref="rule:lcse.ecological.environment_derivation.relation_conclusion",
+        rule_version="1.0.0",
+        rule_digest="4" * 64,
+        input_node_refs=(node.node_ref,),
+        input_slot_refs=("slot:source-core",),
+        claim_ref="claim:root",
+        evidence_refs=(),
+        assumption_refs=required_refs,
+        output_structure=root_output,
+        output_digest=digest(root_output),
+    )
     certificate = ProofCertificateV2(
         proof_ref="proof:ecological",
         scope_digest="9" * 64,
-        root_node_ref=node.node_ref,
-        nodes=(node,),
+        root_node_ref=root.node_ref,
+        nodes=(node, root),
         evidence_refs=(),
         assumption_refs=required_refs,
         created_at="2026-12-22T00:00:00+00:00",
-        rule_protocol_digest=rule_protocol_digest_v2((node,)),
+        rule_protocol_digest=rule_protocol_digest_v2((node, root)),
     )
     assert certificate.validate() == ()
     binding = EcologicalProofObligationBinding(
@@ -223,8 +250,8 @@ def test_ecological_relation_artifact_binds_replayed_certificate_node_and_all_sn
     ) == ()
     tampered = replace(node, rule_digest="3" * 64)
     tampered_certificate = replace(
-        certificate, nodes=(tampered,),
-        rule_protocol_digest=rule_protocol_digest_v2((tampered,)),
+        certificate, nodes=(tampered, root),
+        rule_protocol_digest=rule_protocol_digest_v2((tampered, root)),
     )
     assert "ECOLOGICAL_PROOF_ARTIFACT_CERTIFICATE_NODE_BINDING_MISMATCH" in (
         artifact.validate_against(
