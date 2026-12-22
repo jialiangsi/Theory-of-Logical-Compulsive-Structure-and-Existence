@@ -1,10 +1,12 @@
 from lcse_nextgen.relation_semantics import (
     RELATION_CONTRACT_VERSION,
+    BinaryOppositionPreconditionStatus,
     EcologicalRelationAvailability,
     EcologicalRelationKind,
     RelationKind,
     ecological_relation_availability,
     RelationResolution,
+    resolve_binary_opposition_preconditions,
     resolve_relation_contract,
 )
 
