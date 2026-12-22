@@ -714,3 +714,36 @@ def test_compositional_checker_separates_relation_binding_from_output_assignment
         idempotency_key=task.task_id, heartbeat=lambda: None,
     )
     assert decision.status is ProofRevalidationStatus.PASS
+
+
+
+def test_reference_bundle_worker_never_passes_ecological_artifact_without_semantic_profile():
+    from types import SimpleNamespace
+    from lcse_nextgen.proof_checker_worker import evaluate_bundle
+
+    trust_ref = "checker-trust-profile:test-v1"
+    profile = SimpleNamespace(
+        trust_profile_ref=trust_ref,
+        allow_legacy_scope_snapshots=True,
+        checker_ref="checker:compositional",
+        checker_version="2.0",
+    )
+    proof = SimpleNamespace(
+        dependency_refs=("dependency:one",),
+        evidence_refs=("evidence:one",),
+        assumption_refs=("assumption:one",),
+    )
+    certificate = SimpleNamespace(certificate_digest="a" * 64)
+    bundle = SimpleNamespace(
+        trust_profile_ref=trust_ref,
+        committed_scope_snapshots_required=False,
+        validate=lambda: (),
+        ecological_relation_artifacts=(object(),),
+        proof=proof,
+        certificate=certificate,
+        bundle_digest="b" * 64,
+    )
+    decision = evaluate_bundle(bundle, profile)
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+    assert decision.input_bundle_digest == bundle.bundle_digest
+    assert decision.certificate_digest == certificate.certificate_digest
