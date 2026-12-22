@@ -40,6 +40,7 @@
 - [ThinkGraph DAG 规划、资源预算与终止契约](02_ARCHITECTURE/THINKGRAPH_PLANNING_AND_BUDGETS.md)
 - [DEV-0.17 与 NGM 运行时集成边界](02_ARCHITECTURE/DEV_0.17_NGM_RUNTIME_INTEGRATION_BOUNDARY.md)
 - [开放域候选与证据谱系模型](02_ARCHITECTURE/OPEN_DOMAIN_CANDIDATE_AND_EVIDENCE_MODEL.md)
+- [生态关系 Proof Replay Bundle v4 实现与边界](02_ARCHITECTURE/NGM_PROOF_CLOSURE_BUNDLE_V4_IMPLEMENTATION.md)
 - [项目章程](00_PROJECT_CONTROL/PROJECT_CHARTER.md)
 - [资料来源登记](00_PROJECT_CONTROL/SOURCE_REGISTER.md)
 - [理论边界与层级](00_PROJECT_CONTROL/THEORY_BOUNDARIES.md)
@@ -58,19 +59,20 @@
 - L0–L4 规则注册/层级解析、有限域蕴含/冲突 checker 与 SQLiteRuleExpressionStore；
 - SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteRuleExpressionStore、SQLiteOperationStore、SQLitePlanContextStore、SQLiteLocalScopeStore 本地参考适配器；
 - PostgreSQL 16+ RuleProtocol、ProofRevalidation、Evidence、Candidate、L0-L4 Rule、Operation、PlanContext、LocalScope、BackendRegistry、RuleExpression 十类租户隔离 store；迁移 001–021、checksum/advisory-lock runner、RLS/FORCE RLS、列级最小权限、不可变记录与单调事件头数据库触发器；OpenDomainPipeline 已改为通用 EvidenceStorePort/CandidateStorePort/LocalScopeStorePort，可组合 PostgreSQL 证据、候选准入与 proof-lineage 存储；run_scoped 会持久化 scope expansion 和 proof-impact closure；PostgreSQL proof queue 具备 SKIP LOCKED lease acquisition、monotonic fencing token、renewal 与独立 lease audit chain；
-- 受限 NGM→V5 DEV-0.17 单结构桥接。
+- 受限 NGM→V5 DEV-0.17 单结构桥接；生态关系 artifact v3 与 Proof Replay Bundle v4 已有 typed proof-reference source attestation 研究实现，独立 worker 可验证 P_id 合同/回执和 local proof replay receipt；传递 local proof closure 仍明确 INCONCLUSIVE，关系语义未 FORMALIZED。
 
 SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产 KMS/HSM、外部可信来源或真实 Provider。PostgreSQL adapter 与迁移路径已具备，但未经过真实部署、压力/混沌/灾备与安全验收。当前内核不签发生产 capability，也不执行外部副作用。
 
 ## 验证
 
-- 最近一次成功的 NGM reference-kernel workflow：**399 passed**（run 50726786227，commit `95f5c5fef229d190de0c3a204452cbc2267ca24c5de842b7b31cf5b639cdecff`）；覆盖三轴 scope digest 到候选形式回执的签名绑定，以及当时已合入的 PostgreSQL migration-managed RuleProtocol/proof 基础。
-- 随后新增 PostgreSQL EvidenceStore/CandidateStore、迁移 004–007、数据库触发器和 PostgreSQL OpenDomainPipeline 集成测试；截至本次状态更新，后续 GitHub Actions jobs 均在 runner 分配前失败（runner_id=0、steps 为空），因此这些新增代码尚未获得新的 CI 成功结果，不能把 399 passed 视为当前 HEAD 的验证结果。
-- Python 3.11/3.12/3.13 最近一次完整成功矩阵：每个版本 **383 passed / 1 skipped**（run 50723161658）；该结果早于后续 PostgreSQL adapters。
-- 用户提供的 V5.0 DEV-0.17 归档独立复核：V5 pytest **186 passed / 1 skipped**；其余检查详见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV_0.17_REPRODUCED_BASELINE_AUDIT.md)。
+当前隔离研究分支：`research/ngm-proof-closure-admission-gate-2026-12-23`。
 
-这些结果只覆盖当前测试和离线参考环境，不证明完整语义正确性、开放域完备性、分布式可靠性或生产就绪。
+- 最新已验证代码基线：`e20b5bb75e0dab39928dd9274388f8addbac4838530b615e4fa0600047571356`。
+- GitHub Actions workflow `51191942586`：Python 3.11、3.12、3.13 各 **687 passed / 3 skipped**；PostgreSQL 16 tenant-RLS/store integration **50 passed**。
+- 当前研究分支代码基线与主分支隔离；本次工作没有把研究分支合并到 `main`。
+- DEV-0.17 V5.0 归档是独立历史基线，不能与 NGM 当前代码或测试结果混为一谈；其审计见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV017_BASELINE_CODE_AUDIT.md)。
 
+以上仅证明对应代码 SHA 在自动化测试环境中的结果，不证明完整语义正确性、开放域全局完备性、生产信任根、真实 Provider、副作用执行、灾备或 Production GA。
 ## SIR Schema 版本
 
 - `schemas/sir.schema.json` 对应当前 SIR/0.1 runtime dataclass。
