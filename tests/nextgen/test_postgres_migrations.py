@@ -42,7 +42,8 @@ from lcse_nextgen.ps_identity import (
     Ed25519PSIdentityReceiptSigner, PSIdentityRecord,
 )
 from lcse_nextgen.ecological_relation_replay import (
-    EcologicalProofObligationBinding, EcologicalRelationProofArtifact,
+    EcologicalProofObligationBinding, EcologicalParticipantIdentityProofBinding,
+    EcologicalRelationProofArtifact,
     seal_ecological_relation_proof_artifact,
 )
 from lcse_nextgen.relation_semantics import EcologicalRelationKind
@@ -2321,6 +2322,20 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
         expected_effect="ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
         expected_output_digests=("a" * 64,),
     )
+    participant_identity_bindings = tuple(
+        EcologicalParticipantIdentityProofBinding(
+            participant_ref=participant,
+            proof_ref="proof:p-id:" + hashlib.sha256(participant.encode()).hexdigest(),
+            receipt_ref="p-id-receipt-sha256:" + hashlib.sha256(participant.encode()).hexdigest(),
+            identity_contract_ref="ps-identity-contract-sha256:" + hashlib.sha256((participant + ":contract").encode()).hexdigest(),
+            identity_scope_digest=hashlib.sha256((participant + ":scope").encode()).hexdigest(),
+            certificate_digest=hashlib.sha256((participant + ":certificate").encode()).hexdigest(),
+            checker_version="eag-ps-checker:0.2.0",
+            candidate_language_digest=hashlib.sha256((participant + ":language").encode()).hexdigest(),
+            candidate_language_complete="true",
+        )
+        for participant in ("structure:A", "structure:B")
+    )
     artifact = seal_ecological_relation_proof_artifact(EcologicalRelationProofArtifact(
         tenant_ref=tenant_id,
         scope_id="scope:ecological",
@@ -2336,6 +2351,7 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
         rule_snapshot_digest="f" * 64,
         certificate_digest="1" * 64,
         obligation_bindings=(binding,),
+        participant_identity_bindings=participant_identity_bindings,
     ))
     assert store.verify_schema() is True
     assert store.put(artifact) is True
