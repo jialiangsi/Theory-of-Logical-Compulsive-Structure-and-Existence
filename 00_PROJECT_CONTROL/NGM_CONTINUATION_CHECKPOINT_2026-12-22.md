@@ -171,3 +171,14 @@ Current source/test HEAD after receipt binding and canonical reference validatio
 - Binary opposition remains stricter: exactly two canonical categories, explicitly CLOSED_PROVEN object domain, closure proof, exhaustive partition proof and mutual-exclusion proof.
 - Both helpers return PRECONDITIONS_READY_FOR_PROOF_CHECK at most. Neither makes a relation admissible; independent proof replay and scope/evidence binding are still required.
 - CI run 51065045512, exact source/test HEAD 9bbec1753709b9f5b2cc406781effe5eddf26aa0816d74ca2c9ec2fe204d814b: Python 3.11/3.12/3.13 each 600 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded.
+## First-wave ecological relation proof preconditions
+
+- Added EcologicalRelationProofInputs and resolve_ecological_relation_preconditions for four source-grounded forms: environment derivation, environment evolution, necessary causal-position generation, and symbiosis.
+- Derivation requires participant P_id proofs, independently referenced R(Sn) constraint proofs, environment parameter reference, source-core preservation proof, non-alienation proof and target independence proof(s).
+- Evolution requires participant P_id/R(Sn) proofs, environment parameter reference, source-core breakage proof, categorical-alienation proof, target independence and target identity-noninheritance proof(s).
+- Necessary causal-position generation requires exactly two participants, no-external-environment proof, source precedence, target dependency, target non-reverse-precedence and unique-generation proofs.
+- Symbiosis requires exactly two participants, bidirectional mutual-necessity proofs, synchronous generation and failure proofs, and same logic layer, goal and boundary references.
+- The R(Sn) constraint basis digest is derived from participant references, participant P_id proof refs, scope digest, evidence snapshot digest, domain-rule snapshot digest and parameter-boundary digest. The ecological relation label itself is excluded, preventing circular derivation of R(Sn) from R(Sn).
+- The gate distinguishes READY_FOR_PROOF_CHECK, UNRESOLVED, INVALID and RESERVED_NON_OPERATIONAL. READY_FOR_PROOF_CHECK is not admissibility; all proof references still require independent replay against the same snapshots.
+- LOGICAL_ABSOLUTE_DOMAIN remains reserved/non-operational and cannot enter same-rank ecological relation composition.
+- CI run 51066219723 validated source/test commit 30bfca33465b9050a4b3f5c1eca399e6856403f2ab158d74c41cdd324d304f2d on validation-only branch research/ngm-ecological-preconditions-validation-2026-12-22: Python 3.11/3.12/3.13 each 606 passed, 3 skipped; PostgreSQL 16 43 passed. All four jobs succeeded. Validation branch includes only an additional note; do not merge it.
