@@ -1149,6 +1149,24 @@ class ScopeExpansionDelta:
             changed_dependencies.update(
                 item.constraint_ref for item in self.new_scope.relation_constraints
             )
+        if self.scope_mode_changed:
+            changed_dependencies.add(
+                "scope-mode:" + previous.scope_mode.value
+                if isinstance(previous.scope_mode, OpenDomainScopeMode)
+                else "scope-mode:invalid"
+            )
+            changed_dependencies.add(
+                "scope-mode:" + self.new_scope.scope_mode.value
+                if isinstance(self.new_scope.scope_mode, OpenDomainScopeMode)
+                else "scope-mode:invalid"
+            )
+        if self.temporary_local_contract_changed:
+            previous_contract = previous.temporary_local_contract
+            next_contract = self.new_scope.temporary_local_contract
+            if previous_contract is not None:
+                changed_dependencies.add(previous_contract.contract_ref)
+            if next_contract is not None:
+                changed_dependencies.add(next_contract.contract_ref)
         return LocalityScopeExpansionDelta(
             new_scope=self.new_scope.to_local_scope(),
             added_object_refs=self.added_object_refs,
