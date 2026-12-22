@@ -25,7 +25,7 @@ Introduce an immutable `EcologicalProofReferenceBinding` for every member of the
 - `rule_ref`, `rule_version`, `rule_digest`, and `expected_output_digest` for that node;
 - the current relation scope/evidence/rule snapshot digests against which the binding is being consumed.
 
-The binding set must be canonical, duplicate-free, bounded, and cover `required_proof_refs` exactly. A proof reference cannot be represented solely by a string in `assumption_refs`.
+The binding set must be canonical, duplicate-free and bounded. It covers the union of relation-specific `required_proof_refs` and the participant P_id proof refs declared by `participant_identity_bindings`, exactly. The target contract's `required_proof_refs` remains the relation-specific set; P_id prerequisites remain a separate typed category. A proof reference cannot be represented solely by a string in `assumption_refs`.
 
 ## 3. Required internal DAG semantics
 
