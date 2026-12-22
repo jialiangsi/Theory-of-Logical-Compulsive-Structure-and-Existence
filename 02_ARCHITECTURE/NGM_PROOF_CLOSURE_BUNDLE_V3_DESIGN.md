@@ -108,7 +108,7 @@ Tests must cover:
 
 ## 10. Versioning and migration
 
-Do not reinterpret artifact v2 or replay bundle v3 in place. Introduce artifact schema v3 and replay bundle schema v4 with strict parsers. Keep old versions readable only for audit/replay where needed; they cannot satisfy the v3 proof-closure gate. Add a forward-only PostgreSQL migration that explicitly permits the v3 artifact version and stores its typed binding set under the same tenant RLS, immutability and audit-chain protections. Existing artifact records remain immutable.
+Do not reinterpret artifact v2 or replay bundle v3 in place. Introduce artifact schema v3 and replay bundle schema v4 with strict parsers. Keep old versions readable only for audit/replay where needed; they cannot satisfy the v3 proof-closure gate. Forward-only PostgreSQL migrations 043/044 require the v3 typed binding array and exact scope snapshot digest; the artifact store verifies both named CHECK constraints at startup in addition to tenant RLS. The signed target contract separately binds `required_proof_refs`. Existing artifact records remain immutable.
 
 ## 11. Non-claims
 
