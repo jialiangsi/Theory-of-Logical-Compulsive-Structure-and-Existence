@@ -298,22 +298,154 @@ class HMACReferenceTrustProfile:
             return None
         if not isinstance(raw, dict) or set(raw) != {"signer_id", "checker_ref", "key_b64"}:
             raise ValueError("TRUST_PROFILE_PROOF_REVALIDATION_VERIFIER_INVALID")
+        if set(raw) not in (
+            {"signer_id", "checker_ref", "key_b64"},
+            {"signer_id", "checker_ref", "checker_version", "key_b64"},
+        ):
+            raise ValueError("TRUST_PROFILE_PROOF_REVALIDATION_VERIFIER_INVALID")
+        self._proof_revalidation_checker_version = raw.get("checker_version")
+        if self._proof_revalidation_checker_version is not None and (
+            not isinstance(self._proof_revalidation_checker_version, str)
+            or not self._proof_revalidation_checker_version
+        ):
+            raise ValueError("TRUST_PROFILE_PROOF_REVALIDATION_CHECKER_VERSION_INVALID")
         return HMACProofRevalidationVerifier(
             _decode_key(raw["key_b64"], "TRUST_PROFILE_PROOF_REVALIDATION_KEY_INVALID"),
             raw["signer_id"], raw["checker_ref"],
         )
 
+    def _verify_p_id_attestation(self, bundle, attestation, now):
+        contract = attestation.identity_contract
+        record = attestation.identity_record
+        receipt = record.receipt
+        scope = bundle.new_scope_snapshot
+        binding = attestation.binding
+        authority_key = (
+            receipt.issuer_ref, receipt.verifier_id, receipt.checker_ref,
+            contract.issuer_ref, contract.verifier_id,
+        )
+        authority = self.ps_identity_authorities.get(authority_key)
+        if authority is None:
+            return None
+        receipt_verifier, contract_verifier = authority
+        try:
+            identity_scope = scope.to_identity_local_scope(binding.participant_ref)
+            parameter_digests = dict(scope.parameter_digests)
+            object_refs = {item.object_ref for item in scope.object_domain.entries}
+        except (AttributeError, TypeError, ValueError):
+            return False
+        if (
+            identity_scope.scope_digest != binding.source_scope_digest
+            or binding.participant_ref not in scope.identity_target_refs
+            or not set(contract.target_extension).issubset(object_refs)
+            or binding.participant_ref not in contract.target_extension
+            or contract.candidate_language_ref != receipt.candidate_language_ref
+            or contract.candidate_language_version != receipt.candidate_language_version
+            or contract.candidate_language_complete != (receipt.candidate_language_complete == "true")
+            or contract.source_evidence_snapshot_digest != receipt.source_evidence_snapshot_digest
+            or contract.scope_evidence_snapshot_digest != receipt.scope_evidence_snapshot_digest
+        ):
+            return False
+        expected_contract = {
+            "tenant_ref": scope.tenant_ref,
+            "scope_id": scope.scope_id,
+            "scope_digest": identity_scope.scope_digest,
+            "target_structure_ref": binding.participant_ref,
+            "object_domain_digest": scope.object_domain.snapshot_digest,
+            "semantic_version": scope.semantic_domain.semantic_version,
+            "precision_ref": scope.semantic_domain.precision_ref,
+            "logic_layer_ref": scope.logic_layer_ref,
+            "limiting_standard_ref": scope.limiting_standard_ref,
+            "application_range_ref": scope.application_range_ref,
+            "time_window_ref": scope.time_window_ref,
+            "rank_ref": scope.rank_ref,
+            "source_evidence_snapshot_digest": receipt.source_evidence_snapshot_digest,
+            "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
+            "rule_snapshot_ref": scope.rule_snapshot_ref,
+            "rule_version": scope.rule_version,
+            "rule_snapshot_digest": parameter_digests.get("rule_snapshot"),
+            "candidate_language_ref": receipt.candidate_language_ref,
+            "candidate_language_version": receipt.candidate_language_version,
+        }
+        expected_receipt = {
+            "tenant_ref": scope.tenant_ref,
+            "scope_id": scope.scope_id,
+            "scope_digest": identity_scope.scope_digest,
+            "anchor_ref": identity_scope.anchor_ref,
+            "target_structure_ref": binding.participant_ref,
+            "identity_contract_ref": contract.contract_ref,
+            "certificate_digest": binding.source_certificate_digest,
+            "semantic_version": scope.semantic_domain.semantic_version,
+            "logic_layer_ref": scope.logic_layer_ref,
+            "precision_ref": scope.semantic_domain.precision_ref,
+            "limiting_standard_ref": scope.limiting_standard_ref,
+            "application_range_ref": scope.application_range_ref,
+            "time_window_ref": scope.time_window_ref,
+            "rank_ref": scope.rank_ref,
+            "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
+            "rule_snapshot_ref": scope.rule_snapshot_ref,
+            "rule_version": scope.rule_version,
+            "rule_snapshot_digest": parameter_digests.get("rule_snapshot"),
+            "checker_version": binding.checker_version,
+            "candidate_language_digest": binding.candidate_language_digest,
+            "candidate_language_complete": binding.candidate_language_complete,
+        }
+        return bool(
+            contract_verifier.verify(contract, expected_contract, now=now)
+            and receipt_verifier.verify(receipt, expected_receipt, now=now)
+            and record.validate() == ()
+            and record.tenant_ref == scope.tenant_ref
+        )
+
+    def _verify_local_proof_attestation(self, bundle, attestation, now):
+        if self.proof_revalidation_verifier is None:
+            return None
+        proof = attestation.source_proof
+        certificate = attestation.source_certificate
+        contract = attestation.source_target_contract
+        task = attestation.source_revalidation_task
+        receipt = attestation.source_revalidation_receipt
+        if (
+            receipt.checker_ref != self.proof_revalidation_verifier.checker_ref
+            or (
+                self._proof_revalidation_checker_version is not None
+                and receipt.checker_version != self._proof_revalidation_checker_version
+            )
+            or proof.scope.tenant_ref != bundle.plan.new_scope.tenant_ref
+            or proof.dependency_refs
+            or contract.required_proof_refs
+        ):
+            return False
+        root = next(
+            (node for node in certificate.nodes if node.node_ref == certificate.root_node_ref),
+            None,
+        )
+        if root is None or not isinstance(root.output_structure, dict):
+            return False
+        assignment = root.output_structure.get("assignment", {})
+        if not isinstance(assignment, dict):
+            return False
+        if (
+            contract.tenant_ref != proof.scope.tenant_ref
+            or contract.scope_id != proof.scope.scope_id
+            or contract.target_ref != proof.scope.target_ref
+            or contract.semantic_version != proof.scope.semantic_version
+            or contract.expected_structure_ref != root.output_structure.get("structure_ref")
+            or contract.expected_effect != root.output_structure.get("effect")
+            or contract.expected_assignment_digest != digest(assignment)
+            or tuple(contract.required_assumption_refs) != tuple(certificate.assumption_refs)
+            or not self.target_contract_verifier.verify(contract, now=now)
+        ):
+            return False
+        return self.proof_revalidation_verifier.verify(
+            receipt, task, proof, bundle.plan.new_scope, now=now,
+        )
+
     def verify_ecological_artifacts(self, bundle: ProofReplayInputBundle):
-        """Return None when unconfigured, False on mismatch, True on exact profile match."""
+        """Return None when trust is unconfigured, False on mismatch, True on full verification."""
         for artifact in bundle.ecological_relation_artifacts:
-            # Artifact v3 carries typed DAG proof-reference nodes, but bundle v3
-            # does not yet transport the signed source receipts/contracts and
-            # independent proof-reference verifier inputs needed to authenticate
-            # those nodes. Never let a rule allowlist substitute for that trust.
             if artifact.schema_version != "lcse-ecological-relation-proof/3":
                 return False
-            if artifact.proof_reference_bindings:
-                return None
             relation_kind = getattr(artifact.relation_kind, "value", artifact.relation_kind)
             profile = self.ecological_rule_profiles.get(relation_kind)
             if profile is None:
@@ -322,12 +454,38 @@ class HMACReferenceTrustProfile:
                 return False
             for binding in artifact.obligation_bindings:
                 allowed = profile.get(binding.obligation_kind)
-                if not allowed:
+                observed = set(zip(binding.rule_refs, binding.rule_versions, binding.rule_digests))
+                if not allowed or not observed or not observed.issubset(allowed):
                     return False
-                observed = set(zip(
-                    binding.rule_refs, binding.rule_versions, binding.rule_digests,
-                ))
-                if not observed or not observed.issubset(allowed):
+
+            proof_rule_profile = self.ecological_proof_reference_rules.get(relation_kind, {})
+            expected_bindings = {
+                (artifact.relation_ref, item.proof_ref): item
+                for item in artifact.proof_reference_bindings
+            }
+            attestations = {
+                (item.relation_ref, item.binding.proof_ref): item
+                for item in bundle.ecological_proof_reference_attestations
+                if item.relation_ref == artifact.relation_ref
+            }
+            if set(attestations) != set(expected_bindings):
+                return False
+            for key, binding in expected_bindings.items():
+                attestation = attestations[key]
+                if attestation.binding != binding or attestation.validate():
+                    return False
+                allowed = proof_rule_profile.get(binding.source_kind)
+                if not allowed:
+                    return None
+                if (binding.rule_ref, binding.rule_version, binding.rule_digest) not in allowed:
+                    return False
+                if binding.source_kind == "P_ID_RECEIPT":
+                    verified = self._verify_p_id_attestation(bundle, attestation, self.now())
+                else:
+                    verified = self._verify_local_proof_attestation(bundle, attestation, self.now())
+                if verified is None:
+                    return None
+                if verified is not True:
                     return False
         return True
 
