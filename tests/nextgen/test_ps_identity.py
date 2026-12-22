@@ -582,8 +582,11 @@ def test_evidence_backed_projector_rejects_claim_payload_substitution():
         "verification_receipts": [asdict(item) for item in snapshot.verification_receipts],
         "tenant_ref": scope.tenant_ref,
     }
-    bad_snapshot = replace(
-        snapshot, records=bad_records, snapshot_digest=digest(bad_body),
+    bad_snapshot = SimpleNamespace(
+        claims=snapshot.claims, records=bad_records,
+        verification_receipts=snapshot.verification_receipts,
+        revocation_receipts=snapshot.revocation_receipts,
+        snapshot_digest=digest(bad_body), tenant_ref=snapshot.tenant_ref,
     )
     source = resolver.resolve(
         scope, snapshot, target_structure_ref="object:a", now=NOW,
