@@ -28,7 +28,7 @@ from .proof_certificate_v2 import ProofCertificateV2
 
 
 PROTOCOL = "LCSE-PROOF-CHECKER/1"
-BUNDLE_PROTOCOL = "LCSE-PROOF-CHECKER/2"
+BUNDLE_PROTOCOL = "LCSE-PROOF-CHECKER/3"
 
 
 def _jsonable(value):
