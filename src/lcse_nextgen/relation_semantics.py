@@ -60,6 +60,75 @@ class EcologicalRelationAvailability(str, Enum):
     RESERVED_NON_OPERATIONAL = "RESERVED_NON_OPERATIONAL"
 
 
+class BinaryOppositionPreconditionStatus(str, Enum):
+    PRECONDITIONS_READY_FOR_PROOF_CHECK = "PRECONDITIONS_READY_FOR_PROOF_CHECK"
+    UNRESOLVED = "UNRESOLVED"
+    INVALID = "INVALID"
+
+
+@dataclass(frozen=True)
+class BinaryOppositionPreconditionResult:
+    status: BinaryOppositionPreconditionStatus
+    object_domain_snapshot_digest: str
+    closure_basis_digest: str
+    category_refs: tuple[str, ...]
+    required_proof_refs: tuple[str, ...]
+    issues: tuple[str, ...]
+
+
+def resolve_binary_opposition_preconditions(
+    object_domain: object,
+    *,
+    category_refs: tuple[str, ...],
+    exhaustive_partition_proof_ref: str,
+    mutual_exclusion_proof_ref: str,
+) -> BinaryOppositionPreconditionResult:
+    """Shape-gate binary opposition; never treats a finite list as a closed universe.
+
+    A READY result only means the exact proof inputs are present. The closure,
+    exhaustive partition and mutual-exclusion certificates still require
+    independent replay before the relation can become admissible.
+    """
+    from .open_domain_scope import ObjectDomainClosureStatus, ObjectDomainSnapshot
+
+    issues: list[str] = []
+    if not isinstance(object_domain, ObjectDomainSnapshot):
+        return BinaryOppositionPreconditionResult(
+            BinaryOppositionPreconditionStatus.INVALID, "", "", (), (),
+            ("BINARY_OPPOSITION_OBJECT_DOMAIN_INVALID",),
+        )
+    issues.extend(object_domain.validate())
+    if object_domain.closure_status is not ObjectDomainClosureStatus.CLOSED_PROVEN:
+        issues.append("BINARY_OPPOSITION_CLOSED_UNIVERSE_UNPROVEN")
+    if not isinstance(category_refs, tuple) or (
+        len(category_refs) != 2
+        or any(not isinstance(ref, str) or not ref.strip() for ref in category_refs)
+        or category_refs != tuple(sorted(set(category_refs)))
+    ):
+        issues.append("BINARY_OPPOSITION_REQUIRES_EXACTLY_TWO_CANONICAL_CATEGORIES")
+    required_proofs = (object_domain.closure_certificate_ref,
+        exhaustive_partition_proof_ref, mutual_exclusion_proof_ref)
+    if any(not isinstance(ref, str) or not ref.strip() for ref in required_proofs):
+        issues.append("BINARY_OPPOSITION_PROOF_REFERENCES_REQUIRED")
+    invalid_domain = any(
+        issue.startswith("OBJECT_DOMAIN_") for issue in issues
+    )
+    if invalid_domain or "BINARY_OPPOSITION_REQUIRES_EXACTLY_TWO_CANONICAL_CATEGORIES" in issues:
+        status = BinaryOppositionPreconditionStatus.INVALID
+    elif issues:
+        status = BinaryOppositionPreconditionStatus.UNRESOLVED
+    else:
+        status = BinaryOppositionPreconditionStatus.PRECONDITIONS_READY_FOR_PROOF_CHECK
+    return BinaryOppositionPreconditionResult(
+        status,
+        object_domain.snapshot_digest,
+        object_domain.closure_basis_digest,
+        category_refs if isinstance(category_refs, tuple) else (),
+        tuple(sorted(set(ref for ref in required_proofs if isinstance(ref, str) and ref.strip()))),
+        tuple(sorted(set(issues))),
+    )
+
+
 def ecological_relation_availability(
     kind: EcologicalRelationKind,
 ) -> EcologicalRelationAvailability:
