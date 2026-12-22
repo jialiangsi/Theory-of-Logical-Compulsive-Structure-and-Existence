@@ -2464,7 +2464,7 @@ def test_postgres_p_id_store_rejects_tenant_substitution_and_immutable_conflict(
     assert tenant_a.verify_integrity()
 
 
-def _make_ps_identity_target_contract(tenant_ref: str, private_key):
+def _make_ps_identity_target_contract(tenant_ref: str, private_key, *, scope_id="scope:postgres-identity-contract", target_ref="object:postgres-identity-contract"):
     now = datetime.now(timezone.utc)
     signer = Ed25519PSIdentityTargetContractSigner(
         private_key, "ed25519:ps-identity-contract:postgres-test",
@@ -2472,9 +2472,9 @@ def _make_ps_identity_target_contract(tenant_ref: str, private_key):
     )
     return signer.sign({
         "tenant_ref": tenant_ref,
-        "scope_id": "scope:postgres-identity-contract",
+        "scope_id": scope_id,
         "scope_digest": "a" * 64,
-        "target_structure_ref": "object:postgres-identity-contract",
+        "target_structure_ref": target_ref,
         "object_domain_digest": "b" * 64,
         "semantic_version": "semantics:v1",
         "precision_ref": "precision:exact",
@@ -2483,7 +2483,7 @@ def _make_ps_identity_target_contract(tenant_ref: str, private_key):
         "application_range_ref": "range:local",
         "time_window_ref": "time:current",
         "rank_ref": "rank:local",
-        "target_extension": ("object:postgres-identity-contract",),
+        "target_extension": (target_ref,),
         "candidate_language_ref": "language:eag-ps",
         "candidate_language_version": "0.2.0",
         "candidate_generator_ref": "eag-ps-finite-enumerator",
@@ -2513,7 +2513,10 @@ def test_postgres_p_id_identity_contract_store_persists_and_isolates_tenants(mig
         verify_on_startup=False,
     )
     contract_a = _make_ps_identity_target_contract("tenant:contract-a", private)
-    contract_b = _make_ps_identity_target_contract("tenant:contract-b", private)
+    contract_b = _make_ps_identity_target_contract(
+        "tenant:contract-b", private, scope_id="scope:contract-b",
+        target_ref="object:postgres-identity-contract-b",
+    )
     assert contract_a.validate() == ()
     assert contract_b.validate() == ()
     assert tenant_a.put(contract_a)
