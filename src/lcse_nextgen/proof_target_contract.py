@@ -48,6 +48,7 @@ class ProofTargetContract:
     expires_at: str
     signature: str
     signature_algorithm: str = "hmac-sha256"
+    relation_constraint_assignment_digest: str = ""
 
     def body(self) -> dict:
         body = {
@@ -58,6 +59,7 @@ class ProofTargetContract:
             "expected_structure_ref": self.expected_structure_ref,
             "expected_effect": self.expected_effect,
             "expected_assignment_digest": self.expected_assignment_digest,
+            "relation_constraint_assignment_digest": self.relation_constraint_assignment_digest,
             "required_assumption_refs": list(self.required_assumption_refs),
             "issuer_ref": self.issuer_ref,
             "issued_at": self.issued_at,
@@ -86,6 +88,10 @@ class ProofTargetContract:
             issues.append("PROOF_TARGET_CONTRACT_STRUCTURE_REF_INVALID")
         if self.expected_assignment_digest and not _sha256(self.expected_assignment_digest):
             issues.append("PROOF_TARGET_CONTRACT_ASSIGNMENT_DIGEST_INVALID")
+        if self.relation_constraint_assignment_digest and not _sha256(
+            self.relation_constraint_assignment_digest
+        ):
+            issues.append("PROOF_TARGET_CONTRACT_RELATION_ASSIGNMENT_DIGEST_INVALID")
         if (
             not isinstance(self.required_assumption_refs, tuple)
             or any(not _ref(x) for x in self.required_assumption_refs)
@@ -140,6 +146,7 @@ class HMACProofTargetContractAuthority:
         expected_structure_ref: str,
         expected_effect: str,
         expected_assignment_digest: str = "",
+        relation_constraint_assignment_digest: str = "",
         required_assumption_refs: tuple[str, ...] = (),
         issued_at: str,
         expires_at: str,
@@ -153,6 +160,7 @@ class HMACProofTargetContractAuthority:
             expected_structure_ref=expected_structure_ref,
             expected_effect=expected_effect,
             expected_assignment_digest=expected_assignment_digest,
+            relation_constraint_assignment_digest=relation_constraint_assignment_digest,
             required_assumption_refs=tuple(required_assumption_refs),
             issuer_ref=self.issuer_ref,
             issued_at=issued_at,
