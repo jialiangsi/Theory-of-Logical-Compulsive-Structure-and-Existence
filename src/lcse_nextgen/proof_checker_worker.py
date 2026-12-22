@@ -27,6 +27,7 @@ from .ps_identity_revocation import Ed25519PSIdentityRevocationSnapshotVerifier
 from .finite_rule_v2 import finite_rule_v2_digest, validate_finite_rule_v2
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
 from .proof_replay_bundle import ProofReplayInputBundle
+from .ecological_proof_reference_attestations import validate_nested_proof_source_edge
 from .proof_target_contract import HMACProofTargetContractAuthority
 from .rules import (
     HMACRuleAuthorityVerifier, RuleStatus, _aware,
@@ -621,39 +622,8 @@ class HMACReferenceTrustProfile:
             visiting = set()
 
             def verify_nested_edge(parent, child):
-                certificate = parent.source_certificate
-                binding = child.binding
-                nodes = {node.node_ref: node for node in certificate.nodes}
-                node = nodes.get(binding.certificate_node_ref)
-                if node is None or node.node_ref == certificate.root_node_ref:
-                    return False
-                assignment = (
-                    node.output_structure.get("assignment", {})
-                    if isinstance(node.output_structure, dict) else {}
-                )
-                expected_assignment = {
-                    "proof_ref": binding.proof_ref,
-                    "source_kind": binding.source_kind,
-                    "participant_ref": binding.participant_ref,
-                    "source_scope_digest": binding.source_scope_digest,
-                    "source_certificate_digest": binding.source_certificate_digest,
-                    "source_contract_ref": binding.source_contract_ref,
-                    "source_receipt_ref": binding.source_receipt_ref,
-                }
-                return bool(
-                    node.output_digest == binding.expected_output_digest
-                    and node.rule_ref == binding.rule_ref
-                    and node.rule_version == binding.rule_version
-                    and node.rule_digest == binding.rule_digest
-                    and node.output_structure.get("effect") == binding.expected_effect
-                    and isinstance(assignment, dict)
-                    and set(assignment) == set(expected_assignment)
-                    and all(assignment.get(key) == value for key, value in expected_assignment.items())
-                    and any(
-                        node.node_ref in downstream.input_node_refs
-                        for downstream in certificate.nodes
-                        if downstream.node_ref != node.node_ref
-                    )
+                return not validate_nested_proof_source_edge(
+                    parent.source_certificate, child.binding,
                 )
 
             def verify_source(edge, depth):
