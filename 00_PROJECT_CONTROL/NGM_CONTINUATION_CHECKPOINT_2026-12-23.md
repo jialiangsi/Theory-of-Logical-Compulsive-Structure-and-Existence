@@ -123,7 +123,7 @@ CI run `51149792104` succeeded on the code-identical parent tree (the later `e9e
 - Python 3.13: **656 passed, 3 optional PostgreSQL tests skipped**.
 - PostgreSQL 16 tenant RLS/store integration: **45 passed**.
 
-The PostgreSQL 16 job is the actual database integration lane; the three Python-matrix skips must not be counted as passing tests. Current branch HEAD after documentation reconciliation: `e9e91a067c7b5ea64f6df19b82161db8728f9b8e8473272fe55ea02265b3b803`. Default `main` remains `a2d15a62c3ac0b17b76ce37690c436b3ca2bafcc3e6ab28d8504be309cccd4bd` and unchanged.
+The PostgreSQL 16 job is the actual database integration lane; the three Python-matrix skips must not be counted as passing tests. Previous branch HEAD before this checkpoint reconciliation: `e9e91a067c7b5ea64f6df19b82161db8728f9b8e8473272fe55ea02265b3b803`; this checkpoint reconciliation commit: `75dbc555e5932c9087f9ccc981665e30ff9e43533d5c4315de28f9cf2861fc09`. Default `main` remains `a2d15a62c3ac0b17b76ce37690c436b3ca2bafcc3e6ab28d8504be309cccd4bd` and unchanged.
 
 
 ## 11. Full structural-relation taxonomy recovered from the main source
