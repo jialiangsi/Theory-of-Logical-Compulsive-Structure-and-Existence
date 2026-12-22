@@ -148,7 +148,7 @@ def test_operation_law_verifier_must_accept_claimed_laws_before_resolution():
     result=registry.resolve(record.operation.operation_id,
         record.operation.semantic_version,record.operation.scope_id,now=NOW)
     assert result.status is OperationResolutionStatus.DENIED
-    assert result.reason=="OPERATION_LAW_PROOF_VERIFICATION_FAILED"
+    assert result.reason=="OPERATION_LAW_PROOF_REJECTED"
 
 
 def test_operation_law_verifier_can_authorize_exact_signed_operation_law_claims():
