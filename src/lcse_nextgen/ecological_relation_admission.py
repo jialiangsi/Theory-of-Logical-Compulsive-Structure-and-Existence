@@ -198,7 +198,7 @@ class EcologicalRelationAdmissionGate:
                 raise ValueError("ECOLOGICAL_ADMISSION_ROOT_PROOF_MISSING")
             if (
                 root.certificate_digest != certificate.certificate_digest
-                or tuple(sorted(root.dependency_refs)) != constraint.required_proof_refs
+                or not set(root.dependency_refs).issubset(set(constraint.required_proof_refs))
             ):
                 raise ValueError("ECOLOGICAL_ADMISSION_ROOT_PROOF_DEPENDENCY_BINDING_MISMATCH")
             closure = self._proof_closure(root, tenant)
