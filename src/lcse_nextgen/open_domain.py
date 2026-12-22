@@ -807,6 +807,37 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_RUN_STORE_REQUIRED_FOR_RECOVERY")
         run_result_payload = journal.payload.get("run_result")
         relation_gate = journal.payload.get("relation_gate")
+        if journal.state == "COMPLETED" and journal.payload.get("local_ontology_reduction_required") is True:
+            if not isinstance(run_result_payload, Mapping) or digest(run_result_payload) != journal.payload.get("result_digest"):
+                raise ValueError("OPEN_DOMAIN_LOCAL_ONTOLOGY_RESULT_DIGEST_MISMATCH")
+            assessment_payload = journal.payload.get("local_ontology_assessment")
+            proposed_scope_payload = journal.payload.get("local_ontology_proposed_scope")
+            if not isinstance(assessment_payload, Mapping) or not isinstance(proposed_scope_payload, Mapping):
+                raise ValueError("OPEN_DOMAIN_LOCAL_ONTOLOGY_REDUCTION_PAYLOAD_MISSING")
+            assessment = _temporary_local_assessment_from_payload(assessment_payload)
+            proposed_scope = _scope_snapshot_from_payload(dict(proposed_scope_payload))
+            if (
+                assessment.validate()
+                or proposed_scope.validate()
+                or proposed_scope.scope_digest != journal.payload.get("local_ontology_proposed_scope_digest")
+                or assessment.scope_digest != proposed_scope.scope_digest
+                or assessment.evidence_snapshot_digest != run_result_payload.get("evidence_snapshot_digest")
+                or assessment.decision not in {"REOPEN_REQUIRED", "UNDETERMINED"}
+                or proposed_scope.scope_id != scope_snapshot.scope_id
+                or proposed_scope.tenant_ref != scope_snapshot.tenant_ref
+            ):
+                raise ValueError("OPEN_DOMAIN_LOCAL_ONTOLOGY_REDUCTION_BINDING_INVALID")
+            base_result = _run_result_from_payload(dict(run_result_payload))
+            return replace(
+                base_result,
+                overall_status=assessment.decision,
+                input_scope_digest=scope_snapshot.scope_digest,
+                result_scope_digest=scope_snapshot.scope_digest,
+                **_local_ontology_result_fields(
+                    assessment, reduction_required=True,
+                    proposed_scope_digest=proposed_scope.scope_digest,
+                ),
+            )
         if isinstance(relation_gate, Mapping) and relation_gate.get("status") not in {
             "NOT_REQUIRED", "SATISFIED",
         }:
@@ -834,10 +865,33 @@ class OpenDomainPipeline:
                 or relation_gate.get("scope_digest") != scope_snapshot.scope_digest
             ):
                 raise ValueError("OPEN_DOMAIN_BLOCKED_RELATION_RESULT_BINDING_MISMATCH")
+            local_fields = {}
+            assessment_payload = journal.payload.get("local_ontology_assessment")
+            if isinstance(assessment_payload, Mapping):
+                proposed_scope_payload = journal.payload.get("local_ontology_proposed_scope")
+                if not isinstance(proposed_scope_payload, Mapping):
+                    raise ValueError("OPEN_DOMAIN_BLOCKED_RELATION_LOCAL_SCOPE_PAYLOAD_MISSING")
+                assessment = _temporary_local_assessment_from_payload(assessment_payload)
+                proposed_scope = _scope_snapshot_from_payload(dict(proposed_scope_payload))
+                if (
+                    assessment.validate() or proposed_scope.validate()
+                    or assessment.scope_digest != proposed_scope.scope_digest
+                    or proposed_scope.scope_digest != journal.payload.get("local_ontology_proposed_scope_digest")
+                    or assessment.evidence_snapshot_digest != run_payload.get("evidence_snapshot_digest")
+                ):
+                    raise ValueError("OPEN_DOMAIN_BLOCKED_RELATION_LOCAL_SCOPE_BINDING_INVALID")
+                local_fields = _local_ontology_result_fields(
+                    assessment,
+                    proposed_scope_digest=(
+                        proposed_scope.scope_digest
+                        if proposed_scope.scope_digest != scope_snapshot.scope_digest else ""
+                    ),
+                )
             return replace(
                 blocked_result,
                 input_scope_digest=scope_snapshot.scope_digest,
                 result_scope_digest=scope_snapshot.scope_digest,
+                **local_fields,
             )
         result_scope_payload = journal.payload.get("result_scope")
         if not isinstance(run_result_payload, dict) or not isinstance(result_scope_payload, dict):
