@@ -636,6 +636,17 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         endpoints = set(relation.source_structure_refs) | set(relation.target_structure_refs)
         if not endpoints or not endpoints.issubset(structure_ids):
             issues.append("SIR_V2_RELATION_ENDPOINT_MISSING")
+        try:
+            ecological_kind = EcologicalRelationKind(relation.relation_type)
+        except (TypeError, ValueError):
+            ecological_kind = None
+        if ecological_kind is not None:
+            ecological_issues, ecological_unresolved = _validate_ecological_relation_assertion(
+                relation, sir, context=context,
+            )
+            issues.extend(ecological_issues)
+            unresolved.extend(ecological_unresolved)
+            continue
         resolution = resolve_relation_contract(
             relation.relation_type,
             source_refs=relation.source_structure_refs,
