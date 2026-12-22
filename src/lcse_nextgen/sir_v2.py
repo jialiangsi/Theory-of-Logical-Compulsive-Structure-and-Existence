@@ -20,8 +20,9 @@ from .model import (
 )
 from .sir import ConstraintKind, SIRBackendRequirement, SIRConstraint, SIRProofObligation, SIRReadbackContract
 from .relation_semantics import (
-    EcologicalRelationKind, EcologicalRelationPreconditionStatus,
-    EcologicalRelationProofInputs, RelationResolution,
+    EcologicalRelationConstraint, EcologicalRelationKind,
+    EcologicalRelationPreconditionStatus, EcologicalRelationProofInputs,
+    RelationResolution,
     resolve_ecological_relation_preconditions, resolve_relation_contract,
 )
 from .proof_target_contract import ProofTargetContract
@@ -130,6 +131,7 @@ class SIRValidationV2:
     unresolved: tuple[str, ...]
     sir_hash: str
     execution_plan_digest: str = ""
+    ecological_relation_constraints: tuple[EcologicalRelationConstraint, ...] = ()
 
 
 def sir_v2_payload(sir: SIRModuleV2) -> dict[str, Any]:
@@ -328,23 +330,23 @@ def _validate_ecological_relation_assertion(
     sir: SIRModuleV2,
     *,
     context: Mapping[str, Any],
-) -> tuple[tuple[str, ...], tuple[str, ...]]:
+) -> tuple[tuple[str, ...], tuple[str, ...], EcologicalRelationConstraint | None]:
     issues: list[str] = []
     unresolved: list[str] = []
     try:
         kind = EcologicalRelationKind(relation.relation_type)
     except (TypeError, ValueError):
-        return (), ("SIR_V2_ECOLOGICAL_RELATION_KIND_UNSUPPORTED:" + relation.relation_id,)
+        return (), ("SIR_V2_ECOLOGICAL_RELATION_KIND_UNSUPPORTED:" + relation.relation_id,), None
     inputs, input_issues = _ecological_relation_inputs(relation, sir)
     if input_issues or inputs is None:
-        return tuple(input_issues), ()
+        return tuple(input_issues), (), None
     preconditions = resolve_ecological_relation_preconditions(inputs)
     if preconditions.status is EcologicalRelationPreconditionStatus.INVALID:
         issues.extend(
             "SIR_V2_ECOLOGICAL_RELATION_PRECONDITION:" + relation.relation_id + ":" + issue
             for issue in preconditions.issues
         )
-        return tuple(issues), ()
+        return tuple(issues), (), None
     if preconditions.status is EcologicalRelationPreconditionStatus.RESERVED_NON_OPERATIONAL:
         return (), ("SIR_V2_ECOLOGICAL_RELATION_RESERVED:" + relation.relation_id,)
     if preconditions.status is EcologicalRelationPreconditionStatus.UNRESOLVED:
@@ -352,7 +354,7 @@ def _validate_ecological_relation_assertion(
             "SIR_V2_ECOLOGICAL_RELATION_PRECONDITION:" + relation.relation_id + ":" + issue
             for issue in preconditions.issues
         )
-        return (), tuple(unresolved)
+        return (), tuple(unresolved), None
 
     parameters = relation.parameters
     snapshot_bindings = (
@@ -422,7 +424,18 @@ def _validate_ecological_relation_assertion(
         issues.append("SIR_V2_ECOLOGICAL_RELATION_PROOF_TARGET_BINDING_MISMATCH:" + relation.relation_id)
         return tuple(issues), ()
     unresolved.append("SIR_V2_ECOLOGICAL_RELATION_PROOF_REPLAY_REQUIRED:" + relation.relation_id)
-    return (), tuple(unresolved)
+    ecological_constraint = EcologicalRelationConstraint(
+        constraint_ref="constraint:" + relation.relation_id,
+        relation_ref=relation.relation_id,
+        relation_kind=kind,
+        participant_refs=inputs.participant_refs,
+        relation_constraint_basis_digest=preconditions.relation_constraint_basis_digest,
+        proof_target_assignment_digest=preconditions.proof_target_assignment_digest,
+        proof_target_contract_ref=contract.contract_ref,
+        proof_obligation_kinds=preconditions.proof_obligation_kinds,
+        required_proof_refs=preconditions.required_proof_refs,
+    )
+    return (), tuple(unresolved), ecological_constraint
 
 
 def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValidationV2:
@@ -431,6 +444,7 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         return SIRValidationV2(False, False, ("SIR_V2_INPUT_TYPE_INVALID",), (), "")
     issues: list[str] = []
     unresolved: list[str] = []
+    ecological_relation_constraints: list[EcologicalRelationConstraint] = []
     if sir.sir_version != SIR_V2_VERSION:
         issues.append("SIR_V2_VERSION_UNSUPPORTED")
     required = (sir.sir_id, sir.semantic_version, sir.scope_id, sir.evidence_graph_ref,
@@ -662,11 +676,13 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         except (TypeError, ValueError):
             ecological_kind = None
         if ecological_kind is not None:
-            ecological_issues, ecological_unresolved = _validate_ecological_relation_assertion(
-                relation, sir, context=context,
+            ecological_issues, ecological_unresolved, ecological_constraint = (
+                _validate_ecological_relation_assertion(relation, sir, context=context)
             )
             issues.extend(ecological_issues)
             unresolved.extend(ecological_unresolved)
+            if ecological_constraint is not None:
+                ecological_relation_constraints.append(ecological_constraint)
             continue
         resolution = resolve_relation_contract(
             relation.relation_type,
@@ -815,4 +831,5 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
     valid = not issues
     admissible = valid and not unresolved and anchor.status is FourValue.TRUE
     return SIRValidationV2(valid, admissible, tuple(sorted(set(issues))),
-        tuple(sorted(set(unresolved))), hashed, execution_plan_digest)
+        tuple(sorted(set(unresolved))), hashed, execution_plan_digest,
+        tuple(ecological_relation_constraints))
