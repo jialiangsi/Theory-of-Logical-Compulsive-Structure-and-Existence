@@ -127,6 +127,11 @@ class PostgresOpenDomainScopeResolver:
             or self.target_contract_verifier.verify(contract, now=now) is not True
         ):
             return False
+        expected_assumptions = set(snapshot.assumptions)
+        for item in snapshot.relation_constraints:
+            expected_assumptions.update(getattr(item, "required_proof_refs", ()))
+        if contract.required_assumption_refs != tuple(sorted(expected_assumptions)):
+            return False
         ecological = tuple(snapshot.relation_constraints)
         if ecological:
             if len(ecological) != 1:
@@ -135,7 +140,7 @@ class PostgresOpenDomainScopeResolver:
             if (
                 contract.relation_constraint_assignment_digest
                     != constraint.proof_target_assignment_digest
-                or contract.required_assumption_refs != constraint.required_proof_refs
+                or not set(constraint.required_proof_refs).issubset(contract.required_assumption_refs)
                 or not contract.ecological_relation_artifact_digest
             ):
                 return False
