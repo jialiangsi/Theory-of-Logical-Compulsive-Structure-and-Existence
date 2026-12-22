@@ -931,3 +931,38 @@ def test_identity_lock_mode_is_digest_bound_and_invalidates_prior_scope_proofs()
     assert delta.parameters_changed
     assert previous.scope_digest != locked.scope_digest
     assert previous.to_local_scope().parameter_snapshot_digest != locked.to_local_scope().parameter_snapshot_digest
+
+
+def test_ecological_relation_scope_requires_p_id_for_every_participant():
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationConstraint, EcologicalRelationKind,
+    )
+    constraint = EcologicalRelationConstraint(
+        constraint_ref="constraint:ecological:owns",
+        relation_ref="relation:owns",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        participant_refs=("object:a", "object:b"),
+        relation_constraint_basis_digest=h("relation-basis"),
+        proof_target_assignment_digest=h("proof-assignment"),
+        proof_target_contract_ref="contract:ecological-relation",
+        proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
+        required_proof_refs=("proof:p-id:object-a", "proof:p-id:object-b"),
+    )
+    base = make_scope(
+        target_ref="object:a", relation_constraints=(constraint,),
+    )
+    missing_lock = replace(base, identity_target_refs=("object:a", "object:b"))
+    assert "OPEN_DOMAIN_ECOLOGICAL_RELATION_P_ID_LOCK_REQUIRED" in missing_lock.validate()
+
+    missing_participant = replace(
+        base, identity_lock_required=True, identity_target_refs=("object:a",),
+    )
+    assert "OPEN_DOMAIN_ECOLOGICAL_RELATION_PARTICIPANT_P_ID_TARGETS_INCOMPLETE" in (
+        missing_participant.validate()
+    )
+
+    complete = replace(
+        base, identity_lock_required=True,
+        identity_target_refs=("object:a", "object:b"),
+    )
+    assert complete.validate() == ()
