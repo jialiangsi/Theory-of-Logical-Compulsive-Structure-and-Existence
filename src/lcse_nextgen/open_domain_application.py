@@ -193,6 +193,7 @@ class OpenDomainApplicationService:
             or request.claim.scope_id != request.scope_id
             or not _valid_ref(request.claim.claim_id, "claim:")
             or not _valid_ref(request.scope_id, "scope:")
+            or not _valid_ref(request.scope_snapshot_ref, "open-domain-scope-sha256:")
         ):
             raise ValueError("OPEN_DOMAIN_CLAIM_SCOPE_BINDING_INVALID")
         if (
@@ -238,6 +239,8 @@ class OpenDomainApplicationService:
                 or scope_snapshot.scope_id != normalized_request.scope_id
                 or scope_snapshot.claim_ref != normalized_request.claim.claim_id
                 or scope_snapshot.target_ref != normalized_request.claim.subject_ref
+                or ("open-domain-scope-sha256:" + scope_snapshot.scope_digest)
+                    != normalized_request.scope_snapshot_ref
             ):
                 raise PermissionError("OPEN_DOMAIN_SCOPE_RESOLVER_BINDING_MISMATCH")
             trusted_scope = self.scope_resolver.verify(
