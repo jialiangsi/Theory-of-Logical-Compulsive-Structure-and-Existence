@@ -69,7 +69,7 @@ class _RevalidationStore:
         self.tasks = {}
     def tenant_context(self):
         return TENANT
-    def verify_integrity(self):
+    def verify_integrity(self, verifier=None):
         return True
     def register_plan(self, plan, proofs, *, now=None):
         self.plans[plan.plan_id] = plan
