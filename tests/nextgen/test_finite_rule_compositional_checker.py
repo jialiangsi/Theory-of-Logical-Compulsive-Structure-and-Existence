@@ -814,7 +814,7 @@ def test_reference_trust_profile_pins_exact_ecological_obligation_rule_bindings(
         proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
         obligation_bindings=(binding,),
     )
-    bundle = SimpleNamespace(ecological_relation_artifacts=(artifact,))
+    bundle = SimpleNamespace(ecological_relation_artifacts=(artifact,), ecological_proof_reference_attestations=())
     assert profile.verify_ecological_artifacts(bundle) is True
 
     wrong_binding = SimpleNamespace(
@@ -831,16 +831,16 @@ def test_reference_trust_profile_pins_exact_ecological_obligation_rule_bindings(
         obligation_bindings=(wrong_binding,),
     )
     assert profile.verify_ecological_artifacts(
-        SimpleNamespace(ecological_relation_artifacts=(wrong_artifact,))
+        SimpleNamespace(ecological_relation_artifacts=(wrong_artifact,), ecological_proof_reference_attestations=())
     ) is False
     assert profile.verify_ecological_artifacts(
-        SimpleNamespace(ecological_relation_artifacts=(artifact,))
+        SimpleNamespace(ecological_relation_artifacts=(artifact,), ecological_proof_reference_attestations=())
     ) is True
     unauthenticated_sources = SimpleNamespace(
         **{**artifact.__dict__, "proof_reference_bindings": ("typed-proof-ref",)},
     )
     assert profile.verify_ecological_artifacts(
-        SimpleNamespace(ecological_relation_artifacts=(unauthenticated_sources,))
+        SimpleNamespace(ecological_relation_artifacts=(unauthenticated_sources,), ecological_proof_reference_attestations=())
     ) is None
 
 
