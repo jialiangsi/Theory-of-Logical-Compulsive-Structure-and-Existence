@@ -1013,7 +1013,22 @@ class OpenDomainPipeline:
         relation_value = "NOT_REQUIRED"
         relation_graph_digest = ""
         relation_evaluation_digest = ""
-        if scope_snapshot.relation_constraints:
+        from .relation_semantics import EcologicalRelationConstraint
+        if scope_snapshot.relation_constraints and any(
+            isinstance(item, EcologicalRelationConstraint)
+            for item in scope_snapshot.relation_constraints
+        ):
+            ecological_constraint = scope_snapshot.relation_constraints[0]
+            relation_gate_status = "INCONCLUSIVE_PROOF_REPLAY_REQUIRED"
+            relation_value = "UNKNOWN"
+            relation_graph_digest = scope_snapshot.relation_constraints_digest
+            relation_evaluation_digest = digest({
+                "constraint_ref": ecological_constraint.constraint_ref,
+                "proof_target_contract_ref": ecological_constraint.proof_target_contract_ref,
+                "proof_target_assignment_digest": ecological_constraint.proof_target_assignment_digest,
+                "status": relation_gate_status,
+            })
+        elif scope_snapshot.relation_constraints:
             evidence_verifier = getattr(self.evidence_store, "verifier", None)
             if not callable(getattr(evidence_verifier, "verify", None)):
                 relation_gate_status = "INCONCLUSIVE_GRAPH_INVALID"
