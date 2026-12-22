@@ -195,6 +195,85 @@ class ObjectDomainSnapshot:
         return result
 
 
+class OpenDomainScopeMode(str, Enum):
+    UNCLASSIFIED = "UNCLASSIFIED"
+    TEMPORARY_LOCAL = "TEMPORARY_LOCAL"
+    CLOSED_PROVEN = "CLOSED_PROVEN"
+
+
+@dataclass(frozen=True)
+class TemporaryLocalOntologyContract:
+    """Falsifiable, expiring local ontology boundary; never a global-closure claim."""
+
+    generation: int
+    objective_limit_evidence_refs: tuple[str, ...]
+    maximum_converged_boundary_ref: str
+    transitional_ps_ref: str
+    falsifiable_condition_refs: tuple[str, ...]
+    update_trigger_rule_ref: str
+    promotion_rule_ref: str
+    expires_at: str
+    marked_as_temporary: bool = True
+    update_on_boundary_exceeded: bool = True
+    update_on_falsification: bool = True
+    contract_ref: str = ""
+
+    def digest_body(self) -> dict[str, Any]:
+        return {
+            "generation": self.generation,
+            "objective_limit_evidence_refs": self.objective_limit_evidence_refs,
+            "maximum_converged_boundary_ref": self.maximum_converged_boundary_ref,
+            "transitional_ps_ref": self.transitional_ps_ref,
+            "falsifiable_condition_refs": self.falsifiable_condition_refs,
+            "update_trigger_rule_ref": self.update_trigger_rule_ref,
+            "promotion_rule_ref": self.promotion_rule_ref,
+            "expires_at": self.expires_at,
+            "marked_as_temporary": self.marked_as_temporary,
+            "update_on_boundary_exceeded": self.update_on_boundary_exceeded,
+            "update_on_falsification": self.update_on_falsification,
+        }
+
+    @property
+    def expected_contract_ref(self) -> str:
+        return "temporary-local-ontology-sha256:" + _digest(self.digest_body())
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if type(self.generation) is not int or self.generation < 1:
+            issues.append("TEMPORARY_LOCAL_GENERATION_INVALID")
+        if (
+            not _unique_refs(self.objective_limit_evidence_refs)
+            or self.objective_limit_evidence_refs != tuple(sorted(self.objective_limit_evidence_refs))
+            or not self.objective_limit_evidence_refs
+        ):
+            issues.append("TEMPORARY_LOCAL_OBJECTIVE_LIMIT_EVIDENCE_REQUIRED")
+        if not _valid_ref(self.maximum_converged_boundary_ref):
+            issues.append("TEMPORARY_LOCAL_MAXIMUM_BOUNDARY_REQUIRED")
+        if not _valid_ref(self.transitional_ps_ref, "ps-candidate:"):
+            issues.append("TEMPORARY_LOCAL_TRANSITIONAL_PS_REQUIRED")
+        if (
+            not _unique_refs(self.falsifiable_condition_refs)
+            or self.falsifiable_condition_refs != tuple(sorted(self.falsifiable_condition_refs))
+            or not self.falsifiable_condition_refs
+        ):
+            issues.append("TEMPORARY_LOCAL_FALSIFIABLE_CONDITIONS_REQUIRED")
+        if not _valid_ref(self.update_trigger_rule_ref) or not _valid_ref(self.promotion_rule_ref):
+            issues.append("TEMPORARY_LOCAL_UPDATE_AND_PROMOTION_RULES_REQUIRED")
+        if not _valid_timestamp(self.expires_at):
+            issues.append("TEMPORARY_LOCAL_EXPIRY_INVALID")
+        if (
+            type(self.marked_as_temporary) is not bool or not self.marked_as_temporary
+            or type(self.update_on_boundary_exceeded) is not bool
+            or not self.update_on_boundary_exceeded
+            or type(self.update_on_falsification) is not bool
+            or not self.update_on_falsification
+        ):
+            issues.append("TEMPORARY_LOCAL_FALSIFIABILITY_AND_UPDATE_POLICY_REQUIRED")
+        if self.contract_ref != self.expected_contract_ref:
+            issues.append("TEMPORARY_LOCAL_CONTRACT_DIGEST_MISMATCH")
+        return tuple(sorted(set(issues)))
+
+
 @dataclass(frozen=True, order=True)
 class SemanticBinding:
     semantic_ref: str
