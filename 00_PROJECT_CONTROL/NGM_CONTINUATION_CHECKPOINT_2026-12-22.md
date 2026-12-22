@@ -255,3 +255,25 @@ The compositional checker correctly compares `expected_assignment_digest` to the
 3. The independent checker must resolve every obligation to certificate nodes/evidence and replay each relation-specific predicate. Missing/unknown/conflicting/revoked evidence returns UNKNOWN/CONFLICT/INCONCLUSIVE as appropriate; no LLM label or opaque proof-ref string may authorize a relation.
 4. Only after independent replay succeeds may the relation gate become TRUE/admissible. Preserve the current fail-closed behavior until then.
 5. Keep generic `expected_assignment_digest` and `relation_constraint_assignment_digest` separate in every SIR, bundle, checker, store and migration path. Never recombine them.
+
+
+## Typed ecological relation replay artifact and Proof Replay Bundle v3
+
+- Added `ecological_relation_replay.py` with `EcologicalProofObligationBinding` and content-addressed `EcologicalRelationProofArtifact`.
+- The artifact binds tenant/scope/relation identity, relation kind, canonical participant set, R(Sn) basis digest, ecological proof-target assignment digest, exact proof-obligation manifest, required proof refs, stable scope-basis digest, raw evidence snapshot digest, full rule-registry snapshot digest, certificate digest, and obligation-to-certificate-node bindings.
+- Each obligation binding requires unique certificate node refs, canonical required proof refs, exact `ECOLOGICAL_OBLIGATION:<kind>:PROVEN` effect, and expected node output digests. Validation requires the mapped proof refs to cover the complete required proof-ref set and prohibits node reuse across distinct obligations.
+- Against the frozen scope/evidence/rule/certificate/target-contract inputs, artifact validation checks exact relation constraint identity and manifest, the stable `relation_basis_digest` (which excludes relation constraint and target contract to avoid a content-addressing cycle), tenant and snapshot digests, certificate digest, target contract's signed artifact digest, and each referenced node's effect/output digest/required snapshot and relation assignment fields.
+- Added `ecological_relation_artifact_digest` to signed ProofTargetContract body and both HMAC/Ed25519 signers. The ecological target-contract builder accepts the artifact digest. The digest is signed and content-addressed.
+- ProofReplayInputBundle now carries a tuple of typed ecological artifacts; schema bumped to `lcse-proof-replay-input/3`. Bundle validation requires exactly one artifact for the currently supported single ecological constraint per target contract, validates it against all bundle inputs, rejects orphaned artifacts/contracts, and fails closed if an ecological target contract is present without an artifact. Builder accepts the optional artifact tuple.
+- The artifact model deliberately does not itself make a relation admissible. The isolated finite-rule checker must still replay all certificate nodes and the artifact must validate before the bundle can be accepted. A future trusted ecological rule profile/registry must ensure each named obligation is mapped to an approved, versioned semantic rule; opaque references and self-declared output effects are not a trust root.
+- Added tests for artifact content addressing, exact obligation/proof-ref coverage, node non-reuse, invalid effects, and target-contract artifact digest signature tampering.
+- Exact source/test HEAD: `91d6970b113ffd05efe025a093e898e09dbefffc82464b390c9ce41172d5ae8d`.
+- CI run `51095967983`: Python 3.11/3.12/3.13 each `622 passed, 3 skipped`; PostgreSQL 16 `43 passed`; all four jobs succeeded.
+
+### Remaining ecological replay integration gaps
+
+1. Add a trusted, versioned ecological rule profile mapping each obligation kind to approved rule identities/digests and semantic versions; the checker must pin this profile independently, not trust the artifact's own mapping.
+2. Add end-to-end fixtures that build a real ecological artifact from preconditions, certificate DAG, signed rule snapshot and immutable scope/evidence snapshots, then round-trip it through ProofReplayInputBundle v3 and the subprocess worker.
+3. Add certificate/evidence revocation and local-scope invalidation tests for every mapped obligation.
+4. Integrate the artifact into OpenDomainPipeline's relation gate. Until the independent worker returns PASS for the exact bundle and the trusted ecological profile validates, the gate must remain UNKNOWN/INCONCLUSIVE and must not generate/admit candidates.
+5. Multi-constraint ecological bundles are intentionally rejected for now; introduce a signed manifest root before supporting multiple relation artifacts under one target contract.
