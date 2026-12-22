@@ -1016,7 +1016,10 @@ class OpenDomainPipeline:
     ) -> None:
         if journal is None:
             return
-        if journal.state not in {"EVIDENCE_PREPARED", "EVIDENCE_APPENDED", "ADMISSION_COMPLETE"}:
+        if journal.state not in {
+            "EVIDENCE_PREPARED", "EVIDENCE_APPENDED", "ADMISSION_COMPLETE",
+            "SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED",
+        }:
             return
         payload_key = (
             "prepared_bundles" if journal.state == "EVIDENCE_PREPARED"
@@ -1107,7 +1110,21 @@ class OpenDomainPipeline:
             input_snapshot, claim_ids=scope_snapshot.claim_refs, scope_id=request.scope_id
         )
         if scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref:
-            raise ValueError("OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH")
+            replay_record = (
+                self.run_store.get(request.request_id)
+                if self.run_store is not None else None
+            )
+            if replay_record is None or replay_record.state not in {
+                "SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED",
+            }:
+                raise ValueError("OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH")
+            # A scope expansion can commit after the evidence append but before
+            # the journal advances. On replay, accept only the original frozen
+            # evidence baseline plus evidence IDs explicitly journaled for this
+            # run; never accept unrelated additions or mutation of baseline data.
+            self._verify_scoped_evidence_replay_snapshot(
+                replay_record, scope_snapshot, request, evidence_snapshot=input_snapshot,
+            )
         initial_local_assessment = None
         if scope_snapshot.scope_mode is OpenDomainScopeMode.TEMPORARY_LOCAL:
             initial_local_assessment = assess_temporary_local_ontology(
