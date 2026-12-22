@@ -21,7 +21,7 @@ from .open_domain_scope import (
     OpenDomainScopeSnapshot, SemanticBinding, SemanticDomainSnapshot,
     ScopeExpansionDelta as OpenDomainScopeExpansionDelta,
 )
-from .locality import LocalProofRecord
+from .locality import LocalProofRecord, ProofKind
 from .proof_revalidation import ProofRevalidationPlan, build_proof_revalidation_plan
 from .eag_ps import digest
 from .relation_constraints import RelationGraphSnapshot, evaluate_relation_constraints
