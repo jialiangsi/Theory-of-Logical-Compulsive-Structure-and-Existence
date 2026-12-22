@@ -237,7 +237,9 @@ def _load_factory(spec: str):
     if not callable(factory):
         raise ValueError("CHECKER_CLI_FACTORY_NOT_CALLABLE")
     checker = factory()
-    if not callable(getattr(checker, "check_with_certificate", None)):
+    if not any(callable(getattr(checker, method, None)) for method in (
+        "check_with_certificate", "check_with_bundle",
+    )):
         raise ValueError("CHECKER_CLI_FACTORY_RESULT_INVALID")
     return checker
 
