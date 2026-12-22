@@ -293,6 +293,16 @@ class OpenDomainPipeline:
 
     def run(
         self, request: OpenDomainRequest, *, now: datetime | None = None,
+        scope_digest: str = "",
+    ) -> OpenDomainRunResult:
+        """Run an unscoped candidate workflow; callers cannot assert a relation-gate result."""
+        return self._run_internal(
+            request, now=now, scope_digest=scope_digest,
+            _relation_gate_status="NOT_REQUIRED",
+        )
+
+    def _run_internal(
+        self, request: OpenDomainRequest, *, now: datetime | None = None,
         scope_digest: str = "", _journal_request_digest: str = "",
         _journal_complete: bool = True, _journal_run_id: str = "",
         _relation_gate_status: str = "NOT_REQUIRED",
@@ -1106,7 +1116,7 @@ class OpenDomainPipeline:
             self._verify_scoped_evidence_replay_snapshot(journal, scope_snapshot, request)
 
         frozen_scope_digest = scope_snapshot.scope_digest
-        result = self.run(
+        result = self._run_internal(
             request, now=now, scope_digest=frozen_scope_digest,
             _journal_request_digest=journal_request_digest,
             _journal_complete=False,
