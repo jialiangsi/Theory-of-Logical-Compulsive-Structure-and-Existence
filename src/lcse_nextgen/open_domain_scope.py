@@ -720,9 +720,17 @@ class OpenDomainScopeSnapshot:
                 issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_CONTRACT_REQUIRED")
             else:
                 issues.extend(self.temporary_local_contract.validate())
-                evidence_refs = {entry.evidence_ref for entry in self.evidence_domain.entries}
-                semantic_refs = {binding.semantic_ref for binding in self.semantic_domain.bindings}
-                if self.object_domain.is_closed_proven:
+                evidence_refs = (
+                    {entry.evidence_ref for entry in self.evidence_domain.entries}
+                    if isinstance(self.evidence_domain, EvidenceDomainSnapshot) else set()
+                )
+                semantic_refs = (
+                    {binding.semantic_ref for binding in self.semantic_domain.bindings}
+                    if isinstance(self.semantic_domain, SemanticDomainSnapshot) else set()
+                )
+                if not isinstance(self.object_domain, ObjectDomainSnapshot):
+                    issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_OBJECT_DOMAIN_REQUIRED")
+                elif self.object_domain.is_closed_proven:
                     issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_CANNOT_CLAIM_GLOBAL_CLOSURE")
                 if self.temporary_local_contract.maximum_converged_boundary_ref != self.maximum_converged_boundary_ref:
                     issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_BOUNDARY_BINDING_MISMATCH")
