@@ -1,0 +1,1 @@
+Temporary validation branch for the operation-law proof gate. Source and tests are identical to base commit 48960e0e841dd580987ec73c9dcfda9d2f6ba03fd2d650a1eb7d41d51d969d48. This branch exists only to obtain an independent CI run while the primary branch has a stuck PostgreSQL runner. Do not merge this branch; the primary research branch remains authoritative.
