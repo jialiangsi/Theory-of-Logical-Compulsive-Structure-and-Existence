@@ -199,13 +199,10 @@ class EcologicalRelationAdmissionGate:
                 raise ValueError("ECOLOGICAL_ADMISSION_ROOT_PROOF_MISSING")
             if (
                 root.certificate_digest != certificate.certificate_digest
-                or not set(root.dependency_refs).issubset(set(constraint.required_proof_refs))
+                or tuple(sorted(root.dependency_refs)) != constraint.required_proof_refs
             ):
                 raise ValueError("ECOLOGICAL_ADMISSION_ROOT_PROOF_DEPENDENCY_BINDING_MISMATCH")
             closure = self._proof_closure(root, tenant)
-            closure_refs = tuple(sorted(proof.proof_ref for proof in closure if proof.proof_ref != root.proof_ref))
-            if closure_refs != constraint.required_proof_refs:
-                raise ValueError("ECOLOGICAL_ADMISSION_PROOF_CLOSURE_MISMATCH")
             verified_refs = tuple(proof.proof_ref for proof in closure)
             plan = self.revalidation_store.get_plan(plan_id)
             if plan is None or plan.validate() or plan.new_scope.scope_digest != scope_snapshot.to_local_scope().scope_digest:
