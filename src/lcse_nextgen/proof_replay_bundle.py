@@ -455,6 +455,9 @@ class ProofReplayInputBundle:
                 issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ATTESTATION_COVERAGE_MISMATCH")
             for attestation in self.ecological_proof_reference_attestations:
                 if attestation.binding.source_kind == "P_ID_RECEIPT":
+                    if not isinstance(self.plan, ProofRevalidationPlan):
+                        issues.append("PROOF_REPLAY_BUNDLE_P_ID_ATTESTATION_PLAN_INVALID")
+                        continue
                     try:
                         identity_scope = self.new_scope_snapshot.to_identity_local_scope(
                             attestation.binding.participant_ref,
@@ -472,6 +475,7 @@ class ProofReplayInputBundle:
                     task = attestation.source_revalidation_task
                     if (
                         not isinstance(self.plan, ProofRevalidationPlan)
+                        or attestation.source_proof.scope.tenant_ref != self.plan.new_scope.tenant_ref
                         or task not in self.plan.tasks
                         or task.new_scope_digest != self.plan.new_scope.scope_digest
                         or attestation.source_revalidation_receipt.new_scope_digest
