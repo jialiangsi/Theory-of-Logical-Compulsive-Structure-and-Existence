@@ -187,3 +187,9 @@ The identity provider verifier is intentionally injected. Production must supply
 The PostgreSQL proof-revalidation runtime now constructs `PostgresEcologicalRelationProofArtifactStore` by default and injects it into `ProofReplayInputBundleBuilder`. A signed target contract that references an ecological artifact digest must resolve that exact tenant-scoped artifact before a bundle can be constructed. The artifact store is append-only and verifies its event chain at startup; it does not by itself prove the ecological relation. The independent checker still replays the certificate DAG and validates the artifact against the frozen scope/evidence/rule snapshots.
 
 38. `038_ecological_artifact_policy_name.sql`: rename the PostgreSQL-truncated event-head policy identifier to a stable identifier within PostgreSQL's 63-byte limit.
+
+
+39. 039_ps_identity_record_store.sql: immutable tenant-scoped P_id identity records, participant identity-contract binding, RLS/FORCE RLS, immutable records/events and monotonic per-tenant event-chain head.
+40. 040_ps_identity_record_runtime_grants.sql: least-privilege P_id record SELECT/INSERT and event-head column-limited UPDATE; no record UPDATE/DELETE.
+
+The P_id identity-lock service persists the independently checked finite P(S) certificate and Ed25519-signed scope/participant/evidence/rule/language-bound receipt in this store. The runtime can require one identity proof for every declared participant before candidate generation. The PostgreSQL store verifies content-addressed readback and its append-only hash chain; signature verification, trusted evidence projection, authoritative closure-certificate validation and KMS/HSM key custody remain separate requirements.
