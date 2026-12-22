@@ -22,6 +22,7 @@ class SemanticPreservationCertificateV2:
     backend_registry_digest:str
     backend_ids:tuple[str,...]
     preserved_fields:tuple[str,...]
+    integrity_bound_only_fields:tuple[str,...]
     checker_version:str
     certificate_hash:str
 
@@ -129,12 +130,14 @@ def compile_sir_v2_to_backend(sir:SIRModuleV2,context:Mapping[str,Any],
         "backend_registry_digest":backend_resolution.snapshot_digest,
         "backend_ids":list(backend.selected_backend_ids),
         "preserved_fields":list(preserved),
+        "integrity_bound_only_fields":["relations","events","proof_obligations","readback_contract_details","operation_semantics","relation_semantics","target_contract_semantics","abstraction_and_precision_policy","source_provenance_content"],
         "checker_version":"lcse.sir-v2-backend-preservation/1.0",
     }
     certificate=SemanticPreservationCertificateV2(
         body["certificate_version"],body["sir_hash"],body["evidence_snapshot_digest"],
         body["execution_plan_digest"],body["plan_context_digest"],body["operation_snapshot_digest"],
-        body["backend_registry_digest"],tuple(body["backend_ids"]),preserved,body["checker_version"],digest(body))
+        body["backend_registry_digest"],tuple(body["backend_ids"]),preserved,
+        tuple(body["integrity_bound_only_fields"]),body["checker_version"],digest(body))
     return SIRV2BackendArtifact(validation.sir_hash,sir.execution_plan_digest,
         backend,validation,backend_resolution.snapshot_digest,certificate)
 
@@ -219,6 +222,7 @@ def verify_sir_v2_backend_artifact(sir:SIRModuleV2,artifact:SIRV2BackendArtifact
             "backend_registry_digest":resolution.snapshot_digest,
             "backend_ids":list(match.selected_backend_ids) if match is not None else [],
             "preserved_fields":list(preserved),
+            "integrity_bound_only_fields":["relations","events","proof_obligations","readback_contract_details","operation_semantics","relation_semantics","target_contract_semantics","abstraction_and_precision_policy","source_provenance_content"],
             "checker_version":"lcse.sir-v2-backend-preservation/1.0",
         }
         expected_hash=digest(body)
@@ -229,7 +233,9 @@ def verify_sir_v2_backend_artifact(sir:SIRModuleV2,artifact:SIRV2BackendArtifact
             or cert.operation_snapshot_digest!=body["operation_snapshot_digest"]
             or cert.backend_registry_digest!=body["backend_registry_digest"]
             or cert.backend_ids!=tuple(body["backend_ids"])
-            or cert.preserved_fields!=preserved or cert.checker_version!=body["checker_version"]
+            or cert.preserved_fields!=preserved
+            or cert.integrity_bound_only_fields!=tuple(body["integrity_bound_only_fields"])
+            or cert.checker_version!=body["checker_version"]
             or cert.certificate_hash!=expected_hash):
             issues.append("BACKEND_PRESERVATION_CERTIFICATE_INVALID")
         return BackendArtifactVerification(not issues,tuple(sorted(set(issues))),
