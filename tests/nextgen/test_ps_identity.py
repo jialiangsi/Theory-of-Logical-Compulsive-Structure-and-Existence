@@ -416,6 +416,10 @@ def _evidence_backed_fixture(*, conflicting=False, missing_second=False):
             continue
         evidence_id = "evidence:" + ("a" if index == 0 else "b" if index == 1 else "b-conflict")
         payload = {
+            "claim_id": claim.claim_id,
+            "tenant_ref": scope.tenant_ref,
+            "scope_id": scope.scope_id,
+            "semantics_version": claim.semantics_version,
             "subject_ref": claim.subject_ref,
             "predicate_ref": claim.predicate_ref,
             "object_ref": claim.object_ref,
@@ -566,6 +570,9 @@ def test_evidence_backed_projector_preserves_conflict_and_missing_attribute_as_u
 def test_evidence_backed_projector_rejects_claim_payload_substitution():
     scope, snapshot, resolver, _, _ = _evidence_backed_fixture()
     bad_record = replace(snapshot.records[0], payload={
+        "claim_id": snapshot.records[0].claim_id,
+        "tenant_ref": scope.tenant_ref, "scope_id": scope.scope_id,
+        "semantics_version": scope.semantic_domain.semantic_version,
         "subject_ref": "object:other", "predicate_ref": "active", "object_ref": "true",
     })
     bad_records = (bad_record, *snapshot.records[1:])
