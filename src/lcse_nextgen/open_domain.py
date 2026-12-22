@@ -269,7 +269,8 @@ class OpenDomainPipeline:
                  candidate_store: CandidateStorePort,
                  local_scope_store: LocalScopeStorePort | None = None,
                  run_store: OpenDomainRunStorePort | None = None,
-                 require_durable_journal: bool = False):
+                 require_durable_journal: bool = False,
+                 identity_reducer: Any | None = None):
         if (evidence_store.verifier is None
             or candidate_store.verifier is not evidence_store.verifier
             or candidate_store.formal_verifier is None):
@@ -280,6 +281,9 @@ class OpenDomainPipeline:
         self.evidence_store = evidence_store
         self.candidate_store = candidate_store
         self.local_scope_store = local_scope_store
+        if identity_reducer is not None and not callable(getattr(identity_reducer, "reduce", None)):
+            raise ValueError("OPEN_DOMAIN_P_ID_REDUCER_INVALID")
+        self.identity_reducer = identity_reducer
         if type(require_durable_journal) is not bool:
             raise ValueError("OPEN_DOMAIN_DURABLE_JOURNAL_REQUIREMENT_INVALID")
         if run_store is not None and not all(
@@ -939,6 +943,57 @@ class OpenDomainPipeline:
         if request.claim.subject_ref not in object_refs:
             raise ValueError("OPEN_DOMAIN_TARGET_OUTSIDE_OBJECT_DOMAIN")
 
+        # Freeze and authenticate the evidence snapshot before deriving any P_id
+        # proof or beginning the durable saga. This makes the identity proof part
+        # of the idempotency digest and prevents post-admission evidence drift.
+        input_snapshot = self.evidence_store.snapshot()
+        evidence_tenant_ref = getattr(input_snapshot, "tenant_ref", "")
+        if (
+            evidence_tenant_ref and evidence_tenant_ref != scope_snapshot.tenant_ref
+        ) or (
+            callable(getattr(self.evidence_store, "tenant_context", None))
+            and evidence_tenant_ref != scope_snapshot.tenant_ref
+        ):
+            raise ValueError("OPEN_DOMAIN_EVIDENCE_TENANT_MISMATCH")
+        input_claim_ids = {
+            item.claim_id for item in input_snapshot.claims
+            if item.scope_id == request.scope_id
+        }
+        if not set(scope_snapshot.claim_refs).issubset(input_claim_ids):
+            raise ValueError("OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT")
+        if scope_snapshot.identity_lock_required:
+            if self.identity_reducer is None:
+                raise ValueError("OPEN_DOMAIN_P_ID_REDUCER_REQUIRED")
+            identity_result = self.identity_reducer.reduce(
+                scope_snapshot, input_snapshot, now=now,
+            )
+            if not getattr(identity_result, "locked", False):
+                status = getattr(identity_result, "status", "UNKNOWN")
+                issues = tuple(getattr(identity_result, "issues", ()))
+                raise ValueError(
+                    "OPEN_DOMAIN_P_ID_IDENTITY_LOCK_NOT_ESTABLISHED|"
+                    + str(status) + "|" + "|".join(str(item) for item in issues)
+                )
+            from .locality import ProofKind
+            identity_proof = getattr(identity_result, "proof_record", None)
+            if (
+                not isinstance(identity_proof, LocalProofRecord)
+                or identity_proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
+                or identity_proof.instance_ref != scope_snapshot.target_ref
+                or identity_proof.scope.scope_digest != scope_snapshot.to_local_scope().scope_digest
+                or identity_result.receipt is None
+                or identity_result.receipt.scope_digest != scope_snapshot.scope_digest
+                or identity_result.receipt.target_structure_ref != scope_snapshot.target_ref
+            ):
+                raise ValueError("OPEN_DOMAIN_P_ID_PROOF_BINDING_INVALID")
+            existing_identity_proof = next(
+                (proof for proof in proofs if proof.proof_ref == identity_proof.proof_ref), None,
+            )
+            if existing_identity_proof is not None and existing_identity_proof != identity_proof:
+                raise ValueError("OPEN_DOMAIN_P_ID_PROOF_IMMUTABLE_CONFLICT")
+            if existing_identity_proof is None:
+                proofs = (*proofs, identity_proof)
+
         input_local_scope = scope_snapshot.to_local_scope()
         for proof in proofs:
             proof_issues = proof.validate()
@@ -999,21 +1054,6 @@ class OpenDomainPipeline:
             for proof in proofs:
                 self.local_scope_store.record_proof(proof, now=now)
 
-        input_snapshot = self.evidence_store.snapshot()
-        evidence_tenant_ref = getattr(input_snapshot, "tenant_ref", "")
-        if (
-            evidence_tenant_ref and evidence_tenant_ref != scope_snapshot.tenant_ref
-        ) or (
-            callable(getattr(self.evidence_store, "tenant_context", None))
-            and evidence_tenant_ref != scope_snapshot.tenant_ref
-        ):
-            raise ValueError("OPEN_DOMAIN_EVIDENCE_TENANT_MISMATCH")
-        input_claim_ids = {
-            item.claim_id for item in input_snapshot.claims
-            if item.scope_id == request.scope_id
-        }
-        if not set(scope_snapshot.claim_refs).issubset(input_claim_ids):
-            raise ValueError("OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT")
         self._verify_scoped_evidence_replay_snapshot(
             journal, scope_snapshot, request, evidence_snapshot=input_snapshot,
         )
