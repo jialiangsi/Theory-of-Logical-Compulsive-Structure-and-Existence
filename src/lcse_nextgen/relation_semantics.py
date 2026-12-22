@@ -38,6 +38,43 @@ class RelationResolution(str, Enum):
     SCOPE_MISMATCH = "SCOPE_MISMATCH"
 
 
+class EcologicalRelationKind(str, Enum):
+    ENVIRONMENT_DERIVATION = "ENVIRONMENT_DERIVATION"
+    ENVIRONMENT_EVOLUTION = "ENVIRONMENT_EVOLUTION"
+    NECESSARY_CAUSAL_POSITION_GENERATION = "NECESSARY_CAUSAL_POSITION_GENERATION"
+    SET = "SET"
+    BOUNDARY_EXCLUSION = "BOUNDARY_EXCLUSION"
+    BINARY_OPPOSITION = "BINARY_OPPOSITION"
+    CORRESPONDENCE_MAPPING = "CORRESPONDENCE_MAPPING"
+    ISOMORPHISM = "ISOMORPHISM"
+    INTERACTION = "INTERACTION"
+    SYMBIOSIS = "SYMBIOSIS"
+    FAMILY_STRUCTURE = "FAMILY_STRUCTURE"
+    PARASITISM_CONTROL = "PARASITISM_CONTROL"
+    RECURSIVE_SELF_FEEDBACK = "RECURSIVE_SELF_FEEDBACK"
+    LOGICAL_ABSOLUTE_DOMAIN = "LOGICAL_ABSOLUTE_DOMAIN"
+
+
+class EcologicalRelationAvailability(str, Enum):
+    DECLARED_NOT_FORMALIZED = "DECLARED_NOT_FORMALIZED"
+    RESERVED_NON_OPERATIONAL = "RESERVED_NON_OPERATIONAL"
+
+
+def ecological_relation_availability(
+    kind: EcologicalRelationKind,
+) -> EcologicalRelationAvailability:
+    """Expose the source taxonomy without pretending its derivation engine exists.
+
+    LOGICAL_ABSOLUTE_DOMAIN is a reserved independent-rank placeholder in the
+    tool text. It must not be instantiated as a same-rank ecological edge.
+    """
+    if not isinstance(kind, EcologicalRelationKind):
+        raise TypeError("ECOLOGICAL_RELATION_KIND_INVALID")
+    if kind is EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN:
+        return EcologicalRelationAvailability.RESERVED_NON_OPERATIONAL
+    return EcologicalRelationAvailability.DECLARED_NOT_FORMALIZED
+
+
 @dataclass(frozen=True)
 class RelationSemanticContract:
     kind: RelationKind
