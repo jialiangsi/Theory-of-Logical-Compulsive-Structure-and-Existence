@@ -74,6 +74,7 @@ def payload():
         "scope_id": "scope:api",
         "prompt": "Find a local structure presentation",
         "max_candidates": 4,
+        "scope_snapshot_ref": "open-domain-scope-sha256:" + "0" * 64,
     }
 
 
