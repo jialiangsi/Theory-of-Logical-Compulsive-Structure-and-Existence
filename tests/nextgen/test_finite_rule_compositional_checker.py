@@ -805,6 +805,8 @@ def test_reference_trust_profile_pins_exact_ecological_obligation_rule_bindings(
         rule_digests=(rule_digest,),
     )
     artifact = SimpleNamespace(
+        schema_version="lcse-ecological-relation-proof/3",
+        proof_reference_bindings=(),
         relation_kind=SimpleNamespace(value="ENVIRONMENT_DERIVATION"),
         proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
         obligation_bindings=(binding,),
@@ -819,6 +821,8 @@ def test_reference_trust_profile_pins_exact_ecological_obligation_rule_bindings(
         rule_digests=("b" * 64,),
     )
     wrong_artifact = SimpleNamespace(
+        schema_version=artifact.schema_version,
+        proof_reference_bindings=(),
         relation_kind=artifact.relation_kind,
         proof_obligation_kinds=artifact.proof_obligation_kinds,
         obligation_bindings=(wrong_binding,),
@@ -829,6 +833,12 @@ def test_reference_trust_profile_pins_exact_ecological_obligation_rule_bindings(
     assert profile.verify_ecological_artifacts(
         SimpleNamespace(ecological_relation_artifacts=(artifact,))
     ) is True
+    unauthenticated_sources = SimpleNamespace(
+        **{**artifact.__dict__, "proof_reference_bindings": ("typed-proof-ref",)},
+    )
+    assert profile.verify_ecological_artifacts(
+        SimpleNamespace(ecological_relation_artifacts=(unauthenticated_sources,))
+    ) is None
 
 
 def test_reference_trust_profile_rejects_malformed_ecological_rule_mapping():
