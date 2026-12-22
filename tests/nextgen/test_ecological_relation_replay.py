@@ -422,3 +422,21 @@ def test_ecological_relation_artifact_store_is_tenant_scoped_immutable_and_conte
         assert "ECOLOGICAL_PROOF_ARTIFACT_STORE_TENANT_MISMATCH" in str(exc)
     else:
         raise AssertionError("cross-tenant artifact write was accepted")
+
+
+
+def test_ecological_relation_artifact_rejects_p_id_source_substitution():
+    artifact = _artifact()
+    index = next(
+        i for i, binding in enumerate(artifact.proof_reference_bindings)
+        if binding.source_kind == "P_ID_RECEIPT"
+    )
+    bindings = list(artifact.proof_reference_bindings)
+    bindings[index] = replace(bindings[index], source_certificate_digest="d" * 64)
+    malformed = replace(artifact, proof_reference_bindings=tuple(bindings), artifact_ref="")
+    try:
+        seal_ecological_relation_proof_artifact(malformed)
+    except ValueError as exc:
+        assert "ECOLOGICAL_PROOF_ARTIFACT_P_ID_SOURCE_BINDING_MISMATCH" in str(exc)
+    else:
+        raise AssertionError("P_id source substitution was accepted")
