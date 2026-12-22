@@ -8,7 +8,7 @@ the independent checker under pinned evidence, rule and target-contract trust.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Mapping
 
 from .eag_ps import digest
 from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
@@ -245,9 +245,22 @@ class EcologicalRelationProofArtifact:
                     if not isinstance(node, ProofCertificateNodeV2):
                         issues.append("ECOLOGICAL_PROOF_ARTIFACT_CERTIFICATE_NODE_MISSING")
                         continue
+                    assignment = node.output_structure.get("assignment", {})
+                    required_assignment = {
+                        "relation_ref": self.relation_ref,
+                        "relation_constraint_basis_digest": self.relation_constraint_basis_digest,
+                        "proof_target_assignment_digest": self.proof_target_assignment_digest,
+                        "scope_basis_digest": self.scope_basis_digest,
+                        "evidence_snapshot_digest": self.evidence_snapshot_digest,
+                        "rule_snapshot_digest": self.rule_snapshot_digest,
+                        "participant_refs_digest": digest(list(self.participant_refs)),
+                    }
                     if (
                         node.output_digest != expected_digest
                         or node.output_structure.get("effect") != binding.expected_effect
+                        or not isinstance(assignment, Mapping)
+                        or any(assignment.get(key) != value
+                               for key, value in required_assignment.items())
                         or not set(binding.required_proof_refs).issubset(
                             set(node.assumption_refs)
                         )
