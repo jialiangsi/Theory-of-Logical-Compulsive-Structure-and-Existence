@@ -18,6 +18,7 @@ from .postgres_locality_store import PostgresLocalScopeStore
 from .postgres_open_domain_run_store import PostgresOpenDomainRunStore
 from .postgres_proof_certificate_store import PostgresProofCertificateStore
 from .postgres_ps_identity_store import PostgresPSIdentityRecordStore
+from .postgres_ps_identity_contract_store import PostgresPSIdentityTargetContractStore
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,7 @@ class PostgresOpenDomainRuntime:
     run_store: PostgresOpenDomainRunStore
     proof_certificate_store: PostgresProofCertificateStore
     identity_record_store: PostgresPSIdentityRecordStore | None = None
+    identity_contract_store: PostgresPSIdentityTargetContractStore | None = None
 
 
 def create_postgres_open_domain_runtime(
@@ -95,11 +97,17 @@ def create_postgres_open_domain_runtime(
         verify_on_startup=verify_certificate_integrity_on_startup,
     )
     identity_record_store = None
+    identity_contract_store = None
     if identity_reducer is not None:
         identity_record_store = getattr(identity_reducer, "record_store", None)
         if not isinstance(identity_record_store, PostgresPSIdentityRecordStore):
             raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_POSTGRES_STORE_REQUIRED")
-        if not identity_record_store.verify_schema():
+        projector = getattr(identity_reducer, "projector", None)
+        source_resolver = getattr(projector, "resolver", None)
+        identity_contract_store = getattr(source_resolver, "contract_store", None)
+        if not isinstance(identity_contract_store, PostgresPSIdentityTargetContractStore):
+            raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_CONTRACT_POSTGRES_STORE_REQUIRED")
+        if not identity_record_store.verify_schema() or not identity_contract_store.verify_schema():
             raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_SCHEMA_NOT_READY")
     pipeline = OpenDomainPipeline(
         generator=generator, evidence_provider=evidence_provider,
@@ -110,5 +118,5 @@ def create_postgres_open_domain_runtime(
     )
     return PostgresOpenDomainRuntime(
         pipeline, evidence_store, candidate_store, local_scope_store, run_store,
-        proof_certificate_store, identity_record_store,
+        proof_certificate_store, identity_record_store, identity_contract_store,
     )
