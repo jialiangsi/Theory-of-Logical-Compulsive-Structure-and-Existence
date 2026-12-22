@@ -28,8 +28,14 @@ def make_node(node_id,*,parallel=True,read=(),write=()):
     node=replace(sample(),nmind_id=node_id)
     return replace(node,operation=operation_for(node,parallel=parallel,read=read,write=write))
 
+class StaticOperationLawVerifier:
+    def verify(self, record, *, now):
+        law=record.operation.law_profile
+        return bool(law.proof_refs) and law.deterministic and law.parallel_safe
+
+
 def registry_for(nodes):
-    registry=OperationRegistry(VERIFIER)
+    registry=OperationRegistry(VERIFIER,law_proof_verifier=StaticOperationLawVerifier())
     for node in nodes:
         now=NOW
         record=OperationDefinitionRecord(node.operation,"issuer:graph","role:operations",
