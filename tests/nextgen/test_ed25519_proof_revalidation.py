@@ -84,3 +84,31 @@ def test_ed25519_proof_revalidation_enforces_checker_identity_and_expiry():
         assert "CHECKER_REF_NOT_TRUSTED" in str(exc)
     else:
         raise AssertionError("untrusted checker identity must be rejected")
+
+
+
+def test_ed25519_receipt_signs_and_verifies_exact_input_bundle_digest():
+    proof, plan, task = make_plan()
+    private = Ed25519PrivateKey.generate()
+    signer = Ed25519ProofRevalidationSigner(
+        private, SIGNER_ID, checker_ref=CHECKER_REF,
+    )
+    verifier = Ed25519ProofRevalidationVerifier(
+        private.public_key(), SIGNER_ID, checker_ref=CHECKER_REF,
+    )
+    receipt = signer.sign(
+        task,
+        status=ProofRevalidationStatus.INCONCLUSIVE,
+        checker_version="checker:2.1",
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(minutes=5)).isoformat(),
+        dependency_refs=tuple(sorted(proof.dependency_refs)),
+        evidence_refs=tuple(sorted(proof.evidence_refs)),
+        assumption_refs=tuple(sorted(proof.assumption_refs)),
+        checker_ref=CHECKER_REF,
+        input_bundle_digest="f" * 64,
+    )
+    assert receipt.input_bundle_digest == "f" * 64
+    assert verifier.verify(receipt, task, proof, plan.new_scope, now=NOW)
+    forged = replace(receipt, input_bundle_digest="0" * 64)
+    assert not verifier.verify(forged, task, proof, plan.new_scope, now=NOW)
