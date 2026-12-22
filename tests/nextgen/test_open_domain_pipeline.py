@@ -317,6 +317,7 @@ def test_open_domain_pipeline_rechecks_revocation_during_inflight_admission(tmp_
     pipeline.formal_checker = RevokeImmediatelyAfterFormalCheck(checker)
     result = pipeline.run(request(), now=NOW)
 
+    assert not result.candidates[0].errors, result.candidates[0].errors
     assert checker.calls == 1
     stored = candidate_store.get("candidate:pipeline")
     assert stored is not None and stored.formal_status is CheckStatus.PASS
