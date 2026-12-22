@@ -12,7 +12,8 @@ from lcse_nextgen.proof_certificate_v2 import (
 from lcse_nextgen.proof_revalidation import (
     ProofRevalidationStatus, build_proof_revalidation_plan,
 )
-from lcse_nextgen.subprocess_proof_checker import _jsonable, PROTOCOL
+from lcse_nextgen.subprocess_proof_checker import _jsonable, PROTOCOL, BUNDLE_PROTOCOL
+from lcse_nextgen.proof_replay_bundle import ProofReplayInputBundle
 
 
 NOW = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
@@ -133,3 +134,94 @@ def test_checker_cli_rejects_oversized_integer_and_nonfinite_float():
         _parse_int("9" * 1235)
     with pytest.raises(ValueError, match="NONFINITE_JSON_NUMBER"):
         _parse_float("1e10000")
+
+
+
+class FakeBundleChecker:
+    def __init__(self):
+        self.called = False
+
+    def check_with_bundle(
+        self, plan, task, proof, certificate, bundle, *, idempotency_key, heartbeat,
+    ):
+        self.called = True
+        heartbeat()
+        return CheckerDecision(
+            "checker:cli", "2.0", ProofRevalidationStatus.PASS,
+            certificate.certificate_digest,
+            tuple(sorted(proof.dependency_refs)),
+            tuple(sorted(proof.evidence_refs)),
+            tuple(sorted(proof.assumption_refs)),
+            input_bundle_digest=bundle.bundle_digest,
+        )
+
+
+def test_checker_cli_decodes_v2_bundle_and_echoes_exact_digest(monkeypatch):
+    payload = request_payload()
+    plan, task, proof, certificate, _ = decode_request(payload)
+    bundle = object.__new__(ProofReplayInputBundle)
+    for name, value in {
+        "plan": plan, "task": task, "proof": proof, "certificate": certificate,
+        "bundle_digest": "c" * 64,
+    }.items():
+        object.__setattr__(bundle, name, value)
+    monkeypatch.setattr(
+        ProofReplayInputBundle, "from_payload",
+        classmethod(lambda cls, _payload: bundle),
+    )
+    monkeypatch.setattr(ProofReplayInputBundle, "validate", lambda self: ())
+    request = {
+        "protocol": BUNDLE_PROTOCOL,
+        "idempotency_key": task.task_id,
+        "input_bundle": {"bundle_digest": bundle.bundle_digest},
+    }
+    checker = FakeBundleChecker()
+    response = handle_request(request, checker)
+    assert checker.called is True
+    assert response["protocol"] == BUNDLE_PROTOCOL
+    assert response["idempotency_key"] == task.task_id
+    assert response["decision"]["input_bundle_digest"] == bundle.bundle_digest
+    assert response["decision"]["status"] == "PASS"
+
+
+def test_checker_cli_rejects_v2_bundle_digest_substitution(monkeypatch):
+    payload = request_payload()
+    plan, task, proof, certificate, _ = decode_request(payload)
+    bundle = object.__new__(ProofReplayInputBundle)
+    for name, value in {
+        "plan": plan, "task": task, "proof": proof, "certificate": certificate,
+        "bundle_digest": "c" * 64,
+    }.items():
+        object.__setattr__(bundle, name, value)
+    monkeypatch.setattr(
+        ProofReplayInputBundle, "from_payload",
+        classmethod(lambda cls, _payload: bundle),
+    )
+    monkeypatch.setattr(ProofReplayInputBundle, "validate", lambda self: ())
+    request = {
+        "protocol": BUNDLE_PROTOCOL,
+        "idempotency_key": task.task_id,
+        "input_bundle": {"bundle_digest": bundle.bundle_digest},
+    }
+    class BadEchoChecker(FakeBundleChecker):
+        def check_with_bundle(self, *args, **kwargs):
+            decision = super().check_with_bundle(*args, **kwargs)
+            return CheckerDecision(
+                decision.checker_ref, decision.checker_version, decision.status,
+                decision.certificate_digest, decision.dependency_refs,
+                decision.evidence_refs, decision.assumption_refs,
+                input_bundle_digest="0" * 64,
+            )
+    with pytest.raises(ValueError, match="DECISION_BINDING_INVALID"):
+        handle_request(request, BadEchoChecker())
+
+
+def test_checker_cli_factory_accepts_bundle_only_checker(monkeypatch):
+    import lcse_nextgen.checker_cli as cli
+    class BundleOnly:
+        def check_with_bundle(self, *args, **kwargs):
+            raise NotImplementedError
+    monkeypatch.setattr(cli.importlib, "import_module", lambda _name: type(
+        "Module", (), {"factory": staticmethod(lambda: BundleOnly())}
+    ))
+    assert isinstance(cli._load_factory("fake:factory"), BundleOnly)
