@@ -842,6 +842,33 @@ class PostgresProofRevalidationStore:
         finally:
             connection.close()
 
+    def get_receipt(self, receipt_digest: str) -> ProofRevalidationReceipt | None:
+        if not isinstance(receipt_digest, str) or len(receipt_digest) != 64:
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_RECEIPT_DIGEST_INVALID")
+        tenant_id = self._tenant_id()
+        if not self.verify_integrity():
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_STORE_INTEGRITY_FAILED")
+        connection = self._connect()
+        try:
+            with connection.cursor() as cursor:
+                self._set_tenant(cursor, tenant_id)
+                cursor.execute(
+                    "SELECT receipt_json FROM lcse_proof_revalidation_receipt "
+                    "WHERE tenant_id=%s AND receipt_digest=%s",
+                    (tenant_id, receipt_digest),
+                )
+                row = cursor.fetchone()
+                if row is None:
+                    return None
+                receipt = _receipt_from_dict(
+                    self._json_object(self._row_dict(cursor, row)["receipt_json"]),
+                )
+                if receipt.receipt_digest != receipt_digest or receipt.validate():
+                    raise ValueError("POSTGRES_PROOF_REVALIDATION_RECEIPT_READBACK_INVALID")
+                return receipt
+        finally:
+            connection.close()
+
     def get_task_record(self, task_id: str) -> ProofRevalidationTaskRecord | None:
         tenant_id = self._tenant_id()
         if not self.verify_integrity():
