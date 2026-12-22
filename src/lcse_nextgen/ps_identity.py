@@ -57,6 +57,7 @@ class PSReductionProjection:
     rule_snapshot_ref: str
     rule_version: str
     rule_snapshot_digest: str
+    candidate_language_complete: bool = True
 
     def validate(self) -> tuple[str, ...]:
         issues: list[str] = []
@@ -107,6 +108,8 @@ class PSReductionProjection:
             or len(self.evidence_refs) != len(set(self.evidence_refs))
             or any(not isinstance(x, str) or not x for x in self.evidence_refs)):
             issues.append("PS_PROJECTION_EVIDENCE_REFS_INVALID")
+        if type(self.candidate_language_complete) is not bool:
+            issues.append("PS_PROJECTION_LANGUAGE_COMPLETENESS_FLAG_INVALID")
         if not isinstance(self.truth_table, tuple):
             issues.append("PS_PROJECTION_TRUTH_TABLE_INVALID")
         else:
@@ -155,6 +158,7 @@ class PSReductionProjection:
             "rule_snapshot_ref": self.rule_snapshot_ref,
             "rule_version": self.rule_version,
             "rule_snapshot_digest": self.rule_snapshot_digest,
+            "candidate_language_complete": self.candidate_language_complete,
         }
         return digest(body)
 
@@ -192,6 +196,7 @@ class PSIdentityReceiptV2:
     candidate_language_ref: str
     candidate_language_version: str
     candidate_language_digest: str
+    candidate_language_complete: str
     generation_manifest_digest: str
     projection_digest: str
     source_evidence_snapshot_digest: str
@@ -498,7 +503,7 @@ class PSIdentityReductionService:
             issues.append("P_ID_SOURCE_EVIDENCE_SNAPSHOT_INVALID")
             return result(PSIdentityLockStatus.REJECTED)
         try:
-            from .eag_ps import generate_finite_candidates
+            from .eag_ps import generate_finite_candidates, mark_generation_incomplete
             projection = self.projector.project(
                 scope, evidence_snapshot, target_structure_ref=target_ref,
                 generation=None, now=instant,
@@ -513,6 +518,10 @@ class PSIdentityReductionService:
                 generator=projection.candidate_language_ref,
                 generator_version=projection.candidate_language_version,
             )
+            if not projection.candidate_language_complete:
+                generation = mark_generation_incomplete(
+                    generation, reason="declared-language-incomplete",
+                )
             if projection.generation_manifest_digest != generation.manifest.manifest_hash:
                 issues.append("P_ID_GENERATION_MANIFEST_BINDING_MISMATCH")
                 return result(PSIdentityLockStatus.REJECTED)
@@ -581,6 +590,7 @@ class PSIdentityReductionService:
                 "language_version": projection.candidate_language_version,
                 "manifest_digest": generation.manifest.manifest_hash,
                 "grammar_version": generation.manifest.grammar_version,
+                "complete": projection.candidate_language_complete,
             })
             issued_at = instant.astimezone(timezone.utc).isoformat()
             expires_at = (instant.astimezone(timezone.utc) + self.receipt_ttl).isoformat()
@@ -601,6 +611,7 @@ class PSIdentityReductionService:
                 "candidate_language_ref": projection.candidate_language_ref,
                 "candidate_language_version": projection.candidate_language_version,
                 "candidate_language_digest": language_digest,
+                "candidate_language_complete": str(projection.candidate_language_complete).lower(),
                 "generation_manifest_digest": generation.manifest.manifest_hash,
                 "projection_digest": projection.projection_digest,
                 "source_evidence_snapshot_digest": projection.source_evidence_snapshot_digest,
