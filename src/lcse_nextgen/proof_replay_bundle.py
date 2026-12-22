@@ -183,7 +183,7 @@ class ProofReplayInputBundle:
     ecological_relation_artifacts: tuple[EcologicalRelationProofArtifact, ...] = ()
     ecological_proof_reference_attestations: tuple[EcologicalProofReferenceAttestation, ...] = ()
     committed_scope_snapshots_required: bool = True
-    schema_version: str = "lcse-proof-replay-input/5"
+    schema_version: str = "lcse-proof-replay-input/6"
     bundle_digest: str = ""
 
     def body(self) -> dict[str, Any]:
@@ -235,7 +235,7 @@ class ProofReplayInputBundle:
 
     def validate(self) -> tuple[str, ...]:
         issues: list[str] = []
-        if self.schema_version != "lcse-proof-replay-input/5":
+        if self.schema_version != "lcse-proof-replay-input/6":
             issues.append("PROOF_REPLAY_BUNDLE_SCHEMA_UNSUPPORTED")
         if (
             not isinstance(self.trust_profile_ref, str)
