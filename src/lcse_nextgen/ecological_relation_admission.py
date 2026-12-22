@@ -1,0 +1,273 @@
+"""Fail-closed admission gate for proof-backed ecological relations.
+
+An ecological relation artifact and a successful replay result are inputs, not
+an admission decision. This gate independently checks their exact bindings.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any
+
+from .ecological_relation_replay import EcologicalRelationProofArtifact
+from .locality import LocalProofRecord
+from .open_domain_scope import OpenDomainScopeSnapshot
+from .proof_certificate_v2 import ProofCertificateV2
+from .proof_revalidation import ProofRevalidationStatus
+from .proof_target_contract import ProofTargetContract
+from .relation_semantics import EcologicalRelationConstraint
+from .eag_ps import digest
+
+
+@dataclass(frozen=True)
+class EcologicalRelationAdmissionDecision:
+    status: str
+    relation_ref: str
+    scope_digest: str
+    artifact_digest: str
+    replay_plan_id: str
+    verified_proof_refs: tuple[str, ...]
+    issues: tuple[str, ...]
+
+    @property
+    def satisfied(self) -> bool:
+        return self.status == "SATISFIED" and not self.issues
+
+
+class EcologicalRelationAdmissionGate:
+    """Verify the full relation proof closure against tenant-scoped durable stores."""
+
+    def __init__(
+        self, *, target_contract_store: Any, target_contract_verifier: Any,
+        artifact_store: Any, certificate_store: Any, revalidation_store: Any,
+        receipt_verifier: Any, local_scope_store: Any, evidence_store: Any,
+        rule_store: Any, max_dependency_depth: int = 32, max_dependency_count: int = 256,
+    ):
+        required = (
+            (target_contract_store, "get"), (target_contract_verifier, "verify"),
+            (artifact_store, "get_by_digest"), (artifact_store, "verify_integrity"),
+            (certificate_store, "get"), (certificate_store, "verify_integrity"),
+            (revalidation_store, "get_plan"), (revalidation_store, "get_task_record"),
+            (revalidation_store, "get_receipt"), (revalidation_store, "get_proof"),
+            (revalidation_store, "verify_integrity"), (receipt_verifier, "verify"),
+            (local_scope_store, "get_scope"), (local_scope_store, "get_proof"),
+            (local_scope_store, "verify_integrity"), (evidence_store, "snapshot"),
+            (evidence_store, "verify_integrity"), (rule_store, "snapshot"),
+            (rule_store, "verify_integrity"),
+        )
+        for value, method in required:
+            if not callable(getattr(value, method, None)):
+                raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_MISSING:" + method)
+        if type(max_dependency_depth) is not int or not 1 <= max_dependency_depth <= 128:
+            raise ValueError("ECOLOGICAL_ADMISSION_MAX_DEPTH_INVALID")
+        if type(max_dependency_count) is not int or not 1 <= max_dependency_count <= 4096:
+            raise ValueError("ECOLOGICAL_ADMISSION_MAX_COUNT_INVALID")
+        self.target_contract_store = target_contract_store
+        self.target_contract_verifier = target_contract_verifier
+        self.artifact_store = artifact_store
+        self.certificate_store = certificate_store
+        self.revalidation_store = revalidation_store
+        self.receipt_verifier = receipt_verifier
+        self.local_scope_store = local_scope_store
+        self.evidence_store = evidence_store
+        self.rule_store = rule_store
+        self.max_dependency_depth = max_dependency_depth
+        self.max_dependency_count = max_dependency_count
+
+    @staticmethod
+    def _tenant(store: Any) -> str:
+        resolver = getattr(store, "tenant_context", None)
+        if not callable(resolver):
+            raise ValueError("ECOLOGICAL_ADMISSION_TENANT_CONTEXT_REQUIRED")
+        tenant = resolver()
+        if not isinstance(tenant, str) or not tenant:
+            raise ValueError("ECOLOGICAL_ADMISSION_TENANT_CONTEXT_INVALID")
+        return tenant
+
+    def _proof_closure(self, root: LocalProofRecord, tenant: str) -> tuple[LocalProofRecord, ...]:
+        resolved: dict[str, LocalProofRecord] = {}
+        active: set[str] = set()
+
+        def visit(proof: LocalProofRecord, depth: int) -> None:
+            if depth > self.max_dependency_depth:
+                raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_DEPTH_EXCEEDED")
+            if proof.proof_ref in active:
+                raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_CYCLE")
+            if proof.proof_ref in resolved:
+                if resolved[proof.proof_ref] != proof:
+                    raise ValueError("ECOLOGICAL_ADMISSION_PROOF_REF_IMMUTABLE_CONFLICT")
+                return
+            if len(resolved) >= self.max_dependency_count:
+                raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_COUNT_EXCEEDED")
+            if proof.validate() or proof.scope.tenant_ref != tenant:
+                raise ValueError("ECOLOGICAL_ADMISSION_HISTORICAL_PROOF_INVALID")
+            resolved[proof.proof_ref] = proof
+            active.add(proof.proof_ref)
+            for dependency_ref in proof.dependency_refs:
+                dependency = self.revalidation_store.get_proof(dependency_ref)
+                if not isinstance(dependency, LocalProofRecord):
+                    raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_PROOF_MISSING")
+                if dependency.scope.scope_digest != root.scope.scope_digest:
+                    raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_OLD_SCOPE_MISMATCH")
+                visit(dependency, depth + 1)
+            active.remove(proof.proof_ref)
+
+        visit(root, 0)
+        return tuple(resolved[key] for key in sorted(resolved))
+
+    def evaluate(
+        self, scope_snapshot: OpenDomainScopeSnapshot, replay_result: Any,
+        *, now: datetime | None = None,
+    ) -> EcologicalRelationAdmissionDecision:
+        now = now or datetime.now(timezone.utc)
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            raise ValueError("ECOLOGICAL_ADMISSION_NOW_MUST_BE_AWARE")
+        issues: list[str] = []
+        relation_ref = ""
+        scope_digest = ""
+        artifact_digest = ""
+        plan_id = getattr(replay_result, "plan_id", "")
+        verified_refs: tuple[str, ...] = ()
+        try:
+            if not isinstance(scope_snapshot, OpenDomainScopeSnapshot) or scope_snapshot.validate():
+                raise ValueError("ECOLOGICAL_ADMISSION_SCOPE_INVALID")
+            scope_digest = scope_snapshot.scope_digest
+            tenant = scope_snapshot.tenant_ref
+            stores = (
+                self.target_contract_store, self.artifact_store, self.certificate_store,
+                self.revalidation_store, self.local_scope_store, self.evidence_store, self.rule_store,
+            )
+            if any(self._tenant(store) != tenant for store in stores):
+                raise ValueError("ECOLOGICAL_ADMISSION_TENANT_MISMATCH")
+            for store in stores:
+                if store.verify_integrity() is not True:
+                    raise ValueError("ECOLOGICAL_ADMISSION_STORE_INTEGRITY_FAILED")
+            if self.revalidation_store.verify_integrity(self.receipt_verifier) is not True:
+                raise ValueError("ECOLOGICAL_ADMISSION_REVALIDATION_INTEGRITY_FAILED")
+            constraints = tuple(
+                item for item in scope_snapshot.relation_constraints
+                if isinstance(item, EcologicalRelationConstraint)
+            )
+            if len(constraints) != 1 or len(scope_snapshot.relation_constraints) != 1:
+                raise ValueError("ECOLOGICAL_ADMISSION_REQUIRES_ONE_ECOLOGICAL_CONSTRAINT")
+            constraint = constraints[0]
+            relation_ref = constraint.relation_ref
+            if constraint.validate(scope_snapshot.to_relation_graph_domain()):
+                raise ValueError("ECOLOGICAL_ADMISSION_CONSTRAINT_INVALID")
+            contract = self.target_contract_store.get(scope_snapshot.target_contract_ref)
+            if not isinstance(contract, ProofTargetContract) or contract.validate():
+                raise ValueError("ECOLOGICAL_ADMISSION_TARGET_CONTRACT_INVALID")
+            if not self.target_contract_verifier.verify(contract, now=now):
+                raise ValueError("ECOLOGICAL_ADMISSION_TARGET_CONTRACT_UNTRUSTED")
+            if (
+                contract.tenant_ref != tenant or contract.scope_id != scope_snapshot.scope_id
+                or contract.target_ref != scope_snapshot.target_ref
+                or contract.semantic_version != scope_snapshot.semantic_domain.semantic_version
+                or contract.relation_constraint_assignment_digest != scope_snapshot.relation_constraints_digest
+                or contract.expected_effect != "ECOLOGICAL_RELATION:" + constraint.relation_kind.value + ":PROVEN"
+                or contract.required_assumption_refs != constraint.required_proof_refs
+                or not contract.ecological_relation_artifact_digest
+            ):
+                raise ValueError("ECOLOGICAL_ADMISSION_TARGET_CONTRACT_BINDING_MISMATCH")
+            artifact_digest = contract.ecological_relation_artifact_digest
+            artifact = self.artifact_store.get_by_digest(artifact_digest)
+            if not isinstance(artifact, EcologicalRelationProofArtifact) or artifact.validate():
+                raise ValueError("ECOLOGICAL_ADMISSION_ARTIFACT_INVALID")
+            certificate = self.certificate_store.get(artifact.certificate_digest)
+            if not isinstance(certificate, ProofCertificateV2) or certificate.validate():
+                raise ValueError("ECOLOGICAL_ADMISSION_ROOT_CERTIFICATE_INVALID")
+            evidence_snapshot = self.evidence_store.snapshot()
+            rule_snapshot = self.rule_store.snapshot()
+            artifact_issues = artifact.validate_against(
+                constraint=constraint, scope_snapshot=scope_snapshot,
+                evidence_snapshot=evidence_snapshot, rule_snapshot=rule_snapshot,
+                certificate=certificate, target_contract=contract,
+            )
+            if artifact_issues:
+                raise ValueError("ECOLOGICAL_ADMISSION_ARTIFACT_BINDING_INVALID")
+            root = self.revalidation_store.get_proof(certificate.proof_ref)
+            if not isinstance(root, LocalProofRecord) or root.validate():
+                raise ValueError("ECOLOGICAL_ADMISSION_ROOT_PROOF_MISSING")
+            if (
+                root.certificate_digest != certificate.certificate_digest
+                or tuple(sorted(root.dependency_refs)) != constraint.required_proof_refs
+            ):
+                raise ValueError("ECOLOGICAL_ADMISSION_ROOT_PROOF_DEPENDENCY_BINDING_MISMATCH")
+            closure = self._proof_closure(root, tenant)
+            closure_refs = tuple(sorted(proof.proof_ref for proof in closure if proof.proof_ref != root.proof_ref))
+            if closure_refs != constraint.required_proof_refs:
+                raise ValueError("ECOLOGICAL_ADMISSION_PROOF_CLOSURE_MISMATCH")
+            verified_refs = tuple(proof.proof_ref for proof in closure)
+            plan = self.revalidation_store.get_plan(plan_id)
+            if plan is None or plan.validate() or plan.new_scope.scope_digest != scope_snapshot.to_local_scope().scope_digest:
+                raise ValueError("ECOLOGICAL_ADMISSION_REPLAY_PLAN_INVALID")
+            task_by_proof = {task.proof_ref: task for task in plan.tasks}
+            if not set(verified_refs).issubset(task_by_proof):
+                raise ValueError("ECOLOGICAL_ADMISSION_REQUIRED_REPLAY_TASK_MISSING")
+            task_statuses = dict(getattr(replay_result, "task_statuses", ()))
+            if (
+                getattr(replay_result, "status", None) is not ProofRevalidationStatus.PASS
+                or getattr(replay_result, "issues", ())
+                or not getattr(replay_result, "replay_passed", False)
+                or any(task_statuses.get(task_id) != "PASS" for task_id in (task.task_id for task in plan.tasks))
+            ):
+                raise ValueError("ECOLOGICAL_ADMISSION_REPLAY_NOT_COMPLETE_PASS")
+            committed_scope = self.local_scope_store.get_scope(scope_snapshot.scope_id)
+            if committed_scope is None or committed_scope.scope.scope_digest != plan.new_scope.scope_digest:
+                raise ValueError("ECOLOGICAL_ADMISSION_NEW_SCOPE_NOT_COMMITTED")
+            for old_proof in closure:
+                task = task_by_proof.get(old_proof.proof_ref)
+                if task is None:
+                    raise ValueError("ECOLOGICAL_ADMISSION_REQUIRED_REPLAY_TASK_MISSING")
+                record = self.revalidation_store.get_task_record(task.task_id)
+                if record is None or record.status != "PASS" or record.outcome is None:
+                    raise ValueError("ECOLOGICAL_ADMISSION_TASK_NOT_PASS")
+                receipt = self.revalidation_store.get_receipt(record.receipt_digest)
+                if not isinstance(receipt, object) or receipt is None or receipt.validate():
+                    raise ValueError("ECOLOGICAL_ADMISSION_SIGNED_RECEIPT_MISSING")
+                if (
+                    receipt.task_id != task.task_id or receipt.proof_ref != old_proof.proof_ref
+                    or receipt.new_scope_digest != plan.new_scope.scope_digest
+                    or receipt.status is not ProofRevalidationStatus.PASS
+                    or not receipt.input_bundle_digest
+                    or not self.receipt_verifier.verify(receipt, task, old_proof, plan.new_scope, now=now)
+                ):
+                    raise ValueError("ECOLOGICAL_ADMISSION_SIGNED_RECEIPT_BINDING_INVALID")
+                outcome = record.outcome
+                new_proof = getattr(outcome, "new_proof", None)
+                if (
+                    outcome.validate() or outcome.plan_id != plan.plan_id
+                    or outcome.task_id != task.task_id
+                    or not isinstance(new_proof, LocalProofRecord) or new_proof.validate()
+                    or new_proof.scope.scope_digest != plan.new_scope.scope_digest
+                    or new_proof.certificate_digest != receipt.certificate_digest
+                    or new_proof.dependency_refs != receipt.dependency_refs
+                    or new_proof.evidence_refs != receipt.evidence_refs
+                    or new_proof.assumption_refs != receipt.assumption_refs
+                    or new_proof.checker_version != receipt.checker_version
+                ):
+                    raise ValueError("ECOLOGICAL_ADMISSION_NEW_PROOF_BINDING_INVALID")
+                stored = self.local_scope_store.get_proof(new_proof.proof_ref)
+                if stored is None or getattr(stored, "proof", None) != new_proof:
+                    raise ValueError("ECOLOGICAL_ADMISSION_NEW_PROOF_READBACK_MISMATCH")
+                new_certificate = self.certificate_store.get(new_proof.certificate_digest)
+                if (
+                    not isinstance(new_certificate, ProofCertificateV2)
+                    or new_certificate.validate()
+                    or new_certificate.proof_ref != new_proof.proof_ref
+                    or new_certificate.scope_digest != new_proof.scope.scope_digest
+                ):
+                    raise ValueError("ECOLOGICAL_ADMISSION_NEW_CERTIFICATE_INVALID")
+            return EcologicalRelationAdmissionDecision(
+                "SATISFIED", relation_ref, scope_digest, artifact_digest, plan_id,
+                verified_refs, (),
+            )
+        except Exception as exc:
+            code = str(exc).split("|", 1)[0]
+            if not code or not all(ch.isupper() or ch.isdigit() or ch == "_" for ch in code):
+                code = "ECOLOGICAL_ADMISSION_UNCLASSIFIED_FAILURE"
+            issues.append(code)
+            return EcologicalRelationAdmissionDecision(
+                "INCONCLUSIVE", relation_ref, scope_digest, artifact_digest, plan_id,
+                verified_refs, tuple(sorted(set(issues))),
+            )
