@@ -122,10 +122,7 @@ class Projector:
             tenant_ref=scope.tenant_ref,
             scope_digest=("0" * 64 if self.tamper_scope else scope.to_identity_local_scope(target_structure_ref).scope_digest),
             target_structure_ref=target_structure_ref,
-            identity_contract_ref=(
-                scope.target_contract_ref if target_structure_ref == scope.target_ref
-                else "contract:" + target_structure_ref
-            ),
+            identity_contract_ref="identity-contract:" + target_structure_ref,
             candidate_language_ref="language:eag-ps",
             candidate_language_version="0.2.0",
             candidate_generator_ref="eag-ps-finite-enumerator",
@@ -331,13 +328,10 @@ class AuthenticatedSourceResolver:
 
     def verify(self, source, scope, evidence_snapshot, *, target_structure_ref, now):
         return self.trusted and (
-            source.scope_digest == scope.scope_digest
+            source.scope_digest == scope.to_identity_local_scope(target_structure_ref).scope_digest
             and source.target_structure_ref == target_structure_ref
             and source.source_evidence_snapshot_digest == evidence_snapshot.snapshot_digest
-            and source.identity_contract_ref == (
-                scope.target_contract_ref if target_structure_ref == scope.target_ref
-                else "contract:" + target_structure_ref
-            )
+            and source.identity_contract_ref == "identity-contract:" + target_structure_ref
         )
 
 
