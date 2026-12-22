@@ -747,3 +747,30 @@ def test_reference_bundle_worker_never_passes_ecological_artifact_without_semant
     assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
     assert decision.input_bundle_digest == bundle.bundle_digest
     assert decision.certificate_digest == certificate.certificate_digest
+
+
+
+def test_bundle_aware_checker_fails_closed_without_independent_scope_snapshot_readback():
+    from lcse_nextgen.proof_replay_bundle import ProofReplayInputBundleBuilder
+
+    checker, loose_plan, _loose_task, proof, certificate = make_case()
+    trust_ref = "checker-trust-profile:in-process-test"
+    checker.trust_profile_ref = trust_ref
+    plan, task = _make_typed_revalidation_plan(loose_plan.new_scope, proof)
+    builder = ProofReplayInputBundleBuilder(
+        evidence_store=checker.evidence_store,
+        rule_store=checker.rule_store,
+        rule_expression_provider=checker.rule_expression_provider,
+        target_contract_store=checker.target_contract_store,
+        scope_snapshot_provider=None,
+        trust_profile_ref=trust_ref,
+        clock=lambda: NOW,
+        require_committed_scope_snapshots=False,
+    )
+    bundle = builder.build(plan, task, proof, certificate)
+    decision = checker.check_with_bundle(
+        plan, task, proof, certificate, bundle,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+    assert decision.input_bundle_digest == bundle.bundle_digest
