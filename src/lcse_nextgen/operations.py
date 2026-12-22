@@ -62,10 +62,91 @@ class OperationAuthorityVerifier(Protocol):
                *, now: datetime) -> bool: ...
 
 
-class OperationLawProofVerifier(Protocol):
-    """Trusted verifier for every algebraic/determinism law claimed by an operation."""
+class OperationLawVerificationStatus(str, Enum):
+    VERIFIED = "VERIFIED"
+    UNRESOLVED = "UNRESOLVED"
+    REJECTED = "REJECTED"
 
-    def verify(self, record: OperationDefinitionRecord, *, now: datetime) -> bool: ...
+
+@dataclass(frozen=True)
+class OperationLawVerificationReceipt:
+    operation_id: str
+    semantic_version: str
+    scope_id: str
+    operation_definition_digest: str
+    verifier_ref: str
+    verifier_version: str
+    proof_refs: tuple[str, ...]
+    proof_snapshot_digest: str
+    verified_at: str
+    status: OperationLawVerificationStatus
+    issues: tuple[str, ...] = ()
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "operation_id": self.operation_id,
+            "semantic_version": self.semantic_version,
+            "scope_id": self.scope_id,
+            "operation_definition_digest": self.operation_definition_digest,
+            "verifier_ref": self.verifier_ref,
+            "verifier_version": self.verifier_version,
+            "proof_refs": list(self.proof_refs),
+            "proof_snapshot_digest": self.proof_snapshot_digest,
+            "verified_at": self.verified_at,
+            "status": self.status.value,
+            "issues": list(self.issues),
+        }
+
+    def validate_for(
+        self, record: OperationDefinitionRecord, *, now: datetime,
+    ) -> tuple[str, ...]:
+        issues: list[str] = []
+        if not isinstance(self.status, OperationLawVerificationStatus):
+            issues.append("OPERATION_LAW_VERIFICATION_STATUS_INVALID")
+        if (self.operation_id, self.semantic_version, self.scope_id) != (
+            record.operation.operation_id,
+            record.operation.semantic_version,
+            record.operation.scope_id,
+        ):
+            issues.append("OPERATION_LAW_VERIFICATION_BINDING_MISMATCH")
+        if self.operation_definition_digest != digest(operation_definition_body(record)):
+            issues.append("OPERATION_LAW_VERIFICATION_DEFINITION_DIGEST_MISMATCH")
+        if not all(isinstance(value, str) and value.strip() for value in (
+            self.verifier_ref, self.verifier_version,
+        )):
+            issues.append("OPERATION_LAW_VERIFIER_IDENTITY_INVALID")
+        expected_refs = tuple(sorted(set(record.operation.law_profile.proof_refs)))
+        if (
+            not isinstance(self.proof_refs, tuple)
+            or self.proof_refs != expected_refs
+            or any(not isinstance(value, str) or not value.strip() for value in self.proof_refs)
+        ):
+            issues.append("OPERATION_LAW_VERIFICATION_PROOF_REFS_MISMATCH")
+        if (
+            not isinstance(self.proof_snapshot_digest, str)
+            or len(self.proof_snapshot_digest) != 64
+            or any(char not in "0123456789abcdef" for char in self.proof_snapshot_digest)
+        ):
+            issues.append("OPERATION_LAW_PROOF_SNAPSHOT_DIGEST_INVALID")
+        try:
+            verified_at = _aware(self.verified_at)
+            if not isinstance(now, datetime) or now.tzinfo is None or verified_at > now.astimezone(timezone.utc):
+                issues.append("OPERATION_LAW_VERIFICATION_TIME_INVALID")
+        except (TypeError, ValueError, AttributeError):
+            issues.append("OPERATION_LAW_VERIFICATION_TIME_INVALID")
+        if not isinstance(self.issues, tuple) or any(
+            not isinstance(issue, str) or not issue.strip() for issue in self.issues
+        ):
+            issues.append("OPERATION_LAW_VERIFICATION_ISSUES_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+class OperationLawProofVerifier(Protocol):
+    """Trusted independent verifier returning a content-addressed verification receipt."""
+
+    def verify(
+        self, record: OperationDefinitionRecord, *, now: datetime,
+    ) -> OperationLawVerificationReceipt: ...
 
 
 def _has_law_claims(operation: OperationContract) -> bool:
@@ -174,6 +255,7 @@ class OperationResolution:
     record: OperationDefinitionRecord | None
     snapshot_digest: str
     reason: str
+    law_verification: OperationLawVerificationReceipt | None = None
 
 
 class OperationRegistry:
@@ -296,6 +378,7 @@ class OperationRegistry:
             return OperationResolution(OperationResolutionStatus.DENIED, None, "", "OPERATION_EXPIRED")
         if not self.authority_verifier.verify(receipt, record, now=now):
             return OperationResolution(OperationResolutionStatus.DENIED, None, "", "OPERATION_PUBLICATION_ATTESTATION_INVALID")
+        law_verification = None
         if _has_law_claims(record.operation):
             if self.law_proof_verifier is None:
                 return OperationResolution(
@@ -303,14 +386,42 @@ class OperationRegistry:
                     "OPERATION_LAW_PROOF_VERIFIER_REQUIRED",
                 )
             try:
-                law_verified = self.law_proof_verifier.verify(record, now=now)
+                law_verification = self.law_proof_verifier.verify(record, now=now)
             except Exception:
-                law_verified = False
-            if law_verified is not True:
+                return OperationResolution(
+                    OperationResolutionStatus.UNRESOLVED, None, "",
+                    "OPERATION_LAW_PROOF_VERIFIER_UNAVAILABLE",
+                )
+            if not isinstance(law_verification, OperationLawVerificationReceipt):
                 return OperationResolution(
                     OperationResolutionStatus.DENIED, None, "",
-                    "OPERATION_LAW_PROOF_VERIFICATION_FAILED",
+                    "OPERATION_LAW_VERIFICATION_RECEIPT_INVALID",
                 )
-        snapshot = digest({"definition_digest": digest(operation_definition_body(record)),
-            "receipt_digest": digest(asdict(receipt)), "scope_id": scope_id})
-        return OperationResolution(OperationResolutionStatus.ACCEPTED, record, snapshot, "")
+            receipt_issues = law_verification.validate_for(record, now=now)
+            if receipt_issues:
+                return OperationResolution(
+                    OperationResolutionStatus.DENIED, None, "",
+                    "OPERATION_LAW_VERIFICATION_RECEIPT_INVALID",
+                )
+            if law_verification.status is OperationLawVerificationStatus.UNRESOLVED:
+                return OperationResolution(
+                    OperationResolutionStatus.UNRESOLVED, None, "",
+                    "OPERATION_LAW_PROOF_UNRESOLVED",
+                    law_verification,
+                )
+            if law_verification.status is OperationLawVerificationStatus.REJECTED:
+                return OperationResolution(
+                    OperationResolutionStatus.DENIED, None, "",
+                    "OPERATION_LAW_PROOF_REJECTED",
+                    law_verification,
+                )
+        snapshot = digest({
+            "definition_digest": digest(operation_definition_body(record)),
+            "receipt_digest": digest(asdict(receipt)),
+            "scope_id": scope_id,
+            "law_verification": law_verification.body() if law_verification else None,
+        })
+        return OperationResolution(
+            OperationResolutionStatus.ACCEPTED, record, snapshot, "",
+            law_verification,
+        )
