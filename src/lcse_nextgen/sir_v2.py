@@ -19,7 +19,12 @@ from .model import (
     ThinkGraph, TemporalBinding,
 )
 from .sir import ConstraintKind, SIRBackendRequirement, SIRConstraint, SIRProofObligation, SIRReadbackContract
-from .relation_semantics import RelationResolution, resolve_relation_contract
+from .relation_semantics import (
+    EcologicalRelationKind, EcologicalRelationPreconditionStatus,
+    EcologicalRelationProofInputs, RelationResolution,
+    resolve_ecological_relation_preconditions, resolve_relation_contract,
+)
+from .proof_target_contract import ProofTargetContract
 
 
 SIR_V2_VERSION = "LCSE-SIR/0.2.0"
@@ -266,6 +271,137 @@ def _status(status: CheckStatus, label: str, issues: list[str], unresolved: list
         unresolved.append(label + ":" + status.value)
     else:
         issues.append(label + ":FAIL")
+
+
+def _ecological_relation_inputs(
+    relation: RelationAssertion, sir: SIRModuleV2,
+) -> tuple[EcologicalRelationProofInputs | None, tuple[str, ...]]:
+    if not isinstance(relation.parameters, Mapping):
+        return None, ("SIR_V2_ECOLOGICAL_RELATION_PARAMETERS_INVALID",)
+    parameters = relation.parameters
+    supplied_snapshot = parameters.get("evidence_snapshot_digest")
+    if supplied_snapshot is not None and supplied_snapshot != sir.evidence_snapshot_digest:
+        return None, ("SIR_V2_ECOLOGICAL_RELATION_EVIDENCE_SNAPSHOT_MISMATCH",)
+    tuple_fields = {
+        "participant_p_id_proof_refs", "participant_independence_proof_refs",
+        "relation_constraint_proof_refs", "transition_necessity_proof_refs",
+        "target_identity_noninheritance_proof_refs", "mutual_necessity_proof_refs",
+    }
+    values: dict[str, Any] = {
+        "kind": EcologicalRelationKind(relation.relation_type),
+        "participant_refs": relation.source_structure_refs + relation.target_structure_refs,
+        "participant_p_id_proof_refs": (),
+        "participant_independence_proof_refs": (),
+        "relation_constraint_proof_refs": (),
+        "scope_digest": "",
+        "evidence_snapshot_digest": sir.evidence_snapshot_digest,
+        "domain_rule_snapshot_digest": "",
+        "parameter_boundary_digest": "",
+    }
+    for name in tuple_fields:
+        if name in parameters:
+            value = parameters[name]
+            if isinstance(value, list):
+                value = tuple(value)
+            values[name] = value
+    for name in (
+        "scope_digest", "domain_rule_snapshot_digest", "parameter_boundary_digest",
+        "environment_parameter_ref", "source_core_preservation_proof_ref",
+        "source_non_alienation_proof_ref", "source_core_breakage_proof_ref",
+        "source_categorical_alienation_proof_ref", "no_external_environment_proof_ref",
+        "source_precedence_proof_ref", "target_dependency_proof_ref",
+        "target_nonreverse_precedence_proof_ref", "source_unique_generation_proof_ref",
+        "target_empirical_failure_nonfalsifies_source_proof_ref",
+        "synchronous_generation_proof_ref", "synchronous_failure_proof_ref",
+        "same_logic_layer_ref", "same_goal_ref", "same_boundary_ref",
+    ):
+        if name in parameters:
+            values[name] = parameters[name]
+    try:
+        return EcologicalRelationProofInputs(**values), ()
+    except (TypeError, ValueError):
+        return None, ("SIR_V2_ECOLOGICAL_RELATION_INPUT_CONSTRUCTION_FAILED",)
+
+
+def _validate_ecological_relation_assertion(
+    relation: RelationAssertion,
+    sir: SIRModuleV2,
+    *,
+    context: Mapping[str, Any],
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    issues: list[str] = []
+    unresolved: list[str] = []
+    try:
+        kind = EcologicalRelationKind(relation.relation_type)
+    except (TypeError, ValueError):
+        return (), ("SIR_V2_ECOLOGICAL_RELATION_KIND_UNSUPPORTED:" + relation.relation_id,)
+    inputs, input_issues = _ecological_relation_inputs(relation, sir)
+    if input_issues or inputs is None:
+        return tuple(input_issues), ()
+    preconditions = resolve_ecological_relation_preconditions(inputs)
+    if preconditions.status is EcologicalRelationPreconditionStatus.INVALID:
+        issues.extend(
+            "SIR_V2_ECOLOGICAL_RELATION_PRECONDITION:" + relation.relation_id + ":" + issue
+            for issue in preconditions.issues
+        )
+        return tuple(issues), ()
+    if preconditions.status is EcologicalRelationPreconditionStatus.RESERVED_NON_OPERATIONAL:
+        return (), ("SIR_V2_ECOLOGICAL_RELATION_RESERVED:" + relation.relation_id,)
+    if preconditions.status is EcologicalRelationPreconditionStatus.UNRESOLVED:
+        unresolved.extend(
+            "SIR_V2_ECOLOGICAL_RELATION_PRECONDITION:" + relation.relation_id + ":" + issue
+            for issue in preconditions.issues
+        )
+        return (), tuple(unresolved)
+
+    parameters = relation.parameters
+    contract_ref = parameters.get("proof_target_contract_ref")
+    expected_structure_ref = parameters.get("expected_structure_ref")
+    tenant_ref = context.get("tenant_ref")
+    provider = context.get("proof_target_contract_provider")
+    verifier = context.get("proof_target_contract_verifier")
+    now = context.get("now")
+    if not all((isinstance(contract_ref, str) and contract_ref.strip(),
+                isinstance(expected_structure_ref, str) and expected_structure_ref.strip(),
+                isinstance(tenant_ref, str) and tenant_ref.strip(),
+                provider is not None, verifier is not None, now is not None)):
+        unresolved.append("SIR_V2_ECOLOGICAL_RELATION_PROOF_TARGET_CONTEXT_REQUIRED:" + relation.relation_id)
+        return (), tuple(unresolved)
+    if expected_structure_ref not in relation.target_structure_refs:
+        issues.append("SIR_V2_ECOLOGICAL_RELATION_TARGET_STRUCTURE_BINDING_INVALID:" + relation.relation_id)
+        return tuple(issues), ()
+    try:
+        contract = provider.get(contract_ref)
+    except Exception:
+        contract = None
+    if not isinstance(contract, ProofTargetContract):
+        unresolved.append("SIR_V2_ECOLOGICAL_RELATION_PROOF_TARGET_NOT_FOUND:" + relation.relation_id)
+        return (), tuple(unresolved)
+    if contract.validate():
+        issues.append("SIR_V2_ECOLOGICAL_RELATION_PROOF_TARGET_INVALID:" + relation.relation_id)
+        return tuple(issues), ()
+    try:
+        verified = verifier.verify(contract, now=now)
+    except Exception:
+        verified = False
+    if verified is not True:
+        issues.append("SIR_V2_ECOLOGICAL_RELATION_PROOF_TARGET_SIGNATURE_INVALID:" + relation.relation_id)
+        return tuple(issues), ()
+    expected_effect = "ECOLOGICAL_RELATION:" + kind.value + ":PROVEN"
+    if (
+        contract.tenant_ref != tenant_ref
+        or contract.scope_id != sir.scope_id
+        or contract.target_ref != relation.relation_id
+        or contract.semantic_version != sir.semantic_version
+        or contract.expected_structure_ref != expected_structure_ref
+        or contract.expected_effect != expected_effect
+        or contract.expected_assignment_digest != preconditions.proof_target_assignment_digest
+        or contract.required_assumption_refs != preconditions.required_proof_refs
+    ):
+        issues.append("SIR_V2_ECOLOGICAL_RELATION_PROOF_TARGET_BINDING_MISMATCH:" + relation.relation_id)
+        return tuple(issues), ()
+    unresolved.append("SIR_V2_ECOLOGICAL_RELATION_PROOF_REPLAY_REQUIRED:" + relation.relation_id)
+    return (), tuple(unresolved)
 
 
 def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValidationV2:
