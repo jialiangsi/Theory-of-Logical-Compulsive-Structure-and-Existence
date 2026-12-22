@@ -4,6 +4,7 @@ import hashlib
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalProofObligationBinding,
     EcologicalParticipantIdentityProofBinding,
+    EcologicalProofReferenceBinding,
     EcologicalRelationProofArtifact,
     InMemoryEcologicalRelationProofArtifactStore,
     seal_ecological_relation_proof_artifact,
@@ -29,13 +30,49 @@ def _p_id_bindings(participants):
     )
 
 def _artifact():
-    binding = EcologicalProofObligationBinding(
+    participants = ("structure:A", "structure:B")
+    identity_bindings = _p_id_bindings(participants)
+    local_proof_ref = "proof:source-core-preserved"
+    proof_reference_bindings = [
+        EcologicalProofReferenceBinding(
+            proof_ref=local_proof_ref,
+            source_kind="LOCAL_PROOF_CERTIFICATE",
+            participant_ref="",
+            source_scope_digest="9" * 64,
+            source_certificate_digest="8" * 64,
+            source_contract_ref="proof-target-contract:" + "7" * 64,
+            source_receipt_ref="",
+            certificate_node_ref="proof-node:source-core-ref",
+            rule_ref="rule:lcse.ecological.proof_reference.local",
+            rule_version="1.0.0",
+            rule_digest="5" * 64,
+            expected_output_digest="b" * 64,
+        )
+    ]
+    for identity in identity_bindings:
+        proof_reference_bindings.append(EcologicalProofReferenceBinding(
+            proof_ref=identity.proof_ref,
+            source_kind="P_ID_RECEIPT",
+            participant_ref=identity.participant_ref,
+            source_scope_digest=identity.identity_scope_digest,
+            source_certificate_digest=identity.certificate_digest,
+            source_contract_ref=identity.identity_contract_ref,
+            source_receipt_ref=identity.receipt_ref,
+            certificate_node_ref="proof-node:p-id:" + identity.participant_ref.rsplit(":", 1)[-1],
+            rule_ref="rule:lcse.ecological.proof_reference.p_id",
+            rule_version="1.0.0",
+            rule_digest="6" * 64,
+            expected_output_digest="c" * 64,
+        ))
+    proof_reference_bindings = tuple(sorted(proof_reference_bindings, key=lambda item: item.proof_ref))
+    required_refs = tuple(item.proof_ref for item in proof_reference_bindings)
+    obligation = EcologicalProofObligationBinding(
         obligation_kind="SOURCE_CORE_PRESERVED",
         certificate_node_refs=("proof-node:source-core",),
         rule_refs=("rule:lcse.ecological.environment_derivation.source_core_preserved",),
         rule_versions=("1.0.0",),
         rule_digests=("2" * 64,),
-        required_proof_refs=("proof:source-core-preserved",),
+        required_proof_refs=required_refs,
         expected_effect="ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
         expected_output_digests=("a" * 64,),
     )
@@ -44,17 +81,18 @@ def _artifact():
         scope_id="scope:ecology",
         relation_ref="relation:derivation:A:B",
         relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
-        participant_refs=("structure:A", "structure:B"),
+        participant_refs=participants,
         relation_constraint_basis_digest="b" * 64,
         proof_target_assignment_digest="c" * 64,
         proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
-        required_proof_refs=("proof:source-core-preserved",),
+        required_proof_refs=required_refs,
         scope_basis_digest="d" * 64,
         evidence_snapshot_digest="e" * 64,
         rule_snapshot_digest="f" * 64,
         certificate_digest="1" * 64,
-        obligation_bindings=(binding,),
-        participant_identity_bindings=_p_id_bindings(("structure:A", "structure:B")),
+        obligation_bindings=(obligation,),
+        participant_identity_bindings=identity_bindings,
+        proof_reference_bindings=proof_reference_bindings,
     )
 
 
