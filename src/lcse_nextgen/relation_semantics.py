@@ -221,6 +221,15 @@ class EcologicalRelationPreconditionResult:
     relation_kind: EcologicalRelationKind | None = None
     proof_obligation_kinds: tuple[str, ...] = ()
 
+    @property
+    def proof_target_assignment_digest(self) -> str:
+        return digest({
+            "relation_kind": self.relation_kind.value if self.relation_kind else None,
+            "relation_constraint_basis_digest": self.relation_constraint_basis_digest,
+            "proof_obligation_kinds": list(self.proof_obligation_kinds),
+            "required_proof_refs": list(self.required_proof_refs),
+        })
+
 
 def resolve_ecological_relation_preconditions(
     inputs: EcologicalRelationProofInputs,
