@@ -295,3 +295,19 @@ def test_logical_absolute_domain_has_no_same_rank_relation_precondition_path():
         EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN))
     assert result.status is EcologicalRelationPreconditionStatus.RESERVED_NON_OPERATIONAL
     assert result.issues==("LOGICAL_ABSOLUTE_DOMAIN_RESERVED",)
+
+
+
+def test_ecological_relation_precondition_gate_fails_closed_on_malformed_inputs():
+    inputs=ecological_inputs(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        environment_parameter_ref="environment:1",
+        source_core_preservation_proof_ref="proof:preserved",
+        source_non_alienation_proof_ref="proof:not-alienated",
+    )
+    malformed=replace(inputs,participant_refs=None,
+        participant_p_id_proof_refs=None,relation_constraint_proof_refs=None)
+    result=resolve_ecological_relation_preconditions(malformed)
+    assert result.status is EcologicalRelationPreconditionStatus.INVALID
+    assert "ECOLOGICAL_RELATION_PARTICIPANTS_INVALID" in result.issues
+    assert "ECOLOGICAL_RELATION_R_SN_PROOFS_REQUIRED" in result.issues
