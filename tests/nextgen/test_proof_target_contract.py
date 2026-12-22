@@ -29,6 +29,7 @@ def _arguments():
         "expected_effect": "ALLOW",
         "expected_assignment_digest": "a" * 64,
         "relation_constraint_assignment_digest": "b" * 64,
+        "ecological_relation_artifact_digest": "c" * 64,
         "required_assumption_refs": ("assumption:a", "assumption:b"),
         "issued_at": (NOW - timedelta(minutes=1)).isoformat(),
         "expires_at": (NOW + timedelta(hours=1)).isoformat(),
@@ -54,11 +55,15 @@ def test_ed25519_target_contract_rejects_tampered_body_or_signature():
     verifier = Ed25519ProofTargetContractVerifier(private.public_key(), ISSUER)
     tampered_body = replace(contract, expected_effect="DENY")
     tampered_relation_binding = replace(
-        contract, relation_constraint_assignment_digest="c" * 64,
+        contract, relation_constraint_assignment_digest="d" * 64,
+    )
+    tampered_ecological_artifact = replace(
+        contract, ecological_relation_artifact_digest="e" * 64,
     )
     tampered_signature = replace(contract, signature="0" * 128)
     assert not verifier.verify(tampered_body, now=NOW)
     assert not verifier.verify(tampered_relation_binding, now=NOW)
+    assert not verifier.verify(tampered_ecological_artifact, now=NOW)
     assert not verifier.verify(tampered_signature, now=NOW)
 
 
