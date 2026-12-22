@@ -8,7 +8,7 @@ from lcse_nextgen.dsl_to_sir_v2 import (
     DSLConstraintBinding,SIRV2AssemblyContext,assemble_sir_v2,compile_dsl_constraint,
 )
 from lcse_nextgen.evidence import EvidenceGraph
-from lcse_nextgen.model import FourValue,StructureSnapshot,StructureRef,IdentityState,ThinkGraph
+from lcse_nextgen.model import CheckStatus,FourValue,RelationAssertion,StructureSnapshot,StructureRef,IdentityState,ThinkGraph
 from lcse_nextgen.operations import HMACOperationAuthorityVerifier,OperationDefinitionRecord,OperationRegistry
 from lcse_nextgen.plan_context_registry import HMACPlanContextAuthorityVerifier,PlanContextDefinitionRecord,PlanContextRegistry
 from lcse_nextgen.planning_contracts import ResourceBudgetSnapshot,TerminationSnapshot
@@ -170,3 +170,31 @@ def test_sir_v2_validator_detects_evidence_and_execution_plan_digest_tampering()
     tampered=replace(artifact.sir,evidence_snapshot_digest="0"*64)
     result=validate_sir_v2(tampered,context=validation_context)
     assert not result.valid and "SIR_V2_MODULE_EVIDENCE_SNAPSHOT_DIGEST_MISMATCH" in result.issues
+
+
+
+def test_sir_v2_relation_contract_is_explicitly_unresolved_until_semantics_are_formalized():
+    context=assembly_context()
+    relation=RelationAssertion(
+        "relation:composition","COMPOSITION",("account-1",),("account-2",),
+        "tenant-a",(),CheckStatus.PASS,{"composition_boundary":"boundary:1",
+            "whole_part_identity":"identity:1"})
+    structures=(*context.structures,
+        StructureSnapshot(StructureRef("account-2","Account","tenant-a",1,"acct-id-v1"),
+            identity_state=IdentityState.UNKNOWN))
+    context=replace(context,relations=(relation,),structures=structures)
+    artifact=assemble_sir_v2(fragments(),context)
+    assert artifact.validation.valid
+    assert not artifact.validation.admissible
+    assert "SIR_V2_RELATION_SEMANTICS_NOT_FORMALIZED:relation:composition" in artifact.validation.unresolved
+
+
+def test_sir_v2_unknown_relation_kind_is_not_silently_admitted():
+    context=assembly_context()
+    relation=RelationAssertion(
+        "relation:unknown","MODEL_GUESSED_EDGE",("account-1",),("account-1",),
+        "tenant-a",(),CheckStatus.PASS,{})
+    artifact=assemble_sir_v2(fragments(),replace(context,relations=(relation,)))
+    assert artifact.validation.valid
+    assert not artifact.validation.admissible
+    assert "SIR_V2_RELATION_KIND_UNREGISTERED:relation:unknown" in artifact.validation.unresolved
