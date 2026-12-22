@@ -109,7 +109,7 @@ This document remains the historical defect/requirements record for bundle v2. T
 - relation-specific `required_proof_refs` are distinct from participant P_id prerequisite refs;
 - `ProofTargetContract.required_proof_refs` is now signed and separate from `required_assumption_refs`;
 - the ecological admission gate requires artifact v3, an empty external dependency list on the relation root, and exact resolution of local proof references and participant P_id references;
-- PostgreSQL migration 043 enforces the v3 proof-reference payload shape while preserving immutable v2 records.
+- PostgreSQL migrations 043/044 enforce the v3 proof-reference payload shape and exact scope-snapshot digest; the artifact store now checks these named CHECK constraints at startup while preserving immutable v2 records.
 
 This is **not the complete proof-closure implementation**. The current replay bundle remains schema v3 and does not transport the full signed P_id identity contracts/receipts and all local dependency proof source materials to an isolated checker. The reference worker therefore returns INCONCLUSIVE for artifact-v3 proof-reference bindings rather than treating the typed node metadata as authenticated proof. This fail-closed behavior is intentional.
 
