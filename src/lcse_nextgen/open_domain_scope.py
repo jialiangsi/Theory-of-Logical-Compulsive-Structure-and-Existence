@@ -505,10 +505,15 @@ class OpenDomainScopeSnapshot:
             or not _unique_refs(self.identity_target_refs)
             or self.identity_target_refs != tuple(sorted(self.identity_target_refs))):
             issues.append("OPEN_DOMAIN_IDENTITY_TARGET_REFS_INVALID")
+        elif self.identity_target_refs and not self.identity_lock_required:
+            issues.append("OPEN_DOMAIN_IDENTITY_TARGETS_WITHOUT_IDENTITY_LOCK")
         elif self.identity_target_refs and not set(self.identity_target_refs).issubset(
             {item.object_ref for item in self.object_domain.entries}
         ):
             issues.append("OPEN_DOMAIN_IDENTITY_TARGET_OUTSIDE_OBJECT_DOMAIN")
+        if (self.identity_lock_required and self.identity_target_refs
+            and self.target_ref not in self.identity_target_refs):
+            issues.append("OPEN_DOMAIN_IDENTITY_TARGETS_MUST_INCLUDE_SCOPE_TARGET")
         structural_refs = (
             self.logic_layer_ref, self.limiting_standard_ref,
             self.application_range_ref, self.time_window_ref, self.rank_ref,
