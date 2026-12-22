@@ -8,7 +8,7 @@ from __future__ import annotations
 import argparse
 import base64
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import json
 from pathlib import Path
 import stat
@@ -23,6 +23,7 @@ from .checker_executor import CheckerDecision
 from .proof_revalidation import HMACProofRevalidationVerifier, ProofRevalidationStatus
 from .ps_identity import Ed25519PSIdentityReceiptVerifier
 from .ps_identity_sources import Ed25519PSIdentityTargetContractVerifier
+from .ps_identity_revocation import Ed25519PSIdentityRevocationSnapshotVerifier
 from .finite_rule_v2 import finite_rule_v2_digest, validate_finite_rule_v2
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
 from .proof_replay_bundle import ProofReplayInputBundle
@@ -85,7 +86,7 @@ class HMACReferenceTrustProfile:
         }
         allowed = expected | {
             "ecological_rule_profiles", "ps_identity_authorities",
-            "proof_revalidation_verifier",
+            "proof_revalidation_verifier", "ps_identity_revocation_authorities",
         }
         if (
             not expected.issubset(set(raw))
@@ -132,6 +133,9 @@ class HMACReferenceTrustProfile:
         )
         self.ps_identity_authorities = self._parse_ps_identity_authorities(
             raw.get("ps_identity_authorities", []),
+        )
+        self.ps_identity_revocation_authorities = self._parse_ps_identity_revocation_authorities(
+            raw.get("ps_identity_revocation_authorities", []),
         )
         self.proof_revalidation_verifier = self._parse_proof_revalidation_verifier(
             raw.get("proof_revalidation_verifier"),
@@ -301,6 +305,46 @@ class HMACReferenceTrustProfile:
             )
         return authorities
 
+    @staticmethod
+    def _parse_ps_identity_revocation_authorities(raw):
+        if not isinstance(raw, list) or len(raw) > 64:
+            raise ValueError("TRUST_PROFILE_P_ID_REVOCATION_AUTHORITIES_INVALID")
+        authorities = {}
+        for item in raw:
+            expected = {
+                "issuer_ref", "verifier_id", "key_b64",
+                "max_age_seconds", "max_ttl_seconds", "minimum_sequence",
+            }
+            if not isinstance(item, dict) or set(item) != expected:
+                raise ValueError("TRUST_PROFILE_P_ID_REVOCATION_AUTHORITY_INVALID")
+            if any(
+                not isinstance(item[name], str) or not item[name].strip()
+                for name in ("issuer_ref", "verifier_id")
+            ):
+                raise ValueError("TRUST_PROFILE_P_ID_REVOCATION_AUTHORITY_INVALID")
+            key = _decode_key(item["key_b64"], "TRUST_PROFILE_P_ID_REVOCATION_KEY_INVALID")
+            if len(key) != 32:
+                raise ValueError("TRUST_PROFILE_P_ID_REVOCATION_KEY_SIZE_INVALID")
+            for name, minimum, maximum in (
+                ("max_age_seconds", 1, 3600),
+                ("max_ttl_seconds", 1, 3600),
+                ("minimum_sequence", 1, 2**63 - 1),
+            ):
+                if type(item[name]) is not int or not minimum <= item[name] <= maximum:
+                    raise ValueError("TRUST_PROFILE_P_ID_REVOCATION_" + name.upper() + "_INVALID")
+            identity = (item["issuer_ref"], item["verifier_id"])
+            if identity in authorities:
+                raise ValueError("TRUST_PROFILE_P_ID_REVOCATION_AUTHORITY_DUPLICATE")
+            authorities[identity] = Ed25519PSIdentityRevocationSnapshotVerifier(
+                Ed25519PublicKey.from_public_bytes(key),
+                item["verifier_id"],
+                issuer_ref=item["issuer_ref"],
+                max_age=timedelta(seconds=item["max_age_seconds"]),
+                max_ttl=timedelta(seconds=item["max_ttl_seconds"]),
+                minimum_sequence=item["minimum_sequence"],
+            )
+        return authorities
+
     def _parse_proof_revalidation_verifier(self, raw):
         if raw is None:
             return None
@@ -336,6 +380,12 @@ class HMACReferenceTrustProfile:
         if authority is None:
             return None
         receipt_verifier, contract_verifier = authority
+        revocation_snapshot = attestation.identity_revocation_snapshot
+        revocation_authority = self.ps_identity_revocation_authorities.get((
+            revocation_snapshot.issuer_ref, revocation_snapshot.verifier_id,
+        )) if revocation_snapshot is not None else None
+        if revocation_authority is None:
+            return None
         try:
             identity_scope = scope.to_identity_local_scope(binding.participant_ref)
             parameter_digests = dict(scope.parameter_digests)
@@ -398,6 +448,12 @@ class HMACReferenceTrustProfile:
             "candidate_language_digest": binding.candidate_language_digest,
             "candidate_language_complete": binding.candidate_language_complete,
         }
+        if not revocation_authority.verify(
+            revocation_snapshot, tenant_ref=scope.tenant_ref, now=now,
+        ):
+            return False
+        if receipt.receipt_ref in revocation_snapshot.revoked_receipt_refs:
+            return False
         return bool(
             contract_verifier.verify(contract, expected_contract, now=now)
             and receipt_verifier.verify(receipt, expected_receipt, now=now)
