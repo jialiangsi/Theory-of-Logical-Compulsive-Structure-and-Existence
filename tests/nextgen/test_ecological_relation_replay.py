@@ -68,10 +68,12 @@ def test_ecological_relation_artifact_rejects_node_reuse_between_obligations():
         ),
         obligation_bindings=(artifact.obligation_bindings[0], second),
     )
-    issues = seal_ecological_relation_proof_artifact(
-        replace(malformed, artifact_ref="")
-    ).validate()
-    assert "ECOLOGICAL_PROOF_ARTIFACT_NODE_REUSE_FORBIDDEN" in issues
+    try:
+        seal_ecological_relation_proof_artifact(replace(malformed, artifact_ref=""))
+    except ValueError as exc:
+        assert "ECOLOGICAL_PROOF_ARTIFACT_NODE_REUSE_FORBIDDEN" in str(exc)
+    else:
+        raise AssertionError("reused proof node was accepted")
 
 
 def test_ecological_relation_artifact_rejects_wrong_obligation_effect():
