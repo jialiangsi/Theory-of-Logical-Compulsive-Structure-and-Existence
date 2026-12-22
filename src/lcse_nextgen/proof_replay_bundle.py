@@ -33,6 +33,7 @@ from .rule_store import RuleStoreSnapshot
 
 MAX_PROOF_REPLAY_BUNDLE_BYTES = 32 * 1024 * 1024
 MAX_PROOF_REPLAY_RULE_ARTIFACTS = 256
+MAX_ECOLOGICAL_PROOF_REFERENCE_ATTESTATIONS = 512
 
 
 def _jsonable(value: Any) -> Any:
@@ -428,6 +429,7 @@ class ProofReplayInputBundle:
             issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ARTIFACTS_INVALID")
         elif (
             not isinstance(self.ecological_proof_reference_attestations, tuple)
+            or len(self.ecological_proof_reference_attestations) > MAX_ECOLOGICAL_PROOF_REFERENCE_ATTESTATIONS
             or any(not isinstance(item, EcologicalProofReferenceAttestation)
                    or item.validate() for item in self.ecological_proof_reference_attestations)
         ):
