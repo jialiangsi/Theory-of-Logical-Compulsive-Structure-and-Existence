@@ -325,11 +325,17 @@ class ProofReplayInputBundle:
                 issues.append("PROOF_REPLAY_BUNDLE_EVIDENCE_SNAPSHOT_INVALID")
             if isinstance(self.certificate, ProofCertificateV2):
                 available_evidence = {item.evidence_id for item in self.evidence_snapshot.records}
-                if not set(self.certificate.evidence_refs).issubset(available_evidence):
-                    issues.append("PROOF_REPLAY_BUNDLE_CERTIFICATE_EVIDENCE_MISSING")
                 available_claims = {item.claim_id for item in self.evidence_snapshot.claims}
-                if not set(node.claim_ref for node in self.certificate.nodes).issubset(available_claims):
-                    issues.append("PROOF_REPLAY_BUNDLE_CERTIFICATE_CLAIM_MISSING")
+                certificates = [self.certificate]
+                certificates.extend(
+                    item.source_certificate for item in self.ecological_proof_reference_attestations
+                    if item.source_certificate is not None
+                )
+                for source_certificate in certificates:
+                    if not set(source_certificate.evidence_refs).issubset(available_evidence):
+                        issues.append("PROOF_REPLAY_BUNDLE_CERTIFICATE_EVIDENCE_MISSING")
+                    if not set(node.claim_ref for node in source_certificate.nodes).issubset(available_claims):
+                        issues.append("PROOF_REPLAY_BUNDLE_CERTIFICATE_CLAIM_MISSING")
 
         if (
             not isinstance(self.rule_snapshot, RuleStoreSnapshot)
@@ -362,10 +368,18 @@ class ProofReplayInputBundle:
         ):
             issues.append("PROOF_REPLAY_BUNDLE_RULE_ARTIFACTS_INVALID")
         else:
+            certificates_for_rules = [self.certificate] if isinstance(
+                self.certificate, ProofCertificateV2,
+            ) else []
+            certificates_for_rules.extend(
+                item.source_certificate for item in self.ecological_proof_reference_attestations
+                if item.source_certificate is not None
+            )
             expected = {
                 (node.rule_ref, node.rule_version, node.rule_digest)
-                for node in self.certificate.nodes
-            } if isinstance(self.certificate, ProofCertificateV2) else set()
+                for source_certificate in certificates_for_rules
+                for node in source_certificate.nodes
+            }
             actual = set()
             for artifact in self.rule_artifacts:
                 issues.extend(artifact.validate())
@@ -638,28 +652,35 @@ class ProofReplayInputBundleBuilder:
             raise ValueError("PROOF_REPLAY_BUNDLE_RULE_SNAPSHOT_INVALID")
         artifacts = []
         seen = set()
-        for node in certificate.nodes:
-            key = (node.rule_ref, node.rule_version)
-            if key in seen:
-                continue
-            seen.add(key)
-            result = self.rule_store.get_rule_with_receipt(
-                node.rule_ref, node.rule_version, now=now,
-            )
-            if (
-                not isinstance(result, tuple) or len(result) != 2
-                or not isinstance(result[0], RuleRecord)
-                or not isinstance(result[1], RulePublicationReceipt)
-            ):
-                raise ValueError("PROOF_REPLAY_BUNDLE_RULE_ARTIFACT_UNAVAILABLE")
-            rule, receipt = result
-            expression = self.rule_expression_provider.resolve(rule.formal_expression_ref)
-            if not isinstance(expression, FiniteRuleExpressionV2):
-                raise ValueError("PROOF_REPLAY_BUNDLE_RULE_EXPRESSION_UNAVAILABLE")
-            artifact = ProofReplayRuleArtifact(rule, receipt, expression)
-            if artifact.validate():
-                raise ValueError("PROOF_REPLAY_BUNDLE_RULE_ARTIFACT_INVALID")
-            artifacts.append(artifact)
+        certificates_for_rules = [certificate]
+        certificates_for_rules.extend(
+            item.source_certificate for item in ecological_proof_reference_attestations
+            if isinstance(item, EcologicalProofReferenceAttestation)
+            and item.source_certificate is not None
+        )
+        for source_certificate in certificates_for_rules:
+            for node in source_certificate.nodes:
+                key = (node.rule_ref, node.rule_version)
+                if key in seen:
+                    continue
+                seen.add(key)
+                result = self.rule_store.get_rule_with_receipt(
+                    node.rule_ref, node.rule_version, now=now,
+                )
+                if (
+                    not isinstance(result, tuple) or len(result) != 2
+                    or not isinstance(result[0], RuleRecord)
+                    or not isinstance(result[1], RulePublicationReceipt)
+                ):
+                    raise ValueError("PROOF_REPLAY_BUNDLE_RULE_ARTIFACT_UNAVAILABLE")
+                rule, receipt = result
+                expression = self.rule_expression_provider.resolve(rule.formal_expression_ref)
+                if not isinstance(expression, FiniteRuleExpressionV2):
+                    raise ValueError("PROOF_REPLAY_BUNDLE_RULE_EXPRESSION_UNAVAILABLE")
+                artifact = ProofReplayRuleArtifact(rule, receipt, expression)
+                if artifact.validate():
+                    raise ValueError("PROOF_REPLAY_BUNDLE_RULE_ARTIFACT_INVALID")
+                artifacts.append(artifact)
         target_contract = self.target_contract_store.get(plan.new_scope.target_contract_ref)
         if not isinstance(target_contract, ProofTargetContract) or target_contract.validate():
             raise ValueError("PROOF_REPLAY_BUNDLE_TARGET_CONTRACT_UNAVAILABLE")
