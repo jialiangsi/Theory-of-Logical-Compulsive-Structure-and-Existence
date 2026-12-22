@@ -26,7 +26,7 @@ from .ps_identity_sources import Ed25519PSIdentityTargetContractVerifier
 from .ps_identity_revocation import Ed25519PSIdentityRevocationSnapshotVerifier
 from .finite_rule_v2 import finite_rule_v2_digest, validate_finite_rule_v2
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
-from .proof_replay_bundle import ProofReplayInputBundle
+from .proof_replay_bundle import ProofReplayInputBundle, MAX_PROOF_SOURCE_CLOSURE_DEPTH
 from .ecological_proof_reference_attestations import validate_nested_proof_source_edge
 from .proof_target_contract import HMACProofTargetContractAuthority
 from .rules import (
@@ -547,6 +547,12 @@ class HMACReferenceTrustProfile:
                 or not isinstance(raw_attestations, (tuple, list))
                 or len(raw_attestations) > 512):
                 return False
+            attestation_order = tuple(
+                (item.relation_ref, item.parent_proof_ref, item.binding.proof_ref)
+                for item in raw_attestations
+            )
+            if attestation_order != tuple(sorted(attestation_order)):
+                return False
 
             expected_direct = {}
             for binding in raw_bindings:
@@ -628,7 +634,7 @@ class HMACReferenceTrustProfile:
 
             def verify_source(edge, depth):
                 nonlocal inconclusive
-                if depth > 32:
+                if depth > MAX_PROOF_SOURCE_CLOSURE_DEPTH:
                     return False
                 attestation = attestation_by_edge.get(edge)
                 if attestation is None:
