@@ -94,3 +94,141 @@ def test_ecological_relation_artifact_rejects_wrong_obligation_effect():
         assert "ECOLOGICAL_PROOF_BINDING_EFFECT_INVALID" in str(exc)
     else:
         raise AssertionError("invalid ecological proof effect was sealed")
+
+
+
+def test_ecological_relation_artifact_binds_replayed_certificate_node_and_all_snapshots():
+    from types import SimpleNamespace
+    from lcse_nextgen.eag_ps import digest
+    from lcse_nextgen.proof_certificate_v2 import (
+        ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
+    )
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationConstraint, ecological_relation_assignment_digest,
+    )
+
+    kind = EcologicalRelationKind.ENVIRONMENT_DERIVATION
+    participants = ("structure:A", "structure:B")
+    required_refs = ("proof:source-core-preserved",)
+    obligations = ("SOURCE_CORE_PRESERVED",)
+    basis = "b" * 64
+    assignment_digest = ecological_relation_assignment_digest(
+        kind, basis, obligations, required_refs,
+    )
+    scope_basis = "d" * 64
+    evidence_digest = "e" * 64
+    rule_snapshot_digest = "f" * 64
+    relation_ref = "relation:derivation:A:B"
+    rule_ref = "rule:lcse.ecological.environment_derivation.source_core_preserved"
+    rule_version = "1.0.0"
+    rule_digest = "2" * 64
+    output = {
+        "structure_ref": "structure:A",
+        "assignment": {
+            "relation_ref": relation_ref,
+            "relation_constraint_basis_digest": basis,
+            "proof_target_assignment_digest": assignment_digest,
+            "scope_basis_digest": scope_basis,
+            "evidence_snapshot_digest": evidence_digest,
+            "rule_snapshot_digest": rule_snapshot_digest,
+            "participant_refs_digest": digest(list(participants)),
+            "source_core_preserved": True,
+        },
+        "effect": "ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
+    }
+    node = ProofCertificateNodeV2(
+        node_ref="proof-node:source-core",
+        rule_ref=rule_ref,
+        rule_version=rule_version,
+        rule_digest=rule_digest,
+        input_node_refs=(),
+        input_slot_refs=(),
+        claim_ref="claim:root",
+        evidence_refs=(),
+        assumption_refs=required_refs,
+        output_structure=output,
+        output_digest=digest(output),
+    )
+    certificate = ProofCertificateV2(
+        proof_ref="proof:ecological",
+        scope_digest="9" * 64,
+        root_node_ref=node.node_ref,
+        nodes=(node,),
+        evidence_refs=(),
+        assumption_refs=required_refs,
+        created_at="2026-12-22T00:00:00+00:00",
+        rule_protocol_digest=rule_protocol_digest_v2((node,)),
+    )
+    assert certificate.validate() == ()
+    binding = EcologicalProofObligationBinding(
+        obligation_kind=obligations[0],
+        certificate_node_refs=(node.node_ref,),
+        rule_refs=(rule_ref,),
+        rule_versions=(rule_version,),
+        rule_digests=(rule_digest,),
+        required_proof_refs=required_refs,
+        expected_effect=output["effect"],
+        expected_output_digests=(node.output_digest,),
+    )
+    artifact = seal_ecological_relation_proof_artifact(
+        EcologicalRelationProofArtifact(
+            tenant_ref="tenant:ecology",
+            scope_id="scope:ecology",
+            relation_ref=relation_ref,
+            relation_kind=kind,
+            participant_refs=participants,
+            relation_constraint_basis_digest=basis,
+            proof_target_assignment_digest=assignment_digest,
+            proof_obligation_kinds=obligations,
+            required_proof_refs=required_refs,
+            scope_basis_digest=scope_basis,
+            evidence_snapshot_digest=evidence_digest,
+            rule_snapshot_digest=rule_snapshot_digest,
+            certificate_digest=certificate.certificate_digest,
+            obligation_bindings=(binding,),
+        )
+    )
+    constraint = EcologicalRelationConstraint(
+        constraint_ref="constraint:ecological:derivation",
+        relation_ref=relation_ref,
+        relation_kind=kind,
+        participant_refs=participants,
+        relation_constraint_basis_digest=basis,
+        proof_target_assignment_digest=assignment_digest,
+        proof_target_contract_ref="proof-target-contract:ecological",
+        proof_obligation_kinds=obligations,
+        required_proof_refs=required_refs,
+    )
+    target = SimpleNamespace(
+        ecological_relation_artifact_digest=artifact.content_digest,
+        relation_constraint_assignment_digest=assignment_digest,
+        expected_effect="ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+        required_assumption_refs=required_refs,
+    )
+    snapshots = {
+        "scope_snapshot": SimpleNamespace(
+            tenant_ref="tenant:ecology", scope_id="scope:ecology",
+            relation_basis_digest=scope_basis,
+        ),
+        "evidence_snapshot": SimpleNamespace(
+            tenant_ref="tenant:ecology", snapshot_digest=evidence_digest,
+        ),
+        "rule_snapshot": SimpleNamespace(
+            tenant_ref="tenant:ecology", snapshot_digest=rule_snapshot_digest,
+        ),
+    }
+    assert artifact.validate_against(
+        constraint=constraint, certificate=certificate,
+        target_contract=target, **snapshots,
+    ) == ()
+    tampered = replace(node, rule_digest="3" * 64)
+    tampered_certificate = replace(
+        certificate, nodes=(tampered,),
+        rule_protocol_digest=rule_protocol_digest_v2((tampered,)),
+    )
+    assert "ECOLOGICAL_PROOF_ARTIFACT_CERTIFICATE_NODE_BINDING_MISMATCH" in (
+        artifact.validate_against(
+            constraint=constraint, certificate=tampered_certificate,
+            target_contract=target, **snapshots,
+        )
+    )
