@@ -7,7 +7,8 @@ from typing import Any, Callable, Mapping
 from .open_domain import CandidateGenerator, EvidenceProvider, FormalCandidateChecker
 
 from .open_domain_application import (
-    OpenDomainApplicationService, PrincipalVerifier, TenantContextProvider,
+    OpenDomainApplicationService, OpenDomainScopeResolver, PrincipalVerifier,
+    TenantContextProvider,
 )
 from .postgres_claim_authorizer import PostgresClaimAuthorizer
 from .postgres_open_domain_runtime import (
@@ -63,6 +64,7 @@ def create_postgres_open_domain_application(
     formal_checker: FormalCandidateChecker,
     evidence_verifier: Any,
     formal_verifier: Any,
+    scope_resolver: OpenDomainScopeResolver,
     dsn: str | None = None,
     tenant_context: TenantContextProvider | None = None,
     verify_run_integrity_on_startup: bool = False,
@@ -98,6 +100,7 @@ def create_postgres_open_domain_application(
     service = OpenDomainApplicationService(
         runtime.pipeline, context, principal_verifier,
         claim_authorizer, rate_limiter,
+        scope_resolver=scope_resolver,
     )
     return PostgresOpenDomainApplication(
         context, runtime, claim_authorizer, rate_limiter, service,
