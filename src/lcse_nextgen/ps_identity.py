@@ -605,6 +605,19 @@ class PSIdentityReductionService:
                 issues.append("P_ID_RECEIPT_SIGNATURE_OR_BINDING_INVALID")
                 return result(PSIdentityLockStatus.REJECTED, ps_status=solved.status.value,
                               checker_status=checked.status.value, certificate_ref=certificate_ref)
+            proof_record = LocalProofRecord(
+                proof_ref="proof:p-id:" + receipt.receipt_ref.rsplit(":", 1)[-1],
+                scope=scope.to_local_scope(),
+                proof_kind=ProofKind.STRUCTURAL_IDENTITY,
+                dependency_refs=(), evidence_refs=projection.evidence_refs,
+                assumption_refs=(), certificate_digest=certificate_digest,
+                checker_version=self.checker_version, instance_ref=target_ref,
+            )
+            if proof_record.validate():
+                issues.extend(proof_record.validate())
+                return result(PSIdentityLockStatus.REJECTED, ps_status=solved.status.value,
+                              checker_status=checked.status.value, certificate_ref=certificate_ref,
+                              receipt_ref=receipt.receipt_ref, receipt=receipt)
             record = PSIdentityRecord(
                 tenant, receipt, dict(solved.certificate), projection.projection_digest,
                 issued_at,
@@ -623,19 +636,6 @@ class PSIdentityReductionService:
                 return result(PSIdentityLockStatus.REJECTED, ps_status=solved.status.value,
                               checker_status=checked.status.value, certificate_ref=certificate_ref,
                               receipt_ref=receipt.receipt_ref)
-            proof_record = LocalProofRecord(
-                proof_ref="proof:p-id:" + receipt.receipt_ref.rsplit(":", 1)[-1],
-                scope=scope.to_local_scope(),
-                proof_kind=ProofKind.STRUCTURAL_IDENTITY,
-                dependency_refs=(), evidence_refs=projection.evidence_refs,
-                assumption_refs=(), certificate_digest=certificate_digest,
-                checker_version=self.checker_version, instance_ref=target_ref,
-            )
-            if proof_record.validate():
-                issues.extend(proof_record.validate())
-                return result(PSIdentityLockStatus.REJECTED, ps_status=solved.status.value,
-                              checker_status=checked.status.value, certificate_ref=certificate_ref,
-                              receipt_ref=receipt.receipt_ref, receipt=receipt)
             return result(
                 PSIdentityLockStatus.LOCKED_WITHIN_SCOPE,
                 ps_status=solved.status.value, checker_status=checked.status.value,
