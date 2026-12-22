@@ -1037,6 +1037,24 @@ class OpenDomainPipeline:
         }
         if not set(scope_snapshot.claim_refs).issubset(input_claim_ids):
             raise ValueError("OPEN_DOMAIN_CLAIM_NOT_IN_INPUT_EVIDENCE_SNAPSHOT")
+        input_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            input_snapshot, claim_ids=scope_snapshot.claim_refs, scope_id=request.scope_id
+        )
+        if scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref:
+            raise ValueError("OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH")
+        initial_local_assessment = None
+        if scope_snapshot.scope_mode is OpenDomainScopeMode.TEMPORARY_LOCAL:
+            initial_local_assessment = assess_temporary_local_ontology(
+                scope_snapshot, input_snapshot,
+                evidence_verifier=self.evidence_store.verifier,
+                revocation_verifier=getattr(self.evidence_store, "revocation_verifier", None),
+                now=now,
+            )
+            if initial_local_assessment.decision != "STABLE_WITHIN_LOCAL_SCOPE":
+                raise ValueError(
+                    "OPEN_DOMAIN_TEMPORARY_LOCAL_" + initial_local_assessment.decision
+                    + "|" + initial_local_assessment.assessment_digest
+                )
         if scope_snapshot.identity_lock_required:
             if self.identity_reducer is None:
                 raise ValueError("OPEN_DOMAIN_P_ID_REDUCER_REQUIRED")
@@ -1146,9 +1164,6 @@ class OpenDomainPipeline:
 
         self._verify_scoped_evidence_replay_snapshot(
             journal, scope_snapshot, request, evidence_snapshot=input_snapshot,
-        )
-        input_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
-            input_snapshot, claim_ids=scope_snapshot.claim_refs, scope_id=request.scope_id
         )
         relation_gate_status = "NOT_REQUIRED"
         relation_value = "NOT_REQUIRED"
