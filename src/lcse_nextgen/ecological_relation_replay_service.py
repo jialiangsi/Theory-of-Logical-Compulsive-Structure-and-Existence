@@ -27,7 +27,7 @@ class EcologicalRelationReplayResult:
     issues: tuple[str, ...] = ()
 
     @property
-    def admissible(self) -> bool:
+    def replay_passed(self) -> bool:
         return (
             self.status is ProofRevalidationStatus.PASS
             and bool(self.new_proofs)
