@@ -1,0 +1,71 @@
+# NGM Continuation Checkpoint — 2026-12-22
+
+## Scope and source boundary
+
+This checkpoint continues only in research/ngm-checker-protocol-repair-2026-12-22, branched from research/m0-source-integration at 2907e59e5724d7c5c0732c6d92401ddeb5883532944fbb8aa34ae9a51481990c. The default branch is not modified. The only repository in scope is jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence.
+
+## Theory recovery — authoritative distinctions
+
+1. LCSE ontology is the overall theoretical ontology.
+2. Logical Structural Operation System (LSOS) is the complete structure-native computation system developed on the ontology and its formal foundations.
+3. Logical Forcing Structural Reduction System supplies the unified bottom-level meta-logical rules and reduction methods on which LSOS depends. It is not merely a one-time P(S) extractor or an input preprocessor. Its rules govern reference, identity, relation validity, operation legality, structural change, output formation, correspondence, verification and feedback.
+4. Middleware is the transitional software application and first practical engineering foothold for LSOS on conventional computing and probabilistic AI infrastructure. It is not the full LSOS or the complete thought-computation architecture.
+
+### P(S) boundary
+
+P(S) is the minimal complete core logical prerequisite set for a specified structure identity/category under an explicit reference, domain, semantic scope, criterion and candidate language. It is not the whole structure, all attributes, all relations, all domain rules, all task conditions, all computation steps or all output content. Keep P_id, P_task and P_exec semantically distinct.
+
+### Recovered architecture from the V1.0 source
+
+- Pages 429–510 (the section headed “以主体思维本质结构为原型的思维运算模型架构总结”) explicitly distinguish real living consciousness, the computational LSOS, and virtual fitted consciousness as different categories. Functional continuity or self-modeling does not prove subjective experience.
+- Structural information five dimensions: complete subject logical boundary; internal rule constitution; intrinsic properties; position/role; facts and situations/relations. These are dynamic information organization dimensions, not five synonyms for P(S).
+- Typed relation semantics must distinguish composition, subordination, dependency, constraint, mutual exclusion, equivalence, substitution, mapping, cooperation, competition, causality, temporal and spatial relations. An untyped A -> B is not executable semantics.
+- Output target has four core elements: intent/acceptance standard, necessary conditions, executable path, and execution/completion result.
+- Nmind is a basic operation abstraction; ThinkGraph composes and schedules operation units; Event manages the goal-oriented process lifecycle. They are not interchangeable.
+- Instantaneous reasoning is a bounded first pass; non-instantaneous reasoning extends it through multidimensional integration and iterative branches, inheriting valid work rather than repeating it. Branch count, concurrency, verification and termination are resource-bounded.
+- The meta-logic is not an external checker invoked only before computation; every Nmind and composition must conform to it. Domain rules provide direct operation semantics; ThinkGraph organizes dependencies and composition.
+- SIR carries structure types, identity contracts, relations, operation DAGs, pre/postconditions, evidence, constraints, change policies, proof obligations, resource bounds, backend capabilities, provenance and versions. It is distinct from LCSE-Theory and from the meta-logic itself.
+- Genesis Compiler must preserve observable semantics across source semantics -> SIR -> backend semantics; successful syntax/code generation is not proof of semantic preservation. Unsupported operations, precision loss and approximation must be explicit.
+- The 3.7 software-abstraction pipeline includes multimodal intake, structural extraction/P(S), information completion, stability classification, identity locking/encoding, operation/path scheduling, full-chain validation, result output and feedback. Photonic hardware is not a prerequisite for software computation.
+- The V0.2 middleware design separates semantic candidate generation, formal core, authorization/execution and readback/audit. Candidate outputs do not acquire rule publication, authorization or execution authority merely by being generated.
+- The seventh theory part's properties and proof obligations must be read with their stated scope. A finite-domain P(S) theorem does not imply arbitrary open-world omniscience.
+
+### Open-domain computation
+
+Use the open object domain, open semantic domain and open evidence domain as first-class extension dimensions. A local proof is valid only under its explicit assumptions/scope. Scope growth must identify changed objects, relations, constraints, rules and evidence; recompute proof impact; retain still-valid proofs; invalidate or downgrade affected proofs; and create new proof obligations. Preserve distinct verdicts such as PROVED, REFUTED, CONDITIONAL, UNKNOWN, CONFLICT, OUT_OF_SCOPE and RESOURCE_LIMIT. Do not coerce missing knowledge into facts.
+
+## Current engineering state inherited
+
+The research kernel already contains typed structure/relations, EAG-PS finite-domain core, evidence graph and four-valued evidence, open-domain three-axis snapshots, local-scope expansion/proof-impact/revalidation, durable PostgreSQL OpenDomain saga, finite-rule compositional certificate checking, proof certificate V1/V2 models, replay input bundle builder, isolated worker, RuleProtocol state machine, SIR/0.1 and 0.2 prototypes, backend mapping checks, OIDC/JWT/JWKS boundaries, FastAPI application boundary and PostgreSQL stores/migrations.
+
+These are research-kernel capabilities with explicitly limited scope, not Production GA. Remaining production gaps include production PKI/KMS/HSM, externally controlled trust provisioning, hardened network/syscall sandbox, real providers and independent readback, distributed cross-store consistency/outbox, multi-host load/chaos, disaster recovery, observability/SLO, threat review and security acceptance.
+
+## This continuation's concrete repair
+
+At inherited HEAD, the two workflow failures were:
+- SubprocessIndependentProofChecker.__init__ did not accept checker_ref and checker_version passed by the end-to-end reference worker test.
+- The V1 certificate-payload subprocess test asserted a V2 bundle envelope and read req['certificate'] although the V1 adapter sends plan/task/proof/certificate.
+
+Changes on this branch:
+- Added optional paired checker_ref / checker_version identity pinning to the subprocess adapter; partial or malformed pins are rejected, and a pinned response must match both fields.
+- Corrected the V1 certificate-payload test to assert and inspect the actual V1 request envelope.
+- Added identity pin negative tests.
+- Added bounded stderr capture for failed checker subprocesses and a worker diagnostic containing only an exception class plus a safe uppercase error code, to make independent replay failures diagnosable without dumping arbitrary exception contents or credentials.
+
+The worker's V2 path remains separate from the V1 CLI path: V2 accepts a complete ProofReplayInputBundle, reconstructs the frozen plan/task/proof/certificate/scope/evidence/rule/expression/target inputs, instantiates the finite-rule compositional checker using the worker's own trust profile, and replays the certificate. The bundle digest is echoed and checked. This is a bounded finite-rule reference checker, not a general open-domain theorem prover.
+
+## Verification status
+
+The inherited commit 2907e59e had 568 passed, 2 failed, 3 skipped in each Python matrix; PostgreSQL 16 job passed. The two failures are documented above.
+
+An initial CI run on the repair branch began before the final diagnostic commits and still failed in the end-to-end worker test; its output hid worker stderr. The diagnostic improvement is committed after that run and has not yet been validated by a workflow on the final branch HEAD. Do not claim the repair is green until a workflow tied to the final SHA completes. The earlier Python test result after the first repair attempt was 571 passed, 1 failed, 3 skipped, but it predates stderr diagnostics and the final worker/adapter diagnostic commits.
+
+## Next action
+
+1. Run the complete Python 3.11/3.12/3.13 matrix and PostgreSQL 16 job on the final branch HEAD.
+2. Use the safe worker error code if V2 replay still fails; fix the actual bundle hydration/trust/semantic mismatch rather than weakening assertions.
+3. Verify exact V1 and V2 protocol tests separately, including checker identity pinning and complete bundle digest binding.
+4. Continue the remaining theory source crosswalk: structural reduction full rules and special branches, 3.7 details, Genesis Compiler chapter five, and the middleware sixth-part material; preserve exact source page/section traceability.
+5. After CI is green, perform OpenDomain saga + scope expansion + evidence revocation + proof impact + independent bundle replay adversarial/concurrency recovery tests.
+6. Then freeze SIR semantics/schema and formalize complete typed relation and operation algebra; do not expand features before those contracts are coherent.
+7. Keep all work on this research branch until review; do not merge into main automatically.
