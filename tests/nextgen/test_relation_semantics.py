@@ -12,6 +12,7 @@ from lcse_nextgen.relation_semantics import (
     ecological_relation_availability,
     RelationResolution,
     resolve_boundary_exclusion_preconditions,
+    build_ecological_relation_proof_target_contract,
     resolve_ecological_relation_preconditions,
     resolve_binary_opposition_preconditions,
     resolve_relation_contract,
@@ -340,3 +341,62 @@ def test_environmental_transition_requires_necessity_of_each_generated_structure
         inputs,transition_necessity_proof_refs=()))
     assert result.status is EcologicalRelationPreconditionStatus.UNRESOLVED
     assert "ECOLOGICAL_RELATION_TRANSITION_NECESSITY_PROOFS_REQUIRED" in result.issues
+
+
+
+def test_ecological_relation_proof_target_contract_binds_obligations_and_scope():
+    from datetime import timedelta
+    from lcse_nextgen.proof_target_contract import (
+        HMACProofTargetContractAuthority,InMemoryProofTargetContractStore,
+    )
+
+    inputs=ecological_inputs(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        environment_parameter_ref="environment:delegated-agency",
+        source_core_preservation_proof_ref="proof:source-core-intact",
+        source_non_alienation_proof_ref="proof:no-category-alienation",
+        transition_necessity_proof_refs=("proof:denying-B-collapses-A",),
+    )
+    preconditions=resolve_ecological_relation_preconditions(inputs)
+    authority=HMACProofTargetContractAuthority(
+        b"ecological-proof-target-key-at-least-32-bytes!!",
+        "issuer:ecological-relation",
+    )
+    contract=build_ecological_relation_proof_target_contract(
+        preconditions,authority=authority,tenant_ref="tenant:ecology",
+        scope_id="scope:ecology",target_ref="relation:derivation:A:B",
+        expected_structure_ref="structure:relation:derivation:A:B",
+        semantic_version="1.0.0",issued_at=NOW.isoformat(),
+        expires_at=(NOW+timedelta(hours=1)).isoformat(),
+    )
+    assert contract.expected_assignment_digest==preconditions.proof_target_assignment_digest
+    assert contract.expected_effect=="ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN"
+    assert contract.required_assumption_refs==preconditions.required_proof_refs
+    store=InMemoryProofTargetContractStore()
+    assert store.put(contract)
+    assert store.get(contract.contract_ref)==contract
+    from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority as Authority
+    assert Authority(
+        b"ecological-proof-target-key-at-least-32-bytes!!",
+        "issuer:ecological-relation",
+    ).verify(contract,now=NOW)
+
+
+def test_ecological_relation_proof_target_builder_rejects_unresolved_preconditions():
+    from datetime import timedelta
+    from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
+
+    unresolved=resolve_ecological_relation_preconditions(ecological_inputs(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION))
+    authority=HMACProofTargetContractAuthority(
+        b"ecological-proof-target-key-at-least-32-bytes!!",
+        "issuer:ecological-relation",
+    )
+    with pytest.raises(ValueError,match="ECOLOGICAL_RELATION_PROOF_TARGET_PRECONDITIONS_NOT_READY"):
+        build_ecological_relation_proof_target_contract(
+            unresolved,authority=authority,tenant_ref="tenant:ecology",
+            scope_id="scope:ecology",target_ref="relation:unresolved",
+            expected_structure_ref="structure:relation:unresolved",
+            semantic_version="1.0.0",issued_at=NOW.isoformat(),
+            expires_at=(NOW+timedelta(hours=1)).isoformat(),
+        )
