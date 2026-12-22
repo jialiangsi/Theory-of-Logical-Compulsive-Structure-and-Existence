@@ -24,7 +24,6 @@ def _scopes():
         target_ref="target:eco-replay",
         anchor_ref="anchor:eco-replay",
         universe_ref="universe:old",
-        goal_ref="goal:eco-replay",
         semantic_version="sem:eco-replay",
         rule_version="rules:eco-replay",
         evidence_snapshot_digest="a" * 64,
