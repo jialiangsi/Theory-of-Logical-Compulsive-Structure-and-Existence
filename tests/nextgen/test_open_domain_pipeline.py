@@ -309,7 +309,7 @@ def test_open_domain_pipeline_rechecks_revocation_during_inflight_admission(tmp_
                     "authority:security", now.isoformat(),
                 )
                 assert evidence_store.revoke_evidence(
-                    "evidence:pipeline", receipt=revocation, now=now,
+                    "evidence:pipeline", receipt=revocation,
                 )
                 self.revoked = True
             return receipt
