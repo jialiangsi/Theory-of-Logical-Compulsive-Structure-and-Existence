@@ -842,8 +842,9 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
     semantic_domain=replace(base.semantic_domain,
         bindings=tuple(sorted(base.semantic_domain.bindings+(relation_binding,),
             key=lambda item:item.semantic_ref)))
-    base=replace(base,target_ref="relation:derived",
-        object_domain=object_domain,semantic_domain=semantic_domain)
+    # The run target remains the claim subject; the ecological relation is
+    # a scoped constraint over that target, not a replacement target identity.
+    base=replace(base,object_domain=object_domain,semantic_domain=semantic_domain)
     preconditions=resolve_ecological_relation_preconditions(EcologicalRelationProofInputs(
         kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         participant_refs=(CLAIM.subject_ref,"structure:derived"),
