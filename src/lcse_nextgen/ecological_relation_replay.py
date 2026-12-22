@@ -42,6 +42,9 @@ class EcologicalProofObligationBinding:
 
     def validate(self) -> tuple[str, ...]:
         issues: list[str] = []
+        node_count = len(self.certificate_node_refs) if isinstance(
+            self.certificate_node_refs, tuple
+        ) else -1
         if not _ref(self.obligation_kind):
             issues.append("ECOLOGICAL_PROOF_BINDING_OBLIGATION_INVALID")
         if (
@@ -53,19 +56,19 @@ class EcologicalProofObligationBinding:
             issues.append("ECOLOGICAL_PROOF_BINDING_NODE_REFS_INVALID")
         if (
             not isinstance(self.rule_refs, tuple)
-            or len(self.rule_refs) != len(self.certificate_node_refs)
+            or len(self.rule_refs) != node_count
             or any(not _ref(ref) or not ref.startswith("rule:") for ref in self.rule_refs)
         ):
             issues.append("ECOLOGICAL_PROOF_BINDING_RULE_REFS_INVALID")
         if (
             not isinstance(self.rule_versions, tuple)
-            or len(self.rule_versions) != len(self.certificate_node_refs)
+            or len(self.rule_versions) != node_count
             or any(not _ref(version) for version in self.rule_versions)
         ):
             issues.append("ECOLOGICAL_PROOF_BINDING_RULE_VERSIONS_INVALID")
         if (
             not isinstance(self.rule_digests, tuple)
-            or len(self.rule_digests) != len(self.certificate_node_refs)
+            or len(self.rule_digests) != node_count
             or any(not _sha(value) for value in self.rule_digests)
         ):
             issues.append("ECOLOGICAL_PROOF_BINDING_RULE_DIGESTS_INVALID")
@@ -210,7 +213,11 @@ class EcologicalRelationProofArtifact:
                 ]
                 if len(node_refs) != len(set(node_refs)):
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_NODE_REUSE_FORBIDDEN")
-        if self.artifact_ref != self.expected_artifact_ref:
+        try:
+            expected_ref = self.expected_artifact_ref
+        except (AttributeError, TypeError, ValueError):
+            expected_ref = ""
+        if not expected_ref or self.artifact_ref != expected_ref:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_CONTENT_ADDRESS_MISMATCH")
         return tuple(sorted(set(issues)))
 
