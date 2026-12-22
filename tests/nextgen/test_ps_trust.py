@@ -9,7 +9,11 @@ from lcse_nextgen.evidence import (
     HMACEvidenceVerifier,
 )
 from lcse_nextgen.ps_evidence import build_ps_evidence_bindings, derive_ps_truth_table
-from lcse_nextgen.ps_trust import HMACPSTrustVerifier, verify_ps_trust_admission
+import lcse_nextgen.eag_ps as eag_ps
+from lcse_nextgen.ps_trust import (
+    HMACPSTrustVerifier, PSTrustAdmissionStatus, verify_ps_trust_admission,
+    verify_ps_trust_admission_detailed,
+)
 
 
 NOW = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
@@ -171,3 +175,44 @@ def test_ps_trust_admission_rejects_expired_evidence_even_with_valid_checker_rec
     assert projection.evidence_refs == ("evidence:identity",)
     assert result.status.value != "CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE"
     assert not verify(graph, generation, universe, target, bindings, projection, result, receipt)
+
+
+def verify_detailed(graph, generation, universe, target, bindings, projection, result, receipt, verifier=TRUST_VERIFIER):
+    return verify_ps_trust_admission_detailed(
+        receipt, certificate=result.certificate, generation=generation,
+        universe=universe, target=target, truth_table=projection.truth_table,
+        evidence_graph=graph, evidence_bindings=bindings, verifier=verifier,
+        certificate_ref="certificate:1", target_structure_ref="structure:target",
+        identity_contract_ref="contract:identity", scope_id="scope:1",
+        semantic_version="sem:1", evidence_snapshot_ref="snapshot:1",
+        anchor_ref="structure:target", precision="DECLARED",
+        claim_id="claim:identity", checker_ref="independent-ps-checker:v1",
+        issuer_ref="issuer:1", now=NOW,
+    )
+
+
+def test_ps_trust_admission_detailed_preserves_pass_and_reject_statuses():
+    graph, generation, universe, target, bindings, projection, result, receipt = build_context()
+    assert verify_detailed(graph, generation, universe, target, bindings, projection, result, receipt).status is PSTrustAdmissionStatus.PASS
+    forged = replace(receipt, signature="00" * 32)
+    assert verify_detailed(graph, generation, universe, target, bindings, projection, result, forged).status is PSTrustAdmissionStatus.FAIL
+
+
+def test_ps_trust_admission_detailed_preserves_incomplete_and_expired_evidence_as_inconclusive():
+    graph, generation, universe, target, bindings, projection, result, receipt = build_context()
+    incomplete = mark_generation_incomplete(generation, reason="candidate-source-incomplete")
+    outcome = verify_detailed(graph, incomplete, universe, target, bindings, projection, result, receipt)
+    assert outcome.status is PSTrustAdmissionStatus.INCONCLUSIVE
+    assert outcome.issues == ("P_ID_CANDIDATE_LANGUAGE_OR_CERTIFICATE_INCOMPLETE",)
+
+    expired_context = build_context(evidence_valid_until="2026-12-20T00:00:00Z")
+    outcome = verify_detailed(*expired_context)
+    assert outcome.status is PSTrustAdmissionStatus.INCONCLUSIVE
+
+
+def test_ps_trust_admission_detailed_preserves_checker_resource_exhaustion(monkeypatch):
+    graph, generation, universe, target, bindings, projection, result, receipt = build_context()
+    monkeypatch.setattr(eag_ps, "MAX_DP_TRANSITIONS", 1)
+    outcome = verify_detailed(graph, generation, universe, target, bindings, projection, result, receipt)
+    assert outcome.status is PSTrustAdmissionStatus.INCONCLUSIVE
+    assert outcome.issues[0].startswith("P_ID_CERTIFICATE_CHECKER_RESOURCE_LIMIT:")
