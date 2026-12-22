@@ -302,6 +302,8 @@ class EvidenceBackedPSReductionSourceResolver:
         tenant = scope.tenant_ref
         if self.tenant_context() != tenant:
             raise ValueError("PS_SOURCE_TENANT_CONTEXT_MISMATCH")
+        if self.contract_store.verify_integrity() is not True:
+            raise ValueError("PS_SOURCE_IDENTITY_CONTRACT_STORE_INTEGRITY_FAILED")
         if getattr(evidence_snapshot, "tenant_ref", "") != tenant:
             raise ValueError("PS_SOURCE_EVIDENCE_TENANT_MISMATCH")
         contract = self.contract_store.get(tenant, scope.scope_id, target_structure_ref)
@@ -342,8 +344,7 @@ class EvidenceBackedPSReductionSourceResolver:
             source_snapshot_digest=evidence_snapshot.snapshot_digest,
             source_tenant_ref=tenant,
         )
-        scope_evidence_refs = {entry.evidence_ref for entry in scope.evidence_domain.entries}
-        record_map = {record.evidence_id: record for record in evidence_snapshot.records}
+        domain_entries = {entry.evidence_ref: entry for entry in scope.evidence_domain.entries}
         claims_by_key: dict[tuple[str, str], list[Any]] = {}
         for claim in evidence_snapshot.claims:
             if claim.scope_id != scope.scope_id:
@@ -374,10 +375,21 @@ class EvidenceBackedPSReductionSourceResolver:
                     used_evidence_refs.update(evidence_ids)
                     for record in selected_records:
                         payload = record.payload
+                        domain_entry = domain_entries.get(record.evidence_id)
+                        if (domain_entry is None
+                            or domain_entry.payload_digest != record.payload_digest
+                            or domain_entry.source_family_ref != record.source_family_ref
+                            or (domain_entry.claim_ref and domain_entry.claim_ref != claim.claim_id)
+                            or (domain_entry.scope_ref and domain_entry.scope_ref != scope.scope_id)):
+                            raise ValueError("PS_SOURCE_EVIDENCE_DOMAIN_BINDING_MISMATCH")
                         if (not isinstance(payload, Mapping)
+                            or payload.get("claim_id") != claim.claim_id
+                            or payload.get("tenant_ref") != tenant
+                            or payload.get("scope_id") != scope.scope_id
                             or payload.get("subject_ref") != claim.subject_ref
                             or payload.get("predicate_ref") != claim.predicate_ref
-                            or payload.get("object_ref") != claim.object_ref):
+                            or payload.get("object_ref") != claim.object_ref
+                            or payload.get("semantics_version") != claim.semantics_version):
                             raise ValueError("PS_SOURCE_EVIDENCE_CLAIM_PAYLOAD_BINDING_MISMATCH")
                     assessment = graph.assess(
                         claim.claim_id, scope.scope_id, now=now,
@@ -396,7 +408,7 @@ class EvidenceBackedPSReductionSourceResolver:
                     field_value = FourValue.UNKNOWN
                 fields.append((field_ref, field_value))
             rows.append((object_ref, tuple(fields)))
-        if not used_evidence_refs.issubset(scope_evidence_refs):
+        if not used_evidence_refs.issubset(set(domain_entries)):
             raise ValueError("PS_SOURCE_EVIDENCE_OUTSIDE_SCOPE_SNAPSHOT")
         source_ref = "ps-source-snapshot:" + digest({
             "scope": scope.scope_digest, "target": target_structure_ref,
