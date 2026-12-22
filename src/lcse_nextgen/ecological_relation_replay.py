@@ -131,7 +131,7 @@ class EcologicalProofReferenceBinding:
 
     def validate(self) -> tuple[str, ...]:
         issues = []
-        if not _ref(self.proof_ref, "proof:"):
+        if not _ref(self.proof_ref) or not self.proof_ref.startswith("proof:"):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_PROOF_REF_INVALID")
         if not isinstance(self.source_kind, str) or self.source_kind not in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_SOURCE_KIND_INVALID")
@@ -139,9 +139,9 @@ class EcologicalProofReferenceBinding:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_PARTICIPANT_INVALID")
         if not _sha(self.source_scope_digest) or not _sha(self.source_certificate_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_SOURCE_DIGEST_INVALID")
-        if not _ref(self.certificate_node_ref, "proof-node:"):
+        if not _ref(self.certificate_node_ref) or not self.certificate_node_ref.startswith("proof-node:"):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_NODE_REF_INVALID")
-        if not _ref(self.rule_ref, "rule:") or not _ref(self.rule_version):
+        if not _ref(self.rule_ref) or not self.rule_ref.startswith("rule:") or not _ref(self.rule_version):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_RULE_BINDING_INVALID")
         if not _sha(self.rule_digest) or not _sha(self.expected_output_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_OUTPUT_BINDING_INVALID")
@@ -159,7 +159,7 @@ class EcologicalProofReferenceBinding:
                 issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_SOURCE_INVALID")
         elif self.source_kind == "LOCAL_PROOF_CERTIFICATE":
             if (
-                not _ref(self.source_contract_ref, "proof-target-contract:")
+                not _ref(self.source_contract_ref) or not self.source_contract_ref.startswith("proof-target-contract:")
                 or not isinstance(self.source_receipt_ref, str)
                 or self.source_receipt_ref != ""
                 or self.proof_ref.startswith("proof:p-id:")
