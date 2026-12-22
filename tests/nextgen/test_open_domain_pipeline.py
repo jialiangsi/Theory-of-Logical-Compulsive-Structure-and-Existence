@@ -889,6 +889,11 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
         proof_target_contract_ref=contract.contract_ref,
     )
     scope=replace(base,relation_constraints=(constraint,),
+        object_domain=replace(base.object_domain,
+            closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
+            closure_certificate_ref="proof:closed-local-domain"),
+        identity_lock_required=True,
+        identity_target_refs=tuple(sorted((CLAIM.subject_ref,"structure:derived"))),
         logic_layer_ref="logic:structure-computation",
         limiting_standard_ref="limit:declared-local",
         application_range_ref="range:bounded-objects",
@@ -910,7 +915,37 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
 
 
 def test_public_open_domain_run_cannot_forge_relation_gate_satisfaction(tmp_path):
-    pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
+    from types import SimpleNamespace
+    from hashlib import sha256
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind
+
+    class FakeIdentityReducer:
+        def reduce(self, scope, evidence_snapshot, *, target_structure_ref, now):
+            proof_digest = sha256((scope.scope_digest + target_structure_ref).encode()).hexdigest()
+            proof_ref = "proof:p-id:" + proof_digest
+            contract_ref = (
+                scope.target_contract_ref if target_structure_ref == scope.target_ref
+                else "contract:" + target_structure_ref
+            )
+            receipt = SimpleNamespace(
+                receipt_ref="p-id-receipt-sha256:" + proof_digest,
+                scope_digest=scope.scope_digest,
+                target_structure_ref=target_structure_ref,
+                identity_contract_ref=contract_ref,
+                certificate_digest="a" * 64,
+                checker_version="checker:p-id:v1",
+            )
+            proof = LocalProofRecord(
+                proof_ref, scope.to_local_scope(), ProofKind.STRUCTURAL_IDENTITY,
+                (), (), (), "a" * 64, "checker:p-id:v1",
+                instance_ref=target_structure_ref,
+            )
+            return SimpleNamespace(locked=True, proof_record=proof, receipt=receipt,
+                                   status="LOCKED_WITHIN_SCOPE", issues=())
+
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(
+        tmp_path, identity_reducer=FakeIdentityReducer(),
+    )
     try:
         pipeline.run(
             request(), now=NOW, _relation_gate_status="SATISFIED",
