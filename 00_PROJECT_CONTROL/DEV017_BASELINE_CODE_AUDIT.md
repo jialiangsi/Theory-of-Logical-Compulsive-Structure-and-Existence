@@ -83,3 +83,8 @@ The NGM branch should preserve its useful contracts and tests where sound, but s
 - completing production trust, provider, sandbox, database and operational gates.
 
 The baseline archive remains read-only. The active work stays in the single authorized GitHub repository and the isolated NGM research branch.
+
+
+## 7. Terminology guard: seven parts versus eight deconstruction iterations
+
+The DEV-0.17 `ARCHITECTURE_MAPPING.md` uses phrases such as “第三次解构” through “第八次解构” and “第八次联合内核原型”. These refer to the numbered deconstruction iterations contained within the first part of the seven-part “逻辑结构运算体系核心本质解构” material. They do **not** mean that the seven-part core-deconstruction document has eight parts. The current project architecture continues to preserve the exact seven-part document structure; the 1–8 iterations are an internal sequence inside part one.
