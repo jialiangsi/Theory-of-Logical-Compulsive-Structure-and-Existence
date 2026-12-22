@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import base64
 import json
 import math
@@ -116,7 +116,7 @@ class PSIdentityTargetContractV1:
             issued = datetime.fromisoformat(self.issued_at.replace("Z", "+00:00"))
             expires = datetime.fromisoformat(self.expires_at.replace("Z", "+00:00"))
             if (issued.tzinfo is None or expires.tzinfo is None or expires <= issued
-                or expires - issued > __import__("datetime").timedelta(days=30)):
+                or expires - issued > timedelta(days=30)):
                 raise ValueError
         except (AttributeError, TypeError, ValueError):
             issues.append("PS_IDENTITY_CONTRACT_TIME_WINDOW_INVALID")
