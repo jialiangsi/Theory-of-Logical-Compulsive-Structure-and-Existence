@@ -1,4 +1,4 @@
-from dataclasses import replace
+from dataclasses import dataclass, replace
 import hashlib
 
 from lcse_nextgen.eag_ps import digest
@@ -7,6 +7,7 @@ from lcse_nextgen.proof_certificate_v2 import (
 )
 from lcse_nextgen.ecological_proof_reference_attestations import (
     EcologicalProofReferenceAttestation, validate_nested_proof_source_edge,
+    validate_proof_source_closure_graph,
 )
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalProofObligationBinding,
@@ -573,3 +574,156 @@ def test_nested_source_attestation_rejects_self_parent_reference():
         parent_proof_ref=binding.proof_ref,
     )
     assert "ECOLOGICAL_PROOF_REFERENCE_PARENT_PROOF_REF_INVALID" in attestation.validate()
+
+
+
+@dataclass(frozen=True)
+class _ProofSourceFixture:
+    proof_ref: str
+    dependency_refs: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _ProofSourceContractFixture:
+    required_proof_refs: tuple[str, ...]
+
+
+def _closure_binding(proof_ref, *, source_kind="LOCAL_PROOF_CERTIFICATE", marker="1"):
+    if source_kind == "P_ID_RECEIPT":
+        receipt_ref = "p-id-receipt-sha256:" + marker * 64
+        return EcologicalProofReferenceBinding(
+            proof_ref="proof:p-id:" + marker * 64,
+            source_kind=source_kind,
+            participant_ref="structure:participant:" + marker,
+            source_scope_digest="a" * 64,
+            source_certificate_digest="b" * 64,
+            source_contract_ref="ps-identity-contract-sha256:" + "c" * 64,
+            source_receipt_ref=receipt_ref,
+            certificate_node_ref="proof-node:" + marker + ":child",
+            rule_ref="rule:source:proof-reference",
+            rule_version="1.0.0",
+            rule_digest="d" * 64,
+            expected_output_digest="e" * 64,
+        )
+    return EcologicalProofReferenceBinding(
+        proof_ref=proof_ref,
+        source_kind=source_kind,
+        participant_ref="",
+        source_scope_digest="a" * 64,
+        source_certificate_digest="b" * 64,
+        source_contract_ref="proof-target-contract:" + "c" * 64,
+        source_receipt_ref="",
+        certificate_node_ref="proof-node:" + marker + ":child",
+        rule_ref="rule:source:proof-reference",
+        rule_version="1.0.0",
+        rule_digest="d" * 64,
+        expected_output_digest="e" * 64,
+    )
+
+
+def _attestation_for_source(
+    relation_ref, binding, *, parent_ref="", dependencies=(),
+    certificate=None, marker="1",
+):
+    return EcologicalProofReferenceAttestation(
+        relation_ref=relation_ref,
+        binding=binding,
+        parent_proof_ref=parent_ref,
+        source_proof=(
+            _ProofSourceFixture(binding.proof_ref, tuple(dependencies))
+            if binding.source_kind == "LOCAL_PROOF_CERTIFICATE" else None
+        ),
+        source_certificate=certificate,
+        source_target_contract=(
+            _ProofSourceContractFixture(tuple(dependencies))
+            if binding.source_kind == "LOCAL_PROOF_CERTIFICATE" else None
+        ),
+    )
+
+
+def _bind_expected_output(binding):
+    provisional = _parent_certificate_for_nested_binding(binding)
+    binding = replace(binding, expected_output_digest=provisional.nodes[0].output_digest)
+    return binding, _parent_certificate_for_nested_binding(binding)
+
+
+def test_proof_source_closure_graph_accepts_exact_nested_leaf_coverage():
+    relation_ref = "relation:test:closure"
+    child_binding, parent_certificate = _bind_expected_output(
+        _closure_binding("proof:p-id:" + "1" * 64, source_kind="P_ID_RECEIPT"),
+    )
+    parent_proof_ref = "proof:parent-source"
+    parent_binding = _closure_binding(parent_proof_ref, marker="2")
+    direct = _attestation_for_source(
+        relation_ref, parent_binding,
+        dependencies=(child_binding.proof_ref,), certificate=parent_certificate,
+    )
+    child = _attestation_for_source(
+        relation_ref, child_binding, parent_ref=parent_proof_ref,
+    )
+    attestations = tuple(sorted(
+        (direct, child),
+        key=lambda item: (item.relation_ref, item.parent_proof_ref, item.binding.proof_ref),
+    ))
+    assert validate_proof_source_closure_graph(
+        attestations, {parent_proof_ref: parent_binding}, relation_ref,
+    ) == ()
+
+
+def test_proof_source_closure_graph_rejects_missing_and_orphan_sources():
+    relation_ref = "relation:test:closure"
+    child_binding, parent_certificate = _bind_expected_output(
+        _closure_binding("proof:p-id:" + "1" * 64, source_kind="P_ID_RECEIPT"),
+    )
+    parent_ref = "proof:parent-source"
+    parent_binding = _closure_binding(parent_ref, marker="2")
+    direct = _attestation_for_source(
+        relation_ref, parent_binding,
+        dependencies=(child_binding.proof_ref,), certificate=parent_certificate,
+    )
+    missing = validate_proof_source_closure_graph(
+        (direct,), {parent_ref: parent_binding}, relation_ref,
+    )
+    assert "PROOF_SOURCE_CLOSURE_LOCAL_DEPENDENCY_SET_MISMATCH" in missing
+
+    orphan = _attestation_for_source(
+        relation_ref, child_binding, parent_ref="proof:unknown-parent",
+    )
+    result = validate_proof_source_closure_graph(
+        tuple(sorted(
+            (direct, orphan),
+            key=lambda item: (item.relation_ref, item.parent_proof_ref, item.binding.proof_ref),
+        )),
+        {parent_ref: parent_binding}, relation_ref,
+    )
+    assert "PROOF_SOURCE_CLOSURE_PARENT_NOT_FOUND" in result
+    assert "PROOF_SOURCE_CLOSURE_ORPHAN_ATTESTATIONS" in result
+
+
+def test_proof_source_closure_graph_detects_transitive_dependency_cycle():
+    relation_ref = "relation:test:closure"
+    proof_a = "proof:source:a"
+    proof_b = "proof:source:b"
+    binding_b, cert_a = _bind_expected_output(_closure_binding(proof_b, marker="3"))
+    binding_a, cert_b = _bind_expected_output(_closure_binding(proof_a, marker="4"))
+    direct_binding = _closure_binding(proof_a, marker="5")
+    direct_a = _attestation_for_source(
+        relation_ref, direct_binding,
+        dependencies=(proof_b,), certificate=cert_a,
+    )
+    nested_b = _attestation_for_source(
+        relation_ref, binding_b, parent_ref=proof_a,
+        dependencies=(proof_a,), certificate=cert_b,
+    )
+    nested_a = _attestation_for_source(
+        relation_ref, binding_a, parent_ref=proof_b,
+        dependencies=(proof_b,), certificate=cert_a,
+    )
+    attestations = tuple(sorted(
+        (direct_a, nested_b, nested_a),
+        key=lambda item: (item.relation_ref, item.parent_proof_ref, item.binding.proof_ref),
+    ))
+    result = validate_proof_source_closure_graph(
+        attestations, {proof_a: direct_binding}, relation_ref,
+    )
+    assert "PROOF_SOURCE_CLOSURE_CYCLE" in result
