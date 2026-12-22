@@ -94,6 +94,11 @@ def make_scope(*, version="1", object_entries=None, semantic_bindings=None,
         parameter_digests=tuple(parameter_digests),
         related_claim_refs=tuple(related_claim_refs),
         relation_constraints=tuple(relation_constraints),
+        logic_layer_ref="logic:structure-computation",
+        limiting_standard_ref="limit:declared-local",
+        application_range_ref="range:bounded-objects",
+        time_window_ref="time-window:2026-12",
+        rank_ref="rank:domain-local",
     )
 
 
