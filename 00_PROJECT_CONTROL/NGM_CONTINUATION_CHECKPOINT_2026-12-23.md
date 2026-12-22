@@ -216,4 +216,17 @@ Implemented:
 
 Verification at code commit 47e60660392d6bf24afb003e69178760dce5fd0628f78f1c73f6c78c77b83cda: 667 passed / 3 skipped on Python 3.11, 3.12 and 3.13; PostgreSQL 16 tenant/RLS/store integration 47 passed.
 
-Still NOT ESTABLISHED: production PSReductionProjector; authoritative closure-certificate and participant identity-contract resolution; production KMS/HSM integration; end-to-end proof-closure bundle v4; formalized ecological relation truth conditions; provider/DR/performance/security production gates. The service is not a Production GA claim.
+Still NOT ESTABLISHED: production PSReductionProjector; authoritative closure-certificate and participant identity-contract resolution; production KMS/HSM integration; end-to-end proof-closure bundle v4; formalized ecological relation truth conditions; provider/DR/performance/security production gates. The service is not a Production GA claim.## 19. Evidence-backed P_id projector, signed participant contracts and PostgreSQL composition — 2026-12-23
+
+Implemented:
+- PSIdentityTargetContractV1 with Ed25519 signing/verification, content-addressed contract references and a 30-day maximum validity window.
+- EvidenceBackedPSReductionSourceResolver: per-participant contract resolution, exact scope/semantic claim filtering, EvidenceGraph verification, revocation-aware evidence assessment, strict payload-to-claim binding and four-valued row construction.
+- SnapshotPSReductionProjector: deterministic candidate generation and truth-table projection, independent manifest regeneration, separate candidate-language/generator identities, and bounded-language propagation.
+- Evidence conflict maps to INCONCLUSIVE with EVIDENCE_CONFLICT; missing evidence maps to INCONCLUSIVE with INSUFFICIENT_EVIDENCE; incomplete candidate language can only yield BOUNDED_ONLY.
+- PostgresPSIdentityTargetContractStore with content-addressed immutable records, tenant RLS/FORCE RLS, append-only event hash chain and readback verification; migrations 041/042.
+- PostgreSQL runtime requires both P_id result and participant-contract stores; application schema and tenant integrity checks include both.
+- Ecological relation scope validation requires identity locks for every declared participant; the scoped pipeline performs these locks before candidate generation.
+
+Latest code checkpoint before documentation-only updates: 56006f410569a61a12fb03e79c8d7b1118168821c26547d9b28c75796f7dbe2e. CI run 51165175292 passed: Python 3.11/3.12/3.13 each 674 passed, 3 skipped; PostgreSQL 16 tenant/RLS/store integration 50 passed.
+
+Still NOT ESTABLISHED: production KMS/HSM key custody and rotation; independent authority/qualification of target-contract issuers; authoritative closure-certificate verification; external evidence source/provider qualification; end-to-end relation proof-closure v4; formalized ecological relation truth conditions; DR/performance/security/operational release signoff. No Production GA claim.
