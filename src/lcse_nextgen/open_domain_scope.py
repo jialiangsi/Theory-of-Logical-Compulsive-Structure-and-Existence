@@ -605,6 +605,15 @@ class OpenDomainScopeSnapshot:
                     len(ecological_constraints) != 1 or len(self.relation_constraints) != 1
                 ):
                     issues.append("OPEN_DOMAIN_ECOLOGICAL_RELATION_CONSTRAINT_SCOPE_MUST_BE_ISOLATED")
+                if ecological_constraints:
+                    if not self.identity_lock_required:
+                        issues.append("OPEN_DOMAIN_ECOLOGICAL_RELATION_P_ID_LOCK_REQUIRED")
+                    declared_identity_targets = set(
+                        self.identity_target_refs or (self.target_ref,)
+                    )
+                    required_identity_targets = set(ecological_constraints[0].participant_refs)
+                    if not required_identity_targets.issubset(declared_identity_targets):
+                        issues.append("OPEN_DOMAIN_ECOLOGICAL_RELATION_PARTICIPANT_P_ID_TARGETS_INCOMPLETE")
                 if (
                     len(constraint_refs) != len(set(constraint_refs))
                     or constraint_refs != sorted(constraint_refs)
