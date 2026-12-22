@@ -33,6 +33,10 @@ from lcse_nextgen.postgres_proof_target_contract_store import PostgresProofTarge
 from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
     PostgresEcologicalRelationProofArtifactStore,
 )
+from lcse_nextgen.postgres_ps_identity_store import PostgresPSIdentityRecordStore
+from lcse_nextgen.ps_identity import (
+    Ed25519PSIdentityReceiptSigner, PSIdentityRecord,
+)
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalProofObligationBinding, EcologicalRelationProofArtifact,
     seal_ecological_relation_proof_artifact,
@@ -147,7 +151,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == tuple(f"{version:03d}" for version in range(1, 39))
+    assert applied == tuple(f"{version:03d}" for version in range(1, 41))
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -2359,3 +2363,96 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
                 "WHERE tenant_id=%s AND content_digest=%s",
                 (tenant_id, artifact.content_digest),
             )
+
+
+def _make_p_id_record(tenant_ref: str, private_key):
+    from lcse_nextgen.eag_ps import digest
+    from lcse_nextgen.ps_identity import Ed25519PSIdentityReceiptSigner
+
+    now = datetime.now(timezone.utc)
+    certificate = {"schema": "finite-ps-certificate/0.1", "proof": "bounded"}
+    certificate_digest = digest(certificate)
+    signer = Ed25519PSIdentityReceiptSigner(
+        private_key, "ed25519:p-id-test:key-1",
+        issuer_ref="issuer:p-id-test", checker_ref="checker:p-id-test",
+    )
+    body = {
+        "tenant_ref": tenant_ref,
+        "target_structure_ref": "structure:postgres-test",
+        "scope_id": "scope:postgres-test",
+        "scope_digest": "a" * 64,
+        "anchor_ref": "anchor:postgres-test",
+        "semantic_version": "sem:postgres-test",
+        "logic_layer_ref": "logic:structure-computation",
+        "precision_ref": "precision:local",
+        "limiting_standard_ref": "limit:local",
+        "application_range_ref": "range:postgres-test",
+        "time_window_ref": "time-window:postgres-test",
+        "rank_ref": "rank:local",
+        "candidate_language_ref": "language:eag-ps",
+        "candidate_language_version": "0.2.0",
+        "candidate_language_digest": "b" * 64,
+        "generation_manifest_digest": "c" * 64,
+        "projection_digest": "d" * 64,
+        "source_evidence_snapshot_digest": "e" * 64,
+        "scope_evidence_snapshot_digest": "f" * 64,
+        "rule_snapshot_ref": "rules:postgres-test",
+        "rule_version": "v1",
+        "rule_snapshot_digest": "1" * 64,
+        "certificate_ref": "ps-certificate-sha256:" + certificate_digest,
+        "certificate_digest": certificate_digest,
+        "checker_version": "checker:v1",
+        "issued_at": now.isoformat(),
+        "expires_at": (now + timedelta(hours=1)).isoformat(),
+    }
+    receipt = signer.sign(body)
+    return PSIdentityRecord(
+        tenant_ref, receipt, certificate, "d" * 64, now.isoformat(),
+    )
+
+
+def test_postgres_p_id_store_persists_readbacks_and_isolates_tenants(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    private = Ed25519PrivateKey.generate()
+    tenant_a = PostgresPSIdentityRecordStore(
+        app_factory, tenant_context=lambda: "tenant:migrated-a",
+        verify_on_startup=False,
+    )
+    tenant_b = PostgresPSIdentityRecordStore(
+        app_factory, tenant_context=lambda: "tenant:migrated-b",
+        verify_on_startup=False,
+    )
+    record_a = _make_p_id_record("tenant:migrated-a", private)
+    record_b = _make_p_id_record("tenant:migrated-b", private)
+    assert record_a.validate() == ()
+    assert record_b.validate() == ()
+    assert tenant_a.put(record_a) == record_a
+    assert tenant_b.put(record_b) == record_b
+    assert tenant_a.get(record_a.receipt.receipt_ref) == record_a
+    assert tenant_b.get(record_b.receipt.receipt_ref) == record_b
+    assert tenant_a.get(record_b.receipt.receipt_ref) is None
+    assert tenant_b.get(record_a.receipt.receipt_ref) is None
+    assert tenant_a.verify_integrity()
+    assert tenant_b.verify_integrity()
+
+
+def test_postgres_p_id_store_rejects_tenant_substitution_and_immutable_conflict(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    private = Ed25519PrivateKey.generate()
+    tenant_a = PostgresPSIdentityRecordStore(
+        app_factory, tenant_context=lambda: "tenant:migrated-a",
+        verify_on_startup=False,
+    )
+    tenant_b = PostgresPSIdentityRecordStore(
+        app_factory, tenant_context=lambda: "tenant:migrated-b",
+        verify_on_startup=False,
+    )
+    record_a = _make_p_id_record("tenant:migrated-a", private)
+    import pytest
+    with pytest.raises(ValueError, match="POSTGRES_P_ID_TENANT_BINDING_MISMATCH"):
+        tenant_b.put(record_a)
+    assert tenant_a.put(record_a) == record_a
+    tampered = replace(record_a, projection_digest="9" * 64)
+    with pytest.raises(ValueError, match="POSTGRES_P_ID_RECORD_INVALID"):
+        tenant_a.put(tampered)
+    assert tenant_a.verify_integrity()
