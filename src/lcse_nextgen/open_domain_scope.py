@@ -563,6 +563,15 @@ class OpenDomainScopeSnapshot:
     rank_ref: str = ""
     identity_lock_required: bool = False
     identity_target_refs: tuple[str, ...] = ()
+    scope_mode: OpenDomainScopeMode = OpenDomainScopeMode.UNCLASSIFIED
+    temporary_local_contract: TemporaryLocalOntologyContract | None = None
+
+    def __post_init__(self) -> None:
+        if isinstance(self.scope_mode, str) and not isinstance(self.scope_mode, OpenDomainScopeMode):
+            try:
+                object.__setattr__(self, "scope_mode", OpenDomainScopeMode(self.scope_mode))
+            except ValueError:
+                pass
 
     @property
     def claim_refs(self) -> tuple[str, ...]:
@@ -704,6 +713,30 @@ class OpenDomainScopeSnapshot:
                     issues.append("OPEN_DOMAIN_EVIDENCE_SCOPE_BINDING_REQUIRED")
                 elif entry.claim_ref not in self.claim_refs or entry.scope_ref != self.scope_id:
                     issues.append("OPEN_DOMAIN_EVIDENCE_SCOPE_BINDING_MISMATCH")
+        if not isinstance(self.scope_mode, OpenDomainScopeMode):
+            issues.append("OPEN_DOMAIN_SCOPE_MODE_INVALID")
+        elif self.scope_mode is OpenDomainScopeMode.TEMPORARY_LOCAL:
+            if not isinstance(self.temporary_local_contract, TemporaryLocalOntologyContract):
+                issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_CONTRACT_REQUIRED")
+            else:
+                issues.extend(self.temporary_local_contract.validate())
+                evidence_refs = {entry.evidence_ref for entry in self.evidence_domain.entries}
+                semantic_refs = {binding.semantic_ref for binding in self.semantic_domain.bindings}
+                if self.object_domain.is_closed_proven:
+                    issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_CANNOT_CLAIM_GLOBAL_CLOSURE")
+                if self.temporary_local_contract.maximum_converged_boundary_ref != self.maximum_converged_boundary_ref:
+                    issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_BOUNDARY_BINDING_MISMATCH")
+                if not set(self.temporary_local_contract.objective_limit_evidence_refs).issubset(evidence_refs):
+                    issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_LIMIT_EVIDENCE_OUTSIDE_SNAPSHOT")
+                if not set(self.temporary_local_contract.falsifiable_condition_refs).issubset(semantic_refs):
+                    issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_FALSIFIABLE_CONDITION_OUTSIDE_SEMANTIC_DOMAIN")
+        elif self.scope_mode is OpenDomainScopeMode.CLOSED_PROVEN:
+            if not self.object_domain.is_closed_proven:
+                issues.append("OPEN_DOMAIN_CLOSED_MODE_REQUIRES_CLOSURE_CERTIFICATE")
+            if self.temporary_local_contract is not None:
+                issues.append("OPEN_DOMAIN_CLOSED_MODE_CANNOT_CARRY_TEMPORARY_LOCAL_CONTRACT")
+        elif self.temporary_local_contract is not None:
+            issues.append("OPEN_DOMAIN_UNCLASSIFIED_SCOPE_CANNOT_CARRY_LOCAL_CONTRACT")
         return tuple(sorted(set(issues)))
 
     def digest_body(self) -> dict[str, Any]:
@@ -714,6 +747,11 @@ class OpenDomainScopeSnapshot:
             "target_ref": self.target_ref,
             "target_contract_ref": self.target_contract_ref,
             "claim_ref": self.claim_ref,
+            "scope_mode": self.scope_mode.value if isinstance(self.scope_mode, OpenDomainScopeMode) else str(self.scope_mode),
+            "temporary_local_contract": (
+                asdict(self.temporary_local_contract)
+                if isinstance(self.temporary_local_contract, TemporaryLocalOntologyContract) else None
+            ),
             "object_domain_digest": self.object_domain.snapshot_digest,
             "semantic_domain_digest": self.semantic_domain.snapshot_digest,
             "evidence_domain_digest": self.evidence_domain.snapshot_digest,
@@ -839,6 +877,11 @@ class OpenDomainScopeSnapshot:
                     "rank_ref": self.rank_ref,
                     "identity_lock_required": self.identity_lock_required,
                     "identity_target_refs": self.identity_target_refs,
+                    "scope_mode": self.scope_mode.value if isinstance(self.scope_mode, OpenDomainScopeMode) else str(self.scope_mode),
+                    "temporary_local_contract_ref": (
+                        self.temporary_local_contract.contract_ref
+                        if isinstance(self.temporary_local_contract, TemporaryLocalOntologyContract) else ""
+                    ),
                 },
             }),
             related_claim_refs=self.related_claim_refs,
