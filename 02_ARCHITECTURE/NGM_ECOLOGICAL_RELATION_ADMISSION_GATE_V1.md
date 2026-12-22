@@ -95,3 +95,8 @@ This gate does not claim open-world completeness, universal relation semantics, 
 This v1 document describes an external proof-registry closure approach. The current `ProofCertificateV2` model instead requires compositional dependencies to be internal DAG nodes and rejects non-empty external `dependency_refs`. The current ecological artifact v1 only records required proof refs as assumptions and does not map each ref to an independently checked proof node. Therefore the v1 external-LocalProofRecord closure path is not a valid production path for the current V2 certificate format.
 
 Do not wire this v1 gate into a production candidate-admission path. It must be replaced or version-gated by a v2 gate that verifies the typed proof-reference-to-node bindings described in `NGM_PROOF_CLOSURE_BUNDLE_V2_REQUIREMENTS.md`. The current code intentionally blocks all relation kinds before SATISFIED because their semantic contracts are not formalized; the additional bundle incompatibility is a separate hard blocker.
+## 8. Participant P_id prerequisite
+
+An ecological relation scope must set identity_lock_required=true and identity_target_refs must cover every participant. Each participant receives a separate P_id reduction receipt/proof before candidate generation. The participant identity contract is not the same as the task proof target contract.
+
+The ecological relation proof artifact must still bind and independently replay these P_id proofs as part of a complete multi-proof closure. The current bundle-v3 path is insufficient; until bundle v4 and FORMALIZED relation semantics exist, ecological admission remains UNKNOWN/INCONCLUSIVE.
