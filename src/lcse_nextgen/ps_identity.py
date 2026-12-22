@@ -779,7 +779,12 @@ class PSIdentityReductionService:
         if not isinstance(scope, OpenDomainScopeSnapshot) or scope.validate():
             issues.extend(scope.validate() if isinstance(scope, OpenDomainScopeSnapshot) else ("P_ID_SCOPE_INVALID",))
             return result(PSIdentityLockStatus.REJECTED)
-        scope_digest = scope.scope_digest
+        try:
+            identity_scope = scope.to_identity_local_scope(target_ref)
+        except (TypeError, ValueError):
+            issues.append("P_ID_IDENTITY_SCOPE_PROJECTION_INVALID")
+            return result(PSIdentityLockStatus.REJECTED)
+        scope_digest = identity_scope.scope_digest
         structural_refs = (
             scope.logic_layer_ref, scope.limiting_standard_ref,
             scope.application_range_ref, scope.time_window_ref, scope.rank_ref,
@@ -949,7 +954,7 @@ class PSIdentityReductionService:
                               checker_status=checked.status.value, certificate_ref=certificate_ref)
             proof_record = LocalProofRecord(
                 proof_ref="proof:p-id:" + receipt.receipt_ref.rsplit(":", 1)[-1],
-                scope=scope.to_local_scope(),
+                scope=identity_scope,
                 proof_kind=ProofKind.STRUCTURAL_IDENTITY,
                 dependency_refs=(), evidence_refs=projection.evidence_refs,
                 assumption_refs=(), certificate_digest=certificate_digest,
