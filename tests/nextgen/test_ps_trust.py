@@ -216,3 +216,20 @@ def test_ps_trust_admission_detailed_preserves_checker_resource_exhaustion(monke
     outcome = verify_detailed(graph, generation, universe, target, bindings, projection, result, receipt)
     assert outcome.status is PSTrustAdmissionStatus.INCONCLUSIVE
     assert outcome.issues[0].startswith("P_ID_CERTIFICATE_CHECKER_RESOURCE_LIMIT:")
+
+
+def test_ps_trust_admission_marks_changed_evidence_snapshot_inconclusive():
+    graph, generation, universe, target, bindings, projection, result, receipt = build_context()
+    changed_graph = EvidenceGraph(
+        tuple(graph.claims.values()) + (
+            ClaimRecord("claim:extra", "object:extra", "kind", '"extra"', "scope:1", "sem:1"),
+        ),
+        tuple(graph.records.values()),
+        verification_receipts=tuple(graph.receipts.values()),
+        verifier=EVIDENCE_VERIFIER,
+    )
+    outcome = verify_detailed(
+        changed_graph, generation, universe, target, bindings, projection, result, receipt,
+    )
+    assert outcome.status is PSTrustAdmissionStatus.INCONCLUSIVE
+    assert outcome.issues == ("P_ID_EVIDENCE_SNAPSHOT_CHANGED_REVALIDATION_REQUIRED",)
