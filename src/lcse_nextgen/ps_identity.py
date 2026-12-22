@@ -67,7 +67,8 @@ class PSReductionProjection:
         required = (
             self.projection_ref, self.tenant_ref, self.scope_digest,
             self.target_structure_ref, self.identity_contract_ref, self.candidate_language_ref,
-            self.candidate_language_version, self.generation_manifest_digest,
+            self.candidate_language_version, self.candidate_generator_ref,
+            self.candidate_generator_version, self.generation_manifest_digest,
             self.source_evidence_snapshot_digest, self.scope_evidence_snapshot_digest,
             self.rule_snapshot_ref, self.rule_version, self.rule_snapshot_digest,
         )
@@ -212,6 +213,8 @@ class PSReductionSourceSnapshot:
     rank_ref: str
     candidate_language_ref: str
     candidate_language_version: str
+    candidate_generator_ref: str
+    candidate_generator_version: str
     schema: tuple[tuple[str, str], ...]
     constants: tuple[tuple[str, tuple[Any, ...]], ...]
     candidate_language_complete: bool
