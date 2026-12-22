@@ -2393,6 +2393,7 @@ def _make_p_id_record(tenant_ref: str, private_key):
         "candidate_language_ref": "language:eag-ps",
         "candidate_language_version": "0.2.0",
         "candidate_language_digest": "b" * 64,
+        "candidate_language_complete": "true",
         "generation_manifest_digest": "c" * 64,
         "projection_digest": "d" * 64,
         "source_evidence_snapshot_digest": "e" * 64,
