@@ -521,8 +521,10 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
     if type(search_limit) is not int or search_limit<1 or search_limit>MAX_SEARCH_COMBINATIONS or (max_search_combinations is not None and search_limit!=max_search_combinations):
         return False
     expected_examined=sum(math.comb(len(eligible),size) for size in range(k+1)) if N else 0
-    if search.get("combinations_examined")!=expected_examined or expected_examined>search_limit:
+    if search.get("combinations_examined")!=expected_examined:
         return False
+    if expected_examined>search_limit:
+        raise PSResourceLimitError("EAG_PS_CHECKER_COMBINATION_LIMIT_EXCEEDED")
     optima=[]
     for combo in combinations(eligible,k):
         covered=0
@@ -610,8 +612,10 @@ def _check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation
     if type(limit) is not int or limit<1 or limit>MAX_SEARCH_COMBINATIONS or (max_search_combinations is not None and limit!=max_search_combinations):
         return False
     examined=2**len(eligible)
-    if search.get("combinations_examined")!=examined or examined>limit:
+    if search.get("combinations_examined")!=examined:
         return False
+    if examined>limit:
+        raise PSResourceLimitError("EAG_PS_NONEXISTENCE_COMBINATION_LIMIT_EXCEEDED")
     bit={x:1<<i for i,x in enumerate(N)};full=(1<<len(N))-1
     reachable={0}
     for cid in eligible:
