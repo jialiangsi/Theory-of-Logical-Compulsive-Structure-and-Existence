@@ -204,3 +204,6 @@ The PostgreSQL open-domain composition root now requires both the P_id result st
 43. `043_ecological_proof_reference_bindings_v3.sql`: requires artifact-v3 payloads to carry an explicit typed `proof_reference_bindings` array and canonical `required_proof_refs` array. Existing immutable v2 artifacts remain readable for audit but cannot satisfy the v3 admission gate.
 
 Artifact v3 no longer treats required proof references as generic assumptions. Every required proof ref maps to one unique typed node in the relation-root ProofCertificateV2 DAG; each obligation node must consume the mapped proof-reference nodes through actual `input_node_refs`. The relation-root certificate retains the V2 invariant of an empty external `dependency_refs` set. This database constraint validates payload shape only; cryptographic source verification, independent certificate replay and relation semantic formalization remain separate mandatory gates.
+
+
+44. `044_ecological_proof_reference_scope_binding.sql`: requires artifact-v3 payloads to include a valid exact `scope_snapshot_digest`; typed proof-reference, obligation and root DAG nodes bind that digest separately from the relation-basis digest.
