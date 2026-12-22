@@ -285,7 +285,8 @@ class EcologicalRelationAdmissionGate:
                 if not isinstance(dependency, LocalProofRecord) or dependency.validate():
                     raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_PROOF_MISSING")
                 if (
-                    dependency.proof_kind.value != "INSTANCE"
+                    dependency.proof_ref != binding.proof_ref
+                    or dependency.proof_kind.value != "INSTANCE"
                     or dependency.scope.tenant_ref != tenant
                     or dependency.scope.scope_digest != binding.source_scope_digest
                     or dependency.certificate_digest != binding.source_certificate_digest
