@@ -9,6 +9,14 @@ from lcse_nextgen.dsl_to_sir_v2 import (
 )
 from lcse_nextgen.evidence import EvidenceGraph
 from lcse_nextgen.model import CheckStatus,FourValue,RelationAssertion,StructureSnapshot,StructureRef,IdentityState,ThinkGraph
+from lcse_nextgen.relation_semantics import (
+    EcologicalRelationKind,EcologicalRelationProofInputs,
+    build_ecological_relation_proof_target_contract,
+    resolve_ecological_relation_preconditions,
+)
+from lcse_nextgen.proof_target_contract import (
+    HMACProofTargetContractAuthority,InMemoryProofTargetContractStore,
+)
 from lcse_nextgen.operations import HMACOperationAuthorityVerifier,OperationDefinitionRecord,OperationRegistry
 from lcse_nextgen.plan_context_registry import HMACPlanContextAuthorityVerifier,PlanContextDefinitionRecord,PlanContextRegistry
 from lcse_nextgen.planning_contracts import ResourceBudgetSnapshot,TerminationSnapshot
@@ -198,3 +206,124 @@ def test_sir_v2_unknown_relation_kind_is_not_silently_admitted():
     assert artifact.validation.valid
     assert not artifact.validation.admissible
     assert "SIR_V2_RELATION_KIND_UNREGISTERED:relation:unknown" in artifact.validation.unresolved
+
+
+
+def test_sir_v2_ecological_relation_requires_signed_target_and_independent_replay():
+    context=assembly_context()
+    artifact=assemble_sir_v2(fragments(),context)
+    target=StructureSnapshot(
+        StructureRef("structure:account-2","DerivedAccount",context.scope_id,1,
+            "identity:derived-account"),
+        identity_state=IdentityState.UNKNOWN,
+    )
+    parameters={
+        "participant_p_id_proof_refs":("proof:P-id-A","proof:P-id-B"),
+        "participant_independence_proof_refs":("proof:independent-A","proof:independent-B"),
+        "relation_constraint_proof_refs":("proof:Rsn-1",),
+        "scope_digest":"a"*64,
+        "domain_rule_snapshot_digest":"b"*64,
+        "parameter_boundary_digest":"c"*64,
+        "environment_parameter_ref":"environment:delegated-agency",
+        "source_core_preservation_proof_ref":"proof:source-core-intact",
+        "source_non_alienation_proof_ref":"proof:no-category-alienation",
+        "transition_necessity_proof_refs":("proof:denial-collapses-source",),
+        "expected_structure_ref":"structure:account-2",
+    }
+    relation=RelationAssertion(
+        "relation:derivation:A:B",
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION.value,
+        ("account-1",),("structure:account-2",),context.scope_id,
+        ("evidence:derivation",),CheckStatus.PASS,parameters,
+    )
+    sir=replace(artifact.sir,structures=artifact.sir.structures+(target,),
+        relations=(relation,))
+    validation_context={
+        **context.__dict__,
+        "tenant_ref":context.scope_id,
+        "scope_snapshot_digest":"a"*64,
+        "domain_rule_snapshot_digest":"b"*64,
+        "parameter_boundary_digest":"c"*64,
+    }
+    without_contract=validate_sir_v2(sir,context=validation_context)
+    assert without_contract.valid
+    assert not without_contract.admissible
+    assert any("PROOF_TARGET_CONTEXT_REQUIRED" in item for item in without_contract.unresolved)
+
+    preconditions=resolve_ecological_relation_preconditions(
+        EcologicalRelationProofInputs(
+            kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+            participant_refs=("account-1","structure:account-2"),
+            participant_p_id_proof_refs=parameters["participant_p_id_proof_refs"],
+            participant_independence_proof_refs=parameters["participant_independence_proof_refs"],
+            relation_constraint_proof_refs=parameters["relation_constraint_proof_refs"],
+            scope_digest=parameters["scope_digest"],
+            evidence_snapshot_digest=sir.evidence_snapshot_digest,
+            domain_rule_snapshot_digest=parameters["domain_rule_snapshot_digest"],
+            parameter_boundary_digest=parameters["parameter_boundary_digest"],
+            environment_parameter_ref=parameters["environment_parameter_ref"],
+            source_core_preservation_proof_ref=parameters["source_core_preservation_proof_ref"],
+            source_non_alienation_proof_ref=parameters["source_non_alienation_proof_ref"],
+            transition_necessity_proof_refs=parameters["transition_necessity_proof_refs"],
+        )
+    )
+    assert preconditions.status.value=="READY_FOR_PROOF_CHECK"
+    authority=HMACProofTargetContractAuthority(
+        b"sir-v2-ecological-proof-target-key-32-bytes!!",
+        "issuer:sir-v2-ecological",
+    )
+    contract=build_ecological_relation_proof_target_contract(
+        preconditions,authority=authority,tenant_ref=context.scope_id,
+        scope_id=sir.scope_id,target_ref=relation.relation_id,
+        expected_structure_ref="structure:account-2",
+        semantic_version=sir.semantic_version,issued_at=context.now.isoformat(),
+        expires_at=(context.now+timedelta(hours=1)).isoformat(),
+    )
+    store=InMemoryProofTargetContractStore()
+    assert store.put(contract)
+    relation=replace(relation,parameters={
+        **parameters,"proof_target_contract_ref":contract.contract_ref,
+    })
+    sir=replace(sir,relations=(relation,))
+    validated=validate_sir_v2(sir,context={
+        **validation_context,
+        "proof_target_contract_provider":store,
+        "proof_target_contract_verifier":authority,
+    })
+    assert validated.valid
+    assert not validated.admissible
+    assert "SIR_V2_ECOLOGICAL_RELATION_PROOF_REPLAY_REQUIRED:relation:derivation:A:B" in validated.unresolved
+
+
+def test_sir_v2_ecological_relation_rejects_scope_snapshot_mismatch():
+    context=assembly_context()
+    artifact=assemble_sir_v2(fragments(),context)
+    target=StructureSnapshot(
+        StructureRef("structure:account-2","DerivedAccount",context.scope_id,1,
+            "identity:derived-account"),
+        identity_state=IdentityState.UNKNOWN,
+    )
+    relation=RelationAssertion(
+        "relation:derivation:A:B",EcologicalRelationKind.ENVIRONMENT_DERIVATION.value,
+        ("account-1",),("structure:account-2",),context.scope_id,(),
+        CheckStatus.PASS,{
+            "participant_p_id_proof_refs":("proof:P-id-A","proof:P-id-B"),
+            "participant_independence_proof_refs":("proof:independent-A","proof:independent-B"),
+            "relation_constraint_proof_refs":("proof:Rsn-1",),
+            "scope_digest":"a"*64,"domain_rule_snapshot_digest":"b"*64,
+            "parameter_boundary_digest":"c"*64,
+            "environment_parameter_ref":"environment:1",
+            "source_core_preservation_proof_ref":"proof:preserved",
+            "source_non_alienation_proof_ref":"proof:not-alienated",
+            "transition_necessity_proof_refs":("proof:necessity",),
+        })
+    sir=replace(artifact.sir,structures=artifact.sir.structures+(target,),
+        relations=(relation,))
+    validation=validate_sir_v2(sir,context={
+        **context.__dict__,"tenant_ref":context.scope_id,
+        "scope_snapshot_digest":"d"*64,
+        "domain_rule_snapshot_digest":"b"*64,
+        "parameter_boundary_digest":"c"*64,
+    })
+    assert not validation.valid
+    assert any("SNAPSHOT_BINDING_MISMATCH" in item for item in validation.issues)
