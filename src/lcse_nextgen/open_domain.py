@@ -1007,7 +1007,7 @@ class OpenDomainPipeline:
             result_scope_digest=result_scope.scope_digest,
             scope_expansion_delta=delta,
             proof_revalidation_plan=proof_plan,
-            **_local_ontology_result_fields(final_local_assessment),
+            **_local_ontology_result_fields(recovered_local_assessment),
         )
 
     def _verify_scoped_evidence_replay_snapshot(
