@@ -299,7 +299,16 @@ class OperationRegistry:
             raise ValueError("OPERATION_LAW_OR_FOOTPRINT_INVALID")
         if type(op.reversible) is not bool or type(op.law_profile.deterministic) is not bool:
             raise ValueError("OPERATION_BOOLEAN_CONTRACT_INVALID")
-        if op.law_profile.proof_refs is None or not isinstance(op.law_profile.proof_refs, tuple):
+        if (
+            not isinstance(op.law_profile.proof_refs, tuple)
+            or any(
+                not isinstance(ref, str) or not ref.strip()
+                or len(ref) > 512 or any(char.isspace() or ord(char) < 32 for char in ref)
+                for ref in op.law_profile.proof_refs
+            )
+            or len(set(op.law_profile.proof_refs)) != len(op.law_profile.proof_refs)
+            or op.law_profile.proof_refs != tuple(sorted(op.law_profile.proof_refs))
+        ):
             raise ValueError("OPERATION_LAW_PROOF_REFERENCES_INVALID")
         law_flags = (op.law_profile.commutative, op.law_profile.associative, op.law_profile.idempotent,
             op.law_profile.invertible, op.law_profile.monotone, op.law_profile.parallel_safe,
