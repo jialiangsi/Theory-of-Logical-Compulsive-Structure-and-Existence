@@ -8,8 +8,9 @@ from lcse_nextgen.evidence import ClaimRecord
 from lcse_nextgen.open_domain import OpenDomainRequest
 from lcse_nextgen.open_domain_application import AuthenticatedPrincipal
 from lcse_nextgen.open_domain_scope import (
-    EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot,
-    OpenDomainScopeSnapshot, SemanticBinding, SemanticDomainSnapshot,
+    EvidenceDomainEntry, EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot,
+    OpenDomainScopeMode, OpenDomainScopeSnapshot, SemanticBinding, SemanticDomainSnapshot,
+    TemporaryLocalOntologyContract,
 )
 from lcse_nextgen.postgres_open_domain_scope_resolver import PostgresOpenDomainScopeResolver
 from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
@@ -69,6 +70,17 @@ def make_fixture():
         (key, digest({"parameter": key, "ref": value}))
         for key, value in refs.items()
     ))
+    local_contract = TemporaryLocalOntologyContract(
+        generation=1,
+        objective_limit_evidence_refs=("evidence:limit",),
+        maximum_converged_boundary_ref=refs["maximum_converged_boundary"],
+        transitional_ps_ref="ps-candidate:alpha",
+        falsifiable_condition_refs=("predicate:valid",),
+        update_trigger_rule_ref="rule:update-on-boundary-or-falsification",
+        promotion_rule_ref="rule:promote-when-closed-proven",
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    local_contract = replace(local_contract, contract_ref=local_contract.expected_contract_ref)
     snapshot = OpenDomainScopeSnapshot(
         tenant_ref="tenant:alpha", scope_id="scope:alpha", anchor_ref=refs["anchor"],
         target_ref=refs["target"], target_contract_ref=contract.contract_ref,
@@ -82,8 +94,17 @@ def make_fixture():
             "semantics:alpha", "sem:1", "dsl:1", "types:alpha", "precision:alpha",
             (SemanticBinding("predicate:valid", "PREDICATE", "v1", digest({"predicate": "valid"})),),
         ),
-        evidence_domain=EvidenceDomainSnapshot("evidence:alpha", NOW.isoformat(), ()),
+        evidence_domain=EvidenceDomainSnapshot(
+            "evidence:alpha", NOW.isoformat(),
+            (EvidenceDomainEntry(
+                "evidence:limit", "source-family:limit", digest({"limit": "observed"}),
+                "ACTIVE", (NOW - timedelta(minutes=5)).isoformat(),
+                (NOW + timedelta(hours=1)).isoformat(), "claim:alpha", "scope:alpha",
+            ),),
+        ),
         rule_snapshot_ref=refs["rule_snapshot"], rule_version="1",
+        scope_mode=OpenDomainScopeMode.TEMPORARY_LOCAL,
+        temporary_local_contract=local_contract,
         assumptions=("assumption:bounded",),
         observation_limit_ref=refs["observation_limit"],
         maximum_converged_boundary_ref=refs["maximum_converged_boundary"],
