@@ -907,7 +907,7 @@ def test_structural_parameter_change_invalidates_old_scope_proofs():
     )
     changed = replace(previous, logic_layer_ref="logic:application-adaptation")
     delta = ScopeExpansionDelta.between(previous, changed)
-    assert delta.parameter_digests_changed
+    assert delta.parameters_changed
     local_delta = delta.to_locality_delta(previous)
     impact = assess_proof_impact(proof, local_delta)
     assert impact.impact is ProofImpactKind.INVALIDATED_FOR_NEW_SCOPE
