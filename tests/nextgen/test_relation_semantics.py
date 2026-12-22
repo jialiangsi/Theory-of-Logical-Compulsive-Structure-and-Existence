@@ -297,6 +297,9 @@ def test_relation_constraint_basis_excludes_relation_label_to_prevent_circularit
     left=resolve_ecological_relation_preconditions(derivation)
     right=resolve_ecological_relation_preconditions(evolution)
     assert left.relation_constraint_basis_digest==right.relation_constraint_basis_digest
+    assert left.proof_target_assignment_digest!=right.proof_target_assignment_digest
+    assert left.proof_target_assignment_digest==resolve_ecological_relation_preconditions(
+        derivation).proof_target_assignment_digest
 
 
 def test_logical_absolute_domain_has_no_same_rank_relation_precondition_path():
