@@ -59,6 +59,28 @@ def test_subprocess_checker_returns_strict_decision_and_renews_lease():
     assert len(calls) >= 1
 
 
+def test_subprocess_checker_enforces_pinned_checker_identity():
+    checker = SubprocessIndependentProofChecker(
+        command(response_script()),
+        checker_ref="checker:expected",
+        checker_version="1",
+        timeout_seconds=2, heartbeat_interval_seconds=0.1,
+        cpu_seconds=5, memory_bytes=256 * 1024 * 1024,
+    )
+    with pytest.raises(ValueError, match="CHECKER_PROCESS_IDENTITY_MISMATCH"):
+        checker.check(
+            None, Task("task:identity-pin"), None,
+            idempotency_key="task:identity-pin", heartbeat=lambda: None,
+        )
+
+
+def test_subprocess_checker_requires_complete_identity_pin():
+    with pytest.raises(ValueError, match="CHECKER_PROCESS_IDENTITY_PIN_INCOMPLETE"):
+        SubprocessIndependentProofChecker(
+            command("print('unused')"), checker_ref="checker:only",
+        )
+
+
 def test_subprocess_checker_fails_closed_on_timeout_and_heartbeat_loss():
     timeout_checker = SubprocessIndependentProofChecker(
         command(response_script(delay=1.0)),
@@ -160,7 +182,8 @@ def test_subprocess_checker_receives_verified_certificate_payload():
     )
     script = (
         "import json,sys; req=json.loads(sys.stdin.read()); "
-        "assert set(req)=={'protocol','idempotency_key','input_bundle'}; "
+        "assert set(req)=={'protocol','idempotency_key','plan','task','proof','certificate'}; "
+        "assert req['certificate']['certificate_digest']; "
         "decision={'checker_ref':'checker:isolated','checker_version':'1',"
         "'status':'PASS','certificate_digest':req['certificate']['certificate_digest'],"
         "'dependency_refs':[],'evidence_refs':['evidence:child'],'assumption_refs':[]}; "
