@@ -213,6 +213,7 @@ def test_environment_derivation_requires_preserved_source_and_independent_target
         environment_parameter_ref="environment:delegated-agency",
         source_core_preservation_proof_ref="proof:source-core-intact",
         source_non_alienation_proof_ref="proof:no-category-alienation",
+        transition_necessity_proof_refs=("proof:denying-B-collapses-A",),
     )
     result=resolve_ecological_relation_preconditions(inputs)
     assert result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
@@ -233,6 +234,7 @@ def test_environment_evolution_requires_core_breakage_alienation_and_no_identity
         source_core_breakage_proof_ref="proof:source-core-broken",
         source_categorical_alienation_proof_ref="proof:source-category-alienated",
         target_identity_noninheritance_proof_refs=("proof:no-identity-inheritance",),
+        transition_necessity_proof_refs=("proof:denying-evolution-collapses-A-and-B",),
     )
     result=resolve_ecological_relation_preconditions(inputs)
     assert result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
@@ -251,6 +253,7 @@ def test_causal_position_generation_and_symbiosis_have_noninterchangeable_proofs
         target_dependency_proof_ref="proof:B-depends-on-A",
         target_nonreverse_precedence_proof_ref="proof:B-cannot-precede-A",
         source_unique_generation_proof_ref="proof:A-uniquely-generates-B",
+        target_empirical_failure_nonfalsifies_source_proof_ref="proof:B-failure-does-not-refute-A",
     )
     causal_result=resolve_ecological_relation_preconditions(causal)
     assert causal_result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
@@ -277,6 +280,7 @@ def test_relation_constraint_basis_excludes_relation_label_to_prevent_circularit
         environment_parameter_ref="environment:1",
         source_core_preservation_proof_ref="proof:preserved",
         source_non_alienation_proof_ref="proof:not-alienated",
+        transition_necessity_proof_refs=("proof:denial-collapses-source",),
     )
     evolution=ecological_inputs(
         EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
@@ -284,6 +288,7 @@ def test_relation_constraint_basis_excludes_relation_label_to_prevent_circularit
         source_core_breakage_proof_ref="proof:broken",
         source_categorical_alienation_proof_ref="proof:alienated",
         target_identity_noninheritance_proof_refs=("proof:no-inheritance",),
+        transition_necessity_proof_refs=("proof:denial-collapses-both",),
     )
     left=resolve_ecological_relation_preconditions(derivation)
     right=resolve_ecological_relation_preconditions(evolution)
@@ -311,3 +316,18 @@ def test_ecological_relation_precondition_gate_fails_closed_on_malformed_inputs(
     assert result.status is EcologicalRelationPreconditionStatus.INVALID
     assert "ECOLOGICAL_RELATION_PARTICIPANTS_INVALID" in result.issues
     assert "ECOLOGICAL_RELATION_R_SN_PROOFS_REQUIRED" in result.issues
+
+
+
+def test_environmental_transition_requires_necessity_of_each_generated_structure():
+    inputs=ecological_inputs(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        environment_parameter_ref="environment:1",
+        source_core_preservation_proof_ref="proof:preserved",
+        source_non_alienation_proof_ref="proof:not-alienated",
+        transition_necessity_proof_refs=("proof:denial-collapses-source",),
+    )
+    result=resolve_ecological_relation_preconditions(replace(
+        inputs,transition_necessity_proof_refs=()))
+    assert result.status is EcologicalRelationPreconditionStatus.UNRESOLVED
+    assert "ECOLOGICAL_RELATION_TRANSITION_NECESSITY_PROOFS_REQUIRED" in result.issues
