@@ -812,7 +812,11 @@ def test_reference_trust_profile_pins_exact_ecological_obligation_rule_bindings(
     assert profile.verify_ecological_artifacts(bundle) is True
 
     wrong_binding = replace(binding, rule_digests=("b" * 64,))
-    wrong_artifact = replace(artifact, obligation_bindings=(wrong_binding,))
+    wrong_artifact = SimpleNamespace(
+        relation_kind=artifact.relation_kind,
+        proof_obligation_kinds=artifact.proof_obligation_kinds,
+        obligation_bindings=(wrong_binding,),
+    )
     assert profile.verify_ecological_artifacts(
         SimpleNamespace(ecological_relation_artifacts=(wrong_artifact,))
     ) is False
