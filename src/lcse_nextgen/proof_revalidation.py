@@ -626,7 +626,7 @@ class Ed25519ProofRevalidationSigner:
         checker_version: str, issued_at: str, expires_at: str,
         certificate_digest: str = "", dependency_refs: tuple[str, ...] = (),
         evidence_refs: tuple[str, ...] = (), assumption_refs: tuple[str, ...] = (),
-        instance_ref: str = "", checker_ref: str = "",
+        instance_ref: str = "", checker_ref: str = "", input_bundle_digest: str = "",
     ) -> ProofRevalidationReceipt:
         if task.validate():
             raise ValueError("PROOF_REVALIDATION_TASK_INVALID")
@@ -649,6 +649,7 @@ class Ed25519ProofRevalidationSigner:
             signer_id=self.signer_id,
             signature="0" * 128,
             checker_ref=resolved_checker_ref,
+            input_bundle_digest=input_bundle_digest,
         )
         unsigned_issues = tuple(
             issue for issue in provisional.validate()
