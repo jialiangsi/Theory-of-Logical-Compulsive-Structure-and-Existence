@@ -436,6 +436,11 @@ class ProofReplayInputBundle:
                 issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_TARGET_BINDING_ORPHANED")
         elif self.ecological_relation_artifacts:
             issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_SCOPE_SNAPSHOT_REQUIRED")
+        elif (
+            isinstance(self.target_contract, ProofTargetContract)
+            and self.target_contract.expected_effect.startswith("ECOLOGICAL_RELATION:")
+        ):
+            issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ARTIFACT_REQUIRED")
 
         try:
             if not _valid_digest(self.bundle_digest) or digest(self.body()) != self.bundle_digest:
