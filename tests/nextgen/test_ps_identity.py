@@ -448,7 +448,7 @@ def _evidence_backed_fixture(*, conflicting=False, missing_second=False):
     )
     domain_entries = tuple(sorted((
         EvidenceDomainEntry(
-            record.evidence_id, record.source_family_ref, record.payload_digest,
+            record.evidence_id, record.source_family, record.payload_digest,
             "ACTIVE", (NOW - timedelta(minutes=5)).isoformat(),
             (NOW + timedelta(hours=1)).isoformat(),
             claim_ref=record.claim_id, scope_ref=scope.scope_id,
