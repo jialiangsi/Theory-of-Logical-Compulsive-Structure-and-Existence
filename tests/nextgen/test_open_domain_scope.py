@@ -793,14 +793,17 @@ def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment(
         EcologicalRelationKind,EcologicalRelationProofInputs,
         build_ecological_relation_constraint,resolve_ecological_relation_preconditions,
     )
+    base_scope=make_scope()
     inputs=EcologicalRelationProofInputs(
         kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         participant_refs=("object:a","object:b"),
         participant_p_id_proof_refs=("proof:P-id-a","proof:P-id-b"),
         participant_independence_proof_refs=("proof:ind-a","proof:ind-b"),
         relation_constraint_proof_refs=("proof:Rsn-a-b",),
-        scope_digest="a"*64,evidence_snapshot_digest="b"*64,
-        domain_rule_snapshot_digest="c"*64,parameter_boundary_digest="d"*64,
+        scope_digest=base_scope.relation_basis_digest,
+        evidence_snapshot_digest=base_scope.evidence_domain.snapshot_digest,
+        domain_rule_snapshot_digest=h("rules:v1"),
+        parameter_boundary_digest=h("parameters:v1"),
         environment_parameter_ref="environment:1",
         source_core_preservation_proof_ref="proof:core-preserved",
         source_non_alienation_proof_ref="proof:not-alienated",
@@ -812,8 +815,10 @@ def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment(
         relation_ref="relation:owns",participant_refs=("object:a","object:b"),
         proof_target_contract_ref="contract:ecological:1",
     )
-    scope=make_scope(relation_constraints=(constraint,))
+    scope=replace(base_scope,target_contract_ref="contract:ecological:1",
+        relation_constraints=(constraint,))
     assert scope.validate()==()
+    assert scope.relation_basis_digest==base_scope.relation_basis_digest
     assert scope.relation_constraints_digest==preconditions.proof_target_assignment_digest
     local_scope=scope.to_local_scope()
     assert local_scope.relation_constraints_digest==preconditions.proof_target_assignment_digest
