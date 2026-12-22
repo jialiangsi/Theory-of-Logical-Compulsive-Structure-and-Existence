@@ -497,7 +497,6 @@ def build_ecological_relation_proof_target_contract(
         or preconditions.relation_kind is None
         or not preconditions.relation_constraint_basis_digest
         or not preconditions.proof_obligation_kinds
-        or not isinstance(authority, object)
         or not callable(getattr(authority, "sign", None))
     ):
         raise ValueError("ECOLOGICAL_RELATION_PROOF_TARGET_PRECONDITIONS_NOT_READY")
