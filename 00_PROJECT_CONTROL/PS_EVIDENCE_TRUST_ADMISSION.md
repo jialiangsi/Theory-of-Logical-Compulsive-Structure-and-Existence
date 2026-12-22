@@ -43,9 +43,9 @@ EAG-PS grammar 当前版本为 `LCSE-EAG-PS/0.2.0-EQ-NE-EXISTS`。CandidateManif
 详细入口 `verify_ps_trust_admission_detailed` 返回 `PASS / FAIL / INCONCLUSIVE`：
 - PASS：完整冻结语言、有效证据、签名回执和独立证书检查全部通过；
 - FAIL：证书/签名/绑定无效、框架命题被反驳或证据验证失败；
-- INCONCLUSIVE：候选语言不完整、证书未达到认证状态、证据缺失/过期、frame/predicate 证据为 UNKNOWN/CONFLICT，或 checker 触发资源上限。
+- INCONCLUSIVE：候选语言不完整、证书未达到认证状态、证据缺失/过期、frame/predicate 证据为 UNKNOWN/CONFLICT，或 checker 触发资源上限，或真值表含 UNKNOWN/CONFLICT。
 
-旧兼容入口 `verify_ps_trust_admission` 仍返回 bool，只在 PASS 时返回 True；False 同时包含 FAIL 与 INCONCLUSIVE。需要保留认识论状态的调用方必须使用详细入口。EAG-PS checker 本身另有 `PASS / FAIL / INCONCLUSIVE_RESOURCE_LIMIT` 结果。
+旧兼容入口 `verify_ps_trust_admission` 仍返回 bool，只在 PASS 时返回 True；False 同时包含 FAIL 与 INCONCLUSIVE。需要保留认识论状态的调用方必须使用详细入口。EAG-PS checker 本身另有 `PASS / FAIL / INCONCLUSIVE_EVIDENCE / INCONCLUSIVE_RESOURCE_LIMIT` 结果。
 
 ## 4. 明确未完成的信任工作
 
