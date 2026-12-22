@@ -60,6 +60,50 @@ class EcologicalRelationAvailability(str, Enum):
     RESERVED_NON_OPERATIONAL = "RESERVED_NON_OPERATIONAL"
 
 
+class BoundaryExclusionPreconditionStatus(str, Enum):
+    PRECONDITIONS_READY_FOR_PROOF_CHECK = "PRECONDITIONS_READY_FOR_PROOF_CHECK"
+    UNRESOLVED = "UNRESOLVED"
+    INVALID = "INVALID"
+
+
+@dataclass(frozen=True)
+class BoundaryExclusionPreconditionResult:
+    status: BoundaryExclusionPreconditionStatus
+    category_refs: tuple[str, ...]
+    proof_refs: tuple[str, ...]
+    issues: tuple[str, ...]
+
+
+def resolve_boundary_exclusion_preconditions(
+    *,
+    category_refs: tuple[str, ...],
+    boundary_exclusion_proof_ref: str,
+) -> BoundaryExclusionPreconditionResult:
+    """Shape-gate the broader exclusion relation without assuming a closed universe."""
+    issues: list[str] = []
+    if not isinstance(category_refs, tuple) or (
+        len(category_refs) < 2
+        or any(not isinstance(ref, str) or not ref.strip() for ref in category_refs)
+        or category_refs != tuple(sorted(set(category_refs)))
+    ):
+        issues.append("BOUNDARY_EXCLUSION_REQUIRES_TWO_OR_MORE_CANONICAL_CATEGORIES")
+    if not isinstance(boundary_exclusion_proof_ref, str) or not boundary_exclusion_proof_ref.strip():
+        issues.append("BOUNDARY_EXCLUSION_PROOF_REFERENCE_REQUIRED")
+    if "BOUNDARY_EXCLUSION_REQUIRES_TWO_OR_MORE_CANONICAL_CATEGORIES" in issues:
+        status = BoundaryExclusionPreconditionStatus.INVALID
+    elif issues:
+        status = BoundaryExclusionPreconditionStatus.UNRESOLVED
+    else:
+        status = BoundaryExclusionPreconditionStatus.PRECONDITIONS_READY_FOR_PROOF_CHECK
+    return BoundaryExclusionPreconditionResult(
+        status,
+        category_refs if isinstance(category_refs, tuple) else (),
+        (boundary_exclusion_proof_ref,) if isinstance(boundary_exclusion_proof_ref, str)
+            and boundary_exclusion_proof_ref.strip() else (),
+        tuple(sorted(set(issues))),
+    )
+
+
 class BinaryOppositionPreconditionStatus(str, Enum):
     PRECONDITIONS_READY_FOR_PROOF_CHECK = "PRECONDITIONS_READY_FOR_PROOF_CHECK"
     UNRESOLVED = "UNRESOLVED"
