@@ -163,3 +163,7 @@ Logical/topological structure is not automatically identical to physical photoni
 Keep `DEFINED`, `IMPLEMENTED`, `UNIT_TESTED`, `DIFFERENTIALLY_TESTED`, `FORMALLY_PROVED`, `EMPIRICALLY_VALIDATED` and `NOT_ESTABLISHED` separate from environment tags such as `SYNTHETIC`, `LOCAL_POSTGRES`, `CI_POSTGRES`, `PROVIDER_FAKE`, `PROVIDER_SANDBOX` and `PRODUCTION`. Environment labels do not upgrade evidence level.
 
 V5.0-GA-SIMULATED requires all declared G0–G7 simulated gates. Production GA additionally requires target PostgreSQL/RLS, real KMS/PKI, real provider fencing/readback, canary/rollback, DR, performance, security and operations signoff. NGM research CI passing does not close these release gates.
+
+## 12. Proof dependency compatibility blocker
+
+The current `ProofCertificateV2` intentionally rejects external dependency refs and supports internal compositional DAG edges. The ecological artifact v1 currently checks that required proof-ref strings appear in certificate/node `assumption_refs`; this does not establish those proof conclusions. The root LocalProofRecord external-dependency approach is therefore incompatible with V2. The next ecological proof format must map each required proof_ref to an internal, independently checked certificate node/output digest, and relation-obligation nodes must consume those nodes through `input_node_refs`. The target contract must bind this proof-ref set separately from unresolved generic assumptions. Until then, ecological relation admission is not complete.
