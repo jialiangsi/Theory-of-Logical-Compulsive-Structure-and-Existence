@@ -158,7 +158,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == tuple(f"{version:03d}" for version in range(1, 43))
+    assert applied == tuple(f"{version:03d}" for version in range(1, 44))
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -2320,7 +2320,7 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
         rule_refs=("rule:lcse.ecological.environment_derivation.source_core_preserved",),
         rule_versions=("1.0.0",),
         rule_digests=("2" * 64,),
-        required_proof_refs=required_refs,
+        required_proof_refs=("proof:source-core-preserved",),
         expected_effect="ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
         expected_output_digests=("a" * 64,),
     )
@@ -2374,7 +2374,7 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
         relation_constraint_basis_digest="b" * 64,
         proof_target_assignment_digest="c" * 64,
         proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
-        required_proof_refs=("proof:source-core-preserved",),
+        required_proof_refs=required_refs,
         scope_basis_digest="d" * 64,
         evidence_snapshot_digest="e" * 64,
         rule_snapshot_digest="f" * 64,
