@@ -19,6 +19,7 @@ from .model import (
     ThinkGraph, TemporalBinding,
 )
 from .sir import ConstraintKind, SIRBackendRequirement, SIRConstraint, SIRProofObligation, SIRReadbackContract
+from .relation_semantics import RelationResolution, resolve_relation_contract
 
 
 SIR_V2_VERSION = "LCSE-SIR/0.2.0"
@@ -499,6 +500,32 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         endpoints = set(relation.source_structure_refs) | set(relation.target_structure_refs)
         if not endpoints or not endpoints.issubset(structure_ids):
             issues.append("SIR_V2_RELATION_ENDPOINT_MISSING")
+        resolution = resolve_relation_contract(
+            relation.relation_type,
+            source_refs=relation.source_structure_refs,
+            target_refs=relation.target_structure_refs,
+            scope_id=sir.scope_id,
+            assertion_scope_id=relation.scope_id,
+            context=relation.parameters,
+        )
+        if resolution.status is RelationResolution.UNKNOWN_KIND:
+            unresolved.append("SIR_V2_RELATION_KIND_UNREGISTERED:" + relation.relation_id)
+        else:
+            context_missing = tuple(
+                issue for issue in resolution.issues
+                if issue.startswith("RELATION_CONTEXT_REQUIRED:")
+            )
+            structural_issues = tuple(
+                issue for issue in resolution.issues if issue not in context_missing
+            )
+            if structural_issues:
+                issues.extend("SIR_V2_RELATION_CONTRACT:" + relation.relation_id + ":" + issue
+                    for issue in structural_issues)
+            if context_missing:
+                unresolved.extend("SIR_V2_RELATION_CONTEXT:" + relation.relation_id + ":" + issue
+                    for issue in context_missing)
+            if resolution.status is RelationResolution.RESOLVED_SCHEMA_ONLY:
+                unresolved.append("SIR_V2_RELATION_SEMANTICS_NOT_FORMALIZED:" + relation.relation_id)
 
     if not isinstance(sir.think_graph, ThinkGraph):
         issues.append("SIR_V2_THINK_GRAPH_INVALID")
