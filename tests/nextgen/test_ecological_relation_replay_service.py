@@ -59,6 +59,7 @@ def _proof():
 class _TaskRecord:
     status: str
     outcome: object = None
+    receipt_digest: str = ""
 
 
 class _RevalidationStore:
@@ -66,6 +67,7 @@ class _RevalidationStore:
         self.plans = {}
         self.proofs = {}
         self.tasks = {}
+        self.receipts = {}
     def tenant_context(self):
         return TENANT
     def verify_integrity(self, verifier=None):
@@ -78,6 +80,8 @@ class _RevalidationStore:
         return True
     def get_task_record(self, task_id):
         return self.tasks.get(task_id)
+    def get_receipt(self, receipt_digest):
+        return self.receipts.get(receipt_digest)
 
 
 class _LocalScopeStore:
@@ -126,12 +130,16 @@ class _Worker:
                     dependency_refs=tuple(sorted(historical.dependency_refs)),
                     evidence_refs=tuple(sorted(historical.evidence_refs)),
                     assumption_refs=tuple(sorted(historical.assumption_refs)),
+                    input_bundle_digest="e" * 64,
                 )
                 outcome = ProofRevalidationCoordinator.apply_receipt(
                     plan, task, historical, receipt, self.verifier,
                     now=NOW + timedelta(minutes=1),
                 )
-                self.store.tasks[task.task_id] = _TaskRecord(self.status.value, outcome)
+                self.store.receipts[receipt.receipt_digest] = receipt
+                self.store.tasks[task.task_id] = _TaskRecord(
+                    self.status.value, outcome, receipt.receipt_digest,
+                )
         return ()
 
 
