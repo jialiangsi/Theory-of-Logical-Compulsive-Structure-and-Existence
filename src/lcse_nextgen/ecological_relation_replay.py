@@ -515,8 +515,11 @@ class EcologicalRelationProofArtifact:
             != self.proof_target_assignment_digest
             or getattr(target_contract, "expected_effect", None)
             != "ECOLOGICAL_RELATION:" + self.relation_kind.value + ":PROVEN"
-            or getattr(target_contract, "required_assumption_refs", None)
-            != self.required_proof_refs
+            or (
+                getattr(target_contract, "required_proof_refs", ()) != self.required_proof_refs
+                if self.schema_version == "lcse-ecological-relation-proof/3"
+                else getattr(target_contract, "required_assumption_refs", None) != self.required_proof_refs
+            )
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_TARGET_CONTRACT_BINDING_MISMATCH")
         if isinstance(certificate, ProofCertificateV2):
@@ -577,12 +580,56 @@ class EcologicalRelationProofArtifact:
                         or not isinstance(assignment, Mapping)
                         or any(assignment.get(key) != value
                                for key, value in required_assignment.items())
-                        or not set(binding.required_proof_refs).issubset(
-                            set(node.assumption_refs)
+                        or (
+                            not set(binding.required_proof_refs).issubset(set(node.assumption_refs))
+                            if self.schema_version == "lcse-ecological-relation-proof/2"
+                            else not set(
+                                proof_node_by_ref[ref] for ref in binding.required_proof_refs
+                                if ref in proof_node_by_ref
+                            ).issubset(set(node.input_node_refs))
                         )
                     ):
                         issues.append("ECOLOGICAL_PROOF_ARTIFACT_CERTIFICATE_NODE_BINDING_MISMATCH")
-            if not set(self.required_proof_refs).issubset(set(certificate.assumption_refs)):
+            if self.schema_version == "lcse-ecological-relation-proof/3":
+                for proof_binding in self.proof_reference_bindings:
+                    node = nodes.get(proof_binding.certificate_node_ref)
+                    if not isinstance(node, ProofCertificateNodeV2):
+                        issues.append("ECOLOGICAL_PROOF_ARTIFACT_PROOF_REFERENCE_NODE_MISSING")
+                        continue
+                    assignment = (
+                        node.output_structure.get("assignment", {})
+                        if isinstance(node.output_structure, Mapping) else {}
+                    )
+                    expected_assignment = {
+                        "proof_ref": proof_binding.proof_ref,
+                        "source_kind": proof_binding.source_kind,
+                        "participant_ref": proof_binding.participant_ref,
+                        "source_scope_digest": proof_binding.source_scope_digest,
+                        "source_certificate_digest": proof_binding.source_certificate_digest,
+                        "source_contract_ref": proof_binding.source_contract_ref,
+                        "source_receipt_ref": proof_binding.source_receipt_ref,
+                        "relation_scope_basis_digest": self.scope_basis_digest,
+                        "relation_evidence_snapshot_digest": self.evidence_snapshot_digest,
+                        "relation_rule_snapshot_digest": self.rule_snapshot_digest,
+                    }
+                    if (
+                        node.output_digest != proof_binding.expected_output_digest
+                        or node.rule_ref != proof_binding.rule_ref
+                        or node.rule_version != proof_binding.rule_version
+                        or node.rule_digest != proof_binding.rule_digest
+                        or not isinstance(node.output_structure, Mapping)
+                        or node.output_structure.get("effect") != proof_binding.expected_effect
+                        or not isinstance(assignment, Mapping)
+                        or any(assignment.get(key) != value for key, value in expected_assignment.items())
+                        or proof_binding.proof_ref in node.assumption_refs
+                    ):
+                        issues.append("ECOLOGICAL_PROOF_ARTIFACT_PROOF_REFERENCE_NODE_BINDING_MISMATCH")
+                if set(self.required_proof_refs).intersection(certificate.assumption_refs) or any(
+                    set(self.required_proof_refs).intersection(node.assumption_refs)
+                    for node in certificate.nodes
+                ):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_PROOF_REFS_MUST_NOT_BE_ASSUMPTIONS")
+            elif not set(self.required_proof_refs).issubset(set(certificate.assumption_refs)):
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_CERTIFICATE_ASSUMPTIONS_MISSING")
         return tuple(sorted(set(issues)))
 
