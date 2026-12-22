@@ -93,6 +93,115 @@ class EcologicalProofObligationBinding:
 
 
 @dataclass(frozen=True)
+class EcologicalParticipantIdentityProofBinding:
+    participant_ref: str
+    proof_ref: str
+    receipt_ref: str
+    identity_contract_ref: str
+    identity_scope_digest: str
+    certificate_digest: str
+    checker_version: str
+    candidate_language_digest: str
+    candidate_language_complete: str
+
+    def body(self) -> dict[str, str]:
+        return {
+            "participant_ref": self.participant_ref,
+            "proof_ref": self.proof_ref,
+            "receipt_ref": self.receipt_ref,
+            "identity_contract_ref": self.identity_contract_ref,
+            "identity_scope_digest": self.identity_scope_digest,
+            "certificate_digest": self.certificate_digest,
+            "checker_version": self.checker_version,
+            "candidate_language_digest": self.candidate_language_digest,
+            "candidate_language_complete": self.candidate_language_complete,
+        }
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not _ref(self.participant_ref):
+            issues.append("ECOLOGICAL_P_ID_BINDING_PARTICIPANT_INVALID")
+        if (not isinstance(self.receipt_ref, str)
+            or not self.receipt_ref.startswith("p-id-receipt-sha256:")
+            or not _sha(self.receipt_ref.removeprefix("p-id-receipt-sha256:"))):
+            issues.append("ECOLOGICAL_P_ID_BINDING_RECEIPT_REF_INVALID")
+        receipt_digest = (
+            self.receipt_ref.removeprefix("p-id-receipt-sha256:")
+            if isinstance(self.receipt_ref, str) else ""
+        )
+        if self.proof_ref != "proof:p-id:" + receipt_digest:
+            issues.append("ECOLOGICAL_P_ID_BINDING_PROOF_REF_MISMATCH")
+        if (not isinstance(self.identity_contract_ref, str)
+            or not self.identity_contract_ref.startswith("ps-identity-contract-sha256:")
+            or not _sha(self.identity_contract_ref.removeprefix("ps-identity-contract-sha256:"))):
+            issues.append("ECOLOGICAL_P_ID_BINDING_CONTRACT_REF_INVALID")
+        for name, value in (
+            ("IDENTITY_SCOPE", self.identity_scope_digest),
+            ("CERTIFICATE", self.certificate_digest),
+            ("CANDIDATE_LANGUAGE", self.candidate_language_digest),
+        ):
+            if not _sha(value):
+                issues.append("ECOLOGICAL_P_ID_BINDING_" + name + "_DIGEST_INVALID")
+        if not _ref(self.checker_version):
+            issues.append("ECOLOGICAL_P_ID_BINDING_CHECKER_VERSION_INVALID")
+        if self.candidate_language_complete != "true":
+            issues.append("ECOLOGICAL_P_ID_BINDING_LANGUAGE_NOT_COMPLETE")
+        return tuple(sorted(set(issues)))
+
+
+def build_ecological_participant_identity_bindings(
+    identity_results: tuple[Any, ...], *, scope_snapshot,
+    participant_refs: tuple[str, ...],
+) -> tuple[EcologicalParticipantIdentityProofBinding, ...]:
+    """Create non-circular artifact bindings from already locked participant P_id results."""
+    if (not isinstance(identity_results, tuple) or not isinstance(participant_refs, tuple)
+        or participant_refs != tuple(sorted(set(participant_refs)))
+        or any(not _ref(item) for item in participant_refs)):
+        raise ValueError("ECOLOGICAL_P_ID_BINDING_INPUT_INVALID")
+    results_by_target = {}
+    for result in identity_results:
+        target_ref = getattr(result, "target_structure_ref", None)
+        if not _ref(target_ref) or target_ref in results_by_target:
+            raise ValueError("ECOLOGICAL_P_ID_BINDING_RESULT_DUPLICATE_OR_INVALID")
+        results_by_target[target_ref] = result
+    if set(results_by_target) != set(participant_refs):
+        raise ValueError("ECOLOGICAL_P_ID_BINDING_PARTICIPANT_COVERAGE_MISMATCH")
+    bindings = []
+    for participant_ref in participant_refs:
+        result = results_by_target[participant_ref]
+        proof = getattr(result, "proof_record", None)
+        receipt = getattr(result, "receipt", None)
+        identity_scope = scope_snapshot.to_identity_local_scope(participant_ref)
+        receipt_ref = getattr(receipt, "receipt_ref", "")
+        binding = EcologicalParticipantIdentityProofBinding(
+            participant_ref=participant_ref,
+            proof_ref=getattr(proof, "proof_ref", ""),
+            receipt_ref=receipt_ref,
+            identity_contract_ref=getattr(receipt, "identity_contract_ref", ""),
+            identity_scope_digest=getattr(receipt, "scope_digest", ""),
+            certificate_digest=getattr(receipt, "certificate_digest", ""),
+            checker_version=getattr(receipt, "checker_version", ""),
+            candidate_language_digest=getattr(receipt, "candidate_language_digest", ""),
+            candidate_language_complete=getattr(receipt, "candidate_language_complete", ""),
+        )
+        if (not getattr(result, "locked", False)
+            or getattr(getattr(result, "status", None), "value", getattr(result, "status", None)) != "LOCKED_WITHIN_SCOPE"
+            or getattr(proof, "instance_ref", None) != participant_ref
+            or getattr(getattr(proof, "proof_kind", None), "value", None) != "STRUCTURAL_IDENTITY"
+            or getattr(getattr(proof, "scope", None), "scope_digest", None) != identity_scope.scope_digest
+            or getattr(result, "scope_digest", None) != identity_scope.scope_digest
+            or getattr(receipt, "scope_digest", None) != identity_scope.scope_digest
+            or getattr(receipt, "target_structure_ref", None) != participant_ref
+            or getattr(proof, "certificate_digest", None) != binding.certificate_digest
+            or getattr(proof, "checker_version", None) != binding.checker_version
+            or getattr(receipt, "validate", lambda: ("INVALID",))()
+            or binding.validate()):
+            raise ValueError("ECOLOGICAL_P_ID_BINDING_RESULT_NOT_LOCKED")
+        bindings.append(binding)
+    return tuple(bindings)
+
+
+@dataclass(frozen=True)
 class EcologicalRelationProofArtifact:
     tenant_ref: str
     scope_id: str
@@ -108,7 +217,8 @@ class EcologicalRelationProofArtifact:
     rule_snapshot_digest: str
     certificate_digest: str
     obligation_bindings: tuple[EcologicalProofObligationBinding, ...]
-    schema_version: str = "lcse-ecological-relation-proof/1"
+    participant_identity_bindings: tuple[EcologicalParticipantIdentityProofBinding, ...]
+    schema_version: str = "lcse-ecological-relation-proof/2"
     artifact_ref: str = ""
 
     def body(self) -> dict[str, Any]:
@@ -127,6 +237,7 @@ class EcologicalRelationProofArtifact:
             "evidence_snapshot_digest": self.evidence_snapshot_digest,
             "rule_snapshot_digest": self.rule_snapshot_digest,
             "certificate_digest": self.certificate_digest,
+            "participant_identity_bindings": [item.body() for item in self.participant_identity_bindings],
             "obligation_bindings": [
                 {
                     "obligation_kind": item.obligation_kind,
@@ -147,12 +258,16 @@ class EcologicalRelationProofArtifact:
         return digest(self.body())
 
     @property
+    def participant_identity_bindings_digest(self) -> str:
+        return digest([item.body() for item in self.participant_identity_bindings])
+
+    @property
     def expected_artifact_ref(self) -> str:
         return "ecological-relation-proof-sha256:" + self.content_digest
 
     def validate(self) -> tuple[str, ...]:
         issues: list[str] = []
-        if self.schema_version != "lcse-ecological-relation-proof/1":
+        if self.schema_version != "lcse-ecological-relation-proof/2":
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA_UNSUPPORTED")
         if not all(_ref(value) for value in (self.tenant_ref, self.scope_id, self.relation_ref)):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_IDENTITY_INVALID")
@@ -187,6 +302,18 @@ class EcologicalRelationProofArtifact:
             or self.required_proof_refs != tuple(sorted(set(self.required_proof_refs)))
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_REQUIRED_REFS_INVALID")
+        if not isinstance(self.participant_identity_bindings, tuple):
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_P_ID_BINDINGS_INVALID")
+        else:
+            if (any(not isinstance(item, EcologicalParticipantIdentityProofBinding)
+                    for item in self.participant_identity_bindings)
+                or tuple(item.participant_ref for item in self.participant_identity_bindings
+                         if isinstance(item, EcologicalParticipantIdentityProofBinding))
+                    != self.participant_refs):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_P_ID_BINDINGS_INVALID")
+            else:
+                for item in self.participant_identity_bindings:
+                    issues.extend(item.validate())
         if not isinstance(self.obligation_bindings, tuple):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_BINDINGS_INVALID")
         else:
@@ -301,6 +428,7 @@ class EcologicalRelationProofArtifact:
                     "evidence_snapshot_digest": self.evidence_snapshot_digest,
                     "rule_snapshot_digest": self.rule_snapshot_digest,
                     "participant_refs_digest": digest(list(self.participant_refs)),
+                    "participant_identity_bindings_digest": self.participant_identity_bindings_digest,
                 }
                 if (
                     not isinstance(root_assignment, Mapping)
@@ -332,6 +460,7 @@ class EcologicalRelationProofArtifact:
                         "evidence_snapshot_digest": self.evidence_snapshot_digest,
                         "rule_snapshot_digest": self.rule_snapshot_digest,
                         "participant_refs_digest": digest(list(self.participant_refs)),
+                        "participant_identity_bindings_digest": self.participant_identity_bindings_digest,
                     }
                     if (
                         node.output_digest != expected_digest
@@ -378,6 +507,7 @@ def build_ecological_relation_proof_artifact(
     rule_snapshot_digest: str,
     certificate: ProofCertificateV2,
     obligation_bindings: tuple[EcologicalProofObligationBinding, ...],
+    participant_identity_bindings: tuple[EcologicalParticipantIdentityProofBinding, ...],
 ) -> EcologicalRelationProofArtifact:
     """Bind preconditions to certificate nodes before signing the target contract.
 
@@ -415,6 +545,7 @@ def build_ecological_relation_proof_artifact(
         rule_snapshot_digest=rule_snapshot_digest,
         certificate_digest=certificate.certificate_digest,
         obligation_bindings=obligation_bindings,
+        participant_identity_bindings=participant_identity_bindings,
     )
     return seal_ecological_relation_proof_artifact(artifact)
 
