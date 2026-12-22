@@ -337,9 +337,10 @@ def verify_ps_trust_admission_detailed(
             or not isinstance(generation, CandidateGeneration)
         ):
             return rejected("P_ID_TRUST_INPUT_SHAPE_INVALID")
+        if not validate_candidate_generation(generation):
+            return rejected("P_ID_CANDIDATE_GENERATION_INVALID")
         if (
-            not validate_candidate_generation(generation)
-            or generation.status is not GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
+            generation.status is not GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
             or certificate.get("status") != PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE.value
         ):
             return inconclusive("P_ID_CANDIDATE_LANGUAGE_OR_CERTIFICATE_INCOMPLETE")
