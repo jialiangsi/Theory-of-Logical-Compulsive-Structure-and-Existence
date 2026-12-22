@@ -536,6 +536,7 @@ class OpenDomainScopeSnapshot:
         elif self.relation_constraints:
             from types import SimpleNamespace
             from .relation_constraints import RelationConstraint
+            from .relation_semantics import EcologicalRelationConstraint
             if not isinstance(self.semantic_domain, SemanticDomainSnapshot) or not isinstance(
                 self.object_domain, ObjectDomainSnapshot
             ):
@@ -550,12 +551,21 @@ class OpenDomainScopeSnapshot:
                     relation_refs=relation_refs, object_refs=object_refs,
                 )
                 constraint_refs = []
+                ecological_constraints = []
                 for constraint in self.relation_constraints:
-                    if not isinstance(constraint, RelationConstraint):
+                    if isinstance(constraint, RelationConstraint):
+                        issues.extend(constraint.validate(graph_domain))
+                        constraint_refs.append(constraint.constraint_ref)
+                    elif isinstance(constraint, EcologicalRelationConstraint):
+                        issues.extend(constraint.validate(graph_domain))
+                        constraint_refs.append(constraint.constraint_ref)
+                        ecological_constraints.append(constraint)
+                    else:
                         issues.append("OPEN_DOMAIN_RELATION_CONSTRAINT_TYPE_INVALID")
-                        continue
-                    issues.extend(constraint.validate(graph_domain))
-                    constraint_refs.append(constraint.constraint_ref)
+                if ecological_constraints and (
+                    len(ecological_constraints) != 1 or len(self.relation_constraints) != 1
+                ):
+                    issues.append("OPEN_DOMAIN_ECOLOGICAL_RELATION_CONSTRAINT_SCOPE_MUST_BE_ISOLATED")
                 if (
                     len(constraint_refs) != len(set(constraint_refs))
                     or constraint_refs != sorted(constraint_refs)
@@ -590,13 +600,23 @@ class OpenDomainScopeSnapshot:
             **({"related_claim_refs": self.related_claim_refs} if self.related_claim_refs else {}),
             **({
                 "relation_constraints": [
-                    {
+                    ({
+                        "constraint_ref": item.constraint_ref,
+                        "relation_ref": item.relation_ref,
+                        "relation_kind": item.relation_kind.value,
+                        "participant_refs": item.participant_refs,
+                        "relation_constraint_basis_digest": item.relation_constraint_basis_digest,
+                        "proof_target_assignment_digest": item.proof_target_assignment_digest,
+                        "proof_target_contract_ref": item.proof_target_contract_ref,
+                        "proof_obligation_kinds": item.proof_obligation_kinds,
+                        "required_proof_refs": item.required_proof_refs,
+                    } if hasattr(item, "relation_kind") else {
                         "constraint_ref": item.constraint_ref,
                         "relation_ref": item.relation_ref,
                         "kind": item.kind.value,
                         "source_ref": item.source_ref,
                         "target_ref": item.target_ref,
-                    }
+                    })
                     for item in self.relation_constraints
                 ]
             } if self.relation_constraints else {}),
@@ -606,6 +626,10 @@ class OpenDomainScopeSnapshot:
     def relation_constraints_digest(self) -> str:
         if not self.relation_constraints:
             return ""
+        if len(self.relation_constraints) == 1 and hasattr(
+            self.relation_constraints[0], "proof_target_assignment_digest"
+        ):
+            return self.relation_constraints[0].proof_target_assignment_digest
         return _digest([
             {
                 "constraint_ref": item.constraint_ref,
