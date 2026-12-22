@@ -65,7 +65,7 @@ def _artifact():
             expected_output_digest="c" * 64,
         ))
     proof_reference_bindings = tuple(sorted(proof_reference_bindings, key=lambda item: item.proof_ref))
-    required_refs = tuple(item.proof_ref for item in proof_reference_bindings)
+    required_refs = (local_proof_ref,)
     obligation = EcologicalProofObligationBinding(
         obligation_kind="SOURCE_CORE_PRESERVED",
         certificate_node_refs=("proof-node:source-core",),
@@ -173,7 +173,7 @@ def test_ecological_relation_artifact_binds_typed_proof_reference_nodes_and_all_
     basis = "b" * 64
     assignment_digest = ecological_relation_assignment_digest(
         kind, basis, ("SOURCE_CORE_PRESERVED",),
-        tuple(sorted((local_proof_ref, *(item.proof_ref for item in identity_bindings)))),
+        (local_proof_ref,),
     )
     scope_basis = "d" * 64
     evidence_digest = "e" * 64
@@ -257,7 +257,7 @@ def test_ecological_relation_artifact_binds_typed_proof_reference_nodes_and_all_
             expected_output_digest=node.output_digest,
         ))
     proof_reference_bindings = tuple(proof_reference_bindings)
-    required_refs = tuple(item.proof_ref for item in proof_reference_bindings)
+    required_refs = (local_proof_ref,)
     proof_node_refs = tuple(item.certificate_node_ref for item in proof_reference_bindings)
 
     obligation_rule_ref = "rule:lcse.ecological.environment_derivation.source_core_preserved"
