@@ -299,6 +299,7 @@ def test_ecological_relation_artifact_binds_typed_proof_reference_nodes_and_all_
             "relation_constraint_basis_digest": basis,
             "proof_target_assignment_digest": assignment_digest,
             "scope_basis_digest": scope_basis,
+            "scope_snapshot_digest": "a" * 64,
             "evidence_snapshot_digest": evidence_digest,
             "rule_snapshot_digest": rule_snapshot_digest,
             "participant_refs_digest": digest(list(participants)),
