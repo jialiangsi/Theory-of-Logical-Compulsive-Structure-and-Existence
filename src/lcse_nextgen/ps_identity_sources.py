@@ -1,0 +1,449 @@
+"""Signed P_id identity contracts and evidence-backed source projection."""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+import base64
+import json
+import math
+import re
+from typing import Any, Mapping, Protocol
+
+from .eag_ps import digest
+from .evidence import EvidenceGraph
+from .model import FourValue
+from .open_domain_scope import OpenDomainScopeSnapshot
+from .ps_identity import PSReductionSourceSnapshot
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=False, allow_nan=False)
+
+
+@dataclass(frozen=True)
+class PSIdentityTargetContractV1:
+    tenant_ref: str
+    scope_id: str
+    scope_digest: str
+    target_structure_ref: str
+    object_domain_digest: str
+    semantic_version: str
+    precision_ref: str
+    logic_layer_ref: str
+    limiting_standard_ref: str
+    application_range_ref: str
+    time_window_ref: str
+    rank_ref: str
+    target_extension: tuple[str, ...]
+    candidate_language_ref: str
+    candidate_language_version: str
+    candidate_generator_ref: str
+    candidate_generator_version: str
+    schema: tuple[tuple[str, str], ...]
+    constants: tuple[tuple[str, tuple[Any, ...]], ...]
+    candidate_language_complete: bool
+    source_evidence_snapshot_digest: str
+    scope_evidence_snapshot_digest: str
+    rule_snapshot_ref: str
+    rule_version: str
+    rule_snapshot_digest: str
+    issuer_ref: str
+    verifier_id: str
+    issued_at: str
+    expires_at: str
+    signature: str
+
+    def body(self) -> dict[str, Any]:
+        return {key: value for key, value in asdict(self).items() if key != "signature"}
+
+    @property
+    def contract_ref(self) -> str:
+        return "ps-identity-contract-sha256:" + digest(self.body())
+
+    def validate(self) -> tuple[str, ...]:
+        issues: list[str] = []
+        required = (
+            self.tenant_ref, self.scope_id, self.scope_digest,
+            self.target_structure_ref, self.object_domain_digest,
+            self.semantic_version, self.precision_ref, self.logic_layer_ref,
+            self.limiting_standard_ref, self.application_range_ref,
+            self.time_window_ref, self.rank_ref, self.candidate_language_ref,
+            self.candidate_language_version, self.candidate_generator_ref,
+            self.candidate_generator_version, self.rule_snapshot_ref,
+            self.rule_version, self.issuer_ref, self.verifier_id,
+        )
+        if any(not isinstance(value, str) or not value.strip() for value in required):
+            issues.append("PS_IDENTITY_CONTRACT_REQUIRED_FIELD_INVALID")
+        for name, value in (
+            ("scope", self.scope_digest),
+            ("object_domain", self.object_domain_digest),
+            ("source_evidence", self.source_evidence_snapshot_digest),
+            ("scope_evidence", self.scope_evidence_snapshot_digest),
+            ("rule", self.rule_snapshot_digest),
+        ):
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                issues.append("PS_IDENTITY_CONTRACT_" + name.upper() + "_DIGEST_INVALID")
+        if (not isinstance(self.target_extension, tuple) or not self.target_extension
+            or self.target_extension != tuple(sorted(set(self.target_extension)))
+            or any(not isinstance(value, str) or not value for value in self.target_extension)
+            or self.target_structure_ref not in self.target_extension):
+            issues.append("PS_IDENTITY_CONTRACT_TARGET_EXTENSION_INVALID")
+        if (not isinstance(self.schema, tuple) or not self.schema
+            or self.schema != tuple(sorted(self.schema))
+            or any(not isinstance(item, tuple) or len(item) != 2
+                   or not isinstance(item[0], str) or not item[0]
+                   or not isinstance(item[1], str) or not item[1] for item in self.schema)
+            or len({item[0] for item in self.schema if isinstance(item, tuple) and item}) != len(self.schema)):
+            issues.append("PS_IDENTITY_CONTRACT_SCHEMA_INVALID")
+        if (not isinstance(self.constants, tuple)
+            or self.constants != tuple(sorted(self.constants, key=lambda item: item[0] if isinstance(item, tuple) and item else ""))
+            or any(not isinstance(item, tuple) or len(item) != 2
+                   or not isinstance(item[0], str) or not isinstance(item[1], tuple)
+                   for item in self.constants)):
+            issues.append("PS_IDENTITY_CONTRACT_CONSTANTS_INVALID")
+        if (isinstance(self.schema, tuple) and isinstance(self.constants, tuple)
+            and {item[0] for item in self.schema if isinstance(item, tuple) and item}
+            != {item[0] for item in self.constants if isinstance(item, tuple) and item}):
+            issues.append("PS_IDENTITY_CONTRACT_CONSTANTS_SCHEMA_MISMATCH")
+        if type(self.candidate_language_complete) is not bool:
+            issues.append("PS_IDENTITY_CONTRACT_LANGUAGE_COMPLETENESS_INVALID")
+        try:
+            issued = datetime.fromisoformat(self.issued_at.replace("Z", "+00:00"))
+            expires = datetime.fromisoformat(self.expires_at.replace("Z", "+00:00"))
+            if issued.tzinfo is None or expires.tzinfo is None or expires <= issued:
+                raise ValueError
+        except (AttributeError, TypeError, ValueError):
+            issues.append("PS_IDENTITY_CONTRACT_TIME_WINDOW_INVALID")
+        if not isinstance(self.signature, str) or not re.fullmatch(r"[A-Za-z0-9_-]{86}", self.signature):
+            issues.append("PS_IDENTITY_CONTRACT_SIGNATURE_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+class PSIdentityTargetContractSigner(Protocol):
+    issuer_ref: str
+    verifier_id: str
+    def sign(self, body: Mapping[str, Any]) -> PSIdentityTargetContractV1: ...
+
+
+class PSIdentityTargetContractVerifier(Protocol):
+    def verify(
+        self, contract: PSIdentityTargetContractV1, expected: Mapping[str, Any], *,
+        now: datetime,
+    ) -> bool: ...
+
+
+class Ed25519PSIdentityTargetContractSigner:
+    def __init__(self, signing_key: Any, verifier_id: str, *, issuer_ref: str):
+        if not callable(getattr(signing_key, "sign", None)):
+            raise ValueError("PS_IDENTITY_CONTRACT_SIGNING_KEY_INVALID")
+        if not isinstance(verifier_id, str) or not verifier_id.startswith("ed25519:"):
+            raise ValueError("PS_IDENTITY_CONTRACT_VERIFIER_ID_INVALID")
+        if not isinstance(issuer_ref, str) or not issuer_ref.strip():
+            raise ValueError("PS_IDENTITY_CONTRACT_ISSUER_REQUIRED")
+        self.signing_key = signing_key
+        self.verifier_id = verifier_id
+        self.issuer_ref = issuer_ref
+
+    def sign(self, body: Mapping[str, Any]) -> PSIdentityTargetContractV1:
+        required = {
+            field for field in PSIdentityTargetContractV1.__dataclass_fields__
+            if field not in {"signature", "issuer_ref", "verifier_id"}
+        }
+        if not isinstance(body, Mapping) or set(body) != required:
+            raise ValueError("PS_IDENTITY_CONTRACT_BODY_FIELDS_INVALID")
+        values = dict(body)
+        values.update({"issuer_ref": self.issuer_ref, "verifier_id": self.verifier_id, "signature": ""})
+        unsigned = PSIdentityTargetContractV1(**values)
+        if any(issue != "PS_IDENTITY_CONTRACT_SIGNATURE_INVALID" for issue in unsigned.validate()):
+            raise ValueError("PS_IDENTITY_CONTRACT_BODY_INVALID")
+        try:
+            signature = self.signing_key.sign(_canonical(unsigned.body()).encode("utf-8"))
+        except Exception:
+            raise RuntimeError("PS_IDENTITY_CONTRACT_SIGNING_FAILED") from None
+        if not isinstance(signature, bytes) or len(signature) != 64:
+            raise RuntimeError("PS_IDENTITY_CONTRACT_SIGNER_SIGNATURE_INVALID")
+        encoded = base64.urlsafe_b64encode(signature).rstrip(b"=").decode("ascii")
+        signed = PSIdentityTargetContractV1(**{**values, "signature": encoded})
+        if signed.validate():
+            raise ValueError("PS_IDENTITY_CONTRACT_SIGNED_RECORD_INVALID")
+        return signed
+
+
+class Ed25519PSIdentityTargetContractVerifier:
+    def __init__(self, verification_key: Any, verifier_id: str, *, issuer_ref: str):
+        if not callable(getattr(verification_key, "verify", None)):
+            raise ValueError("PS_IDENTITY_CONTRACT_VERIFICATION_KEY_INVALID")
+        self.verification_key = verification_key
+        self.verifier_id = verifier_id
+        self.issuer_ref = issuer_ref
+
+    def verify(self, contract, expected, *, now: datetime) -> bool:
+        if (not isinstance(contract, PSIdentityTargetContractV1) or contract.validate()
+            or not isinstance(now, datetime) or now.tzinfo is None
+            or contract.verifier_id != self.verifier_id
+            or contract.issuer_ref != self.issuer_ref
+            or not isinstance(expected, Mapping)):
+            return False
+        body = contract.body()
+        if any(body.get(key) != value for key, value in expected.items()):
+            return False
+        try:
+            issued = datetime.fromisoformat(contract.issued_at.replace("Z", "+00:00"))
+            expires = datetime.fromisoformat(contract.expires_at.replace("Z", "+00:00"))
+            instant = now.astimezone(timezone.utc)
+            if issued.tzinfo is None or expires.tzinfo is None or issued > instant or expires <= instant:
+                return False
+            signature = base64.urlsafe_b64decode(contract.signature + "==")
+            self.verification_key.verify(signature, _canonical(body).encode("utf-8"))
+            return True
+        except Exception:
+            return False
+
+
+class PSIdentityTargetContractStore(Protocol):
+    def tenant_context(self) -> str: ...
+    def put(self, contract: PSIdentityTargetContractV1) -> bool: ...
+    def get(self, tenant_ref: str, scope_id: str, target_ref: str) -> PSIdentityTargetContractV1 | None: ...
+    def verify_integrity(self) -> bool: ...
+
+
+class InMemoryPSIdentityTargetContractStore:
+    """Test/reference store only; production must use the PostgreSQL adapter."""
+
+    def __init__(self, tenant_ref: str):
+        self._tenant_ref = tenant_ref
+        self._contracts: dict[tuple[str, str, str], PSIdentityTargetContractV1] = {}
+
+    def tenant_context(self) -> str:
+        return self._tenant_ref
+
+    def put(self, contract: PSIdentityTargetContractV1) -> bool:
+        if not isinstance(contract, PSIdentityTargetContractV1) or contract.validate():
+            raise ValueError("PS_IDENTITY_CONTRACT_STORE_RECORD_INVALID")
+        if contract.tenant_ref != self._tenant_ref:
+            raise ValueError("PS_IDENTITY_CONTRACT_STORE_TENANT_MISMATCH")
+        key = (contract.tenant_ref, contract.scope_id, contract.target_structure_ref)
+        existing = self._contracts.get(key)
+        if existing is not None and existing != contract:
+            raise ValueError("PS_IDENTITY_CONTRACT_STORE_IMMUTABLE_CONFLICT")
+        self._contracts[key] = contract
+        return existing is None
+
+    def get(self, tenant_ref: str, scope_id: str, target_ref: str):
+        if tenant_ref != self._tenant_ref:
+            return None
+        return self._contracts.get((tenant_ref, scope_id, target_ref))
+
+    def verify_integrity(self) -> bool:
+        return all(
+            contract.validate() == ()
+            and contract.contract_ref == key[0] + ":" + digest(contract.body())
+            for key, contract in self._contracts.items()
+        )
+
+
+class EvidenceBackedPSReductionSourceResolver:
+    """Builds typed P(S) rows from scope-bound claims and verified evidence."""
+
+    def __init__(
+        self, *, contract_store: PSIdentityTargetContractStore,
+        contract_verifier: PSIdentityTargetContractVerifier,
+        evidence_verifier: Any, revocation_verifier: Any,
+    ):
+        for dependency, methods, label in (
+            (contract_store, ("tenant_context", "get", "verify_integrity"), "CONTRACT_STORE"),
+            (contract_verifier, ("verify",), "CONTRACT_VERIFIER"),
+            (evidence_verifier, ("verify",), "EVIDENCE_VERIFIER"),
+            (revocation_verifier, ("verify",), "REVOCATION_VERIFIER"),
+        ):
+            if any(not callable(getattr(dependency, method, None)) for method in methods):
+                raise ValueError("PS_SOURCE_" + label + "_DEPENDENCY_INVALID")
+        self.contract_store = contract_store
+        self.contract_verifier = contract_verifier
+        self.evidence_verifier = evidence_verifier
+        self.revocation_verifier = revocation_verifier
+
+    def tenant_context(self) -> str:
+        return self.contract_store.tenant_context()
+
+    def verify_integrity(self) -> bool:
+        return self.contract_store.verify_integrity()
+
+    @staticmethod
+    def _decode_value(value: str, field_type: str) -> Any:
+        kind = field_type.lower()
+        if kind in {"bool", "boolean"}:
+            if value.lower() == "true":
+                return True
+            if value.lower() == "false":
+                return False
+            raise ValueError("PS_SOURCE_TYPED_BOOLEAN_INVALID")
+        if kind in {"int", "integer"}:
+            return int(value)
+        if kind in {"number", "float", "decimal"}:
+            number = float(value)
+            if not math.isfinite(number):
+                raise ValueError("PS_SOURCE_TYPED_NUMBER_INVALID")
+            return number
+        if kind in {"json", "object", "array"}:
+            return json.loads(value)
+        if kind in {"string", "text", "enum"}:
+            return value
+        raise ValueError("PS_SOURCE_UNSUPPORTED_FIELD_TYPE")
+
+    def resolve(
+        self, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any, *,
+        target_structure_ref: str, now: datetime,
+    ) -> PSReductionSourceSnapshot:
+        from .evidence import EvidenceGraph
+
+        tenant = scope.tenant_ref
+        if self.tenant_context() != tenant:
+            raise ValueError("PS_SOURCE_TENANT_CONTEXT_MISMATCH")
+        if getattr(evidence_snapshot, "tenant_ref", "") != tenant:
+            raise ValueError("PS_SOURCE_EVIDENCE_TENANT_MISMATCH")
+        contract = self.contract_store.get(tenant, scope.scope_id, target_structure_ref)
+        if not isinstance(contract, PSIdentityTargetContractV1):
+            raise ValueError("PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND")
+        parameter_digests = dict(scope.parameter_digests)
+        expected = {
+            "tenant_ref": tenant,
+            "scope_id": scope.scope_id,
+            "scope_digest": scope.scope_digest,
+            "target_structure_ref": target_structure_ref,
+            "object_domain_digest": scope.object_domain.snapshot_digest,
+            "semantic_version": scope.semantic_domain.semantic_version,
+            "precision_ref": scope.semantic_domain.precision_ref,
+            "logic_layer_ref": scope.logic_layer_ref,
+            "limiting_standard_ref": scope.limiting_standard_ref,
+            "application_range_ref": scope.application_range_ref,
+            "time_window_ref": scope.time_window_ref,
+            "rank_ref": scope.rank_ref,
+            "source_evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
+            "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
+            "rule_snapshot_ref": scope.rule_snapshot_ref,
+            "rule_version": scope.rule_version,
+            "rule_snapshot_digest": parameter_digests.get("rule_snapshot"),
+        }
+        if not self.contract_verifier.verify(contract, expected, now=now):
+            raise ValueError("PS_SOURCE_IDENTITY_CONTRACT_VERIFICATION_FAILED")
+        object_refs = tuple(sorted(item.object_ref for item in scope.object_domain.entries))
+        if (not set(contract.target_extension).issubset(set(object_refs))
+            or target_structure_ref not in contract.target_extension):
+            raise ValueError("PS_SOURCE_TARGET_EXTENSION_OUTSIDE_OBJECT_DOMAIN")
+        graph = EvidenceGraph(
+            evidence_snapshot.claims, evidence_snapshot.records,
+            verification_receipts=evidence_snapshot.verification_receipts,
+            revocation_receipts=evidence_snapshot.revocation_receipts,
+            verifier=self.evidence_verifier,
+            revocation_verifier=self.revocation_verifier,
+            source_snapshot_digest=evidence_snapshot.snapshot_digest,
+            source_tenant_ref=tenant,
+        )
+        scope_evidence_refs = {entry.evidence_ref for entry in scope.evidence_domain.entries}
+        record_map = {record.evidence_id: record for record in evidence_snapshot.records}
+        claims_by_key: dict[tuple[str, str], list[Any]] = {}
+        for claim in evidence_snapshot.claims:
+            if claim.scope_id != scope.scope_id:
+                continue
+            if claim.semantics_version != scope.semantic_domain.semantic_version:
+                continue
+            if claim.subject_ref in object_refs:
+                claims_by_key.setdefault((claim.subject_ref, claim.predicate_ref), []).append(claim)
+        rows = []
+        used_evidence_refs: set[str] = set()
+        for object_ref in object_refs:
+            fields = []
+            for field_ref, field_type in contract.schema:
+                supported_values: list[Any] = []
+                conflict = False
+                matching_claims = sorted(
+                    claims_by_key.get((object_ref, field_ref), ()),
+                    key=lambda claim: claim.claim_id,
+                )
+                for claim in matching_claims:
+                    selected_records = tuple(sorted(
+                        (record for record in evidence_snapshot.records
+                         if record.claim_id == claim.claim_id and record.scope_id == scope.scope_id),
+                        key=lambda record: record.evidence_id,
+                    ))
+                    evidence_ids = tuple(record.evidence_id for record in selected_records)
+                    used_evidence_refs.update(evidence_ids)
+                    for record in selected_records:
+                        payload = record.payload
+                        if (not isinstance(payload, Mapping)
+                            or payload.get("subject_ref") != claim.subject_ref
+                            or payload.get("predicate_ref") != claim.predicate_ref
+                            or payload.get("object_ref") != claim.object_ref):
+                            raise ValueError("PS_SOURCE_EVIDENCE_CLAIM_PAYLOAD_BINDING_MISMATCH")
+                    assessment = graph.assess(
+                        claim.claim_id, scope.scope_id, now=now,
+                        evidence_ids=evidence_ids, subject_ref=object_ref,
+                    )
+                    if assessment.value is FourValue.CONFLICT:
+                        conflict = True
+                    elif assessment.value is FourValue.TRUE:
+                        supported_values.append(self._decode_value(claim.object_ref, field_type))
+                distinct_values = {_canonical_value(value) for value in supported_values}
+                if conflict or len(distinct_values) > 1:
+                    field_value: Any = FourValue.CONFLICT
+                elif supported_values:
+                    field_value = supported_values[0]
+                else:
+                    field_value = FourValue.UNKNOWN
+                fields.append((field_ref, field_value))
+            rows.append((object_ref, tuple(fields)))
+        if not used_evidence_refs.issubset(scope_evidence_refs):
+            raise ValueError("PS_SOURCE_EVIDENCE_OUTSIDE_SCOPE_SNAPSHOT")
+        source_ref = "ps-source-snapshot:" + digest({
+            "scope": scope.scope_digest, "target": target_structure_ref,
+            "identity_contract": contract.contract_ref,
+            "source_evidence": evidence_snapshot.snapshot_digest,
+        })
+        source = PSReductionSourceSnapshot(
+            source_snapshot_ref=source_ref,
+            tenant_ref=tenant, scope_digest=scope.scope_digest,
+            target_structure_ref=target_structure_ref,
+            identity_contract_ref=contract.contract_ref,
+            logic_layer_ref=contract.logic_layer_ref,
+            precision_ref=contract.precision_ref,
+            limiting_standard_ref=contract.limiting_standard_ref,
+            application_range_ref=contract.application_range_ref,
+            time_window_ref=contract.time_window_ref,
+            rank_ref=contract.rank_ref,
+            candidate_language_ref=contract.candidate_language_ref,
+            candidate_language_version=contract.candidate_language_version,
+            candidate_generator_ref=contract.candidate_generator_ref,
+            candidate_generator_version=contract.candidate_generator_version,
+            schema=contract.schema, constants=contract.constants,
+            candidate_language_complete=contract.candidate_language_complete,
+            universe=object_refs, target_extension=contract.target_extension,
+            rows=tuple(rows), evidence_refs=tuple(sorted(used_evidence_refs)),
+            source_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+            scope_evidence_snapshot_digest=scope.evidence_domain.snapshot_digest,
+            rule_snapshot_ref=contract.rule_snapshot_ref,
+            rule_version=contract.rule_version,
+            rule_snapshot_digest=contract.rule_snapshot_digest,
+        )
+        if source.validate():
+            raise ValueError("PS_SOURCE_SNAPSHOT_INVALID")
+        return source
+
+    def verify(
+        self, source: PSReductionSourceSnapshot, scope: OpenDomainScopeSnapshot,
+        evidence_snapshot: Any, *, target_structure_ref: str, now: datetime,
+    ) -> bool:
+        try:
+            return self.resolve(
+                scope, evidence_snapshot, target_structure_ref=target_structure_ref,
+                now=now,
+            ) == source
+        except (TypeError, ValueError, KeyError, AttributeError):
+            return False
+
+
+def _canonical_value(value: Any) -> str:
+    if isinstance(value, FourValue):
+        return "four:" + value.name
+    return _canonical(value)
