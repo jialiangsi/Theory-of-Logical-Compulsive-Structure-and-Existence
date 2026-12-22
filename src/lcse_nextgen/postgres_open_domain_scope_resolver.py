@@ -10,7 +10,7 @@ from typing import Any
 
 from .open_domain import OpenDomainRequest
 from .open_domain_application import AuthenticatedPrincipal
-from .open_domain_scope import OpenDomainScopeSnapshot
+from .open_domain_scope import OpenDomainScopeMode, OpenDomainScopeSnapshot
 from .proof_target_contract import ProofTargetContract
 
 
@@ -82,6 +82,7 @@ class PostgresOpenDomainScopeResolver:
             or snapshot.scope_id != request.scope_id
             or snapshot.claim_ref != request.claim.claim_id
             or snapshot.target_ref != request.claim.subject_ref
+            or snapshot.scope_mode not in {OpenDomainScopeMode.TEMPORARY_LOCAL, OpenDomainScopeMode.CLOSED_PROVEN}
             or _SCOPE_REF_PREFIX + snapshot.scope_digest != request.scope_snapshot_ref
         ):
             raise PermissionError("OPEN_DOMAIN_SCOPE_SNAPSHOT_RESOLUTION_BINDING_MISMATCH")
@@ -98,6 +99,7 @@ class PostgresOpenDomainScopeResolver:
             or not isinstance(now, datetime) or now.tzinfo is None
             or self.tenant_context() != principal.tenant_ref
             or snapshot.tenant_ref != principal.tenant_ref
+            or snapshot.scope_mode not in {OpenDomainScopeMode.TEMPORARY_LOCAL, OpenDomainScopeMode.CLOSED_PROVEN}
             or not self.verify_integrity()
         ):
             return False
@@ -105,6 +107,14 @@ class PostgresOpenDomainScopeResolver:
         committed = self.run_store.get_scope_snapshot_by_ref(snapshot_ref)
         if committed != snapshot:
             return False
+        if snapshot.scope_mode is OpenDomainScopeMode.TEMPORARY_LOCAL:
+            local_contract = snapshot.temporary_local_contract
+            if (
+                local_contract is None
+                or not local_contract.validate()
+                or datetime.fromisoformat(local_contract.expires_at.replace("Z", "+00:00")) <= now
+            ):
+                return False
         contract = self.target_contract_store.get(snapshot.target_contract_ref)
         if (
             not isinstance(contract, ProofTargetContract)
