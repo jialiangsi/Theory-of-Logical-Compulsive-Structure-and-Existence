@@ -418,6 +418,21 @@ class EcologicalRelationProofArtifact:
                 identity_refs = tuple(sorted(item.proof_ref for item in self.participant_identity_bindings))
                 if p_id_refs != identity_refs:
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_P_ID_PROOF_REFERENCE_COVERAGE_MISMATCH")
+                identity_by_proof_ref = {
+                    item.proof_ref: item for item in self.participant_identity_bindings
+                }
+                for binding in self.proof_reference_bindings:
+                    if binding.source_kind != "P_ID_RECEIPT":
+                        continue
+                    identity = identity_by_proof_ref.get(binding.proof_ref)
+                    if identity is None or (
+                        binding.participant_ref != identity.participant_ref
+                        or binding.source_scope_digest != identity.identity_scope_digest
+                        or binding.source_certificate_digest != identity.certificate_digest
+                        or binding.source_contract_ref != identity.identity_contract_ref
+                        or binding.source_receipt_ref != identity.receipt_ref
+                    ):
+                        issues.append("ECOLOGICAL_PROOF_ARTIFACT_P_ID_SOURCE_BINDING_MISMATCH")
         elif self.proof_reference_bindings:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_V2_PROOF_REFERENCE_BINDINGS_FORBIDDEN")
         if not isinstance(self.obligation_bindings, tuple):
