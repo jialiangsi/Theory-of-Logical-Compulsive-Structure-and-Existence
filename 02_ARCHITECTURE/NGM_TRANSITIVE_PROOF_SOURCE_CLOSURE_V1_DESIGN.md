@@ -1,6 +1,6 @@
 # NGM transitive proof-source closure graph v1 — design contract
 
-Status: DESIGN BASELINE / NOT IMPLEMENTED. This design extends the v5 replay envelope. It must not be treated as implemented until typed parsing, closure validation, source verification and adversarial tests pass.
+Status: STRUCTURAL GRAPH VALIDATOR AND RECURSIVE WORKER PATH IMPLEMENTED IN V6; FULL MULTI-HOP CRYPTOGRAPHIC INTEGRATION REMAINS A RELEASE GATE. See `NGM_PROOF_CLOSURE_BUNDLE_V6_TRANSITIVE_CLOSURE_IMPLEMENTATION.md` for the exact code/test boundary.
 
 ## 1. Problem statement
 
@@ -84,3 +84,10 @@ Required tests:
 ## 8. Non-claims
 
 This graph only closes the proof-source dependency graph within a bounded, declared language and scope. It does not prove global/open-world P(S) completeness, does not formalize any ecological relation kind, and does not replace production PKI/KMS, revocation transparency, hardened checker isolation or durable two-phase admission.
+
+
+## 9. V6 implementation status
+
+The research branch now implements the flat `parent_proof_ref` attestation graph, exact direct and nested dependency coverage, same-source payload consistency, parent-certificate typed node consumption, cycle/orphan/depth/node-budget checks, and recursive isolated-worker source verification. The strict bundle and checker protocols are `lcse-proof-replay-input/6` and `LCSE-PROOF-CHECKER/5`.
+
+The structural validator and recursive worker path have unit tests. A single full multi-hop integration fixture using real Ed25519 identity/revocation authorities, signed local target contracts, source replay receipts and the subprocess worker is still required before treating this as fully cryptographically integrated. Production trust distribution, hard sandboxing and approved relation semantics remain separate gates.
