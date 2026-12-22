@@ -72,8 +72,6 @@ class EcologicalProofObligationBinding:
             or any(not _sha(value) for value in self.rule_digests)
         ):
             issues.append("ECOLOGICAL_PROOF_BINDING_RULE_DIGESTS_INVALID")
-        if self.schema_version == "lcse-ecological-relation-proof/3" and not _sha(self.scope_snapshot_digest):
-            issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCOPE_SNAPSHOT_DIGEST_INVALID")
         if (
             not isinstance(self.required_proof_refs, tuple)
             or any(not _ref(ref) for ref in self.required_proof_refs)
@@ -375,6 +373,8 @@ class EcologicalRelationProofArtifact:
         ):
             if not _sha(value):
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_" + name + "_DIGEST_INVALID")
+        if self.schema_version == "lcse-ecological-relation-proof/3" and not _sha(self.scope_snapshot_digest):
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCOPE_SNAPSHOT_DIGEST_INVALID")
         if (
             not isinstance(self.proof_obligation_kinds, tuple)
             or not self.proof_obligation_kinds
