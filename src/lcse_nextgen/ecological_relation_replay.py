@@ -666,6 +666,7 @@ def build_ecological_relation_proof_artifact(
     certificate: ProofCertificateV2,
     obligation_bindings: tuple[EcologicalProofObligationBinding, ...],
     participant_identity_bindings: tuple[EcologicalParticipantIdentityProofBinding, ...],
+    proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...] = (),
 ) -> EcologicalRelationProofArtifact:
     """Bind preconditions to certificate nodes before signing the target contract.
 
@@ -704,6 +705,7 @@ def build_ecological_relation_proof_artifact(
         certificate_digest=certificate.certificate_digest,
         obligation_bindings=obligation_bindings,
         participant_identity_bindings=participant_identity_bindings,
+        proof_reference_bindings=proof_reference_bindings,
     )
     return seal_ecological_relation_proof_artifact(artifact)
 
