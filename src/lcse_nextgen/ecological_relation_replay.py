@@ -547,6 +547,11 @@ class EcologicalRelationProofArtifact:
                            for key, value in required_root_assignment.items())
                 ):
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_ROOT_BINDING_MISMATCH")
+            proof_node_by_ref = {
+                item.proof_ref: item.certificate_node_ref
+                for item in self.proof_reference_bindings
+                if isinstance(item, EcologicalProofReferenceBinding)
+            }
             for binding in self.obligation_bindings:
                 for node_ref, rule_ref, rule_version, rule_digest, expected_digest in zip(
                     binding.certificate_node_refs, binding.rule_refs,
