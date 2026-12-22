@@ -24,6 +24,7 @@ from .locality import LocalProofRecord, LocalScope
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
 from .proof_certificate_v2 import ProofCertificateV2
 from .ecological_relation_replay import EcologicalRelationProofArtifact
+from .ecological_proof_reference_attestations import EcologicalProofReferenceAttestation
 from .proof_revalidation import ProofRevalidationPlan, ProofRevalidationTask
 from .proof_target_contract import ProofTargetContract
 from .rules import RulePublicationReceipt, RuleRecord, rule_record_digest, rule_ref_for_record
@@ -179,8 +180,9 @@ class ProofReplayInputBundle:
     rule_artifacts: tuple[ProofReplayRuleArtifact, ...]
     target_contract: ProofTargetContract
     ecological_relation_artifacts: tuple[EcologicalRelationProofArtifact, ...] = ()
+    ecological_proof_reference_attestations: tuple[EcologicalProofReferenceAttestation, ...] = ()
     committed_scope_snapshots_required: bool = True
-    schema_version: str = "lcse-proof-replay-input/3"
+    schema_version: str = "lcse-proof-replay-input/4"
     bundle_digest: str = ""
 
     def body(self) -> dict[str, Any]:
@@ -199,6 +201,7 @@ class ProofReplayInputBundle:
             "rule_artifacts": _jsonable(self.rule_artifacts),
             "target_contract": _jsonable(self.target_contract),
             "ecological_relation_artifacts": _jsonable(self.ecological_relation_artifacts),
+            "ecological_proof_reference_attestations": _jsonable(self.ecological_proof_reference_attestations),
             "committed_scope_snapshots_required": self.committed_scope_snapshots_required,
         }
 
@@ -213,7 +216,8 @@ class ProofReplayInputBundle:
             "schema_version", "trust_profile_ref", "created_at", "plan", "task",
             "proof", "certificate", "old_scope_snapshot", "new_scope_snapshot",
             "evidence_snapshot", "rule_snapshot", "rule_artifacts", "target_contract",
-            "ecological_relation_artifacts", "committed_scope_snapshots_required", "bundle_digest",
+            "ecological_relation_artifacts", "ecological_proof_reference_attestations",
+            "committed_scope_snapshots_required", "bundle_digest",
         }
         if set(payload) != expected:
             raise ValueError("PROOF_REPLAY_BUNDLE_PAYLOAD_FIELDS_INVALID")
@@ -230,7 +234,7 @@ class ProofReplayInputBundle:
 
     def validate(self) -> tuple[str, ...]:
         issues: list[str] = []
-        if self.schema_version != "lcse-proof-replay-input/3":
+        if self.schema_version != "lcse-proof-replay-input/4":
             issues.append("PROOF_REPLAY_BUNDLE_SCHEMA_UNSUPPORTED")
         if (
             not isinstance(self.trust_profile_ref, str)
@@ -408,7 +412,57 @@ class ProofReplayInputBundle:
                    or item.validate() for item in self.ecological_relation_artifacts)
         ):
             issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ARTIFACTS_INVALID")
+        elif (
+            not isinstance(self.ecological_proof_reference_attestations, tuple)
+            or any(not isinstance(item, EcologicalProofReferenceAttestation)
+                   or item.validate() for item in self.ecological_proof_reference_attestations)
+        ):
+            issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ATTESTATIONS_INVALID")
         elif isinstance(self.new_scope_snapshot, OpenDomainScopeSnapshot):
+            expected_attestations = {
+                (artifact.relation_ref, binding.proof_ref): binding
+                for artifact in self.ecological_relation_artifacts
+                for binding in artifact.proof_reference_bindings
+            }
+            actual_keys = tuple(
+                (item.relation_ref, item.binding.proof_ref)
+                for item in self.ecological_proof_reference_attestations
+            )
+            if (
+                actual_keys != tuple(sorted(expected_attestations))
+                or len(actual_keys) != len(set(actual_keys))
+                or any(
+                    expected_attestations.get(key) != item.binding
+                    for key, item in zip(actual_keys, self.ecological_proof_reference_attestations)
+                )
+            ):
+                issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ATTESTATION_COVERAGE_MISMATCH")
+            for attestation in self.ecological_proof_reference_attestations:
+                if attestation.binding.source_kind == "P_ID_RECEIPT":
+                    try:
+                        identity_scope = self.new_scope_snapshot.to_identity_local_scope(
+                            attestation.binding.participant_ref,
+                        )
+                        if (
+                            identity_scope.scope_digest != attestation.binding.source_scope_digest
+                            or attestation.identity_record.receipt.scope_digest != identity_scope.scope_digest
+                        ):
+                            issues.append("PROOF_REPLAY_BUNDLE_P_ID_ATTESTATION_SCOPE_MISMATCH")
+                    except (AttributeError, TypeError, ValueError):
+                        issues.append("PROOF_REPLAY_BUNDLE_P_ID_ATTESTATION_SCOPE_INVALID")
+                else:
+                    task = attestation.source_revalidation_task
+                    if (
+                        task not in self.plan.tasks
+                        or task.new_scope_digest != self.plan.new_scope.scope_digest
+                        or attestation.source_revalidation_receipt.new_scope_digest
+                            != self.plan.new_scope.scope_digest
+                    ):
+                        issues.append("PROOF_REPLAY_BUNDLE_LOCAL_ATTESTATION_TASK_MISMATCH")
+            constraints = tuple(
+                item for item in self.new_scope_snapshot.relation_constraints
+                if isinstance(item, EcologicalRelationConstraint)
+            )
             from .relation_semantics import EcologicalRelationConstraint
             constraints = tuple(
                 item for item in self.new_scope_snapshot.relation_constraints
@@ -429,6 +483,8 @@ class ProofReplayInputBundle:
                     issues.extend(artifact_issues)
             elif self.ecological_relation_artifacts:
                 issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ARTIFACT_ORPHANED")
+            elif self.ecological_proof_reference_attestations:
+                issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ATTESTATIONS_ORPHANED")
             if (
                 not constraints
                 and isinstance(self.target_contract, ProofTargetContract)
@@ -438,7 +494,7 @@ class ProofReplayInputBundle:
                 )
             ):
                 issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_TARGET_BINDING_ORPHANED")
-        elif self.ecological_relation_artifacts:
+        elif self.ecological_relation_artifacts or self.ecological_proof_reference_attestations:
             issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_SCOPE_SNAPSHOT_REQUIRED")
         elif (
             isinstance(self.target_contract, ProofTargetContract)
@@ -535,7 +591,8 @@ class ProofReplayInputBundleBuilder:
 
     def build(
         self, plan: ProofRevalidationPlan, task: ProofRevalidationTask,
-        proof: LocalProofRecord, certificate: ProofCertificateV2,
+        proof: LocalProofRecord, certificate: ProofCertificateV2, *,
+        ecological_proof_reference_attestations: tuple[EcologicalProofReferenceAttestation, ...] = (),
     ) -> ProofReplayInputBundle:
         if (
             not isinstance(plan, ProofRevalidationPlan) or plan.validate()
@@ -639,6 +696,7 @@ class ProofReplayInputBundleBuilder:
             )),
             target_contract=target_contract,
             ecological_relation_artifacts=ecological_relation_artifacts,
+            ecological_proof_reference_attestations=ecological_proof_reference_attestations,
             committed_scope_snapshots_required=self.require_committed_scope_snapshots,
         )
         bundle = replace(bundle, bundle_digest=digest(bundle.body()))
