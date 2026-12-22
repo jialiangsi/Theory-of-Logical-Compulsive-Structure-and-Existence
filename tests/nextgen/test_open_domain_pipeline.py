@@ -933,9 +933,14 @@ def test_scoped_structure_admission_requires_trusted_p_id_reducer_before_candida
         base,
         object_domain=replace(
             base.object_domain,
+            entries=tuple(sorted(base.object_domain.entries + (
+                ObjectDomainEntry("entity:participant2", "v1", "type:entity",
+                                  digest({"entity": "entity:participant2"})),
+            ), key=lambda item: item.object_ref)),
             closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
             closure_certificate_ref="proof:object-domain-closure",
         ),
+        identity_target_refs=tuple(sorted((CLAIM.subject_ref, "entity:participant2"))),
         logic_layer_ref="logic:structure-computation",
         limiting_standard_ref="limit:local",
         application_range_ref="range:entity",
@@ -962,18 +967,19 @@ def test_scoped_structure_admission_consumes_verified_p_id_proof_before_candidat
     class FakeIdentityReducer:
         def __init__(self):
             self.calls = 0
-        def reduce(self, scope, evidence_snapshot, *, now):
+        def reduce(self, scope, evidence_snapshot, *, target_structure_ref, now):
             self.calls += 1
+            from hashlib import sha256
             proof = LocalProofRecord(
-                "proof:p-id:" + "a" * 64, scope.to_local_scope(),
+                "proof:p-id:" + sha256(target_structure_ref.encode()).hexdigest(), scope.to_local_scope(),
                 ProofKind.STRUCTURAL_IDENTITY, (), tuple(sorted(
                     item.evidence_ref for item in scope.evidence_domain.entries
                 )), (), "b" * 64, "checker:eag-ps:v1",
-                instance_ref=scope.target_ref,
+                instance_ref=target_structure_ref,
             )
             receipt = SimpleNamespace(
                 scope_digest=scope.scope_digest,
-                target_structure_ref=scope.target_ref,
+                target_structure_ref=target_structure_ref,
             )
             return SimpleNamespace(
                 locked=True, status=PSIdentityLockStatus.LOCKED_WITHIN_SCOPE,
@@ -1003,7 +1009,7 @@ def test_scoped_structure_admission_consumes_verified_p_id_proof_before_candidat
     result = pipeline.run_scoped(
         request(), scope, tenant_ref="tenant:p", now=NOW,
     )
-    assert reducer.calls == 1
+    assert reducer.calls == 2
     assert result.overall_status == "COMPLETED"
     assert result.candidates[0].admissible
     assert checker.calls == 1
