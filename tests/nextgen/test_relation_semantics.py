@@ -1,6 +1,9 @@
 from lcse_nextgen.relation_semantics import (
     RELATION_CONTRACT_VERSION,
+    EcologicalRelationAvailability,
+    EcologicalRelationKind,
     RelationKind,
+    ecological_relation_availability,
     RelationResolution,
     resolve_relation_contract,
 )
@@ -89,3 +92,19 @@ def test_relation_contract_does_not_claim_full_relation_semantics():
     )
     assert result.contract.semantic_status == "SCHEMA_ONLY"
     assert result.status is RelationResolution.RESOLVED_SCHEMA_ONLY
+
+
+
+def test_source_ecological_taxonomy_has_fourteen_distinct_named_forms():
+    assert len(EcologicalRelationKind) == 14
+    assert EcologicalRelationKind.PARASITISM_CONTROL.value == "PARASITISM_CONTROL"
+    assert EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN.value == "LOGICAL_ABSOLUTE_DOMAIN"
+
+
+def test_logical_absolute_domain_remains_reserved_not_a_same_rank_relation():
+    assert ecological_relation_availability(
+        EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN
+    ) is EcologicalRelationAvailability.RESERVED_NON_OPERATIONAL
+    assert ecological_relation_availability(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION
+    ) is EcologicalRelationAvailability.DECLARED_NOT_FORMALIZED
