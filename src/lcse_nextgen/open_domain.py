@@ -75,6 +75,16 @@ class OpenDomainRunResult:
     relation_value: str = "NOT_REQUIRED"
     relation_graph_digest: str = ""
     relation_evaluation_digest: str = ""
+    local_ontology_assessment_digest: str = ""
+    local_ontology_assessment_decision: str = "NOT_REQUIRED"
+    local_ontology_triggered_condition_refs: tuple[str, ...] = ()
+    local_ontology_undetermined_condition_refs: tuple[str, ...] = ()
+    local_ontology_outside_object_refs: tuple[str, ...] = ()
+    local_ontology_outside_semantic_refs: tuple[str, ...] = ()
+    local_ontology_unbound_claim_refs: tuple[str, ...] = ()
+    local_ontology_unbound_evidence_refs: tuple[str, ...] = ()
+    scope_reduction_required: bool = False
+    proposed_scope_digest: str = ""
 
 
 def _to_jsonable(value):
@@ -176,6 +186,16 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
         "relation_value": result.relation_value,
         "relation_graph_digest": result.relation_graph_digest,
         "relation_evaluation_digest": result.relation_evaluation_digest,
+        "local_ontology_assessment_digest": result.local_ontology_assessment_digest,
+        "local_ontology_assessment_decision": result.local_ontology_assessment_decision,
+        "local_ontology_triggered_condition_refs": list(result.local_ontology_triggered_condition_refs),
+        "local_ontology_undetermined_condition_refs": list(result.local_ontology_undetermined_condition_refs),
+        "local_ontology_outside_object_refs": list(result.local_ontology_outside_object_refs),
+        "local_ontology_outside_semantic_refs": list(result.local_ontology_outside_semantic_refs),
+        "local_ontology_unbound_claim_refs": list(result.local_ontology_unbound_claim_refs),
+        "local_ontology_unbound_evidence_refs": list(result.local_ontology_unbound_evidence_refs),
+        "scope_reduction_required": result.scope_reduction_required,
+        "proposed_scope_digest": result.proposed_scope_digest,
     }
 
 
@@ -195,6 +215,16 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         relation_value=payload.get("relation_value", "NOT_REQUIRED"),
         relation_graph_digest=payload.get("relation_graph_digest", ""),
         relation_evaluation_digest=payload.get("relation_evaluation_digest", ""),
+        local_ontology_assessment_digest=payload.get("local_ontology_assessment_digest", ""),
+        local_ontology_assessment_decision=payload.get("local_ontology_assessment_decision", "NOT_REQUIRED"),
+        local_ontology_triggered_condition_refs=tuple(payload.get("local_ontology_triggered_condition_refs", ())),
+        local_ontology_undetermined_condition_refs=tuple(payload.get("local_ontology_undetermined_condition_refs", ())),
+        local_ontology_outside_object_refs=tuple(payload.get("local_ontology_outside_object_refs", ())),
+        local_ontology_outside_semantic_refs=tuple(payload.get("local_ontology_outside_semantic_refs", ())),
+        local_ontology_unbound_claim_refs=tuple(payload.get("local_ontology_unbound_claim_refs", ())),
+        local_ontology_unbound_evidence_refs=tuple(payload.get("local_ontology_unbound_evidence_refs", ())),
+        scope_reduction_required=payload.get("scope_reduction_required", False),
+        proposed_scope_digest=payload.get("proposed_scope_digest", ""),
     )
 
 
