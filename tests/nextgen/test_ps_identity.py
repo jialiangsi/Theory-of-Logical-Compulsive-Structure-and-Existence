@@ -22,6 +22,10 @@ from lcse_nextgen.ps_identity import (
     PSIdentityLockStatus, PSIdentityRecord, PSIdentityReductionService,
     PSReductionProjection, PSReductionSourceSnapshot, SnapshotPSReductionProjector,
 )
+from lcse_nextgen.ps_identity_sources import (
+    Ed25519PSIdentityTargetContractSigner, Ed25519PSIdentityTargetContractVerifier,
+    InMemoryPSIdentityTargetContractStore, EvidenceBackedPSReductionSourceResolver,
+)
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
 CHECKER = "checker:eag-ps-independent:v2"
