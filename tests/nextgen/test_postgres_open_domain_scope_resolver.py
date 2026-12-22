@@ -151,6 +151,7 @@ def test_postgres_scope_resolver_resolves_exact_committed_snapshot_and_signed_co
     assert resolver.target_contract_verifier.verify(contract_store.contract, now=NOW)
     assert run_store.get_scope_snapshot_by_ref(request.scope_snapshot_ref) == snapshot
     assert resolver.resolve(principal, request, now=NOW) == snapshot
+    assert resolver.verification_issues(snapshot, principal, now=NOW) == ()
     assert resolver.verify(snapshot, principal, now=NOW)
 
 
