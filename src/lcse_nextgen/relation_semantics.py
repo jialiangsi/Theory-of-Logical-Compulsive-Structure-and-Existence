@@ -191,7 +191,7 @@ class EcologicalRelationProofInputs:
     domain_rule_snapshot_digest: str
     parameter_boundary_digest: str
     environment_parameter_ref: str = ""
-    target_independence_proof_refs: tuple[str, ...] = ()
+    participant_independence_proof_refs: tuple[str, ...] = ()
     transition_necessity_proof_refs: tuple[str, ...] = ()
     source_core_preservation_proof_ref: str = ""
     source_non_alienation_proof_ref: str = ""
@@ -298,17 +298,17 @@ def resolve_ecological_relation_preconditions(
         ):
             issues.append("ECOLOGICAL_RELATION_" + name.upper() + "_INVALID")
     targets = participants[1:] if isinstance(participants, tuple) else ()
-    target_independence_refs = (
-        inputs.target_independence_proof_refs
-        if isinstance(inputs.target_independence_proof_refs, tuple) else ()
+    participant_independence_refs = (
+        inputs.participant_independence_proof_refs
+        if isinstance(inputs.participant_independence_proof_refs, tuple) else ()
     )
     if (
-        len(target_independence_refs) != len(targets)
+        len(participant_independence_refs) != len(participants)
         or any(not isinstance(ref, str) or not ref.strip()
-               for ref in target_independence_refs)
-        or len(set(target_independence_refs)) != len(target_independence_refs)
+               for ref in participant_independence_refs)
+        or len(set(participant_independence_refs)) != len(participant_independence_refs)
     ):
-        issues.append("ECOLOGICAL_RELATION_TARGET_INDEPENDENCE_PROOFS_REQUIRED")
+        issues.append("ECOLOGICAL_RELATION_PARTICIPANT_INDEPENDENCE_PROOFS_REQUIRED")
 
     def require(name: str, value: str) -> None:
         if not isinstance(value, str) or not value.strip():
@@ -396,7 +396,7 @@ def resolve_ecological_relation_preconditions(
     for collection in (
         inputs.relation_constraint_proof_refs,
         p_id_refs,
-        target_independence_refs,
+        participant_independence_refs,
         inputs.transition_necessity_proof_refs,
         inputs.target_identity_noninheritance_proof_refs,
         inputs.mutual_necessity_proof_refs,
