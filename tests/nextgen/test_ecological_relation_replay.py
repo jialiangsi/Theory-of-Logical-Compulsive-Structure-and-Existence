@@ -1,4 +1,5 @@
 from dataclasses import replace
+import hashlib
 
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalProofObligationBinding,
