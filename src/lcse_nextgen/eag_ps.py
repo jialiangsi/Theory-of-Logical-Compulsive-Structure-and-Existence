@@ -473,7 +473,7 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
     if unknown: return PSResult(PSStatus.INSUFFICIENT_EVIDENCE,(),(),{"unknown":unknown})
     eligible=tuple(sorted(cid for cid,row in truth_table.items() if all(row[x] is FourValue.TRUE for x in T)))
     coverage={cid:frozenset(x for x in N if truth_table[cid][x] is FourValue.FALSE) for cid in eligible}
-    minima=[]; examined=0; budget_exceeded=False
+    minima=[]; examined=0; budget_exceeded=False; budget_phase="MINIMUM_SEARCH"
     if not N:
         minima=[tuple()]
     else:
@@ -485,14 +485,19 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
                     budget_exceeded=True
                     break
                 covered=frozenset().union(*(coverage[c] for c in combo)) if combo else frozenset()
-                if covered==frozenset(N): found.append(combo)
+                if covered==frozenset(N):
+                    if sum(len(item) for item in found)+len(combo)>MAX_MINIMUM_WITNESS_REFS:
+                        budget_exceeded=True
+                        budget_phase="MINIMUM_WITNESS_LIMIT"
+                        break
+                    found.append(combo)
             if budget_exceeded: break
             if found:
                 minima=found
                 break
     if budget_exceeded:
         return PSResult(PSStatus.SEARCH_BUDGET_EXCEEDED,(),(),{
-            "phase":"MINIMUM_SEARCH","generation_status":generation.status.value,
+            "phase":budget_phase,"generation_status":generation.status.value,
             "max_search_combinations":max_search_combinations,
             "combinations_examined":min(examined,max_search_combinations+1)})
     if not minima:
