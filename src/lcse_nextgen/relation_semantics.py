@@ -188,12 +188,13 @@ class EcologicalRelationProofInputs:
     relation_constraint_proof_refs: tuple[str, ...]
     scope_digest: str
     evidence_snapshot_digest: str
-    rule_snapshot_digest: str
-    parameter_digest: str
+    domain_rule_snapshot_digest: str
+    environment_parameter_digest: str
     environment_parameter_ref: str = ""
     target_independence_proof_refs: tuple[str, ...] = ()
     source_core_preservation_proof_ref: str = ""
     source_non_alienation_proof_ref: str = ""
+    source_core_breakage_proof_ref: str = ""
     source_categorical_alienation_proof_ref: str = ""
     target_identity_noninheritance_proof_refs: tuple[str, ...] = ()
     no_external_environment_proof_ref: str = ""
@@ -286,8 +287,8 @@ def resolve_ecological_relation_preconditions(
     for name, value in (
         ("scope_digest", inputs.scope_digest),
         ("evidence_snapshot_digest", inputs.evidence_snapshot_digest),
-        ("rule_snapshot_digest", inputs.rule_snapshot_digest),
-        ("parameter_digest", inputs.parameter_digest),
+        ("domain_rule_snapshot_digest", inputs.domain_rule_snapshot_digest),
+        ("environment_parameter_digest", inputs.environment_parameter_digest),
     ):
         if (
             not isinstance(value, str) or len(value) != 64
@@ -317,6 +318,7 @@ def resolve_ecological_relation_preconditions(
         require("source_non_alienation_proof_ref", inputs.source_non_alienation_proof_ref)
     elif inputs.kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
         require("environment_parameter_ref", inputs.environment_parameter_ref)
+        require("source_core_breakage_proof_ref", inputs.source_core_breakage_proof_ref)
         require("source_categorical_alienation_proof_ref", inputs.source_categorical_alienation_proof_ref)
         if (
             not isinstance(inputs.target_identity_noninheritance_proof_refs, tuple)
@@ -370,8 +372,8 @@ def resolve_ecological_relation_preconditions(
             "participant_p_id_proof_refs": list(p_id_refs),
             "scope_digest": inputs.scope_digest,
             "evidence_snapshot_digest": inputs.evidence_snapshot_digest,
-            "rule_snapshot_digest": inputs.rule_snapshot_digest,
-            "parameter_digest": inputs.parameter_digest,
+            "domain_rule_snapshot_digest": inputs.domain_rule_snapshot_digest,
+            "environment_parameter_digest": inputs.environment_parameter_digest,
         })
     required_refs: set[str] = set()
     for collection in (
@@ -388,7 +390,8 @@ def resolve_ecological_relation_preconditions(
             )
     for value in (
         inputs.environment_parameter_ref, inputs.source_core_preservation_proof_ref,
-        inputs.source_non_alienation_proof_ref, inputs.source_categorical_alienation_proof_ref,
+        inputs.source_non_alienation_proof_ref, inputs.source_core_breakage_proof_ref,
+        inputs.source_categorical_alienation_proof_ref,
         inputs.no_external_environment_proof_ref, inputs.source_precedence_proof_ref,
         inputs.target_dependency_proof_ref, inputs.target_nonreverse_precedence_proof_ref,
         inputs.source_unique_generation_proof_ref, inputs.synchronous_generation_proof_ref,
