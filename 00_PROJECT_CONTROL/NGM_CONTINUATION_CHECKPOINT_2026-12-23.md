@@ -107,3 +107,20 @@ The relation-semantics registry currently reports the first-wave ecological rela
 The root proof's direct `dependency_refs` are checked against the relation constraint's direct required refs; the admission closure is then recursively expanded through each dependency proof's own refs. Direct dependencies and transitive closure are no longer conflated.
 
 The latest code commits after the earlier green CI run are under a fresh workflow run; do not infer their CI status from the earlier green run until the new run completes.
+
+
+## 10. Authenticated application boundary hardening
+
+The authenticated OpenDomain application path previously called the unscoped `pipeline.run()` and did not resolve a trusted `OpenDomainScopeSnapshot`. This meant the application boundary did not enforce the scope-aware execution path. It now requires an injected `OpenDomainScopeResolver` with `resolve` and `verify`, validates tenant/scope/claim/target binding, and calls `pipeline.run_scoped()`. The PostgreSQL composition root additionally requires the resolver to expose schema and integrity checks. The public low-level `run()` no longer accepts a caller-supplied `_relation_gate_status`; scoped relation status is controlled by the internal pipeline path.
+
+This is an interface/security hardening, not a complete resolver implementation. A production host must still supply a durable, tenant-bound resolver whose verification checks snapshot authority, target-contract signature/revocation, rule/evidence snapshot freshness, and scope immutability. The repository does not yet ship a standard PostgreSQL OpenDomainScopeSnapshot registry/resolver. That is an explicit integration item, not something to infer from the injected Protocol.
+
+Latest code HEAD: `c4887e0b2736528e676644efb9eb9737c1be275d6dc68b89684555341aa4e128`.
+
+CI run `51142407856` succeeded on this HEAD:
+- Python 3.11: 642 passed, 3 optional PostgreSQL tests skipped because psycopg is absent from the Python matrix.
+- Python 3.12: 642 passed, 3 optional PostgreSQL tests skipped.
+- Python 3.13: 642 passed, 3 optional PostgreSQL tests skipped.
+- PostgreSQL 16 tenant RLS/store integration: 45 passed.
+
+The PostgreSQL 16 job is the actual database integration lane; the three Python-matrix skips must not be counted as passing tests.
