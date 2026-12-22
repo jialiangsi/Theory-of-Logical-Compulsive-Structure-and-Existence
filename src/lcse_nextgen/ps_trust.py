@@ -271,9 +271,10 @@ def _verify_ps_trust_admission_legacy(
             frame_claim_id=claim_id, target_structure_ref=target_structure_ref,
             identity_contract_ref=identity_contract_ref, target=target,
         )
+        if projection.evidence_snapshot_digest != receipt.evidence_snapshot_digest:
+            return inconclusive("P_ID_EVIDENCE_SNAPSHOT_CHANGED_REVALIDATION_REQUIRED")
         if (
-            projection.evidence_snapshot_digest != receipt.evidence_snapshot_digest
-            or projection.evidence_refs != refs
+            projection.evidence_refs != refs
             or dict(projection.truth_table) != {
                 candidate_id: dict(row) for candidate_id, row in truth_table.items()
             }
@@ -365,7 +366,6 @@ def verify_ps_trust_admission_detailed(
             or receipt.evidence_snapshot_ref != evidence_snapshot_ref
             or receipt.checker_ref != checker_ref
             or receipt.issuer_ref != issuer_ref
-            or evidence_graph.snapshot_digest != receipt.evidence_snapshot_digest
         ):
             return rejected("P_ID_TRUST_RECEIPT_BINDING_MISMATCH")
         if not verifier.verify(
@@ -373,9 +373,11 @@ def verify_ps_trust_admission_detailed(
             identity_contract_ref=identity_contract_ref, scope_id=scope_id,
             semantic_version=semantic_version,
             evidence_snapshot_ref=evidence_snapshot_ref,
-            evidence_snapshot_digest=evidence_graph.snapshot_digest, now=now,
+            evidence_snapshot_digest=receipt.evidence_snapshot_digest, now=now,
         ):
             return rejected("P_ID_TRUST_RECEIPT_SIGNATURE_INVALID")
+        if evidence_graph.snapshot_digest != receipt.evidence_snapshot_digest:
+            return inconclusive("P_ID_EVIDENCE_SNAPSHOT_CHANGED_REVALIDATION_REQUIRED")
 
         claim = evidence_graph.claims.get(claim_id)
         if claim is None:
