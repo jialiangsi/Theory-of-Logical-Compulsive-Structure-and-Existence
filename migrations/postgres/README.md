@@ -199,3 +199,8 @@ The P_id identity-lock service persists the independently checked finite P(S) ce
 42. 042_ps_identity_target_contract_runtime_grants.sql: least-privilege runtime SELECT/INSERT and column-limited event-head updates for identity contracts.
 
 The PostgreSQL open-domain composition root now requires both the P_id result store and the signed identity-contract store when an identity reducer is configured. The deterministic evidence-backed source resolver reads participant contracts from this store, validates their Ed25519 signatures and binds their target extension, semantic language, candidate generator, evidence snapshot, rule snapshot and structural parameters before constructing four-valued finite P(S) inputs.
+
+
+43. `043_ecological_proof_reference_bindings_v3.sql`: requires artifact-v3 payloads to carry an explicit typed `proof_reference_bindings` array and canonical `required_proof_refs` array. Existing immutable v2 artifacts remain readable for audit but cannot satisfy the v3 admission gate.
+
+Artifact v3 no longer treats required proof references as generic assumptions. Every required proof ref maps to one unique typed node in the relation-root ProofCertificateV2 DAG; each obligation node must consume the mapped proof-reference nodes through actual `input_node_refs`. The relation-root certificate retains the V2 invariant of an empty external `dependency_refs` set. This database constraint validates payload shape only; cryptographic source verification, independent certificate replay and relation semantic formalization remain separate mandatory gates.
