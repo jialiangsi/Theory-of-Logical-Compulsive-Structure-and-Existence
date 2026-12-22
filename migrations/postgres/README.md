@@ -185,3 +185,5 @@ The identity provider verifier is intentionally injected. Production must supply
 37. `037_ecological_relation_proof_artifact_runtime_grants.sql`: least-privilege artifact SELECT/INSERT and event-chain grants; no artifact UPDATE/DELETE.
 
 The PostgreSQL proof-revalidation runtime now constructs `PostgresEcologicalRelationProofArtifactStore` by default and injects it into `ProofReplayInputBundleBuilder`. A signed target contract that references an ecological artifact digest must resolve that exact tenant-scoped artifact before a bundle can be constructed. The artifact store is append-only and verifies its event chain at startup; it does not by itself prove the ecological relation. The independent checker still replays the certificate DAG and validates the artifact against the frozen scope/evidence/rule snapshots.
+
+38. `038_ecological_artifact_policy_name.sql`: rename the PostgreSQL-truncated event-head policy identifier to a stable identifier within PostgreSQL's 63-byte limit.
