@@ -220,6 +220,7 @@ def test_environment_derivation_requires_preserved_source_and_independent_target
     assert result.relation_constraint_basis_digest
     assert "proof:Rsn-1" in result.required_proof_refs
     assert "proof:P-id-A" in result.required_proof_refs
+    assert "TARGET_DENIAL_COLLAPSES_SOURCE_CORE" in result.proof_obligation_kinds
 
     missing=resolve_ecological_relation_preconditions(replace(
         inputs,source_non_alienation_proof_ref=""))
@@ -239,6 +240,7 @@ def test_environment_evolution_requires_core_breakage_alienation_and_no_identity
     result=resolve_ecological_relation_preconditions(inputs)
     assert result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
     assert result.relation_constraint_basis_digest
+    assert "SOURCE_CORE_BREAKAGE" in result.proof_obligation_kinds
     missing=resolve_ecological_relation_preconditions(replace(
         inputs,target_identity_noninheritance_proof_refs=()))
     assert missing.status is EcologicalRelationPreconditionStatus.UNRESOLVED
@@ -257,6 +259,7 @@ def test_causal_position_generation_and_symbiosis_have_noninterchangeable_proofs
     )
     causal_result=resolve_ecological_relation_preconditions(causal)
     assert causal_result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
+    assert "TARGET_EMPIRICAL_FAILURE_DOES_NOT_FALSIFY_SOURCE" in causal_result.proof_obligation_kinds
 
     symbiosis=ecological_inputs(
         EcologicalRelationKind.SYMBIOSIS,
@@ -268,6 +271,7 @@ def test_causal_position_generation_and_symbiosis_have_noninterchangeable_proofs
     )
     symbiosis_result=resolve_ecological_relation_preconditions(symbiosis)
     assert symbiosis_result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
+    assert "BIDIRECTIONAL_NECESSITY" in symbiosis_result.proof_obligation_kinds
     missing=resolve_ecological_relation_preconditions(replace(
         symbiosis,mutual_necessity_proof_refs=("proof:A-needs-B",)))
     assert missing.status is EcologicalRelationPreconditionStatus.UNRESOLVED
@@ -299,6 +303,8 @@ def test_logical_absolute_domain_has_no_same_rank_relation_precondition_path():
     result=resolve_ecological_relation_preconditions(ecological_inputs(
         EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN))
     assert result.status is EcologicalRelationPreconditionStatus.RESERVED_NON_OPERATIONAL
+    assert result.relation_kind is EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN
+    assert result.proof_obligation_kinds==()
     assert result.issues==("LOGICAL_ABSOLUTE_DOMAIN_RESERVED",)
 
 
