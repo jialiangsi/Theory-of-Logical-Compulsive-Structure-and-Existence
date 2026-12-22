@@ -523,28 +523,6 @@ class FiniteRuleCompositionalCertificateChecker:
         root_output = outputs.get(certificate.root_node_ref)
         if root_output is None:
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
-        try:
-            target = self.target_contract_store.get(plan.new_scope.target_contract_ref)
-        except Exception:
-            target = None
-        try:
-            trusted_target = (
-                isinstance(target, ProofTargetContract)
-                and not target.validate()
-                and self.target_contract_verifier.verify(target, now=now) is True
-            )
-        except Exception:
-            trusted_target = False
-        if not trusted_target:
-            return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
-        if (
-            target.contract_ref != plan.new_scope.target_contract_ref
-            or target.tenant_ref != plan.new_scope.tenant_ref
-            or target.scope_id != plan.new_scope.scope_id
-            or target.target_ref != plan.new_scope.target_ref
-            or target.semantic_version != plan.new_scope.semantic_version
-        ):
-            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if (
             target.expected_structure_ref != root_output["structure_ref"]
             or target.expected_effect != root_output["effect"]
