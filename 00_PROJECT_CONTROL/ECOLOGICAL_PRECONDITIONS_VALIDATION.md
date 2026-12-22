@@ -1,0 +1,1 @@
+Validation-only branch. Source and tests are identical to primary research branch commit 30bfca33465b9050a4b3f5c1eca399e6856403f2ab158d74c41cdd324d304f2d. Do not merge; primary research branch remains authoritative.
