@@ -172,3 +172,63 @@ def test_postgres_scope_resolver_fails_closed_when_store_integrity_is_unavailabl
     with pytest.raises(RuntimeError, match="STORE_INTEGRITY_FAILED"):
         resolver.resolve(principal, request, now=NOW)
     assert not resolver.verify(snapshot, principal, now=NOW)
+
+
+
+def test_temporary_local_contract_is_falsifiable_expiring_and_content_addressed():
+    resolver, snapshot, principal, request, run_store, contract_store = make_fixture()
+    local = snapshot.temporary_local_contract
+    assert local.validate() == ()
+    assert local.contract_ref == local.expected_contract_ref
+    assert snapshot.scope_mode is OpenDomainScopeMode.TEMPORARY_LOCAL
+    assert resolver.verify(snapshot, principal, now=NOW)
+
+    expired = replace(
+        local, expires_at=(NOW - timedelta(seconds=1)).isoformat(), contract_ref="",
+    )
+    expired = replace(expired, contract_ref=expired.expected_contract_ref)
+    expired_scope = replace(snapshot, temporary_local_contract=expired)
+    run_store.snapshot = expired_scope
+    assert not resolver.verify(expired_scope, principal, now=NOW)
+
+    bad_condition = replace(
+        local, falsifiable_condition_refs=("predicate:not-in-domain",), contract_ref="",
+    )
+    bad_condition = replace(bad_condition, contract_ref=bad_condition.expected_contract_ref)
+    invalid_scope = replace(snapshot, temporary_local_contract=bad_condition)
+    assert any("FALSIFIABLE_CONDITION_OUTSIDE_SEMANTIC_DOMAIN" in issue
+               for issue in invalid_scope.validate())
+
+
+def test_temporary_local_scope_round_trips_through_durable_payload_and_tracks_contract_updates():
+    from lcse_nextgen.open_domain import _scope_snapshot_from_payload, _to_jsonable
+    from lcse_nextgen.open_domain_scope import ScopeExpansionDelta
+
+    _, snapshot, *_ = make_fixture()
+    restored = _scope_snapshot_from_payload(_to_jsonable(snapshot))
+    assert restored == snapshot
+    assert restored.scope_digest == snapshot.scope_digest
+
+    next_local = replace(
+        snapshot.temporary_local_contract, generation=2, contract_ref="",
+    )
+    next_local = replace(next_local, contract_ref=next_local.expected_contract_ref)
+    next_scope = replace(snapshot, temporary_local_contract=next_local)
+    delta = ScopeExpansionDelta.between(snapshot, next_scope)
+    assert delta.temporary_local_contract_changed
+    assert not delta.scope_mode_changed
+    assert delta.validate() == ()
+
+
+def test_postgres_scope_resolver_rejects_unclassified_scope_even_if_snapshot_is_content_addressed():
+    resolver, snapshot, principal, request, run_store, _ = make_fixture()
+    unclassified = replace(
+        snapshot, scope_mode=OpenDomainScopeMode.UNCLASSIFIED,
+        temporary_local_contract=None,
+    )
+    run_store.snapshot = unclassified
+    unclassified_request = replace(
+        request, scope_snapshot_ref="open-domain-scope-sha256:" + unclassified.scope_digest,
+    )
+    with pytest.raises(PermissionError, match="SNAPSHOT_RESOLUTION_BINDING_MISMATCH"):
+        resolver.resolve(principal, unclassified_request, now=NOW)
