@@ -230,3 +230,55 @@ Implemented:
 Latest code checkpoint before documentation-only updates: 56006f410569a61a12fb03e79c8d7b1118168821c26547d9b28c75796f7dbe2e. CI run 51165175292 passed: Python 3.11/3.12/3.13 each 674 passed, 3 skipped; PostgreSQL 16 tenant/RLS/store integration 50 passed.
 
 Still NOT ESTABLISHED: production KMS/HSM key custody and rotation; independent authority/qualification of target-contract issuers; authoritative closure-certificate verification; external evidence source/provider qualification; end-to-end relation proof-closure v4; formalized ecological relation truth conditions; DR/performance/security/operational release signoff. No Production GA claim.
+
+## 20. 中断恢复后的工程状态校准（2026-12-23 22:28 UTC）
+
+### 仓库边界与恢复基线
+
+- 本轮只在授权仓库 `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence` 的研究分支 `research/ngm-proof-closure-admission-gate-2026-12-23` 继续工作；没有读取、引用或操作用户明确排除的另外两个仓库。
+- 本轮工程改动均提交在该研究分支；未把研究分支状态等同于主分支，也未宣称 Production GA。
+- 继续沿用理论层级不变量：逻辑迫使性结构存在论是总体系；逻辑结构运算体系是结构计算应用体系；逻辑迫使性结构还原体系是统一底层元逻辑规则基础；中间件只是结构运算现实落地的首个过渡应用，不是理论本体。
+- 本轮没有重新读取 DEV-0.17 ZIP 中全部源代码；当前工程工作以研究分支 NGM 内核和已恢复的理论/工程文档为依据，不把 ZIP 旧工程代码当作新一代中间件的实现基准。
+
+### 最新验证基线
+
+- 最新完整 workflow：run `51186196537`，HEAD SHA `bfc3965a443e89d8a3c6a39c14c134f17558071c7b1260ad5c56f9762757085f`。
+- Python 3.11、3.12、3.13：每个矩阵 **687 passed / 3 skipped**。
+- PostgreSQL 16 tenant RLS/store integration：**50 passed**。
+- 以上是 NGM Research Kernel 的自动化验证结果，不代表真实生产 Provider、生产 KMS/HSM/PKI、跨区域灾备、真实副作用执行、Shadow/Canary 或 Production GA 已验收。
+
+### 本轮恢复并确认的工程增量
+
+1. **P(S) 身份与证据来源**
+   - 分离 candidate language identity 与 candidate generator implementation identity；P(S) projection、generation manifest、receipt 和 proof source 绑定使用独立 generator ref/version。
+   - 证据投影要求 claim 被 scope 明确引用，并将 record 的 scope_id、tenant、claim_id、semantics_version、payload 与 EvidenceDomainEntry 的 evidence ref、payload digest、source family、status 对齐。
+   - P_id source resolver 校验签名身份契约存储的内容寻址键，并从已验证 EvidenceGraph 构造投影；缺失、冲突或未验证信息保持 UNKNOWN/INCONCLUSIVE。
+2. **开放域 scope 与恢复机制**
+   - 研究分支已推进到三轴 scope（object/semantic/evidence）快照、scope 扩展、局域 proof-impact 和持久化适配器。
+   - 修复 scoped saga 在“证据追加已提交、scope journal 尚未推进”窗口中断后，重放时把新证据误判为输入快照篡改的问题：只允许 journal 明确登记的本次追加证据，并要求原有 baseline entries 不变；无关新增或 baseline 变更仍拒绝。
+   - 修复 scoped recovery 恢复已持久化 local ontology assessment 的变量绑定。
+   - 恢复路径必须继续维持 immutable snapshot、journal state、CAS、tenant、lease/fencing 和 readback 约束；不能把 live store 当前快照直接当成初始输入快照。
+3. **临时局域本体与开放域**
+   - 已有临时局域本体的 contract/assessment 研究实现，允许在明确 scope 内表达局域对象、语义边界、证据和规则版本。
+   - 临时局域本体的 INDETERMINATE/UNKNOWN 不是全局不存在；不允许将局域未知升级成开放域全局否定，也不允许未经身份锁定的候选进入副作用执行。
+4. **生态关系 proof closure**
+   - 新增 `02_ARCHITECTURE/NGM_PROOF_CLOSURE_BUNDLE_V3_DESIGN.md`，把 v2 中“required proof refs 仅作为 assumption_refs 字符串”的缺陷和 V2 证书拒绝外部 dependency_refs 的结构冲突明确化。
+   - 引入 ecological artifact schema v3 的 typed proof-reference bindings：relation-specific proof refs 与 participant P_id prerequisites 分开；每个引用绑定一个唯一 relation DAG node；obligation node 必须通过真实 `input_node_refs` 消费相应 proof-reference nodes。
+   - `ProofTargetContract.required_proof_refs` 已成为独立签名字段，与 `required_assumption_refs` 分离；空集合时省略该字段以保持历史合同内容地址稳定。
+   - artifact v3 将 relation basis digest 与 exact `scope_snapshot_digest` 分开；root、obligation 和 proof-reference nodes 都绑定 exact scope snapshot、evidence snapshot 与 rule snapshot。
+   - PostgreSQL migration 043/044 对 artifact-v3 proof-reference payload 与 exact scope digest 增加 CHECK constraints；artifact store 启动时验证 RLS 与指定约束存在且包含所需 SQL 片段。
+   - admission gate 现在拒绝 v2 artifact 和非空外部 root dependency refs；本地依赖 proof、participant P_id receipt/contract 分别校验，P_id receipt 的结构参数、证据域和规则快照均需匹配 scope；并新增独立签名 P_id contract/receipt 测试。
+   - replay worker 对 artifact v3 的 proof-reference source bindings 当前返回 INCONCLUSIVE，因为 replay bundle v3 尚未携带完整的 signed source contracts/receipts/local dependency source material；不得仅凭 artifact 中的 typed metadata 就当作来源已认证。
+
+### 明确的未完成项与下一步
+
+1. 完成 proof replay input bundle v4：携带 P_id signed identity contract/receipt/certificate、local dependency proof/certificate、当前 scope replay receipt、immutable evidence/rule/scope snapshots 和 pinned trust profile；isolated checker 必须在本地独立验证来源签名并重放所有依赖与 relation-root DAG。
+2. 完成 proof-reference source verifier：对每个 binding 做 exact tenant/scope/contract/certificate/receipt/rule/evidence digest cross-binding；缺失、过期、撤销、冲突、部分 closure、循环、超预算均 INCONCLUSIVE/FAIL。
+3. 对十三类生态关系逐一建立正式语义契约（必要/充分条件、范畴边界、时态/非时态、rank、precision、falsifier、四值冲突/未知处理、scope 限制和经批准的规则表达）；当前 PRECONDITIONS_READY 不是 FORMALIZED。
+4. 完成 proof closure gate 的正向与攻击性测试：遗漏/替换/重复 proof ref、未消费 DAG 节点、不可达节点、跨租户、旧 scope、伪造 receipt、撤销、回读不一致、worker lease/fencing、crash/replay。
+5. 持续补齐生产要求：生产 KMS/HSM/PKI、所有持久化表 RLS、outbox/transactional boundaries、真实 Provider、执行后独立 readback、Saga/补偿、灾备/性能/混沌/安全测试。
+6. 在完成理论原文剩余未审阅部分前，不得声称对 1947 页主 PDF 已逐字逐页完整读完；不得把理论文本中的强主张直接标记为已证明或经验验证。对外工程能力声明继续限定在已形式化、已测试的有限 scope。
+
+### 本 checkpoint 的关键状态判定
+
+当前进度是 **NGM Research Kernel / typed ecological proof-reference artifact v3 structural foundation**。它不是完整 proof closure、不是完整开放域本体发现系统，也不是生产级中间件 GA。下一项最高优先级为 proof replay bundle v4 与独立 proof-reference source verification；不得先把 relation semantic status 改为 FORMALIZED 来绕过验证缺口。
