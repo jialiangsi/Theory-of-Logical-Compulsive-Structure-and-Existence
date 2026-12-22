@@ -62,3 +62,38 @@ Either strategy must prove dependency closure, not merely check that references 
 - prove that no candidate admission or execution occurs unless the complete closure gate returns SATISFIED.
 
 Until the v4 closure package and these tests pass, the OpenDomainPipeline ecological relation gate must remain UNKNOWN/INCONCLUSIVE.
+
+## 8. Mandatory compatibility with ProofCertificateV2
+
+The current `ProofCertificateV2` explicitly rejects non-empty external `dependency_refs`; its supported compositional model is an internal certificate DAG. `ProofRevalidationCheckerExecutor` also requires the certificate's dependency refs to equal the `LocalProofRecord.dependency_refs`. Therefore a design that stores required ecological proof refs only as external `LocalProofRecord.dependency_refs` cannot pass the V2 certificate validator. The V1 ecological artifact currently puts `required_proof_refs` into certificate/node `assumption_refs`; that proves only that the strings were declared as assumptions, not that those proofs were derived.
+
+The recommended V2 path is therefore **Strategy B: one compositional certificate DAG**, not a collection of unrelated certificates hidden behind one artifact.
+
+### 8.1 V2 artifact proof-reference bindings
+
+Introduce an `EcologicalProofReferenceBinding` with at least:
+
+- `proof_ref`: canonical stable proof obligation/reference;
+- `certificate_node_ref`: exact internal DAG node that proves this proof_ref in the current scope;
+- `obligation_kind`: approved typed proof kind (for example participant P_id validity or participant independence);
+- `rule_ref`, `rule_version`, `rule_digest`: exact pinned derivation rule;
+- `expected_output_digest`: digest of the node's typed output;
+- `participant_ref` and current `scope/evidence/rule snapshot digests`.
+
+The mapped node must have a typed output assignment containing the exact proof_ref, participant, scope, evidence and rule snapshot digests, and an approved effect such as `ECOLOGICAL_PROOF_REFERENCE:<proof_ref>:PROVEN` (or a typed obligation effect plus an explicit proof_ref assignment). The checker must actually evaluate the node's rule, not trust the output label.
+
+### 8.2 DAG composition rules
+
+- Every `required_proof_ref` in the relation constraint must map to exactly one canonical proof-reference binding (or to a documented set of proof nodes for a multi-part proof).
+- The relation obligation node's `input_node_refs` must include the mapped proof-reference nodes it consumes. It must not rely on those refs appearing only in `assumption_refs`.
+- The root relation node must consume all required relation-obligation nodes.
+- Every node is reachable from the certificate root; no dangling/unreachable proof node, cycle, duplicate proof_ref mapping or node reuse outside the declared composition is allowed.
+- `ProofCertificateV2.dependency_refs` and the root `LocalProofRecord.dependency_refs` remain empty when all dependencies are internal DAG nodes. `certificate.assumption_refs` must not contain the required proof refs as opaque unresolved assumptions.
+- The target contract must bind the required proof-ref set separately from generic external assumptions (prefer a versioned `required_proof_refs` field or a canonical proof-reference-set digest).
+- The checker trust profile pins each proof-reference rule and relation-obligation rule. The receipt signs the exact complete bundle digest and proof-ref/node/output mapping.
+
+The current V1 gate's recursive `LocalProofRecord.dependency_refs` traversal is a separate external ProofRegistry design path; it is not compatible with the current V2 compositional certificate contract and must be replaced or explicitly version-gated before V2 ecological admission is enabled.
+
+## 9. Current admission gate remains deliberately non-operational
+
+The current relation semantic registry reports `DECLARED_NOT_FORMALIZED` for all thirteen ecological relation kinds. The gate therefore blocks before any proof status can become SATISFIED. In addition, the current V1 artifact does not bind required proof refs to independently checked internal DAG nodes, and the V2 external-dependency restriction prevents the gate's external-closure path from becoming a valid PASS. These are deliberate fail-closed blockers, not a test failure to be bypassed.
