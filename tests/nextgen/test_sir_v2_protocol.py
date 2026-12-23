@@ -53,6 +53,65 @@ def prepared_inputs():
     return sir, context, registry, backend_artifact, receipt, protocol_context
 
 
+def with_typed_postconditions(sir):
+    from lcse_nextgen.operation_postconditions import (
+        build_postcondition_witness, build_readback_contract,
+    )
+    from lcse_nextgen.sir import SIRProofObligation, SIRReadbackContract
+    node = sir.think_graph.nodes[0]
+    output = node.candidate_outputs[0]
+    witnesses = tuple(
+        build_postcondition_witness(
+            condition_ref=condition_ref,
+            output=output,
+            attribute_path=("identity_state",),
+            expected_value=output.identity_state.value,
+            evidence_refs=output.evidence_refs,
+            rule_snapshot_ref="rule:sir-v2:postcondition",
+            rule_snapshot_digest="f" * 64,
+            checker_ref="checker:sir-v2:readback",
+            checker_version="1.0.0",
+        )
+        for condition_ref in node.operation.postcondition_ids
+    )
+    readback = build_readback_contract(
+        result_contract_ref=node.target_contract.result_contract_ref,
+        scope_id=node.operation.scope_id,
+        target_ref=node.target_contract.target_ref,
+        output_structure_refs=tuple(item.ref.structure_id for item in node.candidate_outputs),
+        postcondition_refs=node.operation.postcondition_ids,
+        provider_ref="observe:account",
+        verifier_ref="checker:sir-v2:readback",
+    )
+    node = replace(
+        node,
+        postcondition_witnesses=witnesses,
+        readback_contract=readback,
+        postcondition_contract_required=True,
+    )
+    graph = replace(sir.think_graph, nodes=(node,))
+    outputs = node.candidate_outputs
+    if len(outputs) != 1:
+        raise AssertionError("SIR V2 test fixture expects one candidate output")
+    output = outputs[0]
+    sir_readback = SIRReadbackContract(
+        readback.contract_ref, output.ref.structure_id, output.ref.version,
+        readback.provider_ref, readback.postcondition_refs,
+        output.ref.identity_contract_ref, node.operation.scope_id,
+    )
+    obligations = sir.proof_obligations + tuple(
+        SIRProofObligation(
+            witness.condition_ref, "POSTCONDITION", witness.output_structure_ref,
+            readback.verifier_ref, node.operation.scope_id, CheckStatus.PASS,
+        )
+        for witness in witnesses
+    )
+    return replace(
+        sir, think_graph=graph, readback_contracts=(sir_readback,),
+        proof_obligations=obligations,
+    )
+
+
 def test_sir_v2_compiles_to_ruleprotocol_21_while_binding_original_sir_hash():
     sir, context, registry, backend_artifact, receipt, protocol_context = prepared_inputs()
     artifact = compile_sir_v2_to_protocol(sir,
@@ -238,3 +297,58 @@ def test_sir_v2_snapshot_decoder_round_trips_exact_typed_payload():
     unknown_field["unrecognized"] = "must-not-be-ignored"
     with pytest.raises(ValueError, match="SIR_V2_PAYLOAD_FIELDS_MISMATCH"):
         sir_v2_from_mapping(unknown_field)
+
+
+def test_sir_v2_and_ruleprotocol_bind_typed_postcondition_and_readback_refs():
+    sir, context, registry, backend_artifact, receipt, protocol_context = prepared_inputs()
+    sir = with_typed_postconditions(sir)
+    artifact = compile_sir_v2_to_protocol(
+        sir, validation_context=validation_context(context),
+        protocol_context=protocol_context, backend_artifact=backend_artifact,
+        backend_registry=registry, p_id_trust_verifier=P_ID_TRUST,
+    )
+    assert artifact.protocol.output_contract["typed_readback_contract_refs"] == (
+        sir.think_graph.nodes[0].readback_contract.contract_ref,
+    )
+    assert artifact.protocol.output_contract["typed_postcondition_witness_digests"] == tuple(
+        sorted(w.witness_digest for w in sir.think_graph.nodes[0].postcondition_witnesses)
+    )
+    assert artifact.protocol.output_contract["result_contract_refs"] == (
+        sir.think_graph.nodes[0].target_contract.result_contract_ref,
+    )
+    verified = verify_sir_v2_protocol_artifact(
+        sir, artifact, validation_context=validation_context(context),
+        protocol_context=protocol_context, backend_registry=registry,
+        p_id_trust_verifier=P_ID_TRUST,
+    )
+    assert verified.valid, verified.issues
+
+
+def test_sir_v2_rejects_typed_readback_provider_and_postcondition_digest_tampering():
+    sir, context, registry, backend_artifact, receipt, protocol_context = prepared_inputs()
+    sir = with_typed_postconditions(sir)
+    artifact = compile_sir_v2_to_protocol(
+        sir, validation_context=validation_context(context),
+        protocol_context=protocol_context, backend_artifact=backend_artifact,
+        backend_registry=registry, p_id_trust_verifier=P_ID_TRUST,
+    )
+    altered_contract = replace(
+        sir.readback_contracts[0], observation_method_ref="observe:substituted",
+    )
+    altered_sir = replace(sir, readback_contracts=(altered_contract,))
+    result = validate_sir_v2(altered_sir, context=validation_context(context))
+    assert not result.valid
+    assert "SIR_V2_TYPED_READBACK_CONTRACT_BINDING_MISMATCH" in result.issues
+
+    altered_output = dict(artifact.protocol.output_contract)
+    altered_output["typed_postcondition_witness_digests"] = ("0" * 64,)
+    altered_protocol = replace(artifact.protocol, output_contract=altered_output)
+    altered_artifact = replace(artifact, protocol=altered_protocol)
+    verified = verify_sir_v2_protocol_artifact(
+        sir, altered_artifact, validation_context=validation_context(context),
+        protocol_context=protocol_context, backend_registry=registry,
+        p_id_trust_verifier=P_ID_TRUST,
+    )
+    assert not verified.valid
+    assert any("OUTPUT_CONTRACT" in issue for issue in verified.issues)
+
