@@ -201,3 +201,19 @@ Evidence snapshot APIs now accept explicit aware timestamps, and OpenDomain scop
 Latest green CI: SHA `31aaafbb7b884d8ce254bb128a28bc7937774117537fde9ef49be288b5727e0f`, run `51361862154`: Python matrices each 721 passed / 3 skipped; PostgreSQL 16 integration 51 passed.
 
 This is finite local P(S), not universal predicate-language completeness or arbitrary open-world ontology discovery. Next: P_task/P_exec operation admission and scope/evidence change revalidation.
+
+
+## 13. P_id proof reuse as an identity constraint for operation admission
+
+The bounded deployment demo now passes the signed P_id receipt and `P_ID_IDENTITY` compositional certificate into `StructuralRuntime`. An evidence adapter independently replays the node and returns TRUE only when the receipt, identity contract, frozen evidence projection and EAG-PS certificate verify.
+
+This P_id identity result is consumed as an identity constraint; it does not collapse P_task or P_exec into P_id. The operation demo separately evaluates task preconditions and execution-environment constraints:
+- identity-preserving proposal accepted as candidate;
+- task failure rejected;
+- execution-environment failure rejected;
+- identity-breaking output rejected under PRESERVE;
+- accepted candidate remains non-executable and unauthorized.
+
+Latest green SHA `8b4c0e9f1bc77e08149181628a8da494a5e739bc5aac030bd77613dbe8320d45`, CI run `51362994453`: Python matrices each 721 passed / 3 skipped; PostgreSQL 16 51 passed.
+
+The next boundary is scope/evidence change and revalidation; the P_id certificate remains valid only for its frozen finite scope.
