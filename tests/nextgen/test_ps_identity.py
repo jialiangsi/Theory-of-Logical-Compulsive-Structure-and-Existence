@@ -565,7 +565,7 @@ def test_evidence_backed_projector_preserves_conflict_and_missing_attribute_as_u
 
 
 def test_p_id_identity_contract_cannot_be_reused_after_object_or_semantic_scope_expansion():
-    scope, snapshot, resolver, _, _, _ = _evidence_backed_fixture()
+    scope, snapshot, resolver, _, _, _signer = _evidence_backed_fixture()
     service, _ = make_service(projector=SnapshotPSReductionProjector(resolver))
     original = service.reduce(scope, snapshot, now=NOW)
     assert original.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
