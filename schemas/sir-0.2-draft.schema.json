@@ -1229,7 +1229,8 @@
             "P_EXEC",
             "DOMAIN",
             "RELATION",
-            "RESOURCE"
+            "RESOURCE",
+            "POSTCONDITION"
           ]
         },
         "owner_ref": {
