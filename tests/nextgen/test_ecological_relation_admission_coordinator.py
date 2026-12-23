@@ -69,6 +69,21 @@ class _Gate:
         self.artifact_store = artifact_store
         self.certificate_store = certificate_store
         self.calls = []
+        self.preflight_passed = True
+
+    def preflight(self, scope_snapshot, *, now):
+        decision = EcologicalRelationAdmissionDecision(
+            "INCONCLUSIVE",
+            "relation:eco-replay",
+            scope_snapshot.scope_digest,
+            "f" * 64,
+            "",
+            ("proof:p-id:A", "proof:p-id:B"),
+            () if self.preflight_passed else (
+                "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED",
+            ),
+        )
+        return SimpleNamespace(passed=self.preflight_passed, decision=decision)
 
     def evaluate(self, scope_snapshot, replay_result, *, now):
         self.calls.append((scope_snapshot, replay_result, now))
@@ -194,3 +209,17 @@ def test_coordinator_requires_replay_and_gate_to_share_durable_stores():
         assert "STORE_WIRING_MISMATCH" in str(exc)
     else:
         raise AssertionError("mismatched replay and gate stores were accepted")
+
+
+def test_coordinator_stops_before_replay_when_signed_semantic_preflight_fails():
+    coordinator, replay, gate, scope = _coordinator()
+    gate.preflight_passed = False
+
+    decision = coordinator.evaluate(scope, now=NOW, plan_created_at=PLAN_CREATED_AT)
+
+    assert decision.status == "INCONCLUSIVE"
+    assert decision.issues == (
+        "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED",
+    )
+    assert not replay.calls
+    assert gate.calls == []
