@@ -1063,6 +1063,25 @@
           "items": {
             "type": "object"
           }
+        },
+        "postcondition_witnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PostconditionWitness"
+          }
+        },
+        "readback_contract": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OperationReadbackContract"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "postcondition_contract_required": {
+          "type": "boolean"
         }
       }
     },
@@ -1329,6 +1348,84 @@
         "requires_readback": {
           "type": "boolean"
         }
+      }
+    },
+    "PostconditionWitness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "condition_ref",
+        "output_structure_ref",
+        "scope_id",
+        "attribute_path",
+        "expected_value",
+        "output_digest",
+        "evidence_refs",
+        "rule_snapshot_ref",
+        "rule_snapshot_digest",
+        "checker_ref",
+        "checker_version",
+        "witness_digest"
+      ],
+      "properties": {
+        "condition_ref": {"type": "string", "minLength": 1},
+        "output_structure_ref": {"type": "string", "minLength": 1},
+        "scope_id": {"type": "string", "minLength": 1},
+        "attribute_path": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "expected_value": {},
+        "output_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "evidence_refs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "rule_snapshot_ref": {"type": "string", "minLength": 1},
+        "rule_snapshot_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "checker_ref": {"type": "string", "minLength": 1},
+        "checker_version": {"type": "string", "minLength": 1},
+        "witness_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "OperationReadbackContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_ref",
+        "result_contract_ref",
+        "scope_id",
+        "target_ref",
+        "output_structure_refs",
+        "postcondition_refs",
+        "provider_ref",
+        "verifier_ref",
+        "mode",
+        "contract_digest"
+      ],
+      "properties": {
+        "contract_ref": {"type": "string", "minLength": 1},
+        "result_contract_ref": {"type": "string", "minLength": 1},
+        "scope_id": {"type": "string", "minLength": 1},
+        "target_ref": {"type": "string", "minLength": 1},
+        "output_structure_refs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "postcondition_refs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "provider_ref": {"type": "string", "minLength": 1},
+        "verifier_ref": {"type": "string", "minLength": 1},
+        "mode": {"const": "EXTERNAL_READBACK_REQUIRED"},
+        "contract_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       }
     },
     "ReadbackContract": {
