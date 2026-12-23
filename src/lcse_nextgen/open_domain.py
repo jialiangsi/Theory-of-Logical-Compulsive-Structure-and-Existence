@@ -594,6 +594,13 @@ class OpenDomainPipeline:
                     raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_RESULT_DIGEST_MISMATCH")
                 result = _run_result_from_payload(result_payload)
                 if (
+                    result.identity_bindings != _identity_bindings
+                    or result.identity_lock_status != (
+                        "LOCKED_WITHIN_SCOPE" if _identity_bindings else "NOT_REQUIRED"
+                    )
+                ):
+                    raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_BINDING_MISMATCH")
+                if (
                     journal.state == "ADMISSION_COMPLETE"
                     and self.evidence_store.snapshot().snapshot_digest != result.evidence_snapshot_digest
                 ):
@@ -1666,9 +1673,14 @@ class OpenDomainPipeline:
                 request.request_id, request.scope_id, journal_request_digest, now=now,
             )
             if journal.state in {"SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED"}:
-                return self._recover_scoped_run(
+                recovered = self._recover_scoped_run(
                     journal, scope_snapshot, input_local_scope, proofs, now=now,
                 )
+                if recovered.identity_bindings != identity_bindings or recovered.identity_lock_status != (
+                    "LOCKED_WITHIN_SCOPE" if identity_bindings else "NOT_REQUIRED"
+                ):
+                    raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_BINDING_MISMATCH")
+                return recovered
 
         local_scope_version = None
         if self.local_scope_store is not None:
