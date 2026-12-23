@@ -250,7 +250,7 @@ class FormalChecker:
         )
 
 
-def run_demo() -> dict[str, Any]:
+def run_demo(*, include_context: bool = False) -> Any:
     evidence_verifier = HMACEvidenceVerifier(
         b"LCSE_ALPHA_DEMO_EVIDENCE_KEY_2026_12_23_0001",
         "evidence:alpha-demo:v1",
@@ -264,7 +264,7 @@ def run_demo() -> dict[str, Any]:
         "revocation:alpha-demo:v1",
     )
 
-    with tempfile.TemporaryDirectory(prefix="lcse-alpha-demo-") as temp_dir:
+    with _DemoTempRoot(keep=include_context) as temp_dir:
         root = Path(temp_dir)
         evidence_store = SQLiteEvidenceStore(
             root / "evidence.sqlite",
@@ -886,7 +886,7 @@ def run_demo() -> dict[str, Any]:
         }
 
         context = {
-            "temp_root": Path(temp),
+            "temp_root": Path(temp_dir),
             "now": NOW,
             "tenant_ref": TENANT,
             "scope_id": SCOPE_ID,
