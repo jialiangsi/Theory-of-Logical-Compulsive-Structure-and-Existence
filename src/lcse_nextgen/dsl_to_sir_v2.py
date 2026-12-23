@@ -232,7 +232,15 @@ def _bind_typed_postconditions(
     generated_obligations: list[SIRProofObligation] = []
     used_readback_indices: set[int] = set()
     for node_index, node in enumerate(nodes):
-        if node.operation.footprint.side_effect_class is SideEffectClass.PURE:
+        requires_readback = (
+            node.operation.footprint.side_effect_class is not SideEffectClass.PURE
+            or any(
+                requirement.requires_readback
+                and node.operation.operation_id in requirement.supported_operation_refs
+                for requirement in context.backend_requirements
+            )
+        )
+        if not requires_readback:
             continue
         if not node.target_contract.result_contract_ref:
             raise ValueError("SIR_V2_SIDE_EFFECT_RESULT_CONTRACT_REQUIRED")
@@ -385,6 +393,9 @@ def assemble_sir_v2(fragments: tuple[DSLToSIRFragment, ...],
         tuple(item for fragment in fragments for item in fragment.proof_obligations)
         + context.additional_proof_obligations
         + generated_postcondition_obligations,key=lambda x:x.obligation_id))
+    postcondition_constraint_refs=tuple(
+        x.constraint_id for x in constraints if x.kind is ConstraintKind.POSTCONDITION
+    )
     execution_plan_digest=""
     plan_context_digest_value=""
     operation_snapshot_digest=""
@@ -408,6 +419,7 @@ def assemble_sir_v2(fragments: tuple[DSLToSIRFragment, ...],
         context.evidence_snapshot_digest,execution_plan_digest,plan_context_digest_value,
         operation_snapshot_digest,proof_obligations,
         context.backend_requirements,readback_contracts,source_refs,
+        postcondition_constraint_refs=postcondition_constraint_refs,
     )
     validation_context={
         "schema_registry":context.schema_registry,
