@@ -17,7 +17,7 @@ from .evidence import (
     EvidenceVerification, EvidenceVerificationReceipt,
 )
 from .evidence_store import EvidenceStoreSnapshot
-from .model import FourValue, SemanticCandidate
+from .model import CheckStatus, FourValue, SemanticCandidate
 from .open_domain_scope import (
     EvidenceDomainEntry, EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot,
     OpenDomainScopeSnapshot, OpenDomainScopeMode, TemporaryLocalOntologyContract,
