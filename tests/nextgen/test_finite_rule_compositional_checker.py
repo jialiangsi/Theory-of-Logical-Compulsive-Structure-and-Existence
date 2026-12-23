@@ -21,7 +21,8 @@ from lcse_nextgen.finite_rule_v2 import (
 from lcse_nextgen.locality import LocalProofRecord, LocalScope, ProofImpactKind, ProofKind
 from lcse_nextgen.model import CheckStatus
 from lcse_nextgen.proof_certificate_v2 import (
-    ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
+    ProofCertificateNodeV2, ProofCertificateV2,
+    build_p_id_identity_certificate_v2, rule_protocol_digest_v2,
 )
 from lcse_nextgen.proof_revalidation import (
     ProofRevalidationAction, ProofRevalidationPlan, ProofRevalidationStatus,
@@ -860,3 +861,123 @@ def test_reference_trust_profile_rejects_malformed_ecological_rule_mapping():
                 }],
             }],
         }])
+
+
+def test_compositional_checker_dispatches_typed_p_id_identity_leaf():
+    base_checker, base_plan, _base_task, base_proof, _base_certificate = make_case()
+    authority = HMACProofTargetContractAuthority(
+        b"p-id-proof-target-contract-key-at-least-32-bytes",
+        "authority:p-id-proof-target",
+    )
+    contract = authority.sign(
+        tenant_ref=TENANT, scope_id=SCOPE, target_ref=TARGET,
+        semantic_version=SEMANTICS,
+        expected_structure_ref="structure:" + STRUCTURE,
+        expected_effect="P_ID_LOCKED_WITHIN_SCOPE",
+        required_identity_target_refs=(STRUCTURE,),
+        issued_at=(NOW - timedelta(hours=1)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    scope = replace(
+        base_plan.new_scope,
+        target_contract_ref=contract.contract_ref,
+        open_domain_scope_snapshot_ref="scope-snapshot:p-id-node",
+    )
+    certificate = build_p_id_identity_certificate_v2(
+        proof_ref="proof:p-id-composed:" + "a" * 64,
+        identity_proof_ref="proof:p-id:" + "b" * 64,
+        scope_digest=scope.scope_digest,
+        claim_ref=ROOT_CLAIM,
+        evidence_refs=base_proof.evidence_refs,
+        target_structure_ref=STRUCTURE,
+        identity_contract_ref="ps-identity-target-contract-sha256:" + "c" * 64,
+        receipt_ref="p-id-receipt-sha256:" + "d" * 64,
+        certificate_ref="ps-certificate-sha256:" + "e" * 64,
+        certificate_digest="e" * 64,
+        projection_digest="1" * 64,
+        source_evidence_snapshot_digest="2" * 64,
+        scope_evidence_snapshot_digest="3" * 64,
+        rule_snapshot_ref="rule-snapshot:p-id",
+        rule_snapshot_digest="4" * 64,
+        candidate_language_digest="5" * 64,
+        checker_version="eag-ps-checker:0.2.0",
+        created_at=NOW.isoformat(),
+    )
+    proof = LocalProofRecord(
+        proof_ref=certificate.proof_ref,
+        scope=scope,
+        proof_kind=ProofKind.STRUCTURAL_IDENTITY,
+        dependency_refs=(),
+        evidence_refs=certificate.evidence_refs,
+        assumption_refs=(),
+        certificate_digest=certificate.certificate_digest,
+        checker_version="p-id-proof-node-checker:1",
+        instance_ref=STRUCTURE,
+    )
+    task = ProofRevalidationTask(
+        task_id="proof-revalidation-task:p-id-node",
+        proof_ref=proof.proof_ref,
+        old_scope_digest=scope.scope_digest,
+        new_scope_digest=scope.scope_digest,
+        impact=ProofImpactKind.PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK,
+        action=ProofRevalidationAction.INSTANCE_CHECK,
+        invalidation_reasons=(),
+        requires_instance_validation=True,
+    )
+    plan = ProofRevalidationPlan(
+        plan_id="proof-revalidation-plan:p-id-node",
+        new_scope=scope,
+        tasks=(task,),
+        retained_old_scope_proof_refs=(),
+        created_at=NOW.isoformat(),
+    )
+
+    class PIdNodeVerifier:
+        def verify_node(self, node, *, scope_snapshot, evidence_snapshot, claim, now):
+            assert node.node_kind == "P_ID_IDENTITY"
+            assert scope_snapshot.identity_target_refs == (STRUCTURE,)
+            assert claim.claim_id == ROOT_CLAIM
+            assert evidence_snapshot == base_checker.evidence_store.snapshot()
+            return SimpleNamespace(status="PASS", issues=())
+
+    committed_snapshot = SimpleNamespace(
+        validate=lambda: (),
+        to_local_scope=lambda target_ref: scope,
+        to_identity_local_scope=lambda target_ref: scope,
+        identity_target_refs=(STRUCTURE,),
+        scope_id=SCOPE,
+        tenant_ref=TENANT,
+    )
+
+    class ScopeSnapshotProvider:
+        def get_scope_snapshot_by_ref(self, snapshot_ref):
+            assert snapshot_ref == "scope-snapshot:p-id-node"
+            return committed_snapshot
+
+    target_store = InMemoryProofTargetContractStore()
+    target_store.put(contract)
+    checker = FiniteRuleCompositionalCertificateChecker(
+        rule_store=FakeRuleStore(()),
+        expression_provider=FakeExpressionProvider({}),
+        evidence_store=base_checker.evidence_store,
+        evidence_verifier=HMACEvidenceVerifier(
+            b"evidence-key-at-least-32-bytes-long", "evidence-authority",
+        ),
+        revocation_verifier=HMACEvidenceRevocationVerifier(
+            b"evidence-revocation-key-at-least-32-bytes",
+            "evidence-revocation-authority",
+        ),
+        target_contract_store=target_store,
+        target_contract_verifier=authority,
+        checker_ref="checker:p-id-composition",
+        checker_version="p-id-composition-checker:1",
+        clock=lambda: NOW,
+        scope_snapshot_provider=ScopeSnapshotProvider(),
+        p_id_identity_node_verifier=PIdNodeVerifier(),
+    )
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id,
+    )
+    assert decision.status is ProofRevalidationStatus.PASS
+    assert decision.instance_ref == STRUCTURE
