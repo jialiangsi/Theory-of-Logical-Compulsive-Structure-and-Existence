@@ -750,6 +750,7 @@ def run_alpha_demo(*, scenario: str = "MATCH") -> dict[str, Any]:
                 ),
                 "human_review_required": bool(record.human_review_ref),
                 "reconciliation_ref_present": bool(record.reconciliation_ref),
+                "execution_receipt_digest_present": bool(record.execution_receipt_digest),
                 "observation_snapshot_digest": protocol_result["observation_snapshot_digest"],
                 "observed_state_hash": protocol_result["observed_state_hash"],
                 "provider_mode": protocol_result["provider_mode"],
