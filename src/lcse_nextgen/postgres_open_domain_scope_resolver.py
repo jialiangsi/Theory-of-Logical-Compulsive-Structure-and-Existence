@@ -169,14 +169,17 @@ class PostgresOpenDomainScopeResolver:
                     issues.append("OPEN_DOMAIN_SCOPE_RELATION_ASSIGNMENT_BINDING_MISMATCH")
                 if not set(constraint.required_proof_refs).issubset(contract.required_assumption_refs):
                     issues.append("OPEN_DOMAIN_SCOPE_RELATION_PROOF_BINDING_MISMATCH")
-                relation_participants = tuple(sorted(
-                    getattr(constraint, "participant_refs", ())
-                ))
+                raw_relation_participants = getattr(constraint, "participant_refs", ())
                 if (
-                    not relation_participants
-                    or not set(relation_participants).issubset(
-                        set(contract.required_identity_target_refs)
-                    )
+                    not isinstance(raw_relation_participants, tuple)
+                    or not raw_relation_participants
+                    or any(not isinstance(item, str) or not item.strip()
+                           for item in raw_relation_participants)
+                    or len(raw_relation_participants) != len(set(raw_relation_participants))
+                ):
+                    issues.append("OPEN_DOMAIN_SCOPE_RELATION_P_ID_PARTICIPANTS_INVALID")
+                elif not set(raw_relation_participants).issubset(
+                    set(contract.required_identity_target_refs)
                 ):
                     issues.append("OPEN_DOMAIN_SCOPE_RELATION_P_ID_PARTICIPANTS_NOT_AUTHORIZED")
                 if not contract.ecological_relation_artifact_digest:
