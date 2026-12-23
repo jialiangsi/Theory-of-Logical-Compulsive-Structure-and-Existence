@@ -232,3 +232,18 @@ Remaining for the first bounded Alpha: package a deterministic operator-runnable
 Latest verified SHA `31aaafbb7b884d8ce254bb128a28bc7937774117537fde9ef49be288b5727e0f`, CI run `51361862154`: Python 3.11/3.12/3.13 each 721 passed / 3 skipped; PostgreSQL 16 51 passed.
 
 The next technical gate is to connect the compositional P_id proof into P_task/P_exec operation admission, followed by scope/evidence expansion, expiry/revocation/conflict, uncertainty and adversarial demo cases.
+
+
+## 15. P_id → P_task/P_exec operation admission link
+
+The local deterministic demo now consumes the verified P_id compositional certificate as an identity constraint in `StructuralRuntime`. The operation evidence adapter replays the typed P_id leaf independently before returning TRUE. A signed operation definition is resolved, and the runtime separately evaluates task and execution-environment constraints.
+
+Passing cases and negative cases:
+- identity-preserving proposal: accepted as a candidate;
+- P_task precondition failure: rejected;
+- P_exec environment failure: rejected;
+- identity-breaking output under PRESERVE: rejected.
+
+The accepted candidate remains `executable=false` and `authorization=NOT_GRANTED`. This is structural admission, not execution, provider invocation or readback.
+
+Latest green SHA `8b4c0e9f1bc77e08149181628a8da494a5e739bc5aac030bd77613dbe8320d45`, CI run `51362994453`: Python 3.11/3.12/3.13 each 721 passed / 3 skipped; PostgreSQL 16 51 passed.
