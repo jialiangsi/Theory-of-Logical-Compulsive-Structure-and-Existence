@@ -1978,15 +1978,15 @@ class OpenDomainPipeline:
             proofs = tuple(proof_map[key] for key in sorted(proof_map))
 
         journal = existing_journal
-            if journal.state in {"SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED"}:
-                recovered = self._recover_scoped_run(
-                    journal, scope_snapshot, input_local_scope, proofs, now=now,
-                )
-                if recovered.identity_bindings != identity_bindings or recovered.identity_lock_status != (
-                    "LOCKED_WITHIN_SCOPE" if identity_bindings else "NOT_REQUIRED"
-                ):
-                    raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_BINDING_MISMATCH")
-                return recovered
+        if journal is not None and journal.state in {"SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED"}:
+            recovered = self._recover_scoped_run(
+                journal, scope_snapshot, input_local_scope, proofs, now=now,
+            )
+            if recovered.identity_bindings != identity_bindings or recovered.identity_lock_status != (
+                "LOCKED_WITHIN_SCOPE" if identity_bindings else "NOT_REQUIRED"
+            ):
+                raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_BINDING_MISMATCH")
+            return recovered
 
         local_scope_version = None
         if self.local_scope_store is not None:
