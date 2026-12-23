@@ -29,7 +29,7 @@ from lcse_nextgen.sir_v2 import (
 )
 from test_kernel import sample
 
-SCHEMA={"schema_ref":"compiler-schema/1","fields":{"name":"String","cpu":"Int"},
+SCHEMA={"schema_ref":"compiler-schema/1","fields":{"name":"String","cpu":"Int","identity_state":"String"},
     "types":[],"relations":{},"sets":{}}
 def program(expr):
     return {"dsl_version":DSL_VERSION,"semantic_version":SEMANTIC_VERSION,
@@ -45,7 +45,10 @@ def fragments():
     task=compile_dsl_constraint(program({"op":"GE","args":[
         {"field":"cpu"},{"const":2,"type":"Int"}]}),SCHEMA,
         binding("constraint:task",ConstraintKind.P_TASK,"source:task"))
-    return identity,task
+    postcondition=compile_dsl_constraint(program({"op":"EQ","args":[
+        {"field":"identity_state"},{"const":"UNKNOWN","type":"String"}]}),SCHEMA,
+        binding("balance-updated",ConstraintKind.POSTCONDITION,"source:postcondition"))
+    return identity,task,postcondition
 
 def assembly_context():
     node=sample()
@@ -84,7 +87,10 @@ def test_dsl_fragments_assemble_into_valid_but_non_admissible_sir_v2():
     assert "SIR_V2_TRUSTED_EXECUTION_PLAN_REQUIRED" in artifact.validation.unresolved
     assert artifact.sir.identity_constraint_refs==("constraint:id",)
     assert artifact.sir.task_constraint_refs==("constraint:task",)
-    assert artifact.sir.source_refs==("source:identity","source:task")
+    assert artifact.sir.source_refs==("source:identity","source:postcondition","source:task")
+    assert artifact.sir.think_graph.nodes[0].postcondition_contract_required is True
+    assert artifact.sir.think_graph.nodes[0].postcondition_witnesses
+    assert artifact.sir.think_graph.nodes[0].readback_contract.contract_ref==artifact.sir.readback_contracts[0].contract_id
     assert len(artifact.sir_hash)==64
 
 def test_sir_v2_assembly_rejects_missing_fragments_and_duplicate_constraints():
