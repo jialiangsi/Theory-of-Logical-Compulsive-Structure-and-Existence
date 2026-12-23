@@ -448,6 +448,9 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
             or revalidation_targets != expected_targets
             or not revalidation_targets
             or tuple(target for target, _ in revalidation_scopes) != revalidation_targets
+            or not set(revalidation_targets).issubset(
+                {item.target_structure_ref for item in identity_bindings}
+            )
             or any(not isinstance(value, str) or len(value) != 64
                    or any(ch not in "0123456789abcdef" for ch in value)
                    for _, value in revalidation_scopes)
@@ -2840,7 +2843,7 @@ class OpenDomainPipeline:
                 CandidateState.VALIDATED_WITHIN_SCOPE,
                 CandidateState.EVIDENCE_CONFLICT,
             }
-            and current.formal_status is CheckStatus.PASS
+            and current.formal_status == CheckStatus.PASS
         ):
             assessment_body = {
                 "claim_id": request.claim.claim_id,
