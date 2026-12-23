@@ -305,3 +305,18 @@ def test_subprocess_checker_rejects_bundle_digest_not_echoed_by_checker():
             plan, task, proof, certificate, bundle,
             idempotency_key=task.task_id, heartbeat=lambda: None,
         )
+
+
+def test_subprocess_checker_request_budget_covers_maximum_v6_bundle_and_envelope():
+    from lcse_nextgen.subprocess_proof_checker import MAX_CHECKER_REQUEST_BYTES
+
+    checker = SubprocessIndependentProofChecker(
+        command("pass"),
+        max_input_bytes=MAX_CHECKER_REQUEST_BYTES,
+    )
+    assert checker.max_input_bytes == MAX_CHECKER_REQUEST_BYTES
+    with pytest.raises(ValueError, match="CHECKER_PROCESS_INPUT_LIMIT_INVALID"):
+        SubprocessIndependentProofChecker(
+            command("pass"),
+            max_input_bytes=MAX_CHECKER_REQUEST_BYTES + 1,
+        )
