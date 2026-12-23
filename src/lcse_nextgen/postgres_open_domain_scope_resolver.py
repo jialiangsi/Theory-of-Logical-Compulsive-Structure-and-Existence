@@ -141,6 +141,17 @@ class PostgresOpenDomainScopeResolver:
             issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_TARGET_MISMATCH")
         if contract.semantic_version != snapshot.semantic_domain.semantic_version:
             issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_SEMANTICS_MISMATCH")
+        required_identity_targets = contract.required_identity_target_refs
+        snapshot_identity_targets = tuple(sorted(
+            snapshot.identity_target_refs or (snapshot.target_ref,)
+        ))
+        if required_identity_targets:
+            if not snapshot.identity_lock_required:
+                issues.append("OPEN_DOMAIN_SCOPE_P_ID_LOCK_REQUIRED_BY_TARGET_CONTRACT")
+            if snapshot_identity_targets != required_identity_targets:
+                issues.append("OPEN_DOMAIN_SCOPE_P_ID_TARGET_COVERAGE_MISMATCH")
+        elif snapshot.identity_lock_required or snapshot.identity_target_refs:
+            issues.append("OPEN_DOMAIN_SCOPE_P_ID_AUTHORITY_MISSING_FROM_TARGET_CONTRACT")
         if self.target_contract_verifier.verify(contract, now=now) is not True:
             issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_SIGNATURE_OR_VALIDITY_FAILED")
         expected_assumptions = set(snapshot.assumptions)
