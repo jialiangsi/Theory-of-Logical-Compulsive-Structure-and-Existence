@@ -1102,6 +1102,15 @@ def test_scoped_structure_admission_consumes_verified_p_id_proof_before_candidat
     )
     assert reducer.calls == 2
     assert result.overall_status == "COMPLETED"
+    assert result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
+    assert tuple(item.target_structure_ref for item in result.identity_bindings) == tuple(sorted((
+        CLAIM.subject_ref, "entity:participant2",
+    )))
+    assert all(item.validate() == () for item in result.identity_bindings)
+    assert all(item.proof_ref.startswith("proof:p-id:") for item in result.identity_bindings)
+    assert all(item.receipt_ref.startswith("p-id-receipt-sha256:") for item in result.identity_bindings)
+    assert all(item.certificate_ref == "ps-certificate-sha256:" + item.certificate_digest
+               for item in result.identity_bindings)
     assert result.candidates[0].admissible
     assert checker.calls == 1
     assert candidate_store.get("candidate:pipeline").candidate.scope_digest == scope.scope_digest
@@ -1302,7 +1311,12 @@ def test_scoped_run_reuses_journaled_p_id_proof_on_retry_with_new_clock(tmp_path
     first = pipeline.run_scoped(request(), scope, tenant_ref="tenant:p", now=NOW)
     assert len(first.candidates) == 1
     assert len(reducer.calls) == 1
-    journal_identity_proof = journal.get(request().request_id).payload["identity_proofs"][0]
+    journal_payload = journal.get(request().request_id).payload
+    journal_identity_proof = journal_payload["identity_proofs"][0]
+    assert len(journal_payload["identity_bindings"]) == 1
+    assert journal_payload["identity_bindings"][0]["proof_ref"] == journal_identity_proof["proof_ref"]
+    assert first.identity_lock_status == "LOCKED_WITHIN_SCOPE"
+    assert len(first.identity_bindings) == 1
     assert local_scope_store.get_proof(journal_identity_proof["proof_ref"]) is None
 
     recovered = pipeline.run_scoped(
@@ -1310,6 +1324,8 @@ def test_scoped_run_reuses_journaled_p_id_proof_on_retry_with_new_clock(tmp_path
     )
     assert len(reducer.calls) == 1
     assert recovered.candidates == first.candidates
+    assert recovered.identity_lock_status == first.identity_lock_status
+    assert recovered.identity_bindings == first.identity_bindings
     assert recovered.proof_revalidation_plan.plan_digest == first.proof_revalidation_plan.plan_digest
     assert all(
         task.proof_ref != journal_identity_proof["proof_ref"]
