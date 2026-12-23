@@ -1774,6 +1774,30 @@ class OpenDomainPipeline:
             run_store_tenant = getattr(self.run_store, "tenant_context", None)
             if callable(run_store_tenant) and run_store_tenant() != tenant_ref:
                 raise ValueError("OPEN_DOMAIN_RUN_STORE_TENANT_CONTEXT_MISMATCH")
+            existing_journal = self.run_store.get(request.request_id)
+            if existing_journal is not None and existing_journal.state != "PREPARED":
+                persisted_input_digest = existing_journal.payload.get(
+                    "input_evidence_snapshot_digest",
+                )
+                if (
+                    not isinstance(persisted_input_digest, str)
+                    or len(persisted_input_digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in persisted_input_digest)
+                ):
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_INPUT_EVIDENCE_DIGEST_MISSING")
+                frozen_input_evidence_snapshot_digest = persisted_input_digest
+                if scope_snapshot.identity_lock_required:
+                    persisted_identity_digest = existing_journal.payload.get(
+                        "identity_evidence_snapshot_digest",
+                        persisted_input_digest,
+                    )
+                    if (
+                        not isinstance(persisted_identity_digest, str)
+                        or len(persisted_identity_digest) != 64
+                        or any(ch not in "0123456789abcdef" for ch in persisted_identity_digest)
+                    ):
+                        raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_IDENTITY_EVIDENCE_DIGEST_MISSING")
+                    identity_evidence_snapshot_digest = persisted_identity_digest
             journal_request_digest = digest({
                 "request": asdict(request),
                 "tenant_ref": tenant_ref,
@@ -1785,36 +1809,12 @@ class OpenDomainPipeline:
                     if proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
                 ],
             })
-            existing_journal = self.run_store.get(request.request_id)
             if existing_journal is None:
                 existing_journal = self.run_store.begin(
                     request.request_id, request.scope_id, journal_request_digest, now=now,
                 )
             elif existing_journal.idempotency_digest != journal_request_digest:
                 raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_DIGEST_CONFLICT")
-        if existing_journal is not None and existing_journal.state != "PREPARED":
-            persisted_input_digest = existing_journal.payload.get(
-                "input_evidence_snapshot_digest",
-            )
-            if (
-                not isinstance(persisted_input_digest, str)
-                or len(persisted_input_digest) != 64
-                or any(ch not in "0123456789abcdef" for ch in persisted_input_digest)
-            ):
-                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_INPUT_EVIDENCE_DIGEST_MISSING")
-            frozen_input_evidence_snapshot_digest = persisted_input_digest
-            if scope_snapshot.identity_lock_required:
-                persisted_identity_digest = existing_journal.payload.get(
-                    "identity_evidence_snapshot_digest",
-                    persisted_input_digest,
-                )
-                if (
-                    not isinstance(persisted_identity_digest, str)
-                    or len(persisted_identity_digest) != 64
-                    or any(ch not in "0123456789abcdef" for ch in persisted_identity_digest)
-                ):
-                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_IDENTITY_EVIDENCE_DIGEST_MISSING")
-                identity_evidence_snapshot_digest = persisted_identity_digest
         identity_proofs: tuple[LocalProofRecord, ...] = ()
         identity_bindings: tuple[PIdIdentityProofBinding, ...] = ()
         if scope_snapshot.identity_lock_required:
