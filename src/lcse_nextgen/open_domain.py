@@ -24,6 +24,10 @@ from .open_domain_scope import (
 )
 from .locality import LocalProofRecord, LocalScope, ProofKind
 from .proof_revalidation import ProofRevalidationPlan, build_proof_revalidation_plan
+from .proof_certificate_v2 import (
+    ProofCertificateV2, build_p_id_identity_certificate_v2,
+)
+from .ps_identity import PIdIdentityProofNodeVerifier
 from .eag_ps import digest
 from .relation_constraints import RelationGraphSnapshot, evaluate_relation_constraints
 from .store_ports import (
@@ -71,6 +75,9 @@ class PIdIdentityProofBinding:
     identity_contract_ref: str
     scope_digest: str
     checker_version: str
+    compositional_proof_ref: str = ""
+    compositional_certificate_ref: str = ""
+    compositional_certificate_digest: str = ""
 
     def validate(self) -> tuple[str, ...]:
         issues = []
@@ -109,6 +116,29 @@ class PIdIdentityProofBinding:
             or any(ch not in "0123456789abcdef" for ch in self.scope_digest)
         ):
             issues.append("OPEN_DOMAIN_P_ID_BINDING_SCOPE_DIGEST_INVALID")
+        composition = (
+            self.compositional_proof_ref,
+            self.compositional_certificate_ref,
+            self.compositional_certificate_digest,
+        )
+        if any(composition) and not all(composition):
+            issues.append("OPEN_DOMAIN_P_ID_COMPOSITIONAL_BINDING_INCOMPLETE")
+        if all(composition):
+            if (
+                not self.compositional_proof_ref.startswith("proof:p-id-composed:")
+                or len(self.compositional_proof_ref) <= len("proof:p-id-composed:")
+            ):
+                issues.append("OPEN_DOMAIN_P_ID_COMPOSITIONAL_PROOF_REF_INVALID")
+            if (
+                len(self.compositional_certificate_digest) != 64
+                or any(ch not in "0123456789abcdef"
+                       for ch in self.compositional_certificate_digest)
+            ):
+                issues.append("OPEN_DOMAIN_P_ID_COMPOSITIONAL_CERTIFICATE_DIGEST_INVALID")
+            if self.compositional_certificate_ref != (
+                "proof-certificate-sha256:" + self.compositional_certificate_digest
+            ):
+                issues.append("OPEN_DOMAIN_P_ID_COMPOSITIONAL_CERTIFICATE_REF_INVALID")
         return tuple(sorted(set(issues)))
 
 
@@ -468,7 +498,9 @@ class OpenDomainPipeline:
                  run_store: OpenDomainRunStorePort | None = None,
                  require_durable_journal: bool = False,
                  identity_reducer: Any | None = None,
-                 ecological_relation_admission_coordinator: Any | None = None):
+                 ecological_relation_admission_coordinator: Any | None = None,
+                 proof_certificate_store: Any | None = None,
+                 require_p_id_compositional_certificate: bool = False):
         if (evidence_store.verifier is None
             or candidate_store.verifier is not evidence_store.verifier
             or candidate_store.formal_verifier is None):
@@ -482,6 +514,19 @@ class OpenDomainPipeline:
         if identity_reducer is not None and not callable(getattr(identity_reducer, "reduce", None)):
             raise ValueError("OPEN_DOMAIN_P_ID_REDUCER_INVALID")
         self.identity_reducer = identity_reducer
+        if proof_certificate_store is not None and not all(
+            callable(getattr(proof_certificate_store, name, None))
+            for name in ("put", "get", "verify_integrity")
+        ):
+            raise ValueError("OPEN_DOMAIN_PROOF_CERTIFICATE_STORE_INVALID")
+        if type(require_p_id_compositional_certificate) is not bool:
+            raise ValueError("OPEN_DOMAIN_P_ID_COMPOSITION_REQUIREMENT_INVALID")
+        if require_p_id_compositional_certificate and (
+            proof_certificate_store is None or identity_reducer is None
+        ):
+            raise ValueError("OPEN_DOMAIN_P_ID_COMPOSITION_DEPENDENCIES_REQUIRED")
+        self.proof_certificate_store = proof_certificate_store
+        self.require_p_id_compositional_certificate = require_p_id_compositional_certificate
         if (
             ecological_relation_admission_coordinator is not None
             and not callable(getattr(ecological_relation_admission_coordinator, "evaluate", None))
