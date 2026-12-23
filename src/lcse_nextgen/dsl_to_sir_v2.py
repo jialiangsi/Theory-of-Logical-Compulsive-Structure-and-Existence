@@ -1,7 +1,7 @@
 """Compiler pass from LCSE-DSL/0.1 to a typed SIR/0.2 constraint fragment."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
 from .dsl import (
@@ -10,8 +10,12 @@ from .dsl import (
 from datetime import datetime
 from .evidence import EvidenceGraph
 from .eag_ps import digest
-from .model import CheckStatus, Event, RelationAssertion, StructureSnapshot, ThinkGraph
+from .model import CheckStatus, Event, RelationAssertion, SideEffectClass, StructureSnapshot, ThinkGraph
 from .sir import (ConstraintKind, SIRBackendRequirement, SIRConstraint, SIRProofObligation, SIRReadbackContract)
+from .operation_postconditions import (
+    build_postcondition_witness, build_readback_contract,
+    validate_nmind_postconditions, independently_validate_nmind_postconditions,
+)
 from .sir_v2 import (AbstractionLayer, ComputationPrecision, SIRAnchor, SIRAtomAST,
     SIRModuleV2, SIRSourceMapEntry, SIRValidationV2, StructuralPrecision,
     SIR_V2_VERSION, sir_v2_hash, validate_sir_v2)
@@ -190,6 +194,151 @@ class SIRV2CompilationArtifact:
     sir_hash: str
 
 
+def _postcondition_field_and_value(constraint: SIRConstraint) -> tuple[tuple[str, ...], Any]:
+    expression = constraint.formal_expression_ast
+    if not isinstance(expression, Mapping) or expression.get("op") != "EQ":
+        raise ValueError("SIR_V2_POSTCONDITION_EXPRESSION_UNSUPPORTED")
+    args = expression.get("args")
+    if not isinstance(args, list) or len(args) != 2:
+        raise ValueError("SIR_V2_POSTCONDITION_EXPRESSION_UNSUPPORTED")
+    field_terms = [item for item in args if isinstance(item, Mapping) and set(item) == {"field"}]
+    const_terms = [item for item in args if isinstance(item, Mapping) and set(item) == {"const", "type"}]
+    if len(field_terms) != 1 or len(const_terms) != 1:
+        raise ValueError("SIR_V2_POSTCONDITION_EXPRESSION_UNSUPPORTED")
+    field_name = field_terms[0]["field"]
+    if not isinstance(field_name, str) or not field_name.strip():
+        raise ValueError("SIR_V2_POSTCONDITION_FIELD_INVALID")
+    if field_name == "identity_state":
+        path = ("identity_state",)
+    else:
+        parts = tuple(part for part in field_name.split(".") if part)
+        if not parts or any(part.startswith("_") for part in parts):
+            raise ValueError("SIR_V2_POSTCONDITION_FIELD_INVALID")
+        path = ("attributes",) + parts
+    return path, const_terms[0]["const"]
+
+
+def _bind_typed_postconditions(
+    fragments: tuple[DSLToSIRFragment, ...],
+    context: SIRV2AssemblyContext,
+) -> tuple[ThinkGraph, tuple[SIRReadbackContract, ...], tuple[SIRProofObligation, ...]]:
+    postcondition_fragments = {
+        item.constraint.constraint_id: item
+        for item in fragments
+        if item.constraint.kind is ConstraintKind.POSTCONDITION
+    }
+    nodes = list(context.think_graph.nodes)
+    readbacks = list(context.readback_contracts)
+    generated_obligations: list[SIRProofObligation] = []
+    used_readback_indices: set[int] = set()
+    for node_index, node in enumerate(nodes):
+        if node.operation.footprint.side_effect_class is SideEffectClass.PURE:
+            continue
+        if not node.target_contract.result_contract_ref:
+            raise ValueError("SIR_V2_SIDE_EFFECT_RESULT_CONTRACT_REQUIRED")
+        required = tuple(node.operation.postcondition_ids)
+        if not required or len(required) != len(set(required)):
+            raise ValueError("SIR_V2_SIDE_EFFECT_POSTCONDITION_IDS_REQUIRED")
+        if len(node.candidate_outputs) != 1:
+            raise ValueError("SIR_V2_TYPED_READBACK_SINGLE_OUTPUT_REQUIRED")
+        output = node.candidate_outputs[0]
+        readback_matches = [
+            (index, item) for index, item in enumerate(readbacks)
+            if item.target_structure_ref == output.ref.structure_id
+            and item.expected_structure_version == output.ref.version
+            and item.scope_id == node.operation.scope_id
+        ]
+        if len(readback_matches) != 1:
+            raise ValueError("SIR_V2_TYPED_READBACK_TEMPLATE_MISSING_OR_AMBIGUOUS")
+        readback_index, readback_template = readback_matches[0]
+        if readback_index in used_readback_indices:
+            raise ValueError("SIR_V2_TYPED_READBACK_TEMPLATE_REUSED")
+        used_readback_indices.add(readback_index)
+        if (
+            readback_template.identity_contract_ref != output.ref.identity_contract_ref
+            or tuple(sorted(readback_template.postcondition_refs)) != tuple(sorted(required))
+            or not readback_template.observation_method_ref.strip()
+        ):
+            raise ValueError("SIR_V2_TYPED_READBACK_TEMPLATE_BINDING_INVALID")
+
+        witnesses = []
+        verifier_refs = set()
+        for condition_ref in required:
+            fragment = postcondition_fragments.get(condition_ref)
+            if fragment is None:
+                raise ValueError("SIR_V2_POSTCONDITION_FRAGMENT_REQUIRED:" + condition_ref)
+            constraint = fragment.constraint
+            if (
+                constraint.scope_id != node.operation.scope_id
+                or constraint.semantic_version != node.operation.semantic_version
+                or constraint.kind is not ConstraintKind.POSTCONDITION
+            ):
+                raise ValueError("SIR_V2_POSTCONDITION_FRAGMENT_SCOPE_OR_KIND_MISMATCH:" + condition_ref)
+            attribute_path, expected_value = _postcondition_field_and_value(constraint)
+            rule_snapshot_ref = constraint.rule_ref
+            rule_snapshot_digest = digest({
+                "rule_ref": constraint.rule_ref,
+                "formal_expression_hash": constraint.formal_expression_hash,
+                "schema_ref": constraint.schema_ref,
+                "schema_hash": constraint.schema_hash,
+                "semantic_version": constraint.semantic_version,
+            })
+            checker_ref = "lcse.sir-v2.postcondition-independent-checker/1.0"
+            verifier_refs.add(checker_ref)
+            witnesses.append(build_postcondition_witness(
+                condition_ref=condition_ref,
+                output=output,
+                attribute_path=attribute_path,
+                expected_value=expected_value,
+                evidence_refs=constraint.evidence_refs,
+                rule_snapshot_ref=rule_snapshot_ref,
+                rule_snapshot_digest=rule_snapshot_digest,
+                checker_ref=checker_ref,
+                checker_version="1.0.0",
+            ))
+        if len(verifier_refs) != 1:
+            raise ValueError("SIR_V2_POSTCONDITION_VERIFIER_AMBIGUOUS")
+        readback_contract = build_readback_contract(
+            result_contract_ref=node.target_contract.result_contract_ref,
+            scope_id=node.operation.scope_id,
+            target_ref=node.target_contract.target_ref,
+            output_structure_refs=(output.ref.structure_id,),
+            postcondition_refs=required,
+            provider_ref=readback_template.observation_method_ref,
+            verifier_ref=next(iter(verifier_refs)),
+        )
+        node = replace(
+            node,
+            postcondition_witnesses=tuple(witnesses),
+            readback_contract=readback_contract,
+            postcondition_contract_required=True,
+        )
+        primary_issues = validate_nmind_postconditions(node)
+        independent_issues = independently_validate_nmind_postconditions(node)
+        if primary_issues or independent_issues:
+            raise ValueError("SIR_V2_POSTCONDITION_WITNESS_REJECTED:" + ",".join(
+                sorted(set(primary_issues + independent_issues))
+            ))
+        nodes[node_index] = node
+        readbacks[readback_index] = SIRReadbackContract(
+            readback_contract.contract_ref,
+            output.ref.structure_id,
+            output.ref.version,
+            readback_contract.provider_ref,
+            readback_contract.postcondition_refs,
+            output.ref.identity_contract_ref,
+            node.operation.scope_id,
+        )
+        generated_obligations.extend(
+            SIRProofObligation(
+                condition_ref, "POSTCONDITION", output.ref.structure_id,
+                readback_contract.verifier_ref, node.operation.scope_id, CheckStatus.PASS,
+            )
+            for condition_ref in required
+        )
+    return replace(context.think_graph, nodes=tuple(nodes)), tuple(readbacks), tuple(generated_obligations)
+
+
 def assemble_sir_v2(fragments: tuple[DSLToSIRFragment, ...],
                     context: SIRV2AssemblyContext) -> SIRV2CompilationArtifact:
     """Assemble verified DSL fragments into SIR/0.2 without fabricating evidence or execution rights."""
@@ -229,16 +378,20 @@ def assemble_sir_v2(fragments: tuple[DSLToSIRFragment, ...],
     source_refs=tuple(sorted({x.source_map.source_ref for x in fragments}))
     source_map=tuple(sorted((x.source_map for x in fragments),key=lambda x:x.map_id))
     atom_asts=tuple(sorted((x.atom_ast for x in fragments),key=lambda x:x.atom_id))
+    think_graph, readback_contracts, generated_postcondition_obligations = _bind_typed_postconditions(
+        fragments, context,
+    )
     proof_obligations=tuple(sorted(
         tuple(item for fragment in fragments for item in fragment.proof_obligations)
-        + context.additional_proof_obligations,key=lambda x:x.obligation_id))
+        + context.additional_proof_obligations
+        + generated_postcondition_obligations,key=lambda x:x.obligation_id))
     execution_plan_digest=""
     plan_context_digest_value=""
     operation_snapshot_digest=""
     if context.operation_registry is not None and context.plan_context_resolver is not None:
         from .thinkgraph import PlanStatus, ThinkGraphPlanner
         plan_result=ThinkGraphPlanner(operation_registry=context.operation_registry,
-            context_resolver=context.plan_context_resolver).plan(context.think_graph,now=context.now)
+            context_resolver=context.plan_context_resolver).plan(think_graph,now=context.now)
         if plan_result.status is PlanStatus.REJECTED:
             raise ValueError("SIR_V2_EXECUTION_PLAN_REJECTED:"+",".join(plan_result.issues))
         if plan_result.status is PlanStatus.ACCEPTED and plan_result.plan is not None:
@@ -251,10 +404,10 @@ def assemble_sir_v2(fragments: tuple[DSLToSIRFragment, ...],
         context.anchor,identity_refs,task_refs,environment_refs,atom_asts,source_map,
         context.evidence_graph_ref,context.target_structure_ref,context.target_structure_version,
         context.identity_contract_ref,context.structures,context.relations,constraints,
-        context.think_graph,context.events,context.evidence_snapshot_ref,
+        think_graph,context.events,context.evidence_snapshot_ref,
         context.evidence_snapshot_digest,execution_plan_digest,plan_context_digest_value,
         operation_snapshot_digest,proof_obligations,
-        context.backend_requirements,context.readback_contracts,source_refs,
+        context.backend_requirements,readback_contracts,source_refs,
     )
     validation_context={
         "schema_registry":context.schema_registry,
