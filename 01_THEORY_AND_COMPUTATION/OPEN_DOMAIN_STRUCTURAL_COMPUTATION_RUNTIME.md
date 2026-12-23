@@ -295,3 +295,18 @@ Next: package the passing test as an operator-runnable deterministic Alpha demo,
 Latest green CI: SHA `31aaafbb7b884d8ce254bb128a28bc7937774117537fde9ef49be288b5727e0f`, run `51361862154`: Python 3.11/3.12/3.13 each 721 passed / 3 skipped; PostgreSQL 16 51 passed.
 
 Next: link the verified P_id proof into P_task/P_exec operation admission, then add scope/evidence expansion and explicit uncertain/conflict result presentations.
+
+
+## 13. P_id-linked P_task/P_exec operation admission (2026-12-23)
+
+The deterministic demo now connects the P_id compositional proof to `StructuralRuntime`:
+
+- The operation evidence adapter requires the P_id receipt and typed compositional certificate refs and independently replays the P_id node with `PIdIdentityProofNodeVerifier`.
+- A signed operation definition is resolved by `OperationRegistry`.
+- The structural runtime accepts the identity-preserving operation proposal only when P_id evidence, P_task preconditions, P_exec environment constraints, meta-logic, domain proposal and independent checker agree.
+- P_task failure, P_exec failure and an identity-breaking output under `PRESERVE` are rejected.
+- Accepted candidate is explicitly non-executable and unauthorized. This is not external execution or provider readback.
+
+Latest green SHA `8b4c0e9f1bc77e08149181628a8da494a5e739bc5aac030bd77613dbe8320d45`, CI run `51362994453`: Python matrices each 721 passed / 3 skipped; PostgreSQL 16 51 passed.
+
+Next: three-axis scope/evidence expansion and revalidation, typed uncertainty/conflict outcomes and adversarial cases.
