@@ -246,15 +246,17 @@ def ecological_relation_assignment_digest(
     required_proof_refs: tuple[str, ...],
     relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = (),
 ) -> str:
-    return digest({
+    payload = {
         "relation_kind": relation_kind.value,
         "relation_constraint_basis_digest": relation_constraint_basis_digest,
         "proof_obligation_kinds": list(proof_obligation_kinds),
         "required_proof_refs": list(required_proof_refs),
-        "relation_constraint_element_bindings": [
+    }
+    if relation_constraint_element_bindings:
+        payload["relation_constraint_element_bindings"] = [
             asdict(item) for item in relation_constraint_element_bindings
-        ],
-    })
+        ]
+    return digest(payload)
 
 
 @dataclass(frozen=True)
