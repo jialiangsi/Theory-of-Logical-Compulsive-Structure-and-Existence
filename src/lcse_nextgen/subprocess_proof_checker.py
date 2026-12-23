@@ -119,7 +119,10 @@ class SubprocessIndependentProofChecker:
             raise ValueError("CHECKER_PROCESS_CPU_LIMIT_INVALID")
         if type(memory_bytes) is not int or not 64 * 1024 * 1024 <= memory_bytes <= 8 * 1024 * 1024 * 1024:
             raise ValueError("CHECKER_PROCESS_MEMORY_LIMIT_INVALID")
-        if type(max_input_bytes) is not int or not 1024 <= max_input_bytes <= 16 * 1024 * 1024:
+        if (
+            type(max_input_bytes) is not int
+            or not 1024 <= max_input_bytes <= MAX_CHECKER_REQUEST_BYTES
+        ):
             raise ValueError("CHECKER_PROCESS_INPUT_LIMIT_INVALID")
         if type(max_output_bytes) is not int or not 1024 <= max_output_bytes <= 8 * 1024 * 1024:
             raise ValueError("CHECKER_PROCESS_OUTPUT_LIMIT_INVALID")
