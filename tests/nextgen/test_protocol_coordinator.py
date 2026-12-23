@@ -167,21 +167,15 @@ class Compensation:
         )
 
 
-def build_readback_evidence_store(tmp_path, suffix):
-    request = make_request()
+def populate_readback_evidence_store(store, request, *, now=None):
     raw_contract = request.output_contract["sir_readback_contracts"][0]
     target_ref = raw_contract["target_structure_ref"]
     scope_id = raw_contract["scope_id"]
     postcondition_refs = tuple(raw_contract["postcondition_refs"])
-    now = datetime.now(timezone.utc)
-    verifier = HMACEvidenceVerifier(
-        b"coordinator-readback-evidence-key-at-least-32-bytes",
-        "evidence:coordinator-readback:v1",
-    )
-    store = SQLiteEvidenceStore(
-        tmp_path / f"readback-evidence-{suffix}.sqlite",
-        verifier=verifier, tenant_ref="tenant:coordinator-readback",
-    )
+    now = now or datetime.now(timezone.utc)
+    verifier = store.verifier
+    if verifier is None:
+        raise ValueError("READBACK_EVIDENCE_TEST_VERIFIER_REQUIRED")
     claim_ids = []
     for index, predicate_ref in enumerate(postcondition_refs):
         claim = ClaimRecord(
@@ -192,7 +186,8 @@ def build_readback_evidence_store(tmp_path, suffix):
         payload = {
             "claim_id": claim.claim_id, "subject_ref": target_ref,
             "predicate_ref": predicate_ref, "scope_id": scope_id,
-            "target_structure_ref": target_ref, "observed_version": raw_contract["expected_structure_version"],
+            "target_structure_ref": target_ref,
+            "observed_version": raw_contract["expected_structure_version"],
             "provider_ref": raw_contract["observation_method_ref"],
             "observed_state_hash": "c" * 64,
         }
@@ -212,7 +207,21 @@ def build_readback_evidence_store(tmp_path, suffix):
     snapshot = store.snapshot_for_claims(
         tuple(sorted(claim_ids)), scope_id, now=now,
     )
-    return store, snapshot.snapshot_digest
+    return snapshot.snapshot_digest
+
+
+def build_readback_evidence_store(tmp_path, suffix):
+    request = make_request()
+    now = datetime.now(timezone.utc)
+    verifier = HMACEvidenceVerifier(
+        b"coordinator-readback-evidence-key-at-least-32-bytes",
+        "evidence:coordinator-readback:v1",
+    )
+    store = SQLiteEvidenceStore(
+        tmp_path / f"readback-evidence-{suffix}.sqlite",
+        verifier=verifier, tenant_ref="tenant:coordinator-readback",
+    )
+    return store, populate_readback_evidence_store(store, request, now=now)
 
 
 def build_coordinator(tmp_path, *, execution_outcome="SUCCESS", readback_outcome="MATCH",

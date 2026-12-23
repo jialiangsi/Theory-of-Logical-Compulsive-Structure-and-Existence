@@ -26,16 +26,29 @@ class EvidenceStoreReadbackResolver:
     immutable evidence store rather than trusted as a provider assertion.
     """
 
-    def __init__(self, evidence_store: Any, *, max_observation_age_seconds: int = 300):
+    def __init__(
+        self, evidence_store: Any, *,
+        expected_tenant_ref: str | Any | None = None,
+        max_observation_age_seconds: int = 300,
+    ):
+        tenant_source = expected_tenant_ref
+        if tenant_source is None:
+            tenant_context = getattr(evidence_store, "tenant_context", None)
+            tenant_ref = getattr(evidence_store, "tenant_ref", None)
+            tenant_source = tenant_context if callable(tenant_context) else tenant_ref
         if (
             not callable(getattr(evidence_store, "snapshot", None))
             or not callable(getattr(evidence_store, "snapshot_for_claims", None))
             or getattr(evidence_store, "verifier", None) is None
+            or not (callable(tenant_source) or (
+                isinstance(tenant_source, str) and tenant_source.strip()
+            ))
             or type(max_observation_age_seconds) is not int
             or not 1 <= max_observation_age_seconds <= 86400
         ):
-            raise ValueError("READBACK_EVIDENCE_STORE_OR_FRESHNESS_INVALID")
+            raise ValueError("READBACK_EVIDENCE_STORE_OR_TENANT_OR_FRESHNESS_INVALID")
         self.evidence_store = evidence_store
+        self.expected_tenant_ref = tenant_source
         self.max_observation_age_seconds = max_observation_age_seconds
 
     def verify(self, receipt: Any, contract: tuple[Any, ...], *, now: datetime) -> bool:
@@ -64,7 +77,14 @@ class EvidenceStoreReadbackResolver:
             if callable(integrity_check) and not integrity_check():
                 return False
             source = self.evidence_store.snapshot(now=now)
-            if not isinstance(source.tenant_ref, str) or not source.tenant_ref.strip():
+            expected_tenant_ref = (
+                self.expected_tenant_ref()
+                if callable(self.expected_tenant_ref) else self.expected_tenant_ref
+            )
+            if (
+                not isinstance(source.tenant_ref, str) or not source.tenant_ref.strip()
+                or source.tenant_ref != expected_tenant_ref
+            ):
                 return False
             matches: dict[str, list[Any]] = {ref: [] for ref in postcondition_refs}
             for claim in source.claims:

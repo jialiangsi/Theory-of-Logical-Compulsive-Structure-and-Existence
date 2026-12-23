@@ -16,14 +16,17 @@ from lcse_nextgen import (
     AuthorizationReceipt, ExecutionReceipt, ReadbackReceipt,
     Ed25519AuthorizationVerifier, Ed25519CompensationVerifier,
     Ed25519ExecutionVerifier, Ed25519ProtocolReceiptSigner,
-    Ed25519ReadbackVerifier,
+    Ed25519ReadbackVerifier, EvidenceStoreReadbackResolver,
 )
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.postgres_protocol_runtime import create_postgres_protocol_runtime
 from lcse_nextgen.sir_v2 import sir_v2_hash
+from lcse_nextgen.evidence import HMACEvidenceVerifier
+from lcse_nextgen.postgres_evidence_store import PostgresEvidenceStore
 from test_protocol_coordinator import (
     Authorization, Compensation, Execution, Readback, Validation,
     VERIFIER_ID, PROVIDER_REF, make_request_and_sir,
+    populate_readback_evidence_store,
 )
 
 
@@ -272,7 +275,19 @@ def test_postgres_protocol_runtime_persists_request_and_resumes_after_provider_t
     execution_verifier = Ed25519ExecutionVerifier(
         private.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
     )
-    readback_verifier = Ed25519ReadbackVerifier(private.public_key(), VERIFIER_ID)
+    readback_evidence_verifier = HMACEvidenceVerifier(
+        b"pg-store-readback-evidence-key-at-least-32-bytes",
+        "evidence:pg-store-readback:v1",
+    )
+    readback_evidence_store = PostgresEvidenceStore(
+        factory, tenant_context=lambda: "tenant:pg-test",
+        verifier=readback_evidence_verifier, initialize_schema=True,
+    )
+    observation_digest = populate_readback_evidence_store(readback_evidence_store, request)
+    readback_verifier = Ed25519ReadbackVerifier(
+        private.public_key(), VERIFIER_ID,
+        evidence_resolver=EvidenceStoreReadbackResolver(readback_evidence_store),
+    )
     compensation_verifier = Ed25519CompensationVerifier(
         private.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
     )
@@ -281,7 +296,9 @@ def test_postgres_protocol_runtime_persists_request_and_resumes_after_provider_t
         "validation_provider": Validation(),
         "authorization_provider": Authorization(signer),
         "execution_provider": execution,
-        "readback_provider": Readback(signer),
+        "readback_provider": Readback(
+            signer, observation_evidence_snapshot_digest=observation_digest,
+        ),
         "compensation_provider": Compensation(signer),
     }
     runtime_args = {

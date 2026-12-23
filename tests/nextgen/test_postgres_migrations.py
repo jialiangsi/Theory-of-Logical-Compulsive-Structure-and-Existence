@@ -57,7 +57,7 @@ from lcse_nextgen.postgres_proof_revalidation_runtime import (
 )
 from test_protocol_coordinator import (
     make_request_and_sir, Validation, Authorization, Execution, Readback,
-    Compensation, PROVIDER_REF, VERIFIER_ID,
+    Compensation, PROVIDER_REF, VERIFIER_ID, populate_readback_evidence_store,
 )
 from lcse_nextgen.postgres_open_domain_application import create_postgres_open_domain_application
 from lcse_nextgen.postgres_protocol_runtime import create_postgres_protocol_runtime
@@ -2292,7 +2292,22 @@ def test_postgres_protocol_runtime_persists_request_pair_and_resumes_after_resta
     execution_verifier = Ed25519ExecutionVerifier(
         private_key.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
     )
-    readback_verifier = Ed25519ReadbackVerifier(private_key.public_key(), VERIFIER_ID)
+    readback_evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-readback-evidence-key-at-least-32-bytes",
+        "evidence:postgres-readback:v1",
+    )
+    readback_evidence_store = PostgresEvidenceStore(
+        app_factory, tenant_context=tenant_context.current,
+        verifier=readback_evidence_verifier,
+    )
+    with tenant_context.bind("tenant:postgres-protocol-runtime"):
+        observation_digest = populate_readback_evidence_store(
+            readback_evidence_store, request,
+        )
+    readback_verifier = Ed25519ReadbackVerifier(
+        private_key.public_key(), VERIFIER_ID,
+        evidence_resolver=EvidenceStoreReadbackResolver(readback_evidence_store),
+    )
     compensation_verifier = Ed25519CompensationVerifier(
         private_key.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
     )
@@ -2307,7 +2322,9 @@ def test_postgres_protocol_runtime_persists_request_pair_and_resumes_after_resta
         validation_provider=Validation(),
         authorization_provider=Authorization(signer),
         execution_provider=execution,
-        readback_provider=Readback(signer),
+        readback_provider=Readback(
+            signer, observation_evidence_snapshot_digest=observation_digest,
+        ),
         compensation_provider=Compensation(signer),
     )
     with tenant_context.bind("tenant:postgres-protocol-runtime"):
