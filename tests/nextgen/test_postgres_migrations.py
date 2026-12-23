@@ -64,7 +64,7 @@ from lcse_nextgen.postgres_protocol_runtime import create_postgres_protocol_runt
 from lcse_nextgen import (
     Ed25519AuthorizationVerifier, Ed25519ExecutionVerifier,
     Ed25519ReadbackVerifier, Ed25519CompensationVerifier,
-    Ed25519ProtocolReceiptSigner,
+    Ed25519ProtocolReceiptSigner, EvidenceStoreReadbackResolver,
 )
 from lcse_nextgen.open_domain_application import TenantContextProvider
 from lcse_nextgen.backend_registry import (
