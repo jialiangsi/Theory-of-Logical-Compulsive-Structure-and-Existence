@@ -12,6 +12,7 @@ from lcse_nextgen import (
     SemanticBinding, SemanticDomainSnapshot,
 )
 from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.evidence import HMACEvidenceRevocationVerifier
 from lcse_nextgen.locality_store import SQLiteLocalScopeStore
 from lcse_nextgen.relation_constraints import RelationConstraint, RelationConstraintKind
 from lcse_nextgen.relation_semantics import (
@@ -123,11 +124,12 @@ def make_bundle():
     return EvidenceBundle(record, receipt)
 
 def build_pipeline(tmp_path, statuses=(CheckStatus.PASS,), *, candidate=None, bundle=None,
-                   identity_reducer=None):
+                   identity_reducer=None, revocation_verifier=None):
     candidate = candidate or make_candidate()
     bundle = bundle or make_bundle()
     evidence_store = SQLiteEvidenceStore(
-        tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER, tenant_ref="tenant:p",
+        tmp_path/"evidence.db", verifier=EVIDENCE_VERIFIER,
+        revocation_verifier=revocation_verifier, tenant_ref="tenant:p",
     )
     candidate_store = SQLiteCandidateStore(tmp_path/"candidate.db",
         verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER)
@@ -1011,6 +1013,18 @@ def test_scoped_structure_admission_requires_trusted_p_id_reducer_before_candida
     base = make_scope_snapshot(evidence_store)
     scope = replace(
         base,
+        semantic_domain=replace(
+            base.semantic_domain,
+            bindings=tuple(sorted(
+                base.semantic_domain.bindings + (
+                    SemanticBinding(
+                        "predicate:other", "PREDICATE", "v1",
+                        digest({"predicate": "predicate:other"}),
+                    ),
+                ),
+                key=lambda item: item.semantic_ref,
+            )),
+        ),
         object_domain=replace(
             base.object_domain,
             entries=tuple(sorted(base.object_domain.entries + (
@@ -1459,14 +1473,18 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         def get(self, receipt_ref):
             return self.records.get(receipt_ref)
 
+    revocation_verifier = HMACEvidenceRevocationVerifier(
+        b"p-id-revocation-key-with-at-least-32-bytes!!", "p-id-revocation:v1",
+    )
     pipeline, evidence_store, candidate_store, checker = build_pipeline(
         tmp_path, statuses=(CheckStatus.PASS,),
+        revocation_verifier=revocation_verifier,
     )
     # The candidate's own evidence bundle is also one of the frozen P_id source
     # records; the store's append is idempotent and keeps both paths on one snapshot.
     candidate_bundle = None
     second_claim = ClaimRecord(
-        "claim:pipeline:other", "entity:other", CLAIM.predicate_ref, "false",
+        "claim:pipeline:other", "entity:other", "predicate:other", "false",
         CLAIM.scope_id, CLAIM.semantics_version,
     )
     evidence_store.register_claim(CLAIM)
@@ -1547,7 +1565,23 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     late_bundle = EvidenceBundle(late_record, late_receipt)
     # This evidence is intentionally not in the frozen P_id scope snapshot.
     # It arrives after P_id proof creation and must force identity revalidation.
-    pipeline.evidence_provider = FakeEvidenceProvider((candidate_bundle, late_bundle))
+    class RevokingEvidenceProvider:
+        def __init__(self, bundles):
+            self.bundles = bundles
+            self.revoked = False
+        def collect(self, candidate, claim, *, now):
+            if not self.revoked:
+                revocation_receipt = revocation_verifier.sign(
+                    "evidence:p-id:b", "SOURCE_WITHDRAWN", "revoker:p-id:test",
+                    now=now,
+                )
+                assert evidence_store.revoke_evidence(
+                    "evidence:p-id:b", receipt=revocation_receipt,
+                )
+                self.revoked = True
+            return self.bundles
+
+    pipeline.evidence_provider = RevokingEvidenceProvider((candidate_bundle, late_bundle))
 
     source_snapshot = evidence_store.snapshot()
     all_claim_refs = tuple(sorted((CLAIM.claim_id, second_claim.claim_id)))
@@ -1630,7 +1664,7 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         contract_store=contract_store,
         contract_verifier=contract_verifier,
         evidence_verifier=EVIDENCE_VERIFIER,
-        revocation_verifier=SimpleNamespace(verify=lambda *args, **kwargs: True),
+        revocation_verifier=revocation_verifier,
     )
     projector = SnapshotPSReductionProjector(source_resolver)
     receipt_private = Ed25519PrivateKey.generate()
