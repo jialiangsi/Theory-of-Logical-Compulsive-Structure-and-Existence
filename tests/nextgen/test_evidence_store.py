@@ -167,3 +167,21 @@ def test_evidence_store_requires_separate_revocation_authority(tmp_path):
     receipt = REVOCATION_VERIFIER.sign(record.evidence_id, "WITHDRAWN", "admin:1", NOW.isoformat())
     with pytest.raises(ValueError, match="REVOCATION_RECEIPT_INVALID"):
         store.revoke_evidence(record.evidence_id, receipt=receipt)
+
+
+def test_sqlite_evidence_claim_registration_can_use_a_fixed_aware_timestamp(tmp_path):
+    store = SQLiteEvidenceStore(tmp_path / "fixed-time-evidence.db", verifier=VERIFIER)
+    fixed = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
+    assert store.register_claim(CLAIM, now=fixed)
+    with sqlite3.connect(store.path) as connection:
+        claim_created_at = connection.execute(
+            "SELECT created_at FROM lcse_claim WHERE claim_id=?",
+            (CLAIM.claim_id,),
+        ).fetchone()[0]
+        event_occurred_at = connection.execute(
+            "SELECT occurred_at FROM lcse_evidence_event WHERE entity_id=?",
+            (CLAIM.claim_id,),
+        ).fetchone()[0]
+    assert claim_created_at == fixed.isoformat()
+    assert event_occurred_at == fixed.isoformat()
+    assert store.verify_integrity()
