@@ -220,3 +220,21 @@ This section supersedes earlier status snapshots for the typed readback path. Ve
 - Still not a live external-provider implementation: the current provider reference is the SIR observation-method reference, not a production provider-key registry. KMS/HSM, provider key lifecycle, live external state acquisition and independently initiated external readback remain open.
 - The current profile is single-output and scalar-only. Compound/relational DSL, quantifiers, multi-output witnesses, formal ecological relation semantics and universal open-domain completeness are not claimed.
 - Next gate is a single reproducible internal Alpha integrating the existing P_id/OpenDomain proof path, ProofCertificateV2, SIR/RuleProtocol and signed semantic readback; production gates remain separate.
+
+
+## 17. P_id/OpenDomain proof consumed by the integrated SIR/RuleProtocol Alpha (2026-12-24)
+
+This section updates the downstream integration status only; it does not expand the mathematical scope of the finite P_id/OpenDomain proof.
+
+- Verified code/test HEAD: 7fa5d3383c359ae729349bba89fe998a91efe433917f1284a278ef6fa03cd0cf; CI run 51431422630 is fully green: Python 3.11/3.12/3.13 each 766 passed / 3 skipped, PostgreSQL 16 integration 69 passed.
+- The deployment Alpha harness now consumes the accepted P_id/OpenDomain result and its compositional proof certificate, passes the identity-preserving candidate through the structural-operation runtime, and compiles the resulting typed operation to SIR/0.2 and RuleProtocol/2.1.
+- The P_id certificate digest, identity contract, scope and evidence snapshot are bound through the signed P_id trust receipt and RuleProtocol request. The proof artifact references are not treated as EvidenceGraph record IDs: StructureSnapshot.evidence_refs contains actual signed source-evidence records, while P_id receipt/certificate references remain separate proof/trust references.
+- The integration tests cover MATCH→VERIFIED_COMMITTED, proven MISMATCH→COMPENSATED, UNKNOWN/CONFLICT→READBACK_PENDING, signed UNKNOWN execution followed by successful reconciliation, and unresolved reconciliation→MANUAL_RECOVERY with the signed UNKNOWN reconciliation receipt retained in audit evidence.
+- A versioned LCSE-NGM-ALPHA-RUN-BUNDLE/1.0 can be returned and exported as JSON. It captures the P_id identity record/certificate, compositional proof certificate DAG, scope and evidence snapshots, SIR/0.2 payload/hash, backend artifact, RuleProtocol request/trust receipt, readback evidence snapshot, lifecycle record, signed transition receipt evidence and audit-chain result.
+- This remains a deterministic internal demonstration using ephemeral/local stores and simulated providers. It is not live external-provider execution, not an independently initiated external observation, and not Production GA.
+
+### Remaining P_id/OpenDomain-specific proof boundary
+
+- The proof remains scoped to the declared object/semantic/evidence domains, finite candidate language, frozen evidence and rule snapshots, and explicit resource bounds.
+- P_id/OpenDomain is now consumed downstream by SIR/RuleProtocol in the Alpha harness, but that does not make finite candidate admission equivalent to universal open-world ontology discovery.
+- Scope-expansion re-proof and evidence revocation remain governed by the earlier closure sections. The Alpha run bundle is a reproducibility/audit envelope, not a replacement for proof replay or scope revalidation.
