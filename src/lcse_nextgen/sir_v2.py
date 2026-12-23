@@ -122,6 +122,7 @@ class SIRModuleV2:
     backend_requirements: tuple[SIRBackendRequirement, ...]
     readback_contracts: tuple[SIRReadbackContract, ...]
     source_refs: tuple[str, ...]
+    postcondition_constraint_refs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -149,6 +150,7 @@ def sir_v2_payload(sir: SIRModuleV2) -> dict[str, Any]:
     payload["atom_asts"] = sorted(payload["atom_asts"], key=lambda x: x["atom_id"])
     payload["source_map"] = sorted(payload["source_map"], key=lambda x: x["map_id"])
     payload["source_refs"] = sorted(payload["source_refs"])
+    payload["postcondition_constraint_refs"] = sorted(payload["postcondition_constraint_refs"])
     payload["think_graph"]["nodes"] = sorted(payload["think_graph"]["nodes"], key=lambda x: x["nmind_id"])
     payload["think_graph"]["edges"] = sorted(payload["think_graph"]["edges"])
     return payload
