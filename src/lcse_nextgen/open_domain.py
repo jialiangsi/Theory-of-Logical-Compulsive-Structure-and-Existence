@@ -1377,6 +1377,104 @@ class OpenDomainPipeline:
         ):
             raise ValueError("OPEN_DOMAIN_P_ID_JOURNAL_RECEIPT_SIGNATURE_OR_FRESHNESS_INVALID")
 
+    def _build_p_id_compositional_binding(
+        self, *, scope_snapshot: OpenDomainScopeSnapshot,
+        evidence_snapshot: Any, proof: LocalProofRecord, receipt: Any, now: datetime,
+    ) -> PIdIdentityProofBinding:
+        base = {
+            "target_structure_ref": proof.instance_ref,
+            "proof_ref": proof.proof_ref,
+            "receipt_ref": receipt.receipt_ref,
+            "certificate_ref": (
+                getattr(receipt, "certificate_ref", "")
+                or "ps-certificate-sha256:" + receipt.certificate_digest
+            ),
+            "certificate_digest": receipt.certificate_digest,
+            "identity_contract_ref": receipt.identity_contract_ref,
+            "scope_digest": proof.scope.scope_digest,
+            "checker_version": receipt.checker_version,
+        }
+        if self.proof_certificate_store is None:
+            if self.require_p_id_compositional_certificate:
+                raise ValueError("OPEN_DOMAIN_P_ID_COMPOSITION_STORE_REQUIRED")
+            binding = PIdIdentityProofBinding(**base)
+            if binding.validate():
+                raise ValueError(
+                    "OPEN_DOMAIN_P_ID_RESULT_BINDING_INVALID|"
+                    + "|".join(binding.validate())
+                )
+            return binding
+        target_claims = tuple(sorted(
+            (
+                claim for claim in evidence_snapshot.claims
+                if claim.subject_ref == proof.instance_ref
+                and claim.scope_id == scope_snapshot.scope_id
+                and claim.claim_id in scope_snapshot.claim_refs
+            ),
+            key=lambda claim: claim.claim_id,
+        ))
+        if not target_claims:
+            raise ValueError("OPEN_DOMAIN_P_ID_COMPOSITION_TARGET_CLAIM_REQUIRED")
+        composed_proof_ref = "proof:p-id-composed:" + digest({
+            "identity_proof_ref": proof.proof_ref,
+            "receipt_ref": receipt.receipt_ref,
+            "scope_digest": proof.scope.scope_digest,
+            "certificate_digest": receipt.certificate_digest,
+        })
+        certificate = build_p_id_identity_certificate_v2(
+            proof_ref=composed_proof_ref,
+            identity_proof_ref=proof.proof_ref,
+            scope_digest=proof.scope.scope_digest,
+            claim_ref=target_claims[0].claim_id,
+            evidence_refs=proof.evidence_refs,
+            target_structure_ref=proof.instance_ref,
+            identity_contract_ref=receipt.identity_contract_ref,
+            receipt_ref=receipt.receipt_ref,
+            certificate_ref=base["certificate_ref"],
+            certificate_digest=receipt.certificate_digest,
+            projection_digest=receipt.projection_digest,
+            source_evidence_snapshot_digest=receipt.source_evidence_snapshot_digest,
+            scope_evidence_snapshot_digest=receipt.scope_evidence_snapshot_digest,
+            rule_snapshot_ref=receipt.rule_snapshot_ref,
+            rule_snapshot_digest=receipt.rule_snapshot_digest,
+            candidate_language_digest=receipt.candidate_language_digest,
+            checker_version=receipt.checker_version,
+            created_at=receipt.issued_at,
+        )
+        stored = self.proof_certificate_store.put(certificate, now=now)
+        readback = self.proof_certificate_store.get(certificate.certificate_digest)
+        if (
+            not isinstance(stored, ProofCertificateV2)
+            or not isinstance(readback, ProofCertificateV2)
+            or stored != certificate or readback != certificate
+            or self.proof_certificate_store.verify_integrity() is not True
+        ):
+            raise ValueError("OPEN_DOMAIN_P_ID_COMPOSITION_CERTIFICATE_READBACK_FAILED")
+        verifier = PIdIdentityProofNodeVerifier(self.identity_reducer)
+        verification = verifier.verify_node(
+            certificate.nodes[0], scope_snapshot=scope_snapshot,
+            evidence_snapshot=evidence_snapshot, claim=target_claims[0], now=now,
+        )
+        if verification.status != "PASS":
+            raise ValueError(
+                "OPEN_DOMAIN_P_ID_COMPOSITION_REPLAY_FAILED|"
+                + "|".join(verification.issues)
+            )
+        binding = PIdIdentityProofBinding(
+            **base,
+            compositional_proof_ref=certificate.proof_ref,
+            compositional_certificate_ref=(
+                "proof-certificate-sha256:" + certificate.certificate_digest
+            ),
+            compositional_certificate_digest=certificate.certificate_digest,
+        )
+        if binding.validate():
+            raise ValueError(
+                "OPEN_DOMAIN_P_ID_RESULT_BINDING_INVALID|"
+                + "|".join(binding.validate())
+            )
+        return binding
+
     def _load_journal_identity_proofs(
         self, journal: Any, scope_snapshot: OpenDomainScopeSnapshot, *,
         now: datetime,
@@ -1625,18 +1723,12 @@ class OpenDomainPipeline:
                     if existing_identity_proof is not None and existing_identity_proof != identity_proof:
                         raise ValueError("OPEN_DOMAIN_P_ID_PROOF_IMMUTABLE_CONFLICT")
                     derived_identity_proofs.append(identity_proof)
-                    identity_binding = PIdIdentityProofBinding(
-                        target_structure_ref=identity_target_ref,
-                        proof_ref=identity_proof.proof_ref,
-                        receipt_ref=receipt.receipt_ref,
-                        certificate_ref=(
-                            getattr(receipt, "certificate_ref", "")
-                            or "ps-certificate-sha256:" + receipt.certificate_digest
-                        ),
-                        certificate_digest=receipt.certificate_digest,
-                        identity_contract_ref=receipt.identity_contract_ref,
-                        scope_digest=expected_identity_scope.scope_digest,
-                        checker_version=receipt.checker_version,
+                    identity_binding = self._build_p_id_compositional_binding(
+                        scope_snapshot=scope_snapshot,
+                        evidence_snapshot=input_snapshot,
+                        proof=identity_proof,
+                        receipt=receipt,
+                        now=now,
                     )
                     if identity_binding.validate():
                         raise ValueError(
