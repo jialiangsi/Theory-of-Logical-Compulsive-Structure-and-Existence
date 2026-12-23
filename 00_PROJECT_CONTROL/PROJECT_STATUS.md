@@ -1,6 +1,10 @@
 # 项目状态（NGM Research Kernel）
 
-> **Current-state authority (2026-12-24):** Section 37 of `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md` and section 18 of `00_PROJECT_CONTROL/NGM_P_ID_OPEN_DOMAIN_CLOSURE_AUDIT_2026-12-23.md` supersede older snapshots. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code/test HEAD: `6ca2c0f6a69baf04b0b335c44e5126918787660e4c0f0b70e64878971fd176e6`; CI run `51435468280`: Python 3.11/3.12/3.13 each 768 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed. P_id/OpenDomain re-proof is consumed by a bounded integrated SIR/0.2 → RuleProtocol/2.1 internal Alpha harness, with six lifecycle scenarios and a versioned JSON replay/audit bundle. A real cryptographic trust-profile test now verifies a direct Ed25519 P_id identity proof plus a nested three-level local proof source chain with HMAC target contracts, Ed25519 source revalidation receipts and revocation checks; forged receipt, revoked P_id and missing nested leaf are rejected. SIR V2 binds typed postcondition witness specs into RuleProtocol readback contracts; the independent evidence-store resolver verifies tenant-pinned snapshots and independently evaluates all six scalar comparison operators, requiring four-valued TRUE/FALSE consistency and rejecting UNKNOWN/CONFLICT. This remains a bounded single-output Research Kernel: full ProofReplayInputBundle V6 hydration and isolated subprocess replay, formal ecological relation semantics/admission, live external provider acquisition, trusted provider-key registry/KMS, multi-output and compound/relational DSL, production resilience/security acceptance and Production GA remain open.
+> **Current-state authority (2026-12-24):** The current continuation authority is section 38 of `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md` and section 19 of `00_PROJECT_CONTROL/NGM_P_ID_OPEN_DOMAIN_CLOSURE_AUDIT_2026-12-23.md`. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code/test HEAD: `1e11c85385f4c4b8dd28331ad573628a31247e9684ab33895680dc546bc88789`; CI run `51441649211`: Python 3.11/3.12/3.13 each 769 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed. The ecological proof artifact V4 is now the default non-circular content-address schema, is accepted by the admission gate alongside V3 compatibility, and is tested against a complete relation proof DAG and target digest binding. V4 rejects full-scope digest fields embedded in relation proof nodes. The real cryptographic multi-hop P_id + A→B→C trust-profile fixture now exercises V4. However, the canonical ProofReplayInputBundle V6 → isolated subprocess path has not yet been integrated with this V4 multi-hop fixture; environment derivation remains DECLARED_NOT_FORMALIZED and no ecological relation may be reported SATISFIED. The P_id/OpenDomain → SIR/RuleProtocol internal Alpha remains a deterministic local/simulated demonstration, not a production release. External providers/readback, production trust roots/KMS/HSM, durable cross-system recovery, WORM audit, operational security/resilience and Production GA remain open.
+
+更新：2026-12-24
+开发分支：`research/ngm-proof-closure-admission-gate-2026-12-23`
+仓库：`jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`（private）
 
 更新：2026-12-21
 开发分支：`research/m0-source-integration`
@@ -431,3 +435,14 @@ The source review phase is complete. Engineering is now back in code-audit / har
 - M0 remains maintained; M1–M4 remain PARTIAL; M5 remains PARTIAL; M6 Production GA remains NOT_STARTED. The P(S)→OpenDomain path is integrated for signed identity-required scopes, but Alpha is NOT_RELEASED.
 - Next order, superseding section 26's earlier relation-formalization priority: (1) typed P_id node and independent replay in generic proof composition; (2) one PostgreSQL end-to-end P_id/OpenDomain runtime test including journal recovery; (3) combine the three-predicate deployment case with OpenDomain; (4) demonstrate P_task/P_exec operation acceptance/rejection and scope/evidence expansion; (5) package deterministic demo/trace bundle and internal Alpha acceptance.
 - The thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; the environment-derivation V1 document remains a design contract only. Do not promote relation availability or claim production readiness.
+
+
+## 2026-12-24 最新工程增量：生态关系证明工件 V4
+
+- 最新全绿基线：HEAD `1e11c85385f4c4b8dd28331ad573628a31247e9684ab33895680dc546bc88789`，CI `51441649211`；Python 3.11/3.12/3.13 各 769 passed / 3 skipped；PostgreSQL 16 为 69 passed。
+- 生态关系证明工件 V4 成为 builder 默认版本。V4 从内容寻址主体中移除完整 OpenDomain scope snapshot digest，仅绑定稳定的 relation scope basis；完整快照仍由 ProofReplayInputBundle V6 单独绑定并验证。
+- V4 会拒绝在关系 root、obligation、proof-reference 证书节点中重新引入完整 scope digest 字段，避免通过证书 DAG 重建循环依赖。
+- admission gate 已兼容 V3/V4；V3 仅作为历史兼容路径。完整证明 DAG、约束、快照绑定、目标工件 digest 的 V4 校验及循环字段负例已加入测试。
+- 真实 Ed25519 P_id + A→B→C 多跳 local proof trust-profile 测试现已使用 V4；伪造末端回执、撤销 P_id、缺失末端 proof source 均拒绝。
+- **尚未闭合：** 将该真实多跳链构造成完整规范化 ProofReplayInputBundle V6，经序列化/反序列化和隔离 subprocess worker 完整执行，并验证 exact bundle digest echo 与独立决策。环境衍生关系仍为 DECLARED_NOT_FORMALIZED，当前不能 admission SATISFIED。
+- 其余理论边界与生产 GA 阻塞项见 checkpoint section 38；不得把内部 Alpha、模拟 provider 或有限局域证明夸大为开放世界普遍完备或生产就绪。
