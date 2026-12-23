@@ -41,11 +41,12 @@ class EcologicalRelationAdmissionCoordinator:
             (admission_gate, "target_contract_store", "get"),
             (admission_gate, "artifact_store", "get_by_digest"),
             (admission_gate, "certificate_store", "get"),
-            (replay_scope_store, "get_proof", "get_proof"),
         ):
             value = getattr(owner, attr, None)
             if value is None or (method is not None and not callable(getattr(value, method, None))):
                 raise ValueError("ECOLOGICAL_COORDINATOR_DEPENDENCY_MISSING:" + attr)
+        if not callable(getattr(replay_scope_store, "get_proof", None)):
+            raise ValueError("ECOLOGICAL_COORDINATOR_PROOF_LOOKUP_REQUIRED")
         self.replay_service = replay_service
         self.admission_gate = admission_gate
         self.revalidation_store = replay_store
