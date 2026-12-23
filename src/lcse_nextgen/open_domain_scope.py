@@ -481,16 +481,17 @@ class EvidenceDomainSnapshot:
                 receipt for receipt in revocation_receipts
                 if receipt.evidence_id in source_evidence_ids
             )
+            revoked_evidence_ids = {receipt.evidence_id for receipt in source_revocations}
             for record in source_records:
                 verification = getattr(record.verification, "value", record.verification)
-                if verification == "VERIFIED":
+                if record.evidence_id in revoked_evidence_ids or verification == "REVOKED":
+                    status = "REVOKED"
+                elif verification == "VERIFIED":
                     status = "ACTIVE"
                     if record.valid_until:
                         valid_to = datetime.fromisoformat(record.valid_until.replace("Z", "+00:00"))
                         if evaluated_at > valid_to:
                             status = "EXPIRED"
-                elif verification == "REVOKED":
-                    status = "REVOKED"
                 elif verification == "INVALID":
                     status = "INVALID"
                 else:
