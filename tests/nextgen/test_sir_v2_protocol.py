@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from lcse_nextgen.dsl_to_sir_v2 import assemble_sir_v2
 from lcse_nextgen.sir_v2_backend import compile_sir_v2_to_backend
+from lcse_nextgen.sir_v2 import validate_sir_v2
 from lcse_nextgen.sir_v2_protocol import (
     compile_sir_v2_to_protocol, verify_sir_v2_protocol_artifact, derive_sir_v2_external_rule_refs,
 )
@@ -311,13 +312,13 @@ def test_sir_v2_and_ruleprotocol_bind_typed_postcondition_and_readback_refs():
         protocol_context=protocol_context, backend_artifact=backend_artifact,
         backend_registry=registry, p_id_trust_verifier=P_ID_TRUST,
     )
-    assert artifact.protocol.output_contract["typed_readback_contract_refs"] == (
+    assert tuple(artifact.protocol.output_contract["typed_readback_contract_refs"]) == (
         sir.think_graph.nodes[0].readback_contract.contract_ref,
     )
-    assert artifact.protocol.output_contract["typed_postcondition_witness_digests"] == tuple(
+    assert tuple(artifact.protocol.output_contract["typed_postcondition_witness_digests"]) == tuple(
         sorted(w.witness_digest for w in sir.think_graph.nodes[0].postcondition_witnesses)
     )
-    assert artifact.protocol.output_contract["result_contract_refs"] == (
+    assert tuple(artifact.protocol.output_contract["result_contract_refs"]) == (
         sir.think_graph.nodes[0].target_contract.result_contract_ref,
     )
     verified = verify_sir_v2_protocol_artifact(
