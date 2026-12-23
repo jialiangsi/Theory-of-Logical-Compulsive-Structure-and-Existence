@@ -216,7 +216,6 @@ class EcologicalRelationProofInputs:
     evidence_snapshot_digest: str
     domain_rule_snapshot_digest: str
     parameter_boundary_digest: str
-    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = ()
     environment_parameter_ref: str = ""
     participant_independence_proof_refs: tuple[str, ...] = ()
     transition_necessity_proof_refs: tuple[str, ...] = ()
@@ -237,6 +236,7 @@ class EcologicalRelationProofInputs:
     same_logic_layer_ref: str = ""
     same_goal_ref: str = ""
     same_boundary_ref: str = ""
+    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = ()
 
 
 def ecological_relation_assignment_digest(
