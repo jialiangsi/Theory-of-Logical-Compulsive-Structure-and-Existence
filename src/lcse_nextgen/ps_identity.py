@@ -1135,3 +1135,114 @@ class PSIdentityReductionService:
             else:
                 issues.append("P_ID_REPLAY_FAILED:" + code)
         return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
+class PIdIdentityNodeVerification:
+    status: str
+    issues: tuple[str, ...] = ()
+
+
+class PIdIdentityProofNodeVerifier:
+    """Independent verifier for typed P_ID_IDENTITY leaves in ProofCertificateV2."""
+
+    def __init__(self, identity_service: PSIdentityReductionService):
+        if not isinstance(identity_service, PSIdentityReductionService):
+            raise ValueError("P_ID_NODE_VERIFIER_SERVICE_INVALID")
+        self.identity_service = identity_service
+
+    def verify_node(
+        self, node: Any, *, scope_snapshot: OpenDomainScopeSnapshot,
+        evidence_snapshot: Any, claim: Any, now: datetime,
+    ) -> PIdIdentityNodeVerification:
+        from .proof_certificate_v2 import (
+            P_ID_IDENTITY_NODE_KIND, P_ID_IDENTITY_RULE_DIGEST,
+            P_ID_IDENTITY_RULE_REF, P_ID_IDENTITY_RULE_VERSION,
+        )
+        if (
+            getattr(node, "node_kind", None) != P_ID_IDENTITY_NODE_KIND
+            or getattr(node, "rule_ref", None) != P_ID_IDENTITY_RULE_REF
+            or getattr(node, "rule_version", None) != P_ID_IDENTITY_RULE_VERSION
+            or getattr(node, "rule_digest", None) != P_ID_IDENTITY_RULE_DIGEST
+        ):
+            return PIdIdentityNodeVerification(
+                "FAIL", ("P_ID_NODE_RULE_BINDING_INVALID",),
+            )
+        output = getattr(node, "output_structure", {})
+        assignment = output.get("assignment", {}) if isinstance(output, Mapping) else {}
+        if not isinstance(assignment, Mapping):
+            return PIdIdentityNodeVerification(
+                "FAIL", ("P_ID_NODE_ASSIGNMENT_INVALID",),
+            )
+        receipt_ref = assignment.get("receipt_ref", "")
+        target_ref = assignment.get("target_structure_ref", "")
+        try:
+            record = self.identity_service.record_store.get(receipt_ref)
+        except Exception:
+            return PIdIdentityNodeVerification(
+                "INCONCLUSIVE", ("P_ID_NODE_RECORD_STORE_UNAVAILABLE",),
+            )
+        if not isinstance(record, PSIdentityRecord):
+            return PIdIdentityNodeVerification(
+                "INCONCLUSIVE", ("P_ID_NODE_RECORD_NOT_FOUND",),
+            )
+        receipt = record.receipt
+        expected_proof_ref = (
+            "proof:p-id:" + receipt_ref[len("p-id-receipt-sha256:"):]
+            if isinstance(receipt_ref, str)
+            and receipt_ref.startswith("p-id-receipt-sha256:") else ""
+        )
+        expected_certificate_ref = "ps-certificate-sha256:" + receipt.certificate_digest
+        expected_bindings = {
+            "identity_proof_ref": expected_proof_ref,
+            "target_structure_ref": receipt.target_structure_ref,
+            "identity_contract_ref": receipt.identity_contract_ref,
+            "receipt_ref": receipt.receipt_ref,
+            "certificate_ref": expected_certificate_ref,
+            "certificate_digest": receipt.certificate_digest,
+            "projection_digest": receipt.projection_digest,
+            "scope_digest": receipt.scope_digest,
+            "source_evidence_snapshot_digest": receipt.source_evidence_snapshot_digest,
+            "scope_evidence_snapshot_digest": receipt.scope_evidence_snapshot_digest,
+            "rule_snapshot_ref": receipt.rule_snapshot_ref,
+            "rule_snapshot_digest": receipt.rule_snapshot_digest,
+            "candidate_language_digest": receipt.candidate_language_digest,
+            "checker_version": receipt.checker_version,
+        }
+        if any(assignment.get(key) != value for key, value in expected_bindings.items()):
+            return PIdIdentityNodeVerification(
+                "FAIL", ("P_ID_NODE_RECEIPT_BINDING_MISMATCH",),
+            )
+        if (
+            target_ref not in scope_snapshot.identity_target_refs
+            or node.claim_ref != getattr(claim, "claim_id", None)
+            or getattr(claim, "subject_ref", None) != target_ref
+            or getattr(claim, "scope_id", None) != scope_snapshot.scope_id
+            or output.get("structure_ref") != "structure:" + target_ref
+            or output.get("effect") != "P_ID_LOCKED_WITHIN_SCOPE"
+        ):
+            return PIdIdentityNodeVerification(
+                "FAIL", ("P_ID_NODE_SCOPE_OR_CLAIM_BINDING_MISMATCH",),
+            )
+        certificate_evidence_refs = record.certificate_payload.get("evidence_refs")
+        if (
+            not isinstance(certificate_evidence_refs, (tuple, list))
+            or tuple(certificate_evidence_refs) != node.evidence_refs
+        ):
+            return PIdIdentityNodeVerification(
+                "FAIL", ("P_ID_NODE_EVIDENCE_BINDING_MISMATCH",),
+            )
+        issues = self.identity_service.verify_record(
+            scope=scope_snapshot, evidence_snapshot=evidence_snapshot,
+            receipt_ref=receipt_ref, now=now,
+        )
+        if not issues:
+            return PIdIdentityNodeVerification("PASS")
+        if set(issues).issubset({
+            "P_ID_REPLAY_RECORD_NOT_FOUND",
+            "P_ID_REPLAY_TRUST_STORE_INTEGRITY_OR_TENANT_FAILED",
+            "P_ID_REPLAY_PROJECTION_FAILED",
+            "P_ID_REPLAY_FAILED:EVIDENCE_SNAPSHOT_UNAVAILABLE",
+        }):
+            return PIdIdentityNodeVerification("INCONCLUSIVE", issues)
+        return PIdIdentityNodeVerification("FAIL", issues)
