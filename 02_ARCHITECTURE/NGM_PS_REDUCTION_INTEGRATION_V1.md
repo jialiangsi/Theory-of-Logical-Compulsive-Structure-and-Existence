@@ -1,6 +1,6 @@
 # NGM P(S) reduction integration V1
 
-Status: architecture gap analysis and integration contract. This is not an implementation claim.
+Status: architecture gap analysis plus current integration record. Earlier sections preserve the historical gap analysis; section 12 is the current implementation authority. This remains a bounded research-kernel capability, not global open-domain proof or Production GA.
 
 ## 1. Current implementation finding
 
@@ -140,3 +140,66 @@ SnapshotPSReductionProjector deterministically regenerates the finite candidate 
 Added PostgresPSIdentityTargetContractStore and migrations 041/042. PostgreSQL runtime composition now requires both the P_id receipt/certificate store and the signed participant-contract store when a reducer is configured. Ecological relation scopes must require P_id locks for every participant.
 
 Remaining trust boundary: the contract issuer must be authoritative for target extension/schema; the scope resolver must verify the closed object domain and closure certificate; the evidence/revocation verifiers need production trust roots. P_id results remain finite-language/local-scope results.
+
+## 12. 当前实现状态：P_id 已接入 identity-required OpenDomain 路径（2026-12-23）
+
+### 12.1 端到端运行路径
+
+当前代码路径为：
+
+`Signed ProofTargetContract(required_identity_target_refs)`
+→ `PostgresOpenDomainScopeResolver`
+→ `OpenDomainScopeSnapshot(identity_lock_required, identity_target_refs)`
+→ `OpenDomainPipeline.run_scoped`
+→ `PSIdentityReductionService`
+→ `EvidenceBackedPSReductionSourceResolver`
+→ `SnapshotPSReductionProjector`
+→ `EAG-PS generation / solve / independent checker`
+→ `signed P_id receipt + PSIdentityRecord`
+→ `OpenDomainRunResult.identity_bindings`
+→ `durable run journal / recovery verification`.
+
+P_id proof record 与 LocalScope proof 仍是不同类型和不同存储域。不能为了复用普通 proof revalidation plan 而把 P_id proof 写入无关 LocalScope digest。
+
+### 12.2 已实现的运行时契约
+
+- `ProofTargetContract.required_identity_target_refs` 由 HMAC reference signer 和 Ed25519 signer 纳入签名正文与 contract digest；空值不写入 body，以保持旧 claim-only contract digest 兼容。
+- `PostgresOpenDomainScopeResolver` 要求 signed target contract 与 scope 的 identity target set 精确一致；若 contract 要求 P_id 锁，scope 不得关闭；若 scope 自行打开 identity lock 或声明 identity targets，contract 必须提供签名 authority。
+- 对生态关系约束，scope resolver 要求每个 participant_ref 均包含在签名的 required_identity_target_refs 中。此检查只建立身份覆盖前置条件，不证明关系语义。
+- `PIdIdentityProofBinding` 暴露 target_structure_ref、proof_ref、receipt_ref、certificate_ref/digest、identity_contract_ref、scope_digest、checker_version。
+- `OpenDomainRunResult` 区分 `LOCKED_WITHIN_SCOPE` 和 `NOT_REQUIRED`；result parser 检查 binding 规范顺序、proof/receipt/certificate 引用关系、摘要格式和 status/binding 一致性。
+- run journal 同时保存 `identity_proofs` 与 `identity_bindings`。恢复时按冻结 evidence snapshot 和 identity scope 重建 proof 记录，核对 receipt/certificate/contract/checker，并要求 journal result 中的 binding 与恢复结果完全一致。
+- 旧 journal 若包含 P_id proof 却缺少新 binding，不允许静默升级或伪造绑定；应 fail-closed 并按新的 run/contract 重新执行。
+
+### 12.3 当前自动化验证
+
+最新已验证代码 SHA：`6cfeee53258b33408d54126f68c79a9944cc410fe41b51ef8ebbd1489322a96c`。
+
+CI run `51343789574` 全绿：
+- Python 3.11：713 passed / 3 skipped；
+- Python 3.12：713 passed / 3 skipped；
+- Python 3.13：713 passed / 3 skipped；
+- PostgreSQL 16 tenant-RLS/store integration：50 passed。
+
+新增测试分别覆盖：
+- 三谓词微服务部署 P(S) 最小核心及三个独立反例；
+- 真实 evidence-backed P_id reducer 接入 OpenDomainPipeline；
+- P_id typed result binding、journal 持久化与 idempotent recovery；
+- signed required_identity_target_refs 的 signer/verifier/scope resolver；
+- PostgreSQL target-contract store 对 identity target refs 的持久化 round-trip。
+
+### 12.4 仍未完成，不能宣称 Alpha 已交付
+
+1. P_id EAG-PS certificate 仍是独立 certificate + signed receipt，尚未成为 generic `ProofCertificateV2` DAG 内的 typed identity node，也没有通用 compositional checker 的专用 replay 分支。
+2. P_id/OpenDomain 真实集成测试使用 in-memory stores；PostgreSQL identity/contract/evidence stores 与 runtime composition 还没有在同一完整 P_id run 中贯通。
+3. 三谓词 deployment P(S) test 尚未接入完整 OpenDomain demo。
+4. P_task、P_exec、R(S_n)、操作前后置条件和真实执行 readback 仍是独立层次，不得因 P_id 通过而默认通过。
+5. 13 类生态关系仍为 `DECLARED_NOT_FORMALIZED`，不得由 P_id participant coverage 或 schema resolver 自动升级。
+
+### 12.5 下一步顺序
+
+1. 为 P_id 建立 typed proof node/reference 与独立 replay，并在 ProofCertificateV2 中明确其节点类型和证据边界。
+2. 完成 PostgreSQL 真实端到端 P_id/OpenDomain 运行与恢复测试。
+3. 把三谓词 deployment 例子接入同一 OpenDomain runtime，并分离 P_id/P_task/P_exec。
+4. 完成 scope expansion、evidence conflict/expiry/revocation 和确定性结果呈现 demo。
+5. 按 `02_ARCHITECTURE/NGM_ALPHA_ACCEPTANCE_CRITERIA_V1.md` 打包内部 Alpha。
