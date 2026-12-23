@@ -71,7 +71,7 @@ The Alpha runtime must execute this order:
 9. Persist the same binding in the durable run journal; recovery must reconstruct and re-verify the proof/receipt and reject any mismatch.
 10. Preserve the original frozen evidence/rule snapshots and make scope expansion produce a new proof obligation rather than silently extending an old proof.
 
-The current research branch contains the evidence-backed P_id service, scoped OpenDomain invocation, signed identity-target authority, typed P_id compositional proof leaves, independent replay, durable result/journal bindings, and a PostgreSQL 16 end-to-end deployment test. That test exercises the valid deployment plus the three independent counterexamples, proves the three-predicate minimum, persists the receipt/identity record/proof certificate/run journal under tenant RLS, and recovers idempotently. The evidence-axis scope-expansion lifecycle is now tested through revalidation-required, candidate demotion, idempotent recovery and fresh P_id re-proof under a new immutable identity-contract version. P_id non-lock outcomes are typed and journaled as terminal IDENTITY_BLOCKED results without candidate generation. The deterministic operator-runnable demo and trace output are packaged and pass CI. The Alpha is still not released: object/semantic-axis expansion, scoped expiry/revocation/contradiction, full candidate-level uncertainty presentations and adversarial cases remain.
+The current research branch contains the evidence-backed P_id service, scoped OpenDomain invocation, signed identity-target authority, typed P_id compositional proof leaves, independent replay, durable result/journal bindings, and a PostgreSQL 16 end-to-end deployment test. That test exercises the valid deployment plus the three independent counterexamples, proves the three-predicate minimum, persists the receipt/identity record/proof certificate/run journal under tenant RLS, and recovers idempotently. The evidence-axis scope-expansion lifecycle is now tested through revalidation-required, candidate demotion, idempotent recovery and fresh P_id re-proof under a new immutable identity-contract version. P_id non-lock outcomes are typed and journaled as terminal IDENTITY_BLOCKED results without candidate generation. Candidate results expose a reason-bound presentation status and round-trip ADMISSIBLE, UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID, RESOURCE_LIMIT and FALSE through the durable run-result serializer. Object/semantic identity-scope digest changes reject the old signed contract; expired evidence remains INCONCLUSIVE rather than being coerced to FALSE. The deterministic operator-runnable demo and trace output are packaged and pass CI. The Alpha is still not released: object/semantic-axis expansion, scoped expiry/revocation/contradiction, full candidate-level uncertainty presentations and adversarial cases remain.
 
 ## 5. Required Alpha demonstrations
 
@@ -116,7 +116,7 @@ The P_id composition and PostgreSQL deployment integration gates are now impleme
 
 Current known gaps before the bounded internal Alpha is released:
 
-1. Evidence-axis expansion and fresh P_id re-proof are implemented and tested. Still demonstrate object- and semantic-axis expansion end to end; scoped evidence expiry, revocation and contradiction; and the complete candidate/result presentation contract for UNKNOWN/CONFLICT/OUT_OF_SCOPE/INVALID/RESOURCE_LIMIT. A changed scope must create a new P_id obligation; certificates remain local to their frozen scope.
+1. Evidence-axis expansion and fresh P_id re-proof are implemented and tested. Still demonstrate fresh signed P_id re-proof after object- and semantic-axis expansion; scoped revocation and contradiction through the complete P_id → OpenDomain runtime; and source-path/adversarial candidate presentation tests. Expired evidence is already shown to produce INCONCLUSIVE at the P_id reducer. A changed scope must create a new P_id obligation; certificates remain local to their frozen scope.
 2. Add adversarial tamper, replay, key/contract mismatch and resource-boundary cases to the demo bundle.
 3. Extend the candidate-only operation demonstration with explicit postcondition closure and independent readback contracts. Do not claim external execution until real provider, trust and readback gates pass.
 4. The thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; they must not be promoted to SATISFIED.
@@ -150,7 +150,7 @@ PYTHONPATH=src python -m examples.nextgen.deployment_identity_open_domain_demo
 
 The demo uses fixed demo-only signing keys and a frozen evaluation time. Its test runs the full P_id → typed proof composition → OpenDomain admission path and idempotent recovery. Local stores are ephemeral SQLite/in-memory only; PostgreSQL tenant-RLS persistence and recovery are separately verified by the dedicated PostgreSQL 16 E2E test.
 
-Latest green CI at the current checkpoint: `6167643ed4ccff26d745bcbf75fae939d0cd3747570a480b6b891f3da774affa`, run `51377032290`; Python 3.11/3.12/3.13 each 722 passed / 3 skipped; PostgreSQL 16 52 passed.
+Latest green branch/test CI: `c9b557c5d89067fa7f1b89c26355140451bc381cd6e31127b538c77ba7bf5e12`, run `51380085134`; Python 3.11/3.12/3.13 each 726 passed / 3 skipped; PostgreSQL 16 52 passed.
 
 
 ## 9. P_task/P_exec operation-admission demonstration
@@ -176,3 +176,6 @@ The evidence-axis revalidation lifecycle now has an end-to-end bounded test: lat
 When P_id cannot lock, OpenDomain now returns typed `INCONCLUSIVE`, `REJECTED`, `BOUNDED_ONLY`, or `NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE` outcomes, with issue and PS/checker status fields. No candidate is generated. A durable run transitions to terminal `IDENTITY_BLOCKED`, preserving the evidence snapshot and result digest for idempotent recovery. Migration 046 and PostgreSQL ledger tests cover this terminal state.
 
 These are research-kernel gates, not a released Alpha. Full object/semantic-axis re-proof, scoped expiry/revocation/contradiction, candidate-level UNKNOWN/CONFLICT/OUT_OF_SCOPE/INVALID/RESOURCE_LIMIT presentations, and adversarial cases remain required.
+
+
+Candidate-level result presentation is now explicit and journal-stable: each result carries a reason and a derived `presentation_status` for ADMISSIBLE, UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID, RESOURCE_LIMIT or FALSE. The parser recomputes and checks the stored presentation status during replay. Current unit tests cover the mapping and round-trip; source-path and adversarial tamper tests remain required before Alpha sign-off.
