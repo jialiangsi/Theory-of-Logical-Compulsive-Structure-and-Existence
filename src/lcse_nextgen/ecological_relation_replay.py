@@ -542,10 +542,16 @@ class EcologicalRelationProofArtifact:
                     item.non_substitution_proof_ref for item in element_bindings
                 )),
             }
-            actual_obligation_proofs = {
-                binding.obligation_kind: tuple(sorted(binding.required_proof_refs))
-                for binding in self.obligation_bindings
-            }
+            actual_obligation_proofs = {}
+            for obligation_binding in self.obligation_bindings:
+                if (
+                    not isinstance(obligation_binding, EcologicalProofObligationBinding)
+                    or obligation_binding.validate()
+                ):
+                    continue
+                actual_obligation_proofs[obligation_binding.obligation_kind] = tuple(
+                    sorted(obligation_binding.required_proof_refs)
+                )
             for obligation_kind, expected_refs in expected_element_proofs.items():
                 if actual_obligation_proofs.get(obligation_kind) != expected_refs:
                     issues.append(
