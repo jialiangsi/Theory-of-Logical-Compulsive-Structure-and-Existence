@@ -1005,6 +1005,8 @@ def test_public_open_domain_run_cannot_forge_relation_gate_satisfaction(tmp_path
 def test_scoped_structure_admission_requires_trusted_p_id_reducer_before_candidate_generation(tmp_path):
     pipeline, evidence_store, candidate_store, checker = build_pipeline(tmp_path)
     evidence_store.register_claim(CLAIM)
+    for bundle in pipeline.evidence_provider.bundles:
+        evidence_store.append_evidence(bundle.record, bundle.receipt, now=NOW)
     base = make_scope_snapshot(evidence_store)
     scope = replace(
         base,
@@ -1172,6 +1174,8 @@ def test_scoped_ecological_admission_coordinator_is_required_before_candidate_ge
         tmp_path, identity_reducer=FakeIdentityReducer(),
     )
     evidence_store.register_claim(CLAIM)
+    for bundle in pipeline.evidence_provider.bundles:
+        evidence_store.append_evidence(bundle.record, bundle.receipt, now=NOW)
     base = make_scope_snapshot(evidence_store)
     participant = "entity:participant-eco"
     object_domain = replace(
@@ -1286,6 +1290,8 @@ def test_scoped_run_reuses_journaled_p_id_proof_on_retry_with_new_clock(tmp_path
         tmp_path, identity_reducer=reducer,
     )
     pipeline.evidence_store = evidence_store
+    for bundle in pipeline.evidence_provider.bundles:
+        evidence_store.append_evidence(bundle.record, bundle.receipt, now=NOW)
     base = make_scope_snapshot(evidence_store)
     scope = replace(
         base,
