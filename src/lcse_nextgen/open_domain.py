@@ -624,6 +624,7 @@ class OpenDomainPipeline:
         _identity_bindings: tuple[PIdIdentityProofBinding, ...] = (),
         _input_evidence_snapshot_digest: str = "",
         _identity_evidence_snapshot_digest: str = "",
+        _identity_evidence_snapshot: EvidenceStoreSnapshot | None = None,
     ) -> OpenDomainRunResult:
         now = datetime.now(timezone.utc) if now is None else now
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -708,6 +709,14 @@ class OpenDomainPipeline:
             )
         ):
             raise ValueError("OPEN_DOMAIN_IDENTITY_JOURNAL_BINDING_INVALID")
+        if _identity_bindings:
+            if (
+                not isinstance(_identity_evidence_snapshot, EvidenceStoreSnapshot)
+                or _identity_evidence_snapshot.snapshot_digest != _identity_evidence_snapshot_digest
+            ):
+                raise ValueError("OPEN_DOMAIN_IDENTITY_EVIDENCE_SNAPSHOT_REQUIRED")
+        elif _identity_evidence_snapshot is not None:
+            raise ValueError("OPEN_DOMAIN_IDENTITY_EVIDENCE_SNAPSHOT_UNEXPECTED")
 
         journal = None
         journal_run_id = _journal_run_id or request.request_id
@@ -780,6 +789,10 @@ class OpenDomainPipeline:
                     "identity_bindings": [_to_jsonable(item) for item in _identity_bindings],
                     "input_evidence_snapshot_digest": _input_evidence_snapshot_digest,
                     "identity_evidence_snapshot_digest": _identity_evidence_snapshot_digest,
+                    "identity_evidence_snapshot": (
+                        _evidence_snapshot_to_payload(_identity_evidence_snapshot)
+                        if _identity_evidence_snapshot is not None else None
+                    ),
                     "relation_gate": {
                         "status": _relation_gate_status,
                         "value": _relation_value,
@@ -802,6 +815,11 @@ class OpenDomainPipeline:
                 != _input_evidence_snapshot_digest
                 or journal.payload.get("identity_evidence_snapshot_digest", "")
                 != _identity_evidence_snapshot_digest
+                or (
+                    _identity_evidence_snapshot is not None
+                    and journal.payload.get("identity_evidence_snapshot")
+                    != _evidence_snapshot_to_payload(_identity_evidence_snapshot)
+                )
             ):
                 raise ValueError("OPEN_DOMAIN_RUN_IDENTITY_PROOF_REPLAY_MISMATCH")
             expected_gate = {
