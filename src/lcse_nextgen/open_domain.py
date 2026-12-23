@@ -121,6 +121,8 @@ class PIdIdentityProofBinding:
             self.compositional_certificate_ref,
             self.compositional_certificate_digest,
         )
+        if any(not isinstance(value, str) for value in composition):
+            issues.append("OPEN_DOMAIN_P_ID_COMPOSITIONAL_BINDING_TYPE_INVALID")
         if any(composition) and not all(composition):
             issues.append("OPEN_DOMAIN_P_ID_COMPOSITIONAL_BINDING_INCOMPLETE")
         if all(isinstance(value, str) and value for value in composition):
@@ -1395,7 +1397,10 @@ class OpenDomainPipeline:
             "scope_digest": proof.scope.scope_digest,
             "checker_version": receipt.checker_version,
         }
-        if self.proof_certificate_store is None:
+        if (
+            self.proof_certificate_store is None
+            or not isinstance(self.identity_reducer, PSIdentityReductionService)
+        ):
             if self.require_p_id_compositional_certificate:
                 raise ValueError("OPEN_DOMAIN_P_ID_COMPOSITION_STORE_REQUIRED")
             binding = PIdIdentityProofBinding(**base)
