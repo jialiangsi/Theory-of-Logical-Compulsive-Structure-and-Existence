@@ -1524,6 +1524,9 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         rank_ref="rank:local",
     )
     assert scope.validate() == ()
+    identity_source_snapshot = evidence_store.snapshot_for_claims(
+        scope.claim_refs, scope.scope_id,
+    )
     contract_private = Ed25519PrivateKey.generate()
     contract_signer = Ed25519PSIdentityTargetContractSigner(
         contract_private, "ed25519:p-id-target-contract:alpha",
@@ -1554,7 +1557,7 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         "schema": ((CLAIM.predicate_ref, "Bool"),),
         "constants": ((CLAIM.predicate_ref, (False, True)),),
         "candidate_language_complete": True,
-        "source_evidence_snapshot_digest": source_snapshot.snapshot_digest,
+        "source_evidence_snapshot_digest": identity_source_snapshot.snapshot_digest,
         "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
         "rule_snapshot_ref": scope.rule_snapshot_ref,
         "rule_version": scope.rule_version,
