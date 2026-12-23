@@ -1933,7 +1933,15 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         assert journal is not None
         original_bindings = [dict(item) for item in journal.payload["identity_bindings"]]
         tampered_bindings = [dict(item) for item in original_bindings]
-        tampered_bindings[0]["certificate_digest"] = "0" * 64
+        tampered_digest = "0" * 64
+        tampered_bindings[0]["certificate_digest"] = tampered_digest
+        tampered_bindings[0]["certificate_ref"] = "ps-certificate-sha256:" + tampered_digest
+        tampered_bindings[0]["compositional_proof_ref"] = "proof:p-id-composed:" + digest({
+            "identity_proof_ref": tampered_bindings[0]["proof_ref"],
+            "receipt_ref": tampered_bindings[0]["receipt_ref"],
+            "scope_digest": tampered_bindings[0]["scope_digest"],
+            "certificate_digest": tampered_digest,
+        })
         journal.payload["identity_bindings"] = tampered_bindings
         try:
             pipeline.run_scoped(
