@@ -2,7 +2,7 @@
 
 Status: theory/design integration checkpoint and isolated research-branch implementation. NOT a production release, NOT merged to main, and NOT authorization to claim open-domain ecological admission complete.
 
-> **Current continuation authority (2026-12-23):** Section 28 supersedes the earlier next-action ordering in sections 26–27. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code SHA: `a105417f100ac72d76caa132b604f050279cc6e6d7751df989922bb7a3f56141`; CI run `51358034017`: Python 3.11/3.12/3.13 each 719 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 51 passed. Subsequent commits to README, PROJECT_STATUS and this checkpoint are documentation-only. Current priority is completing P_id proof composition and PostgreSQL end-to-end OpenDomain integration, then delivering the bounded Alpha defined in `02_ARCHITECTURE/NGM_ALPHA_ACCEPTANCE_CRITERIA_V1.md`.
+> **Current continuation authority (2026-12-23):** Section 28 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code SHA: `31aaafbb7b884d8ce254bb128a28bc7937774117537fde9ef49be288b5727e0f`; CI run `51361862154`: Python 3.11/3.12/3.13 each 721 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 51 passed. P_id → OpenDomain proof closure, PostgreSQL three-predicate deployment E2E, deterministic local demo and recovery replay are verified. The current priority is linked P_id → P_task/P_exec operation admission, then scope/evidence expansion and uncertainty/adversarial Alpha cases. This remains Research Kernel / Engineering Candidate, not an Alpha release or Production GA.
 
 ## 1. Repository boundary
 
@@ -684,12 +684,11 @@ The PostgreSQL E2E exposed a real persistence boundary defect: JSONB converts ce
 
 ### 28.6 Next engineering order — no repetition of completed P_id work
 
-1. Freeze and package the deployment E2E as a deterministic runnable internal demo: fixtures, seed procedure, operator command, expected typed output, proof/evidence trace and recovery replay.
-2. Add explicit P_task/P_exec separation to the same deployment example: accept/reject task and environment constraints independently from P_id; demonstrate identity-preserving and identity-breaking transformations.
-3. Exercise three-axis scope expansion and evidence addition/expiry/revocation/conflict; prove that a changed scope creates a new P_id obligation and that old certificates remain valid only for their original frozen scope.
-4. Complete typed result presentation for UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID and RESOURCE_LIMIT and package adversarial/tamper cases.
-5. Resume formalization of ecological relations one relation at a time; the thirteen relation kinds remain `DECLARED_NOT_FORMALIZED`.
-6. Continue production gates: KMS/HSM/PKI custody and rotation/revocation, hardened sandbox/egress, real provider adapters and independent readback, durable outbox/cross-store recovery, WORM audit, observability/SLO, security review, load/chaos/failover, disaster recovery and deployment acceptance.
+1. Add explicit P_task/P_exec separation to the deployment example: accept/reject task and environment constraints independently from P_id; demonstrate identity-preserving and identity-breaking transformations. Keep this as structural candidate admission only, not external execution or authorization.
+2. Exercise three-axis scope expansion and evidence addition/expiry/revocation/conflict; prove that a changed scope creates a new P_id obligation and that old certificates remain valid only for their original frozen scope.
+3. Complete typed result presentation for UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID and RESOURCE_LIMIT and add adversarial/tamper/key/contract/resource-boundary cases.
+4. Resume formalization of ecological relations one relation at a time; the thirteen relation kinds remain `DECLARED_NOT_FORMALIZED`.
+5. Continue production gates: KMS/HSM/PKI custody and rotation/revocation, hardened sandbox/egress, real provider adapters and independent readback, durable outbox/cross-store recovery, WORM audit, observability/SLO, security review, load/chaos/failover, disaster recovery and deployment acceptance.
 
 The P_id identity lock is no longer a standalone module disconnected from OpenDomain. The bounded deployment P(S) proof now traverses evidence projection → EAG-PS → signed receipt → typed compositional proof node → OpenDomain admission → PostgreSQL persistence → independent replay/recovery. This closes that integration slice; it does not close arbitrary open-world semantics, P_task/P_exec execution, all relation kinds or Production GA.
 
