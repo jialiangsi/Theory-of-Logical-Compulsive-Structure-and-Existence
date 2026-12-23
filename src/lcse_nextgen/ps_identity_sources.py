@@ -410,14 +410,35 @@ class EvidenceBackedPSReductionSourceResolver:
                             or (domain_entry.claim_ref and domain_entry.claim_ref != claim.claim_id)
                             or (domain_entry.scope_ref and domain_entry.scope_ref != scope.scope_id)):
                             raise ValueError("PS_SOURCE_EVIDENCE_DOMAIN_BINDING_MISMATCH")
-                        expected_verification = {
-                            "ACTIVE": EvidenceVerification.VERIFIED,
-                            "REVOKED": EvidenceVerification.REVOKED,
-                            "UNVERIFIED": EvidenceVerification.UNVERIFIED,
-                            "INVALID": EvidenceVerification.INVALID,
-                        }.get(domain_entry.status)
-                        if expected_verification is not None and record.verification is not expected_verification:
-                            raise ValueError("PS_SOURCE_EVIDENCE_STATUS_MISMATCH")
+                        if domain_entry.status == "REVOKED":
+                            if record.verification is EvidenceVerification.REVOKED:
+                                pass
+                            elif record.verification is EvidenceVerification.VERIFIED:
+                                revocation_receipt = next(
+                                    (
+                                        receipt for receipt in evidence_snapshot.revocation_receipts
+                                        if receipt.evidence_id == record.evidence_id
+                                    ),
+                                    None,
+                                )
+                                if (
+                                    revocation_receipt is None
+                                    or self.revocation_verifier is None
+                                    or not self.revocation_verifier.verify(
+                                        revocation_receipt, now=now,
+                                    )
+                                ):
+                                    raise ValueError("PS_SOURCE_EVIDENCE_REVOCATION_RECEIPT_INVALID")
+                            else:
+                                raise ValueError("PS_SOURCE_EVIDENCE_STATUS_MISMATCH")
+                        else:
+                            expected_verification = {
+                                "ACTIVE": EvidenceVerification.VERIFIED,
+                                "UNVERIFIED": EvidenceVerification.UNVERIFIED,
+                                "INVALID": EvidenceVerification.INVALID,
+                            }.get(domain_entry.status)
+                            if expected_verification is not None and record.verification is not expected_verification:
+                                raise ValueError("PS_SOURCE_EVIDENCE_STATUS_MISMATCH")
                         if (not isinstance(payload, Mapping)
                             or payload.get("claim_id") != claim.claim_id
                             or payload.get("tenant_ref") != tenant
