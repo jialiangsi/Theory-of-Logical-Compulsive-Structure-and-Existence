@@ -174,7 +174,8 @@ def test_ecological_relation_artifact_binds_typed_proof_reference_nodes_and_all_
         ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
     )
     from lcse_nextgen.relation_semantics import (
-        EcologicalRelationConstraint, ecological_relation_assignment_digest,
+        EcologicalRelationConstraint, EcologicalRelationConstraintElementProofInput,
+        ecological_relation_assignment_digest,
     )
 
     kind = EcologicalRelationKind.ENVIRONMENT_DERIVATION
@@ -408,6 +409,44 @@ def test_ecological_relation_artifact_binds_typed_proof_reference_nodes_and_all_
         constraint=constraint, certificate=certificate,
         target_contract=target, **snapshots,
     ) == ()
+
+    element_binding = EcologicalRelationConstraintElementProofInput(
+        "constraint-element:1", "proof:constraint-element:1",
+        "proof:minimality:1", "proof:non-substitution:1",
+    )
+    expanded_obligations = (
+        "SOURCE_CORE_PRESERVED",
+        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
+        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+    )
+    expanded_refs = tuple(sorted((
+        *required_refs, "proof:constraint-element:1",
+        "proof:minimality:1", "proof:non-substitution:1",
+    )))
+    expanded_assignment = ecological_relation_assignment_digest(
+        kind, basis, expanded_obligations, expanded_refs, (element_binding,),
+    )
+    expanded_constraint = replace(
+        constraint,
+        proof_target_assignment_digest=expanded_assignment,
+        proof_obligation_kinds=expanded_obligations,
+        required_proof_refs=expanded_refs,
+        relation_constraint_element_bindings=(element_binding,),
+    )
+    expanded_target = SimpleNamespace(
+        ecological_relation_artifact_digest=artifact.content_digest,
+        relation_constraint_assignment_digest=expanded_assignment,
+        expected_effect="ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+        required_proof_refs=expanded_refs,
+        required_assumption_refs=(),
+    )
+    expanded_issues = artifact.validate_against(
+        constraint=expanded_constraint, certificate=certificate,
+        target_contract=expanded_target, **snapshots,
+    )
+    assert "ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_ELEMENT_OBLIGATION_BINDING_MISMATCH" in expanded_issues
+
     tampered = replace(proof_reference_nodes[0], rule_digest="3" * 64)
     tampered_nodes = (tampered, *proof_reference_nodes[1:], obligation_node, root)
     tampered_certificate = replace(
