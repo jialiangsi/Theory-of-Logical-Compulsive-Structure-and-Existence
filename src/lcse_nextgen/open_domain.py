@@ -1300,14 +1300,14 @@ class OpenDomainPipeline:
                             and isinstance(decision.artifact_digest, str)
                             and len(decision.artifact_digest) == 64
                             and all(ch in "0123456789abcdef" for ch in decision.artifact_digest)
-                            and isinstance(decision.plan_id, str)
-                            and decision.plan_id.startswith("proof-revalidation-plan:")
+                            and isinstance(decision.replay_plan_id, str)
+                            and decision.replay_plan_id.startswith("proof-revalidation-plan:")
                             and bool(decision.verified_proof_refs)
                         )
                         decision_payload.update({
                             "decision_status": getattr(decision, "status", "INVALID"),
                             "decision_artifact_digest": getattr(decision, "artifact_digest", ""),
-                            "decision_plan_id": getattr(decision, "plan_id", ""),
+                            "decision_plan_id": getattr(decision, "replay_plan_id", ""),
                             "decision_issues": list(getattr(decision, "issues", ())),
                             "verified_proof_refs": list(getattr(decision, "verified_proof_refs", ())),
                             "decision_valid": decision_valid,
