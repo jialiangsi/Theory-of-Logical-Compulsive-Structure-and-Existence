@@ -1914,7 +1914,11 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
             replace(request(), request_id="request:pipeline:" + request_suffix),
             reproof_scope, tenant_ref="tenant:p", now=revalidation_now,
         )
-        assert axis_result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
+        assert axis_result.identity_lock_status == "LOCKED_WITHIN_SCOPE", (
+            axis_result.identity_issues,
+            axis_result.identity_ps_status,
+            axis_result.identity_checker_status,
+        )
         assert axis_result.identity_revalidation_required is False
         assert axis_result.identity_bindings[0].scope_digest == identity_scope.scope_digest
         assert axis_result.identity_bindings[0].identity_contract_ref == fresh_contract.contract_ref
