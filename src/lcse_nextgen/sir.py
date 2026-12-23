@@ -228,10 +228,10 @@ def _validate_sir(sir:SIRModule,*,external_rule_refs:tuple[SIRExternalRuleRefere
   endpoints=(*getattr(rel,"source_structure_refs",()),*getattr(rel,"target_structure_refs",()))
   if any(x not in ids for x in endpoints):issues.append("SIR_RELATION_ENDPOINT_MISSING")
  schema_snapshots=_resolve_schema_snapshots(sir.schema_snapshots,issues)
- constraint_ids=set();kinds=set()
+ constraint_ids=set();constraints_by_id={};kinds=set()
  for c in sir.constraints:
   if not c.constraint_id or c.constraint_id in constraint_ids:issues.append("SIR_CONSTRAINT_ID_INVALID")
-  constraint_ids.add(c.constraint_id)
+  constraint_ids.add(c.constraint_id);constraints_by_id[c.constraint_id]=c
   if not isinstance(c.kind,ConstraintKind):issues.append("SIR_CONSTRAINT_KIND_INVALID")
   else:kinds.add(c.kind)
   if c.scope_id!=sir.scope_id:issues.append("SIR_CONSTRAINT_SCOPE_MISMATCH")
@@ -332,7 +332,7 @@ def _validate_sir(sir:SIRModule,*,external_rule_refs:tuple[SIRExternalRuleRefere
   ):
    issues.append("SIR_TYPED_READBACK_CONTRACT_BINDING_MISMATCH")
   for condition_ref in typed_contract.postcondition_refs:
-   constraint=constraints.get(condition_ref)
+   constraint=constraints_by_id.get(condition_ref)
    if constraint is None or constraint.kind is not ConstraintKind.POSTCONDITION:
     issues.append("SIR_TYPED_POSTCONDITION_CONSTRAINT_MISSING:"+condition_ref)
    obligations=[item for item in sir.proof_obligations if item.obligation_id==condition_ref]
