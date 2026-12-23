@@ -195,10 +195,10 @@ class PostgresPSIdentityTargetContractStore:
                     self._append_event(cursor, tenant_id=tenant_id,
                                        contract=contract, occurred_at=occurred_at)
                 cursor.execute(
-                    "SELECT contract_ref,content_digest,contract_json "
+                    "SELECT contract_ref,content_digest,scope_digest,contract_json "
                     "FROM lcse_ps_identity_target_contract "
-                    "WHERE tenant_id=%s AND scope_id=%s AND target_structure_ref=%s",
-                    (tenant_id, contract.scope_id, contract.target_structure_ref),
+                    "WHERE tenant_id=%s AND scope_id=%s AND target_structure_ref=%s AND scope_digest=%s",
+                    (tenant_id, contract.scope_id, contract.target_structure_ref, contract.scope_digest),
                 )
                 row = cursor.fetchone()
                 if row is None:
@@ -207,6 +207,7 @@ class PostgresPSIdentityTargetContractStore:
                 stored_payload = self._json_object(stored["contract_json"])
                 if (stored["contract_ref"] != contract.contract_ref
                     or stored["content_digest"] != contract.content_digest
+                    or stored["scope_digest"] != contract.scope_digest
                     or _canonical(stored_payload) != canonical):
                     raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_IMMUTABLE_CONFLICT")
             connection.commit()
@@ -217,25 +218,46 @@ class PostgresPSIdentityTargetContractStore:
         finally:
             connection.close()
 
-    def get(self, tenant_ref: str, scope_id: str,
-            target_ref: str) -> PSIdentityTargetContractV1 | None:
+    def get(
+        self, tenant_ref: str, scope_id: str, target_ref: str,
+        scope_digest: str | None = None,
+    ) -> PSIdentityTargetContractV1 | None:
         tenant_id = self._tenant_id()
         if tenant_ref != tenant_id:
             raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_TENANT_BINDING_MISMATCH")
-        if any(not isinstance(value, str) or not value.strip()
-               for value in (scope_id, target_ref)):
+        if (
+            any(not isinstance(value, str) or not value.strip()
+                for value in (scope_id, target_ref))
+            or (
+                scope_digest is not None
+                and (not isinstance(scope_digest, str) or not scope_digest.strip())
+            )
+        ):
             raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_LOOKUP_INVALID")
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
                 self._set_tenant(cursor, tenant_id)
-                cursor.execute(
-                    "SELECT contract_ref,content_digest,contract_json "
-                    "FROM lcse_ps_identity_target_contract "
-                    "WHERE tenant_id=%s AND scope_id=%s AND target_structure_ref=%s",
-                    (tenant_id, scope_id, target_ref),
-                )
-                row = cursor.fetchone()
+                if scope_digest is None:
+                    cursor.execute(
+                        "SELECT contract_ref,content_digest,scope_digest,contract_json "
+                        "FROM lcse_ps_identity_target_contract "
+                        "WHERE tenant_id=%s AND scope_id=%s AND target_structure_ref=%s "
+                        "ORDER BY created_at DESC LIMIT 2",
+                        (tenant_id, scope_id, target_ref),
+                    )
+                    rows = cursor.fetchall()
+                    if len(rows) > 1:
+                        raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_SCOPE_DIGEST_REQUIRED")
+                    row = rows[0] if rows else None
+                else:
+                    cursor.execute(
+                        "SELECT contract_ref,content_digest,scope_digest,contract_json "
+                        "FROM lcse_ps_identity_target_contract "
+                        "WHERE tenant_id=%s AND scope_id=%s AND target_structure_ref=%s AND scope_digest=%s",
+                        (tenant_id, scope_id, target_ref, scope_digest),
+                    )
+                    row = cursor.fetchone()
                 if row is None:
                     connection.commit()
                     return None
@@ -248,7 +270,9 @@ class PostgresPSIdentityTargetContractStore:
                     or contract.content_digest != stored["content_digest"]
                     or contract.tenant_ref != tenant_id
                     or contract.scope_id != scope_id
-                    or contract.target_structure_ref != target_ref):
+                    or contract.target_structure_ref != target_ref
+                    or contract.scope_digest != stored["scope_digest"]
+                    or (scope_digest is not None and contract.scope_digest != scope_digest)):
                     raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_READBACK_BINDING_MISMATCH")
             connection.commit()
             return contract
@@ -266,7 +290,7 @@ class PostgresPSIdentityTargetContractStore:
                 cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute(
-                    "SELECT tenant_id,scope_id,target_structure_ref,contract_ref,content_digest,contract_json "
+                    "SELECT tenant_id,scope_id,target_structure_ref,scope_digest,contract_ref,content_digest,contract_json "
                     "FROM lcse_ps_identity_target_contract WHERE tenant_id=%s ORDER BY contract_ref",
                     (tenant_id,),
                 )
@@ -278,6 +302,7 @@ class PostgresPSIdentityTargetContractStore:
                         or contract.tenant_ref != tenant_id
                         or contract.scope_id != row["scope_id"]
                         or contract.target_structure_ref != row["target_structure_ref"]
+                        or contract.scope_digest != row["scope_digest"]
                         or contract.contract_ref != row["contract_ref"]
                         or contract.content_digest != row["content_digest"]):
                         return False
