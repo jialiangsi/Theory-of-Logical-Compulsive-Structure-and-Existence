@@ -193,3 +193,17 @@ The authoritative continuation record is section 32. Verified additions:
 
 The typed path remains opt-in for compatibility. All new SIR/0.2 side-effect operations declaring a result contract must be migrated to require typed witnesses; the DSL/compiler must generate witnesses from declared postcondition expressions; and the pending readback contract still needs a signed live receipt and independent verifier. No external provider execution or live readback is implemented. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`.
 
+
+
+## 15. Typed postcondition operators and provider-bound signed readback
+
+The current continuation checkpoint's section 34 supersedes this audit's earlier section 14 for the latest SIR/RuleProtocol/readback delta.
+
+Verified code/test HEAD `7dda8ad233efb645a2f2bb9a39553779f6f7819419f986d5f110269c71afa2b9`, CI run `51415331718`: Python 3.11/3.12/3.13 each 753 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed.
+
+- SIR V2 compiler now lowers scalar field-to-constant postconditions using `EQ`, `NE`, `LT`, `LE`, `GT` and `GE`. The typed witness records the operator, and primary and independent checkers evaluate it. Default EQ digest and SIR canonical hash compatibility is preserved.
+- Protocol readback receipts now bind the contract's observation-method/provider reference and a signed observation-evidence snapshot digest. Ed25519 and HMAC verification reject provider substitution and observation-digest mutation.
+- Protocol lifecycle records persist the provider binding; SQLite and PostgreSQL audit replay accept the typed six-element contract tuple while preserving legacy five-element tuples. The coordinator test exercises signed provider-bound readback through durable audit replay.
+- The receipt digest is signed but its underlying evidence snapshot is not yet independently resolved and checked by a separate evidence verifier. The observation-method reference is not yet backed by a production provider-key registry/KMS trust lifecycle.
+- Single-output and scalar expression limits remain. Multi-output witness coverage and richer compound/relational DSL operators are not implemented. The deployment demo remains non-executable pending real external readback; no production provider was invoked.
+- Ecological relations remain unformalized; no universal open-world completeness or Production GA claim is made.

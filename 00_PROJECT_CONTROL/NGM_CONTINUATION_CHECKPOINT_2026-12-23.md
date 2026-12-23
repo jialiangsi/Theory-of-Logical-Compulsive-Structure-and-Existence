@@ -981,3 +981,44 @@ SIR/RuleProtocol now carry and cross-check the typed candidate postcondition/rea
 
 The SIR V2 compiler now generates and independently checks bounded candidate-output postconditions for readback-requiring operations. This closes the previous manual-witness gap within the restricted EQ/single-output profile; it does not establish general postcondition expressiveness, live external readback or Production GA.
 
+
+
+## 34. Typed postcondition operators and provider-bound readback receipt integration (2026-12-24)
+
+### 34.1 Verified repository state
+
+- Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`.
+- Verified code/test HEAD: `7dda8ad233efb645a2f2bb9a39553779f6f7819419f986d5f110269c71afa2b9`.
+- CI run [51415331718](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51415331718) completed successfully:
+  - Python 3.11/3.12/3.13: **753 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+
+### 34.2 Typed postcondition expression lowering
+
+- `PostconditionWitness` now binds an explicit comparison operator. The SIR V2 compiler lowers the supported scalar field-to-constant operators `EQ`, `NE`, `LT`, `LE`, `GT`, and `GE`.
+- Both the primary postcondition checker and the independent checker evaluate the declared operator against the bound output snapshot; the witness digest covers non-default operators.
+- The SIR/0.2 draft schema declares the operator with a legacy-compatible `EQ` default. Default-EQ witness digests and canonical SIR hashes omit the default field, preserving existing EQ payload hashes.
+- Compiler tests cover all six operators and a failing ordered comparison.
+
+### 34.3 Provider-bound signed readback receipt
+
+- `ReadbackReceipt` can now carry `provider_ref` and a SHA-256 `observation_evidence_snapshot_digest`.
+- The protocol lifecycle derives the expected provider reference from the signed SIR readback contract's `observation_method_ref`. HMAC and Ed25519 receipt signers/verifiers bind the provider reference and observation snapshot digest alongside the existing protocol, request, SIR, execution, contract, target, version, observed-state hash and timestamp fields.
+- Legacy five-element readback contract tuples and receipts remain supported; typed six-element tuples require both provider identity and an observation-evidence digest.
+- SQLite and PostgreSQL protocol audit replay now normalize both legacy and typed contract tuple forms. The protocol coordinator's signed commit/recovery tests exercise the typed path, and tampering with provider identity or observation snapshot digest is rejected.
+
+### 34.4 Explicit limits
+
+- The current SIR V2 compiler remains a bounded single-output profile and supports only scalar field-to-constant comparisons; compound predicates, set/membership operators, relation expressions, quantifiers and multi-output witness coverage are not implemented.
+- The readback receipt signs the observation evidence snapshot digest but the runtime does not yet independently resolve and re-verify the snapshot's underlying evidence records. The current provider binding is the contract's `observation_method_ref`; production provider-key registration, KMS/HSM custody, rotation and revocation remain unimplemented.
+- No production external provider was invoked by this change. The deterministic deployment demo continues to report `PENDING_EXTERNAL_READBACK`, `executable=false` and `authorization=NOT_GRANTED`.
+- Thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`. The bounded P_id/OpenDomain runtime closure does not establish universal open-world ontology discovery.
+
+### 34.5 Immediate next engineering order
+
+1. Add an independently resolved readback evidence snapshot and verify its signed records, scope, freshness, source provenance and revocation state before accepting a live readback receipt.
+2. Bind provider identity to a trusted provider/key registry with explicit key status, rotation and revocation; retain provider-neutral interfaces for external KMS/HSM.
+3. Generalize typed postcondition coverage to multiple candidate outputs, with one independently verifiable witness set per output and exact result-contract coverage.
+4. Extend the DSL with additional formally typed operators and bounded compound/relational expressions; preserve UNKNOWN and CONFLICT rather than collapsing them to FALSE.
+5. Add adversarial end-to-end mutation/replay tests across SIR AST/source maps, witnesses, provider contracts, receipts, evidence snapshots, RuleProtocol output contracts and persistence replay.
+6. Complete real provider sandboxing, independent readback, outbox/recovery, observability, resilience and production security gates before any Production GA claim.
