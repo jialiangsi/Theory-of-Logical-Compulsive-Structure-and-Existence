@@ -438,9 +438,11 @@ __all__ += [
 
 from .ecological_relation_admission import (
     EcologicalRelationAdmissionDecision, EcologicalRelationAdmissionGate,
+    EcologicalRelationAdmissionPreflight,
 )
 __all__ += [
     "EcologicalRelationAdmissionDecision", "EcologicalRelationAdmissionGate",
+    "EcologicalRelationAdmissionPreflight",
 ]
 
 from .ecological_relation_admission_coordinator import EcologicalRelationAdmissionCoordinator
