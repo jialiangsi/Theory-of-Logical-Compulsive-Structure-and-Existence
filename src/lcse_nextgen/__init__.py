@@ -379,6 +379,9 @@ from .finite_rule_v2 import (
 )
 from .proof_certificate_v2 import (
     ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
+    P_ID_IDENTITY_NODE_KIND, P_ID_IDENTITY_RULE_REF,
+    P_ID_IDENTITY_RULE_VERSION, P_ID_IDENTITY_RULE_DIGEST,
+    build_p_id_identity_certificate_v2,
 )
 from .finite_rule_compositional_checker import FiniteRuleCompositionalCertificateChecker
 __all__ += [
@@ -386,6 +389,9 @@ __all__ += [
     "FiniteRuleV2Evaluation", "finite_rule_v2_body", "finite_rule_v2_digest",
     "validate_finite_rule_v2", "evaluate_finite_rule_v2",
     "ProofCertificateNodeV2", "ProofCertificateV2", "rule_protocol_digest_v2",
+    "P_ID_IDENTITY_NODE_KIND", "P_ID_IDENTITY_RULE_REF",
+    "P_ID_IDENTITY_RULE_VERSION", "P_ID_IDENTITY_RULE_DIGEST",
+    "build_p_id_identity_certificate_v2",
     "FiniteRuleCompositionalCertificateChecker",
 ]
 
@@ -455,12 +461,14 @@ from .ps_identity import (
     PSReductionProjection, PSReductionSourceSnapshot, PSReductionSourceResolver,
     SnapshotPSReductionProjector, PSIdentityReceiptV2, PSIdentityRecord,
     PSIdentityLockStatus, PSIdentityReductionResult, PSIdentityReductionService,
+    PIdIdentityNodeVerification, PIdIdentityProofNodeVerifier,
     Ed25519PSIdentityReceiptSigner, Ed25519PSIdentityReceiptVerifier,
 )
 __all__ += [
     "PSReductionProjection", "PSReductionSourceSnapshot", "PSReductionSourceResolver",
     "SnapshotPSReductionProjector", "PSIdentityReceiptV2", "PSIdentityRecord",
     "PSIdentityLockStatus", "PSIdentityReductionResult", "PSIdentityReductionService",
+    "PIdIdentityNodeVerification", "PIdIdentityProofNodeVerifier",
     "Ed25519PSIdentityReceiptSigner", "Ed25519PSIdentityReceiptVerifier",
 ]
 
