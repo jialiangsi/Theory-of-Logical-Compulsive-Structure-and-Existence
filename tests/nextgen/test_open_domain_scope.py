@@ -844,7 +844,8 @@ def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment(
 
 def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload():
     from lcse_nextgen.relation_semantics import (
-        EcologicalRelationKind,EcologicalRelationProofInputs,
+        EcologicalRelationKind,EcologicalRelationConstraintElementProofInput,
+        EcologicalRelationProofInputs,
         build_ecological_relation_constraint,resolve_ecological_relation_preconditions,
     )
     from lcse_nextgen.open_domain import _scope_snapshot_from_payload
