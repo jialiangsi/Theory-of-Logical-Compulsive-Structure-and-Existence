@@ -22,7 +22,7 @@ from .finite_rule_v2 import (
 )
 from .locality import LocalProofRecord, ProofKind
 from .model import CheckStatus
-from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
+from .open_domain_scope import EvidenceDomainSnapshot
 from .proof_certificate_v2 import ProofCertificateV2, P_ID_IDENTITY_NODE_KIND
 from .proof_revalidation import ProofRevalidationStatus
 from .proof_target_contract import (
@@ -633,7 +633,11 @@ class FiniteRuleCompositionalCertificateChecker:
                 trusted_open_domain_scope = resolver(snapshot_ref)
             except Exception:
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
-            if not isinstance(trusted_open_domain_scope, OpenDomainScopeSnapshot):
+            if (
+                trusted_open_domain_scope is None
+                or not callable(getattr(trusted_open_domain_scope, "validate", None))
+                or not callable(getattr(trusted_open_domain_scope, "to_identity_local_scope", None))
+            ):
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
 
         for node in certificate.nodes:
