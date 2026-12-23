@@ -212,3 +212,8 @@ Artifact v3 no longer treats required proof references as generic assumptions. E
 ## 045 — P_id identity target-contract scope versions
 
 Adds a generated `scope_digest` column to `lcse_ps_identity_target_contract` and changes its primary key to `(tenant_id, scope_id, target_structure_ref, scope_digest)`. This preserves immutable append-only contract history while allowing a new signed identity-target contract for a changed evidence/object/semantic scope. The globally unique `contract_ref` and content digest remain unchanged; tenant RLS policies are preserved.
+
+
+## 046 — Durable P_id blocked outcomes
+
+`046_open_domain_identity_blocked_outcome.sql` extends the tenant-scoped OpenDomain run ledger with terminal state `IDENTITY_BLOCKED` and permits only the fail-closed transition `PREPARED → IDENTITY_BLOCKED`. This records a typed P_id non-lock outcome, exact frozen identity evidence snapshot and result digest without generating or admitting candidates. The state remains terminal; RLS, immutable payload guards and the append-only run event chain remain in force.
