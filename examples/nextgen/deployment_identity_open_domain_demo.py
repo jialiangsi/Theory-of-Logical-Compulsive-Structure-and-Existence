@@ -718,6 +718,7 @@ def run_demo() -> dict[str, Any]:
                     CheckStatus.PASS,
                     postcondition_witnesses=postcondition_witnesses,
                     readback_contract=readback_contract,
+                    postcondition_contract_required=True,
                 )
 
         class OperationMetaLogic:
