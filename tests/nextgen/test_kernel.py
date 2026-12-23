@@ -179,3 +179,56 @@ def test_local_non_decisional_branch_decision_is_enforced_by_every_operation_nod
     bound = bind_reduction_branch_meta_logic(meta(), anchor_ref, decision)
     result = validate_nmind(replace(sample(), meta_logic=bound))
     assert result.verdict is Verdict.ACCEPT_CANDIDATE
+
+
+
+def _typed_postcondition_node(expected_value="UNKNOWN"):
+ from lcse_nextgen.operation_postconditions import (
+  build_postcondition_witness,build_readback_contract,
+ )
+ n=sample()
+ output=n.candidate_outputs[0]
+ target=replace(n.target_contract,result_contract_ref="result:balance-update")
+ witness=build_postcondition_witness(
+  condition_ref=n.operation.postcondition_ids[0],output=output,
+  attribute_path=("identity_state",),expected_value=expected_value,
+  evidence_refs=(),rule_snapshot_ref="rule:balance-update:v1",
+  rule_snapshot_digest="a"*64,checker_ref="checker:postcondition:v1",checker_version="1.0.0")
+ readback=build_readback_contract(
+  result_contract_ref=target.result_contract_ref,scope_id=n.operation.scope_id,
+  target_ref=target.target_ref,output_structure_refs=(output.ref.structure_id,),
+  postcondition_refs=n.operation.postcondition_ids,
+  provider_ref="provider:balance-readback",verifier_ref="verifier:balance-readback")
+ return replace(n,target_contract=target,postcondition_witnesses=(witness,),readback_contract=readback)
+
+
+def test_typed_postcondition_witness_and_readback_contract_are_independently_verified():
+ from lcse_nextgen import IndependentStructuralChecker
+ n=_typed_postcondition_node()
+ assert validate_nmind(n).verdict is Verdict.ACCEPT_CANDIDATE
+ assert IndependentStructuralChecker().verify(n).verdict is Verdict.ACCEPT_CANDIDATE
+ wrong_value=_typed_postcondition_node("LOCKED")
+ assert "OPERATION_POSTCONDITION_WITNESS_VALUE_MISMATCH" in validate_nmind(wrong_value).failed_obligations
+ assert "OPERATION_POSTCONDITION_WITNESS_VALUE_MISMATCH" in IndependentStructuralChecker().verify(wrong_value).failed_obligations
+
+
+def test_typed_postcondition_rejects_tampered_output_digest_and_readback_target():
+ from lcse_nextgen import IndependentStructuralChecker
+ n=_typed_postcondition_node()
+ witness=replace(n.postcondition_witnesses[0],output_digest="0"*64)
+ tampered=replace(n,postcondition_witnesses=(witness,))
+ assert "OPERATION_POSTCONDITION_WITNESS_OUTPUT_DIGEST_MISMATCH" in validate_nmind(tampered).failed_obligations
+ assert IndependentStructuralChecker().verify(tampered).verdict is Verdict.REJECTED
+ readback=replace(n.readback_contract,target_ref="target:substituted")
+ tampered_contract=replace(n,readback_contract=readback)
+ assert "OPERATION_READBACK_CONTRACT_SCOPE_OR_TARGET_MISMATCH" in validate_nmind(tampered_contract).failed_obligations
+ assert IndependentStructuralChecker().verify(tampered_contract).verdict is Verdict.REJECTED
+
+
+def test_typed_postcondition_contract_cannot_be_omitted_for_result_contract_target():
+ n=_typed_postcondition_node()
+ missing=replace(n,postcondition_witnesses=(),readback_contract=None)
+ result=validate_nmind(missing)
+ assert result.verdict is Verdict.REJECTED
+ assert "OPERATION_POSTCONDITION_WITNESS_COVERAGE_INVALID" in result.failed_obligations
+ assert "OPERATION_READBACK_CONTRACT_REQUIRED" in result.failed_obligations
