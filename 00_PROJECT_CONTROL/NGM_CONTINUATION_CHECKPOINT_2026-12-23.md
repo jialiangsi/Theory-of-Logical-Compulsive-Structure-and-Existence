@@ -447,3 +447,8 @@ Next action: build a real multi-hop cryptographic integration fixture, then clos
 ### Current truthful status
 
 The P_id worker defect has a targeted code/test correction committed, but its new commits await CI confirmation. The last verified green baseline remains `250c841...`; the intervening pre-fix head was red. The v6 proof-source closure is still a bounded structural/trust graph, not the real multi-hop end-to-end cryptographic acceptance fixture. The middleware remains NGM Research Kernel / Engineering Candidate, not Production GA or globally complete open-domain computation.
+
+
+### CI trigger clarification
+
+A further workflow inspection corrected the trigger diagnosis above: the failing workflow is `.github/workflows/ci.yml` (name: NGM research-kernel CI), whose existing push trigger already includes `main` and `research/**`, plus `workflow_dispatch`. Therefore the active proof-closure branch was already in its push scope. The separate `nextgen-tests.yml` workflow is not the workflow that produced run 51317106995; its temporary branch-filter edit was redundant and has been reverted in commit `d84332365753d94771bfada23e14244df9cf3a986b71d4fc1df3b1f8331eaf57`. No CI-trigger configuration change is now claimed. The GitHub connector still has not surfaced a run/status for the post-fix commits; inspect repository Actions state or wait for a run before claiming verification.
