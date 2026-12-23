@@ -369,7 +369,10 @@ def _build_sir_and_protocol(context):
         "retry_policy": {"max_attempts": 2},
         "conflict_policy": {"on_conflict": "deny"},
         "fallback_policy": {"on_unknown": "human"},
-        "output_contract": {"target": output.ref.structure_id},
+        "output_contract": {
+            "target": output.ref.structure_id,
+            "compensation_ref": operation.footprint.compensation_ref,
+        },
         "audit_policy": {"required": True},
         "actor_context": {"actor": "agent:alpha-demo"},
         "capability_request": {
@@ -608,9 +611,12 @@ def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: 
     class Compensation:
         def compensate(self, request, record, *, now):
             return signer.sign_compensation(
-                record, execution_ref=record.execution_ref,
-                provider_ref=EXECUTION_PROVIDER_REF, outcome="SUCCESS",
-                compensated_at=now.isoformat(),
+                record,
+                compensation_ref=request.output_contract["compensation_ref"],
+                provider_ref=EXECUTION_PROVIDER_REF,
+                provider_request_id=request.idempotency_key,
+                outcome="SUCCESS",
+                completed_at=now.isoformat(),
                 receipt_id="compensation:alpha-demo:deployment",
             )
 
