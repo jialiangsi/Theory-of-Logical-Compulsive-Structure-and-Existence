@@ -2,7 +2,7 @@
 
 Status: theory/design integration checkpoint and isolated research-branch implementation. NOT a production release, NOT merged to main, and NOT authorization to claim open-domain ecological admission complete.
 
-> **Current continuation authority (2026-12-23):** Section 33 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code/test SHA: `07afd99121f1744563c4c941a410786e2274a640893174f95bebc0ca56139af3`; CI run `51408508882`: Python 3.11/3.12/3.13 each 745 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed. P_id now has verified evidence-, object-, and semantic-axis scope re-proof through the full OpenDomain runtime; object/semantic revisions also pass the PostgreSQL-backed scope-CAS, identity-contract, identity-record, compositional-certificate and run-journal path. Real contradiction and expiry now produce typed durable IDENTITY_BLOCKED outcomes without candidate generation. Candidate UNKNOWN and RESOURCE_LIMIT are source-path and journal-replay tested. The deterministic P_id → P_task/P_exec demo remains candidate-only, not external execution. This remains Research Kernel / Engineering Candidate, not an Alpha release or Production GA.
+> **Current continuation authority (2026-12-24):** Section 38 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code/test SHA: `1e11c85385f4c4b8dd28331ad573628a31247e9684ab33895680dc546bc88789`; CI run `51441649211`: Python 3.11/3.12/3.13 each 769 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed. In addition to the Section 37 cryptographic multi-hop local proof chain, ecological relation proof artifact V4 now has a non-circular content-address contract, is the default builder schema, is accepted by the admission gate while retaining V3 compatibility, and rejects full-scope digest fields in every relation proof-DAG binding layer. V4 was validated against a complete relation proof DAG, constraint, snapshot bindings and target artifact digest. This is still not a complete ProofReplayInputBundle V6 → isolated subprocess end-to-end ecological replay, and environment derivation remains DECLARED_NOT_FORMALIZED. The middleware remains a Research Kernel / Engineering Candidate, not Production GA.
 
 ## 1. Repository boundary
 
@@ -1160,3 +1160,36 @@ Added a deterministic multi-hop trust-profile fixture that uses actual signed ar
 - This is real cryptographic source-chain verification in-process. It is not yet the complete ProofReplayInputBundle V6 → serialized canonical payload → isolated subprocess worker → independent replay decision path.
 - The multi-hop test uses a bounded ENVIRONMENT_DERIVATION artifact shell to exercise proof-reference trust and closure; it does not formalize the environment-derivation relation semantics or establish ecological relation SATISFIED.
 - Next: promote this cryptographic fixture into a fully valid ProofReplayInputBundle V6 with committed old/new scope snapshots, evidence/rule snapshots, typed ecological constraint/artifact, and trusted target contract; then run it through the isolated subprocess checker and verify exact bundle-digest echo, independent replay decision, and receipt persistence. Only after that close the first ecological relation semantic profile and enable its admission gate.
+
+
+## 38. Ecological relation proof artifact V4 non-circular binding and admission-gate compatibility (2026-12-24)
+
+### 38.1 Verified code/test checkpoint
+
+- Verified code/test HEAD: `1e11c85385f4c4b8dd28331ad573628a31247e9684ab33895680dc546bc88789`.
+- CI run [51441649211](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51441649211) is fully green:
+  - Python 3.11/3.12/3.13: **769 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+
+### 38.2 V4 content-address and cycle boundary
+
+- `lcse-ecological-relation-proof/4` omits the complete `scope_snapshot_digest` from the artifact body. The artifact remains bound to the immutable scope through its stable `scope_basis_digest`, while the ProofReplayInputBundle V6 separately carries and validates the committed full OpenDomain scope snapshot and its exact LocalScope projection.
+- The V4 artifact is now the default schema emitted by `build_ecological_relation_proof_artifact`; V3 remains readable for compatibility.
+- V4 validation rejects a non-empty full-scope digest on the artifact and rejects `scope_snapshot_digest` / `relation_scope_snapshot_digest` fields in the relation root, obligation nodes and proof-reference nodes. This prevents the cycle from being reintroduced through the certificate DAG even if the top-level artifact omits the field.
+- The admission gate now accepts V3 and V4 artifacts. The independent worker trust-profile path already accepts both versions.
+- Added a complete-DAG V4 test: it rebuilds all proof-node output digests without circular full-scope fields, rebinds proof-reference and obligation output digests, checks certificate and artifact content addresses, and validates the artifact against the relation constraint, evidence/rule snapshot bindings and target artifact digest. A negative case reintroduces the circular root field and is rejected.
+
+### 38.3 Explicit limits
+
+- The green run proves compatibility and unit-level structural binding only. It does not yet combine the V4 artifact, actual ProofReplayInputBundle V6 serialization/hydration, real P_id plus A→B→C local attestations, HMAC/Ed25519 trust-profile verification and isolated subprocess replay in one end-to-end test.
+- The multi-hop trust-profile test uses real cryptographic P_id/local-source artifacts and now exercises artifact schema V4, but it still passes a lightweight bundle-shaped fixture directly to the trust-profile verifier rather than a canonical V6 payload through the subprocess worker.
+- Environment derivation is not formalized: its relation obligation profile is not yet a semantic proof definition, and the admission gate must continue to reject it as `RELATION_SEMANTICS_NOT_FORMALIZED`. No ecological relation is promoted to `SATISFIED`.
+- V4 does not expand finite proof into universal open-world ontology discovery. Scope, candidate language, evidence/rule snapshots, trust authorities and resource bounds remain explicit.
+
+### 38.4 Immediate next engineering order
+
+1. Build a complete canonical ProofReplayInputBundle V6 fixture for the V4 environment-derivation artifact, with committed old/new OpenDomain scope snapshots, exact LocalScope projections, typed ecological constraint, target contract, relation certificate DAG, evidence/rule artifacts, direct P_id attestation and the bounded A→B→C local proof-source chain.
+2. Hydrate the serialized canonical payload in an isolated subprocess worker using a pinned trust profile; verify exact bundle-digest echo, independent PASS/FAIL/INCONCLUSIVE decision and tamper rejection for missing nested source, forged terminal receipt, revoked P_id, altered target contract and circular scope binding.
+3. Only after that integrated replay gate is green, formalize the first relation semantics from the theory's environment-derivation passages: define necessary/sufficient predicates, scope, non-circularity, evidence, rule authority, proof obligations and four-valued outcomes. Do not use precondition readiness as relation proof.
+4. Exercise the full durable admission/recovery path with the V4 artifact. The relation remains blocked until semantic availability is formally approved.
+5. Keep production provider/KMS/HSM/PKI, outbox, WORM audit, security/fault/load/DR and deployment acceptance as separate M5/M6 gates.
