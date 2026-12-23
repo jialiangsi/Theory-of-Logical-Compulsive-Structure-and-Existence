@@ -1223,3 +1223,78 @@ def test_scoped_ecological_admission_coordinator_is_required_before_candidate_ge
     assert candidate_store.get("candidate:pipeline").candidate.scope_digest == scope.scope_digest
     assert checker.calls == 1
     assert journal.get("request:pipeline").payload["relation_gate"]["status"] == "SATISFIED"
+
+
+def test_scoped_run_reuses_journaled_p_id_proof_on_retry_with_new_clock(tmp_path):
+    from types import SimpleNamespace
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind
+    from lcse_nextgen.ps_identity import PSIdentityLockStatus
+
+    class ClockSensitiveIdentityReducer:
+        def __init__(self):
+            self.calls = []
+        def reduce(self, scope, evidence_snapshot, *, target_structure_ref, now):
+            self.calls.append(now)
+            identity_scope = scope.to_identity_local_scope(target_structure_ref)
+            marker = digest({
+                "scope": identity_scope.scope_digest,
+                "target": target_structure_ref,
+                "issued_at": now.isoformat(),
+            })
+            receipt = SimpleNamespace(
+                receipt_ref="p-id-receipt-sha256:" + marker,
+                scope_digest=identity_scope.scope_digest,
+                target_structure_ref=target_structure_ref,
+                identity_contract_ref="identity-contract:" + target_structure_ref,
+                certificate_digest="c" * 64,
+                checker_version="checker:p-id:journal-v1",
+            )
+            proof = LocalProofRecord(
+                "proof:p-id:" + marker, identity_scope, ProofKind.STRUCTURAL_IDENTITY,
+                (), (), (), receipt.certificate_digest, receipt.checker_version,
+                instance_ref=target_structure_ref,
+            )
+            return SimpleNamespace(
+                locked=True, status=PSIdentityLockStatus.LOCKED_WITHIN_SCOPE,
+                issues=(), scope_digest=identity_scope.scope_digest,
+                proof_record=proof, receipt=receipt,
+            )
+
+    evidence_store = SQLiteEvidenceStore(
+        tmp_path/"identity-recovery-evidence.db",
+        verifier=EVIDENCE_VERIFIER, tenant_ref="tenant:p",
+    )
+    evidence_store.register_claim(CLAIM)
+    reducer = ClockSensitiveIdentityReducer()
+    pipeline, _, candidate_store, checker = build_pipeline(
+        tmp_path, identity_reducer=reducer,
+    )
+    pipeline.evidence_store = evidence_store
+    base = make_scope_snapshot(evidence_store)
+    scope = replace(
+        base,
+        object_domain=replace(
+            base.object_domain,
+            closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
+            closure_certificate_ref="proof:closed-local-domain",
+        ),
+        identity_lock_required=True,
+        identity_target_refs=(CLAIM.subject_ref,),
+    )
+    assert scope.validate() == ()
+    journal = MemoryRunStore()
+    pipeline.run_store = journal
+
+    first = pipeline.run_scoped(request(), scope, tenant_ref="tenant:p", now=NOW)
+    assert len(first.candidates) == 1
+    assert len(reducer.calls) == 1
+    assert len(journal.get(request().request_id).payload["identity_proofs"]) == 1
+
+    recovered = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW + timedelta(minutes=5),
+    )
+    assert len(reducer.calls) == 1
+    assert recovered.candidates == first.candidates
+    assert recovered.proof_revalidation_plan.plan_digest == first.proof_revalidation_plan.plan_digest
+    assert candidate_store.get("candidate:pipeline") is not None
+    assert checker.calls == 1
