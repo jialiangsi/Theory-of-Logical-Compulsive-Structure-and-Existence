@@ -211,6 +211,8 @@ def test_sir_v2_protocol_lifecycle_pins_readback_contract_target_and_version():
         )
     valid = verifier.sign(
         record, readback_contract_ref=contract.contract_id, receipt_id="readback:valid-bound",
+        provider_ref=contract.observation_method_ref,
+        observation_evidence_snapshot_digest="d" * 64,
         **common,
     )
     committed = transition_protocol(
