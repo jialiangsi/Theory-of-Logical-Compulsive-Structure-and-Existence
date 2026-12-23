@@ -181,7 +181,7 @@ def test_coordinator_fails_closed_when_historical_relation_proof_is_missing():
 
     assert decision.status == "INCONCLUSIVE"
     assert decision.issues == ("ECOLOGICAL_COORDINATOR_HISTORICAL_PROOF_MISSING",)
-    assert replay.calls == ()
+    assert not replay.calls
     assert gate.calls == []
 
 
