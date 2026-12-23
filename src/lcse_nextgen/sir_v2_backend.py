@@ -223,7 +223,7 @@ def verify_sir_v2_backend_artifact(sir:SIRModuleV2,artifact:SIRV2BackendArtifact
             "backend_registry_digest":resolution.snapshot_digest,
             "backend_ids":list(match.selected_backend_ids) if match is not None else [],
             "preserved_fields":list(preserved),
-            "integrity_bound_only_fields":["relations","events","proof_obligations","readback_contract_details","operation_semantics","relation_semantics","target_contract_semantics","abstraction_and_precision_policy","source_provenance_content"],
+            "integrity_bound_only_fields":["relations","events","proof_obligations","readback_contract_details","postcondition_witness_details","operation_semantics","relation_semantics","target_contract_semantics","abstraction_and_precision_policy","source_provenance_content"],
             "checker_version":"lcse.sir-v2-backend-preservation/1.0",
         }
         expected_hash=digest(body)
