@@ -998,3 +998,48 @@ def test_ecological_relation_scope_requires_p_id_for_every_participant():
         identity_target_refs=("object:a", "object:b"),
     )
     assert complete.validate() == ()
+
+
+def test_p_id_identity_scope_digest_binds_evidence_expiry_revocation_and_conflict():
+    base = make_scope()
+    target_ref = "object:a"
+    original_digest = base.to_identity_local_scope(target_ref).scope_digest
+    first = base.evidence_domain.entries[0]
+
+    expired_entry = replace(
+        first, status="EXPIRED", valid_to="2026-12-15T00:00:00Z",
+    )
+    expired_domain = replace(
+        base.evidence_domain,
+        entries=tuple(sorted(
+            (expired_entry,) + base.evidence_domain.entries[1:],
+            key=lambda item: item.evidence_ref,
+        )),
+    )
+    expired_scope = replace(base, evidence_domain=expired_domain)
+    assert expired_scope.validate() == ()
+    assert expired_scope.to_identity_local_scope(target_ref).scope_digest != original_digest
+
+    revoked_entry = replace(first, status="REVOKED")
+    revoked_domain = replace(
+        base.evidence_domain,
+        entries=tuple(sorted(
+            (revoked_entry,) + base.evidence_domain.entries[1:],
+            key=lambda item: item.evidence_ref,
+        )),
+    )
+    revoked_scope = replace(base, evidence_domain=revoked_domain)
+    assert revoked_scope.validate() == ()
+    assert revoked_scope.to_identity_local_scope(target_ref).scope_digest != original_digest
+
+    conflict_entry = replace(first, status="CONFLICT")
+    conflict_domain = replace(
+        base.evidence_domain,
+        entries=tuple(sorted(
+            (conflict_entry,) + base.evidence_domain.entries[1:],
+            key=lambda item: item.evidence_ref,
+        )),
+    )
+    conflict_scope = replace(base, evidence_domain=conflict_domain)
+    assert conflict_scope.validate() == ()
+    assert conflict_scope.to_identity_local_scope(target_ref).scope_digest != original_digest
