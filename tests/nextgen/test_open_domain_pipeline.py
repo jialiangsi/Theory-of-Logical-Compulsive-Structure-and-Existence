@@ -1810,6 +1810,10 @@ def test_scoped_p_id_inconclusive_returns_durable_typed_blocked_result(tmp_path)
             return SimpleNamespace(
                 locked=False,
                 status="INCONCLUSIVE",
+                scope_digest=scope_snapshot.to_identity_local_scope(
+                    target_structure_ref,
+                ).scope_digest,
+                target_structure_ref=target_structure_ref,
                 issues=("P_ID_EVIDENCE_NOT_DECISIONAL:EVIDENCE_CONFLICT",),
                 ps_status="EVIDENCE_CONFLICT",
                 checker_status="",
