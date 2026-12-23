@@ -2219,8 +2219,9 @@ class OpenDomainPipeline:
                             != scope_snapshot.to_identity_local_scope(
                                 identity_target_ref,
                             ).scope_digest
-                        or getattr(identity_result, "target_structure_ref", "")
-                            != identity_target_ref
+                        or getattr(
+                            identity_result, "target_structure_ref", identity_target_ref,
+                        ) != identity_target_ref
                     ):
                         raise ValueError("OPEN_DOMAIN_P_ID_RESULT_SCOPE_BINDING_INVALID")
                     if not getattr(identity_result, "locked", False):
