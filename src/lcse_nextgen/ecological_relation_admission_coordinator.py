@@ -26,7 +26,10 @@ class EcologicalRelationAdmissionCoordinator:
     def __init__(self, replay_service: Any, admission_gate: Any):
         if not callable(getattr(replay_service, "replay", None)):
             raise ValueError("ECOLOGICAL_COORDINATOR_REPLAY_SERVICE_REQUIRED")
-        if not callable(getattr(admission_gate, "evaluate", None)):
+        if (
+            not callable(getattr(admission_gate, "evaluate", None))
+            or not callable(getattr(admission_gate, "preflight", None))
+        ):
             raise ValueError("ECOLOGICAL_COORDINATOR_ADMISSION_GATE_REQUIRED")
         replay_store = getattr(replay_service, "revalidation_store", None)
         replay_scope_store = getattr(replay_service, "local_scope_store", None)
@@ -131,6 +134,25 @@ class EcologicalRelationAdmissionCoordinator:
             relation_ref = constraint.relation_ref
             if constraint.proof_target_contract_ref != scope_snapshot.target_contract_ref:
                 raise ValueError("ECOLOGICAL_COORDINATOR_TARGET_CONTRACT_REF_MISMATCH")
+
+            preflight = self.admission_gate.preflight(scope_snapshot, now=now)
+            preflight_decision = getattr(preflight, "decision", None)
+            if not getattr(preflight, "passed", False):
+                issues = tuple(getattr(preflight_decision, "issues", ()))
+                return self._inconclusive(
+                    scope_snapshot,
+                    issues[0] if issues else "ECOLOGICAL_COORDINATOR_PREFLIGHT_FAILED",
+                    relation_ref=getattr(preflight_decision, "relation_ref", relation_ref),
+                    artifact_digest=getattr(preflight_decision, "artifact_digest", ""),
+                )
+            if (
+                preflight_decision is None
+                or preflight_decision.relation_ref != relation_ref
+                or preflight_decision.scope_digest != scope_snapshot.scope_digest
+                or not preflight_decision.artifact_digest
+            ):
+                raise ValueError("ECOLOGICAL_COORDINATOR_PREFLIGHT_BINDING_INVALID")
+            artifact_digest = preflight_decision.artifact_digest
 
             contract = self.target_contract_store.get(scope_snapshot.target_contract_ref)
             if (
