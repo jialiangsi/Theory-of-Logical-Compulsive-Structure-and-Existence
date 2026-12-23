@@ -278,7 +278,7 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
         ecological_relation_assignment_digest,
     )
     from lcse_nextgen.open_domain_scope import SemanticBinding
-    from test_ps_identity import make_scope
+    from test_ps_identity import h, make_scope
 
     now = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)
     participants = ("object:a", "object:b")
@@ -385,7 +385,7 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
         required_proof_refs=(),
     )
     params = tuple(sorted(
-        (key, digest(contract.contract_ref) if key == "target_contract" else value)
+        (key, h(contract.contract_ref) if key == "target_contract" else value)
         for key, value in scope.parameter_digests
     ))
     scope = replace(
