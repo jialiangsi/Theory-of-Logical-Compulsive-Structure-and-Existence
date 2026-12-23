@@ -203,3 +203,19 @@ CI run `51343789574` 全绿：
 3. 把三谓词 deployment 例子接入同一 OpenDomain runtime，并分离 P_id/P_task/P_exec。
 4. 完成 scope expansion、evidence conflict/expiry/revocation 和确定性结果呈现 demo。
 5. 按 `02_ARCHITECTURE/NGM_ALPHA_ACCEPTANCE_CRITERIA_V1.md` 打包内部 Alpha。
+
+
+## 13. Verified proof closure and PostgreSQL deployment integration (2026-12-23)
+
+Section 12's typed-node and PostgreSQL integration gaps have now been closed on the research branch:
+
+1. `ProofCertificateV2` supports a typed `P_ID_IDENTITY` node with content-addressed rule binding and strict fields linking the P_id proof, target, signed contract, signed receipt, EAG-PS certificate, projection, identity scope, evidence snapshots, rule snapshot, candidate language and checker.
+2. `PIdIdentityProofNodeVerifier` independently replays the identity record, signed receipt, contract and EAG-PS certificate against the exact frozen scope-local evidence snapshot.
+3. `FiniteRuleCompositionalChecker` dispatches P_id nodes to the dedicated verifier and fails closed when the verifier or trusted OpenDomain scope snapshot is unavailable.
+4. PostgreSQL OpenDomain composition requires PostgreSQL identity-record, identity-contract and proof-certificate stores; journal recovery rechecks the P_id bindings and compositional certificate.
+5. PostgreSQL 16 integration test runs the three-predicate deployment identity example (required coverage, no unapproved service, unique identity) with valid/missing-api/unapproved-metrics/duplicate-auth witnesses, asserts minimum cardinality 3, persists all proof artifacts and recovers the completed run idempotently.
+6. EAG-PS positive and non-existence certificate verifiers now handle JSON array round-trips while preserving independent recomputation and certificate digest checks.
+
+Latest verified baseline: SHA `a105417f100ac72d76caa132b604f050279cc6e6d7751df989922bb7a3f56141`, CI run `51358034017`: Python 3.11/3.12/3.13 each 719 passed / 3 skipped; PostgreSQL 16 51 passed.
+
+Remaining for the first bounded Alpha: package a deterministic operator-runnable demo and trace bundle; demonstrate P_task/P_exec operations and transformations; demonstrate object/semantic/evidence scope expansion and revalidation; include uncertainty, expiry/revocation/conflict and adversarial cases. The 13 ecological relation kinds remain `DECLARED_NOT_FORMALIZED`.
