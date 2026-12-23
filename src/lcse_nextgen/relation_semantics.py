@@ -337,6 +337,8 @@ class EcologicalRelationConstraint:
             if (
                 constraint_refs != tuple(sorted(set(constraint_refs)))
                 or len(binding_proofs) != len(set(binding_proofs))
+                or not proof_refs_valid
+                or not obligations_valid
                 or not set(binding_proofs).issubset(set(self.required_proof_refs))
                 or not {
                     "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
