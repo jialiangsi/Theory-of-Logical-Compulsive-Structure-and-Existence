@@ -517,6 +517,39 @@ def test_ecological_relation_artifact_binds_typed_proof_reference_nodes_and_all_
     hydrated_v4_artifact = _hydrate(EcologicalRelationProofArtifact, _jsonable(v4_artifact))
     assert hydrated_v4_artifact == v4_artifact
     assert hydrated_v4_artifact.validate() == ()
+
+    reused_reference = replace(
+        v4_artifact.proof_reference_bindings[0],
+        certificate_node_ref=v4_artifact.obligation_bindings[0].certificate_node_refs[0],
+    )
+    reused_node_artifact = replace(
+        v4_artifact,
+        proof_reference_bindings=(reused_reference, *v4_artifact.proof_reference_bindings[1:]),
+        artifact_ref="",
+    )
+    reused_node_artifact = replace(
+        reused_node_artifact, artifact_ref=reused_node_artifact.expected_artifact_ref,
+    )
+    assert "ECOLOGICAL_PROOF_ARTIFACT_NODE_REUSE_FORBIDDEN" in reused_node_artifact.validate()
+
+    root_reuse_reference = replace(
+        v4_artifact.proof_reference_bindings[0],
+        certificate_node_ref=v4_certificate.root_node_ref,
+    )
+    root_reuse_artifact = replace(
+        v4_artifact,
+        proof_reference_bindings=(root_reuse_reference, *v4_artifact.proof_reference_bindings[1:]),
+        artifact_ref="",
+    )
+    root_reuse_artifact = replace(
+        root_reuse_artifact, artifact_ref=root_reuse_artifact.expected_artifact_ref,
+    )
+    root_reuse_issues = root_reuse_artifact.validate_against(
+        constraint=constraint, certificate=v4_certificate,
+        target_contract=v4_target, **snapshots,
+    )
+    assert "ECOLOGICAL_PROOF_ARTIFACT_ROOT_NODE_REUSE_FORBIDDEN" in root_reuse_issues
+
     assert v4_artifact.validate_against(
         constraint=constraint, certificate=v4_certificate,
         target_contract=v4_target, **snapshots,
