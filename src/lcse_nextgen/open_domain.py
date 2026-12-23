@@ -1297,6 +1297,12 @@ class OpenDomainPipeline:
                             isinstance(decision, EcologicalRelationAdmissionDecision)
                             and decision.relation_ref == ecological_constraint.relation_ref
                             and decision.scope_digest == scope_snapshot.scope_digest
+                            and isinstance(decision.artifact_digest, str)
+                            and len(decision.artifact_digest) == 64
+                            and all(ch in "0123456789abcdef" for ch in decision.artifact_digest)
+                            and isinstance(decision.plan_id, str)
+                            and decision.plan_id.startswith("proof-revalidation-plan:")
+                            and bool(decision.verified_proof_refs)
                         )
                         decision_payload.update({
                             "decision_status": getattr(decision, "status", "INVALID"),
