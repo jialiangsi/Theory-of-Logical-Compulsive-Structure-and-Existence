@@ -382,7 +382,7 @@ def test_snapshot_ps_projector_rejects_untrusted_source_resolver():
     assert "PS_SOURCE_SNAPSHOT_PROVENANCE_VERIFICATION_FAILED" in result.issues
 
 
-def _evidence_backed_fixture(*, conflicting=False, missing_second=False):
+def _evidence_backed_fixture(*, conflicting=False, missing_second=False, expired=False):
     scope = replace(
         make_scope(), identity_lock_required=True, identity_target_refs=("object:a",),
     )
@@ -423,7 +423,8 @@ def _evidence_backed_fixture(*, conflicting=False, missing_second=False):
             evidence_id, claim.claim_id, "SUPPORTS",
             "source:" + evidence_id, "family:" + evidence_id,
             scope.scope_id, (NOW - timedelta(minutes=5)).isoformat(),
-            payload, digest(payload), EvidenceVerification.VERIFIED, "",
+            payload, digest(payload), EvidenceVerification.VERIFIED,
+            (NOW - timedelta(minutes=1)).isoformat() if expired else "",
         )
         records.append(record)
         receipts.append(evidence_verifier.sign(
@@ -444,8 +445,9 @@ def _evidence_backed_fixture(*, conflicting=False, missing_second=False):
     domain_entries = tuple(sorted((
         EvidenceDomainEntry(
             record.evidence_id, record.source_family, record.payload_digest,
-            "ACTIVE", (NOW - timedelta(minutes=5)).isoformat(),
-            (NOW + timedelta(hours=1)).isoformat(),
+            "EXPIRED" if expired else "ACTIVE",
+            (NOW - timedelta(minutes=5)).isoformat(),
+            record.valid_until if expired else (NOW + timedelta(hours=1)).isoformat(),
             claim_ref=record.claim_id, scope_ref=scope.scope_id,
         )
         for record in records
@@ -606,6 +608,15 @@ def test_p_id_identity_contract_cannot_be_reused_after_object_or_semantic_scope_
     semantic_result = service.reduce(semantic_expanded_scope, snapshot, now=NOW)
     assert semantic_result.status == PSIdentityLockStatus.REJECTED
     assert "PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND" in semantic_result.issues
+
+
+def test_evidence_backed_p_id_treats_expired_scope_evidence_as_unknown():
+    scope, snapshot, resolver, _, _ = _evidence_backed_fixture(expired=True)
+    service, _ = make_service(projector=SnapshotPSReductionProjector(resolver))
+    result = service.reduce(scope, snapshot, now=NOW)
+    assert result.status == PSIdentityLockStatus.INCONCLUSIVE
+    assert result.ps_status == "INSUFFICIENT_EVIDENCE"
+    assert any("UNKNOWN" in issue or "INCONCLUSIVE" in issue for issue in result.issues)
 
 
 def test_evidence_backed_projector_rejects_claim_payload_substitution():
