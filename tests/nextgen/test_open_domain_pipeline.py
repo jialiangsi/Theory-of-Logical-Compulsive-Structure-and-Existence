@@ -162,6 +162,7 @@ def test_open_domain_pipeline_resumes_unknown_formal_result_idempotently(tmp_pat
         tmp_path, statuses=(CheckStatus.UNKNOWN, CheckStatus.PASS))
     first = pipeline.run(request(), now=NOW).candidates[0]
     assert first.state is CandidateState.UNRESOLVED and not first.admissible
+    assert first.presentation_status == "UNKNOWN"
     second = pipeline.run(request(), now=NOW).candidates[0]
     assert second.state is CandidateState.VALIDATED_WITHIN_SCOPE and second.admissible
     assert checker.calls == 2
@@ -186,6 +187,7 @@ def test_open_domain_pipeline_never_admits_invalid_evidence_receipt(tmp_path):
     result = pipeline.run(request(), now=NOW).candidates[0]
     assert not result.admissible and result.state is CandidateState.UNRESOLVED
     assert "EVIDENCE_VERIFICATION_RECEIPT_INVALID" in result.errors[0]
+    assert result.presentation_status == "INVALID"
     assert candidate_store.get("candidate:pipeline") is None
 
 
