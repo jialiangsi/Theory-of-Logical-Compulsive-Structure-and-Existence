@@ -727,3 +727,34 @@ def test_worker_verifies_real_signed_p_id_contract_receipt_and_revocation_snapsh
 
     profile.ps_identity_revocation_authorities = {}
     assert profile._verify_p_id_attestation(bundle, attestation, NOW) is None
+
+
+def test_ps_identity_service_replays_stored_certificate_and_rejects_expiry_or_tampering():
+    scope = make_scope()
+    store = MemoryIdentityStore()
+    service, _verifier = make_service(store=store)
+    result = service.reduce(scope, evidence_snapshot(), now=NOW)
+    assert result.locked
+
+    assert service.verify_record(
+        scope=scope, evidence_snapshot=evidence_snapshot(),
+        receipt_ref=result.receipt_ref, now=NOW + timedelta(minutes=1),
+    ) == ()
+
+    expired = service.verify_record(
+        scope=scope, evidence_snapshot=evidence_snapshot(),
+        receipt_ref=result.receipt_ref, now=NOW + timedelta(days=1),
+    )
+    assert "P_ID_REPLAY_SIGNED_RECEIPT_VERIFICATION_FAILED" in expired
+
+    record = store.get(result.receipt_ref)
+    tampered_payload = dict(record.certificate_payload)
+    tampered_payload["certificate_tamper"] = True
+    store.records[result.receipt_ref] = replace(
+        record, certificate_payload=tampered_payload,
+    )
+    tampered = service.verify_record(
+        scope=scope, evidence_snapshot=evidence_snapshot(),
+        receipt_ref=result.receipt_ref, now=NOW + timedelta(minutes=1),
+    )
+    assert "P_ID_RECORD_CERTIFICATE_DIGEST_MISMATCH" in tampered
