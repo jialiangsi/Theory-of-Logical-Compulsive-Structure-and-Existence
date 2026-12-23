@@ -931,6 +931,12 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         ):
             issues.append("SIR_V2_TYPED_READBACK_CONTRACT_BINDING_MISMATCH")
         for condition_ref in typed_contract.postcondition_refs:
+            condition_constraint = constraints.get(condition_ref)
+            if (
+                condition_constraint is None
+                or condition_constraint.kind is not ConstraintKind.POSTCONDITION
+            ):
+                issues.append("SIR_V2_TYPED_POSTCONDITION_CONSTRAINT_MISSING:" + condition_ref)
             obligations = [
                 item for item in sir.proof_obligations
                 if item.obligation_id == condition_ref
