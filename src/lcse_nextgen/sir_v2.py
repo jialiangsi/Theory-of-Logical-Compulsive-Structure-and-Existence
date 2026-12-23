@@ -15,7 +15,7 @@ from .evidence import EvidenceGraph
 from .kernel import validate_nmind, validate_think_graph
 from .model import (
     CheckStatus, Event, FourValue, IdentityState, MetaLogicContext, Nmind,
-    OperationCategory, ProtocolMode, RelationAssertion, StructureDynamics, StructureSnapshot,
+    OperationCategory, ProtocolMode, RelationAssertion, SideEffectClass, StructureDynamics, StructureSnapshot,
     ThinkGraph, TemporalBinding,
 )
 from .sir import ConstraintKind, SIRBackendRequirement, SIRConstraint, SIRProofObligation, SIRReadbackContract
@@ -845,10 +845,104 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
             unresolved.append("PROOF_OBLIGATION:" + obligation.obligation_id + ":" + obligation.status.value)
     if any(not isinstance(x, SIRBackendRequirement) for x in sir.backend_requirements):
         issues.append("SIR_V2_BACKEND_REQUIREMENT_INVALID")
-    if any(not isinstance(x, SIRReadbackContract) for x in sir.readback_contracts):
+    if not isinstance(sir.readback_contracts, tuple) or any(
+        not isinstance(x, SIRReadbackContract) for x in sir.readback_contracts
+    ):
         issues.append("SIR_V2_READBACK_CONTRACT_INVALID")
-    if not sir.readback_contracts:
+        readback_contracts = ()
+    else:
+        readback_contracts = sir.readback_contracts
+    if not readback_contracts:
         unresolved.append("SIR_V2_READBACK_CONTRACT_NOT_PROVIDED")
+    readback_ids = set()
+    readback_contract_ids = set()
+    for readback in readback_contracts:
+        if readback.contract_id in readback_contract_ids:
+            issues.append("SIR_V2_READBACK_CONTRACT_DUPLICATE")
+        readback_contract_ids.add(readback.contract_id)
+        if (
+            not all((readback.contract_id, readback.target_structure_ref,
+                readback.observation_method_ref, readback.identity_contract_ref,
+                readback.scope_id))
+            or type(readback.expected_structure_version) is not int
+            or readback.expected_structure_version < 1
+            or not readback.postcondition_refs
+            or len(readback.postcondition_refs) != len(set(readback.postcondition_refs))
+        ):
+            issues.append("SIR_V2_READBACK_CONTRACT_FIELDS_INVALID")
+        if readback.scope_id != sir.scope_id or readback.target_structure_ref not in structure_ids:
+            issues.append("SIR_V2_READBACK_SCOPE_OR_TARGET_MISMATCH")
+        matches = [
+            item for item in structures
+            if item.ref.structure_id == readback.target_structure_ref
+            and item.ref.version == readback.expected_structure_version
+        ]
+        if len(matches) != 1 or matches[0].ref.identity_contract_ref != readback.identity_contract_ref:
+            issues.append("SIR_V2_READBACK_IDENTITY_OR_VERSION_MISMATCH")
+        if any(
+            ref not in constraints and ref not in {item.obligation_id for item in sir.proof_obligations}
+            for ref in readback.postcondition_refs
+        ):
+            issues.append("SIR_V2_READBACK_POSTCONDITION_REFERENCE_MISSING")
+        readback_ids.add((readback.target_structure_ref, readback.expected_structure_version))
+
+    for node in sir.think_graph.nodes:
+        for output in node.candidate_outputs:
+            if node.operation.footprint.side_effect_class is not SideEffectClass.PURE and (
+                output.ref.structure_id, output.ref.version
+            ) not in readback_ids:
+                issues.append("SIR_V2_SIDE_EFFECT_REQUIRES_READBACK")
+        if not getattr(node, "postcondition_contract_required", False):
+            continue
+        typed_contract = getattr(node, "readback_contract", None)
+        if typed_contract is None:
+            issues.append("SIR_V2_TYPED_READBACK_CONTRACT_MISSING")
+            continue
+        matches = [
+            item for item in readback_contracts
+            if item.contract_id == typed_contract.contract_ref
+        ]
+        if len(matches) != 1:
+            issues.append("SIR_V2_TYPED_READBACK_CONTRACT_REFERENCE_MISMATCH")
+            continue
+        readback = matches[0]
+        if len(typed_contract.output_structure_refs) != 1:
+            issues.append("SIR_V2_TYPED_READBACK_SINGLE_OUTPUT_REQUIRED")
+            continue
+        output_ref = typed_contract.output_structure_refs[0]
+        output_matches = [
+            item for item in node.candidate_outputs
+            if item.ref.structure_id == output_ref
+        ]
+        if len(output_matches) != 1:
+            issues.append("SIR_V2_TYPED_READBACK_OUTPUT_MISMATCH")
+            continue
+        output = output_matches[0]
+        if (
+            readback.target_structure_ref != output_ref
+            or readback.expected_structure_version != output.ref.version
+            or readback.observation_method_ref != typed_contract.provider_ref
+            or tuple(sorted(readback.postcondition_refs)) != tuple(sorted(typed_contract.postcondition_refs))
+            or readback.identity_contract_ref != output.ref.identity_contract_ref
+            or readback.scope_id != node.operation.scope_id
+            or not typed_contract.result_contract_ref
+            or typed_contract.result_contract_ref != node.target_contract.result_contract_ref
+        ):
+            issues.append("SIR_V2_TYPED_READBACK_CONTRACT_BINDING_MISMATCH")
+        for condition_ref in typed_contract.postcondition_refs:
+            obligations = [
+                item for item in sir.proof_obligations
+                if item.obligation_id == condition_ref
+            ]
+            if (
+                len(obligations) != 1
+                or obligations[0].kind != "POSTCONDITION"
+                or obligations[0].subject_ref != output_ref
+                or obligations[0].checker_ref != typed_contract.verifier_ref
+                or obligations[0].scope_id != node.operation.scope_id
+                or obligations[0].status is not CheckStatus.PASS
+            ):
+                issues.append("SIR_V2_TYPED_POSTCONDITION_PROOF_OBLIGATION_MISMATCH:" + condition_ref)
 
     try:
         hashed = sir_v2_hash(sir)
