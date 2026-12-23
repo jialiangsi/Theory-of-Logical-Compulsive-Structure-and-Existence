@@ -222,7 +222,17 @@ def test_environment_derivation_requires_preserved_source_and_independent_target
     assert result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
     assert result.relation_constraint_basis_digest
     assert "proof:Rsn-1" in result.required_proof_refs
-    assert "proof:P-id-A" in result.required_proof_refs
+    assert "proof:P-id-A" not in result.required_proof_refs
+    assert set(inputs.participant_p_id_proof_refs).isdisjoint(result.required_proof_refs)
+    # P_id references remain bound by the relation basis digest, while the
+    # relation-obligation proof set stays disjoint for the independent gate.
+    changed_identity_inputs = replace(
+        inputs,
+        participant_p_id_proof_refs=("proof:P-id-A-v2", "proof:P-id-B"),
+    )
+    assert resolve_ecological_relation_preconditions(
+        changed_identity_inputs,
+    ).relation_constraint_basis_digest != result.relation_constraint_basis_digest
     assert "TARGET_DENIAL_COLLAPSES_SOURCE_CORE" in result.proof_obligation_kinds
 
     missing=resolve_ecological_relation_preconditions(replace(
