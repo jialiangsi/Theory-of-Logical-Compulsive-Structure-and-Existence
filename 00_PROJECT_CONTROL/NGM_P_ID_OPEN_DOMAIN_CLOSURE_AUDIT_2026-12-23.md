@@ -72,8 +72,8 @@ This preserves evidence conflict and resource-limit distinctions in `identity_ps
 
 Latest fully green branch/test baseline before this documentation update:
 
-- Branch/test SHA: `ab98f01ffcfb1e488fff1c74ee9d2db63bc16c40f4db3acb3e099bdcd3632623`.
-- CI run: [51385578212](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51385578212).
+- Branch/test SHA: `ff9f4280015659605e9f8e2616dcb2a01bca0972eef47f254db2f908913c2799`.
+- CI run: [51386658364](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51386658364).
 - Python 3.11/3.12/3.13: 732 passed / 3 skipped each.
 - PostgreSQL 16 tenant-RLS/store integration: 52 passed.
 - PostgreSQL migration count: 46 (001–046).
@@ -140,3 +140,15 @@ The OpenDomain runtime's P_id non-lock path is now tested for:
 Each result retains the exact identity status, P(S) status, checker status and issue tuple; persists as `IDENTITY_BLOCKED`; and returns no candidates without calling the candidate generator or evidence provider. Replay returns the same typed result.
 
 Candidate-level source-path tests assert `CONFLICT`, `FALSE`, `OUT_OF_SCOPE` and `INVALID`; the candidate result serializer round-trips `ADMISSIBLE`, `UNKNOWN`, `CONFLICT`, `OUT_OF_SCOPE`, `INVALID`, `RESOURCE_LIMIT` and `FALSE`. Remaining work is source-path UNKNOWN/RESOURCE_LIMIT, payload-tamper tests, and broader adversarial replay coverage.
+
+
+## 11. Fresh contract re-proof after object and semantic scope revisions
+
+The P_id reducer test now proves both sides of scope versioning for object and semantic axes:
+
+- Adding an object to the declared object domain changes the participant identity scope digest; the old signed contract is rejected as `PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND`.
+- Changing the semantic-domain snapshot/version likewise rejects the old signed contract.
+- A fresh signed contract for a revised object-domain snapshot, with the same closed object set and refreshed closure certificate reference, allows P_id to re-prove `LOCKED_WITHIN_SCOPE`.
+- A fresh signed contract for a semantic-domain snapshot expanded with an additional non-target predicate binding also allows P_id to re-prove `LOCKED_WITHIN_SCOPE` while preserving the original target predicate semantics.
+
+This closes reducer-level fresh-contract re-proof for all three scope axes: object, semantic and evidence. Full OpenDomain runtime orchestration for object/semantic re-proof, and the equivalent PostgreSQL end-to-end path, remain acceptance gates.
