@@ -104,6 +104,8 @@ class EcologicalRelationAdmissionCoordinator:
         *,
         now: datetime | None = None,
         plan_created_at: datetime | None = None,
+        evidence_snapshot_digest: str | None = None,
+        rule_snapshot_digest: str | None = None,
     ) -> EcologicalRelationAdmissionDecision:
         now = now or datetime.now(timezone.utc)
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -135,7 +137,11 @@ class EcologicalRelationAdmissionCoordinator:
             if constraint.proof_target_contract_ref != scope_snapshot.target_contract_ref:
                 raise ValueError("ECOLOGICAL_COORDINATOR_TARGET_CONTRACT_REF_MISMATCH")
 
-            preflight = self.admission_gate.preflight(scope_snapshot, now=now)
+            preflight = self.admission_gate.preflight(
+                scope_snapshot, now=now,
+                evidence_snapshot_digest=evidence_snapshot_digest,
+                rule_snapshot_digest=rule_snapshot_digest,
+            )
             preflight_decision = getattr(preflight, "decision", None)
             if not getattr(preflight, "passed", False):
                 issues = tuple(getattr(preflight_decision, "issues", ()))
@@ -219,6 +225,8 @@ class EcologicalRelationAdmissionCoordinator:
             plan_id = getattr(replay_result, "plan_id", "")
             decision = self.admission_gate.evaluate(
                 scope_snapshot, replay_result, now=now,
+                evidence_snapshot_digest=evidence_snapshot_digest,
+                rule_snapshot_digest=rule_snapshot_digest,
             )
             if (
                 not isinstance(decision, EcologicalRelationAdmissionDecision)
