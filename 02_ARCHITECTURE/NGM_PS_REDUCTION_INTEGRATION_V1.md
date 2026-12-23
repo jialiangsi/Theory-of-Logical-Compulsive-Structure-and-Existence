@@ -219,3 +219,16 @@ Section 12's typed-node and PostgreSQL integration gaps have now been closed on 
 Latest verified baseline: SHA `a105417f100ac72d76caa132b604f050279cc6e6d7751df989922bb7a3f56141`, CI run `51358034017`: Python 3.11/3.12/3.13 each 719 passed / 3 skipped; PostgreSQL 16 51 passed.
 
 Remaining for the first bounded Alpha: package a deterministic operator-runnable demo and trace bundle; demonstrate P_task/P_exec operations and transformations; demonstrate object/semantic/evidence scope expansion and revalidation; include uncertainty, expiry/revocation/conflict and adversarial cases. The 13 ecological relation kinds remain `DECLARED_NOT_FORMALIZED`.
+
+
+## 14. Deterministic local demo and time-consistent evidence replay (2026-12-23)
+
+- Operator-runnable demo: `examples/nextgen/deployment_identity_open_domain_demo.py`.
+- Usage and security boundary: `examples/nextgen/README.md`.
+- The demo executes the three-predicate deployment P_id proof through evidence-backed projection, EAG-PS, signed receipt, typed `P_ID_IDENTITY` proof composition, OpenDomain admission and idempotent recovery. It uses fixed demo-only keys and a frozen time.
+- Local demo stores are ephemeral SQLite/in-memory. PostgreSQL 16 E2E independently verifies tenant-RLS persistence and recovery for the same witness universe.
+- SQLite/PostgreSQL evidence snapshots now support explicit evaluation timestamps; scoped runtime and replay checks use the caller's `now` consistently, avoiding accidental wall-clock drift while preserving expiry fail-closed behavior.
+
+Latest verified SHA `31aaafbb7b884d8ce254bb128a28bc7937774117537fde9ef49be288b5727e0f`, CI run `51361862154`: Python 3.11/3.12/3.13 each 721 passed / 3 skipped; PostgreSQL 16 51 passed.
+
+The next technical gate is to connect the compositional P_id proof into P_task/P_exec operation admission, followed by scope/evidence expansion, expiry/revocation/conflict, uncertainty and adversarial demo cases.
