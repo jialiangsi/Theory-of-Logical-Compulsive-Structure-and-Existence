@@ -399,7 +399,10 @@ class PostgresEvidenceStore:
         finally:
             connection.close()
 
-    def snapshot(self) -> EvidenceStoreSnapshot:
+    def snapshot(self, *, now: datetime | None = None) -> EvidenceStoreSnapshot:
+        instant = now or datetime.now(timezone.utc)
+        if not isinstance(instant, datetime) or instant.tzinfo is None:
+            raise ValueError("POSTGRES_EVIDENCE_SNAPSHOT_NOW_INVALID")
         if not self.verify_integrity():
             raise ValueError("POSTGRES_EVIDENCE_STORE_INTEGRITY_FAILED")
         tenant_id = self._tenant_id()
@@ -452,7 +455,7 @@ class PostgresEvidenceStore:
                     body["revocation_receipts"] = [asdict(item) for item in revocation_receipts]
                 body["tenant_ref"] = tenant_id
                 snapshot_digest = digest(body)
-                created_at = datetime.now(timezone.utc).isoformat()
+                created_at = instant.isoformat()
             connection.commit()
             return EvidenceStoreSnapshot(
                 claims, records, receipts, snapshot_digest, created_at, tenant_id,
@@ -464,8 +467,13 @@ class PostgresEvidenceStore:
         finally:
             connection.close()
 
-    def snapshot_for_scope(self, claim_id: str, scope_id: str) -> EvidenceStoreSnapshot:
+    def snapshot_for_scope(
+        self, claim_id: str, scope_id: str, *, now: datetime | None = None,
+    ) -> EvidenceStoreSnapshot:
         """Return a verified, tenant-scoped claim/scope slice without materializing all tenant evidence."""
+        instant = now or datetime.now(timezone.utc)
+        if not isinstance(instant, datetime) or instant.tzinfo is None:
+            raise ValueError("POSTGRES_EVIDENCE_SNAPSHOT_NOW_INVALID")
         if (
             not isinstance(claim_id, str) or not claim_id.startswith("claim:")
             or not isinstance(scope_id, str) or not scope_id.strip() or len(scope_id) > 256
@@ -535,7 +543,7 @@ class PostgresEvidenceStore:
                     body["revocation_receipts"] = [asdict(item) for item in revocation_receipts]
                 body["tenant_ref"] = tenant_id
                 snapshot_digest = digest(body)
-                created_at = datetime.now(timezone.utc).isoformat()
+                created_at = instant.isoformat()
             connection.commit()
             return EvidenceStoreSnapshot(
                 claims, records, receipts, snapshot_digest, created_at, tenant_id,
@@ -548,9 +556,13 @@ class PostgresEvidenceStore:
             connection.close()
 
     def snapshot_for_claims(
-        self, claim_ids: tuple[str, ...], scope_id: str,
+        self, claim_ids: tuple[str, ...], scope_id: str, *,
+        now: datetime | None = None,
     ) -> EvidenceStoreSnapshot:
         """Return an immutable evidence slice for an explicit multi-claim scope."""
+        instant = now or datetime.now(timezone.utc)
+        if not isinstance(instant, datetime) or instant.tzinfo is None:
+            raise ValueError("POSTGRES_EVIDENCE_SNAPSHOT_NOW_INVALID")
         if (
             not isinstance(claim_ids, tuple) or not claim_ids
             or claim_ids != tuple(sorted(set(claim_ids)))
@@ -633,7 +645,7 @@ class PostgresEvidenceStore:
                     body["revocation_receipts"] = [asdict(item) for item in revocation_receipts]
                 body["tenant_ref"] = tenant_id
                 snapshot_digest = digest(body)
-                created_at = datetime.now(timezone.utc).isoformat()
+                created_at = instant.isoformat()
             connection.commit()
             return EvidenceStoreSnapshot(
                 claims, records, receipts, snapshot_digest, created_at, tenant_id,
