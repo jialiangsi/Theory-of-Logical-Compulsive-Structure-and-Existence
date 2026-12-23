@@ -332,6 +332,9 @@ def _validate_sir(sir:SIRModule,*,external_rule_refs:tuple[SIRExternalRuleRefere
   ):
    issues.append("SIR_TYPED_READBACK_CONTRACT_BINDING_MISMATCH")
   for condition_ref in typed_contract.postcondition_refs:
+   constraint=constraints.get(condition_ref)
+   if constraint is None or constraint.kind is not ConstraintKind.POSTCONDITION:
+    issues.append("SIR_TYPED_POSTCONDITION_CONSTRAINT_MISSING:"+condition_ref)
    obligations=[item for item in sir.proof_obligations if item.obligation_id==condition_ref]
    if (
        len(obligations)!=1
