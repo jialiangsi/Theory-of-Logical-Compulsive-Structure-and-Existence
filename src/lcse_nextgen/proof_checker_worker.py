@@ -29,7 +29,10 @@ from .ps_identity_sources import Ed25519PSIdentityTargetContractVerifier
 from .ps_identity_revocation import Ed25519PSIdentityRevocationSnapshotVerifier
 from .finite_rule_v2 import finite_rule_v2_digest, validate_finite_rule_v2
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
-from .proof_replay_bundle import ProofReplayInputBundle, MAX_PROOF_SOURCE_CLOSURE_DEPTH
+from .proof_replay_bundle import (
+    ProofReplayInputBundle, MAX_PROOF_REPLAY_BUNDLE_BYTES,
+    MAX_PROOF_SOURCE_CLOSURE_DEPTH,
+)
 from .ecological_proof_reference_attestations import validate_nested_proof_source_edge
 from .proof_target_contract import HMACProofTargetContractAuthority
 from .rules import (
@@ -41,7 +44,7 @@ from .eag_ps import digest
 
 
 MAX_TRUST_PROFILE_BYTES = 64 * 1024
-MAX_WORKER_REQUEST_BYTES = 32 * 1024 * 1024
+MAX_WORKER_REQUEST_BYTES = MAX_PROOF_REPLAY_BUNDLE_BYTES + 64 * 1024
 
 
 def _reject_duplicate_pairs(pairs):
