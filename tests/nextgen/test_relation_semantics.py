@@ -471,3 +471,14 @@ def test_relation_constraint_elements_require_per_element_minimality_and_non_sub
     ))
     assert mismatched.status is EcologicalRelationPreconditionStatus.INVALID
     assert "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_PROOF_COVERAGE_MISMATCH" in mismatched.issues
+
+    collision = resolve_ecological_relation_preconditions(replace(
+        inputs,
+        relation_constraint_element_bindings=(
+            replace(inputs.relation_constraint_element_bindings[0],
+                    constraint_ref="object:a"),
+            inputs.relation_constraint_element_bindings[1],
+        ),
+    ))
+    assert collision.status is EcologicalRelationPreconditionStatus.INVALID
+    assert "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_IDENTITY_COLLISION" in collision.issues
