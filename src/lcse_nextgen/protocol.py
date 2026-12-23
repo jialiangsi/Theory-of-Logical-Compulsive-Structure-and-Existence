@@ -239,6 +239,7 @@ class ReadbackReceipt:
  receipt_id:str;protocol_id:str;request_hash:str;sir_hash:str;execution_ref:str
  readback_contract_ref:str;target_structure_ref:str;observed_version:int;observed_state_hash:str
  outcome:str;observed_at:str;verifier_id:str;signature:str
+ provider_ref:str="";observation_evidence_snapshot_digest:str=""
 
 
 class ReadbackVerifier(Protocol):
@@ -253,29 +254,48 @@ class HMACReadbackVerifier:
   self._key=key;self.verifier_id=verifier_id
  @staticmethod
  def _body(receipt_id,protocol_id,request_hash,sir_hash,execution_ref,readback_contract_ref,
-           target_structure_ref,observed_version,observed_state_hash,outcome,observed_at,verifier_id):
-  return {"receipt_id":receipt_id,"protocol_id":protocol_id,"request_hash":request_hash,
+           target_structure_ref,observed_version,observed_state_hash,outcome,observed_at,verifier_id,
+           provider_ref="",observation_evidence_snapshot_digest=""):
+  body={"receipt_id":receipt_id,"protocol_id":protocol_id,"request_hash":request_hash,
    "sir_hash":sir_hash,"execution_ref":execution_ref,"readback_contract_ref":readback_contract_ref,
    "target_structure_ref":target_structure_ref,"observed_version":observed_version,
    "observed_state_hash":observed_state_hash,"outcome":outcome,"observed_at":observed_at,
    "verifier_id":verifier_id}
+  if provider_ref or observation_evidence_snapshot_digest:
+   body["provider_ref"]=provider_ref
+   body["observation_evidence_snapshot_digest"]=observation_evidence_snapshot_digest
+  return body
  def sign(self,record:"ProtocolLifecycle",*,readback_contract_ref:str,target_structure_ref:str,
           observed_version:int,observed_state_hash:str,outcome:str,observed_at:str,
-          receipt_id:str)->ReadbackReceipt:
+          receipt_id:str,provider_ref:str="",observation_evidence_snapshot_digest:str="")->ReadbackReceipt:
   if (not all(isinstance(x,str) and x.strip() for x in
       (readback_contract_ref,target_structure_ref,observed_state_hash,observed_at,receipt_id))
       or type(observed_version) is not int or observed_version<1
       or len(observed_state_hash)!=64 or any(ch not in "0123456789abcdef" for ch in observed_state_hash)
-      or outcome not in {"MATCH","MISMATCH"}):
+      or outcome not in {"MATCH","MISMATCH"}
+      or not isinstance(provider_ref,str) or not isinstance(observation_evidence_snapshot_digest,str)
+      or bool(provider_ref)!=bool(observation_evidence_snapshot_digest)
+      or (observation_evidence_snapshot_digest and (
+          len(observation_evidence_snapshot_digest)!=64
+          or any(ch not in "0123456789abcdef" for ch in observation_evidence_snapshot_digest)
+      ))):
    raise ValueError("READBACK_RECEIPT_FIELDS_INVALID")
+  matching=[item for item in record.readback_contracts if item[0]==readback_contract_ref]
+  if len(matching)==1 and len(matching[0])==6:
+   if provider_ref!=matching[0][5] or not observation_evidence_snapshot_digest:
+    raise ValueError("READBACK_RECEIPT_PROVIDER_OR_EVIDENCE_BINDING_REQUIRED")
+  elif provider_ref or observation_evidence_snapshot_digest:
+   raise ValueError("READBACK_RECEIPT_TYPED_BINDING_UNEXPECTED")
   body=self._body(receipt_id,record.protocol_id,record.request_hash,record.sir_hash,
    record.execution_ref,readback_contract_ref,target_structure_ref,observed_version,
-   observed_state_hash,outcome,observed_at,self.verifier_id)
+   observed_state_hash,outcome,observed_at,self.verifier_id,provider_ref,
+   observation_evidence_snapshot_digest)
   signature=hmac.new(self._key,json.dumps(body,sort_keys=True,separators=(",",":"),
    ensure_ascii=False,allow_nan=False).encode("utf-8"),hashlib.sha256).hexdigest()
   return ReadbackReceipt(receipt_id,record.protocol_id,record.request_hash,record.sir_hash,
    record.execution_ref,readback_contract_ref,target_structure_ref,observed_version,
-   observed_state_hash,outcome,observed_at,self.verifier_id,signature)
+   observed_state_hash,outcome,observed_at,self.verifier_id,signature,
+   provider_ref,observation_evidence_snapshot_digest)
  def verify(self,receipt:ReadbackReceipt,record:"ProtocolLifecycle",*,now:datetime)->bool:
   if not isinstance(receipt,ReadbackReceipt) or not isinstance(record,ProtocolLifecycle) or now.tzinfo is None:
    return False
@@ -296,9 +316,21 @@ class HMACReadbackVerifier:
    matching=[item for item in record.readback_contracts if item[0]==receipt.readback_contract_ref]
    if len(matching)!=1:
     return False
-   _,expected_target,expected_version,_,_=matching[0]
-   if receipt.target_structure_ref!=expected_target or receipt.observed_version!=expected_version:
+   contract=matching[0]
+   if receipt.target_structure_ref!=contract[1] or receipt.observed_version!=contract[2]:
     return False
+   if len(contract)==6:
+    if (
+     receipt.provider_ref!=contract[5]
+     or not receipt.observation_evidence_snapshot_digest
+     or len(receipt.observation_evidence_snapshot_digest)!=64
+     or any(ch not in "0123456789abcdef" for ch in receipt.observation_evidence_snapshot_digest)
+    ):
+     return False
+   elif receipt.provider_ref or receipt.observation_evidence_snapshot_digest:
+    return False
+  elif receipt.provider_ref or receipt.observation_evidence_snapshot_digest:
+   return False
   try:
    observed=datetime.fromisoformat(receipt.observed_at.replace("Z","+00:00"))
    if observed.tzinfo is None or observed>now.astimezone(timezone.utc):
@@ -306,7 +338,7 @@ class HMACReadbackVerifier:
    body=self._body(receipt.receipt_id,receipt.protocol_id,receipt.request_hash,receipt.sir_hash,
     receipt.execution_ref,receipt.readback_contract_ref,receipt.target_structure_ref,
     receipt.observed_version,receipt.observed_state_hash,receipt.outcome,receipt.observed_at,
-    receipt.verifier_id)
+    receipt.verifier_id,receipt.provider_ref,receipt.observation_evidence_snapshot_digest)
    expected=hmac.new(self._key,json.dumps(body,sort_keys=True,separators=(",",":"),
     ensure_ascii=False,allow_nan=False).encode("utf-8"),hashlib.sha256).hexdigest()
    return hmac.compare_digest(expected,receipt.signature)
@@ -326,7 +358,7 @@ class ProtocolLifecycle:
  execution_receipt_digest:str=""
  compensation_receipt_digest:str=""
  target_structure_ref:str=""
- readback_contracts:tuple[tuple[str,str,int,str,str],...]=()
+ readback_contracts:tuple[tuple[Any,...],...]=()
 
 _ALLOWED={
  ProtocolState.DRAFT:{ProtocolState.VALIDATING},
@@ -375,15 +407,18 @@ def create_protocol_lifecycle(request:RuleProtocolRequest)->ProtocolLifecycle:
    expected_version=item.get("expected_structure_version")
    identity_ref=item.get("identity_contract_ref")
    scope=item.get("scope_id")
+   provider_ref=item.get("observation_method_ref","")
    if (
     not all(isinstance(x,str) and x.strip() for x in (contract_id,target_ref,identity_ref,scope))
+    or not isinstance(provider_ref,str)
     or type(expected_version) is not int or expected_version<1
     or target_ref!=request.target_structure_ref
     or identity_ref!=request.identity_contract_ref
     or scope!=request.semantic_scope
    ):
     raise ValueError("PROTOCOL_READBACK_CONTRACT_ITEM_INVALID")
-   parsed.append((contract_id,target_ref,expected_version,identity_ref,scope))
+   parsed.append((contract_id,target_ref,expected_version,identity_ref,scope,provider_ref)
+                 if provider_ref else (contract_id,target_ref,expected_version,identity_ref,scope))
   parsed.sort(key=lambda item:item[0])
   expected_refs=[item[0] for item in parsed]
   if len(expected_refs)!=len(set(expected_refs)) or list(refs)!=expected_refs:
@@ -419,9 +454,10 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
   raise ValueError("PROTOCOL_READBACK_CONTRACTS_INVALID")
  for item in record.readback_contracts:
   if (
-   not isinstance(item,tuple) or len(item)!=5
+   not isinstance(item,tuple) or len(item) not in {5,6}
    or not all(isinstance(x,str) and x.strip() for x in (item[0],item[1],item[3],item[4]))
    or type(item[2]) is not int or item[2]<1
+   or (len(item)==6 and (not isinstance(item[5],str) or not item[5].strip()))
   ):
    raise ValueError("PROTOCOL_READBACK_CONTRACTS_INVALID")
  for value in (record.request_hash,record.sir_hash):
