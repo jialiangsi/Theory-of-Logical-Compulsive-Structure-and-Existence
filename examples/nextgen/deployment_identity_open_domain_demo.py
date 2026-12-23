@@ -302,13 +302,10 @@ def run_demo() -> dict[str, Any]:
             raise RuntimeError("ALPHA_DEMO_REQUEST_EVIDENCE_MISSING")
 
         all_claim_refs = tuple(sorted(claim.claim_id for claim in claims))
-        evidence_domain = replace(
-            EvidenceDomainSnapshot.from_evidence_store_snapshot(
-                evidence_store.snapshot(),
-                claim_ids=all_claim_refs,
-                scope_id=SCOPE_ID,
-            ),
-            evaluated_at=NOW.isoformat(),
+        evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            evidence_store.snapshot(now=NOW),
+            claim_ids=all_claim_refs,
+            scope_id=SCOPE_ID,
         )
         object_domain = ObjectDomainSnapshot(
             "objects:alpha-demo:deployment",
@@ -389,7 +386,7 @@ def run_demo() -> dict[str, Any]:
             raise ValueError("ALPHA_DEMO_SCOPE_INVALID|" + "|".join(scope_issues))
 
         identity_source_snapshot = evidence_store.snapshot_for_claims(
-            scope.claim_refs, scope.scope_id,
+            scope.claim_refs, scope.scope_id, now=NOW,
         )
         contract_private = Ed25519PrivateKey.from_private_bytes(bytes([7]) * 32)
         contract_signer = Ed25519PSIdentityTargetContractSigner(
