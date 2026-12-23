@@ -212,7 +212,7 @@ def _build_backend_registry(now, scope_id: str, operation, budget_ref: str):
     )
     record = BackendProfileRecord(
         profile, "issuer:backend", "role:backend-authority", "approval:backend",
-        "source:backend-profile", digest({"profile": profile.profile_id}),
+        "source:backend-profile", digest({"profile": profile.backend_id}),
         (now - timedelta(minutes=2)).isoformat(),
         (now - timedelta(minutes=1)).isoformat(),
         (now + timedelta(hours=1)).isoformat(),
