@@ -199,3 +199,27 @@ def test_ecological_replay_requires_already_committed_relation_bound_scope():
         assert "TARGET_SCOPE_NOT_RELATION_BOUND" in str(exc)
     else:
         raise AssertionError("unbound relation scope was accepted")
+
+
+def test_ecological_replay_reuses_plan_and_task_ids_after_restart():
+    service, local_store = _service()
+    _, new_scope = _scopes()
+    delta = ScopeExpansionDelta(
+        new_scope, revoked_evidence_refs=("evidence:source",),
+    )
+    first = service.replay(
+        delta, (_proof(),),
+        required_proof_refs=("proof:historical-eco",),
+        now=NOW, plan_created_at=NOW,
+    )
+    second = service.replay(
+        delta, (_proof(),),
+        required_proof_refs=("proof:historical-eco",),
+        now=NOW + timedelta(minutes=5), plan_created_at=NOW,
+    )
+
+    assert first.plan_id == second.plan_id
+    assert first.task_statuses == second.task_statuses
+    assert first.new_proofs == second.new_proofs
+    assert first.replay_passed and second.replay_passed
+    assert len(local_store.proofs) == 1
