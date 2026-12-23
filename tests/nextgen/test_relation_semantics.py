@@ -9,6 +9,7 @@ from lcse_nextgen.relation_semantics import (
     EcologicalRelationAvailability,
     EcologicalRelationKind,
     EcologicalRelationPreconditionStatus,
+    EcologicalRelationConstraintElementProofInput,
     EcologicalRelationProofInputs,
     RelationKind,
     ecological_relation_availability,
@@ -201,6 +202,16 @@ def ecological_inputs(kind, **changes):
         participant_refs=("structure:A","structure:B"),
         participant_p_id_proof_refs=("proof:P-id-A","proof:P-id-B"),
         relation_constraint_proof_refs=("proof:Rsn-1","proof:Rsn-2"),
+        relation_constraint_element_bindings=(
+            EcologicalRelationConstraintElementProofInput(
+                "constraint:Rsn-1", "proof:Rsn-1",
+                "proof:Rsn-minimal-1", "proof:Rsn-nonsubstitute-1",
+            ),
+            EcologicalRelationConstraintElementProofInput(
+                "constraint:Rsn-2", "proof:Rsn-2",
+                "proof:Rsn-minimal-2", "proof:Rsn-nonsubstitute-2",
+            ),
+        ),
         scope_digest="1"*64,
         evidence_snapshot_digest="2"*64,
         domain_rule_snapshot_digest="3"*64,
@@ -234,6 +245,11 @@ def test_environment_derivation_requires_preserved_source_and_independent_target
         changed_identity_inputs,
     ).relation_constraint_basis_digest != result.relation_constraint_basis_digest
     assert "TARGET_DENIAL_COLLAPSES_SOURCE_CORE" in result.proof_obligation_kinds
+    assert "RELATION_CONSTRAINT_ELEMENTS_MINIMAL" in result.proof_obligation_kinds
+    assert "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE" in result.proof_obligation_kinds
+    assert "proof:Rsn-minimal-1" in result.required_proof_refs
+    assert "proof:Rsn-nonsubstitute-2" in result.required_proof_refs
+    assert len(result.relation_constraint_element_bindings) == 2
 
     missing=resolve_ecological_relation_preconditions(replace(
         inputs,source_non_alienation_proof_ref=""))
@@ -416,3 +432,42 @@ def test_ecological_relation_proof_target_builder_rejects_unresolved_preconditio
             semantic_version="1.0.0",issued_at=now.isoformat(),
             expires_at=(now+timedelta(hours=1)).isoformat(),
         )
+
+
+def test_relation_constraint_elements_require_per_element_minimality_and_non_substitution():
+    inputs = ecological_inputs(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        environment_parameter_ref="environment:1",
+        source_core_preservation_proof_ref="proof:preserved",
+        source_non_alienation_proof_ref="proof:not-alienated",
+        transition_necessity_proof_refs=("proof:denial-collapses-source",),
+    )
+    missing = resolve_ecological_relation_preconditions(replace(
+        inputs, relation_constraint_element_bindings=(),
+    ))
+    assert missing.status is EcologicalRelationPreconditionStatus.UNRESOLVED
+    assert "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDINGS_REQUIRED" in missing.issues
+
+    malformed_binding = EcologicalRelationConstraintElementProofInput(
+        "constraint:Rsn-1", "proof:Rsn-1",
+        "proof:Rsn-minimal-1", "",
+    )
+    malformed = resolve_ecological_relation_preconditions(replace(
+        inputs,
+        relation_constraint_element_bindings=(
+            malformed_binding, inputs.relation_constraint_element_bindings[1],
+        ),
+    ))
+    assert malformed.status is EcologicalRelationPreconditionStatus.INVALID
+    assert "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDINGS_INVALID" in malformed.issues
+
+    mismatched = resolve_ecological_relation_preconditions(replace(
+        inputs,
+        relation_constraint_element_bindings=(
+            replace(inputs.relation_constraint_element_bindings[0],
+                    constraint_proof_ref="proof:unmapped"),
+            inputs.relation_constraint_element_bindings[1],
+        ),
+    ))
+    assert mismatched.status is EcologicalRelationPreconditionStatus.INVALID
+    assert "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_PROOF_COVERAGE_MISMATCH" in mismatched.issues
