@@ -9,6 +9,17 @@ from typing import Any
 from .eag_ps import digest
 
 
+P_ID_IDENTITY_NODE_KIND = "P_ID_IDENTITY"
+FINITE_RULE_NODE_KIND = "FINITE_RULE"
+P_ID_IDENTITY_RULE_REF = "rule:lcse.p_id.identity_lock"
+P_ID_IDENTITY_RULE_VERSION = "1"
+P_ID_IDENTITY_RULE_DIGEST = digest({
+    "rule_ref": P_ID_IDENTITY_RULE_REF,
+    "rule_version": P_ID_IDENTITY_RULE_VERSION,
+    "semantics": "verify signed P_id receipt and independently replay its frozen EAG-PS certificate",
+})
+
+
 def _ref(value: object, prefix: str | None = None) -> bool:
     if not isinstance(value, str) or not value.strip() or len(value) > 512:
         return False
@@ -69,9 +80,10 @@ class ProofCertificateNodeV2:
     assumption_refs: tuple[str, ...]
     output_structure: Mapping[str, Any]
     output_digest: str
+    node_kind: str = FINITE_RULE_NODE_KIND
 
     def body(self) -> dict[str, Any]:
-        return {
+        body = {
             "node_ref": self.node_ref,
             "rule_ref": self.rule_ref,
             "rule_version": self.rule_version,
@@ -84,6 +96,9 @@ class ProofCertificateNodeV2:
             "output_structure": _json_value(self.output_structure),
             "output_digest": self.output_digest,
         }
+        if self.node_kind != FINITE_RULE_NODE_KIND:
+            body["node_kind"] = self.node_kind
+        return body
 
     def validate(self) -> tuple[str, ...]:
         issues: list[str] = []
@@ -93,6 +108,17 @@ class ProofCertificateNodeV2:
             issues.append("PROOF_CERTIFICATE_V2_RULE_BINDING_INVALID")
         if not _sha256(self.rule_digest):
             issues.append("PROOF_CERTIFICATE_V2_RULE_DIGEST_INVALID")
+        if self.node_kind not in {FINITE_RULE_NODE_KIND, P_ID_IDENTITY_NODE_KIND}:
+            issues.append("PROOF_CERTIFICATE_V2_NODE_KIND_UNSUPPORTED")
+        if self.node_kind == P_ID_IDENTITY_NODE_KIND:
+            if (
+                self.rule_ref != P_ID_IDENTITY_RULE_REF
+                or self.rule_version != P_ID_IDENTITY_RULE_VERSION
+                or self.rule_digest != P_ID_IDENTITY_RULE_DIGEST
+                or self.input_node_refs or self.input_slot_refs
+                or self.assumption_refs
+            ):
+                issues.append("PROOF_CERTIFICATE_V2_P_ID_NODE_RULE_BINDING_INVALID")
         if not _ref(self.claim_ref, "claim:"):
             issues.append("PROOF_CERTIFICATE_V2_CLAIM_REF_INVALID")
         if (
@@ -150,6 +176,39 @@ class ProofCertificateNodeV2:
                     issues.append("PROOF_CERTIFICATE_V2_OUTPUT_DIGEST_MISMATCH")
             except (TypeError, ValueError):
                 issues.append("PROOF_CERTIFICATE_V2_OUTPUT_NOT_CANONICAL")
+            if self.node_kind == P_ID_IDENTITY_NODE_KIND:
+                assignment = self.output_structure.get("assignment", {})
+                required = {
+                    "target_structure_ref", "identity_contract_ref", "receipt_ref",
+                    "certificate_ref", "certificate_digest", "projection_digest",
+                    "scope_digest", "source_evidence_snapshot_digest",
+                    "scope_evidence_snapshot_digest", "rule_snapshot_ref",
+                    "rule_snapshot_digest", "candidate_language_digest",
+                    "checker_version",
+                }
+                if (
+                    set(assignment) != required
+                    or self.output_structure.get("effect") != "P_ID_LOCKED_WITHIN_SCOPE"
+                    or self.output_structure.get("structure_ref")
+                        != "structure:" + str(assignment.get("target_structure_ref", ""))
+                    or not _ref(assignment.get("target_structure_ref"))
+                    or not _ref(assignment.get("identity_contract_ref"))
+                    or not _ref(assignment.get("receipt_ref"), "p-id-receipt-sha256:")
+                    or not _ref(assignment.get("certificate_ref"), "ps-certificate-sha256:")
+                    or not _sha256(assignment.get("certificate_digest"))
+                    or assignment.get("certificate_ref")
+                        != "ps-certificate-sha256:" + str(assignment.get("certificate_digest"))
+                    or not _sha256(assignment.get("projection_digest"))
+                    or not _sha256(assignment.get("scope_digest"))
+                    or not _sha256(assignment.get("source_evidence_snapshot_digest"))
+                    or not _sha256(assignment.get("scope_evidence_snapshot_digest"))
+                    or not _ref(assignment.get("rule_snapshot_ref"))
+                    or not _sha256(assignment.get("rule_snapshot_digest"))
+                    or not _sha256(assignment.get("candidate_language_digest"))
+                    or not _ref(assignment.get("checker_version"))
+                    or not self.evidence_refs
+                ):
+                    issues.append("PROOF_CERTIFICATE_V2_P_ID_NODE_BINDING_INVALID")
         return tuple(sorted(set(issues)))
 
 
@@ -159,9 +218,23 @@ def rule_protocol_digest_v2(nodes: tuple[ProofCertificateNodeV2, ...]) -> str:
         for node in nodes
     ):
         raise ValueError("PROOF_CERTIFICATE_V2_RULE_BINDINGS_INVALID")
+    include_node_kind = any(node.node_kind != FINITE_RULE_NODE_KIND for node in nodes)
     bindings = sorted({
-        (node.rule_ref, node.rule_version, node.rule_digest) for node in nodes
+        (
+            node.node_kind, node.rule_ref, node.rule_version, node.rule_digest,
+        ) if include_node_kind else (
+            node.rule_ref, node.rule_version, node.rule_digest,
+        )
+        for node in nodes
     })
+    if include_node_kind:
+        return digest([
+            {
+                "node_kind": node_kind, "rule_ref": rule_ref,
+                "rule_version": version, "rule_digest": rule_digest,
+            }
+            for node_kind, rule_ref, version, rule_digest in bindings
+        ])
     return digest([
         {"rule_ref": rule_ref, "rule_version": version, "rule_digest": rule_digest}
         for rule_ref, version, rule_digest in bindings
@@ -234,6 +307,10 @@ class ProofCertificateV2:
                 issues.append("PROOF_CERTIFICATE_V2_NODE_TYPE_INVALID")
                 continue
             issues.extend(node.validate())
+            if node.node_kind == P_ID_IDENTITY_NODE_KIND:
+                assignment = node.output_structure.get("assignment", {})
+                if assignment.get("scope_digest") != self.scope_digest:
+                    issues.append("PROOF_CERTIFICATE_V2_P_ID_SCOPE_BINDING_MISMATCH")
             if len(node.input_node_refs) > 16:
                 issues.append("PROOF_CERTIFICATE_V2_FAN_IN_EXCEEDED")
             if any(ref not in seen for ref in node.input_node_refs):
@@ -326,7 +403,10 @@ class ProofCertificateV2:
             "assumption_refs", "output_structure", "output_digest",
         }
         for raw in values["nodes"]:
-            if not isinstance(raw, Mapping) or set(raw) != node_fields:
+            if (
+                not isinstance(raw, Mapping)
+                or set(raw) not in (node_fields, node_fields | {"node_kind"})
+            ):
                 raise ValueError("PROOF_CERTIFICATE_V2_NODE_PAYLOAD_FIELDS_INVALID")
             node_values = dict(raw)
             for name in ("input_node_refs", "input_slot_refs", "evidence_refs", "assumption_refs"):
