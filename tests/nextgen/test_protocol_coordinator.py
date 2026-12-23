@@ -267,7 +267,7 @@ def populate_readback_evidence_store(store, request, *, now=None, outcome="MATCH
         store.append_evidence(evidence, receipt=receipt)
         claim_ids.append(claim.claim_id)
     snapshot = store.snapshot_for_claims(tuple(sorted(claim_ids)), scope_id)
-    return snapshot.snapshot_digest
+    return snapshot.snapshot_digest, digest(observed_attributes)
 
 
 
