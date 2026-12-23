@@ -575,11 +575,10 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     forged_c = replace(
         attestation_c, source_revalidation_receipt=forged_c_receipt,
     )
-    assert profile.verify_ecological_artifacts(replace(
-        bundle,
-        ecological_proof_reference_attestations=tuple(
+    assert profile.verify_ecological_artifacts(SimpleNamespace(
+        **{**vars(bundle), "ecological_proof_reference_attestations": tuple(
             forged_c if item is attestation_c else item for item in attestations
-        ),
+        )},
     )) is False
 
     revoked_snapshot = revocation_signer.sign(
@@ -591,14 +590,13 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     revoked_p_id = replace(
         attestation_p_id, identity_revocation_snapshot=revoked_snapshot,
     )
-    assert profile.verify_ecological_artifacts(replace(
-        bundle,
-        ecological_proof_reference_attestations=tuple(
+    assert profile.verify_ecological_artifacts(SimpleNamespace(
+        **{**vars(bundle), "ecological_proof_reference_attestations": tuple(
             revoked_p_id if item is attestation_p_id else item for item in attestations
-        ),
+        )},
     )) is False
 
     missing_leaf = tuple(item for item in attestations if item is not attestation_c)
-    assert profile.verify_ecological_artifacts(replace(
-        bundle, ecological_proof_reference_attestations=missing_leaf,
+    assert profile.verify_ecological_artifacts(SimpleNamespace(
+        **{**vars(bundle), "ecological_proof_reference_attestations": missing_leaf},
     )) is False
