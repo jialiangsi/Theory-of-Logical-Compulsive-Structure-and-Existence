@@ -126,10 +126,13 @@ class PIdIdentityProofBinding:
         if any(composition) and not all(composition):
             issues.append("OPEN_DOMAIN_P_ID_COMPOSITIONAL_BINDING_INCOMPLETE")
         if all(isinstance(value, str) and value for value in composition):
-            if (
-                not self.compositional_proof_ref.startswith("proof:p-id-composed:")
-                or len(self.compositional_proof_ref) <= len("proof:p-id-composed:")
-            ):
+            expected_composed_proof_ref = "proof:p-id-composed:" + digest({
+                "identity_proof_ref": self.proof_ref,
+                "receipt_ref": self.receipt_ref,
+                "scope_digest": self.scope_digest,
+                "certificate_digest": self.certificate_digest,
+            })
+            if self.compositional_proof_ref != expected_composed_proof_ref:
                 issues.append("OPEN_DOMAIN_P_ID_COMPOSITIONAL_PROOF_REF_INVALID")
             if (
                 len(self.compositional_certificate_digest) != 64
