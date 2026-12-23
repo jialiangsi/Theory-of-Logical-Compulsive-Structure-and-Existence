@@ -303,6 +303,9 @@ def test_sir_v2_snapshot_decoder_round_trips_exact_typed_payload():
 def test_sir_v2_and_ruleprotocol_bind_typed_postcondition_and_readback_refs():
     sir, context, registry, backend_artifact, receipt, protocol_context = prepared_inputs()
     sir = with_typed_postconditions(sir)
+    backend_artifact = compile_sir_v2_to_backend(
+        sir, validation_context(context), registry,
+    )
     artifact = compile_sir_v2_to_protocol(
         sir, validation_context=validation_context(context),
         protocol_context=protocol_context, backend_artifact=backend_artifact,
@@ -328,6 +331,9 @@ def test_sir_v2_and_ruleprotocol_bind_typed_postcondition_and_readback_refs():
 def test_sir_v2_rejects_typed_readback_provider_and_postcondition_digest_tampering():
     sir, context, registry, backend_artifact, receipt, protocol_context = prepared_inputs()
     sir = with_typed_postconditions(sir)
+    backend_artifact = compile_sir_v2_to_backend(
+        sir, validation_context(context), registry,
+    )
     artifact = compile_sir_v2_to_protocol(
         sir, validation_context=validation_context(context),
         protocol_context=protocol_context, backend_artifact=backend_artifact,
