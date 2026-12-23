@@ -116,7 +116,7 @@ The P_id composition and PostgreSQL deployment integration gates are now impleme
 
 Current known gaps before the bounded internal Alpha is released:
 
-1. Evidence-axis expansion and fresh P_id re-proof are implemented and tested. Still demonstrate fresh signed P_id re-proof after object- and semantic-axis expansion; contradiction through the complete P_id → OpenDomain runtime; and source-path/adversarial candidate presentation tests. Both non-target revocation (fresh proof after revalidation) and identity-decisive revocation (INCONCLUSIVE/IDENTITY_BLOCKED, no candidate generation) are now covered. Expired evidence is already shown to produce INCONCLUSIVE at the P_id reducer, and non-target in-scope signed revocation is shown to trigger successful re-proof. A changed scope must create a new P_id obligation; certificates remain local to their frozen scope.
+1. Evidence-axis expansion and fresh P_id re-proof are implemented and tested. Fresh signed P_id re-proof after object-domain and semantic-domain revisions is now tested at the reducer layer; still demonstrate those two re-proof paths through the complete OpenDomain runtime and PostgreSQL persistence. Contradiction through the complete P_id → OpenDomain runtime and source-path/adversarial candidate presentation tests also remain. Both non-target revocation (fresh proof after revalidation) and identity-decisive revocation (INCONCLUSIVE/IDENTITY_BLOCKED, no candidate generation) are now covered. Expired evidence is already shown to produce INCONCLUSIVE at the P_id reducer, and non-target in-scope signed revocation is shown to trigger successful re-proof. A changed scope must create a new P_id obligation; certificates remain local to their frozen scope.
 2. Add adversarial tamper, replay, key/contract mismatch and resource-boundary cases to the demo bundle.
 3. Extend the candidate-only operation demonstration with explicit postcondition closure and independent readback contracts. Do not claim external execution until real provider, trust and readback gates pass.
 4. The thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; they must not be promoted to SATISFIED.
@@ -150,7 +150,7 @@ PYTHONPATH=src python -m examples.nextgen.deployment_identity_open_domain_demo
 
 The demo uses fixed demo-only signing keys and a frozen evaluation time. Its test runs the full P_id → typed proof composition → OpenDomain admission path and idempotent recovery. Local stores are ephemeral SQLite/in-memory only; PostgreSQL tenant-RLS persistence and recovery are separately verified by the dedicated PostgreSQL 16 E2E test.
 
-Latest green branch/test CI: `ab98f01ffcfb1e488fff1c74ee9d2db63bc16c40f4db3acb3e099bdcd3632623`, run `51385578212`; Python 3.11/3.12/3.13 each 732 passed / 3 skipped; PostgreSQL 16 52 passed.
+Latest green branch/test CI: `ff9f4280015659605e9f8e2616dcb2a01bca0972eef47f254db2f908913c2799`, run `51386658364`; Python 3.11/3.12/3.13 each 732 passed / 3 skipped; PostgreSQL 16 52 passed.
 
 
 ## 9. P_task/P_exec operation-admission demonstration
