@@ -518,24 +518,31 @@ def test_ecological_relation_artifact_binds_typed_proof_reference_nodes_and_all_
         target_contract=v4_target, **snapshots,
     ) == ()
 
-    cyclic_root_output = dict(v4_nodes[-1].output_structure)
-    cyclic_root_assignment = dict(cyclic_root_output["assignment"])
-    cyclic_root_assignment["scope_snapshot_digest"] = "a" * 64
-    cyclic_root_output["assignment"] = cyclic_root_assignment
-    cyclic_root = replace(
-        v4_nodes[-1], output_structure=cyclic_root_output,
-        output_digest=digest(cyclic_root_output),
-    )
-    cyclic_nodes = (*v4_nodes[:-1], cyclic_root)
-    cyclic_certificate = replace(
-        v4_certificate, nodes=cyclic_nodes,
-        rule_protocol_digest=rule_protocol_digest_v2(cyclic_nodes),
-    )
-    cyclic_issues = v4_artifact.validate_against(
-        constraint=constraint, certificate=cyclic_certificate,
-        target_contract=v4_target, **snapshots,
-    )
-    assert "ECOLOGICAL_PROOF_ARTIFACT_V4_CIRCULAR_SCOPE_DIGEST_FORBIDDEN" in cyclic_issues
+    for node_index, forbidden_field in (
+        (0, "relation_scope_snapshot_digest"),
+        (-2, "scope_snapshot_digest"),
+        (-1, "scope_snapshot_digest"),
+    ):
+        cyclic_output = dict(v4_nodes[node_index].output_structure)
+        cyclic_assignment = dict(cyclic_output["assignment"])
+        cyclic_assignment[forbidden_field] = "a" * 64
+        cyclic_output["assignment"] = cyclic_assignment
+        cyclic_node = replace(
+            v4_nodes[node_index], output_structure=cyclic_output,
+            output_digest=digest(cyclic_output),
+        )
+        cyclic_nodes_list = list(v4_nodes)
+        cyclic_nodes_list[node_index] = cyclic_node
+        cyclic_nodes = tuple(cyclic_nodes_list)
+        cyclic_certificate = replace(
+            v4_certificate, nodes=cyclic_nodes,
+            rule_protocol_digest=rule_protocol_digest_v2(cyclic_nodes),
+        )
+        cyclic_issues = v4_artifact.validate_against(
+            constraint=constraint, certificate=cyclic_certificate,
+            target_contract=v4_target, **snapshots,
+        )
+        assert "ECOLOGICAL_PROOF_ARTIFACT_V4_CIRCULAR_SCOPE_DIGEST_FORBIDDEN" in cyclic_issues
 
 
 def test_ecological_relation_artifact_store_is_tenant_scoped_immutable_and_content_addressed():
