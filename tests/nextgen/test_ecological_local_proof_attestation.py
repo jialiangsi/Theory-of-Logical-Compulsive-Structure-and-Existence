@@ -1194,6 +1194,89 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert tuple(item.participant_ref for item in participant_bindings) == participants
     assert all(item.validate() == () for item in participant_bindings)
 
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalProofObligationBinding, EcologicalProofReferenceBinding,
+        EcologicalRelationProofArtifact, seal_ecological_relation_proof_artifact,
+    )
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationKind, ecological_relation_assignment_digest,
+    )
+    relation_artifact_ref = "relation:environment-derivation:two-p-id-artifact"
+    participant_reference_bindings = []
+    for index, identity in enumerate(participant_bindings):
+        provisional = EcologicalProofReferenceBinding(
+            proof_ref=identity.proof_ref,
+            source_kind="P_ID_RECEIPT",
+            participant_ref=identity.participant_ref,
+            source_scope_digest=identity.identity_scope_digest,
+            source_certificate_digest=identity.certificate_digest,
+            source_contract_ref=identity.identity_contract_ref,
+            source_receipt_ref=identity.receipt_ref,
+            certificate_node_ref=f"proof-node:two-p-id:{index}",
+            rule_ref="rule:lcse.ecological.proof_reference.p_id",
+            rule_version="1.0.0",
+            rule_digest=digest("p-id-reference-rule:v1"),
+            expected_output_digest="0" * 64,
+        )
+        participant_reference_bindings.append(replace(
+            provisional,
+            expected_output_digest=digest(_proof_reference_output(provisional)),
+        ))
+    participant_reference_bindings = tuple(sorted(
+        participant_reference_bindings, key=lambda item: item.proof_ref,
+    ))
+    obligation_kind = "PARTICIPANTS_HAVE_P_ID"
+    obligation_rule = "rule:lcse.ecological.participants.have_p_id"
+    obligation_digest = digest("participants-have-p-id-rule:v1")
+    obligation_output_digest = digest({
+        "effect": "ECOLOGICAL_OBLIGATION:PARTICIPANTS_HAVE_P_ID:PROVEN",
+        "participants": list(participants),
+    })
+    artifact_obligation = EcologicalProofObligationBinding(
+        obligation_kind=obligation_kind,
+        certificate_node_refs=("proof-node:two-p-id:obligation",),
+        rule_refs=(obligation_rule,),
+        rule_versions=("1.0.0",),
+        rule_digests=(obligation_digest,),
+        required_proof_refs=(),
+        expected_effect="ECOLOGICAL_OBLIGATION:PARTICIPANTS_HAVE_P_ID:PROVEN",
+        expected_output_digests=(obligation_output_digest,),
+    )
+    relation_basis = digest({
+        "relation_ref": relation_artifact_ref,
+        "participants": list(participants),
+        "scope_basis": scope.relation_basis_digest,
+    })
+    relation_assignment = ecological_relation_assignment_digest(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        relation_basis, (obligation_kind,), (), (),
+    )
+    p_id_artifact = EcologicalRelationProofArtifact(
+        tenant_ref=scope.tenant_ref,
+        scope_id=scope.scope_id,
+        relation_ref=relation_artifact_ref,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        participant_refs=participants,
+        relation_constraint_basis_digest=relation_basis,
+        proof_target_assignment_digest=relation_assignment,
+        proof_obligation_kinds=(obligation_kind,),
+        required_proof_refs=(),
+        scope_basis_digest=scope.relation_basis_digest,
+        evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        rule_snapshot_digest=digest("p-id-only-rule-snapshot:v1"),
+        certificate_digest=digest("p-id-only-relation-certificate:v1"),
+        obligation_bindings=(artifact_obligation,),
+        participant_identity_bindings=participant_bindings,
+        proof_reference_bindings=participant_reference_bindings,
+        scope_snapshot_digest="",
+        schema_version="lcse-ecological-relation-proof/4",
+    )
+    p_id_artifact = seal_ecological_relation_proof_artifact(p_id_artifact)
+    assert p_id_artifact.validate() == ()
+    assert {
+        item.proof_ref for item in p_id_artifact.proof_reference_bindings
+    } == {item.proof_ref for item in participant_bindings}
+
     # A relation target contract may now consume both identity proofs without
     # changing either participant's P_id scope digest.
     relation_contract_ref = "contract:relation:consumes-two-p-id-receipts"
