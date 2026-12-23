@@ -452,3 +452,39 @@ The P_id worker defect has a targeted code/test correction committed, but its ne
 ### CI trigger clarification
 
 A further workflow inspection corrected the trigger diagnosis above: the failing workflow is `.github/workflows/ci.yml` (name: NGM research-kernel CI), whose existing push trigger already includes `main` and `research/**`, plus `workflow_dispatch`. Therefore the active proof-closure branch was already in its push scope. The separate `nextgen-tests.yml` workflow is not the workflow that produced run 51317106995; its temporary branch-filter edit was redundant and has been reverted in commit `d84332365753d94771bfada23e14244df9cf3a986b71d4fc1df3b1f8331eaf57`. No CI-trigger configuration change is now claimed. The GitHub connector still has not surfaced a run/status for the post-fix commits; inspect repository Actions state or wait for a run before claiming verification.
+
+
+## 25. OpenDomain P_id and ecological admission integration audit (2026-12-23)
+
+Read the actual runtime code after the worker correction, rather than relying only on README/status claims.
+
+### Confirmed integration already present
+
+- `OpenDomainPipeline.run_scoped()` checks the frozen three-axis scope and evidence snapshot before any P_id work.
+- When `identity_lock_required=true`, it requires an injected identity reducer, reduces every declared `identity_target_ref` (or the single target fallback), requires `LOCKED_WITHIN_SCOPE`, verifies the returned `STRUCTURAL_IDENTITY` LocalProofRecord and receipt bindings, and appends those P_id proofs to the proof set before candidate generation.
+- The run journal binds the request, tenant, input scope digest and proof set; local-scope persistence/readback and proof-impact planning are present.
+- The ecological artifact builder can create typed participant identity bindings and typed proof-reference bindings; artifact validation checks exact P_id participant/proof-reference coverage and binds the root certificate assignments to participant identity-binding digest.
+- `EcologicalRelationAdmissionGate` independently checks tenant-scoped stores, signed target contract, artifact/certificate binding, participant identity contracts/records/receipts, P_id scope and trust bindings, relation semantic availability, root proof, dependency proof closure, replay tasks, signed PASS receipts, committed new scope and proof/certificate readback.
+
+### Important integration boundary (still open)
+
+- `OpenDomainPipeline.__init__` currently accepts `identity_reducer`, but does not accept or invoke `EcologicalRelationAdmissionGate`, a relation artifact builder/store, or the independent proof replay worker/coordinator.
+- For an ecological relation constraint, `run_scoped()` deliberately sets `INCONCLUSIVE_PROOF_REPLAY_REQUIRED` and relation value UNKNOWN. `_run_internal()` suppresses candidate generation unless the relation gate is NOT_REQUIRED or SATISFIED. Thus it fails closed and does not publish relation candidates, but it also does not yet orchestrate the artifact → proof bundle → independent worker → replay receipt → admission gate → final candidate publication chain.
+- The separate admission gate requires an already completed replay result and durable scope/proof readback; it cannot safely be called before that replay result exists. A correct integration therefore needs a durable multi-phase coordinator and explicit linearization point, not a direct one-line call or a boolean bypass.
+- The current run journal already has PREPARED/GENERATED/evidence append/admission/scope phases for candidate runs, but ecological relation proof replay and gate decision are not yet represented as their own complete durable phases. The candidate path must remain blocked until that protocol is implemented.
+- The gate currently requires the relation semantic availability to be FORMALIZED. The thirteen ecological relation kinds remain DECLARED_NOT_FORMALIZED, so even a valid P_id and proof-source closure cannot legitimately produce SATISFIED yet.
+- The gate's current implementation also expects a bounded set of local dependency proofs and a particular root/internal-DAG shape; integration must preserve the exact v6 typed dependency graph and independently replay every source rather than replacing the worker's proof with a store lookup.
+
+### Consequence for next implementation slice
+
+After the P_id worker fix obtains a fresh green CI:
+1. Build a durable ecological-relation admission coordinator state machine, separate from ordinary candidate admission.
+2. Freeze candidate, evidence, rule, object/semantic/evidence scope and participant P_id snapshots under one immutable run identity.
+3. Build the relation artifact and v6 closure bundle from those frozen inputs; reject missing or duplicate participant proofs.
+4. Run the independent subprocess checker and persist signed checker/revalidation receipts with exact bundle/artifact/certificate digests.
+5. Revalidate all required proofs dependency-first under the new scope; persist task/lease/fencing and recovery state.
+6. Invoke the admission gate only after all replay tasks PASS and all stores/readbacks match.
+7. Publish the relation candidate only after the admission decision and a final authoritative readback; any scope/evidence/rule/identity/revocation drift aborts or restarts the phase.
+8. Keep ecological candidates non-admissible while semantics remain unformalized; in parallel, formalize each relation kind with explicit scope, time/rank/precision, necessary/sufficient conditions, falsifiers and four-valued evidence policy.
+
+No relation was promoted to SATISFIED and no Production GA claim was made during this audit.
