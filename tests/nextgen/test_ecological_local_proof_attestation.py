@@ -1019,8 +1019,11 @@ def test_isolated_worker_parses_pinned_hmac_and_ed25519_source_replay_authoritie
         "checker_version": "source-checker:1",
         "key_b64": base64.b64encode(hmac_key).decode("ascii"),
     }
-    hmac_verifier = profile._parse_proof_revalidation_verifier(hmac_config)
+    legacy_hmac_verifier = profile._parse_proof_revalidation_verifier(hmac_config)
     assert profile._proof_revalidation_checker_version == "source-checker:1"
+    hmac_verifier = profile._parse_proof_revalidation_verifier({
+        **hmac_config, "algorithm": "HMAC_SHA256",
+    })
     hmac_signer = HMACProofRevalidationVerifier(
         hmac_key, hmac_config["signer_id"], checker_ref=hmac_config["checker_ref"],
     )
@@ -1036,6 +1039,9 @@ def test_isolated_worker_parses_pinned_hmac_and_ed25519_source_replay_authoritie
         checker_ref=hmac_config["checker_ref"],
         input_bundle_digest="a" * 64,
     )
+    assert legacy_hmac_verifier.verify(
+        hmac_receipt, task, historical, _plan.new_scope, now=NOW,
+    ) is True
     assert hmac_verifier.verify(
         hmac_receipt, task, historical, _plan.new_scope, now=NOW,
     ) is True
