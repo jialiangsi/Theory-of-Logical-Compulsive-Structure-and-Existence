@@ -521,6 +521,13 @@ class EcologicalRelationProofArtifact:
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_ELEMENT_BINDINGS_INVALID")
             element_bindings = ()
+        element_obligation_kinds = {
+            "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
+            "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+            "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+        }
+        if not element_bindings and element_obligation_kinds.intersection(self.proof_obligation_kinds):
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_ELEMENT_BINDINGS_REQUIRED")
         if element_bindings:
             element_refs = tuple(item.constraint_ref for item in element_bindings)
             element_bindings_digest = digest([asdict(item) for item in element_bindings])
