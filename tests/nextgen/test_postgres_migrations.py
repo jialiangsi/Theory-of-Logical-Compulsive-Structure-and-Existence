@@ -2696,7 +2696,15 @@ def test_postgres_open_domain_executes_and_recovers_evidence_backed_p_id_composi
     )
     from lcse_nextgen.postgres_open_domain_runtime import create_postgres_open_domain_runtime
 
-    app_factory, evidence_verifier, formal_verifier = migrated_postgres_runtime
+    app_factory, _, _ = migrated_postgres_runtime
+    evidence_verifier = HMACEvidenceVerifier(
+        b"postgres-pid-evidence-verifier-key-at-least-32-bytes!!",
+        "evidence:postgres:p-id:e2e",
+    )
+    formal_verifier = HMACCandidateFormalVerifier(
+        b"postgres-pid-formal-verifier-key-at-least-32-bytes!!",
+        "formal:postgres:p-id:e2e",
+    )
     tenant = "tenant:p"
     now = datetime.now(timezone.utc)
     revocation_verifier = HMACEvidenceRevocationVerifier(
