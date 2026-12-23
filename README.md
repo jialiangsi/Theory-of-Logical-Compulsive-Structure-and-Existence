@@ -70,9 +70,10 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 当前隔离研究分支：`research/ngm-proof-closure-admission-gate-2026-12-23`。
 
-- 最新已验证代码基线：`250c841d0ae8ad22a99708489c61c985614ccad78bcac7b725067d89bba62865`。
-- GitHub Actions workflow `51196205520`：Python 3.11、3.12、3.13 各 **699 passed / 3 skipped**；PostgreSQL 16 tenant-RLS/store integration **50 passed**。
-- 当前研究分支代码基线与主分支隔离；本次工作没有把研究分支合并到 `main`。
+- 最近一次完整全绿代码基线：`250c841d0ae8ad22a99708489c61c985614ccad78bcac7b725067d89bba62865`；workflow `51196205520`：Python 3.11/3.12/3.13 各 **699 passed / 3 skipped**，PostgreSQL 16 tenant-RLS/store integration **50 passed**。
+- 后续 pre-fix HEAD `1a4f45f4c71b7160e9b5d87028f0e1c1229f7a9a58d1e1fd797cf3179888bde1` 的 workflow `51317106995` 为失败：三种 Python 均 **699 passed / 1 failed / 3 skipped**，失败为 P_id worker 从错误的 proof-reference binding 读取身份 checker/language 字段；PostgreSQL 16 集成 job 仍为 **50 passed**。
+- 已在 worker 中改为从生态关系 artifact 的 participant identity binding 读取并交叉验证字段，增加了 checker-version/language-digest 篡改测试。修复提交为 `4cac9b6...` 和 `40eb3ea...`；活动研究分支 CI 触发器已补齐（`7b1babb...`），但新提交尚未取得新的 workflow run，故修复**尚未 CI 验证**。
+- 当前隔离研究分支仍未合并到 `main`。
 - DEV-0.17 V5.0 归档是独立历史基线，不能与 NGM 当前代码或测试结果混为一谈；其审计见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV017_BASELINE_CODE_AUDIT.md)。
 
 以上仅证明对应代码 SHA 在自动化测试环境中的结果，不证明完整语义正确性、开放域全局完备性、生产信任根、真实 Provider、副作用执行、灾备或 Production GA。
