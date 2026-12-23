@@ -602,7 +602,9 @@ def test_worker_verifies_real_signed_p_id_contract_receipt_and_revocation_snapsh
 
     scope, source_snapshot, _resolver, identity_contract, contract_verifier = _evidence_backed_fixture()
     store = MemoryIdentityStore()
-    service, receipt_verifier = make_service(store=store)
+    service, receipt_verifier = make_service(
+        projector=SnapshotPSReductionProjector(_resolver), store=store,
+    )
     result = service.reduce(scope, source_snapshot, now=NOW)
     assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE, result.issues
     identity_record = store.get(result.receipt_ref)
