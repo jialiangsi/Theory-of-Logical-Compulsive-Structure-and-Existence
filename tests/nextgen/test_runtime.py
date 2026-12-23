@@ -3,12 +3,14 @@ from datetime import datetime,timedelta,timezone
 from lcse_nextgen import FourValue,Verdict,IdentityChangePolicy,validate_nmind
 from lcse_nextgen.runtime import DomainProposal,OperationRequest,StructuralRuntime
 from lcse_nextgen.operations import (HMACOperationAuthorityVerifier,OperationDefinitionRecord,OperationRegistry)
-from test_kernel import sample
+from test_kernel import sample,_typed_postcondition_node
 class Domain:
  def __init__(self,node):self.node=node
  def propose(self,request):
   n=self.node
-  return DomainProposal(n.candidate_outputs,n.domain_rule_status,n.relation_status,n.precondition_status,n.postcondition_status,n.relations)
+  return DomainProposal(
+   n.candidate_outputs,n.domain_rule_status,n.relation_status,n.precondition_status,
+   n.postcondition_status,n.relations,n.postcondition_witnesses,n.readback_contract)
 class Meta:
  def __init__(self,value):self.value=value
  def evaluate(self,request,proposal):return self.value
@@ -133,3 +135,24 @@ def test_runtime_rejects_unregistered_operation_version():
  result=make_runtime(n).evaluate(unknown)
  assert result.primary.verdict is Verdict.REJECTED
  assert "OPERATION_DEFINITION_NOT_FOUND" in result.errors
+
+
+
+def test_runtime_returns_candidate_with_pending_external_readback_contract():
+ n=_typed_postcondition_node()
+ result=make_runtime(n).evaluate(request_for(n))
+ assert result.accepted_candidate
+ assert result.readback_status=="PENDING_EXTERNAL_READBACK"
+ assert result.readback_contract_ref.startswith("readback-contract-sha256:")
+ assert result.executable is False and result.authorization=="NOT_GRANTED"
+ assert result.trace[-1]["stage"]=="EXTERNAL_READBACK"
+ assert result.trace[-1]["status"]=="PENDING_EXTERNAL_READBACK"
+
+
+def test_runtime_rejects_postcondition_witness_that_does_not_match_output():
+ n=_typed_postcondition_node("LOCKED")
+ result=make_runtime(n).evaluate(request_for(n))
+ assert result.primary.verdict is Verdict.REJECTED
+ assert "OPERATION_POSTCONDITION_WITNESS_VALUE_MISMATCH" in result.primary.failed_obligations
+ assert not result.accepted_candidate
+ assert result.executable is False
