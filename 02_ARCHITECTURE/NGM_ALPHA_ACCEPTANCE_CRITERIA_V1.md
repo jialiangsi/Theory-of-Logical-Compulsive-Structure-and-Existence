@@ -1,0 +1,138 @@
+# NGM Alpha Acceptance Criteria V1
+
+**Status:** PRE-ALPHA ENGINEERING CONTRACT — NOT AN ALPHA RELEASE  
+**Current branch:** `research/ngm-proof-closure-admission-gate-2026-12-23`  
+**Purpose:** Freeze the smallest end-to-end demonstration that proves the P(S) identity path is genuinely connected to the open-domain runtime, while preserving the LCSE theory's scope and proof boundaries.
+
+## 1. Alpha scope and non-goals
+
+The first Alpha is a reproducible, internally verifiable, bounded-domain structural-computation demonstration. It is not a claim that the middleware already solves arbitrary open-world ontology problems, that all thirteen ecological relations are formalized, or that Production GA has been reached.
+
+The initial demonstration domain is the source material's microservice deployment structure:
+
+- A valid deployment contains the required `auth`, `api`, and `db` services.
+- Every service identity is unique.
+- No unapproved service is present.
+- Host capacity, service versions, dependencies, and isolation are evaluated separately as task/environment constraints.
+
+The demonstration uses a finite, explicitly frozen witness universe. A local scope may be closed for this computation without claiming that the global world is closed.
+
+## 2. P(S) identity contract
+
+For the deployment example, the core identity predicates are:
+
+1. `P1_required_coverage`: every required service is present.
+2. `P2_no_unapproved_service`: no unapproved service is present.
+3. `P3_unique_service_identity`: each service ID occurs exactly once.
+
+The frozen witness set must include the valid target and three independent counterexamples:
+
+| Witness | P1 | P2 | P3 | Expected |
+|---|---:|---:|---:|---|
+| valid deployment | TRUE | TRUE | TRUE | target identity |
+| missing `api` | FALSE | TRUE | TRUE | excluded by P1 |
+| unapproved `metrics` | TRUE | FALSE | TRUE | excluded by P2 |
+| duplicate `auth` | TRUE | TRUE | FALSE | excluded by P3 |
+
+The EAG-PS checker must independently establish:
+
+- the target extension is exactly the valid deployment within the declared universe;
+- the frozen candidate language was completely enumerated within its declared grammar and budget;
+- all three predicates are necessary (removing any one admits its corresponding counterexample);
+- the minimum cardinality is 3 within that frozen language and witness universe;
+- semantic-extension uniqueness is distinguished from syntactic representation uniqueness;
+- the certificate is bound to the target, scope, precision, evidence snapshot, rule snapshot, and candidate-language manifest.
+
+This is not a global theorem about every possible deployment representation or every future predicate language.
+
+## 3. P_id, P_task, P_exec and relation separation
+
+The Alpha must keep these objects distinct:
+
+- `P_id(S)`: the three deployment identity predicates above.
+- `P_task(S, Goal, C)`: the task-specific target, e.g. the requested deployment change and required postconditions.
+- `P_exec(S, O, C)`: current authorization, host capacity, execution environment, resource budget, provider availability, and execution preconditions.
+- `R(S_n)`: explicit relationships among structures, with their own typed semantics and proof obligations.
+
+Host capacity, allowed versions, dependency availability, and `api`/`db` isolation are not silently promoted into P_id. A deployment can retain its identity and still fail the current task or environment constraints.
+
+## 4. Open-domain runtime path
+
+The Alpha runtime must execute this order:
+
+1. Resolve and verify the tenant, request, target, semantic scope, and immutable object/semantic/evidence snapshots.
+2. Verify the signed `ProofTargetContract`, including `required_identity_target_refs`; the scope resolver must reject missing, unsigned, or mismatched identity-target requirements.
+3. Build the evidence-backed P(S) projection from the frozen evidence snapshot.
+4. Generate the explicitly bounded candidate language and evaluate it over the declared finite witness universe.
+5. Run the independent EAG-PS checker; no producer-supplied Boolean may stand in for the checker result.
+6. Issue and persist the signed P_id receipt and its certificate record in the identity-proof store.
+7. Run OpenDomain candidate generation/admission only after the required P_id locks pass.
+8. Return a typed result binding the target, proof reference, receipt reference, certificate reference/digest, identity-contract reference, scope digest, and checker version.
+9. Persist the same binding in the durable run journal; recovery must reconstruct and re-verify the proof/receipt and reject any mismatch.
+10. Preserve the original frozen evidence/rule snapshots and make scope expansion produce a new proof obligation rather than silently extending an old proof.
+
+The current research branch already contains the evidence-backed P_id service, the scoped OpenDomain invocation path, signed identity-target authority, result bindings, journal persistence/recovery, and a real evidence-backed in-memory runtime integration test. The Alpha is not complete until these parts are joined in the deployment example and exercised through the production PostgreSQL composition.
+
+## 5. Required Alpha demonstrations
+
+### 5.1 Positive identity and admission
+
+- The valid deployment receives a P_id certificate and signed receipt.
+- The OpenDomain run result returns `LOCKED_WITHIN_SCOPE` and a verifiable identity binding.
+- Candidate generation occurs only after the identity lock.
+- Repeating the same run recovers the same journaled identity binding without regenerating candidates or issuing a different receipt.
+
+### 5.2 Identity counterexamples
+
+- Missing required service is excluded by P1.
+- Unapproved service is excluded by P2.
+- Duplicate service identity is excluded by P3.
+- Removing any one predicate demonstrably admits its corresponding counterexample and therefore fails exact extension equality.
+
+### 5.3 Task/environment operations
+
+- A legal `MoveService(auth, host-c)` is accepted only when P_id is preserved, task constraints pass, and environment constraints pass.
+- `MoveService(db, host-b)` is rejected when it violates the `api`/`db` isolation rule, even if host capacity is not exceeded.
+- A transformation that breaks identity returns `IDENTITY_BREAK` or creates a new explicitly linked instance; it must not be mislabeled as identity-preserving.
+- A rejected candidate never mutates the formal state. A successful operation requires a versioned commit and independent postcondition/readback evidence.
+
+### 5.4 Open-domain change and uncertainty
+
+- Object-domain expansion creates a new immutable scope delta; old P_id proof remains valid only for its old scope.
+- Semantic-domain expansion changes the candidate-language/version boundary and triggers a new P(S) obligation.
+- Evidence addition, expiry, revocation, and contradiction are tested independently.
+- `UNKNOWN`, `CONFLICT`, `OUT_OF_SCOPE`, `INVALID`, and `RESOURCE_LIMIT` are not coerced into TRUE/FALSE or successful admission.
+- The result-presentation contract returns one deterministic typed presentation, which may itself be incomplete, conflicting, local, or resource-limited.
+
+## 6. Proof composition and persistence gates
+
+Before Alpha is called internally verifiable:
+
+- P_id must be represented as a typed proof node/reference in the compositional proof artifact, with a dedicated independent verification path; an opaque string or a producer Boolean is insufficient.
+- The P_id certificate and signed receipt must be content-addressed, durable, tenant-bound, and independently readable after persistence.
+- The OpenDomain run journal must bind the P_id proof, receipt, contract, scope, frozen evidence/rule digests, and result digest.
+- The PostgreSQL end-to-end test must exercise the real P_id reducer, PostgreSQL evidence/identity/contract stores, scoped OpenDomain runtime, tenant RLS, and idempotent recovery in one path.
+- A failure in any identity proof, signature, receipt, contract, scope, evidence snapshot, rule snapshot, checker version, or revocation check must fail closed.
+
+Current known gaps before this gate is complete:
+
+1. The P_id certificate remains its own EAG-PS certificate and is not yet a typed internal node in the generic `ProofCertificateV2` DAG.
+2. The current real OpenDomain/P_id integration test uses in-memory stores; PostgreSQL P_id stores and runtime composition are tested separately, not yet as one full end-to-end run.
+3. The three-predicate deployment identity example is currently tested at the EAG-PS solver level; it has not yet been wired into the complete OpenDomain runtime demonstration.
+4. Full task/environment operation execution, independent provider readback, and postcondition closure are not part of the current P_id integration test.
+5. Production KMS/HSM/PKI custody, rotation/revocation operations, external provider adapters, WORM audit, SLO/observability, security review, load/chaos/failover, and disaster-recovery acceptance remain outstanding.
+
+## 7. Release gate and claim discipline
+
+Alpha acceptance requires:
+
+- all supported Python CI versions green;
+- PostgreSQL 16 tenant/RLS/store integration green;
+- deterministic demo inputs and expected outputs committed;
+- positive, negative, unknown, conflict, scope-expansion, resource-limit, recovery, and tamper tests;
+- independent certificate verification and a reproducible trace bundle;
+- a documented operator workflow and known-limitations register;
+- no unformalized relation promoted to `SATISFIED`;
+- no claim of open-world global completeness, universal P(S), or Production GA.
+
+The first Alpha is a validated engineering slice of the LCSE structural-computation model. It must show precisely what has been computed, under which finite language, scope, evidence, rules, and resource budget, and what remains unknown or outside the boundary.
