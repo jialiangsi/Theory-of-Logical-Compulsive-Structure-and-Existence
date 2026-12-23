@@ -1679,8 +1679,57 @@ class OpenDomainPipeline:
         baseline = {item.evidence_ref: item for item in scope_snapshot.evidence_domain.entries}
         current = {item.evidence_ref: item for item in current_domain.entries}
         for evidence_ref, entry in baseline.items():
-            if current.get(evidence_ref) != entry:
-                raise ValueError("OPEN_DOMAIN_REPLAY_BASELINE_EVIDENCE_DRIFT")
+            current_entry = current.get(evidence_ref)
+            if current_entry == entry:
+                continue
+            if (
+                scope_snapshot.identity_lock_required
+                and current_entry is not None
+                and entry.status == "ACTIVE"
+                and current_entry.status in {"REVOKED", "EXPIRED"}
+                and replace(current_entry, status=entry.status) == entry
+            ):
+                if current_entry.status == "REVOKED":
+                    receipt = next(
+                        (
+                            item for item in current_snapshot.revocation_receipts
+                            if item.evidence_id == evidence_ref
+                        ),
+                        None,
+                    )
+                    record = next(
+                        (
+                            item for item in current_snapshot.records
+                            if item.evidence_id == evidence_ref
+                        ),
+                        None,
+                    )
+                    revocation_verifier = getattr(
+                        self.evidence_store, "revocation_verifier", None,
+                    )
+                    verification = getattr(
+                        getattr(record, "verification", None), "value",
+                        getattr(record, "verification", None),
+                    )
+                    if (
+                        receipt is not None
+                        and record is not None
+                        and verification == "REVOKED"
+                        and revocation_verifier is not None
+                        and revocation_verifier.verify(receipt, now=now)
+                    ):
+                        continue
+                else:
+                    valid_to = current_entry.valid_to
+                    try:
+                        expiry = datetime.fromisoformat(
+                            valid_to.replace("Z", "+00:00"),
+                        ) if isinstance(valid_to, str) else None
+                    except ValueError:
+                        expiry = None
+                    if expiry is not None and expiry.tzinfo is not None and expiry <= now:
+                        continue
+            raise ValueError("OPEN_DOMAIN_REPLAY_BASELINE_EVIDENCE_DRIFT")
         unexpected = set(current) - set(baseline) - allowed_refs
         if unexpected:
             raise ValueError("OPEN_DOMAIN_REPLAY_UNRELATED_EVIDENCE_DRIFT")
