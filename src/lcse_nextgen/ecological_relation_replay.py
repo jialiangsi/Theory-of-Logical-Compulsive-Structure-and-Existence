@@ -322,6 +322,12 @@ class EcologicalRelationProofArtifact:
             **({
                 "proof_reference_bindings": [item.body() for item in self.proof_reference_bindings],
                 "scope_snapshot_digest": self.scope_snapshot_digest,
+            } if self.schema_version in {
+                "lcse-ecological-relation-proof/3",
+                "lcse-ecological-relation-proof/4",
+            } else {}),
+            **({
+                "scope_snapshot_digest": self.scope_snapshot_digest,
             } if self.schema_version == "lcse-ecological-relation-proof/3" else {}),
             "obligation_bindings": [
                 {
@@ -353,7 +359,9 @@ class EcologicalRelationProofArtifact:
     def validate(self) -> tuple[str, ...]:
         issues: list[str] = []
         if self.schema_version not in {
-            "lcse-ecological-relation-proof/2", "lcse-ecological-relation-proof/3",
+            "lcse-ecological-relation-proof/2",
+            "lcse-ecological-relation-proof/3",
+            "lcse-ecological-relation-proof/4",
         }:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA_UNSUPPORTED")
         if not all(_ref(value) for value in (self.tenant_ref, self.scope_id, self.relation_ref)):
@@ -378,6 +386,8 @@ class EcologicalRelationProofArtifact:
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_" + name + "_DIGEST_INVALID")
         if self.schema_version == "lcse-ecological-relation-proof/3" and not _sha(self.scope_snapshot_digest):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCOPE_SNAPSHOT_DIGEST_INVALID")
+        if self.schema_version == "lcse-ecological-relation-proof/4" and self.scope_snapshot_digest:
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_V4_MUST_NOT_BIND_CIRCULAR_SCOPE_SNAPSHOT_DIGEST")
         if (
             not isinstance(self.proof_obligation_kinds, tuple)
             or not self.proof_obligation_kinds
@@ -405,7 +415,10 @@ class EcologicalRelationProofArtifact:
                     issues.extend(item.validate())
         if not isinstance(self.proof_reference_bindings, tuple):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_PROOF_REFERENCE_BINDINGS_INVALID")
-        elif self.schema_version == "lcse-ecological-relation-proof/3":
+        elif self.schema_version in {
+            "lcse-ecological-relation-proof/3",
+            "lcse-ecological-relation-proof/4",
+        }:
             if any(not isinstance(item, EcologicalProofReferenceBinding)
                    for item in self.proof_reference_bindings):
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_PROOF_REFERENCE_BINDINGS_INVALID")
@@ -562,8 +575,14 @@ class EcologicalRelationProofArtifact:
             or getattr(scope_snapshot, "scope_id", None) != self.scope_id
             or getattr(scope_snapshot, "relation_basis_digest", None) != self.scope_basis_digest
             or (
-                self.schema_version == "lcse-ecological-relation-proof/3"
-                and getattr(scope_snapshot, "scope_digest", None) != self.scope_snapshot_digest
+                (
+                    self.schema_version == "lcse-ecological-relation-proof/3"
+                    and getattr(scope_snapshot, "scope_digest", None) != self.scope_snapshot_digest
+                )
+                or (
+                    self.schema_version == "lcse-ecological-relation-proof/4"
+                    and getattr(scope_snapshot, "relation_basis_digest", None) != self.scope_basis_digest
+                )
             )
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCOPE_BINDING_MISMATCH")
@@ -684,7 +703,10 @@ class EcologicalRelationProofArtifact:
                         )
                     ):
                         issues.append("ECOLOGICAL_PROOF_ARTIFACT_CERTIFICATE_NODE_BINDING_MISMATCH")
-            if self.schema_version == "lcse-ecological-relation-proof/3":
+            if self.schema_version in {
+                "lcse-ecological-relation-proof/3",
+                "lcse-ecological-relation-proof/4",
+            }:
                 for proof_binding in self.proof_reference_bindings:
                     node = nodes.get(proof_binding.certificate_node_ref)
                     if not isinstance(node, ProofCertificateNodeV2):
@@ -703,10 +725,11 @@ class EcologicalRelationProofArtifact:
                         "source_contract_ref": proof_binding.source_contract_ref,
                         "source_receipt_ref": proof_binding.source_receipt_ref,
                         "relation_scope_basis_digest": self.scope_basis_digest,
-                        "relation_scope_snapshot_digest": self.scope_snapshot_digest,
                         "relation_evidence_snapshot_digest": self.evidence_snapshot_digest,
                         "relation_rule_snapshot_digest": self.rule_snapshot_digest,
                     }
+                    if self.schema_version == "lcse-ecological-relation-proof/3":
+                        expected_assignment["relation_scope_snapshot_digest"] = self.scope_snapshot_digest
                     if (
                         node.output_digest != proof_binding.expected_output_digest
                         or node.rule_ref != proof_binding.rule_ref
@@ -758,6 +781,7 @@ def build_ecological_relation_proof_artifact(
     participant_identity_bindings: tuple[EcologicalParticipantIdentityProofBinding, ...],
     proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...] = (),
     scope_snapshot_digest: str = "",
+    schema_version: str = "lcse-ecological-relation-proof/3",
 ) -> EcologicalRelationProofArtifact:
     """Bind preconditions to certificate nodes before signing the target contract.
 
@@ -798,6 +822,7 @@ def build_ecological_relation_proof_artifact(
         participant_identity_bindings=participant_identity_bindings,
         proof_reference_bindings=proof_reference_bindings,
         scope_snapshot_digest=scope_snapshot_digest,
+        schema_version=schema_version,
     )
     return seal_ecological_relation_proof_artifact(artifact)
 
