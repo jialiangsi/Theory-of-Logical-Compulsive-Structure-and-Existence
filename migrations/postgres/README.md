@@ -207,3 +207,8 @@ Artifact v3 no longer treats required proof references as generic assumptions. E
 
 
 44. `044_ecological_proof_reference_scope_binding.sql`: requires artifact-v3 payloads to include a valid exact `scope_snapshot_digest`; typed proof-reference, obligation and root DAG nodes bind that digest separately from the relation-basis digest.
+
+
+## 045 — P_id identity target-contract scope versions
+
+Adds a generated `scope_digest` column to `lcse_ps_identity_target_contract` and changes its primary key to `(tenant_id, scope_id, target_structure_ref, scope_digest)`. This preserves immutable append-only contract history while allowing a new signed identity-target contract for a changed evidence/object/semantic scope. The globally unique `contract_ref` and content digest remain unchanged; tenant RLS policies are preserved.
