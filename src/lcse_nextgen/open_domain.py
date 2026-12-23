@@ -1813,7 +1813,7 @@ class OpenDomainPipeline:
                 existing_journal = self.run_store.begin(
                     request.request_id, request.scope_id, journal_request_digest, now=now,
                 )
-            elif existing_journal.idempotency_digest != journal_request_digest:
+            elif existing_journal.request_digest != journal_request_digest:
                 raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_DIGEST_CONFLICT")
         identity_proofs: tuple[LocalProofRecord, ...] = ()
         identity_bindings: tuple[PIdIdentityProofBinding, ...] = ()
