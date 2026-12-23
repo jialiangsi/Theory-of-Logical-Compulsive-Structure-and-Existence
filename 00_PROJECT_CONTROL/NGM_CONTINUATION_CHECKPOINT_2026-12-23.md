@@ -727,8 +727,8 @@ This closes the bounded demonstration of P_id → P_task/P_exec candidate admiss
 ### 29.1 Verified repository state
 
 - Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`.
-- Latest fully green branch/test SHA: `c9b557c5d89067fa7f1b89c26355140451bc381cd6e31127b538c77ba7bf5e12` (the production-code changes for typed P_id outcomes are in the preceding code commit; this SHA adds typed candidate presentation and tests).
-- CI run: [`51380085134`](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51380085134).
+- Latest fully green branch/test SHA: `27cfca4750f4646b9604dfcb0a5b688bcc0a31ceb03f9a4745912b6e5ea4deb8`.
+- CI run: [`51383331799`](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51383331799).
   - Python 3.11/3.12/3.13: **726 passed / 3 skipped** each.
   - PostgreSQL 16 tenant-RLS/store integration: **52 passed**.
 - The preceding 5-failure CI at SHA `c74efdd5dbcdfece66f654f6f1b16d636c10dc51559d68f944e61cd9faa19de7` exposed an over-strict adapter check that assumed every test/adapter result object exposed `target_structure_ref`. The final guard now enforces the exact identity-scope digest and validates a target field when supplied; the real P_id service returns both. The fully green run above includes that correction.
@@ -736,14 +736,16 @@ This closes the bounded demonstration of P_id → P_task/P_exec candidate admiss
 
 ### 29.2 Evidence-scope expansion now invalidates P_id and requires a fresh proof version
 
-The previous behavior already detected evidence added after identity proof creation and demoted candidate admission to fail-closed `REVALIDATION_REQUIRED`. The new work closes the next step of that lifecycle:
+The previous behavior already detected evidence added after identity proof creation and demoted candidate admission to fail-closed `REVALIDATION_REQUIRED`. The lifecycle now also covers a signed source revocation arriving mid-run:
 
 - A late evidence record added after P_id issuance changes the evidence-domain projection and participant identity-scope digest.
 - The existing P_id binding remains attached to its original frozen scope; it is not silently widened.
 - OpenDomain marks the affected identity target(s) for revalidation, changes the run status to `IDENTITY_REVALIDATION_REQUIRED`, and forces candidate state to `UNRESOLVED` / `UNKNOWN` / non-admissible.
 - The original request recovers the same revalidation obligation idempotently without rerunning candidate generation.
 - A subsequent run uses a new request identity, expanded evidence snapshot and a newly signed P_id target contract for the new identity-scope digest. The EAG-PS reduction is rerun; only the new binding can authorize admission under the expanded scope.
-- The in-memory end-to-end test now proves the full evidence-addition → revalidation-required → new contract version → fresh P_id → candidate-admitted sequence.
+- The in-memory end-to-end test now proves the full late-evidence + signed-revocation → evidence-domain status change → revalidation-required → idempotent recovery → new contract version → fresh P_id → candidate-admitted sequence. The revocation receipt is verified against the exact evidence ID and the revalidation replay gate only permits a monotonic ACTIVE→REVOKED transition when a valid signed revocation receipt is present.
+- `EvidenceDomainSnapshot.from_evidence_store_snapshot` now projects signed revocation receipts as `REVOKED` evidence entries. The P_id source resolver verifies the revocation receipt when the record is still stored as VERIFIED, and accepts an immutable record already marked REVOKED.
+- The run-replay baseline gate permits only verified monotonic ACTIVE→REVOKED (signed receipt) and ACTIVE→EXPIRED (valid-to time reached) transitions to proceed to identity revalidation; unrelated evidence drift remains fail-closed.
 - PostgreSQL migration 045 and its integration test support multiple immutable identity-contract versions for the same tenant/scope/participant, keyed by the exact `scope_digest`. Ambiguous lookups without a scope digest fail closed.
 
 This closes the evidence-addition re-proof lifecycle for the bounded signed identity-scope path. It does not establish arbitrary open-world completeness.
@@ -776,7 +778,7 @@ The typed outcome surface is now present for P_id lock failures. Candidate resul
 ### 29.5 Immediate next engineering order
 
 1. Object- and semantic-axis P_id scope digests are now tested, and the old signed contract is rejected after either axis expands. Complete the new-contract re-proof lifecycle for these two axes and add one combined PostgreSQL end-to-end revalidation run.
-2. Expired evidence is now tested through the evidence-backed P_id reducer as INCONCLUSIVE/INSUFFICIENT_EVIDENCE; the identity-scope digest also changes for EXPIRED, REVOKED and CONFLICT evidence states. Add revocation and contradiction through the full P_id → OpenDomain runtime, and verify recovery.
+2. Expired evidence is tested through the evidence-backed P_id reducer as INCONCLUSIVE/INSUFFICIENT_EVIDENCE; the identity-scope digest changes for EXPIRED, REVOKED and CONFLICT. A signed revocation of an in-scope but non-target predicate now triggers the full P_id → OpenDomain revalidation and successful fresh proof path. Still test revocation of identity-decisive evidence (which must become INCONCLUSIVE/blocked), contradiction through the full runtime, and recovery.
 3. Candidate presentation statuses now round-trip in the run journal. Add source-path/adversarial cases proving each status is derived from actual candidate/evidence/formal-check outcomes and cannot be forged by payload mutation.
 4. Add adversarial tamper, replay, key/contract mismatch, tenant substitution and budget-boundary cases to the operator demo.
 5. Extend P_task/P_exec candidate admission with postcondition closure and independent readback contracts; continue to keep external execution and authorization separate.
