@@ -177,6 +177,11 @@ class OpenDomainRunResult:
     proposed_scope_digest: str = ""
     identity_lock_status: str = "NOT_REQUIRED"
     identity_bindings: tuple[PIdIdentityProofBinding, ...] = ()
+    identity_revalidation_required: bool = False
+    identity_revalidation_target_refs: tuple[str, ...] = ()
+    identity_revalidation_scope_digests: tuple[tuple[str, str], ...] = ()
+    identity_revalidation_scope_evidence_digest: str = ""
+    identity_revalidation_source_evidence_snapshot_digest: str = ""
 
 
 def _to_jsonable(value):
@@ -356,6 +361,14 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
         "scope_reduction_required": result.scope_reduction_required,
         "proposed_scope_digest": result.proposed_scope_digest,
         "identity_lock_status": result.identity_lock_status,
+        "identity_revalidation_required": result.identity_revalidation_required,
+        "identity_revalidation_target_refs": list(result.identity_revalidation_target_refs),
+        "identity_revalidation_scope_digests": [
+            [target_ref, scope_digest]
+            for target_ref, scope_digest in result.identity_revalidation_scope_digests
+        ],
+        "identity_revalidation_scope_evidence_digest": result.identity_revalidation_scope_evidence_digest,
+        "identity_revalidation_source_evidence_snapshot_digest": result.identity_revalidation_source_evidence_snapshot_digest,
         "identity_bindings": [
             {
                 "target_structure_ref": item.target_structure_ref,
@@ -403,10 +416,53 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         "identity_lock_status",
         "LOCKED_WITHIN_SCOPE" if identity_bindings else "NOT_REQUIRED",
     )
-    if identity_lock_status not in {"NOT_REQUIRED", "LOCKED_WITHIN_SCOPE"}:
+    identity_revalidation_required = payload.get("identity_revalidation_required", False)
+    raw_revalidation_targets = payload.get("identity_revalidation_target_refs", ())
+    raw_revalidation_scopes = payload.get("identity_revalidation_scope_digests", ())
+    if (
+        type(identity_revalidation_required) is not bool
+        or not isinstance(raw_revalidation_targets, (list, tuple))
+        or not isinstance(raw_revalidation_scopes, (list, tuple))
+    ):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_REVALIDATION_FIELDS_INVALID")
+    revalidation_targets = tuple(raw_revalidation_targets)
+    try:
+        revalidation_scopes = tuple((item[0], item[1]) for item in raw_revalidation_scopes)
+    except (TypeError, IndexError):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_REVALIDATION_FIELDS_INVALID") from None
+    scope_evidence_digest = payload.get("identity_revalidation_scope_evidence_digest", "")
+    source_evidence_digest = payload.get("identity_revalidation_source_evidence_snapshot_digest", "")
+    if identity_lock_status not in {
+        "NOT_REQUIRED", "LOCKED_WITHIN_SCOPE", "REVALIDATION_REQUIRED",
+    }:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_INVALID")
-    if (identity_lock_status == "LOCKED_WITHIN_SCOPE") != bool(identity_bindings):
+    if identity_lock_status == "NOT_REQUIRED" and identity_bindings:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_BINDING_INVALID")
+    if identity_lock_status == "LOCKED_WITHIN_SCOPE" and not identity_bindings:
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_BINDING_INVALID")
+    if identity_lock_status == "REVALIDATION_REQUIRED":
+        expected_targets = tuple(sorted(set(revalidation_targets)))
+        if (
+            not identity_revalidation_required
+            or not identity_bindings
+            or revalidation_targets != expected_targets
+            or not revalidation_targets
+            or tuple(target for target, _ in revalidation_scopes) != revalidation_targets
+            or any(not isinstance(value, str) or len(value) != 64
+                   or any(ch not in "0123456789abcdef" for ch in value)
+                   for _, value in revalidation_scopes)
+            or not all(
+                isinstance(value, str) and len(value) == 64
+                and all(ch in "0123456789abcdef" for ch in value)
+                for value in (scope_evidence_digest, source_evidence_digest)
+            )
+        ):
+            raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_REVALIDATION_BINDING_INVALID")
+    elif (
+        identity_revalidation_required or revalidation_targets or revalidation_scopes
+        or scope_evidence_digest or source_evidence_digest
+    ):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_REVALIDATION_UNEXPECTED")
     return OpenDomainRunResult(
         payload["request_id"], payload["claim_id"], payload["scope_id"], candidates,
         payload["completed_at"], payload.get("evidence_snapshot_digest", ""),
@@ -426,6 +482,11 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         proposed_scope_digest=payload.get("proposed_scope_digest", ""),
         identity_lock_status=identity_lock_status,
         identity_bindings=identity_bindings,
+        identity_revalidation_required=identity_revalidation_required,
+        identity_revalidation_target_refs=revalidation_targets,
+        identity_revalidation_scope_digests=revalidation_scopes,
+        identity_revalidation_scope_evidence_digest=scope_evidence_digest,
+        identity_revalidation_source_evidence_snapshot_digest=source_evidence_digest,
     )
 
 
