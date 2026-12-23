@@ -599,7 +599,7 @@ def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: 
         def execute_idempotently(self, request, record, *, now):
             if not self.started_at:
                 self.started_at = now.isoformat()
-            if scenario == "TIMEOUT_RECOVERED":
+            if scenario in {"TIMEOUT_RECOVERED", "TIMEOUT_UNRESOLVED"}:
                 # The provider has accepted the idempotent request but cannot
                 # prove its terminal outcome before the request timeout.
                 return signer.sign_execution(
@@ -625,10 +625,15 @@ def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: 
                 record, execution_ref="execution:alpha-demo:deployment",
                 provider_ref=EXECUTION_PROVIDER_REF,
                 provider_request_id=request.idempotency_key,
-                outcome="SUCCESS", started_at=self.started_at,
+                outcome="UNKNOWN" if scenario == "TIMEOUT_UNRESOLVED" else "SUCCESS",
+                started_at=self.started_at,
                 completed_at=now.isoformat(),
                 reconciliation_ref=record.reconciliation_ref,
-                receipt_id="execution:alpha-demo:reconciled-success",
+                receipt_id=(
+                    "execution:alpha-demo:reconciled-unknown"
+                    if scenario == "TIMEOUT_UNRESOLVED"
+                    else "execution:alpha-demo:reconciled-success"
+                ),
             )
 
     class Readback:
@@ -684,14 +689,17 @@ def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: 
 
 
 def run_alpha_demo(*, scenario: str = "MATCH") -> dict[str, Any]:
-    if scenario not in {"MATCH", "MISMATCH", "UNKNOWN", "CONFLICT", "TIMEOUT_RECOVERED"}:
+    if scenario not in {"MATCH", "MISMATCH", "UNKNOWN", "CONFLICT", "TIMEOUT_RECOVERED", "TIMEOUT_UNRESOLVED"}:
         raise ValueError("ALPHA_SCENARIO_UNSUPPORTED")
     open_domain_report, context = run_demo(include_context=True)
     try:
         compiled = _build_sir_and_protocol(context)
-        snapshot_digest, observed_state_hash = _append_readback_evidence(
-            context, compiled["protocol_request"], scenario=scenario,
-        )
+        if scenario == "TIMEOUT_UNRESOLVED":
+            snapshot_digest, observed_state_hash = "", ""
+        else:
+            snapshot_digest, observed_state_hash = _append_readback_evidence(
+                context, compiled["protocol_request"], scenario=scenario,
+            )
         protocol_result = _run_protocol(
             context, compiled["protocol_request"], scenario=scenario,
             snapshot_digest=snapshot_digest, observed_state_hash=observed_state_hash,
@@ -703,6 +711,7 @@ def run_alpha_demo(*, scenario: str = "MATCH") -> dict[str, Any]:
             "UNKNOWN": ProtocolState.READBACK_PENDING,
             "CONFLICT": ProtocolState.READBACK_PENDING,
             "TIMEOUT_RECOVERED": ProtocolState.VERIFIED_COMMITTED,
+            "TIMEOUT_UNRESOLVED": ProtocolState.MANUAL_RECOVERY,
         }[scenario]
         if record.state is not expected_state:
             raise RuntimeError(
@@ -736,7 +745,11 @@ def run_alpha_demo(*, scenario: str = "MATCH") -> dict[str, Any]:
                 "protocol_id": record.protocol_id,
                 "state": record.state.value,
                 "audit_chain_valid": protocol_result["audit_chain_valid"],
-                "readback_outcome": scenario,
+                "readback_outcome": (
+                    "NOT_ATTEMPTED" if scenario == "TIMEOUT_UNRESOLVED" else scenario
+                ),
+                "human_review_required": bool(record.human_review_ref),
+                "reconciliation_ref_present": bool(record.reconciliation_ref),
                 "observation_snapshot_digest": protocol_result["observation_snapshot_digest"],
                 "observed_state_hash": protocol_result["observed_state_hash"],
                 "provider_mode": protocol_result["provider_mode"],
