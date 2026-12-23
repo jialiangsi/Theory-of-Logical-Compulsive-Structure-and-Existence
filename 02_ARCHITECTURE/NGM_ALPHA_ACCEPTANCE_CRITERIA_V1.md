@@ -150,7 +150,7 @@ PYTHONPATH=src python -m examples.nextgen.deployment_identity_open_domain_demo
 
 The demo uses fixed demo-only signing keys and a frozen evaluation time. Its test runs the full P_id → typed proof composition → OpenDomain admission path and idempotent recovery. Local stores are ephemeral SQLite/in-memory only; PostgreSQL tenant-RLS persistence and recovery are separately verified by the dedicated PostgreSQL 16 E2E test.
 
-Latest green CI: `31aaafbb7b884d8ce254bb128a28bc7937774117537fde9ef49be288b5727e0f`, run `51361862154`; Python 3.11/3.12/3.13 each 721 passed / 3 skipped; PostgreSQL 16 51 passed.
+Latest green CI at the current checkpoint: `6167643ed4ccff26d745bcbf75fae939d0cd3747570a480b6b891f3da774affa`, run `51377032290`; Python 3.11/3.12/3.13 each 722 passed / 3 skipped; PostgreSQL 16 52 passed.
 
 
 ## 9. P_task/P_exec operation-admission demonstration
