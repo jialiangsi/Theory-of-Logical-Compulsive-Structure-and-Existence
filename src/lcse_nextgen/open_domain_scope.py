@@ -831,6 +831,13 @@ class OpenDomainScopeSnapshot:
         body = self.digest_body()
         body.pop("relation_constraints", None)
         body.pop("target_contract_ref", None)
+        # The target-contract parameter digest is itself derived from the
+        # relation target contract in an ecological scope. Including it here
+        # would recreate the artifact -> target contract -> scope-basis cycle.
+        body["parameter_digests"] = tuple(
+            (key, value) for key, value in self.parameter_digests
+            if key != "target_contract"
+        )
         return _digest(body)
 
     @property
@@ -915,8 +922,14 @@ class OpenDomainScopeSnapshot:
             raise ValueError("OPEN_DOMAIN_P_ID_TARGET_REFERENCE_INVALID")
         identity_policy_ref = "identity-contract-policy:v1"
         evidence_digest = self.evidence_domain.snapshot_digest
+        identity_parameter_digests = tuple(
+            (key, value) for key, value in self.parameter_digests
+            if key != "target_contract"
+        )
         parameter_digest = _digest({
-            "parameter_digests": self.parameter_digests,
+            # P_id is a prerequisite for task/relation target contracts; it
+            # must not be invalidated by the contract that consumes its proof.
+            "parameter_digests": identity_parameter_digests,
             "structural_parameters": {
                 "logic_layer_ref": self.logic_layer_ref,
                 "precision_ref": self.semantic_domain.precision_ref,
