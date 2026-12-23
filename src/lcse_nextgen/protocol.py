@@ -84,14 +84,7 @@ class HMACAuthorizationVerifier:
     receipt.issued_at,receipt.expires_at,receipt.verifier_id)
    expected=hmac.new(self._key,json.dumps(body,sort_keys=True,separators=(",",":"),
     ensure_ascii=False,allow_nan=False).encode("utf-8"),hashlib.sha256).hexdigest()
-   if not hmac.compare_digest(expected,receipt.signature):
-    return False
-   if matched_contract is not None and len(matched_contract)==7:
-    resolver=self.evidence_resolver
-    if resolver is None:
-     return False
-    return bool(resolver.verify(receipt,matched_contract,now=now))
-   return True
+   return hmac.compare_digest(expected,receipt.signature)
   except (TypeError,ValueError,AttributeError):
    return False
 
@@ -354,7 +347,14 @@ class HMACReadbackVerifier:
     receipt.verifier_id,receipt.provider_ref,receipt.observation_evidence_snapshot_digest)
    expected=hmac.new(self._key,json.dumps(body,sort_keys=True,separators=(",",":"),
     ensure_ascii=False,allow_nan=False).encode("utf-8"),hashlib.sha256).hexdigest()
-   return hmac.compare_digest(expected,receipt.signature)
+   if not hmac.compare_digest(expected,receipt.signature):
+    return False
+   if matched_contract is not None and len(matched_contract)==7:
+    resolver=self.evidence_resolver
+    if resolver is None:
+     return False
+    return bool(resolver.verify(receipt,matched_contract,now=now))
+   return True
   except (TypeError,ValueError,AttributeError):
    return False
 
