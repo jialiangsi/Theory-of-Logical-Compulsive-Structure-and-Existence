@@ -1926,8 +1926,51 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         assert axis_result.candidates[0].state is CandidateState.VALIDATED_WITHIN_SCOPE
         return axis_result
 
+    object_axis_claim = ClaimRecord(
+        "claim:pipeline:object-axis-reproof", "entity:object-axis-reproof",
+        CLAIM.predicate_ref, "false", CLAIM.scope_id, CLAIM.semantics_version,
+    )
+    assert evidence_store.register_claim(object_axis_claim)
+    object_axis_payload = {
+        "claim_id": object_axis_claim.claim_id,
+        "tenant_ref": "tenant:p",
+        "scope_id": object_axis_claim.scope_id,
+        "subject_ref": object_axis_claim.subject_ref,
+        "predicate_ref": object_axis_claim.predicate_ref,
+        "object_ref": object_axis_claim.object_ref,
+        "semantics_version": object_axis_claim.semantics_version,
+    }
+    object_axis_record = EvidenceRecord(
+        "evidence:p-id:object-axis-reproof", object_axis_claim.claim_id,
+        "SUPPORTS", "source:p-id:object-axis-reproof",
+        "family:p-id:object-axis-reproof", object_axis_claim.scope_id,
+        (revalidation_now - timedelta(minutes=1)).isoformat(),
+        object_axis_payload, digest(object_axis_payload),
+        EvidenceVerification.VERIFIED,
+        (revalidation_now + timedelta(hours=1)).isoformat(),
+    )
+    object_axis_receipt = EVIDENCE_VERIFIER.sign(
+        object_axis_record,
+        verified_at=revalidation_now.isoformat(),
+        expires_at=(revalidation_now + timedelta(hours=1)).isoformat(),
+    )
+    assert evidence_store.append_evidence(
+        object_axis_record, receipt=object_axis_receipt, now=revalidation_now,
+    )
+    object_axis_claim_refs = tuple(sorted(
+        expanded_scope.claim_refs + (object_axis_claim.claim_id,)
+    ))
+    object_axis_snapshot = evidence_store.snapshot(now=revalidation_now)
+    object_axis_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        object_axis_snapshot, claim_ids=object_axis_claim_refs,
+        scope_id=expanded_scope.scope_id,
+    )
     object_revised_scope = replace(
         expanded_scope,
+        related_claim_refs=tuple(sorted(
+            expanded_scope.related_claim_refs + (object_axis_claim.claim_id,)
+        )),
+        evidence_domain=object_axis_evidence_domain,
         object_domain=replace(
             expanded_scope.object_domain,
             entries=tuple(sorted(
