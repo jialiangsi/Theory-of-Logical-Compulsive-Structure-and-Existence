@@ -2,7 +2,7 @@
 
 Status: theory/design integration checkpoint and isolated research-branch implementation. NOT a production release, NOT merged to main, and NOT authorization to claim open-domain ecological admission complete.
 
-> **Current continuation authority (2026-12-23):** Section 30 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code/test SHA: `db19f0013821769e86dadac6fd2e2124c07ee284691613c7bc7c7743f5211282`; CI run `51399504096`: Python 3.11/3.12/3.13 each 734 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed. P_id now has verified evidence-, object-, and semantic-axis scope re-proof through the full OpenDomain runtime; object/semantic revisions also pass the PostgreSQL-backed scope-CAS, identity-contract, identity-record, compositional-certificate and run-journal path. Real contradiction and expiry now produce typed durable IDENTITY_BLOCKED outcomes without candidate generation. Candidate UNKNOWN and RESOURCE_LIMIT are source-path and journal-replay tested. The deterministic P_id → P_task/P_exec demo remains candidate-only, not external execution. This remains Research Kernel / Engineering Candidate, not an Alpha release or Production GA.
+> **Current continuation authority (2026-12-23):** Section 31 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code/test SHA: `18b07a4fd755eb6e0bb3031d8358a39b3b2cc692dbb2489ed7d3e412be9d02ad`; CI run `51402424475`: Python 3.11/3.12/3.13 each 739 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed. P_id now has verified evidence-, object-, and semantic-axis scope re-proof through the full OpenDomain runtime; object/semantic revisions also pass the PostgreSQL-backed scope-CAS, identity-contract, identity-record, compositional-certificate and run-journal path. Real contradiction and expiry now produce typed durable IDENTITY_BLOCKED outcomes without candidate generation. Candidate UNKNOWN and RESOURCE_LIMIT are source-path and journal-replay tested. The deterministic P_id → P_task/P_exec demo remains candidate-only, not external execution. This remains Research Kernel / Engineering Candidate, not an Alpha release or Production GA.
 
 ## 1. Repository boundary
 
@@ -851,4 +851,47 @@ The previous section 29 closed reducer-level object/semantic re-proof but explic
 6. Complete production trust and operations: KMS/HSM/PKI custody/rotation/revocation, hardened checker sandbox and egress policy, real provider adapters, independent readback, durable outbox/cross-store recovery, WORM audit, observability/SLO, security review, load/chaos/failover and disaster recovery.
 
 The P_id-to-OpenDomain integration gap is closed for the tested finite, scope-bound identity path. It is not a proof that all structures or arbitrary open-world extensions can be discovered or decided. The next release gate is the bounded internal Alpha criteria, not a Production GA claim.
+
+## 31. Typed operation postcondition proof and pending external readback boundary (2026-12-23)
+
+### 31.1 Verified repository state
+
+- Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`.
+- Verified code/test HEAD: `18b07a4fd755eb6e0bb3031d8358a39b3b2cc692dbb2489ed7d3e412be9d02ad`.
+- CI run `51402424475` completed successfully:
+  - Python 3.11/3.12/3.13: **739 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+- This CI run supersedes section 30's `db19f001...` / `51399504096` baseline.
+
+### 31.2 New typed postcondition and readback model
+
+The candidate-only structural operation runtime previously accepted `postcondition_status=PASS` as an adapter-supplied enum without a typed output witness. A new optional typed path is now implemented:
+
+- `PostconditionWitness` binds a condition reference to one exact output structure, scope, output snapshot digest, restricted attribute/field path, expected value, evidence references, rule snapshot digest and checker identity/version.
+- The primary kernel recomputes the output digest, evidence binding and actual output field value; it does not trust a producer-supplied observed value.
+- The independent structural checker separately recomputes the same witness obligations. A value mismatch, output mutation, scope mismatch, evidence substitution or malformed witness blocks candidate acceptance.
+- `ReadbackContract` binds the signed target result-contract reference, scope, target, exact output refs, exact postcondition refs, provider/verifier references and content digest.
+- `RuntimeResult` explicitly reports `PENDING_EXTERNAL_READBACK` when a readback contract is present. The runtime still sets `executable=False` and `authorization=NOT_GRANTED`; it does not call the provider or assert an external side effect.
+- The deterministic deployment demo now proves two proposed-output postconditions (service placement and identity state), independently checks them, and emits a content-addressed pending readback contract. Its task-failure, execution-failure and identity-break branches remain rejected.
+
+### 31.3 Compatibility boundary
+
+- Typed postcondition enforcement is explicitly opted into with `postcondition_contract_required`. The Alpha deployment candidate path opts in.
+- Legacy SIR/RuleProtocol Nmind nodes retain the default `False` until the new typed witness is mapped to the existing SIR V2 result/readback contract and its independent verifier. This compatibility choice prevents silently breaking older protocol fixtures, but it is not permission to claim the SIR path has already adopted typed postcondition proofs.
+- The next SIR integration task must map SIR's result-contract/readback projection into `PostconditionWitness` and `ReadbackContract`, preserve the original SIR hash and RuleProtocol binding, and test tamper/replay. Only then should the typed requirement be mandatory for all operation classes that declare a result contract.
+
+### 31.4 Revised Alpha and production status
+
+The Alpha candidate operation path now has an explicit output-state proof and a separate external readback obligation. It remains a candidate, not an executed operation. The external provider, independent live readback, execution authorization, production trust/key custody, WORM audit, SLO, security/load/chaos/failover and disaster recovery remain unimplemented or unaccepted. The middleware remains Research Kernel / Engineering Candidate, not Production GA.
+
+### 31.5 Immediate next engineering order
+
+1. Integrate typed postcondition witnesses and pending readback contracts into SIR/0.2 and RuleProtocol 2.1 without conflating the two protocols; preserve original SIR hash and require independent replay.
+2. Add adversarial mutations for witness expected value, output digest, evidence refs, rule digest, readback target/result ref, provider/verifier ref and operation authority; verify primary/independent checker agreement and stable result digest.
+3. Define and verify a signed readback receipt schema for a future real provider. Do not treat the pending contract as evidence that an external effect occurred.
+4. Formalize environment derivation as the first ecological relation: typed witness schema, rule snapshot, falsifiers, independent checker, relation truth condition and proof-DAG closure. All thirteen relation kinds remain `DECLARED_NOT_FORMALIZED`.
+5. Continue open-domain ontology discovery and proof-impact propagation beyond the finite P_id witness universe and candidate language.
+6. Complete production trust, real adapters, independent live readback, durable outbox/cross-store recovery, observability/SLO, security review and resilience acceptance.
+
+The new typed path closes the candidate-output postcondition gap for the Alpha demo only. It does not complete external execution or live readback, and the SIR/RuleProtocol compatibility path still needs the explicit integration described above.
 
