@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping as ABCMapping
-from dataclasses import asdict, dataclass, fields, is_dataclass
+from dataclasses import MISSING, asdict, dataclass, fields, is_dataclass
 from enum import Enum
 import math
 import types
@@ -198,14 +198,24 @@ def _decode_typed_value(value: Any, annotation: Any) -> Any:
     if isinstance(annotation, type) and is_dataclass(annotation):
         if not isinstance(value, Mapping):
             raise ValueError("SIR_V2_DECODE_DATACLASS_MAPPING_REQUIRED")
-        declared = {field.name for field in fields(annotation)}
-        if set(value) != declared:
+        declared_fields = {field.name: field for field in fields(annotation)}
+        if not set(value).issubset(set(declared_fields)):
+            raise ValueError("SIR_V2_DECODE_DATACLASS_FIELDS_MISMATCH")
+        missing_required = {
+            name for name, field in declared_fields.items()
+            if name not in value and field.default is MISSING and field.default_factory is MISSING
+        }
+        if missing_required:
             raise ValueError("SIR_V2_DECODE_DATACLASS_FIELDS_MISMATCH")
         hints = get_type_hints(annotation)
-        decoded = {
-            name: _decode_typed_value(value[name], hints[name])
-            for name in declared
-        }
+        decoded = {}
+        for name, field in declared_fields.items():
+            if name in value:
+                decoded[name] = _decode_typed_value(value[name], hints[name])
+            elif field.default is not MISSING:
+                decoded[name] = field.default
+            elif field.default_factory is not MISSING:
+                decoded[name] = field.default_factory()
         try:
             return annotation(**decoded)
         except (TypeError, ValueError):
