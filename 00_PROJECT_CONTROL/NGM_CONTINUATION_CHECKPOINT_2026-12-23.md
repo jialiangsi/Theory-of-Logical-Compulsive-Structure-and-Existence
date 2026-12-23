@@ -727,9 +727,9 @@ This closes the bounded demonstration of P_id → P_task/P_exec candidate admiss
 ### 29.1 Verified repository state
 
 - Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`.
-- Latest fully green code SHA: `6167643ed4ccff26d745bcbf75fae939d0cd3747570a480b6b891f3da774affa`.
-- CI run: [`51377032290`](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51377032290).
-  - Python 3.11/3.12/3.13: **722 passed / 3 skipped** each.
+- Latest fully green branch/test SHA: `c9b557c5d89067fa7f1b89c26355140451bc381cd6e31127b538c77ba7bf5e12` (the production-code changes for typed P_id outcomes are in the preceding code commit; this SHA adds typed candidate presentation and tests).
+- CI run: [`51380085134`](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51380085134).
+  - Python 3.11/3.12/3.13: **726 passed / 3 skipped** each.
   - PostgreSQL 16 tenant-RLS/store integration: **52 passed**.
 - The preceding 5-failure CI at SHA `c74efdd5dbcdfece66f654f6f1b16d636c10dc51559d68f944e61cd9faa19de7` exposed an over-strict adapter check that assumed every test/adapter result object exposed `target_structure_ref`. The final guard now enforces the exact identity-scope digest and validates a target field when supplied; the real P_id service returns both. The fully green run above includes that correction.
 - Current migration count: 46 PostgreSQL migrations (`001`–`046`).
@@ -759,7 +759,7 @@ P_id no longer has to surface every non-lock result solely as an exception:
 - Recovery verifies the journaled result digest and request/claim/scope binding, then returns the same typed outcome without rerunning the reducer or generator.
 - PostgreSQL migration 046 adds the terminal state under the existing immutable transition guard and tenant RLS. A PostgreSQL ledger test proves the transition and terminality; a pipeline test proves conflict/inconclusive presentation and idempotent recovery.
 
-The typed outcome surface is now present for P_id lock failures. Full adversarial coverage for every status and the candidate-level UNKNOWN/CONFLICT/OUT_OF_SCOPE/INVALID/RESOURCE_LIMIT presentation contract remains an Alpha gate.
+The typed outcome surface is now present for P_id lock failures. Candidate results now expose and journal-roundtrip a derived `presentation_status` plus the formal/evidence reason, distinguishing ADMISSIBLE, UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID, RESOURCE_LIMIT and FALSE. Unit coverage validates the serialization/replay contract. Full source-path/adversarial coverage for every presentation status remains an Alpha gate.
 
 ### 29.4 Engineering milestone reassessment
 
@@ -775,9 +775,9 @@ The typed outcome surface is now present for P_id lock failures. Full adversaria
 
 ### 29.5 Immediate next engineering order
 
-1. Add end-to-end object-domain and semantic-domain expansion/re-proof cases, complementing the now-tested evidence-axis lifecycle.
-2. Add scoped expiry, revocation and contradiction tests across the actual P_id → OpenDomain path; distinguish evidence conflict from insufficient evidence and resource exhaustion.
-3. Complete candidate/result presentation types for UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID and RESOURCE_LIMIT, including stable serialization and replay.
+1. Object- and semantic-axis P_id scope digests are now tested, and the old signed contract is rejected after either axis expands. Complete the new-contract re-proof lifecycle for these two axes and add one combined PostgreSQL end-to-end revalidation run.
+2. Expired evidence is now tested through the evidence-backed P_id reducer as INCONCLUSIVE/INSUFFICIENT_EVIDENCE; the identity-scope digest also changes for EXPIRED, REVOKED and CONFLICT evidence states. Add revocation and contradiction through the full P_id → OpenDomain runtime, and verify recovery.
+3. Candidate presentation statuses now round-trip in the run journal. Add source-path/adversarial cases proving each status is derived from actual candidate/evidence/formal-check outcomes and cannot be forged by payload mutation.
 4. Add adversarial tamper, replay, key/contract mismatch, tenant substitution and budget-boundary cases to the operator demo.
 5. Extend P_task/P_exec candidate admission with postcondition closure and independent readback contracts; continue to keep external execution and authorization separate.
 6. Formalize ecological relation semantics one relation at a time. The thirteen relation kinds remain `DECLARED_NOT_FORMALIZED`.
