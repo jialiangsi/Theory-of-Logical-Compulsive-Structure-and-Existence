@@ -318,6 +318,7 @@ class EcologicalRelationConstraint:
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_PROOF_REFS_INVALID")
         bindings = self.relation_constraint_element_bindings
         element_obligations = {
+            "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
             "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
             "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
         }
@@ -465,6 +466,7 @@ def resolve_ecological_relation_preconditions(
         "PARTICIPANT_IDENTITY_INDEPENDENCE",
         "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
         "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING",
+        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
         "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
         "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
     )
