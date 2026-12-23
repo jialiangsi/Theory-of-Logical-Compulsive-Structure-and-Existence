@@ -823,7 +823,7 @@ def test_proof_replay_bundle_v6_builder_roundtrips_v4_ecological_artifact(monkey
             identity_scope_digest=identity_scope_digest,
             certificate_digest=certificate_digest,
             checker_version="checker:p-id:1",
-            candidate_language_digest=str(index + 8) * 64,
+            candidate_language_digest="9" * 64 if index == 1 else "a" * 64,
             candidate_language_complete="true",
         ))
         proof_reference_bindings.append(EcologicalProofReferenceBinding(
