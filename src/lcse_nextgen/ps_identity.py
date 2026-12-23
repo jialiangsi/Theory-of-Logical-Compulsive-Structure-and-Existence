@@ -1034,7 +1034,7 @@ class PSIdentityReductionService:
             if record.tenant_ref != scope.tenant_ref or receipt.receipt_ref != receipt_ref:
                 issues.append("P_ID_REPLAY_RECORD_REFERENCE_MISMATCH")
             target_ref = receipt.target_structure_ref
-            if target_ref not in scope.identity_target_refs:
+            if target_ref not in (scope.identity_target_refs or (scope.target_ref,)):
                 issues.append("P_ID_REPLAY_TARGET_NOT_IN_SIGNED_SCOPE")
             identity_scope = scope.to_identity_local_scope(target_ref)
             projection = self.projector.project(
@@ -1101,6 +1101,10 @@ class PSIdentityReductionService:
                 "issuer_ref": self.signer.issuer_ref,
                 "verifier_id": self.signer.verifier_id,
             }
+            receipt_body = receipt.body()
+            for key, value in expected.items():
+                if receipt_body.get(key) != value:
+                    issues.append("P_ID_REPLAY_RECEIPT_FIELD_MISMATCH:" + key)
             if self.receipt_verifier.verify(receipt, expected, now=now) is not True:
                 issues.append("P_ID_REPLAY_SIGNED_RECEIPT_VERIFICATION_FAILED")
             if record.projection_digest != projection.projection_digest:
