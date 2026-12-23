@@ -361,6 +361,8 @@ class HMACReferenceTrustProfile:
             allowed = (
                 common | {"key_b64"},
                 (common - {"checker_version"}) | {"key_b64"},
+                common | {"algorithm", "key_b64"},
+                (common - {"checker_version"}) | {"algorithm", "key_b64"},
             )
             if set(raw) not in allowed:
                 raise ValueError("TRUST_PROFILE_PROOF_REVALIDATION_VERIFIER_INVALID")
