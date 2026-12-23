@@ -175,3 +175,430 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
     forged = replace(attestation, source_revalidation_receipt=forged_receipt)
     assert forged.validate() == ()
     assert profile._verify_local_proof_attestation(bundle, forged, NOW) is False
+
+
+
+def _proof_reference_output(binding):
+    return {
+        "structure_ref": "structure:proof-reference",
+        "assignment": {
+            "proof_ref": binding.proof_ref,
+            "source_kind": binding.source_kind,
+            "participant_ref": binding.participant_ref,
+            "source_scope_digest": binding.source_scope_digest,
+            "source_certificate_digest": binding.source_certificate_digest,
+            "source_contract_ref": binding.source_contract_ref,
+            "source_receipt_ref": binding.source_receipt_ref,
+        },
+        "effect": binding.expected_effect,
+    }
+
+
+def _local_source_binding(source, node_ref):
+    provisional = EcologicalProofReferenceBinding(
+        proof_ref=source["proof"].proof_ref,
+        source_kind="LOCAL_PROOF_CERTIFICATE",
+        participant_ref="",
+        source_scope_digest=source["proof"].scope.scope_digest,
+        source_certificate_digest=source["certificate"].certificate_digest,
+        source_contract_ref=source["contract"].contract_ref,
+        source_receipt_ref="",
+        certificate_node_ref=node_ref,
+        rule_ref="rule:lcse.ecological.proof_reference.local",
+        rule_version="1.0.0",
+        rule_digest="4" * 64,
+        expected_output_digest="0" * 64,
+    )
+    return replace(
+        provisional,
+        expected_output_digest=digest(_proof_reference_output(provisional)),
+    )
+
+
+def _build_local_source(
+    base_scope, proof_ref, dependencies, child_bindings, authority, now,
+):
+    assignment = {
+        "proof_ref": proof_ref,
+        "dependency_refs_digest": digest(list(dependencies)),
+    }
+    output = {
+        "structure_ref": "structure:" + proof_ref.removeprefix("proof:").replace(":", "-"),
+        "assignment": assignment,
+        "effect": "LOCAL_PROOF:PROVEN",
+    }
+    contract = authority.sign(
+        tenant_ref=base_scope.tenant_ref,
+        scope_id=base_scope.scope_id,
+        target_ref=base_scope.target_ref,
+        semantic_version=base_scope.semantic_domain.semantic_version,
+        expected_structure_ref=output["structure_ref"],
+        expected_effect=output["effect"],
+        expected_assignment_digest=digest(assignment),
+        required_assumption_refs=(),
+        required_proof_refs=tuple(sorted(dependencies)),
+        issued_at=(now - timedelta(minutes=1)).isoformat(),
+        expires_at=(now + timedelta(hours=1)).isoformat(),
+    )
+    source_scope_snapshot = replace(
+        base_scope, target_contract_ref=contract.contract_ref,
+    )
+    local_scope = source_scope_snapshot.to_local_scope()
+    child_nodes = []
+    for binding in child_bindings:
+        child_output = _proof_reference_output(binding)
+        child_nodes.append(ProofCertificateNodeV2(
+            node_ref=binding.certificate_node_ref,
+            rule_ref=binding.rule_ref,
+            rule_version=binding.rule_version,
+            rule_digest=binding.rule_digest,
+            input_node_refs=(),
+            input_slot_refs=(),
+            claim_ref="claim:" + binding.proof_ref,
+            evidence_refs=(),
+            assumption_refs=(),
+            output_structure=child_output,
+            output_digest=binding.expected_output_digest,
+        ))
+    child_nodes = sorted(child_nodes, key=lambda item: item.node_ref)
+    root = ProofCertificateNodeV2(
+        node_ref="proof-node:" + proof_ref.removeprefix("proof:").replace(":", "-") + ":root",
+        rule_ref="rule:source-proof:root",
+        rule_version="1.0.0",
+        rule_digest="5" * 64,
+        input_node_refs=tuple(item.node_ref for item in child_nodes),
+        input_slot_refs=tuple(
+            "slot:source-proof-dependency:" + str(index)
+            for index, _item in enumerate(child_nodes)
+        ),
+        claim_ref="claim:" + proof_ref,
+        evidence_refs=(),
+        assumption_refs=(),
+        output_structure=output,
+        output_digest=digest(output),
+    )
+    nodes = tuple(child_nodes) + (root,)
+    certificate = ProofCertificateV2(
+        proof_ref=proof_ref,
+        scope_digest=local_scope.scope_digest,
+        root_node_ref=root.node_ref,
+        nodes=nodes,
+        evidence_refs=(),
+        assumption_refs=(),
+        created_at=now.isoformat(),
+        rule_protocol_digest=rule_protocol_digest_v2(nodes),
+    )
+    proof = LocalProofRecord(
+        proof_ref=proof_ref,
+        scope=local_scope,
+        proof_kind=ProofKind.INSTANCE,
+        dependency_refs=tuple(sorted(dependencies)),
+        evidence_refs=certificate.evidence_refs,
+        assumption_refs=certificate.assumption_refs,
+        certificate_digest=certificate.certificate_digest,
+        checker_version="checker:source-proof:1",
+    )
+    assert certificate.validate() == ()
+    assert proof.validate() == ()
+    return {
+        "proof": proof,
+        "certificate": certificate,
+        "contract": contract,
+        "scope_snapshot": source_scope_snapshot,
+    }
+
+
+def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chain():
+    from lcse_nextgen.ecological_proof_reference_attestations import (
+        EcologicalProofReferenceAttestation,
+    )
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalParticipantIdentityProofBinding,
+        EcologicalProofObligationBinding,
+    )
+    from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
+    from lcse_nextgen.proof_revalidation import (
+        Ed25519ProofRevalidationSigner, Ed25519ProofRevalidationVerifier,
+        ProofRevalidationStatus, build_proof_revalidation_plan,
+    )
+    from lcse_nextgen.ps_identity_revocation import (
+        Ed25519PSIdentityRevocationSnapshotSigner,
+        Ed25519PSIdentityRevocationSnapshotVerifier,
+    )
+    from test_ps_identity import (
+        MemoryIdentityStore, SnapshotPSReductionProjector, make_service,
+    )
+    from lcse_nextgen.relation_semantics import EcologicalRelationKind
+
+    scope, evidence_snapshot, source_resolver, identity_contract, contract_verifier, _ = (
+        _evidence_backed_fixture()
+    )
+    identity_store = MemoryIdentityStore()
+    identity_service, identity_receipt_verifier = make_service(
+        projector=SnapshotPSReductionProjector(source_resolver),
+        store=identity_store,
+    )
+    identity_result = identity_service.reduce(scope, evidence_snapshot, now=NOW)
+    identity_record = identity_store.get(identity_result.receipt_ref)
+    assert identity_record is not None and identity_record.validate() == ()
+    identity_receipt = identity_record.receipt
+
+    revocation_private = Ed25519PrivateKey.generate()
+    revocation_verifier_id = "ed25519:p-id-revocation:multi-hop"
+    revocation_issuer = "issuer:p-id-revocation:multi-hop"
+    revocation_signer = Ed25519PSIdentityRevocationSnapshotSigner(
+        revocation_private, revocation_verifier_id, issuer_ref=revocation_issuer,
+    )
+    revocation_verifier = Ed25519PSIdentityRevocationSnapshotVerifier(
+        revocation_private.public_key(), revocation_verifier_id,
+        issuer_ref=revocation_issuer,
+        max_age=timedelta(minutes=5), max_ttl=timedelta(minutes=10),
+        minimum_sequence=1,
+    )
+    active_revocation_snapshot = revocation_signer.sign(
+        tenant_ref=scope.tenant_ref, sequence=1,
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(minutes=2)).isoformat(),
+        revoked_receipt_refs=(),
+    )
+
+    local_authority = HMACProofTargetContractAuthority(
+        b"multi-hop-local-proof-target-contract-key-32-bytes",
+        "issuer:multi-hop-local-proof-target-contract",
+    )
+    source_c = _build_local_source(
+        scope, "proof:source:C", (), (), local_authority, NOW,
+    )
+    binding_c = _local_source_binding(
+        source_c, "proof-node:source-B:child-C",
+    )
+    source_b = _build_local_source(
+        scope, "proof:source:B", (source_c["proof"].proof_ref,),
+        (binding_c,), local_authority, NOW,
+    )
+    binding_b = _local_source_binding(
+        source_b, "proof-node:source-A:child-B",
+    )
+    source_a = _build_local_source(
+        scope, "proof:source:A", (source_b["proof"].proof_ref,),
+        (binding_b,), local_authority, NOW,
+    )
+    binding_a = _local_source_binding(
+        source_a, "proof-node:relation:child-A",
+    )
+
+    new_relation_scope = scope.to_local_scope()
+    historical_proofs = (
+        source_a["proof"], source_b["proof"], source_c["proof"],
+    )
+    plan = build_proof_revalidation_plan(
+        historical_proofs, ScopeExpansionDelta(new_relation_scope), now=NOW,
+    )
+    tasks = {item.proof_ref: item for item in plan.tasks}
+    assert set(tasks) == {
+        source_a["proof"].proof_ref,
+        source_b["proof"].proof_ref,
+        source_c["proof"].proof_ref,
+    }
+
+    source_private = Ed25519PrivateKey.generate()
+    source_signer_id = "ed25519:proof-revalidation:multi-hop"
+    source_checker_ref = "checker:independent-proof-replay:multi-hop"
+    source_checker_version = "checker:source-proof:1"
+    source_signer = Ed25519ProofRevalidationSigner(
+        source_private, source_signer_id, checker_ref=source_checker_ref,
+    )
+    source_verifier = Ed25519ProofRevalidationVerifier(
+        source_private.public_key(), source_signer_id,
+        checker_ref=source_checker_ref,
+    )
+
+    def local_attestation(source, binding, parent_ref=""):
+        proof = source["proof"]
+        certificate = source["certificate"]
+        contract = source["contract"]
+        task = tasks[proof.proof_ref]
+        replay_digest = digest({
+            "proof_ref": proof.proof_ref,
+            "certificate_digest": proof.certificate_digest,
+            "source_scope_digest": proof.scope.scope_digest,
+            "source_contract_ref": contract.contract_ref,
+            "revalidation_plan_id": plan.plan_id,
+        })
+        receipt = source_signer.sign(
+            task,
+            status=ProofRevalidationStatus.PASS,
+            checker_version=source_checker_version,
+            issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+            expires_at=(NOW + timedelta(hours=1)).isoformat(),
+            certificate_digest=proof.certificate_digest,
+            dependency_refs=proof.dependency_refs,
+            evidence_refs=proof.evidence_refs,
+            assumption_refs=proof.assumption_refs,
+            checker_ref=source_checker_ref,
+            input_bundle_digest=replay_digest,
+        )
+        return EcologicalProofReferenceAttestation(
+            relation_ref="relation:environment-derivation:multi-hop",
+            binding=binding,
+            parent_proof_ref=parent_ref,
+            source_proof=proof,
+            source_certificate=certificate,
+            source_scope_snapshot=source["scope_snapshot"],
+            source_target_contract=contract,
+            source_revalidation_task=task,
+            source_revalidation_receipt=receipt,
+            source_replay_bundle_digest=replay_digest,
+        )
+
+    attestation_a = local_attestation(source_a, binding_a)
+    attestation_b = local_attestation(
+        source_b, binding_b, parent_ref=source_a["proof"].proof_ref,
+    )
+    attestation_c = local_attestation(
+        source_c, binding_c, parent_ref=source_b["proof"].proof_ref,
+    )
+
+    identity_proof_ref = (
+        "proof:p-id:" + identity_receipt.receipt_ref.removeprefix("p-id-receipt-sha256:")
+    )
+    identity_binding = EcologicalParticipantIdentityProofBinding(
+        participant_ref=identity_receipt.target_structure_ref,
+        proof_ref=identity_proof_ref,
+        receipt_ref=identity_receipt.receipt_ref,
+        identity_contract_ref=identity_contract.contract_ref,
+        identity_scope_digest=identity_contract.scope_digest,
+        certificate_digest=identity_receipt.certificate_digest,
+        checker_version=identity_receipt.checker_version,
+        candidate_language_digest=identity_receipt.candidate_language_digest,
+        candidate_language_complete=identity_receipt.candidate_language_complete,
+    )
+    provisional_p_id_binding = EcologicalProofReferenceBinding(
+        proof_ref=identity_proof_ref,
+        source_kind="P_ID_RECEIPT",
+        participant_ref=identity_receipt.target_structure_ref,
+        source_scope_digest=identity_contract.scope_digest,
+        source_certificate_digest=identity_receipt.certificate_digest,
+        source_contract_ref=identity_contract.contract_ref,
+        source_receipt_ref=identity_receipt.receipt_ref,
+        certificate_node_ref="proof-node:relation:child:P-id",
+        rule_ref="rule:lcse.ecological.proof_reference.p_id",
+        rule_version="1.0.0",
+        rule_digest="6" * 64,
+        expected_output_digest="0" * 64,
+    )
+    binding_p_id = replace(
+        provisional_p_id_binding,
+        expected_output_digest=digest(_proof_reference_output(provisional_p_id_binding)),
+    )
+    attestation_p_id = EcologicalProofReferenceAttestation(
+        relation_ref="relation:environment-derivation:multi-hop",
+        binding=binding_p_id,
+        identity_contract=identity_contract,
+        identity_record=identity_record,
+        identity_revocation_snapshot=active_revocation_snapshot,
+    )
+
+    obligation_rule = "rule:lcse.ecological.environment_derivation.source_core_preserved"
+    obligation = EcologicalProofObligationBinding(
+        obligation_kind="SOURCE_CORE_PRESERVED",
+        certificate_node_refs=("proof-node:relation:source-core-obligation",),
+        rule_refs=(obligation_rule,),
+        rule_versions=("1.0.0",),
+        rule_digests=("7" * 64,),
+        required_proof_refs=(source_a["proof"].proof_ref,),
+        expected_effect="ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
+        expected_output_digests=("8" * 64,),
+    )
+    artifact = SimpleNamespace(
+        schema_version="lcse-ecological-relation-proof/3",
+        relation_ref="relation:environment-derivation:multi-hop",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
+        obligation_bindings=(obligation,),
+        proof_reference_bindings=tuple(sorted(
+            (binding_a, binding_p_id), key=lambda item: item.proof_ref,
+        )),
+        participant_identity_bindings=(identity_binding,),
+    )
+    attestations = tuple(sorted(
+        (attestation_a, attestation_p_id, attestation_b, attestation_c),
+        key=lambda item: (
+            item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
+        ),
+    ))
+    assert all(item.validate() == () for item in attestations)
+
+    profile = object.__new__(HMACReferenceTrustProfile)
+    profile.ecological_rule_profiles = {
+        "ENVIRONMENT_DERIVATION": {
+            "SOURCE_CORE_PRESERVED": {(obligation_rule, "1.0.0", "7" * 64)},
+        },
+    }
+    profile.ecological_proof_reference_rules = {
+        "ENVIRONMENT_DERIVATION": {
+            "LOCAL_PROOF_CERTIFICATE": {
+                ("rule:lcse.ecological.proof_reference.local", "1.0.0", "4" * 64),
+            },
+            "P_ID_RECEIPT": {
+                ("rule:lcse.ecological.proof_reference.p_id", "1.0.0", "6" * 64),
+            },
+        },
+    }
+    profile.ps_identity_authorities = {
+        (
+            identity_receipt.issuer_ref, identity_receipt.verifier_id,
+            identity_receipt.checker_ref, identity_contract.issuer_ref,
+            identity_contract.verifier_id,
+        ): (identity_receipt_verifier, contract_verifier),
+    }
+    profile.ps_identity_revocation_authorities = {
+        (revocation_issuer, revocation_verifier_id): revocation_verifier,
+    }
+    profile.proof_revalidation_verifier = source_verifier
+    profile._proof_revalidation_checker_version = source_checker_version
+    profile.target_contract_verifier = local_authority
+    profile.now = lambda: NOW
+    bundle = SimpleNamespace(
+        new_scope_snapshot=scope,
+        plan=SimpleNamespace(new_scope=new_relation_scope),
+        ecological_relation_artifacts=(artifact,),
+        ecological_proof_reference_attestations=attestations,
+    )
+
+    assert profile.verify_ecological_artifacts(bundle) is True
+
+    forged_c_receipt = replace(
+        attestation_c.source_revalidation_receipt,
+        signature="0" * len(attestation_c.source_revalidation_receipt.signature),
+    )
+    forged_c = replace(
+        attestation_c, source_revalidation_receipt=forged_c_receipt,
+    )
+    assert profile.verify_ecological_artifacts(replace(
+        bundle,
+        ecological_proof_reference_attestations=tuple(
+            forged_c if item is attestation_c else item for item in attestations
+        ),
+    )) is False
+
+    revoked_snapshot = revocation_signer.sign(
+        tenant_ref=scope.tenant_ref, sequence=2,
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(minutes=2)).isoformat(),
+        revoked_receipt_refs=(identity_receipt.receipt_ref,),
+    )
+    revoked_p_id = replace(
+        attestation_p_id, identity_revocation_snapshot=revoked_snapshot,
+    )
+    assert profile.verify_ecological_artifacts(replace(
+        bundle,
+        ecological_proof_reference_attestations=tuple(
+            revoked_p_id if item is attestation_p_id else item for item in attestations
+        ),
+    )) is False
+
+    missing_leaf = tuple(item for item in attestations if item is not attestation_c)
+    assert profile.verify_ecological_artifacts(replace(
+        bundle, ecological_proof_reference_attestations=missing_leaf,
+    )) is False
