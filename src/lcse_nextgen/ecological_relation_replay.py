@@ -634,6 +634,12 @@ class EcologicalRelationProofArtifact:
                 if self.schema_version == "lcse-ecological-relation-proof/3":
                     required_root_assignment["scope_snapshot_digest"] = self.scope_snapshot_digest
                 if (
+                    self.schema_version == "lcse-ecological-relation-proof/4"
+                    and isinstance(root_assignment, Mapping)
+                    and "scope_snapshot_digest" in root_assignment
+                ):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_V4_CIRCULAR_SCOPE_DIGEST_FORBIDDEN")
+                if (
                     not isinstance(root_assignment, Mapping)
                     or root.output_structure.get("effect")
                         != "ECOLOGICAL_RELATION:" + self.relation_kind.value + ":PROVEN"
@@ -684,6 +690,12 @@ class EcologicalRelationProofArtifact:
                             "required_proof_refs_digest": digest(list(binding.required_proof_refs)),
                         })
                     if (
+                        self.schema_version == "lcse-ecological-relation-proof/4"
+                        and isinstance(assignment, Mapping)
+                        and "scope_snapshot_digest" in assignment
+                    ):
+                        issues.append("ECOLOGICAL_PROOF_ARTIFACT_V4_CIRCULAR_SCOPE_DIGEST_FORBIDDEN")
+                    if (
                         node.output_digest != expected_digest
                         or node.rule_ref != rule_ref
                         or node.rule_version != rule_version
@@ -729,6 +741,12 @@ class EcologicalRelationProofArtifact:
                     }
                     if self.schema_version == "lcse-ecological-relation-proof/3":
                         expected_assignment["relation_scope_snapshot_digest"] = self.scope_snapshot_digest
+                    if (
+                        self.schema_version == "lcse-ecological-relation-proof/4"
+                        and isinstance(assignment, Mapping)
+                        and "relation_scope_snapshot_digest" in assignment
+                    ):
+                        issues.append("ECOLOGICAL_PROOF_ARTIFACT_V4_CIRCULAR_SCOPE_DIGEST_FORBIDDEN")
                     if (
                         node.output_digest != proof_binding.expected_output_digest
                         or node.rule_ref != proof_binding.rule_ref
@@ -780,7 +798,7 @@ def build_ecological_relation_proof_artifact(
     participant_identity_bindings: tuple[EcologicalParticipantIdentityProofBinding, ...],
     proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...] = (),
     scope_snapshot_digest: str = "",
-    schema_version: str = "lcse-ecological-relation-proof/3",
+    schema_version: str = "lcse-ecological-relation-proof/4",
 ) -> EcologicalRelationProofArtifact:
     """Bind preconditions to certificate nodes before signing the target contract.
 
