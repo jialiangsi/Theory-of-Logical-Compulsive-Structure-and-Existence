@@ -616,7 +616,9 @@ def test_evidence_backed_p_id_treats_expired_scope_evidence_as_unknown():
     result = service.reduce(scope, snapshot, now=NOW)
     assert result.status == PSIdentityLockStatus.INCONCLUSIVE
     assert result.ps_status == "INSUFFICIENT_EVIDENCE"
-    assert any("UNKNOWN" in issue or "INCONCLUSIVE" in issue for issue in result.issues)
+    assert result.locked is False
+    assert result.proof_record is None
+    assert result.receipt is None
 
 
 def test_evidence_backed_projector_rejects_claim_payload_substitution():
