@@ -1627,7 +1627,7 @@ class OpenDomainPipeline:
                 ):
                     raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_BINDING_MISMATCH")
                 current_snapshot = self.evidence_store.snapshot_for_claims(
-                    scope_snapshot.claim_refs, scope_snapshot.scope_id,
+                    tuple(sorted(set(scope_snapshot.claim_refs))), scope_snapshot.scope_id,
                 )
                 target_claims = tuple(sorted(
                     (
@@ -1765,8 +1765,11 @@ class OpenDomainPipeline:
         identity_input_snapshot = None
         identity_evidence_snapshot_digest = ""
         if scope_snapshot.identity_lock_required:
+            if self.identity_reducer is None:
+                raise ValueError("OPEN_DOMAIN_P_ID_REDUCER_REQUIRED")
+            identity_claim_refs = tuple(sorted(set(scope_snapshot.claim_refs)))
             identity_input_snapshot = self.evidence_store.snapshot_for_claims(
-                scope_snapshot.claim_refs, scope_snapshot.scope_id,
+                identity_claim_refs, scope_snapshot.scope_id,
             )
             identity_evidence_snapshot_digest = identity_input_snapshot.snapshot_digest
         if existing_journal is not None and existing_journal.state != "PREPARED":
