@@ -70,11 +70,11 @@ This preserves evidence conflict and resource-limit distinctions in `identity_ps
 
 ## 5. Database and test evidence
 
-Latest fully green code baseline before this documentation-only audit delta:
+Latest fully green branch/test baseline before this documentation update:
 
-- Code SHA: `6167643ed4ccff26d745bcbf75fae939d0cd3747570a480b6b891f3da774affa`.
-- CI run: [51377032290](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51377032290).
-- Python 3.11/3.12/3.13: 722 passed / 3 skipped each.
+- Branch/test SHA: `c9b557c5d89067fa7f1b89c26355140451bc381cd6e31127b538c77ba7bf5e12`.
+- CI run: [51380085134](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51380085134).
+- Python 3.11/3.12/3.13: 726 passed / 3 skipped each.
 - PostgreSQL 16 tenant-RLS/store integration: 52 passed.
 - PostgreSQL migration count: 46 (001–046).
 
@@ -91,3 +91,13 @@ Migration 045 enables append-only P_id identity-contract versions keyed by parti
 7. Production KMS/HSM/PKI custody/rotation/revocation, sandbox/egress, real providers, independent readback, durable outbox/cross-store recovery, WORM audit, observability/SLO, security review, load/chaos/failover and disaster recovery.
 
 The branch remains an unmerged Research Kernel / Engineering Candidate. No Alpha release, global open-world completeness or Production GA claim is made.
+
+
+## 7. Additional verified scope/outcome cases after the first audit delta
+
+- Object-domain and semantic-domain changes independently change the participant P_id scope digest. The old signed identity contract is rejected under either changed scope; no silent contract reuse is permitted.
+- EXPIRED, REVOKED and CONFLICT evidence-domain states independently change the P_id identity-scope digest.
+- The real evidence-backed P_id reducer receives expired evidence and returns `INCONCLUSIVE` / `INSUFFICIENT_EVIDENCE`, with no proof record or signed receipt.
+- Candidate result objects now carry a reason and a derived `presentation_status`; serialization stores the presentation and replay recomputes it to detect mismatches. The unit test covers ADMISSIBLE, UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID, RESOURCE_LIMIT and FALSE.
+
+The new tests bring the green Python matrix to 726 passed / 3 skipped and PostgreSQL integration to 52 passed at CI run 51380085134. Revocation/contradiction through the full P_id → OpenDomain runtime and source-path presentation adversarial tests remain open.
