@@ -21,6 +21,7 @@ from .model import (
 from .sir import ConstraintKind, SIRBackendRequirement, SIRConstraint, SIRProofObligation, SIRReadbackContract
 from .relation_semantics import (
     EcologicalRelationConstraint, EcologicalRelationKind,
+    EcologicalRelationConstraintElementProofInput,
     EcologicalRelationPreconditionStatus, EcologicalRelationProofInputs,
     RelationResolution,
     resolve_ecological_relation_preconditions, resolve_relation_contract,
@@ -306,6 +307,22 @@ def _ecological_relation_inputs(
             if isinstance(value, list):
                 value = tuple(value)
             values[name] = value
+    if "relation_constraint_element_bindings" in parameters:
+        raw_bindings = parameters["relation_constraint_element_bindings"]
+        if not isinstance(raw_bindings, (tuple, list)):
+            return None, ("SIR_V2_ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDINGS_INVALID",)
+        parsed_bindings = []
+        for item in raw_bindings:
+            if isinstance(item, EcologicalRelationConstraintElementProofInput):
+                parsed_bindings.append(item)
+            elif isinstance(item, Mapping):
+                try:
+                    parsed_bindings.append(EcologicalRelationConstraintElementProofInput(**item))
+                except (TypeError, ValueError):
+                    return None, ("SIR_V2_ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDINGS_INVALID",)
+            else:
+                return None, ("SIR_V2_ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDINGS_INVALID",)
+        values["relation_constraint_element_bindings"] = tuple(parsed_bindings)
     for name in (
         "scope_digest", "domain_rule_snapshot_digest", "parameter_boundary_digest",
         "environment_parameter_ref", "source_core_preservation_proof_ref",
