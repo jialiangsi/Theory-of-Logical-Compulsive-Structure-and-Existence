@@ -1060,3 +1060,68 @@ The SIR V2 compiler now generates and independently checks bounded candidate-out
 2. Add an explicit simulated-provider mode with test-only keys and clear separation from real external provider execution; include successful MATCH, proven MISMATCH/compensation, UNKNOWN, CONFLICT, timeout/recovery and scope-expansion revalidation scenarios.
 3. Produce one reproducible run bundle containing the exact SIR, P_id certificate/receipt, proof DAG/replay bundle, scope/evidence snapshots, RuleProtocol lifecycle, provider receipts, readback evidence and audit chain.
 4. Keep production gates separate: real provider sandbox, independent external readback, trusted provider/key registry, durable outbox/recovery, operational observability, resilience and security acceptance.
+
+
+## 36. Integrated P_id/OpenDomain → SIR/RuleProtocol Alpha, fail-closed scenarios and replay bundle (2026-12-24)
+
+### 36.1 Verified code/test checkpoint
+
+- Active branch: research/ngm-proof-closure-admission-gate-2026-12-23.
+- Fully green code/test HEAD: 7fa5d3383c359ae729349bba89fe998a91efe433917f1284a278ef6fa03cd0cf.
+- CI run [51431422630](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51431422630) completed successfully:
+  - Python 3.11/3.12/3.13: **766 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+- This checkpoint supersedes the prior section 35 next-delivery gate for the integrated internal Alpha demonstration. It does not supersede the production-readiness limitations below.
+
+### 36.2 Alpha integration actually exercised
+
+A single bounded deterministic scenario now runs the already implemented P_id/OpenDomain identity proof through the structural operation, SIR/0.2, backend capability binding, RuleProtocol/2.1, simulated execution, signed readback and lifecycle audit:
+
+1. Replays the P_id identity proof and compositional proof certificate against the frozen OpenDomain scope/evidence context.
+2. Admits a preserve-identity structural candidate without granting production execution authorization.
+3. Compiles the candidate to SIR/0.2 with typed postcondition witnesses and a readback contract.
+4. Independently validates the SIR and signed backend-preservation artifact.
+5. Binds the P_id certificate digest, identity contract, scope, evidence snapshot and trust receipt into the RuleProtocol request; independently recompiles/verifies the protocol artifact.
+6. Runs the lifecycle using explicitly simulated local providers and test-only Ed25519/HMAC keys; verifies signed execution/readback/compensation receipts and the persisted audit chain.
+
+### 36.3 Evidence/proof reference correction
+
+- A failed integration attempt exposed a category error: P_id receipt and compositional-certificate references are proof-artifact references, not EvidenceRecord identifiers. They must not be inserted into StructureSnapshot.evidence_refs or treated as verifiable evidence-graph record IDs.
+- StructureSnapshot.evidence_refs now names the actual signed evidence records used by the identity proof. P_id receipt/certificate refs remain separately bound through the operation admission request and the signed P_id trust receipt/RuleProtocol binding.
+- This preserves the distinction between source evidence, identity-proof artifacts and protocol trust receipts; it does not fabricate EvidenceGraph records to make invalid refs pass.
+
+### 36.4 Adversarial and recovery scenarios
+
+| Scenario | Verified terminal/retained state | Meaning |
+|---|---|---|
+| MATCH | VERIFIED_COMMITTED | All typed postconditions and signed readback evidence agree |
+| MISMATCH | COMPENSATED | Proven semantic mismatch triggers signed compensation |
+| UNKNOWN | READBACK_PENDING | Missing observation evidence cannot authorize commit or compensation |
+| CONFLICT | READBACK_PENDING | Contradictory evidence cannot authorize commit or compensation |
+| TIMEOUT_RECOVERED | VERIFIED_COMMITTED | Signed UNKNOWN execution outcome is reconciled idempotently before readback |
+| TIMEOUT_UNRESOLVED | MANUAL_RECOVERY | Still-unknown reconciliation requires human review; readback is not attempted |
+
+- The unresolved-execution path now persists and verifies the signed UNKNOWN reconciliation receipt and its digest before entering MANUAL_RECOVERY; the receipt is retained in the protocol transition audit evidence.
+- Unknown/conflicting readback evidence is not coerced into FALSE or MATCH. The evidence resolver rejects the optimistic receipt and the lifecycle remains uncommitted at READBACK_PENDING.
+
+### 36.5 Reproducible Alpha run bundle
+
+The demo returns a versioned LCSE-NGM-ALPHA-RUN-BUNDLE/1.0 payload and a content digest; callers may supply bundle_path to write the exact JSON bundle. It includes:
+
+- P_id identity binding, identity record/certificate payload and compositional proof certificate DAG;
+- local scope and identity evidence snapshot used as replay inputs;
+- canonical SIR/0.2 payload, SIR hash and validation result;
+- backend capability/preservation artifact;
+- RuleProtocol request/hash, P_id trust receipt and protocol projection;
+- readback evidence snapshot/digest and observed-state hash when readback was attempted;
+- complete protocol lifecycle record, ordered transition events, signed receipt evidence and audit-chain verification result.
+
+Private/test signing keys are deliberately not exported. The bundle is a replay/audit artifact for the deterministic internal scenario, not a production credential package.
+
+### 36.6 Remaining limits and next work
+
+- Provider execution and observation remain simulated local adapters; no external service was invoked or modified. A live external provider and independently initiated external-state acquisition/readback are not implemented.
+- Test-only HMAC/Ed25519 keys are not production trust roots. Provider/authority identity registries, KMS/HSM custody, key rotation/revocation, durable distributed outbox, crash-safe cross-system recovery, external WORM audit anchoring and production access-control approval remain open.
+- The current SIR profile is single-output and scalar field-to-constant postconditions. Compound/set/relational/quantified expressions and multi-output witness coverage remain incomplete.
+- Thirteen ecological relation kinds remain DECLARED_NOT_FORMALIZED; this finite, scoped proof does not establish universal open-world ontology discovery or universal domain completeness.
+- Next engineering order: (1) freeze and harden SIR/0.2 schema/compiler semantics; (2) add multi-output and bounded compound/set/relational postconditions with independent proof certificates; (3) formalize environment derivation as the first ecological relation; (4) implement trusted provider/key registry and real provider sandbox/readback; (5) complete outbox/recovery, observability, load/fault/security/DR and deployment acceptance. Production GA remains a separate gate.
