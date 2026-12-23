@@ -897,6 +897,12 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
         participant_p_id_proof_refs=("proof:P-id-source","proof:P-id-derived"),
         participant_independence_proof_refs=("proof:ind-source","proof:ind-derived"),
         relation_constraint_proof_refs=("proof:Rsn-derived",),
+        relation_constraint_element_bindings=(
+            EcologicalRelationConstraintElementProofInput(
+                "constraint-element:derived", "proof:Rsn-derived",
+                "proof:Rsn-minimal-derived", "proof:Rsn-nonsubstitute-derived",
+            ),
+        ),
         scope_digest=base.relation_basis_digest,
         evidence_snapshot_digest=base.evidence_domain.snapshot_digest,
         domain_rule_snapshot_digest=digest({
