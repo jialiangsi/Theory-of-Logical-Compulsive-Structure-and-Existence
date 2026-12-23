@@ -2014,132 +2014,6 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         object_reproof.identity_bindings[0].scope_digest
     )
 
-    def sign_runtime_identity_contract(runtime_scope, evaluated_at):
-        source = evidence_store.snapshot_for_claims(
-            runtime_scope.claim_refs, runtime_scope.scope_id, now=evaluated_at,
-        )
-        identity_scope = runtime_scope.to_identity_local_scope(CLAIM.subject_ref)
-        signed_contract = contract_signer.sign({
-            "tenant_ref": runtime_scope.tenant_ref,
-            "scope_id": runtime_scope.scope_id,
-            "scope_digest": identity_scope.scope_digest,
-            "target_structure_ref": CLAIM.subject_ref,
-            "object_domain_digest": runtime_scope.object_domain.snapshot_digest,
-            "semantic_version": runtime_scope.semantic_domain.semantic_version,
-            "precision_ref": runtime_scope.semantic_domain.precision_ref,
-            "logic_layer_ref": runtime_scope.logic_layer_ref,
-            "limiting_standard_ref": runtime_scope.limiting_standard_ref,
-            "application_range_ref": runtime_scope.application_range_ref,
-            "time_window_ref": runtime_scope.time_window_ref,
-            "rank_ref": runtime_scope.rank_ref,
-            "target_extension": (CLAIM.subject_ref,),
-            "candidate_language_ref": "language:eag-ps",
-            "candidate_language_version": "0.2.0",
-            "candidate_generator_ref": "eag-ps-finite-enumerator",
-            "candidate_generator_version": "0.2.0",
-            "schema": ((CLAIM.predicate_ref, "Bool"),),
-            "constants": ((CLAIM.predicate_ref, (False, True)),),
-            "candidate_language_complete": True,
-            "source_evidence_snapshot_digest": source.snapshot_digest,
-            "scope_evidence_snapshot_digest": runtime_scope.evidence_domain.snapshot_digest,
-            "rule_snapshot_ref": runtime_scope.rule_snapshot_ref,
-            "rule_version": runtime_scope.rule_version,
-            "rule_snapshot_digest": dict(runtime_scope.parameter_digests)["rule_snapshot"],
-            "issued_at": (evaluated_at - timedelta(minutes=1)).isoformat(),
-            "expires_at": (evaluated_at + timedelta(hours=1)).isoformat(),
-        })
-        assert contract_store.put(signed_contract)
-        return signed_contract
-
-    # Contradictory source evidence is exercised through the real reducer and
-    # durable OpenDomain boundary. It must remain CONFLICT/INCONCLUSIVE and
-    # short-circuit both candidate generation and evidence collection.
-    conflict_payload = dict(candidate_bundle.record.payload)
-    conflict_record = EvidenceRecord(
-        "evidence:p-id:runtime-conflict", CLAIM.claim_id, "REFUTES",
-        "source:p-id:runtime-conflict", "family:p-id:runtime-conflict",
-        CLAIM.scope_id, (revalidation_now - timedelta(minutes=1)).isoformat(),
-        conflict_payload, digest(conflict_payload), EvidenceVerification.VERIFIED,
-        (revalidation_now + timedelta(hours=1)).isoformat(),
-    )
-    conflict_receipt = EVIDENCE_VERIFIER.sign(
-        conflict_record, verified_at=revalidation_now.isoformat(),
-        expires_at=(revalidation_now + timedelta(hours=1)).isoformat(),
-    )
-    assert evidence_store.append_evidence(
-        conflict_record, receipt=conflict_receipt, now=revalidation_now,
-    )
-    conflict_snapshot = evidence_store.snapshot(now=revalidation_now)
-    conflict_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
-        conflict_snapshot, claim_ids=semantic_revised_scope.claim_refs,
-        scope_id=semantic_revised_scope.scope_id,
-    )
-    conflict_scope = replace(semantic_revised_scope, evidence_domain=conflict_domain)
-    assert conflict_scope.validate() == ()
-    sign_runtime_identity_contract(conflict_scope, revalidation_now)
-    pipeline.generator = FakeGenerator(make_candidate())
-    pipeline.evidence_provider = FakeEvidenceProvider(())
-    pipeline.formal_checker = FakeFormalChecker((CheckStatus.PASS,))
-    pipeline.candidate_store = SQLiteCandidateStore(
-        tmp_path / "candidate-runtime-conflict.db",
-        verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER,
-    )
-    pipeline.run_store = MemoryRunStore()
-    conflict_request = replace(
-        request(), request_id="request:pipeline:runtime-conflict",
-    )
-    conflict_result = pipeline.run_scoped(
-        conflict_request, conflict_scope, tenant_ref="tenant:p", now=revalidation_now,
-    )
-    assert conflict_result.identity_lock_status == "INCONCLUSIVE"
-    assert conflict_result.identity_ps_status == "EVIDENCE_CONFLICT"
-    assert conflict_result.candidates == ()
-    assert pipeline.generator.calls == 0
-    assert pipeline.evidence_provider.calls == 0
-    assert pipeline.run_store.get(conflict_request.request_id).state == "IDENTITY_BLOCKED"
-    conflict_replay = pipeline.run_scoped(
-        conflict_request, conflict_scope, tenant_ref="tenant:p", now=revalidation_now,
-    )
-    assert conflict_replay == conflict_result
-    assert pipeline.generator.calls == 0
-    assert pipeline.evidence_provider.calls == 0
-
-    # Expiry is also evaluated at the full P_id/OpenDomain boundary. Old
-    # receipts and records become insufficient evidence; they are never
-    # coerced to FALSE and cannot trigger candidate generation.
-    expiry_now = revalidation_now + timedelta(hours=2)
-    expired_snapshot = evidence_store.snapshot(now=expiry_now)
-    expired_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
-        expired_snapshot, claim_ids=semantic_revised_scope.claim_refs,
-        scope_id=semantic_revised_scope.scope_id,
-    )
-    expired_scope = replace(semantic_revised_scope, evidence_domain=expired_domain)
-    assert expired_scope.validate() == ()
-    sign_runtime_identity_contract(expired_scope, expiry_now)
-    pipeline.generator = FakeGenerator(make_candidate())
-    pipeline.evidence_provider = FakeEvidenceProvider(())
-    pipeline.formal_checker = FakeFormalChecker((CheckStatus.PASS,))
-    pipeline.candidate_store = SQLiteCandidateStore(
-        tmp_path / "candidate-runtime-expired.db",
-        verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER,
-    )
-    pipeline.run_store = MemoryRunStore()
-    expired_request = replace(
-        request(), request_id="request:pipeline:runtime-expired",
-    )
-    expired_result = pipeline.run_scoped(
-        expired_request, expired_scope, tenant_ref="tenant:p", now=expiry_now,
-    )
-    assert expired_result.identity_lock_status == "INCONCLUSIVE"
-    assert expired_result.identity_ps_status == "INSUFFICIENT_EVIDENCE"
-    assert expired_result.candidates == ()
-    assert pipeline.generator.calls == 0
-    assert pipeline.evidence_provider.calls == 0
-    assert pipeline.run_store.get(expired_request.request_id).state == "IDENTITY_BLOCKED"
-    assert pipeline.run_scoped(
-        expired_request, expired_scope, tenant_ref="tenant:p", now=expiry_now,
-    ) == expired_result
-
     # Revoking the identity-decisive support evidence must not reuse the
     # successful proof. A new scope contract is issued, but P_id is now
     # INCONCLUSIVE and OpenDomain must stop before candidate generation.
@@ -2231,6 +2105,138 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert blocked_replay == blocked_result
     assert pipeline.generator.calls == 0
     assert pipeline.evidence_provider.calls == 0
+
+    def sign_runtime_identity_contract(runtime_scope, evaluated_at):
+        source = evidence_store.snapshot_for_claims(
+            runtime_scope.claim_refs, runtime_scope.scope_id, now=evaluated_at,
+        )
+        identity_scope = runtime_scope.to_identity_local_scope(CLAIM.subject_ref)
+        signed_contract = contract_signer.sign({
+            "tenant_ref": runtime_scope.tenant_ref,
+            "scope_id": runtime_scope.scope_id,
+            "scope_digest": identity_scope.scope_digest,
+            "target_structure_ref": CLAIM.subject_ref,
+            "object_domain_digest": runtime_scope.object_domain.snapshot_digest,
+            "semantic_version": runtime_scope.semantic_domain.semantic_version,
+            "precision_ref": runtime_scope.semantic_domain.precision_ref,
+            "logic_layer_ref": runtime_scope.logic_layer_ref,
+            "limiting_standard_ref": runtime_scope.limiting_standard_ref,
+            "application_range_ref": runtime_scope.application_range_ref,
+            "time_window_ref": runtime_scope.time_window_ref,
+            "rank_ref": runtime_scope.rank_ref,
+            "target_extension": (CLAIM.subject_ref,),
+            "candidate_language_ref": "language:eag-ps",
+            "candidate_language_version": "0.2.0",
+            "candidate_generator_ref": "eag-ps-finite-enumerator",
+            "candidate_generator_version": "0.2.0",
+            "schema": ((CLAIM.predicate_ref, "Bool"),),
+            "constants": ((CLAIM.predicate_ref, (False, True)),),
+            "candidate_language_complete": True,
+            "source_evidence_snapshot_digest": source.snapshot_digest,
+            "scope_evidence_snapshot_digest": runtime_scope.evidence_domain.snapshot_digest,
+            "rule_snapshot_ref": runtime_scope.rule_snapshot_ref,
+            "rule_version": runtime_scope.rule_version,
+            "rule_snapshot_digest": dict(runtime_scope.parameter_digests)["rule_snapshot"],
+            "issued_at": (evaluated_at - timedelta(minutes=1)).isoformat(),
+            "expires_at": (evaluated_at + timedelta(hours=1)).isoformat(),
+        })
+        assert contract_store.put(signed_contract)
+        return signed_contract
+
+    # Contradictory source evidence is exercised through the real reducer and
+    # durable OpenDomain boundary. It must remain CONFLICT/INCONCLUSIVE and
+    # short-circuit both candidate generation and evidence collection.
+    conflict_payload = dict(candidate_bundle.record.payload)
+    conflict_records = tuple(
+        EvidenceRecord(
+            "evidence:p-id:runtime-conflict:" + polarity.lower(),
+            CLAIM.claim_id, polarity,
+            "source:p-id:runtime-conflict:" + polarity.lower(),
+            "family:p-id:runtime-conflict:" + polarity.lower(),
+            CLAIM.scope_id, (conflict_now - timedelta(minutes=1)).isoformat(),
+            conflict_payload, digest(conflict_payload), EvidenceVerification.VERIFIED,
+            (conflict_now + timedelta(hours=1)).isoformat(),
+        )
+        for polarity in ("SUPPORTS", "REFUTES")
+    )
+    for conflict_record in conflict_records:
+        conflict_receipt = EVIDENCE_VERIFIER.sign(
+            conflict_record, verified_at=conflict_now.isoformat(),
+            expires_at=(conflict_now + timedelta(hours=1)).isoformat(),
+        )
+        assert evidence_store.append_evidence(
+            conflict_record, receipt=conflict_receipt, now=conflict_now,
+        )
+    conflict_snapshot = evidence_store.snapshot(now=conflict_now)
+    conflict_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        conflict_snapshot, claim_ids=semantic_revised_scope.claim_refs,
+        scope_id=semantic_revised_scope.scope_id,
+    )
+    conflict_scope = replace(semantic_revised_scope, evidence_domain=conflict_domain)
+    assert conflict_scope.validate() == ()
+    sign_runtime_identity_contract(conflict_scope, conflict_now)
+    pipeline.generator = FakeGenerator(make_candidate())
+    pipeline.evidence_provider = FakeEvidenceProvider(())
+    pipeline.formal_checker = FakeFormalChecker((CheckStatus.PASS,))
+    pipeline.candidate_store = SQLiteCandidateStore(
+        tmp_path / "candidate-runtime-conflict.db",
+        verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER,
+    )
+    pipeline.run_store = MemoryRunStore()
+    conflict_request = replace(
+        request(), request_id="request:pipeline:runtime-conflict",
+    )
+    conflict_result = pipeline.run_scoped(
+        conflict_request, conflict_scope, tenant_ref="tenant:p", now=conflict_now,
+    )
+    assert conflict_result.identity_lock_status == "INCONCLUSIVE"
+    assert conflict_result.identity_ps_status == "EVIDENCE_CONFLICT"
+    assert conflict_result.candidates == ()
+    assert pipeline.generator.calls == 0
+    assert pipeline.evidence_provider.calls == 0
+    assert pipeline.run_store.get(conflict_request.request_id).state == "IDENTITY_BLOCKED"
+    conflict_replay = pipeline.run_scoped(
+        conflict_request, conflict_scope, tenant_ref="tenant:p", now=conflict_now,
+    )
+    assert conflict_replay == conflict_result
+    assert pipeline.generator.calls == 0
+    assert pipeline.evidence_provider.calls == 0
+
+    # Expiry is also evaluated at the full P_id/OpenDomain boundary. Old
+    # receipts and records become insufficient evidence; they are never
+    # coerced to FALSE and cannot trigger candidate generation.
+    expiry_now = conflict_now + timedelta(hours=2)
+    expired_snapshot = evidence_store.snapshot(now=expiry_now)
+    expired_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        expired_snapshot, claim_ids=semantic_revised_scope.claim_refs,
+        scope_id=semantic_revised_scope.scope_id,
+    )
+    expired_scope = replace(semantic_revised_scope, evidence_domain=expired_domain)
+    assert expired_scope.validate() == ()
+    sign_runtime_identity_contract(expired_scope, expiry_now)
+    pipeline.generator = FakeGenerator(make_candidate())
+    pipeline.evidence_provider = FakeEvidenceProvider(())
+    pipeline.formal_checker = FakeFormalChecker((CheckStatus.PASS,))
+    pipeline.candidate_store = SQLiteCandidateStore(
+        tmp_path / "candidate-runtime-expired.db",
+        verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER,
+    )
+    pipeline.run_store = MemoryRunStore()
+    expired_request = replace(
+        request(), request_id="request:pipeline:runtime-expired",
+    )
+    expired_result = pipeline.run_scoped(
+        expired_request, expired_scope, tenant_ref="tenant:p", now=expiry_now,
+    )
+    assert expired_result.identity_lock_status == "INCONCLUSIVE"
+    assert expired_result.identity_ps_status == "INSUFFICIENT_EVIDENCE"
+    assert expired_result.candidates == ()
+    assert pipeline.generator.calls == 0
+    assert pipeline.evidence_provider.calls == 0
+    assert pipeline.run_store.get(expired_request.request_id).state == "IDENTITY_BLOCKED"
+    assert pipeline.run_scoped(
+        expired_request, expired_scope, tenant_ref="tenant:p", now=expiry_now,
+    ) == expired_result
 
 
 @pytest.mark.parametrize(
