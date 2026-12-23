@@ -55,7 +55,7 @@ class FakeFormalChecker:
 
 class MemoryRunStore:
     transitions = {
-        "PREPARED": {"GENERATED"},
+        "PREPARED": {"GENERATED", "IDENTITY_BLOCKED"},
         "GENERATED": {"EVIDENCE_PREPARED"},
         "EVIDENCE_PREPARED": {"EVIDENCE_APPENDED"},
         "EVIDENCE_APPENDED": {"ADMISSION_COMPLETE"},
