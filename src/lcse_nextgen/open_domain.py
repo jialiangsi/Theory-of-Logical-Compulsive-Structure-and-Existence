@@ -123,7 +123,7 @@ class PIdIdentityProofBinding:
         )
         if any(composition) and not all(composition):
             issues.append("OPEN_DOMAIN_P_ID_COMPOSITIONAL_BINDING_INCOMPLETE")
-        if all(composition):
+        if all(isinstance(value, str) and value for value in composition):
             if (
                 not self.compositional_proof_ref.startswith("proof:p-id-composed:")
                 or len(self.compositional_proof_ref) <= len("proof:p-id-composed:")
@@ -1505,6 +1505,7 @@ class OpenDomainPipeline:
 
     def _load_journal_identity_bindings(
         self, journal: Any, proofs: tuple[LocalProofRecord, ...],
+        scope_snapshot: OpenDomainScopeSnapshot, *, now: datetime,
     ) -> tuple[PIdIdentityProofBinding, ...]:
         raw = journal.payload.get("identity_bindings")
         if not isinstance(raw, list):
@@ -1531,6 +1532,71 @@ class OpenDomainPipeline:
                 or binding.checker_version != proof.checker_version
             ):
                 raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_BINDING_MISMATCH")
+            if self.require_p_id_compositional_certificate and not binding.compositional_certificate_digest:
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_REQUIRED")
+            if binding.compositional_certificate_digest:
+                if self.proof_certificate_store is None:
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_STORE_MISSING")
+                if self.proof_certificate_store.verify_integrity() is not True:
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_STORE_INTEGRITY_FAILED")
+                certificate = self.proof_certificate_store.get(
+                    binding.compositional_certificate_digest,
+                )
+                if (
+                    not isinstance(certificate, ProofCertificateV2)
+                    or certificate.validate()
+                    or certificate.certificate_digest != binding.compositional_certificate_digest
+                    or certificate.proof_ref != binding.compositional_proof_ref
+                    or certificate.scope_digest != proof.scope.scope_digest
+                ):
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_CERTIFICATE_INVALID")
+                root_node = next(
+                    (node for node in certificate.nodes
+                     if node.node_ref == certificate.root_node_ref),
+                    None,
+                )
+                if root_node is None or root_node.node_kind != "P_ID_IDENTITY":
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_NODE_MISSING")
+                assignment = root_node.output_structure.get("assignment", {})
+                if (
+                    assignment.get("identity_proof_ref") != binding.proof_ref
+                    or assignment.get("target_structure_ref") != binding.target_structure_ref
+                    or assignment.get("identity_contract_ref") != binding.identity_contract_ref
+                    or assignment.get("receipt_ref") != binding.receipt_ref
+                    or assignment.get("certificate_ref") != binding.certificate_ref
+                    or assignment.get("certificate_digest") != binding.certificate_digest
+                    or assignment.get("scope_digest") != binding.scope_digest
+                    or assignment.get("checker_version") != binding.checker_version
+                ):
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_BINDING_MISMATCH")
+                current_snapshot = self.evidence_store.snapshot()
+                frozen_digest = journal.payload.get("input_evidence_snapshot_digest")
+                if current_snapshot.snapshot_digest == frozen_digest:
+                    target_claims = tuple(sorted(
+                        (
+                            claim for claim in current_snapshot.claims
+                            if claim.subject_ref == binding.target_structure_ref
+                            and claim.scope_id == scope_snapshot.scope_id
+                            and claim.claim_id in scope_snapshot.claim_refs
+                        ),
+                        key=lambda claim: claim.claim_id,
+                    ))
+                    if not target_claims:
+                        raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_CLAIM_MISSING")
+                    verification = PIdIdentityProofNodeVerifier(self.identity_reducer).verify_node(
+                        root_node, scope_snapshot=scope_snapshot,
+                        evidence_snapshot=current_snapshot, claim=target_claims[0], now=now,
+                    )
+                    if verification.status != "PASS":
+                        raise ValueError(
+                            "OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_REPLAY_FAILED|"
+                            + "|".join(verification.issues)
+                        )
+                elif journal.state not in {
+                    "EVIDENCE_APPENDED", "ADMISSION_COMPLETE",
+                    "SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED",
+                }:
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_SNAPSHOT_DRIFT")
         return tuple(sorted(bindings, key=lambda item: item.target_structure_ref))
 
     def run_scoped(
@@ -1658,7 +1724,7 @@ class OpenDomainPipeline:
                     existing_journal, scope_snapshot, now=now,
                 )
                 identity_bindings = self._load_journal_identity_bindings(
-                    existing_journal, identity_proofs,
+                    existing_journal, identity_proofs, scope_snapshot, now=now,
                 )
             else:
                 identity_now = now
