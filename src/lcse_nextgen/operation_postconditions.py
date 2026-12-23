@@ -22,7 +22,7 @@ def structure_snapshot_digest(snapshot: StructureSnapshot) -> str:
 
 
 def _witness_body(witness: PostconditionWitness) -> dict[str, Any]:
-    return {
+    body = {
         "condition_ref": witness.condition_ref,
         "output_structure_ref": witness.output_structure_ref,
         "scope_id": witness.scope_id,
@@ -34,8 +34,11 @@ def _witness_body(witness: PostconditionWitness) -> dict[str, Any]:
         "rule_snapshot_digest": witness.rule_snapshot_digest,
         "checker_ref": witness.checker_ref,
         "checker_version": witness.checker_version,
-        "comparison_operator": witness.comparison_operator,
     }
+    # Preserve pre-operator EQ witness digests; non-default operators are explicit.
+    if witness.comparison_operator != "EQ":
+        body["comparison_operator"] = witness.comparison_operator
+    return body
 
 
 def build_postcondition_witness(
