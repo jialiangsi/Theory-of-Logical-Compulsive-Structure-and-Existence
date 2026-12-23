@@ -135,7 +135,27 @@ def _bind_sir_v2_output_contract(
     if not isinstance(output_contract, Mapping):
         raise ValueError("SIR_V2_PROTOCOL_OUTPUT_CONTRACT_INVALID")
     contracts = tuple(sorted(sir.readback_contracts, key=lambda item: item.contract_id))
-    contract_rows = [asdict(item) for item in contracts]
+    typed_nodes = tuple(
+        node for node in sir.think_graph.nodes
+        if getattr(node, "postcondition_contract_required", False)
+    )
+    contract_rows = []
+    for contract in contracts:
+        row = asdict(contract)
+        specs = [
+            asdict(witness)
+            for node in typed_nodes
+            if node.readback_contract.contract_ref == contract.contract_id
+            for witness in node.postcondition_witnesses
+        ]
+        row["postcondition_specs"] = sorted(
+            specs,
+            key=lambda item: (
+                item["condition_ref"], item["output_structure_ref"],
+                tuple(item["attribute_path"]),
+            ),
+        )
+        contract_rows.append(row)
     binding = {
         "sir_readback_contract_refs": [item.contract_id for item in contracts],
         "sir_readback_contracts": contract_rows,
@@ -148,10 +168,6 @@ def _bind_sir_v2_output_contract(
         "sir_postcondition_constraint_refs": list(sir.postcondition_constraint_refs),
     }
     result = dict(output_contract)
-    typed_nodes = tuple(
-        node for node in sir.think_graph.nodes
-        if getattr(node, "postcondition_contract_required", False)
-    )
     if typed_nodes:
         binding.update({
             "typed_readback_contract_refs": sorted(

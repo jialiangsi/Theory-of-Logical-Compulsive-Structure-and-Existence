@@ -325,7 +325,7 @@ class HMACReadbackVerifier:
    matched_contract=contract
    if receipt.target_structure_ref!=contract[1] or receipt.observed_version!=contract[2]:
     return False
-   if len(contract) in {6,7}:
+   if len(contract) in {6,7,8}:
     if (
      receipt.provider_ref!=contract[5]
      or not receipt.observation_evidence_snapshot_digest
@@ -349,7 +349,7 @@ class HMACReadbackVerifier:
     ensure_ascii=False,allow_nan=False).encode("utf-8"),hashlib.sha256).hexdigest()
    if not hmac.compare_digest(expected,receipt.signature):
     return False
-   if matched_contract is not None and len(matched_contract)==7:
+   if matched_contract is not None and len(matched_contract)==8:
     resolver=self.evidence_resolver
     if resolver is None:
      return False
@@ -439,7 +439,24 @@ def create_protocol_lifecycle(request:RuleProtocolRequest)->ProtocolLifecycle:
     or (postcondition_refs and not provider_ref.strip())
    ):
     raise ValueError("PROTOCOL_READBACK_CONTRACT_POSTCONDITION_BINDING_INVALID")
-   if provider_ref and postcondition_refs:
+   raw_specs=item.get("postcondition_specs",())
+   if not isinstance(raw_specs,(list,tuple)):
+    raise ValueError("PROTOCOL_READBACK_POSTCONDITION_SPECS_INVALID")
+   postcondition_specs=tuple(dict(spec) for spec in raw_specs if isinstance(spec,Mapping))
+   if len(postcondition_specs)!=len(raw_specs):
+    raise ValueError("PROTOCOL_READBACK_POSTCONDITION_SPECS_INVALID")
+   if postcondition_specs:
+    spec_refs=tuple(sorted(spec.get("condition_ref","") for spec in postcondition_specs))
+    if (
+     not provider_ref.strip() or not postcondition_refs
+     or spec_refs!=postcondition_refs
+     or any(spec.get("output_structure_ref")!=target_ref for spec in postcondition_specs)
+     or any(spec.get("scope_id")!=scope for spec in postcondition_specs)
+    ):
+     raise ValueError("PROTOCOL_READBACK_POSTCONDITION_SPECS_BINDING_INVALID")
+    parsed.append((contract_id,target_ref,expected_version,identity_ref,scope,
+                   provider_ref,postcondition_refs,postcondition_specs))
+   elif provider_ref and postcondition_refs:
     parsed.append((contract_id,target_ref,expected_version,identity_ref,scope,provider_ref,postcondition_refs))
    elif provider_ref:
     parsed.append((contract_id,target_ref,expected_version,identity_ref,scope,provider_ref))
@@ -480,14 +497,18 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
   raise ValueError("PROTOCOL_READBACK_CONTRACTS_INVALID")
  for item in record.readback_contracts:
   if (
-   not isinstance(item,tuple) or len(item) not in {5,6,7}
+   not isinstance(item,tuple) or len(item) not in {5,6,7,8}
    or not all(isinstance(x,str) and x.strip() for x in (item[0],item[1],item[3],item[4]))
    or type(item[2]) is not int or item[2]<1
    or (len(item)>=6 and (not isinstance(item[5],str) or not item[5].strip()))
-   or (len(item)==7 and (
+   or (len(item)>=7 and (
     not isinstance(item[6],tuple) or not item[6]
     or any(not isinstance(ref,str) or not ref.strip() for ref in item[6])
     or item[6]!=tuple(sorted(set(item[6])))
+   ))
+   or (len(item)==8 and (
+    not isinstance(item[7],tuple) or not item[7]
+    or any(not isinstance(spec,Mapping) for spec in item[7])
    ))
   ):
    raise ValueError("PROTOCOL_READBACK_CONTRACTS_INVALID")
