@@ -23,7 +23,7 @@ from .finite_rule_v2 import (
 from .locality import LocalProofRecord, ProofKind
 from .model import CheckStatus
 from .open_domain_scope import EvidenceDomainSnapshot
-from .proof_certificate_v2 import ProofCertificateV2
+from .proof_certificate_v2 import ProofCertificateV2, P_ID_IDENTITY_NODE_KIND
 from .proof_revalidation import ProofRevalidationStatus
 from .proof_target_contract import (
     ProofTargetContract, ProofTargetContractProvider, ProofTargetContractVerifier,
@@ -149,6 +149,7 @@ class FiniteRuleCompositionalCertificateChecker:
             raise ValueError("COMPOSITIONAL_CHECKER_ECOLOGICAL_PROFILE_VERIFIER_INVALID")
         self.trust_profile_ref = trust_profile_ref
         self.ecological_relation_profile_verifier = ecological_relation_profile_verifier
+        self.p_id_identity_node_verifier = p_id_identity_node_verifier
 
     def check_with_bundle(
         self, plan, task, proof, certificate, bundle, *,
@@ -223,6 +224,8 @@ class FiniteRuleCompositionalCertificateChecker:
                 if source_certificate.validate():
                     return inconclusive()
                 for node in source_certificate.nodes:
+                    if node.node_kind == P_ID_IDENTITY_NODE_KIND:
+                        continue
                     artifact = artifact_map.get((node.rule_ref, node.rule_version))
                     if (
                         artifact is None
@@ -478,7 +481,13 @@ class FiniteRuleCompositionalCertificateChecker:
             or task.new_scope_digest != plan.new_scope.scope_digest
             or plan.new_scope.scope_id != proof.scope.scope_id
             or plan.new_scope.tenant_ref != proof.scope.tenant_ref
-            or proof.proof_kind is not ProofKind.INSTANCE
+            or proof.proof_kind not in {
+                ProofKind.INSTANCE, ProofKind.STRUCTURAL_IDENTITY,
+            }
+            or (
+                proof.proof_kind is ProofKind.STRUCTURAL_IDENTITY
+                and any(node.node_kind != P_ID_IDENTITY_NODE_KIND for node in certificate.nodes)
+            )
         ):
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         if (
@@ -506,6 +515,16 @@ class FiniteRuleCompositionalCertificateChecker:
             trusted_target = False
         if not trusted_target:
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+        p_id_targets = tuple(sorted(
+            node.output_structure["assignment"]["target_structure_ref"]
+            for node in certificate.nodes
+            if node.node_kind == P_ID_IDENTITY_NODE_KIND
+        ))
+        if (
+            p_id_targets
+            and not set(p_id_targets).issubset(set(target.required_identity_target_refs))
+        ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if (
             target.contract_ref != plan.new_scope.target_contract_ref
             or target.tenant_ref != plan.new_scope.tenant_ref
@@ -604,11 +623,43 @@ class FiniteRuleCompositionalCertificateChecker:
 
         outputs: dict[str, Mapping[str, Any]] = {}
         total_assignments = 0
+        trusted_open_domain_scope = None
+        if any(node.node_kind == P_ID_IDENTITY_NODE_KIND for node in certificate.nodes):
+            resolver = getattr(self.scope_snapshot_provider, "get_scope_snapshot_by_ref", None)
+            snapshot_ref = plan.new_scope.open_domain_scope_snapshot_ref
+            if not callable(resolver) or not snapshot_ref or self.p_id_identity_node_verifier is None:
+                return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+            try:
+                trusted_open_domain_scope = resolver(snapshot_ref)
+            except Exception:
+                return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+            if not isinstance(trusted_open_domain_scope, OpenDomainScopeSnapshot):
+                return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+
         for node in certificate.nodes:
             heartbeat()
             claim = claims.get(node.claim_ref)
             if claim is None:
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+            if node.node_kind == P_ID_IDENTITY_NODE_KIND:
+                try:
+                    full_tenant_evidence_snapshot = self.evidence_store.snapshot()
+                    verification = self.p_id_identity_node_verifier.verify_node(
+                        node,
+                        scope_snapshot=trusted_open_domain_scope,
+                        evidence_snapshot=full_tenant_evidence_snapshot,
+                        claim=claim,
+                        now=now,
+                    )
+                except Exception:
+                    return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+                status = getattr(verification, "status", "")
+                if status == "INCONCLUSIVE":
+                    return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+                if status != "PASS":
+                    return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+                outputs[node.node_ref] = node.output_structure
+                continue
             rule, document, load_status = self._load_rule_and_expression(
                 node, plan.new_scope, now,
             )
@@ -662,17 +713,31 @@ class FiniteRuleCompositionalCertificateChecker:
         ):
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
 
-        root_claim = claims.get(certificate.nodes[-1].claim_ref)
+        root_node = next(
+            node for node in certificate.nodes
+            if node.node_ref == certificate.root_node_ref
+        )
+        root_claim = claims.get(root_node.claim_ref)
+        root_claim_subject = (
+            root_output["assignment"]["target_structure_ref"]
+            if root_node.node_kind == P_ID_IDENTITY_NODE_KIND
+            else root_output["structure_ref"]
+        )
         if (
             root_claim is None
-            or root_claim.subject_ref != root_output["structure_ref"]
+            or root_claim.subject_ref != root_claim_subject
             or root_claim.semantics_version != plan.new_scope.semantic_version
         ):
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         heartbeat()
+        instance_ref = (
+            root_output["assignment"]["target_structure_ref"]
+            if root_node.node_kind == P_ID_IDENTITY_NODE_KIND
+            else root_output["structure_ref"]
+        )
         return self._decision(
             proof, certificate, ProofRevalidationStatus.PASS,
-            root_output["structure_ref"] if task.requires_instance_validation else "",
+            instance_ref if task.requires_instance_validation else "",
         )
 
     def check(self, plan, task, proof, *, idempotency_key: str, heartbeat):
