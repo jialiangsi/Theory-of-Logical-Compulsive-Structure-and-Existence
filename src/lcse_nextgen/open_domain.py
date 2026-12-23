@@ -568,6 +568,7 @@ class OpenDomainPipeline:
         _identity_proofs: tuple[LocalProofRecord, ...] = (),
         _identity_bindings: tuple[PIdIdentityProofBinding, ...] = (),
         _input_evidence_snapshot_digest: str = "",
+        _identity_evidence_snapshot_digest: str = "",
     ) -> OpenDomainRunResult:
         now = datetime.now(timezone.utc) if now is None else now
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -631,6 +632,23 @@ class OpenDomainPipeline:
                 and (
                     len(_input_evidence_snapshot_digest) != 64
                     or any(ch not in "0123456789abcdef" for ch in _input_evidence_snapshot_digest)
+                )
+            )
+            or not isinstance(_identity_evidence_snapshot_digest, str)
+            or (
+                _identity_proofs
+                and (
+                    len(_identity_evidence_snapshot_digest) != 64
+                    or any(ch not in "0123456789abcdef"
+                           for ch in _identity_evidence_snapshot_digest)
+                )
+            )
+            or (
+                not _identity_proofs and _identity_evidence_snapshot_digest
+                and (
+                    len(_identity_evidence_snapshot_digest) != 64
+                    or any(ch not in "0123456789abcdef"
+                           for ch in _identity_evidence_snapshot_digest)
                 )
             )
         ):
@@ -706,6 +724,7 @@ class OpenDomainPipeline:
                     "identity_proofs": [_to_jsonable(item) for item in _identity_proofs],
                     "identity_bindings": [_to_jsonable(item) for item in _identity_bindings],
                     "input_evidence_snapshot_digest": _input_evidence_snapshot_digest,
+                    "identity_evidence_snapshot_digest": _identity_evidence_snapshot_digest,
                     "relation_gate": {
                         "status": _relation_gate_status,
                         "value": _relation_value,
@@ -726,6 +745,8 @@ class OpenDomainPipeline:
                 or journal.payload.get("identity_bindings", []) != expected_identity_bindings
                 or journal.payload.get("input_evidence_snapshot_digest", "")
                 != _input_evidence_snapshot_digest
+                or journal.payload.get("identity_evidence_snapshot_digest", "")
+                != _identity_evidence_snapshot_digest
             ):
                 raise ValueError("OPEN_DOMAIN_RUN_IDENTITY_PROOF_REPLAY_MISMATCH")
             expected_gate = {
@@ -1322,7 +1343,10 @@ class OpenDomainPipeline:
         if receipt is None or receipt.validate():
             raise ValueError("OPEN_DOMAIN_P_ID_JOURNAL_RECEIPT_INVALID")
         identity_scope = scope_snapshot.to_identity_local_scope(proof.instance_ref)
-        expected_evidence_digest = journal.payload.get("input_evidence_snapshot_digest", "")
+        expected_evidence_digest = journal.payload.get(
+            "identity_evidence_snapshot_digest",
+            journal.payload.get("input_evidence_snapshot_digest", ""),
+        )
         certificate_payload = getattr(record, "certificate_payload", {})
         certificate_evidence_refs = tuple(sorted(
             certificate_payload.get("evidence_refs", ())
@@ -1706,6 +1730,13 @@ class OpenDomainPipeline:
             if self.run_store is not None else None
         )
         frozen_input_evidence_snapshot_digest = input_snapshot.snapshot_digest
+        identity_input_snapshot = self.evidence_store.snapshot_for_claims(
+            scope_snapshot.claim_refs, scope_snapshot.scope_id,
+        )
+        identity_evidence_snapshot_digest = (
+            identity_input_snapshot.snapshot_digest
+            if scope_snapshot.identity_lock_required else ""
+        )
         if existing_journal is not None and existing_journal.state != "PREPARED":
             persisted_input_digest = existing_journal.payload.get(
                 "input_evidence_snapshot_digest",
@@ -1717,6 +1748,18 @@ class OpenDomainPipeline:
             ):
                 raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_INPUT_EVIDENCE_DIGEST_MISSING")
             frozen_input_evidence_snapshot_digest = persisted_input_digest
+            if scope_snapshot.identity_lock_required:
+                persisted_identity_digest = existing_journal.payload.get(
+                    "identity_evidence_snapshot_digest",
+                    persisted_input_digest,
+                )
+                if (
+                    not isinstance(persisted_identity_digest, str)
+                    or len(persisted_identity_digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in persisted_identity_digest)
+                ):
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_IDENTITY_EVIDENCE_DIGEST_MISSING")
+                identity_evidence_snapshot_digest = persisted_identity_digest
         identity_proofs: tuple[LocalProofRecord, ...] = ()
         identity_bindings: tuple[PIdIdentityProofBinding, ...] = ()
         if scope_snapshot.identity_lock_required:
@@ -1751,7 +1794,7 @@ class OpenDomainPipeline:
                 derived_identity_bindings = []
                 for identity_target_ref in identity_targets:
                     identity_result = self.identity_reducer.reduce(
-                        scope_snapshot, input_snapshot,
+                        scope_snapshot, identity_input_snapshot,
                         target_structure_ref=identity_target_ref, now=identity_now,
                     )
                     if not getattr(identity_result, "locked", False):
@@ -1797,7 +1840,7 @@ class OpenDomainPipeline:
                     derived_identity_proofs.append(identity_proof)
                     identity_binding = self._build_p_id_compositional_binding(
                         scope_snapshot=scope_snapshot,
-                        evidence_snapshot=input_snapshot,
+                        evidence_snapshot=identity_input_snapshot,
                         proof=identity_proof,
                         receipt=receipt,
                         now=now,
@@ -2123,6 +2166,7 @@ class OpenDomainPipeline:
             _identity_proofs=identity_proofs,
             _identity_bindings=identity_bindings,
             _input_evidence_snapshot_digest=frozen_input_evidence_snapshot_digest,
+            _identity_evidence_snapshot_digest=identity_evidence_snapshot_digest,
         )
         if self.run_store is not None:
             journal = self.run_store.get(request.request_id)
