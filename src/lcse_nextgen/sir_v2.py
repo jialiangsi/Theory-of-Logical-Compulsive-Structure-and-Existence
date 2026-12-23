@@ -138,6 +138,12 @@ class SIRValidationV2:
 
 def sir_v2_payload(sir: SIRModuleV2) -> dict[str, Any]:
     payload = asdict(sir)
+    # Omit the default EQ operator from canonical payloads so pre-extension
+    # SIR/0.2 hashes remain stable; non-EQ semantics are hash-bound explicitly.
+    for node in payload.get("think_graph", {}).get("nodes", ()):
+        for witness in node.get("postcondition_witnesses", ()):
+            if witness.get("comparison_operator", "EQ") == "EQ":
+                witness.pop("comparison_operator", None)
     payload["structures"] = sorted(payload["structures"],
         key=lambda x: (x["ref"]["structure_id"], x["ref"]["version"]))
     payload["relations"] = sorted(payload["relations"], key=lambda x: x["relation_id"])
