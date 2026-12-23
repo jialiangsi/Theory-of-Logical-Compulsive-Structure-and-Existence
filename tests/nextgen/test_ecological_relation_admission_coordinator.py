@@ -1,0 +1,196 @@
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+from lcse_nextgen.ecological_relation_admission import EcologicalRelationAdmissionDecision
+from lcse_nextgen.ecological_relation_admission_coordinator import (
+    EcologicalRelationAdmissionCoordinator,
+)
+from lcse_nextgen.locality import LocalProofRecord, ProofKind
+from lcse_nextgen.proof_revalidation import ProofRevalidationStatus
+
+from test_ecological_relation_replay_service import TENANT, _proof, _scopes
+
+
+NOW = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
+PLAN_CREATED_AT = datetime(2026, 12, 23, 11, 0, tzinfo=timezone.utc)
+
+
+@dataclass(frozen=True)
+class _ScopeSnapshot:
+    tenant_ref: str
+    scope_id: str
+    scope_digest: str
+    target_contract_ref: str
+    relation_constraints: tuple
+    local_scope: object
+
+    def validate(self):
+        return ()
+
+    def to_local_scope(self):
+        return self.local_scope
+
+
+class _ProofStore:
+    def __init__(self, proofs):
+        self.proofs = {proof.proof_ref: proof for proof in proofs}
+
+    def get_proof(self, proof_ref):
+        proof = self.proofs.get(proof_ref)
+        return None if proof is None else SimpleNamespace(proof=proof)
+
+
+class _ReplayService:
+    def __init__(self, store, local_store):
+        self.revalidation_store = store
+        self.local_scope_store = local_store
+        self.calls = []
+
+    def replay(self, delta, historical_proofs, *, required_proof_refs, now, plan_created_at):
+        self.calls.append((delta, historical_proofs, required_proof_refs, now, plan_created_at))
+        return SimpleNamespace(
+            plan_id="proof-revalidation-plan:stable",
+            status=ProofRevalidationStatus.PASS,
+            task_statuses=tuple(
+                ("proof-revalidation-task:" + str(i), "PASS")
+                for i, _ in enumerate(required_proof_refs)
+            ),
+            issues=(),
+            replay_passed=True,
+        )
+
+
+class _Gate:
+    def __init__(self, replay_store, local_store, contract_store, artifact_store, certificate_store):
+        self.revalidation_store = replay_store
+        self.local_scope_store = local_store
+        self.target_contract_store = contract_store
+        self.artifact_store = artifact_store
+        self.certificate_store = certificate_store
+        self.calls = []
+
+    def evaluate(self, scope_snapshot, replay_result, *, now):
+        self.calls.append((scope_snapshot, replay_result, now))
+        return EcologicalRelationAdmissionDecision(
+            "SATISFIED",
+            "relation:eco-replay",
+            scope_snapshot.scope_digest,
+            "f" * 64,
+            replay_result.plan_id,
+            ("proof:p-id:A", "proof:p-id:B"),
+            (),
+        )
+
+
+def _coordinator(*, include_local=True):
+    old_scope, new_scope = _scopes()
+    root = replace(
+        _proof(),
+        proof_ref="proof:relation-root",
+        proof_kind=ProofKind.INSTANCE,
+        dependency_refs=(),
+        certificate_digest="d" * 64,
+    )
+    local = replace(
+        _proof(),
+        proof_ref="proof:local-obligation",
+        dependency_refs=(),
+        certificate_digest="e" * 64,
+    )
+    local_store = _ProofStore((root, local) if include_local else (root,))
+    replay_store = object()
+    replay = _ReplayService(replay_store, local_store)
+    contract = SimpleNamespace(
+        ecological_relation_artifact_digest="f" * 64,
+    )
+    artifact = SimpleNamespace(
+        content_digest="f" * 64,
+        certificate_digest="d" * 64,
+        tenant_ref=TENANT,
+        scope_id=new_scope.scope_id,
+        relation_ref="relation:eco-replay",
+        required_proof_refs=("proof:local-obligation",),
+        proof_reference_bindings=(
+            SimpleNamespace(
+                source_kind="LOCAL_PROOF_CERTIFICATE",
+                proof_ref="proof:local-obligation",
+            ),
+            SimpleNamespace(
+                source_kind="P_ID_RECEIPT",
+                proof_ref="proof:p-id:A",
+            ),
+            SimpleNamespace(
+                source_kind="P_ID_RECEIPT",
+                proof_ref="proof:p-id:B",
+            ),
+        ),
+        validate=lambda: (),
+    )
+    certificate = SimpleNamespace(
+        certificate_digest="d" * 64,
+        proof_ref="proof:relation-root",
+        validate=lambda: (),
+    )
+    contract_store = SimpleNamespace(get=lambda ref: contract)
+    artifact_store = SimpleNamespace(get_by_digest=lambda digest: artifact)
+    certificate_store = SimpleNamespace(get=lambda digest: certificate)
+    gate = _Gate(
+        replay_store, local_store, contract_store, artifact_store, certificate_store,
+    )
+    coordinator = EcologicalRelationAdmissionCoordinator(replay, gate)
+    constraint = SimpleNamespace(
+        relation_ref="relation:eco-replay",
+        proof_target_contract_ref="proof-target-contract:eco-replay",
+    )
+    scope = _ScopeSnapshot(
+        tenant_ref=TENANT,
+        scope_id=new_scope.scope_id,
+        scope_digest="a" * 64,
+        target_contract_ref="proof-target-contract:eco-replay",
+        relation_constraints=(constraint,),
+        local_scope=new_scope,
+    )
+    return coordinator, replay, gate, scope
+
+
+def test_coordinator_replays_root_and_local_obligation_proofs_not_p_id_edges():
+    coordinator, replay, gate, scope = _coordinator()
+    decision = coordinator.evaluate(
+        scope, now=NOW, plan_created_at=PLAN_CREATED_AT,
+    )
+
+    assert decision.satisfied
+    assert len(replay.calls) == 1
+    delta, proofs, required_refs, now, plan_created_at = replay.calls[0]
+    assert delta.new_scope == scope.local_scope
+    assert {proof.proof_ref for proof in proofs} == {
+        "proof:relation-root", "proof:local-obligation",
+    }
+    assert required_refs == ("proof:local-obligation", "proof:relation-root")
+    assert "proof:p-id:A" not in required_refs
+    assert "proof:p-id:B" not in required_refs
+    assert now == NOW
+    assert plan_created_at == PLAN_CREATED_AT
+    assert len(gate.calls) == 1
+
+
+def test_coordinator_fails_closed_when_historical_relation_proof_is_missing():
+    coordinator, replay, gate, scope = _coordinator(include_local=False)
+    decision = coordinator.evaluate(scope, now=NOW, plan_created_at=PLAN_CREATED_AT)
+
+    assert decision.status == "INCONCLUSIVE"
+    assert decision.issues == ("ECOLOGICAL_COORDINATOR_HISTORICAL_PROOF_MISSING",)
+    assert replay.calls == ()
+    assert gate.calls == []
+
+
+def test_coordinator_requires_replay_and_gate_to_share_durable_stores():
+    coordinator, replay, gate, scope = _coordinator()
+    gate.revalidation_store = object()
+    try:
+        EcologicalRelationAdmissionCoordinator(replay, gate)
+    except ValueError as exc:
+        assert "STORE_WIRING_MISMATCH" in str(exc)
+    else:
+        raise AssertionError("mismatched replay and gate stores were accepted")
