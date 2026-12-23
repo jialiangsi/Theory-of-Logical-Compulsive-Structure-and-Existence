@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import tempfile
-from dataclasses import dataclass
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -302,10 +302,13 @@ def run_demo() -> dict[str, Any]:
             raise RuntimeError("ALPHA_DEMO_REQUEST_EVIDENCE_MISSING")
 
         all_claim_refs = tuple(sorted(claim.claim_id for claim in claims))
-        evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
-            evidence_store.snapshot(),
-            claim_ids=all_claim_refs,
-            scope_id=SCOPE_ID,
+        evidence_domain = replace(
+            EvidenceDomainSnapshot.from_evidence_store_snapshot(
+                evidence_store.snapshot(),
+                claim_ids=all_claim_refs,
+                scope_id=SCOPE_ID,
+            ),
+            evaluated_at=NOW.isoformat(),
         )
         object_domain = ObjectDomainSnapshot(
             "objects:alpha-demo:deployment",
