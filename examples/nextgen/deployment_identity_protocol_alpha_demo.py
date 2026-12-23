@@ -540,7 +540,7 @@ def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: 
         provider_ref=EXECUTION_PROVIDER_REF,
     )
     store = SQLiteProtocolStore(
-        context["temp_root"] / "protocol-alpha.sqlite",
+        path=context["temp_root"] / "protocol-alpha.sqlite",
         authorization_verifier=authorization_verifier,
         execution_verifier=execution_verifier,
         readback_verifier=readback_verifier,
