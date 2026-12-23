@@ -20,8 +20,10 @@ from lcse_nextgen.open_domain_scope import (
 from lcse_nextgen.ps_identity import (
     Ed25519PSIdentityReceiptSigner, Ed25519PSIdentityReceiptVerifier,
     PSIdentityLockStatus, PSIdentityRecord, PSIdentityReductionService,
+    PIdIdentityProofNodeVerifier,
     PSReductionProjection, PSReductionSourceSnapshot, SnapshotPSReductionProjector,
 )
+from lcse_nextgen.proof_certificate_v2 import build_p_id_identity_certificate_v2
 from lcse_nextgen.ps_identity_sources import (
     Ed25519PSIdentityTargetContractSigner, Ed25519PSIdentityTargetContractVerifier,
     InMemoryPSIdentityTargetContractStore, EvidenceBackedPSReductionSourceResolver,
@@ -758,3 +760,61 @@ def test_ps_identity_service_replays_stored_certificate_and_rejects_expiry_or_ta
         receipt_ref=result.receipt_ref, now=NOW + timedelta(minutes=1),
     )
     assert "P_ID_RECORD_CERTIFICATE_DIGEST_MISMATCH" in tampered
+
+
+def test_typed_p_id_proof_node_independently_replays_receipt_and_eag_certificate():
+    scope = make_scope()
+    store = MemoryIdentityStore()
+    service, _verifier = make_service(store=store)
+    result = service.reduce(scope, evidence_snapshot(), now=NOW)
+    assert result.locked
+    receipt = result.receipt
+    claim = ClaimRecord(
+        "claim:alpha", "object:a", "predicate:identity", "true",
+        "scope:alpha", "sem:v1",
+    )
+    certificate = build_p_id_identity_certificate_v2(
+        proof_ref=result.proof_record.proof_ref,
+        identity_proof_ref=result.proof_record.proof_ref,
+        scope_digest=result.proof_record.scope.scope_digest,
+        claim_ref=claim.claim_id,
+        evidence_refs=result.proof_record.evidence_refs,
+        target_structure_ref=receipt.target_structure_ref,
+        identity_contract_ref=receipt.identity_contract_ref,
+        receipt_ref=receipt.receipt_ref,
+        certificate_ref=receipt.certificate_ref,
+        certificate_digest=receipt.certificate_digest,
+        projection_digest=receipt.projection_digest,
+        source_evidence_snapshot_digest=receipt.source_evidence_snapshot_digest,
+        scope_evidence_snapshot_digest=receipt.scope_evidence_snapshot_digest,
+        rule_snapshot_ref=receipt.rule_snapshot_ref,
+        rule_snapshot_digest=receipt.rule_snapshot_digest,
+        candidate_language_digest=receipt.candidate_language_digest,
+        checker_version=receipt.checker_version,
+        created_at=receipt.issued_at,
+    )
+    assert certificate.validate() == ()
+    verifier = PIdIdentityProofNodeVerifier(service)
+    verified = verifier.verify_node(
+        certificate.nodes[0], scope_snapshot=scope,
+        evidence_snapshot=evidence_snapshot(), claim=claim,
+        now=NOW + timedelta(minutes=1),
+    )
+    assert verified.status == "PASS", verified.issues
+
+    wrong_claim = replace(claim, subject_ref="object:b")
+    rejected = verifier.verify_node(
+        certificate.nodes[0], scope_snapshot=scope,
+        evidence_snapshot=evidence_snapshot(), claim=wrong_claim,
+        now=NOW + timedelta(minutes=1),
+    )
+    assert rejected.status == "FAIL"
+    assert "P_ID_NODE_SCOPE_OR_CLAIM_BINDING_MISMATCH" in rejected.issues
+
+    expired = verifier.verify_node(
+        certificate.nodes[0], scope_snapshot=scope,
+        evidence_snapshot=evidence_snapshot(), claim=claim,
+        now=NOW + timedelta(days=1),
+    )
+    assert expired.status == "FAIL"
+    assert "P_ID_REPLAY_SIGNED_RECEIPT_VERIFICATION_FAILED" in expired.issues
