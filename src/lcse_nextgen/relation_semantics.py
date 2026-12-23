@@ -342,6 +342,9 @@ class EcologicalRelationConstraint:
             )
             if (
                 constraint_refs != tuple(sorted(set(constraint_refs)))
+                or set(constraint_refs).intersection({
+                    self.constraint_ref, self.relation_ref, *self.participant_refs,
+                })
                 or len(binding_proofs) != len(set(binding_proofs))
                 or not proof_refs_valid
                 or not obligations_valid
