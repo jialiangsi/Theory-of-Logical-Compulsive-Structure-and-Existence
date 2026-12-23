@@ -115,6 +115,25 @@ WITNESSES = {
 }
 
 
+class _DemoTempRoot:
+    def __init__(self, *, keep: bool):
+        self.keep = keep
+        self._temporary = None
+        self.path = None
+
+    def __enter__(self):
+        if self.keep:
+            self.path = tempfile.mkdtemp(prefix="lcse-nextgen-demo-")
+        else:
+            self._temporary = tempfile.TemporaryDirectory(prefix="lcse-nextgen-demo-")
+            self.path = self._temporary.name
+        return self.path
+
+    def __exit__(self, exc_type, exc, traceback):
+        if self._temporary is not None:
+            self._temporary.cleanup()
+
+
 class MemoryRunStore:
     transitions = {
         "PREPARED": {"GENERATED"},
@@ -806,7 +825,7 @@ def run_demo() -> dict[str, Any]:
         ):
             raise RuntimeError("ALPHA_DEMO_STRUCTURAL_OPERATION_ADMISSION_FAILED")
 
-        return {
+        report = {
             "demo": "LCSE NGM bounded deployment P(S) -> OpenDomain",
             "mode": "local_ephemeral_sqlite_and_memory_trust_stores",
             "deterministic": True,
@@ -865,6 +884,46 @@ def run_demo() -> dict[str, Any]:
                 "P_task/P_exec operation execution, all ecological relation semantics and Production GA are not claimed by this demo.",
             ],
         }
+
+        context = {
+            "temp_root": Path(temp),
+            "now": NOW,
+            "tenant_ref": TENANT,
+            "scope_id": SCOPE_ID,
+            "semantic_version": SEMANTIC_VERSION,
+            "scope": scope,
+            "evidence_store": evidence_store,
+            "evidence_verifier": evidence_verifier,
+            "revocation_verifier": revocation_verifier,
+            "identity_reducer": identity_reducer,
+            "identity_record_store": identity_record_store,
+            "identity_source_snapshot": identity_source_snapshot,
+            "binding": binding,
+            "stored_identity": stored_identity,
+            "compositional_certificate": compositional_certificate,
+            "proof_certificate_store": pipeline.proof_certificate_store,
+            "pipeline": pipeline,
+            "request": request,
+            "result": result,
+            "recovered": recovered,
+            "journal": journal,
+            "input_structure": input_structure,
+            "accepted_output": accepted_operation.proposal.outputs[0],
+            "accepted_operation": accepted_operation,
+            "operation": operation,
+            "operation_registry": operation_registry,
+            "target_contract": target_contract,
+            "meta_context": meta_context,
+            "base_constraints": base_constraints,
+            "readback_contract": accepted_operation.proposal.readback_contract,
+            "postcondition_witnesses": accepted_operation.proposal.postcondition_witnesses,
+            "candidate": candidate,
+            "identity_contract": contract,
+        }
+        if include_context:
+            return report, context
+        return report
+
 
 
 def main() -> None:
