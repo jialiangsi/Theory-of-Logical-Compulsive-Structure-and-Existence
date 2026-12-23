@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass, fields, is_dataclass, replace
 from enum import Enum
 from datetime import datetime, timezone
 from collections.abc import Mapping
-from typing import Protocol
+from typing import Any, Protocol
 
 from .candidates import CandidateFormalReceipt, CandidateRecord, CandidateState
 from .evidence import (
