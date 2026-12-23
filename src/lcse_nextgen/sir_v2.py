@@ -882,6 +882,12 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         readback_ids.add((readback.target_structure_ref, readback.expected_structure_version))
 
     for node in sir.think_graph.nodes:
+        if (
+            node.operation.footprint.side_effect_class is not SideEffectClass.PURE
+            and node.target_contract.result_contract_ref
+            and not getattr(node, "postcondition_contract_required", False)
+        ):
+            issues.append("SIR_V2_TYPED_POSTCONDITION_REQUIRED")
         for output in node.candidate_outputs:
             if node.operation.footprint.side_effect_class is not SideEffectClass.PURE and (
                 output.ref.structure_id, output.ref.version
