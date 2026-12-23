@@ -1626,22 +1626,22 @@ class OpenDomainPipeline:
                 current_snapshot = self.evidence_store.snapshot_for_claims(
                     scope_snapshot.claim_refs, scope_snapshot.scope_id,
                 )
+                target_claims = tuple(sorted(
+                    (
+                        claim for claim in current_snapshot.claims
+                        if claim.subject_ref == binding.target_structure_ref
+                        and claim.scope_id == scope_snapshot.scope_id
+                        and claim.claim_id in scope_snapshot.claim_refs
+                    ),
+                    key=lambda claim: claim.claim_id,
+                ))
+                if not target_claims or root_node.claim_ref != target_claims[0].claim_id:
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_CLAIM_MISSING")
                 frozen_digest = journal.payload.get(
                     "identity_evidence_snapshot_digest",
                     journal.payload.get("input_evidence_snapshot_digest"),
                 )
                 if current_snapshot.snapshot_digest == frozen_digest:
-                    target_claims = tuple(sorted(
-                        (
-                            claim for claim in current_snapshot.claims
-                            if claim.subject_ref == binding.target_structure_ref
-                            and claim.scope_id == scope_snapshot.scope_id
-                            and claim.claim_id in scope_snapshot.claim_refs
-                        ),
-                        key=lambda claim: claim.claim_id,
-                    ))
-                    if not target_claims:
-                        raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_CLAIM_MISSING")
                     verification = PIdIdentityProofNodeVerifier(self.identity_reducer).verify_node(
                         root_node, scope_snapshot=scope_snapshot,
                         evidence_snapshot=current_snapshot, claim=target_claims[0], now=now,
