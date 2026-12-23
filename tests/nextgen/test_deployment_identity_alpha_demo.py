@@ -13,6 +13,13 @@ def test_bounded_deployment_alpha_demo_is_deterministic_and_recoverable():
         "deployment:duplicate-auth",
     }
     assert first["proof_composition"]["node_kind"] == "P_ID_IDENTITY"
+    assert first["operation_admission"]["p_id_proof_replayed_as_identity_evidence"] is True
+    assert first["operation_admission"]["preserve_identity_candidate_accepted"] is True
+    assert first["operation_admission"]["task_constraint_failure_rejected"] is True
+    assert first["operation_admission"]["execution_constraint_failure_rejected"] is True
+    assert first["operation_admission"]["identity_break_under_preserve_policy_rejected"] is True
+    assert first["operation_admission"]["executable"] is False
+    assert first["operation_admission"]["authorization"] == "NOT_GRANTED"
     assert first["open_domain"]["candidate_admissible"] is True
     assert first["open_domain"]["candidate_generation_calls"] == 1
     assert first["open_domain"]["evidence_provider_calls"] == 1
