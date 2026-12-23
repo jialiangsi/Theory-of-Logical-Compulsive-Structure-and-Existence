@@ -22,6 +22,11 @@ def test_bounded_deployment_alpha_demo_is_deterministic_and_recoverable():
     assert first["operation_admission"]["identity_break_under_preserve_policy_rejected"] is True
     assert first["operation_admission"]["executable"] is False
     assert first["operation_admission"]["authorization"] == "NOT_GRANTED"
+    assert first["operation_admission"]["readback_status"] == "PENDING_EXTERNAL_READBACK"
+    assert first["operation_admission"]["readback_contract_ref"].startswith("readback-contract-sha256:")
+    assert first["operation_admission"]["postcondition_status"] == "ACCEPT_CANDIDATE"
+    assert "POSTCONDITION_WITNESS_BINDING" in first["operation_admission"]["trace_stages"]
+    assert "EXTERNAL_READBACK" in first["operation_admission"]["trace_stages"]
     assert first["open_domain"]["candidate_admissible"] is True
     assert first["open_domain"]["candidate_generation_calls"] == 1
     assert first["open_domain"]["evidence_provider_calls"] == 1
