@@ -2106,6 +2106,8 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert pipeline.generator.calls == 0
     assert pipeline.evidence_provider.calls == 0
 
+    conflict_now = blocked_now + timedelta(minutes=2)
+
     def sign_runtime_identity_contract(runtime_scope, evaluated_at):
         source = evidence_store.snapshot_for_claims(
             runtime_scope.claim_refs, runtime_scope.scope_id, now=evaluated_at,
