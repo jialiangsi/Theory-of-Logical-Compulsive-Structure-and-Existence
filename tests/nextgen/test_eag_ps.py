@@ -452,3 +452,30 @@ def test_microservice_deployment_identity_has_three_necessary_p_id_predicates():
     assert minimality["criterion"] == "MINIMUM_CARDINALITY"
     assert minimality["minimum_cardinality"] == 3
     assert minimality["inclusion_minimal"] is True
+
+
+def test_eag_ps_certificates_replay_after_json_array_round_trip():
+ import json
+ g,table,result=run()
+ transported=json.loads(json.dumps(result.certificate))
+ assert check_ps_certificate(
+  transported,generation=g,universe=tuple(item["id"] for item in ROWS),
+  target=("good",),truth_table=table,anchor_ref="anchor:account",
+  scope_ref="scope:test",evidence_refs=("ev:1","ev:2"),
+ )
+ rows=[{"id":"good","active":True,"tier":"gold"},
+       {"id":"indistinguishable","active":True,"tier":"gold"}]
+ ng=generate_finite_candidates(SCHEMA,CONSTANTS)
+ ntable=evaluate_candidate_table(ng,rows)
+ nonexistence=solve_ps(
+  ng,universe=("good","indistinguishable"),target=("good",),
+  truth_table=ntable,anchor_ref="anchor:account",scope_ref="scope:test",
+  evidence_refs=(),
+ )
+ transported_nonexistence=json.loads(json.dumps(nonexistence.certificate))
+ assert check_ps_nonexistence_certificate(
+  transported_nonexistence,generation=ng,
+  universe=("good","indistinguishable"),target=("good",),
+  truth_table=ntable,anchor_ref="anchor:account",scope_ref="scope:test",
+  evidence_refs=(),precision="DECLARED",
+ )
