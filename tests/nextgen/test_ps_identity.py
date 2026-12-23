@@ -602,6 +602,7 @@ def test_worker_verifies_real_signed_p_id_contract_receipt_and_revocation_snapsh
 
     scope, source_snapshot, _resolver, identity_contract, contract_verifier = _evidence_backed_fixture()
     store = MemoryIdentityStore()
+    # The receipt and worker trust profile must share the exact signed contract resolver.
     service, receipt_verifier = make_service(
         projector=SnapshotPSReductionProjector(_resolver), store=store,
     )
