@@ -116,11 +116,13 @@ The P_id composition and PostgreSQL deployment integration gates are now impleme
 
 Current known gaps before the bounded internal Alpha is released:
 
-1. Evidence-axis expansion and fresh P_id re-proof are implemented and tested. Fresh signed P_id re-proof after object-domain and semantic-domain revisions is now tested at the reducer layer; still demonstrate those two re-proof paths through the complete OpenDomain runtime and PostgreSQL persistence. Contradiction through the complete P_id → OpenDomain runtime and source-path/adversarial candidate presentation tests also remain. Both non-target revocation (fresh proof after revalidation) and identity-decisive revocation (INCONCLUSIVE/IDENTITY_BLOCKED, no candidate generation) are now covered. Expired evidence is already shown to produce INCONCLUSIVE at the P_id reducer, and non-target in-scope signed revocation is shown to trigger successful re-proof. A changed scope must create a new P_id obligation; certificates remain local to their frozen scope.
-2. Add adversarial tamper, replay, key/contract mismatch and resource-boundary cases to the demo bundle.
-3. Extend the candidate-only operation demonstration with explicit postcondition closure and independent readback contracts. Do not claim external execution until real provider, trust and readback gates pass.
-4. The thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; they must not be promoted to SATISFIED.
-5. Production KMS/HSM/PKI custody, rotation/revocation operations, external provider adapters and independent readback, WORM audit, SLO/observability, security review, load/chaos/failover, and disaster-recovery acceptance remain outstanding.
+1. Evidence-, object-, and semantic-axis P_id re-proof now traverses the complete OpenDomain runtime. Object revision includes a new object plus signed evidence for every declared P_id predicate; semantic revision uses a new immutable semantic snapshot and fresh identity contract. The PostgreSQL 16 E2E advances the durable scope head with expected-version CAS and verifies fresh identity records, receipts, compositional certificates and idempotent recovery for both revisions. The old P_id proof remains bound to its original scope.
+2. Actual contradiction and expiry now traverse the real P_id → OpenDomain path: signed SUPPORTS/REFUTES evidence yields INCONCLUSIVE/EVIDENCE_CONFLICT; expired records/receipts yield INCONCLUSIVE/INSUFFICIENT_EVIDENCE. Both become terminal IDENTITY_BLOCKED results with no candidate generation/provider call and stable replay. Signed non-target revocation/fresh re-proof and identity-decisive revocation/blocked outcomes remain covered.
+3. Candidate-level UNKNOWN and RESOURCE_LIMIT now have scoped-runtime source-path and journal-recovery tests, complementing CONFLICT, FALSE, OUT_OF_SCOPE and INVALID. Serialized presentation status is recomputed and tampering is rejected.
+4. Add adversarial tamper/replay/key/contract/tenant mismatch cases across the P_id receipt, EAG-PS certificate, typed DAG node, frozen snapshots and result payload; exercise actual solver and candidate budget boundaries.
+5. Extend the candidate-only operation demonstration with explicit postcondition closure and independent readback contracts. Do not claim external execution until real provider, authorization, trust and readback gates pass.
+6. The thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; they must not be promoted to `SATISFIED`.
+7. Production KMS/HSM/PKI custody, rotation/revocation operations, hardened checker sandbox/egress, external provider adapters and independent readback, durable outbox/cross-store recovery, WORM audit, SLO/observability, security review, load/chaos/failover, and disaster-recovery acceptance remain outstanding.
 
 ## 7. Release gate and claim discipline
 
@@ -150,7 +152,7 @@ PYTHONPATH=src python -m examples.nextgen.deployment_identity_open_domain_demo
 
 The demo uses fixed demo-only signing keys and a frozen evaluation time. Its test runs the full P_id → typed proof composition → OpenDomain admission path and idempotent recovery. Local stores are ephemeral SQLite/in-memory only; PostgreSQL tenant-RLS persistence and recovery are separately verified by the dedicated PostgreSQL 16 E2E test.
 
-Latest green branch/test CI: `ff9f4280015659605e9f8e2616dcb2a01bca0972eef47f254db2f908913c2799`, run `51386658364`; Python 3.11/3.12/3.13 each 732 passed / 3 skipped; PostgreSQL 16 52 passed.
+Latest green branch/test CI: `db19f0013821769e86dadac6fd2e2124c07ee284691613c7bc7c7743f5211282`, run `51399504096`; Python 3.11/3.12/3.13 each 734 passed / 3 skipped; PostgreSQL 16 69 passed.
 
 
 ## 9. P_task/P_exec operation-admission demonstration
