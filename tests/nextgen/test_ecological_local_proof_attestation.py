@@ -930,6 +930,7 @@ def test_proof_replay_bundle_v6_builder_roundtrips_v4_ecological_artifact(monkey
         parameter_digests=params,
         assumptions=tuple(sorted((*old_snapshot.assumptions, "assumption:bundle-v6-replay"))),
     )
+    assert new_snapshot.relation_basis_digest == artifact.scope_basis_digest
     old_scope = old_snapshot.to_local_scope()
     new_scope = new_snapshot.to_local_scope()
     proof = LocalProofRecord(
