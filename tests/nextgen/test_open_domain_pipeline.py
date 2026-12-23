@@ -1862,6 +1862,111 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert revalidated.candidates[0].admissible
     assert pipeline.generator.calls == 1
 
+    # Object- and semantic-axis revisions must pass through the complete
+    # OpenDomain runtime, not merely the reducer unit test. Each revision gets
+    # a new participant scope digest and a newly signed immutable contract.
+    def run_axis_reproof(reproof_scope, request_suffix, candidate_suffix):
+        identity_snapshot = evidence_store.snapshot_for_claims(
+            reproof_scope.claim_refs, reproof_scope.scope_id, now=revalidation_now,
+        )
+        identity_scope = reproof_scope.to_identity_local_scope(CLAIM.subject_ref)
+        fresh_contract = contract_signer.sign({
+            "tenant_ref": reproof_scope.tenant_ref,
+            "scope_id": reproof_scope.scope_id,
+            "scope_digest": identity_scope.scope_digest,
+            "target_structure_ref": CLAIM.subject_ref,
+            "object_domain_digest": reproof_scope.object_domain.snapshot_digest,
+            "semantic_version": reproof_scope.semantic_domain.semantic_version,
+            "precision_ref": reproof_scope.semantic_domain.precision_ref,
+            "logic_layer_ref": reproof_scope.logic_layer_ref,
+            "limiting_standard_ref": reproof_scope.limiting_standard_ref,
+            "application_range_ref": reproof_scope.application_range_ref,
+            "time_window_ref": reproof_scope.time_window_ref,
+            "rank_ref": reproof_scope.rank_ref,
+            "target_extension": (CLAIM.subject_ref,),
+            "candidate_language_ref": "language:eag-ps",
+            "candidate_language_version": "0.2.0",
+            "candidate_generator_ref": "eag-ps-finite-enumerator",
+            "candidate_generator_version": "0.2.0",
+            "schema": ((CLAIM.predicate_ref, "Bool"),),
+            "constants": ((CLAIM.predicate_ref, (False, True)),),
+            "candidate_language_complete": True,
+            "source_evidence_snapshot_digest": identity_snapshot.snapshot_digest,
+            "scope_evidence_snapshot_digest": reproof_scope.evidence_domain.snapshot_digest,
+            "rule_snapshot_ref": reproof_scope.rule_snapshot_ref,
+            "rule_version": reproof_scope.rule_version,
+            "rule_snapshot_digest": dict(reproof_scope.parameter_digests)["rule_snapshot"],
+            "issued_at": revalidation_now.isoformat(),
+            "expires_at": (revalidation_now + timedelta(hours=1)).isoformat(),
+        })
+        assert contract_store.put(fresh_contract)
+        candidate = replace(
+            make_candidate(), candidate_id="candidate:pipeline:" + candidate_suffix,
+        )
+        pipeline.generator = FakeGenerator(candidate)
+        pipeline.evidence_provider = FakeEvidenceProvider((candidate_bundle, late_bundle))
+        pipeline.formal_checker = FakeFormalChecker((CheckStatus.PASS,))
+        pipeline.candidate_store = SQLiteCandidateStore(
+            tmp_path / ("candidate-" + candidate_suffix + ".db"),
+            verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER,
+        )
+        axis_result = pipeline.run_scoped(
+            replace(request(), request_id="request:pipeline:" + request_suffix),
+            reproof_scope, tenant_ref="tenant:p", now=revalidation_now,
+        )
+        assert axis_result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
+        assert axis_result.identity_revalidation_required is False
+        assert axis_result.identity_bindings[0].scope_digest == identity_scope.scope_digest
+        assert axis_result.identity_bindings[0].identity_contract_ref == fresh_contract.contract_ref
+        assert axis_result.candidates[0].admissible
+        assert axis_result.candidates[0].state is CandidateState.VALIDATED_WITHIN_SCOPE
+        return axis_result
+
+    object_revised_scope = replace(
+        expanded_scope,
+        object_domain=replace(
+            expanded_scope.object_domain,
+            entries=tuple(sorted(
+                expanded_scope.object_domain.entries + (
+                    ObjectDomainEntry(
+                        "entity:object-axis-reproof", "v1", "type:entity",
+                        digest({"entity": "entity:object-axis-reproof"}),
+                    ),
+                ),
+                key=lambda item: item.object_ref,
+            )),
+            closure_certificate_ref="proof:closed-object-universe:object-axis-reproof",
+        ),
+    )
+    object_reproof = run_axis_reproof(
+        object_revised_scope, "object-axis-reproof", "object-axis-reproof",
+    )
+    assert object_reproof.identity_bindings[0].scope_digest != (
+        revalidated.identity_bindings[0].scope_digest
+    )
+
+    semantic_revised_scope = replace(
+        object_revised_scope,
+        semantic_domain=replace(
+            object_revised_scope.semantic_domain,
+            bindings=tuple(sorted(
+                object_revised_scope.semantic_domain.bindings + (
+                    SemanticBinding(
+                        "predicate:semantic-axis-reproof", "PREDICATE", "v1",
+                        digest({"predicate": "predicate:semantic-axis-reproof"}),
+                    ),
+                ),
+                key=lambda item: item.semantic_ref,
+            )),
+        ),
+    )
+    semantic_reproof = run_axis_reproof(
+        semantic_revised_scope, "semantic-axis-reproof", "semantic-axis-reproof",
+    )
+    assert semantic_reproof.identity_bindings[0].scope_digest != (
+        object_reproof.identity_bindings[0].scope_digest
+    )
+
     # Revoking the identity-decisive support evidence must not reuse the
     # successful proof. A new scope contract is issued, but P_id is now
     # INCONCLUSIVE and OpenDomain must stop before candidate generation.
