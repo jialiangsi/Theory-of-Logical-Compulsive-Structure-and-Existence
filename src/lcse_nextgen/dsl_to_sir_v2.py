@@ -194,10 +194,15 @@ class SIRV2CompilationArtifact:
     sir_hash: str
 
 
-def _postcondition_field_and_value(constraint: SIRConstraint) -> tuple[tuple[str, ...], Any]:
+def _postcondition_field_and_value(
+    constraint: SIRConstraint,
+) -> tuple[tuple[str, ...], Any, str]:
     expression = constraint.formal_expression_ast
-    if not isinstance(expression, Mapping) or expression.get("op") != "EQ":
+    if not isinstance(expression, Mapping) or expression.get("op") not in {
+        "EQ", "NE", "LT", "LE", "GT", "GE",
+    }:
         raise ValueError("SIR_V2_POSTCONDITION_EXPRESSION_UNSUPPORTED")
+    operator = expression["op"]
     args = expression.get("args")
     if not isinstance(args, list) or len(args) != 2:
         raise ValueError("SIR_V2_POSTCONDITION_EXPRESSION_UNSUPPORTED")
@@ -215,7 +220,7 @@ def _postcondition_field_and_value(constraint: SIRConstraint) -> tuple[tuple[str
         if not parts or any(part.startswith("_") for part in parts):
             raise ValueError("SIR_V2_POSTCONDITION_FIELD_INVALID")
         path = ("attributes",) + parts
-    return path, const_terms[0]["const"]
+    return path, const_terms[0]["const"], operator
 
 
 def _bind_typed_postconditions(
@@ -282,7 +287,7 @@ def _bind_typed_postconditions(
                 or constraint.kind is not ConstraintKind.POSTCONDITION
             ):
                 raise ValueError("SIR_V2_POSTCONDITION_FRAGMENT_SCOPE_OR_KIND_MISMATCH:" + condition_ref)
-            attribute_path, expected_value = _postcondition_field_and_value(constraint)
+            attribute_path, expected_value, comparison_operator = _postcondition_field_and_value(constraint)
             rule_snapshot_ref = constraint.rule_ref
             rule_snapshot_digest = digest({
                 "rule_ref": constraint.rule_ref,
@@ -303,6 +308,7 @@ def _bind_typed_postconditions(
                 rule_snapshot_digest=rule_snapshot_digest,
                 checker_ref=checker_ref,
                 checker_version="1.0.0",
+                comparison_operator=comparison_operator,
             ))
         if len(verifier_refs) != 1:
             raise ValueError("SIR_V2_POSTCONDITION_VERIFIER_AMBIGUOUS")
