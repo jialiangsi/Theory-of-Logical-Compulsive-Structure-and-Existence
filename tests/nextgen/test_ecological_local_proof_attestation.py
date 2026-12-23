@@ -619,6 +619,7 @@ def test_ecological_relation_artifact_v4_breaks_full_scope_contract_content_addr
     from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
     from lcse_nextgen.relation_semantics import (
         EcologicalRelationConstraint, EcologicalRelationKind,
+        ecological_relation_assignment_digest,
     )
 
     scope, _evidence_snapshot, _resolver, _identity_contract, _contract_verifier, _ = (
@@ -642,7 +643,7 @@ def test_ecological_relation_artifact_v4_breaks_full_scope_contract_content_addr
             identity_scope_digest=str(index + 5) * 64,
             certificate_digest=str(index + 7) * 64,
             checker_version="checker:p-id:1",
-            candidate_language_digest=str(index + 9) * 64,
+            candidate_language_digest=("9" if index == 0 else "a") * 64,
             candidate_language_complete="true",
         )
         identity_bindings.append(identity)
@@ -687,6 +688,14 @@ def test_ecological_relation_artifact_v4_breaks_full_scope_contract_content_addr
         expected_effect="ECOLOGICAL_OBLIGATION:PARTICIPANTS_HAVE_P_ID:PROVEN",
         expected_output_digests=("c" * 64,),
     )
+    relation_constraint_basis_digest = "d" * 64
+    proof_target_assignment_digest = ecological_relation_assignment_digest(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        relation_constraint_basis_digest,
+        ("PARTICIPANTS_HAVE_P_ID",),
+        (),
+        (),
+    )
     artifact = EcologicalRelationProofArtifact(
         artifact_ref="",
         tenant_ref=scope.tenant_ref,
@@ -694,8 +703,8 @@ def test_ecological_relation_artifact_v4_breaks_full_scope_contract_content_addr
         relation_ref="relation:environment-derivation:v4-cycle-test",
         relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         participant_refs=participants,
-        relation_constraint_basis_digest="d" * 64,
-        proof_target_assignment_digest="e" * 64,
+        relation_constraint_basis_digest=relation_constraint_basis_digest,
+        proof_target_assignment_digest=proof_target_assignment_digest,
         proof_obligation_kinds=("PARTICIPANTS_HAVE_P_ID",),
         required_proof_refs=(),
         scope_basis_digest=basis_scope.relation_basis_digest,
