@@ -18,6 +18,7 @@ from lcse_nextgen import (
     Ed25519ExecutionVerifier, Ed25519ProtocolReceiptSigner,
     Ed25519ReadbackVerifier,
 )
+from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.postgres_protocol_runtime import create_postgres_protocol_runtime
 from lcse_nextgen.sir_v2 import sir_v2_hash
 from test_protocol_coordinator import (
@@ -309,5 +310,5 @@ def test_postgres_protocol_runtime_persists_request_and_resumes_after_provider_t
     loaded_request, loaded_sir = runtime_after_restart.load_pair(request.protocol_id)
     # JSONB canonicalizes nested tuple values to JSON arrays (Python lists);
     # compare the persisted JSON meaning, not the original in-memory container types.
-    assert asdict(loaded_request) == json.loads(json.dumps(asdict(request)))
+    assert digest(asdict(loaded_request)) == digest(asdict(request))
     assert sir_v2_hash(loaded_sir) == sir_v2_hash(sir)
