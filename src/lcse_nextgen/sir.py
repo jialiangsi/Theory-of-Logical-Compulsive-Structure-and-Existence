@@ -491,6 +491,12 @@ def rule_protocol_request_from_mapping(payload:Mapping[str,Any])->RuleProtocolRe
   if not isinstance(raw.get(name),Mapping):
    raise ValueError("RULE_PROTOCOL_PAYLOAD_POLICY_INVALID:"+name)
   raw[name]=dict(raw[name])
+ for name in ("typed_readback_contract_refs","typed_postcondition_witness_digests","result_contract_refs"):
+  if name in raw["output_contract"]:
+   value=raw["output_contract"][name]
+   if not isinstance(value,(tuple,list)):
+    raise ValueError("RULE_PROTOCOL_PAYLOAD_TYPED_OUTPUT_BINDING_INVALID:"+name)
+   raw["output_contract"][name]=tuple(value)
  try:
   request=RuleProtocolRequest(**raw)
  except (TypeError,ValueError):
