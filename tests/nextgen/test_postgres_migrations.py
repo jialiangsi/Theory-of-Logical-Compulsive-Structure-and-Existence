@@ -2680,9 +2680,10 @@ def test_postgres_runtime_requires_both_durable_p_id_stores(migrated_postgres_ru
         )
 
 
-def test_postgres_open_domain_executes_and_recovers_evidence_backed_p_id_composition(migrated_postgres_runtime):
+
+def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recovers(migrated_postgres_runtime):
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-    from test_open_domain_pipeline import CLAIM, make_scope_snapshot, request
+    from test_open_domain_pipeline import CLAIM, request
     from lcse_nextgen.evidence import HMACEvidenceRevocationVerifier
     from lcse_nextgen.open_domain_scope import ObjectDomainClosureStatus
     from lcse_nextgen.ps_identity import (
@@ -2699,99 +2700,206 @@ def test_postgres_open_domain_executes_and_recovers_evidence_backed_p_id_composi
     app_factory, _, _ = migrated_postgres_runtime
     evidence_verifier = HMACEvidenceVerifier(
         b"postgres-pid-evidence-verifier-key-at-least-32-bytes!!",
-        "evidence:postgres:p-id:e2e",
+        "evidence:postgres:p-id:deployment",
     )
     formal_verifier = HMACCandidateFormalVerifier(
         b"postgres-pid-formal-verifier-key-at-least-32-bytes!!",
-        "formal:postgres:p-id:e2e",
+        "formal:postgres:p-id:deployment",
     )
     tenant = "tenant:p"
     now = datetime.now(timezone.utc)
     revocation_verifier = HMACEvidenceRevocationVerifier(
-        b"postgres-p-id-revocation-key-at-least-32-bytes!!",
-        "revocation:postgres-p-id:v1",
+        b"postgres-pid-revocation-key-at-least-32-bytes!!",
+        "revocation:postgres:p-id:deployment",
     )
     seed_evidence_store = PostgresEvidenceStore(
         app_factory, tenant_context=lambda: tenant,
         verifier=evidence_verifier, revocation_verifier=revocation_verifier,
     )
-    assert seed_evidence_store.register_claim(CLAIM)
-    payload = {
-        "claim_id": CLAIM.claim_id,
-        "tenant_ref": tenant,
-        "scope_id": CLAIM.scope_id,
-        "subject_ref": CLAIM.subject_ref,
-        "predicate_ref": CLAIM.predicate_ref,
-        "object_ref": "true",
-        "semantics_version": CLAIM.semantics_version,
+
+    # The frozen witness universe contains one valid deployment and three
+    # independent counterexamples, with one evidence-backed claim per predicate.
+    valid_ref = CLAIM.subject_ref
+    witness_values = {
+        valid_ref: {
+            "predicate:active": True,
+            "predicate:no-unapproved-service": True,
+            "predicate:unique-service-identity": True,
+        },
+        "deployment:missing-api": {
+            "predicate:active": False,
+            "predicate:no-unapproved-service": True,
+            "predicate:unique-service-identity": True,
+        },
+        "deployment:unapproved-metrics": {
+            "predicate:active": True,
+            "predicate:no-unapproved-service": False,
+            "predicate:unique-service-identity": True,
+        },
+        "deployment:duplicate-auth": {
+            "predicate:active": True,
+            "predicate:no-unapproved-service": True,
+            "predicate:unique-service-identity": False,
+        },
     }
-    record = EvidenceRecord(
-        "evidence:postgres:p-id:e2e", CLAIM.claim_id, "SUPPORTS",
-        "source:postgres:p-id:e2e", "family:postgres:p-id:e2e",
-        CLAIM.scope_id, (now - timedelta(minutes=2)).isoformat(),
-        payload, digest(payload), EvidenceVerification.VERIFIED,
-        (now + timedelta(hours=1)).isoformat(), ("source-doc:postgres:p-id:e2e",),
+    predicate_labels = {
+        "predicate:active": "required-service-coverage",
+        "predicate:no-unapproved-service": "no-unapproved-service",
+        "predicate:unique-service-identity": "unique-service-identity",
+    }
+    claims = [CLAIM]
+    for object_ref, values in witness_values.items():
+        for predicate_ref, value in values.items():
+            if object_ref == valid_ref and predicate_ref == CLAIM.predicate_ref:
+                continue
+            claims.append(ClaimRecord(
+                "claim:zz-deployment:" + predicate_labels[predicate_ref] + ":" + object_ref,
+                object_ref, predicate_ref, "true" if value else "false",
+                CLAIM.scope_id, CLAIM.semantics_version,
+            ))
+    claims = tuple(sorted(claims, key=lambda item: item.claim_id))
+    evidence_bundles = {}
+    for index, claim in enumerate(claims):
+        assert seed_evidence_store.register_claim(claim)
+        value = claim.object_ref
+        payload = {
+            "claim_id": claim.claim_id,
+            "tenant_ref": tenant,
+            "scope_id": claim.scope_id,
+            "subject_ref": claim.subject_ref,
+            "predicate_ref": claim.predicate_ref,
+            "object_ref": claim.object_ref,
+            "semantics_version": claim.semantics_version,
+        }
+        record = EvidenceRecord(
+            "evidence:postgres:deployment:" + str(index),
+            claim.claim_id, "SUPPORTS",
+            "source:postgres:deployment:" + str(index),
+            "family:postgres:deployment:" + str(index),
+            claim.scope_id, (now - timedelta(minutes=2)).isoformat(),
+            payload, digest(payload), EvidenceVerification.VERIFIED,
+            (now + timedelta(hours=1)).isoformat(),
+            ("source-doc:postgres:deployment:" + str(index),),
+        )
+        receipt = evidence_verifier.sign(
+            record, verified_at=(now - timedelta(minutes=1)).isoformat(),
+            expires_at=(now + timedelta(minutes=30)).isoformat(),
+        )
+        assert seed_evidence_store.append_evidence(record, receipt=receipt, now=now)
+        if claim.claim_id == CLAIM.claim_id:
+            evidence_bundles[claim.claim_id] = EvidenceBundle(record, receipt)
+
+    source_snapshot = seed_evidence_store.snapshot()
+    all_claim_refs = tuple(sorted(claim.claim_id for claim in claims))
+    evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        source_snapshot, claim_ids=all_claim_refs, scope_id=CLAIM.scope_id,
     )
-    evidence_receipt = evidence_verifier.sign(
-        record, verified_at=(now - timedelta(minutes=1)).isoformat(),
-        expires_at=(now + timedelta(minutes=30)).isoformat(),
-    )
-    assert seed_evidence_store.append_evidence(record, receipt=evidence_receipt, now=now)
-    base_scope = make_scope_snapshot(seed_evidence_store)
-    scope = replace(
-        base_scope,
-        object_domain=replace(
-            base_scope.object_domain,
+    base_scope = OpenDomainScopeSnapshot(
+        tenant_ref=tenant,
+        scope_id=CLAIM.scope_id,
+        anchor_ref="anchor:postgres-deployment",
+        target_ref=valid_ref,
+        target_contract_ref="contract:postgres-deployment",
+        claim_ref=CLAIM.claim_id,
+        object_domain=ObjectDomainSnapshot(
+            "objects:postgres-deployment",
+            tuple(sorted((
+                ObjectDomainEntry(
+                    object_ref, "v1", "type:deployment",
+                    digest({"deployment": object_ref}),
+                )
+                for object_ref in witness_values
+            ), key=lambda item: item.object_ref)),
+            "objects:postgres-deployment:closed",
+            source_scope_id=CLAIM.scope_id,
             closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
-            closure_certificate_ref="proof:postgres-p-id:closed-universe",
+            closure_certificate_ref="proof:postgres-deployment:closed-witness-universe",
         ),
-        identity_lock_required=True,
-        identity_target_refs=(CLAIM.subject_ref,),
+        semantic_domain=SemanticDomainSnapshot(
+            "semantics:postgres-deployment", CLAIM.semantics_version,
+            "dsl:deployment", "types:deployment", "precision:deployment",
+            tuple(sorted((
+                SemanticBinding(
+                    predicate_ref, "PREDICATE", "v1",
+                    digest({"predicate": predicate_ref}),
+                )
+                for predicate_ref in predicate_labels
+            ), key=lambda item: item.semantic_ref)),
+        ),
+        evidence_domain=evidence_domain,
+        rule_snapshot_ref="rules:postgres-deployment",
+        rule_version="1",
+        assumptions=("assumption:bounded-deployment-witnesses",),
+        observation_limit_ref="observation:deployment-local",
+        maximum_converged_boundary_ref="boundary:deployment-local",
+        resource_budget_ref="budget:deployment-100000",
+        parameter_digests=tuple(sorted(
+            (key, digest({"parameter": key, "ref": value}))
+            for key, value in {
+                "anchor": "anchor:postgres-deployment",
+                "target": valid_ref,
+                "target_contract": "contract:postgres-deployment",
+                "rule_snapshot": "rules:postgres-deployment",
+                "precision": "precision:deployment",
+                "observation_limit": "observation:deployment-local",
+                "maximum_converged_boundary": "boundary:deployment-local",
+                "resource_budget": "budget:deployment-100000",
+            }.items()
+        )),
+        related_claim_refs=tuple(sorted(
+            claim.claim_id for claim in claims if claim.claim_id != CLAIM.claim_id
+        )),
         logic_layer_ref="logic:structure-computation",
-        limiting_standard_ref="limit:postgres-local",
-        application_range_ref="range:postgres-entity",
-        time_window_ref="time-window:postgres-e2e",
-        rank_ref="rank:postgres-local",
+        limiting_standard_ref="limit:postgres-deployment-local",
+        application_range_ref="range:microservice-deployment",
+        time_window_ref="time-window:postgres-deployment-e2e",
+        rank_ref="rank:deployment-identity",
+        identity_lock_required=True,
+        identity_target_refs=(valid_ref,),
     )
-    assert scope.validate() == ()
+    assert base_scope.validate() == ()
     identity_source_snapshot = seed_evidence_store.snapshot_for_claims(
-        scope.claim_refs, scope.scope_id,
+        base_scope.claim_refs, base_scope.scope_id,
     )
+
     contract_private = Ed25519PrivateKey.generate()
     contract_signer = Ed25519PSIdentityTargetContractSigner(
-        contract_private, "ed25519:postgres-p-id-contract",
-        issuer_ref="issuer:postgres-p-id-contract",
+        contract_private, "ed25519:postgres-p-id-contract:deployment",
+        issuer_ref="issuer:postgres-p-id-contract:deployment",
     )
     contract_verifier = Ed25519PSIdentityTargetContractVerifier(
-        contract_private.public_key(), "ed25519:postgres-p-id-contract",
-        issuer_ref="issuer:postgres-p-id-contract",
+        contract_private.public_key(), "ed25519:postgres-p-id-contract:deployment",
+        issuer_ref="issuer:postgres-p-id-contract:deployment",
     )
+    schema = tuple(sorted((
+        (predicate_ref, "Bool") for predicate_ref in predicate_labels
+    )))
     contract = contract_signer.sign({
         "tenant_ref": tenant,
-        "scope_id": scope.scope_id,
-        "scope_digest": scope.to_identity_local_scope(CLAIM.subject_ref).scope_digest,
-        "target_structure_ref": CLAIM.subject_ref,
-        "object_domain_digest": scope.object_domain.snapshot_digest,
-        "semantic_version": scope.semantic_domain.semantic_version,
-        "precision_ref": scope.semantic_domain.precision_ref,
-        "logic_layer_ref": scope.logic_layer_ref,
-        "limiting_standard_ref": scope.limiting_standard_ref,
-        "application_range_ref": scope.application_range_ref,
-        "time_window_ref": scope.time_window_ref,
-        "rank_ref": scope.rank_ref,
-        "target_extension": (CLAIM.subject_ref,),
-        "candidate_language_ref": "language:eag-ps",
+        "scope_id": base_scope.scope_id,
+        "scope_digest": base_scope.to_identity_local_scope(valid_ref).scope_digest,
+        "target_structure_ref": valid_ref,
+        "object_domain_digest": base_scope.object_domain.snapshot_digest,
+        "semantic_version": base_scope.semantic_domain.semantic_version,
+        "precision_ref": base_scope.semantic_domain.precision_ref,
+        "logic_layer_ref": base_scope.logic_layer_ref,
+        "limiting_standard_ref": base_scope.limiting_standard_ref,
+        "application_range_ref": base_scope.application_range_ref,
+        "time_window_ref": base_scope.time_window_ref,
+        "rank_ref": base_scope.rank_ref,
+        "target_extension": (valid_ref,),
+        "candidate_language_ref": "language:eag-ps:deployment",
         "candidate_language_version": "0.2.0",
         "candidate_generator_ref": "eag-ps-finite-enumerator",
         "candidate_generator_version": "0.2.0",
-        "schema": ((CLAIM.predicate_ref, "Bool"),),
-        "constants": ((CLAIM.predicate_ref, (False, True)),),
+        "schema": schema,
+        "constants": tuple((field, (False, True)) for field, _ in schema),
         "candidate_language_complete": True,
         "source_evidence_snapshot_digest": identity_source_snapshot.snapshot_digest,
-        "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
-        "rule_snapshot_ref": scope.rule_snapshot_ref,
-        "rule_version": scope.rule_version,
-        "rule_snapshot_digest": dict(scope.parameter_digests)["rule_snapshot"],
+        "scope_evidence_snapshot_digest": base_scope.evidence_domain.snapshot_digest,
+        "rule_snapshot_ref": base_scope.rule_snapshot_ref,
+        "rule_version": base_scope.rule_version,
+        "rule_snapshot_digest": dict(base_scope.parameter_digests)["rule_snapshot"],
         "issued_at": (now - timedelta(minutes=1)).isoformat(),
         "expires_at": (now + timedelta(hours=1)).isoformat(),
     })
@@ -2807,14 +2915,14 @@ def test_postgres_open_domain_executes_and_recovers_evidence_backed_p_id_composi
     )
     receipt_private = Ed25519PrivateKey.generate()
     receipt_signer = Ed25519PSIdentityReceiptSigner(
-        receipt_private, "ed25519:postgres-p-id-receipt",
-        issuer_ref="issuer:postgres-p-id-receipt",
-        checker_ref="checker:eag-ps-independent:postgres",
+        receipt_private, "ed25519:postgres-p-id-receipt:deployment",
+        issuer_ref="issuer:postgres-p-id-receipt:deployment",
+        checker_ref="checker:eag-ps-independent:postgres-deployment",
     )
     receipt_verifier = Ed25519PSIdentityReceiptVerifier(
-        receipt_private.public_key(), "ed25519:postgres-p-id-receipt",
-        issuer_ref="issuer:postgres-p-id-receipt",
-        checker_ref="checker:eag-ps-independent:postgres",
+        receipt_private.public_key(), "ed25519:postgres-p-id-receipt:deployment",
+        issuer_ref="issuer:postgres-p-id-receipt:deployment",
+        checker_ref="checker:eag-ps-independent:postgres-deployment",
     )
     identity_record_store = PostgresPSIdentityRecordStore(
         app_factory, tenant_context=lambda: tenant, verify_on_startup=False,
@@ -2826,8 +2934,9 @@ def test_postgres_open_domain_executes_and_recovers_evidence_backed_p_id_composi
     )
 
     candidate = SemanticCandidate(
-        "candidate:postgres:p-id:e2e", "RELATION", {"predicate": "active"},
-        (), "generator:postgres:p-id:e2e", "1.0", CLAIM.scope_id,
+        "candidate:postgres:deployment:p-id", "RELATION",
+        {"predicate": CLAIM.predicate_ref, "value": "true"},
+        (), "generator:postgres:deployment", "1.0", CLAIM.scope_id,
     )
     class Generator:
         calls = 0
@@ -2839,7 +2948,7 @@ def test_postgres_open_domain_executes_and_recovers_evidence_backed_p_id_composi
         calls = 0
         def collect(self, generated, claim, *, now):
             self.calls += 1
-            return (EvidenceBundle(record, evidence_receipt),)
+            return (evidence_bundles[claim.claim_id],)
 
     class Checker:
         def assess(self, generated, *, scope_id, now):
@@ -2859,14 +2968,21 @@ def test_postgres_open_domain_executes_and_recovers_evidence_backed_p_id_composi
     assert runtime.identity_record_store is identity_record_store
     assert runtime.identity_contract_store is identity_contract_store
     assert runtime.pipeline.require_p_id_compositional_certificate
-    result = runtime.pipeline.run_scoped(request(), scope, tenant_ref=tenant, now=now)
+    result = runtime.pipeline.run_scoped(
+        request(), base_scope, tenant_ref=tenant, now=now,
+    )
     assert result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
     assert len(result.identity_bindings) == 1
     binding = result.identity_bindings[0]
     assert binding.receipt_ref.startswith("p-id-receipt-sha256:")
     assert binding.compositional_certificate_ref.startswith("proof-certificate-sha256:")
-    record_readback = identity_record_store.get(binding.receipt_ref)
-    assert record_readback is not None and record_readback.validate() == ()
+    stored_record = identity_record_store.get(binding.receipt_ref)
+    assert stored_record is not None and stored_record.validate() == ()
+    assert stored_record.certificate_payload["minimum_cardinality"] == 3
+    assert len(stored_record.certificate_payload["selected"]) == 3
+    assert set(stored_record.certificate_payload["negative_witnesses"]) == (
+        set(witness_values) - {valid_ref}
+    )
     certificate = runtime.proof_certificate_store.get(
         binding.compositional_certificate_digest,
     )
@@ -2883,7 +2999,7 @@ def test_postgres_open_domain_executes_and_recovers_evidence_backed_p_id_composi
     assert identity_contract_store.verify_integrity()
 
     recovered = runtime.pipeline.run_scoped(
-        request(), scope, tenant_ref=tenant, now=now + timedelta(minutes=1),
+        request(), base_scope, tenant_ref=tenant, now=now + timedelta(minutes=1),
     )
     assert recovered.identity_bindings == result.identity_bindings
     assert recovered.identity_lock_status == result.identity_lock_status
