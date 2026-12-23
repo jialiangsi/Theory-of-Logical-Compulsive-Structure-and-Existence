@@ -258,7 +258,13 @@ def test_v2_certificate_rejects_p_id_node_type_rule_and_identity_binding_tamperi
     bad_binding = replace(node, output_structure=output, output_digest=digest(output))
     assert "PROOF_CERTIFICATE_V2_P_ID_NODE_BINDING_INVALID" in bad_binding.validate()
 
-    wrong_scope = replace(
-        certificate, scope_digest="9" * 64,
-    )
-    assert "PROOF_CERTIFICATE_V2_P_ID_SCOPE_BINDING_MISMATCH" in wrong_scope.validate()
+    output = dict(node.output_structure)
+    assignment = dict(output["assignment"])
+    assignment["scope_digest"] = "not-a-sha256-digest"
+    output["assignment"] = assignment
+    bad_scope_binding = replace(node, output_structure=output, output_digest=digest(output))
+    assert "PROOF_CERTIFICATE_V2_P_ID_NODE_BINDING_INVALID" in bad_scope_binding.validate()
+
+    # The enclosing proof DAG scope is distinct from the participant P_id scope.
+    enclosing_scope = replace(certificate, scope_digest="9" * 64)
+    assert enclosing_scope.validate() == ()
