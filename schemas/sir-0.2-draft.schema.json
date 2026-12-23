@@ -1374,7 +1374,6 @@
         "rule_snapshot_digest",
         "checker_ref",
         "checker_version",
-        "comparison_operator",
         "witness_digest"
       ],
       "properties": {
@@ -1398,7 +1397,7 @@
         "rule_snapshot_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
         "checker_ref": {"type": "string", "minLength": 1},
         "checker_version": {"type": "string", "minLength": 1},
-        "comparison_operator": {"enum": ["EQ", "NE", "LT", "LE", "GT", "GE"]},
+        "comparison_operator": {"enum": ["EQ", "NE", "LT", "LE", "GT", "GE"], "default": "EQ"},
         "witness_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       }
     },
