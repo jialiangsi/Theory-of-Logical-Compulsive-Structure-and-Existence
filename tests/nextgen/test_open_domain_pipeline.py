@@ -2145,6 +2145,13 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         assert contract_store.put(signed_contract)
         return signed_contract
 
+    class CountingEmptyProvider:
+        def __init__(self):
+            self.calls = 0
+        def collect(self, candidate, claim, *, now):
+            self.calls += 1
+            return ()
+
     # Contradictory source evidence is exercised through the real reducer and
     # durable OpenDomain boundary. It must remain CONFLICT/INCONCLUSIVE and
     # short-circuit both candidate generation and evidence collection.
@@ -2178,7 +2185,7 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert conflict_scope.validate() == ()
     sign_runtime_identity_contract(conflict_scope, conflict_now)
     pipeline.generator = FakeGenerator(make_candidate())
-    pipeline.evidence_provider = FakeEvidenceProvider(())
+    pipeline.evidence_provider = CountingEmptyProvider()
     pipeline.formal_checker = FakeFormalChecker((CheckStatus.PASS,))
     pipeline.candidate_store = SQLiteCandidateStore(
         tmp_path / "candidate-runtime-conflict.db",
@@ -2217,7 +2224,7 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert expired_scope.validate() == ()
     sign_runtime_identity_contract(expired_scope, expiry_now)
     pipeline.generator = FakeGenerator(make_candidate())
-    pipeline.evidence_provider = FakeEvidenceProvider(())
+    pipeline.evidence_provider = CountingEmptyProvider()
     pipeline.formal_checker = FakeFormalChecker((CheckStatus.PASS,))
     pipeline.candidate_store = SQLiteCandidateStore(
         tmp_path / "candidate-runtime-expired.db",
