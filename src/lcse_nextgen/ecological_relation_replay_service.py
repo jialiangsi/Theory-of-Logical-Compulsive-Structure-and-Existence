@@ -95,10 +95,15 @@ class EcologicalRelationProofReplayService:
         *,
         required_proof_refs: tuple[str, ...] = (),
         now: datetime | None = None,
+        plan_created_at: datetime | None = None,
     ) -> EcologicalRelationReplayResult:
         now = now or datetime.now(timezone.utc)
         if not isinstance(now, datetime) or now.tzinfo is None:
             raise ValueError("ECOLOGICAL_REPLAY_NOW_MUST_BE_TIMEZONE_AWARE")
+        plan_created_at = now if plan_created_at is None else plan_created_at
+        if not isinstance(plan_created_at, datetime) or plan_created_at.tzinfo is None:
+            raise ValueError("ECOLOGICAL_REPLAY_PLAN_CREATED_AT_MUST_BE_TIMEZONE_AWARE")
+        plan_created_at = plan_created_at.astimezone(timezone.utc)
         if not isinstance(delta, ScopeExpansionDelta) or delta.validate():
             raise ValueError("ECOLOGICAL_REPLAY_SCOPE_DELTA_INVALID")
         new_scope = delta.new_scope
@@ -137,8 +142,11 @@ class EcologicalRelationProofReplayService:
                 "", ProofRevalidationStatus.INCONCLUSIVE, (), (),
                 ("ECOLOGICAL_REPLAY_REQUIRED_PROOF_MISSING",),
             )
+        # The caller may supply the durable OpenDomain run's immutable
+        # created_at timestamp. This keeps plan_id/task_id stable across process
+        # restarts while receipt issuance and persistence still use the live clock.
         plan = build_proof_revalidation_plan(
-            historical_proofs, delta, now=now,
+            historical_proofs, delta, now=plan_created_at,
             force_revalidate_refs=required_proof_refs,
         )
         if not plan.tasks:
