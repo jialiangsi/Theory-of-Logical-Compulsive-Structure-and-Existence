@@ -365,3 +365,87 @@ def test_detailed_nonexistence_checker_does_not_turn_conflict_into_negative_proo
     )
     assert checked.status is PSCheckStatus.INCONCLUSIVE_EVIDENCE
     assert checked.issues == ("EAG_PS_NONEXISTENCE_TRUTH_TABLE_UNKNOWN_OR_CONFLICT",)
+
+
+def test_microservice_deployment_identity_has_three_necessary_p_id_predicates():
+    # The finite witness set mirrors the LCSE source example:
+    # missing required service, unapproved service, and duplicate service ID.
+    schema = {
+        "P1_required_coverage": "Bool",
+        "P2_no_unapproved_service": "Bool",
+        "P3_unique_service_identity": "Bool",
+    }
+    constants = {field: [True] for field in schema}
+    rows = [
+        {
+            "id": "deployment:valid",
+            "P1_required_coverage": True,
+            "P2_no_unapproved_service": True,
+            "P3_unique_service_identity": True,
+        },
+        {
+            "id": "deployment:missing-api",
+            "P1_required_coverage": False,
+            "P2_no_unapproved_service": True,
+            "P3_unique_service_identity": True,
+        },
+        {
+            "id": "deployment:unapproved-metrics",
+            "P1_required_coverage": True,
+            "P2_no_unapproved_service": False,
+            "P3_unique_service_identity": True,
+        },
+        {
+            "id": "deployment:duplicate-auth",
+            "P1_required_coverage": True,
+            "P2_no_unapproved_service": True,
+            "P3_unique_service_identity": False,
+        },
+    ]
+    generation = generate_finite_candidates(schema, constants)
+    table = evaluate_candidate_table(generation, rows)
+    universe = tuple(row["id"] for row in rows)
+    target = ("deployment:valid",)
+    evidence_refs = (
+        "evidence:deployment:coverage",
+        "evidence:deployment:approved-services",
+        "evidence:deployment:unique-identities",
+    )
+    result = solve_ps(
+        generation, universe=universe, target=target, truth_table=table,
+        anchor_ref="anchor:deployment-domain", scope_ref="scope:deployment-alpha",
+        evidence_refs=evidence_refs,
+    )
+    assert result.status is PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE
+    assert len(result.selected) == 3
+    assert {item.field for item in result.selected} == set(schema)
+    checked = check_ps_certificate_detailed(
+        result.certificate, generation=generation, universe=universe, target=target,
+        truth_table=table, anchor_ref="anchor:deployment-domain",
+        scope_ref="scope:deployment-alpha", evidence_refs=evidence_refs,
+        precision="precision:declared",
+    )
+    assert checked.status is PSCheckStatus.PASS
+
+    # Every P_i is independently necessary: deleting it admits its own
+    # counterexample into the extension of the remaining predicates.
+    counterexamples = {
+        "P1_required_coverage": "deployment:missing-api",
+        "P2_no_unapproved_service": "deployment:unapproved-metrics",
+        "P3_unique_service_identity": "deployment:duplicate-auth",
+    }
+    for selected in result.selected:
+        remaining = tuple(item for item in result.selected if item.field != selected.field)
+        admitted = tuple(
+            object_ref for object_ref in universe
+            if all(table[item.candidate_id][object_ref] is FourValue.TRUE for item in remaining)
+        )
+        assert counterexamples[selected.field] in admitted
+        assert target[0] not in admitted
+        assert table[selected.candidate_id][target[0]] is FourValue.TRUE
+        assert table[selected.candidate_id][counterexamples[selected.field]] is FourValue.FALSE
+
+    minimality = result.certificate["property_semantics"]["minimality"]
+    assert minimality["criterion"] == "MINIMUM_CARDINALITY"
+    assert minimality["minimum_cardinality"] == 3
+    assert minimality["inclusion_minimal"] is True
