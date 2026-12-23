@@ -307,7 +307,7 @@ class SQLiteEvidenceStore:
             or claim_ids != tuple(sorted(set(claim_ids)))
             or len(claim_ids) > 1024
             or any(not isinstance(ref, str) or not ref.startswith("claim:") for ref in claim_ids)
-            or not isinstance(scope_id, str) or not scope_id.startswith("scope:")
+            or not isinstance(scope_id, str) or not scope_id.strip() or len(scope_id) > 256
         ):
             raise ValueError("EVIDENCE_MULTI_CLAIM_SNAPSHOT_ARGUMENT_INVALID")
         if not self.verify_integrity():
