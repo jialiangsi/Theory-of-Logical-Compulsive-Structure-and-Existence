@@ -120,7 +120,7 @@ Current known gaps before the bounded internal Alpha is released:
 2. Actual contradiction and expiry now traverse the real P_id → OpenDomain path: signed SUPPORTS/REFUTES evidence yields INCONCLUSIVE/EVIDENCE_CONFLICT; expired records/receipts yield INCONCLUSIVE/INSUFFICIENT_EVIDENCE. Both become terminal IDENTITY_BLOCKED results with no candidate generation/provider call and stable replay. Signed non-target revocation/fresh re-proof and identity-decisive revocation/blocked outcomes remain covered.
 3. Candidate-level UNKNOWN and RESOURCE_LIMIT now have scoped-runtime source-path and journal-recovery tests, complementing CONFLICT, FALSE, OUT_OF_SCOPE and INVALID. Serialized presentation status is recomputed and tampering is rejected.
 4. Add adversarial tamper/replay/key/contract/tenant mismatch cases across the P_id receipt, EAG-PS certificate, typed DAG node, frozen snapshots and result payload; exercise actual solver and candidate budget boundaries.
-5. The candidate-only operation demonstration now binds typed output postcondition witnesses and a content-addressed pending external readback contract. The primary kernel and independent checker verify output digest, field values and evidence binding. External readback is explicitly PENDING; no provider is invoked. SIR/0.2 and RuleProtocol 2.1 must still map their existing result/readback contract into these typed fields and independently replay it. Do not claim external execution until a signed live readback receipt, provider, authorization and trust gates pass.
+5. The candidate-only operation demonstration binds typed output postcondition witnesses and a content-addressed pending external readback contract. The primary kernel and independent checker verify output digest, field values and evidence binding. SIR, SIR V2 and RuleProtocol now cross-bind these typed refs/digests when opted in; SIR/0.2 side-effect nodes declaring result contracts must still be made universally mandatory, and the DSL/compiler must generate the witnesses rather than relying on caller construction. External readback is explicitly PENDING; no provider is invoked. Do not claim external execution until a signed live readback receipt, provider, authorization and trust gates pass.
 6. The thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; they must not be promoted to `SATISFIED`.
 7. Production KMS/HSM/PKI custody, rotation/revocation operations, hardened checker sandbox/egress, external provider adapters and independent readback, durable outbox/cross-store recovery, WORM audit, SLO/observability, security review, load/chaos/failover, and disaster-recovery acceptance remain outstanding.
 
@@ -152,7 +152,7 @@ PYTHONPATH=src python -m examples.nextgen.deployment_identity_open_domain_demo
 
 The demo uses fixed demo-only signing keys and a frozen evaluation time. Its test runs the full P_id → typed proof composition → OpenDomain admission path and idempotent recovery. Local stores are ephemeral SQLite/in-memory only; PostgreSQL tenant-RLS persistence and recovery are separately verified by the dedicated PostgreSQL 16 E2E test.
 
-Latest green branch/test CI: `18b07a4fd755eb6e0bb3031d8358a39b3b2cc692dbb2489ed7d3e412be9d02ad`, run `51402424475`; Python 3.11/3.12/3.13 each 739 passed / 3 skipped; PostgreSQL 16 69 passed.
+Latest green branch/test CI: `5325a8923147bf0b2b41e58a09cf4e315c7be1c819703bc9e833665326e7fdda`, run `51405592342`; Python 3.11/3.12/3.13 each 745 passed / 3 skipped; PostgreSQL 16 69 passed.
 
 
 ## 9. P_task/P_exec operation-admission demonstration
