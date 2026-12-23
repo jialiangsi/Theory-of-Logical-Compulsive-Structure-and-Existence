@@ -150,7 +150,7 @@ PYTHONPATH=src python -m examples.nextgen.deployment_identity_open_domain_demo
 
 The demo uses fixed demo-only signing keys and a frozen evaluation time. Its test runs the full P_id → typed proof composition → OpenDomain admission path and idempotent recovery. Local stores are ephemeral SQLite/in-memory only; PostgreSQL tenant-RLS persistence and recovery are separately verified by the dedicated PostgreSQL 16 E2E test.
 
-Latest green branch/test CI: `0734aee233e6619f1e2d96308d823d03f27ba02a78e75af303415fed7c4e487f`, run `51384017116`; Python 3.11/3.12/3.13 each 726 passed / 3 skipped; PostgreSQL 16 52 passed.
+Latest green branch/test CI: `ab98f01ffcfb1e488fff1c74ee9d2db63bc16c40f4db3acb3e099bdcd3632623`, run `51385578212`; Python 3.11/3.12/3.13 each 732 passed / 3 skipped; PostgreSQL 16 52 passed.
 
 
 ## 9. P_task/P_exec operation-admission demonstration
@@ -179,3 +179,6 @@ These are research-kernel gates, not a released Alpha. Full object/semantic-axis
 
 
 Candidate-level result presentation is now explicit and journal-stable: each result carries a reason and a derived `presentation_status` for ADMISSIBLE, UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID, RESOURCE_LIMIT or FALSE. The parser recomputes and checks the stored presentation status during replay. Current unit tests cover the mapping and round-trip; source-path and adversarial tamper tests remain required before Alpha sign-off.
+
+
+P_id/OpenDomain typed non-lock outcome coverage now includes evidence conflict, solver budget exhaustion, rejected contract, bounded-only and not-representable statuses. All are journaled as IDENTITY_BLOCKED and short-circuit candidate generation. Candidate source-path assertions cover conflict, false/refuted, out-of-scope and formal invalidity; the presentation serializer round-trip also covers UNKNOWN and RESOURCE_LIMIT. Remaining Alpha work is source-path UNKNOWN/RESOURCE_LIMIT, adversarial presentation tamper/replay, object/semantic new-contract re-proof, and production PostgreSQL revalidation E2E.
