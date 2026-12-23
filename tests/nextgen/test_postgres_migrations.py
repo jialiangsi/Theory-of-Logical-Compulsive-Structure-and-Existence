@@ -2436,7 +2436,7 @@ def _make_p_id_record(tenant_ref: str, private_key):
         "target_structure_ref": "structure:postgres-test",
         "identity_contract_ref": "identity-contract:postgres-test",
         "scope_id": "scope:postgres-test",
-        "scope_digest": "a" * 64,
+        "scope_digest": scope_digest,
         "anchor_ref": "anchor:postgres-test",
         "semantic_version": "sem:postgres-test",
         "logic_layer_ref": "logic:structure-computation",
@@ -2515,7 +2515,14 @@ def test_postgres_p_id_store_rejects_tenant_substitution_and_immutable_conflict(
     assert tenant_a.verify_integrity()
 
 
-def _make_ps_identity_target_contract(tenant_ref: str, private_key, *, scope_id="scope:postgres-identity-contract", target_ref="object:postgres-identity-contract"):
+def _make_ps_identity_target_contract(
+    tenant_ref: str, private_key, *,
+    scope_id="scope:postgres-identity-contract",
+    target_ref="object:postgres-identity-contract",
+    scope_digest="a" * 64,
+    source_evidence_digest="c" * 64,
+    scope_evidence_digest="d" * 64,
+):
     now = datetime.now(timezone.utc)
     signer = Ed25519PSIdentityTargetContractSigner(
         private_key, "ed25519:ps-identity-contract:postgres-test",
@@ -2542,8 +2549,8 @@ def _make_ps_identity_target_contract(tenant_ref: str, private_key, *, scope_id=
         "schema": (("active", "Bool"),),
         "constants": (("active", (False, True)),),
         "candidate_language_complete": True,
-        "source_evidence_snapshot_digest": "c" * 64,
-        "scope_evidence_snapshot_digest": "d" * 64,
+        "source_evidence_snapshot_digest": source_evidence_digest,
+        "scope_evidence_snapshot_digest": scope_evidence_digest,
         "rule_snapshot_ref": "rules:postgres-identity-contract",
         "rule_version": "v1",
         "rule_snapshot_digest": "e" * 64,
@@ -2577,6 +2584,43 @@ def test_postgres_p_id_identity_contract_store_persists_and_isolates_tenants(mig
     assert tenant_a.get("tenant:contract-a", contract_b.scope_id, contract_b.target_structure_ref) is None
     assert tenant_a.verify_integrity()
     assert tenant_b.verify_integrity()
+
+
+def test_postgres_p_id_identity_contract_store_keeps_multiple_immutable_scope_versions(migrated_postgres_runtime):
+    import pytest
+    app_factory, _, _ = migrated_postgres_runtime
+    private = Ed25519PrivateKey.generate()
+    store = PostgresPSIdentityTargetContractStore(
+        app_factory, tenant_context=lambda: "tenant:contract-versions",
+        verify_on_startup=False,
+    )
+    first = _make_ps_identity_target_contract(
+        "tenant:contract-versions", private,
+        scope_digest="a" * 64,
+        source_evidence_digest="c" * 64,
+        scope_evidence_digest="d" * 64,
+    )
+    second = _make_ps_identity_target_contract(
+        "tenant:contract-versions", private,
+        scope_digest="f" * 64,
+        source_evidence_digest="1" * 64,
+        scope_evidence_digest="2" * 64,
+    )
+    assert store.put(first)
+    assert store.put(second)
+    assert store.get(
+        "tenant:contract-versions", first.scope_id, first.target_structure_ref,
+        first.scope_digest,
+    ) == first
+    assert store.get(
+        "tenant:contract-versions", second.scope_id, second.target_structure_ref,
+        second.scope_digest,
+    ) == second
+    with pytest.raises(ValueError, match="SCOPE_DIGEST_REQUIRED"):
+        store.get(
+            "tenant:contract-versions", first.scope_id, first.target_structure_ref,
+        )
+    assert store.verify_integrity()
 
 
 def test_postgres_p_id_identity_contract_store_rejects_tenant_and_immutable_substitution(migrated_postgres_runtime):
