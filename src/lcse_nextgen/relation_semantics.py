@@ -181,6 +181,29 @@ class EcologicalRelationPreconditionStatus(str, Enum):
 
 
 @dataclass(frozen=True)
+class EcologicalRelationConstraintElementProofInput:
+    constraint_ref: str
+    constraint_proof_ref: str
+    minimality_proof_ref: str
+    non_substitution_proof_ref: str
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        values = (
+            self.constraint_ref, self.constraint_proof_ref,
+            self.minimality_proof_ref, self.non_substitution_proof_ref,
+        )
+        if any(not isinstance(value, str) or not value.strip() for value in values):
+            issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDING_INVALID")
+        proof_refs = values[1:]
+        if any(not ref.startswith("proof:") for ref in proof_refs if isinstance(ref, str)):
+            issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_PROOF_REF_INVALID")
+        if len(set(proof_refs)) != len(proof_refs):
+            issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_PROOF_REF_DUPLICATE")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
 class EcologicalRelationProofInputs:
     kind: EcologicalRelationKind
     participant_refs: tuple[str, ...]
@@ -190,6 +213,7 @@ class EcologicalRelationProofInputs:
     evidence_snapshot_digest: str
     domain_rule_snapshot_digest: str
     parameter_boundary_digest: str
+    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = ()
     environment_parameter_ref: str = ""
     participant_independence_proof_refs: tuple[str, ...] = ()
     transition_necessity_proof_refs: tuple[str, ...] = ()
@@ -217,12 +241,16 @@ def ecological_relation_assignment_digest(
     relation_constraint_basis_digest: str,
     proof_obligation_kinds: tuple[str, ...],
     required_proof_refs: tuple[str, ...],
+    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = (),
 ) -> str:
     return digest({
         "relation_kind": relation_kind.value,
         "relation_constraint_basis_digest": relation_constraint_basis_digest,
         "proof_obligation_kinds": list(proof_obligation_kinds),
         "required_proof_refs": list(required_proof_refs),
+        "relation_constraint_element_bindings": [
+            asdict(item) for item in relation_constraint_element_bindings
+        ],
     })
 
 
@@ -237,6 +265,7 @@ class EcologicalRelationConstraint:
     proof_target_contract_ref: str
     proof_obligation_kinds: tuple[str, ...]
     required_proof_refs: tuple[str, ...]
+    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = ()
 
     def validate(self, graph_domain: object) -> tuple[str, ...]:
         issues: list[str] = []
@@ -326,6 +355,7 @@ def build_ecological_relation_constraint(
         proof_target_contract_ref=proof_target_contract_ref,
         proof_obligation_kinds=preconditions.proof_obligation_kinds,
         required_proof_refs=preconditions.required_proof_refs,
+        relation_constraint_element_bindings=preconditions.relation_constraint_element_bindings,
     )
 
 
@@ -337,6 +367,7 @@ class EcologicalRelationPreconditionResult:
     issues: tuple[str, ...]
     relation_kind: EcologicalRelationKind | None = None
     proof_obligation_kinds: tuple[str, ...] = ()
+    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = ()
 
     @property
     def proof_target_assignment_digest(self) -> str:
@@ -345,6 +376,7 @@ class EcologicalRelationPreconditionResult:
         return ecological_relation_assignment_digest(
             self.relation_kind, self.relation_constraint_basis_digest,
             self.proof_obligation_kinds, self.required_proof_refs,
+            self.relation_constraint_element_bindings,
         )
 
 
@@ -390,6 +422,8 @@ def resolve_ecological_relation_preconditions(
         "PARTICIPANT_IDENTITY_INDEPENDENCE",
         "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
         "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING",
+        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
     )
     relation_obligations = {
         EcologicalRelationKind.ENVIRONMENT_DERIVATION: (
