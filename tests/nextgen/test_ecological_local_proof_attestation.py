@@ -923,12 +923,11 @@ def test_proof_replay_bundle_v6_builder_roundtrips_v4_ecological_artifact(monkey
         (key, h(target_contract.contract_ref) if key == "target_contract" else value)
         for key, value in scope.parameter_digests
     ))
-    old_snapshot = replace(
-        scope, target_contract_ref=target_contract.contract_ref,
-        parameter_digests=params,
-    )
+    old_snapshot = scope
     new_snapshot = replace(
         old_snapshot,
+        target_contract_ref=target_contract.contract_ref,
+        parameter_digests=params,
         assumptions=tuple(sorted((*old_snapshot.assumptions, "assumption:bundle-v6-replay"))),
     )
     old_scope = old_snapshot.to_local_scope()
