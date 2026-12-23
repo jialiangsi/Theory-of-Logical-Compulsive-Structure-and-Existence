@@ -1599,8 +1599,13 @@ class OpenDomainPipeline:
                     or assignment.get("checker_version") != binding.checker_version
                 ):
                     raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_BINDING_MISMATCH")
-                current_snapshot = self.evidence_store.snapshot()
-                frozen_digest = journal.payload.get("input_evidence_snapshot_digest")
+                current_snapshot = self.evidence_store.snapshot_for_claims(
+                    scope_snapshot.claim_refs, scope_snapshot.scope_id,
+                )
+                frozen_digest = journal.payload.get(
+                    "identity_evidence_snapshot_digest",
+                    journal.payload.get("input_evidence_snapshot_digest"),
+                )
                 if current_snapshot.snapshot_digest == frozen_digest:
                     target_claims = tuple(sorted(
                         (
