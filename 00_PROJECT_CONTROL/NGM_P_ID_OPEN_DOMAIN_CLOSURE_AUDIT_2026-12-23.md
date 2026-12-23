@@ -238,3 +238,12 @@ This section updates the downstream integration status only; it does not expand 
 - The proof remains scoped to the declared object/semantic/evidence domains, finite candidate language, frozen evidence and rule snapshots, and explicit resource bounds.
 - P_id/OpenDomain is now consumed downstream by SIR/RuleProtocol in the Alpha harness, but that does not make finite candidate admission equivalent to universal open-world ontology discovery.
 - Scope-expansion re-proof and evidence revocation remain governed by the earlier closure sections. The Alpha run bundle is a reproducibility/audit envelope, not a replacement for proof replay or scope revalidation.
+
+
+## 18. Real P_id plus multi-hop local proof source attestation (2026-12-24)
+
+- Verified code/test HEAD: 6ca2c0f6a69baf04b0b335c44e5126918787660e4c0f0b70e64878971fd176e6; CI run 51435468280 is fully green: Python 3.11/3.12/3.13 each 768 passed / 3 skipped, PostgreSQL 16 integration 69 passed.
+- The in-process independent trust profile now has a real cryptographic fixture with a signed Ed25519 P_id identity receipt, signed identity target contract, signed revocation snapshot, HMAC-signed local proof target contracts, Ed25519-signed source replay/revalidation receipts, and a nested local proof chain A→B→C.
+- The verifier accepts the intact closure and rejects a forged terminal receipt signature, a revoked P_id receipt, and a missing terminal nested proof source.
+- The test also establishes the digest-domain distinction: OpenDomainScopeSnapshot.scope_digest is not LocalScope.scope_digest. The source attestation binds the LocalScope digest separately and checks the OpenDomain snapshot reference plus exact projection equality.
+- This closes a real cryptographic source-attestation gap but does not yet prove full subprocess replay. The fixture is not yet hydrated as a complete ProofReplayInputBundle V6 with committed scope providers, rule/evidence snapshots and a typed EcologicalRelationProofArtifact validated against the scope constraint. It also does not formalize environment derivation semantics or enable any relation admission.
