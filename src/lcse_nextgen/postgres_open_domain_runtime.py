@@ -133,6 +133,8 @@ def create_postgres_open_domain_runtime(
         run_store=run_store, require_durable_journal=True,
         identity_reducer=identity_reducer,
         ecological_relation_admission_coordinator=ecological_coordinator,
+        proof_certificate_store=proof_certificate_store,
+        require_p_id_compositional_certificate=identity_reducer is not None,
     )
     return PostgresOpenDomainRuntime(
         pipeline, evidence_store, candidate_store, local_scope_store, run_store,
