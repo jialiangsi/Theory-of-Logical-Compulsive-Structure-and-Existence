@@ -410,6 +410,20 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
                 tenant_ref=scope.tenant_ref,
                 snapshot_digest="d" * 64 if self.value is evidence_store else "e" * 64,
             )
+        def verify(self, *_args, **_kwargs):
+            return True
+        def get_plan(self, *_args, **_kwargs):
+            return None
+        def get_task_record(self, *_args, **_kwargs):
+            return None
+        def get_receipt(self, *_args, **_kwargs):
+            return None
+        def get_proof(self, *_args, **_kwargs):
+            return None
+        def get_scope(self, *_args, **_kwargs):
+            return None
+        def record_proof(self, *_args, **_kwargs):
+            return None
 
     evidence_store = Store()
     rule_store = Store()
