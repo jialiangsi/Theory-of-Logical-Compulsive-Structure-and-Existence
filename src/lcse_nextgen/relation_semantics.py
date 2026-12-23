@@ -198,7 +198,10 @@ class EcologicalRelationConstraintElementProofInput:
         proof_refs = values[1:]
         if any(not ref.startswith("proof:") for ref in proof_refs if isinstance(ref, str)):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_PROOF_REF_INVALID")
-        if len(set(proof_refs)) != len(proof_refs):
+        if (
+            all(isinstance(ref, str) for ref in proof_refs)
+            and len(set(proof_refs)) != len(proof_refs)
+        ):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_PROOF_REF_DUPLICATE")
         return tuple(sorted(set(issues)))
 
@@ -313,6 +316,34 @@ class EcologicalRelationConstraint:
         )
         if not proof_refs_valid or self.required_proof_refs != tuple(sorted(set(self.required_proof_refs))):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_PROOF_REFS_INVALID")
+        bindings = self.relation_constraint_element_bindings
+        if (
+            not isinstance(bindings, tuple) or not bindings
+            or any(
+                not isinstance(item, EcologicalRelationConstraintElementProofInput)
+                or item.validate()
+                for item in bindings
+            )
+        ):
+            issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDINGS_INVALID")
+        else:
+            constraint_refs = tuple(item.constraint_ref for item in bindings)
+            binding_proofs = tuple(
+                ref for item in bindings for ref in (
+                    item.constraint_proof_ref, item.minimality_proof_ref,
+                    item.non_substitution_proof_ref,
+                )
+            )
+            if (
+                constraint_refs != tuple(sorted(set(constraint_refs)))
+                or len(binding_proofs) != len(set(binding_proofs))
+                or not set(binding_proofs).issubset(set(self.required_proof_refs))
+                or not {
+                    "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+                    "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+                }.issubset(set(self.proof_obligation_kinds))
+            ):
+                issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDING_COVERAGE_INVALID")
         if (
             isinstance(self.relation_kind, EcologicalRelationKind)
             and isinstance(self.proof_obligation_kinds, tuple)
@@ -321,10 +352,11 @@ class EcologicalRelationConstraint:
             and len(self.relation_constraint_basis_digest) == 64
             and isinstance(self.proof_target_assignment_digest, str)
             and len(self.proof_target_assignment_digest) == 64
+            and isinstance(bindings, tuple)
         ):
             expected = ecological_relation_assignment_digest(
                 self.relation_kind, self.relation_constraint_basis_digest,
-                self.proof_obligation_kinds, self.required_proof_refs,
+                self.proof_obligation_kinds, self.required_proof_refs, bindings,
             )
             if expected != self.proof_target_assignment_digest:
                 issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ASSIGNMENT_DIGEST_MISMATCH")
