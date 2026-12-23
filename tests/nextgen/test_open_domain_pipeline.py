@@ -1143,7 +1143,7 @@ def test_scoped_ecological_admission_coordinator_is_required_before_candidate_ge
     class FakeAdmissionCoordinator:
         def __init__(self):
             self.calls = []
-        def evaluate(self, scope_snapshot, *, now, plan_created_at):
+        def evaluate(self, scope_snapshot, *, now, plan_created_at, evidence_snapshot_digest=None, rule_snapshot_digest=None):
             self.calls.append((scope_snapshot.scope_digest, now, plan_created_at))
             constraint = scope_snapshot.relation_constraints[0]
             return EcologicalRelationAdmissionDecision(
