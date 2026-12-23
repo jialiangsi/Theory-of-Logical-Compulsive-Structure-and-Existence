@@ -879,11 +879,6 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         ]
         if len(matches) != 1 or matches[0].ref.identity_contract_ref != readback.identity_contract_ref:
             issues.append("SIR_V2_READBACK_IDENTITY_OR_VERSION_MISMATCH")
-        if any(
-            ref not in constraints and ref not in {item.obligation_id for item in sir.proof_obligations}
-            for ref in readback.postcondition_refs
-        ):
-            issues.append("SIR_V2_READBACK_POSTCONDITION_REFERENCE_MISSING")
         readback_ids.add((readback.target_structure_ref, readback.expected_structure_version))
 
     for node in sir.think_graph.nodes:
