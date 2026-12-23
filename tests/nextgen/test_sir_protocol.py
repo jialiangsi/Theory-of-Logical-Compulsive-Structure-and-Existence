@@ -32,7 +32,7 @@ def module(node=None,constraints=None,readbacks=()):
   mk_constraint("c-task",ConstraintKind.P_TASK,"goal:1","rule:p-task:v1"),
   mk_constraint("c-exec",ConstraintKind.P_EXEC,"operation:set-balance","rule:p-exec:v1"),
   mk_constraint("account-active",ConstraintKind.DOMAIN,"account-1","rule:account-active"),
-  mk_constraint("balance-updated",ConstraintKind.DOMAIN,"account-1","rule:balance-updated"),
+  mk_constraint("balance-updated",ConstraintKind.POSTCONDITION,"account-1","rule:balance-updated"),
   mk_constraint("domain-rule",ConstraintKind.DOMAIN,"account-1","banking.balance-update.v1"))
  return SIRModule("sir:demo:1","LCSE-SIR/0.1.0","sem:1","tenant-a","account-1",4,"acct-id-v1",
   structures,(),cs,ThinkGraph("graph:1",(n,),(),resource_budget_ref="budget:v1",termination_condition_ref="term:v1"),
