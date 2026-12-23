@@ -1653,23 +1653,6 @@ class OpenDomainPipeline:
                         relation_evaluation_digest = digest({
                             "error": code, "scope_digest": scope_snapshot.scope_digest,
                         })
-            if journal is not None and journal.state != "PREPARED":
-                expected_gate = {
-                    "status": relation_gate_status,
-                    "value": relation_value,
-                    "graph_digest": relation_graph_digest,
-                    "evaluation_digest": relation_evaluation_digest,
-                    "scope_digest": (
-                        scope_snapshot.scope_digest
-                        if relation_gate_status != "NOT_REQUIRED" else ""
-                    ),
-                }
-                saved_gate = journal.payload.get("relation_gate", {
-                    "status": "NOT_REQUIRED", "value": "NOT_REQUIRED",
-                    "graph_digest": "", "evaluation_digest": "",
-                })
-                if saved_gate != expected_gate:
-                    raise ValueError("OPEN_DOMAIN_RUN_RELATION_GATE_REPLAY_MISMATCH")
         if (
             (journal is None or journal.state in {"PREPARED", "GENERATED"})
             and scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref
