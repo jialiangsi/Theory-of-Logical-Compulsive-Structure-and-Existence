@@ -37,3 +37,17 @@ That test applies the repository's PostgreSQL migrations in an isolated schema, 
 ## Scope boundary
 
 The P_id result is a finite, local proof for the explicitly frozen witness universe, candidate grammar, evidence snapshot, rule snapshot, scope and budgets. This slice does not yet demonstrate P_task/P_exec operation execution, every ecological relation semantic, arbitrary open-world ontology completeness or Production GA.
+
+
+## P_task / P_exec structural admission
+
+The JSON output also contains `operation_admission`. The demo binds the P_id receipt and typed compositional proof into the structural runtime, independently replays the P_id node, then verifies a signed operation definition and separate P_task/P_exec constraints.
+
+Expected boundaries:
+- identity-preserving operation proposal: accepted as a candidate;
+- task constraint failure: rejected;
+- execution-environment constraint failure: rejected;
+- identity-breaking output under PRESERVE: rejected;
+- `executable=false`, `authorization=NOT_GRANTED` for the accepted candidate.
+
+No external provider is called and no side effect is executed. Real provider execution and independent readback remain later production gates.
