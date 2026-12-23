@@ -65,6 +65,32 @@ class TargetStructureContract:
  target_ref:str;intent_ref:str;required_conditions:tuple[str,...];method_path_ref:str;completion_contract_ref:str;scope_id:str
  result_contract_ref:str="";lock_statuses:Mapping[str,str]=field(default_factory=dict)
 @dataclass(frozen=True)
+class PostconditionWitness:
+ condition_ref:str
+ output_structure_ref:str
+ scope_id:str
+ attribute_path:tuple[str,...]
+ expected_value:Any
+ output_digest:str
+ evidence_refs:tuple[str,...]
+ rule_snapshot_ref:str
+ rule_snapshot_digest:str
+ checker_ref:str
+ checker_version:str
+ witness_digest:str
+@dataclass(frozen=True)
+class ReadbackContract:
+ contract_ref:str
+ result_contract_ref:str
+ scope_id:str
+ target_ref:str
+ output_structure_refs:tuple[str,...]
+ postcondition_refs:tuple[str,...]
+ provider_ref:str
+ verifier_ref:str
+ mode:str
+ contract_digest:str
+@dataclass(frozen=True)
 class RelationAssertion:
  relation_id:str;relation_type:str;source_structure_refs:tuple[str,...];target_structure_refs:tuple[str,...]
  scope_id:str;evidence_refs:tuple[str,...];validity:CheckStatus;parameters:Mapping[str,Any]=field(default_factory=dict)
@@ -104,6 +130,7 @@ class Nmind:
  target_contract:TargetStructureContract;constraints:ConstraintContext;relations:tuple[RelationAssertion,...];meta_logic:MetaLogicContext
  domain_rule_status:CheckStatus;relation_status:CheckStatus;precondition_status:CheckStatus;postcondition_status:CheckStatus
  evidence_value:FourValue;identity_policy:IdentityChangePolicy;trace:tuple[Mapping[str,Any],...]=()
+ postcondition_witnesses:tuple[PostconditionWitness,...]=();readback_contract:ReadbackContract|None=None
 @dataclass(frozen=True)
 class ThinkGraph:
  graph_id:str;nodes:tuple[Nmind,...];edges:tuple[tuple[str,str],...];merge_policy_refs:tuple[str,...]=()
