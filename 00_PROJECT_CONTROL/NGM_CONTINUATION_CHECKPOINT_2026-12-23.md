@@ -727,8 +727,8 @@ This closes the bounded demonstration of P_id → P_task/P_exec candidate admiss
 ### 29.1 Verified repository state
 
 - Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`.
-- Latest fully green branch/test SHA: `ab98f01ffcfb1e488fff1c74ee9d2db63bc16c40f4db3acb3e099bdcd3632623`.
-- CI run: [`51385578212`](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51385578212).
+- Latest fully green branch/test SHA: `ff9f4280015659605e9f8e2616dcb2a01bca0972eef47f254db2f908913c2799`.
+- CI run: [`51386658364`](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51386658364).
   - Python 3.11/3.12/3.13: **732 passed / 3 skipped** each.
   - PostgreSQL 16 tenant-RLS/store integration: **52 passed**.
 - The preceding 5-failure CI at SHA `c74efdd5dbcdfece66f654f6f1b16d636c10dc51559d68f944e61cd9faa19de7` exposed an over-strict adapter check that assumed every test/adapter result object exposed `target_structure_ref`. The final guard now enforces the exact identity-scope digest and validates a target field when supplied; the real P_id service returns both. The fully green run above includes that correction.
@@ -780,7 +780,7 @@ The typed outcome surface is now present for P_id lock failures. Candidate resul
 
 ### 29.5 Immediate next engineering order
 
-1. Object- and semantic-axis P_id scope digests are now tested, and the old signed contract is rejected after either axis expands. Complete the new-contract re-proof lifecycle for these two axes and add one combined PostgreSQL end-to-end revalidation run.
+1. Object- and semantic-axis P_id scope digests are tested; the old signed contract is rejected after either axis changes, and a fresh signed contract successfully re-proves at the P_id reducer layer for both object-domain and semantic-domain revisions. Still add the full OpenDomain runtime revalidation path and one combined PostgreSQL end-to-end revalidation run.
 2. Expired evidence is tested through the evidence-backed P_id reducer as INCONCLUSIVE/INSUFFICIENT_EVIDENCE; the identity-scope digest changes for EXPIRED, REVOKED and CONFLICT. Both non-target signed revocation (successful fresh proof after revalidation) and identity-decisive signed revocation (INCONCLUSIVE/IDENTITY_BLOCKED with no candidate generation) are now tested through P_id → OpenDomain. Still add contradiction through the full runtime and its recovery path.
 3. Candidate presentation statuses now round-trip in the run journal, with source-path assertions for conflict, false, out-of-scope and formal invalidity. Complete source-path RESOURCE_LIMIT/UNKNOWN cases and adversarial payload mutation/replay tests proving presentation status cannot be forged.
 4. Add adversarial tamper, replay, key/contract mismatch, tenant substitution and budget-boundary cases to the operator demo.
