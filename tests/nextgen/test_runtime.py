@@ -10,7 +10,8 @@ class Domain:
   n=self.node
   return DomainProposal(
    n.candidate_outputs,n.domain_rule_status,n.relation_status,n.precondition_status,
-   n.postcondition_status,n.relations,n.postcondition_witnesses,n.readback_contract)
+   n.postcondition_status,n.relations,n.postcondition_witnesses,n.readback_contract,
+   n.postcondition_contract_required)
 class Meta:
  def __init__(self,value):self.value=value
  def evaluate(self,request,proposal):return self.value
