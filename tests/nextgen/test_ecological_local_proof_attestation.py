@@ -687,7 +687,7 @@ def test_ecological_relation_artifact_v4_breaks_full_scope_contract_content_addr
         rule_refs=("rule:lcse.ecological.participants.have_p_id",),
         rule_versions=("1.0.0",),
         rule_digests=("b" * 64,),
-        required_proof_refs=participant_identity_proof_refs,
+        required_proof_refs=(),
         expected_effect="ECOLOGICAL_OBLIGATION:PARTICIPANTS_HAVE_P_ID:PROVEN",
         expected_output_digests=("c" * 64,),
     )
@@ -888,7 +888,7 @@ def test_proof_replay_bundle_v6_builder_roundtrips_v4_ecological_artifact(monkey
         relation_constraint_basis_digest="e" * 64,
         proof_target_assignment_digest="f" * 64,
         proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
-        required_proof_refs=participant_identity_proof_refs,
+        required_proof_refs=(),
         scope_basis_digest=scope.relation_basis_digest,
         evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
         rule_snapshot_digest=rule_snapshot.snapshot_digest,
@@ -917,7 +917,7 @@ def test_proof_replay_bundle_v6_builder_roundtrips_v4_ecological_artifact(monkey
         relation_constraint_assignment_digest=artifact.proof_target_assignment_digest,
         ecological_relation_artifact_digest=artifact.content_digest,
         required_assumption_refs=(),
-        required_proof_refs=participant_identity_proof_refs,
+        required_proof_refs=(),
         required_identity_target_refs=participants,
         issued_at=(NOW - timedelta(minutes=1)).isoformat(),
         expires_at=(NOW + timedelta(hours=1)).isoformat(),
@@ -1223,7 +1223,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     ))
     relation_assignment = ecological_relation_assignment_digest(
         EcologicalRelationKind.ENVIRONMENT_DERIVATION,
-        relation_basis, (obligation_kind,), (), participant_identity_proof_refs,
+        relation_basis, (obligation_kind,), participant_identity_proof_refs, (),
     )
     identity_bindings_digest = digest([item.body() for item in participant_bindings])
     proof_reference_nodes = []
