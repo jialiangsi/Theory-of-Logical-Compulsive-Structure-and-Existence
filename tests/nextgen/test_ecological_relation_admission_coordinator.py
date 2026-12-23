@@ -99,7 +99,7 @@ def _coordinator(*, include_local=True):
         certificate_digest="e" * 64,
     )
     local_store = _ProofStore((root, local) if include_local else (root,))
-    replay_store = object()
+    replay_store = SimpleNamespace(get_proof=lambda proof_ref: None)
     replay = _ReplayService(replay_store, local_store)
     contract = SimpleNamespace(
         ecological_relation_artifact_digest="f" * 64,
