@@ -593,7 +593,9 @@ def test_evidence_backed_projector_rejects_claim_payload_substitution():
 
 def test_worker_verifies_real_signed_p_id_contract_receipt_and_revocation_snapshot():
     from lcse_nextgen.ecological_proof_reference_attestations import EcologicalProofReferenceAttestation
-    from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalParticipantIdentityProofBinding, EcologicalProofReferenceBinding,
+    )
     from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
     from lcse_nextgen.ps_identity_revocation import (
         Ed25519PSIdentityRevocationSnapshotSigner,
@@ -664,8 +666,53 @@ def test_worker_verifies_real_signed_p_id_contract_receipt_and_revocation_snapsh
     profile.ps_identity_revocation_authorities = {
         (revocation_issuer, revocation_verifier_id): revocation_verifier,
     }
-    bundle = SimpleNamespace(new_scope_snapshot=scope)
+    identity_binding = EcologicalParticipantIdentityProofBinding(
+        participant_ref=binding.participant_ref,
+        proof_ref=binding.proof_ref,
+        receipt_ref=receipt.receipt_ref,
+        identity_contract_ref=identity_contract.contract_ref,
+        identity_scope_digest=identity_contract.scope_digest,
+        certificate_digest=receipt.certificate_digest,
+        checker_version=receipt.checker_version,
+        candidate_language_digest=receipt.candidate_language_digest,
+        candidate_language_complete=receipt.candidate_language_complete,
+    )
+    artifact = SimpleNamespace(
+        relation_ref=attestation.relation_ref,
+        participant_identity_bindings=(identity_binding,),
+    )
+    bundle = SimpleNamespace(
+        new_scope_snapshot=scope,
+        ecological_relation_artifacts=(artifact,),
+    )
     assert profile._verify_p_id_attestation(bundle, attestation, NOW) is True
+
+    # The receipt's checker/language claims must match the artifact's independently
+    # bound participant identity proof, not fields on the generic proof-reference edge.
+    profile_bundle_with_wrong_checker = SimpleNamespace(
+        new_scope_snapshot=scope,
+        ecological_relation_artifacts=(SimpleNamespace(
+            relation_ref=attestation.relation_ref,
+            participant_identity_bindings=(replace(
+                identity_binding, checker_version="eag-ps-checker:wrong",
+            ),),
+        ),),
+    )
+    assert profile._verify_p_id_attestation(
+        profile_bundle_with_wrong_checker, attestation, NOW,
+    ) is False
+    profile_bundle_with_wrong_language = SimpleNamespace(
+        new_scope_snapshot=scope,
+        ecological_relation_artifacts=(SimpleNamespace(
+            relation_ref=attestation.relation_ref,
+            participant_identity_bindings=(replace(
+                identity_binding, candidate_language_digest="f" * 64,
+            ),),
+        ),),
+    )
+    assert profile._verify_p_id_attestation(
+        profile_bundle_with_wrong_language, attestation, NOW,
+    ) is False
 
     revoked_snapshot = revocation_signer.sign(
         tenant_ref=scope.tenant_ref, sequence=2,
