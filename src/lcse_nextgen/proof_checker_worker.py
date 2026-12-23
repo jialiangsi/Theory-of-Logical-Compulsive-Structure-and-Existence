@@ -386,6 +386,37 @@ class HMACReferenceTrustProfile:
         receipt = record.receipt
         scope = bundle.new_scope_snapshot
         binding = attestation.binding
+        artifacts = tuple(
+            item for item in getattr(bundle, "ecological_relation_artifacts", ())
+            if getattr(item, "relation_ref", None) == attestation.relation_ref
+        )
+        if len(artifacts) != 1:
+            return False
+        identity_bindings = tuple(
+            item for item in getattr(artifacts[0], "participant_identity_bindings", ())
+            if getattr(item, "participant_ref", None) == binding.participant_ref
+        )
+        if len(identity_bindings) != 1:
+            return False
+        identity_binding = identity_bindings[0]
+        validate_identity_binding = getattr(identity_binding, "validate", None)
+        if (
+            not callable(validate_identity_binding)
+            or validate_identity_binding()
+            or identity_binding.proof_ref != binding.proof_ref
+            or identity_binding.receipt_ref != binding.source_receipt_ref
+            or identity_binding.receipt_ref != receipt.receipt_ref
+            or identity_binding.identity_contract_ref != binding.source_contract_ref
+            or identity_binding.identity_contract_ref != contract.contract_ref
+            or identity_binding.identity_scope_digest != binding.source_scope_digest
+            or identity_binding.identity_scope_digest != contract.scope_digest
+            or identity_binding.certificate_digest != binding.source_certificate_digest
+            or identity_binding.certificate_digest != receipt.certificate_digest
+            or identity_binding.checker_version != receipt.checker_version
+            or identity_binding.candidate_language_digest != receipt.candidate_language_digest
+            or identity_binding.candidate_language_complete != receipt.candidate_language_complete
+        ):
+            return False
         authority_key = (
             receipt.issuer_ref, receipt.verifier_id, receipt.checker_ref,
             contract.issuer_ref, contract.verifier_id,
@@ -460,9 +491,9 @@ class HMACReferenceTrustProfile:
             "rule_snapshot_ref": scope.rule_snapshot_ref,
             "rule_version": scope.rule_version,
             "rule_snapshot_digest": parameter_digests.get("rule_snapshot"),
-            "checker_version": binding.checker_version,
-            "candidate_language_digest": binding.candidate_language_digest,
-            "candidate_language_complete": binding.candidate_language_complete,
+            "checker_version": identity_binding.checker_version,
+            "candidate_language_digest": identity_binding.candidate_language_digest,
+            "candidate_language_complete": identity_binding.candidate_language_complete,
         }
         return bool(
             contract_verifier.verify(contract, expected_contract, now=now)
