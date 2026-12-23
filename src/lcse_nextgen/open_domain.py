@@ -1210,11 +1210,17 @@ class OpenDomainPipeline:
         actual_targets = tuple(sorted(proof.instance_ref for proof in proofs))
         if (
             len(actual_targets) != len(set(actual_targets))
+            or len({proof.proof_ref for proof in proofs}) != len(proofs)
             or actual_targets != targets
             or any(proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY for proof in proofs)
         ):
             raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_IDENTITY_PROOF_COVERAGE_INVALID")
         for proof in proofs:
+            expected_identity_scope = scope_snapshot.to_identity_local_scope(
+                proof.instance_ref,
+            )
+            if proof.scope.scope_digest != expected_identity_scope.scope_digest:
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_IDENTITY_SCOPE_BINDING_INVALID")
             self._verify_journal_identity_proof(proof, scope_snapshot, journal, now=now)
         return tuple(sorted(proofs, key=lambda proof: proof.proof_ref))
 
