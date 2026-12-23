@@ -817,6 +817,7 @@ class OpenDomainPipeline:
                 != _identity_evidence_snapshot_digest
                 or (
                     _identity_evidence_snapshot is not None
+                    and journal.payload.get("identity_evidence_snapshot") is not None
                     and journal.payload.get("identity_evidence_snapshot")
                     != _evidence_snapshot_to_payload(_identity_evidence_snapshot)
                 )
