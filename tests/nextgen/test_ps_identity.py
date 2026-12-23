@@ -562,6 +562,52 @@ def test_evidence_backed_projector_preserves_conflict_and_missing_attribute_as_u
     assert missing.ps_status == "INSUFFICIENT_EVIDENCE"
 
 
+def test_p_id_identity_contract_cannot_be_reused_after_object_or_semantic_scope_expansion():
+    scope, snapshot, resolver, _, _ = _evidence_backed_fixture()
+    service, _ = make_service(projector=SnapshotPSReductionProjector(resolver))
+    original = service.reduce(scope, snapshot, now=NOW)
+    assert original.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
+
+    expanded_objects = tuple(sorted(
+        scope.object_domain.entries + (
+            ObjectDomainEntry("object:c", "v1", "type:entity", h("object:c")),
+        ),
+        key=lambda item: item.object_ref,
+    ))
+    object_expanded_scope = replace(
+        scope,
+        object_domain=replace(
+            scope.object_domain,
+            snapshot_ref="objects:alpha:expanded",
+            entries=expanded_objects,
+        ),
+    )
+    object_result = service.reduce(object_expanded_scope, snapshot, now=NOW)
+    assert object_result.status == PSIdentityLockStatus.REJECTED
+    assert "PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND" in object_result.issues
+
+    expanded_semantics = tuple(sorted(
+        scope.semantic_domain.bindings + (
+            SemanticBinding(
+                "predicate:additional", "PREDICATE", "v1", h("predicate:additional"),
+            ),
+        ),
+        key=lambda item: item.semantic_ref,
+    ))
+    semantic_expanded_scope = replace(
+        scope,
+        semantic_domain=replace(
+            scope.semantic_domain,
+            snapshot_ref="semantics:alpha:expanded",
+            semantic_version="sem:v2",
+            bindings=expanded_semantics,
+        ),
+    )
+    semantic_result = service.reduce(semantic_expanded_scope, snapshot, now=NOW)
+    assert semantic_result.status == PSIdentityLockStatus.REJECTED
+    assert "PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND" in semantic_result.issues
+
+
 def test_evidence_backed_projector_rejects_claim_payload_substitution():
     scope, snapshot, resolver, _, _ = _evidence_backed_fixture()
     bad_record = replace(snapshot.records[0], payload={
