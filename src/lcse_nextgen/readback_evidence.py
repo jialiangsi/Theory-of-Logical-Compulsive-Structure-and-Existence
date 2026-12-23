@@ -1,9 +1,11 @@
 """Independent resolution and validation of live readback evidence snapshots."""
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import datetime, timezone
 from typing import Any
 
+from .eag_ps import digest
 from .evidence import EvidenceGraph
 from .model import FourValue
 
@@ -55,6 +57,9 @@ class EvidenceStoreReadbackResolver:
             ):
                 return False
             current = now.astimezone(timezone.utc)
+            integrity_check = getattr(self.evidence_store, "verify_integrity", None)
+            if callable(integrity_check) and not integrity_check():
+                return False
             source = self.evidence_store.snapshot(now=now)
             if not isinstance(source.tenant_ref, str) or not source.tenant_ref.strip():
                 return False
@@ -68,44 +73,74 @@ class EvidenceStoreReadbackResolver:
             if any(len(items) != 1 for items in matches.values()):
                 return False
             claims_by_predicate = {ref: items[0] for ref, items in matches.items()}
-            claim_ids = tuple(sorted(claim.claim_id for claim in claims_by_predicate.values()))
-            scoped = self.evidence_store.snapshot_for_claims(
-                claim_ids, scope_id, now=now,
-            )
-            if (
-                scoped.snapshot_digest != receipt.observation_evidence_snapshot_digest
-                or scoped.tenant_ref != source.tenant_ref
-            ):
+            selected_claims = tuple(sorted(
+                claims_by_predicate.values(), key=lambda item: item.claim_id,
+            ))
+            selected_claim_ids = {claim.claim_id for claim in selected_claims}
+            selected_records = []
+            for record in source.records:
+                if record.claim_id not in selected_claim_ids or record.scope_id != scope_id:
+                    continue
+                payload = record.payload
+                claim = next(
+                    item for item in selected_claims if item.claim_id == record.claim_id
+                )
+                if (
+                    payload.get("claim_id") != claim.claim_id
+                    or payload.get("subject_ref") != target_ref
+                    or payload.get("predicate_ref") != claim.predicate_ref
+                    or payload.get("scope_id") != scope_id
+                    or payload.get("target_structure_ref") != target_ref
+                    or payload.get("observed_version") != expected_version
+                    or payload.get("provider_ref") != provider_ref
+                    or payload.get("observed_state_hash") != receipt.observed_state_hash
+                ):
+                    continue
+                observed_at = _aware(record.observed_at)
+                if (
+                    observed_at > current
+                    or (current - observed_at).total_seconds() > self.max_observation_age_seconds
+                ):
+                    continue
+                selected_records.append(record)
+            selected_records = tuple(sorted(selected_records, key=lambda item: item.evidence_id))
+            if not selected_records:
+                return False
+            evidence_ids = {record.evidence_id for record in selected_records}
+            selected_receipts = tuple(sorted(
+                (item for item in source.verification_receipts if item.evidence_id in evidence_ids),
+                key=lambda item: item.evidence_id,
+            ))
+            if len(selected_receipts) != len(selected_records):
+                return False
+            selected_revocations = tuple(sorted(
+                (item for item in source.revocation_receipts if item.evidence_id in evidence_ids),
+                key=lambda item: item.evidence_id,
+            ))
+            snapshot_body = {
+                "claims": [asdict(item) for item in selected_claims],
+                "records": [asdict(item) for item in selected_records],
+                "verification_receipts": [asdict(item) for item in selected_receipts],
+            }
+            if selected_revocations:
+                snapshot_body["revocation_receipts"] = [
+                    asdict(item) for item in selected_revocations
+                ]
+            if source.tenant_ref:
+                snapshot_body["tenant_ref"] = source.tenant_ref
+            snapshot_digest = digest(snapshot_body)
+            if snapshot_digest != receipt.observation_evidence_snapshot_digest:
                 return False
             graph = EvidenceGraph(
-                scoped.claims, scoped.records,
-                verification_receipts=scoped.verification_receipts,
-                revocation_receipts=scoped.revocation_receipts,
+                selected_claims, selected_records,
+                verification_receipts=selected_receipts,
+                revocation_receipts=selected_revocations,
                 verifier=self.evidence_store.verifier,
                 revocation_verifier=getattr(self.evidence_store, "revocation_verifier", None),
-                source_snapshot_digest=scoped.snapshot_digest,
-                source_tenant_ref=scoped.tenant_ref,
+                source_snapshot_digest=snapshot_digest,
+                source_tenant_ref=source.tenant_ref,
             )
-            for predicate_ref, claim in claims_by_predicate.items():
-                selected = tuple(record for record in scoped.records if record.claim_id == claim.claim_id)
-                if not selected:
-                    return False
-                for record in selected:
-                    payload = record.payload
-                    if (
-                        payload.get("claim_id") != claim.claim_id
-                        or payload.get("subject_ref") != target_ref
-                        or payload.get("predicate_ref") != predicate_ref
-                        or payload.get("scope_id") != scope_id
-                        or payload.get("target_structure_ref") != target_ref
-                        or payload.get("observed_version") != expected_version
-                        or payload.get("provider_ref") != provider_ref
-                        or payload.get("observed_state_hash") != receipt.observed_state_hash
-                    ):
-                        return False
-                    observed_at = _aware(record.observed_at)
-                    if observed_at > current or (current - observed_at).total_seconds() > self.max_observation_age_seconds:
-                        return False
+            for claim in selected_claims:
                 assessment = graph.assess(
                     claim.claim_id, scope_id, now=now, subject_ref=target_ref,
                 )

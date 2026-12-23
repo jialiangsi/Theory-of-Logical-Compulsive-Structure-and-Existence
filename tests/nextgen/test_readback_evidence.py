@@ -6,6 +6,7 @@ from lcse_nextgen.evidence import (
     ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
 )
 from lcse_nextgen.evidence_store import SQLiteEvidenceStore
+from lcse_nextgen.protocol import HMACReadbackVerifier, ProtocolLifecycle
 from lcse_nextgen.readback_evidence import EvidenceStoreReadbackResolver
 
 
@@ -73,6 +74,56 @@ def test_readback_resolver_recomputes_scoped_snapshot_and_requires_true_postcond
         }),
         contract, now=NOW + timedelta(seconds=5),
     )
+
+
+def test_readback_resolver_ignores_older_observations_for_the_same_claim(tmp_path):
+    store, contract, receipt = build_store(tmp_path)
+    verifier = store.verifier
+    claim = next(c for c in store.snapshot(now=NOW).claims if c.predicate_ref == PREDICATES[0])
+    old_payload = {
+        "claim_id": claim.claim_id, "subject_ref": TARGET,
+        "predicate_ref": PREDICATES[0], "scope_id": SCOPE,
+        "target_structure_ref": TARGET, "observed_version": 6,
+        "provider_ref": PROVIDER, "observed_state_hash": "b" * 64,
+    }
+    old_time = NOW - timedelta(hours=1)
+    old_record = EvidenceRecord(
+        "evidence:readback:old", claim.claim_id, "SUPPORTS",
+        "source:readback:old", "family:readback:old",
+        SCOPE, old_time.isoformat(), old_payload, digest(old_payload),
+        EvidenceVerification.VERIFIED, (NOW + timedelta(hours=1)).isoformat(),
+        ("provenance:readback:old",),
+    )
+    old_receipt = verifier.sign(
+        old_record, verified_at=NOW.isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    store.append_evidence(old_record, receipt=old_receipt, now=NOW)
+    assert EvidenceStoreReadbackResolver(store).verify(
+        receipt, contract, now=NOW + timedelta(seconds=5),
+    )
+
+
+def test_hmac_readback_verifier_requires_independent_typed_evidence_resolution(tmp_path):
+    store, contract, evidence_receipt = build_store(tmp_path)
+    resolver = EvidenceStoreReadbackResolver(store)
+    verifier = HMACReadbackVerifier(
+        b"readback-hmac-key-at-least-32-bytes-long!!",
+        "readback:hmac:test", evidence_resolver=resolver,
+    )
+    record = ProtocolLifecycle(
+        "protocol:readback:evidence", request_hash="1" * 64, sir_hash="2" * 64,
+        target_structure_ref=TARGET, readback_contracts=(contract,),
+    )
+    receipt = verifier.sign(
+        record, readback_contract_ref=contract[0],
+        target_structure_ref=TARGET, observed_version=7,
+        observed_state_hash="a" * 64, outcome="MATCH",
+        observed_at=NOW.isoformat(), receipt_id="readback:hmac:evidence",
+        provider_ref=PROVIDER,
+        observation_evidence_snapshot_digest=evidence_receipt.observation_evidence_snapshot_digest,
+    )
+    assert verifier.verify(receipt, record, now=NOW + timedelta(seconds=5))
 
 
 def test_readback_resolver_rejects_conflict_even_with_a_fresh_signed_snapshot(tmp_path):
