@@ -133,11 +133,14 @@ class SQLiteEvidenceStore:
             c.close()
 
     def _append_event(self, c: sqlite3.Connection, action: str, entity_id: str,
-                      payload: dict[str, Any]) -> None:
+                      payload: dict[str, Any], *, now: datetime | None = None) -> None:
         row = c.execute("SELECT sequence,event_hash FROM lcse_evidence_event ORDER BY sequence DESC LIMIT 1").fetchone()
         sequence = (row["sequence"] + 1) if row else 1
         previous_hash = row["event_hash"] if row else ""
-        occurred_at = datetime.now(timezone.utc).isoformat()
+        instant = now or datetime.now(timezone.utc)
+        if not isinstance(instant, datetime) or instant.tzinfo is None:
+            raise ValueError("EVIDENCE_EVENT_NOW_MUST_BE_TIMEZONE_AWARE")
+        occurred_at = instant.isoformat()
         body = {"sequence": sequence, "action": action, "entity_id": entity_id,
             "previous_hash": previous_hash, "payload": payload, "occurred_at": occurred_at}
         c.execute(
@@ -146,12 +149,15 @@ class SQLiteEvidenceStore:
             (sequence, action, entity_id, previous_hash, digest(body), _canonical(payload), occurred_at),
         )
 
-    def register_claim(self, claim: ClaimRecord) -> bool:
+    def register_claim(self, claim: ClaimRecord, *, now: datetime | None = None) -> bool:
         if not isinstance(claim, ClaimRecord) or not all((claim.claim_id, claim.subject_ref,
             claim.predicate_ref, claim.object_ref, claim.scope_id, claim.semantics_version)):
             raise ValueError("EVIDENCE_CLAIM_FIELDS_REQUIRED")
+        instant = now or datetime.now(timezone.utc)
+        if not isinstance(instant, datetime) or instant.tzinfo is None:
+            raise ValueError("EVIDENCE_CLAIM_NOW_MUST_BE_TIMEZONE_AWARE")
         raw = _canonical(asdict(claim)); record_digest = digest(asdict(claim))
-        created_at = datetime.now(timezone.utc).isoformat()
+        created_at = instant.isoformat()
         c = self._connect()
         try:
             c.execute("BEGIN IMMEDIATE")
@@ -163,7 +169,10 @@ class SQLiteEvidenceStore:
                 return False
             c.execute("INSERT INTO lcse_claim(claim_id,record_json,record_digest,created_at) VALUES(?,?,?,?)",
                 (claim.claim_id, raw, record_digest, created_at))
-            self._append_event(c, "CLAIM_REGISTERED", claim.claim_id, {"record_digest": record_digest})
+            self._append_event(
+                c, "CLAIM_REGISTERED", claim.claim_id,
+                {"record_digest": record_digest}, now=instant,
+            )
             c.commit()
             return True
         except Exception:
@@ -218,8 +227,10 @@ class SQLiteEvidenceStore:
             if receipt is not None:
                 c.execute("INSERT INTO lcse_evidence_verification_receipt(evidence_id,receipt_json,receipt_digest,created_at) VALUES(?,?,?,?)",
                     (record.evidence_id, receipt_raw, receipt_digest, created_at))
-            self._append_event(c, "EVIDENCE_APPENDED", record.evidence_id,
-                {"record_digest": record_digest, "receipt_digest": receipt_digest})
+            self._append_event(
+                c, "EVIDENCE_APPENDED", record.evidence_id,
+                {"record_digest": record_digest, "receipt_digest": receipt_digest}, now=now,
+            )
             c.commit()
             return True
         except Exception:
