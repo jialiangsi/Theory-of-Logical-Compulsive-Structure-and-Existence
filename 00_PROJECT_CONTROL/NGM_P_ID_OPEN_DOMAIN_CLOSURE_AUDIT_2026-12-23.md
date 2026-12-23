@@ -1,0 +1,93 @@
+# NGM P_id / OpenDomain closure audit delta — 2026-12-23
+
+**Status:** VERIFIED RESEARCH-KERNEL AUDIT DELTA — NOT A PRODUCTION OR ALPHA ACCEPTANCE  
+**Repository:** `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`  
+**Branch:** `research/ngm-proof-closure-admission-gate-2026-12-23`  
+**Authoritative continuation record:** `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, section 29.
+
+## 1. Scope and theory boundary
+
+This audit delta concerns the current NGM P_id-to-OpenDomain integration only. It does not replace or collapse the theory layers:
+
+1. **逻辑迫使性结构存在论** — the overall ontological/theoretical basis.
+2. **逻辑迫使性结构还原体系** — the underlying meta-logical reduction and admissibility basis.
+3. **逻辑结构运算体系** — the structural computation model, including identity, relations, constraints, operations, transformation, evolution and verification.
+4. **LCSE Middleware / NGM** — one software realization path for selected structural computation mechanisms; it is not the whole theory or all of structural computation.
+
+The source V1.0 text's seven-part core deconstruction, reduction-system chapters, computational-thinking architecture, virtual fitting model, topology-photonic computing mechanism and Genesis compiler are different conceptual levels. Hardware and virtual-consciousness research are not prerequisites for this middleware release slice. The first software Alpha is bounded and scope-explicit, not a claim of universal open-world completeness.
+
+P_id, P_task and P_exec remain distinct:
+- `P_id(S)` establishes a participant's structural identity within a declared frozen scope.
+- `P_task(S, Goal, C)` evaluates the task-specific target and postconditions.
+- `P_exec(S, O, C)` evaluates current authorization, resources, environment and execution preconditions.
+
+A relation `R(S_n)` has its own semantics and proof obligations. A precondition resolver does not prove a relation.
+
+## 2. Verified P_id composition path
+
+The active branch connects:
+
+`OpenDomainScopeSnapshot`
+→ scope-local evidence snapshot
+→ evidence-backed P(S) projection
+→ bounded finite EAG-PS candidate generation
+→ independent detailed checker
+→ signed P_id receipt and immutable identity record
+→ typed `P_ID_IDENTITY` leaf in `ProofCertificateV2`
+→ independent compositional replay
+→ OpenDomain candidate admission
+→ durable run journal and recovery.
+
+The typed P_id leaf is not a generic assertion. It binds the target, proof/receipt/contract refs, EAG-PS certificate digest, participant identity-scope digest, source and scope evidence digests, rule snapshot, candidate-language digest and checker version. The checker re-loads the immutable identity record and independently replays the finite certificate; it does not accept the producer's `locked` Boolean as proof.
+
+The participant identity scope binds object, semantic and evidence snapshots plus structural parameters. It deliberately excludes task/relation target artifacts that may consume P_id and would otherwise create circular dependencies. P_id is bounded by the exact declared universe, language, precision, evidence and rule snapshot; it does not establish a global theorem about an open world.
+
+## 3. Evidence-scope expansion and re-proof lifecycle
+
+The earlier implementation detected evidence added after P_id and failed closed, but the re-proof lifecycle was not yet demonstrated. The current branch now tests:
+
+1. P_id is issued against a frozen participant evidence projection.
+2. New evidence arrives after identity proof creation.
+3. The final evidence-domain projection changes, so the old P_id binding is no longer accepted for the expanded scope.
+4. OpenDomain returns `IDENTITY_REVALIDATION_REQUIRED`, marks affected candidates `UNRESOLVED` / `UNKNOWN` / non-admissible and persists the new scope and revalidation obligation.
+5. Repeating the original request recovers the same obligation without regenerating candidates.
+6. A new request uses the expanded scope, an immutable new identity-contract version and a freshly computed P_id proof. Only this new proof can authorize admission under the expanded scope.
+
+The lifecycle is demonstrated in the in-memory OpenDomain end-to-end test. PostgreSQL persistence for multiple immutable identity-contract scope versions is independently tested by migration 045 and its integration test. The combined re-proof lifecycle is not yet a single PostgreSQL end-to-end test.
+
+## 4. Durable typed P_id failure outcomes
+
+A P_id result that cannot establish a lock is no longer required to surface solely as an exception. The OpenDomain result preserves:
+- `identity_lock_status`: `INCONCLUSIVE`, `REJECTED`, `BOUNDED_ONLY`, or `NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE`;
+- sorted `identity_issues`;
+- `identity_ps_status` and `identity_checker_status`.
+
+The pipeline returns no candidates and does not invoke candidate generation when P_id cannot lock. With a durable run store, it records the exact input and identity evidence snapshots, failed target, typed result and digest in terminal `IDENTITY_BLOCKED`. Recovery validates the digest and request/claim/scope binding and returns the same result without rerunning the reducer or generator.
+
+Migration 046 adds `IDENTITY_BLOCKED` to the OpenDomain ledger's allowed state and trigger-guarded transition `PREPARED → IDENTITY_BLOCKED`. PostgreSQL tests cover the transition and terminality; the pipeline test covers an evidence-conflict/inconclusive result and idempotent recovery.
+
+This preserves evidence conflict and resource-limit distinctions in `identity_ps_status` and issue codes. It does not yet constitute a complete result-presentation contract for every candidate-level UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID and RESOURCE_LIMIT case.
+
+## 5. Database and test evidence
+
+Latest fully green code baseline before this documentation-only audit delta:
+
+- Code SHA: `6167643ed4ccff26d745bcbf75fae939d0cd3747570a480b6b891f3da774affa`.
+- CI run: [51377032290](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51377032290).
+- Python 3.11/3.12/3.13: 722 passed / 3 skipped each.
+- PostgreSQL 16 tenant-RLS/store integration: 52 passed.
+- PostgreSQL migration count: 46 (001–046).
+
+Migration 045 enables append-only P_id identity-contract versions keyed by participant identity scope digest. Migration 046 adds durable terminal P_id-blocked outcomes. These tests demonstrate schema and adapter behavior under the test PostgreSQL service; they do not prove a production deployment, production key custody or customer-data readiness.
+
+## 6. Remaining work before bounded internal Alpha
+
+1. End-to-end object-domain and semantic-domain expansion/re-proof, complementing the evidence-axis lifecycle.
+2. Scoped expiry, revocation and contradiction tests through actual P_id → OpenDomain execution; preserve four-valued and unknown semantics.
+3. Full candidate/result presentation types for UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID and RESOURCE_LIMIT with stable serialization/replay.
+4. Adversarial tamper, replay, key/contract mismatch, tenant substitution and resource-boundary cases.
+5. Operation postcondition closure and independent readback contracts; accepted proposals remain non-executable until external trust/provider gates pass.
+6. Formal semantics for ecological relations one at a time. The thirteen declared relation kinds remain `DECLARED_NOT_FORMALIZED`.
+7. Production KMS/HSM/PKI custody/rotation/revocation, sandbox/egress, real providers, independent readback, durable outbox/cross-store recovery, WORM audit, observability/SLO, security review, load/chaos/failover and disaster recovery.
+
+The branch remains an unmerged Research Kernel / Engineering Candidate. No Alpha release, global open-world completeness or Production GA claim is made.
