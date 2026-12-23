@@ -1408,6 +1408,28 @@ class OpenDomainPipeline:
                 proof_map[identity_proof.proof_ref] = identity_proof
             proofs = tuple(proof_map[key] for key in sorted(proof_map))
 
+        identity_proofs = tuple(sorted(
+            (
+                proof for proof in proofs
+                if proof.proof_kind is ProofKind.STRUCTURAL_IDENTITY
+            ),
+            key=lambda proof: proof.proof_ref,
+        ))
+        if scope_snapshot.identity_lock_required:
+            identity_targets = tuple(sorted(
+                scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,)
+            ))
+            actual_identity_targets = tuple(sorted(
+                proof.instance_ref for proof in identity_proofs
+            ))
+            if (
+                len(actual_identity_targets) != len(set(actual_identity_targets))
+                or actual_identity_targets != identity_targets
+            ):
+                raise ValueError("OPEN_DOMAIN_P_ID_PROOF_TARGET_COVERAGE_INVALID")
+        elif identity_proofs:
+            raise ValueError("OPEN_DOMAIN_P_ID_PROOFS_REQUIRE_IDENTITY_LOCK_SCOPE")
+
         input_local_scope = scope_snapshot.to_local_scope()
         for proof in proofs:
             proof_issues = proof.validate()
