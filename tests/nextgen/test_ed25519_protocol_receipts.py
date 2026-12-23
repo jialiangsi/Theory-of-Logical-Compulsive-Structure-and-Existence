@@ -166,6 +166,58 @@ def test_ed25519_readback_mismatch_requires_compensation_receipt():
     assert record.compensation_receipt_digest
 
 
+
+def test_ed25519_readback_binds_typed_provider_and_observation_evidence_snapshot():
+    signer, auth_verifier, execution_verifier, _, readback_verifier = dependencies()
+    record = replace(
+        start_record(),
+        readback_contracts=((
+            "readback:contract:001", "structure:target:001", 3,
+            "identity:target:v1", "scope:tenant:alpha", "provider:target",
+        ),),
+    )
+    record = to_execution_pending(record, signer, auth_verifier, execution_verifier)
+    success = signer.sign_execution(
+        record, execution_ref="execution:001", provider_ref="provider:target",
+        provider_request_id="provider-request:typed-readback", outcome="SUCCESS",
+        started_at=NOW.isoformat(),
+        completed_at=(NOW + timedelta(seconds=1)).isoformat(),
+        receipt_id="execution:typed-readback",
+    )
+    record = transition_protocol(
+        record, ProtocolState.EXECUTED_UNVERIFIED,
+        now=NOW + timedelta(seconds=2),
+        execution_receipt=success, execution_verifier=execution_verifier,
+    )
+    record = transition_protocol(
+        record, ProtocolState.READBACK_PENDING, now=NOW + timedelta(seconds=2),
+    )
+    receipt = signer.sign_readback(
+        record, readback_contract_ref="readback:contract:001",
+        target_structure_ref="structure:target:001", observed_version=3,
+        observed_state_hash="c" * 64, outcome="MATCH",
+        observed_at=(NOW + timedelta(seconds=3)).isoformat(),
+        receipt_id="readback:typed:001", provider_ref="provider:target",
+        observation_evidence_snapshot_digest="d" * 64,
+    )
+    assert readback_verifier.verify(
+        receipt, record, now=NOW + timedelta(seconds=4),
+    )
+    assert not readback_verifier.verify(
+        replace(receipt, provider_ref="provider:other"),
+        record, now=NOW + timedelta(seconds=4),
+    )
+    assert not readback_verifier.verify(
+        replace(receipt, observation_evidence_snapshot_digest="e" * 64),
+        record, now=NOW + timedelta(seconds=4),
+    )
+    committed = transition_protocol(
+        record, ProtocolState.VERIFIED_COMMITTED,
+        now=NOW + timedelta(seconds=4),
+        readback_receipt=receipt, readback_verifier=readback_verifier,
+    )
+    assert committed.state is ProtocolState.VERIFIED_COMMITTED
+
 def test_ed25519_protocol_receipts_reject_signature_and_scope_tampering():
     signer, auth_verifier, execution_verifier, _, _ = dependencies()
     record = start_record()
