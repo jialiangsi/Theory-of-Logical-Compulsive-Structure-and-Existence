@@ -2057,3 +2057,41 @@ def test_candidate_result_presentation_preserves_unknown_conflict_scope_invalid_
     assert tuple(item.presentation_status for item in recovered.candidates) == tuple(
         item.presentation_status for item in results
     )
+
+
+def test_open_domain_candidate_conflict_is_explicit_and_journal_replay_stable(tmp_path):
+    support = make_bundle()
+    payload = {"assertion": "not-active"}
+    refute_record = EvidenceRecord(
+        "evidence:pipeline:refute", CLAIM.claim_id, "REFUTES",
+        "source:pipeline:refute", "family:pipeline:refute",
+        CLAIM.scope_id, (NOW - timedelta(minutes=1)).isoformat(),
+        payload, digest(payload), EvidenceVerification.VERIFIED,
+        (NOW + timedelta(hours=1)).isoformat(), ("source-doc:pipeline:refute",),
+    )
+    refute_receipt = EVIDENCE_VERIFIER.sign(
+        refute_record,
+        verified_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    refute = EvidenceBundle(refute_record, refute_receipt)
+    pipeline, evidence_store, candidate_store, _ = build_pipeline(tmp_path)
+    pipeline.evidence_provider = FakeEvidenceProvider((support, refute))
+    pipeline.run_store = MemoryRunStore()
+
+    first = pipeline.run(request(), now=NOW)
+    candidate = first.candidates[0]
+    assert candidate.state is CandidateState.EVIDENCE_CONFLICT
+    assert candidate.evidence_value == FourValue.CONFLICT.value
+    assert candidate.presentation_status == "CONFLICT"
+    assert candidate.reason == "EVIDENCE_CONFLICT"
+    assert candidate.admissible is False
+    assert candidate_store.get(candidate.candidate_id).state is CandidateState.EVIDENCE_CONFLICT
+    assert pipeline.run_store.get(request().request_id).state == "COMPLETED"
+
+    recovered = pipeline.run(request(), now=NOW + timedelta(minutes=1))
+    assert recovered == first
+    assert recovered.candidates[0].presentation_status == "CONFLICT"
+    assert pipeline.generator.calls == 1
+    assert evidence_store.verify_integrity()
+    assert candidate_store.verify_integrity()
