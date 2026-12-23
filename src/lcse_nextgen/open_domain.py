@@ -299,7 +299,10 @@ def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
         EvidenceDomainEntry(**item) for item in evidence_domain["entries"]
     )
     from .relation_constraints import RelationConstraint, RelationConstraintKind
-    from .relation_semantics import EcologicalRelationConstraint, EcologicalRelationKind
+    from .relation_semantics import (
+        EcologicalRelationConstraint, EcologicalRelationConstraintElementProofInput,
+        EcologicalRelationKind,
+    )
     relation_constraints = tuple(
         (
             EcologicalRelationConstraint(
@@ -312,6 +315,10 @@ def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
                 proof_target_contract_ref=item["proof_target_contract_ref"],
                 proof_obligation_kinds=tuple(item.get("proof_obligation_kinds", ())),
                 required_proof_refs=tuple(item.get("required_proof_refs", ())),
+                relation_constraint_element_bindings=tuple(
+                    EcologicalRelationConstraintElementProofInput(**binding)
+                    for binding in item.get("relation_constraint_element_bindings", ())
+                ),
             ) if "relation_kind" in item else RelationConstraint(
                 item["constraint_ref"], item["relation_ref"],
                 RelationConstraintKind(item["kind"]),
