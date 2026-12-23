@@ -1764,6 +1764,11 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         claim_ids=scope.claim_refs,
         scope_id=scope.scope_id,
     )
+    revoked_entry = next(
+        item for item in expanded_evidence_domain.entries
+        if item.evidence_ref == "evidence:p-id:c"
+    )
+    assert revoked_entry.status == "REVOKED"
     expanded_scope = replace(scope, evidence_domain=expanded_evidence_domain)
     expanded_identity_snapshot = evidence_store.snapshot_for_claims(
         scope.claim_refs, scope.scope_id, now=revalidation_now,
