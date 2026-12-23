@@ -460,6 +460,64 @@ def test_ecological_relation_artifact_binds_typed_proof_reference_nodes_and_all_
         )
     )
 
+    # V4 removes the full-scope snapshot digest from the content-addressed
+    # artifact, breaking the artifact -> target contract -> scope snapshot
+    # -> artifact digest cycle without weakening the scope-basis binding.
+    v4_nodes = []
+    v4_node_by_ref = {}
+    for node in nodes:
+        output = dict(node.output_structure)
+        assignment = dict(output["assignment"])
+        assignment.pop("scope_snapshot_digest", None)
+        assignment.pop("relation_scope_snapshot_digest", None)
+        output["assignment"] = assignment
+        updated = replace(node, output_structure=output, output_digest=digest(output))
+        v4_nodes.append(updated)
+        v4_node_by_ref[updated.node_ref] = updated
+    v4_nodes = tuple(v4_nodes)
+    v4_certificate = replace(
+        certificate, nodes=v4_nodes,
+        rule_protocol_digest=rule_protocol_digest_v2(v4_nodes),
+    )
+    v4_proof_reference_bindings = tuple(
+        replace(
+            item,
+            expected_output_digest=v4_node_by_ref[item.certificate_node_ref].output_digest,
+        )
+        for item in artifact.proof_reference_bindings
+    )
+    v4_obligation_bindings = tuple(
+        replace(
+            item,
+            expected_output_digests=tuple(
+                v4_node_by_ref[ref].output_digest for ref in item.certificate_node_refs
+            ),
+        )
+        for item in artifact.obligation_bindings
+    )
+    v4_artifact = seal_ecological_relation_proof_artifact(replace(
+        artifact,
+        schema_version="lcse-ecological-relation-proof/4",
+        scope_snapshot_digest="",
+        certificate_digest=v4_certificate.certificate_digest,
+        proof_reference_bindings=v4_proof_reference_bindings,
+        obligation_bindings=v4_obligation_bindings,
+        artifact_ref="",
+    ))
+    v4_target = SimpleNamespace(
+        **{
+            **vars(target),
+            "ecological_relation_artifact_digest": v4_artifact.content_digest,
+        }
+    )
+    assert "scope_snapshot_digest" not in v4_artifact.body()
+    assert v4_artifact.validate() == ()
+    assert v4_certificate.validate() == ()
+    assert v4_artifact.validate_against(
+        constraint=constraint, certificate=v4_certificate,
+        target_contract=v4_target, **snapshots,
+    ) == ()
+
 
 def test_ecological_relation_artifact_store_is_tenant_scoped_immutable_and_content_addressed():
     artifact = seal_ecological_relation_proof_artifact(_artifact())
