@@ -532,6 +532,8 @@ def resolve_ecological_relation_preconditions(
         inputs.relation_constraint_element_bindings
         if isinstance(inputs.relation_constraint_element_bindings, tuple) else ()
     )
+    if not isinstance(inputs.relation_constraint_element_bindings, tuple):
+        issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDINGS_INVALID")
     valid_constraint_bindings = tuple(
         item for item in raw_constraint_bindings
         if isinstance(item, EcologicalRelationConstraintElementProofInput)
