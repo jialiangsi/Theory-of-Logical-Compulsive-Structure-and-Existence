@@ -1,6 +1,6 @@
 # 研发路线图
 
-> **Current-state authority (2026-12-23):** This document contains a historical planning/status snapshot and some metrics that predate the current NGM branch. For the authoritative current branch, code/test state, theory-to-runtime gaps and next actions, use `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, `00_PROJECT_CONTROL/DEV017_BASELINE_CODE_AUDIT.md`, and `02_ARCHITECTURE/NGM_PS_REDUCTION_INTEGRATION_V1.md`. Do not treat older branch names, test counts or milestone labels below as the current repository state.
+> **Current-state authority (2026-12-23):** This document contains a historical planning/status snapshot and some metrics that predate the current NGM branch. For the authoritative current branch, code/test state, theory-to-runtime gaps and next actions, use section 29 of `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md` and `00_PROJECT_CONTROL/NGM_P_ID_OPEN_DOMAIN_CLOSURE_AUDIT_2026-12-23.md`, together with `00_PROJECT_CONTROL/DEV017_BASELINE_CODE_AUDIT.md` and `02_ARCHITECTURE/NGM_PS_REDUCTION_INTEGRATION_V1.md`. Do not treat older branch names, test counts or milestone labels below as the current repository state.
 
 状态口径：COMPLETE / PARTIAL / NOT_STARTED 仅表示本仓库当前工作状态，不表示理论已被证明或产品已通过生产验收。
 
