@@ -134,12 +134,16 @@ class Readback:
         self.outcome = outcome
 
     def readback(self, request, record, *, now):
-        contract_id, target, version, _, _ = record.readback_contracts[0]
+        contract = record.readback_contracts[0]
+        contract_id, target, version = contract[:3]
+        provider_ref = contract[5] if len(contract) == 6 else ""
         return self.signer.sign_readback(
             record, readback_contract_ref=contract_id,
             target_structure_ref=target, observed_version=version,
             observed_state_hash="c" * 64, outcome=self.outcome,
             observed_at=now.isoformat(), receipt_id="readback:coordinator:001",
+            provider_ref=provider_ref,
+            observation_evidence_snapshot_digest="d" * 64 if provider_ref else "",
         )
 
 
