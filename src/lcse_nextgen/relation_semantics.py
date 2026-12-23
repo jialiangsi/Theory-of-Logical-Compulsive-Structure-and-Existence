@@ -521,6 +521,10 @@ def resolve_ecological_relation_preconditions(
             != tuple(sorted(set(inputs.relation_constraint_proof_refs)))
     ):
         issues.append("ECOLOGICAL_RELATION_R_SN_PROOFS_REQUIRED")
+    relation_constraint_proof_refs = (
+        inputs.relation_constraint_proof_refs
+        if isinstance(inputs.relation_constraint_proof_refs, tuple) else ()
+    )
     raw_constraint_bindings = (
         inputs.relation_constraint_element_bindings
         if isinstance(inputs.relation_constraint_element_bindings, tuple) else ()
@@ -532,7 +536,7 @@ def resolve_ecological_relation_preconditions(
     )
     if (
         not raw_constraint_bindings
-        or len(raw_constraint_bindings) != len(inputs.relation_constraint_proof_refs or ())
+        or len(raw_constraint_bindings) != len(relation_constraint_proof_refs)
     ):
         issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDINGS_REQUIRED")
     elif len(valid_constraint_bindings) != len(raw_constraint_bindings):
@@ -550,7 +554,7 @@ def resolve_ecological_relation_preconditions(
         )
         if constraint_refs != tuple(sorted(set(constraint_refs))):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDING_ORDER_INVALID")
-        if bound_constraint_proofs != inputs.relation_constraint_proof_refs:
+        if bound_constraint_proofs != relation_constraint_proof_refs:
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_PROOF_COVERAGE_MISMATCH")
         if len(all_element_proofs) != len(set(all_element_proofs)):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_PROOF_REF_DUPLICATE")
