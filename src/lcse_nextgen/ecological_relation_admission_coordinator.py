@@ -41,7 +41,7 @@ class EcologicalRelationAdmissionCoordinator:
             (admission_gate, "target_contract_store", "get"),
             (admission_gate, "artifact_store", "get_by_digest"),
             (admission_gate, "certificate_store", "get"),
-            (replay_scope_store, "get_proof", None),
+            (replay_scope_store, "get_proof", "get_proof"),
         ):
             value = getattr(owner, attr, None)
             if value is None or (method is not None and not callable(getattr(value, method, None))):
@@ -77,10 +77,14 @@ class EcologicalRelationAdmissionCoordinator:
         self, scope_snapshot: Any, issue: str, *,
         relation_ref: str = "", artifact_digest: str = "", plan_id: str = "",
     ) -> EcologicalRelationAdmissionDecision:
+        try:
+            scope_digest = getattr(scope_snapshot, "scope_digest", "")
+        except Exception:
+            scope_digest = ""
         return EcologicalRelationAdmissionDecision(
             "INCONCLUSIVE",
             relation_ref,
-            getattr(scope_snapshot, "scope_digest", ""),
+            scope_digest if isinstance(scope_digest, str) else "",
             artifact_digest,
             plan_id,
             (),
@@ -89,7 +93,7 @@ class EcologicalRelationAdmissionCoordinator:
 
     def evaluate(
         self,
-        scope_snapshot: OpenDomainScopeSnapshot,
+        scope_snapshot: Any,
         *,
         now: datetime | None = None,
         plan_created_at: datetime | None = None,
