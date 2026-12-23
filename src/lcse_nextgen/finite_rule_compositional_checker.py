@@ -85,6 +85,7 @@ class FiniteRuleCompositionalCertificateChecker:
         scope_snapshot_provider: Any | None = None,
         trust_profile_ref: str = "",
         ecological_relation_profile_verifier: Any | None = None,
+        p_id_identity_node_verifier: Any | None = None,
     ):
         if not callable(getattr(rule_store, "get_rule", None)):
             raise ValueError("COMPOSITIONAL_CHECKER_RULE_STORE_REQUIRED")
@@ -149,6 +150,10 @@ class FiniteRuleCompositionalCertificateChecker:
             raise ValueError("COMPOSITIONAL_CHECKER_ECOLOGICAL_PROFILE_VERIFIER_INVALID")
         self.trust_profile_ref = trust_profile_ref
         self.ecological_relation_profile_verifier = ecological_relation_profile_verifier
+        if p_id_identity_node_verifier is not None and not callable(
+            getattr(p_id_identity_node_verifier, "verify_node", None)
+        ):
+            raise ValueError("COMPOSITIONAL_CHECKER_P_ID_NODE_VERIFIER_INVALID")
         self.p_id_identity_node_verifier = p_id_identity_node_verifier
 
     def check_with_bundle(
