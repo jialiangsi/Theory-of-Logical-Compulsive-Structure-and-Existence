@@ -264,3 +264,21 @@ Proof Bundle 至少绑定 scope digest、对象/语义/证据三轴快照、规�
 首个 Alpha 应以 `02_ARCHITECTURE/NGM_ALPHA_ACCEPTANCE_CRITERIA_V1.md` 为验收合同：在明确有限的微服务部署局域论域中，展示 P(S) 三谓词最小核心、签名 P_id 锁、三轴 scope、证据闭包、OpenDomain 运行结果、journal/recovery、反例和 P_task/P_exec 分离。它不得宣称全域开放世界完备、所有关系语义形式化或 Production GA。
 
 当前阶段判断：M0 维护中；M1–M4 PARTIAL；M5 PARTIAL；M6 NOT_STARTED。P(S) 已接入 signed identity-required OpenDomain 路径，但 Alpha 尚未交付。
+
+
+## 11. Current P_id proof-closure and PostgreSQL integration status (2026-12-23)
+
+The earlier section 10 gap list is historical. The following is the current implementation state:
+
+- P_id now has a typed `P_ID_IDENTITY` leaf in `ProofCertificateV2`, with fixed rule identity/version/digest and strict assignment bindings.
+- `OpenDomainPipeline` builds and stores this certificate for each signed identity-required target, returns the compositional proof/certificate refs in `PIdIdentityProofBinding`, and journals the same fields.
+- `PIdIdentityProofNodeVerifier` independently verifies the signed receipt, identity record, identity contract, scope-local evidence projection, finite candidate language and EAG-PS certificate. The compositional checker dispatches this typed node to that verifier and does not treat it as an ordinary finite-rule node.
+- PostgreSQL OpenDomain runtime requires PostgreSQL P_id identity and target-contract stores and the compositional proof-certificate store.
+- A single PostgreSQL 16 E2E test now exercises the valid deployment and three independent counterexamples using the three necessary identity predicates; it checks minimum cardinality 3, typed P_id proof persistence, tenant-isolated receipt/contract/certificate/journal stores and idempotent recovery.
+- JSONB tuple/list normalization in EAG-PS replay is covered by positive and non-existence certificate JSON round-trip tests.
+
+Verified CI: SHA `a105417f100ac72d76caa132b604f050279cc6e6d7751df989922bb7a3f56141`, run `51358034017`: Python 3.11/3.12/3.13 each 719 passed / 3 skipped; PostgreSQL 16 integration 51 passed.
+
+This closes the P_id → OpenDomain integration slice for the explicitly frozen deployment witness universe. It does not establish arbitrary open-world completeness, all ecological relation semantics, P_task/P_exec execution, production external provider/readback, or Production GA.
+
+Next: package the passing test as an operator-runnable deterministic Alpha demo, then demonstrate P_task/P_exec separation and three-axis scope/evidence change revalidation.
