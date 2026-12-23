@@ -1485,7 +1485,16 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         )
         evidence_store.append_evidence(record, receipt)
 
-    base = make_scope_snapshot(evidence_store, filter_claim=False)
+    source_snapshot = evidence_store.snapshot()
+    all_claim_refs = tuple(sorted((CLAIM.claim_id, second_claim.claim_id)))
+    evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        source_snapshot, claim_ids=all_claim_refs, scope_id=CLAIM.scope_id,
+    )
+    base = replace(
+        make_scope_snapshot(evidence_store),
+        evidence_domain=evidence_domain,
+        related_claim_refs=(second_claim.claim_id,),
+    )
     scope = replace(
         base,
         object_domain=replace(
@@ -1509,7 +1518,6 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         rank_ref="rank:local",
     )
     assert scope.validate() == ()
-    source_snapshot = evidence_store.snapshot()
     contract_private = Ed25519PrivateKey.generate()
     contract_signer = Ed25519PSIdentityTargetContractSigner(
         contract_private, "ed25519:p-id-target-contract:alpha",
