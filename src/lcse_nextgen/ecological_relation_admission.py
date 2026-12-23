@@ -335,7 +335,8 @@ class EcologicalRelationAdmissionGate:
             if not self.target_contract_verifier.verify(contract, now=now):
                 raise ValueError("ECOLOGICAL_ADMISSION_TARGET_CONTRACT_UNTRUSTED")
             if (
-                contract.tenant_ref != tenant or contract.scope_id != scope_snapshot.scope_id
+                contract.contract_ref != scope_snapshot.target_contract_ref
+                or contract.tenant_ref != tenant or contract.scope_id != scope_snapshot.scope_id
                 or contract.target_ref != scope_snapshot.target_ref
                 or contract.semantic_version != scope_snapshot.semantic_domain.semantic_version
                 or contract.relation_constraint_assignment_digest != constraint.proof_target_assignment_digest
@@ -353,6 +354,7 @@ class EcologicalRelationAdmissionGate:
                     "lcse-ecological-relation-proof/3",
                     "lcse-ecological-relation-proof/4",
                 }
+                or artifact.content_digest != artifact_digest
                 or artifact.validate()
             ):
                 raise ValueError("ECOLOGICAL_ADMISSION_ARTIFACT_INVALID")
