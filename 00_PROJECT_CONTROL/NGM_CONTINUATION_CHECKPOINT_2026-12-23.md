@@ -2,6 +2,8 @@
 
 Status: theory/design integration checkpoint and isolated research-branch implementation. NOT a production release, NOT merged to main, and NOT authorization to claim open-domain ecological admission complete.
 
+> **Current continuation authority (2026-12-23):** Section 27 supersedes the earlier next-action ordering in sections 26 and below. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest verified code SHA: `6cfeee53258b33408d54126f68c79a9944cc410fe41b51ef8ebbd1489322a96c`; CI run `51343789574`: Python 3.11/3.12/3.13 each 713 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 50 passed. Subsequent commits to README, PROJECT_STATUS and this checkpoint are documentation-only. Current priority is completing P_id proof composition and PostgreSQL end-to-end OpenDomain integration, then delivering the bounded Alpha defined in `02_ARCHITECTURE/NGM_ALPHA_ACCEPTANCE_CRITERIA_V1.md`.
+
 ## 1. Repository boundary
 
 - Authorized repository only: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`.
@@ -536,3 +538,90 @@ No relation was promoted to SATISFIED and no Production GA claim was made during
 
 - Updated `README.md` and `00_PROJECT_CONTROL/PROJECT_STATUS.md` to point to section 26 and the environment-derivation semantic contract, replace stale 699-test/250c841 status with the 708-test/4b891 code baseline, and clearly retain Research Kernel / Engineering Candidate status.
 - README documentation commit `d60811eb789b755c48c694f71d974bbb7d5a6dd1710b0eccf394c58823b7016e` had its CI run cancelled when the subsequent status-document commit was pushed; this was a documentation-only commit. PROJECT_STATUS documentation commit `dcbc3f6dafbd92e807ee5118ac46f4985ae7d4fe7a50e0d142b29d48e787929d` triggered run `51331742847`, which was queued at the time of this note. The verified code SHA and its green run remain unchanged.
+
+
+## 27. P(S)–OpenDomain runtime integration, source revalidation and Alpha preparation (2026-12-23)
+
+### 27.1 Verified code and CI
+
+- Latest verified code SHA: `6cfeee53258b33408d54126f68c79a9944cc410fe41b51ef8ebbd1489322a96c`.
+- NGM CI run `51343789574` passed all four jobs:
+  - Python 3.11: **713 passed / 3 skipped**.
+  - Python 3.12: **713 passed / 3 skipped**.
+  - Python 3.13: **713 passed / 3 skipped**.
+  - PostgreSQL 16 tenant-RLS/store integration: **50 passed**.
+- The current branch is still isolated and not merged into `main`. The latest verified code SHA is the test baseline; later README/status/checkpoint commits are documentation-only.
+
+### 27.2 Theory recovery and constraints rechecked
+
+Additional targeted reading from the main V1.0 source and the current repository theory specifications:
+
+- Core P(S) finite identity example and structural-operation separation: printed pp. 267–270. The deployment identity core is exactly three predicates: required service coverage, no unapproved service, and unique service identity. Host capacity, service version, dependencies, and api/db isolation are task/environment constraints, not automatically P_id predicates.
+- Open-domain model: printed pp. 511–515. Object domain, semantic domain and evidence domain are independent expansion axes; local structural computation does not require global world knowledge.
+- Result-presentation and dependency closure: printed pp. 592–598. A complete operation maps to a typed presentation, not necessarily a determinate answer; UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID and RESOURCE_LIMIT must remain explicit. All critical dependencies must be confirmed, derived, unknown, conflict, irrelevant or invalid under declared result rules; none may be silently omitted.
+- The seven-part core essence deconstruction remains distinct from the seven-step structural-reduction process and from the separate historical V0.9 eight-deconstruction summary. Part 1 contains the first eight core deconstructions; part 7 is the further uniqueness/completeness/determinacy/minimality argument, not a seventh deconstruction.
+- P_id, P_task, P_exec and R(S_n) remain distinct typed objects. The middleware must not collapse identity, task, environment, relation and execution proof into a single Boolean or a single undifferentiated constraint list.
+
+### 27.3 P(S) and OpenDomain runtime changes now verified
+
+- Added `PIdIdentityProofBinding` as a typed result object carrying target structure reference, proof reference, signed receipt reference, EAG-PS certificate reference/digest, identity contract reference, identity scope digest and checker version.
+- `OpenDomainRunResult` now returns `identity_lock_status` (`LOCKED_WITHIN_SCOPE` or `NOT_REQUIRED`) and the corresponding typed identity bindings. The run result parser validates canonical ordering, reference relationships, digests and status/binding consistency.
+- `OpenDomainPipeline.run_scoped` now carries those typed bindings alongside the separately stored P_id proof records. The run journal persists the same bindings; recovery reconstructs them from the journal and cross-checks them against the typed P_id proof records. Completed-run recovery verifies that the returned result binding exactly matches the journaled binding.
+- P_id identity proofs remain separate from ordinary LocalScope proofs and are not inserted into a LocalScope store under an unrelated digest. They remain separately backed by the P_id identity record store and signed receipt.
+- Added a real evidence-backed P_id/OpenDomain integration test using `EvidenceBackedPSReductionSourceResolver`, `SnapshotPSReductionProjector`, the EAG-PS solver/checker, Ed25519 identity receipts, an identity record store, `OpenDomainPipeline.run_scoped`, typed result bindings and run-journal recovery. This integration test uses in-memory stores; it is not yet the full PostgreSQL production-composition test.
+
+### 27.4 Signed identity-target authority
+
+- `ProofTargetContract` now contains optional `required_identity_target_refs`. The field is included in the signed body and contract digest only when non-empty, preserving the legacy digest shape for claim-only contracts.
+- Both HMAC reference and Ed25519 contract signers bind this field. `PostgresProofTargetContractStore` restores it as a tuple from the JSON payload.
+- `PostgresOpenDomainScopeResolver` enforces:
+  - a signed contract identity requirement cannot be disabled by a scope snapshot;
+  - a scope cannot enable P_id lock or name identity targets without signed target-contract authority;
+  - the exact signed identity-target set must match the scope snapshot;
+  - ecological relation participant refs must be included in the signed identity-target set.
+- Added signer/verifier, scope-resolver and PostgreSQL contract-store round-trip tests for this authority binding.
+
+### 27.5 P(S) finite witness example
+
+- Added a source-aligned EAG-PS test for the microservice deployment identity core:
+  - valid deployment: P1/P2/P3 all TRUE;
+  - missing api: P1 FALSE;
+  - unapproved metrics: P2 FALSE;
+  - duplicate auth: P3 FALSE.
+- The independent checker verifies minimum cardinality 3 within the frozen finite grammar/universe. Removing any selected predicate admits its corresponding counterexample. This is a finite-domain certificate, not global P(S) minimality over all possible deployment descriptions or future languages.
+
+### 27.6 Remaining P(S)/OpenDomain and Alpha gaps
+
+The P(S)→OpenDomain path is now integrated for signed identity-required scopes, but the first Alpha is not yet released. The following are still required:
+
+1. A typed P_id identity proof node/reference in the generic `ProofCertificateV2` compositional DAG, with a dedicated independent replay path. The EAG-PS certificate and signed P_id receipt currently remain their own proof artifact.
+2. One PostgreSQL end-to-end test combining the real evidence-backed P_id reducer, PostgreSQL evidence/identity/target-contract stores, OpenDomain runtime, tenant RLS, durable journal and idempotent recovery. Store integration and runtime composition are tested, but not yet as one full P_id run.
+3. Join the three-predicate deployment P(S) example to the full OpenDomain runtime rather than leaving the minimum-core test at the EAG-PS solver level.
+4. Add explicit P_task/P_exec operation checks and identity-preserving versus identity-breaking transformations; do not treat host capacity/version/dependency/isolation as P_id.
+5. Add object/semantic/evidence scope expansion, P_id re-proof/revalidation, UNKNOWN/CONFLICT/OUT_OF_SCOPE/RESOURCE_LIMIT presentations, and a deterministic trace bundle.
+6. Package the runnable demo, seeded dataset, operator steps, expected output, proof/evidence trace and adversarial tests as the bounded internal Alpha.
+
+The detailed release contract is `02_ARCHITECTURE/NGM_ALPHA_ACCEPTANCE_CRITERIA_V1.md`.
+
+### 27.7 Milestone status and next order
+
+| Milestone | Current status |
+|---|---|
+| M0 source/baseline integration | MAINTAINED |
+| M1 unified structural computation model | PARTIAL |
+| M2 open-domain structural processing | PARTIAL; P_id is connected for signed local identity scopes, but proof composition/expansion remain |
+| M3 SIR / RuleProtocol | PARTIAL |
+| M4 middleware runtime | PARTIAL; research kernel, not complete operation runtime |
+| M5 real adapters/trust/persistence | PARTIAL; PostgreSQL stores tested, full P_id/OpenDomain E2E and production trust remain |
+| M6 Production GA | NOT_STARTED |
+
+Next engineering order, superseding the relation-formalization priority in section 26:
+
+1. P_id typed proof-node and independent replay integration with ProofCertificateV2.
+2. PostgreSQL full end-to-end P_id/OpenDomain runtime test, including durable identity receipt and journal recovery.
+3. Combine the three-predicate deployment P(S) example with the real OpenDomain runtime.
+4. Demonstrate P_task/P_exec operation acceptance/rejection, scope expansion and evidence-change revalidation.
+5. Package deterministic Alpha demo and internal verification trace.
+6. Resume ecological relation semantic formalization one relation at a time; the thirteen current relation kinds remain `DECLARED_NOT_FORMALIZED`.
+
+Production gates remain KMS/HSM/PKI key custody and rotation/revocation, hardened sandbox/egress, real provider adapters and independent readback, durable outbox/cross-store recovery, WORM audit, observability/SLO, security review, load/chaos/failover, disaster recovery and deployment acceptance.
