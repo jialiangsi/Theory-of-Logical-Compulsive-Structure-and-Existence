@@ -3071,3 +3071,187 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert recovered.identity_lock_status == result.identity_lock_status
     assert generator.calls == 1
     assert provider.calls == 1
+
+    # Extend the same durable scope version with a new, fully evidenced object.
+    # This forces a new P_id contract/certificate while preserving the old
+    # identity proof as historical evidence for its original frozen scope.
+    added_object_ref = "deployment:object-axis-reproof"
+    added_values = {
+        "predicate:active": False,
+        "predicate:no-unapproved-service": True,
+        "predicate:unique-service-identity": True,
+    }
+    added_claim_ids = []
+    for predicate_ref, value in sorted(added_values.items()):
+        claim_id = "claim:postgres:object-axis-reproof:" + predicate_ref
+        claim = ClaimRecord(
+            claim_id, added_object_ref, predicate_ref,
+            "true" if value else "false", CLAIM.scope_id, CLAIM.semantics_version,
+        )
+        assert seed_evidence_store.register_claim(claim)
+        payload = {
+            "claim_id": claim.claim_id, "tenant_ref": tenant,
+            "scope_id": claim.scope_id, "subject_ref": claim.subject_ref,
+            "predicate_ref": claim.predicate_ref, "object_ref": claim.object_ref,
+            "semantics_version": claim.semantics_version,
+        }
+        evidence_id = "evidence:postgres:object-axis-reproof:" + predicate_ref
+        record = EvidenceRecord(
+            evidence_id, claim.claim_id, "SUPPORTS",
+            "source:postgres:object-axis-reproof:" + predicate_ref,
+            "family:postgres:object-axis-reproof:" + predicate_ref,
+            claim.scope_id, (now - timedelta(minutes=1)).isoformat(),
+            payload, digest(payload), EvidenceVerification.VERIFIED,
+            (now + timedelta(hours=1)).isoformat(),
+            ("source-doc:postgres:object-axis-reproof:" + predicate_ref,),
+        )
+        receipt = evidence_verifier.sign(
+            record, verified_at=now.isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+        assert seed_evidence_store.append_evidence(record, receipt=receipt, now=now)
+        added_claim_ids.append(claim_id)
+
+    object_axis_claim_refs = tuple(sorted(base_scope.claim_refs + tuple(added_claim_ids)))
+    object_axis_snapshot = seed_evidence_store.snapshot(now=now)
+    object_axis_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        object_axis_snapshot, claim_ids=object_axis_claim_refs, scope_id=base_scope.scope_id,
+    )
+    object_axis_scope = replace(
+        base_scope,
+        related_claim_refs=tuple(sorted(base_scope.related_claim_refs + tuple(added_claim_ids))),
+        evidence_domain=object_axis_evidence_domain,
+        object_domain=replace(
+            base_scope.object_domain,
+            snapshot_ref="objects:postgres-deployment:object-axis-reproof",
+            entries=tuple(sorted(
+                base_scope.object_domain.entries + (
+                    ObjectDomainEntry(
+                        added_object_ref, "v1", "type:deployment",
+                        digest({"deployment": added_object_ref}),
+                    ),
+                ),
+                key=lambda item: item.object_ref,
+            )),
+            closure_certificate_ref="proof:postgres-deployment:object-axis-reproof",
+        ),
+    )
+    assert object_axis_scope.validate() == ()
+    object_axis_delta = ScopeExpansionDelta(
+        new_scope=object_axis_scope.to_local_scope(),
+        added_object_refs=(added_object_ref,),
+        added_evidence_refs=tuple(sorted(
+            entry.evidence_ref for entry in object_axis_evidence_domain.entries
+            if entry.evidence_ref not in {
+                item.evidence_ref for item in base_scope.evidence_domain.entries
+            }
+        )),
+    )
+    expanded_object_head = runtime.local_scope_store.expand_scope(
+        object_axis_delta, expected_version=1, now=now,
+    )
+    assert expanded_object_head.scope.scope_digest == object_axis_scope.to_local_scope().scope_digest
+
+    def run_postgres_axis_reproof(axis_scope, suffix):
+        nonlocal candidate
+        identity_snapshot = seed_evidence_store.snapshot_for_claims(
+            axis_scope.claim_refs, axis_scope.scope_id, now=now,
+        )
+        identity_scope = axis_scope.to_identity_local_scope(valid_ref)
+        fresh_contract = contract_signer.sign({
+            "tenant_ref": tenant,
+            "scope_id": axis_scope.scope_id,
+            "scope_digest": identity_scope.scope_digest,
+            "target_structure_ref": valid_ref,
+            "object_domain_digest": axis_scope.object_domain.snapshot_digest,
+            "semantic_version": axis_scope.semantic_domain.semantic_version,
+            "precision_ref": axis_scope.semantic_domain.precision_ref,
+            "logic_layer_ref": axis_scope.logic_layer_ref,
+            "limiting_standard_ref": axis_scope.limiting_standard_ref,
+            "application_range_ref": axis_scope.application_range_ref,
+            "time_window_ref": axis_scope.time_window_ref,
+            "rank_ref": axis_scope.rank_ref,
+            "target_extension": (valid_ref,),
+            "candidate_language_ref": "language:eag-ps:deployment",
+            "candidate_language_version": "0.2.0",
+            "candidate_generator_ref": "eag-ps-finite-enumerator",
+            "candidate_generator_version": "0.2.0",
+            "schema": schema,
+            "constants": tuple((field, (False, True)) for field, _ in schema),
+            "candidate_language_complete": True,
+            "source_evidence_snapshot_digest": identity_snapshot.snapshot_digest,
+            "scope_evidence_snapshot_digest": axis_scope.evidence_domain.snapshot_digest,
+            "rule_snapshot_ref": axis_scope.rule_snapshot_ref,
+            "rule_version": axis_scope.rule_version,
+            "rule_snapshot_digest": dict(axis_scope.parameter_digests)["rule_snapshot"],
+            "issued_at": (now - timedelta(minutes=1)).isoformat(),
+            "expires_at": (now + timedelta(hours=1)).isoformat(),
+        })
+        identity_contract_store.put(fresh_contract, now=now)
+        candidate = SemanticCandidate(
+            "candidate:postgres:deployment:" + suffix, "RELATION",
+            {"predicate": CLAIM.predicate_ref, "value": "true"},
+            (), "generator:postgres:deployment", "1.0", axis_scope.scope_id,
+        )
+        axis_request = replace(
+            request(), request_id="request:postgres:deployment:" + suffix,
+        )
+        axis_result = runtime.pipeline.run_scoped(
+            axis_request, axis_scope, tenant_ref=tenant, now=now,
+        )
+        assert axis_result.identity_lock_status == "LOCKED_WITHIN_SCOPE", (
+            axis_result.identity_issues,
+            axis_result.identity_ps_status,
+            axis_result.identity_checker_status,
+        )
+        assert axis_result.identity_bindings[0].scope_digest == identity_scope.scope_digest
+        assert axis_result.identity_bindings[0].identity_contract_ref == fresh_contract.contract_ref
+        assert axis_result.candidates[0].admissible
+        assert identity_record_store.get(axis_result.identity_bindings[0].receipt_ref) is not None
+        journal = runtime.run_store.get(axis_request.request_id)
+        assert journal is not None and journal.state == "COMPLETED"
+        recovered_axis = runtime.pipeline.run_scoped(
+            axis_request, axis_scope, tenant_ref=tenant, now=now + timedelta(minutes=1),
+        )
+        assert recovered_axis.identity_bindings == axis_result.identity_bindings
+        assert recovered_axis.identity_lock_status == axis_result.identity_lock_status
+        return axis_result
+
+    object_axis_result = run_postgres_axis_reproof(
+        object_axis_scope, "object-axis-reproof",
+    )
+    assert object_axis_result.identity_bindings[0].scope_digest != binding.scope_digest
+
+    # A second immutable version changes only the semantic domain. The local
+    # scope store advances through its CAS expansion API before the new request.
+    semantic_axis_scope = replace(
+        object_axis_scope,
+        semantic_domain=replace(
+            object_axis_scope.semantic_domain,
+            snapshot_ref="semantics:postgres-deployment:semantic-axis-reproof",
+            bindings=tuple(sorted(
+                object_axis_scope.semantic_domain.bindings + (
+                    SemanticBinding(
+                        "predicate:deployment-semantic-extension", "PREDICATE", "v1",
+                        digest({"predicate": "predicate:deployment-semantic-extension"}),
+                    ),
+                ),
+                key=lambda item: item.semantic_ref,
+            )),
+        ),
+    )
+    assert semantic_axis_scope.validate() == ()
+    semantic_axis_delta = ScopeExpansionDelta(
+        new_scope=semantic_axis_scope.to_local_scope(),
+        semantic_version_changed=False,
+    )
+    expanded_semantic_head = runtime.local_scope_store.expand_scope(
+        semantic_axis_delta, expected_version=2, now=now,
+    )
+    assert expanded_semantic_head.scope.scope_digest == semantic_axis_scope.to_local_scope().scope_digest
+    semantic_axis_result = run_postgres_axis_reproof(
+        semantic_axis_scope, "semantic-axis-reproof",
+    )
+    assert semantic_axis_result.identity_bindings[0].scope_digest != (
+        object_axis_result.identity_bindings[0].scope_digest
+    )
