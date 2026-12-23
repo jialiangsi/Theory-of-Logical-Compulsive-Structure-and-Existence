@@ -2383,7 +2383,108 @@ class OpenDomainPipeline:
         final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             final_evidence_snapshot, claim_ids=scope_snapshot.claim_refs, scope_id=request.scope_id,
         )
+        if final_evidence_domain.entries == scope_snapshot.evidence_domain.entries:
+            # A later wall-clock evaluation alone is not a scope expansion when
+            # every evidence entry retains the same validity/revocation state.
+            final_evidence_domain = scope_snapshot.evidence_domain
         result_scope = replace(scope_snapshot, evidence_domain=final_evidence_domain)
+
+        identity_revalidation_scope_digests: list[tuple[str, str]] = []
+        identity_revalidation_target_refs: list[str] = []
+        for binding in result.identity_bindings:
+            identity_scope = result_scope.to_identity_local_scope(
+                binding.target_structure_ref,
+            )
+            identity_revalidation_scope_digests.append(
+                (binding.target_structure_ref, identity_scope.scope_digest)
+            )
+            if identity_scope.scope_digest != binding.scope_digest:
+                identity_revalidation_target_refs.append(binding.target_structure_ref)
+
+        if identity_revalidation_target_refs:
+            stale_targets = tuple(sorted(set(identity_revalidation_target_refs)))
+            stale_scope_digests = tuple(sorted(
+                (target_ref, scope_digest)
+                for target_ref, scope_digest in identity_revalidation_scope_digests
+                if target_ref in stale_targets
+            ))
+            final_identity_snapshot = self.evidence_store.snapshot_for_claims(
+                tuple(sorted(set(scope_snapshot.claim_refs))),
+                scope_snapshot.scope_id,
+                now=now,
+            )
+            candidate_results = tuple(
+                self._mark_candidate_identity_revalidation_required(
+                    item, request, now=now,
+                    snapshot_digest=final_evidence_snapshot.snapshot_digest,
+                )
+                for item in result.candidates
+            )
+            scope_delta = OpenDomainScopeExpansionDelta.between(
+                scope_snapshot, result_scope,
+            )
+            local_delta = scope_delta.to_locality_delta(scope_snapshot)
+            local_proofs = tuple(
+                proof for proof in proofs
+                if proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
+            )
+            proof_plan = build_proof_revalidation_plan(
+                local_proofs, local_delta, now=now,
+            )
+            result = replace(
+                result,
+                candidates=candidate_results,
+                completed_at=now.isoformat(),
+                evidence_snapshot_digest=final_evidence_snapshot.snapshot_digest,
+                input_scope_digest=frozen_scope_digest,
+                result_scope_digest=result_scope.scope_digest,
+                scope_expansion_delta=scope_delta,
+                proof_revalidation_plan=proof_plan,
+                overall_status="IDENTITY_REVALIDATION_REQUIRED",
+                identity_lock_status="REVALIDATION_REQUIRED",
+                identity_revalidation_required=True,
+                identity_revalidation_target_refs=stale_targets,
+                identity_revalidation_scope_digests=stale_scope_digests,
+                identity_revalidation_scope_evidence_digest=(
+                    result_scope.evidence_domain.snapshot_digest
+                ),
+                identity_revalidation_source_evidence_snapshot_digest=(
+                    final_identity_snapshot.snapshot_digest
+                ),
+            )
+            if self.run_store is not None:
+                journal = self.run_store.get(request.request_id)
+                if journal is None or journal.state != "ADMISSION_COMPLETE":
+                    raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_JOURNAL_STATE_INVALID")
+                self.run_store.advance(
+                    request.request_id,
+                    expected_version=journal.version,
+                    new_state="COMPLETED",
+                    payload_delta={
+                        "identity_revalidation_required": True,
+                        "identity_revalidation_target_refs": list(stale_targets),
+                        "identity_revalidation_scope_digests": [
+                            [target_ref, scope_digest]
+                            for target_ref, scope_digest in stale_scope_digests
+                        ],
+                        "identity_revalidation_scope_evidence_digest": (
+                            result_scope.evidence_domain.snapshot_digest
+                        ),
+                        "identity_revalidation_source_evidence_snapshot_digest": (
+                            final_identity_snapshot.snapshot_digest
+                        ),
+                        "identity_revalidation_scope": _to_jsonable(result_scope),
+                        "identity_revalidation_scope_digest": result_scope.scope_digest,
+                        "identity_revalidation_scope_delta_digest": digest(
+                            _to_jsonable(scope_delta)
+                        ),
+                        "identity_revalidation_proof_plan_digest": proof_plan.plan_digest,
+                        "completion_marker": result.completed_at,
+                    },
+                    now=now,
+                )
+            return result
+
         final_local_assessment = None
         if scope_snapshot.scope_mode is OpenDomainScopeMode.TEMPORARY_LOCAL:
             final_local_assessment = assess_temporary_local_ontology(
