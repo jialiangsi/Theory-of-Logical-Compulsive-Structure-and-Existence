@@ -1014,9 +1014,16 @@ class OpenDomainPipeline:
             stored_proofs = self.local_scope_store.list_proofs(
                 scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
             )
-            proofs = tuple(sorted(
-                (item.proof for item in stored_proofs), key=lambda proof: proof.proof_ref,
-            ))
+            recovered_proof_map = {proof.proof_ref: proof for proof in proofs}
+            for stored_item in stored_proofs:
+                stored_proof = stored_item.proof
+                previous = recovered_proof_map.get(stored_proof.proof_ref)
+                if previous is not None and previous != stored_proof:
+                    raise ValueError("OPEN_DOMAIN_RECOVERY_PROOF_IMMUTABLE_CONFLICT")
+                recovered_proof_map[stored_proof.proof_ref] = stored_proof
+            proofs = tuple(
+                recovered_proof_map[key] for key in sorted(recovered_proof_map)
+            )
             for proof in proofs:
                 impact = self.local_scope_store.get_proof_impact(
                     proof.proof_ref, result_local_digest,
