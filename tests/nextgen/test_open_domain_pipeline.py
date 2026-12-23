@@ -1778,3 +1778,62 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert revalidated.candidates[0].state is CandidateState.VALIDATED_WITHIN_SCOPE
     assert revalidated.candidates[0].admissible
     assert pipeline.generator.calls == 1
+
+
+def test_scoped_p_id_inconclusive_returns_durable_typed_blocked_result(tmp_path):
+    pipeline, evidence_store, candidate_store, _ = build_pipeline(tmp_path)
+    evidence_store.register_claim(CLAIM)
+    base = make_scope_snapshot(evidence_store)
+    scope = replace(
+        base,
+        object_domain=replace(
+            base.object_domain,
+            closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
+            closure_certificate_ref="proof:closed-object-universe:p-id-blocked",
+        ),
+        identity_lock_required=True,
+        identity_target_refs=(CLAIM.subject_ref,),
+        logic_layer_ref="logic:structure-computation",
+        limiting_standard_ref="limit:local",
+        application_range_ref="range:entity",
+        time_window_ref="time-window:2026-12",
+        rank_ref="rank:local",
+    )
+    assert scope.validate() == ()
+
+    class InconclusiveIdentityReducer:
+        def __init__(self):
+            self.calls = 0
+        def reduce(self, scope_snapshot, evidence_snapshot, *, target_structure_ref, now):
+            self.calls += 1
+            return SimpleNamespace(
+                locked=False,
+                status="INCONCLUSIVE",
+                issues=("P_ID_EVIDENCE_NOT_DECISIONAL:EVIDENCE_CONFLICT",),
+                ps_status="EVIDENCE_CONFLICT",
+                checker_status="",
+            )
+
+    reducer = InconclusiveIdentityReducer()
+    pipeline.identity_reducer = reducer
+    pipeline.run_store = MemoryRunStore()
+    first = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW,
+    )
+    assert first.identity_lock_status == "INCONCLUSIVE"
+    assert first.overall_status == "IDENTITY_INCONCLUSIVE"
+    assert first.identity_ps_status == "EVIDENCE_CONFLICT"
+    assert first.identity_issues == (
+        "P_ID_EVIDENCE_NOT_DECISIONAL:EVIDENCE_CONFLICT",
+    )
+    assert first.candidates == ()
+    assert pipeline.generator.calls == 0
+    assert pipeline.run_store.get(request().request_id).state == "IDENTITY_BLOCKED"
+
+    recovered = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW + timedelta(minutes=1),
+    )
+    assert recovered == first
+    assert reducer.calls == 1
+    assert pipeline.generator.calls == 0
+    assert candidate_store.get("candidate:pipeline") is None
