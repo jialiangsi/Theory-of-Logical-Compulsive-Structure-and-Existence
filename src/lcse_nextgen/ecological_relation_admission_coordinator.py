@@ -1,0 +1,199 @@
+"""Orchestrate ecological proof replay and final admission without bypasses.
+
+The coordinator resolves the exact relation artifact and historical proof set,
+runs the durable independent replay service, and then delegates the final
+admission decision to the independent gate. It never manufactures SATISFIED.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+
+from .ecological_relation_admission import (
+    EcologicalRelationAdmissionDecision,
+)
+from .ecological_relation_replay import EcologicalRelationProofArtifact
+from .locality import LocalProofRecord, ScopeExpansionDelta
+from .open_domain_scope import OpenDomainScopeSnapshot
+from .proof_certificate_v2 import ProofCertificateV2
+from .proof_target_contract import ProofTargetContract
+from .relation_semantics import EcologicalRelationConstraint
+
+
+class EcologicalRelationAdmissionCoordinator:
+    """Compose durable proof replay with the independent ecological admission gate.
+
+    The replay plan's creation timestamp is pinned to the durable OpenDomain run
+    creation time. Re-entry after a crash therefore reuses the same plan/task IDs;
+    the worker's lease and receipt store provide task-level recovery.
+    """
+
+    def __init__(self, replay_service: Any, admission_gate: Any):
+        if not callable(getattr(replay_service, "replay", None)):
+            raise ValueError("ECOLOGICAL_COORDINATOR_REPLAY_SERVICE_REQUIRED")
+        if not callable(getattr(admission_gate, "evaluate", None)):
+            raise ValueError("ECOLOGICAL_COORDINATOR_ADMISSION_GATE_REQUIRED")
+        replay_store = getattr(replay_service, "revalidation_store", None)
+        replay_scope_store = getattr(replay_service, "local_scope_store", None)
+        if (
+            replay_store is None
+            or replay_store is not getattr(admission_gate, "revalidation_store", None)
+            or replay_scope_store is None
+            or replay_scope_store is not getattr(admission_gate, "local_scope_store", None)
+        ):
+            raise ValueError("ECOLOGICAL_COORDINATOR_STORE_WIRING_MISMATCH")
+        for owner, attr, method in (
+            (admission_gate, "target_contract_store", "get"),
+            (admission_gate, "artifact_store", "get_by_digest"),
+            (admission_gate, "certificate_store", "get"),
+            (replay_scope_store, "get_proof", None),
+        ):
+            value = getattr(owner, attr, None)
+            if value is None or (method is not None and not callable(getattr(value, method, None))):
+                raise ValueError("ECOLOGICAL_COORDINATOR_DEPENDENCY_MISSING:" + attr)
+        self.replay_service = replay_service
+        self.admission_gate = admission_gate
+        self.revalidation_store = replay_store
+        self.local_scope_store = replay_scope_store
+        self.target_contract_store = admission_gate.target_contract_store
+        self.artifact_store = admission_gate.artifact_store
+        self.certificate_store = admission_gate.certificate_store
+
+    @staticmethod
+    def _proof_from_store(store: Any, proof_ref: str) -> LocalProofRecord:
+        record = store.get_proof(proof_ref)
+        proof = getattr(record, "proof", record)
+        if (
+            not isinstance(proof, LocalProofRecord)
+            or proof.validate()
+            or proof.proof_ref != proof_ref
+        ):
+            raise ValueError("ECOLOGICAL_COORDINATOR_HISTORICAL_PROOF_MISSING")
+        return proof
+
+    @staticmethod
+    def _issue_code(exc: Exception) -> str:
+        raw = str(exc).split("|", 1)[0]
+        if raw and all(ch.isupper() or ch.isdigit() or ch == "_" for ch in raw):
+            return raw
+        return "ECOLOGICAL_COORDINATOR_UNCLASSIFIED_FAILURE"
+
+    def _inconclusive(
+        self, scope_snapshot: Any, issue: str, *,
+        relation_ref: str = "", artifact_digest: str = "", plan_id: str = "",
+    ) -> EcologicalRelationAdmissionDecision:
+        return EcologicalRelationAdmissionDecision(
+            "INCONCLUSIVE",
+            relation_ref,
+            getattr(scope_snapshot, "scope_digest", ""),
+            artifact_digest,
+            plan_id,
+            (),
+            (issue,),
+        )
+
+    def evaluate(
+        self,
+        scope_snapshot: OpenDomainScopeSnapshot,
+        *,
+        now: datetime | None = None,
+        plan_created_at: datetime | None = None,
+    ) -> EcologicalRelationAdmissionDecision:
+        now = now or datetime.now(timezone.utc)
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            return self._inconclusive(scope_snapshot, "ECOLOGICAL_COORDINATOR_NOW_INVALID")
+        plan_created_at = now if plan_created_at is None else plan_created_at
+        if not isinstance(plan_created_at, datetime) or plan_created_at.tzinfo is None:
+            return self._inconclusive(scope_snapshot, "ECOLOGICAL_COORDINATOR_PLAN_TIME_INVALID")
+
+        relation_ref = ""
+        artifact_digest = ""
+        plan_id = ""
+        try:
+            if not isinstance(scope_snapshot, OpenDomainScopeSnapshot) or scope_snapshot.validate():
+                raise ValueError("ECOLOGICAL_COORDINATOR_SCOPE_INVALID")
+            constraints = tuple(
+                item for item in scope_snapshot.relation_constraints
+                if isinstance(item, EcologicalRelationConstraint)
+            )
+            if len(constraints) != 1 or len(scope_snapshot.relation_constraints) != 1:
+                raise ValueError("ECOLOGICAL_COORDINATOR_REQUIRES_ONE_ECOLOGICAL_CONSTRAINT")
+            constraint = constraints[0]
+            relation_ref = constraint.relation_ref
+            if constraint.proof_target_contract_ref != scope_snapshot.target_contract_ref:
+                raise ValueError("ECOLOGICAL_COORDINATOR_TARGET_CONTRACT_REF_MISMATCH")
+
+            contract = self.target_contract_store.get(scope_snapshot.target_contract_ref)
+            if (
+                not isinstance(contract, ProofTargetContract)
+                or contract.validate()
+                or not contract.ecological_relation_artifact_digest
+            ):
+                raise ValueError("ECOLOGICAL_COORDINATOR_TARGET_CONTRACT_INVALID")
+            artifact_digest = contract.ecological_relation_artifact_digest
+            artifact = self.artifact_store.get_by_digest(artifact_digest)
+            if (
+                not isinstance(artifact, EcologicalRelationProofArtifact)
+                or artifact.validate()
+                or artifact.content_digest != artifact_digest
+                or artifact.tenant_ref != scope_snapshot.tenant_ref
+                or artifact.scope_id != scope_snapshot.scope_id
+                or artifact.relation_ref != relation_ref
+            ):
+                raise ValueError("ECOLOGICAL_COORDINATOR_ARTIFACT_INVALID")
+
+            local_refs = tuple(sorted(
+                binding.proof_ref for binding in artifact.proof_reference_bindings
+                if binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
+            ))
+            if (
+                local_refs != artifact.required_proof_refs
+                or len(local_refs) != len(set(local_refs))
+            ):
+                raise ValueError("ECOLOGICAL_COORDINATOR_LOCAL_PROOF_COVERAGE_MISMATCH")
+
+            certificate = self.certificate_store.get(artifact.certificate_digest)
+            if (
+                not isinstance(certificate, ProofCertificateV2)
+                or certificate.validate()
+                or certificate.certificate_digest != artifact.certificate_digest
+            ):
+                raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_CERTIFICATE_INVALID")
+            root_ref = certificate.proof_ref
+            required_refs = tuple(sorted({root_ref, *local_refs}))
+            if len(required_refs) != 1 + len(local_refs):
+                raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_PROOF_REF_COLLISION")
+
+            historical = tuple(
+                self._proof_from_store(self.local_scope_store, proof_ref)
+                for proof_ref in required_refs
+            )
+            new_scope = scope_snapshot.to_local_scope()
+            delta = ScopeExpansionDelta(new_scope)
+            replay_result = self.replay_service.replay(
+                delta,
+                historical,
+                required_proof_refs=required_refs,
+                now=now,
+                plan_created_at=plan_created_at,
+            )
+            plan_id = getattr(replay_result, "plan_id", "")
+            decision = self.admission_gate.evaluate(
+                scope_snapshot, replay_result, now=now,
+            )
+            if (
+                not isinstance(decision, EcologicalRelationAdmissionDecision)
+                or decision.relation_ref != relation_ref
+                or decision.scope_digest != scope_snapshot.scope_digest
+                or decision.artifact_digest != artifact_digest
+                or decision.plan_id != plan_id
+            ):
+                raise ValueError("ECOLOGICAL_COORDINATOR_GATE_DECISION_BINDING_MISMATCH")
+            return decision
+        except Exception as exc:
+            return self._inconclusive(
+                scope_snapshot, self._issue_code(exc),
+                relation_ref=relation_ref,
+                artifact_digest=artifact_digest,
+                plan_id=plan_id,
+            )
