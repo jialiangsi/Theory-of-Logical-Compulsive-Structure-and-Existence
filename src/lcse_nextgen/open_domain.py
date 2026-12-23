@@ -1340,6 +1340,36 @@ class OpenDomainPipeline:
             self._verify_journal_identity_proof(proof, scope_snapshot, journal, now=now)
         return tuple(sorted(proofs, key=lambda proof: proof.proof_ref))
 
+    def _load_journal_identity_bindings(
+        self, journal: Any, proofs: tuple[LocalProofRecord, ...],
+    ) -> tuple[PIdIdentityProofBinding, ...]:
+        raw = journal.payload.get("identity_bindings")
+        if not isinstance(raw, list):
+            raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_BINDINGS_MISSING")
+        try:
+            bindings = tuple(PIdIdentityProofBinding(**item) for item in raw)
+        except (TypeError, ValueError):
+            raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_BINDINGS_INVALID") from None
+        if (
+            any(binding.validate() for binding in bindings)
+            or tuple(sorted(item.target_structure_ref for item in bindings))
+                != tuple(sorted(item.instance_ref for item in proofs))
+            or len({item.target_structure_ref for item in bindings}) != len(bindings)
+        ):
+            raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_BINDINGS_INVALID")
+        proof_by_target = {proof.instance_ref: proof for proof in proofs}
+        for binding in bindings:
+            proof = proof_by_target.get(binding.target_structure_ref)
+            if (
+                proof is None
+                or binding.proof_ref != proof.proof_ref
+                or binding.certificate_digest != proof.certificate_digest
+                or binding.scope_digest != proof.scope.scope_digest
+                or binding.checker_version != proof.checker_version
+            ):
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_BINDING_MISMATCH")
+        return tuple(sorted(bindings, key=lambda item: item.target_structure_ref))
+
     def run_scoped(
         self, request: OpenDomainRequest, scope_snapshot: OpenDomainScopeSnapshot,
         *, tenant_ref: str, proofs: tuple[LocalProofRecord, ...] = (),
@@ -1453,6 +1483,7 @@ class OpenDomainPipeline:
                 raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_INPUT_EVIDENCE_DIGEST_MISSING")
             frozen_input_evidence_snapshot_digest = persisted_input_digest
         identity_proofs: tuple[LocalProofRecord, ...] = ()
+        identity_bindings: tuple[PIdIdentityProofBinding, ...] = ()
         if scope_snapshot.identity_lock_required:
             if self.identity_reducer is None:
                 raise ValueError("OPEN_DOMAIN_P_ID_REDUCER_REQUIRED")
@@ -1462,6 +1493,9 @@ class OpenDomainPipeline:
             if existing_journal is not None and existing_journal.state != "PREPARED":
                 identity_proofs = self._load_journal_identity_proofs(
                     existing_journal, scope_snapshot, now=now,
+                )
+                identity_bindings = self._load_journal_identity_bindings(
+                    existing_journal, identity_proofs,
                 )
             else:
                 identity_now = now
@@ -1479,6 +1513,7 @@ class OpenDomainPipeline:
                     elif self.require_durable_journal:
                         raise ValueError("OPEN_DOMAIN_RUN_CREATED_AT_REQUIRED_FOR_P_ID_RECOVERY")
                 derived_identity_proofs = []
+                derived_identity_bindings = []
                 for identity_target_ref in identity_targets:
                     identity_result = self.identity_reducer.reduce(
                         scope_snapshot, input_snapshot,
@@ -1525,8 +1560,31 @@ class OpenDomainPipeline:
                     if existing_identity_proof is not None and existing_identity_proof != identity_proof:
                         raise ValueError("OPEN_DOMAIN_P_ID_PROOF_IMMUTABLE_CONFLICT")
                     derived_identity_proofs.append(identity_proof)
+                    identity_binding = PIdIdentityProofBinding(
+                        target_structure_ref=identity_target_ref,
+                        proof_ref=identity_proof.proof_ref,
+                        receipt_ref=receipt.receipt_ref,
+                        certificate_ref=(
+                            getattr(receipt, "certificate_ref", "")
+                            or "ps-certificate-sha256:" + receipt.certificate_digest
+                        ),
+                        certificate_digest=receipt.certificate_digest,
+                        identity_contract_ref=receipt.identity_contract_ref,
+                        scope_digest=expected_identity_scope.scope_digest,
+                        checker_version=receipt.checker_version,
+                    )
+                    if identity_binding.validate():
+                        raise ValueError(
+                            "OPEN_DOMAIN_P_ID_RESULT_BINDING_INVALID|"
+                            + "|".join(identity_binding.validate())
+                        )
+                    derived_identity_bindings.append(identity_binding)
                 identity_proofs = tuple(sorted(
                     derived_identity_proofs, key=lambda proof: proof.proof_ref,
+                ))
+                identity_bindings = tuple(sorted(
+                    derived_identity_bindings,
+                    key=lambda binding: binding.target_structure_ref,
                 ))
             proof_map = {proof.proof_ref: proof for proof in proofs}
             for identity_proof in identity_proofs:
@@ -1553,9 +1611,11 @@ class OpenDomainPipeline:
             if (
                 len(actual_identity_targets) != len(set(actual_identity_targets))
                 or actual_identity_targets != identity_targets
+                or tuple(sorted(item.target_structure_ref for item in identity_bindings))
+                    != identity_targets
             ):
                 raise ValueError("OPEN_DOMAIN_P_ID_PROOF_TARGET_COVERAGE_INVALID")
-        elif identity_proofs:
+        elif identity_proofs or identity_bindings:
             raise ValueError("OPEN_DOMAIN_P_ID_PROOFS_REQUIRE_IDENTITY_LOCK_SCOPE")
 
         input_local_scope = scope_snapshot.to_local_scope()
