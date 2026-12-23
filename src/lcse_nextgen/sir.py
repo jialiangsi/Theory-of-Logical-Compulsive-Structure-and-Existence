@@ -399,6 +399,20 @@ def _validate_rule_protocol_request(request:RuleProtocolRequest)->tuple[str,...]
    issues.append("RULE_PROTOCOL_SEQUENCE_DUPLICATE:"+name)
  if not request.identity_policies or any(x not in {p.value for p in IdentityChangePolicy} for x in request.identity_policies):
   issues.append("RULE_PROTOCOL_IDENTITY_POLICY_INVALID")
+ for key in ("typed_readback_contract_refs","typed_postcondition_witness_digests","result_contract_refs"):
+  if key in request.output_contract:
+   values=request.output_contract[key]
+   if (
+       not isinstance(values,(tuple,list))
+       or any(not isinstance(value,str) or not value.strip() for value in values)
+       or len(values)!=len(set(values))
+       or tuple(values)!=tuple(sorted(values))
+   ):
+    issues.append("RULE_PROTOCOL_TYPED_POSTCONDITION_OUTPUT_BINDING_INVALID:"+key)
+ if "typed_postcondition_witness_digests" in request.output_contract:
+  for value in request.output_contract["typed_postcondition_witness_digests"]:
+   if len(value)!=64 or any(ch not in "0123456789abcdef" for ch in value):
+    issues.append("RULE_PROTOCOL_TYPED_POSTCONDITION_DIGEST_INVALID")
  if not isinstance(request.external_rule_refs,tuple):
   issues.append("RULE_PROTOCOL_EXTERNAL_RULE_REFS_MUST_BE_TUPLE")
  else:
@@ -524,6 +538,17 @@ def _validate_protocol_context(context:Mapping[str,Any],*,require_rule_resolutio
   if issued.tzinfo is None or expires.tzinfo is None or expires<=issued:raise ValueError
  except (ValueError,TypeError,AttributeError):raise ValueError("RULE_PROTOCOL_TIME_WINDOW_INVALID")
 
+def _typed_postcondition_output_bindings(sir:SIRModule)->dict[str,tuple[str,...]]:
+ nodes=tuple(n for n in sir.think_graph.nodes if getattr(n,"postcondition_contract_required",False))
+ if not nodes:return {}
+ return {
+  "typed_readback_contract_refs":tuple(sorted(n.readback_contract.contract_ref for n in nodes)),
+  "typed_postcondition_witness_digests":tuple(sorted(
+   witness.witness_digest for n in nodes for witness in n.postcondition_witnesses)),
+  "result_contract_refs":tuple(sorted(n.target_contract.result_contract_ref for n in nodes)),
+ }
+
+
 def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleProtocolRequest:
  external_refs=context.get("external_rule_refs",()) if isinstance(context,Mapping) else ()
  validation=validate_sir(sir,external_rule_refs=external_refs)
@@ -579,6 +604,12 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
  if "rule_refs" in context and tuple(sorted(context["rule_refs"]))!=tuple(sorted(selected_rule_refs)):
   raise ValueError("RULE_PROTOCOL_RULE_REFS_MISMATCH")
  target=next(x for x in sir.structures if x.ref.structure_id==sir.target_structure_ref and x.ref.version==sir.target_structure_version)
+ output_contract=dict(context["output_contract"])
+ for key,expected_refs in _typed_postcondition_output_bindings(sir).items():
+  supplied=output_contract.get(key)
+  if supplied is not None and tuple(supplied)!=expected_refs:
+   raise ValueError("RULE_PROTOCOL_TYPED_POSTCONDITION_OUTPUT_BINDING_MISMATCH:"+key)
+  output_contract[key]=expected_refs
  ordered=validate_think_graph(sir.think_graph)
  all_constraints=tuple(c.constraint_id for c in sir.constraints)
  core=tuple(c.constraint_id for c in sir.constraints if c.kind is ConstraintKind.P_ID)
@@ -594,7 +625,7 @@ def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleP
   context["task_goal"],sir.scope_id,sir.semantic_version,execution,sir.target_structure_ref,(target.ref.structure_type,),core,task,
   all_constraints,identities,pre,post,context["evidence_policy"],sir.evidence_snapshot_ref,ordered,
   context["permission_policy"],context["risk_policy"],context["retry_policy"],context["conflict_policy"],
-  context["fallback_policy"],context["output_contract"],context["audit_policy"],context["actor_context"],
+  context["fallback_policy"],output_contract,context["audit_policy"],context["actor_context"],
   context["capability_request"],context["nonce"],context["issued_at"],context["expires_at"],context["idempotency_key"],
   tuple(external_refs))
  issues=validate_rule_protocol_request(request)
@@ -646,6 +677,13 @@ def validate_protocol_sir_alignment(sir:SIRModule,protocol:RuleProtocolRequest)-
  if set(protocol.identity_policies)!={n.identity_policy.value for n in sir.think_graph.nodes}:issues.append("PROTOCOL_SIR_IDENTITY_POLICY_MISMATCH")
  if set(protocol.formal_constraints)!={c.constraint_id for c in sir.constraints}:issues.append("PROTOCOL_SIR_FORMAL_CONSTRAINT_MISMATCH")
  if protocol.process_steps!=validate_think_graph(sir.think_graph):issues.append("PROTOCOL_SIR_PROCESS_STEPS_MISMATCH")
+ expected_output_bindings=_typed_postcondition_output_bindings(sir)
+ for key in ("typed_readback_contract_refs","typed_postcondition_witness_digests","result_contract_refs"):
+  if key in expected_output_bindings:
+   if tuple(protocol.output_contract.get(key,()))!=expected_output_bindings[key]:
+    issues.append("PROTOCOL_SIR_TYPED_POSTCONDITION_BINDING_MISMATCH:"+key)
+  elif key in protocol.output_contract:
+   issues.append("PROTOCOL_SIR_UNEXPECTED_TYPED_POSTCONDITION_BINDING:"+key)
  target=next((x for x in sir.structures if x.ref.structure_id==sir.target_structure_ref and x.ref.version==sir.target_structure_version),None)
  if target is None or protocol.required_schema!=(target.ref.structure_type,):issues.append("PROTOCOL_SIR_REQUIRED_SCHEMA_MISMATCH")
  return tuple(sorted(set(issues)))
