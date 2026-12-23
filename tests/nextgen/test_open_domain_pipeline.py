@@ -1166,6 +1166,8 @@ def test_scoped_ecological_admission_coordinator_is_required_before_candidate_ge
                 digest({"entity": participant}),
             ),
         ), key=lambda item: item.object_ref)),
+        closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
+        closure_certificate_ref="proof:closed-local-domain",
     )
     relation_binding = SemanticBinding(
         "relation:eco-pipeline", "RELATION", "v1",
