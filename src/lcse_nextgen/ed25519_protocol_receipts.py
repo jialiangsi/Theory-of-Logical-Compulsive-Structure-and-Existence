@@ -21,6 +21,9 @@ from .protocol import (
 def _payload(receipt: Any) -> bytes:
     body = asdict(receipt)
     body.pop("signature", None)
+    if not body.get("provider_ref") and not body.get("observation_evidence_snapshot_digest"):
+        body.pop("provider_ref", None)
+        body.pop("observation_evidence_snapshot_digest", None)
     return json.dumps(
         body, sort_keys=True, separators=(",", ":"),
         ensure_ascii=False, allow_nan=False,
@@ -134,7 +137,8 @@ class Ed25519ProtocolReceiptSigner:
     def sign_readback(
         self, record: ProtocolLifecycle, *, readback_contract_ref: str,
         target_structure_ref: str, observed_version: int, observed_state_hash: str,
-        outcome: str, observed_at: str, receipt_id: str,
+        outcome: str, observed_at: str, receipt_id: str, provider_ref: str = "",
+        observation_evidence_snapshot_digest: str = "",
     ) -> ReadbackReceipt:
         if (
             not isinstance(record, ProtocolLifecycle)
@@ -143,14 +147,24 @@ class Ed25519ProtocolReceiptSigner:
             or type(observed_version) is not int or observed_version < 1
             or not _valid_hash(observed_state_hash)
             or outcome not in {"MATCH", "MISMATCH"}
+            or not isinstance(provider_ref, str)
+            or not isinstance(observation_evidence_snapshot_digest, str)
+            or bool(provider_ref) != bool(observation_evidence_snapshot_digest)
+            or (observation_evidence_snapshot_digest and not _valid_hash(observation_evidence_snapshot_digest))
         ):
             raise ValueError("READBACK_RECEIPT_FIELDS_INVALID")
+        matching = [item for item in record.readback_contracts if item[0] == readback_contract_ref]
+        if len(matching) == 1 and len(matching[0]) == 6:
+            if provider_ref != matching[0][5] or not observation_evidence_snapshot_digest:
+                raise ValueError("READBACK_RECEIPT_PROVIDER_OR_EVIDENCE_BINDING_REQUIRED")
+        elif provider_ref or observation_evidence_snapshot_digest:
+            raise ValueError("READBACK_RECEIPT_TYPED_BINDING_UNEXPECTED")
         _aware(observed_at)
         return self._seal(ReadbackReceipt(
             receipt_id, record.protocol_id, record.request_hash, record.sir_hash,
             record.execution_ref, readback_contract_ref, target_structure_ref,
             observed_version, observed_state_hash, outcome, observed_at,
-            self.verifier_id, "",
+            self.verifier_id, "", provider_ref, observation_evidence_snapshot_digest,
         ))
 
 
@@ -304,9 +318,19 @@ class Ed25519ReadbackVerifier(_Ed25519Verifier):
             matching = [item for item in record.readback_contracts if item[0] == receipt.readback_contract_ref]
             if len(matching) != 1:
                 return False
-            _, expected_target, expected_version, _, _ = matching[0]
-            if receipt.target_structure_ref != expected_target or receipt.observed_version != expected_version:
+            contract = matching[0]
+            if receipt.target_structure_ref != contract[1] or receipt.observed_version != contract[2]:
                 return False
+            if len(contract) == 6:
+                if (
+                    receipt.provider_ref != contract[5]
+                    or not _valid_hash(receipt.observation_evidence_snapshot_digest)
+                ):
+                    return False
+            elif receipt.provider_ref or receipt.observation_evidence_snapshot_digest:
+                return False
+        elif receipt.provider_ref or receipt.observation_evidence_snapshot_digest:
+            return False
         try:
             if _aware(receipt.observed_at) > now.astimezone(timezone.utc):
                 return False
