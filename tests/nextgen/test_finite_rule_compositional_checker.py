@@ -977,7 +977,7 @@ def test_compositional_checker_dispatches_typed_p_id_identity_leaf():
     )
     decision = checker.check_with_certificate(
         plan, task, proof, certificate,
-        idempotency_key=task.task_id,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
     )
     assert decision.status is ProofRevalidationStatus.PASS
     assert decision.instance_ref == STRUCTURE
