@@ -274,7 +274,10 @@ class SQLiteEvidenceStore:
         finally:
             c.close()
 
-    def snapshot(self) -> EvidenceStoreSnapshot:
+    def snapshot(self, *, now: datetime | None = None) -> EvidenceStoreSnapshot:
+        instant = now or datetime.now(timezone.utc)
+        if not isinstance(instant, datetime) or instant.tzinfo is None:
+            raise ValueError("EVIDENCE_SNAPSHOT_NOW_MUST_BE_TIMEZONE_AWARE")
         c = self._connect()
         try:
             c.execute("BEGIN")
@@ -297,7 +300,7 @@ class SQLiteEvidenceStore:
             if self.tenant_ref:
                 body["tenant_ref"] = self.tenant_ref
             snapshot_digest = digest(body)
-            created_at = datetime.now(timezone.utc).isoformat()
+            created_at = instant.isoformat()
             c.commit()
             return EvidenceStoreSnapshot(
                 claims, records, receipts, snapshot_digest, created_at, self.tenant_ref,
@@ -310,7 +313,8 @@ class SQLiteEvidenceStore:
             c.close()
 
     def snapshot_for_claims(
-        self, claim_ids: tuple[str, ...], scope_id: str,
+        self, claim_ids: tuple[str, ...], scope_id: str, *,
+        now: datetime | None = None,
     ) -> EvidenceStoreSnapshot:
         """Return a verified immutable slice for an explicit multi-claim scope."""
         if (
@@ -323,7 +327,7 @@ class SQLiteEvidenceStore:
             raise ValueError("EVIDENCE_MULTI_CLAIM_SNAPSHOT_ARGUMENT_INVALID")
         if not self.verify_integrity():
             raise ValueError("EVIDENCE_STORE_INTEGRITY_FAILED")
-        source = self.snapshot()
+        source = self.snapshot(now=now)
         requested = set(claim_ids)
         claims = tuple(item for item in source.claims if item.claim_id in requested)
         if {item.claim_id for item in claims} != requested or any(
