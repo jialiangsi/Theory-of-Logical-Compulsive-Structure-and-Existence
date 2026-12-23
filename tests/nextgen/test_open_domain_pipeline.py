@@ -1562,16 +1562,22 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         def __init__(self, bundles):
             self.bundles = bundles
             self.revoked = False
+            self.calls = 0
+            self.error = ""
         def collect(self, candidate, claim, *, now):
+            self.calls += 1
             if not self.revoked:
-                revocation_receipt = revocation_verifier.sign(
-                    "evidence:p-id:c", "SOURCE_WITHDRAWN", "revoker:p-id:test",
-                    now=now,
-                )
-                assert evidence_store.revoke_evidence(
-                    "evidence:p-id:c", receipt=revocation_receipt,
-                )
-                self.revoked = True
+                try:
+                    revocation_receipt = revocation_verifier.sign(
+                        "evidence:p-id:c", "SOURCE_WITHDRAWN", "revoker:p-id:test",
+                        now=now,
+                    )
+                    assert evidence_store.revoke_evidence(
+                        "evidence:p-id:c", receipt=revocation_receipt,
+                    )
+                    self.revoked = True
+                except Exception as exc:
+                    self.error = repr(exc)
             return self.bundles
 
     pipeline.evidence_provider = RevokingEvidenceProvider((candidate_bundle, late_bundle))
@@ -1706,6 +1712,8 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert journal.payload["identity_proofs"][0]["proof_ref"] == (
         result.identity_bindings[0].proof_ref
     )
+    assert pipeline.evidence_provider.calls == 1, result.candidates[0].errors
+    assert pipeline.evidence_provider.error == ""
     assert pipeline.evidence_provider.revoked is True
     post_snapshot = evidence_store.snapshot(now=NOW)
     assert any(record.evidence_id == late_record.evidence_id for record in post_snapshot.records)
