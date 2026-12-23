@@ -2,7 +2,7 @@
 
 Status: theory/design integration checkpoint and isolated research-branch implementation. NOT a production release, NOT merged to main, and NOT authorization to claim open-domain ecological admission complete.
 
-> **Current continuation authority (2026-12-24):** Section 38 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code/test SHA: `828b3bb40c304557d2d66f9671d88e81b89d62b7fd8823ffc21866e3a96f56d1`; CI run `51442253416`: Python 3.11/3.12/3.13 each 769 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed. In addition to the Section 37 cryptographic multi-hop local proof chain, ecological relation proof artifact V4 now has a non-circular content-address contract, is the default builder schema, is accepted by the admission gate while retaining V3 compatibility, and rejects full-scope digest fields in every relation proof-DAG binding layer. V4 was validated against a complete relation proof DAG, constraint, snapshot bindings and target artifact digest. This is still not a complete ProofReplayInputBundle V6 → isolated subprocess end-to-end ecological replay, and environment derivation remains DECLARED_NOT_FORMALIZED. The middleware remains a Research Kernel / Engineering Candidate, not Production GA.
+> **Current continuation authority (2026-12-24):** Section 38 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code/test SHA: `60df29b9eb353c136de5faaa74a69189e366b7b526fcd4ba74d085a1f2186c3b`; CI run `51443603652`: Python 3.11/3.12/3.13 each 770 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed. In addition to the Section 37 cryptographic multi-hop local proof chain, ecological relation proof artifact V4 now has a non-circular content-address contract, is the default builder schema, is accepted by the admission gate while retaining V3 compatibility, and rejects full-scope digest fields in every relation proof-DAG binding layer. V4 was validated against a complete relation proof DAG, constraint, snapshot bindings and target artifact digest. This is still not a complete ProofReplayInputBundle V6 → isolated subprocess end-to-end ecological replay, and environment derivation remains DECLARED_NOT_FORMALIZED. The middleware remains a Research Kernel / Engineering Candidate, not Production GA.
 
 ## 1. Repository boundary
 
@@ -1166,8 +1166,8 @@ Added a deterministic multi-hop trust-profile fixture that uses actual signed ar
 
 ### 38.1 Verified code/test checkpoint
 
-- Verified code/test HEAD: `828b3bb40c304557d2d66f9671d88e81b89d62b7fd8823ffc21866e3a96f56d1`.
-- CI run [51442253416](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51441649211) is fully green:
+- Verified code/test HEAD: `60df29b9eb353c136de5faaa74a69189e366b7b526fcd4ba74d085a1f2186c3b`.
+- CI run [51443603652](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51441649211) is fully green:
   - Python 3.11/3.12/3.13: **769 passed / 3 skipped** each.
   - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
 
@@ -1178,6 +1178,7 @@ Added a deterministic multi-hop trust-profile fixture that uses actual signed ar
 - V4 validation rejects a non-empty full-scope digest on the artifact and rejects `scope_snapshot_digest` / `relation_scope_snapshot_digest` fields in the relation root, obligation nodes and proof-reference nodes. This prevents the cycle from being reintroduced through the certificate DAG even if the top-level artifact omits the field.
 - The admission gate now accepts V3 and V4 artifacts. The independent worker trust-profile path already accepts both versions.
 - Added a complete-DAG V4 test: it rebuilds all proof-node output digests without circular full-scope fields, rebinds proof-reference and obligation output digests, checks certificate and artifact content addresses, and validates the artifact against the relation constraint, evidence/rule snapshot bindings and target artifact digest. Negative cases reintroduce the circular field independently into a proof-reference node, an obligation node and the relation root; all are rejected.
+- Added an admission-gate path test proving a V4 artifact reaches semantic availability evaluation rather than being rejected as an unsupported schema. The expected result remains `INCONCLUSIVE / ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED`; this test does not bypass semantic admission.
 
 ### 38.3 Explicit limits
 
