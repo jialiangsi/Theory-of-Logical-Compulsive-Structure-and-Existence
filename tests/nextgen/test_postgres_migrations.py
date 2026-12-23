@@ -2659,3 +2659,206 @@ def test_postgres_runtime_requires_both_durable_p_id_stores(migrated_postgres_ru
                 InMemoryPSIdentityTargetContractStore(tenant),
             ),
         )
+
+
+def test_postgres_open_domain_executes_and_recovers_evidence_backed_p_id_composition(migrated_postgres_runtime):
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from test_open_domain_pipeline import CLAIM, make_scope_snapshot, request
+    from lcse_nextgen.evidence import HMACEvidenceRevocationVerifier
+    from lcse_nextgen.open_domain_scope import ObjectDomainClosureStatus
+    from lcse_nextgen.ps_identity import (
+        Ed25519PSIdentityReceiptSigner, Ed25519PSIdentityReceiptVerifier,
+        PSIdentityReductionService, SnapshotPSReductionProjector,
+    )
+    from lcse_nextgen.ps_identity_sources import (
+        Ed25519PSIdentityTargetContractSigner,
+        Ed25519PSIdentityTargetContractVerifier,
+        EvidenceBackedPSReductionSourceResolver,
+    )
+    from lcse_nextgen.postgres_open_domain_runtime import create_postgres_open_domain_runtime
+
+    app_factory, evidence_verifier, formal_verifier = migrated_postgres_runtime
+    tenant = "tenant:p"
+    now = datetime.now(timezone.utc)
+    revocation_verifier = HMACEvidenceRevocationVerifier(
+        b"postgres-p-id-revocation-key-at-least-32-bytes!!",
+        "revocation:postgres-p-id:v1",
+    )
+    seed_evidence_store = PostgresEvidenceStore(
+        app_factory, tenant_context=lambda: tenant,
+        verifier=evidence_verifier, revocation_verifier=revocation_verifier,
+    )
+    assert seed_evidence_store.register_claim(CLAIM)
+    payload = {
+        "claim_id": CLAIM.claim_id,
+        "tenant_ref": tenant,
+        "scope_id": CLAIM.scope_id,
+        "subject_ref": CLAIM.subject_ref,
+        "predicate_ref": CLAIM.predicate_ref,
+        "object_ref": "true",
+        "semantics_version": CLAIM.semantics_version,
+    }
+    record = EvidenceRecord(
+        "evidence:postgres:p-id:e2e", CLAIM.claim_id, "SUPPORTS",
+        "source:postgres:p-id:e2e", "family:postgres:p-id:e2e",
+        CLAIM.scope_id, (now - timedelta(minutes=2)).isoformat(),
+        payload, digest(payload), EvidenceVerification.VERIFIED,
+        (now + timedelta(hours=1)).isoformat(), ("source-doc:postgres:p-id:e2e",),
+    )
+    evidence_receipt = evidence_verifier.sign(
+        record, verified_at=(now - timedelta(minutes=1)).isoformat(),
+        expires_at=(now + timedelta(minutes=30)).isoformat(),
+    )
+    assert seed_evidence_store.append_evidence(record, receipt=evidence_receipt, now=now)
+    base_scope = make_scope_snapshot(seed_evidence_store)
+    scope = replace(
+        base_scope,
+        object_domain=replace(
+            base_scope.object_domain,
+            closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
+            closure_certificate_ref="proof:postgres-p-id:closed-universe",
+        ),
+        identity_lock_required=True,
+        identity_target_refs=(CLAIM.subject_ref,),
+        logic_layer_ref="logic:structure-computation",
+        limiting_standard_ref="limit:postgres-local",
+        application_range_ref="range:postgres-entity",
+        time_window_ref="time-window:postgres-e2e",
+        rank_ref="rank:postgres-local",
+    )
+    assert scope.validate() == ()
+    identity_source_snapshot = seed_evidence_store.snapshot_for_claims(
+        scope.claim_refs, scope.scope_id,
+    )
+    contract_private = Ed25519PrivateKey.generate()
+    contract_signer = Ed25519PSIdentityTargetContractSigner(
+        contract_private, "ed25519:postgres-p-id-contract",
+        issuer_ref="issuer:postgres-p-id-contract",
+    )
+    contract_verifier = Ed25519PSIdentityTargetContractVerifier(
+        contract_private.public_key(), "ed25519:postgres-p-id-contract",
+        issuer_ref="issuer:postgres-p-id-contract",
+    )
+    contract = contract_signer.sign({
+        "tenant_ref": tenant,
+        "scope_id": scope.scope_id,
+        "scope_digest": scope.to_identity_local_scope(CLAIM.subject_ref).scope_digest,
+        "target_structure_ref": CLAIM.subject_ref,
+        "object_domain_digest": scope.object_domain.snapshot_digest,
+        "semantic_version": scope.semantic_domain.semantic_version,
+        "precision_ref": scope.semantic_domain.precision_ref,
+        "logic_layer_ref": scope.logic_layer_ref,
+        "limiting_standard_ref": scope.limiting_standard_ref,
+        "application_range_ref": scope.application_range_ref,
+        "time_window_ref": scope.time_window_ref,
+        "rank_ref": scope.rank_ref,
+        "target_extension": (CLAIM.subject_ref,),
+        "candidate_language_ref": "language:eag-ps",
+        "candidate_language_version": "0.2.0",
+        "candidate_generator_ref": "eag-ps-finite-enumerator",
+        "candidate_generator_version": "0.2.0",
+        "schema": ((CLAIM.predicate_ref, "Bool"),),
+        "constants": ((CLAIM.predicate_ref, (False, True)),),
+        "candidate_language_complete": True,
+        "source_evidence_snapshot_digest": identity_source_snapshot.snapshot_digest,
+        "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
+        "rule_snapshot_ref": scope.rule_snapshot_ref,
+        "rule_version": scope.rule_version,
+        "rule_snapshot_digest": dict(scope.parameter_digests)["rule_snapshot"],
+        "issued_at": (now - timedelta(minutes=1)).isoformat(),
+        "expires_at": (now + timedelta(hours=1)).isoformat(),
+    })
+    identity_contract_store = PostgresPSIdentityTargetContractStore(
+        app_factory, tenant_context=lambda: tenant, verify_on_startup=False,
+    )
+    identity_contract_store.put(contract, now=now)
+    source_resolver = EvidenceBackedPSReductionSourceResolver(
+        contract_store=identity_contract_store,
+        contract_verifier=contract_verifier,
+        evidence_verifier=evidence_verifier,
+        revocation_verifier=revocation_verifier,
+    )
+    receipt_private = Ed25519PrivateKey.generate()
+    receipt_signer = Ed25519PSIdentityReceiptSigner(
+        receipt_private, "ed25519:postgres-p-id-receipt",
+        issuer_ref="issuer:postgres-p-id-receipt",
+        checker_ref="checker:eag-ps-independent:postgres",
+    )
+    receipt_verifier = Ed25519PSIdentityReceiptVerifier(
+        receipt_private.public_key(), "ed25519:postgres-p-id-receipt",
+        issuer_ref="issuer:postgres-p-id-receipt",
+        checker_ref="checker:eag-ps-independent:postgres",
+    )
+    identity_record_store = PostgresPSIdentityRecordStore(
+        app_factory, tenant_context=lambda: tenant, verify_on_startup=False,
+    )
+    identity_reducer = PSIdentityReductionService(
+        projector=SnapshotPSReductionProjector(source_resolver),
+        signer=receipt_signer, receipt_verifier=receipt_verifier,
+        record_store=identity_record_store, checker_version="eag-ps-checker:0.2.0",
+    )
+
+    candidate = SemanticCandidate(
+        "candidate:postgres:p-id:e2e", "RELATION", {"predicate": "active"},
+        (), "generator:postgres:p-id:e2e", "1.0", CLAIM.scope_id,
+    )
+    class Generator:
+        calls = 0
+        def generate(self, run_request):
+            self.calls += 1
+            return (candidate,)
+
+    class Provider:
+        calls = 0
+        def collect(self, generated, claim, *, now):
+            self.calls += 1
+            return (EvidenceBundle(record, evidence_receipt),)
+
+    class Checker:
+        def assess(self, generated, *, scope_id, now):
+            return formal_verifier.sign(
+                generated, scope_id=scope_id, status=CheckStatus.PASS,
+                checked_at=now.isoformat(),
+                expires_at=(now + timedelta(minutes=20)).isoformat(),
+            )
+
+    generator, provider = Generator(), Provider()
+    runtime = create_postgres_open_domain_runtime(
+        generator=generator, evidence_provider=provider, formal_checker=Checker(),
+        connection_factory=app_factory, tenant_context=lambda: tenant,
+        evidence_verifier=evidence_verifier, formal_verifier=formal_verifier,
+        revocation_verifier=revocation_verifier, identity_reducer=identity_reducer,
+    )
+    assert runtime.identity_record_store is identity_record_store
+    assert runtime.identity_contract_store is identity_contract_store
+    assert runtime.pipeline.require_p_id_compositional_certificate
+    result = runtime.pipeline.run_scoped(request(), scope, tenant_ref=tenant, now=now)
+    assert result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
+    assert len(result.identity_bindings) == 1
+    binding = result.identity_bindings[0]
+    assert binding.receipt_ref.startswith("p-id-receipt-sha256:")
+    assert binding.compositional_certificate_ref.startswith("proof-certificate-sha256:")
+    record_readback = identity_record_store.get(binding.receipt_ref)
+    assert record_readback is not None and record_readback.validate() == ()
+    certificate = runtime.proof_certificate_store.get(
+        binding.compositional_certificate_digest,
+    )
+    assert certificate is not None and certificate.validate() == ()
+    assert certificate.nodes[0].node_kind == "P_ID_IDENTITY"
+    journal = runtime.run_store.get(request().request_id)
+    assert journal is not None and journal.state == "COMPLETED"
+    assert journal.payload["identity_bindings"][0]["compositional_certificate_digest"] == (
+        binding.compositional_certificate_digest
+    )
+    assert runtime.run_store.verify_integrity()
+    assert runtime.proof_certificate_store.verify_integrity()
+    assert identity_record_store.verify_integrity()
+    assert identity_contract_store.verify_integrity()
+
+    recovered = runtime.pipeline.run_scoped(
+        request(), scope, tenant_ref=tenant, now=now + timedelta(minutes=1),
+    )
+    assert recovered.identity_bindings == result.identity_bindings
+    assert recovered.identity_lock_status == result.identity_lock_status
+    assert generator.calls == 1
+    assert provider.calls == 1
