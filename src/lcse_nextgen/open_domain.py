@@ -1293,6 +1293,7 @@ class OpenDomainPipeline:
     def _verify_scoped_evidence_replay_snapshot(
         self, journal, scope_snapshot: OpenDomainScopeSnapshot,
         request: OpenDomainRequest, *, evidence_snapshot: Any | None = None,
+        now: datetime,
     ) -> None:
         if journal is None:
             return
@@ -1314,7 +1315,7 @@ class OpenDomainPipeline:
             for evidence_ref in item.get("evidence_ids", ())
             if isinstance(evidence_ref, str)
         }
-        current_snapshot = evidence_snapshot or self.evidence_store.snapshot()
+        current_snapshot = evidence_snapshot or self.evidence_store.snapshot(now=now)
         current_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             current_snapshot,
             claim_ids=scope_snapshot.claim_refs,
@@ -1631,6 +1632,7 @@ class OpenDomainPipeline:
                     raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_BINDING_MISMATCH")
                 current_snapshot = self.evidence_store.snapshot_for_claims(
                     tuple(sorted(set(scope_snapshot.claim_refs))), scope_snapshot.scope_id,
+                    now=now,
                 )
                 target_claims = tuple(sorted(
                     (
@@ -1712,7 +1714,7 @@ class OpenDomainPipeline:
         # Freeze and authenticate the evidence snapshot before deriving any P_id
         # proof or beginning the durable saga. This makes the identity proof part
         # of the idempotency digest and prevents post-admission evidence drift.
-        input_snapshot = self.evidence_store.snapshot()
+        input_snapshot = self.evidence_store.snapshot(now=now)
         evidence_tenant_ref = getattr(input_snapshot, "tenant_ref", "")
         if (
             evidence_tenant_ref and evidence_tenant_ref != scope_snapshot.tenant_ref
@@ -1746,6 +1748,7 @@ class OpenDomainPipeline:
             # run; never accept unrelated additions or mutation of baseline data.
             self._verify_scoped_evidence_replay_snapshot(
                 replay_record, scope_snapshot, request, evidence_snapshot=input_snapshot,
+                now=now,
             )
         initial_local_assessment = None
         if scope_snapshot.scope_mode is OpenDomainScopeMode.TEMPORARY_LOCAL:
@@ -1768,7 +1771,7 @@ class OpenDomainPipeline:
                 raise ValueError("OPEN_DOMAIN_P_ID_REDUCER_REQUIRED")
             identity_claim_refs = tuple(sorted(set(scope_snapshot.claim_refs)))
             identity_input_snapshot = self.evidence_store.snapshot_for_claims(
-                identity_claim_refs, scope_snapshot.scope_id,
+                identity_claim_refs, scope_snapshot.scope_id, now=now,
             )
             identity_evidence_snapshot_digest = identity_input_snapshot.snapshot_digest
         journal_request_digest = ""
@@ -2195,7 +2198,9 @@ class OpenDomainPipeline:
         ):
             raise ValueError("OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH")
         if journal is not None:
-            self._verify_scoped_evidence_replay_snapshot(journal, scope_snapshot, request)
+            self._verify_scoped_evidence_replay_snapshot(
+                journal, scope_snapshot, request, now=now,
+            )
 
         frozen_scope_digest = scope_snapshot.scope_digest
         result = self._run_internal(
@@ -2217,7 +2222,7 @@ class OpenDomainPipeline:
             if journal is None:
                 raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_READBACK_MISSING")
             self._verify_scoped_evidence_replay_snapshot(journal, scope_snapshot, request)
-        final_evidence_snapshot = self.evidence_store.snapshot()
+        final_evidence_snapshot = self.evidence_store.snapshot(now=now)
         final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             final_evidence_snapshot, claim_ids=scope_snapshot.claim_refs, scope_id=request.scope_id,
         )
