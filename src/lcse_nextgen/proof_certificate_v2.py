@@ -275,6 +275,8 @@ def build_p_id_identity_certificate_v2(
     The node is only a typed binding. Its truth is established by the dedicated
     P_id replay verifier, never by trusting the output assignment.
     """
+    if not _canonical_refs(evidence_refs) or not evidence_refs:
+        raise ValueError("PROOF_CERTIFICATE_V2_P_ID_EVIDENCE_REFS_INVALID")
     assignment = {
         "identity_proof_ref": identity_proof_ref,
         "target_structure_ref": target_structure_ref,
@@ -314,7 +316,7 @@ def build_p_id_identity_certificate_v2(
         input_node_refs=(),
         input_slot_refs=(),
         claim_ref=claim_ref,
-        evidence_refs=tuple(sorted(set(evidence_refs))),
+        evidence_refs=evidence_refs,
         assumption_refs=(),
         output_structure=output,
         output_digest=digest(output),
