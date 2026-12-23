@@ -1224,7 +1224,8 @@ class OpenDomainPipeline:
         if not isinstance(proofs, tuple) or any(not isinstance(proof, LocalProofRecord) for proof in proofs):
             raise ValueError("OPEN_DOMAIN_PROOF_RECORDS_INVALID")
         if (
-            not scope_snapshot.identity_lock_required
+            isinstance(scope_snapshot, OpenDomainScopeSnapshot)
+            and not scope_snapshot.identity_lock_required
             and any(proof.proof_kind is ProofKind.STRUCTURAL_IDENTITY for proof in proofs)
         ):
             raise ValueError("OPEN_DOMAIN_P_ID_PROOFS_REQUIRE_IDENTITY_LOCK_SCOPE")
