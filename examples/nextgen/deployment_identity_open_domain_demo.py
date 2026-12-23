@@ -666,6 +666,8 @@ def run_demo(*, include_context: bool = False) -> Any:
             execution_status=CheckStatus.PASS,
         )
 
+        operation_proposals = {}
+
         class OperationDomain:
             def propose(self, operation_request):
                 if operation_request.nmind_id == "nmind:identity-break":
@@ -729,7 +731,7 @@ def run_demo(*, include_context: bool = False) -> Any:
                     provider_ref="provider:deployment:independent-readback",
                     verifier_ref="verifier:deployment:readback",
                 )
-                return DomainProposal(
+                proposal = DomainProposal(
                     (output,),
                     CheckStatus.PASS,
                     CheckStatus.PASS,
@@ -739,6 +741,8 @@ def run_demo(*, include_context: bool = False) -> Any:
                     readback_contract=readback_contract,
                     postcondition_contract_required=True,
                 )
+                operation_proposals[operation_request.nmind_id] = proposal
+                return proposal
 
         class OperationMetaLogic:
             def evaluate(self, operation_request, proposal):
@@ -908,15 +912,16 @@ def run_demo(*, include_context: bool = False) -> Any:
             "recovered": recovered,
             "journal": journal,
             "input_structure": input_structure,
-            "accepted_output": accepted_operation.proposal.outputs[0],
+            "accepted_proposal": operation_proposals["nmind:move-auth:accepted"],
+            "accepted_output": operation_proposals["nmind:move-auth:accepted"].candidate_outputs[0],
             "accepted_operation": accepted_operation,
             "operation": operation,
             "operation_registry": operation_registry,
             "target_contract": target_contract,
             "meta_context": meta_context,
             "base_constraints": base_constraints,
-            "readback_contract": accepted_operation.proposal.readback_contract,
-            "postcondition_witnesses": accepted_operation.proposal.postcondition_witnesses,
+            "readback_contract": operation_proposals["nmind:move-auth:accepted"].readback_contract,
+            "postcondition_witnesses": operation_proposals["nmind:move-auth:accepted"].postcondition_witnesses,
             "candidate": candidate,
             "identity_contract": contract,
         }
