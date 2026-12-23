@@ -1610,6 +1610,7 @@ class OpenDomainPipeline:
     def _load_journal_identity_bindings(
         self, journal: Any, proofs: tuple[LocalProofRecord, ...],
         scope_snapshot: OpenDomainScopeSnapshot, *, now: datetime,
+        evidence_snapshot: EvidenceStoreSnapshot | None = None,
     ) -> tuple[PIdIdentityProofBinding, ...]:
         raw = journal.payload.get("identity_bindings")
         if not isinstance(raw, list):
@@ -1697,13 +1698,28 @@ class OpenDomainPipeline:
                         != tuple(identity_record.certificate_payload.get("evidence_refs", ()))
                 ):
                     raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_BINDING_MISMATCH")
-                current_snapshot = self.evidence_store.snapshot_for_claims(
-                    tuple(sorted(set(scope_snapshot.claim_refs))), scope_snapshot.scope_id,
-                    now=now,
+                frozen_snapshot = evidence_snapshot
+                if frozen_snapshot is None:
+                    raw_frozen_snapshot = journal.payload.get("identity_evidence_snapshot")
+                    if raw_frozen_snapshot is not None:
+                        frozen_snapshot = _evidence_snapshot_from_payload(raw_frozen_snapshot)
+                    else:
+                        frozen_snapshot = self.evidence_store.snapshot_for_claims(
+                            tuple(sorted(set(scope_snapshot.claim_refs))),
+                            scope_snapshot.scope_id, now=now,
+                        )
+                frozen_digest = journal.payload.get(
+                    "identity_evidence_snapshot_digest",
+                    journal.payload.get("input_evidence_snapshot_digest"),
                 )
+                if (
+                    not isinstance(frozen_snapshot, EvidenceStoreSnapshot)
+                    or frozen_snapshot.snapshot_digest != frozen_digest
+                ):
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_FROZEN_SNAPSHOT_INVALID")
                 target_claims = tuple(sorted(
                     (
-                        claim for claim in current_snapshot.claims
+                        claim for claim in frozen_snapshot.claims
                         if claim.subject_ref == binding.target_structure_ref
                         and claim.scope_id == scope_snapshot.scope_id
                         and claim.claim_id in scope_snapshot.claim_refs
@@ -1712,25 +1728,15 @@ class OpenDomainPipeline:
                 ))
                 if not target_claims or root_node.claim_ref != target_claims[0].claim_id:
                     raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_CLAIM_MISSING")
-                frozen_digest = journal.payload.get(
-                    "identity_evidence_snapshot_digest",
-                    journal.payload.get("input_evidence_snapshot_digest"),
+                verification = PIdIdentityProofNodeVerifier(self.identity_reducer).verify_node(
+                    root_node, scope_snapshot=scope_snapshot,
+                    evidence_snapshot=frozen_snapshot, claim=target_claims[0], now=now,
                 )
-                if current_snapshot.snapshot_digest == frozen_digest:
-                    verification = PIdIdentityProofNodeVerifier(self.identity_reducer).verify_node(
-                        root_node, scope_snapshot=scope_snapshot,
-                        evidence_snapshot=current_snapshot, claim=target_claims[0], now=now,
+                if verification.status != "PASS":
+                    raise ValueError(
+                        "OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_REPLAY_FAILED|"
+                        + "|".join(verification.issues)
                     )
-                    if verification.status != "PASS":
-                        raise ValueError(
-                            "OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_REPLAY_FAILED|"
-                            + "|".join(verification.issues)
-                        )
-                elif journal.state not in {
-                    "EVIDENCE_APPENDED", "ADMISSION_COMPLETE",
-                    "SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED",
-                }:
-                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_SNAPSHOT_DRIFT")
         return tuple(sorted(bindings, key=lambda item: item.target_structure_ref))
 
     def run_scoped(
