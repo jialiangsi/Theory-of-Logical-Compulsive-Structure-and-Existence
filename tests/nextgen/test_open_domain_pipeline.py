@@ -1301,3 +1301,78 @@ def test_scoped_run_reuses_journaled_p_id_proof_on_retry_with_new_clock(tmp_path
     assert recovered.proof_revalidation_plan.plan_digest == first.proof_revalidation_plan.plan_digest
     assert candidate_store.get("candidate:pipeline") is not None
     assert checker.calls == 1
+
+
+def test_prepared_scoped_run_reuses_journal_created_at_for_p_id_receipt(tmp_path):
+    from types import SimpleNamespace
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind
+    from lcse_nextgen.ps_identity import PSIdentityLockStatus
+
+    class ClockSensitiveIdentityReducer:
+        def __init__(self):
+            self.calls = []
+        def reduce(self, scope, evidence_snapshot, *, target_structure_ref, now):
+            self.calls.append(now)
+            identity_scope = scope.to_identity_local_scope(target_structure_ref)
+            marker = digest({
+                "scope": identity_scope.scope_digest,
+                "target": target_structure_ref,
+                "issued_at": now.isoformat(),
+            })
+            receipt = SimpleNamespace(
+                receipt_ref="p-id-receipt-sha256:" + marker,
+                scope_digest=identity_scope.scope_digest,
+                target_structure_ref=target_structure_ref,
+                identity_contract_ref="identity-contract:" + target_structure_ref,
+                certificate_digest="d" * 64,
+                checker_version="checker:p-id:prepared-recovery-v1",
+            )
+            proof = LocalProofRecord(
+                "proof:p-id:" + marker, identity_scope, ProofKind.STRUCTURAL_IDENTITY,
+                (), (), (), receipt.certificate_digest, receipt.checker_version,
+                instance_ref=target_structure_ref,
+            )
+            return SimpleNamespace(
+                locked=True, status=PSIdentityLockStatus.LOCKED_WITHIN_SCOPE,
+                issues=(), scope_digest=identity_scope.scope_digest,
+                proof_record=proof, receipt=receipt,
+            )
+
+    pipeline, evidence_store, _, _ = build_pipeline(tmp_path)
+    evidence_store.register_claim(CLAIM)
+    base = make_scope_snapshot(evidence_store)
+    scope = replace(
+        base,
+        object_domain=replace(
+            base.object_domain,
+            closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
+            closure_certificate_ref="proof:closed-local-domain",
+        ),
+        identity_lock_required=True,
+        identity_target_refs=(CLAIM.subject_ref,),
+    )
+    assert scope.validate() == ()
+    reducer = ClockSensitiveIdentityReducer()
+    pipeline.identity_reducer = reducer
+    journal = MemoryRunStore()
+    pipeline.run_store = journal
+    original_run_internal = pipeline._run_internal
+
+    def interrupt_before_generated(*args, **kwargs):
+        raise RuntimeError("simulated process interruption before candidate generation")
+
+    pipeline._run_internal = interrupt_before_generated
+    try:
+        pipeline.run_scoped(request(), scope, tenant_ref="tenant:p", now=NOW)
+    except RuntimeError as exc:
+        assert "simulated process interruption" in str(exc)
+    else:
+        raise AssertionError("the simulated interruption did not occur")
+    assert journal.get(request().request_id).state == "PREPARED"
+
+    pipeline._run_internal = original_run_internal
+    result = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW + timedelta(minutes=5),
+    )
+    assert len(result.candidates) == 1
+    assert reducer.calls == [NOW, NOW]
