@@ -1183,6 +1183,17 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         ) is True
         results[participant] = result
 
+    from lcse_nextgen.ecological_relation_replay import (
+        build_ecological_participant_identity_bindings,
+    )
+    participant_bindings = build_ecological_participant_identity_bindings(
+        tuple(results[participant] for participant in participants),
+        scope_snapshot=scope,
+        participant_refs=participants,
+    )
+    assert tuple(item.participant_ref for item in participant_bindings) == participants
+    assert all(item.validate() == () for item in participant_bindings)
+
     # A relation target contract may now consume both identity proofs without
     # changing either participant's P_id scope digest.
     relation_contract_ref = "contract:relation:consumes-two-p-id-receipts"
@@ -1199,3 +1210,8 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             relation_scope.to_identity_local_scope(participant).scope_digest
             == results[participant].scope_digest
         )
+    assert build_ecological_participant_identity_bindings(
+        tuple(results[participant] for participant in participants),
+        scope_snapshot=relation_scope,
+        participant_refs=participants,
+    ) == participant_bindings
