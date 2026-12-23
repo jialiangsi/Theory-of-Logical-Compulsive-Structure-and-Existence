@@ -199,7 +199,8 @@ def _typed_postcondition_node(expected_value="UNKNOWN"):
   target_ref=target.target_ref,output_structure_refs=(output.ref.structure_id,),
   postcondition_refs=n.operation.postcondition_ids,
   provider_ref="provider:balance-readback",verifier_ref="verifier:balance-readback")
- return replace(n,target_contract=target,postcondition_witnesses=(witness,),readback_contract=readback)
+ return replace(n,target_contract=target,postcondition_witnesses=(witness,),readback_contract=readback,
+  postcondition_contract_required=True)
 
 
 def test_typed_postcondition_witness_and_readback_contract_are_independently_verified():
