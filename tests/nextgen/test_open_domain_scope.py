@@ -809,6 +809,12 @@ def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment(
         participant_p_id_proof_refs=("proof:P-id-a","proof:P-id-b"),
         participant_independence_proof_refs=("proof:ind-a","proof:ind-b"),
         relation_constraint_proof_refs=("proof:Rsn-a-b",),
+        relation_constraint_element_bindings=(
+            EcologicalRelationConstraintElementProofInput(
+                "constraint-element:a-b", "proof:Rsn-a-b",
+                "proof:Rsn-minimal-a-b", "proof:Rsn-nonsubstitute-a-b",
+            ),
+        ),
         scope_digest=base_scope.relation_basis_digest,
         evidence_snapshot_digest=base_scope.evidence_domain.snapshot_digest,
         domain_rule_snapshot_digest=h("rules:v1"),
@@ -847,6 +853,12 @@ def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload(
         participant_p_id_proof_refs=("proof:P-id-a","proof:P-id-b"),
         participant_independence_proof_refs=("proof:ind-a","proof:ind-b"),
         relation_constraint_proof_refs=("proof:Rsn-a-b",),
+        relation_constraint_element_bindings=(
+            EcologicalRelationConstraintElementProofInput(
+                "constraint-element:a-b", "proof:Rsn-a-b",
+                "proof:Rsn-minimal-a-b", "proof:Rsn-nonsubstitute-a-b",
+            ),
+        ),
         scope_digest="a"*64,evidence_snapshot_digest="b"*64,
         domain_rule_snapshot_digest="c"*64,parameter_boundary_digest="d"*64,
         environment_parameter_ref="environment:1",
