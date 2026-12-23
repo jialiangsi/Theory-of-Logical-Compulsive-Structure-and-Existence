@@ -15,7 +15,8 @@ from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.locality_store import SQLiteLocalScopeStore
 from lcse_nextgen.relation_constraints import RelationConstraint, RelationConstraintKind
 from lcse_nextgen.relation_semantics import (
-    EcologicalRelationKind,EcologicalRelationProofInputs,
+    EcologicalRelationKind,EcologicalRelationConstraintElementProofInput,
+        EcologicalRelationProofInputs,
     build_ecological_relation_constraint,build_ecological_relation_proof_target_contract,
     resolve_ecological_relation_preconditions,
 )
