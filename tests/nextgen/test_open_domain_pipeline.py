@@ -63,6 +63,7 @@ class MemoryRunStore:
         "SCOPE_PLANNED": {"SCOPE_COMMITTED"},
         "SCOPE_COMMITTED": {"COMPLETED"},
         "COMPLETED": set(),
+        "IDENTITY_BLOCKED": set(),
     }
 
     def __init__(self):
