@@ -606,3 +606,153 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     assert profile.verify_ecological_artifacts(SimpleNamespace(
         **{**vars(bundle), "ecological_proof_reference_attestations": missing_leaf},
     )) is False
+
+
+
+def test_ecological_relation_artifact_v4_breaks_full_scope_contract_content_address_cycle():
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalParticipantIdentityProofBinding,
+        EcologicalProofObligationBinding,
+        EcologicalRelationProofArtifact,
+        seal_ecological_relation_proof_artifact,
+    )
+    from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationConstraint, EcologicalRelationKind,
+    )
+
+    scope, _evidence_snapshot, _resolver, _identity_contract, _contract_verifier, _ = (
+        _evidence_backed_fixture()
+    )
+    participants = ("object:a", "object:b")
+    basis_scope = replace(scope, identity_target_refs=participants)
+
+    identity_bindings = []
+    reference_bindings = []
+    for index, participant in enumerate(participants):
+        token = str(index + 1) * 64
+        proof_ref = "proof:p-id:" + token
+        receipt_ref = "p-id-receipt-sha256:" + token
+        contract_ref = "ps-identity-contract-sha256:" + str(index + 3) * 64
+        identity = EcologicalParticipantIdentityProofBinding(
+            participant_ref=participant,
+            proof_ref=proof_ref,
+            receipt_ref=receipt_ref,
+            identity_contract_ref=contract_ref,
+            identity_scope_digest=str(index + 5) * 64,
+            certificate_digest=str(index + 7) * 64,
+            checker_version="checker:p-id:1",
+            candidate_language_digest=str(index + 9) * 64,
+            candidate_language_complete="true",
+        )
+        identity_bindings.append(identity)
+        provisional = EcologicalProofReferenceBinding(
+            proof_ref=proof_ref,
+            source_kind="P_ID_RECEIPT",
+            participant_ref=participant,
+            source_scope_digest=identity.identity_scope_digest,
+            source_certificate_digest=identity.certificate_digest,
+            source_contract_ref=identity.identity_contract_ref,
+            source_receipt_ref=identity.receipt_ref,
+            certificate_node_ref=f"proof-node:relation:p-id:{index}",
+            rule_ref="rule:lcse.ecological.proof_reference.p_id",
+            rule_version="1.0.0",
+            rule_digest="a" * 64,
+            expected_output_digest="0" * 64,
+        )
+        reference_output = {
+            "structure_ref": "structure:proof-reference",
+            "assignment": {
+                "proof_ref": provisional.proof_ref,
+                "source_kind": provisional.source_kind,
+                "participant_ref": provisional.participant_ref,
+                "source_scope_digest": provisional.source_scope_digest,
+                "source_certificate_digest": provisional.source_certificate_digest,
+                "source_contract_ref": provisional.source_contract_ref,
+                "source_receipt_ref": provisional.source_receipt_ref,
+            },
+            "effect": provisional.expected_effect,
+        }
+        reference_bindings.append(replace(
+            provisional, expected_output_digest=digest(reference_output),
+        ))
+
+    obligation = EcologicalProofObligationBinding(
+        obligation_kind="PARTICIPANTS_HAVE_P_ID",
+        certificate_node_refs=("proof-node:relation:participants-have-p-id",),
+        rule_refs=("rule:lcse.ecological.participants.have_p_id",),
+        rule_versions=("1.0.0",),
+        rule_digests=("b" * 64,),
+        required_proof_refs=(),
+        expected_effect="ECOLOGICAL_OBLIGATION:PARTICIPANTS_HAVE_P_ID:PROVEN",
+        expected_output_digests=("c" * 64,),
+    )
+    artifact = EcologicalRelationProofArtifact(
+        artifact_ref="",
+        tenant_ref=scope.tenant_ref,
+        scope_id=scope.scope_id,
+        relation_ref="relation:environment-derivation:v4-cycle-test",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        participant_refs=participants,
+        relation_constraint_basis_digest="d" * 64,
+        proof_target_assignment_digest="e" * 64,
+        proof_obligation_kinds=("PARTICIPANTS_HAVE_P_ID",),
+        required_proof_refs=(),
+        scope_basis_digest=basis_scope.relation_basis_digest,
+        scope_snapshot_digest="",
+        evidence_snapshot_digest="f" * 64,
+        rule_snapshot_digest="1" * 64,
+        certificate_digest="2" * 64,
+        obligation_bindings=(obligation,),
+        participant_identity_bindings=tuple(identity_bindings),
+        proof_reference_bindings=tuple(sorted(
+            reference_bindings, key=lambda item: item.proof_ref,
+        )),
+        schema_version="lcse-ecological-relation-proof/4",
+    )
+    artifact = seal_ecological_relation_proof_artifact(artifact)
+    assert artifact.validate() == ()
+    assert "scope_snapshot_digest" not in artifact.body()
+
+    authority = HMACProofTargetContractAuthority(
+        b"ecological-artifact-v4-target-contract-key-32-bytes",
+        "issuer:ecological-artifact-v4-test",
+    )
+    target_contract = authority.sign(
+        tenant_ref=scope.tenant_ref,
+        scope_id=scope.scope_id,
+        target_ref=scope.target_ref,
+        semantic_version=scope.semantic_domain.semantic_version,
+        expected_structure_ref="structure:environment-derivation",
+        expected_effect="ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+        expected_assignment_digest="3" * 64,
+        relation_constraint_assignment_digest=artifact.proof_target_assignment_digest,
+        ecological_relation_artifact_digest=artifact.content_digest,
+        required_assumption_refs=(),
+        required_proof_refs=artifact.required_proof_refs,
+        required_identity_target_refs=artifact.participant_refs,
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    assert target_contract.validate() == ()
+    constraint = EcologicalRelationConstraint(
+        constraint_ref="constraint:environment-derivation:v4-cycle-test",
+        relation_ref=artifact.relation_ref,
+        relation_kind=artifact.relation_kind,
+        participant_refs=artifact.participant_refs,
+        relation_constraint_basis_digest=artifact.relation_constraint_basis_digest,
+        proof_target_assignment_digest=artifact.proof_target_assignment_digest,
+        proof_target_contract_ref=target_contract.contract_ref,
+        proof_obligation_kinds=artifact.proof_obligation_kinds,
+        required_proof_refs=artifact.required_proof_refs,
+        relation_constraint_element_bindings=(),
+    )
+    final_scope = replace(
+        basis_scope,
+        target_contract_ref=target_contract.contract_ref,
+        relation_constraints=(constraint,),
+    )
+    assert final_scope.relation_basis_digest == artifact.scope_basis_digest
+    assert constraint.proof_target_contract_ref == final_scope.target_contract_ref
+    assert target_contract.ecological_relation_artifact_digest == artifact.content_digest
+    assert artifact.content_digest == digest(artifact.body())
