@@ -416,6 +416,8 @@ class OpenDomainPipeline:
         _relation_value: str = "NOT_REQUIRED",
         _relation_graph_digest: str = "",
         _relation_evaluation_digest: str = "",
+        _identity_proofs: tuple[LocalProofRecord, ...] = (),
+        _input_evidence_snapshot_digest: str = "",
     ) -> OpenDomainRunResult:
         now = datetime.now(timezone.utc) if now is None else now
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -446,6 +448,23 @@ class OpenDomainPipeline:
             "INCONCLUSIVE_GRAPH_INVALID", "INCONCLUSIVE_PROOF_REPLAY_REQUIRED",
         }:
             raise ValueError("OPEN_DOMAIN_RELATION_GATE_STATUS_INVALID")
+        if (
+            not isinstance(_identity_proofs, tuple)
+            or any(
+                not isinstance(proof, LocalProofRecord)
+                or proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
+                for proof in _identity_proofs
+            )
+            or not isinstance(_input_evidence_snapshot_digest, str)
+            or (
+                _input_evidence_snapshot_digest
+                and (
+                    len(_input_evidence_snapshot_digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in _input_evidence_snapshot_digest)
+                )
+            )
+        ):
+            raise ValueError("OPEN_DOMAIN_IDENTITY_JOURNAL_BINDING_INVALID")
 
         journal = None
         journal_run_id = _journal_run_id or request.request_id
@@ -507,6 +526,8 @@ class OpenDomainPipeline:
                 new_state="GENERATED",
                 payload_delta={
                     "generated_candidates": [_to_jsonable(item) for item in generated],
+                    "identity_proofs": [_to_jsonable(item) for item in _identity_proofs],
+                    "input_evidence_snapshot_digest": _input_evidence_snapshot_digest,
                     "relation_gate": {
                         "status": _relation_gate_status,
                         "value": _relation_value,
@@ -520,6 +541,13 @@ class OpenDomainPipeline:
                 now=now,
             )
         elif journal is not None:
+            expected_identity_proofs = [_to_jsonable(item) for item in _identity_proofs]
+            if (
+                journal.payload.get("identity_proofs", []) != expected_identity_proofs
+                or journal.payload.get("input_evidence_snapshot_digest", "")
+                != _input_evidence_snapshot_digest
+            ):
+                raise ValueError("OPEN_DOMAIN_RUN_IDENTITY_PROOF_REPLAY_MISMATCH")
             expected_gate = {
                 "status": _relation_gate_status,
                 "value": _relation_value,
