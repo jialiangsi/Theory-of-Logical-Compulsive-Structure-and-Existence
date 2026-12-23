@@ -1483,7 +1483,7 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
             record, verified_at=(NOW - timedelta(minutes=1)).isoformat(),
             expires_at=(NOW + timedelta(hours=1)).isoformat(),
         )
-        evidence_store.append_evidence(record, receipt)
+        evidence_store.append_evidence(EvidenceBundle(record, receipt))
 
     source_snapshot = evidence_store.snapshot()
     all_claim_refs = tuple(sorted((CLAIM.claim_id, second_claim.claim_id)))
