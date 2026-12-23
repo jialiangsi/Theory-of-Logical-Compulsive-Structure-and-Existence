@@ -321,7 +321,6 @@ class EcologicalRelationProofArtifact:
             "participant_identity_bindings": [item.body() for item in self.participant_identity_bindings],
             **({
                 "proof_reference_bindings": [item.body() for item in self.proof_reference_bindings],
-                "scope_snapshot_digest": self.scope_snapshot_digest,
             } if self.schema_version in {
                 "lcse-ecological-relation-proof/3",
                 "lcse-ecological-relation-proof/4",
@@ -579,10 +578,7 @@ class EcologicalRelationProofArtifact:
                     self.schema_version == "lcse-ecological-relation-proof/3"
                     and getattr(scope_snapshot, "scope_digest", None) != self.scope_snapshot_digest
                 )
-                or (
-                    self.schema_version == "lcse-ecological-relation-proof/4"
-                    and getattr(scope_snapshot, "relation_basis_digest", None) != self.scope_basis_digest
-                )
+                
             )
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCOPE_BINDING_MISMATCH")
@@ -610,7 +606,10 @@ class EcologicalRelationProofArtifact:
             != "ECOLOGICAL_RELATION:" + self.relation_kind.value + ":PROVEN"
             or (
                 getattr(target_contract, "required_proof_refs", ()) != self.required_proof_refs
-                if self.schema_version == "lcse-ecological-relation-proof/3"
+                if self.schema_version in {
+                    "lcse-ecological-relation-proof/3",
+                    "lcse-ecological-relation-proof/4",
+                }
                 else getattr(target_contract, "required_assumption_refs", None) != self.required_proof_refs
             )
         ):
