@@ -1,6 +1,7 @@
 """Fail-closed structural operation validator for the NGM reference kernel."""
 from __future__ import annotations
 from dataclasses import dataclass
+from .operation_postconditions import validate_nmind_postconditions
 from .model import CheckStatus,Event,EventStatus,FourValue,IdentityChangePolicy,Nmind,OperationContract,ProtocolMode,SideEffectClass,StructureDynamics,TemporalBinding,ThinkGraph,Verdict
 @dataclass(frozen=True)
 class OperationValidation:
@@ -106,6 +107,7 @@ def _validate_nmind(nmind:Nmind)->OperationValidation:
    failed.append("meta_logic.protocol_mode_not_implemented")
  record("domain_rule.applicable_and_satisfied",nmind.domain_rule_status);record("relations.established",nmind.relation_status)
  record("operation.preconditions",nmind.precondition_status);record("operation.postconditions",nmind.postcondition_status)
+ failed.extend(validate_nmind_postconditions(nmind))
  record("identity.correspondence_policy",_identity_correspondence(nmind))
  if isinstance(nmind.evidence_value,FourValue):
   if nmind.evidence_value is FourValue.FALSE:failed.append("evidence.supports_required_claims")
