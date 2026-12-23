@@ -12,7 +12,7 @@ from lcse_nextgen import (
  rule_protocol_request_to_mapping,rule_protocol_request_from_mapping,
  BackendCapabilityProfile,verify_compilation_artifact,DSLConstraintDeclaration,compile_dsl_to_protocol,
 )
-from test_kernel import sample
+from test_kernel import sample,_typed_postcondition_node
 from lcse_nextgen.dsl import canonical_hash
 from lcse_nextgen.rules import (RuleResolution,RuleResolutionStatus,RuleSnapshot,RuleRegistry,RuleLevel,RuleRecord,RuleStatus,RuleConflictPolicy,HMACRuleAuthorityVerifier)
 from lcse_nextgen.ps_trust import HMACPSTrustVerifier, p_id_trust_receipt_digest
@@ -40,6 +40,23 @@ def module(node=None,constraints=None,readbacks=()):
   (SIRProofObligation("proof:1","IDENTITY","account-1","checker:1","tenant-a",CheckStatus.PASS),),
   (SIRBackendRequirement("software",("cap:structural-op",),(n.operation.operation_id,),("Account",),"budget:v1",False),),
   readbacks,("SRC-001","SRC-002"),(DSL_SCHEMA_SNAPSHOT,))
+def typed_postcondition_module():
+ n=_typed_postcondition_node()
+ output=n.candidate_outputs[0]
+ typed=n.readback_contract
+ rb=SIRReadbackContract(
+  typed.contract_ref,output.ref.structure_id,output.ref.version,
+  typed.provider_ref,typed.postcondition_refs,n.target_contract.identity_contract_ref,
+  n.operation.scope_id)
+ m=module(node=n,readbacks=(rb,))
+ obligations=m.proof_obligations+tuple(
+  SIRProofObligation(
+   witness.condition_ref,"POSTCONDITION",witness.output_structure_ref,
+   typed.verifier_ref,n.operation.scope_id,CheckStatus.PASS)
+  for witness in n.postcondition_witnesses)
+ return replace(m,proof_obligations=obligations)
+
+
 RULE_NOW=datetime.now(timezone.utc)
 RULE_AUTHORITY=HMACRuleAuthorityVerifier(b"rule-protocol-authority-key-at-least-32-bytes!!","rule-protocol-authority:v1")
 class _Refinement:
@@ -622,3 +639,53 @@ def test_all_published_json_schemas_reject_duplicate_object_keys():
   return result
  for path in sorted(root.glob("*.json")):
   json.loads(path.read_text(encoding="utf-8"),object_pairs_hook=reject_duplicates)
+
+
+
+def test_sir_binds_typed_postcondition_witness_to_exact_readback_and_proof_obligation():
+ m=typed_postcondition_module()
+ result=validate_sir(m)
+ assert result.valid, result.issues
+ node=m.think_graph.nodes[0]
+ assert node.postcondition_contract_required is True
+ assert node.readback_contract.contract_ref==m.readback_contracts[0].contract_id
+
+
+def test_sir_rejects_typed_readback_provider_or_checker_substitution():
+ m=typed_postcondition_module()
+ bad_readback=replace(m.readback_contracts[0],observation_method_ref="provider:substituted")
+ assert "SIR_TYPED_READBACK_CONTRACT_BINDING_MISMATCH" in validate_sir(
+  replace(m,readback_contracts=(bad_readback,))
+ ).issues
+ bad_obligation=replace(
+  m.proof_obligations[-1],checker_ref="checker:substituted",
+ )
+ bad=replace(m,proof_obligations=m.proof_obligations[:-1]+(bad_obligation,))
+ assert any(x.startswith("SIR_TYPED_POSTCONDITION_PROOF_OBLIGATION_MISMATCH:")
+  for x in validate_sir(bad).issues)
+
+
+def test_ruleprotocol_output_contract_binds_typed_readback_and_witness_digests():
+ m=typed_postcondition_module()
+ protocol=compile_rule_protocol_request(m,CTX)
+ assert protocol.output_contract["typed_readback_contract_refs"]==(
+  m.think_graph.nodes[0].readback_contract.contract_ref,)
+ assert protocol.output_contract["typed_postcondition_witness_digests"]==tuple(
+  sorted(w.witness_digest for w in m.think_graph.nodes[0].postcondition_witnesses))
+ assert protocol.output_contract["result_contract_refs"]==(
+  m.think_graph.nodes[0].target_contract.result_contract_ref,)
+ assert validate_protocol_sir_alignment(m,protocol)==()
+ bad=replace(protocol,output_contract={
+  **protocol.output_contract,"typed_readback_contract_refs":(),
+ })
+ assert "PROTOCOL_SIR_TYPED_POSTCONDITION_BINDING_MISMATCH:typed_readback_contract_refs" in (
+  validate_protocol_sir_alignment(m,bad)
+ )
+
+
+def test_ruleprotocol_json_codec_preserves_typed_postcondition_bindings():
+ m=typed_postcondition_module()
+ protocol=compile_rule_protocol_request(m,CTX)
+ decoded=rule_protocol_request_from_mapping(rule_protocol_request_to_mapping(protocol))
+ assert decoded.output_contract==protocol.output_contract
+ assert validate_protocol_sir_alignment(m,decoded)==()
