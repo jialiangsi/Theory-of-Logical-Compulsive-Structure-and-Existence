@@ -1845,6 +1845,98 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert revalidated.candidates[0].admissible
     assert pipeline.generator.calls == 1
 
+    # Revoking the identity-decisive support evidence must not reuse the
+    # successful proof. A new scope contract is issued, but P_id is now
+    # INCONCLUSIVE and OpenDomain must stop before candidate generation.
+    revoked_at = datetime.now(timezone.utc).isoformat()
+    for evidence_ref in ("evidence:p-id:a", "evidence:p-id:late-support"):
+        receipt = revocation_verifier.sign(
+            evidence_ref, "SOURCE_WITHDRAWN", "revoker:p-id:target",
+            revoked_at,
+        )
+        assert evidence_store.revoke_evidence(evidence_ref, receipt=receipt)
+
+    blocked_now = datetime.now(timezone.utc) + timedelta(seconds=1)
+    blocked_source_snapshot = evidence_store.snapshot(now=blocked_now)
+    blocked_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        blocked_source_snapshot,
+        claim_ids=expanded_scope.claim_refs,
+        scope_id=expanded_scope.scope_id,
+    )
+    assert {
+        item.evidence_ref for item in blocked_evidence_domain.entries
+        if item.status == "REVOKED"
+    } >= {"evidence:p-id:a", "evidence:p-id:late-support"}
+    blocked_scope = replace(
+        expanded_scope, evidence_domain=blocked_evidence_domain,
+    )
+    blocked_identity_snapshot = evidence_store.snapshot_for_claims(
+        blocked_scope.claim_refs, blocked_scope.scope_id, now=blocked_now,
+    )
+    blocked_identity_scope = blocked_scope.to_identity_local_scope(CLAIM.subject_ref)
+    blocked_contract = contract_signer.sign({
+        "tenant_ref": blocked_scope.tenant_ref,
+        "scope_id": blocked_scope.scope_id,
+        "scope_digest": blocked_identity_scope.scope_digest,
+        "target_structure_ref": CLAIM.subject_ref,
+        "object_domain_digest": blocked_scope.object_domain.snapshot_digest,
+        "semantic_version": blocked_scope.semantic_domain.semantic_version,
+        "precision_ref": blocked_scope.semantic_domain.precision_ref,
+        "logic_layer_ref": blocked_scope.logic_layer_ref,
+        "limiting_standard_ref": blocked_scope.limiting_standard_ref,
+        "application_range_ref": blocked_scope.application_range_ref,
+        "time_window_ref": blocked_scope.time_window_ref,
+        "rank_ref": blocked_scope.rank_ref,
+        "target_extension": (CLAIM.subject_ref,),
+        "candidate_language_ref": "language:eag-ps",
+        "candidate_language_version": "0.2.0",
+        "candidate_generator_ref": "eag-ps-finite-enumerator",
+        "candidate_generator_version": "0.2.0",
+        "schema": ((CLAIM.predicate_ref, "Bool"),),
+        "constants": ((CLAIM.predicate_ref, (False, True)),),
+        "candidate_language_complete": True,
+        "source_evidence_snapshot_digest": blocked_identity_snapshot.snapshot_digest,
+        "scope_evidence_snapshot_digest": blocked_scope.evidence_domain.snapshot_digest,
+        "rule_snapshot_ref": blocked_scope.rule_snapshot_ref,
+        "rule_version": blocked_scope.rule_version,
+        "rule_snapshot_digest": dict(blocked_scope.parameter_digests)["rule_snapshot"],
+        "issued_at": blocked_now.isoformat(),
+        "expires_at": (blocked_now + timedelta(hours=1)).isoformat(),
+    })
+    assert contract_store.put(blocked_contract)
+
+    class CountingProvider:
+        def __init__(self):
+            self.calls = 0
+        def collect(self, candidate, claim, *, now):
+            self.calls += 1
+            return ()
+
+    pipeline.generator = FakeGenerator(make_candidate())
+    pipeline.evidence_provider = CountingProvider()
+    pipeline.run_store = MemoryRunStore()
+    blocked_request = replace(
+        request(), request_id="request:pipeline:identity-evidence-revoked",
+    )
+    blocked_result = pipeline.run_scoped(
+        blocked_request, blocked_scope, tenant_ref="tenant:p", now=blocked_now,
+    )
+    assert blocked_result.identity_lock_status == "INCONCLUSIVE"
+    assert blocked_result.identity_ps_status == "INSUFFICIENT_EVIDENCE"
+    assert blocked_result.candidates == ()
+    assert blocked_result.identity_issues
+    assert pipeline.run_store.get(blocked_request.request_id).state == "IDENTITY_BLOCKED"
+    assert pipeline.generator.calls == 0
+    assert pipeline.evidence_provider.calls == 0
+
+    blocked_replay = pipeline.run_scoped(
+        blocked_request, blocked_scope, tenant_ref="tenant:p",
+        now=blocked_now + timedelta(minutes=1),
+    )
+    assert blocked_replay == blocked_result
+    assert pipeline.generator.calls == 0
+    assert pipeline.evidence_provider.calls == 0
+
 
 def test_scoped_p_id_inconclusive_returns_durable_typed_blocked_result(tmp_path):
     pipeline, evidence_store, candidate_store, _ = build_pipeline(tmp_path)
