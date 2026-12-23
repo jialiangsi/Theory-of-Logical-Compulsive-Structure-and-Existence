@@ -1954,14 +1954,17 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
 
 
 @pytest.mark.parametrize(
-    ("ps_status", "checker_status", "issue"),
+    ("identity_status", "ps_status", "checker_status", "issue"),
     (
-        ("EVIDENCE_CONFLICT", "CONFLICT", "P_ID_EVIDENCE_CONFLICT"),
-        ("SEARCH_BUDGET_EXCEEDED", "BUDGET_EXHAUSTED", "P_ID_SOLVER_RESOURCE_LIMIT"),
+        ("INCONCLUSIVE", "EVIDENCE_CONFLICT", "CONFLICT", "P_ID_EVIDENCE_CONFLICT"),
+        ("INCONCLUSIVE", "SEARCH_BUDGET_EXCEEDED", "BUDGET_EXHAUSTED", "P_ID_SOLVER_RESOURCE_LIMIT"),
+        ("REJECTED", "CONTRACT_INVALID", "REJECTED", "P_ID_IDENTITY_CONTRACT_INVALID"),
+        ("BOUNDED_ONLY", "BOUNDED_ONLY", "BOUNDED_ONLY", "P_ID_BOUNDED_ONLY"),
+        ("NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE", "NOT_REPRESENTABLE", "NOT_REPRESENTABLE", "P_ID_NOT_REPRESENTABLE"),
     ),
 )
 def test_scoped_p_id_inconclusive_returns_durable_typed_blocked_result(
-    tmp_path, ps_status, checker_status, issue,
+    tmp_path, identity_status, ps_status, checker_status, issue,
 ):
     pipeline, evidence_store, candidate_store, _ = build_pipeline(tmp_path)
     evidence_store.register_claim(CLAIM)
@@ -1990,7 +1993,7 @@ def test_scoped_p_id_inconclusive_returns_durable_typed_blocked_result(
             self.calls += 1
             return SimpleNamespace(
                 locked=False,
-                status="INCONCLUSIVE",
+                status=identity_status,
                 scope_digest=scope_snapshot.to_identity_local_scope(
                     target_structure_ref,
                 ).scope_digest,
@@ -2006,8 +2009,8 @@ def test_scoped_p_id_inconclusive_returns_durable_typed_blocked_result(
     first = pipeline.run_scoped(
         request(), scope, tenant_ref="tenant:p", now=NOW,
     )
-    assert first.identity_lock_status == "INCONCLUSIVE"
-    assert first.overall_status == "IDENTITY_INCONCLUSIVE"
+    assert first.identity_lock_status == identity_status
+    assert first.overall_status == "IDENTITY_" + identity_status
     assert first.identity_ps_status == ps_status
     assert first.identity_checker_status == checker_status
     assert first.identity_issues == (issue,)
