@@ -1125,3 +1125,38 @@ Private/test signing keys are deliberately not exported. The bundle is a replay/
 - The current SIR profile is single-output and scalar field-to-constant postconditions. Compound/set/relational/quantified expressions and multi-output witness coverage remain incomplete.
 - Thirteen ecological relation kinds remain DECLARED_NOT_FORMALIZED; this finite, scoped proof does not establish universal open-world ontology discovery or universal domain completeness.
 - Next engineering order: (1) freeze and harden SIR/0.2 schema/compiler semantics; (2) add multi-output and bounded compound/set/relational postconditions with independent proof certificates; (3) formalize environment derivation as the first ecological relation; (4) implement trusted provider/key registry and real provider sandbox/readback; (5) complete outbox/recovery, observability, load/fault/security/DR and deployment acceptance. Production GA remains a separate gate.
+
+
+## 37. Real cryptographic local-proof source attestation and multi-hop closure fixture (2026-12-24)
+
+### 37.1 Verified checkpoint
+
+- Fully green code/test HEAD: 6ca2c0f6a69baf04b0b335c44e5126918787660e4c0f0b70e64878971fd176e6.
+- CI run [51435468280](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51435468280):
+  - Python 3.11/3.12/3.13: **768 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+
+### 37.2 Corrected source-scope digest semantics
+
+A real local-proof attestation exposed a digest-domain mismatch that had been hidden by fake source fixtures:
+
+- OpenDomainScopeSnapshot.scope_digest identifies the committed OpenDomain snapshot.
+- LocalScope.scope_digest identifies the projected proof/task scope; it is a different canonical object and may include the proof-target-contract reference.
+- The local proof attestation must bind both correctly: the LocalScope digest is bound in the proof-reference binding and proof certificate; the OpenDomain snapshot is bound through open_domain_scope_snapshot_ref; and source_scope_snapshot.to_local_scope() must equal the proof scope.
+- Removed the invalid equality requirement between the two different digest domains. No digest check was weakened: both digests, the snapshot reference and the exact projection equality remain verified.
+
+### 37.3 Real cryptographic multi-hop test
+
+Added a deterministic multi-hop trust-profile fixture that uses actual signed artifacts rather than permissive mock verifiers:
+
+- A direct P_id participant proof backed by a real Ed25519 identity receipt, signed identity target contract and signed revocation snapshot.
+- A three-level local proof source chain A → B → C. Each local source has its own ProofCertificateV2, HMAC-signed ProofTargetContract, immutable source OpenDomainScopeSnapshot, LocalScope projection and Ed25519-signed PASS revalidation receipt.
+- The independent HMACReferenceTrustProfile verifies the direct P_id root and recursively verifies all local proof-source edges, target contracts, source-scope projections, receipt signatures and dependency closure.
+- Negative cases verify rejection when the deepest local receipt signature is forged, the P_id receipt is revoked, or the terminal nested source attestation is omitted.
+- Each historical source proof now has a distinct immutable source snapshot (including its own scoped assumptions and target contract); this avoids aliasing multiple projected scopes under one snapshot reference and prepares the fixture for ProofReplayInputBundle V6 hydration.
+
+### 37.4 Boundary not yet closed
+
+- This is real cryptographic source-chain verification in-process. It is not yet the complete ProofReplayInputBundle V6 → serialized canonical payload → isolated subprocess worker → independent replay decision path.
+- The multi-hop test uses a bounded ENVIRONMENT_DERIVATION artifact shell to exercise proof-reference trust and closure; it does not formalize the environment-derivation relation semantics or establish ecological relation SATISFIED.
+- Next: promote this cryptographic fixture into a fully valid ProofReplayInputBundle V6 with committed old/new scope snapshots, evidence/rule snapshots, typed ecological constraint/artifact, and trusted target contract; then run it through the isolated subprocess checker and verify exact bundle-digest echo, independent replay decision, and receipt persistence. Only after that close the first ecological relation semantic profile and enable its admission gate.
