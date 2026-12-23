@@ -114,6 +114,24 @@ def test_dsl_compiler_generates_independently_checked_ordered_postcondition_witn
         assemble_sir_v2((fragments()[0],fragments()[1],ordered),failing_context)
 
 
+@pytest.mark.parametrize(("operator","actual","expected"),[
+    ("EQ",3,3),("NE",3,2),("LT",3,4),("LE",3,3),("GT",3,2),("GE",3,3),
+])
+def test_postcondition_comparison_operator_matrix(operator,actual,expected):
+    context=assembly_context()
+    node=context.think_graph.nodes[0]
+    output=replace(node.candidate_outputs[0],attributes={"cpu":actual})
+    context=replace(context,think_graph=replace(
+        context.think_graph,nodes=(replace(node,candidate_outputs=(output,)),)))
+    post=compile_dsl_constraint(program({"op":operator,"args":[
+        {"field":"cpu"},{"const":expected,"type":"Int"}]}),SCHEMA,
+        binding("balance-updated",ConstraintKind.POSTCONDITION,"source:postcondition"))
+    artifact=assemble_sir_v2((fragments()[0],fragments()[1],post),context)
+    witness=artifact.sir.think_graph.nodes[0].postcondition_witnesses[0]
+    assert witness.comparison_operator==operator
+    assert artifact.validation.valid
+
+
 def test_sir_v2_assembly_rejects_missing_fragments_and_duplicate_constraints():
     with pytest.raises(ValueError,match="AT_LEAST_TWO"):
         assemble_sir_v2((fragments()[0],),assembly_context())
