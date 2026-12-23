@@ -44,6 +44,7 @@
 - [Proof Replay Bundle v5 历史撤销协议记录](02_ARCHITECTURE/NGM_PROOF_CLOSURE_BUNDLE_V5_REVOCATION.md)
 - [Proof Replay Bundle v6 传递证明源闭包实现](02_ARCHITECTURE/NGM_PROOF_CLOSURE_BUNDLE_V6_TRANSITIVE_CLOSURE_IMPLEMENTATION.md)
 - [传递证明源闭包图 V1 设计与实现边界](02_ARCHITECTURE/NGM_TRANSITIVE_PROOF_SOURCE_CLOSURE_V1_DESIGN.md)
+- [环境衍生关系语义契约 V1（设计契约，尚未 FORMALIZED）](02_ARCHITECTURE/NGM_ENVIRONMENT_DERIVATION_SEMANTIC_CONTRACT_V1.md)
 - [项目章程](00_PROJECT_CONTROL/PROJECT_CHARTER.md)
 - [资料来源登记](00_PROJECT_CONTROL/SOURCE_REGISTER.md)
 - [理论边界与层级](00_PROJECT_CONTROL/THEORY_BOUNDARIES.md)
@@ -57,7 +58,8 @@
 - SIR/0.1、SIR/0.2 候选验证，以及 RuleProtocol 请求编译/状态机；
 - P(S) 有限候选生成与证书独立校验；
 - 签名证据收据、四值证据图、证据撤销信任域分离；
-- 开放域候选生成/证据/形式检查编排与候选级准入；对象/语义/证据三轴不可变 scope 快照、claim/scope 绑定、局域证据投影、ScopeExpansionDelta、run_scoped 和 LocalScope proof-impact 适配；单次运行使用冻结证据图并重评证据准入；候选形式回执签名绑定完整三轴 scope digest；run_scoped 可接收与输入 LocalScope 匹配的历史证明并返回确定性保留/重验/实例检查计划；已定义签名回执与 PASS-only proof 更新协调器，HMAC 仅为参考验证器；
+- 开放域候选生成/证据/形式检查编排与候选级准入；对象/语义/证据三轴不可变 scope 快照、claim/scope 绑定、局域证据投影、ScopeExpansionDelta、run_scoped 和 LocalScope proof-impact 适配；单次运行使用冻结证据图并重评证据准入；候选形式回执签名绑定完整三轴 scope digest；run_scoped 持久化 P_id 身份证明与原始证据快照 digest，PREPARED 恢复复用 journal created_at，后续阶段从 journal 恢复并验签；P_id 与普通 LocalScope proof 分开存储，并排除在通用 local-proof replay plan 之外；
+- 生态关系准入协调器已接入 OpenDomainPipeline：签名 target-contract/artifact/P_id preflight 在 proof replay 前执行；固定 evidence/rule snapshot digest，稳定 plan time，并在 GENERATED/EVIDENCE_PREPARED/EVIDENCE_APPENDED 恢复时重新验证 replay receipt 与原准入决策一致。当前 13 类生态关系仍 DECLARED_NOT_FORMALIZED，因此不会产生生态关系 SATISFIED 准入；环境衍生关系仅有 V1 设计契约，尚无独立语义 checker；
 - 独立版本化的有限 Kripke 结构模态运算候选（POSSIBLE/NECESSARY），显式处理世界集合/可达关系闭合与四值证据；尚未进入 SIR 编译链；
 - L0–L4 规则注册/层级解析、有限域蕴含/冲突 checker 与 SQLiteRuleExpressionStore；
 - SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteRuleExpressionStore、SQLiteOperationStore、SQLitePlanContextStore、SQLiteLocalScopeStore 本地参考适配器；
@@ -70,13 +72,13 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 当前隔离研究分支：`research/ngm-proof-closure-admission-gate-2026-12-23`。
 
-- 最近一次完整全绿代码基线：`250c841d0ae8ad22a99708489c61c985614ccad78bcac7b725067d89bba62865`；workflow `51196205520`：Python 3.11/3.12/3.13 各 **699 passed / 3 skipped**，PostgreSQL 16 tenant-RLS/store integration **50 passed**。
-- 后续 pre-fix HEAD `1a4f45f4c71b7160e9b5d87028f0e1c1229f7a9a58d1e1fd797cf3179888bde1` 的 workflow `51317106995` 为失败：三种 Python 均 **699 passed / 1 failed / 3 skipped**，失败为 P_id worker 从错误的 proof-reference binding 读取身份 checker/language 字段；PostgreSQL 16 集成 job 仍为 **50 passed**。
-- 已在 worker 中改为从生态关系 artifact 的 participant identity binding 读取并交叉验证字段，增加了 checker-version/language-digest 篡改测试。修复提交为 `4cac9b6...` 和 `40eb3ea...`；实际 NGM CI workflow `.github/workflows/ci.yml` 已覆盖 `research/**` 分支，但 connector 尚未返回修复提交的新 workflow run，故修复**尚未 CI 验证**。多余的 `nextgen-tests.yml` 分支过滤改动已撤销。
-- 当前隔离研究分支仍未合并到 `main`。
-- DEV-0.17 V5.0 归档是独立历史基线，不能与 NGM 当前代码或测试结果混为一谈；其审计见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV017_BASELINE_CODE_AUDIT.md)。
+- 最近一次全绿代码基线：`4b891fdc758e939c7523b5eabcccdf9cfd7e6769ccc76019bec2c74229427f57`；NGM CI run `51331015280`：Python 3.11/3.12/3.13 各 **708 passed / 3 skipped**，PostgreSQL 16 tenant-RLS/store integration **50 passed**。
+- 后续设计文档/检查点提交（环境衍生关系语义契约与 continuation checkpoint）CI run `51331256442` 同样全绿：三种 Python 各 **708 passed / 3 skipped**，PostgreSQL 16 **50 passed**。这些提交不改变上述已验证代码 SHA。
+- P_id worker 的字段契约缺陷曾在 pre-fix run `51317106995` 暴露（各 Python 版本 699 passed / 1 failed / 3 skipped）；已由 `4cac9b6...`、`40eb3ea...` 修复，并由后续 708 passed 全绿矩阵覆盖。
+- 新增的 P_id journal recovery、P_id/LocalScope proof 分层、生态关系准入 preflight、冻结 evidence/rule snapshot 和恢复阶段 receipt revalidation 均包含在当前已验证代码基线。
+- 当前研究分支仍未合并到 `main`。DEV-0.17 V5.0 归档是独立历史基线，不能与 NGM 当前代码或测试结果混为一谈；其审计见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV017_BASELINE_CODE_AUDIT.md)。
 
-以上仅证明对应代码 SHA 在自动化测试环境中的结果，不证明完整语义正确性、开放域全局完备性、生产信任根、真实 Provider、副作用执行、灾备或 Production GA。
+以上仅证明对应代码 SHA 在自动化测试环境中的结果，不证明开放域全局完备、关系语义已形式化、生产信任根、真实 Provider、副作用执行、灾备或 Production GA。当前仍为 Research Kernel / Engineering Candidate。
 ## SIR Schema 版本
 
 - `schemas/sir.schema.json` 对应当前 SIR/0.1 runtime dataclass。
