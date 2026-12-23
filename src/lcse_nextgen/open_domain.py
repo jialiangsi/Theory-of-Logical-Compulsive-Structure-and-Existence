@@ -1223,6 +1223,11 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_NOW_MUST_BE_TIMEZONE_AWARE")
         if not isinstance(proofs, tuple) or any(not isinstance(proof, LocalProofRecord) for proof in proofs):
             raise ValueError("OPEN_DOMAIN_PROOF_RECORDS_INVALID")
+        if (
+            not scope_snapshot.identity_lock_required
+            and any(proof.proof_kind is ProofKind.STRUCTURAL_IDENTITY for proof in proofs)
+        ):
+            raise ValueError("OPEN_DOMAIN_P_ID_PROOFS_REQUIRE_IDENTITY_LOCK_SCOPE")
         if not isinstance(request, OpenDomainRequest) or not isinstance(request.claim, ClaimRecord):
             raise ValueError("OPEN_DOMAIN_REQUEST_INVALID")
         if not isinstance(scope_snapshot, OpenDomainScopeSnapshot):
