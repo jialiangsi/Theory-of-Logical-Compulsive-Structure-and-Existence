@@ -1013,18 +1013,6 @@ def test_scoped_structure_admission_requires_trusted_p_id_reducer_before_candida
     base = make_scope_snapshot(evidence_store)
     scope = replace(
         base,
-        semantic_domain=replace(
-            base.semantic_domain,
-            bindings=tuple(sorted(
-                base.semantic_domain.bindings + (
-                    SemanticBinding(
-                        "predicate:other", "PREDICATE", "v1",
-                        digest({"predicate": "predicate:other"}),
-                    ),
-                ),
-                key=lambda item: item.semantic_ref,
-            )),
-        ),
         object_domain=replace(
             base.object_domain,
             entries=tuple(sorted(base.object_domain.entries + (
@@ -1589,7 +1577,9 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     pipeline.evidence_provider = RevokingEvidenceProvider((candidate_bundle, late_bundle))
 
     source_snapshot = evidence_store.snapshot()
-    all_claim_refs = tuple(sorted((CLAIM.claim_id, second_claim.claim_id)))
+    all_claim_refs = tuple(sorted((
+        CLAIM.claim_id, second_claim.claim_id, third_claim.claim_id,
+    )))
     evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
         source_snapshot, claim_ids=all_claim_refs, scope_id=CLAIM.scope_id,
     )
@@ -1600,6 +1590,18 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     )
     scope = replace(
         base,
+        semantic_domain=replace(
+            base.semantic_domain,
+            bindings=tuple(sorted(
+                base.semantic_domain.bindings + (
+                    SemanticBinding(
+                        "predicate:other", "PREDICATE", "v1",
+                        digest({"predicate": "predicate:other"}),
+                    ),
+                ),
+                key=lambda item: item.semantic_ref,
+            )),
+        ),
         object_domain=replace(
             base.object_domain,
             entries=tuple(sorted(base.object_domain.entries + (
