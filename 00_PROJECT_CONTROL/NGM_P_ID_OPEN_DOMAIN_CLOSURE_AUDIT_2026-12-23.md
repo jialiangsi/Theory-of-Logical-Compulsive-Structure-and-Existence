@@ -72,8 +72,8 @@ This preserves evidence conflict and resource-limit distinctions in `identity_ps
 
 Latest fully green branch/test baseline before this documentation update:
 
-- Branch/test SHA: `c9b557c5d89067fa7f1b89c26355140451bc381cd6e31127b538c77ba7bf5e12`.
-- CI run: [51380085134](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51380085134).
+- Branch/test SHA: `27cfca4750f4646b9604dfcb0a5b688bcc0a31ceb03f9a4745912b6e5ea4deb8`.
+- CI run: [51383331799](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51383331799).
 - Python 3.11/3.12/3.13: 726 passed / 3 skipped each.
 - PostgreSQL 16 tenant-RLS/store integration: 52 passed.
 - PostgreSQL migration count: 46 (001–046).
@@ -101,3 +101,20 @@ The branch remains an unmerged Research Kernel / Engineering Candidate. No Alpha
 - Candidate result objects now carry a reason and a derived `presentation_status`; serialization stores the presentation and replay recomputes it to detect mismatches. The unit test covers ADMISSIBLE, UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID, RESOURCE_LIMIT and FALSE.
 
 The new tests bring the green Python matrix to 726 passed / 3 skipped and PostgreSQL integration to 52 passed at CI run 51380085134. Revocation/contradiction through the full P_id → OpenDomain runtime and source-path presentation adversarial tests remain open.
+
+
+## 8. Signed revocation now participates in P_id/OpenDomain revalidation
+
+The full scoped pipeline test now revokes an in-scope evidence record during candidate evidence collection while also adding late evidence. The revoked record belongs to a non-target predicate, so the P_id distinguishing evidence remains available. The run:
+
+1. verifies and persists the signed revocation receipt;
+2. projects the evidence record as `REVOKED` in the new EvidenceDomainSnapshot;
+3. detects the change against the original frozen P_id scope;
+4. returns a durable revalidation obligation and demotes candidate admission;
+5. replays the same obligation idempotently;
+6. issues a new signed identity contract for the expanded scope and re-runs P_id;
+7. admits the candidate only after the new P_id proof succeeds.
+
+A code review found that the evidence replay baseline previously treated any change to an existing evidence entry as generic drift. That would have rejected a legitimate signed revocation before the OpenDomain revalidation stage. The baseline gate now permits only monotonic ACTIVE→REVOKED changes with a matching valid signed revocation receipt and ACTIVE→EXPIRED changes whose valid-to time has elapsed; all other baseline evidence drift remains fail-closed. The final scope comparison also includes the evidence projection snapshot reference, not only the entry tuple.
+
+The evidence-backed P_id source resolver validates revocation receipts for records represented as REVOKED while stored as VERIFIED, and the EvidenceDomainSnapshot projection reflects receipt-backed revocation. CI run 51383331799 passes 726 tests per Python matrix and 52 PostgreSQL integration tests. Revoking identity-decisive evidence must still be tested to prove the new P_id result is INCONCLUSIVE/blocked; contradiction and adversarial replay cases remain open.
