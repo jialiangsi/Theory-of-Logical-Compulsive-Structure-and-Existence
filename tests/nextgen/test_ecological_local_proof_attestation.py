@@ -194,7 +194,7 @@ def _proof_reference_output(binding):
     }
 
 
-def _local_source_binding(source, node_ref):
+def _local_source_binding(source, node_ref, rule_digest="4" * 64):
     provisional = EcologicalProofReferenceBinding(
         proof_ref=source["proof"].proof_ref,
         source_kind="LOCAL_PROOF_CERTIFICATE",
@@ -206,7 +206,7 @@ def _local_source_binding(source, node_ref):
         certificate_node_ref=node_ref,
         rule_ref="rule:lcse.ecological.proof_reference.local",
         rule_version="1.0.0",
-        rule_digest="4" * 64,
+        rule_digest=rule_digest,
         expected_output_digest="0" * 64,
     )
     return replace(
@@ -216,7 +216,8 @@ def _local_source_binding(source, node_ref):
 
 
 def _build_local_source(
-    base_scope, proof_ref, dependencies, child_bindings, authority, now,
+    base_scope, proof_ref, dependencies, child_bindings, authority, now, *,
+    rule_digests=None, claim_ref=None, evidence_refs=(),
 ):
     assignment = {
         "proof_ref": proof_ref,
@@ -250,6 +251,8 @@ def _build_local_source(
         target_contract_ref=contract.contract_ref,
     )
     local_scope = source_scope_snapshot.to_local_scope()
+    rule_digests = rule_digests or {}
+    certificate_claim_ref = claim_ref or ("claim:" + proof_ref)
     child_nodes = []
     for binding in child_bindings:
         child_output = _proof_reference_output(binding)
@@ -260,8 +263,8 @@ def _build_local_source(
             rule_digest=binding.rule_digest,
             input_node_refs=(),
             input_slot_refs=(),
-            claim_ref="claim:" + binding.proof_ref,
-            evidence_refs=(),
+            claim_ref=certificate_claim_ref,
+            evidence_refs=tuple(evidence_refs),
             assumption_refs=(),
             output_structure=child_output,
             output_digest=binding.expected_output_digest,
@@ -271,14 +274,14 @@ def _build_local_source(
         node_ref="proof-node:" + proof_ref.removeprefix("proof:").replace(":", "-") + ":root",
         rule_ref="rule:source-proof:root",
         rule_version="1.0.0",
-        rule_digest="5" * 64,
+        rule_digest=rule_digests.get("rule:source-proof:root", "5" * 64),
         input_node_refs=tuple(item.node_ref for item in child_nodes),
         input_slot_refs=tuple(
             "slot:source-proof-dependency:" + str(index)
             for index, _item in enumerate(child_nodes)
         ),
-        claim_ref="claim:" + proof_ref,
-        evidence_refs=(),
+        claim_ref=certificate_claim_ref,
+        evidence_refs=tuple(evidence_refs),
         assumption_refs=(),
         output_structure=output,
         output_digest=digest(output),
@@ -289,7 +292,7 @@ def _build_local_source(
         scope_digest=local_scope.scope_digest,
         root_node_ref=root.node_ref,
         nodes=nodes,
-        evidence_refs=(),
+        evidence_refs=tuple(evidence_refs),
         assumption_refs=(),
         created_at=now.isoformat(),
         rule_protocol_digest=rule_protocol_digest_v2(nodes),
