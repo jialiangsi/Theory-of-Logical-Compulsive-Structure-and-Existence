@@ -156,6 +156,7 @@ def test_sir_v2_protocol_lifecycle_pins_readback_contract_target_and_version():
     assert life.readback_contracts == ((
         contract.contract_id, contract.target_structure_ref,
         contract.expected_structure_version, contract.identity_contract_ref, contract.scope_id,
+        contract.observation_method_ref,
     ),)
     record = replace(
         life, state=ProtocolState.READBACK_PENDING,
@@ -186,6 +187,8 @@ def test_sir_v2_protocol_lifecycle_pins_readback_contract_target_and_version():
         observed_version=contract.expected_structure_version,
         observed_state_hash="c" * 64, outcome="MATCH",
         observed_at=now.isoformat(), receipt_id="readback:wrong-target",
+        provider_ref=contract.observation_method_ref,
+        observation_evidence_snapshot_digest="d" * 64,
     )
     with pytest.raises(ValueError, match="READBACK_RECEIPT_INVALID"):
         transition_protocol(
@@ -198,6 +201,8 @@ def test_sir_v2_protocol_lifecycle_pins_readback_contract_target_and_version():
         observed_version=contract.expected_structure_version + 1,
         observed_state_hash="c" * 64, outcome="MATCH",
         observed_at=now.isoformat(), receipt_id="readback:wrong-version",
+        provider_ref=contract.observation_method_ref,
+        observation_evidence_snapshot_digest="d" * 64,
     )
     with pytest.raises(ValueError, match="READBACK_RECEIPT_INVALID"):
         transition_protocol(
