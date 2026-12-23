@@ -507,6 +507,30 @@ class EcologicalRelationProofArtifact:
             or constraint.required_proof_refs != self.required_proof_refs
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_BINDING_MISMATCH")
+        element_bindings = getattr(constraint, "relation_constraint_element_bindings", ())
+        if element_bindings:
+            element_refs = tuple(item.constraint_ref for item in element_bindings)
+            element_bindings_digest = digest([asdict(item) for item in element_bindings])
+            expected_element_proofs = {
+                "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": tuple(sorted(
+                    item.constraint_proof_ref for item in element_bindings
+                )),
+                "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": tuple(sorted(
+                    item.minimality_proof_ref for item in element_bindings
+                )),
+                "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": tuple(sorted(
+                    item.non_substitution_proof_ref for item in element_bindings
+                )),
+            }
+            actual_obligation_proofs = {
+                binding.obligation_kind: tuple(sorted(binding.required_proof_refs))
+                for binding in self.obligation_bindings
+            }
+            for obligation_kind, expected_refs in expected_element_proofs.items():
+                if actual_obligation_proofs.get(obligation_kind) != expected_refs:
+                    issues.append(
+                        "ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_ELEMENT_OBLIGATION_BINDING_MISMATCH"
+                    )
         if (
             getattr(scope_snapshot, "tenant_ref", None) != self.tenant_ref
             or getattr(scope_snapshot, "scope_id", None) != self.scope_id
@@ -604,6 +628,17 @@ class EcologicalRelationProofArtifact:
                     }
                     if self.schema_version == "lcse-ecological-relation-proof/3":
                         required_assignment["scope_snapshot_digest"] = self.scope_snapshot_digest
+                    if binding.obligation_kind in {
+                        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
+                        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+                        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+                    } and element_bindings:
+                        required_assignment.update({
+                            "obligation_kind": binding.obligation_kind,
+                            "relation_constraint_element_refs_digest": digest(list(element_refs)),
+                            "relation_constraint_element_bindings_digest": element_bindings_digest,
+                            "required_proof_refs_digest": digest(list(binding.required_proof_refs)),
+                        })
                     if (
                         node.output_digest != expected_digest
                         or node.rule_ref != rule_ref
