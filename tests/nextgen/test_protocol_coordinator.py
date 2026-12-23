@@ -182,7 +182,7 @@ def populate_readback_evidence_store(store, request, *, now=None):
             f"claim:coordinator-readback:{index}", target_ref, predicate_ref,
             "true", scope_id, request.semantic_version,
         )
-        store.register_claim(claim, now=now)
+        store.register_claim(claim)
         payload = {
             "claim_id": claim.claim_id, "subject_ref": target_ref,
             "predicate_ref": predicate_ref, "scope_id": scope_id,
@@ -202,10 +202,10 @@ def populate_readback_evidence_store(store, request, *, now=None):
             evidence, verified_at=now.isoformat(),
             expires_at=(now + timedelta(hours=1)).isoformat(),
         )
-        store.append_evidence(evidence, receipt=receipt, now=now)
+        store.append_evidence(evidence, receipt=receipt)
         claim_ids.append(claim.claim_id)
     snapshot = store.snapshot_for_claims(
-        tuple(sorted(claim_ids)), scope_id, now=now,
+        tuple(sorted(claim_ids)), scope_id,
     )
     return snapshot.snapshot_digest
 
