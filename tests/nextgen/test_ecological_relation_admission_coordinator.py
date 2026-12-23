@@ -71,7 +71,7 @@ class _Gate:
         self.calls = []
         self.preflight_passed = True
 
-    def preflight(self, scope_snapshot, *, now):
+    def preflight(self, scope_snapshot, *, now, evidence_snapshot_digest=None, rule_snapshot_digest=None):
         decision = EcologicalRelationAdmissionDecision(
             "INCONCLUSIVE",
             "relation:eco-replay",
@@ -85,7 +85,7 @@ class _Gate:
         )
         return SimpleNamespace(passed=self.preflight_passed, decision=decision)
 
-    def evaluate(self, scope_snapshot, replay_result, *, now):
+    def evaluate(self, scope_snapshot, replay_result, *, now, evidence_snapshot_digest=None, rule_snapshot_digest=None):
         self.calls.append((scope_snapshot, replay_result, now))
         return EcologicalRelationAdmissionDecision(
             "SATISFIED",
