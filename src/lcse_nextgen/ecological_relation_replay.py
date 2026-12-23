@@ -7,12 +7,15 @@ the independent checker under pinned evidence, rule and target-contract trust.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any, Mapping
 
 from .eag_ps import digest
 from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
-from .relation_semantics import EcologicalRelationConstraint, EcologicalRelationKind
+from .relation_semantics import (
+    EcologicalRelationConstraint, EcologicalRelationConstraintElementProofInput,
+    EcologicalRelationKind,
+)
 
 
 def _ref(value: Any) -> bool:
@@ -508,6 +511,16 @@ class EcologicalRelationProofArtifact:
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_BINDING_MISMATCH")
         element_bindings = getattr(constraint, "relation_constraint_element_bindings", ())
+        if element_bindings and (
+            not isinstance(element_bindings, tuple)
+            or any(
+                not isinstance(item, EcologicalRelationConstraintElementProofInput)
+                or item.validate()
+                for item in element_bindings
+            )
+        ):
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_ELEMENT_BINDINGS_INVALID")
+            element_bindings = ()
         if element_bindings:
             element_refs = tuple(item.constraint_ref for item in element_bindings)
             element_bindings_digest = digest([asdict(item) for item in element_bindings])
