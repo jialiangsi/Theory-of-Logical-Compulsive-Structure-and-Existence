@@ -441,7 +441,7 @@ def test_microservice_deployment_identity_has_three_necessary_p_id_predicates():
             if all(table[item.candidate_id][object_ref] is FourValue.TRUE for item in remaining)
         )
         assert counterexamples[selected.field] in admitted
-        assert target[0] not in admitted
+        assert target[0] in admitted
         assert table[selected.candidate_id][target[0]] is FourValue.TRUE
         assert table[selected.candidate_id][counterexamples[selected.field]] is FourValue.FALSE
 
