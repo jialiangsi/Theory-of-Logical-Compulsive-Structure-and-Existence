@@ -443,6 +443,9 @@ __all__ += [
     "EcologicalRelationAdmissionDecision", "EcologicalRelationAdmissionGate",
 ]
 
+from .ecological_relation_admission_coordinator import EcologicalRelationAdmissionCoordinator
+__all__ += ["EcologicalRelationAdmissionCoordinator"]
+
 
 from .ps_identity import (
     PSReductionProjection, PSReductionSourceSnapshot, PSReductionSourceResolver,
