@@ -2,7 +2,7 @@
 
 Status: theory/design integration checkpoint and isolated research-branch implementation. NOT a production release, NOT merged to main, and NOT authorization to claim open-domain ecological admission complete.
 
-> **Current continuation authority (2026-12-24):** Section 38 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code/test SHA: `1e11c85385f4c4b8dd28331ad573628a31247e9684ab33895680dc546bc88789`; CI run `51441649211`: Python 3.11/3.12/3.13 each 769 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed. In addition to the Section 37 cryptographic multi-hop local proof chain, ecological relation proof artifact V4 now has a non-circular content-address contract, is the default builder schema, is accepted by the admission gate while retaining V3 compatibility, and rejects full-scope digest fields in every relation proof-DAG binding layer. V4 was validated against a complete relation proof DAG, constraint, snapshot bindings and target artifact digest. This is still not a complete ProofReplayInputBundle V6 → isolated subprocess end-to-end ecological replay, and environment derivation remains DECLARED_NOT_FORMALIZED. The middleware remains a Research Kernel / Engineering Candidate, not Production GA.
+> **Current continuation authority (2026-12-24):** Section 38 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code/test SHA: `828b3bb40c304557d2d66f9671d88e81b89d62b7fd8823ffc21866e3a96f56d1`; CI run `51442253416`: Python 3.11/3.12/3.13 each 769 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed. In addition to the Section 37 cryptographic multi-hop local proof chain, ecological relation proof artifact V4 now has a non-circular content-address contract, is the default builder schema, is accepted by the admission gate while retaining V3 compatibility, and rejects full-scope digest fields in every relation proof-DAG binding layer. V4 was validated against a complete relation proof DAG, constraint, snapshot bindings and target artifact digest. This is still not a complete ProofReplayInputBundle V6 → isolated subprocess end-to-end ecological replay, and environment derivation remains DECLARED_NOT_FORMALIZED. The middleware remains a Research Kernel / Engineering Candidate, not Production GA.
 
 ## 1. Repository boundary
 
@@ -1166,8 +1166,8 @@ Added a deterministic multi-hop trust-profile fixture that uses actual signed ar
 
 ### 38.1 Verified code/test checkpoint
 
-- Verified code/test HEAD: `1e11c85385f4c4b8dd28331ad573628a31247e9684ab33895680dc546bc88789`.
-- CI run [51441649211](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51441649211) is fully green:
+- Verified code/test HEAD: `828b3bb40c304557d2d66f9671d88e81b89d62b7fd8823ffc21866e3a96f56d1`.
+- CI run [51442253416](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51441649211) is fully green:
   - Python 3.11/3.12/3.13: **769 passed / 3 skipped** each.
   - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
 
@@ -1177,7 +1177,7 @@ Added a deterministic multi-hop trust-profile fixture that uses actual signed ar
 - The V4 artifact is now the default schema emitted by `build_ecological_relation_proof_artifact`; V3 remains readable for compatibility.
 - V4 validation rejects a non-empty full-scope digest on the artifact and rejects `scope_snapshot_digest` / `relation_scope_snapshot_digest` fields in the relation root, obligation nodes and proof-reference nodes. This prevents the cycle from being reintroduced through the certificate DAG even if the top-level artifact omits the field.
 - The admission gate now accepts V3 and V4 artifacts. The independent worker trust-profile path already accepts both versions.
-- Added a complete-DAG V4 test: it rebuilds all proof-node output digests without circular full-scope fields, rebinds proof-reference and obligation output digests, checks certificate and artifact content addresses, and validates the artifact against the relation constraint, evidence/rule snapshot bindings and target artifact digest. A negative case reintroduces the circular root field and is rejected.
+- Added a complete-DAG V4 test: it rebuilds all proof-node output digests without circular full-scope fields, rebinds proof-reference and obligation output digests, checks certificate and artifact content addresses, and validates the artifact against the relation constraint, evidence/rule snapshot bindings and target artifact digest. Negative cases reintroduce the circular field independently into a proof-reference node, an obligation node and the relation root; all are rejected.
 
 ### 38.3 Explicit limits
 
@@ -1193,3 +1193,10 @@ Added a deterministic multi-hop trust-profile fixture that uses actual signed ar
 3. Only after that integrated replay gate is green, formalize the first relation semantics from the theory's environment-derivation passages: define necessary/sufficient predicates, scope, non-circularity, evidence, rule authority, proof obligations and four-valued outcomes. Do not use precondition readiness as relation proof.
 4. Exercise the full durable admission/recovery path with the V4 artifact. The relation remains blocked until semantic availability is formally approved.
 5. Keep production provider/KMS/HSM/PKI, outbox, WORM audit, security/fault/load/DR and deployment acceptance as separate M5/M6 gates.
+
+
+### 38.5 Theory-source alignment correction
+
+- The source text was re-read directly for the first relation profile. Environment derivation's definition and three hard boundaries are on printed pp. 658–659. The common ecological-relation rules and Core Axiom 10 are on printed pp. 691–693 (not pp. 688–692; pp. 688–690 concern logic-protocol switching). RuleProtocol's REL-01 environment-derivation rule and schema/formal-constraint examples are on printed pp. 1832–1834.
+- The semantic implementation must preserve the source's distinctions: already-established participants only; all logic-layer/precision/limiting-standard/application-range/time/rank parameters explicit; relation R distinct from each participant's P(S); relation constraint group R(Sn) distinct from relation ontology R; no circular derivation of relation constraints from the relation's own definition; dual-direction and dual-dimension double-negation review; each relation constraint must be necessary and non-substitutable; temporal and hierarchy constraints remain explicit.
+- Engineering interpretation must be scope-bounded and evidence-aware: the source's necessity claims become explicit, independently checkable proof obligations within a declared scope and formal language. A finite witness does not establish universal open-world completeness; unknown/conflict remain non-PASS.
