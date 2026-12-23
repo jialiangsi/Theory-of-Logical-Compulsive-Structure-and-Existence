@@ -22,7 +22,7 @@ from .finite_rule_v2 import (
 )
 from .locality import LocalProofRecord, ProofKind
 from .model import CheckStatus
-from .open_domain_scope import EvidenceDomainSnapshot
+from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
 from .proof_certificate_v2 import ProofCertificateV2, P_ID_IDENTITY_NODE_KIND
 from .proof_revalidation import ProofRevalidationStatus
 from .proof_target_contract import (
