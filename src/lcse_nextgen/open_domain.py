@@ -63,6 +63,30 @@ class OpenDomainCandidateResult:
     evidence_snapshot_digest: str
     assessment_digest: str
     errors: tuple[str, ...] = ()
+    reason: str = ""
+
+    @property
+    def presentation_status(self) -> str:
+        if self.admissible:
+            return "ADMISSIBLE"
+        error_codes = tuple(item.upper() for item in self.errors)
+        if self.state is CandidateState.EVIDENCE_CONFLICT or self.evidence_value == "CONFLICT":
+            return "CONFLICT"
+        if any("SCOPE_MISMATCH" in item or "OUT_OF_SCOPE" in item for item in error_codes):
+            return "OUT_OF_SCOPE"
+        if any("RESOURCE_LIMIT" in item or "BUDGET_EXCEEDED" in item for item in error_codes):
+            return "RESOURCE_LIMIT"
+        if self.reason == "FORMAL_CHECK_FAILED" or any(
+            "INVALID" in item or "UNTRUSTED" in item for item in error_codes
+        ):
+            return "INVALID"
+        if self.reason == "EVIDENCE_REFUTES_CANDIDATE" or self.evidence_value == "FALSE":
+            return "FALSE"
+        if self.state is CandidateState.UNRESOLVED or self.evidence_value == "UNKNOWN":
+            return "UNKNOWN"
+        if self.state is CandidateState.REJECTED:
+            return "INVALID"
+        return "UNKNOWN"
 
 
 @dataclass(frozen=True)
@@ -344,6 +368,8 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
                 "evidence_snapshot_digest": item.evidence_snapshot_digest,
                 "assessment_digest": item.assessment_digest,
                 "errors": list(item.errors),
+                "reason": item.reason,
+                "presentation_status": item.presentation_status,
             }
             for item in result.candidates
         ],
@@ -397,14 +423,23 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
 
 
 def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
-    candidates = tuple(
-        OpenDomainCandidateResult(
+    candidate_results = []
+    for item in payload["candidates"]:
+        if not isinstance(item, dict):
+            raise ValueError("OPEN_DOMAIN_RUN_RESULT_CANDIDATE_INVALID")
+        reason = item.get("reason", "")
+        if not isinstance(reason, str):
+            raise ValueError("OPEN_DOMAIN_RUN_RESULT_CANDIDATE_REASON_INVALID")
+        candidate_result = OpenDomainCandidateResult(
             item["candidate_id"], CandidateState(item["state"]), item["version"],
             item["admissible"], item["evidence_value"], item["evidence_snapshot_digest"],
-            item["assessment_digest"], tuple(item.get("errors", ())),
+            item["assessment_digest"], tuple(item.get("errors", ())), reason,
         )
-        for item in payload["candidates"]
-    )
+        supplied_presentation = item.get("presentation_status")
+        if supplied_presentation is not None and supplied_presentation != candidate_result.presentation_status:
+            raise ValueError("OPEN_DOMAIN_RUN_RESULT_CANDIDATE_PRESENTATION_MISMATCH")
+        candidate_results.append(candidate_result)
+    candidates = tuple(candidate_results)
     raw_identity_bindings = payload.get("identity_bindings", ())
     if not isinstance(raw_identity_bindings, (list, tuple)):
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_BINDINGS_INVALID")
@@ -1107,6 +1142,7 @@ class OpenDomainPipeline:
                     run_evidence_snapshot_digest,
                     preparation_errors,
                     version=current.version if current else 0,
+                    reason=current.reason if current else (preparation_errors[0] if preparation_errors else ""),
                 ))
                 continue
             try:
@@ -1118,7 +1154,7 @@ class OpenDomainPipeline:
                     results.append(self._result(
                         record.candidate, record.state, False, record.evidence_value,
                         self._assessment_digest(record), run_evidence_snapshot_digest, (),
-                        version=record.version,
+                        version=record.version, reason=record.reason,
                     ))
                     continue
 
@@ -1147,7 +1183,7 @@ class OpenDomainPipeline:
                         candidate.candidate_id, now=now
                     ), record.evidence_value, self._assessment_digest(record),
                     run_evidence_snapshot_digest, (),
-                    version=record.version,
+                    version=record.version, reason=record.reason,
                 ))
             except Exception as exc:
                 current = self._get_candidate(candidate.candidate_id)
@@ -1160,6 +1196,7 @@ class OpenDomainPipeline:
                     run_evidence_snapshot_digest,
                     (str(exc),),
                     version=current.version if current else 0,
+                    reason=current.reason if current else str(exc),
                 ))
         # Final readback closes the in-flight revocation window between the
         # frozen assessment graph and admission completion. If the evidence store
@@ -1200,7 +1237,7 @@ class OpenDomainPipeline:
                     self.candidate_store.is_admissible(item.candidate_id, now=now),
                     record.evidence_value, self._assessment_digest(record),
                     run_evidence_snapshot_digest, item.errors,
-                    version=record.version,
+                    version=record.version, reason=record.reason,
                 ))
             results = refreshed_results
 
@@ -2941,11 +2978,12 @@ class OpenDomainPipeline:
     @staticmethod
     def _result(candidate: SemanticCandidate, state: CandidateState, admissible: bool,
                 evidence_value: FourValue, assessment_digest: str, snapshot_digest: str,
-                errors: tuple[str, ...] = (), *, version: int = 0) -> OpenDomainCandidateResult:
+                errors: tuple[str, ...] = (), *, version: int = 0,
+                reason: str = "") -> OpenDomainCandidateResult:
         value = evidence_value.value if isinstance(evidence_value, FourValue) else str(evidence_value)
         return OpenDomainCandidateResult(
             candidate.candidate_id, state, version, admissible, value,
-            snapshot_digest, assessment_digest, errors,
+            snapshot_digest, assessment_digest, errors, reason,
         )
 
     def _mark_candidate_identity_revalidation_required(
@@ -2959,6 +2997,7 @@ class OpenDomainPipeline:
                 item, state=CandidateState.UNRESOLVED, admissible=False,
                 evidence_value=FourValue.UNKNOWN.value,
                 evidence_snapshot_digest=snapshot_digest, errors=errors,
+                reason="P_ID_REVALIDATION_REQUIRED",
             )
         if (
             current.state in {
