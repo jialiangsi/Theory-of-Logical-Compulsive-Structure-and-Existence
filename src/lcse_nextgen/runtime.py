@@ -42,6 +42,7 @@ class DomainProposal:
     relations: tuple[RelationAssertion, ...] = ()
     postcondition_witnesses: tuple[PostconditionWitness, ...] = ()
     readback_contract: ReadbackContract | None = None
+    postcondition_contract_required: bool = False
 
 
 class DomainOperationService(Protocol):
@@ -231,11 +232,16 @@ class StructuralRuntime:
                     proposal.readback_contract is not None
                     and not isinstance(proposal.readback_contract, ReadbackContract)
                 )
+                or type(proposal.postcondition_contract_required) is not bool
             ):
                 raise TypeError("RUNTIME_POSTCONDITION_OR_READBACK_CONTRACT_INVALID")
             trace.append({"stage": "DOMAIN_PROPOSAL", "status": "RETURNED",
                 "output_count": len(proposal.candidate_outputs)})
-            if request.target_contract.result_contract_ref:
+            if (
+                proposal.postcondition_contract_required
+                or proposal.postcondition_witnesses
+                or proposal.readback_contract is not None
+            ):
                 trace.append({
                     "stage": "POSTCONDITION_WITNESS_BINDING",
                     "status": "PROVIDED" if proposal.postcondition_witnesses else "MISSING",
@@ -264,6 +270,7 @@ class StructuralRuntime:
                 proposal.precondition_status, proposal.postcondition_status,
                 evidence, request.requested_identity_policy, request.trace,
                 proposal.postcondition_witnesses, proposal.readback_contract,
+                proposal.postcondition_contract_required,
             )
             primary = validate_nmind(node)
             trace.append({"stage": "PRIMARY_STRUCTURAL_CHECK", "verdict": primary.verdict.value})
