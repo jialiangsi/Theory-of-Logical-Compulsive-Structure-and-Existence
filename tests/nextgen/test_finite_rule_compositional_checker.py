@@ -942,7 +942,7 @@ def test_compositional_checker_dispatches_typed_p_id_identity_leaf():
 
     committed_snapshot = SimpleNamespace(
         validate=lambda: (),
-        to_local_scope=lambda target_ref: scope,
+        to_local_scope=lambda: scope,
         to_identity_local_scope=lambda target_ref: scope,
         identity_target_refs=(STRUCTURE,),
         scope_id=SCOPE,
