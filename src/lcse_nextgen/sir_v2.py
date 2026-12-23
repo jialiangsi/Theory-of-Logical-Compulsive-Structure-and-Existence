@@ -576,11 +576,15 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         "P_ID": {k for k, v in constraints.items() if v.kind.value == "P_ID"},
         "P_TASK": {k for k, v in constraints.items() if v.kind.value == "P_TASK"},
         "P_EXEC": {k for k, v in constraints.items() if v.kind.value == "P_EXEC"},
+        "POSTCONDITION": {k for k, v in constraints.items() if v.kind.value == "POSTCONDITION"},
     }
     declared = {
         "P_ID": _unique(sir.identity_constraint_refs, "SIR_V2_IDENTITY_CONSTRAINT_REFS", issues),
         "P_TASK": _unique(sir.task_constraint_refs, "SIR_V2_TASK_CONSTRAINT_REFS", issues),
         "P_EXEC": _unique(sir.environment_constraint_refs, "SIR_V2_ENVIRONMENT_CONSTRAINT_REFS", issues),
+        "POSTCONDITION": _unique(
+            sir.postcondition_constraint_refs, "SIR_V2_POSTCONDITION_CONSTRAINT_REFS", issues,
+        ),
     }
     for kind in expected_by_kind:
         if declared[kind] != expected_by_kind[kind]:
