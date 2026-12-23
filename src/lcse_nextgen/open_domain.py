@@ -467,8 +467,21 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
     } and (
         identity_bindings or not identity_issues or candidates
         or identity_revalidation_required
+        or payload.get("overall_status") != "IDENTITY_" + identity_lock_status
+        or not all(
+            isinstance(value, str) and len(value) == 64
+            and all(ch in "0123456789abcdef" for ch in value)
+            for value in (
+                payload.get("input_scope_digest", ""),
+                payload.get("result_scope_digest", ""),
+            )
+        )
     ):
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_FAILURE_PRESENTATION_INVALID")
+    if identity_lock_status in {
+        "NOT_REQUIRED", "LOCKED_WITHIN_SCOPE", "REVALIDATION_REQUIRED",
+    } and (identity_issues or identity_ps_status or identity_checker_status):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_OUTCOME_UNEXPECTED")
     if identity_lock_status == "REVALIDATION_REQUIRED":
         expected_targets = tuple(sorted(set(revalidation_targets)))
         if (
@@ -2201,6 +2214,15 @@ class OpenDomainPipeline:
                         scope_snapshot, identity_input_snapshot,
                         target_structure_ref=identity_target_ref, now=identity_now,
                     )
+                    if (
+                        getattr(identity_result, "scope_digest", "")
+                            != scope_snapshot.to_identity_local_scope(
+                                identity_target_ref,
+                            ).scope_digest
+                        or getattr(identity_result, "target_structure_ref", "")
+                            != identity_target_ref
+                    ):
+                        raise ValueError("OPEN_DOMAIN_P_ID_RESULT_SCOPE_BINDING_INVALID")
                     if not getattr(identity_result, "locked", False):
                         status = getattr(identity_result, "status", "INCONCLUSIVE")
                         allowed_failure_statuses = {
