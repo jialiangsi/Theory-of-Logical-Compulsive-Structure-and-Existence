@@ -23,7 +23,7 @@ from lcse_nextgen.relation_semantics import (
 from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
 
 NOW = datetime.now(timezone.utc)
-CLAIM = ClaimRecord("claim:pipeline", "entity:pipeline", "predicate:active", "true", "tenant:p", "sem:1")
+CLAIM = ClaimRecord("claim:pipeline", "entity:pipeline", "predicate:active", "true", "scope:pipeline", "sem:1")
 EVIDENCE_VERIFIER = HMACEvidenceVerifier(b"pipeline-evidence-key-with-at-least-32-bytes!!", "pipeline-evidence:v1")
 FORMAL_VERIFIER = HMACCandidateFormalVerifier(b"pipeline-formal-key-with-at-least-32-bytes!!", "pipeline-formal:v1")
 
