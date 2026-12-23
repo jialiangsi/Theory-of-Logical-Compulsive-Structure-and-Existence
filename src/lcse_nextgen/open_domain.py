@@ -2008,7 +2008,7 @@ class OpenDomainPipeline:
                     self.local_scope_store.record_proof(proof, now=now)
 
         self._verify_scoped_evidence_replay_snapshot(
-            journal, scope_snapshot, request, evidence_snapshot=input_snapshot,
+            journal, scope_snapshot, request, evidence_snapshot=input_snapshot, now=now,
         )
         relation_gate_status = "NOT_REQUIRED"
         relation_value = "NOT_REQUIRED"
@@ -2221,7 +2221,9 @@ class OpenDomainPipeline:
             journal = self.run_store.get(request.request_id)
             if journal is None:
                 raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_READBACK_MISSING")
-            self._verify_scoped_evidence_replay_snapshot(journal, scope_snapshot, request)
+            self._verify_scoped_evidence_replay_snapshot(
+                journal, scope_snapshot, request, now=now,
+            )
         final_evidence_snapshot = self.evidence_store.snapshot(now=now)
         final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             final_evidence_snapshot, claim_ids=scope_snapshot.claim_refs, scope_id=request.scope_id,
