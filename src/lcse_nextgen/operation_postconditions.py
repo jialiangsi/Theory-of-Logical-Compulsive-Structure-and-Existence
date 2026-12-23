@@ -212,7 +212,9 @@ def validate_nmind_postconditions(nmind: Nmind) -> tuple[str, ...]:
     witnesses = nmind.postcondition_witnesses
     contract = nmind.readback_contract
     required = tuple(operation.postcondition_ids)
-    typed_required = bool(target.result_contract_ref)
+    typed_required = nmind.postcondition_contract_required
+    if type(typed_required) is not bool:
+        return ("OPERATION_POSTCONDITION_REQUIREMENT_FLAG_INVALID",)
     if not typed_required and not witnesses and contract is None:
         return ()
     issues: list[str] = []
@@ -236,6 +238,8 @@ def validate_nmind_postconditions(nmind: Nmind) -> tuple[str, ...]:
             issues.extend(verify_postcondition_witness(
                 witness, output, scope_id=operation.scope_id,
             ))
+    if typed_required and not target.result_contract_ref:
+        issues.append("OPERATION_READBACK_RESULT_CONTRACT_REFERENCE_REQUIRED")
     if typed_required:
         issues.extend(validate_readback_contract(
             contract,
@@ -259,7 +263,10 @@ def independently_validate_nmind_postconditions(nmind: Nmind) -> tuple[str, ...]
     witnesses = nmind.postcondition_witnesses
     contract = nmind.readback_contract
     required = tuple(op.postcondition_ids)
-    if not target.result_contract_ref and not witnesses and contract is None:
+    typed_required = getattr(nmind, "postcondition_contract_required", False)
+    if type(typed_required) is not bool:
+        return ("INDEPENDENT_POSTCONDITION_REQUIREMENT_FLAG_INVALID",)
+    if not typed_required and not witnesses and contract is None:
         return ()
     issues: set[str] = set()
     if not isinstance(witnesses, tuple):
@@ -308,7 +315,9 @@ def independently_validate_nmind_postconditions(nmind: Nmind) -> tuple[str, ...]
                 issues.add("OPERATION_POSTCONDITION_WITNESS_VALUE_MISMATCH")
         except (TypeError, ValueError, KeyError, AttributeError):
             issues.add("OPERATION_POSTCONDITION_WITNESS_VALUE_UNVERIFIABLE")
-    if target.result_contract_ref:
+    if typed_required and not target.result_contract_ref:
+        issues.add("OPERATION_READBACK_RESULT_CONTRACT_REFERENCE_REQUIRED")
+    if typed_required:
         issues.update(validate_readback_contract(
             contract,
             result_contract_ref=target.result_contract_ref,
