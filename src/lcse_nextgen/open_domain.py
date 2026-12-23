@@ -1029,7 +1029,8 @@ class OpenDomainPipeline:
                     proof.proof_ref, result_local_digest,
                 )
                 if (
-                    result_local_digest != input_local_scope.scope_digest
+                    proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
+                    and result_local_digest != input_local_scope.scope_digest
                     and impact is None
                 ):
                     raise ValueError("OPEN_DOMAIN_RECOVERY_PERSISTED_PROOF_IMPACT_MISSING")
@@ -1463,7 +1464,8 @@ class OpenDomainPipeline:
             else:
                 local_scope_version = existing_scope
             for proof in proofs:
-                self.local_scope_store.record_proof(proof, now=now)
+                if proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY:
+                    self.local_scope_store.record_proof(proof, now=now)
 
         self._verify_scoped_evidence_replay_snapshot(
             journal, scope_snapshot, request, evidence_snapshot=input_snapshot,
@@ -1774,12 +1776,25 @@ class OpenDomainPipeline:
             stored_proofs = self.local_scope_store.list_proofs(
                 scope_snapshot.scope_id, scope_digest=input_local_scope.scope_digest,
             )
-            proofs = tuple(item.proof for item in stored_proofs)
+            persisted_proof_map = {proof.proof_ref: proof for proof in proofs}
+            for stored_item in stored_proofs:
+                stored_proof = stored_item.proof
+                previous = persisted_proof_map.get(stored_proof.proof_ref)
+                if previous is not None and previous != stored_proof:
+                    raise ValueError("OPEN_DOMAIN_LOCAL_PROOF_IMMUTABLE_CONFLICT")
+                persisted_proof_map[stored_proof.proof_ref] = stored_proof
+            proofs = tuple(
+                persisted_proof_map[key] for key in sorted(persisted_proof_map)
+            )
             for proof in proofs:
                 impact = self.local_scope_store.get_proof_impact(
                     proof.proof_ref, result_scope.to_local_scope().scope_digest,
                 )
-                if result_scope.scope_digest != frozen_scope_digest and impact is None:
+                if (
+                    proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
+                    and result_scope.scope_digest != frozen_scope_digest
+                    and impact is None
+                ):
                     raise ValueError("OPEN_DOMAIN_PERSISTED_PROOF_IMPACT_MISSING")
             if not self.local_scope_store.verify_integrity():
                 raise ValueError("OPEN_DOMAIN_LOCAL_SCOPE_STORE_INTEGRITY_FAILED")
