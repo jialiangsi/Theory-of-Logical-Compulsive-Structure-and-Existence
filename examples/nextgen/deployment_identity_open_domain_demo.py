@@ -265,7 +265,7 @@ def run_demo() -> dict[str, Any]:
 
         bundles: dict[str, EvidenceBundle] = {}
         for index, claim in enumerate(claims):
-            evidence_store.register_claim(claim)
+            evidence_store.register_claim(claim, now=NOW)
             payload = {
                 "claim_id": claim.claim_id,
                 "tenant_ref": TENANT,
