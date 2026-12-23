@@ -71,7 +71,7 @@ The Alpha runtime must execute this order:
 9. Persist the same binding in the durable run journal; recovery must reconstruct and re-verify the proof/receipt and reject any mismatch.
 10. Preserve the original frozen evidence/rule snapshots and make scope expansion produce a new proof obligation rather than silently extending an old proof.
 
-The current research branch now contains the evidence-backed P_id service, scoped OpenDomain invocation, signed identity-target authority, typed P_id compositional proof leaves, independent replay, durable result/journal bindings, and a PostgreSQL 16 end-to-end deployment test. That test exercises the valid deployment plus the three independent counterexamples, proves the three-predicate minimum, persists the receipt/identity record/proof certificate/run journal under tenant RLS, and recovers idempotently. The deterministic operator-runnable demo and trace output are now packaged and pass CI. The Alpha is still not released: three-axis scope/evidence expansion, expiry/revocation/conflict, uncertainty presentations and adversarial cases remain.
+The current research branch contains the evidence-backed P_id service, scoped OpenDomain invocation, signed identity-target authority, typed P_id compositional proof leaves, independent replay, durable result/journal bindings, and a PostgreSQL 16 end-to-end deployment test. That test exercises the valid deployment plus the three independent counterexamples, proves the three-predicate minimum, persists the receipt/identity record/proof certificate/run journal under tenant RLS, and recovers idempotently. The evidence-axis scope-expansion lifecycle is now tested through revalidation-required, candidate demotion, idempotent recovery and fresh P_id re-proof under a new immutable identity-contract version. P_id non-lock outcomes are typed and journaled as terminal IDENTITY_BLOCKED results without candidate generation. The deterministic operator-runnable demo and trace output are packaged and pass CI. The Alpha is still not released: object/semantic-axis expansion, scoped expiry/revocation/contradiction, full candidate-level uncertainty presentations and adversarial cases remain.
 
 ## 5. Required Alpha demonstrations
 
@@ -116,7 +116,7 @@ The P_id composition and PostgreSQL deployment integration gates are now impleme
 
 Current known gaps before the bounded internal Alpha is released:
 
-1. Demonstrate object-, semantic- and evidence-axis scope expansion; evidence expiry, revocation and conflict; and explicit UNKNOWN/CONFLICT/OUT_OF_SCOPE/INVALID/RESOURCE_LIMIT presentations. A changed scope must create a new P_id obligation; certificates remain local to their frozen scope.
+1. Evidence-axis expansion and fresh P_id re-proof are implemented and tested. Still demonstrate object- and semantic-axis expansion end to end; scoped evidence expiry, revocation and contradiction; and the complete candidate/result presentation contract for UNKNOWN/CONFLICT/OUT_OF_SCOPE/INVALID/RESOURCE_LIMIT. A changed scope must create a new P_id obligation; certificates remain local to their frozen scope.
 2. Add adversarial tamper, replay, key/contract mismatch and resource-boundary cases to the demo bundle.
 3. Extend the candidate-only operation demonstration with explicit postcondition closure and independent readback contracts. Do not claim external execution until real provider, trust and readback gates pass.
 4. The thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; they must not be promoted to SATISFIED.
@@ -166,4 +166,13 @@ The signed operation registry resolves a MoveService operation definition. The d
 
 This demonstrates structural admission only. It does not execute the operation or call an external provider.
 
-Latest green CI: `8b4c0e9f1bc77e08149181628a8da494a5e739bc5aac030bd77613dbe8320d45`, run `51362994453`; Python matrices each 721 passed / 3 skipped; PostgreSQL 16 51 passed.
+Latest green CI at the current checkpoint: `6167643ed4ccff26d745bcbf75fae939d0cd3747570a480b6b891f3da774affa`, run `51377032290`; Python 3.11/3.12/3.13 each 722 passed / 3 skipped; PostgreSQL 16 52 passed.
+
+
+## 10. P_id scope revalidation and typed blocked outcomes
+
+The evidence-axis revalidation lifecycle now has an end-to-end bounded test: late evidence invalidates the prior P_id scope, OpenDomain persists a revalidation obligation and marks candidates unresolved, replay recovers the same obligation, and a new request with a new immutable scope-versioned identity contract obtains a fresh P_id proof before admission. PostgreSQL migration 045 supports append-only identity-contract scope versions.
+
+When P_id cannot lock, OpenDomain now returns typed `INCONCLUSIVE`, `REJECTED`, `BOUNDED_ONLY`, or `NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE` outcomes, with issue and PS/checker status fields. No candidate is generated. A durable run transitions to terminal `IDENTITY_BLOCKED`, preserving the evidence snapshot and result digest for idempotent recovery. Migration 046 and PostgreSQL ledger tests cover this terminal state.
+
+These are research-kernel gates, not a released Alpha. Full object/semantic-axis re-proof, scoped expiry/revocation/contradiction, candidate-level UNKNOWN/CONFLICT/OUT_OF_SCOPE/INVALID/RESOURCE_LIMIT presentations, and adversarial cases remain required.
