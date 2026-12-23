@@ -147,6 +147,23 @@ def _bind_sir_v2_output_contract(
         "sir_readback_semantic_version": sir.semantic_version,
     }
     result = dict(output_contract)
+    typed_nodes = tuple(
+        node for node in sir.think_graph.nodes
+        if getattr(node, "postcondition_contract_required", False)
+    )
+    if typed_nodes:
+        binding.update({
+            "typed_readback_contract_refs": sorted(
+                node.readback_contract.contract_ref for node in typed_nodes
+            ),
+            "typed_postcondition_witness_digests": sorted(
+                witness.witness_digest
+                for node in typed_nodes for witness in node.postcondition_witnesses
+            ),
+            "result_contract_refs": sorted(
+                node.target_contract.result_contract_ref for node in typed_nodes
+            ),
+        })
     for key, value in binding.items():
         if key in result and result[key] != value:
             raise ValueError("SIR_V2_PROTOCOL_OUTPUT_CONTRACT_CONFLICT:" + key)
