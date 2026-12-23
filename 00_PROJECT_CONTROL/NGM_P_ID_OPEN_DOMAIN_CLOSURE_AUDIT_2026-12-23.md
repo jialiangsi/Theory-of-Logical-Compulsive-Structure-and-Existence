@@ -207,3 +207,16 @@ Verified code/test HEAD `7dda8ad233efb645a2f2bb9a39553779f6f7819419f986d5f110269
 - The receipt digest is signed but its underlying evidence snapshot is not yet independently resolved and checked by a separate evidence verifier. The observation-method reference is not yet backed by a production provider-key registry/KMS trust lifecycle.
 - Single-output and scalar expression limits remain. Multi-output witness coverage and richer compound/relational DSL operators are not implemented. The deployment demo remains non-executable pending real external readback; no production provider was invoked.
 - Ecological relations remain unformalized; no universal open-world completeness or Production GA claim is made.
+
+
+## 16. SIR-bound semantic readback and independent evidence verification
+
+This section supersedes earlier status snapshots for the typed readback path. Verified HEAD `863438d6f2fe1ba51d0aedcca1af3dc737cc3f983cdbf5cda94777e58922ca1d`, CI run `51420714224`: Python 3.11/3.12/3.13 each 759 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed.
+
+- SIR V2 protocol binding includes complete `PostconditionWitness` specs in each readback contract row, not only condition refs or witness digests. The lifecycle tuple and SQLite/PostgreSQL audit replay retain the nested specs.
+- `EvidenceStoreReadbackResolver` is tenant-pinned and verifies the evidence store integrity, exact fresh observation subset digest, provider/method ref, target/version/scope, state hash, evidence receipts and witness digests.
+- The resolver independently evaluates the typed observed attribute path using EQ/NE/LT/LE/GT/GE and checks that four-valued evidence agrees with the semantic result. MATCH requires all conditions true; MISMATCH requires at least one proven false condition; UNKNOWN and CONFLICT are rejected.
+- Historical observations from older versions or state hashes are not mixed into the current readback snapshot. SQLite and PostgreSQL integration tests cover the typed path.
+- Still not a live external-provider implementation: the current provider reference is the SIR observation-method reference, not a production provider-key registry. KMS/HSM, provider key lifecycle, live external state acquisition and independently initiated external readback remain open.
+- The current profile is single-output and scalar-only. Compound/relational DSL, quantifiers, multi-output witnesses, formal ecological relation semantics and universal open-domain completeness are not claimed.
+- Next gate is a single reproducible internal Alpha integrating the existing P_id/OpenDomain proof path, ProofCertificateV2, SIR/RuleProtocol and signed semantic readback; production gates remain separate.

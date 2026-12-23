@@ -1022,3 +1022,41 @@ The SIR V2 compiler now generates and independently checks bounded candidate-out
 4. Extend the DSL with additional formally typed operators and bounded compound/relational expressions; preserve UNKNOWN and CONFLICT rather than collapsing them to FALSE.
 5. Add adversarial end-to-end mutation/replay tests across SIR AST/source maps, witnesses, provider contracts, receipts, evidence snapshots, RuleProtocol output contracts and persistence replay.
 6. Complete real provider sandboxing, independent readback, outbox/recovery, observability, resilience and production security gates before any Production GA claim.
+
+
+## 35. Independent semantic evaluation of typed live readback (2026-12-24)
+
+### 35.1 Verified baseline
+
+- Branch: `research/ngm-proof-closure-admission-gate-2026-12-23`.
+- Verified code/test HEAD: `863438d6f2fe1ba51d0aedcca1af3dc737cc3f983cdbf5cda94777e58922ca1d`.
+- CI run [51420714224](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51420714224) is fully green:
+  - Python 3.11/3.12/3.13: **759 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+
+### 35.2 SIR-bound postcondition specifications
+
+- The SIR V2 protocol output contract now carries the complete typed `PostconditionWitness` specification for each readback contract: condition ref, output structure, scope, attribute path, expected value, output digest, evidence refs, rule snapshot, checker identity/version, comparison operator and witness digest.
+- The contract-row digest and RuleProtocol request binding cover those specs. `create_protocol_lifecycle` persists them in the typed readback contract tuple; SQLite and PostgreSQL lifecycle/audit replay preserve the nested witness specs.
+- Default `EQ` witness digest compatibility remains intact; non-default operators remain explicit and digest-bound.
+
+### 35.3 Independent observation and semantic verification
+
+- `EvidenceStoreReadbackResolver` is now a real evidence-store adapter, tested with SQLite and PostgreSQL. It pins the active tenant context, verifies evidence-store integrity, reconstructs the exact fresh evidence subset, recomputes the signed observation snapshot digest and checks provider/method ref, target, version, scope, observed-state hash, record freshness and signed evidence receipts.
+- It verifies each witness digest, reads the observed value through the typed attribute path and independently evaluates `EQ`, `NE`, `LT`, `LE`, `GT`, and `GE`.
+- Four-valued evidence must agree with the semantic result: `TRUE` for satisfied conditions, `FALSE` for failed conditions. `UNKNOWN` and `CONFLICT` are rejected. A `MATCH` receipt requires every postcondition to pass; a `MISMATCH` receipt must contain at least one proven failing condition.
+- Historical observations for older versions/state hashes are excluded from the current observation subset. Stale, ambiguous, tampered, mismatched, unknown and conflicting evidence do not authorize commit.
+
+### 35.4 Boundaries that remain
+
+- The observation provider reference is currently the SIR contract's `observation_method_ref`; a production provider identity registry, provider-specific key trust, KMS/HSM custody, key rotation and revocation remain open.
+- The resolver independently evaluates signed observed attributes from the tenant evidence store; it does not yet make a live call to an external provider or independently acquire raw state from the external system. The current coordinator's provider tests use deterministic test adapters.
+- The supported SIR profile remains single-output and scalar field-to-constant comparisons. Compound expressions, relation operators, quantifiers and multi-output witness coverage are not complete.
+- Thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`. This bounded verified readback path is not a proof of universal open-domain ontology completeness or Production GA.
+
+### 35.5 Next delivery gate: complete internal Alpha
+
+1. Package the already tested P_id/OpenDomain, ProofCertificateV2, SIR V2, RuleProtocol and typed readback path into one deterministic end-to-end Alpha scenario.
+2. Add an explicit simulated-provider mode with test-only keys and clear separation from real external provider execution; include successful MATCH, proven MISMATCH/compensation, UNKNOWN, CONFLICT, timeout/recovery and scope-expansion revalidation scenarios.
+3. Produce one reproducible run bundle containing the exact SIR, P_id certificate/receipt, proof DAG/replay bundle, scope/evidence snapshots, RuleProtocol lifecycle, provider receipts, readback evidence and audit chain.
+4. Keep production gates separate: real provider sandbox, independent external readback, trusted provider/key registry, durable outbox/recovery, operational observability, resilience and security acceptance.
