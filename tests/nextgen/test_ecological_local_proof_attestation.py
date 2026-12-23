@@ -765,3 +765,237 @@ def test_ecological_relation_artifact_v4_breaks_full_scope_contract_content_addr
     assert constraint.proof_target_contract_ref == final_scope.target_contract_ref
     assert target_contract.ecological_relation_artifact_digest == artifact.content_digest
     assert artifact.content_digest == digest(artifact.body())
+
+
+def test_proof_replay_bundle_v6_builder_roundtrips_v4_ecological_artifact(monkeypatch):
+    from dataclasses import replace
+
+    from lcse_nextgen.eag_ps import digest
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalParticipantIdentityProofBinding, EcologicalProofObligationBinding,
+        EcologicalProofReferenceBinding, EcologicalRelationProofArtifact,
+    )
+    from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
+    from lcse_nextgen.locality import ProofKind, ScopeExpansionDelta
+    from lcse_nextgen.proof_certificate_v2 import build_p_id_identity_certificate_v2
+    from lcse_nextgen.proof_replay_bundle import (
+        ProofReplayInputBundle, ProofReplayInputBundleBuilder,
+    )
+    from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
+    from lcse_nextgen.proof_revalidation import build_proof_revalidation_plan
+    from lcse_nextgen.rule_store import RuleStoreSnapshot
+    from test_ps_identity import h
+
+    scope, source_evidence, _resolver, _identity_contract, _contract_verifier, _ = (
+        _evidence_backed_fixture()
+    )
+    evidence_snapshot = EvidenceStoreSnapshot(
+        claims=source_evidence.claims,
+        records=source_evidence.records,
+        verification_receipts=source_evidence.verification_receipts,
+        snapshot_digest=source_evidence.snapshot_digest,
+        created_at=NOW.isoformat(),
+        tenant_ref=source_evidence.tenant_ref,
+        revocation_receipts=source_evidence.revocation_receipts,
+    )
+    rule_snapshot = RuleStoreSnapshot(
+        rules=(),
+        snapshot_digest=digest({
+            "rules": [], "publication_receipts": [], "tenant_ref": scope.tenant_ref,
+        }),
+        created_at=NOW.isoformat(),
+        publication_receipts=(),
+        tenant_ref=scope.tenant_ref,
+    )
+    participants = ("object:a", "object:b")
+    participant_bindings = []
+    proof_reference_bindings = []
+    for index, participant in enumerate(participants, start=1):
+        receipt_digest = str(index) * 64
+        contract_digest = str(index + 2) * 64
+        certificate_digest = str(index + 4) * 64
+        identity_scope_digest = str(index + 6) * 64
+        participant_bindings.append(EcologicalParticipantIdentityProofBinding(
+            participant_ref=participant,
+            proof_ref="proof:p-id:" + receipt_digest,
+            receipt_ref="p-id-receipt-sha256:" + receipt_digest,
+            identity_contract_ref="ps-identity-contract-sha256:" + contract_digest,
+            identity_scope_digest=identity_scope_digest,
+            certificate_digest=certificate_digest,
+            checker_version="checker:p-id:1",
+            candidate_language_digest=str(index + 8) * 64,
+            candidate_language_complete="true",
+        ))
+        proof_reference_bindings.append(EcologicalProofReferenceBinding(
+            proof_ref="proof:p-id:" + receipt_digest,
+            source_kind="P_ID_RECEIPT",
+            participant_ref=participant,
+            source_scope_digest=identity_scope_digest,
+            source_certificate_digest=certificate_digest,
+            source_contract_ref="ps-identity-contract-sha256:" + contract_digest,
+            source_receipt_ref="p-id-receipt-sha256:" + receipt_digest,
+            certificate_node_ref="proof-node:relation-p-id:" + str(index),
+            rule_ref="rule:ecological-p-id-reference",
+            rule_version="1.0.0",
+            rule_digest="a" * 64,
+            expected_output_digest="b" * 64,
+        ))
+    participant_bindings = tuple(participant_bindings)
+    proof_reference_bindings = tuple(sorted(
+        proof_reference_bindings, key=lambda item: item.proof_ref,
+    ))
+    obligation = EcologicalProofObligationBinding(
+        obligation_kind="SOURCE_CORE_PRESERVED",
+        certificate_node_refs=("proof-node:relation-obligation:source-core",),
+        rule_refs=("rule:ecological-source-core",),
+        rule_versions=("1.0.0",),
+        rule_digests=("c" * 64,),
+        required_proof_refs=(),
+        expected_effect="ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
+        expected_output_digests=("d" * 64,),
+    )
+    identity_certificate = build_p_id_identity_certificate_v2(
+        proof_ref="proof:bundle-root",
+        identity_proof_ref="proof:p-id:" + "9" * 64,
+        scope_digest=scope.to_local_scope().scope_digest,
+        claim_ref=scope.claim_ref,
+        evidence_refs=("evidence:a",),
+        target_structure_ref=scope.target_ref,
+        identity_contract_ref="ps-identity-contract-sha256:" + "8" * 64,
+        receipt_ref="p-id-receipt-sha256:" + "9" * 64,
+        certificate_ref="ps-certificate-sha256:" + "7" * 64,
+        certificate_digest="7" * 64,
+        projection_digest="6" * 64,
+        source_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        scope_evidence_snapshot_digest=scope.evidence_domain.snapshot_digest,
+        rule_snapshot_ref=scope.rule_snapshot_ref,
+        rule_snapshot_digest=dict(scope.parameter_digests)["rule_snapshot"],
+        candidate_language_digest="5" * 64,
+        checker_version="checker:p-id:bundle",
+        created_at=NOW.isoformat(),
+    )
+    artifact = EcologicalRelationProofArtifact(
+        tenant_ref=scope.tenant_ref,
+        scope_id=scope.scope_id,
+        relation_ref="relation:environment-derivation:v6-roundtrip",
+        relation_kind=__import__(
+            "lcse_nextgen.relation_semantics", fromlist=["EcologicalRelationKind"],
+        ).EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        participant_refs=participants,
+        relation_constraint_basis_digest="e" * 64,
+        proof_target_assignment_digest="f" * 64,
+        proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
+        required_proof_refs=(),
+        scope_basis_digest=scope.relation_basis_digest,
+        evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        rule_snapshot_digest=rule_snapshot.snapshot_digest,
+        certificate_digest=identity_certificate.certificate_digest,
+        obligation_bindings=(obligation,),
+        participant_identity_bindings=participant_bindings,
+        proof_reference_bindings=proof_reference_bindings,
+        scope_snapshot_digest="",
+        schema_version="lcse-ecological-relation-proof/4",
+    )
+    artifact = replace(artifact, artifact_ref=artifact.expected_artifact_ref)
+    assert artifact.validate() == ()
+
+    authority = HMACProofTargetContractAuthority(
+        b"proof-replay-v6-ecological-target-contract-key",
+        "issuer:proof-replay-v6-ecological",
+    )
+    target_contract = authority.sign(
+        tenant_ref=scope.tenant_ref,
+        scope_id=scope.scope_id,
+        target_ref=scope.target_ref,
+        semantic_version=scope.semantic_domain.semantic_version,
+        expected_structure_ref="structure:ecological-relation",
+        expected_effect="ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+        expected_assignment_digest="1" * 64,
+        relation_constraint_assignment_digest=artifact.proof_target_assignment_digest,
+        ecological_relation_artifact_digest=artifact.content_digest,
+        required_assumption_refs=(),
+        required_proof_refs=(),
+        required_identity_target_refs=participants,
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    params = tuple(sorted(
+        (key, h(target_contract.contract_ref) if key == "target_contract" else value)
+        for key, value in scope.parameter_digests
+    ))
+    old_snapshot = replace(
+        scope, target_contract_ref=target_contract.contract_ref,
+        parameter_digests=params,
+    )
+    new_snapshot = replace(
+        old_snapshot,
+        assumptions=tuple(sorted((*old_snapshot.assumptions, "assumption:bundle-v6-replay"))),
+    )
+    old_scope = old_snapshot.to_local_scope()
+    new_scope = new_snapshot.to_local_scope()
+    proof = LocalProofRecord(
+        proof_ref=identity_certificate.proof_ref,
+        scope=old_scope,
+        proof_kind=ProofKind.INSTANCE,
+        dependency_refs=(),
+        evidence_refs=identity_certificate.evidence_refs,
+        assumption_refs=identity_certificate.assumption_refs,
+        certificate_digest=identity_certificate.certificate_digest,
+        checker_version="checker:proof-replay-v6",
+        instance_ref=scope.target_ref,
+    )
+    plan = build_proof_revalidation_plan(
+        (proof,), ScopeExpansionDelta(
+            new_scope, changed_assumption_refs=("assumption:bundle-v6-replay",),
+        ),
+        now=NOW, force_revalidate_refs=(proof.proof_ref,),
+    )
+    task = plan.tasks[0]
+
+    class EvidenceStore:
+        def snapshot_for_claims(self, *_args, **_kwargs):
+            return evidence_snapshot
+
+    class RuleStore:
+        def snapshot(self):
+            return rule_snapshot
+        def get_rule_with_receipt(self, *_args, **_kwargs):
+            raise AssertionError("P_ID-only root certificate must not resolve finite rules")
+
+    class ScopeProvider:
+        snapshots = {
+            "open-domain-scope-sha256:" + old_snapshot.scope_digest: old_snapshot,
+            "open-domain-scope-sha256:" + new_snapshot.scope_digest: new_snapshot,
+        }
+        def get_scope_snapshot_by_ref(self, ref):
+            return self.snapshots.get(ref)
+
+    class TargetContractStore:
+        def get(self, ref):
+            return target_contract if ref == target_contract.contract_ref else None
+
+    class EcologicalArtifactStore:
+        def get_by_digest(self, ref):
+            return artifact if ref == artifact.content_digest else None
+
+    class RuleExpressionProvider:
+        def resolve(self, *_args, **_kwargs):
+            raise AssertionError("P_ID-only root certificate must not resolve expressions")
+
+    monkeypatch.setattr(ProofReplayInputBundle, "validate", lambda self: ())
+    builder = ProofReplayInputBundleBuilder(
+        evidence_store=EvidenceStore(),
+        rule_store=RuleStore(),
+        rule_expression_provider=RuleExpressionProvider(),
+        target_contract_store=TargetContractStore(),
+        scope_snapshot_provider=ScopeProvider(),
+        ecological_relation_artifact_store=EcologicalArtifactStore(),
+        trust_profile_ref="checker-trust-profile:ecological-v4-v6-test",
+        clock=lambda: NOW,
+    )
+    bundle = builder.build(plan, task, proof, identity_certificate)
+    assert bundle.schema_version == "lcse-proof-replay-input/6"
+    assert bundle.ecological_relation_artifacts == (artifact,)
+    hydrated = ProofReplayInputBundle.from_payload(bundle.to_payload())
+    assert hydrated == bundle
+    assert hydrated.ecological_relation_artifacts[0].schema_version == "lcse-ecological-relation-proof/4"
