@@ -98,7 +98,11 @@ class PIdIdentityProofBinding:
             or any(ch not in "0123456789abcdef" for ch in self.certificate_digest)
         ):
             issues.append("OPEN_DOMAIN_P_ID_BINDING_CERTIFICATE_DIGEST_INVALID")
-        if self.certificate_ref != "ps-certificate-sha256:" + self.certificate_digest:
+        if (
+            not isinstance(self.certificate_ref, str)
+            or not isinstance(self.certificate_digest, str)
+            or self.certificate_ref != "ps-certificate-sha256:" + self.certificate_digest
+        ):
             issues.append("OPEN_DOMAIN_P_ID_BINDING_CERTIFICATE_REF_INVALID")
         if (
             not isinstance(self.scope_digest, str) or len(self.scope_digest) != 64
@@ -293,11 +297,20 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         )
         for item in payload["candidates"]
     )
-    identity_bindings = tuple(
-        PIdIdentityProofBinding(**item)
-        for item in payload.get("identity_bindings", ())
-    )
-    if any(item.validate() for item in identity_bindings):
+    raw_identity_bindings = payload.get("identity_bindings", ())
+    if not isinstance(raw_identity_bindings, (list, tuple)):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_BINDINGS_INVALID")
+    try:
+        identity_bindings = tuple(
+            PIdIdentityProofBinding(**item) for item in raw_identity_bindings
+        )
+    except (TypeError, ValueError):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_BINDINGS_INVALID") from None
+    if (
+        any(item.validate() for item in identity_bindings)
+        or tuple(item.target_structure_ref for item in identity_bindings)
+            != tuple(sorted({item.target_structure_ref for item in identity_bindings}))
+    ):
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_BINDINGS_INVALID")
     identity_lock_status = payload.get(
         "identity_lock_status",
