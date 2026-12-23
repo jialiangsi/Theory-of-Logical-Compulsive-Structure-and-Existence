@@ -497,7 +497,7 @@ No relation was promoted to SATISFIED and no Production GA claim was made during
 - Latest fully verified code commit: `4b891fdc758e939c7523b5eabcccdf9cfd7e6769ccc76019bec2c74229427f57`.
 - NGM research-kernel CI run `51331015280` (run 2458): Python 3.11, 3.12 and 3.13 each **708 passed / 3 skipped**; PostgreSQL 16 tenant-RLS/store integration **50 passed**. All four jobs succeeded.
 - The P_id worker mismatch from pre-fix run `51317106995` is corrected and covered by the new positive/adversarial tests. Do not continue to cite the pre-fix red run as current status.
-- The environment-derivation semantic-contract document was added in commit `35b2d996ec677ba704c21d9b265823fd3c68e2224690a48eea366fb68f62e94c`; it is a documentation-only descendant of the verified code. Its CI run `51331256442` (run 2459) was in progress at the time of this checkpoint update. The code verification claim above remains tied to the exact code SHA/run 2458.
+- The environment-derivation semantic-contract document was added in commit `35b2d996ec677ba704c21d9b265823fd3c68e2224690a48eea366fb68f62e94c`; it is a documentation-only descendant of the verified code. Its CI run `51331256442` (run 2459) also passed: Python 3.11/3.12/3.13 each 708 passed / 3 skipped; PostgreSQL 16 50 passed. Subsequent README and PROJECT_STATUS reconciliation commits are documentation-only; the code verification claim above remains tied to exact code SHA/run 2458.
 
 ### P_id and OpenDomain recovery corrections
 
@@ -530,3 +530,9 @@ No relation was promoted to SATISFIED and no Production GA claim was made during
 - Next priority is to implement the typed semantic witness schema and independent semantic checker for `ENVIRONMENT_DERIVATION`, including all common and relation-specific obligations, per-target transition necessity, per-constraint minimality/non-substitution witnesses, falsifiers, and TRUE/FALSE/UNKNOWN/CONFLICT handling. Do not mark the relation FORMALIZED until the rule pack, checker, proof replay, domain adapter and adversarial tests all pass.
 - After the first relation is formally verified, extend the same proof kernel to the other relation kinds one by one; do not bulk-promote the registry.
 - Remaining production gates include real KMS/HSM/PKI key custody/rotation/revocation, hardened subprocess/container sandbox and egress controls, real provider adapters and independent side-effect readback, durable outbox/cross-store recovery, WORM audit, observability/SLO, security review, load/chaos/failover and disaster-recovery acceptance.
+
+
+### Documentation reconciliation after section 26
+
+- Updated `README.md` and `00_PROJECT_CONTROL/PROJECT_STATUS.md` to point to section 26 and the environment-derivation semantic contract, replace stale 699-test/250c841 status with the 708-test/4b891 code baseline, and clearly retain Research Kernel / Engineering Candidate status.
+- README documentation commit `d60811eb789b755c48c694f71d974bbb7d5a6dd1710b0eccf394c58823b7016e` had its CI run cancelled when the subsequent status-document commit was pushed; this was a documentation-only commit. PROJECT_STATUS documentation commit `dcbc3f6dafbd92e807ee5118ac46f4985ae7d4fe7a50e0d142b29d48e787929d` triggered run `51331742847`, which was queued at the time of this note. The verified code SHA and its green run remain unchanged.
