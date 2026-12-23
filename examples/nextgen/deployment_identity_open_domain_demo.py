@@ -620,7 +620,11 @@ def run_demo(*, include_context: bool = False) -> Any:
                 facts_and_situations={"as_of": NOW.isoformat()},
             ),
             attributes={"services": {"auth": {"host": "host-a"}, "api": {"host": "host-b"}}},
-            evidence_refs=(binding.receipt_ref, binding.compositional_certificate_ref),
+            # StructureSnapshot.evidence_refs names independently verifiable
+            # EvidenceGraph records. P_id receipt/certificate refs are proof
+            # artifacts and are carried separately by OperationRequest and the
+            # signed P_id trust receipt; they are not EvidenceRecord identifiers.
+            evidence_refs=tuple(sorted(stored_identity.certificate_payload["evidence_refs"])),
             identity_state=IdentityState.LOCKED,
         )
         target_contract = TargetStructureContract(
