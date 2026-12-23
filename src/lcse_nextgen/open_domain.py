@@ -13,8 +13,10 @@ from typing import Any, Protocol
 
 from .candidates import CandidateFormalReceipt, CandidateRecord, CandidateState
 from .evidence import (
-    ClaimRecord, EvidenceRecord, EvidenceVerification, EvidenceVerificationReceipt,
+    ClaimRecord, EvidenceAssessment, EvidenceRecord, EvidenceRevocationReceipt,
+    EvidenceVerification, EvidenceVerificationReceipt,
 )
+from .evidence_store import EvidenceStoreSnapshot
 from .model import FourValue, SemanticCandidate
 from .open_domain_scope import (
     EvidenceDomainEntry, EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot,
@@ -234,6 +236,53 @@ def _evidence_receipt_from_payload(payload: dict) -> EvidenceVerificationReceipt
     values = dict(payload)
     values["provenance_refs"] = tuple(values.get("provenance_refs", ()))
     return EvidenceVerificationReceipt(**values)
+
+
+def _evidence_snapshot_to_payload(snapshot: EvidenceStoreSnapshot) -> dict:
+    if not isinstance(snapshot, EvidenceStoreSnapshot):
+        raise ValueError("OPEN_DOMAIN_IDENTITY_EVIDENCE_SNAPSHOT_INVALID")
+    return _to_jsonable(snapshot)
+
+
+def _evidence_snapshot_from_payload(payload: Mapping[str, Any]) -> EvidenceStoreSnapshot:
+    if not isinstance(payload, Mapping):
+        raise ValueError("OPEN_DOMAIN_IDENTITY_EVIDENCE_SNAPSHOT_PAYLOAD_INVALID")
+    try:
+        claims = tuple(ClaimRecord(**item) for item in payload["claims"])
+        records = tuple(_evidence_record_from_payload(item) for item in payload["records"])
+        receipts = tuple(
+            _evidence_receipt_from_payload(item)
+            for item in payload["verification_receipts"]
+        )
+        revocations = tuple(
+            EvidenceRevocationReceipt(**item)
+            for item in payload.get("revocation_receipts", ())
+        )
+        snapshot = EvidenceStoreSnapshot(
+            claims,
+            records,
+            receipts,
+            payload["snapshot_digest"],
+            payload["created_at"],
+            payload.get("tenant_ref", ""),
+            revocations,
+        )
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("OPEN_DOMAIN_IDENTITY_EVIDENCE_SNAPSHOT_PAYLOAD_INVALID") from None
+    body = {
+        "claims": [asdict(item) for item in snapshot.claims],
+        "records": [asdict(item) for item in snapshot.records],
+        "verification_receipts": [asdict(item) for item in snapshot.verification_receipts],
+    }
+    if snapshot.revocation_receipts:
+        body["revocation_receipts"] = [
+            asdict(item) for item in snapshot.revocation_receipts
+        ]
+    if snapshot.tenant_ref:
+        body["tenant_ref"] = snapshot.tenant_ref
+    if digest(body) != snapshot.snapshot_digest:
+        raise ValueError("OPEN_DOMAIN_IDENTITY_EVIDENCE_SNAPSHOT_DIGEST_MISMATCH")
+    return snapshot
 
 
 def _prepared_to_payload(prepared) -> list[dict]:
