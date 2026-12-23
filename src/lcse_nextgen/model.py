@@ -78,6 +78,7 @@ class PostconditionWitness:
  checker_ref:str
  checker_version:str
  witness_digest:str
+ comparison_operator:str="EQ"
 @dataclass(frozen=True)
 class ReadbackContract:
  contract_ref:str
