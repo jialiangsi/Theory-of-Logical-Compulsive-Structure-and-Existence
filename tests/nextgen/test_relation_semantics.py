@@ -245,6 +245,7 @@ def test_environment_derivation_requires_preserved_source_and_independent_target
         changed_identity_inputs,
     ).relation_constraint_basis_digest != result.relation_constraint_basis_digest
     assert "TARGET_DENIAL_COLLAPSES_SOURCE_CORE" in result.proof_obligation_kinds
+    assert "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED" in result.proof_obligation_kinds
     assert "RELATION_CONSTRAINT_ELEMENTS_MINIMAL" in result.proof_obligation_kinds
     assert "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE" in result.proof_obligation_kinds
     assert "proof:Rsn-minimal-1" in result.required_proof_refs
@@ -403,6 +404,8 @@ def test_ecological_relation_proof_target_contract_binds_obligations_and_scope()
     assert contract.relation_constraint_assignment_digest==preconditions.proof_target_assignment_digest
     assert contract.expected_effect=="ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN"
     assert contract.required_assumption_refs==preconditions.required_proof_refs
+    assert "proof:Rsn-minimal-1" in contract.required_assumption_refs
+    assert "proof:Rsn-nonsubstitute-2" in contract.required_assumption_refs
     store=InMemoryProofTargetContractStore()
     assert store.put(contract)
     assert store.get(contract.contract_ref)==contract
