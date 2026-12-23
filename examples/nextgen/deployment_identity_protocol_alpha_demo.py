@@ -584,6 +584,7 @@ def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: 
     class Execution:
         def __init__(self):
             self.started_at = ""
+            self.reconciliation_calls = 0
 
         def begin(self, request, record, *, now):
             self.started_at = now.isoformat()
@@ -598,6 +599,17 @@ def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: 
         def execute_idempotently(self, request, record, *, now):
             if not self.started_at:
                 self.started_at = now.isoformat()
+            if scenario == "TIMEOUT_RECOVERED":
+                # The provider has accepted the idempotent request but cannot
+                # prove its terminal outcome before the request timeout.
+                return signer.sign_execution(
+                    record, execution_ref="execution:alpha-demo:deployment",
+                    provider_ref=EXECUTION_PROVIDER_REF,
+                    provider_request_id=request.idempotency_key,
+                    outcome="UNKNOWN", started_at=self.started_at,
+                    completed_at=now.isoformat(),
+                    receipt_id="execution:alpha-demo:unknown",
+                )
             return signer.sign_execution(
                 record, execution_ref="execution:alpha-demo:deployment",
                 provider_ref=EXECUTION_PROVIDER_REF,
@@ -608,7 +620,16 @@ def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: 
             )
 
         def reconcile(self, request, record, *, now):
-            return self.execute_idempotently(request, record, now=now)
+            self.reconciliation_calls += 1
+            return signer.sign_execution(
+                record, execution_ref="execution:alpha-demo:deployment",
+                provider_ref=EXECUTION_PROVIDER_REF,
+                provider_request_id=request.idempotency_key,
+                outcome="SUCCESS", started_at=self.started_at,
+                completed_at=now.isoformat(),
+                reconciliation_ref=record.reconciliation_ref,
+                receipt_id="execution:alpha-demo:reconciled-success",
+            )
 
     class Readback:
         def readback(self, request, record, *, now):
@@ -657,11 +678,13 @@ def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: 
         "observed_state_hash": observed_state_hash,
         "provider_mode": "SIMULATED_TEST_ADAPTER",
         "external_side_effects": False,
+        "reconciliation_calls": coordinator.execution_provider.reconciliation_calls
+            if hasattr(coordinator.execution_provider, "reconciliation_calls") else 0,
     }
 
 
 def run_alpha_demo(*, scenario: str = "MATCH") -> dict[str, Any]:
-    if scenario not in {"MATCH", "MISMATCH", "UNKNOWN", "CONFLICT"}:
+    if scenario not in {"MATCH", "MISMATCH", "UNKNOWN", "CONFLICT", "TIMEOUT_RECOVERED"}:
         raise ValueError("ALPHA_SCENARIO_UNSUPPORTED")
     open_domain_report, context = run_demo(include_context=True)
     try:
@@ -679,6 +702,7 @@ def run_alpha_demo(*, scenario: str = "MATCH") -> dict[str, Any]:
             "MISMATCH": ProtocolState.COMPENSATED,
             "UNKNOWN": ProtocolState.READBACK_PENDING,
             "CONFLICT": ProtocolState.READBACK_PENDING,
+            "TIMEOUT_RECOVERED": ProtocolState.VERIFIED_COMMITTED,
         }[scenario]
         if record.state is not expected_state:
             raise RuntimeError(
@@ -717,6 +741,7 @@ def run_alpha_demo(*, scenario: str = "MATCH") -> dict[str, Any]:
                 "observed_state_hash": protocol_result["observed_state_hash"],
                 "provider_mode": protocol_result["provider_mode"],
                 "external_side_effects": protocol_result["external_side_effects"],
+                "reconciliation_calls": protocol_result["reconciliation_calls"],
             },
             "limits": [
                 "This is a deterministic bounded internal Alpha, not Production GA.",
