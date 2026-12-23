@@ -251,11 +251,19 @@ This section updates the downstream integration status only; it does not expand 
 
 ## 19. V4 ecological artifact non-circularity and admission-gate support (2026-12-24)
 
-- Verified code/test HEAD: `1e11c85385f4c4b8dd28331ad573628a31247e9684ab33895680dc546bc88789`; CI run `51441649211`: Python 3.11/3.12/3.13 each 769 passed / 3 skipped; PostgreSQL 16 integration 69 passed.
+- Verified code/test HEAD: `828b3bb40c304557d2d66f9671d88e81b89d62b7fd8823ffc21866e3a96f56d1`; CI run `51442253416`: Python 3.11/3.12/3.13 each 769 passed / 3 skipped; PostgreSQL 16 integration 69 passed.
 - The ecological relation artifact builder now defaults to schema V4. V4 omits the full OpenDomain scope snapshot digest from its content-addressed body and binds the stable relation scope basis; ProofReplayInputBundle V6 independently carries the committed full scope snapshot and verifies its reference and exact LocalScope projection.
 - V4 validation rejects a top-level scope snapshot digest and rejects full-scope digest fields embedded in the root, obligation and proof-reference certificate-node assignments. This prevents a producer from recreating the circular digest dependency inside the proof DAG.
-- The admission gate accepts V3 and V4 artifacts; V3 remains a compatibility path. The isolated worker's ecological trust-profile verifier already recognizes V4. A complete certificate-DAG validation test now checks V4 artifact/certificate/constraint/target digest consistency and a negative circular-root-digest case.
+- The admission gate accepts V3 and V4 artifacts; V3 remains a compatibility path. The isolated worker's ecological trust-profile verifier already recognizes V4. A complete certificate-DAG validation test now checks V4 artifact/certificate/constraint/target digest consistency and rejects circular full-scope fields independently in proof-reference, obligation and root nodes.
 - The real cryptographic multi-hop trust-profile fixture has been updated to V4 and still verifies a direct Ed25519 P_id proof plus nested A→B→C local proof chain, while rejecting forged terminal receipt, revoked P_id and missing leaf.
 - This is not yet the complete serialized ProofReplayInputBundle V6 → isolated subprocess ecological replay. The multi-hop trust-profile test still invokes the trust-profile verifier using a bundle-shaped fixture. The next closure gate is to build the canonical V6 bundle with committed scope snapshots, evidence/rule artifacts and typed relation artifact, hydrate it in the subprocess, and assert exact digest echo and independent decision.
 - Environment derivation remains `DECLARED_NOT_FORMALIZED`; admission must remain fail-closed and must not return `SATISFIED`. The v4 artifact schema removes a content-address cycle; it does not prove the relation's ontology or semantic truth.
 - Production external providers, provider authority registry, KMS/HSM/PKI custody/rotation/revocation, distributed outbox, WORM audit and operational acceptance remain separate blockers.
+
+
+### Theory source-page correction for the next relation-semantic profile
+
+Direct PDF page reads confirm:
+- Environment derivation definition and its necessity / original-identity-preservation / derived-structure-independence boundaries: printed pp. 658–659.
+- Common ecological relation rules and Core Axiom 10, including the separation of relation ontology R from relation constraint group R(Sn), the ban on circularly deriving constraints from R's own definition, and dual-direction / dual-dimension double-negation plus non-substitutability: printed pp. 691–693. Printed pp. 688–690 are about logic-protocol switching and should not be cited as the relation-minimality section.
+- RuleProtocol REL-01 environment derivation judgment criteria, schema and formal constraints: printed pp. 1832–1834.
