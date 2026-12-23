@@ -41,7 +41,7 @@ def _preserved_fields(sir:SIRModuleV2,validation:SIRValidationV2,
                       backend:BackendMatch)->tuple[str,...]:
     constraint_ids={x.constraint_id for x in sir.constraints}
     classified=(set(sir.identity_constraint_refs)|set(sir.task_constraint_refs)|
-        set(sir.environment_constraint_refs))
+        set(sir.environment_constraint_refs)|set(sir.postcondition_constraint_refs))
     atom_constraints={x.constraint_id for x in sir.atom_asts}
     source_targets={x.target_ref for x in sir.source_map}
     source_refs={x.source_ref for x in sir.source_map}
@@ -130,7 +130,7 @@ def compile_sir_v2_to_backend(sir:SIRModuleV2,context:Mapping[str,Any],
         "backend_registry_digest":backend_resolution.snapshot_digest,
         "backend_ids":list(backend.selected_backend_ids),
         "preserved_fields":list(preserved),
-        "integrity_bound_only_fields":["relations","events","proof_obligations","readback_contract_details","operation_semantics","relation_semantics","target_contract_semantics","abstraction_and_precision_policy","source_provenance_content"],
+        "integrity_bound_only_fields":["relations","events","proof_obligations","readback_contract_details","postcondition_witness_details","operation_semantics","relation_semantics","target_contract_semantics","abstraction_and_precision_policy","source_provenance_content"],
         "checker_version":"lcse.sir-v2-backend-preservation/1.0",
     }
     certificate=SemanticPreservationCertificateV2(
@@ -178,7 +178,8 @@ def verify_sir_v2_backend_artifact(sir:SIRModuleV2,artifact:SIRV2BackendArtifact
         structures=[x for x in sir.structures if x.ref.structure_id==sir.target_structure_ref
             and x.ref.version==sir.target_structure_version]
         constraints={x.constraint_id for x in sir.constraints}
-        classified=set(sir.identity_constraint_refs)|set(sir.task_constraint_refs)|set(sir.environment_constraint_refs)
+        classified=(set(sir.identity_constraint_refs)|set(sir.task_constraint_refs)|
+            set(sir.environment_constraint_refs)|set(sir.postcondition_constraint_refs))
         atoms={x.constraint_id for x in sir.atom_asts}
         mapped_targets={x.target_ref for x in sir.source_map}
         mapped_sources={x.source_ref for x in sir.source_map}
