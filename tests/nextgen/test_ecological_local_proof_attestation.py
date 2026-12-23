@@ -33,7 +33,7 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
     assignment = {
         "proof_ref": proof_ref,
         "source_kind": "LOCAL_PROOF_CERTIFICATE",
-        "dependency_refs": [],
+        "dependency_refs_digest": digest([]),
     }
     output = {
         "structure_ref": "structure:source-core-preserved",
