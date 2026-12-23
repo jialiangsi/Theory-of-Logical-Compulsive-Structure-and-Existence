@@ -27,7 +27,7 @@ from .proof_revalidation import ProofRevalidationPlan, build_proof_revalidation_
 from .proof_certificate_v2 import (
     ProofCertificateV2, build_p_id_identity_certificate_v2,
 )
-from .ps_identity import PIdIdentityProofNodeVerifier
+from .ps_identity import PIdIdentityProofNodeVerifier, PSIdentityReductionService
 from .eag_ps import digest
 from .relation_constraints import RelationGraphSnapshot, evaluate_relation_constraints
 from .store_ports import (
@@ -522,7 +522,8 @@ class OpenDomainPipeline:
         if type(require_p_id_compositional_certificate) is not bool:
             raise ValueError("OPEN_DOMAIN_P_ID_COMPOSITION_REQUIREMENT_INVALID")
         if require_p_id_compositional_certificate and (
-            proof_certificate_store is None or identity_reducer is None
+            proof_certificate_store is None
+            or not isinstance(identity_reducer, PSIdentityReductionService)
         ):
             raise ValueError("OPEN_DOMAIN_P_ID_COMPOSITION_DEPENDENCIES_REQUIRED")
         self.proof_certificate_store = proof_certificate_store
