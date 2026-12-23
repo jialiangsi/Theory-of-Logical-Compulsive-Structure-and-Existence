@@ -270,7 +270,7 @@ def _bind_typed_postconditions(
             constraint = fragment.constraint
             if (
                 constraint.scope_id != node.operation.scope_id
-                or constraint.semantic_version != node.operation.semantic_version
+                or constraint.semantic_version != context.semantic_version
                 or constraint.kind is not ConstraintKind.POSTCONDITION
             ):
                 raise ValueError("SIR_V2_POSTCONDITION_FRAGMENT_SCOPE_OR_KIND_MISMATCH:" + condition_ref)
