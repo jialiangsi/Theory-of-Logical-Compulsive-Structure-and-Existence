@@ -182,6 +182,9 @@ class OpenDomainRunResult:
     identity_revalidation_scope_digests: tuple[tuple[str, str], ...] = ()
     identity_revalidation_scope_evidence_digest: str = ""
     identity_revalidation_source_evidence_snapshot_digest: str = ""
+    identity_issues: tuple[str, ...] = ()
+    identity_ps_status: str = ""
+    identity_checker_status: str = ""
 
 
 def _to_jsonable(value):
@@ -361,6 +364,9 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
         "scope_reduction_required": result.scope_reduction_required,
         "proposed_scope_digest": result.proposed_scope_digest,
         "identity_lock_status": result.identity_lock_status,
+        "identity_issues": list(result.identity_issues),
+        "identity_ps_status": result.identity_ps_status,
+        "identity_checker_status": result.identity_checker_status,
         "identity_revalidation_required": result.identity_revalidation_required,
         "identity_revalidation_target_refs": list(result.identity_revalidation_target_refs),
         "identity_revalidation_scope_digests": [
@@ -432,14 +438,35 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_REVALIDATION_FIELDS_INVALID") from None
     scope_evidence_digest = payload.get("identity_revalidation_scope_evidence_digest", "")
     source_evidence_digest = payload.get("identity_revalidation_source_evidence_snapshot_digest", "")
+    identity_issues = payload.get("identity_issues", ())
+    identity_ps_status = payload.get("identity_ps_status", "")
+    identity_checker_status = payload.get("identity_checker_status", "")
+    if (
+        not isinstance(identity_issues, (list, tuple))
+        or any(not isinstance(item, str) or not item.strip() for item in identity_issues)
+        or tuple(identity_issues) != tuple(sorted(set(identity_issues)))
+        or not isinstance(identity_ps_status, str)
+        or not isinstance(identity_checker_status, str)
+    ):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_OUTCOME_INVALID")
     if identity_lock_status not in {
         "NOT_REQUIRED", "LOCKED_WITHIN_SCOPE", "REVALIDATION_REQUIRED",
+        "INCONCLUSIVE", "REJECTED", "BOUNDED_ONLY",
+        "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE",
     }:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_INVALID")
     if identity_lock_status == "NOT_REQUIRED" and identity_bindings:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_BINDING_INVALID")
     if identity_lock_status == "LOCKED_WITHIN_SCOPE" and not identity_bindings:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_BINDING_INVALID")
+    if identity_lock_status in {
+        "INCONCLUSIVE", "REJECTED", "BOUNDED_ONLY",
+        "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE",
+    } and (
+        identity_bindings or not identity_issues or candidates
+        or identity_revalidation_required
+    ):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_FAILURE_PRESENTATION_INVALID")
     if identity_lock_status == "REVALIDATION_REQUIRED":
         expected_targets = tuple(sorted(set(revalidation_targets)))
         if (
@@ -490,6 +517,9 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         identity_revalidation_scope_digests=revalidation_scopes,
         identity_revalidation_scope_evidence_digest=scope_evidence_digest,
         identity_revalidation_source_evidence_snapshot_digest=source_evidence_digest,
+        identity_issues=tuple(identity_issues),
+        identity_ps_status=identity_ps_status,
+        identity_checker_status=identity_checker_status,
     )
 
 
@@ -2109,6 +2139,26 @@ class OpenDomainPipeline:
                 )
             elif existing_journal.request_digest != journal_request_digest:
                 raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_DIGEST_CONFLICT")
+            if existing_journal.state == "IDENTITY_BLOCKED":
+                blocked_payload = existing_journal.payload.get("run_result")
+                if (
+                    not isinstance(blocked_payload, dict)
+                    or digest(blocked_payload) != existing_journal.payload.get("result_digest")
+                ):
+                    raise ValueError("OPEN_DOMAIN_P_ID_BLOCKED_RESULT_DIGEST_MISMATCH")
+                blocked_result = _run_result_from_payload(blocked_payload)
+                if (
+                    blocked_result.request_id != request.request_id
+                    or blocked_result.claim_id != request.claim.claim_id
+                    or blocked_result.scope_id != request.scope_id
+                    or blocked_result.input_scope_digest != scope_snapshot.scope_digest
+                    or blocked_result.identity_lock_status not in {
+                        "INCONCLUSIVE", "REJECTED", "BOUNDED_ONLY",
+                        "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE",
+                    }
+                ):
+                    raise ValueError("OPEN_DOMAIN_P_ID_BLOCKED_RESULT_BINDING_MISMATCH")
+                return blocked_result
         identity_proofs: tuple[LocalProofRecord, ...] = ()
         identity_bindings: tuple[PIdIdentityProofBinding, ...] = ()
         if scope_snapshot.identity_lock_required:
@@ -2148,13 +2198,58 @@ class OpenDomainPipeline:
                         target_structure_ref=identity_target_ref, now=identity_now,
                     )
                     if not getattr(identity_result, "locked", False):
-                        status = getattr(identity_result, "status", "UNKNOWN")
-                        issues = tuple(getattr(identity_result, "issues", ()))
-                        raise ValueError(
-                            "OPEN_DOMAIN_P_ID_IDENTITY_LOCK_NOT_ESTABLISHED|"
-                            + identity_target_ref + "|" + str(status) + "|"
-                            + "|".join(str(item) for item in issues)
+                        status = getattr(identity_result, "status", "INCONCLUSIVE")
+                        allowed_failure_statuses = {
+                            "INCONCLUSIVE", "REJECTED", "BOUNDED_ONLY",
+                            "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE",
+                        }
+                        if status not in allowed_failure_statuses:
+                            status = "REJECTED"
+                        issues = tuple(sorted(set(
+                            str(item) for item in getattr(identity_result, "issues", ())
+                            if isinstance(item, str) and item.strip()
+                        )))
+                        if not issues:
+                            issues = ("P_ID_IDENTITY_LOCK_NOT_ESTABLISHED",)
+                        blocked_result = OpenDomainRunResult(
+                            request.request_id,
+                            request.claim.claim_id,
+                            request.scope_id,
+                            (),
+                            identity_now.isoformat(),
+                            frozen_input_evidence_snapshot_digest,
+                            input_scope_digest=scope_snapshot.scope_digest,
+                            result_scope_digest=scope_snapshot.scope_digest,
+                            overall_status="IDENTITY_" + status,
+                            identity_lock_status=status,
+                            identity_issues=issues,
+                            identity_ps_status=str(getattr(identity_result, "ps_status", "")),
+                            identity_checker_status=str(getattr(identity_result, "checker_status", "")),
                         )
+                        if self.run_store is not None:
+                            journal = self.run_store.get(request.request_id)
+                            if journal is None or journal.state != "PREPARED":
+                                raise ValueError("OPEN_DOMAIN_P_ID_BLOCKED_JOURNAL_STATE_INVALID")
+                            result_payload = _run_result_to_payload(blocked_result)
+                            self.run_store.advance(
+                                request.request_id,
+                                expected_version=journal.version,
+                                new_state="IDENTITY_BLOCKED",
+                                payload_delta={
+                                    "input_evidence_snapshot_digest": frozen_input_evidence_snapshot_digest,
+                                    "identity_evidence_snapshot_digest": identity_evidence_snapshot_digest,
+                                    "identity_evidence_snapshot": (
+                                        _evidence_snapshot_to_payload(identity_input_snapshot)
+                                        if identity_input_snapshot is not None else None
+                                    ),
+                                    "identity_blocked_target_ref": identity_target_ref,
+                                    "identity_blocked_status": status,
+                                    "run_result": result_payload,
+                                    "result_digest": digest(result_payload),
+                                },
+                                now=now,
+                            )
+                        return blocked_result
                     identity_proof = getattr(identity_result, "proof_record", None)
                     receipt = getattr(identity_result, "receipt", None)
                     expected_identity_scope = scope_snapshot.to_identity_local_scope(
