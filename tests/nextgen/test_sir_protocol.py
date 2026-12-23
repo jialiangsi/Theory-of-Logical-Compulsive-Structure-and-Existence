@@ -46,7 +46,7 @@ def typed_postcondition_module():
  typed=n.readback_contract
  rb=SIRReadbackContract(
   typed.contract_ref,output.ref.structure_id,output.ref.version,
-  typed.provider_ref,typed.postcondition_refs,n.target_contract.identity_contract_ref,
+  typed.provider_ref,typed.postcondition_refs,output.ref.identity_contract_ref,
   n.operation.scope_id)
  m=module(node=n,readbacks=(rb,))
  obligations=m.proof_obligations+tuple(
