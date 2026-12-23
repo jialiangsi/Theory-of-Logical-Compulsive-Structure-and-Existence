@@ -282,3 +282,16 @@ Verified CI: SHA `a105417f100ac72d76caa132b604f050279cc6e6d7751df989922bb7a3f561
 This closes the P_id → OpenDomain integration slice for the explicitly frozen deployment witness universe. It does not establish arbitrary open-world completeness, all ecological relation semantics, P_task/P_exec execution, production external provider/readback, or Production GA.
 
 Next: package the passing test as an operator-runnable deterministic Alpha demo, then demonstrate P_task/P_exec separation and three-axis scope/evidence change revalidation.
+
+
+## 12. Deterministic bounded Alpha demonstration and time-consistent replay (2026-12-23)
+
+- The runnable local demonstration is `examples/nextgen/deployment_identity_open_domain_demo.py`; usage and limits are documented in `examples/nextgen/README.md`.
+- It executes the full finite three-predicate P_id path, typed compositional proof creation/replay, OpenDomain candidate admission and journal recovery.
+- It uses fixed demo-only keys and a frozen evaluation timestamp; local evidence/candidate persistence is ephemeral SQLite, while identity/contract/proof/run-journal stores are in-memory. The local demo is not a production persistence claim.
+- The separate PostgreSQL 16 E2E test verifies the same three-predicate witness case with PostgreSQL evidence, identity record, identity contract, proof certificate and run journal stores under tenant RLS.
+- SQLite and PostgreSQL evidence snapshot APIs accept an explicit timezone-aware `now`; the scoped pipeline propagates the caller's evaluation time to evidence snapshots and replay checks. Baseline evidence is compared at the same declared evaluation time, so replay does not accidentally reinterpret an old proof at wall-clock time unrelated to the run's frozen snapshot. When the actual replay time advances past expiry, evidence status changes and the baseline check fails closed.
+
+Latest green CI: SHA `31aaafbb7b884d8ce254bb128a28bc7937774117537fde9ef49be288b5727e0f`, run `51361862154`: Python 3.11/3.12/3.13 each 721 passed / 3 skipped; PostgreSQL 16 51 passed.
+
+Next: link the verified P_id proof into P_task/P_exec operation admission, then add scope/evidence expansion and explicit uncertain/conflict result presentations.
