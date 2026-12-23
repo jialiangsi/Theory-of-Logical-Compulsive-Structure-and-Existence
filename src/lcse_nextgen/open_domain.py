@@ -1305,6 +1305,18 @@ class OpenDomainPipeline:
             self.run_store.get(request.request_id)
             if self.run_store is not None else None
         )
+        frozen_input_evidence_snapshot_digest = input_snapshot.snapshot_digest
+        if existing_journal is not None and existing_journal.state != "PREPARED":
+            persisted_input_digest = existing_journal.payload.get(
+                "input_evidence_snapshot_digest",
+            )
+            if (
+                not isinstance(persisted_input_digest, str)
+                or len(persisted_input_digest) != 64
+                or any(ch not in "0123456789abcdef" for ch in persisted_input_digest)
+            ):
+                raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_INPUT_EVIDENCE_DIGEST_MISSING")
+            frozen_input_evidence_snapshot_digest = persisted_input_digest
         identity_proofs: tuple[LocalProofRecord, ...] = ()
         if scope_snapshot.identity_lock_required:
             if self.identity_reducer is None:
@@ -1647,7 +1659,7 @@ class OpenDomainPipeline:
             _relation_graph_digest=relation_graph_digest,
             _relation_evaluation_digest=relation_evaluation_digest,
             _identity_proofs=identity_proofs,
-            _input_evidence_snapshot_digest=input_snapshot.snapshot_digest,
+            _input_evidence_snapshot_digest=frozen_input_evidence_snapshot_digest,
         )
         if self.run_store is not None:
             journal = self.run_store.get(request.request_id)
