@@ -556,6 +556,15 @@ def solve_ps(generation:CandidateGeneration,*,universe:tuple[str,...],target:tup
         "property_semantics":property_semantics}
     return PSResult(status,selected,tuple(minima),{**body,"certificate_hash":digest(body)})
 
+def _restore_certificate_arrays(value: Any) -> Any:
+    """Normalize JSON arrays back to the immutable tuple form used by EAG-PS certificates."""
+    if isinstance(value, Mapping):
+        return {key: _restore_certificate_arrays(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return tuple(_restore_certificate_arrays(item) for item in value)
+    return value
+
+
 def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGeneration,
                          universe:tuple[str,...],target:tuple[str,...],
                          truth_table:Mapping[str,Mapping[str,FourValue]],
@@ -567,6 +576,7 @@ def _check_ps_certificate(certificate:Mapping[str,Any],*,generation:CandidateGen
         or not isinstance(universe,tuple) or not isinstance(target,tuple)
         or not isinstance(truth_table,Mapping)):
         return False
+    certificate = _restore_certificate_arrays(certificate)
     _preflight_certificate_payload(certificate,universe,target,truth_table,allow_minima=True)
     cert=dict(certificate); claimed=cert.pop("certificate_hash",None)
     try:
@@ -678,6 +688,7 @@ def _check_ps_nonexistence_certificate(certificate:Mapping[str,Any],*,generation
         or not isinstance(certificate,Mapping) or not isinstance(universe,tuple)
         or not isinstance(target,tuple) or not isinstance(truth_table,Mapping)):
         return False
+    certificate = _restore_certificate_arrays(certificate)
     _preflight_certificate_payload(certificate,universe,target,truth_table,allow_minima=False)
     cert=dict(certificate);claimed=cert.pop("certificate_hash",None)
     try:
