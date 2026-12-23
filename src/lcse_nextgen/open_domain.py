@@ -1454,134 +1454,157 @@ class OpenDomainPipeline:
         relation_graph_digest = ""
         relation_evaluation_digest = ""
         from .relation_semantics import EcologicalRelationConstraint
-        if scope_snapshot.relation_constraints and any(
-            isinstance(item, EcologicalRelationConstraint)
-            for item in scope_snapshot.relation_constraints
-        ):
-            ecological_constraint = scope_snapshot.relation_constraints[0]
-            relation_graph_digest = scope_snapshot.relation_constraints_digest
-            decision_payload = {
-                "constraint_ref": ecological_constraint.constraint_ref,
-                "relation_ref": ecological_constraint.relation_ref,
-                "proof_target_contract_ref": ecological_constraint.proof_target_contract_ref,
-                "proof_target_assignment_digest": ecological_constraint.proof_target_assignment_digest,
-            }
-            coordinator = self.ecological_relation_admission_coordinator
-            if coordinator is not None:
-                plan_created_at = now
-                journal_created_at = getattr(journal, "created_at", None)
-                if isinstance(journal_created_at, str) and journal_created_at:
-                    try:
-                        plan_created_at = datetime.fromisoformat(
-                            journal_created_at.replace("Z", "+00:00")
-                        )
-                        if plan_created_at.tzinfo is None:
-                            raise ValueError("OPEN_DOMAIN_RUN_CREATED_AT_MUST_BE_AWARE")
-                    except (TypeError, ValueError):
+        saved_gate = None
+        if journal is not None and journal.state != "PREPARED":
+            saved_gate = journal.payload.get("relation_gate")
+            if not isinstance(saved_gate, dict):
+                raise ValueError("OPEN_DOMAIN_RUN_RELATION_GATE_MISSING")
+            relation_gate_status = saved_gate.get("status", "")
+            relation_value = saved_gate.get("value", "")
+            relation_graph_digest = saved_gate.get("graph_digest", "")
+            relation_evaluation_digest = saved_gate.get("evaluation_digest", "")
+            expected_scope_digest = (
+                scope_snapshot.scope_digest
+                if relation_gate_status != "NOT_REQUIRED" else ""
+            )
+            if (
+                relation_gate_status not in {
+                    "NOT_REQUIRED", "SATISFIED", "BLOCKED_FALSE",
+                    "INCONCLUSIVE_UNKNOWN", "INCONCLUSIVE_CONFLICT",
+                    "INCONCLUSIVE_GRAPH_INVALID", "INCONCLUSIVE_PROOF_REPLAY_REQUIRED",
+                }
+                or saved_gate.get("scope_digest", "") != expected_scope_digest
+            ):
+                raise ValueError("OPEN_DOMAIN_RUN_RELATION_GATE_BINDING_INVALID")
+        if saved_gate is None:
+            if scope_snapshot.relation_constraints and any(
+                isinstance(item, EcologicalRelationConstraint)
+                for item in scope_snapshot.relation_constraints
+            ):
+                ecological_constraint = scope_snapshot.relation_constraints[0]
+                relation_graph_digest = scope_snapshot.relation_constraints_digest
+                decision_payload = {
+                    "constraint_ref": ecological_constraint.constraint_ref,
+                    "relation_ref": ecological_constraint.relation_ref,
+                    "proof_target_contract_ref": ecological_constraint.proof_target_contract_ref,
+                    "proof_target_assignment_digest": ecological_constraint.proof_target_assignment_digest,
+                }
+                coordinator = self.ecological_relation_admission_coordinator
+                if coordinator is not None:
+                    plan_created_at = now
+                    journal_created_at = getattr(journal, "created_at", None)
+                    if isinstance(journal_created_at, str) and journal_created_at:
+                        try:
+                            plan_created_at = datetime.fromisoformat(
+                                journal_created_at.replace("Z", "+00:00")
+                            )
+                            if plan_created_at.tzinfo is None:
+                                raise ValueError("OPEN_DOMAIN_RUN_CREATED_AT_MUST_BE_AWARE")
+                        except (TypeError, ValueError):
+                            plan_created_at = None
+                    elif self.require_durable_journal:
                         plan_created_at = None
-                elif self.require_durable_journal:
-                    plan_created_at = None
-                if plan_created_at is not None:
-                    try:
-                        decision = coordinator.evaluate(
-                            scope_snapshot, now=now, plan_created_at=plan_created_at,
-                        )
-                        from .ecological_relation_admission import EcologicalRelationAdmissionDecision
-                        decision_valid = (
-                            isinstance(decision, EcologicalRelationAdmissionDecision)
-                            and decision.relation_ref == ecological_constraint.relation_ref
-                            and decision.scope_digest == scope_snapshot.scope_digest
-                            and isinstance(decision.artifact_digest, str)
-                            and len(decision.artifact_digest) == 64
-                            and all(ch in "0123456789abcdef" for ch in decision.artifact_digest)
-                            and isinstance(decision.replay_plan_id, str)
-                            and decision.replay_plan_id.startswith("proof-revalidation-plan:")
-                            and bool(decision.verified_proof_refs)
-                        )
-                        decision_payload.update({
-                            "decision_status": getattr(decision, "status", "INVALID"),
-                            "decision_artifact_digest": getattr(decision, "artifact_digest", ""),
-                            "decision_plan_id": getattr(decision, "replay_plan_id", ""),
-                            "decision_issues": list(getattr(decision, "issues", ())),
-                            "verified_proof_refs": list(getattr(decision, "verified_proof_refs", ())),
-                            "decision_valid": decision_valid,
-                        })
-                        if decision_valid and decision.satisfied:
-                            relation_gate_status = "SATISFIED"
-                            relation_value = "TRUE"
-                        else:
+                    if plan_created_at is not None:
+                        try:
+                            decision = coordinator.evaluate(
+                                scope_snapshot, now=now, plan_created_at=plan_created_at,
+                            )
+                            from .ecological_relation_admission import EcologicalRelationAdmissionDecision
+                            decision_valid = (
+                                isinstance(decision, EcologicalRelationAdmissionDecision)
+                                and decision.relation_ref == ecological_constraint.relation_ref
+                                and decision.scope_digest == scope_snapshot.scope_digest
+                                and isinstance(decision.artifact_digest, str)
+                                and len(decision.artifact_digest) == 64
+                                and all(ch in "0123456789abcdef" for ch in decision.artifact_digest)
+                                and isinstance(decision.replay_plan_id, str)
+                                and decision.replay_plan_id.startswith("proof-revalidation-plan:")
+                                and bool(decision.verified_proof_refs)
+                            )
+                            decision_payload.update({
+                                "decision_status": getattr(decision, "status", "INVALID"),
+                                "decision_artifact_digest": getattr(decision, "artifact_digest", ""),
+                                "decision_plan_id": getattr(decision, "replay_plan_id", ""),
+                                "decision_issues": list(getattr(decision, "issues", ())),
+                                "verified_proof_refs": list(getattr(decision, "verified_proof_refs", ())),
+                                "decision_valid": decision_valid,
+                            })
+                            if decision_valid and decision.satisfied:
+                                relation_gate_status = "SATISFIED"
+                                relation_value = "TRUE"
+                            else:
+                                relation_gate_status = "INCONCLUSIVE_PROOF_REPLAY_REQUIRED"
+                                relation_value = "UNKNOWN"
+                        except Exception as exc:
                             relation_gate_status = "INCONCLUSIVE_PROOF_REPLAY_REQUIRED"
                             relation_value = "UNKNOWN"
-                    except Exception as exc:
+                            decision_payload["coordinator_error"] = type(exc).__name__
+                    else:
                         relation_gate_status = "INCONCLUSIVE_PROOF_REPLAY_REQUIRED"
                         relation_value = "UNKNOWN"
-                        decision_payload["coordinator_error"] = type(exc).__name__
+                        decision_payload["coordinator_error"] = "DURABLE_PLAN_TIMESTAMP_UNAVAILABLE"
                 else:
                     relation_gate_status = "INCONCLUSIVE_PROOF_REPLAY_REQUIRED"
                     relation_value = "UNKNOWN"
-                    decision_payload["coordinator_error"] = "DURABLE_PLAN_TIMESTAMP_UNAVAILABLE"
-            else:
-                relation_gate_status = "INCONCLUSIVE_PROOF_REPLAY_REQUIRED"
-                relation_value = "UNKNOWN"
-                decision_payload["status"] = relation_gate_status
-            relation_evaluation_digest = digest({
-                **decision_payload,
-                "status": relation_gate_status,
-                "value": relation_value,
-                "scope_digest": scope_snapshot.scope_digest,
-            })
-        elif scope_snapshot.relation_constraints:
-            evidence_verifier = getattr(self.evidence_store, "verifier", None)
-            if not callable(getattr(evidence_verifier, "verify", None)):
-                relation_gate_status = "INCONCLUSIVE_GRAPH_INVALID"
-                relation_value = "UNKNOWN"
+                    decision_payload["status"] = relation_gate_status
                 relation_evaluation_digest = digest({
-                    "error": "RELATION_GRAPH_EVIDENCE_VERIFIER_REQUIRED",
+                    **decision_payload,
+                    "status": relation_gate_status,
+                    "value": relation_value,
                     "scope_digest": scope_snapshot.scope_digest,
                 })
-            else:
-                try:
-                    relation_graph = RelationGraphSnapshot.from_scope_and_evidence_snapshot(
-                        scope_snapshot, input_snapshot,
-                        evidence_verifier=evidence_verifier, now=now,
-                    )
-                    relation_evaluation = evaluate_relation_constraints(
-                        relation_graph, scope_snapshot.relation_constraints,
-                    )
-                    relation_value = relation_evaluation.overall.value
-                    relation_graph_digest = relation_graph.snapshot_digest
+            elif scope_snapshot.relation_constraints:
+                evidence_verifier = getattr(self.evidence_store, "verifier", None)
+                if not callable(getattr(evidence_verifier, "verify", None)):
+                    relation_gate_status = "INCONCLUSIVE_GRAPH_INVALID"
+                    relation_value = "UNKNOWN"
                     relation_evaluation_digest = digest({
-                        "graph_digest": relation_graph.snapshot_digest,
-                        "overall": relation_evaluation.overall.value,
-                        "results": [
-                            {"constraint_ref": item.constraint_ref, "value": item.value.value}
-                            for item in relation_evaluation.results
-                        ],
+                        "error": "RELATION_GRAPH_EVIDENCE_VERIFIER_REQUIRED",
+                        "scope_digest": scope_snapshot.scope_digest,
                     })
-                    relation_gate_status = {
-                        "TRUE": "SATISFIED",
-                        "FALSE": "BLOCKED_FALSE",
-                        "UNKNOWN": "INCONCLUSIVE_UNKNOWN",
-                        "CONFLICT": "INCONCLUSIVE_CONFLICT",
-                    }[relation_value]
-                except ValueError as exc:
-                    code = str(exc)
-                    if "TENANT_MISMATCH" in code:
-                        raise
-                    relation_value = (
-                        "FALSE" if any(marker in code for marker in (
-                            "OUTSIDE_OBJECT_DOMAIN", "SEMANTIC_VERSION_MISMATCH",
-                            "CLAIM_NOT_BOUND_TO_SCOPE",
-                        )) else "UNKNOWN"
-                    )
-                    relation_gate_status = (
-                        "BLOCKED_FALSE" if relation_value == "FALSE"
-                        else "INCONCLUSIVE_GRAPH_INVALID"
-                    )
-                    relation_evaluation_digest = digest({
-                        "error": code, "scope_digest": scope_snapshot.scope_digest,
-                    })
-        if journal is not None and journal.state != "PREPARED":
+                else:
+                    try:
+                        relation_graph = RelationGraphSnapshot.from_scope_and_evidence_snapshot(
+                            scope_snapshot, input_snapshot,
+                            evidence_verifier=evidence_verifier, now=now,
+                        )
+                        relation_evaluation = evaluate_relation_constraints(
+                            relation_graph, scope_snapshot.relation_constraints,
+                        )
+                        relation_value = relation_evaluation.overall.value
+                        relation_graph_digest = relation_graph.snapshot_digest
+                        relation_evaluation_digest = digest({
+                            "graph_digest": relation_graph.snapshot_digest,
+                            "overall": relation_evaluation.overall.value,
+                            "results": [
+                                {"constraint_ref": item.constraint_ref, "value": item.value.value}
+                                for item in relation_evaluation.results
+                            ],
+                        })
+                        relation_gate_status = {
+                            "TRUE": "SATISFIED",
+                            "FALSE": "BLOCKED_FALSE",
+                            "UNKNOWN": "INCONCLUSIVE_UNKNOWN",
+                            "CONFLICT": "INCONCLUSIVE_CONFLICT",
+                        }[relation_value]
+                    except ValueError as exc:
+                        code = str(exc)
+                        if "TENANT_MISMATCH" in code:
+                            raise
+                        relation_value = (
+                            "FALSE" if any(marker in code for marker in (
+                                "OUTSIDE_OBJECT_DOMAIN", "SEMANTIC_VERSION_MISMATCH",
+                                "CLAIM_NOT_BOUND_TO_SCOPE",
+                            )) else "UNKNOWN"
+                        )
+                        relation_gate_status = (
+                            "BLOCKED_FALSE" if relation_value == "FALSE"
+                            else "INCONCLUSIVE_GRAPH_INVALID"
+                        )
+                        relation_evaluation_digest = digest({
+                            "error": code, "scope_digest": scope_snapshot.scope_digest,
+                        })
+            if journal is not None and journal.state != "PREPARED":
             expected_gate = {
                 "status": relation_gate_status,
                 "value": relation_value,
@@ -1616,6 +1639,8 @@ class OpenDomainPipeline:
             _relation_value=relation_value,
             _relation_graph_digest=relation_graph_digest,
             _relation_evaluation_digest=relation_evaluation_digest,
+            _identity_proofs=identity_proofs,
+            _input_evidence_snapshot_digest=input_snapshot.snapshot_digest,
         )
         if self.run_store is not None:
             journal = self.run_store.get(request.request_id)
