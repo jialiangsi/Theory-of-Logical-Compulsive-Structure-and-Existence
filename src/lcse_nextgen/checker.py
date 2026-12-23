@@ -1,6 +1,7 @@
 """Second-path structural operation checker; implementation-diverse, not third-party."""
 from __future__ import annotations
 from .kernel import OperationValidation
+from .operation_postconditions import independently_validate_nmind_postconditions
 from .model import CheckStatus,FourValue,IdentityChangePolicy,Nmind,ProtocolMode,SideEffectClass,Verdict
 class IndependentStructuralChecker:
  def _verify(self,node:Nmind)->OperationValidation:
@@ -87,6 +88,7 @@ class IndependentStructuralChecker:
     errors.add("meta_logic.protocol_mode_not_implemented")
   add("domain_rule.applicable_and_satisfied",node.domain_rule_status);add("relations.established",node.relation_status)
   add("operation.preconditions",node.precondition_status);add("operation.postconditions",node.postcondition_status)
+  errors.update(independently_validate_nmind_postconditions(node))
   src={x.ref.structure_id for x in ins};ids=[x.ref.structure_id for x in outs];p=node.identity_policy;ok=False
   if isinstance(p,IdentityChangePolicy) and p in op.allowed_identity_policies and outs and len(ids)==len(set(ids)):
    if p in (IdentityChangePolicy.PRESERVE,IdentityChangePolicy.TRANSFORM_CONTINUOUS):
