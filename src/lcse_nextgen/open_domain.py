@@ -1524,7 +1524,7 @@ class OpenDomainPipeline:
             ):
                 raise ValueError("OPEN_DOMAIN_RUN_RELATION_GATE_BINDING_INVALID")
             recheck_ecological_gate = (
-                journal.state in {"GENERATED", "EVIDENCE_PREPARED"}
+                journal.state in {"GENERATED", "EVIDENCE_PREPARED", "EVIDENCE_APPENDED"}
                 and self.ecological_relation_admission_coordinator is not None
                 and any(
                     isinstance(item, EcologicalRelationConstraint)
@@ -1569,6 +1569,8 @@ class OpenDomainPipeline:
                         try:
                             decision = coordinator.evaluate(
                                 scope_snapshot, now=now, plan_created_at=plan_created_at,
+                                evidence_snapshot_digest=frozen_input_evidence_snapshot_digest,
+                                rule_snapshot_digest=dict(scope_snapshot.parameter_digests)["rule_snapshot"],
                             )
                             from .ecological_relation_admission import EcologicalRelationAdmissionDecision
                             decision_valid = (
