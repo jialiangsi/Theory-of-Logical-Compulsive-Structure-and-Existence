@@ -1284,11 +1284,14 @@ def test_scoped_run_reuses_journaled_p_id_proof_on_retry_with_new_clock(tmp_path
     assert scope.validate() == ()
     journal = MemoryRunStore()
     pipeline.run_store = journal
+    local_scope_store = SQLiteLocalScopeStore(tmp_path/"identity-recovery-local.db")
+    pipeline.local_scope_store = local_scope_store
 
     first = pipeline.run_scoped(request(), scope, tenant_ref="tenant:p", now=NOW)
     assert len(first.candidates) == 1
     assert len(reducer.calls) == 1
-    assert len(journal.get(request().request_id).payload["identity_proofs"]) == 1
+    journal_identity_proof = journal.get(request().request_id).payload["identity_proofs"][0]
+    assert local_scope_store.get_proof(journal_identity_proof["proof_ref"]) is None
 
     recovered = pipeline.run_scoped(
         request(), scope, tenant_ref="tenant:p", now=NOW + timedelta(minutes=5),
