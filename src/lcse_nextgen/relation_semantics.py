@@ -342,6 +342,9 @@ class EcologicalRelationConstraint:
             )
             if (
                 constraint_refs != tuple(sorted(set(constraint_refs)))
+                or not participants_valid
+                or not isinstance(self.constraint_ref, str)
+                or not isinstance(self.relation_ref, str)
                 or set(constraint_refs).intersection({
                     self.constraint_ref, self.relation_ref, *self.participant_refs,
                 })
