@@ -366,7 +366,7 @@ class PostgresProtocolStore:
                         return False
                     record_fields["readback_contracts"] = tuple(
                         tuple(item) for item in raw_contracts
-                        if isinstance(item, (list, tuple)) and len(item) == 5
+                        if isinstance(item, (list, tuple)) and len(item) in {5, 6}
                     )
                     if len(record_fields["readback_contracts"]) != len(raw_contracts):
                         return False
