@@ -173,3 +173,18 @@ EAG-PS 不再只是独立的有限求解器/证书模块。当前 NGM 研究分�
 4. 当前结论仍只对冻结有限候选语言、对象域、语义解释、证据快照、scope 和预算成立；不表示任意谓词语言可定义性、开放对象域全局最小性或现实世界全局完备性。
 
 P_id 通过不推出 P_task、P_exec、R(S_n) 或执行后置条件成立。它只回答声明范围内的结构身份锁定义务。Alpha 验收边界见 `02_ARCHITECTURE/NGM_ALPHA_ACCEPTANCE_CRITERIA_V1.md`。
+
+
+## 11. EAG-PS persistence replay and OpenDomain proof composition (2026-12-23)
+
+The current implementation now verifies EAG-PS certificates after durable JSON persistence:
+
+- JSON arrays/lists are normalized into the immutable tuple representation used by the EAG-PS certificate grammar before independent checking. Certificate hashes, candidate manifest, universe/target, truth table, minimum sets and negative witnesses are still independently recomputed and checked.
+- Positive and non-existence certificates both have JSON round-trip replay tests.
+- P_id identity records are compared by canonical serialized content after durable readback, avoiding false mismatch between tuple and list representations while preserving content-address/digest validation.
+- The three-predicate deployment test traverses the evidence-backed projector and EAG-PS solver/checker inside the PostgreSQL-backed OpenDomain runtime. It confirms minimum cardinality 3 only within the frozen candidate language, finite witness universe, scope, precision, rule snapshot, evidence snapshot and declared budgets.
+- The resulting P_id certificate is wrapped in a typed `P_ID_IDENTITY` `ProofCertificateV2` node and independently replayed before the OpenDomain result is returned and again during recovery.
+
+Verified CI SHA `a105417f100ac72d76caa132b604f050279cc6e6d7751df989922bb7a3f56141`, run `51358034017`: Python matrices each 719 passed / 3 skipped; PostgreSQL 16 integration 51 passed.
+
+The proof remains local and finite. It does not establish universal predicate-language completeness, global open-world ontology discovery, or automatic truth of P_task, P_exec or ecological relations.
