@@ -168,7 +168,7 @@ The signed operation registry resolves a MoveService operation definition. The d
 
 This demonstrates structural admission only. It does not execute the operation or call an external provider.
 
-Latest green CI at the current checkpoint: `6167643ed4ccff26d745bcbf75fae939d0cd3747570a480b6b891f3da774affa`, run `51377032290`; Python 3.11/3.12/3.13 each 722 passed / 3 skipped; PostgreSQL 16 52 passed.
+Latest green CI at the current checkpoint: `db19f0013821769e86dadac6fd2e2124c07ee284691613c7bc7c7743f5211282`, run `51399504096`; Python 3.11/3.12/3.13 each 734 passed / 3 skipped; PostgreSQL 16 69 passed.
 
 
 ## 10. P_id scope revalidation and typed blocked outcomes
@@ -177,10 +177,10 @@ The evidence-axis revalidation lifecycle now has an end-to-end bounded test: lat
 
 When P_id cannot lock, OpenDomain now returns typed `INCONCLUSIVE`, `REJECTED`, `BOUNDED_ONLY`, or `NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE` outcomes, with issue and PS/checker status fields. No candidate is generated. A durable run transitions to terminal `IDENTITY_BLOCKED`, preserving the evidence snapshot and result digest for idempotent recovery. Migration 046 and PostgreSQL ledger tests cover this terminal state.
 
-These are research-kernel gates, not a released Alpha. Full object/semantic-axis re-proof, scoped expiry/revocation/contradiction, candidate-level UNKNOWN/CONFLICT/OUT_OF_SCOPE/INVALID/RESOURCE_LIMIT presentations, and adversarial cases remain required.
+These are research-kernel gates, not a released Alpha. Evidence-, object-, and semantic-axis re-proof now traverses the full runtime; scoped expiry, signed revocation and contradictory evidence are blocked fail-closed; candidate UNKNOWN and RESOURCE_LIMIT are source-path tested. Remaining work is adversarial tamper/replay across identity receipts, EAG-PS certificates, proof-DAG bindings, frozen snapshots and tenant boundaries, plus operation postcondition/readback closure and production trust/provider acceptance.
 
 
 Candidate-level result presentation is now explicit and journal-stable: each result carries a reason and a derived `presentation_status` for ADMISSIBLE, UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID, RESOURCE_LIMIT or FALSE. The parser recomputes and checks the stored presentation status during replay. Current unit tests cover the mapping and round-trip; source-path and adversarial tamper tests remain required before Alpha sign-off.
 
 
-P_id/OpenDomain typed non-lock outcome coverage now includes evidence conflict, solver budget exhaustion, rejected contract, bounded-only and not-representable statuses. All are journaled as IDENTITY_BLOCKED and short-circuit candidate generation. Candidate source-path assertions cover conflict, false/refuted, out-of-scope and formal invalidity; the presentation serializer round-trip also covers UNKNOWN and RESOURCE_LIMIT. Remaining Alpha work is source-path UNKNOWN/RESOURCE_LIMIT, adversarial presentation tamper/replay, object/semantic new-contract re-proof, and production PostgreSQL revalidation E2E.
+P_id/OpenDomain typed non-lock outcome coverage includes evidence conflict, solver budget exhaustion, rejected contract, bounded-only and not-representable statuses. All are journaled as IDENTITY_BLOCKED and short-circuit candidate generation. Candidate source-path assertions cover conflict, false/refuted, out-of-scope, formal invalidity, UNKNOWN and RESOURCE_LIMIT. Object/semantic fresh-contract re-proof and PostgreSQL scope-CAS E2E are now green. Remaining Alpha work is cross-artifact tamper/replay, solver and execution resource ceilings, operation postcondition/independent readback contracts, SIR/RuleProtocol semantic closure, and operator/security acceptance.
