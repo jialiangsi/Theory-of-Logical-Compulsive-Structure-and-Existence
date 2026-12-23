@@ -253,6 +253,8 @@ class EcologicalRelationAdmissionGate:
 
     def preflight(
         self, scope_snapshot: OpenDomainScopeSnapshot, *, now: datetime | None = None,
+        evidence_snapshot_digest: str | None = None,
+        rule_snapshot_digest: str | None = None,
     ) -> EcologicalRelationAdmissionPreflight:
         """Verify all signed relation inputs before allocating proof-replay work.
 
@@ -265,6 +267,8 @@ class EcologicalRelationAdmissionGate:
         sentinel_plan_id = "proof-revalidation-plan:" + ("0" * 64)
         decision = self.evaluate(
             scope_snapshot, SimpleNamespace(plan_id=sentinel_plan_id), now=now,
+            evidence_snapshot_digest=evidence_snapshot_digest,
+            rule_snapshot_digest=rule_snapshot_digest,
         )
         passed = (
             decision.status == "INCONCLUSIVE"
@@ -279,6 +283,8 @@ class EcologicalRelationAdmissionGate:
     def evaluate(
         self, scope_snapshot: OpenDomainScopeSnapshot, replay_result: Any,
         *, now: datetime | None = None,
+        evidence_snapshot_digest: str | None = None,
+        rule_snapshot_digest: str | None = None,
     ) -> EcologicalRelationAdmissionDecision:
         now = now or datetime.now(timezone.utc)
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -350,8 +356,30 @@ class EcologicalRelationAdmissionGate:
             certificate = self.certificate_store.get(artifact.certificate_digest)
             if not isinstance(certificate, ProofCertificateV2) or certificate.validate():
                 raise ValueError("ECOLOGICAL_ADMISSION_ROOT_CERTIFICATE_INVALID")
-            evidence_snapshot = self.evidence_store.snapshot()
-            rule_snapshot = self.rule_store.snapshot()
+            if evidence_snapshot_digest is None:
+                evidence_snapshot = self.evidence_store.snapshot()
+            else:
+                if (
+                    not isinstance(evidence_snapshot_digest, str)
+                    or len(evidence_snapshot_digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in evidence_snapshot_digest)
+                ):
+                    raise ValueError("ECOLOGICAL_ADMISSION_FROZEN_EVIDENCE_DIGEST_INVALID")
+                evidence_snapshot = SimpleNamespace(
+                    tenant_ref=tenant, snapshot_digest=evidence_snapshot_digest,
+                )
+            if rule_snapshot_digest is None:
+                rule_snapshot = self.rule_store.snapshot()
+            else:
+                if (
+                    not isinstance(rule_snapshot_digest, str)
+                    or len(rule_snapshot_digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in rule_snapshot_digest)
+                ):
+                    raise ValueError("ECOLOGICAL_ADMISSION_FROZEN_RULE_DIGEST_INVALID")
+                rule_snapshot = SimpleNamespace(
+                    tenant_ref=tenant, snapshot_digest=rule_snapshot_digest,
+                )
             artifact_issues = artifact.validate_against(
                 constraint=constraint, scope_snapshot=scope_snapshot,
                 evidence_snapshot=evidence_snapshot, rule_snapshot=rule_snapshot,
