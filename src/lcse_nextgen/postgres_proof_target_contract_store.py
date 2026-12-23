@@ -107,7 +107,10 @@ class PostgresProofTargetContractStore:
     @classmethod
     def _contract_from_payload(cls, value: Any) -> ProofTargetContract:
         payload = cls._json_object(value)
-        for name in ("required_assumption_refs", "required_proof_refs"):
+        for name in (
+            "required_assumption_refs", "required_proof_refs",
+            "required_identity_target_refs",
+        ):
             refs = payload.get(name, ())
             if isinstance(refs, list):
                 payload[name] = tuple(refs)
