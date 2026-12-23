@@ -131,6 +131,7 @@ class Nmind:
  domain_rule_status:CheckStatus;relation_status:CheckStatus;precondition_status:CheckStatus;postcondition_status:CheckStatus
  evidence_value:FourValue;identity_policy:IdentityChangePolicy;trace:tuple[Mapping[str,Any],...]=()
  postcondition_witnesses:tuple[PostconditionWitness,...]=();readback_contract:ReadbackContract|None=None
+ postcondition_contract_required:bool=False
 @dataclass(frozen=True)
 class ThinkGraph:
  graph_id:str;nodes:tuple[Nmind,...];edges:tuple[tuple[str,str],...];merge_policy_refs:tuple[str,...]=()
