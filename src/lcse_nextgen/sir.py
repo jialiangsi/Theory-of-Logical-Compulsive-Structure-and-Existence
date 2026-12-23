@@ -325,7 +325,7 @@ def _validate_sir(sir:SIRModule,*,external_rule_refs:tuple[SIRExternalRuleRefere
       or readback.expected_structure_version!=output.ref.version
       or readback.observation_method_ref!=typed_contract.provider_ref
       or tuple(sorted(readback.postcondition_refs))!=tuple(sorted(typed_contract.postcondition_refs))
-      or readback.identity_contract_ref!=node.target_contract.identity_contract_ref
+      or readback.identity_contract_ref!=output.ref.identity_contract_ref
       or readback.scope_id!=node.operation.scope_id
       or not typed_contract.result_contract_ref
       or typed_contract.result_contract_ref!=node.target_contract.result_contract_ref
