@@ -513,6 +513,10 @@ def test_ecological_relation_artifact_binds_typed_proof_reference_nodes_and_all_
     assert "scope_snapshot_digest" not in v4_artifact.body()
     assert v4_artifact.validate() == ()
     assert v4_certificate.validate() == ()
+    from lcse_nextgen.proof_replay_bundle import _hydrate, _jsonable
+    hydrated_v4_artifact = _hydrate(EcologicalRelationProofArtifact, _jsonable(v4_artifact))
+    assert hydrated_v4_artifact == v4_artifact
+    assert hydrated_v4_artifact.validate() == ()
     assert v4_artifact.validate_against(
         constraint=constraint, certificate=v4_certificate,
         target_contract=v4_target, **snapshots,
