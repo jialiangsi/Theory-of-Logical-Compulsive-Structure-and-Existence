@@ -61,6 +61,9 @@ from lcse_nextgen.operations import (
     HMACOperationAuthorityVerifier, OperationDefinitionRecord, OperationRegistry,
 )
 from lcse_nextgen.runtime import DomainProposal, OperationRequest, StructuralRuntime
+from lcse_nextgen.operation_postconditions import (
+    build_postcondition_witness, build_readback_contract,
+)
 from lcse_nextgen.ps_identity import (
     Ed25519PSIdentityReceiptSigner,
     Ed25519PSIdentityReceiptVerifier,
@@ -668,12 +671,53 @@ def run_demo() -> dict[str, Any]:
                         }},
                         identity_state=IdentityState.LOCKED,
                     )
+                rule_snapshot_ref = operation.domain_rule_ref
+                rule_snapshot_digest = digest({
+                    "rule_ref": rule_snapshot_ref,
+                    "semantic_version": operation.semantic_version,
+                    "scope_id": operation.scope_id,
+                })
+                postcondition_witnesses = (
+                    build_postcondition_witness(
+                        condition_ref="postcondition:service-placement-valid",
+                        output=output,
+                        attribute_path=("attributes", "services", "auth", "host"),
+                        expected_value="host-c",
+                        evidence_refs=output.evidence_refs,
+                        rule_snapshot_ref=rule_snapshot_ref,
+                        rule_snapshot_digest=rule_snapshot_digest,
+                        checker_ref="checker:postcondition:independent:alpha-demo",
+                        checker_version="1.0.0",
+                    ),
+                    build_postcondition_witness(
+                        condition_ref="postcondition:deployment-identity-preserved",
+                        output=output,
+                        attribute_path=("identity_state",),
+                        expected_value="LOCKED",
+                        evidence_refs=output.evidence_refs,
+                        rule_snapshot_ref=rule_snapshot_ref,
+                        rule_snapshot_digest=rule_snapshot_digest,
+                        checker_ref="checker:postcondition:independent:alpha-demo",
+                        checker_version="1.0.0",
+                    ),
+                )
+                readback_contract = build_readback_contract(
+                    result_contract_ref=target_contract.result_contract_ref,
+                    scope_id=operation.scope_id,
+                    target_ref=target_contract.target_ref,
+                    output_structure_refs=(output.ref.structure_id,),
+                    postcondition_refs=operation.postcondition_ids,
+                    provider_ref="provider:deployment:independent-readback",
+                    verifier_ref="verifier:deployment:readback",
+                )
                 return DomainProposal(
                     (output,),
                     CheckStatus.PASS,
                     CheckStatus.PASS,
                     CheckStatus.PASS,
                     CheckStatus.PASS,
+                    postcondition_witnesses=postcondition_witnesses,
+                    readback_contract=readback_contract,
                 )
 
         class OperationMetaLogic:
@@ -753,6 +797,8 @@ def run_demo() -> dict[str, Any]:
             not accepted_operation.accepted_candidate
             or accepted_operation.executable
             or accepted_operation.authorization != "NOT_GRANTED"
+            or accepted_operation.readback_status != "PENDING_EXTERNAL_READBACK"
+            or not accepted_operation.readback_contract_ref
             or task_rejected.primary.verdict.value != "REJECTED"
             or execution_rejected.primary.verdict.value != "REJECTED"
             or identity_break_rejected.primary.verdict.value != "REJECTED"
@@ -795,6 +841,9 @@ def run_demo() -> dict[str, Any]:
                 "identity_break_under_preserve_policy_rejected": identity_break_rejected.primary.verdict.value == "REJECTED",
                 "executable": accepted_operation.executable,
                 "authorization": accepted_operation.authorization,
+                "readback_status": accepted_operation.readback_status,
+                "readback_contract_ref": accepted_operation.readback_contract_ref,
+                "postcondition_status": accepted_operation.primary.verdict.value,
                 "trace_stages": [item["stage"] for item in accepted_operation.trace],
             },
             "open_domain": {
@@ -811,6 +860,7 @@ def run_demo() -> dict[str, Any]:
                 "The proof is finite and local to the frozen witness universe, candidate language, evidence, rule snapshot and resource budget.",
                 "This local demo uses ephemeral SQLite and in-memory identity, contract, certificate and run-journal stores.",
                 "PostgreSQL tenant-RLS persistence and recovery are independently covered by the dedicated PostgreSQL 16 E2E test.",
+                "The external readback contract is bound but remains PENDING_EXTERNAL_READBACK; no provider was invoked and no external side effect occurred.",
                 "P_task/P_exec operation execution, all ecological relation semantics and Production GA are not claimed by this demo.",
             ],
         }
