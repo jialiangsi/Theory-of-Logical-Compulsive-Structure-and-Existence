@@ -99,8 +99,12 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
     )
     assert proof.validate() == ()
 
+    new_scope = replace(
+        projected_scope,
+        assumptions=tuple(sorted((*projected_scope.assumptions, "assumption:revalidation-scope"))),
+    )
     plan = build_proof_revalidation_plan(
-        (proof,), ScopeExpansionDelta(projected_scope), now=NOW,
+        (proof,), ScopeExpansionDelta(new_scope), now=NOW,
         force_revalidate_refs=(proof_ref,),
     )
     task = plan.tasks[0]
@@ -164,7 +168,7 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
     profile.proof_revalidation_verifier = verifier
     profile._proof_revalidation_checker_version = "checker:source-proof:1"
     profile.target_contract_verifier = local_authority
-    bundle = SimpleNamespace(plan=SimpleNamespace(new_scope=projected_scope))
+    bundle = SimpleNamespace(plan=SimpleNamespace(new_scope=new_scope))
     assert profile._verify_local_proof_attestation(bundle, attestation, NOW) is True
 
     forged_receipt = replace(receipt, signature="0" * len(receipt.signature))
