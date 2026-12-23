@@ -349,7 +349,10 @@ class EcologicalRelationAdmissionGate:
             artifact = self.artifact_store.get_by_digest(artifact_digest)
             if (
                 not isinstance(artifact, EcologicalRelationProofArtifact)
-                or artifact.schema_version != "lcse-ecological-relation-proof/3"
+                or artifact.schema_version not in {
+                    "lcse-ecological-relation-proof/3",
+                    "lcse-ecological-relation-proof/4",
+                }
                 or artifact.validate()
             ):
                 raise ValueError("ECOLOGICAL_ADMISSION_ARTIFACT_INVALID")
