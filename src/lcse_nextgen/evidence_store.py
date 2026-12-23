@@ -204,7 +204,7 @@ class SQLiteEvidenceStore:
         raw = _canonical(asdict(record)); record_digest = digest(asdict(record))
         receipt_raw = _canonical(asdict(receipt)) if receipt is not None else None
         receipt_digest = digest(asdict(receipt)) if receipt is not None else None
-        created_at = datetime.now(timezone.utc).isoformat()
+        created_at = now.isoformat()
         c = self._connect()
         try:
             c.execute("BEGIN IMMEDIATE")
