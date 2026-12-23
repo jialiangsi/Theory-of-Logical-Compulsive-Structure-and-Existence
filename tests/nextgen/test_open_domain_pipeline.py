@@ -1570,6 +1570,7 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
                 try:
                     revocation_receipt = revocation_verifier.sign(
                         "evidence:p-id:c", "SOURCE_WITHDRAWN", "revoker:p-id:test",
+                        now.isoformat(),
                     )
                     assert evidence_store.revoke_evidence(
                         "evidence:p-id:c", receipt=revocation_receipt,
