@@ -1413,3 +1413,180 @@ def test_prepared_scoped_run_reuses_journal_created_at_for_p_id_receipt(tmp_path
     )
     assert len(result.candidates) == 1
     assert reducer.calls == [NOW, NOW]
+
+
+def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_candidate_generation(tmp_path):
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from lcse_nextgen.evidence import EvidenceGraph
+    from lcse_nextgen.ps_identity import (
+        Ed25519PSIdentityReceiptSigner, Ed25519PSIdentityReceiptVerifier,
+        PSIdentityReductionService, PSIdentityRecord,
+        SnapshotPSReductionProjector,
+    )
+    from lcse_nextgen.ps_identity_sources import (
+        Ed25519PSIdentityTargetContractSigner,
+        Ed25519PSIdentityTargetContractVerifier,
+        EvidenceBackedPSReductionSourceResolver,
+        InMemoryPSIdentityTargetContractStore,
+    )
+
+    class MemoryIdentityRecordStore:
+        def __init__(self):
+            self.records = {}
+        def tenant_context(self):
+            return "tenant:p"
+        def verify_integrity(self):
+            return all(record.validate() == () for record in self.records.values())
+        def put(self, record, *, now=None):
+            assert isinstance(record, PSIdentityRecord)
+            assert record.validate() == ()
+            key = record.receipt.receipt_ref
+            previous = self.records.get(key)
+            if previous is not None and previous != record:
+                raise ValueError("P_ID_RECORD_IMMUTABLE_CONFLICT")
+            self.records[key] = record
+            return record
+        def get(self, receipt_ref):
+            return self.records.get(receipt_ref)
+
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(
+        tmp_path, statuses=(CheckStatus.PASS,), bundle=EvidenceBundle.__new__(EvidenceBundle),
+    )
+    # Replace the fixture provider with an empty provider: the identity facts are
+    # already present in the frozen source snapshot used by the P_id projector.
+    pipeline.evidence_provider = FakeEvidenceProvider(())
+    second_claim = ClaimRecord(
+        "claim:pipeline:other", "entity:other", CLAIM.predicate_ref, "false",
+        CLAIM.scope_id, CLAIM.semantics_version,
+    )
+    evidence_store.register_claim(CLAIM)
+    evidence_store.register_claim(second_claim)
+    for index, claim in enumerate((CLAIM, second_claim)):
+        value = "true" if index == 0 else "false"
+        payload = {
+            "claim_id": claim.claim_id,
+            "tenant_ref": "tenant:p",
+            "scope_id": claim.scope_id,
+            "subject_ref": claim.subject_ref,
+            "predicate_ref": claim.predicate_ref,
+            "object_ref": value,
+            "semantics_version": claim.semantics_version,
+        }
+        record = EvidenceRecord(
+            "evidence:p-id:" + ("a" if index == 0 else "b"),
+            claim.claim_id, "SUPPORTS",
+            "source:p-id:" + str(index), "family:p-id:" + str(index),
+            claim.scope_id, (NOW - timedelta(minutes=2)).isoformat(),
+            payload, digest(payload), EvidenceVerification.VERIFIED,
+            (NOW + timedelta(hours=1)).isoformat(),
+        )
+        receipt = EVIDENCE_VERIFIER.sign(
+            record, verified_at=(NOW - timedelta(minutes=1)).isoformat(),
+            expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        )
+        evidence_store.append_evidence(record, receipt)
+
+    base = make_scope_snapshot(evidence_store, filter_claim=False)
+    scope = replace(
+        base,
+        object_domain=replace(
+            base.object_domain,
+            entries=tuple(sorted(base.object_domain.entries + (
+                ObjectDomainEntry(
+                    "entity:other", "v1", "type:entity",
+                    digest({"entity": "entity:other"}),
+                ),
+            ), key=lambda item: item.object_ref)),
+            closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
+            closure_certificate_ref="proof:closed-object-universe:p-id",
+        ),
+        related_claim_refs=(second_claim.claim_id,),
+        identity_lock_required=True,
+        identity_target_refs=(CLAIM.subject_ref,),
+        logic_layer_ref="logic:structure-computation",
+        limiting_standard_ref="limit:local",
+        application_range_ref="range:entity",
+        time_window_ref="time-window:2026-12",
+        rank_ref="rank:local",
+    )
+    assert scope.validate() == ()
+    source_snapshot = evidence_store.snapshot()
+    contract_private = Ed25519PrivateKey.generate()
+    contract_signer = Ed25519PSIdentityTargetContractSigner(
+        contract_private, "ed25519:p-id-target-contract:alpha",
+        issuer_ref="issuer:p-id-target-contract:alpha",
+    )
+    contract_verifier = Ed25519PSIdentityTargetContractVerifier(
+        contract_private.public_key(), "ed25519:p-id-target-contract:alpha",
+        issuer_ref="issuer:p-id-target-contract:alpha",
+    )
+    contract = contract_signer.sign({
+        "tenant_ref": scope.tenant_ref,
+        "scope_id": scope.scope_id,
+        "scope_digest": scope.to_identity_local_scope(CLAIM.subject_ref).scope_digest,
+        "target_structure_ref": CLAIM.subject_ref,
+        "object_domain_digest": scope.object_domain.snapshot_digest,
+        "semantic_version": scope.semantic_domain.semantic_version,
+        "precision_ref": scope.semantic_domain.precision_ref,
+        "logic_layer_ref": scope.logic_layer_ref,
+        "limiting_standard_ref": scope.limiting_standard_ref,
+        "application_range_ref": scope.application_range_ref,
+        "time_window_ref": scope.time_window_ref,
+        "rank_ref": scope.rank_ref,
+        "target_extension": (CLAIM.subject_ref,),
+        "candidate_language_ref": "language:eag-ps",
+        "candidate_language_version": "0.2.0",
+        "candidate_generator_ref": "eag-ps-finite-enumerator",
+        "candidate_generator_version": "0.2.0",
+        "schema": ((CLAIM.predicate_ref, "Bool"),),
+        "constants": ((CLAIM.predicate_ref, (False, True)),),
+        "candidate_language_complete": True,
+        "source_evidence_snapshot_digest": source_snapshot.snapshot_digest,
+        "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
+        "rule_snapshot_ref": scope.rule_snapshot_ref,
+        "rule_version": scope.rule_version,
+        "rule_snapshot_digest": dict(scope.parameter_digests)["rule_snapshot"],
+        "issued_at": (NOW - timedelta(minutes=1)).isoformat(),
+        "expires_at": (NOW + timedelta(hours=1)).isoformat(),
+    })
+    contract_store = InMemoryPSIdentityTargetContractStore("tenant:p")
+    contract_store.put(contract)
+    source_resolver = EvidenceBackedPSReductionSourceResolver(
+        contract_store=contract_store,
+        contract_verifier=contract_verifier,
+        evidence_verifier=EVIDENCE_VERIFIER,
+        revocation_verifier=SimpleNamespace(verify=lambda *args, **kwargs: True),
+    )
+    projector = SnapshotPSReductionProjector(source_resolver)
+    receipt_private = Ed25519PrivateKey.generate()
+    receipt_signer = Ed25519PSIdentityReceiptSigner(
+        receipt_private, "ed25519:p-id-receipt:alpha",
+        issuer_ref="issuer:p-id-receipt:alpha",
+        checker_ref="checker:eag-ps-independent:alpha",
+    )
+    receipt_verifier = Ed25519PSIdentityReceiptVerifier(
+        receipt_private.public_key(), "ed25519:p-id-receipt:alpha",
+        issuer_ref="issuer:p-id-receipt:alpha",
+        checker_ref="checker:eag-ps-independent:alpha",
+    )
+    identity_record_store = MemoryIdentityRecordStore()
+    pipeline.identity_reducer = PSIdentityReductionService(
+        projector=projector, signer=receipt_signer,
+        receipt_verifier=receipt_verifier, record_store=identity_record_store,
+        checker_version="eag-ps-checker:0.2.0",
+    )
+    pipeline.generator.calls = 0
+    result = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW,
+    )
+    assert result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
+    assert len(result.identity_bindings) == 1
+    binding = result.identity_bindings[0]
+    assert binding.target_structure_ref == CLAIM.subject_ref
+    assert binding.identity_contract_ref == contract.contract_ref
+    assert binding.receipt_ref in identity_record_store.records
+    stored = identity_record_store.get(binding.receipt_ref)
+    assert stored is not None and stored.validate() == ()
+    assert result.candidates[0].admissible
+    assert pipeline.generator.calls == 1
+    assert candidate_store.get("candidate:pipeline").candidate.scope_digest == scope.scope_digest
