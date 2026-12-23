@@ -1515,7 +1515,30 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     )
     evidence_store.append_evidence(outside_record, receipt=outside_receipt)
     assert candidate_bundle is not None
-    pipeline.evidence_provider = FakeEvidenceProvider((candidate_bundle,))
+    late_payload = dict(candidate_bundle.record.payload)
+    late_record = EvidenceRecord(
+        "evidence:p-id:late-support",
+        CLAIM.claim_id,
+        "SUPPORTS",
+        "source:p-id:late-support",
+        "family:p-id:late-support",
+        CLAIM.scope_id,
+        (NOW - timedelta(minutes=1)).isoformat(),
+        late_payload,
+        digest(late_payload),
+        EvidenceVerification.VERIFIED,
+        (NOW + timedelta(hours=1)).isoformat(),
+        ("source-doc:p-id:late-support",),
+    )
+    late_receipt = EVIDENCE_VERIFIER.sign(
+        late_record,
+        verified_at=(NOW - timedelta(seconds=30)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    late_bundle = EvidenceBundle(late_record, late_receipt)
+    # This evidence is intentionally not in the frozen P_id scope snapshot.
+    # It arrives after P_id proof creation and must force identity revalidation.
+    pipeline.evidence_provider = FakeEvidenceProvider((candidate_bundle, late_bundle))
 
     source_snapshot = evidence_store.snapshot()
     all_claim_refs = tuple(sorted((CLAIM.claim_id, second_claim.claim_id)))
@@ -1633,7 +1656,12 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert journal.payload["identity_proofs"][0]["proof_ref"] == (
         result.identity_bindings[0].proof_ref
     )
-    assert result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
+    assert result.identity_lock_status == "REVALIDATION_REQUIRED"
+    assert result.identity_revalidation_required is True
+    assert result.identity_revalidation_target_refs == (CLAIM.subject_ref,)
+    assert result.identity_revalidation_scope_digests[0][0] == CLAIM.subject_ref
+    assert result.identity_revalidation_scope_evidence_digest != scope.evidence_domain.snapshot_digest
+    assert result.identity_revalidation_source_evidence_snapshot_digest != identity_source_snapshot.snapshot_digest
     assert len(result.identity_bindings) == 1
     binding = result.identity_bindings[0]
     assert binding.target_structure_ref == CLAIM.subject_ref
@@ -1652,13 +1680,26 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert compositional_certificate.validate() == ()
     assert compositional_certificate.nodes[0].node_kind == P_ID_IDENTITY_NODE_KIND
     assert pipeline.proof_certificate_store.verify_integrity()
-    assert result.candidates[0].admissible
+    assert not result.candidates[0].admissible
+    assert result.candidates[0].state is CandidateState.UNRESOLVED
+    stored_candidate = candidate_store.get("candidate:pipeline")
+    assert stored_candidate.state is CandidateState.UNRESOLVED
+    assert stored_candidate.evidence_value is FourValue.UNKNOWN
     assert pipeline.generator.calls == 1
+    assert journal.state == "COMPLETED"
+    assert journal.payload["identity_revalidation_required"] is True
+    assert journal.payload["identity_evidence_snapshot"]["snapshot_digest"] == (
+        identity_source_snapshot.snapshot_digest
+    )
     assert candidate_store.get("candidate:pipeline").candidate.scope_digest == scope.scope_digest
 
     recovered = pipeline.run_scoped(
         request(), scope, tenant_ref="tenant:p", now=NOW + timedelta(minutes=1),
     )
     assert recovered.identity_bindings == result.identity_bindings
-    assert recovered.identity_lock_status == result.identity_lock_status
+    assert recovered.identity_lock_status == "REVALIDATION_REQUIRED"
+    assert recovered.identity_revalidation_required is True
+    assert recovered.identity_revalidation_target_refs == (CLAIM.subject_ref,)
+    assert not recovered.candidates[0].admissible
+    assert recovered.candidates[0].state is CandidateState.UNRESOLVED
     assert pipeline.generator.calls == 1
