@@ -924,13 +924,17 @@ def test_proof_replay_bundle_v6_builder_roundtrips_v4_ecological_artifact(monkey
         for key, value in scope.parameter_digests
     ))
     old_snapshot = scope
-    new_snapshot = replace(
+    target_contract_snapshot = replace(
         old_snapshot,
         target_contract_ref=target_contract.contract_ref,
         parameter_digests=params,
+    )
+    assert target_contract_snapshot.relation_basis_digest == artifact.scope_basis_digest
+    new_snapshot = replace(
+        target_contract_snapshot,
         assumptions=tuple(sorted((*old_snapshot.assumptions, "assumption:bundle-v6-replay"))),
     )
-    assert new_snapshot.relation_basis_digest == artifact.scope_basis_digest
+    assert new_snapshot.relation_basis_digest != artifact.scope_basis_digest
     old_scope = old_snapshot.to_local_scope()
     new_scope = new_snapshot.to_local_scope()
     proof = LocalProofRecord(
