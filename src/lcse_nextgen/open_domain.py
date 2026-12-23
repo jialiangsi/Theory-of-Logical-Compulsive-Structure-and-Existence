@@ -1504,27 +1504,39 @@ class OpenDomainPipeline:
         relation_evaluation_digest = ""
         from .relation_semantics import EcologicalRelationConstraint
         saved_gate = None
+        persisted_gate = None
+        recheck_ecological_gate = False
         if journal is not None and journal.state != "PREPARED":
-            saved_gate = journal.payload.get("relation_gate")
-            if not isinstance(saved_gate, dict):
+            persisted_gate = journal.payload.get("relation_gate")
+            if not isinstance(persisted_gate, dict):
                 raise ValueError("OPEN_DOMAIN_RUN_RELATION_GATE_MISSING")
-            relation_gate_status = saved_gate.get("status", "")
-            relation_value = saved_gate.get("value", "")
-            relation_graph_digest = saved_gate.get("graph_digest", "")
-            relation_evaluation_digest = saved_gate.get("evaluation_digest", "")
+            persisted_status = persisted_gate.get("status", "")
             expected_scope_digest = (
-                scope_snapshot.scope_digest
-                if relation_gate_status != "NOT_REQUIRED" else ""
+                scope_snapshot.scope_digest if persisted_status != "NOT_REQUIRED" else ""
             )
             if (
-                relation_gate_status not in {
+                persisted_status not in {
                     "NOT_REQUIRED", "SATISFIED", "BLOCKED_FALSE",
                     "INCONCLUSIVE_UNKNOWN", "INCONCLUSIVE_CONFLICT",
                     "INCONCLUSIVE_GRAPH_INVALID", "INCONCLUSIVE_PROOF_REPLAY_REQUIRED",
                 }
-                or saved_gate.get("scope_digest", "") != expected_scope_digest
+                or persisted_gate.get("scope_digest", "") != expected_scope_digest
             ):
                 raise ValueError("OPEN_DOMAIN_RUN_RELATION_GATE_BINDING_INVALID")
+            recheck_ecological_gate = (
+                journal.state in {"GENERATED", "EVIDENCE_PREPARED"}
+                and self.ecological_relation_admission_coordinator is not None
+                and any(
+                    isinstance(item, EcologicalRelationConstraint)
+                    for item in scope_snapshot.relation_constraints
+                )
+            )
+            if not recheck_ecological_gate:
+                saved_gate = persisted_gate
+                relation_gate_status = persisted_gate.get("status", "")
+                relation_value = persisted_gate.get("value", "")
+                relation_graph_digest = persisted_gate.get("graph_digest", "")
+                relation_evaluation_digest = persisted_gate.get("evaluation_digest", "")
         if saved_gate is None:
             if scope_snapshot.relation_constraints and any(
                 isinstance(item, EcologicalRelationConstraint)
@@ -1653,6 +1665,19 @@ class OpenDomainPipeline:
                         relation_evaluation_digest = digest({
                             "error": code, "scope_digest": scope_snapshot.scope_digest,
                         })
+        if persisted_gate is not None and recheck_ecological_gate:
+            recomputed_gate = {
+                "status": relation_gate_status,
+                "value": relation_value,
+                "graph_digest": relation_graph_digest,
+                "evaluation_digest": relation_evaluation_digest,
+                "scope_digest": (
+                    scope_snapshot.scope_digest
+                    if relation_gate_status != "NOT_REQUIRED" else ""
+                ),
+            }
+            if recomputed_gate != persisted_gate:
+                raise ValueError("OPEN_DOMAIN_RUN_RELATION_GATE_REVALIDATION_MISMATCH")
         if (
             (journal is None or journal.state in {"PREPARED", "GENERATED"})
             and scope_snapshot.evidence_domain.snapshot_ref != input_evidence_domain.snapshot_ref
