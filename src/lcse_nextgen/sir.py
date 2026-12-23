@@ -541,12 +541,15 @@ def _validate_protocol_context(context:Mapping[str,Any],*,require_rule_resolutio
 def _typed_postcondition_output_bindings(sir:SIRModule)->dict[str,tuple[str,...]]:
  nodes=tuple(n for n in sir.think_graph.nodes if getattr(n,"postcondition_contract_required",False))
  if not nodes:return {}
- return {
-  "typed_readback_contract_refs":tuple(sorted(n.readback_contract.contract_ref for n in nodes)),
-  "typed_postcondition_witness_digests":tuple(sorted(
-   witness.witness_digest for n in nodes for witness in n.postcondition_witnesses)),
-  "result_contract_refs":tuple(sorted(n.target_contract.result_contract_ref for n in nodes)),
- }
+ try:
+  return {
+   "typed_readback_contract_refs":tuple(sorted(n.readback_contract.contract_ref for n in nodes)),
+   "typed_postcondition_witness_digests":tuple(sorted(
+    witness.witness_digest for n in nodes for witness in n.postcondition_witnesses)),
+   "result_contract_refs":tuple(sorted(n.target_contract.result_contract_ref for n in nodes)),
+  }
+ except (TypeError,AttributeError):
+  return {}
 
 
 def compile_rule_protocol_request(sir:SIRModule,context:Mapping[str,Any])->RuleProtocolRequest:
