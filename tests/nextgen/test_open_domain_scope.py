@@ -1043,3 +1043,26 @@ def test_p_id_identity_scope_digest_binds_evidence_expiry_revocation_and_conflic
     conflict_scope = replace(base, evidence_domain=conflict_domain)
     assert conflict_scope.validate() == ()
     assert conflict_scope.to_identity_local_scope(target_ref).scope_digest != original_digest
+
+
+def test_relation_basis_and_p_id_scope_exclude_the_consuming_target_contract_digest():
+    base = make_scope()
+    original_relation_basis = base.relation_basis_digest
+    original_identity_scope = base.to_identity_local_scope("object:a").scope_digest
+
+    parameters = dict(base.parameter_digests)
+    parameters["target_contract"] = h("new-relation-target-contract-content")
+    expanded_target = replace(
+        base,
+        target_contract_ref="contract:relation:expanded",
+        parameter_digests=tuple(sorted(parameters.items())),
+    )
+
+    assert expanded_target.validate() == ()
+    assert expanded_target.relation_basis_digest == original_relation_basis
+    assert (
+        expanded_target.to_identity_local_scope("object:a").scope_digest
+        == original_identity_scope
+    )
+    # The full scope still records the consuming target contract and changes.
+    assert expanded_target.scope_digest != base.scope_digest
