@@ -283,7 +283,7 @@ class HMACReadbackVerifier:
       ))):
    raise ValueError("READBACK_RECEIPT_FIELDS_INVALID")
   matching=[item for item in record.readback_contracts if item[0]==readback_contract_ref]
-  if len(matching)==1 and len(matching[0]) in {6,7}:
+  if len(matching)==1 and len(matching[0]) in {6,7,8}:
    if provider_ref!=matching[0][5] or not observation_evidence_snapshot_digest:
     raise ValueError("READBACK_RECEIPT_PROVIDER_OR_EVIDENCE_BINDING_REQUIRED")
   elif provider_ref or observation_evidence_snapshot_digest:

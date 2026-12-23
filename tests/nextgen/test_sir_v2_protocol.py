@@ -157,6 +157,7 @@ def test_sir_v2_protocol_lifecycle_pins_readback_contract_target_and_version():
         contract.contract_id, contract.target_structure_ref,
         contract.expected_structure_version, contract.identity_contract_ref, contract.scope_id,
         contract.observation_method_ref, tuple(contract.postcondition_refs),
+        tuple(contract.postcondition_specs),
     ),)
     record = replace(
         life, readback_contracts=(life.readback_contracts[0][:6],),

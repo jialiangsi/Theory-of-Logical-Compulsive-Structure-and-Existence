@@ -167,17 +167,76 @@ class Compensation:
         )
 
 
-def populate_readback_evidence_store(store, request, *, now=None):
+def _set_observed_path(root, path, value):
+    current = root
+    for part in path[:-1]:
+        current = current.setdefault(part, {})
+    current[path[-1]] = value
+
+
+def _postcondition_satisfied(actual, expected, operator):
+    if type(actual) is not type(expected):
+        return False
+    if operator == "EQ":
+        return actual == expected
+    if operator == "NE":
+        return actual != expected
+    if operator == "LT":
+        return actual < expected
+    if operator == "LE":
+        return actual <= expected
+    if operator == "GT":
+        return actual > expected
+    if operator == "GE":
+        return actual >= expected
+    return False
+
+
+def _failing_observed_value(expected, operator):
+    if operator == "NE":
+        return expected
+    if operator in {"LT", "LE"}:
+        if type(expected) in {int, float}:
+            return expected + 1
+        return expected if operator == "LT" else expected + "__mismatch__"
+    if operator in {"GT", "GE"}:
+        if type(expected) in {int, float}:
+            return expected - 1
+        return expected if operator == "GT" else ""
+    if type(expected) in {int, float}:
+        return expected + 1
+    if isinstance(expected, str):
+        return expected + "__mismatch__"
+    if isinstance(expected, bool):
+        return not expected
+    return "__mismatch__"
+
+
+def populate_readback_evidence_store(store, request, *, now=None, outcome="MATCH"):
     raw_contract = request.output_contract["sir_readback_contracts"][0]
     target_ref = raw_contract["target_structure_ref"]
     scope_id = raw_contract["scope_id"]
     postcondition_refs = tuple(raw_contract["postcondition_refs"])
+    specs = tuple(raw_contract["postcondition_specs"])
     now = now or datetime.now(timezone.utc)
     verifier = store.verifier
     if verifier is None:
         raise ValueError("READBACK_EVIDENCE_TEST_VERIFIER_REQUIRED")
+    observed_attributes = {}
+    for index, spec in enumerate(specs):
+        actual = spec["expected_value"]
+        if outcome == "MISMATCH" and index == 0:
+            actual = _failing_observed_value(actual, spec["comparison_operator"])
+        _set_observed_path(observed_attributes, tuple(spec["attribute_path"]), actual)
     claim_ids = []
     for index, predicate_ref in enumerate(postcondition_refs):
+        spec = next(item for item in specs if item["condition_ref"] == predicate_ref)
+        actual = observed_attributes
+        for part in spec["attribute_path"]:
+            actual = actual[part]
+        satisfied = _postcondition_satisfied(
+            actual, spec["expected_value"], spec["comparison_operator"],
+        )
         claim = ClaimRecord(
             f"claim:coordinator-readback:{index}", target_ref, predicate_ref,
             "true", scope_id, request.semantic_version,
@@ -190,9 +249,11 @@ def populate_readback_evidence_store(store, request, *, now=None):
             "observed_version": raw_contract["expected_structure_version"],
             "provider_ref": raw_contract["observation_method_ref"],
             "observed_state_hash": "c" * 64,
+            "observed_attributes": observed_attributes,
         }
         evidence = EvidenceRecord(
-            f"evidence:coordinator-readback:{index}", claim.claim_id, "SUPPORTS",
+            f"evidence:coordinator-readback:{index}", claim.claim_id,
+            "SUPPORTS" if satisfied else "REFUTES",
             f"source:coordinator-readback:{index}", f"family:coordinator-readback:{index}",
             scope_id, now.isoformat(), payload, digest(payload), EvidenceVerification.VERIFIED,
             (now + timedelta(hours=1)).isoformat(),
@@ -204,13 +265,13 @@ def populate_readback_evidence_store(store, request, *, now=None):
         )
         store.append_evidence(evidence, receipt=receipt)
         claim_ids.append(claim.claim_id)
-    snapshot = store.snapshot_for_claims(
-        tuple(sorted(claim_ids)), scope_id,
-    )
+    snapshot = store.snapshot_for_claims(tuple(sorted(claim_ids)), scope_id)
     return snapshot.snapshot_digest
 
 
-def build_readback_evidence_store(tmp_path, suffix):
+
+
+def build_readback_evidence_store(tmp_path, suffix, *, outcome="MATCH"):
     request = make_request()
     now = datetime.now(timezone.utc)
     verifier = HMACEvidenceVerifier(
@@ -221,7 +282,7 @@ def build_readback_evidence_store(tmp_path, suffix):
         tmp_path / f"readback-evidence-{suffix}.sqlite",
         verifier=verifier, tenant_ref="tenant:coordinator-readback",
     )
-    return store, populate_readback_evidence_store(store, request, now=now)
+    return store, populate_readback_evidence_store(store, request, now=now, outcome=outcome)
 
 
 def build_coordinator(tmp_path, *, execution_outcome="SUCCESS", readback_outcome="MATCH",
@@ -238,7 +299,7 @@ def build_coordinator(tmp_path, *, execution_outcome="SUCCESS", readback_outcome
     compensation_verifier = Ed25519CompensationVerifier(
         private.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
     )
-    evidence_store, observation_digest = build_readback_evidence_store(tmp_path, str(id(private)))
+    evidence_store, observation_digest = build_readback_evidence_store(tmp_path, str(id(private)), outcome=readback_outcome)
     readback_verifier = Ed25519ReadbackVerifier(
         private.public_key(), VERIFIER_ID,
         evidence_resolver=EvidenceStoreReadbackResolver(evidence_store),
