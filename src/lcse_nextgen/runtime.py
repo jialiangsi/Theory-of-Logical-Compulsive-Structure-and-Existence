@@ -15,8 +15,8 @@ from .kernel import OperationValidation, validate_nmind
 from .operations import OperationResolutionStatus
 from .model import (
     CheckStatus, ConstraintContext, FourValue, IdentityChangePolicy, MetaLogicContext,
-    Nmind, OperationContract, RelationAssertion, StructureSnapshot,
-    TargetStructureContract, Verdict,
+    Nmind, OperationContract, PostconditionWitness, ReadbackContract,
+    RelationAssertion, StructureSnapshot, TargetStructureContract, Verdict,
 )
 
 
@@ -40,6 +40,8 @@ class DomainProposal:
     precondition_status: CheckStatus
     postcondition_status: CheckStatus
     relations: tuple[RelationAssertion, ...] = ()
+    postcondition_witnesses: tuple[PostconditionWitness, ...] = ()
+    readback_contract: ReadbackContract | None = None
 
 
 class DomainOperationService(Protocol):
@@ -72,6 +74,8 @@ class RuntimeResult:
     errors: tuple[str, ...] = ()
     trace: tuple[Mapping[str, Any], ...] = ()
     result_digest: str = ""
+    readback_status: str = "NOT_REQUESTED"
+    readback_contract_ref: str = ""
 
     @property
     def accepted_candidate(self) -> bool:
@@ -220,8 +224,23 @@ class StructuralRuntime:
                 proposal.precondition_status, proposal.postcondition_status
             )):
                 raise TypeError("RUNTIME_DOMAIN_STATUS_INVALID")
+            if (
+                not isinstance(proposal.postcondition_witnesses, tuple)
+                or any(not isinstance(x, PostconditionWitness) for x in proposal.postcondition_witnesses)
+                or (
+                    proposal.readback_contract is not None
+                    and not isinstance(proposal.readback_contract, ReadbackContract)
+                )
+            ):
+                raise TypeError("RUNTIME_POSTCONDITION_OR_READBACK_CONTRACT_INVALID")
             trace.append({"stage": "DOMAIN_PROPOSAL", "status": "RETURNED",
                 "output_count": len(proposal.candidate_outputs)})
+            if request.target_contract.result_contract_ref:
+                trace.append({
+                    "stage": "POSTCONDITION_WITNESS_BINDING",
+                    "status": "PROVIDED" if proposal.postcondition_witnesses else "MISSING",
+                    "witness_count": len(proposal.postcondition_witnesses),
+                })
 
             meta = self.meta_logic.evaluate(request, proposal)
             if not isinstance(meta, MetaLogicContext):
@@ -244,6 +263,7 @@ class StructuralRuntime:
                 proposal.domain_rule_status, proposal.relation_status,
                 proposal.precondition_status, proposal.postcondition_status,
                 evidence, request.requested_identity_policy, request.trace,
+                proposal.postcondition_witnesses, proposal.readback_contract,
             )
             primary = validate_nmind(node)
             trace.append({"stage": "PRIMARY_STRUCTURAL_CHECK", "verdict": primary.verdict.value})
@@ -264,15 +284,34 @@ class StructuralRuntime:
                 trace.append({"stage": "CHECKER_COMPARISON", "status": "DIVERGENCE"})
             else:
                 trace.append({"stage": "CHECKER_COMPARISON", "status": "AGREEMENT"})
+            readback_status = (
+                "PENDING_EXTERNAL_READBACK"
+                if proposal.readback_contract is not None else "NOT_REQUESTED"
+            )
+            readback_contract_ref = (
+                proposal.readback_contract.contract_ref
+                if proposal.readback_contract is not None else ""
+            )
+            if proposal.readback_contract is not None:
+                trace.append({
+                    "stage": "EXTERNAL_READBACK",
+                    "status": "PENDING_EXTERNAL_READBACK",
+                    "contract_ref": readback_contract_ref,
+                })
             result_digest = digest({
                 "operation_snapshot_digest": operation_snapshot_digest,
                 "request": asdict(request), "proposal": asdict(proposal),
                 "meta_logic": asdict(meta), "constraints": asdict(constraints),
                 "evidence": evidence.value, "primary": asdict(primary),
                 "independent": asdict(independent), "checker_agreement": agreement,
+                "readback_status": readback_status,
+                "readback_contract_ref": readback_contract_ref,
             })
-            return RuntimeResult(primary, independent, agreement, False, "NOT_GRANTED",
-                () if agreement else ("RUNTIME_CHECKER_DIVERGENCE",), tuple(trace), result_digest)
+            return RuntimeResult(
+                primary, independent, agreement, False, "NOT_GRANTED",
+                () if agreement else ("RUNTIME_CHECKER_DIVERGENCE",),
+                tuple(trace), result_digest, readback_status, readback_contract_ref,
+            )
         except Exception as exc:
             code = str(exc) if isinstance(exc, (TypeError, ValueError)) and str(exc) else (
                 "RUNTIME_ADAPTER_FAILURE:" + type(exc).__name__
