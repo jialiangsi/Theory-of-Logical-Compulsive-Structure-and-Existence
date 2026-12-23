@@ -566,7 +566,7 @@ def resolve_ecological_relation_preconditions(
         if constraint_refs != tuple(sorted(set(constraint_refs))):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDING_ORDER_INVALID")
         if (
-            isinstance(inputs.participant_refs, tuple)
+            participants_valid
             and set(constraint_refs).intersection(set(inputs.participant_refs))
         ):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_IDENTITY_COLLISION")
