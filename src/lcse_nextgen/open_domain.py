@@ -803,7 +803,8 @@ class OpenDomainPipeline:
                 if (
                     result.identity_bindings != _identity_bindings
                     or result.identity_lock_status != (
-                        "LOCKED_WITHIN_SCOPE" if _identity_bindings else "NOT_REQUIRED"
+                        "REVALIDATION_REQUIRED" if result.identity_revalidation_required
+                        else ("LOCKED_WITHIN_SCOPE" if _identity_bindings else "NOT_REQUIRED")
                     )
                 ):
                     raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_BINDING_MISMATCH")
@@ -2277,7 +2278,8 @@ class OpenDomainPipeline:
                 journal, scope_snapshot, input_local_scope, proofs, now=now,
             )
             if recovered.identity_bindings != identity_bindings or recovered.identity_lock_status != (
-                "LOCKED_WITHIN_SCOPE" if identity_bindings else "NOT_REQUIRED"
+                "REVALIDATION_REQUIRED" if recovered.identity_revalidation_required
+                else ("LOCKED_WITHIN_SCOPE" if identity_bindings else "NOT_REQUIRED")
             ):
                 raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_BINDING_MISMATCH")
             return recovered
