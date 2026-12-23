@@ -184,4 +184,6 @@ def test_sqlite_evidence_claim_registration_can_use_a_fixed_aware_timestamp(tmp_
         ).fetchone()[0]
     assert claim_created_at == fixed.isoformat()
     assert event_occurred_at == fixed.isoformat()
+    assert store.snapshot(now=fixed).created_at == fixed.isoformat()
+    assert store.snapshot_for_claims((CLAIM.claim_id,), CLAIM.scope_id, now=fixed).created_at == fixed.isoformat()
     assert store.verify_integrity()
