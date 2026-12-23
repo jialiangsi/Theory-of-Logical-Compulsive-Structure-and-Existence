@@ -1877,6 +1877,24 @@ class OpenDomainPipeline:
                     ):
                         raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_IDENTITY_EVIDENCE_DIGEST_MISSING")
                     identity_evidence_snapshot_digest = persisted_identity_digest
+                    raw_identity_snapshot = existing_journal.payload.get(
+                        "identity_evidence_snapshot",
+                    )
+                    if raw_identity_snapshot is not None:
+                        identity_input_snapshot = _evidence_snapshot_from_payload(
+                            raw_identity_snapshot,
+                        )
+                        if identity_input_snapshot.snapshot_digest != persisted_identity_digest:
+                            raise ValueError(
+                                "OPEN_DOMAIN_RUN_JOURNAL_IDENTITY_EVIDENCE_SNAPSHOT_MISMATCH"
+                            )
+                    elif (
+                        identity_input_snapshot is None
+                        or identity_input_snapshot.snapshot_digest != persisted_identity_digest
+                    ):
+                        raise ValueError(
+                            "OPEN_DOMAIN_RUN_JOURNAL_IDENTITY_EVIDENCE_SNAPSHOT_MISSING"
+                        )
             journal_request_digest = digest({
                 "request": asdict(request),
                 "tenant_ref": tenant_ref,
@@ -1908,6 +1926,7 @@ class OpenDomainPipeline:
                 )
                 identity_bindings = self._load_journal_identity_bindings(
                     existing_journal, identity_proofs, scope_snapshot, now=now,
+                    evidence_snapshot=identity_input_snapshot,
                 )
             else:
                 identity_now = now
@@ -2289,6 +2308,7 @@ class OpenDomainPipeline:
             _identity_bindings=identity_bindings,
             _input_evidence_snapshot_digest=frozen_input_evidence_snapshot_digest,
             _identity_evidence_snapshot_digest=identity_evidence_snapshot_digest,
+            _identity_evidence_snapshot=identity_input_snapshot,
         )
         if self.run_store is not None:
             journal = self.run_store.get(request.request_id)
