@@ -2,7 +2,7 @@
 
 Status: theory/design integration checkpoint and isolated research-branch implementation. NOT a production release, NOT merged to main, and NOT authorization to claim open-domain ecological admission complete.
 
-> **Current continuation authority (2026-12-23):** Section 27 supersedes the earlier next-action ordering in sections 26 and below. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest verified code SHA: `6cfeee53258b33408d54126f68c79a9944cc410fe41b51ef8ebbd1489322a96c`; CI run `51343789574`: Python 3.11/3.12/3.13 each 713 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 50 passed. Subsequent commits to README, PROJECT_STATUS and this checkpoint are documentation-only. Current priority is completing P_id proof composition and PostgreSQL end-to-end OpenDomain integration, then delivering the bounded Alpha defined in `02_ARCHITECTURE/NGM_ALPHA_ACCEPTANCE_CRITERIA_V1.md`.
+> **Current continuation authority (2026-12-23):** Section 28 supersedes the earlier next-action ordering in sections 26–27. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code SHA: `a105417f100ac72d76caa132b604f050279cc6e6d7751df989922bb7a3f56141`; CI run `51358034017`: Python 3.11/3.12/3.13 each 719 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 51 passed. Subsequent commits to README, PROJECT_STATUS and this checkpoint are documentation-only. Current priority is completing P_id proof composition and PostgreSQL end-to-end OpenDomain integration, then delivering the bounded Alpha defined in `02_ARCHITECTURE/NGM_ALPHA_ACCEPTANCE_CRITERIA_V1.md`.
 
 ## 1. Repository boundary
 
@@ -625,3 +625,70 @@ Next engineering order, superseding the relation-formalization priority in secti
 6. Resume ecological relation semantic formalization one relation at a time; the thirteen current relation kinds remain `DECLARED_NOT_FORMALIZED`.
 
 Production gates remain KMS/HSM/PKI key custody and rotation/revocation, hardened sandbox/egress, real provider adapters and independent readback, durable outbox/cross-store recovery, WORM audit, observability/SLO, security review, load/chaos/failover, disaster recovery and deployment acceptance.
+
+
+## 28. P_id compositional proof closure and PostgreSQL three-predicate deployment E2E (2026-12-23)
+
+### 28.1 Latest verified baseline
+
+- Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`.
+- Latest fully green SHA: `a105417f100ac72d76caa132b604f050279cc6e6d7751df989922bb7a3f56141`.
+- CI run `51358034017` is fully green:
+  - Python 3.11: **719 passed / 3 skipped**.
+  - Python 3.12: **719 passed / 3 skipped**.
+  - Python 3.13: **719 passed / 3 skipped**.
+  - PostgreSQL 16 tenant-RLS/store integration: **51 passed**.
+- This is a research-branch verification result, not a Production GA or Alpha release. The branch remains unmerged.
+
+### 28.2 Typed P_id node and independent proof replay are now implemented
+
+The P_id compositional proof gap recorded in section 27 has been closed at the code level:
+
+- `ProofCertificateV2` now supports the typed `P_ID_IDENTITY` node kind with a fixed rule identity/version/digest and strict identity assignment binding.
+- The typed leaf binds the original P_id proof ref, target structure, signed identity contract, signed receipt, EAG-PS certificate ref/digest, projection digest, participant identity scope, source/scope evidence snapshot digests, rule snapshot, candidate-language digest and checker version.
+- The OpenDomain pipeline builds and durably stores a compositional `ProofCertificateV2` leaf for each required P_id target; its public `PIdIdentityProofBinding` includes the compositional proof and certificate references.
+- `PIdIdentityProofNodeVerifier` independently reloads the durable identity record, verifies the signed receipt and identity contract, reprojects the exact frozen scope/evidence snapshot, regenerates the finite candidate language, and independently replays the EAG-PS certificate. It does not trust the producer's lock flag.
+- `FiniteRuleCompositionalChecker` dispatches typed P_id leaves to the dedicated verifier, excludes them from finite-rule artifact resolution, and fails closed when the required verifier or trusted OpenDomain scope snapshot is unavailable.
+- PostgreSQL OpenDomain runtime now requires PostgreSQL P_id identity-record and identity-contract stores and enables required compositional P_id certificate persistence.
+
+### 28.3 PostgreSQL three-predicate deployment E2E now passes
+
+A new PostgreSQL 16 integration test runs the actual three-predicate deployment identity example through the OpenDomain runtime:
+
+- Frozen witness universe: valid deployment, missing-api deployment, unapproved-metrics deployment, duplicate-auth deployment.
+- Three evidence-backed predicates: required service coverage, no unapproved service, unique service identity.
+- The test asserts minimum cardinality 3, the three independent negative witnesses, signed P_id receipt, durable PostgreSQL identity record, typed P_id compositional certificate, OpenDomain result binding, completed run journal and idempotent recovery without candidate regeneration or provider recollection.
+- Evidence, identity record, identity contract, proof certificate and run journal stores are PostgreSQL-backed under tenant context/RLS. The same single test exercises the actual P_id reducer, the runtime and recovery rather than testing stores and runtime in isolation.
+- PostgreSQL integration is now 51 passed; all three Python matrices are 719 passed / 3 skipped.
+
+### 28.4 Cross-store serialization defect found and fixed
+
+The PostgreSQL E2E exposed a real persistence boundary defect: JSONB converts certificate tuple arrays into JSON arrays/lists. The EAG-PS independent checker had compared some certificate arrays strictly against tuple-valued regenerated manifests, causing a persisted certificate to fail replay despite valid signed source material.
+
+- EAG-PS verification now normalizes JSON arrays back into its canonical immutable tuple representation before checking positive and non-existence certificates.
+- Added positive and non-existence JSON round-trip replay tests.
+- P_id durable record readback now compares canonical serialized content rather than Python container identity/equality, so JSONB tuple/list normalization does not create a false immutable-record mismatch.
+- The full PostgreSQL deployment E2E and Python matrix pass after these changes.
+
+### 28.5 Revised milestone judgment
+
+| Milestone | Current status |
+|---|---|
+| M0 source/baseline integration | MAINTAINED |
+| M1 unified structural computation model | PARTIAL |
+| M2 open-domain structural processing | PARTIAL, but P_id → OpenDomain is now end-to-end verified for the bounded deployment witness universe, including PostgreSQL persistence and recovery |
+| M3 SIR / RuleProtocol | PARTIAL |
+| M4 middleware runtime | PARTIAL; research kernel and durable orchestration, not full production operation runtime |
+| M5 real adapters/trust/persistence | PARTIAL; PostgreSQL P_id/OpenDomain E2E passes, but production KMS/HSM/PKI and real external provider/readback remain |
+| M6 Production GA | NOT_STARTED |
+
+### 28.6 Next engineering order — no repetition of completed P_id work
+
+1. Freeze and package the deployment E2E as a deterministic runnable internal demo: fixtures, seed procedure, operator command, expected typed output, proof/evidence trace and recovery replay.
+2. Add explicit P_task/P_exec separation to the same deployment example: accept/reject task and environment constraints independently from P_id; demonstrate identity-preserving and identity-breaking transformations.
+3. Exercise three-axis scope expansion and evidence addition/expiry/revocation/conflict; prove that a changed scope creates a new P_id obligation and that old certificates remain valid only for their original frozen scope.
+4. Complete typed result presentation for UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID and RESOURCE_LIMIT and package adversarial/tamper cases.
+5. Resume formalization of ecological relations one relation at a time; the thirteen relation kinds remain `DECLARED_NOT_FORMALIZED`.
+6. Continue production gates: KMS/HSM/PKI custody and rotation/revocation, hardened sandbox/egress, real provider adapters and independent readback, durable outbox/cross-store recovery, WORM audit, observability/SLO, security review, load/chaos/failover, disaster recovery and deployment acceptance.
+
+The P_id identity lock is no longer a standalone module disconnected from OpenDomain. The bounded deployment P(S) proof now traverses evidence projection → EAG-PS → signed receipt → typed compositional proof node → OpenDomain admission → PostgreSQL persistence → independent replay/recovery. This closes that integration slice; it does not close arbitrary open-world semantics, P_task/P_exec execution, all relation kinds or Production GA.
