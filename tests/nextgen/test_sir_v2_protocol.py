@@ -76,6 +76,14 @@ def test_sir_v2_compiles_to_ruleprotocol_21_while_binding_original_sir_hash():
     assert artifact.protocol.p_id_trust_receipt_ref == receipt.receipt_id
     assert artifact.protocol.p_id_trust_receipt_digest == p_id_trust_receipt_digest(receipt)
     readback_rows = [asdict(item) for item in sorted(sir.readback_contracts, key=lambda item: item.contract_id)]
+    for row in readback_rows:
+        row["postcondition_specs"] = [
+            asdict(witness)
+            for node in sir.think_graph.nodes
+            if getattr(node, "postcondition_contract_required", False)
+            and node.readback_contract.contract_ref == row["contract_id"]
+            for witness in node.postcondition_witnesses
+        ]
     assert artifact.protocol.output_contract["sir_readback_contracts"] == readback_rows
     assert artifact.protocol.output_contract["sir_readback_contracts_digest"] == digest(readback_rows)
     assert artifact.protocol.output_contract["sir_readback_contract_refs"] == [
@@ -157,7 +165,7 @@ def test_sir_v2_protocol_lifecycle_pins_readback_contract_target_and_version():
         contract.contract_id, contract.target_structure_ref,
         contract.expected_structure_version, contract.identity_contract_ref, contract.scope_id,
         contract.observation_method_ref, tuple(contract.postcondition_refs),
-        tuple(contract.postcondition_specs),
+        tuple(artifact.protocol.output_contract["sir_readback_contracts"][0]["postcondition_specs"]),
     ),)
     record = replace(
         life, readback_contracts=(life.readback_contracts[0][:6],),
