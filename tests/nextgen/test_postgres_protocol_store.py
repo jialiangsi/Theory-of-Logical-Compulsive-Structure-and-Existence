@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 psycopg = pytest.importorskip("psycopg")
 
@@ -11,6 +12,14 @@ from lcse_nextgen import (
     ProtocolLifecycle, ProtocolState, PostgresProtocolStore,
     HMACAuthorizationVerifier, HMACExecutionVerifier, HMACReadbackVerifier,
     AuthorizationReceipt, ExecutionReceipt, ReadbackReceipt,
+    Ed25519AuthorizationVerifier, Ed25519CompensationVerifier,
+    Ed25519ExecutionVerifier, Ed25519ProtocolReceiptSigner,
+    Ed25519ReadbackVerifier,
+)
+from lcse_nextgen.postgres_protocol_runtime import create_postgres_protocol_runtime
+from test_protocol_coordinator import (
+    Authorization, Compensation, Execution, Readback, Validation,
+    VERIFIER_ID, PROVIDER_REF, make_request_and_sir,
 )
 
 
@@ -196,3 +205,104 @@ def test_postgres_protocol_store_namespaces_identifiers_per_tenant(postgres_stor
     assert tenant_b.create(shared_b)[1]
     assert tenant_a.get(shared_a.protocol_id) == shared_a
     assert tenant_b.get(shared_b.protocol_id) == shared_b
+
+
+def test_postgres_protocol_runtime_persists_request_and_resumes_after_provider_timeout(postgres_store):
+    _store, dsn, schema, factory = postgres_store
+    with factory() as connection:
+        app_role = connection.execute("SELECT current_user").fetchone()[0]
+
+    # Apply the immutable request/SIR snapshot schema as a separate migration
+    # owner, then grant the runtime role insert/read only.
+    with psycopg.connect(dsn) as connection:
+        connection.execute(f'SET search_path TO "{schema}"')
+        connection.execute("""
+            CREATE TABLE lcse_protocol_request_snapshot (
+                tenant_id TEXT NOT NULL CHECK (tenant_id LIKE 'tenant:%'),
+                protocol_id TEXT NOT NULL CHECK (protocol_id LIKE 'rp:%'),
+                request_hash TEXT NOT NULL CHECK (request_hash ~ '^[0-9a-f]{64}$'),
+                sir_hash TEXT NOT NULL CHECK (sir_hash ~ '^[0-9a-f]{64}$'),
+                idempotency_key TEXT NOT NULL CHECK (length(btrim(idempotency_key)) BETWEEN 1 AND 512),
+                nonce TEXT NOT NULL CHECK (length(btrim(nonce)) BETWEEN 16 AND 512),
+                request_json JSONB NOT NULL,
+                sir_json JSONB NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL,
+                PRIMARY KEY (tenant_id, protocol_id),
+                UNIQUE (tenant_id, idempotency_key),
+                UNIQUE (tenant_id, nonce)
+            )
+        """)
+        connection.execute("""
+            CREATE FUNCTION lcse_guard_protocol_request_snapshot_immutable()
+            RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                RAISE EXCEPTION 'LCSE_PROTOCOL_REQUEST_SNAPSHOT_IMMUTABLE'
+                    USING ERRCODE = '23514';
+            END
+            $$
+        """)
+        connection.execute("""
+            CREATE TRIGGER lcse_protocol_request_snapshot_immutable_guard
+            BEFORE UPDATE OR DELETE ON lcse_protocol_request_snapshot
+            FOR EACH ROW EXECUTE FUNCTION lcse_guard_protocol_request_snapshot_immutable()
+        """)
+        connection.execute("ALTER TABLE lcse_protocol_request_snapshot ENABLE ROW LEVEL SECURITY")
+        connection.execute("ALTER TABLE lcse_protocol_request_snapshot FORCE ROW LEVEL SECURITY")
+        connection.execute("""
+            CREATE POLICY lcse_protocol_request_snapshot_tenant_policy
+            ON lcse_protocol_request_snapshot
+            USING (tenant_id = current_setting('lcse.tenant_id', true))
+            WITH CHECK (tenant_id = current_setting('lcse.tenant_id', true))
+        """)
+        connection.execute(
+            f'GRANT SELECT, INSERT ON lcse_protocol_request_snapshot TO "{app_role}"'
+        )
+        connection.execute(
+            f'REVOKE UPDATE, DELETE, TRUNCATE ON lcse_protocol_request_snapshot FROM "{app_role}"'
+        )
+
+    request, sir = make_request_and_sir()
+    private = Ed25519PrivateKey.from_private_bytes(bytes([11]) * 32)
+    signer = Ed25519ProtocolReceiptSigner(private, VERIFIER_ID)
+    authorization_verifier = Ed25519AuthorizationVerifier(private.public_key(), VERIFIER_ID)
+    execution_verifier = Ed25519ExecutionVerifier(
+        private.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
+    )
+    readback_verifier = Ed25519ReadbackVerifier(private.public_key(), VERIFIER_ID)
+    compensation_verifier = Ed25519CompensationVerifier(
+        private.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
+    )
+    execution = Execution(signer, crash_once=True)
+    providers = {
+        "validation_provider": Validation(),
+        "authorization_provider": Authorization(signer),
+        "execution_provider": execution,
+        "readback_provider": Readback(signer),
+        "compensation_provider": Compensation(signer),
+    }
+    runtime_args = {
+        "connection_factory": factory,
+        "tenant_context": lambda: "tenant:pg-test",
+        "authorization_verifier": authorization_verifier,
+        "execution_verifier": execution_verifier,
+        "readback_verifier": readback_verifier,
+        "compensation_verifier": compensation_verifier,
+        **providers,
+        "clock": lambda: datetime.now(timezone.utc),
+    }
+    runtime = create_postgres_protocol_runtime(**runtime_args)
+    assert runtime.verify_schema()
+    with pytest.raises(TimeoutError):
+        runtime.create_and_run(request, sir)
+
+    pending = runtime.protocol_store.get(request.protocol_id)
+    assert pending is not None and pending.state is ProtocolState.EXECUTING
+    runtime_after_restart = create_postgres_protocol_runtime(**runtime_args)
+    completed = runtime_after_restart.resume(request.protocol_id)
+    assert completed.state is ProtocolState.VERIFIED_COMMITTED
+    assert execution.execute_calls == 2
+    assert runtime_after_restart.verify_protocol_integrity(request.protocol_id)
+    assert runtime_after_restart.protocol_store.verify_audit_chain(request.protocol_id)
+    loaded_request, loaded_sir = runtime_after_restart.load_pair(request.protocol_id)
+    assert loaded_request == request
+    assert loaded_sir == sir
