@@ -1,3 +1,6 @@
+import json
+
+from lcse_nextgen.eag_ps import digest
 from examples.nextgen.deployment_identity_protocol_alpha_demo import run_alpha_demo
 
 
@@ -12,6 +15,14 @@ def test_integrated_alpha_commits_only_after_p_id_sir_ruleprotocol_and_semantic_
     assert result["protocol"]["audit_chain_valid"] is True
     assert result["protocol"]["provider_mode"] == "SIMULATED_TEST_ADAPTER"
     assert result["protocol"]["external_side_effects"] is False
+    bundle = result["run_bundle"]
+    assert bundle["bundle_version"] == "LCSE-NGM-ALPHA-RUN-BUNDLE/1.0"
+    assert bundle["p_id"]["compositional_proof_certificate"]
+    assert bundle["replay_inputs"]["identity_evidence_snapshot"]
+    assert bundle["sir"]["sir_hash"] == result["sir"]["sir_hash"]
+    assert bundle["rule_protocol"]["request_hash"]
+    assert bundle["protocol_lifecycle"]["transition_events"]
+    assert digest(bundle) == result["run_bundle_digest"]
 
 
 def test_integrated_alpha_compensates_when_signed_readback_proves_mismatch():
@@ -58,3 +69,12 @@ def test_integrated_alpha_routes_unresolved_execution_to_manual_recovery():
     assert result["protocol"]["execution_receipt_digest_present"] is True
     assert result["protocol"]["audit_chain_valid"] is True
     assert result["protocol"]["external_side_effects"] is False
+
+
+
+def test_integrated_alpha_writes_the_exact_replay_run_bundle(tmp_path):
+    destination = tmp_path / "artifacts" / "alpha-run.json"
+    result = run_alpha_demo(bundle_path=destination)
+    assert destination.is_file()
+    assert json.loads(destination.read_text(encoding="utf-8")) == result["run_bundle"]
+    assert result["run_bundle_path"] == str(destination)
