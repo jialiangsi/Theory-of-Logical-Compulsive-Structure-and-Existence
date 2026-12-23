@@ -60,6 +60,55 @@ class OpenDomainCandidateResult:
 
 
 @dataclass(frozen=True)
+class PIdIdentityProofBinding:
+    """Public, content-addressed summary of a verified participant identity lock."""
+
+    target_structure_ref: str
+    proof_ref: str
+    receipt_ref: str
+    certificate_ref: str
+    certificate_digest: str
+    identity_contract_ref: str
+    scope_digest: str
+    checker_version: str
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        required = (
+            self.target_structure_ref, self.identity_contract_ref,
+            self.checker_version,
+        )
+        if any(not isinstance(value, str) or not value.strip() for value in required):
+            issues.append("OPEN_DOMAIN_P_ID_BINDING_REQUIRED_FIELD_INVALID")
+        if (
+            not isinstance(self.proof_ref, str)
+            or not self.proof_ref.startswith("proof:p-id:")
+            or len(self.proof_ref) <= len("proof:p-id:")
+        ):
+            issues.append("OPEN_DOMAIN_P_ID_BINDING_PROOF_REF_INVALID")
+        suffix = self.proof_ref[len("proof:p-id:"):] if isinstance(self.proof_ref, str) else ""
+        if (
+            not isinstance(self.receipt_ref, str)
+            or self.receipt_ref != "p-id-receipt-sha256:" + suffix
+        ):
+            issues.append("OPEN_DOMAIN_P_ID_BINDING_RECEIPT_REF_INVALID")
+        if (
+            not isinstance(self.certificate_digest, str)
+            or len(self.certificate_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in self.certificate_digest)
+        ):
+            issues.append("OPEN_DOMAIN_P_ID_BINDING_CERTIFICATE_DIGEST_INVALID")
+        if self.certificate_ref != "ps-certificate-sha256:" + self.certificate_digest:
+            issues.append("OPEN_DOMAIN_P_ID_BINDING_CERTIFICATE_REF_INVALID")
+        if (
+            not isinstance(self.scope_digest, str) or len(self.scope_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in self.scope_digest)
+        ):
+            issues.append("OPEN_DOMAIN_P_ID_BINDING_SCOPE_DIGEST_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
 class OpenDomainRunResult:
     request_id: str
     claim_id: str
@@ -85,6 +134,8 @@ class OpenDomainRunResult:
     local_ontology_unbound_evidence_refs: tuple[str, ...] = ()
     scope_reduction_required: bool = False
     proposed_scope_digest: str = ""
+    identity_lock_status: str = "NOT_REQUIRED"
+    identity_bindings: tuple[PIdIdentityProofBinding, ...] = ()
 
 
 def _to_jsonable(value):
@@ -216,6 +267,20 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
         "local_ontology_unbound_evidence_refs": list(result.local_ontology_unbound_evidence_refs),
         "scope_reduction_required": result.scope_reduction_required,
         "proposed_scope_digest": result.proposed_scope_digest,
+        "identity_lock_status": result.identity_lock_status,
+        "identity_bindings": [
+            {
+                "target_structure_ref": item.target_structure_ref,
+                "proof_ref": item.proof_ref,
+                "receipt_ref": item.receipt_ref,
+                "certificate_ref": item.certificate_ref,
+                "certificate_digest": item.certificate_digest,
+                "identity_contract_ref": item.identity_contract_ref,
+                "scope_digest": item.scope_digest,
+                "checker_version": item.checker_version,
+            }
+            for item in result.identity_bindings
+        ],
     }
 
 
@@ -228,6 +293,20 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         )
         for item in payload["candidates"]
     )
+    identity_bindings = tuple(
+        PIdIdentityProofBinding(**item)
+        for item in payload.get("identity_bindings", ())
+    )
+    if any(item.validate() for item in identity_bindings):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_BINDINGS_INVALID")
+    identity_lock_status = payload.get(
+        "identity_lock_status",
+        "LOCKED_WITHIN_SCOPE" if identity_bindings else "NOT_REQUIRED",
+    )
+    if identity_lock_status not in {"NOT_REQUIRED", "LOCKED_WITHIN_SCOPE"}:
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_INVALID")
+    if (identity_lock_status == "LOCKED_WITHIN_SCOPE") != bool(identity_bindings):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_BINDING_INVALID")
     return OpenDomainRunResult(
         payload["request_id"], payload["claim_id"], payload["scope_id"], candidates,
         payload["completed_at"], payload.get("evidence_snapshot_digest", ""),
@@ -245,6 +324,8 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         local_ontology_unbound_evidence_refs=tuple(payload.get("local_ontology_unbound_evidence_refs", ())),
         scope_reduction_required=payload.get("scope_reduction_required", False),
         proposed_scope_digest=payload.get("proposed_scope_digest", ""),
+        identity_lock_status=identity_lock_status,
+        identity_bindings=identity_bindings,
     )
 
 
@@ -424,6 +505,7 @@ class OpenDomainPipeline:
         _relation_graph_digest: str = "",
         _relation_evaluation_digest: str = "",
         _identity_proofs: tuple[LocalProofRecord, ...] = (),
+        _identity_bindings: tuple[PIdIdentityProofBinding, ...] = (),
         _input_evidence_snapshot_digest: str = "",
     ) -> OpenDomainRunResult:
         now = datetime.now(timezone.utc) if now is None else now
@@ -461,6 +543,26 @@ class OpenDomainPipeline:
                 not isinstance(proof, LocalProofRecord)
                 or proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
                 for proof in _identity_proofs
+            )
+            or not isinstance(_identity_bindings, tuple)
+            or any(
+                not isinstance(binding, PIdIdentityProofBinding) or binding.validate()
+                for binding in _identity_bindings
+            )
+            or (
+                tuple(sorted((item.target_structure_ref for item in _identity_bindings)))
+                != tuple(sorted((item.instance_ref for item in _identity_proofs)))
+            )
+            or len({item.target_structure_ref for item in _identity_bindings})
+                != len(_identity_bindings)
+            or any(
+                binding.proof_ref != proof.proof_ref
+                or binding.certificate_digest != proof.certificate_digest
+                or binding.scope_digest != proof.scope.scope_digest
+                or binding.checker_version != proof.checker_version
+                for binding in _identity_bindings
+                for proof in _identity_proofs
+                if binding.target_structure_ref == proof.instance_ref
             )
             or not isinstance(_input_evidence_snapshot_digest, str)
             or (
@@ -534,6 +636,7 @@ class OpenDomainPipeline:
                 payload_delta={
                     "generated_candidates": [_to_jsonable(item) for item in generated],
                     "identity_proofs": [_to_jsonable(item) for item in _identity_proofs],
+                    "identity_bindings": [_to_jsonable(item) for item in _identity_bindings],
                     "input_evidence_snapshot_digest": _input_evidence_snapshot_digest,
                     "relation_gate": {
                         "status": _relation_gate_status,
@@ -549,8 +652,10 @@ class OpenDomainPipeline:
             )
         elif journal is not None:
             expected_identity_proofs = [_to_jsonable(item) for item in _identity_proofs]
+            expected_identity_bindings = [_to_jsonable(item) for item in _identity_bindings]
             if (
                 journal.payload.get("identity_proofs", []) != expected_identity_proofs
+                or journal.payload.get("identity_bindings", []) != expected_identity_bindings
                 or journal.payload.get("input_evidence_snapshot_digest", "")
                 != _input_evidence_snapshot_digest
             ):
@@ -840,6 +945,10 @@ class OpenDomainPipeline:
             relation_value=_relation_value,
             relation_graph_digest=_relation_graph_digest,
             relation_evaluation_digest=_relation_evaluation_digest,
+            identity_lock_status=(
+                "LOCKED_WITHIN_SCOPE" if _identity_bindings else "NOT_REQUIRED"
+            ),
+            identity_bindings=_identity_bindings,
         )
         if journal is not None:
             result_payload = _run_result_to_payload(result)
@@ -1718,6 +1827,7 @@ class OpenDomainPipeline:
             _relation_graph_digest=relation_graph_digest,
             _relation_evaluation_digest=relation_evaluation_digest,
             _identity_proofs=identity_proofs,
+            _identity_bindings=identity_bindings,
             _input_evidence_snapshot_digest=frozen_input_evidence_snapshot_digest,
         )
         if self.run_store is not None:
