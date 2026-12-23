@@ -240,8 +240,14 @@ def _build_local_source(
         issued_at=(now - timedelta(minutes=1)).isoformat(),
         expires_at=(now + timedelta(hours=1)).isoformat(),
     )
+    source_scope_assumption = (
+        "assumption:source-proof:"
+        + proof_ref.removeprefix("proof:").replace(":", "-")
+    )
     source_scope_snapshot = replace(
-        base_scope, target_contract_ref=contract.contract_ref,
+        base_scope,
+        assumptions=tuple(sorted((*base_scope.assumptions, source_scope_assumption))),
+        target_contract_ref=contract.contract_ref,
     )
     local_scope = source_scope_snapshot.to_local_scope()
     child_nodes = []
