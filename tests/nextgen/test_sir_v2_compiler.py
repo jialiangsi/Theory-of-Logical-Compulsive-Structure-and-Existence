@@ -93,6 +93,27 @@ def test_dsl_fragments_assemble_into_valid_but_non_admissible_sir_v2():
     assert artifact.sir.think_graph.nodes[0].readback_contract.contract_ref==artifact.sir.readback_contracts[0].contract_id
     assert len(artifact.sir_hash)==64
 
+def test_dsl_compiler_generates_independently_checked_ordered_postcondition_witness():
+    context=assembly_context()
+    node=context.think_graph.nodes[0]
+    output=replace(node.candidate_outputs[0],attributes={"cpu":3})
+    context=replace(context,think_graph=replace(
+        context.think_graph,nodes=(replace(node,candidate_outputs=(output,)),)))
+    ordered=compile_dsl_constraint(program({"op":"GE","args":[
+        {"field":"cpu"},{"const":2,"type":"Int"}]}),SCHEMA,
+        binding("balance-updated",ConstraintKind.POSTCONDITION,"source:postcondition"))
+    artifact=assemble_sir_v2((fragments()[0],fragments()[1],ordered),context)
+    witness=artifact.sir.think_graph.nodes[0].postcondition_witnesses[0]
+    assert witness.comparison_operator=="GE"
+    assert artifact.validation.valid
+
+    failing_output=replace(output,attributes={"cpu":1})
+    failing_context=replace(context,think_graph=replace(
+        context.think_graph,nodes=(replace(node,candidate_outputs=(failing_output,)),)))
+    with pytest.raises(ValueError,match="POSTCONDITION_WITNESS_REJECTED"):
+        assemble_sir_v2((fragments()[0],fragments()[1],ordered),failing_context)
+
+
 def test_sir_v2_assembly_rejects_missing_fragments_and_duplicate_constraints():
     with pytest.raises(ValueError,match="AT_LEAST_TWO"):
         assemble_sir_v2((fragments()[0],),assembly_context())
