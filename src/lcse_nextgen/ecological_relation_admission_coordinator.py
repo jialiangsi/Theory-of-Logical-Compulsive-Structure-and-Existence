@@ -12,12 +12,7 @@ from typing import Any
 from .ecological_relation_admission import (
     EcologicalRelationAdmissionDecision,
 )
-from .ecological_relation_replay import EcologicalRelationProofArtifact
 from .locality import LocalProofRecord, ScopeExpansionDelta
-from .open_domain_scope import OpenDomainScopeSnapshot
-from .proof_certificate_v2 import ProofCertificateV2
-from .proof_target_contract import ProofTargetContract
-from .relation_semantics import EcologicalRelationConstraint
 
 
 class EcologicalRelationAdmissionCoordinator:
@@ -110,11 +105,17 @@ class EcologicalRelationAdmissionCoordinator:
         artifact_digest = ""
         plan_id = ""
         try:
-            if not isinstance(scope_snapshot, OpenDomainScopeSnapshot) or scope_snapshot.validate():
+            if (
+                not callable(getattr(scope_snapshot, "validate", None))
+                or scope_snapshot.validate()
+                or not callable(getattr(scope_snapshot, "to_local_scope", None))
+            ):
                 raise ValueError("ECOLOGICAL_COORDINATOR_SCOPE_INVALID")
             constraints = tuple(
                 item for item in scope_snapshot.relation_constraints
-                if isinstance(item, EcologicalRelationConstraint)
+                if all(hasattr(item, name) for name in (
+                    "relation_ref", "proof_target_contract_ref",
+                ))
             )
             if len(constraints) != 1 or len(scope_snapshot.relation_constraints) != 1:
                 raise ValueError("ECOLOGICAL_COORDINATOR_REQUIRES_ONE_ECOLOGICAL_CONSTRAINT")
@@ -125,16 +126,18 @@ class EcologicalRelationAdmissionCoordinator:
 
             contract = self.target_contract_store.get(scope_snapshot.target_contract_ref)
             if (
-                not isinstance(contract, ProofTargetContract)
-                or contract.validate()
+                contract is None
+                or not isinstance(getattr(contract, "ecological_relation_artifact_digest", None), str)
                 or not contract.ecological_relation_artifact_digest
             ):
                 raise ValueError("ECOLOGICAL_COORDINATOR_TARGET_CONTRACT_INVALID")
             artifact_digest = contract.ecological_relation_artifact_digest
             artifact = self.artifact_store.get_by_digest(artifact_digest)
+            artifact_validate = getattr(artifact, "validate", None)
             if (
-                not isinstance(artifact, EcologicalRelationProofArtifact)
-                or artifact.validate()
+                artifact is None
+                or not callable(artifact_validate)
+                or artifact_validate()
                 or artifact.content_digest != artifact_digest
                 or artifact.tenant_ref != scope_snapshot.tenant_ref
                 or artifact.scope_id != scope_snapshot.scope_id
@@ -153,9 +156,11 @@ class EcologicalRelationAdmissionCoordinator:
                 raise ValueError("ECOLOGICAL_COORDINATOR_LOCAL_PROOF_COVERAGE_MISMATCH")
 
             certificate = self.certificate_store.get(artifact.certificate_digest)
+            certificate_validate = getattr(certificate, "validate", None)
             if (
-                not isinstance(certificate, ProofCertificateV2)
-                or certificate.validate()
+                certificate is None
+                or not callable(certificate_validate)
+                or certificate_validate()
                 or certificate.certificate_digest != artifact.certificate_digest
             ):
                 raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_CERTIFICATE_INVALID")
@@ -164,10 +169,14 @@ class EcologicalRelationAdmissionCoordinator:
             if len(required_refs) != 1 + len(local_refs):
                 raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_PROOF_REF_COLLISION")
 
-            historical = tuple(
-                self._proof_from_store(self.local_scope_store, proof_ref)
-                for proof_ref in required_refs
-            )
+            historical_items = []
+            for proof_ref in required_refs:
+                try:
+                    proof = self._proof_from_store(self.local_scope_store, proof_ref)
+                except ValueError:
+                    proof = self._proof_from_store(self.revalidation_store, proof_ref)
+                historical_items.append(proof)
+            historical = tuple(historical_items)
             new_scope = scope_snapshot.to_local_scope()
             delta = ScopeExpansionDelta(new_scope)
             replay_result = self.replay_service.replay(
