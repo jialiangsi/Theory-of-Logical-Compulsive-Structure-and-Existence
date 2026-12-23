@@ -317,6 +317,9 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
                 "identity_contract_ref": item.identity_contract_ref,
                 "scope_digest": item.scope_digest,
                 "checker_version": item.checker_version,
+                "compositional_proof_ref": item.compositional_proof_ref,
+                "compositional_certificate_ref": item.compositional_certificate_ref,
+                "compositional_certificate_digest": item.compositional_certificate_digest,
             }
             for item in result.identity_bindings
         ],
