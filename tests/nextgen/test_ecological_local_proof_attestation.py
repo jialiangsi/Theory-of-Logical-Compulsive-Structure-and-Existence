@@ -1124,7 +1124,10 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
 
     contracts = {}
     for participant in participants:
-        body = identity_contract.body()
+        body = {
+            key: value for key, value in identity_contract.body().items()
+            if key not in {"issuer_ref", "verifier_id"}
+        }
         body.update({
             "scope_digest": scope.to_identity_local_scope(participant).scope_digest,
             "target_structure_ref": participant,
