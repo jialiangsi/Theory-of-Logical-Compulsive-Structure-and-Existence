@@ -77,7 +77,7 @@ SCHEMA = {
     "sets": {},
 }
 EXECUTION_PROVIDER_REF = "provider:alpha-demo:simulated-execution"
-PROTOCOL_VERIFIER_ID = "alpha-demo:protocol-receipts:v1"
+PROTOCOL_VERIFIER_ID = "ed25519:alpha-demo:protocol-receipts:v1"
 
 
 def _program(expression: dict[str, Any]) -> dict[str, Any]:
