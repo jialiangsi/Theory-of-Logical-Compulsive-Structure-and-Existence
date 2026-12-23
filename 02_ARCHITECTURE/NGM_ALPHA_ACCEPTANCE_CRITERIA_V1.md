@@ -71,7 +71,7 @@ The Alpha runtime must execute this order:
 9. Persist the same binding in the durable run journal; recovery must reconstruct and re-verify the proof/receipt and reject any mismatch.
 10. Preserve the original frozen evidence/rule snapshots and make scope expansion produce a new proof obligation rather than silently extending an old proof.
 
-The current research branch already contains the evidence-backed P_id service, the scoped OpenDomain invocation path, signed identity-target authority, result bindings, journal persistence/recovery, and a real evidence-backed in-memory runtime integration test. The Alpha is not complete until these parts are joined in the deployment example and exercised through the production PostgreSQL composition.
+The current research branch now contains the evidence-backed P_id service, scoped OpenDomain invocation, signed identity-target authority, typed P_id compositional proof leaves, independent replay, durable result/journal bindings, and a PostgreSQL 16 end-to-end deployment test. That test exercises the valid deployment plus the three independent counterexamples, proves the three-predicate minimum, persists the receipt/identity record/proof certificate/run journal under tenant RLS, and recovers idempotently. The Alpha is still not released: the test must be packaged as a deterministic operator-runnable demo with trace artifacts, and P_task/P_exec, scope expansion, uncertainty and adversarial demonstrations remain.
 
 ## 5. Required Alpha demonstrations
 
@@ -106,21 +106,22 @@ The current research branch already contains the evidence-backed P_id service, t
 
 ## 6. Proof composition and persistence gates
 
-Before Alpha is called internally verifiable:
+The P_id composition and PostgreSQL deployment integration gates are now implemented and pass on the active research branch:
 
-- P_id must be represented as a typed proof node/reference in the compositional proof artifact, with a dedicated independent verification path; an opaque string or a producer Boolean is insufficient.
-- The P_id certificate and signed receipt must be content-addressed, durable, tenant-bound, and independently readable after persistence.
-- The OpenDomain run journal must bind the P_id proof, receipt, contract, scope, frozen evidence/rule digests, and result digest.
-- The PostgreSQL end-to-end test must exercise the real P_id reducer, PostgreSQL evidence/identity/contract stores, scoped OpenDomain runtime, tenant RLS, and idempotent recovery in one path.
-- A failure in any identity proof, signature, receipt, contract, scope, evidence snapshot, rule snapshot, checker version, or revocation check must fail closed.
+- P_id is a typed leaf in the generic `ProofCertificateV2` DAG and is independently replayed by `PIdIdentityProofNodeVerifier`, including the compositional checker dispatch path.
+- The P_id certificate and signed receipt are content-addressed and persisted in PostgreSQL stores with tenant binding and independent readback.
+- The OpenDomain run journal binds P_id proof, receipt, contract, scope, frozen evidence/rule digests, compositional certificate and result digest; the completed run recovers idempotently.
+- A PostgreSQL 16 E2E test exercises the three-predicate deployment example through the OpenDomain runtime, tenant RLS and recovery.
+- EAG-PS certificate replay accepts canonical JSON persistence round-trips without weakening certificate digest, grammar, witness or scope checks.
 
-Current known gaps before this gate is complete:
+Current known gaps before the bounded internal Alpha is released:
 
-1. The P_id certificate remains its own EAG-PS certificate and is not yet a typed internal node in the generic `ProofCertificateV2` DAG.
-2. The current real OpenDomain/P_id integration test uses in-memory stores; PostgreSQL P_id stores and runtime composition are tested separately, not yet as one full end-to-end run.
-3. The three-predicate deployment identity example is currently tested at the EAG-PS solver level; it has not yet been wired into the complete OpenDomain runtime demonstration.
-4. Full task/environment operation execution, independent provider readback, and postcondition closure are not part of the current P_id integration test.
-5. Production KMS/HSM/PKI custody, rotation/revocation operations, external provider adapters, WORM audit, SLO/observability, security review, load/chaos/failover, and disaster-recovery acceptance remain outstanding.
+1. Package the passing deployment E2E as a deterministic operator-runnable demo with seeded data, command, expected outputs, proof/evidence trace bundle and recovery replay instructions.
+2. Add P_task/P_exec operation acceptance/rejection, identity-preserving/identity-breaking transformation and independent postcondition/readback examples.
+3. Demonstrate object-, semantic- and evidence-axis scope expansion; evidence expiry, revocation and conflict; and explicit UNKNOWN/CONFLICT/OUT_OF_SCOPE/INVALID/RESOURCE_LIMIT presentations.
+4. Add adversarial tamper, replay, key/contract mismatch and resource-boundary cases to the demo bundle.
+5. The thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; they must not be promoted to SATISFIED.
+6. Production KMS/HSM/PKI custody, rotation/revocation operations, external provider adapters, WORM audit, SLO/observability, security review, load/chaos/failover, and disaster-recovery acceptance remain outstanding.
 
 ## 7. Release gate and claim discipline
 
