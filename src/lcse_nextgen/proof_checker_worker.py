@@ -20,7 +20,10 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from .evidence import HMACEvidenceRevocationVerifier, HMACEvidenceVerifier
 from .finite_rule_compositional_checker import FiniteRuleCompositionalCertificateChecker
 from .checker_executor import CheckerDecision
-from .proof_revalidation import HMACProofRevalidationVerifier, ProofRevalidationStatus
+from .proof_revalidation import (
+    Ed25519ProofRevalidationVerifier, HMACProofRevalidationVerifier,
+    ProofRevalidationStatus,
+)
 from .ps_identity import Ed25519PSIdentityReceiptVerifier
 from .ps_identity_sources import Ed25519PSIdentityTargetContractVerifier
 from .ps_identity_revocation import Ed25519PSIdentityRevocationSnapshotVerifier
@@ -348,23 +351,52 @@ class HMACReferenceTrustProfile:
 
     def _parse_proof_revalidation_verifier(self, raw):
         if raw is None:
+            self._proof_revalidation_checker_version = None
             return None
-        if not isinstance(raw, dict) or set(raw) != {"signer_id", "checker_ref", "key_b64"}:
+        if not isinstance(raw, dict):
             raise ValueError("TRUST_PROFILE_PROOF_REVALIDATION_VERIFIER_INVALID")
-        if set(raw) not in (
-            {"signer_id", "checker_ref", "key_b64"},
-            {"signer_id", "checker_ref", "checker_version", "key_b64"},
-        ):
-            raise ValueError("TRUST_PROFILE_PROOF_REVALIDATION_VERIFIER_INVALID")
+        algorithm = raw.get("algorithm", "HMAC_SHA256")
+        common = {"signer_id", "checker_ref", "checker_version"}
+        if algorithm == "HMAC_SHA256":
+            allowed = (
+                common | {"key_b64"},
+                (common - {"checker_version"}) | {"key_b64"},
+            )
+            if set(raw) not in allowed:
+                raise ValueError("TRUST_PROFILE_PROOF_REVALIDATION_VERIFIER_INVALID")
+            key_name = "key_b64"
+        elif algorithm == "ED25519":
+            allowed = (
+                common | {"algorithm", "public_key_b64"},
+                (common - {"checker_version"}) | {"algorithm", "public_key_b64"},
+            )
+            if set(raw) not in allowed:
+                raise ValueError("TRUST_PROFILE_PROOF_REVALIDATION_VERIFIER_INVALID")
+            key_name = "public_key_b64"
+        else:
+            raise ValueError("TRUST_PROFILE_PROOF_REVALIDATION_ALGORITHM_UNSUPPORTED")
+        for name in ("signer_id", "checker_ref"):
+            if not isinstance(raw.get(name), str) or not raw[name].strip():
+                raise ValueError("TRUST_PROFILE_PROOF_REVALIDATION_VERIFIER_INVALID")
         self._proof_revalidation_checker_version = raw.get("checker_version")
         if self._proof_revalidation_checker_version is not None and (
             not isinstance(self._proof_revalidation_checker_version, str)
-            or not self._proof_revalidation_checker_version
+            or not self._proof_revalidation_checker_version.strip()
         ):
             raise ValueError("TRUST_PROFILE_PROOF_REVALIDATION_CHECKER_VERSION_INVALID")
-        return HMACProofRevalidationVerifier(
-            _decode_key(raw["key_b64"], "TRUST_PROFILE_PROOF_REVALIDATION_KEY_INVALID"),
-            raw["signer_id"], raw["checker_ref"],
+        key = _decode_key(
+            raw[key_name],
+            "TRUST_PROFILE_PROOF_REVALIDATION_KEY_INVALID",
+        )
+        if algorithm == "HMAC_SHA256":
+            return HMACProofRevalidationVerifier(
+                key, raw["signer_id"], checker_ref=raw["checker_ref"],
+            )
+        if len(key) != 32:
+            raise ValueError("TRUST_PROFILE_PROOF_REVALIDATION_ED25519_KEY_SIZE_INVALID")
+        return Ed25519ProofRevalidationVerifier(
+            Ed25519PublicKey.from_public_bytes(key),
+            raw["signer_id"], checker_ref=raw["checker_ref"],
         )
 
     def _verify_p_id_revocation(self, snapshot, receipt_ref, tenant_ref, now):
