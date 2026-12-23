@@ -1735,13 +1735,13 @@ class OpenDomainPipeline:
             if self.run_store is not None else None
         )
         frozen_input_evidence_snapshot_digest = input_snapshot.snapshot_digest
-        identity_input_snapshot = self.evidence_store.snapshot_for_claims(
-            scope_snapshot.claim_refs, scope_snapshot.scope_id,
-        )
-        identity_evidence_snapshot_digest = (
-            identity_input_snapshot.snapshot_digest
-            if scope_snapshot.identity_lock_required else ""
-        )
+        identity_input_snapshot = None
+        identity_evidence_snapshot_digest = ""
+        if scope_snapshot.identity_lock_required:
+            identity_input_snapshot = self.evidence_store.snapshot_for_claims(
+                scope_snapshot.claim_refs, scope_snapshot.scope_id,
+            )
+            identity_evidence_snapshot_digest = identity_input_snapshot.snapshot_digest
         if existing_journal is not None and existing_journal.state != "PREPARED":
             persisted_input_digest = existing_journal.payload.get(
                 "input_evidence_snapshot_digest",
