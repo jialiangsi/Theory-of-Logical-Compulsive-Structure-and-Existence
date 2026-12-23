@@ -35,7 +35,7 @@ def _decode(payload: str) -> ProtocolLifecycle:
         raise ValueError("PROTOCOL_READBACK_CONTRACTS_INVALID")
     contracts = []
     for item in raw_contracts:
-        if not isinstance(item, (list, tuple)) or len(item) != 5:
+        if not isinstance(item, (list, tuple)) or len(item) not in {5, 6}:
             raise ValueError("PROTOCOL_READBACK_CONTRACTS_INVALID")
         contracts.append(tuple(item))
     value["readback_contracts"] = tuple(contracts)
@@ -372,7 +372,7 @@ class SQLiteProtocolStore:
                         return False
                     normalized_contracts = tuple(
                         tuple(item) for item in raw_contracts
-                        if isinstance(item, (list, tuple)) and len(item) == 5
+                        if isinstance(item, (list, tuple)) and len(item) in {5, 6}
                     )
                     if len(normalized_contracts) != len(raw_contracts):
                         return False
