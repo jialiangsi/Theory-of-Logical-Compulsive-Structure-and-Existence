@@ -2630,21 +2630,40 @@ def test_postgres_runtime_requires_both_durable_p_id_stores(migrated_postgres_ru
         def assess(self, candidate, *, scope_id, now):
             raise AssertionError("unused in composition test")
 
-    class IdentityReducer:
-        def __init__(self, contract_store):
-            self.record_store = identity_record_store
-            self.projector = SimpleNamespace(
-                resolver=SimpleNamespace(contract_store=contract_store),
-            )
+    from lcse_nextgen.ps_identity import PSIdentityReductionService
 
-        def reduce(self, scope, evidence_snapshot, *, target_structure_ref, now):
+    class Projector:
+        def __init__(self, contract_store):
+            self.resolver = SimpleNamespace(contract_store=contract_store)
+        def tenant_context(self):
+            return tenant
+        def verify_integrity(self):
+            return True
+        def project(self, *args, **kwargs):
             raise AssertionError("unused in composition test")
+        def verify(self, *args, **kwargs):
+            return False
+
+    class Signer:
+        def sign(self, body):
+            raise AssertionError("unused in composition test")
+
+    class ReceiptVerifier:
+        def verify(self, receipt, expected, *, now):
+            return False
+
+    def identity_reducer(contract_store):
+        return PSIdentityReductionService(
+            projector=Projector(contract_store), signer=Signer(),
+            receipt_verifier=ReceiptVerifier(), record_store=identity_record_store,
+            checker_version="eag-ps-checker:composition-test",
+        )
 
     runtime = create_postgres_open_domain_runtime(
         generator=Generator(), evidence_provider=Provider(), formal_checker=Checker(),
         connection_factory=app_factory, tenant_context=lambda: tenant,
         evidence_verifier=evidence_verifier, formal_verifier=formal_verifier,
-        identity_reducer=IdentityReducer(identity_contract_store),
+        identity_reducer=identity_reducer(identity_contract_store),
     )
     assert runtime.identity_record_store is identity_record_store
     assert runtime.identity_contract_store is identity_contract_store
@@ -2655,7 +2674,7 @@ def test_postgres_runtime_requires_both_durable_p_id_stores(migrated_postgres_ru
             generator=Generator(), evidence_provider=Provider(), formal_checker=Checker(),
             connection_factory=app_factory, tenant_context=lambda: tenant,
             evidence_verifier=evidence_verifier, formal_verifier=formal_verifier,
-            identity_reducer=IdentityReducer(
+            identity_reducer=identity_reducer(
                 InMemoryPSIdentityTargetContractStore(tenant),
             ),
         )
