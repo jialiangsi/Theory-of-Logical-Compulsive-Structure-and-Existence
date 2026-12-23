@@ -45,7 +45,10 @@ class EcologicalRelationAdmissionCoordinator:
             value = getattr(owner, attr, None)
             if value is None or (method is not None and not callable(getattr(value, method, None))):
                 raise ValueError("ECOLOGICAL_COORDINATOR_DEPENDENCY_MISSING:" + attr)
-        if not callable(getattr(replay_scope_store, "get_proof", None)):
+        if (
+            not callable(getattr(replay_scope_store, "get_proof", None))
+            or not callable(getattr(replay_store, "get_proof", None))
+        ):
             raise ValueError("ECOLOGICAL_COORDINATOR_PROOF_LOOKUP_REQUIRED")
         self.replay_service = replay_service
         self.admission_gate = admission_gate
@@ -200,7 +203,7 @@ class EcologicalRelationAdmissionCoordinator:
                 or decision.relation_ref != relation_ref
                 or decision.scope_digest != scope_snapshot.scope_digest
                 or decision.artifact_digest != artifact_digest
-                or decision.plan_id != plan_id
+                or decision.replay_plan_id != plan_id
             ):
                 raise ValueError("ECOLOGICAL_COORDINATOR_GATE_DECISION_BINDING_MISMATCH")
             return decision
