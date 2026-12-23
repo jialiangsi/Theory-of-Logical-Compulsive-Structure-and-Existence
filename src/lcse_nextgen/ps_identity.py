@@ -1018,8 +1018,6 @@ class PSIdentityReductionService:
         scope_issues = scope.validate()
         if scope_issues:
             return tuple(sorted(set(scope_issues)))
-        if not scope.identity_lock_required:
-            return ("P_ID_REPLAY_SCOPE_DOES_NOT_REQUIRE_IDENTITY_LOCK",)
         try:
             if (
                 self.record_store.tenant_context() != scope.tenant_ref
@@ -1214,7 +1212,7 @@ class PIdIdentityProofNodeVerifier:
                 "FAIL", ("P_ID_NODE_RECEIPT_BINDING_MISMATCH",),
             )
         if (
-            target_ref not in scope_snapshot.identity_target_refs
+            target_ref not in (scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,))
             or node.claim_ref != getattr(claim, "claim_id", None)
             or getattr(claim, "subject_ref", None) != target_ref
             or getattr(claim, "scope_id", None) != scope_snapshot.scope_id
