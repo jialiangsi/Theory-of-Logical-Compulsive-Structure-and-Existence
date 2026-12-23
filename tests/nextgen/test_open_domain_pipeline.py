@@ -166,6 +166,17 @@ def test_open_domain_pipeline_resumes_unknown_formal_result_idempotently(tmp_pat
     assert candidate_store.get("candidate:pipeline").version == 4
     assert evidence_store.verify_integrity() and candidate_store.verify_integrity()
 
+def test_open_domain_formal_failure_is_presented_as_invalid(tmp_path):
+    pipeline, _evidence_store, _candidate_store, _checker = build_pipeline(
+        tmp_path, statuses=(CheckStatus.FAIL,),
+    )
+    result = pipeline.run(request(), now=NOW).candidates[0]
+    assert result.state is CandidateState.REJECTED
+    assert result.reason == "FORMAL_CHECK_FAILED"
+    assert result.presentation_status == "INVALID"
+    assert result.admissible is False
+
+
 def test_open_domain_pipeline_never_admits_invalid_evidence_receipt(tmp_path):
     bundle = make_bundle()
     bad_bundle = EvidenceBundle(bundle.record, replace(bundle.receipt, signature="0"*64))
@@ -218,6 +229,7 @@ def test_open_domain_pipeline_rejects_scope_mismatch_and_duplicate_candidates(tm
     pipeline, _evidence_store, _candidate_store, _ = build_pipeline(tmp_path, candidate=bad_candidate)
     result = pipeline.run(request(), now=NOW).candidates[0]
     assert not result.admissible and "CANDIDATE_SCOPE_MISMATCH" in result.errors[0]
+    assert result.presentation_status == "OUT_OF_SCOPE"
 
 def test_open_domain_pipeline_rejects_duplicate_candidate_ids(tmp_path):
     candidate = make_candidate()
@@ -284,6 +296,7 @@ def test_open_domain_pipeline_keeps_candidate_evidence_scopes_isolated(tmp_path)
     assert by_id[positive.candidate_id].admissible
     assert by_id[positive.candidate_id].evidence_value == FourValue.TRUE.value
     assert by_id[negative.candidate_id].state is CandidateState.REJECTED
+    assert by_id[negative.candidate_id].presentation_status == "FALSE"
     assert not by_id[negative.candidate_id].admissible
     assert by_id[negative.candidate_id].evidence_value == FourValue.FALSE.value
 
