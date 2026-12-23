@@ -795,7 +795,8 @@ def test_object_domain_closure_status_roundtrips_through_json_payload():
 
 def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment():
     from lcse_nextgen.relation_semantics import (
-        EcologicalRelationKind,EcologicalRelationProofInputs,
+        EcologicalRelationKind,EcologicalRelationConstraintElementProofInput,
+        EcologicalRelationProofInputs,
         build_ecological_relation_constraint,resolve_ecological_relation_preconditions,
     )
     base_scope=make_scope(target_ref="object:a")
