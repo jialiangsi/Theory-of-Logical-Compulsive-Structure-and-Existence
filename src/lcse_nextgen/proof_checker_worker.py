@@ -553,7 +553,10 @@ class HMACReferenceTrustProfile:
         """Verify the relation artifact and every bounded transitive source attestation."""
         inconclusive = False
         for artifact in bundle.ecological_relation_artifacts:
-            if artifact.schema_version != "lcse-ecological-relation-proof/3":
+            if artifact.schema_version not in {
+                "lcse-ecological-relation-proof/3",
+                "lcse-ecological-relation-proof/4",
+            }:
                 return False
             relation_kind = getattr(artifact.relation_kind, "value", artifact.relation_kind)
             profile = self.ecological_rule_profiles.get(relation_kind)
