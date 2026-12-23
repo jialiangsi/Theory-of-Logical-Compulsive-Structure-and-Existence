@@ -25,6 +25,12 @@ from .eag_ps import digest
 
 
 @dataclass(frozen=True)
+class EcologicalRelationAdmissionPreflight:
+    passed: bool
+    decision: "EcologicalRelationAdmissionDecision"
+
+
+@dataclass(frozen=True)
 class EcologicalRelationAdmissionDecision:
     status: str
     relation_ref: str
@@ -244,6 +250,31 @@ class EcologicalRelationAdmissionGate:
                 raise ValueError("ECOLOGICAL_ADMISSION_P_ID_RECEIPT_BINDING_INVALID")
             verified.append(binding.proof_ref)
         return tuple(sorted(verified))
+
+    def preflight(
+        self, scope_snapshot: OpenDomainScopeSnapshot, *, now: datetime | None = None,
+    ) -> EcologicalRelationAdmissionPreflight:
+        """Verify all signed relation inputs before allocating proof-replay work.
+
+        A deliberately nonexistent, syntactically valid plan ID makes evaluate()
+        traverse the same tenant, store-integrity, target-contract, artifact,
+        participant-identity, semantic-availability and proof-closure checks,
+        then stop at the replay-plan lookup. Only that exact terminal issue
+        represents a successful preflight.
+        """
+        sentinel_plan_id = "proof-revalidation-plan:" + ("0" * 64)
+        decision = self.evaluate(
+            scope_snapshot, SimpleNamespace(plan_id=sentinel_plan_id), now=now,
+        )
+        passed = (
+            decision.status == "INCONCLUSIVE"
+            and decision.issues == ("ECOLOGICAL_ADMISSION_REPLAY_PLAN_INVALID",)
+            and bool(decision.relation_ref)
+            and bool(decision.scope_digest)
+            and len(decision.artifact_digest) == 64
+            and all(ch in "0123456789abcdef" for ch in decision.artifact_digest)
+        )
+        return EcologicalRelationAdmissionPreflight(passed, decision)
 
     def evaluate(
         self, scope_snapshot: OpenDomainScopeSnapshot, replay_result: Any,
