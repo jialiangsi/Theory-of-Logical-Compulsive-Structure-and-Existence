@@ -1202,6 +1202,137 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_RUN_STORE_REQUIRED_FOR_RECOVERY")
         run_result_payload = journal.payload.get("run_result")
         relation_gate = journal.payload.get("relation_gate")
+        if (
+            journal.state == "COMPLETED"
+            and journal.payload.get("identity_revalidation_required") is True
+        ):
+            if (
+                not isinstance(run_result_payload, Mapping)
+                or digest(run_result_payload) != journal.payload.get("result_digest")
+            ):
+                raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_RESULT_DIGEST_MISMATCH")
+            raw_scope = journal.payload.get("identity_revalidation_scope")
+            if not isinstance(raw_scope, Mapping):
+                raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_SCOPE_MISSING")
+            result_scope = _scope_snapshot_from_payload(dict(raw_scope))
+            if (
+                result_scope.validate()
+                or result_scope.scope_id != scope_snapshot.scope_id
+                or result_scope.tenant_ref != scope_snapshot.tenant_ref
+                or result_scope.scope_digest
+                    != journal.payload.get("identity_revalidation_scope_digest")
+                or result_scope.evidence_domain.snapshot_digest
+                    != journal.payload.get("identity_revalidation_scope_evidence_digest")
+            ):
+                raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_SCOPE_BINDING_INVALID")
+            raw_targets = journal.payload.get("identity_revalidation_target_refs")
+            raw_scopes = journal.payload.get("identity_revalidation_scope_digests")
+            if not isinstance(raw_targets, list) or not isinstance(raw_scopes, list):
+                raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_TARGETS_INVALID")
+            target_refs = tuple(raw_targets)
+            scope_digests = tuple((item[0], item[1]) for item in raw_scopes)
+            if (
+                not target_refs
+                or target_refs != tuple(sorted(set(target_refs)))
+                or tuple(target for target, _ in scope_digests) != target_refs
+            ):
+                raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_TARGETS_INVALID")
+            base_result = _run_result_from_payload(dict(run_result_payload))
+            bindings = {
+                item.target_structure_ref: item for item in base_result.identity_bindings
+            }
+            for target_ref, expected_digest in scope_digests:
+                binding = bindings.get(target_ref)
+                current_digest = result_scope.to_identity_local_scope(
+                    target_ref,
+                ).scope_digest
+                if (
+                    binding is None
+                    or current_digest != expected_digest
+                    or current_digest == binding.scope_digest
+                ):
+                    raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_SCOPE_DIGEST_INVALID")
+            current_identity_snapshot = self.evidence_store.snapshot_for_claims(
+                tuple(sorted(set(result_scope.claim_refs))),
+                result_scope.scope_id,
+                now=now,
+            )
+            if (
+                current_identity_snapshot.snapshot_digest
+                != journal.payload.get("identity_revalidation_source_evidence_snapshot_digest")
+            ):
+                raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_SOURCE_SNAPSHOT_DRIFT")
+            delta = OpenDomainScopeExpansionDelta.between(
+                scope_snapshot, result_scope,
+            )
+            if digest(_to_jsonable(delta)) != journal.payload.get(
+                "identity_revalidation_scope_delta_digest"
+            ):
+                raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_SCOPE_DELTA_DIGEST_MISMATCH")
+            try:
+                plan_time = datetime.fromisoformat(
+                    base_result.completed_at.replace("Z", "+00:00")
+                )
+            except (AttributeError, ValueError):
+                raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_COMPLETION_TIME_INVALID") from None
+            if plan_time.tzinfo is None:
+                raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_COMPLETION_TIME_INVALID")
+            local_delta = delta.to_locality_delta(scope_snapshot)
+            local_proofs = tuple(
+                proof for proof in proofs
+                if proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
+            )
+            proof_plan = build_proof_revalidation_plan(
+                local_proofs, local_delta, now=plan_time,
+            )
+            if proof_plan.plan_digest != journal.payload.get(
+                "identity_revalidation_proof_plan_digest"
+            ):
+                raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_PROOF_PLAN_DIGEST_MISMATCH")
+            recovered_candidates = []
+            for item in base_result.candidates:
+                current = self.candidate_store.get(item.candidate_id)
+                errors = tuple(sorted(set(item.errors + ("P_ID_REVALIDATION_REQUIRED",))))
+                if current is None:
+                    recovered_candidates.append(replace(
+                        item,
+                        state=CandidateState.UNRESOLVED,
+                        admissible=False,
+                        evidence_value=FourValue.UNKNOWN.value,
+                        errors=errors,
+                    ))
+                    continue
+                if current.state not in {
+                    CandidateState.UNRESOLVED,
+                    CandidateState.REJECTED,
+                    CandidateState.EVIDENCE_CONFLICT,
+                }:
+                    raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_CANDIDATE_STATE_INVALID")
+                recovered_candidates.append(self._result(
+                    current.candidate, current.state, False, current.evidence_value,
+                    self._assessment_digest(current),
+                    base_result.evidence_snapshot_digest, errors,
+                    version=current.version,
+                ))
+            return replace(
+                base_result,
+                candidates=tuple(recovered_candidates),
+                overall_status="IDENTITY_REVALIDATION_REQUIRED",
+                input_scope_digest=scope_snapshot.scope_digest,
+                result_scope_digest=result_scope.scope_digest,
+                scope_expansion_delta=delta,
+                proof_revalidation_plan=proof_plan,
+                identity_lock_status="REVALIDATION_REQUIRED",
+                identity_revalidation_required=True,
+                identity_revalidation_target_refs=target_refs,
+                identity_revalidation_scope_digests=scope_digests,
+                identity_revalidation_scope_evidence_digest=(
+                    result_scope.evidence_domain.snapshot_digest
+                ),
+                identity_revalidation_source_evidence_snapshot_digest=(
+                    current_identity_snapshot.snapshot_digest
+                ),
+            )
         if journal.state == "COMPLETED" and journal.payload.get("local_ontology_reduction_required") is True:
             if not isinstance(run_result_payload, Mapping) or digest(run_result_payload) != journal.payload.get("result_digest"):
                 raise ValueError("OPEN_DOMAIN_LOCAL_ONTOLOGY_RESULT_DIGEST_MISMATCH")
