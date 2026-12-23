@@ -507,20 +507,35 @@ def _append_readback_evidence(context, protocol_request, *, scenario: str):
             "observed_state_hash": observed_state_hash,
             "observed_attributes": observed_attributes,
         }
-        record = EvidenceRecord(
-            f"evidence:alpha-readback:{index}", claim_id,
-            "SUPPORTS" if satisfied else "REFUTES",
-            f"source:alpha-readback:{index}", f"family:alpha-readback:{index}",
-            scope_id, now.isoformat(), payload, digest(payload), EvidenceVerification.VERIFIED,
-            (context["now"] + timedelta(hours=1)).isoformat(),
-            (f"provenance:alpha-readback:{index}",),
-        )
-        receipt = evidence_store.verifier.sign(
-            record, verified_at=now.isoformat(),
-            expires_at=(context["now"] + timedelta(hours=1)).isoformat(),
-        )
-        evidence_store.append_evidence(record, receipt=receipt, now=now)
         claim_ids.append(claim_id)
+        # UNKNOWN has a registered claim but no attested observation. CONFLICT
+        # has two independently signed, contradictory records for one observation.
+        if scenario == "UNKNOWN" and index == 0:
+            continue
+        polarities = (
+            ("SUPPORTS", "REFUTES")
+            if scenario == "CONFLICT" and index == 0
+            else (("SUPPORTS" if satisfied else "REFUTES"),)
+        )
+        for polarity_index, polarity in enumerate(polarities):
+            evidence_id = (
+                f"evidence:alpha-readback:{index}"
+                if polarity_index == 0
+                else f"evidence:alpha-readback-conflict:{index}"
+            )
+            record = EvidenceRecord(
+                evidence_id, claim_id, polarity,
+                f"source:alpha-readback:{index}:{polarity_index}",
+                f"family:alpha-readback:{index}:{polarity_index}",
+                scope_id, now.isoformat(), payload, digest(payload), EvidenceVerification.VERIFIED,
+                (context["now"] + timedelta(hours=1)).isoformat(),
+                (f"provenance:alpha-readback:{index}:{polarity_index}",),
+            )
+            receipt = evidence_store.verifier.sign(
+                record, verified_at=now.isoformat(),
+                expires_at=(context["now"] + timedelta(hours=1)).isoformat(),
+            )
+            evidence_store.append_evidence(record, receipt=receipt, now=now)
     snapshot = evidence_store.snapshot_for_claims(tuple(sorted(claim_ids)), scope_id, now=now)
     return snapshot.snapshot_digest, observed_state_hash
 
@@ -601,7 +616,8 @@ def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: 
             return signer.sign_readback(
                 record, readback_contract_ref=contract[0],
                 target_structure_ref=contract[1], observed_version=contract[2],
-                observed_state_hash=observed_state_hash, outcome=scenario,
+                observed_state_hash=observed_state_hash,
+                outcome=scenario if scenario in {"MATCH", "MISMATCH"} else "MATCH",
                 observed_at=now.isoformat(),
                 receipt_id="readback:alpha-demo:" + scenario.lower(),
                 provider_ref=contract[5],
@@ -626,7 +642,13 @@ def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: 
         readback_provider=Readback(), compensation_provider=Compensation(),
         clock=lambda: now,
     )
-    result = coordinator.create_and_run(protocol_request)
+    try:
+        coordinator.create_and_run(protocol_request)
+    except ValueError as exc:
+        if scenario not in {"UNKNOWN", "CONFLICT"} or str(exc) != "PROTOCOL_READBACK_RECEIPT_INVALID":
+            raise
+        # The evidence resolver rejects the optimistic MATCH claim. The
+        # lifecycle remains READBACK_PENDING and cannot commit or compensate.
     persisted = store.get(protocol_request.protocol_id)
     return {
         "record": persisted,
@@ -639,7 +661,7 @@ def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: 
 
 
 def run_alpha_demo(*, scenario: str = "MATCH") -> dict[str, Any]:
-    if scenario not in {"MATCH", "MISMATCH"}:
+    if scenario not in {"MATCH", "MISMATCH", "UNKNOWN", "CONFLICT"}:
         raise ValueError("ALPHA_SCENARIO_UNSUPPORTED")
     open_domain_report, context = run_demo(include_context=True)
     try:
@@ -652,10 +674,12 @@ def run_alpha_demo(*, scenario: str = "MATCH") -> dict[str, Any]:
             snapshot_digest=snapshot_digest, observed_state_hash=observed_state_hash,
         )
         record = protocol_result["record"]
-        expected_state = (
-            ProtocolState.VERIFIED_COMMITTED if scenario == "MATCH"
-            else ProtocolState.COMPENSATED
-        )
+        expected_state = {
+            "MATCH": ProtocolState.VERIFIED_COMMITTED,
+            "MISMATCH": ProtocolState.COMPENSATED,
+            "UNKNOWN": ProtocolState.READBACK_PENDING,
+            "CONFLICT": ProtocolState.READBACK_PENDING,
+        }[scenario]
         if record.state is not expected_state:
             raise RuntimeError(
                 "ALPHA_PROTOCOL_TERMINAL_STATE_MISMATCH:"
