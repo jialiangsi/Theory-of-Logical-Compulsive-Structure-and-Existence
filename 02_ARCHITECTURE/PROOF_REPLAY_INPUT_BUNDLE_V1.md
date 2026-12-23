@@ -1,4 +1,4 @@
-# Proof Replay Input Bundle — current schema v3 (historical v1 filename)
+# Proof Replay Input Bundle — current schema v6 (historical v1 filename)
 
 Status: IMPLEMENTED REFERENCE CONTRACT / NOT YET PRODUCTION-ACCEPTED
 
@@ -10,7 +10,7 @@ A bundle is an input package, not a proof. A valid bundle digest proves only tha
 
 ## Payload contents
 
-Schema identifier: `lcse-proof-replay-input/3`. Schema v1 is superseded because signed target-contract assignment domains were separated; schema v2 is superseded by typed ecological-relation proof artifacts. Older payloads are not silently reinterpreted as v3.
+Schema identifier: `lcse-proof-replay-input/6`. Schemas v1–v5 are historical and are not silently reinterpreted as v6. V6 adds bounded transitive ecological proof-reference attestations (P_id receipt roots and recursively linked local proof-source certificates), typed hydration of those attestations, and complete old/new committed scope snapshot binding.
 
 The canonical body contains:
 
@@ -43,7 +43,7 @@ No signing key or secret is included in the bundle. The trust_profile_ref is onl
 ## Checker process protocol
 
 - Legacy metadata-only request: LCSE-PROOF-CHECKER/1.
-- Bundle-aware request: LCSE-PROOF-CHECKER/2, carrying input_bundle (including the full rule registry snapshot).
+- Bundle-aware request: `LCSE-PROOF-CHECKER/5`, carrying the complete canonical V6 `input_bundle` (including the full rule registry snapshot and transitive proof-reference attestations).
 - A bundle-aware response must include input_bundle_digest inside the decision. The subprocess adapter rejects missing or mismatched echoes.
 - The executor additionally requires the returned CheckerDecision.input_bundle_digest to equal the exact bundle digest built for the task before asking the receipt signer to attest the result.
 
@@ -51,8 +51,8 @@ The process adapter enforces command allowlisting, no shell, a restricted enviro
 
 ## Important limitations
 
-- Bundle construction is implemented; an independently deployed checker that consumes and semantically replays this bundle is not yet delivered in this repository.
-- The rule/evidence/target reference verifiers still include HMAC reference implementations. A production public-key key registry, rotation/revocation policy, KMS/HSM signing and independent trust-root distribution remain.
+- The canonical V6 builder, strict payload hydration, reference worker and resource-bounded subprocess adapter are implemented. The remaining V6 closure gate is a single fully valid end-to-end fixture combining the real signed P_id receipt/revocation, A→B→C local proof-source attestations, V4 ecological artifact, committed scopes, canonical serialization and the actual isolated subprocess worker. The current V4/V6 builder fixture still stubs full semantic validation, while the real cryptographic multi-hop fixture still invokes the trust-profile verifier in-process.
+- Evidence, evidence-revocation, rule-publication and local proof-target-contract authorities still include HMAC reference implementations. P_id identity contracts/receipts/revocation and local proof-revalidation receipts can be verified with pinned Ed25519 public keys; the worker trust profile accepts legacy HMAC-SHA256 and explicit Ed25519 source-replay verification. A production public-key authority registry, governed profile publication, key rotation/revocation, KMS/HSM custody and independent trust-root distribution remain.
 - The PostgreSQL runtime factory can opt into the independent path by supplying an independent checker and a pinned trust_profile_ref. It then constructs the bundle builder from the same tenant-scoped stores and requires committed old/new scope snapshots. The default remains the in-process reference checker.
 - The bundle is currently scoped to finite-rule/2 compositional proof replay. It is not a universal SIR execution artifact and does not establish arbitrary-domain completeness.
 - Passing unit/CI tests does not establish production deployment acceptance.
@@ -92,3 +92,13 @@ The shipped HMAC reference worker (`proof_checker_worker.evaluate_bundle`) now r
 
 
 The optional `ecological_rule_profiles` trust-profile field is an array of relation-kind entries. Each entry contains the exact obligation-kind set and approved rule triples for each obligation. Profile entries are unique per relation kind; obligation entries and rule triples must be non-empty, canonical and digest-valid. A production rollout must replace the file-based HMAC reference authority with independently governed signed profile publication, key rotation/revocation and auditable approval.
+
+
+## Current V6 transitive proof-source and worker boundary
+
+- The V6 payload carries a sorted, bounded set of `EcologicalProofReferenceAttestation` records. Direct proof-reference bindings must match the artifact exactly; local proof dependencies must form an exact acyclic closure with no missing, orphaned, duplicate or unconsumed source edges. The closure has explicit node and depth limits.
+- A P_id leaf binds the participant identity contract, identity record/receipt and signed revocation snapshot. A local proof-source node binds its historical `LocalProofRecord`, `ProofCertificateV2`, immutable source `OpenDomainScopeSnapshot`, signed `ProofTargetContract`, revalidation task/receipt and source replay digest. The worker independently checks the pinned authority, receipt signature, target contract, scope projection and dependency closure.
+- The worker accepts HMAC-SHA256 local source replay authorities for compatibility and Ed25519 public-key-only authorities for asymmetric receipt verification. Trust-profile private signing keys are never transported in the bundle.
+- The V4 ecological artifact deliberately excludes the complete scope snapshot digest from its content-addressed body. V6 separately carries and validates the committed full scope snapshot and its exact `LocalScope` projection, preserving non-circular digest domains.
+- The subprocess adapter's maximum request size is aligned to the V6 bundle byte limit plus a bounded JSON envelope allowance; the worker enforces the same request ceiling. This prevents a valid maximum-size bundle from being rejected solely because the parent and worker transport caps were smaller than the bundle contract.
+- This path is proof transport and source-attestation verification, not ecological-relation semantic admission. Environment derivation remains `DECLARED_NOT_FORMALIZED`; missing semantic authority must remain INCONCLUSIVE and no relation may be promoted to `SATISFIED`.
