@@ -55,64 +55,12 @@ def prepared_inputs():
 
 
 def with_typed_postconditions(sir):
-    from lcse_nextgen.operation_postconditions import (
-        build_postcondition_witness, build_readback_contract,
-    )
-    from lcse_nextgen.model import CheckStatus
-    from lcse_nextgen.sir import SIRProofObligation, SIRReadbackContract
     node = sir.think_graph.nodes[0]
-    output = node.candidate_outputs[0]
-    witnesses = tuple(
-        build_postcondition_witness(
-            condition_ref=condition_ref,
-            output=output,
-            attribute_path=("identity_state",),
-            expected_value=output.identity_state.value,
-            evidence_refs=output.evidence_refs,
-            rule_snapshot_ref="rule:sir-v2:postcondition",
-            rule_snapshot_digest="f" * 64,
-            checker_ref="checker:sir-v2:readback",
-            checker_version="1.0.0",
-        )
-        for condition_ref in node.operation.postcondition_ids
-    )
-    readback = build_readback_contract(
-        result_contract_ref=node.target_contract.result_contract_ref,
-        scope_id=node.operation.scope_id,
-        target_ref=node.target_contract.target_ref,
-        output_structure_refs=tuple(item.ref.structure_id for item in node.candidate_outputs),
-        postcondition_refs=node.operation.postcondition_ids,
-        provider_ref="observe:account",
-        verifier_ref="checker:sir-v2:readback",
-    )
-    node = replace(
-        node,
-        postcondition_witnesses=witnesses,
-        readback_contract=readback,
-        postcondition_contract_required=True,
-    )
-    graph = replace(sir.think_graph, nodes=(node,))
-    outputs = node.candidate_outputs
-    if len(outputs) != 1:
-        raise AssertionError("SIR V2 test fixture expects one candidate output")
-    output = outputs[0]
-    sir_readback = SIRReadbackContract(
-        readback.contract_ref, output.ref.structure_id, output.ref.version,
-        readback.provider_ref, readback.postcondition_refs,
-        output.ref.identity_contract_ref, node.operation.scope_id,
-    )
-    obligations = sir.proof_obligations + tuple(
-        SIRProofObligation(
-            witness.condition_ref, "POSTCONDITION", witness.output_structure_ref,
-            readback.verifier_ref, node.operation.scope_id, CheckStatus.PASS,
-        )
-        for witness in witnesses
-    )
-    return replace(
-        sir, think_graph=graph, readback_contracts=(sir_readback,),
-        proof_obligations=obligations,
-    )
-
+    assert node.postcondition_contract_required is True
+    assert node.postcondition_witnesses
+    assert node.readback_contract is not None
+    assert sir.readback_contracts[0].contract_id == node.readback_contract.contract_ref
+    return sir
 
 def test_sir_v2_compiles_to_ruleprotocol_21_while_binding_original_sir_hash():
     sir, context, registry, backend_artifact, receipt, protocol_context = prepared_inputs()
