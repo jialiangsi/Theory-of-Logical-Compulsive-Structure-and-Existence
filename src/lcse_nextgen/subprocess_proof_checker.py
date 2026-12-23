@@ -25,10 +25,12 @@ from .checker_executor import CheckerDecision
 from .proof_revalidation import ProofRevalidationStatus
 from .proof_certificate import ProofCertificate
 from .proof_certificate_v2 import ProofCertificateV2
+from .proof_replay_bundle import MAX_PROOF_REPLAY_BUNDLE_BYTES
 
 
 PROTOCOL = "LCSE-PROOF-CHECKER/1"
 BUNDLE_PROTOCOL = "LCSE-PROOF-CHECKER/5"
+MAX_CHECKER_REQUEST_BYTES = MAX_PROOF_REPLAY_BUNDLE_BYTES + 64 * 1024
 
 
 def _jsonable(value):
@@ -81,7 +83,7 @@ class SubprocessIndependentProofChecker:
         heartbeat_interval_seconds: float = 2.0,
         cpu_seconds: int = 20,
         memory_bytes: int = 512 * 1024 * 1024,
-        max_input_bytes: int = 8 * 1024 * 1024,
+        max_input_bytes: int = MAX_CHECKER_REQUEST_BYTES,
         max_output_bytes: int = 1024 * 1024,
         max_processes: int = 4,
         environment: TypingMapping[str, str] | None = None,
