@@ -975,10 +975,13 @@ class PSIdentityReductionService:
                               checker_status=checked.status.value, certificate_ref=certificate_ref)
             self.record_store.put(record, now=instant)
             stored = self.record_store.get(receipt.receipt_ref)
-            if (stored != record or not isinstance(stored, PSIdentityRecord)
+            if (
+                not isinstance(stored, PSIdentityRecord)
+                or digest(asdict(stored)) != digest(asdict(record))
                 or stored.validate()
                 or self.record_store.verify_integrity() is not True
-                or not self.receipt_verifier.verify(stored.receipt, expected, now=instant)):
+                or not self.receipt_verifier.verify(stored.receipt, expected, now=instant)
+            ):
                 issues.append("P_ID_RECEIPT_DURABLE_READBACK_FAILED")
                 return result(PSIdentityLockStatus.REJECTED, ps_status=solved.status.value,
                               checker_status=checked.status.value, certificate_ref=certificate_ref,
