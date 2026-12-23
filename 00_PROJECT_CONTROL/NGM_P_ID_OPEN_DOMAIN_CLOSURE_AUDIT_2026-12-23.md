@@ -72,8 +72,8 @@ This preserves evidence conflict and resource-limit distinctions in `identity_ps
 
 Latest fully green branch/test baseline before this documentation update:
 
-- Branch/test SHA: `27cfca4750f4646b9604dfcb0a5b688bcc0a31ceb03f9a4745912b6e5ea4deb8`.
-- CI run: [51383331799](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51383331799).
+- Branch/test SHA: `0734aee233e6619f1e2d96308d823d03f27ba02a78e75af303415fed7c4e487f`.
+- CI run: [51384017116](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51384017116).
 - Python 3.11/3.12/3.13: 726 passed / 3 skipped each.
 - PostgreSQL 16 tenant-RLS/store integration: 52 passed.
 - PostgreSQL migration count: 46 (001–046).
@@ -100,7 +100,7 @@ The branch remains an unmerged Research Kernel / Engineering Candidate. No Alpha
 - The real evidence-backed P_id reducer receives expired evidence and returns `INCONCLUSIVE` / `INSUFFICIENT_EVIDENCE`, with no proof record or signed receipt.
 - Candidate result objects now carry a reason and a derived `presentation_status`; serialization stores the presentation and replay recomputes it to detect mismatches. The unit test covers ADMISSIBLE, UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID, RESOURCE_LIMIT and FALSE.
 
-The new tests bring the green Python matrix to 726 passed / 3 skipped and PostgreSQL integration to 52 passed at CI run 51380085134. Revocation/contradiction through the full P_id → OpenDomain runtime and source-path presentation adversarial tests remain open.
+The new tests bring the green Python matrix to 726 passed / 3 skipped and PostgreSQL integration to 52 passed at CI run 51380085134. Identity-decisive evidence revocation is now tested end to end: after a new signed scope contract is supplied, P_id returns INCONCLUSIVE/INSUFFICIENT_EVIDENCE, OpenDomain persists IDENTITY_BLOCKED, and no candidate generation or evidence collection occurs; replay returns the same typed outcome. Contradiction through the full runtime and source-path presentation adversarial tests remain open.
 
 
 ## 8. Signed revocation now participates in P_id/OpenDomain revalidation
@@ -118,3 +118,10 @@ The full scoped pipeline test now revokes an in-scope evidence record during can
 A code review found that the evidence replay baseline previously treated any change to an existing evidence entry as generic drift. That would have rejected a legitimate signed revocation before the OpenDomain revalidation stage. The baseline gate now permits only monotonic ACTIVE→REVOKED changes with a matching valid signed revocation receipt and ACTIVE→EXPIRED changes whose valid-to time has elapsed; all other baseline evidence drift remains fail-closed. The final scope comparison also includes the evidence projection snapshot reference, not only the entry tuple.
 
 The evidence-backed P_id source resolver validates revocation receipts for records represented as REVOKED while stored as VERIFIED, and the EvidenceDomainSnapshot projection reflects receipt-backed revocation. CI run 51383331799 passes 726 tests per Python matrix and 52 PostgreSQL integration tests. Revoking identity-decisive evidence must still be tested to prove the new P_id result is INCONCLUSIVE/blocked; contradiction and adversarial replay cases remain open.
+
+
+## 9. Identity-decisive evidence revocation is fail-closed end to end
+
+After a successful scope re-proof, the integration test revokes both support records that establish the target participant's identity. It creates a new evidence snapshot, a new participant identity-scope digest and a new signed target contract for that exact snapshot. The real evidence-backed P_id service does not reuse the prior receipt: with the decisive support evidence revoked, it returns `INCONCLUSIVE` / `INSUFFICIENT_EVIDENCE`. OpenDomain converts this to a typed terminal `IDENTITY_BLOCKED` run result, persists the evidence snapshot and result digest, and returns no candidates. The candidate generator and evidence provider are both asserted not to have been called. A same-request replay returns the same result without recomputing P_id.
+
+This closes the tested revocation distinction: non-target revocation changes the participant scope and can be re-proved under a new signed contract; revocation of identity-decisive evidence cannot be bypassed by merely signing a new contract and remains inconclusive until adequate verified evidence exists.
