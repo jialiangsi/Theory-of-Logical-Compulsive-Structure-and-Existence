@@ -609,6 +609,69 @@ def test_p_id_identity_contract_cannot_be_reused_after_object_or_semantic_scope_
     assert semantic_result.status == PSIdentityLockStatus.REJECTED
     assert "PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND" in semantic_result.issues
 
+    # A fresh signed contract can close the same proof obligation under a
+    # revised object-domain snapshot, without reusing the old contract.
+    object_revision_scope = replace(
+        scope,
+        object_domain=replace(
+            scope.object_domain,
+            snapshot_ref="objects:alpha:revision-2",
+            closure_certificate_ref="proof:closed-object-universe:alpha:revision-2",
+        ),
+    )
+    def sign_for_scope(updated_scope):
+        return _signer.sign({
+            "tenant_ref": updated_scope.tenant_ref,
+            "scope_id": updated_scope.scope_id,
+            "scope_digest": updated_scope.to_identity_local_scope("object:a").scope_digest,
+            "target_structure_ref": "object:a",
+            "object_domain_digest": updated_scope.object_domain.snapshot_digest,
+            "semantic_version": updated_scope.semantic_domain.semantic_version,
+            "precision_ref": updated_scope.semantic_domain.precision_ref,
+            "logic_layer_ref": updated_scope.logic_layer_ref,
+            "limiting_standard_ref": updated_scope.limiting_standard_ref,
+            "application_range_ref": updated_scope.application_range_ref,
+            "time_window_ref": updated_scope.time_window_ref,
+            "rank_ref": updated_scope.rank_ref,
+            "target_extension": ("object:a",),
+            "candidate_language_ref": "language:eag-ps",
+            "candidate_language_version": "0.2.0",
+            "candidate_generator_ref": "eag-ps-finite-enumerator",
+            "candidate_generator_version": "0.2.0",
+            "schema": (("active", "Bool"),),
+            "constants": (("active", (False, True)),),
+            "candidate_language_complete": True,
+            "source_evidence_snapshot_digest": snapshot.snapshot_digest,
+            "scope_evidence_snapshot_digest": updated_scope.evidence_domain.snapshot_digest,
+            "rule_snapshot_ref": updated_scope.rule_snapshot_ref,
+            "rule_version": updated_scope.rule_version,
+            "rule_snapshot_digest": dict(updated_scope.parameter_digests)["rule_snapshot"],
+            "issued_at": (NOW - timedelta(minutes=1)).isoformat(),
+            "expires_at": (NOW + timedelta(hours=1)).isoformat(),
+        })
+
+    assert resolver.contract_store.put(sign_for_scope(object_revision_scope))
+    object_reproof = service.reduce(object_revision_scope, snapshot, now=NOW)
+    assert object_reproof.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
+    assert object_reproof.scope_digest == object_revision_scope.to_identity_local_scope(
+        "object:a",
+    ).scope_digest
+
+    semantic_revision_scope = replace(
+        scope,
+        semantic_domain=replace(
+            scope.semantic_domain,
+            snapshot_ref="semantics:alpha:revision-2",
+            bindings=expanded_semantics,
+        ),
+    )
+    assert resolver.contract_store.put(sign_for_scope(semantic_revision_scope))
+    semantic_reproof = service.reduce(semantic_revision_scope, snapshot, now=NOW)
+    assert semantic_reproof.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
+    assert semantic_reproof.scope_digest == semantic_revision_scope.to_identity_local_scope(
+        "object:a",
+    ).scope_digest
+
 
 def test_evidence_backed_p_id_treats_expired_scope_evidence_as_unknown():
     scope, snapshot, resolver, _, _, _ = _evidence_backed_fixture(expired=True)
@@ -622,7 +685,7 @@ def test_evidence_backed_p_id_treats_expired_scope_evidence_as_unknown():
 
 
 def test_evidence_backed_projector_rejects_claim_payload_substitution():
-    scope, snapshot, resolver, _, _ = _evidence_backed_fixture()
+    scope, snapshot, resolver, _, _, _ = _evidence_backed_fixture()
     bad_record = replace(snapshot.records[0], payload={
         "claim_id": snapshot.records[0].claim_id,
         "tenant_ref": scope.tenant_ref, "scope_id": scope.scope_id,
