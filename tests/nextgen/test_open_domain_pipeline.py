@@ -1484,12 +1484,17 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     # records; the store's append is idempotent and keeps both paths on one snapshot.
     candidate_bundle = None
     second_claim = ClaimRecord(
-        "claim:pipeline:other", "entity:other", "predicate:other", "false",
+        "claim:pipeline:other", "entity:other", CLAIM.predicate_ref, "false",
+        CLAIM.scope_id, CLAIM.semantics_version,
+    )
+    third_claim = ClaimRecord(
+        "claim:pipeline:other-extra", "entity:other", "predicate:other", "false",
         CLAIM.scope_id, CLAIM.semantics_version,
     )
     evidence_store.register_claim(CLAIM)
     evidence_store.register_claim(second_claim)
-    for index, claim in enumerate((CLAIM, second_claim)):
+    evidence_store.register_claim(third_claim)
+    for index, claim in enumerate((CLAIM, second_claim, third_claim)):
         value = "true" if index == 0 else "false"
         payload = {
             "claim_id": claim.claim_id,
@@ -1501,7 +1506,7 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
             "semantics_version": claim.semantics_version,
         }
         record = EvidenceRecord(
-            "evidence:p-id:" + ("a" if index == 0 else "b"),
+            "evidence:p-id:" + ("a" if index == 0 else "b" if index == 1 else "c"),
             claim.claim_id, "SUPPORTS",
             "source:p-id:" + str(index), "family:p-id:" + str(index),
             claim.scope_id, (NOW - timedelta(minutes=2)).isoformat(),
@@ -1572,11 +1577,11 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         def collect(self, candidate, claim, *, now):
             if not self.revoked:
                 revocation_receipt = revocation_verifier.sign(
-                    "evidence:p-id:b", "SOURCE_WITHDRAWN", "revoker:p-id:test",
+                    "evidence:p-id:c", "SOURCE_WITHDRAWN", "revoker:p-id:test",
                     now=now,
                 )
                 assert evidence_store.revoke_evidence(
-                    "evidence:p-id:b", receipt=revocation_receipt,
+                    "evidence:p-id:c", receipt=revocation_receipt,
                 )
                 self.revoked = True
             return self.bundles
@@ -1591,7 +1596,7 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     base = replace(
         make_scope_snapshot(evidence_store),
         evidence_domain=evidence_domain,
-        related_claim_refs=(second_claim.claim_id,),
+        related_claim_refs=tuple(sorted((second_claim.claim_id, third_claim.claim_id))),
     )
     scope = replace(
         base,
@@ -1606,7 +1611,7 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
             closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
             closure_certificate_ref="proof:closed-object-universe:p-id",
         ),
-        related_claim_refs=(second_claim.claim_id,),
+        related_claim_refs=tuple(sorted((second_claim.claim_id, third_claim.claim_id))),
         identity_lock_required=True,
         identity_target_refs=(CLAIM.subject_ref,),
         logic_layer_ref="logic:structure-computation",
