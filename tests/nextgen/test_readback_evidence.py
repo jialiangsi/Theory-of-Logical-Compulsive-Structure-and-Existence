@@ -57,7 +57,7 @@ def build_store(tmp_path):
     receipt = SimpleNamespace(
         provider_ref=PROVIDER,
         observation_evidence_snapshot_digest=snapshot.snapshot_digest,
-        observed_state_hash="a" * 64,
+        observed_state_hash="a" * 64, observed_at=NOW.isoformat(),
     )
     return store, contract, receipt
 
@@ -153,7 +153,7 @@ def test_readback_resolver_rejects_conflict_even_with_a_fresh_signed_snapshot(tm
     conflicted_receipt = SimpleNamespace(
         provider_ref=PROVIDER,
         observation_evidence_snapshot_digest=new_snapshot.snapshot_digest,
-        observed_state_hash="a" * 64,
+        observed_state_hash="a" * 64, observed_at=NOW.isoformat(),
     )
     assert not EvidenceStoreReadbackResolver(store).verify(
         conflicted_receipt, contract, now=NOW + timedelta(seconds=5),

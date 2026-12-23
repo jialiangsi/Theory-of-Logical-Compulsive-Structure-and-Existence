@@ -57,6 +57,9 @@ class EvidenceStoreReadbackResolver:
             ):
                 return False
             current = now.astimezone(timezone.utc)
+            receipt_time = _aware(receipt.observed_at)
+            if receipt_time > current or (current - receipt_time).total_seconds() > self.max_observation_age_seconds:
+                return False
             integrity_check = getattr(self.evidence_store, "verify_integrity", None)
             if callable(integrity_check) and not integrity_check():
                 return False
@@ -98,8 +101,8 @@ class EvidenceStoreReadbackResolver:
                     continue
                 observed_at = _aware(record.observed_at)
                 if (
-                    observed_at > current
-                    or (current - observed_at).total_seconds() > self.max_observation_age_seconds
+                    observed_at > receipt_time
+                    or (receipt_time - observed_at).total_seconds() > self.max_observation_age_seconds
                 ):
                     continue
                 selected_records.append(record)
