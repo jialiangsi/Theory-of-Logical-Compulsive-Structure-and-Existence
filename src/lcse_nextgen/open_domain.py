@@ -1301,7 +1301,7 @@ class OpenDomainPipeline:
             or receipt.rule_version != scope_snapshot.rule_version
             or receipt.semantic_version != scope_snapshot.semantic_domain.semantic_version
             or receipt.logic_layer_ref != scope_snapshot.logic_layer_ref
-            or receipt.precision_ref != scope_snapshot.precision_ref
+            or receipt.precision_ref != scope_snapshot.semantic_domain.precision_ref
             or receipt.limiting_standard_ref != scope_snapshot.limiting_standard_ref
             or receipt.application_range_ref != scope_snapshot.application_range_ref
             or receipt.time_window_ref != scope_snapshot.time_window_ref
