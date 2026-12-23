@@ -2072,6 +2072,7 @@ def test_postgres_proof_target_contract_store_is_immutable_tenant_scoped_and_has
         expected_effect="ALLOW",
         expected_assignment_digest=digest({"decision": "allow"}),
         required_assumption_refs=("assumption:target-contract",),
+        required_identity_target_refs=("target:target-contract",),
         issued_at=(now - timedelta(minutes=1)).isoformat(),
         expires_at=(now + timedelta(hours=1)).isoformat(),
     )
@@ -2079,6 +2080,9 @@ def test_postgres_proof_target_contract_store_is_immutable_tenant_scoped_and_has
     assert store_a.put(contract, now=now) is True
     assert store_a.put(contract, now=now) is False
     assert store_a.get(contract.contract_ref) == contract
+    assert store_a.get(contract.contract_ref).required_identity_target_refs == (
+        "target:target-contract",
+    )
     with app_factory() as runtime:
         runtime.execute("SELECT set_config('lcse.tenant_id', %s, true)", (tenant_a,))
         contract_row = runtime.execute(
