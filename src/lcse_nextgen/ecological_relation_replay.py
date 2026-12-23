@@ -626,6 +626,14 @@ class EcologicalRelationProofArtifact:
             )
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_TARGET_CONTRACT_BINDING_MISMATCH")
+        all_bound_node_refs = tuple(
+            item.certificate_node_ref for item in self.proof_reference_bindings
+            if isinstance(item, EcologicalProofReferenceBinding)
+        ) + tuple(
+            node_ref for item in self.obligation_bindings
+            if isinstance(item, EcologicalProofObligationBinding)
+            for node_ref in item.certificate_node_refs
+        )
         if isinstance(certificate, ProofCertificateV2):
             nodes = {node.node_ref: node for node in certificate.nodes}
             root = nodes.get(certificate.root_node_ref)
