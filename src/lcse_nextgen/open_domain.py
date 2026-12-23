@@ -346,7 +346,8 @@ class OpenDomainPipeline:
                  local_scope_store: LocalScopeStorePort | None = None,
                  run_store: OpenDomainRunStorePort | None = None,
                  require_durable_journal: bool = False,
-                 identity_reducer: Any | None = None):
+                 identity_reducer: Any | None = None,
+                 ecological_relation_admission_coordinator: Any | None = None):
         if (evidence_store.verifier is None
             or candidate_store.verifier is not evidence_store.verifier
             or candidate_store.formal_verifier is None):
@@ -360,6 +361,12 @@ class OpenDomainPipeline:
         if identity_reducer is not None and not callable(getattr(identity_reducer, "reduce", None)):
             raise ValueError("OPEN_DOMAIN_P_ID_REDUCER_INVALID")
         self.identity_reducer = identity_reducer
+        if (
+            ecological_relation_admission_coordinator is not None
+            and not callable(getattr(ecological_relation_admission_coordinator, "evaluate", None))
+        ):
+            raise ValueError("OPEN_DOMAIN_ECOLOGICAL_ADMISSION_COORDINATOR_INVALID")
+        self.ecological_relation_admission_coordinator = ecological_relation_admission_coordinator
         if type(require_durable_journal) is not bool:
             raise ValueError("OPEN_DOMAIN_DURABLE_JOURNAL_REQUIREMENT_INVALID")
         if run_store is not None and not all(
@@ -1258,14 +1265,70 @@ class OpenDomainPipeline:
             for item in scope_snapshot.relation_constraints
         ):
             ecological_constraint = scope_snapshot.relation_constraints[0]
-            relation_gate_status = "INCONCLUSIVE_PROOF_REPLAY_REQUIRED"
-            relation_value = "UNKNOWN"
             relation_graph_digest = scope_snapshot.relation_constraints_digest
-            relation_evaluation_digest = digest({
+            decision_payload = {
                 "constraint_ref": ecological_constraint.constraint_ref,
+                "relation_ref": ecological_constraint.relation_ref,
                 "proof_target_contract_ref": ecological_constraint.proof_target_contract_ref,
                 "proof_target_assignment_digest": ecological_constraint.proof_target_assignment_digest,
+            }
+            coordinator = self.ecological_relation_admission_coordinator
+            if coordinator is not None:
+                plan_created_at = now
+                journal_created_at = getattr(journal, "created_at", None)
+                if isinstance(journal_created_at, str) and journal_created_at:
+                    try:
+                        plan_created_at = datetime.fromisoformat(
+                            journal_created_at.replace("Z", "+00:00")
+                        )
+                        if plan_created_at.tzinfo is None:
+                            raise ValueError("OPEN_DOMAIN_RUN_CREATED_AT_MUST_BE_AWARE")
+                    except (TypeError, ValueError):
+                        plan_created_at = None
+                elif self.require_durable_journal:
+                    plan_created_at = None
+                if plan_created_at is not None:
+                    try:
+                        decision = coordinator.evaluate(
+                            scope_snapshot, now=now, plan_created_at=plan_created_at,
+                        )
+                        from .ecological_relation_admission import EcologicalRelationAdmissionDecision
+                        decision_valid = (
+                            isinstance(decision, EcologicalRelationAdmissionDecision)
+                            and decision.relation_ref == ecological_constraint.relation_ref
+                            and decision.scope_digest == scope_snapshot.scope_digest
+                        )
+                        decision_payload.update({
+                            "decision_status": getattr(decision, "status", "INVALID"),
+                            "decision_artifact_digest": getattr(decision, "artifact_digest", ""),
+                            "decision_plan_id": getattr(decision, "plan_id", ""),
+                            "decision_issues": list(getattr(decision, "issues", ())),
+                            "verified_proof_refs": list(getattr(decision, "verified_proof_refs", ())),
+                            "decision_valid": decision_valid,
+                        })
+                        if decision_valid and decision.satisfied:
+                            relation_gate_status = "SATISFIED"
+                            relation_value = "TRUE"
+                        else:
+                            relation_gate_status = "INCONCLUSIVE_PROOF_REPLAY_REQUIRED"
+                            relation_value = "UNKNOWN"
+                    except Exception as exc:
+                        relation_gate_status = "INCONCLUSIVE_PROOF_REPLAY_REQUIRED"
+                        relation_value = "UNKNOWN"
+                        decision_payload["coordinator_error"] = type(exc).__name__
+                else:
+                    relation_gate_status = "INCONCLUSIVE_PROOF_REPLAY_REQUIRED"
+                    relation_value = "UNKNOWN"
+                    decision_payload["coordinator_error"] = "DURABLE_PLAN_TIMESTAMP_UNAVAILABLE"
+            else:
+                relation_gate_status = "INCONCLUSIVE_PROOF_REPLAY_REQUIRED"
+                relation_value = "UNKNOWN"
+                decision_payload["status"] = relation_gate_status
+            relation_evaluation_digest = digest({
+                **decision_payload,
                 "status": relation_gate_status,
+                "value": relation_value,
+                "scope_digest": scope_snapshot.scope_digest,
             })
         elif scope_snapshot.relation_constraints:
             evidence_verifier = getattr(self.evidence_store, "verifier", None)
