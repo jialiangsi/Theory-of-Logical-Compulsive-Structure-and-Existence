@@ -300,6 +300,49 @@ def _validate_sir(sir:SIRModule,*,external_rule_refs:tuple[SIRExternalRuleRefere
   if not matches or matches[0].ref.identity_contract_ref!=r.identity_contract_ref:issues.append("SIR_READBACK_IDENTITY_OR_VERSION_MISMATCH")
   readback_ids.add((r.target_structure_ref,r.expected_structure_version))
  for node in nodes.values():
+  if not getattr(node, "postcondition_contract_required", False):
+   continue
+  typed_contract=getattr(node, "readback_contract", None)
+  if typed_contract is None:
+   issues.append("SIR_TYPED_READBACK_CONTRACT_MISSING")
+   continue
+  matches=[item for item in sir.readback_contracts if item.contract_id==typed_contract.contract_ref]
+  if len(matches)!=1:
+   issues.append("SIR_TYPED_READBACK_CONTRACT_REFERENCE_MISMATCH")
+   continue
+  readback=matches[0]
+  if len(typed_contract.output_structure_refs)!=1:
+   issues.append("SIR_TYPED_READBACK_SINGLE_OUTPUT_REQUIRED")
+   continue
+  output_ref=typed_contract.output_structure_refs[0]
+  output_matches=[item for item in node.candidate_outputs if item.ref.structure_id==output_ref]
+  if len(output_matches)!=1:
+   issues.append("SIR_TYPED_READBACK_OUTPUT_MISMATCH")
+   continue
+  output=output_matches[0]
+  if (
+      readback.target_structure_ref!=output_ref
+      or readback.expected_structure_version!=output.ref.version
+      or readback.observation_method_ref!=typed_contract.provider_ref
+      or tuple(sorted(readback.postcondition_refs))!=tuple(sorted(typed_contract.postcondition_refs))
+      or readback.identity_contract_ref!=node.target_contract.identity_contract_ref
+      or readback.scope_id!=node.operation.scope_id
+      or not typed_contract.result_contract_ref
+      or typed_contract.result_contract_ref!=node.target_contract.result_contract_ref
+  ):
+   issues.append("SIR_TYPED_READBACK_CONTRACT_BINDING_MISMATCH")
+  for condition_ref in typed_contract.postcondition_refs:
+   obligations=[item for item in sir.proof_obligations if item.obligation_id==condition_ref]
+   if (
+       len(obligations)!=1
+       or obligations[0].kind!="POSTCONDITION"
+       or obligations[0].subject_ref!=output_ref
+       or obligations[0].checker_ref!=typed_contract.verifier_ref
+       or obligations[0].scope_id!=node.operation.scope_id
+       or obligations[0].status is not CheckStatus.PASS
+   ):
+    issues.append("SIR_TYPED_POSTCONDITION_PROOF_OBLIGATION_MISMATCH:"+condition_ref)
+ for node in nodes.values():
   if node.operation.footprint.side_effect_class is not SideEffectClass.PURE:
    for output in node.candidate_outputs:
     if (output.ref.structure_id,output.ref.version) not in readback_ids:issues.append("SIR_SIDE_EFFECT_REQUIRES_READBACK")
