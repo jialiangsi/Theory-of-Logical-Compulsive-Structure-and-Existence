@@ -1250,3 +1250,25 @@ Added a deterministic multi-hop trust-profile fixture that uses actual signed ar
 2. Ensure all source proof tasks are members of the exact bundle plan, all source snapshots project to their own LocalScopes, and every rule/evidence/target authority is present in the pinned trust profile.
 3. Execute canonical payload hydration and independent replay through the actual `proof_checker_worker` subprocess adapter. Verify digest echo, trusted decision, and tamper rejection for missing leaf, forged receipt, revoked P_id, substituted target contract and circular scope binding.
 4. Do not promote environment derivation to FORMALIZED/SATISFIED as a side effect of proof transport. Its semantic profile remains a separate theory-aligned gate.
+
+
+## 41. P_id identity-scope and V4 relation-basis target-contract cycle correction (2026-12-24)
+
+### 41.1 Verified checkpoint
+
+- Code/test HEAD: `996cbd49035676062f994813e188e3d813b92f6d823f77192f47a7aa9290c043`.
+- CI run [51452525918](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51452525918) fully green:
+  - Python 3.11/3.12/3.13: **774 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+
+### 41.2 Root-cause correction
+
+- The V6 builder's relation target contract changes `target_contract_ref` and the `parameter_digests["target_contract"]` entry. The previous `relation_basis_digest` removed the target-contract ref but retained its parameter digest, so the supposedly stable relation basis still changed when the consuming relation contract changed.
+- The previous `to_identity_local_scope` also retained that parameter digest, contrary to its stated non-circular role: P_id is a prerequisite for the relation/task target contract and must not be invalidated by the contract that consumes its receipt.
+- Both projections now exclude the `target_contract` parameter digest. The complete `scope_digest` still binds the actual target-contract ref, parameter digest, relation constraints and all scope assumptions; changes to those full-scope inputs remain visible and still invalidate the relevant scope proof.
+- Regression tests verify: target-contract-only changes preserve the P_id identity scope and relation basis; the complete scope digest changes; a separate assumption expansion still changes the relation basis. The V6 builder test now explicitly distinguishes target-contract cycle exclusion from genuine assumption-scope changes.
+- This is a prerequisite for constructing a fully validated V4/V6 bundle. It does not close that bundle's full source-attestation/subprocess path.
+
+### 41.3 Next exact task
+
+Resume at the V6 full-validation fixture, not at general scope redesign: produce two real participant P_id identity records on the stable identity scope; construct the V4 relation certificate/artifact and signed relation target contract; include the real A→B→C local proof-source attestation closure and all rule/evidence artifacts; then validate and replay the canonical V6 payload through the isolated subprocess. The current builder test still stubs `ProofReplayInputBundle.validate`, and the multi-hop cryptographic fixture still runs in-process.
