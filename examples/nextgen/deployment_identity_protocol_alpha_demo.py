@@ -249,9 +249,10 @@ def _build_sir_and_protocol(context):
         source_snapshot_digest=identity_snapshot.snapshot_digest,
         source_tenant_ref=identity_snapshot.tenant_ref,
     )
-    evidence_refs = tuple(sorted(record.evidence_id for record in identity_snapshot.records))
-    if not evidence_refs:
-        raise RuntimeError("ALPHA_P_ID_EVIDENCE_GRAPH_EMPTY")
+    anchor_evidence_refs = tuple(sorted(record.evidence_id for record in identity_snapshot.records))
+    proof_evidence_refs = tuple(sorted(set(output.evidence_refs)))
+    if not anchor_evidence_refs or not proof_evidence_refs:
+        raise RuntimeError("ALPHA_P_ID_EVIDENCE_OR_PROOF_BINDING_EMPTY")
 
     budget_ref = "budget:alpha-demo:deployment"
     termination_ref = "termination:alpha-demo:deployment"
@@ -275,7 +276,7 @@ def _build_sir_and_protocol(context):
     anchor = SIRAnchor(
         "anchor:alpha-demo:deployment", output.ref.structure_id, scope_id,
         output.ref.version, StructuralPrecision.EXISTENCE,
-        evidence_refs, (), (), (), "context:alpha-demo:deployment", FourValue.TRUE,
+        anchor_evidence_refs, (), (), (), "context:alpha-demo:deployment", FourValue.TRUE,
     )
     readback_model = context["readback_contract"]
     readback_contract = SIRReadbackContract(
@@ -298,7 +299,7 @@ def _build_sir_and_protocol(context):
         (backend_requirement,), (readback_contract,), (),
         context["operation_registry"], plan_registry,
     )
-    fragments = _build_fragments(scope_id, evidence_refs)
+    fragments = _build_fragments(scope_id, proof_evidence_refs)
     assembled = assemble_sir_v2(fragments, assembly_context)
     if not assembled.validation.admissible:
         raise RuntimeError(
