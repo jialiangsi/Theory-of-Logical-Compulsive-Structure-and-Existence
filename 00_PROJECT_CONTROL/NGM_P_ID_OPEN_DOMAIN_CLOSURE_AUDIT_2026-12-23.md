@@ -3,7 +3,7 @@
 **Status:** VERIFIED RESEARCH-KERNEL AUDIT DELTA — NOT A PRODUCTION OR ALPHA ACCEPTANCE  
 **Repository:** `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`  
 **Branch:** `research/ngm-proof-closure-admission-gate-2026-12-23`  
-**Authoritative continuation record:** `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, section 29.
+**Authoritative continuation record:** `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, section 30.
 
 ## 1. Scope and theory boundary
 
@@ -152,3 +152,18 @@ The P_id reducer test now proves both sides of scope versioning for object and s
 - A fresh signed contract for a semantic-domain snapshot expanded with an additional non-target predicate binding also allows P_id to re-prove `LOCKED_WITHIN_SCOPE` while preserving the original target predicate semantics.
 
 This closes reducer-level fresh-contract re-proof for all three scope axes: object, semantic and evidence. Full OpenDomain runtime orchestration for object/semantic re-proof, and the equivalent PostgreSQL end-to-end path, remain acceptance gates.
+
+## 12. Full runtime scope-axis re-proof and source-path uncertainty closure
+
+The continuation checkpoint's section 30 supersedes the earlier section 29 ordering and records the exact code/test SHA and CI run. The verified additions are:
+
+- Object-domain revision: the full evidence-backed P_id/OpenDomain test adds a new object plus signed evidence for the declared predicate language, issues a new immutable identity contract and proves fresh identity locking through `run_scoped`, typed compositional certificate replay and journal recovery.
+- Semantic-domain revision: a changed semantic-domain snapshot receives a fresh signed identity contract and is independently reduced/replayed through the same runtime.
+- PostgreSQL E2E: the three-predicate deployment integration test advances the durable local-scope head through expected-version CAS for object and semantic revisions. Each revision obtains a fresh identity contract, receipt, immutable identity record and P_id DAG certificate; OpenDomain run recovery is verified against PostgreSQL stores and tenant RLS.
+- Actual contradiction and expiry paths: the real P_id reducer now sees signed SUPPORTS/REFUTES evidence for one identity claim and returns `INCONCLUSIVE / EVIDENCE_CONFLICT`; expired evidence/receipts return `INCONCLUSIVE / INSUFFICIENT_EVIDENCE`. Both are persisted as terminal `IDENTITY_BLOCKED` results with no candidate generation or provider call and stable same-request recovery.
+- Candidate-level `UNKNOWN` and `RESOURCE_LIMIT` are exercised through the scoped runtime and durable result replay, complementing existing source-path `CONFLICT`, `FALSE`, `OUT_OF_SCOPE` and `INVALID` coverage.
+
+Exact CI: SHA `db19f0013821769e86dadac6fd2e2124c07ee284691613c7bc7c7743f5211282`, run `51399504096`: 734 passed / 3 skipped on each Python version; PostgreSQL 16 integration 69 passed.
+
+The remaining Alpha blockers are now adversarial P_id/receipt/certificate/tenant tamper and replay coverage, operation postcondition/readback contracts, broader candidate/solver resource-boundary tests, SIR/RuleProtocol completion, and one-by-one formalization of ecological relation semantics. Thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; this audit does not authorize ecological relation admission.
+
