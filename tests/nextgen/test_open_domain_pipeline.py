@@ -1706,6 +1706,17 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert journal.payload["identity_proofs"][0]["proof_ref"] == (
         result.identity_bindings[0].proof_ref
     )
+    assert pipeline.evidence_provider.revoked is True
+    post_snapshot = evidence_store.snapshot(now=NOW)
+    assert any(record.evidence_id == late_record.evidence_id for record in post_snapshot.records)
+    assert any(receipt.evidence_id == "evidence:p-id:c" for receipt in post_snapshot.revocation_receipts)
+    post_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        post_snapshot, claim_ids=scope.claim_refs, scope_id=scope.scope_id,
+    )
+    assert post_domain.snapshot_digest != scope.evidence_domain.snapshot_digest
+    assert scope.to_identity_local_scope(CLAIM.subject_ref).scope_digest != replace(
+        scope, evidence_domain=post_domain,
+    ).to_identity_local_scope(CLAIM.subject_ref).scope_digest
     assert result.identity_lock_status == "REVALIDATION_REQUIRED"
     assert result.identity_revalidation_required is True
     assert result.identity_revalidation_target_refs == (CLAIM.subject_ref,)
