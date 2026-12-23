@@ -2,7 +2,7 @@
 
 Status: theory/design integration checkpoint and isolated research-branch implementation. NOT a production release, NOT merged to main, and NOT authorization to claim open-domain ecological admission complete.
 
-> **Current continuation authority (2026-12-23):** Section 28 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code SHA: `8b4c0e9f1bc77e08149181628a8da494a5e739bc5aac030bd77613dbe8320d45`; CI run `51362994453`: Python 3.11/3.12/3.13 each 721 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 51 passed. The deterministic demo now includes P_id proof replay linked to P_task/P_exec structural operation admission, with identity-preserving acceptance and task/environment/identity-break rejection; it remains candidate-only, not external execution. This remains Research Kernel / Engineering Candidate, not an Alpha release or Production GA.
+> **Current continuation authority (2026-12-23):** Section 30 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code/test SHA: `db19f0013821769e86dadac6fd2e2124c07ee284691613c7bc7c7743f5211282`; CI run `51399504096`: Python 3.11/3.12/3.13 each 734 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed. P_id now has verified evidence-, object-, and semantic-axis scope re-proof through the full OpenDomain runtime; object/semantic revisions also pass the PostgreSQL-backed scope-CAS, identity-contract, identity-record, compositional-certificate and run-journal path. Real contradiction and expiry now produce typed durable IDENTITY_BLOCKED outcomes without candidate generation. Candidate UNKNOWN and RESOURCE_LIMIT are source-path and journal-replay tested. The deterministic P_id → P_task/P_exec demo remains candidate-only, not external execution. This remains Research Kernel / Engineering Candidate, not an Alpha release or Production GA.
 
 ## 1. Repository boundary
 
@@ -789,3 +789,66 @@ The typed outcome surface is now present for P_id lock failures. Candidate resul
 7. Continue production gates: KMS/HSM/PKI custody and rotation/revocation, hardened sandbox/egress, real provider adapters, independent readback, durable outbox/cross-store recovery, WORM audit, SLO/observability, security review, load/chaos/failover, disaster recovery and deployment acceptance.
 
 The latest code/test state in section 29 supersedes earlier status counts and next-step ordering in sections 26–28. The branch remains an unmerged research/engineering candidate; it is not an Alpha release or Production GA.
+
+## 30. Full P_id scope-axis re-proof, contradiction/expiry and candidate uncertainty source-path closure (2026-12-23)
+
+### 30.1 Verified repository state
+
+- Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`.
+- Verified code/test HEAD: `db19f0013821769e86dadac6fd2e2124c07ee284691613c7bc7c7743f5211282`.
+- CI run `51399504096` completed successfully:
+  - Python 3.11: **734 passed / 3 skipped**.
+  - Python 3.12: **734 passed / 3 skipped**.
+  - Python 3.13: **734 passed / 3 skipped**.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+- The three Python-matrix skips are optional psycopg-dependent tests; the separate PostgreSQL 16 job executes the database integration suite.
+- The branch remains isolated and unmerged. CI success is not Alpha release approval or Production GA.
+
+### 30.2 Object- and semantic-axis P_id re-proof now traverses the full OpenDomain runtime
+
+The previous section 29 closed reducer-level object/semantic re-proof but explicitly left full runtime and PostgreSQL orchestration open. That gap is now covered.
+
+- The real evidence-backed P_id/OpenDomain test adds a new object together with complete evidence for the declared P_id predicate language, updates the object-domain closure snapshot, issues a new signed identity target contract, and re-runs the real reducer through `OpenDomainPipeline.run_scoped`.
+- It then changes the semantic-domain snapshot, issues another immutable signed identity contract, and again runs the real reducer, typed P_id leaf creation, independent proof replay, candidate admission and durable journal recovery.
+- The test asserts distinct participant identity-scope digests and exact new contract bindings. An old P_id certificate is never widened to the changed scope.
+- The PostgreSQL 16 deployment E2E now advances the same durable local-scope head through `PostgresLocalScopeStore.expand_scope` using expected-version CAS: first an object-domain expansion with newly registered claims and signed evidence for every declared P_id predicate, then a semantic-domain snapshot extension.
+- Each new scope version receives a fresh Ed25519 identity contract, fresh P_id receipt and identity record, typed `ProofCertificateV2` leaf, OpenDomain candidate result and completed run journal. The same request replays from the PostgreSQL stores without repeating generation/provider work.
+- This tests scope-version persistence and independent replay under tenant RLS. It remains bounded to the explicit finite candidate language and frozen deployment witness universe.
+
+### 30.3 Contradiction and expiry now reach the real P_id/OpenDomain failure path
+
+- The full runtime test adds a new valid SUPPORTS/REFUTES pair for the same in-scope identity claim, signs both receipts, issues a new scope-bound identity contract and invokes the real P_id reducer.
+- The reducer returns `INCONCLUSIVE / EVIDENCE_CONFLICT`; OpenDomain persists terminal `IDENTITY_BLOCKED`, returns no candidates, and invokes neither the candidate generator nor the evidence provider. Same-request replay returns the same typed result.
+- A second full-runtime case advances the evaluation time beyond the validity of all in-scope evidence records and receipts, issues a new contract for the expired snapshot, and verifies `INCONCLUSIVE / INSUFFICIENT_EVIDENCE`, terminal `IDENTITY_BLOCKED`, no candidate generation and stable recovery.
+- The existing signed-revocation tests remain in place: non-target revocation can trigger fresh scope re-proof; revocation of identity-decisive support evidence cannot be bypassed by a newly signed contract and remains blocked.
+
+### 30.4 Candidate uncertainty and resource limits are now source-path tested
+
+- Candidate evidence absence now exercises the actual scoped pipeline and yields `UNKNOWN` / `UNRESOLVED`, non-admissible, with journal recovery preserving the same result.
+- A formal checker budget exception is exercised through the actual candidate path and yields `RESOURCE_LIMIT`, non-admissible, with stable journal recovery.
+- Existing source-path tests cover evidence `CONFLICT`, `FALSE`, `OUT_OF_SCOPE`, and formal `INVALID`; the result parser recomputes `presentation_status` and rejects a tampered serialized presentation.
+- These cases preserve the four-valued/unknown distinction. They do not convert missing or expired evidence into FALSE.
+
+### 30.5 Revised milestone judgment
+
+| Milestone | Current status |
+|---|---|
+| M0 source/baseline integration | MAINTAINED |
+| M1 unified structural computation model | PARTIAL; P_id identity contracts and compositional proofs are integrated, but full structural-operation algebra and proof semantics remain incomplete |
+| M2 open-domain structural processing | PARTIAL; P_id re-proof now covers evidence/object/semantic scope axes through in-memory runtime and PostgreSQL CAS persistence, with typed conflict/expiry/revocation outcomes; general open-domain ontology discovery and all semantic domains remain incomplete |
+| M3 SIR / RuleProtocol | PARTIAL; schema/lowering/semantic-preservation proofs and complete P_id/SIR/RuleProtocol composition remain |
+| M4 middleware runtime | PARTIAL; durable research kernel and candidate-admission runtime, not complete external operation execution |
+| M5 real adapters/trust/persistence | PARTIAL; PostgreSQL tenant-RLS paths are tested, but production KMS/HSM/PKI, real providers and independent readback remain |
+| M6 Production GA | NOT_STARTED |
+
+### 30.6 Immediate next engineering order
+
+1. Add adversarial mutation/replay tests across the P_id contract, receipt, identity record, EAG-PS certificate, compositional DAG node, frozen evidence/rule snapshot, result payload and tenant boundary; exercise solver and candidate resource ceilings at their actual source boundaries.
+2. Complete the P_task/P_exec operation-admission proof contract: typed postconditions, output-structure binding, operation commit proposal, independent readback contract and replay. Keep it candidate-only until real provider and authorization trust are independently integrated.
+3. Freeze SIR/0.2 and complete the five lowering passes plus independently checkable semantic-preservation obligations; ensure P_id proof references remain typed inputs, not generic Boolean claims.
+4. Formalize one ecological relation at a time, beginning with the existing environment-derivation design contract. Define versioned rules, typed witnesses, falsifiers, independent checker semantics and DAG closure before any `FORMALIZED` designation. All thirteen relation kinds remain `DECLARED_NOT_FORMALIZED`.
+5. Continue general open-domain work beyond the bounded P_id language: local ontology discovery, candidate-language evolution, object/semantic/evidence expansion, proof-impact propagation, contradiction/unknown preservation and resource-bounded termination. No global open-world completeness claim.
+6. Complete production trust and operations: KMS/HSM/PKI custody/rotation/revocation, hardened checker sandbox and egress policy, real provider adapters, independent readback, durable outbox/cross-store recovery, WORM audit, observability/SLO, security review, load/chaos/failover and disaster recovery.
+
+The P_id-to-OpenDomain integration gap is closed for the tested finite, scope-bound identity path. It is not a proof that all structures or arbitrary open-world extensions can be discovered or decided. The next release gate is the bounded internal Alpha criteria, not a Production GA claim.
+
