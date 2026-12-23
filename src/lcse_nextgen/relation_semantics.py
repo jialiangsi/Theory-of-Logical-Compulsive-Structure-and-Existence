@@ -565,6 +565,11 @@ def resolve_ecological_relation_preconditions(
         )
         if constraint_refs != tuple(sorted(set(constraint_refs))):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDING_ORDER_INVALID")
+        if (
+            isinstance(inputs.participant_refs, tuple)
+            and set(constraint_refs).intersection(set(inputs.participant_refs))
+        ):
+            issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_IDENTITY_COLLISION")
         if bound_constraint_proofs != relation_constraint_proof_refs:
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_PROOF_COVERAGE_MISMATCH")
         if len(all_element_proofs) != len(set(all_element_proofs)):
@@ -660,6 +665,7 @@ def resolve_ecological_relation_preconditions(
             "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDING_ORDER_INVALID",
             "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_PROOF_COVERAGE_MISMATCH",
             "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_PROOF_REF_DUPLICATE",
+            "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_IDENTITY_COLLISION",
         } for issue in issues
     )
     status = (
