@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import tempfile
 from datetime import datetime, timedelta, timezone
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -23,6 +24,17 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from lcse_nextgen import (
     CheckStatus,
     ClaimRecord,
+    ConstraintContext,
+    FourValue,
+    IdentityChangePolicy,
+    MetaLogicContext,
+    OperationContract,
+    OperationFootprint,
+    SideEffectClass,
+    StructuralInformation,
+    StructureRef,
+    StructureSnapshot,
+    TargetStructureContract,
     EvidenceBundle,
     EvidenceDomainSnapshot,
     EvidenceRecord,
@@ -44,11 +56,16 @@ from lcse_nextgen.evidence import HMACEvidenceRevocationVerifier, HMACEvidenceVe
 from lcse_nextgen.candidates import CandidateState
 from lcse_nextgen.open_domain_scope import ObjectDomainClosureStatus
 from lcse_nextgen.proof_certificate_store import InMemoryProofCertificateStore
+from lcse_nextgen.operations import (
+    HMACOperationAuthorityVerifier, OperationDefinitionRecord, OperationRegistry,
+)
+from lcse_nextgen.runtime import DomainProposal, OperationRequest, StructuralRuntime
 from lcse_nextgen.ps_identity import (
     Ed25519PSIdentityReceiptSigner,
     Ed25519PSIdentityReceiptVerifier,
     PSIdentityRecord,
     PSIdentityReductionService,
+    PIdIdentityProofNodeVerifier,
     SnapshotPSReductionProjector,
 )
 from lcse_nextgen.ps_identity_sources import (
@@ -517,6 +534,230 @@ def run_demo() -> dict[str, Any]:
             raise RuntimeError("ALPHA_DEMO_IDEMPOTENT_RECOVERY_FAILED")
 
         journal = pipeline.run_store.get(request.request_id)
+
+        # Bind the proven P_id identity into the structural-operation runtime.
+        # This stage evaluates P_task and P_exec constraints but never executes
+        # an external side effect or grants execution authorization.
+        operation = OperationContract(
+            "operation:move-auth-service",
+            "1.0.0",
+            ("Deployment",),
+            "Deployment",
+            (IdentityChangePolicy.PRESERVE,),
+            ("P_task:target-host-available", "P_task:service-placement-policy"),
+            ("postcondition:service-placement-valid", "postcondition:deployment-identity-preserved"),
+            "rule:deployment-service-placement",
+            SCOPE_ID,
+            "effect:move-auth-service",
+            "error:deployment-placement",
+            "cost:move-auth-service",
+            reversible=True,
+            footprint=OperationFootprint(
+                read_set=("service:auth", "host:host-c"),
+                write_set=("service:auth:placement",),
+                side_effect_class=SideEffectClass.COMPENSATABLE,
+                idempotency_scope=SCOPE_ID,
+                idempotency_key_ref="idempotency:move-auth-service",
+                compensation_ref="compensation:move-auth-service",
+            ),
+        )
+        operation_authority = HMACOperationAuthorityVerifier(
+            b"LCSE_ALPHA_DEMO_OPERATION_AUTHORITY_KEY_2026_12_23",
+            "operation-authority:alpha-demo:v1",
+        )
+        operation_record = OperationDefinitionRecord(
+            operation,
+            "issuer:alpha-demo:operation",
+            "role:deployment-operation-authority",
+            "approval:alpha-demo:operation",
+            "source:alpha-demo:operation-definition",
+            "b" * 64,
+            (NOW - timedelta(minutes=2)).isoformat(),
+            (NOW - timedelta(minutes=1)).isoformat(),
+            (NOW + timedelta(days=1)).isoformat(),
+        )
+        operation_receipt = operation_authority.sign(
+            operation_record,
+            action="PUBLISH",
+            issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+            expires_at=(NOW + timedelta(days=1)).isoformat(),
+        )
+        operation_registry = OperationRegistry(operation_authority)
+        operation_registry.register(operation_record, operation_receipt, now=NOW)
+
+        input_structure = StructureSnapshot(
+            ref=StructureRef(
+                TARGET_REF, "Deployment", SCOPE_ID, 1, binding.identity_contract_ref,
+            ),
+            information=StructuralInformation(
+                boundary={"scope": SCOPE_ID, "object_domain": scope.object_domain.snapshot_ref},
+                internal_rules={"identity": "P_id locked within signed scope"},
+                intrinsic_properties={"service_count": 3},
+                position={"environment": "staging"},
+                facts_and_situations={"as_of": NOW.isoformat()},
+            ),
+            attributes={"services": {"auth": {"host": "host-a"}, "api": {"host": "host-b"}}},
+            evidence_refs=(binding.receipt_ref, binding.compositional_certificate_ref),
+            identity_state=IdentityState.LOCKED,
+        )
+        target_contract = TargetStructureContract(
+            TARGET_REF,
+            "intent:move-auth-service-to-host-c",
+            (
+                "P_task:target-host-available",
+                "P_task:service-placement-policy",
+                "P_exec:host-capacity",
+                "P_exec:provider-ready",
+            ),
+            "method:deployment-service-placement",
+            "completion:deployment-readback-required",
+            SCOPE_ID,
+            result_contract_ref="result:deployment-placement",
+        )
+        meta_names = (
+            "reference", "scope", "well_formedness", "identity", "core_requirements",
+            "category_boundary", "relation_validity", "operation_validity",
+            "change_validity", "target_requirements", "correspondence",
+            "evidence_status", "verification",
+        )
+        meta_context = MetaLogicContext(
+            **{name: CheckStatus.PASS for name in meta_names},
+            m1_identity=CheckStatus.PASS,
+            m2_noncontradiction=CheckStatus.PASS,
+            m3_excluded_middle=CheckStatus.PASS,
+            m3_identity_check=CheckStatus.PASS,
+            m3_complement_exhaustiveness=CheckStatus.PASS,
+        )
+        base_constraints = ConstraintContext(
+            identity_constraint_refs=(
+                binding.receipt_ref, binding.compositional_certificate_ref,
+            ),
+            task_constraint_refs=(
+                "P_task:target-host-available",
+                "P_task:service-placement-policy",
+            ),
+            execution_constraint_refs=("P_exec:host-capacity", "P_exec:provider-ready"),
+            execution_applicable=True,
+            identity_status=CheckStatus.PASS,
+            task_status=CheckStatus.PASS,
+            execution_status=CheckStatus.PASS,
+        )
+
+        class OperationDomain:
+            def propose(self, operation_request):
+                if operation_request.nmind_id == "nmind:identity-break":
+                    output_ref = replace(
+                        input_structure.ref,
+                        structure_id="deployment:substituted",
+                        version=1,
+                    )
+                    output = replace(
+                        input_structure,
+                        ref=output_ref,
+                        lineage=(TARGET_REF,),
+                        identity_state=IdentityState.BROKEN,
+                    )
+                else:
+                    output = replace(
+                        input_structure,
+                        ref=replace(input_structure.ref, version=2),
+                        attributes={"services": {
+                            "auth": {"host": "host-c"},
+                            "api": {"host": "host-b"},
+                        }},
+                        identity_state=IdentityState.LOCKED,
+                    )
+                return DomainProposal(
+                    (output,),
+                    CheckStatus.PASS,
+                    CheckStatus.PASS,
+                    CheckStatus.PASS,
+                    CheckStatus.PASS,
+                )
+
+        class OperationMetaLogic:
+            def evaluate(self, operation_request, proposal):
+                return meta_context
+
+        class OperationConstraints:
+            def __init__(self, context):
+                self.context = context
+            def evaluate(self, operation_request):
+                return self.context
+
+        class PIdEvidence:
+            def aggregate(self, evidence_refs, scope_id):
+                required = {
+                    binding.receipt_ref,
+                    binding.compositional_certificate_ref,
+                }
+                if scope_id != SCOPE_ID or not required.issubset(set(evidence_refs)):
+                    return FourValue.UNKNOWN
+                cert = pipeline.proof_certificate_store.get(
+                    binding.compositional_certificate_digest,
+                )
+                if cert is None or cert.validate():
+                    return FourValue.CONFLICT
+                node = cert.nodes[0]
+                replay_snapshot = evidence_store.snapshot_for_claims(
+                    scope.claim_refs, scope.scope_id, now=NOW,
+                )
+                node_claim = next(
+                    (item for item in replay_snapshot.claims if item.claim_id == node.claim_ref),
+                    None,
+                )
+                if node_claim is None:
+                    return FourValue.UNKNOWN
+                replay = PIdIdentityProofNodeVerifier(identity_reducer).verify_node(
+                    node,
+                    scope_snapshot=scope,
+                    evidence_snapshot=replay_snapshot,
+                    claim=node_claim,
+                    now=NOW,
+                )
+                return FourValue.TRUE if replay.status == "PASS" else FourValue.CONFLICT
+
+        def evaluate_operation(nmind_id, constraints):
+            runtime = StructuralRuntime(
+                domain=OperationDomain(),
+                meta_logic=OperationMetaLogic(),
+                constraints=OperationConstraints(constraints),
+                evidence=PIdEvidence(),
+                operation_registry=operation_registry,
+            )
+            op_request = OperationRequest(
+                nmind_id,
+                (input_structure,),
+                operation,
+                target_contract,
+                IdentityChangePolicy.PRESERVE,
+                tuple(sorted((
+                    binding.receipt_ref,
+                    binding.compositional_certificate_ref,
+                ))),
+            )
+            return runtime.evaluate(op_request, now=NOW)
+
+        accepted_operation = evaluate_operation("nmind:move-auth:accepted", base_constraints)
+        task_rejected = evaluate_operation(
+            "nmind:move-auth:task-rejected",
+            replace(base_constraints, task_status=CheckStatus.FAIL),
+        )
+        execution_rejected = evaluate_operation(
+            "nmind:move-auth:execution-rejected",
+            replace(base_constraints, execution_status=CheckStatus.FAIL),
+        )
+        identity_break_rejected = evaluate_operation("nmind:identity-break", base_constraints)
+        if (
+            not accepted_operation.accepted_candidate
+            or accepted_operation.executable
+            or accepted_operation.authorization != "NOT_GRANTED"
+            or task_rejected.primary.verdict.value != "REJECTED"
+            or execution_rejected.primary.verdict.value != "REJECTED"
+            or identity_break_rejected.primary.verdict.value != "REJECTED"
+        ):
+            raise RuntimeError("ALPHA_DEMO_STRUCTURAL_OPERATION_ADMISSION_FAILED")
+
         return {
             "demo": "LCSE NGM bounded deployment P(S) -> OpenDomain",
             "mode": "local_ephemeral_sqlite_and_memory_trust_stores",
@@ -544,6 +785,16 @@ def run_demo() -> dict[str, Any]:
                 "certificate_ref": binding.compositional_certificate_ref,
                 "certificate_digest": binding.compositional_certificate_digest,
                 "identity_evidence_refs": list(stored_identity.certificate_payload["evidence_refs"]),
+            },
+            "operation_admission": {
+                "p_id_proof_replayed_as_identity_evidence": True,
+                "preserve_identity_candidate_accepted": accepted_operation.accepted_candidate,
+                "task_constraint_failure_rejected": task_rejected.primary.verdict.value == "REJECTED",
+                "execution_constraint_failure_rejected": execution_rejected.primary.verdict.value == "REJECTED",
+                "identity_break_under_preserve_policy_rejected": identity_break_rejected.primary.verdict.value == "REJECTED",
+                "executable": accepted_operation.executable,
+                "authorization": accepted_operation.authorization,
+                "trace_stages": [item["stage"] for item in accepted_operation.trace],
             },
             "open_domain": {
                 "overall_status": result.overall_status,
