@@ -45,6 +45,7 @@
 - [Proof Replay Bundle v6 传递证明源闭包实现](02_ARCHITECTURE/NGM_PROOF_CLOSURE_BUNDLE_V6_TRANSITIVE_CLOSURE_IMPLEMENTATION.md)
 - [传递证明源闭包图 V1 设计与实现边界](02_ARCHITECTURE/NGM_TRANSITIVE_PROOF_SOURCE_CLOSURE_V1_DESIGN.md)
 - [环境衍生关系语义契约 V1（设计契约，尚未 FORMALIZED）](02_ARCHITECTURE/NGM_ENVIRONMENT_DERIVATION_SEMANTIC_CONTRACT_V1.md)
+- [NGM Alpha 验收标准 V1（尚未发布 Alpha）](02_ARCHITECTURE/NGM_ALPHA_ACCEPTANCE_CRITERIA_V1.md)
 - [项目章程](00_PROJECT_CONTROL/PROJECT_CHARTER.md)
 - [资料来源登记](00_PROJECT_CONTROL/SOURCE_REGISTER.md)
 - [理论边界与层级](00_PROJECT_CONTROL/THEORY_BOUNDARIES.md)
@@ -58,12 +59,14 @@
 - SIR/0.1、SIR/0.2 候选验证，以及 RuleProtocol 请求编译/状态机；
 - P(S) 有限候选生成与证书独立校验；
 - 签名证据收据、四值证据图、证据撤销信任域分离；
-- 开放域候选生成/证据/形式检查编排与候选级准入；对象/语义/证据三轴不可变 scope 快照、claim/scope 绑定、局域证据投影、ScopeExpansionDelta、run_scoped 和 LocalScope proof-impact 适配；单次运行使用冻结证据图并重评证据准入；候选形式回执签名绑定完整三轴 scope digest；run_scoped 持久化 P_id 身份证明与原始证据快照 digest，PREPARED 恢复复用 journal created_at，后续阶段从 journal 恢复并验签；P_id 与普通 LocalScope proof 分开存储，并排除在通用 local-proof replay plan 之外；
+- 开放域候选生成/证据/形式检查编排与候选级准入；对象/语义/证据三轴不可变 scope 快照、claim/scope 绑定、局域证据投影、ScopeExpansionDelta、run_scoped 和 LocalScope proof-impact 适配；单次运行使用冻结证据图并重评证据准入；候选形式回执签名绑定完整三轴 scope digest；
+- P(S) 已通过 EvidenceBackedPSReductionSourceResolver、SnapshotPSReductionProjector、EAG-PS 独立 checker 和签名 P_id receipt 接入 identity-required 的 run_scoped 路径；ProofTargetContract 签名绑定 required_identity_target_refs，PostgreSQL scope resolver 检查锁定开关、目标覆盖及生态关系参与者身份覆盖；OpenDomainRunResult 返回 LOCKED_WITHIN_SCOPE/NOT_REQUIRED 和 typed PIdIdentityProofBinding，run journal 持久化并在恢复时核对 proof/receipt/certificate/contract/scope；
+- P_id 与普通 LocalScope proof 分开存储，并排除在通用 local-proof replay plan 之外；这不是 generic ProofCertificateV2 内部 P_id 节点，后者仍是明确的 proof-composition gap；
 - 生态关系准入协调器已接入 OpenDomainPipeline：签名 target-contract/artifact/P_id preflight 在 proof replay 前执行；固定 evidence/rule snapshot digest，稳定 plan time，并在 GENERATED/EVIDENCE_PREPARED/EVIDENCE_APPENDED 恢复时重新验证 replay receipt 与原准入决策一致。当前 13 类生态关系仍 DECLARED_NOT_FORMALIZED，因此不会产生生态关系 SATISFIED 准入；环境衍生关系仅有 V1 设计契约，尚无独立语义 checker；
 - 独立版本化的有限 Kripke 结构模态运算候选（POSSIBLE/NECESSARY），显式处理世界集合/可达关系闭合与四值证据；尚未进入 SIR 编译链；
 - L0–L4 规则注册/层级解析、有限域蕴含/冲突 checker 与 SQLiteRuleExpressionStore；
 - SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteRuleExpressionStore、SQLiteOperationStore、SQLitePlanContextStore、SQLiteLocalScopeStore 本地参考适配器；
-- PostgreSQL 16+ RuleProtocol、ProofRevalidation、Evidence、Candidate、L0-L4 Rule、Operation、PlanContext、LocalScope、BackendRegistry、RuleExpression 十类租户隔离 store；迁移 001–021、checksum/advisory-lock runner、RLS/FORCE RLS、列级最小权限、不可变记录与单调事件头数据库触发器；OpenDomainPipeline 已改为通用 EvidenceStorePort/CandidateStorePort/LocalScopeStorePort，可组合 PostgreSQL 证据、候选准入与 proof-lineage 存储；run_scoped 会持久化 scope expansion 和 proof-impact closure；PostgreSQL proof queue 具备 SKIP LOCKED lease acquisition、monotonic fencing token、renewal 与独立 lease audit chain；
+- PostgreSQL 16+ RuleProtocol、ProofRevalidation、Evidence、Candidate、L0-L4 Rule、Operation、PlanContext、LocalScope、BackendRegistry、RuleExpression、P_id identity/contract 等租户隔离 store；迁移 001–044、checksum/advisory-lock runner、RLS/FORCE RLS、列级最小权限、不可变记录与单调事件头数据库触发器；OpenDomainPipeline 已改为通用 EvidenceStorePort/CandidateStorePort/LocalScopeStorePort，可组合 PostgreSQL 证据、候选准入与 proof-lineage 存储；run_scoped 会持久化 scope expansion 和 proof-impact closure；PostgreSQL proof queue 具备 SKIP LOCKED lease acquisition、monotonic fencing token、renewal 与独立 lease audit chain；
 - 受限 NGM→V5 DEV-0.17 单结构桥接；生态关系 artifact v3 与 Proof Replay Bundle v6 已有 typed proof-reference source attestation 与有界传递源闭包结构/递归 worker 研究实现，独立 worker 可验证 P_id 合同/回执、独立签名撤销快照和 local proof replay receipt；完整多跳真实密钥端到端集成仍是发布门槛，关系语义未 FORMALIZED。
 
 SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产 KMS/HSM、外部可信来源或真实 Provider。PostgreSQL adapter 与迁移路径已具备，但未经过真实部署、压力/混沌/灾备与安全验收。当前内核不签发生产 capability，也不执行外部副作用。
@@ -72,13 +75,10 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 当前隔离研究分支：`research/ngm-proof-closure-admission-gate-2026-12-23`。
 
-- 最近一次全绿代码基线：`4b891fdc758e939c7523b5eabcccdf9cfd7e6769ccc76019bec2c74229427f57`；NGM CI run `51331015280`：Python 3.11/3.12/3.13 各 **708 passed / 3 skipped**，PostgreSQL 16 tenant-RLS/store integration **50 passed**。
-- 后续设计文档/检查点提交（环境衍生关系语义契约与 continuation checkpoint）CI run `51331256442` 同样全绿：三种 Python 各 **708 passed / 3 skipped**，PostgreSQL 16 **50 passed**。这些提交不改变上述已验证代码 SHA。
-- P_id worker 的字段契约缺陷曾在 pre-fix run `51317106995` 暴露（各 Python 版本 699 passed / 1 failed / 3 skipped）；已由 `4cac9b6...`、`40eb3ea...` 修复，并由后续 708 passed 全绿矩阵覆盖。
-- 新增的 P_id journal recovery、P_id/LocalScope proof 分层、生态关系准入 preflight、冻结 evidence/rule snapshot 和恢复阶段 receipt revalidation 均包含在当前已验证代码基线。
+- 最新已验证代码 SHA：`6cfeee53258b33408d54126f68c79a9944cc410fe41b51ef8ebbd1489322a96c`；NGM CI run `51343789574`：Python 3.11/3.12/3.13 各 **713 passed / 3 skipped**，PostgreSQL 16 tenant-RLS/store integration **50 passed**。
+- 本轮新增测试覆盖：三谓词微服务部署 P(S) 最小核心（P1/P2/P3 各自不可删除）；真实 evidence-backed P_id reducer 接入 OpenDomainPipeline；P_id typed result binding 与 journal 恢复；签名 target contract 的 required_identity_target_refs；PostgreSQL target-contract identity-target round-trip。
+- 最新全绿结果证明对应有限研究内核在自动化环境中的测试结果，不证明任意开放域全局完备、P_id generic ProofCertificateV2 DAG 集成、真实生产 KMS/PKI、外部 Provider、副作用执行或 Production GA。
 - 当前研究分支仍未合并到 `main`。DEV-0.17 V5.0 归档是独立历史基线，不能与 NGM 当前代码或测试结果混为一谈；其审计见 [DEV-0.17 基线审计](00_PROJECT_CONTROL/DEV017_BASELINE_CODE_AUDIT.md)。
-
-以上仅证明对应代码 SHA 在自动化测试环境中的结果，不证明开放域全局完备、关系语义已形式化、生产信任根、真实 Provider、副作用执行、灾备或 Production GA。当前仍为 Research Kernel / Engineering Candidate。
 ## SIR Schema 版本
 
 - `schemas/sir.schema.json` 对应当前 SIR/0.1 runtime dataclass。
@@ -87,4 +87,12 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 ## 下一阶段
 
-优先完成开放域三轴 scope 的传递依赖闭包、局域 proof revalidation 与跨域组合证明；identity/authority state PostgreSQL adapters；规则/操作/计划上下文的暂停撤销生命周期与生产 authority ACL/KMS；可证明的规则蕴含/冲突和 merge 语义 checker；完整 DSL→SIR/0.2 编译链；V5 运行时无损映射证明；worker crash recovery 与 lease-expiry operations；真实来源与 Provider 签名适配；实际执行器与独立 readback；服务端认证 API；威胁建模、性能/混沌/灾备测试。任何未映射语义继续 fail-closed。
+按用户指定的交付顺序推进：
+
+1. 完成 P_id 证明与通用 ProofCertificateV2 的 typed node/独立 replay 组合，保持 P_id 证书与 LocalScope proof 的类型边界。
+2. 增加 PostgreSQL EvidenceStore + P_id identity/contract stores + OpenDomainPipeline 的单一路径端到端集成测试，覆盖真实 receipt readback、租户隔离、恢复和失败关闭。
+3. 将三谓词微服务部署 P(S) 例子接入完整 OpenDomain demo，分开验证 P_id、P_task、P_exec 和关系约束。
+4. 实现对象域/语义域/证据域扩张下的 P_id 重新证明、UNKNOWN/CONFLICT/OUT_OF_SCOPE/RESOURCE_LIMIT 呈现和可复现 trace bundle，形成内部 Alpha。
+5. 再推进生态关系逐类语义形式化、SIR/0.2 schema 冻结与 lowering、真实 Provider/授权/独立 readback、生产信任根与部署验收。
+
+十三类生态关系仍为 DECLARED_NOT_FORMALIZED；不得批量提升为 SATISFIED。Alpha 不等于 Production GA。
