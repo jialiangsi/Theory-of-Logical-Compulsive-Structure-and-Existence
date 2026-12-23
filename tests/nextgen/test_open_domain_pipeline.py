@@ -1,5 +1,7 @@
 from dataclasses import replace
 from types import SimpleNamespace
+
+import pytest
 from datetime import datetime, timedelta, timezone
 
 from lcse_nextgen import (
@@ -1951,7 +1953,16 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert pipeline.evidence_provider.calls == 0
 
 
-def test_scoped_p_id_inconclusive_returns_durable_typed_blocked_result(tmp_path):
+@pytest.mark.parametrize(
+    ("ps_status", "checker_status", "issue"),
+    (
+        ("EVIDENCE_CONFLICT", "CONFLICT", "P_ID_EVIDENCE_CONFLICT"),
+        ("SEARCH_BUDGET_EXCEEDED", "BUDGET_EXHAUSTED", "P_ID_SOLVER_RESOURCE_LIMIT"),
+    ),
+)
+def test_scoped_p_id_inconclusive_returns_durable_typed_blocked_result(
+    tmp_path, ps_status, checker_status, issue,
+):
     pipeline, evidence_store, candidate_store, _ = build_pipeline(tmp_path)
     evidence_store.register_claim(CLAIM)
     base = make_scope_snapshot(evidence_store)
@@ -1984,9 +1995,9 @@ def test_scoped_p_id_inconclusive_returns_durable_typed_blocked_result(tmp_path)
                     target_structure_ref,
                 ).scope_digest,
                 target_structure_ref=target_structure_ref,
-                issues=("P_ID_EVIDENCE_NOT_DECISIONAL:EVIDENCE_CONFLICT",),
-                ps_status="EVIDENCE_CONFLICT",
-                checker_status="",
+                issues=(issue,),
+                ps_status=ps_status,
+                checker_status=checker_status,
             )
 
     reducer = InconclusiveIdentityReducer()
@@ -1997,10 +2008,9 @@ def test_scoped_p_id_inconclusive_returns_durable_typed_blocked_result(tmp_path)
     )
     assert first.identity_lock_status == "INCONCLUSIVE"
     assert first.overall_status == "IDENTITY_INCONCLUSIVE"
-    assert first.identity_ps_status == "EVIDENCE_CONFLICT"
-    assert first.identity_issues == (
-        "P_ID_EVIDENCE_NOT_DECISIONAL:EVIDENCE_CONFLICT",
-    )
+    assert first.identity_ps_status == ps_status
+    assert first.identity_checker_status == checker_status
+    assert first.identity_issues == (issue,)
     assert first.candidates == ()
     assert pipeline.generator.calls == 0
     assert pipeline.run_store.get(request().request_id).state == "IDENTITY_BLOCKED"
