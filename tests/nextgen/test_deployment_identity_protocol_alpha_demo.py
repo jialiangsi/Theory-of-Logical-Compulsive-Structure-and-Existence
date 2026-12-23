@@ -46,3 +46,14 @@ def test_integrated_alpha_reconciles_unknown_execution_before_readback_commit():
     assert result["protocol"]["audit_chain_valid"] is True
     assert result["protocol"]["provider_mode"] == "SIMULATED_TEST_ADAPTER"
     assert result["protocol"]["external_side_effects"] is False
+
+
+
+def test_integrated_alpha_routes_unresolved_execution_to_manual_recovery():
+    result = run_alpha_demo(scenario="TIMEOUT_UNRESOLVED")
+    assert result["protocol"]["state"] == "MANUAL_RECOVERY"
+    assert result["protocol"]["readback_outcome"] == "NOT_ATTEMPTED"
+    assert result["protocol"]["human_review_required"] is True
+    assert result["protocol"]["reconciliation_ref_present"] is True
+    assert result["protocol"]["audit_chain_valid"] is True
+    assert result["protocol"]["external_side_effects"] is False
