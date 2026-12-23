@@ -408,3 +408,42 @@ Next priority: design the bounded transitive proof-source closure graph and inde
 6. Production PKI/KMS/HSM, key lifecycle, real provider authenticity, cross-service consistency, backup/restore, chaos/load/security testing and SLO/operations.
 
 Next action: build a real multi-hop cryptographic integration fixture, then close the two-phase admission/readback gap. Maintain UNKNOWN/INCONCLUSIVE for any unsupported relation or source; do not claim Production GA or global open-domain completeness.
+
+
+## 24. P_id worker contract mismatch correction and branch CI reconciliation (2026-12-23)
+
+### Branch and source-of-truth reconciliation
+
+- Continued only on `research/ngm-proof-closure-admission-gate-2026-12-23`; excluded repositories were not accessed.
+- Confirmed this branch is 12 commits ahead of the last fully green code baseline `250c841d0ae8ad22a99708489c61c985614ccad78bcac7b725067d89bba62865` before the new correction commits. The later ecological admission gate/integration branch names resolve to the same ancestor/commit line for this code state; they are not separate later implementations. The old project checkpoint, README and status files contain historical timestamps/counts and must not override branch HEAD, actual diffs and CI.
+- Latest pre-fix code commit `1a4f45f4c71b7160e9b5d87028f0e1c1229f7a9a58d1e1fd797cf3179888bde1` had 699 passed / 1 failed / 3 skipped on each Python version; PostgreSQL 16 integration passed 50 tests. Workflow `51317106995`.
+- Inspected the actual failing logs for Python 3.11/3.12/3.13. All failures were the same contract mismatch in `proof_checker_worker.py`: it attempted to read `checker_version`, `candidate_language_digest` and `candidate_language_complete` from `EcologicalProofReferenceBinding`. Those fields are not members of that generic source-edge binding; they belong to the separately typed `EcologicalParticipantIdentityProofBinding`, which is embedded in the relation artifact and binds the participant's P_id receipt.
+
+### Correction implemented
+
+- Worker now resolves exactly one ecological relation artifact for the attestation's relation and exactly one participant identity binding for the source participant.
+- It validates and cross-binds proof ref, receipt ref, identity-contract ref, participant identity scope digest, certificate digest, checker version, candidate-language digest and language-completeness flag across:
+  - generic proof-reference edge;
+  - participant identity binding in the signed/content-addressed ecological artifact;
+  - signed P_id identity contract;
+  - Ed25519 P_id receipt.
+- The receipt verifier's expected checker/language fields now come from the typed participant identity binding, not the unrelated generic proof-reference binding. Missing/duplicate artifact or participant bindings, malformed binding or any mismatch fails closed.
+- Added positive and adversarial negative test cases for checker-version and candidate-language digest substitution.
+- Commits:
+  - worker fix: `4cac9b626970e8261b027d3734b83246180532502874c71cd0ce194c7e440386`;
+  - regression/adversarial tests: `40eb3ea338aed24d0144d86e28207389471fba0088b429fcaa65f71d21e99c3b`;
+  - CI branch filter update: `7b1babbdd1b78c229eb23bc1e9dba91cac5d1c8d0d90a65966549527486279d3`.
+- The workflow's push branch filter previously only named `research/m0-source-integration`, so this active isolated research branch could not get push-triggered CI. Added the active branch to the filter. The connector has not yet returned a workflow run for the new commit; therefore the fix is committed but NOT YET CI-VERIFIED. Do not report the branch as green until a fresh run passes.
+
+### Next verification and engineering gates
+
+1. Obtain a fresh workflow run for commit `7b1babbdd1b78c229eb23bc1e9dba91cac5d1c8d0d90a65966549527486279d3`; if no run is created, investigate repository Actions/branch trigger state before further feature work.
+2. Run the focused P_id worker test and full Python 3.11/3.12/3.13 plus PostgreSQL 16 matrix.
+3. Add/retain tests for missing and duplicate relation/participant identity bindings, cross-relation substitution, tenant/scope substitution and revocation.
+4. Then build the single end-to-end multi-hop fixture with real Ed25519 P_id contract/receipt/revocation keys, signed local target contracts, source replay receipts and subprocess worker. Current v6 transitive traversal tests still use trust-verifier test doubles at the full-graph boundary.
+5. Complete durable two-phase OpenDomainPipeline admission, idempotent journal/outbox, recoverable linearization and authoritative post-commit readback.
+6. Keep all thirteen ecological relation kinds unformalized until each has an approved semantic contract, falsifier and evidence policy. Keep unsupported/unknown/conflicting cases INCONCLUSIVE; do not promote SATISFIED.
+
+### Current truthful status
+
+The P_id worker defect has a targeted code/test correction committed, but its new commits await CI confirmation. The last verified green baseline remains `250c841...`; the intervening pre-fix head was red. The v6 proof-source closure is still a bounded structural/trust graph, not the real multi-hop end-to-end cryptographic acceptance fixture. The middleware remains NGM Research Kernel / Engineering Candidate, not Production GA or globally complete open-domain computation.
