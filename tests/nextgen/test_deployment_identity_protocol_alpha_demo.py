@@ -55,5 +55,6 @@ def test_integrated_alpha_routes_unresolved_execution_to_manual_recovery():
     assert result["protocol"]["readback_outcome"] == "NOT_ATTEMPTED"
     assert result["protocol"]["human_review_required"] is True
     assert result["protocol"]["reconciliation_ref_present"] is True
+    assert result["protocol"]["execution_receipt_digest_present"] is True
     assert result["protocol"]["audit_chain_valid"] is True
     assert result["protocol"]["external_side_effects"] is False
