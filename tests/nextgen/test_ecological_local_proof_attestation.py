@@ -1218,14 +1218,14 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     })
     obligation_kind = "PARTICIPANTS_HAVE_P_ID"
     obligation_rule = "rule:lcse.ecological.participants.have_p_id"
+    participant_identity_proof_refs = tuple(sorted(
+        item.proof_ref for item in participant_bindings
+    ))
     relation_assignment = ecological_relation_assignment_digest(
         EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         relation_basis, (obligation_kind,), (), participant_identity_proof_refs,
     )
     identity_bindings_digest = digest([item.body() for item in participant_bindings])
-    participant_identity_proof_refs = tuple(sorted(
-        item.proof_ref for item in participant_bindings
-    ))
     proof_reference_nodes = []
     participant_reference_bindings = []
     for index, identity in enumerate(participant_bindings):
@@ -1303,7 +1303,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         rule_refs=(obligation_rule,),
         rule_versions=("1.0.0",),
         rule_digests=(rule_digests[obligation_rule],),
-        required_proof_refs=(),
+        required_proof_refs=participant_identity_proof_refs,
         expected_effect="ECOLOGICAL_OBLIGATION:PARTICIPANTS_HAVE_P_ID:PROVEN",
         expected_output_digests=(obligation_output_digest,),
     )
@@ -1365,7 +1365,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         relation_constraint_basis_digest=relation_basis,
         proof_target_assignment_digest=relation_assignment,
         proof_obligation_kinds=(obligation_kind,),
-        required_proof_refs=(),
+        required_proof_refs=participant_identity_proof_refs,
         scope_basis_digest=scope.relation_basis_digest,
         evidence_snapshot_digest=evidence_digest,
         rule_snapshot_digest=rule_snapshot_digest,
@@ -1397,7 +1397,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         relation_constraint_assignment_digest=relation_assignment,
         ecological_relation_artifact_digest=p_id_artifact.content_digest,
         required_assumption_refs=(),
-        required_proof_refs=(),
+        required_proof_refs=participant_identity_proof_refs,
         required_identity_target_refs=participants,
         issued_at=(NOW - timedelta(minutes=1)).isoformat(),
         expires_at=(NOW + timedelta(hours=1)).isoformat(),
