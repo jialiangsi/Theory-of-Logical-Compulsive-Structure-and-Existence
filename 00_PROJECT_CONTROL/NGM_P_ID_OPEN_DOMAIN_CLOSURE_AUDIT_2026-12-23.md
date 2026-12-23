@@ -3,7 +3,7 @@
 **Status:** VERIFIED RESEARCH-KERNEL AUDIT DELTA — NOT A PRODUCTION OR ALPHA ACCEPTANCE  
 **Repository:** `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`  
 **Branch:** `research/ngm-proof-closure-admission-gate-2026-12-23`  
-**Authoritative continuation record:** `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, section 40.
+**Authoritative continuation record:** `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, section 41.
 
 ## 1. Scope and theory boundary
 
@@ -276,3 +276,13 @@ Direct PDF page reads confirm:
 - The V6 canonical bundle cap is 32 MiB. The subprocess request and worker stdin caps now share a 32 MiB + 64 KiB ceiling so a maximum-sized bundle plus its protocol envelope is transportable without widening the bundle itself.
 - Remaining: the actual real P_id + A→B→C proof-source fixture has not yet been combined with a fully validated V4 V6 bundle through the actual subprocess worker. Existing tests separately cover real in-process source-chain verification, V4 artifact/builder hydration (with semantic validation stubbed), and generic V6 subprocess replay. Do not combine those separate tests into a claim that the complete ecological replay path is closed.
 - Environment derivation remains DECLARED_NOT_FORMALIZED; no ecological relation is SATISFIED. Production external providers, independent live readback, KMS/HSM/PKI authority lifecycle, distributed outbox, WORM audit and operational acceptance remain open.
+
+
+## 22. P_id / relation-basis target-contract parameter exclusion
+
+- Code/test HEAD: `996cbd49035676062f994813e188e3d813b92f6d823f77192f47a7aa9290c043`; CI run `51452525918` fully green: Python 3.11/3.12/3.13 each 774 passed / 3 skipped; PostgreSQL 16 integration 69 passed.
+- `OpenDomainScopeSnapshot.relation_basis_digest` now excludes both `target_contract_ref` and the corresponding `parameter_digests["target_contract"]` entry. This matches the V4 non-circular artifact contract: the relation artifact can bind a stable anchored-scope basis before the consuming relation target contract is signed.
+- `to_identity_local_scope` now excludes the consuming target-contract parameter digest, consistent with P_id being a prerequisite to task/relation target contracts. The full scope digest continues to bind the target contract and all other scope inputs.
+- Tests distinguish target-contract-only changes (stable P_id scope/relation basis) from genuine assumption changes (new relation basis and full-scope digest). This closes a previously hidden cycle that the V6 builder test had not caught because its full bundle validation was stubbed.
+- Full V4 + real two-participant P_id + A→B→C V6 bundle validation and subprocess replay remain open. Do not infer completion from the new digest-domain tests.
+
