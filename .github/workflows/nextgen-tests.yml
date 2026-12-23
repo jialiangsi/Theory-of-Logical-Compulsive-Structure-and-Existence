@@ -2,7 +2,7 @@ name: NGM reference kernel tests
 
 on:
   push:
-    branches: [research/m0-source-integration]
+    branches: [research/m0-source-integration, research/ngm-proof-closure-admission-gate-2026-12-23]
     paths:
       - "src/lcse_nextgen/**"
       - "tests/nextgen/**"
