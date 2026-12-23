@@ -121,6 +121,12 @@ def test_three_axis_scope_snapshot_is_valid_and_digest_binds_each_axis():
     assert len({base.scope_digest, changed_objects.scope_digest,
                 changed_semantics.scope_digest, changed_evidence.scope_digest}) == 4
 
+    # The participant P_id scope must independently bind all three axes too.
+    base_identity_digest = base.to_identity_local_scope("object:a").scope_digest
+    assert changed_objects.to_identity_local_scope("object:a").scope_digest != base_identity_digest
+    assert changed_semantics.to_identity_local_scope("object:a").scope_digest != base_identity_digest
+    assert changed_evidence.to_identity_local_scope("object:a").scope_digest != base_identity_digest
+
 
 def test_scope_expansion_delta_classifies_object_semantic_and_evidence_changes():
     previous = make_scope()
