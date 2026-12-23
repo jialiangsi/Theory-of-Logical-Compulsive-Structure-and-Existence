@@ -71,7 +71,7 @@ The Alpha runtime must execute this order:
 9. Persist the same binding in the durable run journal; recovery must reconstruct and re-verify the proof/receipt and reject any mismatch.
 10. Preserve the original frozen evidence/rule snapshots and make scope expansion produce a new proof obligation rather than silently extending an old proof.
 
-The current research branch now contains the evidence-backed P_id service, scoped OpenDomain invocation, signed identity-target authority, typed P_id compositional proof leaves, independent replay, durable result/journal bindings, and a PostgreSQL 16 end-to-end deployment test. That test exercises the valid deployment plus the three independent counterexamples, proves the three-predicate minimum, persists the receipt/identity record/proof certificate/run journal under tenant RLS, and recovers idempotently. The deterministic operator-runnable demo and trace output are now packaged and pass CI. The Alpha is still not released: P_task/P_exec, scope expansion, uncertainty and adversarial demonstrations remain.
+The current research branch now contains the evidence-backed P_id service, scoped OpenDomain invocation, signed identity-target authority, typed P_id compositional proof leaves, independent replay, durable result/journal bindings, and a PostgreSQL 16 end-to-end deployment test. That test exercises the valid deployment plus the three independent counterexamples, proves the three-predicate minimum, persists the receipt/identity record/proof certificate/run journal under tenant RLS, and recovers idempotently. The deterministic operator-runnable demo and trace output are now packaged and pass CI. The Alpha is still not released: three-axis scope/evidence expansion, expiry/revocation/conflict, uncertainty presentations and adversarial cases remain.
 
 ## 5. Required Alpha demonstrations
 
@@ -116,9 +116,9 @@ The P_id composition and PostgreSQL deployment integration gates are now impleme
 
 Current known gaps before the bounded internal Alpha is released:
 
-1. Add a linked P_id → P_task/P_exec operation admission demonstration: accept/reject task and environment constraints independently, and demonstrate identity-preserving versus identity-breaking transformations. The operation runtime must remain candidate-only; do not claim external execution or authorization.
-2. Demonstrate object-, semantic- and evidence-axis scope expansion; evidence expiry, revocation and conflict; and explicit UNKNOWN/CONFLICT/OUT_OF_SCOPE/INVALID/RESOURCE_LIMIT presentations.
-3. Add adversarial tamper, replay, key/contract mismatch and resource-boundary cases to the demo bundle.
+1. Demonstrate object-, semantic- and evidence-axis scope expansion; evidence expiry, revocation and conflict; and explicit UNKNOWN/CONFLICT/OUT_OF_SCOPE/INVALID/RESOURCE_LIMIT presentations. A changed scope must create a new P_id obligation; certificates remain local to their frozen scope.
+2. Add adversarial tamper, replay, key/contract mismatch and resource-boundary cases to the demo bundle.
+3. Extend the candidate-only operation demonstration with explicit postcondition closure and independent readback contracts. Do not claim external execution until real provider, trust and readback gates pass.
 4. The thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; they must not be promoted to SATISFIED.
 5. Production KMS/HSM/PKI custody, rotation/revocation operations, external provider adapters and independent readback, WORM audit, SLO/observability, security review, load/chaos/failover, and disaster-recovery acceptance remain outstanding.
 
@@ -151,3 +151,19 @@ PYTHONPATH=src python -m examples.nextgen.deployment_identity_open_domain_demo
 The demo uses fixed demo-only signing keys and a frozen evaluation time. Its test runs the full P_id → typed proof composition → OpenDomain admission path and idempotent recovery. Local stores are ephemeral SQLite/in-memory only; PostgreSQL tenant-RLS persistence and recovery are separately verified by the dedicated PostgreSQL 16 E2E test.
 
 Latest green CI: `31aaafbb7b884d8ce254bb128a28bc7937774117537fde9ef49be288b5727e0f`, run `51361862154`; Python 3.11/3.12/3.13 each 721 passed / 3 skipped; PostgreSQL 16 51 passed.
+
+
+## 9. P_task/P_exec operation-admission demonstration
+
+The local demo now passes the verified P_id receipt and typed compositional certificate into the structural operation runtime. The evidence adapter independently replays the P_id node before the operation's identity constraint is accepted.
+
+The signed operation registry resolves a MoveService operation definition. The demo verifies:
+- identity-preserving operation proposal accepted as a candidate;
+- P_task failure rejected independently;
+- P_exec environment failure rejected independently;
+- identity-breaking output rejected under the PRESERVE policy;
+- accepted proposal remains `executable=false` and `authorization=NOT_GRANTED`.
+
+This demonstrates structural admission only. It does not execute the operation or call an external provider.
+
+Latest green CI: `8b4c0e9f1bc77e08149181628a8da494a5e739bc5aac030bd77613dbe8320d45`, run `51362994453`; Python matrices each 721 passed / 3 skipped; PostgreSQL 16 51 passed.
