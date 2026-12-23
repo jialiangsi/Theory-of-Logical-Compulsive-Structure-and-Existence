@@ -21,3 +21,18 @@ def test_integrated_alpha_compensates_when_signed_readback_proves_mismatch():
     assert result["protocol"]["state"] == "COMPENSATED"
     assert result["protocol"]["audit_chain_valid"] is True
     assert result["protocol"]["external_side_effects"] is False
+
+
+
+def test_integrated_alpha_does_not_commit_when_readback_evidence_is_unknown():
+    result = run_alpha_demo(scenario="UNKNOWN")
+    assert result["protocol"]["state"] == "READBACK_PENDING"
+    assert result["protocol"]["audit_chain_valid"] is True
+    assert result["protocol"]["external_side_effects"] is False
+
+
+def test_integrated_alpha_does_not_commit_when_readback_evidence_conflicts():
+    result = run_alpha_demo(scenario="CONFLICT")
+    assert result["protocol"]["state"] == "READBACK_PENDING"
+    assert result["protocol"]["audit_chain_valid"] is True
+    assert result["protocol"]["external_side_effects"] is False
