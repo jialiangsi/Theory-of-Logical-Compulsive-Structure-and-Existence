@@ -1924,6 +1924,29 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         assert axis_result.identity_bindings[0].identity_contract_ref == fresh_contract.contract_ref
         assert axis_result.candidates[0].admissible
         assert axis_result.candidates[0].state is CandidateState.VALIDATED_WITHIN_SCOPE
+
+        # A journal that substitutes the P_id certificate digest must not
+        # recover, even when the surrounding run id and scope are unchanged.
+        journal = pipeline.run_store.get(axis_request.request_id)
+        assert journal is not None
+        original_bindings = [dict(item) for item in journal.payload["identity_bindings"]]
+        tampered_bindings = [dict(item) for item in original_bindings]
+        tampered_bindings[0]["certificate_digest"] = "0" * 64
+        journal.payload["identity_bindings"] = tampered_bindings
+        try:
+            pipeline.run_scoped(
+                axis_request, reproof_scope, tenant_ref="tenant:p",
+                now=revalidation_now,
+            )
+        except ValueError as exc:
+            assert str(exc) == "OPEN_DOMAIN_RUN_JOURNAL_P_ID_BINDING_MISMATCH"
+        else:
+            raise AssertionError("journal certificate substitution must fail closed")
+        journal.payload["identity_bindings"] = original_bindings
+        assert pipeline.run_scoped(
+            axis_request, reproof_scope, tenant_ref="tenant:p",
+            now=revalidation_now,
+        ) == axis_result
         return axis_result
 
     object_axis_claim = ClaimRecord(
