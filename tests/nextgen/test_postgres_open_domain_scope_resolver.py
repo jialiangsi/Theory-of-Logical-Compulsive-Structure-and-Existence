@@ -49,7 +49,7 @@ class ContractStore:
         return self.integrity
 
 
-def make_fixture():
+def make_fixture(*, identity_targets=()):
     authority = HMACProofTargetContractAuthority(
         b"open-domain-scope-resolver-test-key-32-bytes!!",
         "issuer:scope-authority",
@@ -62,6 +62,7 @@ def make_fixture():
         expected_structure_ref="structure:alpha",
         expected_effect="OPEN_DOMAIN_SCOPE",
         required_assumption_refs=("assumption:bounded",),
+        required_identity_target_refs=tuple(identity_targets),
         issued_at=(NOW - timedelta(minutes=1)).isoformat(),
         expires_at=(NOW + timedelta(hours=1)).isoformat(),
     )
@@ -118,6 +119,8 @@ def make_fixture():
         observation_limit_ref=refs["observation_limit"],
         maximum_converged_boundary_ref=refs["maximum_converged_boundary"],
         resource_budget_ref=refs["resource_budget"], parameter_digests=parameter_digests,
+        identity_lock_required=bool(identity_targets),
+        identity_target_refs=tuple(identity_targets),
     )
     run_store = SnapshotStore(snapshot)
     contract_store = ContractStore(contract)
@@ -388,3 +391,30 @@ def test_temporary_local_assessment_rejects_unbound_evidence_and_unverified_boun
         assess_temporary_local_ontology(
             scoped, missing_basis, evidence_verifier=verifier, now=NOW,
         )
+
+
+def test_scope_resolver_requires_signed_target_contract_authority_for_p_id_lock():
+    resolver, snapshot, principal, request, _run_store, _contract_store = make_fixture(
+        identity_targets=("subject:alpha",),
+    )
+    assert snapshot.identity_lock_required
+    assert snapshot.identity_target_refs == ("subject:alpha",)
+    assert resolver.verify(snapshot, principal, now=NOW)
+
+    unsigned_authority_scope = replace(
+        snapshot, identity_lock_required=False, identity_target_refs=(),
+    )
+    assert "OPEN_DOMAIN_SCOPE_P_ID_LOCK_REQUIRED_BY_TARGET_CONTRACT" in (
+        resolver.verification_issues(unsigned_authority_scope, principal, now=NOW)
+    )
+
+    missing_contract_authority = replace(
+        snapshot, identity_lock_required=True, identity_target_refs=("subject:alpha",),
+    )
+    _run_store.snapshot = missing_contract_authority
+    resolver_without_p_id_authority, _, _, _, _, _ = make_fixture()
+    resolver_without_p_id_authority.run_store.snapshot = missing_contract_authority
+    issues = resolver_without_p_id_authority.verification_issues(
+        missing_contract_authority, principal, now=NOW,
+    )
+    assert "OPEN_DOMAIN_SCOPE_P_ID_AUTHORITY_MISSING_FROM_TARGET_CONTRACT" in issues
