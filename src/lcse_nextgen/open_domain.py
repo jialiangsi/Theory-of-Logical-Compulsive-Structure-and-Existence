@@ -2588,3 +2588,75 @@ class OpenDomainPipeline:
             candidate.candidate_id, state, version, admissible, value,
             snapshot_digest, assessment_digest, errors,
         )
+
+    def _mark_candidate_identity_revalidation_required(
+        self, item: OpenDomainCandidateResult, request: OpenDomainRequest, *,
+        now: datetime, snapshot_digest: str,
+    ) -> OpenDomainCandidateResult:
+        errors = tuple(sorted(set(item.errors + ("P_ID_REVALIDATION_REQUIRED",))))
+        current = self.candidate_store.get(item.candidate_id)
+        if current is None:
+            return replace(
+                item, state=CandidateState.UNRESOLVED, admissible=False,
+                evidence_value=FourValue.UNKNOWN.value,
+                evidence_snapshot_digest=snapshot_digest, errors=errors,
+            )
+        if (
+            current.state in {
+                CandidateState.WELL_FORMED,
+                CandidateState.UNRESOLVED,
+                CandidateState.VALIDATED_WITHIN_SCOPE,
+                CandidateState.EVIDENCE_CONFLICT,
+            }
+            and current.formal_status is CheckStatus.PASS
+        ):
+            assessment_body = {
+                "claim_id": request.claim.claim_id,
+                "subject_ref": item.candidate_id,
+                "scope_id": request.scope_id,
+                "value": FourValue.UNKNOWN.value,
+                "supporting_refs": [],
+                "refuting_refs": [],
+                "source_families": [],
+                "excluded": [],
+                "assessed_at": now.isoformat(),
+                "snapshot_digest": snapshot_digest,
+            }
+            assessment = EvidenceAssessment(
+                value=FourValue.UNKNOWN,
+                supporting_refs=(),
+                refuting_refs=(),
+                source_families=(),
+                excluded=(),
+                claim_id=request.claim.claim_id,
+                subject_ref=item.candidate_id,
+                scope_id=request.scope_id,
+                assessed_at=now.isoformat(),
+                snapshot_digest=snapshot_digest,
+                assessment_digest=digest(assessment_body),
+            )
+            signer = getattr(self.evidence_store.verifier, "sign_assessment", None)
+            if not callable(signer):
+                raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_ASSESSMENT_SIGNER_REQUIRED")
+            assessment = replace(assessment, receipt=signer(assessment))
+            updated = self.candidate_store.assess(
+                item.candidate_id,
+                expected_version=current.version,
+                assessment=assessment,
+                now=now,
+            )
+            return self._result(
+                updated.candidate, updated.state, False, updated.evidence_value,
+                self._assessment_digest(updated), snapshot_digest, errors,
+                version=updated.version,
+            )
+        return replace(
+            item,
+            state=current.state,
+            admissible=False,
+            evidence_value=current.evidence_value.value,
+            evidence_snapshot_digest=snapshot_digest,
+            assessment_digest=self._assessment_digest(current),
+            errors=errors,
+            version=current.version,
+        )
