@@ -652,11 +652,10 @@ class FiniteRuleCompositionalCertificateChecker:
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
             if node.node_kind == P_ID_IDENTITY_NODE_KIND:
                 try:
-                    full_tenant_evidence_snapshot = self.evidence_store.snapshot()
                     verification = self.p_id_identity_node_verifier.verify_node(
                         node,
                         scope_snapshot=trusted_open_domain_scope,
-                        evidence_snapshot=full_tenant_evidence_snapshot,
+                        evidence_snapshot=source_snapshot,
                         claim=claim,
                         now=now,
                     )
