@@ -1488,6 +1488,32 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         evidence_store.append_evidence(record, receipt=receipt)
         if claim.claim_id == CLAIM.claim_id:
             candidate_bundle = EvidenceBundle(record, receipt)
+    outside_claim = ClaimRecord(
+        "claim:tenant:outside", "entity:outside", CLAIM.predicate_ref, "true",
+        "scope:outside", CLAIM.semantics_version,
+    )
+    evidence_store.register_claim(outside_claim)
+    outside_payload = {
+        "claim_id": outside_claim.claim_id,
+        "tenant_ref": "tenant:p",
+        "scope_id": outside_claim.scope_id,
+        "subject_ref": outside_claim.subject_ref,
+        "predicate_ref": outside_claim.predicate_ref,
+        "object_ref": "true",
+        "semantics_version": outside_claim.semantics_version,
+    }
+    outside_record = EvidenceRecord(
+        "evidence:p-id:outside", outside_claim.claim_id, "SUPPORTS",
+        "source:p-id:outside", "family:p-id:outside",
+        outside_claim.scope_id, (NOW - timedelta(minutes=2)).isoformat(),
+        outside_payload, digest(outside_payload), EvidenceVerification.VERIFIED,
+        (NOW + timedelta(hours=1)).isoformat(),
+    )
+    outside_receipt = EVIDENCE_VERIFIER.sign(
+        outside_record, verified_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    evidence_store.append_evidence(outside_record, receipt=outside_receipt)
     assert candidate_bundle is not None
     pipeline.evidence_provider = FakeEvidenceProvider((candidate_bundle,))
 
@@ -1527,6 +1553,7 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     identity_source_snapshot = evidence_store.snapshot_for_claims(
         scope.claim_refs, scope.scope_id,
     )
+    assert identity_source_snapshot.snapshot_digest != source_snapshot.snapshot_digest
     contract_private = Ed25519PrivateKey.generate()
     contract_signer = Ed25519PSIdentityTargetContractSigner(
         contract_private, "ed25519:p-id-target-contract:alpha",
