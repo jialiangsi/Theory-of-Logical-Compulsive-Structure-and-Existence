@@ -418,7 +418,10 @@ def test_microservice_deployment_identity_has_three_necessary_p_id_predicates():
     )
     assert result.status is PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE
     assert len(result.selected) == 3
-    assert {item.field for item in result.selected} == set(schema)
+    selected_candidates = tuple(
+        item for item in generation.candidates if item.candidate_id in set(result.selected)
+    )
+    assert {item.field for item in selected_candidates} == set(schema)
     checked = check_ps_certificate_detailed(
         result.certificate, generation=generation, universe=universe, target=target,
         truth_table=table, anchor_ref="anchor:deployment-domain",
@@ -434,8 +437,8 @@ def test_microservice_deployment_identity_has_three_necessary_p_id_predicates():
         "P2_no_unapproved_service": "deployment:unapproved-metrics",
         "P3_unique_service_identity": "deployment:duplicate-auth",
     }
-    for selected in result.selected:
-        remaining = tuple(item for item in result.selected if item.field != selected.field)
+    for selected in selected_candidates:
+        remaining = tuple(item for item in selected_candidates if item.field != selected.field)
         admitted = tuple(
             object_ref for object_ref in universe
             if all(table[item.candidate_id][object_ref] is FourValue.TRUE for item in remaining)
