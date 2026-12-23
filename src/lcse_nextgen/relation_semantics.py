@@ -560,9 +560,13 @@ def resolve_ecological_relation_preconditions(
             "parameter_boundary_digest": inputs.parameter_boundary_digest,
         })
     required_refs: set[str] = set()
+    # Participant P_id proofs are a separate typed identity-proof class:
+    # they are carried by participant_identity_bindings and P_ID_RECEIPT
+    # proof-reference nodes in the artifact. They must not be duplicated into
+    # required_proof_refs, which is the exact set of local relation-obligation
+    # proofs replayed by the admission gate.
     for collection in (
         inputs.relation_constraint_proof_refs,
-        p_id_refs,
         participant_independence_refs,
         inputs.transition_necessity_proof_refs,
         inputs.target_identity_noninheritance_proof_refs,
