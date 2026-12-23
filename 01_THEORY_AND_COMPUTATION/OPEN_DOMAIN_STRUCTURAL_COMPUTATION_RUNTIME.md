@@ -1,6 +1,6 @@
 # NGM 开放域局域结构运算运行规范（设计基线）
 
-状态：架构设计/待实现与验证；不是已完成的开放世界通用推理能力。
+状态：设计基线 + NGM Research Kernel 部分实现并通过自动化验证；不是已完成的开放世界通用推理能力。当前实现状态见第 10 节。
 理论依据：SRC-001 V1.0 第五部分（511–550）、第六部分（551–591）、第七部分（592–623）及逻辑迫使性结构还原体系。
 代码基线：src/lcse_nextgen/open_domain.py、open_domain_scope.py、locality.py、proof_revalidation.py、eag_ps.py、evidence.py、candidates.py、sir_v2.py、protocol.py。
 
@@ -175,7 +175,7 @@ Proof Bundle 至少绑定 scope digest、对象/语义/证据三轴快照、规�
 | proof revalidation 持久化 | proof_revalidation_store.py | SQLite 参考实现支持 plan/task/proof/receipt 持久化、CAS、同回执幂等、终态冲突拒绝、历史 proof 不可变、hash-chained audit 和可选签名回执复核；非分布式队列或生产数据库 |
 | RuleProtocol/SIR | protocol.py / sir_v2.py / sir_v2_protocol.py | 已有规范原型；完整 SIR/0.2 schema 和多层语义保持 lowering 未完成 |
 | ThinkGraph/运行时 | thinkgraph.py / runtime.py | 有图规划与单节点验证；完整结构运算代数/领域语义仍由 adapters 提供 |
-| PostgreSQL RLS | postgres_protocol_store.py | 仅 RuleProtocol lifecycle/event 两表已实测；其他 store 未统一 |
+| PostgreSQL RLS / stores | postgres_*_store.py + migrations 001–044 | 已有多类 tenant-isolated stores、RLS/FORCE RLS、least privilege 与 migration runner；CI PostgreSQL 16 集成 50 passed；尚非真实生产部署/灾备验收 |
 
 ### 7.1 proof revalidation plan 的执行边界
 
@@ -228,3 +228,39 @@ Proof Bundle 至少绑定 scope digest、对象/语义/证据三轴快照、规�
 - 因此，同一 `scope_id` 在对象域、语义域、证据域或参数快照变化后，旧候选形式回执不能跨快照复用。
 - 未启用三轴 `run_scoped` 的旧调用仍保留空 digest 兼容模式；生产开放域入口必须使用非空 scope digest。
 - 该绑定仅证明 checker 回执针对该候选及声明 scope，不证明候选的现实语义为真；语义候选生成完整性、真实 checker 身份与生产 PKI/KMS 仍是独立缺口。
+
+
+## 10. 当前代码状态与 P(S)–OpenDomain 连接（2026-12-23）
+
+本节为当前状态权威，优先于本文件早期的“待实现”措辞和 OD-0–OD-6 计划描述。
+
+### 10.1 已实现并通过自动化测试的研究内核
+
+- `OpenDomainPipeline.run_scoped` 接入对象域/语义域/证据域三轴 scope 快照、claim/scope 局域证据投影、冻结证据图、ScopeExpansionDelta、ProofImpact 与 proof-revalidation plan。
+- identity-required scope 在候选生成前调用 `PSIdentityReductionService`；后者经 `EvidenceBackedPSReductionSourceResolver` 和 `SnapshotPSReductionProjector` 执行有限域 P_id 投影、EAG-PS 求解与独立 checker，并签发签名 receipt。
+- `ProofTargetContract.required_identity_target_refs` 纳入签名正文；`PostgresOpenDomainScopeResolver` 拒绝未获签名授权的 identity lock、目标集合不匹配，以及未被签名身份目标覆盖的生态关系参与者。
+- `OpenDomainRunResult` 返回 `identity_lock_status` 和 typed `PIdIdentityProofBinding`；run journal 持久化同一绑定，恢复时重新读取并核对 proof record/receipt/certificate/contract/scope/checker。
+- P_id proof record 与普通 LocalScope proof 分开存储，不会被塞入无关 LocalScope digest，也不被通用 local-proof revalidation plan 当成普通局域 proof。
+- PostgreSQL 16 stores/migrations 包含 P_id identity/contract 存储；tenant RLS/store integration lane 已通过。
+
+### 10.2 当前已验证基线
+
+- 最新已验证代码 SHA：`6cfeee53258b33408d54126f68c79a9944cc410fe41b51ef8ebbd1489322a96c`。
+- CI run `51343789574`：Python 3.11/3.12/3.13 各 713 passed / 3 skipped；PostgreSQL 16 tenant-RLS/store integration 50 passed。
+- 新增 P(S) 测试以微服务部署身份为例，验证三个有限域必要谓词：必需服务覆盖、无未批准服务、服务身份唯一；分别用 missing-api、unapproved-metrics、duplicate-auth 作为反例。结论仅在冻结有限语言/论域/证据/预算内成立。
+- 真实 evidence-backed P_id/OpenDomain 运行时集成测试已使用 in-memory stores 验证 reducer、receipt、typed result binding 和 journal recovery；PostgreSQL store integration 与 OpenDomain runtime composition 仍未在同一个 P_id end-to-end test 中贯通。
+
+### 10.3 仍未完成的关键缺口
+
+1. P_id EAG-PS certificate 尚未成为 generic `ProofCertificateV2` DAG 内的 typed identity node，也没有通用 compositional checker 对该节点执行专用独立 replay。当前使用独立 EAG-PS certificate、signed receipt 和 OpenDomain typed binding。
+2. PostgreSQL P_id identity/contract stores 已分别测试；还需一条真实组合测试，将 PostgreSQL evidence store、identity/contract stores、scope resolver、OpenDomain runtime、durable journal 和 recovery 串成单一端到端路径。
+3. 三谓词 deployment P(S) 案例尚未和完整 OpenDomain runtime demo 合并。
+4. 运行时尚未成为完整结构操作/执行内核：P_task、P_exec、关系语义、SIR lowering、真实 provider、副作用执行、独立 readback 和 postcondition closure 仍有独立门槛。
+5. 十三类生态关系仍为 `DECLARED_NOT_FORMALIZED`；本文件中关系运行阶段的设计流程不表示这些关系已经可准入。
+6. Production KMS/HSM/PKI、真实密钥托管/轮换/撤销、WORM audit、分布式 outbox、sandbox/egress、SLO、威胁建模、混沌/灾备和部署验收仍未完成。
+
+### 10.4 Alpha 的明确范围
+
+首个 Alpha 应以 `02_ARCHITECTURE/NGM_ALPHA_ACCEPTANCE_CRITERIA_V1.md` 为验收合同：在明确有限的微服务部署局域论域中，展示 P(S) 三谓词最小核心、签名 P_id 锁、三轴 scope、证据闭包、OpenDomain 运行结果、journal/recovery、反例和 P_task/P_exec 分离。它不得宣称全域开放世界完备、所有关系语义形式化或 Production GA。
+
+当前阶段判断：M0 维护中；M1–M4 PARTIAL；M5 PARTIAL；M6 NOT_STARTED。P(S) 已接入 signed identity-required OpenDomain 路径，但 Alpha 尚未交付。
