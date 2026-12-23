@@ -82,4 +82,4 @@ jobs:
       - name: Run PostgreSQL migration, RLS, tenant isolation and store tests
         env:
           LCSE_TEST_POSTGRES_DSN: postgresql://postgres:postgres@localhost:5432/lcse_test
-        run: python -m pytest -q tests/nextgen/test_postgres_migrations.py tests/nextgen/test_postgres_proof_revalidation_store.py
+        run: python -m pytest -q tests/nextgen/test_postgres_*.py
