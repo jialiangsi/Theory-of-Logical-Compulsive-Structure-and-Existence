@@ -3,7 +3,7 @@
 **Status:** VERIFIED RESEARCH-KERNEL AUDIT DELTA — NOT A PRODUCTION OR ALPHA ACCEPTANCE  
 **Repository:** `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`  
 **Branch:** `research/ngm-proof-closure-admission-gate-2026-12-23`  
-**Authoritative continuation record:** `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, section 31.
+**Authoritative continuation record:** `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, section 32.
 
 ## 1. Scope and theory boundary
 
@@ -180,4 +180,16 @@ The authoritative checkpoint is now section 31. The verified structural-operatio
 Compatibility remains explicit: SIR/RuleProtocol Nmind nodes default to the legacy non-required typed-postcondition flag until their existing result/readback projection is mapped to these types and independently replayed. This integration is an Alpha gate, not completed work. A pending readback contract is not a signed live readback receipt.
 
 The next audit focus is SIR/0.2 and RuleProtocol 2.1 mapping, adversarial witness/readback/authority tamper tests, signed live readback receipt schema, and operation result replay. External provider execution and production readback remain NOT IMPLEMENTED. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`.
+
+## 14. SIR / SIR V2 / RuleProtocol integration of typed postcondition and readback contracts
+
+The authoritative continuation record is section 32. Verified additions:
+
+- SIR validation binds opted-in Nmind postcondition witnesses and the content-addressed operation readback contract to the exact SIRReadbackContract, output structure/version, scope, identity contract, provider method, verifier-specific PASS proof obligations and result-contract reference.
+- RuleProtocol's output contract now carries the typed readback contract refs, postcondition witness digests and result-contract refs derived from SIR; alignment recomputes them and rejects mismatches. JSON codec normalization preserves typed binding values.
+- SIR/0.2 draft JSON schema includes optional PostconditionWitness, OperationReadbackContract and explicit typed requirement flag. SIR V2 decoder remains backward-compatible only for omitted fields with declared dataclass defaults; unknown and missing required fields remain rejected.
+- SIR V2 validation and its RuleProtocol output contract now bind the typed readback and witness digests; tests rebuild backend preservation artifacts for the modified SIR hash and reject provider/witness substitution.
+- CI SHA `5325a892...`, run `51405592342`: 745 passed / 3 skipped on Python 3.11/3.12/3.13; PostgreSQL 16 integration 69 passed.
+
+The typed path remains opt-in for compatibility. All new SIR/0.2 side-effect operations declaring a result contract must be migrated to require typed witnesses; the DSL/compiler must generate witnesses from declared postcondition expressions; and the pending readback contract still needs a signed live receipt and independent verifier. No external provider execution or live readback is implemented. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`.
 
