@@ -31,6 +31,7 @@ class PostgresOpenDomainRuntime:
     proof_certificate_store: PostgresProofCertificateStore
     identity_record_store: PostgresPSIdentityRecordStore | None = None
     identity_contract_store: PostgresPSIdentityTargetContractStore | None = None
+    ecological_relation_admission_coordinator: Any | None = None
 
 
 def create_postgres_open_domain_runtime(
@@ -47,6 +48,7 @@ def create_postgres_open_domain_runtime(
     verify_run_integrity_on_startup: bool = True,
     verify_certificate_integrity_on_startup: bool = True,
     identity_reducer: Any | None = None,
+    ecological_relation_admission_coordinator_factory: Callable[[PostgresLocalScopeStore], Any] | None = None,
 ) -> PostgresOpenDomainRuntime:
     """Build an OpenDomain pipeline with durable PostgreSQL stores.
 
@@ -56,6 +58,11 @@ def create_postgres_open_domain_runtime(
     """
     if not callable(tenant_context):
         raise ValueError("OPEN_DOMAIN_RUNTIME_TENANT_CONTEXT_REQUIRED")
+    if (
+        ecological_relation_admission_coordinator_factory is not None
+        and not callable(ecological_relation_admission_coordinator_factory)
+    ):
+        raise ValueError("OPEN_DOMAIN_RUNTIME_ECOLOGICAL_COORDINATOR_FACTORY_INVALID")
     if connection_factory is not None and not callable(connection_factory):
         raise ValueError("OPEN_DOMAIN_RUNTIME_CONNECTION_FACTORY_INVALID")
     if connection_factory is not None and dsn is not None:
@@ -109,14 +116,26 @@ def create_postgres_open_domain_runtime(
             raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_CONTRACT_POSTGRES_STORE_REQUIRED")
         if not identity_record_store.verify_schema() or not identity_contract_store.verify_schema():
             raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_SCHEMA_NOT_READY")
+    ecological_coordinator = None
+    if ecological_relation_admission_coordinator_factory is not None:
+        ecological_coordinator = ecological_relation_admission_coordinator_factory(
+            local_scope_store,
+        )
+        if (
+            not callable(getattr(ecological_coordinator, "evaluate", None))
+            or getattr(ecological_coordinator, "local_scope_store", None) is not local_scope_store
+        ):
+            raise ValueError("OPEN_DOMAIN_RUNTIME_ECOLOGICAL_COORDINATOR_WIRING_INVALID")
     pipeline = OpenDomainPipeline(
         generator=generator, evidence_provider=evidence_provider,
         formal_checker=formal_checker, evidence_store=evidence_store,
         candidate_store=candidate_store, local_scope_store=local_scope_store,
         run_store=run_store, require_durable_journal=True,
         identity_reducer=identity_reducer,
+        ecological_relation_admission_coordinator=ecological_coordinator,
     )
     return PostgresOpenDomainRuntime(
         pipeline, evidence_store, candidate_store, local_scope_store, run_store,
         proof_certificate_store, identity_record_store, identity_contract_store,
+        ecological_coordinator,
     )
