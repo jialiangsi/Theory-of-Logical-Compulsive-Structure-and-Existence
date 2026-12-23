@@ -996,3 +996,142 @@ class PSIdentityReductionService:
             else:
                 issues.append("P_ID_REDUCTION_FAILED:" + failure_code)
             return result(PSIdentityLockStatus.REJECTED)
+
+
+    def verify_record(
+        self, *, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any,
+        receipt_ref: str, now: datetime,
+    ) -> tuple[str, ...]:
+        """Independently replay a stored P_id certificate against its frozen scope.
+
+        This is the verifier entry point for the typed P_id node in ProofCertificateV2.
+        It never trusts the producer's status flag or the receipt signature alone.
+        """
+        issues: list[str] = []
+        if (
+            not isinstance(scope, OpenDomainScopeSnapshot)
+            or not isinstance(receipt_ref, str)
+            or not receipt_ref.startswith("p-id-receipt-sha256:")
+            or not isinstance(now, datetime) or now.tzinfo is None
+        ):
+            return ("P_ID_REPLAY_INPUT_INVALID",)
+        scope_issues = scope.validate()
+        if scope_issues:
+            return tuple(sorted(set(scope_issues)))
+        if not scope.identity_lock_required:
+            return ("P_ID_REPLAY_SCOPE_DOES_NOT_REQUIRE_IDENTITY_LOCK",)
+        try:
+            if (
+                self.record_store.tenant_context() != scope.tenant_ref
+                or self.projector.tenant_context() != scope.tenant_ref
+                or self.record_store.verify_integrity() is not True
+                or self.projector.verify_integrity() is not True
+            ):
+                return ("P_ID_REPLAY_TRUST_STORE_INTEGRITY_OR_TENANT_FAILED",)
+            record = self.record_store.get(receipt_ref)
+            if not isinstance(record, PSIdentityRecord):
+                return ("P_ID_REPLAY_RECORD_NOT_FOUND",)
+            issues.extend(record.validate())
+            receipt = record.receipt
+            if record.tenant_ref != scope.tenant_ref or receipt.receipt_ref != receipt_ref:
+                issues.append("P_ID_REPLAY_RECORD_REFERENCE_MISMATCH")
+            target_ref = receipt.target_structure_ref
+            if target_ref not in scope.identity_target_refs:
+                issues.append("P_ID_REPLAY_TARGET_NOT_IN_SIGNED_SCOPE")
+            identity_scope = scope.to_identity_local_scope(target_ref)
+            projection = self.projector.project(
+                scope, evidence_snapshot, target_structure_ref=target_ref,
+                generation=None, now=now,
+            )
+            issues.extend(projection.validate())
+            if (
+                projection.tenant_ref != scope.tenant_ref
+                or projection.scope_digest != identity_scope.scope_digest
+                or projection.target_structure_ref != target_ref
+                or projection.identity_contract_ref != receipt.identity_contract_ref
+                or projection.source_evidence_snapshot_digest != evidence_snapshot.snapshot_digest
+                or projection.scope_evidence_snapshot_digest != scope.evidence_domain.snapshot_digest
+                or projection.rule_snapshot_ref != scope.rule_snapshot_ref
+                or projection.rule_version != scope.rule_version
+                or projection.rule_snapshot_digest != dict(scope.parameter_digests).get("rule_snapshot")
+            ):
+                issues.append("P_ID_REPLAY_PROJECTION_SCOPE_BINDING_MISMATCH")
+            if projection.candidate_language_complete is not True:
+                issues.append("P_ID_REPLAY_CANDIDATE_LANGUAGE_NOT_COMPLETE")
+            generation = generate_finite_candidates(
+                dict(projection.schema), dict(projection.constants),
+                max_nodes=getattr(self.projector, "max_candidate_nodes", 10000),
+                generator=projection.candidate_generator_ref,
+                generator_version=projection.candidate_generator_version,
+            )
+            if not projection.candidate_language_complete:
+                generation = mark_generation_incomplete(
+                    generation, reason="declared-language-incomplete",
+                )
+            if generation.manifest.manifest_hash != projection.generation_manifest_digest:
+                issues.append("P_ID_REPLAY_GENERATION_MANIFEST_MISMATCH")
+            certificate_digest = digest(record.certificate_payload)
+            expected = {
+                "tenant_ref": projection.tenant_ref,
+                "target_structure_ref": target_ref,
+                "identity_contract_ref": projection.identity_contract_ref,
+                "scope_id": scope.scope_id,
+                "scope_digest": identity_scope.scope_digest,
+                "anchor_ref": scope.anchor_ref,
+                "semantic_version": scope.semantic_domain.semantic_version,
+                "logic_layer_ref": scope.logic_layer_ref,
+                "precision_ref": scope.semantic_domain.precision_ref,
+                "limiting_standard_ref": scope.limiting_standard_ref,
+                "application_range_ref": scope.application_range_ref,
+                "time_window_ref": scope.time_window_ref,
+                "rank_ref": scope.rank_ref,
+                "candidate_language_ref": projection.candidate_language_ref,
+                "candidate_language_version": projection.candidate_language_version,
+                "candidate_language_digest": generation.manifest.manifest_hash,
+                "candidate_language_complete": "true",
+                "generation_manifest_digest": generation.manifest.manifest_hash,
+                "projection_digest": projection.projection_digest,
+                "source_evidence_snapshot_digest": projection.source_evidence_snapshot_digest,
+                "scope_evidence_snapshot_digest": projection.scope_evidence_snapshot_digest,
+                "rule_snapshot_ref": projection.rule_snapshot_ref,
+                "rule_version": projection.rule_version,
+                "rule_snapshot_digest": projection.rule_snapshot_digest,
+                "certificate_ref": "ps-certificate-sha256:" + certificate_digest,
+                "certificate_digest": certificate_digest,
+                "checker_ref": self.signer.checker_ref,
+                "checker_version": self.checker_version,
+                "issuer_ref": self.signer.issuer_ref,
+                "verifier_id": self.signer.verifier_id,
+            }
+            if self.receipt_verifier.verify(receipt, expected, now=now) is not True:
+                issues.append("P_ID_REPLAY_SIGNED_RECEIPT_VERIFICATION_FAILED")
+            if record.projection_digest != projection.projection_digest:
+                issues.append("P_ID_REPLAY_PROJECTION_DIGEST_MISMATCH")
+            certificate_evidence_refs = record.certificate_payload.get("evidence_refs")
+            if (
+                not isinstance(certificate_evidence_refs, (tuple, list))
+                or tuple(certificate_evidence_refs) != projection.evidence_refs
+            ):
+                issues.append("P_ID_REPLAY_CERTIFICATE_EVIDENCE_BINDING_MISMATCH")
+            checked = check_ps_certificate_detailed(
+                record.certificate_payload,
+                generation=generation,
+                universe=projection.universe,
+                target=projection.target_extension,
+                truth_table=projection.truth_table_mapping(),
+                anchor_ref=scope.anchor_ref,
+                scope_ref=identity_scope.scope_digest,
+                evidence_refs=projection.evidence_refs,
+                precision=scope.semantic_domain.precision_ref,
+            )
+            if checked.status is not PSCheckStatus.PASS:
+                issues.append("P_ID_REPLAY_EAG_PS_CERTIFICATE_NOT_PASS")
+            if self.record_store.get(receipt_ref) != record:
+                issues.append("P_ID_REPLAY_RECORD_READBACK_MISMATCH")
+        except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as exc:
+            code = str(exc)[:256]
+            if re.fullmatch(r"(?:PS|P_ID)_[A-Z0-9_]+", code):
+                issues.append(code)
+            else:
+                issues.append("P_ID_REPLAY_FAILED:" + code)
+        return tuple(sorted(set(issues)))
