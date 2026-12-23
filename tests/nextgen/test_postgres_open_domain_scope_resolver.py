@@ -408,12 +408,15 @@ def test_scope_resolver_requires_signed_target_contract_authority_for_p_id_lock(
         resolver.verification_issues(unsigned_authority_scope, principal, now=NOW)
     )
 
+    (
+        resolver_without_p_id_authority, legacy_snapshot, _legacy_principal,
+        _legacy_request, legacy_run_store, _legacy_contract_store,
+    ) = make_fixture()
     missing_contract_authority = replace(
-        snapshot, identity_lock_required=True, identity_target_refs=("subject:alpha",),
+        legacy_snapshot, identity_lock_required=True,
+        identity_target_refs=("subject:alpha",),
     )
-    _run_store.snapshot = missing_contract_authority
-    resolver_without_p_id_authority, _, _, _, _, _ = make_fixture()
-    resolver_without_p_id_authority.run_store.snapshot = missing_contract_authority
+    legacy_run_store.snapshot = missing_contract_authority
     issues = resolver_without_p_id_authority.verification_issues(
         missing_contract_authority, principal, now=NOW,
     )
