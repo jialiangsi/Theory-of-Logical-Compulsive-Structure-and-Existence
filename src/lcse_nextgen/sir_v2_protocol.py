@@ -145,6 +145,7 @@ def _bind_sir_v2_output_contract(
         "sir_readback_identity_contract_ref": sir.identity_contract_ref,
         "sir_readback_scope_id": sir.scope_id,
         "sir_readback_semantic_version": sir.semantic_version,
+        "sir_postcondition_constraint_refs": list(sir.postcondition_constraint_refs),
     }
     result = dict(output_contract)
     typed_nodes = tuple(
