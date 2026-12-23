@@ -256,3 +256,196 @@ def test_admission_verifies_signed_participant_identity_contract_and_receipt():
         )
     else:
         raise AssertionError("tampered participant identity contract was accepted")
+
+
+def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relation_blocked(monkeypatch):
+    from dataclasses import replace
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+
+    from lcse_nextgen.eag_ps import digest
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalParticipantIdentityProofBinding, EcologicalRelationProofArtifact,
+    )
+    from lcse_nextgen.proof_certificate_v2 import (
+        ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
+    )
+    from lcse_nextgen.proof_target_contract import (
+        HMACProofTargetContractAuthority,
+    )
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationConstraint, EcologicalRelationKind,
+        ecological_relation_assignment_digest,
+    )
+    from lcse_nextgen.open_domain_scope import SemanticBinding
+    from test_ps_identity import make_scope
+
+    now = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)
+    participants = ("object:a", "object:b")
+    scope = make_scope()
+    relation_ref = "relation:environment-derivation:gate-v4"
+    relation_binding = SemanticBinding(
+        relation_ref, "RELATION", "v1", digest({"relation": relation_ref}),
+    )
+    scope = replace(
+        scope,
+        semantic_domain=replace(
+            scope.semantic_domain,
+            bindings=tuple(sorted(
+                (*scope.semantic_domain.bindings, relation_binding),
+                key=lambda item: item.semantic_ref,
+            )),
+        ),
+        identity_lock_required=True,
+        identity_target_refs=participants,
+    )
+    basis_digest = scope.relation_basis_digest
+    obligation_kinds = ("SOURCE_CORE_PRESERVED",)
+    assignment_digest = ecological_relation_assignment_digest(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        "a" * 64, obligation_kinds, (),
+    )
+    identity_bindings = tuple(
+        EcologicalParticipantIdentityProofBinding(
+            participant_ref=participant,
+            proof_ref="proof:p-id:" + str(index + 1) * 64,
+            receipt_ref="p-id-receipt-sha256:" + str(index + 1) * 64,
+            identity_contract_ref="ps-identity-contract-sha256:" + str(index + 3) * 64,
+            identity_scope_digest=str(index + 5) * 64,
+            certificate_digest=str(index + 7) * 64,
+            checker_version="checker:p-id:1",
+            candidate_language_digest=str(index + 9) * 64,
+            candidate_language_complete="true",
+        )
+        for index, participant in enumerate(participants)
+    )
+    root_output = {
+        "structure_ref": "structure:environment-derivation",
+        "assignment": {"relation_ref": relation_ref},
+        "effect": "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+    }
+    root = ProofCertificateNodeV2(
+        "proof-node:gate-v4-root", "rule:gate-v4-root", "1.0.0", "b" * 64,
+        (), (), "claim:gate-v4", (), (), root_output, digest(root_output),
+    )
+    certificate = ProofCertificateV2(
+        "proof:gate-v4", "c" * 64, root.node_ref, (root,), (), (),
+        now.isoformat(), rule_protocol_digest_v2((root,)),
+    )
+    artifact = EcologicalRelationProofArtifact(
+        tenant_ref=scope.tenant_ref,
+        scope_id=scope.scope_id,
+        relation_ref=relation_ref,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        participant_refs=participants,
+        relation_constraint_basis_digest="a" * 64,
+        proof_target_assignment_digest=assignment_digest,
+        proof_obligation_kinds=obligation_kinds,
+        required_proof_refs=(),
+        scope_basis_digest=basis_digest,
+        evidence_snapshot_digest="d" * 64,
+        rule_snapshot_digest="e" * 64,
+        certificate_digest=certificate.certificate_digest,
+        obligation_bindings=(),
+        participant_identity_bindings=identity_bindings,
+        proof_reference_bindings=(),
+        scope_snapshot_digest="",
+        schema_version="lcse-ecological-relation-proof/4",
+    )
+    artifact = replace(artifact, artifact_ref=artifact.expected_artifact_ref)
+    authority = HMACProofTargetContractAuthority(
+        b"ecological-v4-admission-gate-key-32-bytes!!",
+        "issuer:ecological-v4-admission-gate",
+    )
+    contract = authority.sign(
+        tenant_ref=scope.tenant_ref,
+        scope_id=scope.scope_id,
+        target_ref=scope.target_ref,
+        semantic_version=scope.semantic_domain.semantic_version,
+        expected_structure_ref="structure:environment-derivation",
+        expected_effect="ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+        expected_assignment_digest="f" * 64,
+        relation_constraint_assignment_digest=assignment_digest,
+        ecological_relation_artifact_digest=artifact.content_digest,
+        required_assumption_refs=(),
+        required_proof_refs=(),
+        required_identity_target_refs=participants,
+        issued_at=(now - timedelta(minutes=1)).isoformat(),
+        expires_at=(now + timedelta(hours=1)).isoformat(),
+    )
+    constraint = EcologicalRelationConstraint(
+        constraint_ref="constraint:gate-v4",
+        relation_ref=relation_ref,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        participant_refs=participants,
+        relation_constraint_basis_digest="a" * 64,
+        proof_target_assignment_digest=assignment_digest,
+        proof_target_contract_ref=contract.contract_ref,
+        proof_obligation_kinds=obligation_kinds,
+        required_proof_refs=(),
+    )
+    params = tuple(sorted(
+        (key, digest(contract.contract_ref) if key == "target_contract" else value)
+        for key, value in scope.parameter_digests
+    ))
+    scope = replace(
+        scope, target_contract_ref=contract.contract_ref,
+        parameter_digests=params, relation_constraints=(constraint,),
+    )
+    assert scope.validate() == ()
+
+    class Store:
+        def __init__(self, value=None):
+            self.value = value
+        def tenant_context(self):
+            return scope.tenant_ref
+        def verify_integrity(self, *_args, **_kwargs):
+            return True
+        def get(self, *_args, **_kwargs):
+            return self.value
+        def get_by_digest(self, *_args, **_kwargs):
+            return self.value
+        def snapshot(self, *_args, **_kwargs):
+            return SimpleNamespace(
+                tenant_ref=scope.tenant_ref,
+                snapshot_digest="d" * 64 if self.value is evidence_store else "e" * 64,
+            )
+
+    evidence_store = Store()
+    rule_store = Store()
+    target_store = Store(contract)
+    artifact_store = Store(artifact)
+    certificate_store = Store(certificate)
+    revalidation_store = Store()
+    local_scope_store = Store()
+    identity_record_store = Store()
+    identity_contract_store = Store()
+    gate = EcologicalRelationAdmissionGate(
+        target_contract_store=target_store,
+        target_contract_verifier=authority,
+        artifact_store=artifact_store,
+        certificate_store=certificate_store,
+        revalidation_store=revalidation_store,
+        receipt_verifier=Store(),
+        local_scope_store=local_scope_store,
+        evidence_store=evidence_store,
+        rule_store=rule_store,
+        identity_record_store=identity_record_store,
+        identity_receipt_verifier=Store(),
+        identity_contract_store=identity_contract_store,
+        identity_contract_verifier=Store(),
+    )
+    monkeypatch.setattr(EcologicalRelationProofArtifact, "validate", lambda self: ())
+    monkeypatch.setattr(
+        EcologicalRelationProofArtifact, "validate_against",
+        lambda self, **_kwargs: (),
+    )
+    monkeypatch.setattr(ProofCertificateV2, "validate", lambda self: ())
+    monkeypatch.setattr(
+        gate, "_verify_participant_identity_bindings",
+        lambda *_args: tuple(item.proof_ref for item in identity_bindings),
+    )
+
+    decision = gate.evaluate(scope, SimpleNamespace(plan_id="proof-revalidation-plan:pending"), now=now)
+    assert decision.status == "INCONCLUSIVE"
+    assert decision.issues == ("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED",)
