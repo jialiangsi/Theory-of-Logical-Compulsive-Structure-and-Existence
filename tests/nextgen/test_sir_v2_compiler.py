@@ -1,9 +1,10 @@
-from dataclasses import replace
+from dataclasses import asdict,replace
 from datetime import datetime,timedelta,timezone
 
 import pytest
 
 from lcse_nextgen.dsl import DSL_VERSION,SEMANTIC_VERSION
+from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.dsl_to_sir_v2 import (
     DSLConstraintBinding,SIRV2AssemblyContext,assemble_sir_v2,compile_dsl_constraint,
 )
@@ -25,7 +26,7 @@ from lcse_nextgen.sir import (
     ConstraintKind,SIRBackendRequirement,SIRReadbackContract,
 )
 from lcse_nextgen.sir_v2 import (
-    AbstractionLayer,ComputationPrecision,SIRAnchor,StructuralPrecision,validate_sir_v2,
+    AbstractionLayer,ComputationPrecision,SIRAnchor,StructuralPrecision,validate_sir_v2,sir_v2_payload,
 )
 from test_kernel import sample
 
@@ -130,6 +131,14 @@ def test_postcondition_comparison_operator_matrix(operator,actual,expected):
     witness=artifact.sir.think_graph.nodes[0].postcondition_witnesses[0]
     assert witness.comparison_operator==operator
     assert artifact.validation.valid
+    payload_witness=sir_v2_payload(artifact.sir)["think_graph"]["nodes"][0]["postcondition_witnesses"][0]
+    if operator=="EQ":
+        legacy_body={key:value for key,value in asdict(witness).items()
+            if key not in {"witness_digest","comparison_operator"}}
+        assert witness.witness_digest==digest(legacy_body)
+        assert "comparison_operator" not in payload_witness
+    else:
+        assert payload_witness["comparison_operator"]==operator
 
 
 def test_sir_v2_assembly_rejects_missing_fragments_and_duplicate_constraints():
