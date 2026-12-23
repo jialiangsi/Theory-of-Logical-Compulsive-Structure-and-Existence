@@ -42,7 +42,7 @@ from lcse_nextgen import (
 from lcse_nextgen.candidates import HMACCandidateFormalVerifier
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.evidence import HMACEvidenceRevocationVerifier, HMACEvidenceVerifier
-from lcse_nextgen.model import CandidateState
+from lcse_nextgen.candidates import CandidateState
 from lcse_nextgen.open_domain_scope import ObjectDomainClosureStatus
 from lcse_nextgen.proof_certificate_store import InMemoryProofCertificateStore
 from lcse_nextgen.ps_identity import (
