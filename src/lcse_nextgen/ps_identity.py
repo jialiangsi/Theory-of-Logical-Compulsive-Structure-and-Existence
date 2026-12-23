@@ -1069,6 +1069,15 @@ class PSIdentityReductionService:
             if generation.manifest.manifest_hash != projection.generation_manifest_digest:
                 issues.append("P_ID_REPLAY_GENERATION_MANIFEST_MISMATCH")
             certificate_digest = digest(record.certificate_payload)
+            language_digest = digest({
+                "language_ref": projection.candidate_language_ref,
+                "language_version": projection.candidate_language_version,
+                "manifest_digest": generation.manifest.manifest_hash,
+                "grammar_version": generation.manifest.grammar_version,
+                "generator_ref": projection.candidate_generator_ref,
+                "generator_version": projection.candidate_generator_version,
+                "complete": projection.candidate_language_complete,
+            })
             expected = {
                 "tenant_ref": projection.tenant_ref,
                 "target_structure_ref": target_ref,
@@ -1085,7 +1094,7 @@ class PSIdentityReductionService:
                 "rank_ref": scope.rank_ref,
                 "candidate_language_ref": projection.candidate_language_ref,
                 "candidate_language_version": projection.candidate_language_version,
-                "candidate_language_digest": generation.manifest.manifest_hash,
+                "candidate_language_digest": language_digest,
                 "candidate_language_complete": "true",
                 "generation_manifest_digest": generation.manifest.manifest_hash,
                 "projection_digest": projection.projection_digest,
