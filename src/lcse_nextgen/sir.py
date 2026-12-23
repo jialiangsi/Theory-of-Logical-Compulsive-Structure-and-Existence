@@ -14,7 +14,7 @@ from .model import CheckStatus,Event,EventStatus,IdentityChangePolicy,RelationAs
 from .ps_trust import PSTrustReceipt
 SIR_VERSION="LCSE-SIR/0.1.0"
 class ConstraintKind(str,Enum):
- P_ID="P_ID";P_TASK="P_TASK";P_EXEC="P_EXEC";DOMAIN="DOMAIN";RELATION="RELATION";RESOURCE="RESOURCE"
+ P_ID="P_ID";P_TASK="P_TASK";P_EXEC="P_EXEC";DOMAIN="DOMAIN";RELATION="RELATION";RESOURCE="RESOURCE";POSTCONDITION="POSTCONDITION"
 @dataclass(frozen=True)
 class SIRConstraint:
  constraint_id:str;kind:ConstraintKind;owner_ref:str;rule_ref:str;scope_id:str;semantic_version:str;evidence_refs:tuple[str,...]=()
