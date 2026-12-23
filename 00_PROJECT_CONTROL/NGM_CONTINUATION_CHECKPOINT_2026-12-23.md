@@ -692,3 +692,16 @@ The PostgreSQL E2E exposed a real persistence boundary defect: JSONB converts ce
 6. Continue production gates: KMS/HSM/PKI custody and rotation/revocation, hardened sandbox/egress, real provider adapters and independent readback, durable outbox/cross-store recovery, WORM audit, observability/SLO, security review, load/chaos/failover, disaster recovery and deployment acceptance.
 
 The P_id identity lock is no longer a standalone module disconnected from OpenDomain. The bounded deployment P(S) proof now traverses evidence projection → EAG-PS → signed receipt → typed compositional proof node → OpenDomain admission → PostgreSQL persistence → independent replay/recovery. This closes that integration slice; it does not close arbitrary open-world semantics, P_task/P_exec execution, all relation kinds or Production GA.
+
+
+### 28.7 Deterministic operator-runnable Alpha slice is now packaged and green
+
+- Added `examples/nextgen/deployment_identity_open_domain_demo.py` and `examples/nextgen/README.md`.
+- Operator command: `PYTHONPATH=src python -m examples.nextgen.deployment_identity_open_domain_demo`.
+- The demo freezes timestamps and uses fixed DEMO-ONLY Ed25519/HMAC keys, a four-object/three-predicate/twelve-evidence witness set, ephemeral SQLite evidence/candidate stores and in-memory identity/contract/compositional-certificate/run-journal stores.
+- It emits a deterministic JSON trace for minimum P_id cardinality 3, the three counterexamples, signed receipt, typed compositional proof node, OpenDomain candidate admission and completed-run recovery.
+- `tests/nextgen/test_deployment_identity_alpha_demo.py` verifies the demo and its recovery path.
+- PostgreSQL durability is not faked by the local demo: the separate PostgreSQL 16 test continues to verify the full three-predicate runtime path under tenant RLS.
+- Evidence store snapshot and claim-registration APIs now accept an explicit timezone-aware evaluation time; both SQLite and PostgreSQL stores implement it. `OpenDomainPipeline.run_scoped` propagates its frozen `now` through input, identity, replay and final evidence snapshots. This prevents evaluation-time drift during deterministic replay and makes expiry evaluation consistent with the caller's declared run time.
+
+Next work is no longer packaging the demo. The immediate next gate is a linked P_id → P_task/P_exec structural-operation admission demonstration, followed by three-axis scope expansion/evidence revalidation, uncertainty/adversarial outputs and internal Alpha sign-off.
