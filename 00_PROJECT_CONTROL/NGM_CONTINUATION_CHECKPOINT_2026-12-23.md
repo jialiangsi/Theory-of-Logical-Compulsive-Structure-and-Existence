@@ -2,7 +2,7 @@
 
 Status: theory/design integration checkpoint and isolated research-branch implementation. NOT a production release, NOT merged to main, and NOT authorization to claim open-domain ecological admission complete.
 
-> **Current continuation authority (2026-12-23):** Section 28 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code SHA: `31aaafbb7b884d8ce254bb128a28bc7937774117537fde9ef49be288b5727e0f`; CI run `51361862154`: Python 3.11/3.12/3.13 each 721 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 51 passed. P_id → OpenDomain proof closure, PostgreSQL three-predicate deployment E2E, deterministic local demo and recovery replay are verified. The current priority is linked P_id → P_task/P_exec operation admission, then scope/evidence expansion and uncertainty/adversarial Alpha cases. This remains Research Kernel / Engineering Candidate, not an Alpha release or Production GA.
+> **Current continuation authority (2026-12-23):** Section 28 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code SHA: `8b4c0e9f1bc77e08149181628a8da494a5e739bc5aac030bd77613dbe8320d45`; CI run `51362994453`: Python 3.11/3.12/3.13 each 721 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 51 passed. The deterministic demo now includes P_id proof replay linked to P_task/P_exec structural operation admission, with identity-preserving acceptance and task/environment/identity-break rejection; it remains candidate-only, not external execution. This remains Research Kernel / Engineering Candidate, not an Alpha release or Production GA.
 
 ## 1. Repository boundary
 
@@ -684,9 +684,9 @@ The PostgreSQL E2E exposed a real persistence boundary defect: JSONB converts ce
 
 ### 28.6 Next engineering order — no repetition of completed P_id work
 
-1. Add explicit P_task/P_exec separation to the deployment example: accept/reject task and environment constraints independently from P_id; demonstrate identity-preserving and identity-breaking transformations. Keep this as structural candidate admission only, not external execution or authorization.
-2. Exercise three-axis scope expansion and evidence addition/expiry/revocation/conflict; prove that a changed scope creates a new P_id obligation and that old certificates remain valid only for their original frozen scope.
-3. Complete typed result presentation for UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID and RESOURCE_LIMIT and add adversarial/tamper/key/contract/resource-boundary cases.
+1. Exercise three-axis scope expansion and evidence addition/expiry/revocation/conflict; prove that a changed scope creates a new P_id obligation and that old certificates remain valid only for their original frozen scope.
+2. Complete typed result presentation for UNKNOWN, CONFLICT, OUT_OF_SCOPE, INVALID and RESOURCE_LIMIT and add adversarial/tamper/key/contract/resource-boundary cases.
+3. Extend operation admission to demonstrate postcondition closure and independent readback contracts without claiming real provider execution; external execution remains a separate trust/provider gate.
 4. Resume formalization of ecological relations one relation at a time; the thirteen relation kinds remain `DECLARED_NOT_FORMALIZED`.
 5. Continue production gates: KMS/HSM/PKI custody and rotation/revocation, hardened sandbox/egress, real provider adapters and independent readback, durable outbox/cross-store recovery, WORM audit, observability/SLO, security review, load/chaos/failover, disaster recovery and deployment acceptance.
 
@@ -704,3 +704,19 @@ The P_id identity lock is no longer a standalone module disconnected from OpenDo
 - Evidence store snapshot and claim-registration APIs now accept an explicit timezone-aware evaluation time; both SQLite and PostgreSQL stores implement it. `OpenDomainPipeline.run_scoped` propagates its frozen `now` through input, identity, replay and final evidence snapshots. This prevents evaluation-time drift during deterministic replay and makes expiry evaluation consistent with the caller's declared run time.
 
 Next work is no longer packaging the demo. The immediate next gate is a linked P_id → P_task/P_exec structural-operation admission demonstration, followed by three-axis scope expansion/evidence revalidation, uncertainty/adversarial outputs and internal Alpha sign-off.
+
+
+### 28.8 P_id-linked P_task/P_exec structural operation admission now passes (2026-12-23)
+
+The deterministic local demo now continues beyond OpenDomain admission and feeds the verified P_id compositional proof into `StructuralRuntime` as identity evidence:
+
+- The operation request carries the signed P_id receipt and compositional certificate refs in its evidence and identity constraint sets.
+- An `EvidenceService` adapter independently replays the `P_ID_IDENTITY` node through `PIdIdentityProofNodeVerifier`; it returns TRUE only on successful proof replay.
+- A signed `OperationDefinitionRecord` is resolved through `OperationRegistry` before structural validation.
+- The identity-preserving MoveService proposal is accepted as an operation candidate only when P_id evidence, P_task preconditions, P_exec environment constraints, relation/domain checks, and independent checker agree.
+- P_task failure, P_exec failure and an identity-breaking output under `PRESERVE` are each rejected.
+- Even the accepted proposal remains `executable=false` and `authorization=NOT_GRANTED`; no external provider or side effect is executed.
+
+Latest fully green code SHA: `8b4c0e9f1bc77e08149181628a8da494a5e739bc5aac030bd77613dbe8320d45`; CI run `51362994453`: Python 3.11/3.12/3.13 each 721 passed / 3 skipped; PostgreSQL 16 integration 51 passed.
+
+This closes the bounded demonstration of P_id → P_task/P_exec candidate admission. It does not close scope/evidence expansion, typed uncertainty, relation semantics, real provider execution/readback or Production GA.
