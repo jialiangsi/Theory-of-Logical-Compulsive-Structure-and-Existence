@@ -1242,6 +1242,7 @@ class OpenDomainPipeline:
                 if self.run_store is not None else None
             )
             if replay_record is None or replay_record.state not in {
+                "EVIDENCE_PREPARED", "EVIDENCE_APPENDED", "ADMISSION_COMPLETE",
                 "SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED",
             }:
                 raise ValueError("OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH")
@@ -1265,48 +1266,93 @@ class OpenDomainPipeline:
                     "OPEN_DOMAIN_TEMPORARY_LOCAL_" + initial_local_assessment.decision
                     + "|" + initial_local_assessment.assessment_digest
                 )
+        existing_journal = (
+            self.run_store.get(request.request_id)
+            if self.run_store is not None else None
+        )
+        identity_proofs: tuple[LocalProofRecord, ...] = ()
         if scope_snapshot.identity_lock_required:
             if self.identity_reducer is None:
                 raise ValueError("OPEN_DOMAIN_P_ID_REDUCER_REQUIRED")
-            identity_targets = scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,)
-            identity_proofs = []
-            for identity_target_ref in identity_targets:
-                identity_result = self.identity_reducer.reduce(
-                    scope_snapshot, input_snapshot,
-                    target_structure_ref=identity_target_ref, now=now,
+            identity_targets = tuple(sorted(
+                scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,)
+            ))
+            if existing_journal is not None and existing_journal.state != "PREPARED":
+                identity_proofs = self._load_journal_identity_proofs(
+                    existing_journal, scope_snapshot, now=now,
                 )
-                if not getattr(identity_result, "locked", False):
-                    status = getattr(identity_result, "status", "UNKNOWN")
-                    issues = tuple(getattr(identity_result, "issues", ()))
-                    raise ValueError(
-                        "OPEN_DOMAIN_P_ID_IDENTITY_LOCK_NOT_ESTABLISHED|"
-                        + identity_target_ref + "|" + str(status) + "|"
-                        + "|".join(str(item) for item in issues)
+            else:
+                identity_now = now
+                if existing_journal is not None:
+                    created_at = getattr(existing_journal, "created_at", None)
+                    if isinstance(created_at, str) and created_at:
+                        try:
+                            identity_now = datetime.fromisoformat(
+                                created_at.replace("Z", "+00:00")
+                            )
+                        except ValueError:
+                            raise ValueError("OPEN_DOMAIN_RUN_CREATED_AT_INVALID") from None
+                        if identity_now.tzinfo is None:
+                            raise ValueError("OPEN_DOMAIN_RUN_CREATED_AT_MUST_BE_AWARE")
+                    elif self.require_durable_journal:
+                        raise ValueError("OPEN_DOMAIN_RUN_CREATED_AT_REQUIRED_FOR_P_ID_RECOVERY")
+                derived_identity_proofs = []
+                for identity_target_ref in identity_targets:
+                    identity_result = self.identity_reducer.reduce(
+                        scope_snapshot, input_snapshot,
+                        target_structure_ref=identity_target_ref, now=identity_now,
                     )
-                identity_proof = getattr(identity_result, "proof_record", None)
-                if (
-                    not isinstance(identity_proof, LocalProofRecord)
-                    or identity_proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
-                    or identity_proof.instance_ref != identity_target_ref
-                    or identity_proof.scope.scope_digest != scope_snapshot.to_identity_local_scope(identity_target_ref).scope_digest
-                    or identity_result.scope_digest != scope_snapshot.to_identity_local_scope(identity_target_ref).scope_digest
-                    or identity_result.receipt is None
-                    or identity_result.receipt.scope_digest != scope_snapshot.to_identity_local_scope(identity_target_ref).scope_digest
-                    or identity_result.receipt.target_structure_ref != identity_target_ref
-                    or not getattr(identity_result.receipt, "identity_contract_ref", "")
-                    or identity_proof.certificate_digest != identity_result.receipt.certificate_digest
-                    or identity_proof.checker_version != identity_result.receipt.checker_version
-                    or identity_proof.proof_ref != "proof:p-id:" + identity_result.receipt.receipt_ref.rsplit(":", 1)[-1]
-                ):
-                    raise ValueError("OPEN_DOMAIN_P_ID_PROOF_BINDING_INVALID")
-                existing_identity_proof = next(
-                    (proof for proof in proofs if proof.proof_ref == identity_proof.proof_ref), None,
-                )
-                if existing_identity_proof is not None and existing_identity_proof != identity_proof:
+                    if not getattr(identity_result, "locked", False):
+                        status = getattr(identity_result, "status", "UNKNOWN")
+                        issues = tuple(getattr(identity_result, "issues", ()))
+                        raise ValueError(
+                            "OPEN_DOMAIN_P_ID_IDENTITY_LOCK_NOT_ESTABLISHED|"
+                            + identity_target_ref + "|" + str(status) + "|"
+                            + "|".join(str(item) for item in issues)
+                        )
+                    identity_proof = getattr(identity_result, "proof_record", None)
+                    receipt = getattr(identity_result, "receipt", None)
+                    expected_identity_scope = scope_snapshot.to_identity_local_scope(
+                        identity_target_ref,
+                    )
+                    if (
+                        not isinstance(identity_proof, LocalProofRecord)
+                        or identity_proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
+                        or identity_proof.instance_ref != identity_target_ref
+                        or identity_proof.scope.scope_digest != expected_identity_scope.scope_digest
+                        or identity_result.scope_digest != expected_identity_scope.scope_digest
+                        or receipt is None
+                        or receipt.scope_digest != expected_identity_scope.scope_digest
+                        or receipt.target_structure_ref != identity_target_ref
+                        or not getattr(receipt, "identity_contract_ref", "")
+                        or identity_proof.certificate_digest != receipt.certificate_digest
+                        or identity_proof.checker_version != receipt.checker_version
+                        or identity_proof.proof_ref != "proof:p-id:" + receipt.receipt_ref.rsplit(":", 1)[-1]
+                    ):
+                        raise ValueError("OPEN_DOMAIN_P_ID_PROOF_BINDING_INVALID")
+                    if getattr(receipt, "expires_at", ""):
+                        expires_at = datetime.fromisoformat(
+                            receipt.expires_at.replace("Z", "+00:00")
+                        )
+                        if expires_at.tzinfo is None or expires_at <= now:
+                            raise ValueError("OPEN_DOMAIN_P_ID_RECEIPT_EXPIRED")
+                    existing_identity_proof = next(
+                        (proof for proof in proofs if proof.proof_ref == identity_proof.proof_ref),
+                        None,
+                    )
+                    if existing_identity_proof is not None and existing_identity_proof != identity_proof:
+                        raise ValueError("OPEN_DOMAIN_P_ID_PROOF_IMMUTABLE_CONFLICT")
+                    derived_identity_proofs.append(identity_proof)
+                identity_proofs = tuple(sorted(
+                    derived_identity_proofs, key=lambda proof: proof.proof_ref,
+                ))
+            proof_map = {proof.proof_ref: proof for proof in proofs}
+            for identity_proof in identity_proofs:
+                previous = proof_map.get(identity_proof.proof_ref)
+                if previous is not None and previous != identity_proof:
                     raise ValueError("OPEN_DOMAIN_P_ID_PROOF_IMMUTABLE_CONFLICT")
-                if existing_identity_proof is None:
-                    identity_proofs.append(identity_proof)
-            proofs = (*proofs, *identity_proofs)
+                proof_map[identity_proof.proof_ref] = identity_proof
+            proofs = tuple(proof_map[key] for key in sorted(proof_map))
 
         input_local_scope = scope_snapshot.to_local_scope()
         for proof in proofs:
