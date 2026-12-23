@@ -401,6 +401,7 @@ __all__ += [
 
 from .relation_semantics import (
     EcologicalRelationKind, EcologicalRelationConstraint,
+    EcologicalRelationConstraintElementProofInput,
     EcologicalRelationPreconditionResult, EcologicalRelationPreconditionStatus,
     EcologicalRelationProofInputs, resolve_ecological_relation_preconditions,
     build_ecological_relation_constraint, build_ecological_relation_proof_target_contract,
@@ -417,6 +418,7 @@ from .postgres_ecological_relation_proof_artifact_store import (
 )
 __all__ += [
     "EcologicalRelationKind", "EcologicalRelationConstraint",
+    "EcologicalRelationConstraintElementProofInput",
     "EcologicalRelationPreconditionResult", "EcologicalRelationPreconditionStatus",
     "EcologicalRelationProofInputs", "resolve_ecological_relation_preconditions",
     "build_ecological_relation_constraint", "build_ecological_relation_proof_target_contract",
