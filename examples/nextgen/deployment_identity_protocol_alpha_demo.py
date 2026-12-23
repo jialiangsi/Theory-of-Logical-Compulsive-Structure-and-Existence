@@ -492,7 +492,7 @@ def _append_readback_evidence(context, protocol_request, *, scenario: str):
             claim_id, target_ref, condition_ref, "true", scope_id,
             protocol_request.semantic_version,
         )
-        evidence_store.register_claim(claim)
+        evidence_store.register_claim(claim, now=now)
         payload = {
             "claim_id": claim_id,
             "subject_ref": target_ref,
@@ -516,9 +516,9 @@ def _append_readback_evidence(context, protocol_request, *, scenario: str):
             record, verified_at=now.isoformat(),
             expires_at=(context["now"] + timedelta(hours=1)).isoformat(),
         )
-        evidence_store.append_evidence(record, receipt=receipt)
+        evidence_store.append_evidence(record, receipt=receipt, now=now)
         claim_ids.append(claim_id)
-    snapshot = evidence_store.snapshot_for_claims(tuple(sorted(claim_ids)), scope_id)
+    snapshot = evidence_store.snapshot_for_claims(tuple(sorted(claim_ids)), scope_id, now=now)
     return snapshot.snapshot_digest, observed_state_hash
 
 
