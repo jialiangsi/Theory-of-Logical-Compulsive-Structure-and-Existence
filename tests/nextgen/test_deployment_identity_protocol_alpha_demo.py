@@ -36,3 +36,13 @@ def test_integrated_alpha_does_not_commit_when_readback_evidence_conflicts():
     assert result["protocol"]["state"] == "READBACK_PENDING"
     assert result["protocol"]["audit_chain_valid"] is True
     assert result["protocol"]["external_side_effects"] is False
+
+
+
+def test_integrated_alpha_reconciles_unknown_execution_before_readback_commit():
+    result = run_alpha_demo(scenario="TIMEOUT_RECOVERED")
+    assert result["protocol"]["state"] == "VERIFIED_COMMITTED"
+    assert result["protocol"]["reconciliation_calls"] == 1
+    assert result["protocol"]["audit_chain_valid"] is True
+    assert result["protocol"]["provider_mode"] == "SIMULATED_TEST_ADAPTER"
+    assert result["protocol"]["external_side_effects"] is False
