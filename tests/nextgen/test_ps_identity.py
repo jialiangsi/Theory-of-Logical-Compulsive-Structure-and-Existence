@@ -508,11 +508,11 @@ def _evidence_backed_fixture(*, conflicting=False, missing_second=False, expired
         evidence_verifier=evidence_verifier,
         revocation_verifier=revocation_verifier,
     )
-    return scope, evidence_snapshot, source_resolver, contract, contract_verifier
+    return scope, evidence_snapshot, source_resolver, contract, contract_verifier, contract_signer
 
 
 def test_signed_identity_contract_and_evidence_backed_projector_issue_p_id_lock():
-    scope, snapshot, resolver, contract, verifier = _evidence_backed_fixture()
+    scope, snapshot, resolver, contract, verifier, _signer = _evidence_backed_fixture()
     assert contract.validate() == ()
     assert resolver.verify_integrity()
     assert verifier.verify(
@@ -547,7 +547,7 @@ def test_signed_identity_contract_and_evidence_backed_projector_issue_p_id_lock(
 
 
 def test_evidence_backed_projector_preserves_conflict_and_missing_attribute_as_unknown():
-    conflict_scope, conflict_snapshot, conflict_resolver, _, _ = _evidence_backed_fixture(conflicting=True)
+    conflict_scope, conflict_snapshot, conflict_resolver, _, _, _ = _evidence_backed_fixture(conflicting=True)
     conflict_service, _ = make_service(
         projector=SnapshotPSReductionProjector(conflict_resolver),
     )
@@ -555,7 +555,7 @@ def test_evidence_backed_projector_preserves_conflict_and_missing_attribute_as_u
     assert conflict.status == PSIdentityLockStatus.INCONCLUSIVE
     assert conflict.ps_status == "EVIDENCE_CONFLICT"
 
-    missing_scope, missing_snapshot, missing_resolver, _, _ = _evidence_backed_fixture(missing_second=True)
+    missing_scope, missing_snapshot, missing_resolver, _, _, _ = _evidence_backed_fixture(missing_second=True)
     missing_service, _ = make_service(
         projector=SnapshotPSReductionProjector(missing_resolver),
     )
@@ -565,7 +565,7 @@ def test_evidence_backed_projector_preserves_conflict_and_missing_attribute_as_u
 
 
 def test_p_id_identity_contract_cannot_be_reused_after_object_or_semantic_scope_expansion():
-    scope, snapshot, resolver, _, _ = _evidence_backed_fixture()
+    scope, snapshot, resolver, _, _, _ = _evidence_backed_fixture()
     service, _ = make_service(projector=SnapshotPSReductionProjector(resolver))
     original = service.reduce(scope, snapshot, now=NOW)
     assert original.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
@@ -611,7 +611,7 @@ def test_p_id_identity_contract_cannot_be_reused_after_object_or_semantic_scope_
 
 
 def test_evidence_backed_p_id_treats_expired_scope_evidence_as_unknown():
-    scope, snapshot, resolver, _, _ = _evidence_backed_fixture(expired=True)
+    scope, snapshot, resolver, _, _, _ = _evidence_backed_fixture(expired=True)
     service, _ = make_service(projector=SnapshotPSReductionProjector(resolver))
     result = service.reduce(scope, snapshot, now=NOW)
     assert result.status == PSIdentityLockStatus.INCONCLUSIVE
@@ -663,7 +663,7 @@ def test_worker_verifies_real_signed_p_id_contract_receipt_and_revocation_snapsh
         Ed25519PSIdentityRevocationSnapshotVerifier,
     )
 
-    scope, source_snapshot, _resolver, identity_contract, contract_verifier = _evidence_backed_fixture()
+    scope, source_snapshot, _resolver, identity_contract, contract_verifier, _signer = _evidence_backed_fixture()
     store = MemoryIdentityStore()
     # The receipt and worker trust profile must share the exact signed contract resolver.
     service, receipt_verifier = make_service(
