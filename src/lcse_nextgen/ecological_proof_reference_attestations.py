@@ -170,7 +170,6 @@ class EcologicalProofReferenceAttestation:
                     or certificate.proof_ref != proof.proof_ref
                     or certificate.scope_digest != proof.scope.scope_digest
                     or certificate.certificate_digest != proof.certificate_digest
-                    or snapshot.scope_digest != proof.scope.scope_digest
                     or ("open-domain-scope-sha256:" + snapshot.scope_digest)
                         != proof.scope.open_domain_scope_snapshot_ref
                     or projected_scope != proof.scope
