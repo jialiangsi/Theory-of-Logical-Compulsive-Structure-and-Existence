@@ -108,7 +108,10 @@ class ProofCertificateNodeV2:
             issues.append("PROOF_CERTIFICATE_V2_RULE_BINDING_INVALID")
         if not _sha256(self.rule_digest):
             issues.append("PROOF_CERTIFICATE_V2_RULE_DIGEST_INVALID")
-        if self.node_kind not in {FINITE_RULE_NODE_KIND, P_ID_IDENTITY_NODE_KIND}:
+        if (
+            not isinstance(self.node_kind, str)
+            or self.node_kind not in {FINITE_RULE_NODE_KIND, P_ID_IDENTITY_NODE_KIND}
+        ):
             issues.append("PROOF_CERTIFICATE_V2_NODE_KIND_UNSUPPORTED")
         if self.node_kind == P_ID_IDENTITY_NODE_KIND:
             if (
@@ -179,7 +182,7 @@ class ProofCertificateNodeV2:
             if self.node_kind == P_ID_IDENTITY_NODE_KIND:
                 assignment = self.output_structure.get("assignment", {})
                 required = {
-                    "target_structure_ref", "identity_contract_ref", "receipt_ref",
+                    "identity_proof_ref", "target_structure_ref", "identity_contract_ref", "receipt_ref",
                     "certificate_ref", "certificate_digest", "projection_digest",
                     "scope_digest", "source_evidence_snapshot_digest",
                     "scope_evidence_snapshot_digest", "rule_snapshot_ref",
@@ -187,10 +190,12 @@ class ProofCertificateNodeV2:
                     "checker_version",
                 }
                 if (
-                    set(assignment) != required
+                    not isinstance(assignment, Mapping)
+                    or set(assignment) != required
                     or self.output_structure.get("effect") != "P_ID_LOCKED_WITHIN_SCOPE"
                     or self.output_structure.get("structure_ref")
                         != "structure:" + str(assignment.get("target_structure_ref", ""))
+                    or not _ref(assignment.get("identity_proof_ref"), "proof:p-id:")
                     or not _ref(assignment.get("target_structure_ref"))
                     or not _ref(assignment.get("identity_contract_ref"))
                     or not _ref(assignment.get("receipt_ref"), "p-id-receipt-sha256:")
@@ -239,6 +244,97 @@ def rule_protocol_digest_v2(nodes: tuple[ProofCertificateNodeV2, ...]) -> str:
         {"rule_ref": rule_ref, "rule_version": version, "rule_digest": rule_digest}
         for rule_ref, version, rule_digest in bindings
     ])
+
+
+
+
+
+def build_p_id_identity_certificate_v2(
+    *,
+    proof_ref: str,
+    identity_proof_ref: str,
+    scope_digest: str,
+    claim_ref: str,
+    evidence_refs: tuple[str, ...],
+    target_structure_ref: str,
+    identity_contract_ref: str,
+    receipt_ref: str,
+    certificate_ref: str,
+    certificate_digest: str,
+    projection_digest: str,
+    source_evidence_snapshot_digest: str,
+    scope_evidence_snapshot_digest: str,
+    rule_snapshot_ref: str,
+    rule_snapshot_digest: str,
+    candidate_language_digest: str,
+    checker_version: str,
+    created_at: str,
+) -> ProofCertificateV2:
+    """Wrap a separately certified P_id proof as a typed compositional DAG leaf.
+
+    The node is only a typed binding. Its truth is established by the dedicated
+    P_id replay verifier, never by trusting the output assignment.
+    """
+    assignment = {
+        "identity_proof_ref": identity_proof_ref,
+        "target_structure_ref": target_structure_ref,
+        "identity_contract_ref": identity_contract_ref,
+        "receipt_ref": receipt_ref,
+        "certificate_ref": certificate_ref,
+        "certificate_digest": certificate_digest,
+        "projection_digest": projection_digest,
+        "scope_digest": scope_digest,
+        "source_evidence_snapshot_digest": source_evidence_snapshot_digest,
+        "scope_evidence_snapshot_digest": scope_evidence_snapshot_digest,
+        "rule_snapshot_ref": rule_snapshot_ref,
+        "rule_snapshot_digest": rule_snapshot_digest,
+        "candidate_language_digest": candidate_language_digest,
+        "checker_version": checker_version,
+    }
+    output = {
+        "structure_ref": "structure:" + target_structure_ref,
+        "assignment": assignment,
+        "effect": "P_ID_LOCKED_WITHIN_SCOPE",
+    }
+    node_material = {
+        "node_kind": P_ID_IDENTITY_NODE_KIND,
+        "rule_ref": P_ID_IDENTITY_RULE_REF,
+        "rule_version": P_ID_IDENTITY_RULE_VERSION,
+        "rule_digest": P_ID_IDENTITY_RULE_DIGEST,
+        "claim_ref": claim_ref,
+        "evidence_refs": list(evidence_refs),
+        "output_structure": _json_value(output),
+    }
+    node_ref = "proof-node:p-id:" + digest(node_material)
+    node = ProofCertificateNodeV2(
+        node_ref=node_ref,
+        rule_ref=P_ID_IDENTITY_RULE_REF,
+        rule_version=P_ID_IDENTITY_RULE_VERSION,
+        rule_digest=P_ID_IDENTITY_RULE_DIGEST,
+        input_node_refs=(),
+        input_slot_refs=(),
+        claim_ref=claim_ref,
+        evidence_refs=tuple(sorted(set(evidence_refs))),
+        assumption_refs=(),
+        output_structure=output,
+        output_digest=digest(output),
+        node_kind=P_ID_IDENTITY_NODE_KIND,
+    )
+    nodes = (node,)
+    certificate = ProofCertificateV2(
+        proof_ref=proof_ref,
+        scope_digest=scope_digest,
+        root_node_ref=node_ref,
+        nodes=nodes,
+        evidence_refs=node.evidence_refs,
+        assumption_refs=(),
+        created_at=created_at,
+        rule_protocol_digest=rule_protocol_digest_v2(nodes),
+    )
+    issues = certificate.validate()
+    if issues:
+        raise ValueError("PROOF_CERTIFICATE_V2_P_ID_BUILD_INVALID|" + "|".join(issues))
+    return certificate
 
 
 @dataclass(frozen=True)
