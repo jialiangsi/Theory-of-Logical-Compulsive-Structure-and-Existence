@@ -72,12 +72,18 @@ class OpenDomainCandidateResult:
         error_codes = tuple(item.upper() for item in self.errors)
         if self.state is CandidateState.EVIDENCE_CONFLICT or self.evidence_value == "CONFLICT":
             return "CONFLICT"
-        if any("SCOPE_MISMATCH" in item or "OUT_OF_SCOPE" in item for item in error_codes):
+        if any(
+            "OUT_OF_SCOPE" in item
+            or ("SCOPE" in item and "MISMATCH" in item)
+            for item in error_codes
+        ):
             return "OUT_OF_SCOPE"
         if any("RESOURCE_LIMIT" in item or "BUDGET_EXCEEDED" in item for item in error_codes):
             return "RESOURCE_LIMIT"
         if self.reason == "FORMAL_CHECK_FAILED" or any(
-            "INVALID" in item or "UNTRUSTED" in item for item in error_codes
+            "INVALID" in item or "UNTRUSTED" in item
+            or item.startswith("CANDIDATE_")
+            for item in error_codes
         ):
             return "INVALID"
         if self.reason == "EVIDENCE_REFUTES_CANDIDATE" or self.evidence_value == "FALSE":
