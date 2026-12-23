@@ -1451,9 +1451,9 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     pipeline, evidence_store, candidate_store, checker = build_pipeline(
         tmp_path, statuses=(CheckStatus.PASS,),
     )
-    # Replace the fixture provider with an empty provider: the identity facts are
-    # already present in the frozen source snapshot used by the P_id projector.
-    pipeline.evidence_provider = FakeEvidenceProvider(())
+    # The candidate's own evidence bundle is also one of the frozen P_id source
+    # records; the store's append is idempotent and keeps both paths on one snapshot.
+    candidate_bundle = None
     second_claim = ClaimRecord(
         "claim:pipeline:other", "entity:other", CLAIM.predicate_ref, "false",
         CLAIM.scope_id, CLAIM.semantics_version,
@@ -1484,6 +1484,10 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
             expires_at=(NOW + timedelta(hours=1)).isoformat(),
         )
         evidence_store.append_evidence(record, receipt=receipt)
+        if claim.claim_id == CLAIM.claim_id:
+            candidate_bundle = EvidenceBundle(record, receipt)
+    assert candidate_bundle is not None
+    pipeline.evidence_provider = FakeEvidenceProvider((candidate_bundle,))
 
     source_snapshot = evidence_store.snapshot()
     all_claim_refs = tuple(sorted((CLAIM.claim_id, second_claim.claim_id)))
