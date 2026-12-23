@@ -603,6 +603,18 @@ def transition_protocol(record:ProtocolLifecycle,next_state:ProtocolState,*,now:
   elif execution_receipt.execution_ref!=record.execution_ref:
    raise ValueError("PROTOCOL_EXECUTION_REFERENCE_MISMATCH")
   execution_receipt_digest=digest(asdict(execution_receipt))
+ if next_state is ProtocolState.MANUAL_RECOVERY and record.state is ProtocolState.RECONCILIATION_PENDING:
+  if execution_receipt is None or execution_verifier is None:
+   raise ValueError("PROTOCOL_RECONCILIATION_RECEIPT_REQUIRED")
+  if not execution_verifier.verify(
+      execution_receipt,record,expected_execution_ref=record.execution_ref,
+      now=now or datetime.now(timezone.utc)):
+   raise ValueError("PROTOCOL_RECONCILIATION_RECEIPT_INVALID")
+  if execution_receipt.outcome!="UNKNOWN":
+   raise ValueError("PROTOCOL_RECONCILIATION_OUTCOME_MISMATCH")
+  if execution_receipt.reconciliation_ref!=record.reconciliation_ref:
+   raise ValueError("PROTOCOL_RECONCILIATION_REFERENCE_MISMATCH")
+  execution_receipt_digest=digest(asdict(execution_receipt))
  if next_state is ProtocolState.EXECUTING and not record.authorization_ref:
   raise ValueError("AUTHORIZED_EXECUTION_REFERENCE_REQUIRED")
  if next_state is ProtocolState.READBACK_PENDING and not record.execution_ref:
