@@ -329,6 +329,7 @@ class ProtocolExecutionCoordinator:
                         reconciliation_ref=record.reconciliation_ref,
                         human_review_ref=human_ref,
                         error_code="EXECUTION_OUTCOME_UNRESOLVED",
+                        execution_receipt=receipt,
                     )
                     return record
                 else:
