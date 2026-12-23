@@ -1095,3 +1095,104 @@ def test_isolated_worker_parses_pinned_hmac_and_ed25519_source_replay_authoritie
     assert ed25519_verifier.verify(
         forged, task, historical, _plan.new_scope, now=NOW,
     ) is False
+
+
+def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding():
+    from lcse_nextgen.open_domain_scope import SemanticBinding
+    from test_ps_identity import (
+        MemoryIdentityStore, SnapshotPSReductionProjector, make_service,
+    )
+
+    scope, evidence_snapshot, source_resolver, identity_contract, _contract_verifier, contract_signer = (
+        _evidence_backed_fixture()
+    )
+    participants = ("object:a", "object:b")
+    relation_ref = "relation:environment-derivation:p-id-scope-test"
+    semantic_bindings = tuple(sorted(
+        (*scope.semantic_domain.bindings, SemanticBinding(
+            relation_ref, "RELATION", "v1", digest({"relation": relation_ref}),
+        )),
+        key=lambda item: item.semantic_ref,
+    ))
+    scope = replace(
+        scope,
+        semantic_domain=replace(scope.semantic_domain, bindings=semantic_bindings),
+        identity_lock_required=True,
+        identity_target_refs=participants,
+    )
+    assert scope.validate() == ()
+
+    contracts = {}
+    for participant in participants:
+        body = identity_contract.body()
+        body.update({
+            "scope_digest": scope.to_identity_local_scope(participant).scope_digest,
+            "target_structure_ref": participant,
+            "target_extension": (participant,),
+        })
+        contract = contract_signer.sign(body)
+        assert source_resolver.contract_store.put(contract) is True
+        contracts[participant] = contract
+
+    identity_store = MemoryIdentityStore()
+    identity_service, receipt_verifier = make_service(
+        projector=SnapshotPSReductionProjector(source_resolver),
+        store=identity_store,
+    )
+    results = {}
+    for participant in participants:
+        result = identity_service.reduce(
+            scope, evidence_snapshot, target_structure_ref=participant, now=NOW,
+        )
+        record = identity_store.get(result.receipt_ref)
+        assert record is not None and record.validate() == ()
+        identity_scope = scope.to_identity_local_scope(participant)
+        assert result.scope_digest == identity_scope.scope_digest
+        assert record.receipt.scope_digest == identity_scope.scope_digest
+        assert contracts[participant].scope_digest == identity_scope.scope_digest
+        assert contracts[participant].target_extension == (participant,)
+        assert receipt_verifier.verify(
+            record.receipt,
+            {
+                "tenant_ref": scope.tenant_ref,
+                "scope_id": scope.scope_id,
+                "scope_digest": identity_scope.scope_digest,
+                "anchor_ref": identity_scope.anchor_ref,
+                "target_structure_ref": participant,
+                "identity_contract_ref": contracts[participant].contract_ref,
+                "certificate_digest": record.receipt.certificate_digest,
+                "semantic_version": scope.semantic_domain.semantic_version,
+                "logic_layer_ref": scope.logic_layer_ref,
+                "precision_ref": scope.semantic_domain.precision_ref,
+                "limiting_standard_ref": scope.limiting_standard_ref,
+                "application_range_ref": scope.application_range_ref,
+                "time_window_ref": scope.time_window_ref,
+                "rank_ref": scope.rank_ref,
+                "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
+                "rule_snapshot_ref": scope.rule_snapshot_ref,
+                "rule_version": scope.rule_version,
+                "rule_snapshot_digest": dict(scope.parameter_digests)["rule_snapshot"],
+                "checker_version": record.receipt.checker_version,
+                "candidate_language_digest": record.receipt.candidate_language_digest,
+                "candidate_language_complete": record.receipt.candidate_language_complete,
+            },
+            now=NOW,
+        ) is True
+        results[participant] = result
+
+    # A relation target contract may now consume both identity proofs without
+    # changing either participant's P_id scope digest.
+    relation_contract_ref = "contract:relation:consumes-two-p-id-receipts"
+    params = dict(scope.parameter_digests)
+    params["target_contract"] = digest(relation_contract_ref)
+    relation_scope = replace(
+        scope,
+        target_contract_ref=relation_contract_ref,
+        parameter_digests=tuple(sorted(params.items())),
+    )
+    assert relation_scope.validate() == ()
+    for participant in participants:
+        assert (
+            relation_scope.to_identity_local_scope(participant).scope_digest
+            == results[participant].scope_digest
+        )
