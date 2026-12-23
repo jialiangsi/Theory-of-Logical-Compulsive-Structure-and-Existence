@@ -585,6 +585,8 @@ class OpenDomainScopeSnapshot:
                     self.resource_budget_ref)
         if not all(_valid_ref(x) for x in required):
             issues.append("OPEN_DOMAIN_SCOPE_REQUIRED_REFERENCE_MISSING")
+        if not isinstance(self.scope_id, str) or not self.scope_id.startswith("scope:"):
+            issues.append("OPEN_DOMAIN_SCOPE_ID_REFERENCE_INVALID")
         if not _unique_refs(self.assumptions):
             issues.append("OPEN_DOMAIN_SCOPE_ASSUMPTIONS_INVALID")
         if type(self.identity_lock_required) is not bool:
