@@ -2424,3 +2424,61 @@ def test_open_domain_candidate_conflict_is_explicit_and_journal_replay_stable(tm
     assert pipeline.generator.calls == 1
     assert evidence_store.verify_integrity()
     assert candidate_store.verify_integrity()
+
+
+def test_scoped_candidate_unknown_is_source_path_and_journal_stable(tmp_path):
+    pipeline, evidence_store, candidate_store, _ = build_pipeline(tmp_path)
+    assert evidence_store.register_claim(CLAIM)
+    scope = make_scope_snapshot(evidence_store)
+    pipeline.evidence_provider = FakeEvidenceProvider(())
+    pipeline.run_store = MemoryRunStore()
+
+    first = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW,
+    )
+    candidate = first.candidates[0]
+    assert candidate.state is CandidateState.UNRESOLVED
+    assert candidate.evidence_value == FourValue.UNKNOWN.value
+    assert candidate.presentation_status == "UNKNOWN"
+    assert candidate.admissible is False
+    stored = candidate_store.get(candidate.candidate_id)
+    assert stored is not None and not candidate_store.is_admissible(candidate.candidate_id, now=NOW)
+    assert pipeline.run_store.get(request().request_id).state == "COMPLETED"
+
+    recovered = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW,
+    )
+    assert recovered == first
+    assert recovered.candidates[0].presentation_status == "UNKNOWN"
+    assert pipeline.generator.calls == 1
+
+
+def test_scoped_candidate_resource_limit_is_source_path_and_journal_stable(tmp_path):
+    pipeline, evidence_store, candidate_store, _ = build_pipeline(tmp_path)
+    assert evidence_store.register_claim(CLAIM)
+    scope = make_scope_snapshot(evidence_store)
+
+    class ResourceLimitChecker:
+        def assess(self, candidate, *, scope_id, now):
+            raise ValueError("CANDIDATE_RESOURCE_BUDGET_EXCEEDED")
+
+    pipeline.evidence_provider = FakeEvidenceProvider(())
+    pipeline.formal_checker = ResourceLimitChecker()
+    pipeline.run_store = MemoryRunStore()
+    first = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW,
+    )
+    candidate = first.candidates[0]
+    assert candidate.presentation_status == "RESOURCE_LIMIT"
+    assert "CANDIDATE_RESOURCE_BUDGET_EXCEEDED" in candidate.errors
+    assert candidate.admissible is False
+    assert pipeline.run_store.get(request().request_id).state == "COMPLETED"
+    stored = candidate_store.get(candidate.candidate_id)
+    assert stored is not None and not candidate_store.is_admissible(candidate.candidate_id, now=NOW)
+
+    recovered = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW,
+    )
+    assert recovered == first
+    assert recovered.candidates[0].presentation_status == "RESOURCE_LIMIT"
+    assert pipeline.generator.calls == 1
