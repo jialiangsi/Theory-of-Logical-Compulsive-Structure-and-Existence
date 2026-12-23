@@ -1076,6 +1076,106 @@ class OpenDomainPipeline:
         if unexpected:
             raise ValueError("OPEN_DOMAIN_REPLAY_UNRELATED_EVIDENCE_DRIFT")
 
+    def _verify_journal_identity_proof(
+        self, proof: LocalProofRecord, scope_snapshot: OpenDomainScopeSnapshot,
+        journal: Any, *, now: datetime,
+    ) -> None:
+        reducer = self.identity_reducer
+        record_store = getattr(reducer, "record_store", None)
+        if record_store is None:
+            return
+        if not callable(getattr(record_store, "get", None)) or not record_store.verify_integrity():
+            raise ValueError("OPEN_DOMAIN_P_ID_RECORD_STORE_INTEGRITY_FAILED")
+        if not proof.proof_ref.startswith("proof:p-id:"):
+            raise ValueError("OPEN_DOMAIN_P_ID_JOURNAL_PROOF_REF_INVALID")
+        receipt_ref = "p-id-receipt-sha256:" + proof.proof_ref[len("proof:p-id:"):]
+        record = record_store.get(receipt_ref)
+        if record is None or record.validate():
+            raise ValueError("OPEN_DOMAIN_P_ID_JOURNAL_RECORD_MISSING")
+        receipt = getattr(record, "receipt", None)
+        if receipt is None or receipt.validate():
+            raise ValueError("OPEN_DOMAIN_P_ID_JOURNAL_RECEIPT_INVALID")
+        identity_scope = scope_snapshot.to_identity_local_scope(proof.instance_ref)
+        expected_evidence_digest = journal.payload.get("input_evidence_snapshot_digest", "")
+        certificate_payload = getattr(record, "certificate_payload", {})
+        certificate_evidence_refs = tuple(sorted(
+            certificate_payload.get("evidence_refs", ())
+            if isinstance(certificate_payload, Mapping) else ()
+        ))
+        if (
+            record.tenant_ref != scope_snapshot.tenant_ref
+            or receipt.receipt_ref != receipt_ref
+            or receipt.tenant_ref != scope_snapshot.tenant_ref
+            or receipt.target_structure_ref != proof.instance_ref
+            or receipt.scope_id != scope_snapshot.scope_id
+            or receipt.scope_digest != identity_scope.scope_digest
+            or proof.scope.scope_digest != identity_scope.scope_digest
+            or receipt.certificate_digest != proof.certificate_digest
+            or receipt.checker_version != proof.checker_version
+            or record.projection_digest != receipt.projection_digest
+            or tuple(sorted(proof.evidence_refs)) != certificate_evidence_refs
+            or (
+                expected_evidence_digest
+                and receipt.source_evidence_snapshot_digest != expected_evidence_digest
+            )
+            or receipt.scope_evidence_snapshot_digest != scope_snapshot.evidence_domain.snapshot_digest
+            or receipt.rule_snapshot_ref != scope_snapshot.rule_snapshot_ref
+            or receipt.rule_version != scope_snapshot.rule_version
+            or receipt.semantic_version != scope_snapshot.semantic_domain.semantic_version
+            or receipt.logic_layer_ref != scope_snapshot.logic_layer_ref
+            or receipt.precision_ref != scope_snapshot.precision_ref
+            or receipt.limiting_standard_ref != scope_snapshot.limiting_standard_ref
+            or receipt.application_range_ref != scope_snapshot.application_range_ref
+            or receipt.time_window_ref != scope_snapshot.time_window_ref
+            or receipt.rank_ref != scope_snapshot.rank_ref
+            or not receipt.identity_contract_ref
+        ):
+            raise ValueError("OPEN_DOMAIN_P_ID_JOURNAL_RECEIPT_BINDING_INVALID")
+        signer = getattr(reducer, "signer", None)
+        verifier = getattr(reducer, "receipt_verifier", None)
+        if (
+            signer is None or verifier is None
+            or not callable(getattr(verifier, "verify", None))
+        ):
+            raise ValueError("OPEN_DOMAIN_P_ID_JOURNAL_VERIFIER_MISSING")
+        expected = dict(receipt.body())
+        expected.update({
+            "checker_ref": signer.checker_ref,
+            "issuer_ref": signer.issuer_ref,
+            "verifier_id": signer.verifier_id,
+        })
+        if journal.state in {"ADMISSION_COMPLETE", "SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED"}:
+            verification_time = datetime.fromisoformat(receipt.issued_at.replace("Z", "+00:00"))
+        else:
+            verification_time = now
+        if (
+            verification_time.tzinfo is None
+            or not verifier.verify(receipt, expected, now=verification_time)
+        ):
+            raise ValueError("OPEN_DOMAIN_P_ID_JOURNAL_RECEIPT_SIGNATURE_OR_FRESHNESS_INVALID")
+
+    def _load_journal_identity_proofs(
+        self, journal: Any, scope_snapshot: OpenDomainScopeSnapshot, *,
+        now: datetime,
+    ) -> tuple[LocalProofRecord, ...]:
+        raw = journal.payload.get("identity_proofs")
+        if not isinstance(raw, list):
+            raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_IDENTITY_PROOFS_MISSING")
+        proofs = tuple(_local_proof_from_payload(item) for item in raw)
+        targets = tuple(sorted(
+            scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,)
+        ))
+        actual_targets = tuple(sorted(proof.instance_ref for proof in proofs))
+        if (
+            len(actual_targets) != len(set(actual_targets))
+            or actual_targets != targets
+            or any(proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY for proof in proofs)
+        ):
+            raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_IDENTITY_PROOF_COVERAGE_INVALID")
+        for proof in proofs:
+            self._verify_journal_identity_proof(proof, scope_snapshot, journal, now=now)
+        return tuple(sorted(proofs, key=lambda proof: proof.proof_ref))
+
     def run_scoped(
         self, request: OpenDomainRequest, scope_snapshot: OpenDomainScopeSnapshot,
         *, tenant_ref: str, proofs: tuple[LocalProofRecord, ...] = (),
