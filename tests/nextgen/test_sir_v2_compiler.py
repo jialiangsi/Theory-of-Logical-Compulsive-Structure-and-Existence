@@ -10,7 +10,8 @@ from lcse_nextgen.dsl_to_sir_v2 import (
 from lcse_nextgen.evidence import EvidenceGraph
 from lcse_nextgen.model import CheckStatus,FourValue,RelationAssertion,StructureSnapshot,StructureRef,IdentityState,ThinkGraph
 from lcse_nextgen.relation_semantics import (
-    EcologicalRelationKind,EcologicalRelationProofInputs,
+    EcologicalRelationKind,EcologicalRelationConstraintElementProofInput,
+    EcologicalRelationProofInputs,
     build_ecological_relation_proof_target_contract,
     resolve_ecological_relation_preconditions,
 )
@@ -221,6 +222,12 @@ def test_sir_v2_ecological_relation_requires_signed_target_and_independent_repla
         "participant_p_id_proof_refs":("proof:P-id-A","proof:P-id-B"),
         "participant_independence_proof_refs":("proof:independent-A","proof:independent-B"),
         "relation_constraint_proof_refs":("proof:Rsn-1",),
+        "relation_constraint_element_bindings":({
+            "constraint_ref":"constraint:Rsn-1",
+            "constraint_proof_ref":"proof:Rsn-1",
+            "minimality_proof_ref":"proof:Rsn-minimal-1",
+            "non_substitution_proof_ref":"proof:Rsn-nonsubstitute-1",
+        },),
         "scope_digest":"a"*64,
         "domain_rule_snapshot_digest":"b"*64,
         "parameter_boundary_digest":"c"*64,
@@ -258,6 +265,11 @@ def test_sir_v2_ecological_relation_requires_signed_target_and_independent_repla
             participant_p_id_proof_refs=parameters["participant_p_id_proof_refs"],
             participant_independence_proof_refs=parameters["participant_independence_proof_refs"],
             relation_constraint_proof_refs=parameters["relation_constraint_proof_refs"],
+            relation_constraint_element_bindings=(
+                EcologicalRelationConstraintElementProofInput(
+                    **parameters["relation_constraint_element_bindings"][0],
+                ),
+            ),
             scope_digest=parameters["scope_digest"],
             evidence_snapshot_digest=sir.evidence_snapshot_digest,
             domain_rule_snapshot_digest=parameters["domain_rule_snapshot_digest"],
@@ -316,6 +328,12 @@ def test_sir_v2_ecological_relation_rejects_scope_snapshot_mismatch():
             "participant_p_id_proof_refs":("proof:P-id-A","proof:P-id-B"),
             "participant_independence_proof_refs":("proof:independent-A","proof:independent-B"),
             "relation_constraint_proof_refs":("proof:Rsn-1",),
+            "relation_constraint_element_bindings":({
+                "constraint_ref":"constraint:Rsn-1",
+                "constraint_proof_ref":"proof:Rsn-1",
+                "minimality_proof_ref":"proof:Rsn-minimal-1",
+                "non_substitution_proof_ref":"proof:Rsn-nonsubstitute-1",
+            },),
             "scope_digest":"a"*64,"domain_rule_snapshot_digest":"b"*64,
             "parameter_boundary_digest":"c"*64,
             "environment_parameter_ref":"environment:1",
