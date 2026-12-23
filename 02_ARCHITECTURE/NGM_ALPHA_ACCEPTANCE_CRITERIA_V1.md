@@ -71,7 +71,7 @@ The Alpha runtime must execute this order:
 9. Persist the same binding in the durable run journal; recovery must reconstruct and re-verify the proof/receipt and reject any mismatch.
 10. Preserve the original frozen evidence/rule snapshots and make scope expansion produce a new proof obligation rather than silently extending an old proof.
 
-The current research branch now contains the evidence-backed P_id service, scoped OpenDomain invocation, signed identity-target authority, typed P_id compositional proof leaves, independent replay, durable result/journal bindings, and a PostgreSQL 16 end-to-end deployment test. That test exercises the valid deployment plus the three independent counterexamples, proves the three-predicate minimum, persists the receipt/identity record/proof certificate/run journal under tenant RLS, and recovers idempotently. The Alpha is still not released: the test must be packaged as a deterministic operator-runnable demo with trace artifacts, and P_task/P_exec, scope expansion, uncertainty and adversarial demonstrations remain.
+The current research branch now contains the evidence-backed P_id service, scoped OpenDomain invocation, signed identity-target authority, typed P_id compositional proof leaves, independent replay, durable result/journal bindings, and a PostgreSQL 16 end-to-end deployment test. That test exercises the valid deployment plus the three independent counterexamples, proves the three-predicate minimum, persists the receipt/identity record/proof certificate/run journal under tenant RLS, and recovers idempotently. The deterministic operator-runnable demo and trace output are now packaged and pass CI. The Alpha is still not released: P_task/P_exec, scope expansion, uncertainty and adversarial demonstrations remain.
 
 ## 5. Required Alpha demonstrations
 
@@ -116,12 +116,11 @@ The P_id composition and PostgreSQL deployment integration gates are now impleme
 
 Current known gaps before the bounded internal Alpha is released:
 
-1. Package the passing deployment E2E as a deterministic operator-runnable demo with seeded data, command, expected outputs, proof/evidence trace bundle and recovery replay instructions.
-2. Add P_task/P_exec operation acceptance/rejection, identity-preserving/identity-breaking transformation and independent postcondition/readback examples.
-3. Demonstrate object-, semantic- and evidence-axis scope expansion; evidence expiry, revocation and conflict; and explicit UNKNOWN/CONFLICT/OUT_OF_SCOPE/INVALID/RESOURCE_LIMIT presentations.
-4. Add adversarial tamper, replay, key/contract mismatch and resource-boundary cases to the demo bundle.
-5. The thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; they must not be promoted to SATISFIED.
-6. Production KMS/HSM/PKI custody, rotation/revocation operations, external provider adapters, WORM audit, SLO/observability, security review, load/chaos/failover, and disaster-recovery acceptance remain outstanding.
+1. Add a linked P_id → P_task/P_exec operation admission demonstration: accept/reject task and environment constraints independently, and demonstrate identity-preserving versus identity-breaking transformations. The operation runtime must remain candidate-only; do not claim external execution or authorization.
+2. Demonstrate object-, semantic- and evidence-axis scope expansion; evidence expiry, revocation and conflict; and explicit UNKNOWN/CONFLICT/OUT_OF_SCOPE/INVALID/RESOURCE_LIMIT presentations.
+3. Add adversarial tamper, replay, key/contract mismatch and resource-boundary cases to the demo bundle.
+4. The thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; they must not be promoted to SATISFIED.
+5. Production KMS/HSM/PKI custody, rotation/revocation operations, external provider adapters and independent readback, WORM audit, SLO/observability, security review, load/chaos/failover, and disaster-recovery acceptance remain outstanding.
 
 ## 7. Release gate and claim discipline
 
@@ -137,3 +136,18 @@ Alpha acceptance requires:
 - no claim of open-world global completeness, universal P(S), or Production GA.
 
 The first Alpha is a validated engineering slice of the LCSE structural-computation model. It must show precisely what has been computed, under which finite language, scope, evidence, rules, and resource budget, and what remains unknown or outside the boundary.
+
+
+## 8. Deterministic demo artifact
+
+The bounded local demo is implemented at `examples/nextgen/deployment_identity_open_domain_demo.py`; operator instructions and scope limitations are in `examples/nextgen/README.md`.
+
+Run:
+
+```bash
+PYTHONPATH=src python -m examples.nextgen.deployment_identity_open_domain_demo
+```
+
+The demo uses fixed demo-only signing keys and a frozen evaluation time. Its test runs the full P_id → typed proof composition → OpenDomain admission path and idempotent recovery. Local stores are ephemeral SQLite/in-memory only; PostgreSQL tenant-RLS persistence and recovery are separately verified by the dedicated PostgreSQL 16 E2E test.
+
+Latest green CI: `31aaafbb7b884d8ce254bb128a28bc7937774117537fde9ef49be288b5727e0f`, run `51361862154`; Python 3.11/3.12/3.13 each 721 passed / 3 skipped; PostgreSQL 16 51 passed.
