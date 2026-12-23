@@ -484,6 +484,18 @@ class EcologicalRelationProofArtifact:
                 ]
                 if len(node_refs) != len(set(node_refs)):
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_NODE_REUSE_FORBIDDEN")
+        proof_reference_node_refs = tuple(
+            item.certificate_node_ref for item in self.proof_reference_bindings
+            if isinstance(item, EcologicalProofReferenceBinding)
+        )
+        obligation_node_refs = tuple(
+            ref for item in self.obligation_bindings
+            if isinstance(item, EcologicalProofObligationBinding)
+            for ref in item.certificate_node_refs
+        )
+        all_bound_node_refs = (*proof_reference_node_refs, *obligation_node_refs)
+        if len(all_bound_node_refs) != len(set(all_bound_node_refs)):
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_NODE_REUSE_FORBIDDEN")
         try:
             expected_ref = self.expected_artifact_ref
         except (AttributeError, TypeError, ValueError):
@@ -620,6 +632,8 @@ class EcologicalRelationProofArtifact:
             if root is None or not isinstance(root.output_structure, Mapping):
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_ROOT_NODE_INVALID")
             else:
+                if certificate.root_node_ref in all_bound_node_refs:
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_ROOT_NODE_REUSE_FORBIDDEN")
                 root_assignment = root.output_structure.get("assignment", {})
                 required_root_assignment = {
                     "relation_ref": self.relation_ref,
