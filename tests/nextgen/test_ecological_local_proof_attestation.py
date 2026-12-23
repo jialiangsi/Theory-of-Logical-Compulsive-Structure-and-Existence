@@ -517,7 +517,7 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
         expected_output_digests=("8" * 64,),
     )
     artifact = SimpleNamespace(
-        schema_version="lcse-ecological-relation-proof/3",
+        schema_version="lcse-ecological-relation-proof/4",
         relation_ref="relation:environment-derivation:multi-hop",
         relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
