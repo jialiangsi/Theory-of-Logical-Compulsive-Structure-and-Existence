@@ -8,6 +8,9 @@ from lcse_nextgen.proof_certificate_store import InMemoryProofCertificateStore
 from lcse_nextgen.proof_certificate_v2 import (
     ProofCertificateNodeV2,
     ProofCertificateV2,
+    P_ID_IDENTITY_NODE_KIND,
+    P_ID_IDENTITY_RULE_DIGEST,
+    build_p_id_identity_certificate_v2,
     rule_protocol_digest_v2,
 )
 
@@ -197,3 +200,65 @@ def test_v2_certificate_rejects_oversized_output_scalars():
     nodes = (certificate.nodes[0], bad_root)
     bad = replace(certificate, nodes=nodes)
     assert "PROOF_CERTIFICATE_V2_OUTPUT_ASSIGNMENT_INVALID" in bad.validate()
+
+
+def make_p_id_identity_certificate_v2():
+    return build_p_id_identity_certificate_v2(
+        proof_ref="proof:p-id-composed:" + "a" * 64,
+        identity_proof_ref="proof:p-id:" + "b" * 64,
+        scope_digest="c" * 64,
+        claim_ref="claim:deployment:valid",
+        evidence_refs=(
+            "evidence:deployment:coverage",
+            "evidence:deployment:unique",
+        ),
+        target_structure_ref="deployment:valid",
+        identity_contract_ref="ps-identity-target-contract-sha256:" + "d" * 64,
+        receipt_ref="p-id-receipt-sha256:" + "e" * 64,
+        certificate_ref="ps-certificate-sha256:" + "f" * 64,
+        certificate_digest="f" * 64,
+        projection_digest="1" * 64,
+        source_evidence_snapshot_digest="2" * 64,
+        scope_evidence_snapshot_digest="3" * 64,
+        rule_snapshot_ref="rule-snapshot:deployment",
+        rule_snapshot_digest="4" * 64,
+        candidate_language_digest="5" * 64,
+        checker_version="eag-ps-checker:0.2.0",
+        created_at="2026-12-23T12:00:00+00:00",
+    )
+
+
+def test_v2_certificate_supports_typed_p_id_identity_leaf_and_round_trips():
+    certificate = make_p_id_identity_certificate_v2()
+    assert certificate.validate() == ()
+    node = certificate.nodes[0]
+    assert node.node_kind == P_ID_IDENTITY_NODE_KIND
+    assert node.rule_digest == P_ID_IDENTITY_RULE_DIGEST
+    payload = certificate.to_payload()
+    assert payload["nodes"][0]["node_kind"] == P_ID_IDENTITY_NODE_KIND
+    restored = ProofCertificateV2.from_payload(payload)
+    assert restored == certificate
+    assert restored.certificate_digest == certificate.certificate_digest
+
+
+def test_v2_certificate_rejects_p_id_node_type_rule_and_identity_binding_tampering():
+    certificate = make_p_id_identity_certificate_v2()
+    node = certificate.nodes[0]
+
+    bad_kind = replace(node, node_kind="UNKNOWN_NODE")
+    assert "PROOF_CERTIFICATE_V2_NODE_KIND_UNSUPPORTED" in bad_kind.validate()
+
+    bad_rule = replace(node, rule_digest="a" * 64)
+    assert "PROOF_CERTIFICATE_V2_P_ID_NODE_RULE_BINDING_INVALID" in bad_rule.validate()
+
+    output = dict(node.output_structure)
+    assignment = dict(output["assignment"])
+    assignment["certificate_digest"] = "0" * 64
+    output["assignment"] = assignment
+    bad_binding = replace(node, output_structure=output, output_digest=digest(output))
+    assert "PROOF_CERTIFICATE_V2_P_ID_NODE_BINDING_INVALID" in bad_binding.validate()
+
+    wrong_scope = replace(
+        certificate, scope_digest="9" * 64,
+    )
+    assert "PROOF_CERTIFICATE_V2_P_ID_SCOPE_BINDING_MISMATCH" in wrong_scope.validate()
