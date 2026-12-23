@@ -3,7 +3,7 @@
 **Status:** VERIFIED RESEARCH-KERNEL AUDIT DELTA — NOT A PRODUCTION OR ALPHA ACCEPTANCE  
 **Repository:** `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`  
 **Branch:** `research/ngm-proof-closure-admission-gate-2026-12-23`  
-**Authoritative continuation record:** `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, section 30.
+**Authoritative continuation record:** `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, section 31.
 
 ## 1. Scope and theory boundary
 
@@ -166,4 +166,18 @@ The continuation checkpoint's section 30 supersedes the earlier section 29 order
 Exact CI: SHA `db19f0013821769e86dadac6fd2e2124c07ee284691613c7bc7c7743f5211282`, run `51399504096`: 734 passed / 3 skipped on each Python version; PostgreSQL 16 integration 69 passed.
 
 The remaining Alpha blockers are now adversarial P_id/receipt/certificate/tenant tamper and replay coverage, operation postcondition/readback contracts, broader candidate/solver resource-boundary tests, SIR/RuleProtocol completion, and one-by-one formalization of ecological relation semantics. Thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; this audit does not authorize ecological relation admission.
+
+## 13. Typed operation postcondition and pending readback boundary
+
+The authoritative checkpoint is now section 31. The verified structural-operation addition is:
+
+- A typed `PostconditionWitness` binds the condition, exact output snapshot digest, scope, field path, expected value, evidence refs, rule snapshot digest and checker identity/version.
+- The primary kernel and independent checker independently resolve the actual candidate output value and verify its digest and evidence binding; an adapter-supplied PASS enum alone is insufficient on the opted-in typed path.
+- A content-addressed `ReadbackContract` binds the target result-contract ref, scope, target, exact outputs and postcondition refs, plus provider/verifier refs.
+- The runtime reports `PENDING_EXTERNAL_READBACK` while retaining `executable=false` and `authorization=NOT_GRANTED`. No provider call or external side effect is claimed.
+- The deployment demo opts into typed postconditions and covers placement, identity-state preservation, task/P_exec failures and identity-break rejection. CI: SHA `18b07a4f...`, run `51402424475`, 739 passed / 3 skipped on each Python version, PostgreSQL 16 integration 69 passed.
+
+Compatibility remains explicit: SIR/RuleProtocol Nmind nodes default to the legacy non-required typed-postcondition flag until their existing result/readback projection is mapped to these types and independently replayed. This integration is an Alpha gate, not completed work. A pending readback contract is not a signed live readback receipt.
+
+The next audit focus is SIR/0.2 and RuleProtocol 2.1 mapping, adversarial witness/readback/authority tamper tests, signed live readback receipt schema, and operation result replay. External provider execution and production readback remain NOT IMPLEMENTED. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`.
 
