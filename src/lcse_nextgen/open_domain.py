@@ -252,7 +252,7 @@ def _evidence_snapshot_from_payload(payload: Mapping[str, Any]) -> EvidenceStore
         records = tuple(_evidence_record_from_payload(item) for item in payload["records"])
         receipts = tuple(
             _evidence_receipt_from_payload(item)
-            for item in payload["verification_receipts"]
+            for item in payload.get("receipts", payload.get("verification_receipts", ()))
         )
         revocations = tuple(
             EvidenceRevocationReceipt(**item)
