@@ -1203,3 +1203,26 @@ Added a deterministic multi-hop trust-profile fixture that uses actual signed ar
 - The source text was re-read directly for the first relation profile. Environment derivation's definition and three hard boundaries are on printed pp. 658–659. The common ecological-relation rules and Core Axiom 10 are on printed pp. 691–693 (not pp. 688–692; pp. 688–690 concern logic-protocol switching). RuleProtocol's REL-01 environment-derivation rule and schema/formal-constraint examples are on printed pp. 1832–1834.
 - The semantic implementation must preserve the source's distinctions: already-established participants only; all logic-layer/precision/limiting-standard/application-range/time/rank parameters explicit; relation R distinct from each participant's P(S); relation constraint group R(Sn) distinct from relation ontology R; no circular derivation of relation constraints from the relation's own definition; dual-direction and dual-dimension double-negation review; each relation constraint must be necessary and non-substitutable; temporal and hierarchy constraints remain explicit.
 - Engineering interpretation must be scope-bounded and evidence-aware: the source's necessity claims become explicit, independently checkable proof obligations within a declared scope and formal language. A finite witness does not establish universal open-world completeness; unknown/conflict remain non-PASS.
+
+
+## 39. Isolated worker asymmetric source-proof trust profile support (2026-12-24)
+
+### 39.1 Verified checkpoint
+
+- Code/test HEAD: `46e127f01f173aac89f795a7d253a823378934f4c9cc3014166aad699d769766`.
+- CI run [51450304841](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51450304841) completed successfully:
+  - Python 3.11/3.12/3.13: **772 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: passed.
+
+### 39.2 Worker trust-profile correction
+
+- Fixed the source-proof revalidation verifier parser's unreachable optional `checker_version` branch. Both legacy HMAC configuration shapes (with or without the checker-version pin) are now accepted exactly and remain fail-closed on unknown fields.
+- Added public-key-only Ed25519 proof-revalidation trust configuration (`algorithm=ED25519`, `public_key_b64`) alongside legacy HMAC-SHA256 reference keys. The worker never receives the Ed25519 private signing key.
+- Regression coverage signs and verifies a local source replay receipt with both HMAC and Ed25519, pins signer/checker/checker-version identity, and rejects a forged Ed25519 signature.
+- This makes the isolated worker capable of verifying the asymmetric local-source receipts used by the real P_id + A→B→C trust-profile fixture. It does not itself prove a complete V6 bundle through the subprocess boundary.
+
+### 39.3 Next closure gate remains unchanged
+
+- Build one fully valid canonical ProofReplayInputBundle V6 containing the actual V4 ecological artifact, real signed P_id identity receipt/revocation evidence, and the transitive A→B→C local proof-source attestations.
+- Serialize and hydrate the exact canonical payload in the isolated worker; verify exact bundle-digest echo, independent decision, and tamper rejection (missing leaf, forged terminal receipt, revoked P_id, target-contract substitution and scope/cycle substitution).
+- Keep environment-derivation relation semantics blocked until a separate theory-aligned semantic profile and independent proof obligations are formally implemented. This transport/attestation work must not promote the relation to SATISFIED.
