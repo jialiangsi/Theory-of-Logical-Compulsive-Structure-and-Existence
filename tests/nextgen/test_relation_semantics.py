@@ -479,7 +479,7 @@ def test_relation_constraint_elements_require_per_element_minimality_and_non_sub
         inputs,
         relation_constraint_element_bindings=(
             replace(inputs.relation_constraint_element_bindings[0],
-                    constraint_ref="object:a"),
+                    constraint_ref="structure:A"),
             inputs.relation_constraint_element_bindings[1],
         ),
     ))
