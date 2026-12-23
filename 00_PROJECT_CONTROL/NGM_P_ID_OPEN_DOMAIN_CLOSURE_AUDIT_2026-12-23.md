@@ -3,7 +3,7 @@
 **Status:** VERIFIED RESEARCH-KERNEL AUDIT DELTA — NOT A PRODUCTION OR ALPHA ACCEPTANCE  
 **Repository:** `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`  
 **Branch:** `research/ngm-proof-closure-admission-gate-2026-12-23`  
-**Authoritative continuation record:** `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, section 38.
+**Authoritative continuation record:** `00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`, section 40.
 
 ## 1. Scope and theory boundary
 
@@ -267,3 +267,12 @@ Direct PDF page reads confirm:
 - Environment derivation definition and its necessity / original-identity-preservation / derived-structure-independence boundaries: printed pp. 658–659.
 - Common ecological relation rules and Core Axiom 10, including the separation of relation ontology R from relation constraint group R(Sn), the ban on circularly deriving constraints from R's own definition, and dual-direction / dual-dimension double-negation plus non-substitutability: printed pp. 691–693. Printed pp. 688–690 are about logic-protocol switching and should not be cited as the relation-minimality section.
 - RuleProtocol REL-01 environment derivation judgment criteria, schema and formal constraints: printed pp. 1832–1834.
+
+
+## 21. V6 trust-profile and subprocess transport-budget delta
+
+- Code/test HEAD: `90d5f40fc1016b1c41e5256b4b8a56bbdc26c544565b9cd342e8e6a59769e306`; CI run `51451430981` fully green: Python 3.11/3.12/3.13 each 773 passed / 3 skipped; PostgreSQL 16 integration 69 passed.
+- The isolated worker trust profile now accepts legacy HMAC-SHA256 and pinned Ed25519 public-key-only local proof-revalidation authorities. The previously unreachable optional checker-version parser branch is corrected and both legacy/explicit HMAC forms plus Ed25519 signature verification have regression coverage.
+- The V6 canonical bundle cap is 32 MiB. The subprocess request and worker stdin caps now share a 32 MiB + 64 KiB ceiling so a maximum-sized bundle plus its protocol envelope is transportable without widening the bundle itself.
+- Remaining: the actual real P_id + A→B→C proof-source fixture has not yet been combined with a fully validated V4 V6 bundle through the actual subprocess worker. Existing tests separately cover real in-process source-chain verification, V4 artifact/builder hydration (with semantic validation stubbed), and generic V6 subprocess replay. Do not combine those separate tests into a claim that the complete ecological replay path is closed.
+- Environment derivation remains DECLARED_NOT_FORMALIZED; no ecological relation is SATISFIED. Production external providers, independent live readback, KMS/HSM/PKI authority lifecycle, distributed outbox, WORM audit and operational acceptance remain open.
