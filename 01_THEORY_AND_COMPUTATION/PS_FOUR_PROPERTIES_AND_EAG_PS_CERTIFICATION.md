@@ -188,3 +188,16 @@ The current implementation now verifies EAG-PS certificates after durable JSON p
 Verified CI SHA `a105417f100ac72d76caa132b604f050279cc6e6d7751df989922bb7a3f56141`, run `51358034017`: Python matrices each 719 passed / 3 skipped; PostgreSQL 16 integration 51 passed.
 
 The proof remains local and finite. It does not establish universal predicate-language completeness, global open-world ontology discovery, or automatic truth of P_task, P_exec or ecological relations.
+
+
+## 12. Deterministic three-predicate OpenDomain demo (2026-12-23)
+
+The bounded P_id demonstration is now operator-runnable at `examples/nextgen/deployment_identity_open_domain_demo.py`. It freezes the evaluation timestamp and uses fixed demo-only Ed25519/HMAC keys, then emits a JSON trace for the four-object witness universe, three necessary predicates, twelve evidence-backed claims, minimum cardinality 3, three negative witnesses, signed receipt, typed P_id compositional proof node, OpenDomain candidate admission and idempotent recovery.
+
+The demo's local stores are ephemeral SQLite/in-memory. PostgreSQL tenant-RLS durability is validated separately by the PostgreSQL 16 E2E test, which executes the same three-predicate deployment witness case.
+
+Evidence snapshot APIs now accept explicit aware timestamps, and OpenDomain scoped execution propagates the caller's evaluation time through snapshot creation and replay. This keeps evidence expiry/status evaluation consistent with the frozen proof scope; an actual later replay beyond expiry still changes evidence status and fails closed.
+
+Latest green CI: SHA `31aaafbb7b884d8ce254bb128a28bc7937774117537fde9ef49be288b5727e0f`, run `51361862154`: Python matrices each 721 passed / 3 skipped; PostgreSQL 16 integration 51 passed.
+
+This is finite local P(S), not universal predicate-language completeness or arbitrary open-world ontology discovery. Next: P_task/P_exec operation admission and scope/evidence change revalidation.
