@@ -117,18 +117,21 @@ class EcologicalProofReferenceAttestation:
                 if self.identity_revocation_snapshot.tenant_ref != self.identity_contract.tenant_ref:
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_REVOCATION_TENANT_MISMATCH")
                 receipt = self.identity_record.receipt
-                if not contract_issues and not record_issues and receipt is not None and (
-                    self.identity_contract.contract_ref != self.binding.source_contract_ref
-                    or self.identity_contract.scope_digest != self.binding.source_scope_digest
-                    or self.identity_contract.target_structure_ref != self.binding.participant_ref
-                    or self.identity_record.tenant_ref != self.identity_contract.tenant_ref
-                    or receipt.receipt_ref != self.binding.source_receipt_ref
-                    or receipt.identity_contract_ref != self.binding.source_contract_ref
-                    or receipt.target_structure_ref != self.binding.participant_ref
-                    or receipt.scope_digest != self.binding.source_scope_digest
-                    or receipt.certificate_digest != self.binding.source_certificate_digest
-                ):
-                    issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_ATTESTATION_BINDING_MISMATCH")
+                if not contract_issues and not record_issues and receipt is not None:
+                    bindings = (
+                        ("CONTRACT_REF", self.identity_contract.contract_ref, self.binding.source_contract_ref),
+                        ("CONTRACT_SCOPE", self.identity_contract.scope_digest, self.binding.source_scope_digest),
+                        ("CONTRACT_PARTICIPANT", self.identity_contract.target_structure_ref, self.binding.participant_ref),
+                        ("RECORD_TENANT", self.identity_record.tenant_ref, self.identity_contract.tenant_ref),
+                        ("RECEIPT_REF", receipt.receipt_ref, self.binding.source_receipt_ref),
+                        ("RECEIPT_CONTRACT", receipt.identity_contract_ref, self.binding.source_contract_ref),
+                        ("RECEIPT_PARTICIPANT", receipt.target_structure_ref, self.binding.participant_ref),
+                        ("RECEIPT_SCOPE", receipt.scope_digest, self.binding.source_scope_digest),
+                        ("RECEIPT_CERTIFICATE", receipt.certificate_digest, self.binding.source_certificate_digest),
+                    )
+                    for label, actual, expected in bindings:
+                        if actual != expected:
+                            issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_BINDING_" + label + "_MISMATCH")
                 elif not record_issues and receipt is None:
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_ATTESTATION_BINDING_MISMATCH")
         elif isinstance(self.binding, EcologicalProofReferenceBinding) and self.binding.source_kind == "LOCAL_PROOF_CERTIFICATE":
