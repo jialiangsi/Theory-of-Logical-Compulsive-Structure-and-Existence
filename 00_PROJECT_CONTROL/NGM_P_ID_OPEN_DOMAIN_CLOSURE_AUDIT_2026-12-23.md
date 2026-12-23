@@ -72,9 +72,9 @@ This preserves evidence conflict and resource-limit distinctions in `identity_ps
 
 Latest fully green branch/test baseline before this documentation update:
 
-- Branch/test SHA: `0734aee233e6619f1e2d96308d823d03f27ba02a78e75af303415fed7c4e487f`.
-- CI run: [51384017116](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51384017116).
-- Python 3.11/3.12/3.13: 726 passed / 3 skipped each.
+- Branch/test SHA: `ab98f01ffcfb1e488fff1c74ee9d2db63bc16c40f4db3acb3e099bdcd3632623`.
+- CI run: [51385578212](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51385578212).
+- Python 3.11/3.12/3.13: 732 passed / 3 skipped each.
 - PostgreSQL 16 tenant-RLS/store integration: 52 passed.
 - PostgreSQL migration count: 46 (001–046).
 
@@ -125,3 +125,18 @@ The evidence-backed P_id source resolver validates revocation receipts for recor
 After a successful scope re-proof, the integration test revokes both support records that establish the target participant's identity. It creates a new evidence snapshot, a new participant identity-scope digest and a new signed target contract for that exact snapshot. The real evidence-backed P_id service does not reuse the prior receipt: with the decisive support evidence revoked, it returns `INCONCLUSIVE` / `INSUFFICIENT_EVIDENCE`. OpenDomain converts this to a typed terminal `IDENTITY_BLOCKED` run result, persists the evidence snapshot and result digest, and returns no candidates. The candidate generator and evidence provider are both asserted not to have been called. A same-request replay returns the same result without recomputing P_id.
 
 This closes the tested revocation distinction: non-target revocation changes the participant scope and can be re-proved under a new signed contract; revocation of identity-decisive evidence cannot be bypassed by merely signing a new contract and remains inconclusive until adequate verified evidence exists.
+
+
+## 10. Typed P_id failure and candidate outcome matrix
+
+The OpenDomain runtime's P_id non-lock path is now tested for:
+
+- `INCONCLUSIVE` due to evidence conflict;
+- `INCONCLUSIVE` due to search-budget exhaustion;
+- `REJECTED`;
+- `BOUNDED_ONLY`;
+- `NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE`.
+
+Each result retains the exact identity status, P(S) status, checker status and issue tuple; persists as `IDENTITY_BLOCKED`; and returns no candidates without calling the candidate generator or evidence provider. Replay returns the same typed result.
+
+Candidate-level source-path tests assert `CONFLICT`, `FALSE`, `OUT_OF_SCOPE` and `INVALID`; the candidate result serializer round-trips `ADMISSIBLE`, `UNKNOWN`, `CONFLICT`, `OUT_OF_SCOPE`, `INVALID`, `RESOURCE_LIMIT` and `FALSE`. Remaining work is source-path UNKNOWN/RESOURCE_LIMIT, payload-tamper tests, and broader adversarial replay coverage.
