@@ -2085,6 +2085,14 @@ def test_candidate_result_presentation_preserves_unknown_conflict_scope_invalid_
     assert tuple(item.presentation_status for item in recovered.candidates) == tuple(
         item.presentation_status for item in results
     )
+    tampered = _run_result_to_payload(run_result)
+    tampered["candidates"][0]["presentation_status"] = "UNKNOWN"
+    try:
+        _run_result_from_payload(tampered)
+    except ValueError as exc:
+        assert str(exc) == "OPEN_DOMAIN_RUN_RESULT_CANDIDATE_PRESENTATION_MISMATCH"
+    else:
+        raise AssertionError("tampered candidate presentation status was accepted")
 
 
 def test_open_domain_candidate_conflict_is_explicit_and_journal_replay_stable(tmp_path):
