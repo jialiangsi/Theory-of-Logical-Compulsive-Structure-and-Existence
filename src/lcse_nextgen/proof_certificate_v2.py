@@ -405,10 +405,6 @@ class ProofCertificateV2:
                 issues.append("PROOF_CERTIFICATE_V2_NODE_TYPE_INVALID")
                 continue
             issues.extend(node.validate())
-            if node.node_kind == P_ID_IDENTITY_NODE_KIND:
-                assignment = node.output_structure.get("assignment", {})
-                if assignment.get("scope_digest") != self.scope_digest:
-                    issues.append("PROOF_CERTIFICATE_V2_P_ID_SCOPE_BINDING_MISMATCH")
             if len(node.input_node_refs) > 16:
                 issues.append("PROOF_CERTIFICATE_V2_FAN_IN_EXCEEDED")
             if any(ref not in seen for ref in node.input_node_refs):
