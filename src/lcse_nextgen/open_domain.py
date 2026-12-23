@@ -1167,7 +1167,7 @@ class OpenDomainPipeline:
                     results.append(self._result(
                         record.candidate, record.state, False, record.evidence_value,
                         self._assessment_digest(record), run_evidence_snapshot_digest, (),
-                        version=record.version,
+                        version=record.version, reason=record.reason,
                     ))
                     continue
 
@@ -1388,6 +1388,7 @@ class OpenDomainPipeline:
                         admissible=False,
                         evidence_value=FourValue.UNKNOWN.value,
                         errors=errors,
+                        reason="P_ID_REVALIDATION_REQUIRED",
                     ))
                     continue
                 if current.state not in {
@@ -1400,7 +1401,7 @@ class OpenDomainPipeline:
                     current.candidate, current.state, False, current.evidence_value,
                     self._assessment_digest(current),
                     base_result.evidence_snapshot_digest, errors,
-                    version=current.version,
+                    version=current.version, reason="P_ID_REVALIDATION_REQUIRED",
                 ))
             return replace(
                 base_result,
@@ -3046,7 +3047,7 @@ class OpenDomainPipeline:
             return self._result(
                 updated.candidate, updated.state, False, updated.evidence_value,
                 self._assessment_digest(updated), snapshot_digest, errors,
-                version=updated.version,
+                version=updated.version, reason="P_ID_REVALIDATION_REQUIRED",
             )
         return replace(
             item,
@@ -3057,4 +3058,5 @@ class OpenDomainPipeline:
             assessment_digest=self._assessment_digest(current),
             errors=errors,
             version=current.version,
+            reason="P_ID_REVALIDATION_REQUIRED",
         )
