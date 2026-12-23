@@ -958,7 +958,7 @@ def test_compositional_checker_dispatches_typed_p_id_identity_leaf():
     target_store.put(contract)
     checker = FiniteRuleCompositionalCertificateChecker(
         rule_store=FakeRuleStore(()),
-        expression_provider=FakeExpressionProvider({}),
+        rule_expression_provider=FakeExpressionProvider({}),
         evidence_store=base_checker.evidence_store,
         evidence_verifier=HMACEvidenceVerifier(
             b"evidence-key-at-least-32-bytes-long", "evidence-authority",
