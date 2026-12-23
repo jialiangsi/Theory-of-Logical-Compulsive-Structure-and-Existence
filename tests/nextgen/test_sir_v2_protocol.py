@@ -57,6 +57,7 @@ def with_typed_postconditions(sir):
     from lcse_nextgen.operation_postconditions import (
         build_postcondition_witness, build_readback_contract,
     )
+    from lcse_nextgen.model import CheckStatus
     from lcse_nextgen.sir import SIRProofObligation, SIRReadbackContract
     node = sir.think_graph.nodes[0]
     output = node.candidate_outputs[0]
