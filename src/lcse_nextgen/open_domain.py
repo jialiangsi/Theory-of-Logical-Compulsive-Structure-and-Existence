@@ -22,7 +22,7 @@ from .open_domain_scope import (
     SemanticBinding, SemanticDomainSnapshot,
     ScopeExpansionDelta as OpenDomainScopeExpansionDelta,
 )
-from .locality import LocalProofRecord, ProofKind
+from .locality import LocalProofRecord, LocalScope, ProofKind
 from .proof_revalidation import ProofRevalidationPlan, build_proof_revalidation_plan
 from .eag_ps import digest
 from .relation_constraints import RelationGraphSnapshot, evaluate_relation_constraints
@@ -111,6 +111,26 @@ def _candidate_from_payload(payload: dict) -> SemanticCandidate:
     values = dict(payload)
     values["source_refs"] = tuple(values.get("source_refs", ()))
     return SemanticCandidate(**values)
+
+
+def _local_proof_from_payload(payload: dict) -> LocalProofRecord:
+    if not isinstance(payload, dict):
+        raise ValueError("OPEN_DOMAIN_JOURNAL_IDENTITY_PROOF_PAYLOAD_INVALID")
+    values = dict(payload)
+    scope_values = values.get("scope")
+    if not isinstance(scope_values, dict):
+        raise ValueError("OPEN_DOMAIN_JOURNAL_IDENTITY_PROOF_SCOPE_INVALID")
+    scope_values = dict(scope_values)
+    for key in ("assumptions", "related_claim_refs"):
+        scope_values[key] = tuple(scope_values.get(key, ()))
+    values["scope"] = LocalScope(**scope_values)
+    values["proof_kind"] = ProofKind(values["proof_kind"])
+    for key in ("dependency_refs", "evidence_refs", "assumption_refs"):
+        values[key] = tuple(values.get(key, ()))
+    proof = LocalProofRecord(**values)
+    if proof.validate():
+        raise ValueError("OPEN_DOMAIN_JOURNAL_IDENTITY_PROOF_INVALID")
+    return proof
 
 
 def _evidence_record_from_payload(payload: dict) -> EvidenceRecord:
