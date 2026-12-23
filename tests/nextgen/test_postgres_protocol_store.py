@@ -283,7 +283,7 @@ def test_postgres_protocol_runtime_persists_request_and_resumes_after_provider_t
         factory, tenant_context=lambda: "tenant:pg-test",
         verifier=readback_evidence_verifier, initialize_schema=True,
     )
-    observation_digest = populate_readback_evidence_store(readback_evidence_store, request)
+    observation_digest, observed_state_hash = populate_readback_evidence_store(readback_evidence_store, request)
     readback_verifier = Ed25519ReadbackVerifier(
         private.public_key(), VERIFIER_ID,
         evidence_resolver=EvidenceStoreReadbackResolver(readback_evidence_store),
@@ -298,6 +298,7 @@ def test_postgres_protocol_runtime_persists_request_and_resumes_after_provider_t
         "execution_provider": execution,
         "readback_provider": Readback(
             signer, observation_evidence_snapshot_digest=observation_digest,
+            observed_state_hash=observed_state_hash,
         ),
         "compensation_provider": Compensation(signer),
     }

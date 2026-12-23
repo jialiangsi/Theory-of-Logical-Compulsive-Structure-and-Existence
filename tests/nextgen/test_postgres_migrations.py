@@ -2301,7 +2301,7 @@ def test_postgres_protocol_runtime_persists_request_pair_and_resumes_after_resta
         verifier=readback_evidence_verifier,
     )
     with tenant_context.bind("tenant:postgres-protocol-runtime"):
-        observation_digest = populate_readback_evidence_store(
+        observation_digest, observed_state_hash = populate_readback_evidence_store(
             readback_evidence_store, request,
         )
     readback_verifier = Ed25519ReadbackVerifier(
@@ -2324,6 +2324,7 @@ def test_postgres_protocol_runtime_persists_request_pair_and_resumes_after_resta
         execution_provider=execution,
         readback_provider=Readback(
             signer, observation_evidence_snapshot_digest=observation_digest,
+            observed_state_hash=observed_state_hash,
         ),
         compensation_provider=Compensation(signer),
     )

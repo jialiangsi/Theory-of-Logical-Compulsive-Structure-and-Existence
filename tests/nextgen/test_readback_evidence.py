@@ -66,6 +66,7 @@ def build_store(tmp_path, *, balance=100, outcome="MATCH"):
         make_spec(PREDICATES[1], ("status",), "active"),
     )
     observed_attributes = {"balance": balance, "status": "active"}
+    observed_state_hash = digest(observed_attributes)
     claim_ids = []
     for index, spec in enumerate(specs):
         predicate_ref = spec["condition_ref"]
@@ -81,7 +82,7 @@ def build_store(tmp_path, *, balance=100, outcome="MATCH"):
             "claim_id": claim.claim_id, "subject_ref": TARGET,
             "predicate_ref": predicate_ref, "scope_id": SCOPE,
             "target_structure_ref": TARGET, "observed_version": 7,
-            "provider_ref": PROVIDER, "observed_state_hash": "a" * 64,
+            "provider_ref": PROVIDER, "observed_state_hash": observed_state_hash,
             "observed_attributes": observed_attributes,
         }
         record = EvidenceRecord(
@@ -106,7 +107,7 @@ def build_store(tmp_path, *, balance=100, outcome="MATCH"):
     receipt = SimpleNamespace(
         provider_ref=PROVIDER, outcome=outcome,
         observation_evidence_snapshot_digest=snapshot.snapshot_digest,
-        observed_state_hash="a" * 64, observed_at=NOW.isoformat(),
+        observed_state_hash=observed_state_hash, observed_at=NOW.isoformat(),
     )
     return store, contract, receipt
 
@@ -147,7 +148,7 @@ def test_readback_resolver_ignores_older_observations_for_the_same_claim(tmp_pat
         "claim_id": claim.claim_id, "subject_ref": TARGET,
         "predicate_ref": PREDICATES[0], "scope_id": SCOPE,
         "target_structure_ref": TARGET, "observed_version": 6,
-        "provider_ref": PROVIDER, "observed_state_hash": "b" * 64,
+        "provider_ref": PROVIDER, "observed_state_hash": digest({"balance": 99, "status": "active"}),
         "observed_attributes": {"balance": 99, "status": "active"},
     }
     old_time = NOW - timedelta(hours=1)
@@ -182,7 +183,7 @@ def test_hmac_readback_verifier_requires_independent_typed_evidence_resolution(t
     receipt = verifier.sign(
         record, readback_contract_ref=contract[0],
         target_structure_ref=TARGET, observed_version=7,
-        observed_state_hash="a" * 64, outcome="MATCH",
+        observed_state_hash=evidence_receipt.observed_state_hash, outcome="MATCH",
         observed_at=NOW.isoformat(), receipt_id="readback:hmac:evidence",
         provider_ref=PROVIDER,
         observation_evidence_snapshot_digest=evidence_receipt.observation_evidence_snapshot_digest,
@@ -198,7 +199,7 @@ def test_readback_resolver_rejects_conflict_even_with_a_fresh_signed_snapshot(tm
         "claim_id": claim.claim_id, "subject_ref": TARGET,
         "predicate_ref": PREDICATES[0], "scope_id": SCOPE,
         "target_structure_ref": TARGET, "observed_version": 7,
-        "provider_ref": PROVIDER, "observed_state_hash": "a" * 64,
+        "provider_ref": PROVIDER, "observed_state_hash": receipt.observed_state_hash,
         "observed_attributes": {"balance": 100, "status": "active"},
     }
     refuting = EvidenceRecord(
@@ -218,7 +219,7 @@ def test_readback_resolver_rejects_conflict_even_with_a_fresh_signed_snapshot(tm
     conflicted_receipt = SimpleNamespace(
         provider_ref=PROVIDER, outcome="MATCH",
         observation_evidence_snapshot_digest=new_snapshot.snapshot_digest,
-        observed_state_hash="a" * 64, observed_at=NOW.isoformat(),
+        observed_state_hash=receipt.observed_state_hash, observed_at=NOW.isoformat(),
     )
     assert not EvidenceStoreReadbackResolver(store).verify(
         conflicted_receipt, contract, now=NOW + timedelta(seconds=5),

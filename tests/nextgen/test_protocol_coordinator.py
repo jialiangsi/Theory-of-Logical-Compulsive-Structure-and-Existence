@@ -134,9 +134,10 @@ class Execution:
 
 
 class Readback:
-    def __init__(self, signer, *, observation_evidence_snapshot_digest, outcome="MATCH"):
+    def __init__(self, signer, *, observation_evidence_snapshot_digest, observed_state_hash, outcome="MATCH"):
         self.signer = signer
         self.observation_evidence_snapshot_digest = observation_evidence_snapshot_digest
+        self.observed_state_hash = observed_state_hash
         self.outcome = outcome
 
     def readback(self, request, record, *, now):
@@ -146,7 +147,7 @@ class Readback:
         return self.signer.sign_readback(
             record, readback_contract_ref=contract_id,
             target_structure_ref=target, observed_version=version,
-            observed_state_hash="c" * 64, outcome=self.outcome,
+            observed_state_hash=self.observed_state_hash, outcome=self.outcome,
             observed_at=now.isoformat(), receipt_id="readback:coordinator:001",
             provider_ref=provider_ref,
             observation_evidence_snapshot_digest=self.observation_evidence_snapshot_digest if provider_ref else "",
@@ -248,7 +249,7 @@ def populate_readback_evidence_store(store, request, *, now=None, outcome="MATCH
             "target_structure_ref": target_ref,
             "observed_version": raw_contract["expected_structure_version"],
             "provider_ref": raw_contract["observation_method_ref"],
-            "observed_state_hash": "c" * 64,
+            "observed_state_hash": digest(observed_attributes),
             "observed_attributes": observed_attributes,
         }
         evidence = EvidenceRecord(
@@ -282,7 +283,10 @@ def build_readback_evidence_store(tmp_path, suffix, *, outcome="MATCH"):
         tmp_path / f"readback-evidence-{suffix}.sqlite",
         verifier=verifier, tenant_ref="tenant:coordinator-readback",
     )
-    return store, populate_readback_evidence_store(store, request, now=now, outcome=outcome)
+    snapshot_digest, observed_state_hash = populate_readback_evidence_store(
+        store, request, now=now, outcome=outcome,
+    )
+    return store, snapshot_digest, observed_state_hash
 
 
 def build_coordinator(tmp_path, *, execution_outcome="SUCCESS", readback_outcome="MATCH",
@@ -299,7 +303,9 @@ def build_coordinator(tmp_path, *, execution_outcome="SUCCESS", readback_outcome
     compensation_verifier = Ed25519CompensationVerifier(
         private.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
     )
-    evidence_store, observation_digest = build_readback_evidence_store(tmp_path, str(id(private)), outcome=readback_outcome)
+    evidence_store, observation_digest, observed_state_hash = build_readback_evidence_store(
+        tmp_path, str(id(private)), outcome=readback_outcome,
+    )
     readback_verifier = Ed25519ReadbackVerifier(
         private.public_key(), VERIFIER_ID,
         evidence_resolver=EvidenceStoreReadbackResolver(evidence_store),
@@ -326,7 +332,7 @@ def build_coordinator(tmp_path, *, execution_outcome="SUCCESS", readback_outcome
         execution_provider=execution,
         readback_provider=Readback(
             signer, observation_evidence_snapshot_digest=observation_digest,
-            outcome=readback_outcome,
+            observed_state_hash=observed_state_hash, outcome=readback_outcome,
         ),
         compensation_provider=Compensation(signer, outcome=compensation_outcome),
         clock=lambda: datetime.now(timezone.utc),

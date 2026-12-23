@@ -269,6 +269,8 @@ class EvidenceStoreReadbackResolver:
                 outcomes = []
                 for record in selected:
                     attributes = record.payload.get("observed_attributes")
+                    if not isinstance(attributes, Mapping) or digest(attributes) != receipt.observed_state_hash:
+                        return False
                     actual = _read_path(attributes, tuple(spec["attribute_path"]))
                     outcomes.append(_satisfies(actual, spec["expected_value"], spec["comparison_operator"]))
                 if not outcomes or len(set(outcomes)) != 1:
