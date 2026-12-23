@@ -488,3 +488,45 @@ After the P_id worker fix obtains a fresh green CI:
 8. Keep ecological candidates non-admissible while semantics remain unformalized; in parallel, formalize each relation kind with explicit scope, time/rank/precision, necessary/sufficient conditions, falsifiers and four-valued evidence policy.
 
 No relation was promoted to SATISFIED and no Production GA claim was made during this audit.
+
+
+## 26. OpenDomain P_id recovery, ecological admission preflight, frozen-snapshot revalidation and environment-derivation contract (2026-12-23)
+
+### Latest verified code and CI
+
+- Latest fully verified code commit: `4b891fdc758e939c7523b5eabcccdf9cfd7e6769ccc76019bec2c74229427f57`.
+- NGM research-kernel CI run `51331015280` (run 2458): Python 3.11, 3.12 and 3.13 each **708 passed / 3 skipped**; PostgreSQL 16 tenant-RLS/store integration **50 passed**. All four jobs succeeded.
+- The P_id worker mismatch from pre-fix run `51317106995` is corrected and covered by the new positive/adversarial tests. Do not continue to cite the pre-fix red run as current status.
+- The environment-derivation semantic-contract document was added in commit `35b2d996ec677ba704c21d9b265823fd3c68e2224690a48eea366fb68f62e94c`; it is a documentation-only descendant of the verified code. Its CI run `51331256442` (run 2459) was in progress at the time of this checkpoint update. The code verification claim above remains tied to the exact code SHA/run 2458.
+
+### P_id and OpenDomain recovery corrections
+
+- `OpenDomainPipeline.run_scoped` now obtains the existing durable run record before P_id reduction. If the run is still `PREPARED`, it reuses the journal's original `created_at` as the deterministic P_id issuance time. If the run has advanced beyond `PREPARED`, it reconstructs the exact typed P_id `LocalProofRecord` values from the journal rather than silently issuing new receipts.
+- The `PREPARED → GENERATED` journal transition persists the P_id proof records and the original global evidence-snapshot digest. Recovery verifies journal proof uniqueness, exact target coverage, identity-scope binding, and—when the production identity record store is configured—the signed receipt, certificate, checker, evidence snapshot, rule snapshot, tenant and parameter bindings.
+- P_id identity proofs are not ordinary local-scope proofs. They are kept in the P_id identity record store and durable run journal, not inserted into `LocalScopeStore` under an unrelated scope digest. They are also excluded from the generic local proof-revalidation task plan; the P_id service and ecological gate own their distinct identity/receipt verification path.
+- Evidence replay recovery now recognizes `EVIDENCE_PREPARED`, `EVIDENCE_APPENDED` and `ADMISSION_COMPLETE` as valid journal states for verifying the run's own append-only evidence delta. Unrelated evidence drift still fails closed.
+- Ecological relation decisions are persisted and checked during recovery. Before a candidate-admission continuation from `GENERATED`, `EVIDENCE_PREPARED` or `EVIDENCE_APPENDED`, the coordinator re-evaluates the ecological gate and the recomputed decision must exactly match the journaled decision. A changed/expired/revoked replay receipt or changed trust/semantic result cannot silently reuse an old `SATISFIED` decision.
+
+### Ecological admission coordinator and trust preflight
+
+- The new `EcologicalRelationAdmissionCoordinator` is wired into the `OpenDomainPipeline` composition path and the PostgreSQL runtime factory. It binds the target contract, immutable relation artifact, participant P_id bindings, root/local proof closure, durable revalidation plan, independent worker receipts and final admission gate.
+- The admission gate now exposes a preflight path. It verifies tenant/store integrity, signed target contract, artifact/certificate binding, participant P_id contracts/receipts, semantic availability and proof-closure inputs before the coordinator allocates proof-replay work. If preflight fails, the worker is not invoked.
+- The coordinator receives the run's frozen global evidence-snapshot digest and frozen rule-snapshot digest. The gate validates the artifact against those frozen digests while independently checking current store integrity. This permits replay-receipt revalidation after the run has appended its own evidence without incorrectly comparing the artifact to a later global snapshot.
+- On recovery, the coordinator reuses the stable plan creation time from the run journal. Existing PASS tasks are not blindly trusted: the gate re-verifies the signed replay receipts at the current decision time. A changed decision fails closed against the journaled decision.
+- The ecological gate remains non-admitting for relation kinds whose semantic availability is `DECLARED_NOT_FORMALIZED`. The coordinator and preflight are infrastructure for a future formalized relation; they do not make any relation true.
+
+### Theory recovery and formalization boundary
+
+- Targeted source-material review was extended to the environment-derivation discussion (printed pages 658–660), general relation-constraint minimality/non-substitution/non-circularity and scope conditions (printed pages 688–692), and RuleProtocol relation-rule examples (printed pages 1831–1835). These are targeted passages, not a claim that the entire 1,947-page source has been reread line by line.
+- The environment-derivation relation requires: source core preservation; source non-alienation; independent target identity; anchored environment parameters; and the necessary denial condition `¬B ⇒ CA(A)` under the same declared scope. Each relation-constraint element must be necessary and non-substitutable, and the relation must not be used circularly to establish participant identity.
+- The current resolver's common obligation kinds are `PARTICIPANT_P_ID_VALID`, `PARTICIPANT_IDENTITY_INDEPENDENCE`, `R_SN_DERIVED_FROM_PARTICIPANT_P_ID` and `SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING`. The environment-derivation obligations are `ENVIRONMENT_PARAMETER_ANCHORED`, `SOURCE_CORE_PRESERVED`, `SOURCE_NON_ALIENATION`, `TARGETS_INDEPENDENT` and `TARGET_DENIAL_COLLAPSES_SOURCE_CORE`. The resolver checks typed input presence and shape only; it is not a semantic proof checker.
+- RuleProtocol's Boolean-shaped example fields are declarations/assertions, not independently replayable proofs. The semantic checker must verify typed proof witnesses and certificate-DAG derivations; it must not accept `true` flags as proof.
+- New design contract: `02_ARCHITECTURE/NGM_ENVIRONMENT_DERIVATION_SEMANTIC_CONTRACT_V1.md`. It is explicitly a design contract and does not change `ENVIRONMENT_DERIVATION` availability from `DECLARED_NOT_FORMALIZED`.
+- The source text's ecological-relation count is inconsistent in places (a reference to fourteen while the operational list/code contains thirteen named relation kinds plus the reserved `LOGICAL_ABSOLUTE_DOMAIN`). Keep the reserved kind non-operational and do not invent an extra relation to reconcile the count.
+
+### Current truthful milestone and next engineering order
+
+- M0 source/baseline integration remains maintained. M1–M4 have a substantial NGM Research Kernel but remain PARTIAL; M2 open-domain semantics and proof integration remain the key technical gate. M5 production adapters/trust integration remain PARTIAL. M6 Production GA remains NOT_STARTED.
+- Next priority is to implement the typed semantic witness schema and independent semantic checker for `ENVIRONMENT_DERIVATION`, including all common and relation-specific obligations, per-target transition necessity, per-constraint minimality/non-substitution witnesses, falsifiers, and TRUE/FALSE/UNKNOWN/CONFLICT handling. Do not mark the relation FORMALIZED until the rule pack, checker, proof replay, domain adapter and adversarial tests all pass.
+- After the first relation is formally verified, extend the same proof kernel to the other relation kinds one by one; do not bulk-promote the registry.
+- Remaining production gates include real KMS/HSM/PKI key custody/rotation/revocation, hardened subprocess/container sandbox and egress controls, real provider adapters and independent side-effect readback, durable outbox/cross-store recovery, WORM audit, observability/SLO, security review, load/chaos/failover and disaster-recovery acceptance.
