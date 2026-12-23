@@ -1417,7 +1417,6 @@ def test_prepared_scoped_run_reuses_journal_created_at_for_p_id_receipt(tmp_path
 
 def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_candidate_generation(tmp_path):
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-    from lcse_nextgen.evidence import EvidenceGraph
     from lcse_nextgen.ps_identity import (
         Ed25519PSIdentityReceiptSigner, Ed25519PSIdentityReceiptVerifier,
         PSIdentityReductionService, PSIdentityRecord,
@@ -1450,7 +1449,7 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
             return self.records.get(receipt_ref)
 
     pipeline, evidence_store, candidate_store, checker = build_pipeline(
-        tmp_path, statuses=(CheckStatus.PASS,), bundle=EvidenceBundle.__new__(EvidenceBundle),
+        tmp_path, statuses=(CheckStatus.PASS,),
     )
     # Replace the fixture provider with an empty provider: the identity facts are
     # already present in the frozen source snapshot used by the P_id projector.
