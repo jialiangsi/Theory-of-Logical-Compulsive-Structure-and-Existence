@@ -1842,3 +1842,61 @@ def test_scoped_p_id_inconclusive_returns_durable_typed_blocked_result(tmp_path)
     assert reducer.calls == 1
     assert pipeline.generator.calls == 0
     assert candidate_store.get("candidate:pipeline") is None
+
+
+def test_candidate_result_presentation_preserves_unknown_conflict_scope_invalid_and_resource_states():
+    from lcse_nextgen.open_domain import (
+        OpenDomainCandidateResult, OpenDomainRunResult,
+        _run_result_from_payload, _run_result_to_payload,
+    )
+
+    def candidate(candidate_id, state, value, *, admissible=False, errors=(), reason=""):
+        return OpenDomainCandidateResult(
+            candidate_id, state, 1, admissible, value, "a" * 64, "b" * 64,
+            tuple(errors), reason,
+        )
+
+    results = (
+        candidate(
+            "candidate:accepted", CandidateState.VALIDATED_WITHIN_SCOPE, "TRUE",
+            admissible=True, reason="FORMALLY_WELL_FORMED_AND_EVIDENCE_SUPPORTED_WITHIN_SCOPE",
+        ),
+        candidate(
+            "candidate:unknown", CandidateState.UNRESOLVED, "UNKNOWN",
+            reason="EVIDENCE_INSUFFICIENT",
+        ),
+        candidate(
+            "candidate:conflict", CandidateState.EVIDENCE_CONFLICT, "CONFLICT",
+            reason="EVIDENCE_CONFLICT",
+        ),
+        candidate(
+            "candidate:scope", CandidateState.UNRESOLVED, "UNKNOWN",
+            errors=("CANDIDATE_SCOPE_MISMATCH",),
+        ),
+        candidate(
+            "candidate:invalid", CandidateState.REJECTED, "FALSE",
+            reason="FORMAL_CHECK_FAILED",
+        ),
+        candidate(
+            "candidate:resource", CandidateState.UNRESOLVED, "UNKNOWN",
+            errors=("CANDIDATE_RESOURCE_BUDGET_EXCEEDED",),
+        ),
+        candidate(
+            "candidate:false", CandidateState.REJECTED, "FALSE",
+            reason="EVIDENCE_REFUTES_CANDIDATE",
+        ),
+    )
+    assert tuple(item.presentation_status for item in results) == (
+        "ADMISSIBLE", "UNKNOWN", "CONFLICT", "OUT_OF_SCOPE",
+        "INVALID", "RESOURCE_LIMIT", "FALSE",
+    )
+
+    run_result = OpenDomainRunResult(
+        "request:presentation", "claim:presentation", "scope:presentation",
+        results, NOW.isoformat(), "c" * 64,
+    )
+    recovered = _run_result_from_payload(_run_result_to_payload(run_result))
+    assert recovered == run_result
+    assert tuple(item.presentation_status for item in recovered.candidates) == tuple(
+        item.presentation_status for item in results
+    )
