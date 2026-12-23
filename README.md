@@ -4,7 +4,9 @@
 
 ## 当前阶段
 
-**M0 → NGM Research Kernel：理论映射、可信边界、持久化参考适配器与 V5 受限兼容桥。**
+**NGM Research Kernel / Engineering Candidate：P_id → OpenDomain bounded proof path 已接通；证据域扩展可触发持久化 revalidation 并通过新 scope contract 重新证明；P_id 不可锁定结果具备 typed fail-closed journal。仍未达到 Alpha 或 Production GA。**
+
+当前分支与测试基线以 [2026-12-23 continuation checkpoint](00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-23.md) §29 和 [P_id/OpenDomain closure audit](00_PROJECT_CONTROL/NGM_P_ID_OPEN_DOMAIN_CLOSURE_AUDIT_2026-12-23.md) 为准。
 
 核心原则：统一底层元逻辑贯穿完整结构运算，包括结构指称/身份、关系成立、具体运算、结构变化、目标输出、输入输出对应和结果验证；结构还原只是完整结构运算中的一类机制，不是全部体系。
 
