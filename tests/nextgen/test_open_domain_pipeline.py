@@ -1304,6 +1304,10 @@ def test_scoped_run_reuses_journaled_p_id_proof_on_retry_with_new_clock(tmp_path
     assert len(reducer.calls) == 1
     assert recovered.candidates == first.candidates
     assert recovered.proof_revalidation_plan.plan_digest == first.proof_revalidation_plan.plan_digest
+    assert all(
+        task.proof_ref != journal_identity_proof["proof_ref"]
+        for task in recovered.proof_revalidation_plan.tasks
+    )
     assert candidate_store.get("candidate:pipeline") is not None
     assert checker.calls == 1
 
