@@ -485,11 +485,18 @@ class EcologicalRelationProofArtifact:
                 if len(node_refs) != len(set(node_refs)):
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_NODE_REUSE_FORBIDDEN")
         proof_reference_node_refs = tuple(
-            item.certificate_node_ref for item in self.proof_reference_bindings
+            item.certificate_node_ref
+            for item in (
+                self.proof_reference_bindings
+                if isinstance(self.proof_reference_bindings, tuple) else ()
+            )
             if isinstance(item, EcologicalProofReferenceBinding)
         )
         obligation_node_refs = tuple(
-            ref for item in self.obligation_bindings
+            ref for item in (
+                self.obligation_bindings
+                if isinstance(self.obligation_bindings, tuple) else ()
+            )
             if isinstance(item, EcologicalProofObligationBinding)
             for ref in item.certificate_node_refs
         )
