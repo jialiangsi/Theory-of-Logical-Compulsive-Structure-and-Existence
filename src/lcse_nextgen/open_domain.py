@@ -1588,6 +1588,22 @@ class OpenDomainPipeline:
                 if root_node is None or root_node.node_kind != "P_ID_IDENTITY":
                     raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_NODE_MISSING")
                 assignment = root_node.output_structure.get("assignment", {})
+                identity_record = self.identity_reducer.record_store.get(binding.receipt_ref)
+                receipt = getattr(identity_record, "receipt", None)
+                record_issues = (
+                    identity_record.validate()
+                    if callable(getattr(identity_record, "validate", None)) else
+                    ("OPEN_DOMAIN_RUN_JOURNAL_P_ID_RECORD_INVALID",)
+                )
+                if (
+                    record_issues or receipt is None
+                    or getattr(identity_record, "tenant_ref", None) != scope_snapshot.tenant_ref
+                    or receipt.receipt_ref != binding.receipt_ref
+                    or receipt.certificate_digest != binding.certificate_digest
+                    or receipt.identity_contract_ref != binding.identity_contract_ref
+                    or receipt.target_structure_ref != binding.target_structure_ref
+                ):
+                    raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_IDENTITY_RECORD_INVALID")
                 if (
                     assignment.get("identity_proof_ref") != binding.proof_ref
                     or assignment.get("target_structure_ref") != binding.target_structure_ref
@@ -1595,8 +1611,16 @@ class OpenDomainPipeline:
                     or assignment.get("receipt_ref") != binding.receipt_ref
                     or assignment.get("certificate_ref") != binding.certificate_ref
                     or assignment.get("certificate_digest") != binding.certificate_digest
+                    or assignment.get("projection_digest") != receipt.projection_digest
                     or assignment.get("scope_digest") != binding.scope_digest
+                    or assignment.get("source_evidence_snapshot_digest") != receipt.source_evidence_snapshot_digest
+                    or assignment.get("scope_evidence_snapshot_digest") != receipt.scope_evidence_snapshot_digest
+                    or assignment.get("rule_snapshot_ref") != receipt.rule_snapshot_ref
+                    or assignment.get("rule_snapshot_digest") != receipt.rule_snapshot_digest
+                    or assignment.get("candidate_language_digest") != receipt.candidate_language_digest
                     or assignment.get("checker_version") != binding.checker_version
+                    or tuple(root_node.evidence_refs)
+                        != tuple(identity_record.certificate_payload.get("evidence_refs", ()))
                 ):
                     raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_COMPOSITION_BINDING_MISMATCH")
                 current_snapshot = self.evidence_store.snapshot_for_claims(
