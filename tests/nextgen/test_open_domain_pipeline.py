@@ -1711,3 +1711,70 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert not recovered.candidates[0].admissible
     assert recovered.candidates[0].state is CandidateState.UNRESOLVED
     assert pipeline.generator.calls == 1
+
+    # Revalidation is a new immutable scope version and a new run. The late
+    # evidence is now part of the frozen scope, so a freshly signed contract and
+    # P_id proof must be produced before the candidate can be admitted.
+    revalidation_now = NOW + timedelta(minutes=2)
+    expanded_source_snapshot = evidence_store.snapshot(now=revalidation_now)
+    expanded_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        expanded_source_snapshot,
+        claim_ids=scope.claim_refs,
+        scope_id=scope.scope_id,
+    )
+    expanded_scope = replace(scope, evidence_domain=expanded_evidence_domain)
+    expanded_identity_snapshot = evidence_store.snapshot_for_claims(
+        scope.claim_refs, scope.scope_id, now=revalidation_now,
+    )
+    expanded_identity_scope = expanded_scope.to_identity_local_scope(CLAIM.subject_ref)
+    expanded_contract = contract_signer.sign({
+        "tenant_ref": expanded_scope.tenant_ref,
+        "scope_id": expanded_scope.scope_id,
+        "scope_digest": expanded_identity_scope.scope_digest,
+        "target_structure_ref": CLAIM.subject_ref,
+        "object_domain_digest": expanded_scope.object_domain.snapshot_digest,
+        "semantic_version": expanded_scope.semantic_domain.semantic_version,
+        "precision_ref": expanded_scope.semantic_domain.precision_ref,
+        "logic_layer_ref": expanded_scope.logic_layer_ref,
+        "limiting_standard_ref": expanded_scope.limiting_standard_ref,
+        "application_range_ref": expanded_scope.application_range_ref,
+        "time_window_ref": expanded_scope.time_window_ref,
+        "rank_ref": expanded_scope.rank_ref,
+        "target_extension": (CLAIM.subject_ref,),
+        "candidate_language_ref": "language:eag-ps",
+        "candidate_language_version": "0.2.0",
+        "candidate_generator_ref": "eag-ps-finite-enumerator",
+        "candidate_generator_version": "0.2.0",
+        "schema": ((CLAIM.predicate_ref, "Bool"),),
+        "constants": ((CLAIM.predicate_ref, (False, True)),),
+        "candidate_language_complete": True,
+        "source_evidence_snapshot_digest": expanded_identity_snapshot.snapshot_digest,
+        "scope_evidence_snapshot_digest": expanded_scope.evidence_domain.snapshot_digest,
+        "rule_snapshot_ref": expanded_scope.rule_snapshot_ref,
+        "rule_version": expanded_scope.rule_version,
+        "rule_snapshot_digest": dict(expanded_scope.parameter_digests)["rule_snapshot"],
+        "issued_at": revalidation_now.isoformat(),
+        "expires_at": (revalidation_now + timedelta(hours=1)).isoformat(),
+    })
+    assert contract_store.put(expanded_contract)
+    revalidated_candidate = replace(
+        make_candidate(), candidate_id="candidate:pipeline:revalidated",
+    )
+    pipeline.generator = FakeGenerator(revalidated_candidate)
+    pipeline.evidence_provider = FakeEvidenceProvider((candidate_bundle, late_bundle))
+    pipeline.formal_checker = FakeFormalChecker((CheckStatus.PASS,))
+    pipeline.candidate_store = SQLiteCandidateStore(
+        tmp_path / "candidate-revalidated.db",
+        verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER,
+    )
+    pipeline.run_store = MemoryRunStore()
+    revalidated = pipeline.run_scoped(
+        replace(request(), request_id="request:pipeline:revalidated"),
+        expanded_scope, tenant_ref="tenant:p", now=revalidation_now,
+    )
+    assert revalidated.identity_lock_status == "LOCKED_WITHIN_SCOPE"
+    assert revalidated.identity_revalidation_required is False
+    assert revalidated.identity_bindings[0].scope_digest == expanded_identity_scope.scope_digest
+    assert revalidated.candidates[0].state is CandidateState.VALIDATED_WITHIN_SCOPE
+    assert revalidated.candidates[0].admissible
+    assert pipeline.generator.calls == 1
