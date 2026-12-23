@@ -414,7 +414,7 @@ def test_microservice_deployment_identity_has_three_necessary_p_id_predicates():
     result = solve_ps(
         generation, universe=universe, target=target, truth_table=table,
         anchor_ref="anchor:deployment-domain", scope_ref="scope:deployment-alpha",
-        evidence_refs=evidence_refs,
+        evidence_refs=evidence_refs, precision="precision:declared",
     )
     assert result.status is PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE
     assert len(result.selected) == 3
