@@ -158,7 +158,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == tuple(f"{version:03d}" for version in range(1, 45))
+    assert applied == tuple(f"{version:03d}" for version in range(1, 46))
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -2420,7 +2420,7 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
             )
 
 
-def _make_p_id_record(tenant_ref: str, private_key):
+def _make_p_id_record(tenant_ref: str, private_key, *, scope_digest="a" * 64):
     from lcse_nextgen.eag_ps import digest
     from lcse_nextgen.ps_identity import Ed25519PSIdentityReceiptSigner
 
@@ -2531,7 +2531,7 @@ def _make_ps_identity_target_contract(
     return signer.sign({
         "tenant_ref": tenant_ref,
         "scope_id": scope_id,
-        "scope_digest": "a" * 64,
+        "scope_digest": scope_digest,
         "target_structure_ref": target_ref,
         "object_domain_digest": "b" * 64,
         "semantic_version": "semantics:v1",
