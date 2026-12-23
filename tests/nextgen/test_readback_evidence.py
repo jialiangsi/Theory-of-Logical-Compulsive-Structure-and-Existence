@@ -1,0 +1,109 @@
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.evidence import (
+    ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
+)
+from lcse_nextgen.evidence_store import SQLiteEvidenceStore
+from lcse_nextgen.readback_evidence import EvidenceStoreReadbackResolver
+
+
+NOW = datetime(2026, 12, 24, 3, 0, tzinfo=timezone.utc)
+KEY = b"readback-evidence-test-key-at-least-32-bytes"
+TARGET = "structure:readback:account"
+SCOPE = "scope:readback:account"
+PROVIDER = "provider:readback:account"
+PREDICATES = ("postcondition:balance", "postcondition:status")
+
+
+def build_store(tmp_path):
+    verifier = HMACEvidenceVerifier(KEY, "evidence:readback-test:v1")
+    store = SQLiteEvidenceStore(
+        tmp_path / "readback-evidence.sqlite",
+        verifier=verifier, tenant_ref="tenant:readback-test",
+    )
+    claim_ids = []
+    for index, predicate_ref in enumerate(PREDICATES):
+        claim = ClaimRecord(
+            f"claim:readback:{index}", TARGET, predicate_ref, "true", SCOPE, "sem:1",
+        )
+        store.register_claim(claim, now=NOW)
+        payload = {
+            "claim_id": claim.claim_id, "subject_ref": TARGET,
+            "predicate_ref": predicate_ref, "scope_id": SCOPE,
+            "target_structure_ref": TARGET, "observed_version": 7,
+            "provider_ref": PROVIDER, "observed_state_hash": "a" * 64,
+        }
+        record = EvidenceRecord(
+            f"evidence:readback:{index}", claim.claim_id, "SUPPORTS",
+            f"source:readback:{index}", f"family:readback:{index}",
+            SCOPE, NOW.isoformat(), payload, digest(payload),
+            EvidenceVerification.VERIFIED, (NOW + timedelta(hours=1)).isoformat(),
+            (f"provenance:readback:{index}",),
+        )
+        receipt = verifier.sign(
+            record, verified_at=NOW.isoformat(),
+            expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        )
+        store.append_evidence(record, receipt=receipt, now=NOW)
+        claim_ids.append(claim.claim_id)
+    snapshot = store.snapshot_for_claims(tuple(sorted(claim_ids)), SCOPE, now=NOW)
+    contract = (
+        "readback-contract:typed", TARGET, 7, "identity:readback:v1",
+        SCOPE, PROVIDER, PREDICATES,
+    )
+    receipt = SimpleNamespace(
+        provider_ref=PROVIDER,
+        observation_evidence_snapshot_digest=snapshot.snapshot_digest,
+        observed_state_hash="a" * 64,
+    )
+    return store, contract, receipt
+
+
+def test_readback_resolver_recomputes_scoped_snapshot_and_requires_true_postconditions(tmp_path):
+    store, contract, receipt = build_store(tmp_path)
+    resolver = EvidenceStoreReadbackResolver(store)
+    assert resolver.verify(receipt, contract, now=NOW + timedelta(seconds=5))
+    assert not resolver.verify(
+        SimpleNamespace(**{
+            "provider_ref": "provider:other",
+            "observation_evidence_snapshot_digest": receipt.observation_evidence_snapshot_digest,
+            "observed_state_hash": receipt.observed_state_hash,
+        }),
+        contract, now=NOW + timedelta(seconds=5),
+    )
+
+
+def test_readback_resolver_rejects_conflict_even_with_a_fresh_signed_snapshot(tmp_path):
+    store, contract, receipt = build_store(tmp_path)
+    verifier = store.verifier
+    claim = next(c for c in store.snapshot(now=NOW).claims if c.predicate_ref == PREDICATES[0])
+    payload = {
+        "claim_id": claim.claim_id, "subject_ref": TARGET,
+        "predicate_ref": PREDICATES[0], "scope_id": SCOPE,
+        "target_structure_ref": TARGET, "observed_version": 7,
+        "provider_ref": PROVIDER, "observed_state_hash": "a" * 64,
+    }
+    refuting = EvidenceRecord(
+        "evidence:readback:refute", claim.claim_id, "REFUTES",
+        "source:readback:refute", "family:readback:refute",
+        SCOPE, NOW.isoformat(), payload, digest(payload),
+        EvidenceVerification.VERIFIED, (NOW + timedelta(hours=1)).isoformat(),
+        ("provenance:readback:refute",),
+    )
+    signed = verifier.sign(
+        refuting, verified_at=NOW.isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    store.append_evidence(refuting, receipt=signed, now=NOW)
+    claim_ids = tuple(sorted(c.claim_id for c in store.snapshot(now=NOW).claims))
+    new_snapshot = store.snapshot_for_claims(claim_ids, SCOPE, now=NOW)
+    conflicted_receipt = SimpleNamespace(
+        provider_ref=PROVIDER,
+        observation_evidence_snapshot_digest=new_snapshot.snapshot_digest,
+        observed_state_hash="a" * 64,
+    )
+    assert not EvidenceStoreReadbackResolver(store).verify(
+        conflicted_receipt, contract, now=NOW + timedelta(seconds=5),
+    )

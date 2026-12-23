@@ -14,6 +14,11 @@ from test_sir_v2_protocol import prepared_inputs
 from test_sir_v2_backend import validation_context
 from test_sir_protocol import P_ID_TRUST
 from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.evidence import (
+    ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
+)
+from lcse_nextgen.evidence_store import SQLiteEvidenceStore
+from lcse_nextgen.readback_evidence import EvidenceStoreReadbackResolver
 from lcse_nextgen.protocol import ProtocolState
 from lcse_nextgen.protocol_coordinator import (
     ProtocolExecutionCoordinator, ProtocolValidationDecision,
@@ -129,8 +134,9 @@ class Execution:
 
 
 class Readback:
-    def __init__(self, signer, *, outcome="MATCH"):
+    def __init__(self, signer, *, observation_evidence_snapshot_digest, outcome="MATCH"):
         self.signer = signer
+        self.observation_evidence_snapshot_digest = observation_evidence_snapshot_digest
         self.outcome = outcome
 
     def readback(self, request, record, *, now):
@@ -143,7 +149,7 @@ class Readback:
             observed_state_hash="c" * 64, outcome=self.outcome,
             observed_at=now.isoformat(), receipt_id="readback:coordinator:001",
             provider_ref=provider_ref,
-            observation_evidence_snapshot_digest="d" * 64 if provider_ref else "",
+            observation_evidence_snapshot_digest=self.observation_evidence_snapshot_digest if provider_ref else "",
         )
 
 
@@ -161,6 +167,54 @@ class Compensation:
         )
 
 
+def build_readback_evidence_store(tmp_path, suffix):
+    request = make_request()
+    raw_contract = request.output_contract["sir_readback_contracts"][0]
+    target_ref = raw_contract["target_structure_ref"]
+    scope_id = raw_contract["scope_id"]
+    postcondition_refs = tuple(raw_contract["postcondition_refs"])
+    now = datetime.now(timezone.utc)
+    verifier = HMACEvidenceVerifier(
+        b"coordinator-readback-evidence-key-at-least-32-bytes",
+        "evidence:coordinator-readback:v1",
+    )
+    store = SQLiteEvidenceStore(
+        tmp_path / f"readback-evidence-{suffix}.sqlite",
+        verifier=verifier, tenant_ref="tenant:coordinator-readback",
+    )
+    claim_ids = []
+    for index, predicate_ref in enumerate(postcondition_refs):
+        claim = ClaimRecord(
+            f"claim:coordinator-readback:{index}", target_ref, predicate_ref,
+            "true", scope_id, request.semantic_version,
+        )
+        store.register_claim(claim, now=now)
+        payload = {
+            "claim_id": claim.claim_id, "subject_ref": target_ref,
+            "predicate_ref": predicate_ref, "scope_id": scope_id,
+            "target_structure_ref": target_ref, "observed_version": raw_contract["expected_structure_version"],
+            "provider_ref": raw_contract["observation_method_ref"],
+            "observed_state_hash": "c" * 64,
+        }
+        evidence = EvidenceRecord(
+            f"evidence:coordinator-readback:{index}", claim.claim_id, "SUPPORTS",
+            f"source:coordinator-readback:{index}", f"family:coordinator-readback:{index}",
+            scope_id, now.isoformat(), payload, digest(payload), EvidenceVerification.VERIFIED,
+            (now + timedelta(hours=1)).isoformat(),
+            (f"provenance:coordinator-readback:{index}",),
+        )
+        receipt = verifier.sign(
+            evidence, verified_at=now.isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+        store.append_evidence(evidence, receipt=receipt, now=now)
+        claim_ids.append(claim.claim_id)
+    snapshot = store.snapshot_for_claims(
+        tuple(sorted(claim_ids)), scope_id, now=now,
+    )
+    return store, snapshot.snapshot_digest
+
+
 def build_coordinator(tmp_path, *, execution_outcome="SUCCESS", readback_outcome="MATCH",
                       compensation_outcome="SUCCESS", crash_once=False,
                       reconcile_outcome="SUCCESS", actor="agent:1",
@@ -175,7 +229,11 @@ def build_coordinator(tmp_path, *, execution_outcome="SUCCESS", readback_outcome
     compensation_verifier = Ed25519CompensationVerifier(
         private.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
     )
-    readback_verifier = Ed25519ReadbackVerifier(private.public_key(), VERIFIER_ID)
+    evidence_store, observation_digest = build_readback_evidence_store(tmp_path, str(id(private)))
+    readback_verifier = Ed25519ReadbackVerifier(
+        private.public_key(), VERIFIER_ID,
+        evidence_resolver=EvidenceStoreReadbackResolver(evidence_store),
+    )
     store = SQLiteProtocolStore(
         tmp_path / "protocol.sqlite",
         authorization_verifier=auth_verifier,
@@ -196,7 +254,10 @@ def build_coordinator(tmp_path, *, execution_outcome="SUCCESS", readback_outcome
             decision=authorization_decision,
         ),
         execution_provider=execution,
-        readback_provider=Readback(signer, outcome=readback_outcome),
+        readback_provider=Readback(
+            signer, observation_evidence_snapshot_digest=observation_digest,
+            outcome=readback_outcome,
+        ),
         compensation_provider=Compensation(signer, outcome=compensation_outcome),
         clock=lambda: datetime.now(timezone.utc),
     )

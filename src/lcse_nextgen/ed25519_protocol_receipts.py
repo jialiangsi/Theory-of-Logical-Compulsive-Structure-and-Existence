@@ -154,7 +154,7 @@ class Ed25519ProtocolReceiptSigner:
         ):
             raise ValueError("READBACK_RECEIPT_FIELDS_INVALID")
         matching = [item for item in record.readback_contracts if item[0] == readback_contract_ref]
-        if len(matching) == 1 and len(matching[0]) == 6:
+        if len(matching) == 1 and len(matching[0]) in {6, 7}:
             if provider_ref != matching[0][5] or not observation_evidence_snapshot_digest:
                 raise ValueError("READBACK_RECEIPT_PROVIDER_OR_EVIDENCE_BINDING_REQUIRED")
         elif provider_ref or observation_evidence_snapshot_digest:
@@ -297,6 +297,12 @@ class Ed25519CompensationVerifier(_Ed25519Verifier):
 
 
 class Ed25519ReadbackVerifier(_Ed25519Verifier):
+    def __init__(self, verification_key: Any, verifier_id: str, *, evidence_resolver: Any = None):
+        super().__init__(verification_key, verifier_id)
+        if evidence_resolver is not None and not callable(getattr(evidence_resolver, "verify", None)):
+            raise ValueError("READBACK_EVIDENCE_RESOLVER_INVALID")
+        self.evidence_resolver = evidence_resolver
+
     def verify(self, receipt: ReadbackReceipt, record: ProtocolLifecycle, *, now: datetime) -> bool:
         if (
             not isinstance(receipt, ReadbackReceipt)
@@ -314,11 +320,13 @@ class Ed25519ReadbackVerifier(_Ed25519Verifier):
             return False
         if record.target_structure_ref and receipt.target_structure_ref != record.target_structure_ref:
             return False
+        matched_contract = None
         if record.readback_contracts:
             matching = [item for item in record.readback_contracts if item[0] == receipt.readback_contract_ref]
             if len(matching) != 1:
                 return False
             contract = matching[0]
+            matched_contract = contract
             if receipt.target_structure_ref != contract[1] or receipt.observed_version != contract[2]:
                 return False
             if len(contract) == 6:
@@ -334,6 +342,13 @@ class Ed25519ReadbackVerifier(_Ed25519Verifier):
         try:
             if _aware(receipt.observed_at) > now.astimezone(timezone.utc):
                 return False
-            return self._verify_signature(receipt)
+            if not self._verify_signature(receipt):
+                return False
+            if matched_contract is not None and len(matched_contract) == 7:
+                resolver = self.evidence_resolver
+                if resolver is None:
+                    return False
+                return bool(resolver.verify(receipt, matched_contract, now=now))
+            return True
         except Exception:
             return False

@@ -156,10 +156,11 @@ def test_sir_v2_protocol_lifecycle_pins_readback_contract_target_and_version():
     assert life.readback_contracts == ((
         contract.contract_id, contract.target_structure_ref,
         contract.expected_structure_version, contract.identity_contract_ref, contract.scope_id,
-        contract.observation_method_ref,
+        contract.observation_method_ref, tuple(contract.postcondition_refs),
     ),)
     record = replace(
-        life, state=ProtocolState.READBACK_PENDING,
+        life, readback_contracts=(life.readback_contracts[0][:6],),
+        state=ProtocolState.READBACK_PENDING,
         authorization_ref="auth:readback", execution_ref="exec:readback",
     )
     verifier = HMACReadbackVerifier(

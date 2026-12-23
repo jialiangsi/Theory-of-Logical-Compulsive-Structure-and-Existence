@@ -528,3 +528,6 @@ __all__ += [
     "Ed25519PSIdentityRevocationSnapshotSigner",
     "Ed25519PSIdentityRevocationSnapshotVerifier",
 ]
+
+from .readback_evidence import EvidenceStoreReadbackResolver
+__all__ += ["EvidenceStoreReadbackResolver"]
