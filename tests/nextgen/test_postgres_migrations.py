@@ -158,7 +158,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == tuple(f"{version:03d}" for version in range(1, 46))
+    assert applied == tuple(f"{version:03d}" for version in range(1, 47))
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -1453,6 +1453,28 @@ def test_postgres_open_domain_run_ledger_is_idempotent_monotonic_and_tenant_isol
     assert tenant_b.get("run:1") is not None
     assert tenant_b.verify_integrity()
     assert tenant_a.get("run:1") == current
+
+    blocked = tenant_a.begin(
+        "run:identity-blocked", "scope:1",
+        digest({"run": "identity-blocked"}), now=now,
+    )
+    blocked = tenant_a.advance(
+        "run:identity-blocked", expected_version=blocked.version,
+        new_state="IDENTITY_BLOCKED",
+        payload_delta={
+            "identity_status": "INCONCLUSIVE",
+            "result_digest": "f" * 64,
+        },
+        now=now + timedelta(seconds=1),
+    )
+    assert blocked.state == "IDENTITY_BLOCKED"
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_RUN_TRANSITION_INVALID"):
+        tenant_a.advance(
+            "run:identity-blocked", expected_version=blocked.version,
+            new_state="GENERATED", payload_delta={},
+            now=now + timedelta(seconds=2),
+        )
+    assert tenant_a.verify_integrity()
 
     with app_factory() as connection:
         connection.execute("SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:open-domain-a",))
