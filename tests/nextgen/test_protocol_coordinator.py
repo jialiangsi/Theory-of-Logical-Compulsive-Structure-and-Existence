@@ -142,7 +142,7 @@ class Readback:
     def readback(self, request, record, *, now):
         contract = record.readback_contracts[0]
         contract_id, target, version = contract[:3]
-        provider_ref = contract[5] if len(contract) == 6 else ""
+        provider_ref = contract[5] if len(contract) >= 6 else ""
         return self.signer.sign_readback(
             record, readback_contract_ref=contract_id,
             target_structure_ref=target, observed_version=version,
