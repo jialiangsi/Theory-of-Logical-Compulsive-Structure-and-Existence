@@ -6,7 +6,7 @@ from enum import Enum
 import hashlib
 import hmac
 import json
-from typing import Mapping, Protocol
+from typing import Any, Mapping, Protocol
 from .eag_ps import digest
 from .sir import RuleProtocolRequest, validate_rule_protocol_request
 
