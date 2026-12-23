@@ -76,6 +76,7 @@ class MemoryRunStore:
         record = SimpleNamespace(
             run_id=run_id, scope_id=scope_id, request_digest=request_digest,
             state="PREPARED", version=1, payload={},
+            created_at=(now or NOW).isoformat(),
         )
         self.records[run_id] = record
         return record
@@ -1097,3 +1098,126 @@ def test_scoped_structure_admission_consumes_verified_p_id_proof_before_candidat
     assert result.candidates[0].admissible
     assert checker.calls == 1
     assert candidate_store.get("candidate:pipeline").candidate.scope_digest == scope.scope_digest
+
+
+def test_scoped_ecological_admission_coordinator_is_required_before_candidate_generation(tmp_path):
+    from types import SimpleNamespace
+    from lcse_nextgen.ecological_relation_admission import EcologicalRelationAdmissionDecision
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind
+    from lcse_nextgen.ps_identity import PSIdentityLockStatus
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationConstraint, ecological_relation_assignment_digest,
+    )
+
+    class FakeIdentityReducer:
+        def reduce(self, scope, evidence_snapshot, *, target_structure_ref, now):
+            identity_scope = scope.to_identity_local_scope(target_structure_ref)
+            marker = digest({
+                "scope": identity_scope.scope_digest,
+                "target": target_structure_ref,
+            })
+            receipt = SimpleNamespace(
+                receipt_ref="p-id-receipt-sha256:" + marker,
+                scope_digest=identity_scope.scope_digest,
+                target_structure_ref=target_structure_ref,
+                identity_contract_ref="identity-contract:" + target_structure_ref,
+                certificate_digest="b" * 64,
+                checker_version="checker:eag-ps:v1",
+            )
+            proof = LocalProofRecord(
+                "proof:p-id:" + marker,
+                identity_scope,
+                ProofKind.STRUCTURAL_IDENTITY,
+                (), (), (), receipt.certificate_digest, receipt.checker_version,
+                instance_ref=target_structure_ref,
+            )
+            return SimpleNamespace(
+                locked=True,
+                status=PSIdentityLockStatus.LOCKED_WITHIN_SCOPE,
+                issues=(),
+                scope_digest=identity_scope.scope_digest,
+                proof_record=proof,
+                receipt=receipt,
+            )
+
+    class FakeAdmissionCoordinator:
+        def __init__(self):
+            self.calls = []
+        def evaluate(self, scope_snapshot, *, now, plan_created_at):
+            self.calls.append((scope_snapshot.scope_digest, now, plan_created_at))
+            constraint = scope_snapshot.relation_constraints[0]
+            return EcologicalRelationAdmissionDecision(
+                "SATISFIED", constraint.relation_ref, scope_snapshot.scope_digest,
+                "f" * 64, "proof-revalidation-plan:fake",
+                ("proof:p-id:verified",), (),
+            )
+
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(
+        tmp_path, identity_reducer=FakeIdentityReducer(),
+    )
+    evidence_store.register_claim(CLAIM)
+    base = make_scope_snapshot(evidence_store)
+    participant = "entity:participant-eco"
+    object_domain = replace(
+        base.object_domain,
+        entries=tuple(sorted(base.object_domain.entries + (
+            ObjectDomainEntry(
+                participant, "v1", "type:entity",
+                digest({"entity": participant}),
+            ),
+        ), key=lambda item: item.object_ref)),
+    )
+    relation_binding = SemanticBinding(
+        "relation:eco-pipeline", "RELATION", "v1",
+        digest({"relation": "relation:eco-pipeline"}),
+    )
+    semantic_domain = replace(
+        base.semantic_domain,
+        bindings=tuple(sorted(
+            base.semantic_domain.bindings + (relation_binding,),
+            key=lambda item: item.semantic_ref,
+        )),
+    )
+    target_contract_ref = "proof-target-contract:eco-pipeline"
+    obligations = ("SOURCE_CORE_PRESERVED",)
+    required_refs = ("proof:source-core-preserved",)
+    basis_digest = "a" * 64
+    kind = EcologicalRelationKind.ENVIRONMENT_DERIVATION
+    assignment_digest = ecological_relation_assignment_digest(
+        kind, basis_digest, obligations, required_refs,
+    )
+    constraint = EcologicalRelationConstraint(
+        "constraint:eco-pipeline", "relation:eco-pipeline", kind,
+        tuple(sorted((CLAIM.subject_ref, participant))),
+        basis_digest, assignment_digest, target_contract_ref,
+        obligations, required_refs,
+    )
+    scope = replace(
+        base,
+        target_contract_ref=target_contract_ref,
+        object_domain=object_domain,
+        semantic_domain=semantic_domain,
+        relation_constraints=(constraint,),
+        logic_layer_ref="logic:structure",
+        limiting_standard_ref="limit:bounded",
+        application_range_ref="range:entity",
+        time_window_ref="time:2026",
+        rank_ref="rank:local",
+        identity_lock_required=True,
+        identity_target_refs=tuple(sorted((CLAIM.subject_ref, participant))),
+    )
+    assert scope.validate() == ()
+
+    coordinator = FakeAdmissionCoordinator()
+    pipeline.ecological_relation_admission_coordinator = coordinator
+    journal = MemoryRunStore()
+    pipeline.run_store = journal
+    result = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW,
+    )
+
+    assert coordinator.calls == [(scope.scope_digest, NOW, NOW)]
+    assert result.candidates[0].admissible
+    assert candidate_store.get("candidate:pipeline").candidate.scope_digest == scope.scope_digest
+    assert checker.calls == 1
+    assert journal.get("request:pipeline").payload["relation_gate"]["status"] == "SATISFIED"
