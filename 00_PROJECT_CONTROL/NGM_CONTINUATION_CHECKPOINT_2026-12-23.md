@@ -1226,3 +1226,27 @@ Added a deterministic multi-hop trust-profile fixture that uses actual signed ar
 - Build one fully valid canonical ProofReplayInputBundle V6 containing the actual V4 ecological artifact, real signed P_id identity receipt/revocation evidence, and the transitive A→B→C local proof-source attestations.
 - Serialize and hydrate the exact canonical payload in the isolated worker; verify exact bundle-digest echo, independent decision, and tamper rejection (missing leaf, forged terminal receipt, revoked P_id, target-contract substitution and scope/cycle substitution).
 - Keep environment-derivation relation semantics blocked until a separate theory-aligned semantic profile and independent proof obligations are formally implemented. This transport/attestation work must not promote the relation to SATISFIED.
+
+
+## 40. V6 maximum bundle transport-budget alignment (2026-12-24)
+
+### 40.1 Verified checkpoint
+
+- Code/test HEAD: `90d5f40fc1016b1c41e5256b4b8a56bbdc26c544565b9cd342e8e6a59769e306`.
+- CI run [51451430981](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51451430981) fully green:
+  - Python 3.11/3.12/3.13: **773 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+
+### 40.2 Transport budget mismatch closed
+
+- Audit found that `ProofReplayInputBundle` allowed a canonical payload up to 32 MiB, while the subprocess adapter defaulted to 8 MiB (and capped configuration at 16 MiB), and the worker request frame was capped at 32 MiB without envelope allowance. A valid large V6 bundle could therefore be rejected before replay.
+- The subprocess adapter now defaults to and accepts up to `MAX_PROOF_REPLAY_BUNDLE_BYTES + 64 KiB`; the worker applies the identical request ceiling. The bounded allowance is for the JSON protocol envelope, not additional bundle content.
+- Regression test verifies the parent adapter accepts the full configured maximum and rejects a value above it. Existing end-to-end worker/subprocess tests and PostgreSQL integration pass.
+- This closes a transport-cap consistency defect; it does not yet prove a 32 MiB stress test or the real V4 + P_id + A→B→C V6 closure through subprocess.
+
+### 40.3 Next exact checkpoint
+
+1. Build a fully semantically valid canonical V6 fixture combining the real V4 ecological artifact, direct signed P_id identity/revocation evidence, and recursively attested A→B→C local proof-source chain.
+2. Ensure all source proof tasks are members of the exact bundle plan, all source snapshots project to their own LocalScopes, and every rule/evidence/target authority is present in the pinned trust profile.
+3. Execute canonical payload hydration and independent replay through the actual `proof_checker_worker` subprocess adapter. Verify digest echo, trusted decision, and tamper rejection for missing leaf, forged receipt, revoked P_id, substituted target contract and circular scope binding.
+4. Do not promote environment derivation to FORMALIZED/SATISFIED as a side effect of proof transport. Its semantic profile remains a separate theory-aligned gate.
