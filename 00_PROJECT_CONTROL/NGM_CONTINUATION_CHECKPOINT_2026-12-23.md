@@ -2,7 +2,7 @@
 
 Status: theory/design integration checkpoint and isolated research-branch implementation. NOT a production release, NOT merged to main, and NOT authorization to claim open-domain ecological admission complete.
 
-> **Current continuation authority (2026-12-23):** Section 31 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code/test SHA: `18b07a4fd755eb6e0bb3031d8358a39b3b2cc692dbb2489ed7d3e412be9d02ad`; CI run `51402424475`: Python 3.11/3.12/3.13 each 739 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed. P_id now has verified evidence-, object-, and semantic-axis scope re-proof through the full OpenDomain runtime; object/semantic revisions also pass the PostgreSQL-backed scope-CAS, identity-contract, identity-record, compositional-certificate and run-journal path. Real contradiction and expiry now produce typed durable IDENTITY_BLOCKED outcomes without candidate generation. Candidate UNKNOWN and RESOURCE_LIMIT are source-path and journal-replay tested. The deterministic P_id → P_task/P_exec demo remains candidate-only, not external execution. This remains Research Kernel / Engineering Candidate, not an Alpha release or Production GA.
+> **Current continuation authority (2026-12-23):** Section 32 is the current continuation authority. Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`. Latest fully green code/test SHA: `5325a8923147bf0b2b41e58a09cf4e315c7be1c819703bc9e833665326e7fdda`; CI run `51405592342`: Python 3.11/3.12/3.13 each 745 passed / 3 skipped; PostgreSQL 16 tenant-RLS/store integration 69 passed. P_id now has verified evidence-, object-, and semantic-axis scope re-proof through the full OpenDomain runtime; object/semantic revisions also pass the PostgreSQL-backed scope-CAS, identity-contract, identity-record, compositional-certificate and run-journal path. Real contradiction and expiry now produce typed durable IDENTITY_BLOCKED outcomes without candidate generation. Candidate UNKNOWN and RESOURCE_LIMIT are source-path and journal-replay tested. The deterministic P_id → P_task/P_exec demo remains candidate-only, not external execution. This remains Research Kernel / Engineering Candidate, not an Alpha release or Production GA.
 
 ## 1. Repository boundary
 
@@ -894,4 +894,48 @@ The Alpha candidate operation path now has an explicit output-state proof and a 
 6. Complete production trust, real adapters, independent live readback, durable outbox/cross-store recovery, observability/SLO, security review and resilience acceptance.
 
 The new typed path closes the candidate-output postcondition gap for the Alpha demo only. It does not complete external execution or live readback, and the SIR/RuleProtocol compatibility path still needs the explicit integration described above.
+
+## 32. Typed postcondition/readback integration into SIR, SIR V2 and RuleProtocol (2026-12-23)
+
+### 32.1 Verified repository state
+
+- Active branch: `research/ngm-proof-closure-admission-gate-2026-12-23`.
+- Verified code/test HEAD: `5325a8923147bf0b2b41e58a09cf4e315c7be1c819703bc9e833665326e7fdda`.
+- CI run `51405592342` completed successfully:
+  - Python 3.11/3.12/3.13: **745 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+- This supersedes section 31's `18b07a4f...` / `51402424475` baseline.
+
+### 32.2 SIR and RuleProtocol typed bindings
+
+- SIR Nmind validation now cross-binds an opted-in `PostconditionWitness` and `ReadbackContract` to exactly one `SIRReadbackContract`.
+- The binding verifies content-addressed contract identity, output structure/version, provider observation method, identity contract, scope, result-contract ref, exact postcondition refs and a corresponding PASS `SIRProofObligation` for each condition with the declared independent verifier.
+- `compile_rule_protocol_request` automatically adds typed readback contract refs, postcondition witness digests and result-contract refs to RuleProtocol's output contract. SIR/RuleProtocol alignment recomputes these fields and rejects substitutions; the JSON codec preserves canonical tuple form.
+- Legacy SIR nodes remain compatible when they do not opt into the typed path. The typed binding is not silently inferred from a PASS enum.
+
+### 32.3 SIR/0.2 draft schema and SIR V2 integration
+
+- `schemas/sir-0.2-draft.schema.json` now defines `PostconditionWitness` and `OperationReadbackContract` and adds the optional typed fields to Nmind, including the explicit `postcondition_contract_required` flag.
+- `sir_v2_from_mapping` now accepts omitted dataclass fields only when they have declared defaults; unknown fields and missing required fields remain rejected. This preserves old SIR V2 payloads while decoding the new typed objects.
+- SIR V2 validation cross-binds typed Nmind witnesses to the SIR V2 readback contract, output version, provider, identity, scope and verifier-specific PASS proof obligations.
+- SIR V2 → RuleProtocol output contract now carries typed readback contract refs, postcondition witness digests and result-contract refs. Tests rebuild the backend artifact against the modified SIR hash, verify the typed artifact and reject provider/witness-digest substitutions.
+- SIR V2 generic legacy readback references remain compatible; exact postcondition proof binding is enforced for nodes that explicitly opt into typed postconditions.
+
+### 32.4 Compatibility and remaining trust boundary
+
+- Typed postcondition enforcement remains explicit opt-in for compatibility. Not every existing SIR/SIR V2 side-effect node has yet been migrated to typed witnesses.
+- A pending `ReadbackContract` is a structured obligation and is hash-bound through SIR/RuleProtocol; it is not a signed live readback receipt. No external provider was invoked.
+- The deployment runtime still reports `PENDING_EXTERNAL_READBACK`, `executable=False` and `authorization=NOT_GRANTED`.
+- The thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`.
+
+### 32.5 Immediate next engineering order
+
+1. Make typed postcondition witnesses mandatory for every new SIR/0.2 side-effect operation that declares a result contract; preserve legacy SIR/0.1 decoding but do not permit new SIR/0.2 paths to bypass the typed obligation.
+2. Extend the SIR V2 DSL/compiler to produce typed witnesses from declared postcondition expressions and verified rule/evidence snapshots, rather than requiring callers to construct Nmind witnesses manually. Add exact source-map and semantic-preservation coverage.
+3. Define signed live readback receipt schema and independent verification: provider identity, output version, observation timestamp, result-contract ref, evidence snapshot, signature/key status, replay protection and revocation.
+4. Add adversarial mutation across SIR module hash, Nmind witness, SIRReadbackContract, RuleProtocol output contract, backend preservation certificate and live receipt; require all layers to reject the same substitution.
+5. Formalize environment derivation as the first ecological relation with typed witnesses, falsifiers, independent checker and proof-DAG closure. All thirteen relation kinds remain blocked until formalized.
+6. Continue general open-domain ontology discovery beyond finite P_id language and complete production trust, provider, persistence, observability and resilience gates.
+
+SIR/RuleProtocol now carry and cross-check the typed candidate postcondition/readback obligation when opted in. This is not yet universal enforcement across all new SIR/0.2 side-effect nodes and is not proof of external execution or live readback.
 
