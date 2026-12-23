@@ -1280,6 +1280,11 @@ def test_scoped_run_reuses_journaled_p_id_proof_on_retry_with_new_clock(tmp_path
         ),
         identity_lock_required=True,
         identity_target_refs=(CLAIM.subject_ref,),
+        logic_layer_ref="logic:structure",
+        limiting_standard_ref="limit:bounded",
+        application_range_ref="range:entity",
+        time_window_ref="time:2026",
+        rank_ref="rank:local",
     )
     assert scope.validate() == ()
     journal = MemoryRunStore()
@@ -1350,6 +1355,11 @@ def test_prepared_scoped_run_reuses_journal_created_at_for_p_id_receipt(tmp_path
         ),
         identity_lock_required=True,
         identity_target_refs=(CLAIM.subject_ref,),
+        logic_layer_ref="logic:structure",
+        limiting_standard_ref="limit:bounded",
+        application_range_ref="range:entity",
+        time_window_ref="time:2026",
+        rank_ref="rank:local",
     )
     assert scope.validate() == ()
     reducer = ClockSensitiveIdentityReducer()
