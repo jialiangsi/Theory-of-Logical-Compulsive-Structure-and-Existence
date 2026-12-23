@@ -1757,10 +1757,6 @@ class OpenDomainPipeline:
                     "OPEN_DOMAIN_TEMPORARY_LOCAL_" + initial_local_assessment.decision
                     + "|" + initial_local_assessment.assessment_digest
                 )
-        existing_journal = (
-            self.run_store.get(request.request_id)
-            if self.run_store is not None else None
-        )
         frozen_input_evidence_snapshot_digest = input_snapshot.snapshot_digest
         identity_input_snapshot = None
         identity_evidence_snapshot_digest = ""
@@ -1772,6 +1768,30 @@ class OpenDomainPipeline:
                 identity_claim_refs, scope_snapshot.scope_id,
             )
             identity_evidence_snapshot_digest = identity_input_snapshot.snapshot_digest
+        journal_request_digest = ""
+        existing_journal = None
+        if self.run_store is not None:
+            run_store_tenant = getattr(self.run_store, "tenant_context", None)
+            if callable(run_store_tenant) and run_store_tenant() != tenant_ref:
+                raise ValueError("OPEN_DOMAIN_RUN_STORE_TENANT_CONTEXT_MISMATCH")
+            journal_request_digest = digest({
+                "request": asdict(request),
+                "tenant_ref": tenant_ref,
+                "input_scope_digest": scope_snapshot.scope_digest,
+                "input_evidence_snapshot_digest": frozen_input_evidence_snapshot_digest,
+                "identity_evidence_snapshot_digest": identity_evidence_snapshot_digest,
+                "proofs": [
+                    _to_jsonable(proof) for proof in proofs
+                    if proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
+                ],
+            })
+            existing_journal = self.run_store.get(request.request_id)
+            if existing_journal is None:
+                existing_journal = self.run_store.begin(
+                    request.request_id, request.scope_id, journal_request_digest, now=now,
+                )
+            elif existing_journal.idempotency_digest != journal_request_digest:
+                raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_DIGEST_CONFLICT")
         if existing_journal is not None and existing_journal.state != "PREPARED":
             persisted_input_digest = existing_journal.payload.get(
                 "input_evidence_snapshot_digest",
@@ -1957,21 +1977,7 @@ class OpenDomainPipeline:
                 proof_map[proof.proof_ref] = proof
             proofs = tuple(proof_map[key] for key in sorted(proof_map))
 
-        journal = None
-        journal_request_digest = ""
-        if self.run_store is not None:
-            run_store_tenant = getattr(self.run_store, "tenant_context", None)
-            if callable(run_store_tenant) and run_store_tenant() != tenant_ref:
-                raise ValueError("OPEN_DOMAIN_RUN_STORE_TENANT_CONTEXT_MISMATCH")
-            journal_request_digest = digest({
-                "request": asdict(request),
-                "tenant_ref": tenant_ref,
-                "input_scope_digest": scope_snapshot.scope_digest,
-                "proofs": [_to_jsonable(proof) for proof in proofs],
-            })
-            journal = self.run_store.begin(
-                request.request_id, request.scope_id, journal_request_digest, now=now,
-            )
+        journal = existing_journal
             if journal.state in {"SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED"}:
                 recovered = self._recover_scoped_run(
                     journal, scope_snapshot, input_local_scope, proofs, now=now,
