@@ -1586,9 +1586,18 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
         receipt_verifier=receipt_verifier, record_store=identity_record_store,
         checker_version="eag-ps-checker:0.2.0",
     )
+    pipeline.run_store = MemoryRunStore()
     pipeline.generator.calls = 0
     result = pipeline.run_scoped(
         request(), scope, tenant_ref="tenant:p", now=NOW,
+    )
+    journal = pipeline.run_store.get(request().request_id)
+    assert journal is not None
+    assert journal.payload["identity_bindings"][0]["proof_ref"] == (
+        result.identity_bindings[0].proof_ref
+    )
+    assert journal.payload["identity_proofs"][0]["proof_ref"] == (
+        result.identity_bindings[0].proof_ref
     )
     assert result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
     assert len(result.identity_bindings) == 1
@@ -1601,3 +1610,10 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     assert result.candidates[0].admissible
     assert pipeline.generator.calls == 1
     assert candidate_store.get("candidate:pipeline").candidate.scope_digest == scope.scope_digest
+
+    recovered = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW + timedelta(minutes=1),
+    )
+    assert recovered.identity_bindings == result.identity_bindings
+    assert recovered.identity_lock_status == result.identity_lock_status
+    assert pipeline.generator.calls == 1
