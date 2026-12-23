@@ -574,7 +574,10 @@ def resolve_ecological_relation_preconditions(
             and set(constraint_refs).intersection(set(inputs.participant_refs))
         ):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_IDENTITY_COLLISION")
-        if bound_constraint_proofs != relation_constraint_proof_refs:
+        if (
+            not all(isinstance(ref, str) for ref in relation_constraint_proof_refs)
+            or set(bound_constraint_proofs) != set(relation_constraint_proof_refs)
+        ):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_PROOF_COVERAGE_MISMATCH")
         if len(all_element_proofs) != len(set(all_element_proofs)):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_PROOF_REF_DUPLICATE")
