@@ -2685,9 +2685,12 @@ class OpenDomainPipeline:
         final_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
             final_evidence_snapshot, claim_ids=scope_snapshot.claim_refs, scope_id=request.scope_id,
         )
-        if final_evidence_domain.entries == scope_snapshot.evidence_domain.entries:
-            # A later wall-clock evaluation alone is not a scope expansion when
-            # every evidence entry retains the same validity/revocation state.
+        if (
+            final_evidence_domain.entries == scope_snapshot.evidence_domain.entries
+            and final_evidence_domain.snapshot_ref == scope_snapshot.evidence_domain.snapshot_ref
+        ):
+            # Ignore only a later wall-clock evaluation when the full evidence
+            # projection (records, receipts and revocations) is unchanged.
             final_evidence_domain = scope_snapshot.evidence_domain
         result_scope = replace(scope_snapshot, evidence_domain=final_evidence_domain)
 
