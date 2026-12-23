@@ -150,3 +150,26 @@ locality.py 当前实现的是 scope 绑定、结果分类、证明影响保守�
 尚未实现为普遍能力：任意谓词语言中的 P(S) 可定义性判定；无限/开放对象域上的全局完备性与全局最小性算法；通用等价证明器和任意表达式规范化；由自然语言自动得到可信目标同一性关系；自动证明现实对象的客观本体属性；超出当前 DSL/证据/后端能力的完整结构运算。
 
 任何输出都必须携带范围和版本，不得将当前有限域证书外推为开放域全域定理。
+
+
+## 10. P_id 与 OpenDomain 运行时集成状态（2026-12-23）
+
+EAG-PS 不再只是独立的有限求解器/证书模块。当前 NGM 研究分支已把有限域 P_id 身份锁接入 identity-required 的 `OpenDomainPipeline.run_scoped` 路径：
+
+- `EvidenceBackedPSReductionSourceResolver` 从已验证的证据快照和签名身份目标契约建立结构投影；
+- `SnapshotPSReductionProjector` 生成冻结候选语言、对象域和真值表；
+- `PSIdentityReductionService` 调用 EAG-PS 生成与独立检查证书，并签发签名 P_id receipt；
+- `OpenDomainRunResult` 返回 `LOCKED_WITHIN_SCOPE` 及 typed `PIdIdentityProofBinding`，绑定目标、proof、receipt、EAG-PS certificate、identity contract、scope 和 checker；
+- durable run journal 持久化同一绑定；恢复时重建并核对 proof record、receipt、certificate、contract、scope 和 checker 字段；
+- `ProofTargetContract.required_identity_target_refs` 将必须执行 P_id 锁定的目标集合纳入签名；PostgreSQL scope resolver 检查锁定开关、精确目标覆盖和生态关系参与者身份覆盖。
+
+当前自动化基线：NGM CI run `51343789574`，Python 3.11/3.12/3.13 各 713 passed / 3 skipped，PostgreSQL 16 tenant-RLS/store integration 50 passed。测试覆盖三谓词微服务部署有限域最小核心、真实 evidence-backed P_id reducer 接入 OpenDomainPipeline、typed result binding/journal recovery、签名 identity-target authority 和 PostgreSQL target-contract round-trip。
+
+**仍然明确未完成：**
+
+1. P_id EAG-PS certificate 尚未成为 generic `ProofCertificateV2` DAG 内的 typed identity node；当前以独立 EAG-PS certificate + signed receipt + typed OpenDomain binding 组合。
+2. P_id/OpenDomain 的真实集成测试目前使用 in-memory stores；PostgreSQL P_id/contract stores 和运行时 composition 已分别测试，但尚未在一个完整端到端 PostgreSQL run 中贯通。
+3. 三谓词 deployment P(S) 最小核心测试尚未与完整 OpenDomain demo 合并。
+4. 当前结论仍只对冻结有限候选语言、对象域、语义解释、证据快照、scope 和预算成立；不表示任意谓词语言可定义性、开放对象域全局最小性或现实世界全局完备性。
+
+P_id 通过不推出 P_task、P_exec、R(S_n) 或执行后置条件成立。它只回答声明范围内的结构身份锁定义务。Alpha 验收边界见 `02_ARCHITECTURE/NGM_ALPHA_ACCEPTANCE_CRITERIA_V1.md`。
