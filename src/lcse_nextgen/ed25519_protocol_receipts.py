@@ -329,7 +329,7 @@ class Ed25519ReadbackVerifier(_Ed25519Verifier):
             matched_contract = contract
             if receipt.target_structure_ref != contract[1] or receipt.observed_version != contract[2]:
                 return False
-            if len(contract) == 6:
+            if len(contract) in {6, 7}:
                 if (
                     receipt.provider_ref != contract[5]
                     or not _valid_hash(receipt.observation_evidence_snapshot_digest)
