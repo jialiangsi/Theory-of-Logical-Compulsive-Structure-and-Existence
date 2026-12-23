@@ -34,6 +34,7 @@ def _witness_body(witness: PostconditionWitness) -> dict[str, Any]:
         "rule_snapshot_digest": witness.rule_snapshot_digest,
         "checker_ref": witness.checker_ref,
         "checker_version": witness.checker_version,
+        "comparison_operator": witness.comparison_operator,
     }
 
 
@@ -48,12 +49,15 @@ def build_postcondition_witness(
     rule_snapshot_digest: str,
     checker_ref: str,
     checker_version: str,
+    comparison_operator: str = "EQ",
 ) -> PostconditionWitness:
+    if comparison_operator not in {"EQ", "NE", "LT", "LE", "GT", "GE"}:
+        raise ValueError("OPERATION_POSTCONDITION_COMPARISON_OPERATOR_UNSUPPORTED")
     witness = PostconditionWitness(
         condition_ref, output.ref.structure_id, output.ref.scope_id,
         attribute_path, expected_value, structure_snapshot_digest(output),
         tuple(sorted(set(evidence_refs))), rule_snapshot_ref,
-        rule_snapshot_digest, checker_ref, checker_version, "",
+        rule_snapshot_digest, checker_ref, checker_version, "", comparison_operator,
     )
     return PostconditionWitness(
         **{**_witness_body(witness), "witness_digest": digest(_witness_body(witness))}
@@ -119,9 +123,30 @@ def verify_postcondition_witness(
         issues.append("OPERATION_POSTCONDITION_WITNESS_RULE_DIGEST_INVALID")
     if witness.witness_digest != digest(_witness_body(witness)):
         issues.append("OPERATION_POSTCONDITION_WITNESS_DIGEST_MISMATCH")
+    if witness.comparison_operator not in {"EQ", "NE", "LT", "LE", "GT", "GE"}:
+        issues.append("OPERATION_POSTCONDITION_WITNESS_OPERATOR_INVALID")
     try:
         actual = _read_output_value(output, witness.attribute_path)
-        if actual != witness.expected_value:
+        operator = witness.comparison_operator
+        if operator == "EQ":
+            satisfied = actual == witness.expected_value
+        elif operator == "NE":
+            satisfied = actual != witness.expected_value
+        elif actual is None or witness.expected_value is None:
+            satisfied = None
+        elif operator == "LT":
+            satisfied = actual < witness.expected_value
+        elif operator == "LE":
+            satisfied = actual <= witness.expected_value
+        elif operator == "GT":
+            satisfied = actual > witness.expected_value
+        elif operator == "GE":
+            satisfied = actual >= witness.expected_value
+        else:
+            satisfied = None
+        if satisfied is None:
+            issues.append("OPERATION_POSTCONDITION_WITNESS_VALUE_UNVERIFIABLE")
+        elif not satisfied:
             issues.append("OPERATION_POSTCONDITION_WITNESS_VALUE_MISMATCH")
     except (TypeError, ValueError, KeyError, AttributeError):
         issues.append("OPERATION_POSTCONDITION_WITNESS_VALUE_UNVERIFIABLE")
@@ -311,7 +336,26 @@ def independently_validate_nmind_postconditions(nmind: Nmind) -> tuple[str, ...]
                 value = getattr(output.ref, path[1])
             else:
                 raise ValueError("unsupported path")
-            if value != witness.expected_value:
+            operator = getattr(witness, "comparison_operator", "EQ")
+            if operator == "EQ":
+                satisfied = value == witness.expected_value
+            elif operator == "NE":
+                satisfied = value != witness.expected_value
+            elif operator in {"LT", "LE", "GT", "GE"}:
+                if value is None or witness.expected_value is None:
+                    satisfied = None
+                else:
+                    satisfied = {
+                        "LT": lambda: value < witness.expected_value,
+                        "LE": lambda: value <= witness.expected_value,
+                        "GT": lambda: value > witness.expected_value,
+                        "GE": lambda: value >= witness.expected_value,
+                    }[operator]()
+            else:
+                satisfied = None
+            if satisfied is None:
+                issues.add("OPERATION_POSTCONDITION_WITNESS_VALUE_UNVERIFIABLE")
+            elif not satisfied:
                 issues.add("OPERATION_POSTCONDITION_WITNESS_VALUE_MISMATCH")
         except (TypeError, ValueError, KeyError, AttributeError):
             issues.add("OPERATION_POSTCONDITION_WITNESS_VALUE_UNVERIFIABLE")
