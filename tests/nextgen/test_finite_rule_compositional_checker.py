@@ -881,7 +881,7 @@ def test_compositional_checker_dispatches_typed_p_id_identity_leaf():
     scope = replace(
         base_plan.new_scope,
         target_contract_ref=contract.contract_ref,
-        open_domain_scope_snapshot_ref="scope-snapshot:p-id-node",
+        open_domain_scope_snapshot_ref="open-domain-scope-sha256:" + "9" * 64,
     )
     certificate = build_p_id_identity_certificate_v2(
         proof_ref="proof:p-id-composed:" + "a" * 64,
@@ -951,7 +951,7 @@ def test_compositional_checker_dispatches_typed_p_id_identity_leaf():
 
     class ScopeSnapshotProvider:
         def get_scope_snapshot_by_ref(self, snapshot_ref):
-            assert snapshot_ref == "scope-snapshot:p-id-node"
+            assert snapshot_ref == "open-domain-scope-sha256:" + "9" * 64
             return committed_snapshot
 
     target_store = InMemoryProofTargetContractStore()
