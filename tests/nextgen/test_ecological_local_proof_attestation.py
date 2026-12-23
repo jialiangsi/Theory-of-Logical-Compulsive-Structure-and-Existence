@@ -998,3 +998,86 @@ def test_proof_replay_bundle_v6_builder_roundtrips_v4_ecological_artifact(monkey
     hydrated = ProofReplayInputBundle.from_payload(bundle.to_payload())
     assert hydrated == bundle
     assert hydrated.ecological_relation_artifacts[0].schema_version == "lcse-ecological-relation-proof/4"
+
+
+def test_isolated_worker_parses_pinned_hmac_and_ed25519_source_replay_authorities():
+    import base64
+    from cryptography.hazmat.primitives import serialization
+    from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
+    from lcse_nextgen.proof_revalidation import (
+        Ed25519ProofRevalidationSigner, HMACProofRevalidationVerifier,
+        ProofRevalidationStatus,
+    )
+    from test_proof_revalidation import invalidated_plan
+
+    historical, _plan, task = invalidated_plan()
+    profile = object.__new__(HMACReferenceTrustProfile)
+    hmac_key = b"proof-revalidation-hmac-authority-key-32-bytes"
+    hmac_config = {
+        "signer_id": "signer:source-replay-hmac",
+        "checker_ref": "checker:source-replay",
+        "checker_version": "source-checker:1",
+        "key_b64": base64.b64encode(hmac_key).decode("ascii"),
+    }
+    hmac_verifier = profile._parse_proof_revalidation_verifier(hmac_config)
+    assert profile._proof_revalidation_checker_version == "source-checker:1"
+    hmac_signer = HMACProofRevalidationVerifier(
+        hmac_key, hmac_config["signer_id"], checker_ref=hmac_config["checker_ref"],
+    )
+    hmac_receipt = hmac_signer.sign(
+        task, status=ProofRevalidationStatus.PASS,
+        checker_version="source-checker:1",
+        issued_at=NOW.isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        certificate_digest=historical.certificate_digest,
+        dependency_refs=historical.dependency_refs,
+        evidence_refs=historical.evidence_refs,
+        assumption_refs=historical.assumption_refs,
+        checker_ref=hmac_config["checker_ref"],
+        input_bundle_digest="a" * 64,
+    )
+    assert hmac_verifier.verify(
+        hmac_receipt, task, historical, _plan.new_scope, now=NOW,
+    ) is True
+
+    private_key = Ed25519PrivateKey.generate()
+    public_key = private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+    ed25519_config = {
+        "algorithm": "ED25519",
+        "signer_id": "signer:source-replay-ed25519",
+        "checker_ref": "checker:source-replay",
+        "checker_version": "source-checker:1",
+        "public_key_b64": base64.b64encode(public_key).decode("ascii"),
+    }
+    ed25519_verifier = profile._parse_proof_revalidation_verifier(ed25519_config)
+    assert profile._proof_revalidation_checker_version == "source-checker:1"
+    ed25519_signer = Ed25519ProofRevalidationSigner(
+        private_key, ed25519_config["signer_id"],
+        checker_ref=ed25519_config["checker_ref"],
+    )
+    ed25519_receipt = ed25519_signer.sign(
+        task, status=ProofRevalidationStatus.PASS,
+        checker_version="source-checker:1",
+        issued_at=NOW.isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        certificate_digest=historical.certificate_digest,
+        dependency_refs=historical.dependency_refs,
+        evidence_refs=historical.evidence_refs,
+        assumption_refs=historical.assumption_refs,
+        checker_ref=ed25519_config["checker_ref"],
+        input_bundle_digest="b" * 64,
+    )
+    assert ed25519_verifier.verify(
+        ed25519_receipt, task, historical, _plan.new_scope, now=NOW,
+    ) is True
+
+    forged = replace(
+        ed25519_receipt,
+        signature="0" * len(ed25519_receipt.signature),
+    )
+    assert ed25519_verifier.verify(
+        forged, task, historical, _plan.new_scope, now=NOW,
+    ) is False
