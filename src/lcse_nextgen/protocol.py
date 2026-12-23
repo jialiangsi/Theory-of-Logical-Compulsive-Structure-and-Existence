@@ -306,6 +306,8 @@ class HMACReadbackVerifier:
    return False
   if (not all(isinstance(x,str) and x.strip() for x in
       (receipt.receipt_id,receipt.readback_contract_ref,receipt.target_structure_ref,receipt.observed_at))
+      or not isinstance(receipt.provider_ref,str)
+      or not isinstance(receipt.observation_evidence_snapshot_digest,str)
       or type(receipt.observed_version) is not int or receipt.observed_version<1
       or len(receipt.observed_state_hash)!=64
       or any(ch not in "0123456789abcdef" for ch in receipt.observed_state_hash)):
