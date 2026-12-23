@@ -209,7 +209,10 @@ class Ed25519PSIdentityTargetContractVerifier:
 class PSIdentityTargetContractStore(Protocol):
     def tenant_context(self) -> str: ...
     def put(self, contract: PSIdentityTargetContractV1) -> bool: ...
-    def get(self, tenant_ref: str, scope_id: str, target_ref: str) -> PSIdentityTargetContractV1 | None: ...
+    def get(
+        self, tenant_ref: str, scope_id: str, target_ref: str,
+        scope_digest: str | None = None,
+    ) -> PSIdentityTargetContractV1 | None: ...
     def verify_integrity(self) -> bool: ...
 
 
@@ -218,7 +221,7 @@ class InMemoryPSIdentityTargetContractStore:
 
     def __init__(self, tenant_ref: str):
         self._tenant_ref = tenant_ref
-        self._contracts: dict[tuple[str, str, str], PSIdentityTargetContractV1] = {}
+        self._contracts: dict[tuple[str, str, str, str], PSIdentityTargetContractV1] = {}
 
     def tenant_context(self) -> str:
         return self._tenant_ref
@@ -228,22 +231,39 @@ class InMemoryPSIdentityTargetContractStore:
             raise ValueError("PS_IDENTITY_CONTRACT_STORE_RECORD_INVALID")
         if contract.tenant_ref != self._tenant_ref:
             raise ValueError("PS_IDENTITY_CONTRACT_STORE_TENANT_MISMATCH")
-        key = (contract.tenant_ref, contract.scope_id, contract.target_structure_ref)
+        key = (
+            contract.tenant_ref, contract.scope_id,
+            contract.target_structure_ref, contract.scope_digest,
+        )
         existing = self._contracts.get(key)
         if existing is not None and existing != contract:
             raise ValueError("PS_IDENTITY_CONTRACT_STORE_IMMUTABLE_CONFLICT")
         self._contracts[key] = contract
         return existing is None
 
-    def get(self, tenant_ref: str, scope_id: str, target_ref: str):
+    def get(
+        self, tenant_ref: str, scope_id: str, target_ref: str,
+        scope_digest: str | None = None,
+    ):
         if tenant_ref != self._tenant_ref:
             return None
-        return self._contracts.get((tenant_ref, scope_id, target_ref))
+        if scope_digest is not None:
+            return self._contracts.get((tenant_ref, scope_id, target_ref, scope_digest))
+        matches = tuple(
+            contract for key, contract in self._contracts.items()
+            if key[:3] == (tenant_ref, scope_id, target_ref)
+        )
+        if len(matches) > 1:
+            raise ValueError("PS_IDENTITY_CONTRACT_SCOPE_DIGEST_REQUIRED")
+        return matches[0] if matches else None
 
     def verify_integrity(self) -> bool:
         return all(
             contract.validate() == ()
-            and key == (contract.tenant_ref, contract.scope_id, contract.target_structure_ref)
+            and key == (
+                contract.tenant_ref, contract.scope_id,
+                contract.target_structure_ref, contract.scope_digest,
+            )
             and contract.contract_ref == "ps-identity-contract-sha256:" + digest(contract.body())
             for key, contract in self._contracts.items()
         )
@@ -311,14 +331,17 @@ class EvidenceBackedPSReductionSourceResolver:
             raise ValueError("PS_SOURCE_IDENTITY_CONTRACT_STORE_INTEGRITY_FAILED")
         if getattr(evidence_snapshot, "tenant_ref", "") != tenant:
             raise ValueError("PS_SOURCE_EVIDENCE_TENANT_MISMATCH")
-        contract = self.contract_store.get(tenant, scope.scope_id, target_structure_ref)
+        identity_scope = scope.to_identity_local_scope(target_structure_ref)
+        contract = self.contract_store.get(
+            tenant, scope.scope_id, target_structure_ref, identity_scope.scope_digest,
+        )
         if not isinstance(contract, PSIdentityTargetContractV1):
             raise ValueError("PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND")
         parameter_digests = dict(scope.parameter_digests)
         expected = {
             "tenant_ref": tenant,
             "scope_id": scope.scope_id,
-            "scope_digest": scope.to_identity_local_scope(target_structure_ref).scope_digest,
+            "scope_digest": identity_scope.scope_digest,
             "target_structure_ref": target_structure_ref,
             "object_domain_digest": scope.object_domain.snapshot_digest,
             "semantic_version": scope.semantic_domain.semantic_version,
@@ -424,7 +447,7 @@ class EvidenceBackedPSReductionSourceResolver:
         if not used_evidence_refs.issubset(set(domain_entries)):
             raise ValueError("PS_SOURCE_EVIDENCE_OUTSIDE_SCOPE_SNAPSHOT")
         source_ref = "ps-source-snapshot:" + digest({
-            "scope": scope.to_identity_local_scope(target_structure_ref).scope_digest,
+            "scope": identity_scope.scope_digest,
             "target": target_structure_ref,
             "identity_contract": contract.contract_ref,
             "source_evidence": evidence_snapshot.snapshot_digest,
@@ -432,7 +455,7 @@ class EvidenceBackedPSReductionSourceResolver:
         source = PSReductionSourceSnapshot(
             source_snapshot_ref=source_ref,
             tenant_ref=tenant,
-            scope_digest=scope.to_identity_local_scope(target_structure_ref).scope_digest,
+            scope_digest=identity_scope.scope_digest,
             target_structure_ref=target_structure_ref,
             identity_contract_ref=contract.contract_ref,
             logic_layer_ref=contract.logic_layer_ref,
