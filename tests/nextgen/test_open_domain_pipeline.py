@@ -1910,9 +1910,11 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
             tmp_path / ("candidate-" + candidate_suffix + ".db"),
             verifier=EVIDENCE_VERIFIER, formal_verifier=FORMAL_VERIFIER,
         )
+        axis_request = replace(
+            request(), request_id="request:pipeline:" + request_suffix,
+        )
         axis_result = pipeline.run_scoped(
-            replace(request(), request_id="request:pipeline:" + request_suffix),
-            reproof_scope, tenant_ref="tenant:p", now=revalidation_now,
+            axis_request, reproof_scope, tenant_ref="tenant:p", now=revalidation_now,
         )
         assert axis_result.identity_lock_status == "LOCKED_WITHIN_SCOPE", (
             axis_result.identity_issues,
