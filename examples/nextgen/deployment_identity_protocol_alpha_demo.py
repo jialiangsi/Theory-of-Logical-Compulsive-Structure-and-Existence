@@ -6,10 +6,13 @@ external side effects and this example is not a production deployment profile.
 """
 from __future__ import annotations
 
-from dataclasses import replace
-from datetime import timedelta
+from dataclasses import fields, is_dataclass, replace
+from datetime import date, datetime, timedelta
 import json
 import shutil
+from enum import Enum
+from pathlib import Path
+from collections.abc import Mapping
 from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -26,9 +29,12 @@ from lcse_nextgen.evidence import (
 from lcse_nextgen.model import (
     CheckStatus, FourValue, IdentityChangePolicy, Nmind, ThinkGraph,
 )
-from lcse_nextgen.sir import ConstraintKind, SIRBackendRequirement, SIRReadbackContract
+from lcse_nextgen.sir import (
+    ConstraintKind, SIRBackendRequirement, SIRReadbackContract, protocol_hash,
+)
 from lcse_nextgen.sir_v2 import (
     AbstractionLayer, ComputationPrecision, SIRAnchor, StructuralPrecision,
+    sir_v2_payload,
 )
 from lcse_nextgen.sir_v2_backend import compile_sir_v2_to_backend
 from lcse_nextgen.sir_v2_protocol import (
@@ -78,6 +84,89 @@ SCHEMA = {
 }
 EXECUTION_PROVIDER_REF = "provider:alpha-demo:simulated-execution"
 PROTOCOL_VERIFIER_ID = "ed25519:alpha-demo:protocol-receipts:v1"
+
+
+def _jsonable(value: Any) -> Any:
+    """Convert typed Alpha artifacts to canonical JSON-compatible values."""
+    if is_dataclass(value) and not isinstance(value, type):
+        return {item.name: _jsonable(getattr(value, item.name)) for item in fields(value)}
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, Mapping):
+        return {str(key): _jsonable(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_jsonable(item) for item in value]
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, bytes):
+        return value.hex()
+    if value is None or type(value) in {str, int, float, bool}:
+        return value
+    raise TypeError("ALPHA_BUNDLE_VALUE_NOT_JSONABLE:" + type(value).__name__)
+
+
+def _build_alpha_run_bundle(
+    context: Mapping[str, Any],
+    compiled: Mapping[str, Any],
+    protocol_result: Mapping[str, Any],
+    readback_snapshot: Any,
+    observed_state_hash: str,
+    *,
+    scenario: str,
+) -> dict[str, Any]:
+    sir = compiled["sir"]
+    request = compiled["protocol_request"]
+    record = protocol_result["record"]
+    certificate = context["compositional_certificate"]
+    stored_identity = context["stored_identity"]
+    return {
+        "bundle_version": "LCSE-NGM-ALPHA-RUN-BUNDLE/1.0",
+        "scenario": scenario,
+        "provider_mode": protocol_result["provider_mode"],
+        "external_side_effects": protocol_result["external_side_effects"],
+        "p_id": {
+            "identity_binding": _jsonable(context["binding"]),
+            "identity_record": _jsonable(stored_identity),
+            "identity_certificate_payload": _jsonable(stored_identity.certificate_payload),
+            "compositional_proof_certificate": _jsonable(certificate.to_payload()),
+            "compositional_certificate_digest": context["binding"].compositional_certificate_digest,
+        },
+        "replay_inputs": {
+            "local_scope_snapshot": _jsonable(context["scope"]),
+            "identity_evidence_snapshot": _jsonable(context["identity_source_snapshot"]),
+            "identity_evidence_store_integrity": bool(context["evidence_store"].verify_integrity()),
+            "accepted_candidate": _jsonable(context["candidate"]),
+        },
+        "sir": {
+            "module": _jsonable(sir_v2_payload(sir)),
+            "sir_hash": compiled["sir_hash"],
+            "validation": _jsonable(compiled["sir_validation"]),
+        },
+        "backend": {
+            "artifact": _jsonable(compiled["backend_artifact"]),
+        },
+        "rule_protocol": {
+            "request": _jsonable(request),
+            "request_hash": protocol_hash(request),
+            "p_id_trust_receipt": _jsonable(compiled["trust_receipt"]),
+            "artifact_projection": _jsonable(compiled["protocol_artifact"].projection),
+        },
+        "readback": {
+            "evidence_snapshot": _jsonable(readback_snapshot) if readback_snapshot is not None else None,
+            "evidence_snapshot_digest": protocol_result["observation_snapshot_digest"],
+            "observed_state_hash": observed_state_hash,
+            "outcome": scenario if scenario in {"MATCH", "MISMATCH"} else (
+                "NOT_ATTEMPTED" if scenario == "TIMEOUT_UNRESOLVED" else "UNVERIFIED"
+            ),
+        },
+        "protocol_lifecycle": {
+            "record": _jsonable(record),
+            "transition_events": _jsonable(protocol_result["events"]),
+            "audit_chain_valid": protocol_result["audit_chain_valid"],
+        },
+    }
 
 
 def _program(expression: dict[str, Any]) -> dict[str, Any]:
@@ -537,7 +626,7 @@ def _append_readback_evidence(context, protocol_request, *, scenario: str):
             )
             evidence_store.append_evidence(record, receipt=receipt, now=now)
     snapshot = evidence_store.snapshot_for_claims(tuple(sorted(claim_ids)), scope_id, now=now)
-    return snapshot.snapshot_digest, observed_state_hash
+    return snapshot, observed_state_hash
 
 
 def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: str, observed_state_hash: str):
@@ -685,21 +774,26 @@ def _run_protocol(context, protocol_request, *, scenario: str, snapshot_digest: 
         "external_side_effects": False,
         "reconciliation_calls": coordinator.execution_provider.reconciliation_calls
             if hasattr(coordinator.execution_provider, "reconciliation_calls") else 0,
+        "events": store.events(protocol_request.protocol_id),
     }
 
 
-def run_alpha_demo(*, scenario: str = "MATCH") -> dict[str, Any]:
+def run_alpha_demo(
+    *, scenario: str = "MATCH", bundle_path: str | Path | None = None,
+) -> dict[str, Any]:
     if scenario not in {"MATCH", "MISMATCH", "UNKNOWN", "CONFLICT", "TIMEOUT_RECOVERED", "TIMEOUT_UNRESOLVED"}:
         raise ValueError("ALPHA_SCENARIO_UNSUPPORTED")
     open_domain_report, context = run_demo(include_context=True)
     try:
         compiled = _build_sir_and_protocol(context)
         if scenario == "TIMEOUT_UNRESOLVED":
-            snapshot_digest, observed_state_hash = "", ""
+            readback_snapshot, observed_state_hash = None, ""
+            snapshot_digest = ""
         else:
-            snapshot_digest, observed_state_hash = _append_readback_evidence(
+            readback_snapshot, observed_state_hash = _append_readback_evidence(
                 context, compiled["protocol_request"], scenario=scenario,
             )
+            snapshot_digest = readback_snapshot.snapshot_digest
         protocol_result = _run_protocol(
             context, compiled["protocol_request"], scenario=scenario,
             snapshot_digest=snapshot_digest, observed_state_hash=observed_state_hash,
@@ -720,9 +814,24 @@ def run_alpha_demo(*, scenario: str = "MATCH") -> dict[str, Any]:
             )
         if not protocol_result["audit_chain_valid"]:
             raise RuntimeError("ALPHA_PROTOCOL_AUDIT_CHAIN_INVALID")
+        run_bundle = _build_alpha_run_bundle(
+            context, compiled, protocol_result, readback_snapshot,
+            observed_state_hash, scenario=scenario,
+        )
+        run_bundle_digest = digest(run_bundle)
+        if bundle_path is not None:
+            destination = Path(bundle_path)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(
+                json.dumps(run_bundle, ensure_ascii=False, indent=2, sort_keys=True),
+                encoding="utf-8",
+            )
         return {
             "demo": "LCSE NGM integrated P_id/OpenDomain -> SIR/0.2 -> RuleProtocol Alpha",
             "scenario": scenario,
+            "run_bundle": run_bundle,
+            "run_bundle_digest": run_bundle_digest,
+            "run_bundle_path": str(bundle_path) if bundle_path is not None else "",
             "open_domain": open_domain_report,
             "p_id": {
                 "certificate_ref": context["binding"].certificate_ref,
