@@ -1,6 +1,8 @@
+import json
 import os
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -304,5 +306,7 @@ def test_postgres_protocol_runtime_persists_request_and_resumes_after_provider_t
     assert runtime_after_restart.verify_protocol_integrity(request.protocol_id)
     assert runtime_after_restart.protocol_store.verify_audit_chain(request.protocol_id)
     loaded_request, loaded_sir = runtime_after_restart.load_pair(request.protocol_id)
-    assert loaded_request == request
-    assert loaded_sir == sir
+    # JSONB canonicalizes nested tuple values to JSON arrays (Python lists);
+    # compare the persisted JSON meaning, not the original in-memory container types.
+    assert asdict(loaded_request) == json.loads(json.dumps(asdict(request)))
+    assert asdict(loaded_sir) == json.loads(json.dumps(asdict(sir)))
