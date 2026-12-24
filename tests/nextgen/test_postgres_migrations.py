@@ -2971,12 +2971,37 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
         source_snapshot, claim_ids=all_claim_refs, scope_id=CLAIM.scope_id,
     )
+    from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
+    from lcse_nextgen.postgres_proof_target_contract_store import PostgresProofTargetContractStore
+
+    proof_target_authority = HMACProofTargetContractAuthority(
+        b"postgres-open-domain-scope-target-authority-key-32bytes",
+        "issuer:postgres-open-domain-scope-authority",
+    )
+    proof_target_contract = proof_target_authority.sign(
+        tenant_ref=tenant,
+        scope_id=CLAIM.scope_id,
+        target_ref=valid_ref,
+        semantic_version=CLAIM.semantics_version,
+        expected_structure_ref="structure:postgres-deployment",
+        expected_effect="OPEN_DOMAIN_SCOPE",
+        required_assumption_refs=("assumption:bounded-deployment-witnesses",),
+        required_identity_target_refs=(valid_ref,),
+        issued_at=(now - timedelta(minutes=1)).isoformat(),
+        expires_at=(now + timedelta(hours=2)).isoformat(),
+    )
+    authority_contract_store = PostgresProofTargetContractStore(
+        app_factory.admin_factory, tenant_context=lambda: tenant,
+        verify_on_startup=False,
+    )
+    authority_contract_store.put(proof_target_contract, now=now)
+
     base_scope = OpenDomainScopeSnapshot(
         tenant_ref=tenant,
         scope_id=CLAIM.scope_id,
         anchor_ref="anchor:postgres-deployment",
         target_ref=valid_ref,
-        target_contract_ref="contract:postgres-deployment",
+        target_contract_ref=proof_target_contract.contract_ref,
         claim_ref=CLAIM.claim_id,
         object_domain=ObjectDomainSnapshot(
             "objects:postgres-deployment",
@@ -3015,7 +3040,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
             for key, value in {
                 "anchor": "anchor:postgres-deployment",
                 "target": valid_ref,
-                "target_contract": "contract:postgres-deployment",
+                "target_contract": proof_target_contract.contract_ref,
                 "rule_snapshot": "rules:postgres-deployment",
                 "precision": "precision:deployment",
                 "observation_limit": "observation:deployment-local",
