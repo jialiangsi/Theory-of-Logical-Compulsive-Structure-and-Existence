@@ -220,8 +220,15 @@ class SubprocessIndependentProofChecker:
         }
         if input_bundle is not None:
             # The bundle already contains these exact objects. Avoid duplicating
-            # them in the bounded stdin frame.
-            request["input_bundle"] = input_bundle.to_payload()
+            # them in the bounded stdin frame, and bind the serialized envelope
+            # to the same V6 schema checked on the in-memory object.
+            payload = input_bundle.to_payload()
+            if (
+                not isinstance(payload, Mapping)
+                or payload.get("schema_version") != "lcse-proof-replay-input/6"
+            ):
+                raise ValueError("CHECKER_PROCESS_INPUT_BUNDLE_SCHEMA_UNSUPPORTED")
+            request["input_bundle"] = payload
         else:
             request.update({
                 "plan": _jsonable(plan),
