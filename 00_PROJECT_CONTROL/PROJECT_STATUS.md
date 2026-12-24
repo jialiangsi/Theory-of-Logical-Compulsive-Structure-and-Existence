@@ -525,3 +525,25 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 - Still not done: PostgreSQL protocol runtime composed directly behind the OpenDomain bridge, durable lifecycle recovery from that handoff, live authorization/provider side effect, independent authoritative readback, and OS sandbox.
 - Next implementation: add a PostgreSQL bridge E2E using the existing `test_postgres_protocol_store.py` runtime fixture and `create_postgres_protocol_runtime`, retaining authenticated tenant binding and proving exact request/SIR persistence, timeout recovery, audit-chain integrity and no-handoff on trust failure.
 - P_id target-contract renewal must remain independently authority-approved; no reducer self-signing. Ecological proof-reference semantics remain `DECLARED_NOT_FORMALIZED`; V6 worker INCONCLUSIVE remains intentional. Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
+
+
+## 2026-12-24 authoritative continuation — PostgreSQL handoff recovery verified
+
+- Active branch: `research/ngm-handoff-adversarial-2026-12-24`.
+- Verified code/test checkpoint: `84e126e801d604936e7590f2d5ec276bcf9ad30a99a1d9eeb1c586449f137c47`.
+- CI [51600579858](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51600579858) fully green: Python 3.11/3.12/3.13 each **782 passed / 4 skipped**; PostgreSQL 16 **70 passed**; compileall and JSON Schema validation passed.
+- New PostgreSQL E2E proves OpenDomain handoff into the real PostgreSQL RuleProtocol runtime, canonical request/SIR persistence and hash binding, audit-chain verification, fresh-runtime restart/resume of `VERIFIED_COMMITTED` without duplicate simulated dispatch, and cross-tenant refusal to read request/SIR or lifecycle records.
+- Evidence limits: candidate and P_id stores are in-memory test doubles; auth/execution/readback/compensation providers are simulated test providers; request-snapshot table is created in isolated test schema matching migration 032 rather than applying the complete migration chain in this test. No live provider side effect, production identity provider, KMS/HSM or authoritative external readback is proven.
+- The bridge is not yet composed inside `create_postgres_open_domain_application()`; its authenticated principal/claim/rate-limit/scope resolver and the PostgreSQL candidate/P_id/target-contract stores are not yet exercised end-to-end with this handoff.
+- P_id contract renewal remains open: scope changes require an exact-scope newly signed target contract from an independent authorized issuer; no self-signing or silent old-contract reuse.
+- V6 actual V4 + two P_id + A→B→C + full V6 bundle + canonical roundtrip + isolated subprocess + exact digest echo remain verified at the earlier checkpoint. Ecological proof-reference semantics are still `DECLARED_NOT_FORMALIZED`; worker INCONCLUSIVE remains intentional.
+- Current stage: **NGM Research Kernel / V6 cryptographic proof-source closure / durable P(S)-OpenDomain proof lifecycle / SIR-RuleProtocol PostgreSQL handoff integration / Alpha acceptance preparation**.
+- Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
+
+### Immediate next work
+
+1. Implement the authenticated application-to-protocol handoff orchestration seam. Bind one server-derived tenant context throughout; require an explicit admissible candidate and a trusted deterministic SIR builder; never accept arbitrary model/request SIR or choose a candidate silently.
+2. Exercise `create_postgres_open_domain_application()` + handoff + PostgreSQL candidate/P_id/target-contract stores using migration-runner-applied schema and least-privilege runtime credentials.
+3. Implement the independent-authority P_id target-contract renewal handshake for changed scope digest and test old-contract rejection/new-contract acceptance.
+4. Complete real provider authorization, atomic fencing/idempotency, independent authoritative readback and UNKNOWN/compensation reconciliation.
+5. Complete checker OS sandbox and Alpha packaging/deployment/install/upgrade/rollback/security/adversarial/load acceptance.
