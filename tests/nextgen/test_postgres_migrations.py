@@ -3507,10 +3507,10 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     readback_provider = DurableReadback()
     compensation_provider = Compensation(protocol_signer)
 
-    def make_protocol_runtime():
+    def make_protocol_runtime(tenant_context=app_context.current):
         return create_postgres_protocol_runtime(
             connection_factory=app_factory,
-            tenant_context=app_context.current,
+            tenant_context=tenant_context,
             authorization_verifier=authorization_verifier,
             execution_verifier=execution_verifier,
             readback_verifier=readback_verifier,
@@ -3591,6 +3591,11 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert execution_provider.execute_calls == 1
     assert restarted_protocol_runtime.verify_protocol_integrity(protocol_id)
     assert restarted_protocol_runtime.protocol_store.verify_audit_chain(protocol_id)
+
+    other_tenant_runtime = make_protocol_runtime(lambda: "tenant:other")
+    with pytest.raises(KeyError):
+        other_tenant_runtime.load_pair(protocol_id)
+    assert other_tenant_runtime.protocol_store.get(protocol_id) is None
 
     with app_context.bind(tenant):
         persisted_candidate = app_bundle.runtime.candidate_store.get(
