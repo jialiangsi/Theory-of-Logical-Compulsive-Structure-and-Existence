@@ -368,3 +368,12 @@ Direct PDF page reads confirm:
 - Subprocess negative tests alter a real participant P_id receipt signature and the C-leaf local revalidation receipt signature. Both modified bundles remain structurally valid; the worker independently returns FAIL and echoes each modified bundle's exact digest.
 - V6 hydration was fixed to rehydrate `OpenDomainScopeSnapshot.relation_constraints` as typed `EcologicalRelationConstraint` instances; JSON-roundtripped dicts no longer invalidate scope/artifact linkage. Worker preflight verifies root target contract and rule publication receipts before ecological semantic-profile INCONCLUSIVE.
 - Remaining: explicit subprocess tamper tests for root target contract and rule publication receipt; approve ecological proof-reference/obligation semantics; full OS sandbox; durable P(S)+OpenDomainPipeline transaction/revalidation/readback closure; Alpha deployment acceptance and production hardening. The worker adapter remains a bounded process launcher, not a complete sandbox. No ecological relation is `SATISFIED` solely by this integration test.
+
+
+## 31. Root target-contract and rule-publication trust negative subprocess coverage (2026-12-24)
+
+- Code/test HEAD: `b2974b8bc0016ee3d9a8a6b470cc6868c50f6b023ffcd7fdd3b1a86268061e68`; CI run [51480091731](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51480091731) fully green: Python 3.11/3.12/3.13 each **775 passed / 3 skipped**; PostgreSQL 16 **69 passed**; compileall and JSON schema checks passed.
+- The subprocess test now alters the root relation target-contract signature while keeping the V6 bundle structurally valid; the independent worker returns FAIL and echoes the exact modified bundle digest.
+- A second subprocess case pins an incorrect RuleProtocol publication authority key; the otherwise valid bundle is rejected with FAIL because the worker cannot verify the rule publication receipts.
+- Combined with the earlier forged P_id receipt and forged C-leaf Ed25519 receipt tests, the actual worker now has end-to-end negative coverage for identity, transitive source proof, root target contract and rule-authority trust.
+- Semantic profile omission remains an intentional INCONCLUSIVE outcome after trust verification; this does not authorize ecological relation PASS.
