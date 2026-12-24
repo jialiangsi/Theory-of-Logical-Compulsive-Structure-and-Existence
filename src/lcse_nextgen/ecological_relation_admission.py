@@ -21,6 +21,9 @@ from .ps_identity_sources import PSIdentityTargetContractV1
 from .relation_semantics import (
     EcologicalRelationConstraint, ecological_relation_availability,
 )
+from .ecological_relation_semantics import (
+    EcologicalRelationSemanticStatus, verify_ecological_relation_semantics,
+)
 from .eag_ps import digest
 
 
@@ -141,7 +144,7 @@ class EcologicalRelationAdmissionGate:
     def _verify_participant_identity_bindings(
         self, artifact: EcologicalRelationProofArtifact,
         scope_snapshot: OpenDomainScopeSnapshot, tenant: str, now: datetime,
-    ) -> tuple[str, ...]:
+    ) -> tuple[tuple[str, ...], dict[str, tuple[PSIdentityTargetContractV1, PSIdentityRecord]]]:
         participants = tuple(
             item.participant_ref for item in artifact.participant_identity_bindings
         )
@@ -154,6 +157,7 @@ class EcologicalRelationAdmissionGate:
             or participants != artifact.participant_refs):
             raise ValueError("ECOLOGICAL_ADMISSION_P_ID_PARTICIPANT_COVERAGE_MISMATCH")
         verified: list[str] = []
+        identity_evidence: dict[str, tuple[PSIdentityTargetContractV1, PSIdentityRecord]] = {}
         for binding in artifact.participant_identity_bindings:
             identity_scope = scope_snapshot.to_identity_local_scope(binding.participant_ref)
             if binding.identity_scope_digest != identity_scope.scope_digest:
@@ -249,7 +253,8 @@ class EcologicalRelationAdmissionGate:
             ):
                 raise ValueError("ECOLOGICAL_ADMISSION_P_ID_RECEIPT_BINDING_INVALID")
             verified.append(binding.proof_ref)
-        return tuple(sorted(verified))
+            identity_evidence[binding.participant_ref] = (identity_contract, record)
+        return tuple(sorted(verified)), identity_evidence
 
     def preflight(
         self, scope_snapshot: OpenDomainScopeSnapshot, *, now: datetime | None = None,
@@ -295,6 +300,7 @@ class EcologicalRelationAdmissionGate:
         artifact_digest = ""
         plan_id = getattr(replay_result, "plan_id", "")
         verified_refs: tuple[str, ...] = ()
+        semantic_proof_digest = ""
         try:
             if not isinstance(scope_snapshot, OpenDomainScopeSnapshot) or scope_snapshot.validate():
                 raise ValueError("ECOLOGICAL_ADMISSION_SCOPE_INVALID")
@@ -392,12 +398,21 @@ class EcologicalRelationAdmissionGate:
             )
             if artifact_issues:
                 raise ValueError("ECOLOGICAL_ADMISSION_ARTIFACT_BINDING_INVALID")
-            verified_refs = self._verify_participant_identity_bindings(
+            verified_refs, participant_identity_evidence = self._verify_participant_identity_bindings(
                 artifact, scope_snapshot, tenant, now,
             )
             semantic_availability = ecological_relation_availability(constraint.relation_kind)
             if getattr(semantic_availability, "value", semantic_availability) != "FORMALIZED":
                 raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED")
+            semantic_result = verify_ecological_relation_semantics(
+                constraint=constraint,
+                scope_snapshot=scope_snapshot,
+                evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+                participant_identity_evidence=participant_identity_evidence,
+            )
+            semantic_proof_digest = semantic_result.proof_digest
+            if semantic_result.status is not EcologicalRelationSemanticStatus.PROVEN:
+                raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN")
             root = self.revalidation_store.get_proof(certificate.proof_ref)
             if not isinstance(root, LocalProofRecord) or root.validate():
                 raise ValueError("ECOLOGICAL_ADMISSION_ROOT_PROOF_MISSING")

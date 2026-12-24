@@ -48,6 +48,9 @@ from .rules import (
 from .subprocess_proof_checker import BUNDLE_PROTOCOL
 from .eag_ps import digest
 from .relation_semantics import ecological_relation_availability
+from .ecological_relation_semantics import (
+    EcologicalRelationSemanticStatus, verify_ecological_relation_semantics,
+)
 
 
 MAX_TRUST_PROFILE_BYTES = 64 * 1024
@@ -1107,6 +1110,59 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                 assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
                 input_bundle_digest=bundle.bundle_digest,
             )
+        for artifact in bundle.ecological_relation_artifacts:
+            constraints = tuple(
+                item for item in bundle.new_scope_snapshot.relation_constraints
+                if isinstance(item, EcologicalRelationConstraint)
+                and item.relation_ref == artifact.relation_ref
+            )
+            if len(constraints) != 1:
+                return CheckerDecision(
+                    checker_ref=profile.checker_ref,
+                    checker_version=profile.checker_version,
+                    status=ProofRevalidationStatus.INCONCLUSIVE,
+                    certificate_digest=bundle.certificate.certificate_digest,
+                    dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                    evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                    assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                    input_bundle_digest=bundle.bundle_digest,
+                )
+            participant_identity_evidence = {
+                item.binding.participant_ref: (
+                    item.identity_contract, item.identity_record,
+                )
+                for item in bundle.ecological_proof_reference_attestations
+                if item.relation_ref == artifact.relation_ref
+                and item.binding.source_kind == "P_ID_RECEIPT"
+            }
+            semantic_result = verify_ecological_relation_semantics(
+                constraint=constraints[0],
+                scope_snapshot=bundle.new_scope_snapshot,
+                evidence_snapshot_digest=bundle.evidence_snapshot.snapshot_digest,
+                participant_identity_evidence=participant_identity_evidence,
+            )
+            if semantic_result.status is EcologicalRelationSemanticStatus.REJECTED:
+                return CheckerDecision(
+                    checker_ref=profile.checker_ref,
+                    checker_version=profile.checker_version,
+                    status=ProofRevalidationStatus.FAIL,
+                    certificate_digest=bundle.certificate.certificate_digest,
+                    dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                    evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                    assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                    input_bundle_digest=bundle.bundle_digest,
+                )
+            if semantic_result.status is not EcologicalRelationSemanticStatus.PROVEN:
+                return CheckerDecision(
+                    checker_ref=profile.checker_ref,
+                    checker_version=profile.checker_version,
+                    status=ProofRevalidationStatus.INCONCLUSIVE,
+                    certificate_digest=bundle.certificate.certificate_digest,
+                    dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                    evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                    assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                    input_bundle_digest=bundle.bundle_digest,
+                )
 
     evidence_store = _BundleEvidenceStore(bundle)
     rule_store = _BundleRuleStore(bundle, profile.rule_authority_verifier)

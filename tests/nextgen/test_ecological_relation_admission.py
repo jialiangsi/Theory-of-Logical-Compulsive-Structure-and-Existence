@@ -233,9 +233,11 @@ def test_admission_verifies_signed_participant_identity_contract_and_receipt():
         identity_record_store=Store(record), identity_receipt_verifier=receipt_verifier,
         identity_contract_store=Store(contract), identity_contract_verifier=contract_verifier,
     )
-    assert gate._verify_participant_identity_bindings(
+    verified_refs, identity_evidence = gate._verify_participant_identity_bindings(
         artifact, scope_snapshot, tenant, now,
-    ) == (identity_binding.proof_ref,)
+    )
+    assert verified_refs == (identity_binding.proof_ref,)
+    assert identity_evidence == {participant: (contract, record)}
 
     tampered_contract = replace(contract, scope_digest="9" * 64)
     bad_gate = EcologicalRelationAdmissionGate(
@@ -457,9 +459,34 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
     monkeypatch.setattr(ProofCertificateV2, "validate", lambda self: ())
     monkeypatch.setattr(
         gate, "_verify_participant_identity_bindings",
-        lambda *_args: tuple(item.proof_ref for item in identity_bindings),
+        lambda *_args: (
+            tuple(item.proof_ref for item in identity_bindings),
+            {},
+        ),
     )
 
     decision = gate.evaluate(scope, SimpleNamespace(plan_id="proof-revalidation-plan:pending"), now=now)
     assert decision.status == "INCONCLUSIVE"
     assert decision.issues == ("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED",)
+
+    from lcse_nextgen import ecological_relation_admission as admission_module
+    from lcse_nextgen.ecological_relation_semantics import EcologicalRelationSemanticStatus
+    from lcse_nextgen.relation_semantics import EcologicalRelationAvailability
+    monkeypatch.setattr(
+        admission_module, "ecological_relation_availability",
+        lambda _kind: EcologicalRelationAvailability.FORMALIZED,
+    )
+    monkeypatch.setattr(
+        admission_module, "verify_ecological_relation_semantics",
+        lambda **_kwargs: SimpleNamespace(
+            status=EcologicalRelationSemanticStatus.REJECTED,
+            proof_digest="f" * 64,
+        ),
+    )
+    semantic_decision = gate.evaluate(
+        scope, SimpleNamespace(plan_id="proof-revalidation-plan:pending"), now=now,
+    )
+    assert semantic_decision.status == "INCONCLUSIVE"
+    assert semantic_decision.issues == (
+        "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN",
+    )
