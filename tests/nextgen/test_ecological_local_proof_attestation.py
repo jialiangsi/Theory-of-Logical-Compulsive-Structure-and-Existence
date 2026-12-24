@@ -633,7 +633,10 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     original_record = identity_records[participants[0]]
     invalid_certificate_payload = {"schema": "finite-ps-certificate/unsupported"}
     invalid_certificate_digest = digest(invalid_certificate_payload)
-    invalid_receipt_body = original_record.receipt.body()
+    invalid_receipt_body = {
+        key: value for key, value in original_record.receipt.body().items()
+        if key not in {"checker_ref", "issuer_ref", "verifier_id"}
+    }
     invalid_receipt_body.update({
         "certificate_ref": "ps-certificate-sha256:" + invalid_certificate_digest,
         "certificate_digest": invalid_certificate_digest,
