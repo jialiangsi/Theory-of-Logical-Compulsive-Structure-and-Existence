@@ -465,7 +465,13 @@ class ProofReplayInputBundle:
             )
             if attestation_order != tuple(sorted(attestation_order)):
                 issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ATTESTATIONS_NOT_CANONICAL")
-            if len(self.ecological_relation_artifacts) == 1:
+            root_relation_bundle = (
+                len(self.ecological_relation_artifacts) == 1
+                and isinstance(self.certificate, ProofCertificateV2)
+                and self.certificate.certificate_digest
+                    == self.ecological_relation_artifacts[0].certificate_digest
+            )
+            if root_relation_bundle:
                 artifact = self.ecological_relation_artifacts[0]
                 expected_direct_bindings = {
                     binding.proof_ref: binding
@@ -481,9 +487,11 @@ class ProofReplayInputBundle:
                     max_depth=MAX_PROOF_SOURCE_CLOSURE_DEPTH,
                 ))
             elif self.ecological_proof_reference_attestations:
-                issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ARTIFACT_REQUIRED")
+                issues.append("PROOF_REPLAY_BUNDLE_NONROOT_ATTESTATIONS_FORBIDDEN")
 
-            for attestation in self.ecological_proof_reference_attestations:
+            for attestation in (
+                self.ecological_proof_reference_attestations if root_relation_bundle else ()
+            ):
                 if attestation.binding.source_kind == "P_ID_RECEIPT":
                     if not isinstance(self.plan, ProofRevalidationPlan):
                         issues.append("PROOF_REPLAY_BUNDLE_P_ID_ATTESTATION_PLAN_INVALID")
@@ -541,7 +549,12 @@ class ProofReplayInputBundle:
                         scope_snapshot=self.new_scope_snapshot,
                         evidence_snapshot=self.evidence_snapshot,
                         rule_snapshot=self.rule_snapshot,
-                        certificate=self.certificate,
+                        certificate=(
+                            self.certificate
+                            if self.certificate.certificate_digest
+                                == self.ecological_relation_artifacts[0].certificate_digest
+                            else None
+                        ),
                         target_contract=self.target_contract,
                     )
                     issues.extend(artifact_issues)
