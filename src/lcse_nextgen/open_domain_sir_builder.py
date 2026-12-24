@@ -169,6 +169,7 @@ class OpenDomainSIRBuilder:
             or receipt.identity_contract_ref != binding.identity_contract_ref
             or receipt.scope_id != result.scope_id
             or receipt.scope_digest != binding.scope_digest
+            or receipt.semantic_version != result.semantic_version
         ):
             raise ValueError("OPEN_DOMAIN_SIR_P_ID_RECORD_BINDING_INVALID")
         instant = self._result_time(result)
@@ -222,6 +223,7 @@ class OpenDomainSIRBuilder:
         if (
             not isinstance(context, SIRV2AssemblyContext)
             or context.scope_id != result.scope_id
+            or context.semantic_version != result.semantic_version
             or context.target_structure_ref != binding.target_structure_ref
             or context.identity_contract_ref != binding.identity_contract_ref
             or context.evidence_snapshot_digest != result.evidence_snapshot_digest

@@ -137,6 +137,7 @@ class PostgresOpenDomainSIRAssemblyProvider:
             context,
             sir_id="sir:open-domain:" + build_input.result.request_id,
             scope_id=build_input.result.scope_id,
+            semantic_version=build_input.result.semantic_version,
             anchor=anchor,
             evidence_graph_ref="evidence-graph-sha256:" + build_input.evidence_snapshot.snapshot_digest,
             target_structure_ref=build_input.identity_binding.target_structure_ref,
