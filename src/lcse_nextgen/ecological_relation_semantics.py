@@ -96,14 +96,23 @@ def _make_result(
     )
 
 
-def _participant_extension(
+@dataclass(frozen=True)
+class _ParticipantProjection:
+    extension: tuple[str, ...]
+    selected: tuple[str, ...]
+    candidate_language_digest: str
+    truth_table: tuple[tuple[str, tuple[tuple[str, FourValue], ...]], ...]
+    universe: tuple[str, ...]
+
+
+def _participant_projection(
     participant_ref: str,
     contract: Any,
     record: Any,
     scope_snapshot: Any,
     universe: tuple[str, ...],
     evidence_snapshot_digest: str,
-) -> tuple[str, ...] | None:
+) -> _ParticipantProjection | None:
     if tuple(contract.validate()) or tuple(record.validate()):
         return None
     receipt = getattr(record, "receipt", None)
@@ -230,7 +239,42 @@ def _participant_extension(
             extension.add(object_ref)
     if extension != set(contract.target_extension):
         return None
-    return tuple(sorted(extension))
+    candidate_language_digest = getattr(receipt, "candidate_language_digest", "")
+    if (
+        not isinstance(candidate_language_digest, str)
+        or len(candidate_language_digest) != 64
+        or any(ch not in "0123456789abcdef" for ch in candidate_language_digest)
+    ):
+        return None
+    selected_truth = tuple(
+        (
+            candidate_id,
+            tuple((object_ref, truth[candidate_id][object_ref]) for object_ref in universe),
+        )
+        for candidate_id in selected
+    )
+    return _ParticipantProjection(
+        extension=tuple(sorted(extension)),
+        selected=selected,
+        candidate_language_digest=candidate_language_digest,
+        truth_table=selected_truth,
+        universe=universe,
+    )
+
+
+def _participant_extension(
+    participant_ref: str,
+    contract: Any,
+    record: Any,
+    scope_snapshot: Any,
+    universe: tuple[str, ...],
+    evidence_snapshot_digest: str,
+) -> tuple[str, ...] | None:
+    projection = _participant_projection(
+        participant_ref, contract, record, scope_snapshot,
+        universe, evidence_snapshot_digest,
+    )
+    return None if projection is None else projection.extension
 
 
 def verify_ecological_relation_semantics(
