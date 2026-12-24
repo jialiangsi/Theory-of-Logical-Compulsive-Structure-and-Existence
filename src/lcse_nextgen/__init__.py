@@ -483,7 +483,6 @@ from .ps_identity_sources import (
     Ed25519PSIdentityTargetContractSigner, Ed25519PSIdentityTargetContractVerifier,
     InMemoryPSIdentityTargetContractStore, EvidenceBackedPSReductionSourceResolver,
     PSIdentityTargetContractTerms, PSIdentityTargetContractApprovalV1,
-    PSIdentityTargetContractApprovalSigner, PSIdentityTargetContractApprovalVerifier,
     PSIdentityTargetContractRenewalService,
     PSIdentityTargetContractApprovalSigner, Ed25519PSIdentityTargetContractApprovalVerifier,
 )
