@@ -221,6 +221,7 @@ class OpenDomainRunResult:
     identity_issues: tuple[str, ...] = ()
     identity_ps_status: str = ""
     identity_checker_status: str = ""
+    identity_contract_renewal_requests: tuple[PSIdentityTargetContractRenewalRequest, ...] = ()
 
 
 def _to_jsonable(value):
