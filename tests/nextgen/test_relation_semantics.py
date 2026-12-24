@@ -6,6 +6,7 @@ from lcse_nextgen.relation_semantics import (
     RELATION_CONTRACT_VERSION,
     BoundaryExclusionPreconditionStatus,
     BinaryOppositionPreconditionStatus,
+    EcologicalEnvironmentParameterBoundaryV1,
     EcologicalRelationAvailability,
     EcologicalRelationKind,
     EcologicalRelationPreconditionStatus,
@@ -197,6 +198,31 @@ def test_boundary_exclusion_requires_multiple_categories_and_proof_reference():
 
 def ecological_inputs(kind, **changes):
     from dataclasses import replace
+    environment_ref = changes.get("environment_parameter_ref", "environment:parameter")
+    boundary = None
+    if kind in {
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+    }:
+        boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+            parameter_ref=environment_ref,
+            baseline_value_digest="a"*64,
+            expanded_value_digest="b"*64,
+            baseline_scope_basis_digest="c"*64,
+            expanded_scope_basis_digest="1"*64,
+            baseline_object_domain_digest="d"*64,
+            expanded_object_domain_digest="e"*64,
+            baseline_evidence_snapshot_digest="f"*64,
+            expanded_evidence_snapshot_digest="2"*64,
+            baseline_rule_snapshot_digest="9"*64,
+            expanded_rule_snapshot_digest="3"*64,
+            logic_layer_ref="logic:lcse",
+            precision_ref="precision:exact",
+            limiting_standard_ref="standard:agency",
+            application_range_ref="application:delegated-agency",
+            time_window_ref="time:bounded",
+            rank_ref="rank:core",
+        )
     base=EcologicalRelationProofInputs(
         kind=kind,
         participant_refs=("structure:A","structure:B"),
@@ -215,7 +241,13 @@ def ecological_inputs(kind, **changes):
         scope_digest="1"*64,
         evidence_snapshot_digest="2"*64,
         domain_rule_snapshot_digest="3"*64,
-        parameter_boundary_digest="4"*64,
+        parameter_boundary_digest=(
+            boundary.boundary_digest if boundary is not None else "4"*64
+        ),
+        environment_parameter_proof_ref=(
+            "proof:environment-parameter-anchor" if boundary is not None else ""
+        ),
+        environment_parameter_boundary=boundary,
         participant_independence_proof_refs=("proof:independent-A","proof:independent-B"),
     )
     return replace(base,**changes)
@@ -233,7 +265,10 @@ def test_environment_derivation_requires_preserved_source_and_independent_target
     assert result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
     assert result.relation_constraint_basis_digest
     assert "proof:Rsn-1" in result.required_proof_refs
+    assert "proof:environment-parameter-anchor" in result.required_proof_refs
+    assert "environment:delegated-agency" not in result.required_proof_refs
     assert "proof:P-id-A" not in result.required_proof_refs
+    assert result.environment_parameter_boundary is inputs.environment_parameter_boundary
     assert set(inputs.participant_p_id_proof_refs).isdisjoint(result.required_proof_refs)
     # P_id references remain bound by the relation basis digest, while the
     # relation-obligation proof set stays disjoint for the independent gate.
@@ -406,6 +441,8 @@ def test_ecological_relation_proof_target_contract_binds_obligations_and_scope()
     assert contract.required_assumption_refs==preconditions.required_proof_refs
     assert "proof:Rsn-minimal-1" in contract.required_assumption_refs
     assert "proof:Rsn-nonsubstitute-2" in contract.required_assumption_refs
+    assert "proof:environment-parameter-anchor" in contract.required_assumption_refs
+    assert "environment:delegated-agency" not in contract.required_assumption_refs
     store=InMemoryProofTargetContractStore()
     assert store.put(contract)
     assert store.get(contract.contract_ref)==contract
@@ -485,3 +522,33 @@ def test_relation_constraint_elements_require_per_element_minimality_and_non_sub
     ))
     assert collision.status is EcologicalRelationPreconditionStatus.INVALID
     assert "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_IDENTITY_COLLISION" in collision.issues
+
+def test_environment_parameter_boundary_is_sealed_and_must_match_expanded_inputs():
+    inputs = ecological_inputs(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        environment_parameter_ref="environment:delegated-agency",
+        source_core_preservation_proof_ref="proof:source-core-intact",
+        source_non_alienation_proof_ref="proof:no-category-alienation",
+        transition_necessity_proof_refs=("proof:denying-B-collapses-A",),
+    )
+    assert inputs.environment_parameter_boundary.validate() == ()
+    assert inputs.environment_parameter_boundary.boundary_digest == inputs.parameter_boundary_digest
+
+    missing = resolve_ecological_relation_preconditions(replace(
+        inputs, environment_parameter_boundary=None,
+    ))
+    assert missing.status is EcologicalRelationPreconditionStatus.UNRESOLVED
+    assert "ECOLOGICAL_RELATION_ENVIRONMENT_PARAMETER_BOUNDARY_REQUIRED" in missing.issues
+
+    mismatched = resolve_ecological_relation_preconditions(replace(
+        inputs,
+        parameter_boundary_digest="7"*64,
+    ))
+    assert mismatched.status is EcologicalRelationPreconditionStatus.UNRESOLVED
+    assert "ECOLOGICAL_RELATION_ENVIRONMENT_PARAMETER_BOUNDARY_INPUT_MISMATCH" in mismatched.issues
+
+    tampered_boundary = replace(
+        inputs.environment_parameter_boundary,
+        expanded_value_digest="8"*64,
+    )
+    assert "ECOLOGICAL_ENVIRONMENT_PARAMETER_BOUNDARY_DIGEST_INVALID" in tampered_boundary.validate()
