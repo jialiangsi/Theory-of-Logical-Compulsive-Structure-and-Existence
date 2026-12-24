@@ -1391,8 +1391,13 @@ class OpenDomainPipeline:
             proof_plan = build_proof_revalidation_plan(
                 local_proofs, local_delta, now=plan_time,
             )
-            if proof_plan.plan_digest != journal.payload.get(
-                "identity_revalidation_proof_plan_digest"
+            if (
+                proof_plan.plan_digest != journal.payload.get(
+                    "identity_revalidation_proof_plan_digest"
+                )
+                or journal.payload.get(
+                    "identity_revalidation_proof_plan_id", proof_plan.plan_id,
+                ) != proof_plan.plan_id
             ):
                 raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_PROOF_PLAN_DIGEST_MISMATCH")
             if self.proof_revalidation_store is not None:
@@ -2837,10 +2842,6 @@ class OpenDomainPipeline:
             proof_plan = build_proof_revalidation_plan(
                 local_proofs, local_delta, now=now,
             )
-            if self.proof_revalidation_store is not None:
-                self.proof_revalidation_store.register_plan(
-                    proof_plan, local_proofs, now=now,
-                )
             result = replace(
                 result,
                 candidates=candidate_results,
@@ -2888,10 +2889,15 @@ class OpenDomainPipeline:
                         "identity_revalidation_scope_delta_digest": digest(
                             _to_jsonable(scope_delta)
                         ),
+                        "identity_revalidation_proof_plan_id": proof_plan.plan_id,
                         "identity_revalidation_proof_plan_digest": proof_plan.plan_digest,
                         "completion_marker": result.completed_at,
                     },
                     now=now,
+                )
+            if self.proof_revalidation_store is not None:
+                self.proof_revalidation_store.register_plan(
+                    proof_plan, local_proofs, now=now,
                 )
             return result
 
