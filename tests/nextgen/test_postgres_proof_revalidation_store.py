@@ -555,7 +555,7 @@ def test_postgres_worker_leases_only_dependency_ready_tasks(postgres_revalidatio
     assert len(first_batch) == 1
     assert first_batch[0].task_record.task.proof_ref == "proof:leaf"
 
-    verifier, receipt = make_receipt(first_batch[0].task)
+    verifier, receipt = make_receipt(first_batch[0].task_record.task)
     store.apply_receipt(
         plan.plan_id, first_batch[0].task_record.task.task_id, receipt, verifier,
         expected_version=1, lease=first_batch[0].lease,
