@@ -2253,6 +2253,14 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         assert source_bundle.validate() == ()
         assert source_bundle.target_contract == target_contract
         assert source_bundle.source_proof_target_contract == source["contract"]
+        source_roundtrip = ProofReplayInputBundle.from_payload(
+            source_bundle.to_payload(),
+        )
+        assert source_roundtrip == source_bundle
+        assert (
+            source_roundtrip.source_proof_target_contract
+            == source["contract"]
+        )
         source_bundles[source_proof.proof_ref] = source_bundle
 
     replay_bundle = builder.build(
