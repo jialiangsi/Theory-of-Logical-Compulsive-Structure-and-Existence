@@ -796,3 +796,26 @@ def test_environment_derivation_rejects_unbound_direct_proof_attestation():
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
     assert "DIRECT_PROOF_ATTESTATION_COVERAGE_MISMATCH" in result.issues[0]
+
+
+def test_environment_derivation_is_inconclusive_when_non_alienation_witness_is_missing():
+    args = _world()
+    attestations = list(args["proof_reference_attestations"])
+    attestation = next(
+        item for item in attestations
+        if item.binding.proof_ref == NON_ALIENATION_REF
+    )
+    root = attestation.source_certificate.nodes[0]
+    assignment = dict(root.output_structure["assignment"])
+    assignment.pop("environment_obligation_witnesses")
+    missing_root = SimpleNamespace(
+        node_ref=root.node_ref,
+        output_structure={"assignment": assignment},
+    )
+    attestation.source_certificate = SimpleNamespace(
+        root_node_ref=missing_root.node_ref, nodes=(missing_root,),
+    )
+    args["proof_reference_attestations"] = tuple(attestations)
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+    assert "SOURCE_NON_ALIENATION_WITNESS_INCONCLUSIVE" in result.issues[0]

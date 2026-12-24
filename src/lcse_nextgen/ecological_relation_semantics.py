@@ -591,6 +591,8 @@ def _verify_environment_obligation_witness(
         if isinstance(item, Mapping)
         and item.get("obligation_kind") == expected_payload.get("obligation_kind")
     )
+    if not matches:
+        return None
     if len(matches) != 1:
         return False
     witness = matches[0]
