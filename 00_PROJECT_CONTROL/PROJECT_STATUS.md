@@ -485,3 +485,22 @@ Remaining critical gates:
 No ecological relation is SATISFIED merely because the V6 transport/proof-source closure is structurally verified. The worker's INCONCLUSIVE outcome is intentional until semantic rules are frozen and trusted. No Alpha release or Production GA claim is authorized.
 
 The research branch is not merged into main. PR creation was unavailable through the current GitHub integration; no merge is claimed. The only authorized repository remains this repository; the two other repositories remain excluded.
+
+
+## 2026-12-24 authoritative continuation update — OpenDomain/SIR handoff verified
+
+- Latest verified code/test checkpoint: `0d4b571970c966dab471158964d83b4b1a1a14264e34b52eec6573d607ead616`.
+- CI run [51586494882](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51586494882): Python 3.11/3.12/3.13 each **782 passed / 3 skipped**; PostgreSQL 16 **69 passed**; compileall and JSON Schema checks passed.
+- `OpenDomainProtocolHandoffService` now has an integration test proving a locked OpenDomain P_id binding can be checked against candidate digest, signed identity receipt, revocation snapshot and evidence snapshot, then compiled through signed SIR/0.2 backend lowering and RuleProtocol 2.2 before handing the exact pair to the configured runtime.
+- This is a test-store + recording-runtime integration, not a PostgreSQL protocol-runtime deployment, not an actual authorization/provider operation, and not an authoritative readback. It is an incremental bridge gate, not Alpha.
+- The prior status entries remain valid for the V6 ecological proof subprocess and durable revalidation/outcome projection. Do not repeat those tasks.
+
+### Updated immediate priority
+
+1. Add bridge fail-closed adversarial tests: wrong tenant, stale/revoked receipt, altered candidate digest, wrong scope digest, invalid backend signature, and prove runtime is never called.
+2. Wire the bridge to `create_postgres_protocol_runtime` under the authenticated PostgreSQL OpenDomain application/tenant context; verify canonical request/SIR persistence, lifecycle journal, crash recovery and audit chain.
+3. Design a durable, authority-approved P_id target-contract renewal workflow. A changed identity scope must not reuse the old signed contract; the reducer must not self-sign or silently clone target-extension/candidate-language terms. Contract renewal needs an independently authorized issuer and a fail-closed pending state until fresh contract approval.
+4. Complete SIR/RuleProtocol → authorization → fenced idempotent provider execution → independent postcondition/readback → verified commit/compensation-readback.
+5. OS sandbox and Alpha package/deployment/install/upgrade/rollback/runbook/security/adversarial/load acceptance remain open.
+
+Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof lifecycle / SIR-RuleProtocol handoff integration / Alpha acceptance preparation**. Ecological proof-reference semantics remain `DECLARED_NOT_FORMALIZED`; V6 worker INCONCLUSIVE remains intentional. Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
