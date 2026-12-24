@@ -1430,7 +1430,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         rule_refs=(obligation_rule,),
         rule_versions=("1.0.0",),
         rule_digests=(rule_digests[obligation_rule],),
-        required_proof_refs=relation_proof_refs,
+        required_proof_refs=participant_identity_proof_refs,
         expected_effect="ECOLOGICAL_OBLIGATION:PARTICIPANTS_HAVE_P_ID:PROVEN",
         expected_output_digests=(obligation_output_digest,),
     )
@@ -1532,7 +1532,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         relation_constraint_basis_digest=relation_basis,
         proof_target_assignment_digest=relation_assignment,
         proof_obligation_kinds=relation_obligation_kinds,
-        required_proof_refs=participant_identity_proof_refs,
+        required_proof_refs=relation_proof_refs,
         scope_basis_digest=scope.relation_basis_digest,
         evidence_snapshot_digest=evidence_digest,
         rule_snapshot_digest=rule_snapshot_digest,
@@ -1550,7 +1550,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert p_id_artifact.validate() == ()
     assert {
         item.proof_ref for item in p_id_artifact.proof_reference_bindings
-    } == {item.proof_ref for item in participant_bindings}
+    } == set(relation_proof_refs)
 
     relation_authority = HMACProofTargetContractAuthority(
         b"two-participant-relation-target-contract-key-32-bytes",
