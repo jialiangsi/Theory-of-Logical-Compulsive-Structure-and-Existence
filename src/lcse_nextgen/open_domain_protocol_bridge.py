@@ -181,10 +181,7 @@ class OpenDomainProtocolHandoffService:
         ):
             raise ValueError("OPEN_DOMAIN_PROTOCOL_SIR_OPEN_DOMAIN_BINDING_MISMATCH")
         binding = self._identity_binding(result, sir.target_structure_ref)
-        if (
-            binding.identity_contract_ref != sir.identity_contract_ref
-            or binding.scope_digest != result.result_scope_digest
-        ):
+        if binding.identity_contract_ref != sir.identity_contract_ref:
             raise ValueError("OPEN_DOMAIN_PROTOCOL_SIR_P_ID_BINDING_MISMATCH")
         identity_record = self.identity_record_store.get(binding.receipt_ref)
         if identity_record is None or identity_record.validate():
