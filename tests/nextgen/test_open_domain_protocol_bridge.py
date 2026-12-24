@@ -210,6 +210,53 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         service.handoff(result, candidate_id, sir, now=now)
     assert len(runtime.calls) == runtime_call_count
 
+    revoked_record, revoked_receipt_verifier, revoked_snapshot, revoked_snapshot_verifier = build_receipt(
+        revoke_self=True,
+        target_structure_ref=sir.target_structure_ref,
+        identity_contract_ref=sir.identity_contract_ref,
+        scope_id=sir.scope_id,
+        scope_digest=scope_digest,
+        semantic_version=sir.semantic_version,
+        tenant_ref=protocol_context["rule_scope_context"]["tenant"],
+        evidence_snapshot_digest=sir.evidence_snapshot_digest,
+        now=now,
+    )
+    revoked_receipt = revoked_record.receipt
+    revoked_suffix = revoked_receipt.receipt_ref.removeprefix("p-id-receipt-sha256:")
+    revoked_binding = replace(
+        binding,
+        proof_ref="proof:p-id:" + revoked_suffix,
+        receipt_ref=revoked_receipt.receipt_ref,
+        certificate_ref=revoked_receipt.certificate_ref,
+        certificate_digest=revoked_receipt.certificate_digest,
+        identity_contract_ref=revoked_receipt.identity_contract_ref,
+        scope_digest=revoked_receipt.scope_digest,
+        checker_version=revoked_receipt.checker_version,
+    )
+    revoked_service = OpenDomainProtocolHandoffService(
+        candidate_store=CandidateStore(candidate_record),
+        identity_record_store=IdentityRecordStore(revoked_record),
+        identity_receipt_verifier=revoked_receipt_verifier,
+        revocation_snapshot_provider=RevocationProvider(revoked_snapshot),
+        revocation_snapshot_verifier=revoked_snapshot_verifier,
+        evidence_snapshot_verifier=evidence_verifier,
+        backend_registry=backend_registry,
+        protocol_runtime=runtime,
+        validation_context_provider=lambda *_args, now, **_kwargs: validation_context(
+            replace(sir_context, now=now),
+        ),
+        protocol_context_provider=lambda *_args, **_kwargs: protocol_context,
+        clock=lambda: now,
+    )
+    with pytest.raises(
+        ValueError, match="SIR_V2_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID",
+    ):
+        revoked_service.handoff(
+            replace(result, identity_bindings=(revoked_binding,)),
+            candidate_id, sir, now=now,
+        )
+    assert len(runtime.calls) == runtime_call_count
+
 
 def test_open_domain_protocol_handoff_rejects_unlocked_or_scope_mismatched_result():
     sir, _context, _registry, _backend, _receipt, _protocol_context = prepared_inputs()
