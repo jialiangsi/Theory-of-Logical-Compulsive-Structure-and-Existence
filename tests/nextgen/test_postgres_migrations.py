@@ -2971,6 +2971,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
         source_snapshot, claim_ids=all_claim_refs, scope_id=CLAIM.scope_id,
     )
+    from lcse_nextgen.open_domain_scope import OpenDomainScopeMode
     from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
     from lcse_nextgen.postgres_proof_target_contract_store import PostgresProofTargetContractStore
 
@@ -3058,6 +3059,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         rank_ref="rank:deployment-identity",
         identity_lock_required=True,
         identity_target_refs=(valid_ref,),
+        scope_mode=OpenDomainScopeMode.CLOSED_PROVEN,
     )
     assert base_scope.validate() == ()
     identity_source_snapshot = seed_evidence_store.snapshot_for_claims(
