@@ -2553,6 +2553,17 @@ class OpenDomainPipeline:
                 },
                 now=now,
             )
+        if (
+            existing_journal is not None
+            and pending_renewal_request is None
+            and _latest_versioned_payload(
+                existing_journal.payload, "identity_renewal_request",
+            ) is not None
+        ):
+            pending_renewal_request = self._load_journal_identity_renewal_request(
+                existing_journal, scope_snapshot,
+                evidence_snapshot=identity_input_snapshot,
+            )
         identity_proofs: tuple[LocalProofRecord, ...] = ()
         identity_bindings: tuple[PIdIdentityProofBinding, ...] = ()
         if scope_snapshot.identity_lock_required:
