@@ -3417,6 +3417,11 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
             scope_snapshot = app_bundle.scope_resolver.resolve(
                 principal, app_request, now=now,
             )
+            if (
+                not app_bundle.scope_resolver.verify(scope_snapshot, principal, now=now)
+                or scope_snapshot.tenant_ref != tenant_ref
+            ):
+                return False
             snapshot = app_bundle.runtime.evidence_store.snapshot_for_claims(
                 tuple(scope_snapshot.evidence_domain.claim_refs),
                 app_request.scope_id, now=now,
