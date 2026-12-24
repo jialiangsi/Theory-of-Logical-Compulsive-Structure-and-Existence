@@ -194,7 +194,10 @@ def _proof_reference_output(binding):
     }
 
 
-def _local_source_binding(source, node_ref, rule_digest="4" * 64):
+def _local_source_binding(
+    source, node_ref, rule_digest="4" * 64,
+    rule_ref="rule:lcse.ecological.proof_reference.local",
+):
     provisional = EcologicalProofReferenceBinding(
         proof_ref=source["proof"].proof_ref,
         source_kind="LOCAL_PROOF_CERTIFICATE",
@@ -204,7 +207,7 @@ def _local_source_binding(source, node_ref, rule_digest="4" * 64):
         source_contract_ref=source["contract"].contract_ref,
         source_receipt_ref="",
         certificate_node_ref=node_ref,
-        rule_ref="rule:lcse.ecological.proof_reference.local",
+        rule_ref=rule_ref,
         rule_version="1.0.0",
         rule_digest=rule_digest,
         expected_output_digest="0" * 64,
@@ -218,6 +221,7 @@ def _local_source_binding(source, node_ref, rule_digest="4" * 64):
 def _build_local_source(
     base_scope, proof_ref, dependencies, child_bindings, authority, now, *,
     rule_digests=None, claim_ref=None, evidence_refs=(),
+    root_rule_ref="rule:source-proof:root",
 ):
     assignment = {
         "proof_ref": proof_ref,
@@ -272,9 +276,9 @@ def _build_local_source(
     child_nodes = sorted(child_nodes, key=lambda item: item.node_ref)
     root = ProofCertificateNodeV2(
         node_ref="proof-node:" + proof_ref.removeprefix("proof:").replace(":", "-") + ":root",
-        rule_ref="rule:source-proof:root",
+        rule_ref=root_rule_ref,
         rule_version="1.0.0",
-        rule_digest=rule_digests.get("rule:source-proof:root", "5" * 64),
+        rule_digest=rule_digests.get(root_rule_ref, "5" * 64),
         input_node_refs=tuple(item.node_ref for item in child_nodes),
         input_slot_refs=tuple(
             "slot:source-proof-dependency:" + str(index)
