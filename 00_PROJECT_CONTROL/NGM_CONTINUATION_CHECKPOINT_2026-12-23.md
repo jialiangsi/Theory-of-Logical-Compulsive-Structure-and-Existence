@@ -1760,3 +1760,31 @@ Compose `OpenDomainProtocolHandoffService` with the real `create_postgres_protoc
 - External provider effects, provider-side atomic fencing/idempotency and independent authoritative readback remain open.
 - V6 proof-source cryptographic closure remains at its bounded claim boundary; ecological relation semantics remain `DECLARED_NOT_FORMALIZED` and worker INCONCLUSIVE intentional.
 - Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
+
+
+## 61. Real PostgreSQL OpenDomain application composed with authenticated protocol orchestration (2026-12-24)
+
+### Verified checkpoint
+
+- Code/test HEAD: `62e82648134b25a46dc306a7515a352274b627f3774051d3e4b24cb944a1f476`.
+- CI run [51605854800](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51605854800) fully green:
+  - Python 3.11/3.12/3.13: **792 passed / 4 skipped** each.
+  - PostgreSQL 16 tenant-RLS/migration/store integration: **71 passed**.
+  - compileall and JSON schema validation passed.
+
+### New real-application composition evidence
+
+- `create_postgres_open_domain_application()` now accepts and passes through an optional `revocation_verifier` to the underlying PostgreSQL OpenDomain runtime/evidence store. The factory test asserts the exact verifier is wired.
+- Extended the PostgreSQL deployment test to compose:
+  - actual `create_postgres_open_domain_application()` bundle;
+  - real PostgreSQL claim authorization grant and tenant rate limiter;
+  - real Postgres OpenDomain run/evidence/candidate stores and P_id reducer/receipt/contract stores;
+  - `OpenDomainProtocolApplicationService` using the same server-derived `TenantContextProvider`;
+  - explicit admissible candidate selection, run/idempotency/claim/scope binding and tenant-context continuity through trusted SIR builder and bridge call.
+- The test uses a test scope-resolver and recording bridge/SIR builder. It does not yet exercise the real signed `PostgresOpenDomainScopeResolver`, actual `OpenDomainProtocolHandoffService` compilation/admission, or `create_postgres_protocol_runtime()` in this same test. The separately green PostgreSQL bridge E2E still covers actual bridge→PostgreSQL RuleProtocol runtime persistence/recovery/tenant isolation.
+- A first integration attempt correctly failed closed on `OPEN_DOMAIN_LOCAL_SCOPE_HEAD_MISMATCH` because the test tried to reuse the pre-expansion base scope after object/semantic expansion. The test now uses the latest semantic-axis scope snapshot and its exact digest. This is an expected stale-scope rejection, not a production validation relaxation.
+- The claim authorization migration requires scope IDs to use the `scope:` namespace; the shared pipeline test fixture was corrected from conflating tenant and scope identifiers (`tenant:p`) to a distinct `scope:pipeline`.
+
+### Next integration gate
+
+Compose the actual signed PostgreSQL scope resolver + real proof target contract store + actual bridge service + trusted SIR builder + PostgreSQL protocol runtime into the same test. The current real application composition still uses a fake scope resolver and recording bridge. Provider execution/readback remain simulated in the separate protocol runtime E2E.
