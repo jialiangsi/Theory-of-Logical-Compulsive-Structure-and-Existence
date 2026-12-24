@@ -2023,3 +2023,42 @@ The repository already contains `ecological_relation_semantics.py` v0.1.0, which
 3. Add exact positive, negative, substitution, scope-drift, stale/revoked, cross-tenant and resource-limit tests. Keep ENVIRONMENT_DERIVATION unavailable until this verifier is complete and independently checked.
 4. Wire the same semantic result into V6 worker and the ecological admission gate; only then may the relation progress beyond INCONCLUSIVE.
 5. Proceed to controlled-provider Alpha deployment only after this gate. Alpha NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 68. Bounded ecological semantic verifier is now on both V6 worker and admission paths (2026-12-24)
+
+### Verified checkpoint
+
+- Code/test HEAD: `7e4b7bbf741cb6b338eb0c945f8ef30c4068c5c3e6ca2be2bf9bbafdc483f7fb`.
+- CI [51628467189](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51628467189) fully green:
+  - Python 3.11/3.12/3.13: **798 passed / 4 skipped** each.
+  - PostgreSQL 16: **71 passed**.
+
+### What is now connected
+
+The existing bounded semantic verifier in `ecological_relation_semantics.py` is no longer an unused utility:
+- V6 worker: after verifying signed P_id records/contracts/revocation and the full proof-reference closure, it finds the exact relation constraint and recomputes the formalized relation semantics from the participant P_id certificates. A semantic refutation returns FAIL; missing/unknown evidence remains INCONCLUSIVE; only PROVEN proceeds to the compositional root checker.
+- Admission gate: after verifying participant P_id signatures and the exact artifact/scope/evidence/rule bindings, it invokes the same semantic verifier. SATISFIED admission is unreachable unless the semantic result is PROVEN. The deterministic semantic proof digest is now included in the admission decision for audit.
+
+The P_id extension verifier was corrected to respect the actual `PSIdentityRecord` schema: scope and target bindings are checked through the signed receipt, not nonexistent record attributes. It also verifies the generation-manifest digest and candidate-language digest against the signed receipt. Empty minimum predicate sets are accepted when the finite target extension is exactly the whole frozen universe, consistent with the EAG-PS minimum-cardinality solver.
+
+### Semantic test coverage
+
+- BOUNDARY_EXCLUSION: disjoint P_id extensions → PROVEN.
+- BOUNDARY_EXCLUSION: overlapping P_id extensions → REJECTED.
+- BINARY_OPPOSITION: exactly two disjoint extensions exhaustively partition the closed universe → PROVEN.
+- Missing participant identity evidence → INCONCLUSIVE.
+- Isolated worker: a formalized relation semantic refutation returns FAIL before the generic finite-rule checker can override it.
+- Admission gate: a semantic refutation prevents SATISFIED and retains an auditable semantic result digest.
+
+### Remaining closure gap
+
+The V6 end-to-end fixture for ENVIRONMENT_DERIVATION still correctly returns INCONCLUSIVE. The source closure itself is verified, but this relation kind is not formalized. The finite semantics module currently formalizes only BOUNDARY_EXCLUSION and BINARY_OPPOSITION within a frozen closed object universe.
+
+### Next exact work
+
+1. Formalize ENVIRONMENT_DERIVATION using both baseline-scope and environment-expanded-scope P_id evidence for source A, plus expanded-scope P_id for each independent target B/C. Compare the source's finite P(S) extension/projection across the two snapshots; require it to remain unchanged.
+2. Bind environment parameter boundary, participant independence, each target's transition-necessity proof, source non-alienation, and target identity noninheritance/independence to typed proof nodes and the same scope/rank/time/precision/evidence/rule anchors.
+3. The current V6 P_id attestation only replays new-scope participant receipts. A baseline P_id receipt needs a typed, independently replayable source-scope/evidence-snapshot path (either a typed baseline P_id attestation or a P_ID_IDENTITY node in the source proof certificate with its source scope/evidence snapshot). Do not infer baseline preservation from a local proof label alone.
+4. Add positive, source-change, target-substitution, missing-baseline, stale/revoked, scope-drift and cross-tenant tests; keep ENVIRONMENT_DERIVATION DECLARED_NOT_FORMALIZED until the independent verifier is complete.
+5. After the relation gate is complete, resume controlled-provider Alpha deployment. Alpha NOT_RELEASED; Production GA NOT_STARTED.

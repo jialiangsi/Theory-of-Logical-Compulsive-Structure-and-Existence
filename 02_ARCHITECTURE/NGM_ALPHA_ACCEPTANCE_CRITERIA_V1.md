@@ -405,3 +405,12 @@ The full V6 subprocess fixture now has an exact trusted proof-reference profile.
 Existing bounded semantic verifiers cover BOUNDARY_EXCLUSION and BINARY_OPPOSITION within a closed finite object universe. ENVIRONMENT_DERIVATION, ENVIRONMENT_EVOLUTION, NECESSARY_CAUSAL_POSITION_GENERATION and SYMBIOSIS remain unavailable for SATISFIED admission.
 
 Alpha remains NOT_RELEASED. Production GA remains NOT_STARTED.
+
+
+## 23. Bounded ecological semantics now gate worker and admission (2026-12-24)
+
+CI [51628467189](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51628467189) is fully green at HEAD `7e4b7bbf741cb6b338eb0c945f8ef30c4068c5c3e6ca2be2bf9bbafdc483f7fb`: Python 3.11/3.12/3.13 each 798 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+The bounded semantic verifier is now integrated into the isolated V6 worker and admission gate. Both require PROVEN; a semantic refutation fails closed and missing evidence remains INCONCLUSIVE. Admission stores the semantic proof digest. Test coverage now includes disjoint/overlapping P_id extensions, exhaustive binary partition, missing identity evidence and worker fail-on-refutation.
+
+Only BOUNDARY_EXCLUSION and BINARY_OPPOSITION are currently FORMALIZED, and only within a frozen closed finite universe. ENVIRONMENT_DERIVATION, ENVIRONMENT_EVOLUTION, NECESSARY_CAUSAL_POSITION_GENERATION and SYMBIOSIS remain unformalized. Alpha remains NOT_RELEASED; Production GA remains NOT_STARTED.

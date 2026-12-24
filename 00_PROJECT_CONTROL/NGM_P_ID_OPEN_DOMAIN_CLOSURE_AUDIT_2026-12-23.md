@@ -533,3 +533,14 @@ The full V6 test now supplies exact signed rule digests for P_id and local proof
 The worker now explicitly refuses to convert a valid cryptographic source closure or trusted rule allowlist into ecological PASS when the relation kind's semantic availability is not FORMALIZED. Existing bounded semantics for BOUNDARY_EXCLUSION and BINARY_OPPOSITION remain the only two ecological kinds currently marked FORMALIZED; their claims are limited to a frozen closed object universe.
 
 Next: implement ENVIRONMENT_DERIVATION semantics from source/expanded P_id certificate comparison, environment-parameter anchoring, target independence, non-alienation and non-inheritance. Then bind the result into both worker and admission gate. Alpha NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 47. Semantic verifier integrated into V6 worker and admission gate (2026-12-24)
+
+CI [51628467189](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51628467189) is fully green at HEAD `7e4b7bbf741cb6b338eb0c945f8ef30c4068c5c3e6ca2be2bf9bbafdc483f7fb`: Python 3.11/3.12/3.13 each 798 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+The bounded finite semantic verifier is now called by both the isolated V6 worker and the ecological admission gate. The worker requires semantic PROVEN after P_id/source closure; REJECTED returns FAIL and unknown remains INCONCLUSIVE. The admission gate records the semantic proof digest and cannot return SATISFIED unless the same verifier returns PROVEN.
+
+Tests now cover boundary-exclusion disjoint/overlap outcomes, binary-opposition exhaustive partition, missing identity evidence and worker fail-on-refutation. The P_id semantic extension check now binds receipt fields and generation/candidate-language digests to the actual PSIdentityRecord schema. A zero-predicate minimum is allowed only when it correctly represents the entire frozen finite universe.
+
+The only currently FORMALIZED ecological kinds remain BOUNDARY_EXCLUSION and BINARY_OPPOSITION within a closed finite universe. ENVIRONMENT_DERIVATION, ENVIRONMENT_EVOLUTION, NECESSARY_CAUSAL_POSITION_GENERATION and SYMBIOSIS remain DECLARED_NOT_FORMALIZED. The full V6 environment-derivation bundle therefore remains INCONCLUSIVE. Alpha NOT_RELEASED; Production GA NOT_STARTED.

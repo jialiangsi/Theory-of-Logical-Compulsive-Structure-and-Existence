@@ -649,3 +649,12 @@ The complete V6 test now configures exact signed P_id/local-proof reference rule
 The worker now enforces the semantic boundary after source verification: valid cryptographic closure is necessary but insufficient for ecological PASS. BOUNDARY_EXCLUSION and BINARY_OPPOSITION already have bounded finite semantics in `ecological_relation_semantics.py` and are FORMALIZED only within a frozen closed object universe. ENVIRONMENT_DERIVATION, ENVIRONMENT_EVOLUTION, NECESSARY_CAUSAL_POSITION_GENERATION and SYMBIOSIS remain unformalized.
 
 Next: formalize ENVIRONMENT_DERIVATION by comparing source P_id certificates across baseline and environment-expanded scopes, binding the environment parameter boundary, independent target emergence, non-alienation and target identity non-inheritance; then wire the semantic result into worker and admission gate. Alpha NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 2026-12-24 checkpoint: bounded ecological semantics now gate both worker and admission
+
+At code/test HEAD `7e4b7bbf741cb6b338eb0c945f8ef30c4068c5c3e6ca2be2bf9bbafdc483f7fb`, CI [51628467189](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51628467189) is fully green: Python 3.11/3.12/3.13 each 798 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+The finite semantic verifier for BOUNDARY_EXCLUSION and BINARY_OPPOSITION is now invoked by both the isolated V6 worker and the ecological admission gate. The worker requires PROVEN before proceeding to the compositional root checker; REJECTED returns FAIL, and unknown remains INCONCLUSIVE. Admission records the semantic proof digest and cannot return SATISFIED without PROVEN.
+
+Tests cover disjoint and overlapping P_id extensions, exhaustive binary partition, missing identity evidence and worker fail-on-refutation. ENVIRONMENT_DERIVATION remains DECLARED_NOT_FORMALIZED; the complete V6 composition still returns INCONCLUSIVE because it requires baseline-vs-expanded source P_id preservation proof. Alpha NOT_RELEASED; Production GA NOT_STARTED.
