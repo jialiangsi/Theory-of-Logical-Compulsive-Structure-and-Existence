@@ -29,7 +29,8 @@ from lcse_nextgen.proof_certificate_v2 import build_p_id_identity_certificate_v2
 from lcse_nextgen.ps_identity_sources import (
     Ed25519PSIdentityTargetContractSigner, Ed25519PSIdentityTargetContractVerifier,
     InMemoryPSIdentityTargetContractStore, EvidenceBackedPSReductionSourceResolver,
-    PSIdentityTargetContractTerms, PSIdentityTargetContractApprovalSigner,
+    PSIdentityTargetContractTerms, PSIdentityTargetContractApprovalRequestV1,
+    PSIdentityTargetContractApprovalSigner,
     Ed25519PSIdentityTargetContractApprovalVerifier,
     PSIdentityTargetContractRenewalService,
 )
@@ -589,6 +590,11 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
         constants=old_contract.constants,
         candidate_language_complete=old_contract.candidate_language_complete,
     )
+    approval_request = PSIdentityTargetContractApprovalRequestV1.create(
+        expanded_scope, snapshot, target_structure_ref="object:a",
+        requester_ref="service:open-domain-identity-renewal",
+        now=NOW - timedelta(minutes=1),
+    )
     approval_private = Ed25519PrivateKey.generate()
     approval_signer = PSIdentityTargetContractApprovalSigner(
         approval_private,
@@ -605,6 +611,7 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
         "tenant_ref": expanded_scope.tenant_ref,
         "scope_id": expanded_scope.scope_id,
         "target_structure_ref": "object:a",
+        "request_ref": approval_request.request_ref,
         "scope_digest": identity_scope.scope_digest,
         "object_domain_digest": expanded_scope.object_domain.snapshot_digest,
         "semantic_version": expanded_scope.semantic_domain.semantic_version,
@@ -633,7 +640,7 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
     )
     renewed = renewal.issue(
         expanded_scope, snapshot, target_structure_ref="object:a",
-        terms=terms, approval=approval, now=NOW,
+        terms=terms, approval_request=approval_request, approval=approval, now=NOW,
     )
     assert renewed.validate() == ()
     assert renewed.scope_digest == identity_scope.scope_digest
@@ -657,7 +664,7 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
     ):
         renewal.issue(
             expanded_scope, snapshot, target_structure_ref="object:a",
-            terms=altered_terms, approval=approval, now=NOW,
+            terms=altered_terms, approval_request=approval_request, approval=approval, now=NOW,
         )
     assert resolver.contract_store.verify_integrity() is True
 
@@ -667,7 +674,7 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
     ):
         renewal.issue(
             expanded_scope, snapshot, target_structure_ref="object:a",
-            terms=terms, approval=tampered_approval, now=NOW,
+            terms=terms, approval_request=approval_request, approval=tampered_approval, now=NOW,
         )
 
     expired_approval = approval_signer.sign({
@@ -680,16 +687,22 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
     ):
         renewal.issue(
             expanded_scope, snapshot, target_structure_ref="object:a",
-            terms=terms, approval=expired_approval, now=NOW,
+            terms=terms, approval_request=approval_request, approval=expired_approval, now=NOW,
         )
 
     cross_target_terms = replace(terms, target_extension=("object:b",))
+    cross_target_request = PSIdentityTargetContractApprovalRequestV1.create(
+        expanded_scope, snapshot, target_structure_ref="object:b",
+        requester_ref="service:open-domain-identity-renewal",
+        now=NOW - timedelta(minutes=1),
+    )
     with pytest.raises(
         ValueError, match="PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_VERIFICATION_FAILED",
     ):
         renewal.issue(
             expanded_scope, snapshot, target_structure_ref="object:b",
-            terms=cross_target_terms, approval=approval, now=NOW,
+            terms=cross_target_terms, approval_request=cross_target_request,
+            approval=approval, now=NOW,
         )
 
     wrong_approval_key = Ed25519PrivateKey.generate()
@@ -709,7 +722,7 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
     ):
         wrong_key_renewal.issue(
             expanded_scope, snapshot, target_structure_ref="object:a",
-            terms=terms, approval=approval, now=NOW,
+            terms=terms, approval_request=approval_request, approval=approval, now=NOW,
         )
     assert resolver.contract_store.verify_integrity() is True
 
