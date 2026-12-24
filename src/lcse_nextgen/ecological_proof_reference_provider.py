@@ -32,7 +32,7 @@ class EcologicalProofReferenceAttestationProvider:
         *,
         artifact_resolver: Callable[..., EcologicalRelationProofArtifact | None],
         p_id_attestation_resolver: Callable[
-            [EcologicalProofReferenceBinding, str, Any],
+            [EcologicalProofReferenceBinding, str, Any, EcologicalRelationProofArtifact],
             EcologicalProofReferenceAttestation,
         ],
         local_proof_attestation_resolver: Callable[
@@ -57,6 +57,154 @@ class EcologicalProofReferenceAttestationProvider:
         self.local_proof_attestation_resolver = local_proof_attestation_resolver
         self.max_nodes = max_nodes
         self.max_depth = max_depth
+
+    @classmethod
+    def from_stores(
+        cls,
+        *,
+        artifact_store: Any,
+        target_contract_store: Any,
+        identity_contract_store: Any,
+        identity_record_store: Any,
+        identity_revocation_snapshot_resolver: Callable[[Any, Any], Any],
+        baseline_scope_snapshot_resolver: Callable[[str, str, Any], Any],
+        baseline_evidence_snapshot_resolver: Callable[[str, str], Any],
+        revalidation_store: Any,
+        certificate_store: Any,
+        scope_snapshot_store: Any,
+        bundle_store: Any,
+        max_nodes: int = 512,
+        max_depth: int = 32,
+    ) -> "EcologicalProofReferenceAttestationProvider":
+        """Build resolvers over the durable LCSE stores.
+
+        Historical baseline scope/evidence snapshots and signed revocation snapshots
+        remain explicit callbacks because they must be retrieved by their exact
+        immutable digests, not reconstructed from current mutable state.
+        """
+        for resolver in (
+            identity_revocation_snapshot_resolver,
+            baseline_scope_snapshot_resolver,
+            baseline_evidence_snapshot_resolver,
+        ):
+            if not callable(resolver):
+                raise ValueError("ECOLOGICAL_ATTESTATION_PROVIDER_SNAPSHOT_RESOLVER_INVALID")
+
+        def resolve_artifact(plan, task, proof, certificate):
+            target_contract = target_contract_store.get(
+                plan.new_scope.target_contract_ref,
+            )
+            if (
+                target_contract is None
+                or not getattr(target_contract, "ecological_relation_artifact_digest", "")
+            ):
+                return None
+            return artifact_store.get_by_digest(
+                target_contract.ecological_relation_artifact_digest,
+            )
+
+        def resolve_p_id(binding, parent_proof_ref, plan, artifact):
+            identity_contract = identity_contract_store.get(
+                plan.new_scope.tenant_ref,
+                plan.new_scope.scope_id,
+                binding.participant_ref,
+                binding.source_scope_digest,
+            )
+            identity_record = identity_record_store.get(binding.source_receipt_ref)
+            if identity_contract is None or identity_record is None:
+                raise ValueError("ECOLOGICAL_ATTESTATION_P_ID_SOURCE_NOT_FOUND")
+            revocation_snapshot = identity_revocation_snapshot_resolver(
+                identity_contract, identity_record,
+            )
+            baseline_scope_snapshot = None
+            baseline_evidence_snapshot = None
+            schema_version = "lcse-ecological-proof-reference-attestation/1"
+            if parent_proof_ref:
+                baseline_scope_snapshot = baseline_scope_snapshot_resolver(
+                    binding.participant_ref, binding.source_scope_digest,
+                    identity_contract,
+                )
+                baseline_evidence_snapshot = baseline_evidence_snapshot_resolver(
+                    identity_contract.source_evidence_snapshot_digest,
+                    plan.new_scope.tenant_ref,
+                )
+                schema_version = "lcse-ecological-proof-reference-attestation/2"
+            return EcologicalProofReferenceAttestation(
+                relation_ref=artifact.relation_ref,
+                binding=binding,
+                parent_proof_ref=parent_proof_ref,
+                identity_contract=identity_contract,
+                identity_record=identity_record,
+                identity_revocation_snapshot=revocation_snapshot,
+                source_scope_snapshot=baseline_scope_snapshot,
+                source_evidence_snapshot=baseline_evidence_snapshot,
+                schema_version=schema_version,
+            )
+
+        def resolve_local(binding, parent_proof_ref, plan, artifact):
+            source_proof = revalidation_store.get_proof(binding.proof_ref)
+            if source_proof is None:
+                raise ValueError("ECOLOGICAL_ATTESTATION_LOCAL_SOURCE_PROOF_NOT_FOUND")
+            source_certificate = certificate_store.get(source_proof.certificate_digest)
+            source_scope_snapshot = scope_snapshot_store.get_scope_snapshot_by_ref(
+                source_proof.scope.open_domain_scope_snapshot_ref,
+            )
+            source_target_contract = target_contract_store.get(
+                source_proof.scope.target_contract_ref,
+            )
+            source_task = next(
+                (item for item in plan.tasks if item.proof_ref == binding.proof_ref),
+                None,
+            )
+            if (
+                source_certificate is None or source_scope_snapshot is None
+                or source_target_contract is None or source_task is None
+            ):
+                raise ValueError("ECOLOGICAL_ATTESTATION_LOCAL_SOURCE_CONTEXT_NOT_FOUND")
+            task_record = revalidation_store.get_task_record(source_task.task_id)
+            if (
+                task_record is None
+                or getattr(getattr(task_record, "status", None), "value",
+                            getattr(task_record, "status", None)) != "PASS"
+                or not getattr(task_record, "receipt_digest", "")
+            ):
+                raise ValueError("ECOLOGICAL_ATTESTATION_LOCAL_SOURCE_TASK_NOT_PROVEN")
+            source_receipt = revalidation_store.get_receipt(task_record.receipt_digest)
+            bundle_digest = getattr(source_receipt, "input_bundle_digest", "")
+            source_bundle = bundle_store.get_by_digest(bundle_digest) if bundle_digest else None
+            if (
+                source_receipt is None
+                or not bundle_digest
+                or source_bundle is None
+                or source_bundle.bundle_digest != bundle_digest
+                or source_bundle.validate()
+                or source_bundle.plan.plan_id != plan.plan_id
+                or source_bundle.task != source_task
+                or source_bundle.proof != source_proof
+                or source_bundle.certificate.certificate_digest
+                    != source_certificate.certificate_digest
+            ):
+                raise ValueError("ECOLOGICAL_ATTESTATION_LOCAL_SOURCE_BUNDLE_READBACK_MISMATCH")
+            return EcologicalProofReferenceAttestation(
+                relation_ref=artifact.relation_ref,
+                binding=binding,
+                parent_proof_ref=parent_proof_ref,
+                source_proof=source_proof,
+                source_certificate=source_certificate,
+                source_scope_snapshot=source_scope_snapshot,
+                source_target_contract=source_target_contract,
+                source_revalidation_task=source_task,
+                source_revalidation_receipt=source_receipt,
+                source_replay_bundle_digest=bundle_digest,
+            )
+
+        return cls(
+            artifact_resolver=resolve_artifact,
+            p_id_attestation_resolver=resolve_p_id,
+            local_proof_attestation_resolver=resolve_local,
+            max_nodes=max_nodes,
+            max_depth=max_depth,
+        )
 
     @staticmethod
     def bindings_from_certificate(certificate: Any) -> tuple[EcologicalProofReferenceBinding, ...]:
@@ -153,7 +301,7 @@ class EcologicalProofReferenceAttestationProvider:
                 if binding.source_kind == "P_ID_RECEIPT"
                 else self.local_proof_attestation_resolver
             )
-            attestation = resolver(binding, parent_proof_ref, plan)
+            attestation = resolver(binding, parent_proof_ref, plan, artifact)
             if (
                 not isinstance(attestation, EcologicalProofReferenceAttestation)
                 or attestation.relation_ref != artifact.relation_ref
