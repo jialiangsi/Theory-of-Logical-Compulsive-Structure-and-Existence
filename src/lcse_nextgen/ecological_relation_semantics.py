@@ -611,10 +611,14 @@ def _verify_environment_obligation_witness(
         assignment = output.get("assignment")
         if not isinstance(assignment, Mapping):
             continue
-        witness = assignment.get("environment_obligation_witness")
+        witness = {
+            key.removeprefix("environment_obligation_witness_"): value
+            for key, value in assignment.items()
+            if isinstance(key, str)
+            and key.startswith("environment_obligation_witness_")
+        }
         if (
-            isinstance(witness, Mapping)
-            and witness.get("obligation_kind") == obligation_kind
+            witness.get("obligation_kind") == obligation_kind
             and witness.get("subject_ref") == expected_payload.get("subject_ref")
         ):
             matches.append(witness)
@@ -1102,7 +1106,6 @@ def _environment_derivation_semantics(
     witness_base = {
         "schema": "lcse-ecological-environment-obligation-witness/1",
         "relation_ref": constraint.relation_ref,
-        "participant_refs": list(participants),
         "scope_basis_digest": scope_snapshot.relation_basis_digest,
         "evidence_snapshot_digest": evidence_snapshot_digest,
         "rule_snapshot_digest": expanded_rule_digest,
@@ -1110,12 +1113,12 @@ def _environment_derivation_semantics(
         "source_ref": source_ref,
     }
 
-    def verify_obligation_witness(proof_ref, obligation_kind, subject_ref, facts):
+    def verify_obligation_witness(obligation_kind, subject_ref, facts):
         expected = {
             **witness_base,
             "obligation_kind": obligation_kind,
             "subject_ref": subject_ref,
-            "facts": facts,
+            **facts,
         }
         verified = _verify_environment_obligation_witness(
             artifact, relation_certificate, expected,
@@ -1133,7 +1136,7 @@ def _environment_derivation_semantics(
         "baseline_projection_digest": _projection_digest(baseline_projection),
         "expanded_projection_digest": projection_digests[source_ref],
         "baseline_receipt_ref": baseline_receipt_ref,
-        "preserved_extension": list(baseline_projection.extension),
+        "preserved_extension_digest": digest(list(baseline_projection.extension)),
     }
     for obligation_kind in (
         "SOURCE_CORE_PRESERVED",
@@ -1154,16 +1157,16 @@ def _environment_derivation_semantics(
     for participant_ref in participants:
         counterpart_refs = tuple(item for item in participants if item != participant_ref)
         facts = {
-            "counterpart_refs": list(counterpart_refs),
+            "counterpart_refs_digest": digest(list(counterpart_refs)),
             "participant_projection_digest": projection_digests[participant_ref],
-            "counterpart_projection_digests": [
+            "counterpart_projection_digests_digest": digest([
                 [item, projection_digests[item]] for item in counterpart_refs
-            ],
-            "intersection_refs": sorted(
+            ]),
+            "intersection_refs_digest": digest(sorted(
                 set(extensions[participant_ref]).intersection(
                     *(set(extensions[item]) for item in counterpart_refs)
                 )
-            ) if counterpart_refs else [],
+            )) if counterpart_refs else digest([]),
         }
         status = verify_obligation_witness(
             "PARTICIPANT_IDENTITY_INDEPENDENCE", participant_ref, facts,
@@ -1182,9 +1185,9 @@ def _environment_derivation_semantics(
             "role": role,
             "source_projection_digest": projection_digests[source_ref],
             "target_projection_digest": projection_digests[target_ref],
-            "intersection_refs": sorted(
+            "intersection_refs_digest": digest(sorted(
                 set(extensions[source_ref]).intersection(extensions[target_ref])
-            ),
+            )),
         }
         status = verify_obligation_witness(
             "TARGETS_INDEPENDENT", participant_ref, facts,
@@ -1244,8 +1247,8 @@ def _environment_derivation_semantics(
             "constraint_element_digest": element_digest,
             "relation_constraint_basis_digest": constraint.relation_constraint_basis_digest,
             "proof_target_assignment_digest": constraint.proof_target_assignment_digest,
-            "participant_identity_receipt_refs": participant_receipt_refs,
-            "participant_projection_digests": participant_projection_facts,
+            "participant_identity_receipt_refs_digest": digest(participant_receipt_refs),
+            "participant_projection_digests_digest": digest(participant_projection_facts),
         }
         for obligation_kind, proof_role in (
             ("R_SN_DERIVED_FROM_PARTICIPANT_P_ID", "DERIVED_FROM_PARTICIPANT_P_ID"),

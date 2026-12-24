@@ -369,7 +369,6 @@ def _world():
     witness_base = {
         "schema": "lcse-ecological-environment-obligation-witness/1",
         "relation_ref": RELATION_REF,
-        "participant_refs": ["object:a", "object:b"],
         "scope_basis_digest": expanded_scope.relation_basis_digest,
         "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
         "rule_snapshot_digest": dict(expanded_scope.parameter_digests)["rule_snapshot"],
@@ -377,13 +376,12 @@ def _world():
         "source_ref": "object:a",
     }
     def obligation_witness(obligation_kind, subject_ref, facts):
-        payload = {
+        return {
             **witness_base,
             "obligation_kind": obligation_kind,
             "subject_ref": subject_ref,
-            "facts": facts,
+            **facts,
         }
-        return payload
 
     element_digest = digest({
         "constraint_ref": element.constraint_ref,
@@ -396,14 +394,14 @@ def _world():
         "constraint_element_digest": element_digest,
         "relation_constraint_basis_digest": constraint.relation_constraint_basis_digest,
         "proof_target_assignment_digest": constraint.proof_target_assignment_digest,
-        "participant_identity_receipt_refs": [
+        "participant_identity_receipt_refs_digest": digest([
             ["object:a", expanded_identity_record_a.receipt.receipt_ref],
             ["object:b", expanded_identity_record_b.receipt.receipt_ref],
-        ],
-        "participant_projection_digests": [
+        ]),
+        "participant_projection_digests_digest": digest([
             ["object:a", projection_digests["object:a"]],
             ["object:b", projection_digests["object:b"]],
-        ],
+        ]),
     }
     obligation_witnesses = {
         SOURCE_CORE_REF: [obligation_witness(
@@ -411,7 +409,7 @@ def _world():
                 "baseline_projection_digest": _projection_digest(baseline_projection),
                 "expanded_projection_digest": projection_digests["object:a"],
                 "baseline_receipt_ref": baseline_identity_record.receipt.receipt_ref,
-                "preserved_extension": list(baseline_projection.extension),
+                "preserved_extension_digest": digest(list(baseline_projection.extension)),
             },
         )],
         NON_ALIENATION_REF: [obligation_witness(
@@ -425,10 +423,10 @@ def _world():
         INDEPENDENCE_REFS[0]: [
             obligation_witness(
                 "PARTICIPANT_IDENTITY_INDEPENDENCE", "object:a", {
-                    "counterpart_refs": ["object:b"],
+                    "counterpart_refs_digest": digest(["object:b"]),
                     "participant_projection_digest": projection_digests["object:a"],
-                    "counterpart_projection_digests": [["object:b", projection_digests["object:b"]]],
-                    "intersection_refs": [],
+                    "counterpart_projection_digests_digest": digest([["object:b", projection_digests["object:b"]]]),
+                    "intersection_refs_digest": digest([]),
                 },
             ),
             obligation_witness(
@@ -436,7 +434,7 @@ def _world():
                     "role": "SOURCE_SIDE",
                     "source_projection_digest": projection_digests["object:a"],
                     "target_projection_digest": projection_digests["object:b"],
-                    "intersection_refs": [],
+                    "intersection_refs_digest": digest([]),
                 },
             ),
         ],
@@ -465,10 +463,10 @@ def _world():
         INDEPENDENCE_REFS[1]: [
             obligation_witness(
                 "PARTICIPANT_IDENTITY_INDEPENDENCE", "object:b", {
-                    "counterpart_refs": ["object:a"],
+                    "counterpart_refs_digest": digest(["object:a"]),
                     "participant_projection_digest": projection_digests["object:b"],
-                    "counterpart_projection_digests": [["object:a", projection_digests["object:a"]]],
-                    "intersection_refs": [],
+                    "counterpart_projection_digests_digest": digest([["object:a", projection_digests["object:a"]]]),
+                    "intersection_refs_digest": digest([]),
                 },
             ),
             obligation_witness(
@@ -476,7 +474,7 @@ def _world():
                     "role": "TARGET_SIDE",
                     "source_projection_digest": projection_digests["object:a"],
                     "target_projection_digest": projection_digests["object:b"],
-                    "intersection_refs": [],
+                    "intersection_refs_digest": digest([]),
                 },
             ),
         ],
@@ -556,7 +554,10 @@ def _world():
                 "required_proof_refs_digest": digest(list(obligation_refs[obligation_kind])),
             }
             if witness is not None:
-                assignment["environment_obligation_witness"] = witness
+                assignment.update({
+                    "environment_obligation_witness_" + key: value
+                    for key, value in witness.items()
+                })
             output = {
                 "structure_ref": "structure:environment-obligation:" + obligation_kind.lower(),
                 "assignment": assignment,
@@ -666,14 +667,30 @@ def _replace_relation_obligation_witness(args, obligation_kind, subject_ref, mut
     node_index = next(
         index for index, node in enumerate(nodes)
         if node.node_ref in binding.certificate_node_refs
-        and node.output_structure["assignment"].get(
-            "environment_obligation_witness", {}
-        ).get("subject_ref") == subject_ref
+        and {
+            key.removeprefix("environment_obligation_witness_"): value
+            for key, value in node.output_structure["assignment"].items()
+            if key.startswith("environment_obligation_witness_")
+        }.get("subject_ref") == subject_ref
     )
     node = nodes[node_index]
     output = dict(node.output_structure)
     assignment = dict(output["assignment"])
+    witness = {
+        key.removeprefix("environment_obligation_witness_"): value
+        for key, value in assignment.items()
+        if key.startswith("environment_obligation_witness_")
+    }
+    for key in tuple(assignment):
+        if key.startswith("environment_obligation_witness_"):
+            assignment.pop(key)
+    assignment["__witness__"] = witness
     mutate(assignment)
+    witness = assignment.pop("__witness__")
+    assignment.update({
+        "environment_obligation_witness_" + key: value
+        for key, value in witness.items()
+    })
     output["assignment"] = assignment
     nodes[node_index] = SimpleNamespace(
         node_ref=node.node_ref,
@@ -938,7 +955,10 @@ def test_environment_derivation_is_inconclusive_when_non_alienation_witness_is_m
     args = _world()
     _replace_relation_obligation_witness(
         args, "SOURCE_NON_ALIENATION", "object:a",
-        lambda assignment: assignment.pop("environment_obligation_witness"),
+        lambda assignment: [
+            assignment.pop(key) for key in tuple(assignment)
+            if key.startswith("environment_obligation_witness_")
+        ],
     )
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
@@ -948,11 +968,7 @@ def test_environment_derivation_is_inconclusive_when_non_alienation_witness_is_m
 def test_environment_derivation_rejects_r_sn_minimality_witness_for_another_element():
     args = _world()
     def tamper(assignment):
-        witness = dict(assignment["environment_obligation_witness"])
-        witness["facts"] = {
-            **witness["facts"], "constraint_element_digest": "0" * 64,
-        }
-        assignment["environment_obligation_witness"] = witness
+        assignment["environment_obligation_witness_constraint_element_digest"] = "0" * 64
     _replace_relation_obligation_witness(
         args, "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
         "constraint:delegated-agency:boundary", tamper,
@@ -977,9 +993,7 @@ def test_environment_derivation_is_inconclusive_without_r_sn_non_substitutabilit
 def test_environment_derivation_rejects_target_independence_witness_with_wrong_side_role():
     args = _world()
     def tamper(assignment):
-        witness = dict(assignment["environment_obligation_witness"])
-        witness["facts"] = {**witness["facts"], "role": "SOURCE_SIDE"}
-        assignment["environment_obligation_witness"] = witness
+        assignment["environment_obligation_witness_role"] = "SOURCE_SIDE"
     _replace_relation_obligation_witness(
         args, "TARGETS_INDEPENDENT", "object:b", tamper,
     )
