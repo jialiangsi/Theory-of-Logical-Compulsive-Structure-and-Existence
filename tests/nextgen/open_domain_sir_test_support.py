@@ -51,7 +51,8 @@ class PostgresOpenDomainSIRAssemblyProvider:
                 return tenant_ref
             if field_name in {
                 "structure_id", "reference_ref", "target_structure_ref",
-                "target_ref", "owner_ref", "subject_ref",
+                "target_ref", "owner_ref", "subject_ref", "output_structure_refs",
+                "source_structure_refs", "target_structure_refs", "structure_refs",
             } and value == "account-1":
                 return target_ref
             if field_name == "identity_contract_ref" and value == "acct-id-v1":
