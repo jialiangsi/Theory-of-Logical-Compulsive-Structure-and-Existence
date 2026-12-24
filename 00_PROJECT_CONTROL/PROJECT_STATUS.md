@@ -515,3 +515,13 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 - This is still an injected recording-runtime/test-store integration. PostgreSQL protocol runtime composition, bridge-level durable lifecycle recovery, live authorization/provider dispatch and authoritative readback are not yet demonstrated.
 - Next: backend authority signature/trust refusal, then authenticated tenant PostgreSQL composition and durable request/SIR/lifecycle recovery. P_id contract renewal remains a trusted-authority issuance step, not an automatic reducer self-signing action.
 - V6 ecological subprocess proof closure and durable OpenDomain proof-revalidation outcome projection remain completed at their existing research-kernel claim boundaries. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED` and V6 worker INCONCLUSIVE remains intentional. Alpha NOT_RELEASED; Production GA NOT_STARTED; not merged to main.
+
+
+## 2026-12-24 authoritative continuation — bridge backend trust gate green
+
+- Active branch: `research/ngm-handoff-adversarial-2026-12-24`.
+- Verified checkpoint commit `402039fdc5cd6f15c6aca47b669cb8246f72c1facb9c8f02237576b11307a50d`; CI [51588457560](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51588457560) fully green: Python 3.11/3.12/3.13 each **782 passed / 3 skipped**, PostgreSQL 16 **69 passed**, compileall/JSON Schema passed.
+- Bridge negative coverage includes candidate digest/source-map drift, P_id scope drift, tenant-mismatched identity record, revoked signed P_id receipt and invalid backend authority key. Each asserts protocol runtime is not invoked.
+- Still not done: PostgreSQL protocol runtime composed directly behind the OpenDomain bridge, durable lifecycle recovery from that handoff, live authorization/provider side effect, independent authoritative readback, and OS sandbox.
+- Next implementation: add a PostgreSQL bridge E2E using the existing `test_postgres_protocol_store.py` runtime fixture and `create_postgres_protocol_runtime`, retaining authenticated tenant binding and proving exact request/SIR persistence, timeout recovery, audit-chain integrity and no-handoff on trust failure.
+- P_id target-contract renewal must remain independently authority-approved; no reducer self-signing. Ecological proof-reference semantics remain `DECLARED_NOT_FORMALIZED`; V6 worker INCONCLUSIVE remains intentional. Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
