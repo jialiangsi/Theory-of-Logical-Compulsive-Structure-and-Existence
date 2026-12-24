@@ -525,3 +525,46 @@ def test_postgres_store_reads_back_signed_input_bundle_digest(postgres_revalidat
     assert store.verify_integrity(verifier)
     assert store.get_receipt(receipt.receipt_digest) == receipt
     assert store.get_receipt(receipt.receipt_digest).input_bundle_digest == "c" * 64
+
+
+
+def test_postgres_worker_leases_only_dependency_ready_tasks(postgres_revalidation_store):
+    store, _, _, _ = postgres_revalidation_store
+    leaf = LocalProofRecord(
+        "proof:leaf", make_scope(), ProofKind.INSTANCE,
+        ("dep:identity",), ("evidence:proof:1",), ("assumption:bounded",),
+        "a" * 64, "checker:1",
+    )
+    parent = LocalProofRecord(
+        "proof:parent", make_scope(), ProofKind.INSTANCE,
+        ("proof:leaf",), ("evidence:proof:1",), ("assumption:bounded",),
+        "b" * 64, "checker:1",
+    )
+    new_scope = make_scope(evidence_snapshot_digest="evidence:proof:2")
+    plan = build_proof_revalidation_plan(
+        (parent, leaf),
+        ScopeExpansionDelta(new_scope, revoked_evidence_refs=("evidence:proof:1",)),
+        now=NOW,
+        force_revalidate_refs=("proof:leaf", "proof:parent"),
+    )
+    store.register_plan(plan, (parent, leaf), now=NOW)
+
+    first_batch = store.claim_tasks(
+        "worker:dependency-dag", limit=10, lease_seconds=3600, now=NOW,
+    )
+    assert len(first_batch) == 1
+    assert first_batch[0].task.proof_ref == "proof:leaf"
+
+    verifier, receipt = make_receipt(first_batch[0].task)
+    store.apply_receipt(
+        plan.plan_id, first_batch[0].task.task_id, receipt, verifier,
+        expected_version=1, lease=first_batch[0].lease,
+        now=NOW + timedelta(minutes=1),
+    )
+    second_batch = store.claim_tasks(
+        "worker:dependency-dag", limit=10, lease_seconds=3600,
+        now=NOW + timedelta(minutes=2),
+    )
+    assert len(second_batch) == 1
+    assert second_batch[0].task.proof_ref == "proof:parent"
+    assert store.verify_integrity(verifier)
