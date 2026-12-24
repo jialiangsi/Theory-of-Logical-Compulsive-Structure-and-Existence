@@ -13,6 +13,7 @@ from .ecological_relation_admission import (
     EcologicalRelationAdmissionDecision,
 )
 from .locality import LocalProofRecord, ScopeExpansionDelta
+from .proof_replay_bundle import ProofReplayInputBundle
 
 
 class EcologicalRelationAdmissionCoordinator:
@@ -23,7 +24,10 @@ class EcologicalRelationAdmissionCoordinator:
     the worker's lease and receipt store provide task-level recovery.
     """
 
-    def __init__(self, replay_service: Any, admission_gate: Any):
+    def __init__(
+        self, replay_service: Any, admission_gate: Any, *,
+        proof_replay_bundle_store: Any | None = None,
+    ):
         if not callable(getattr(replay_service, "replay", None)):
             raise ValueError("ECOLOGICAL_COORDINATOR_REPLAY_SERVICE_REQUIRED")
         if (
@@ -60,6 +64,12 @@ class EcologicalRelationAdmissionCoordinator:
         self.target_contract_store = admission_gate.target_contract_store
         self.artifact_store = admission_gate.artifact_store
         self.certificate_store = admission_gate.certificate_store
+        if proof_replay_bundle_store is not None and any(
+            not callable(getattr(proof_replay_bundle_store, method, None))
+            for method in ("get_by_digest", "verify_integrity", "tenant_context")
+        ):
+            raise ValueError("ECOLOGICAL_COORDINATOR_V6_BUNDLE_STORE_INVALID")
+        self.proof_replay_bundle_store = proof_replay_bundle_store
 
     @staticmethod
     def _proof_from_store(store: Any, proof_ref: str) -> LocalProofRecord:
@@ -223,10 +233,63 @@ class EcologicalRelationAdmissionCoordinator:
                 plan_created_at=plan_created_at,
             )
             plan_id = getattr(replay_result, "plan_id", "")
+            proof_replay_bundle = None
+            if getattr(constraint.relation_kind, "value", constraint.relation_kind) == "ENVIRONMENT_DERIVATION":
+                bundle_store = self.proof_replay_bundle_store
+                if (
+                    bundle_store is None
+                    or bundle_store.tenant_context() != scope_snapshot.tenant_ref
+                    or bundle_store.verify_integrity() is not True
+                ):
+                    raise ValueError("ECOLOGICAL_COORDINATOR_V6_BUNDLE_STORE_REQUIRED")
+                replay_plan = self.revalidation_store.get_plan(plan_id)
+                if replay_plan is None or replay_plan.validate():
+                    raise ValueError("ECOLOGICAL_COORDINATOR_REPLAY_PLAN_READBACK_INVALID")
+                root_tasks = tuple(
+                    task for task in replay_plan.tasks if task.proof_ref == root_ref
+                )
+                if len(root_tasks) != 1:
+                    raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_TASK_NOT_UNIQUE")
+                root_task = root_tasks[0]
+                task_record = self.revalidation_store.get_task_record(root_task.task_id)
+                if (
+                    task_record is None
+                    or task_record.status != "PASS"
+                    or not getattr(task_record, "receipt_digest", "")
+                ):
+                    raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_TASK_NOT_PASSED")
+                replay_receipt = self.revalidation_store.get_receipt(
+                    task_record.receipt_digest,
+                )
+                if (
+                    replay_receipt is None
+                    or replay_receipt.validate()
+                    or replay_receipt.task_id != root_task.task_id
+                    or replay_receipt.proof_ref != root_ref
+                    or replay_receipt.status.value != "PASS"
+                    or not replay_receipt.input_bundle_digest
+                ):
+                    raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_V6_RECEIPT_INVALID")
+                proof_replay_bundle = bundle_store.get_by_digest(
+                    replay_receipt.input_bundle_digest,
+                )
+                if (
+                    not isinstance(proof_replay_bundle, ProofReplayInputBundle)
+                    or proof_replay_bundle.validate()
+                    or proof_replay_bundle.bundle_digest != replay_receipt.input_bundle_digest
+                    or proof_replay_bundle.plan != replay_plan
+                    or proof_replay_bundle.task != root_task
+                    or proof_replay_bundle.proof.proof_ref != root_ref
+                    or proof_replay_bundle.certificate.certificate_digest != certificate.certificate_digest
+                    or proof_replay_bundle.new_scope_snapshot is None
+                    or proof_replay_bundle.new_scope_snapshot.scope_digest != scope_snapshot.scope_digest
+                ):
+                    raise ValueError("ECOLOGICAL_COORDINATOR_V6_BUNDLE_READBACK_MISMATCH")
             decision = self.admission_gate.evaluate(
                 scope_snapshot, replay_result, now=now,
                 evidence_snapshot_digest=evidence_snapshot_digest,
                 rule_snapshot_digest=rule_snapshot_digest,
+                proof_replay_bundle=proof_replay_bundle,
             )
             if (
                 not isinstance(decision, EcologicalRelationAdmissionDecision)
