@@ -6,6 +6,8 @@ from lcse_nextgen.ecological_relation_semantics import (
     EcologicalEnvironmentDenialWitnessV1,
     EcologicalRelationSemanticStatus,
     _environment_derivation_semantics,
+    _participant_projection,
+    _projection_digest,
 )
 from lcse_nextgen.model import FourValue
 from lcse_nextgen.open_domain_scope import SemanticBinding
@@ -249,7 +251,7 @@ def _world():
         "ENVIRONMENT_PARAMETER_ANCHORED": (ENV_PARAMETER_PROOF_REF,),
         "SOURCE_CORE_PRESERVED": (SOURCE_CORE_REF,),
         "SOURCE_NON_ALIENATION": (NON_ALIENATION_REF,),
-        "TARGETS_INDEPENDENT": INDEPENDENCE_REFS,
+        "TARGETS_INDEPENDENT": (INDEPENDENCE_REFS[1],),
         "TARGET_DENIAL_COLLAPSES_SOURCE_CORE": TRANSITION_REFS,
     }
     artifact = SimpleNamespace(
@@ -354,15 +356,95 @@ def _world():
         root_node_ref=denial_root.node_ref, nodes=(denial_root,),
     )
 
+    baseline_projection = _participant_projection(
+        "object:a", baseline_contract, baseline_identity_record,
+        baseline_scope,
+        tuple(sorted(item.object_ref for item in baseline_scope.object_domain.entries)),
+        evidence_snapshot.snapshot_digest,
+    )
+    expanded_source_projection = _participant_projection(
+        "object:a", expanded_contract_a, expanded_identity_record_a,
+        expanded_scope,
+        tuple(sorted(item.object_ref for item in expanded_scope.object_domain.entries)),
+        evidence_snapshot.snapshot_digest,
+    )
+    expanded_target_projection = _participant_projection(
+        "object:b", expanded_contract_b, expanded_identity_record_b,
+        expanded_scope,
+        tuple(sorted(item.object_ref for item in expanded_scope.object_domain.entries)),
+        evidence_snapshot.snapshot_digest,
+    )
+    assert baseline_projection and expanded_source_projection and expanded_target_projection
+    projection_digests = {
+        "object:a": _projection_digest(expanded_source_projection),
+        "object:b": _projection_digest(expanded_target_projection),
+    }
+    witness_base = {
+        "schema": "lcse-ecological-environment-obligation-witness/1",
+        "relation_ref": RELATION_REF,
+        "participant_refs": ["object:a", "object:b"],
+        "scope_basis_digest": expanded_scope.relation_basis_digest,
+        "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
+        "rule_snapshot_digest": dict(expanded_scope.parameter_digests)["rule_snapshot"],
+        "parameter_boundary_digest": boundary.boundary_digest,
+        "source_ref": "object:a",
+    }
+    def obligation_witness(obligation_kind, subject_ref, facts):
+        payload = {
+            **witness_base,
+            "obligation_kind": obligation_kind,
+            "subject_ref": subject_ref,
+            "facts": facts,
+        }
+        return {**payload, "witness_digest": digest(payload)}
+
+    obligation_witnesses = {
+        SOURCE_CORE_REF: obligation_witness(
+            "SOURCE_CORE_PRESERVED", "object:a", {
+                "baseline_projection_digest": _projection_digest(baseline_projection),
+                "expanded_projection_digest": projection_digests["object:a"],
+                "baseline_receipt_ref": baseline_identity_record.receipt.receipt_ref,
+                "preserved_extension": list(baseline_projection.extension),
+            },
+        ),
+        NON_ALIENATION_REF: obligation_witness(
+            "SOURCE_NON_ALIENATION", "object:a", {
+                "baseline_projection_digest": _projection_digest(baseline_projection),
+                "expanded_projection_digest": projection_digests["object:a"],
+                "baseline_receipt_ref": baseline_identity_record.receipt.receipt_ref,
+                "preserved_extension": list(baseline_projection.extension),
+            },
+        ),
+        INDEPENDENCE_REFS[0]: obligation_witness(
+            "PARTICIPANT_IDENTITY_INDEPENDENCE", "object:a", {
+                "counterpart_refs": ["object:b"],
+                "participant_projection_digest": projection_digests["object:a"],
+                "counterpart_projection_digests": [["object:b", projection_digests["object:b"]]],
+                "intersection_refs": [],
+            },
+        ),
+        INDEPENDENCE_REFS[1]: obligation_witness(
+            "PARTICIPANT_IDENTITY_INDEPENDENCE", "object:b", {
+                "counterpart_refs": ["object:a"],
+                "participant_projection_digest": projection_digests["object:b"],
+                "counterpart_projection_digests": [["object:a", projection_digests["object:a"]]],
+                "intersection_refs": [],
+            },
+        ),
+    }
+
     def local_attestation(
         proof_ref, source_certificate=None, source_scope=None, source_evidence=None,
     ):
         if source_certificate is None:
+            assignment = {
+                "proof_ref": proof_ref, "relation_ref": RELATION_REF,
+            }
+            if proof_ref in obligation_witnesses:
+                assignment["environment_obligation_witness"] = obligation_witnesses[proof_ref]
             generic_root = SimpleNamespace(
                 node_ref="proof-node:local-proof:" + proof_ref.split(":")[-1],
-                output_structure={"assignment": {
-                    "proof_ref": proof_ref, "relation_ref": RELATION_REF,
-                }},
+                output_structure={"assignment": assignment},
             )
             source_certificate = SimpleNamespace(
                 root_node_ref=generic_root.node_ref, nodes=(generic_root,),

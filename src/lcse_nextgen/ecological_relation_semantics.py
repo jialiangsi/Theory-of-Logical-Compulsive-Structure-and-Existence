@@ -565,6 +565,38 @@ def _verify_environment_denial_witness(
     return True, ""
 
 
+
+def _verify_environment_obligation_witness(
+    attestation: Any,
+    expected_payload: Mapping[str, Any],
+) -> bool | None:
+    """Verify a typed, independently replayed obligation witness payload."""
+    certificate = getattr(attestation, "source_certificate", None)
+    if certificate is None:
+        return None
+    root_ref = getattr(certificate, "root_node_ref", "")
+    roots = tuple(
+        node for node in getattr(certificate, "nodes", ())
+        if getattr(node, "node_ref", None) == root_ref
+    )
+    if len(roots) != 1:
+        return None
+    output = getattr(roots[0], "output_structure", None)
+    assignment = output.get("assignment") if isinstance(output, Mapping) else None
+    raw = assignment.get("environment_obligation_witness") if isinstance(assignment, Mapping) else None
+    if raw is None:
+        return None
+    if not isinstance(raw, Mapping):
+        return False
+    payload = {
+        key: value for key, value in raw.items()
+        if key != "witness_digest"
+    }
+    return (
+        payload == dict(expected_payload)
+        and raw.get("witness_digest") == digest(payload)
+    )
+
 def _environment_derivation_semantics(
     *,
     constraint: EcologicalRelationConstraint,
@@ -842,13 +874,17 @@ def _environment_derivation_semantics(
     environment_refs = tuple(obligation_map["ENVIRONMENT_PARAMETER_ANCHORED"].required_proof_refs)
     source_core_refs = tuple(obligation_map["SOURCE_CORE_PRESERVED"].required_proof_refs)
     non_alienation_refs = tuple(obligation_map["SOURCE_NON_ALIENATION"].required_proof_refs)
+    participant_independence_refs = tuple(
+        obligation_map["PARTICIPANT_IDENTITY_INDEPENDENCE"].required_proof_refs
+    )
     independence_refs = tuple(obligation_map["TARGETS_INDEPENDENT"].required_proof_refs)
     transition_refs = tuple(obligation_map["TARGET_DENIAL_COLLAPSES_SOURCE_CORE"].required_proof_refs)
     if (
         environment_refs != (constraint.environment_parameter_proof_ref,)
         or len(source_core_refs) != 1
         or len(non_alienation_refs) != 1
-        or len(independence_refs) < len(targets)
+        or len(participant_independence_refs) != len(participants)
+        or len(independence_refs) != len(targets)
         or len(transition_refs) != len(targets)
         or baseline_attestation.parent_proof_ref != source_core_refs[0]
         or not artifact.relation_constraint_element_bindings
@@ -1028,6 +1064,109 @@ def _environment_derivation_semantics(
             extensions=tuple((key, value) for key, value in sorted(extensions.items())),
             proof_context={"overlap_refs": tuple(sorted(overlap))},
         )
+
+    projection_digests = {
+        source_ref: _projection_digest(expanded_source_projection),
+        **{
+            target_ref: _projection_digest(projection)
+            for target_ref, projection in target_projections.items()
+        },
+    }
+    witness_base = {
+        "schema": "lcse-ecological-environment-obligation-witness/1",
+        "relation_ref": constraint.relation_ref,
+        "participant_refs": list(participants),
+        "scope_basis_digest": scope_snapshot.relation_basis_digest,
+        "evidence_snapshot_digest": evidence_snapshot_digest,
+        "rule_snapshot_digest": expanded_rule_digest,
+        "parameter_boundary_digest": boundary.boundary_digest,
+        "source_ref": source_ref,
+    }
+
+    def verify_obligation_witness(proof_ref, obligation_kind, subject_ref, facts):
+        expected = {
+            **witness_base,
+            "obligation_kind": obligation_kind,
+            "subject_ref": subject_ref,
+            "facts": facts,
+        }
+        verified = _verify_environment_obligation_witness(
+            direct_attestations.get(proof_ref), expected,
+        )
+        if verified is None:
+            return EcologicalRelationSemanticStatus.INCONCLUSIVE
+        if not verified:
+            return EcologicalRelationSemanticStatus.REJECTED
+        return EcologicalRelationSemanticStatus.PROVEN
+
+    # Source-core preservation and non-alienation must be tied to the exact
+    # independently replayed baseline/expanded P_id projections, not just
+    # represented by opaque proof-reference strings.
+    source_projection_facts = {
+        "baseline_projection_digest": _projection_digest(baseline_projection),
+        "expanded_projection_digest": projection_digests[source_ref],
+        "baseline_receipt_ref": baseline_receipt_ref,
+        "preserved_extension": list(baseline_projection.extension),
+    }
+    for proof_ref, obligation_kind in (
+        (source_core_refs[0], "SOURCE_CORE_PRESERVED"),
+        (non_alienation_refs[0], "SOURCE_NON_ALIENATION"),
+    ):
+        status = verify_obligation_witness(
+            proof_ref, obligation_kind, source_ref, source_projection_facts,
+        )
+        if status is not EcologicalRelationSemanticStatus.PROVEN:
+            return result(
+                status,
+                "ECOLOGICAL_ENVIRONMENT_" + obligation_kind + "_WITNESS_" + status.value,
+                extensions=tuple((key, value) for key, value in sorted(extensions.items())),
+            )
+
+    # Each participant's independence proof must bind its own P_id projection
+    # and every counterpart projection; the target-specific proof is separate.
+    for participant_ref, proof_ref in zip(
+        participants, participant_independence_refs,
+    ):
+        counterpart_refs = tuple(item for item in participants if item != participant_ref)
+        facts = {
+            "counterpart_refs": list(counterpart_refs),
+            "participant_projection_digest": projection_digests[participant_ref],
+            "counterpart_projection_digests": [
+                [item, projection_digests[item]] for item in counterpart_refs
+            ],
+            "intersection_refs": sorted(
+                set(extensions[participant_ref]).intersection(
+                    *(set(extensions[item]) for item in counterpart_refs)
+                )
+            ) if counterpart_refs else [],
+        }
+        status = verify_obligation_witness(
+            proof_ref, "PARTICIPANT_IDENTITY_INDEPENDENCE", participant_ref, facts,
+        )
+        if status is not EcologicalRelationSemanticStatus.PROVEN:
+            return result(
+                status,
+                "ECOLOGICAL_ENVIRONMENT_PARTICIPANT_INDEPENDENCE_WITNESS_" + status.value,
+                extensions=tuple((key, value) for key, value in sorted(extensions.items())),
+            )
+
+    for target_ref, proof_ref in zip(targets, independence_refs):
+        facts = {
+            "source_projection_digest": projection_digests[source_ref],
+            "target_projection_digest": projection_digests[target_ref],
+            "intersection_refs": sorted(
+                set(extensions[source_ref]).intersection(extensions[target_ref])
+            ),
+        }
+        status = verify_obligation_witness(
+            proof_ref, "TARGETS_INDEPENDENT", target_ref, facts,
+        )
+        if status is not EcologicalRelationSemanticStatus.PROVEN:
+            return result(
+                status,
+                "ECOLOGICAL_ENVIRONMENT_TARGET_INDEPENDENCE_WITNESS_" + status.value,
+                extensions=tuple((key, value) for key, value in sorted(extensions.items())),
+            )
 
     # Each derived target must have an independently replayed counterfactual
     # witness showing that denying that target falsifies at least one selected
