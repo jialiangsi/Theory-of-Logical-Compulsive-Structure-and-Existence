@@ -326,7 +326,12 @@ def evaluate_finite_rule_v2(
                 if slot.required_effect != (
                     "ECOLOGICAL_PROOF_REFERENCE:" + str(source_kind)
                 ):
-                    reasons.append("REQUIRED_EFFECT")
+                    if source_kind == "P_ID_RECEIPT" and slot.required_effect.endswith(":LOCAL_PROOF_CERTIFICATE"):
+                        reasons.append("P_ID_IN_LOCAL_SLOT")
+                    elif source_kind == "LOCAL_PROOF_CERTIFICATE" and slot.required_effect.endswith(":P_ID_RECEIPT"):
+                        reasons.append("LOCAL_IN_P_ID_SLOT")
+                    else:
+                        reasons.append("REQUIRED_EFFECT")
                 raise ValueError("DEBUG_EFFECT_MISMATCH_" + "_".join(reasons or ["UNKNOWN"]))
         if slot.required_structure_ref and output["structure_ref"] != slot.required_structure_ref:
             return FiniteRuleV2Evaluation(
