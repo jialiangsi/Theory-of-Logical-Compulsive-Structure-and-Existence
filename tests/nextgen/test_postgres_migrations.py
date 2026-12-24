@@ -3250,6 +3250,11 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
 
     class AppGenerator:
         def generate(self, run_request):
+            if run_request.request_id.endswith(":renewed-scope-handoff"):
+                return (replace(
+                    app_candidate,
+                    candidate_id="candidate:postgres:authenticated-handoff:renewed",
+                ),)
             return (app_candidate,)
 
     from lcse_nextgen.postgres_open_domain_run_store import PostgresOpenDomainRunStore
@@ -3487,6 +3492,10 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         def readback(self, protocol_request, record, *, now):
             observation_digest, observed_state_hash = populate_readback_evidence_store(
                 app_bundle.runtime.evidence_store, protocol_request, now=now,
+                id_prefix=(
+                    "open-domain-protocol-"
+                    + digest({"protocol_id": protocol_request.protocol_id})[:20]
+                ),
             )
             contract = record.readback_contracts[0]
             return protocol_signer.sign_readback(
@@ -3497,7 +3506,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
                 observed_state_hash=observed_state_hash,
                 outcome="MATCH",
                 observed_at=now.isoformat(),
-                receipt_id="readback:postgres-open-domain-authenticated-handoff",
+                receipt_id="readback:" + protocol_request.protocol_id,
                 provider_ref=contract[5],
                 observation_evidence_snapshot_digest=observation_digest,
             )
@@ -3806,4 +3815,49 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert semantic_axis_result.identity_bindings[0].scope_digest != (
         object_axis_result.identity_bindings[0].scope_digest
     )
+
+    renewed_app_request = replace(
+        request(),
+        request_id="request:postgres:authenticated-handoff:renewed-scope-handoff",
+        scope_snapshot_ref="open-domain-scope-sha256:" + semantic_axis_scope.scope_digest,
+    )
+    # The first protocol's readback evidence is now present in the full tenant
+    # evidence-store snapshot but is not part of this scope's evidence-domain
+    # projection. The SIR builder must bind both digests without leaking those
+    # readback records into the scope-local EvidenceGraph.
+    app_request = renewed_app_request
+    renewed_candidate_id = "candidate:postgres:authenticated-handoff:renewed"
+    with app_context.bind(tenant):
+        renewed_handoff = orchestration.execute_and_handoff(
+            principal, renewed_app_request,
+            idempotency_key=renewed_app_request.request_id,
+            candidate_id=renewed_candidate_id,
+        )
+    assert renewed_handoff.open_domain_result.overall_status == "COMPLETED"
+    assert renewed_handoff.open_domain_result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
+    renewed_binding = renewed_handoff.open_domain_result.identity_bindings[0]
+    assert renewed_binding.scope_digest == semantic_axis_result.identity_bindings[0].scope_digest
+    assert renewed_binding.identity_contract_ref == semantic_axis_result.identity_bindings[0].identity_contract_ref
+    assert renewed_handoff.handoff.lifecycle_state == "VERIFIED_COMMITTED"
+    renewed_protocol_id = renewed_handoff.handoff.protocol_id
+    assert renewed_protocol_id != protocol_id
+
+    with app_context.bind(tenant):
+        assert protocol_runtime.verify_protocol_integrity(renewed_protocol_id)
+        assert protocol_runtime.protocol_store.verify_audit_chain(renewed_protocol_id)
+        renewed_request_record, renewed_sir = protocol_runtime.load_pair(renewed_protocol_id)
+        assert renewed_request_record.protocol_id == renewed_protocol_id
+        assert renewed_request_record.sir_hash == renewed_handoff.handoff.sir_hash
+        assert sir_v2_hash(renewed_sir) == renewed_handoff.handoff.sir_hash
+        assert protocol_runtime.protocol_store.get(renewed_protocol_id).state is ProtocolState.VERIFIED_COMMITTED
+        assert execution_provider.execute_calls == 2
+        renewed_resume = restarted_protocol_runtime.resume(renewed_protocol_id)
+        assert renewed_resume.state is ProtocolState.VERIFIED_COMMITTED
+        assert execution_provider.execute_calls == 2
+        assert restarted_protocol_runtime.verify_protocol_integrity(renewed_protocol_id)
+        assert restarted_protocol_runtime.protocol_store.verify_audit_chain(renewed_protocol_id)
+
+    with pytest.raises(KeyError):
+        other_tenant_runtime.load_pair(renewed_protocol_id)
+    assert other_tenant_runtime.protocol_store.get(renewed_protocol_id) is None
 

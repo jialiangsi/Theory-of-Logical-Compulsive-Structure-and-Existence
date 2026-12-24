@@ -213,7 +213,10 @@ def _failing_observed_value(expected, operator):
     return "__mismatch__"
 
 
-def populate_readback_evidence_store(store, request, *, now=None, outcome="MATCH"):
+def populate_readback_evidence_store(
+    store, request, *, now=None, outcome="MATCH",
+    id_prefix="coordinator-readback",
+):
     raw_contract = request.output_contract["sir_readback_contracts"][0]
     target_ref = raw_contract["target_structure_ref"]
     scope_id = raw_contract["scope_id"]
@@ -229,6 +232,9 @@ def populate_readback_evidence_store(store, request, *, now=None, outcome="MATCH
         if outcome == "MISMATCH" and index == 0:
             actual = _failing_observed_value(actual, spec["comparison_operator"])
         _set_observed_path(observed_attributes, tuple(spec["attribute_path"]), actual)
+    existing_claims = {
+        item.claim_id: item for item in store.snapshot(now=now).claims
+    }
     claim_ids = []
     for index, predicate_ref in enumerate(postcondition_refs):
         spec = next(item for item in specs if item["condition_ref"] == predicate_ref)
@@ -242,7 +248,12 @@ def populate_readback_evidence_store(store, request, *, now=None, outcome="MATCH
             f"claim:coordinator-readback:{index}", target_ref, predicate_ref,
             "true", scope_id, request.semantic_version,
         )
-        store.register_claim(claim)
+        existing_claim = existing_claims.get(claim.claim_id)
+        if existing_claim is None:
+            store.register_claim(claim)
+            existing_claims[claim.claim_id] = claim
+        elif existing_claim != claim:
+            raise ValueError("READBACK_EVIDENCE_CLAIM_BINDING_CONFLICT")
         payload = {
             "claim_id": claim.claim_id, "subject_ref": target_ref,
             "predicate_ref": predicate_ref, "scope_id": scope_id,
@@ -253,12 +264,12 @@ def populate_readback_evidence_store(store, request, *, now=None, outcome="MATCH
             "observed_attributes": observed_attributes,
         }
         evidence = EvidenceRecord(
-            f"evidence:coordinator-readback:{index}", claim.claim_id,
+            f"evidence:{id_prefix}:{index}", claim.claim_id,
             "SUPPORTS" if satisfied else "REFUTES",
-            f"source:coordinator-readback:{index}", f"family:coordinator-readback:{index}",
+            f"source:{id_prefix}:{index}", f"family:{id_prefix}:{index}",
             scope_id, now.isoformat(), payload, digest(payload), EvidenceVerification.VERIFIED,
             (now + timedelta(hours=1)).isoformat(),
-            (f"provenance:coordinator-readback:{index}",),
+            (f"provenance:{id_prefix}:{index}",),
         )
         receipt = verifier.sign(
             evidence, verified_at=now.isoformat(),
