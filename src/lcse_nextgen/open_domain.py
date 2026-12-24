@@ -437,6 +437,8 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
 
 
 def _latest_versioned_payload(payload: Mapping[str, Any], prefix: str):
+    if prefix in payload:
+        return payload[prefix]
     candidates = []
     version_prefix = prefix + "_v"
     for key, value in payload.items():
@@ -446,7 +448,7 @@ def _latest_versioned_payload(payload: Mapping[str, Any], prefix: str):
                 candidates.append((int(suffix), value))
     if candidates:
         return max(candidates, key=lambda item: item[0])[1]
-    return payload.get(prefix)
+    return None
 
 
 def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
