@@ -439,3 +439,12 @@ Direct PDF page reads confirm:
 - A second runtime with `tenant:other` sees no lifecycle row and cannot load the request/SIR snapshot, confirming tenant RLS isolation at the bridge recovery boundary.
 - Integrity and audit-chain verification remain valid after rejected tamper attempts. The prior provider-timeout recovery still resumes on a fresh runtime to VERIFIED_COMMITTED.
 - Claim boundary remains deterministic test providers and test keys; live external provider behavior, KMS/HSM, OS sandbox and production acceptance are still open.
+
+
+## 39. Missing identity contract is an unresolved obligation, not a falsifier (2026-12-24)
+
+- CI [51590840686](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51590840686) green at code/test HEAD `8bd50b1e556ba3445bb7616647730af0ca28eaaa0f33a45ac4a656abbbd869e7`: Python 3.11/3.12/3.13 each **782 passed / 4 skipped**; PostgreSQL 16 **70 passed**.
+- Corrected `PSIdentityReductionService.reduce()`: `PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND` now maps to `INCONCLUSIVE` plus `P_ID_CONTRACT_RENEWAL_REQUIRED`, not `REJECTED`.
+- Rationale: absence of a fresh signed contract for the exact identity-scope digest is a missing authority prerequisite, not a structural counterexample. It must not be projected to FALSE or REJECTED.
+- Object-domain and semantic expansion tests verify that the reducer remains inconclusive until an independently signed contract is explicitly stored for the revised scope. Once present, the reducer re-runs and emits a fresh P_id receipt/proof record.
+- Next: build authority-side contract renewal/approval workflow with approved target-extension and candidate-language terms, immutable PostgreSQL store/readback, and only then invoke reducer. AI/reducer must never hold or use the authority signing key.
