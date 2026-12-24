@@ -2062,3 +2062,26 @@ The V6 end-to-end fixture for ENVIRONMENT_DERIVATION still correctly returns INC
 3. The current V6 P_id attestation only replays new-scope participant receipts. A baseline P_id receipt needs a typed, independently replayable source-scope/evidence-snapshot path (either a typed baseline P_id attestation or a P_ID_IDENTITY node in the source proof certificate with its source scope/evidence snapshot). Do not infer baseline preservation from a local proof label alone.
 4. Add positive, source-change, target-substitution, missing-baseline, stale/revoked, scope-drift and cross-tenant tests; keep ENVIRONMENT_DERIVATION DECLARED_NOT_FORMALIZED until the independent verifier is complete.
 5. After the relation gate is complete, resume controlled-provider Alpha deployment. Alpha NOT_RELEASED; Production GA NOT_STARTED.
+
+## 69. Nested baseline P_id attestation replay — worker-level gate verified (2026-12-24)
+
+**Authoritative code checkpoint:** `research/ngm-handoff-adversarial-2026-12-24` at `b00f18da80b60f0acc91f9a7f74abb424678b9aafb298200f635e66d92c7f8f7`.
+
+**CI:** run [51637116016](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51637116016) fully green:
+- Python 3.11: 800 passed, 4 skipped.
+- Python 3.12: 800 passed, 4 skipped.
+- Python 3.13: 800 passed, 4 skipped.
+- PostgreSQL 16: 71 passed.
+
+The new worker-level regression constructs a signed baseline P_id identity record, signed identity-target contract, signed Ed25519 revocation snapshot, frozen baseline EvidenceStoreSnapshot and a typed `P_ID_IDENTITY` leaf embedded in a parent source ProofCertificateV2. The parent source certificate explicitly consumes that leaf through `input_node_refs`. The independent worker replays the baseline identity against its own pinned trust authorities; a tampered baseline evidence snapshot is rejected.
+
+The test exposed and fixed two latent worker defects:
+1. The baseline dependency check referenced nonexistent `ProofCertificateNodeV2.dependency_refs`; it now checks the actual typed DAG edge `input_node_refs`.
+2. `PIdIdentityProofNodeVerifier.verify_node` returns a typed verification result, not a Boolean; the worker now requires `status == "PASS"` and an empty issue set.
+3. The transitive source-attestation digest now includes the baseline `source_evidence_snapshot`, preventing two attestations for the same proof reference from silently differing in their frozen baseline evidence.
+
+**Scope boundary — do not overstate this gate:** this is a real worker-level nested-baseline P_id replay test. It is not yet a single full V6 subprocess test combining the nested baseline attestation with the existing A→B→C source closure. The existing full V6 A→B→C subprocess closure and the PostgreSQL P(S) → OpenDomain → SIR/RuleProtocol → readback/recovery path remain separately green.
+
+Ecological semantics remain bounded: only `BOUNDARY_EXCLUSION` and `BINARY_OPPOSITION` are formalized in a closed, frozen finite object universe. `ENVIRONMENT_DERIVATION`, `ENVIRONMENT_EVOLUTION`, `NECESSARY_CAUSAL_POSITION_GENERATION` and `SYMBIOSIS` remain unavailable for SATISFIED admission. No status was promoted merely because the cryptographic source chain verified.
+
+**Next exact engineering step:** compose the nested baseline P_id attestation into the full V6 A→B→C bundle and execute it through the isolated subprocess worker, with independent trust roots, exact digest echo and tamper/revocation/expiry/parent-dependency negatives. Then implement environment-derivation semantics from the source's strict conditions: anchored environment parameter; A's core P(S) preserved without category alienation; denial of B's derivation collapses A's core identity; B/C remain independent structures and do not inherit A's identity; and the relation constraint set R(Sn) remains separate from each participant's P(S). The admission gate must enforce the same semantics as the worker before that relation can be marked FORMALIZED.

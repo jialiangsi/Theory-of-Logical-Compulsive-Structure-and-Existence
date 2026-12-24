@@ -1,7 +1,7 @@
 # NGM Alpha Acceptance Criteria V1
 
 **Status:** PRE-ALPHA ENGINEERING CONTRACT — NOT AN ALPHA RELEASE  
-**Current branch:** `research/ngm-proof-closure-admission-gate-2026-12-23`  
+**Current branch:** `research/ngm-handoff-adversarial-2026-12-24`  
 **Purpose:** Freeze the smallest end-to-end demonstration that proves the P(S) identity path is genuinely connected to the open-domain runtime, while preserving the LCSE theory's scope and proof boundaries.
 
 ## 1. Alpha scope and non-goals
@@ -414,3 +414,13 @@ CI [51628467189](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Stru
 The bounded semantic verifier is now integrated into the isolated V6 worker and admission gate. Both require PROVEN; a semantic refutation fails closed and missing evidence remains INCONCLUSIVE. Admission stores the semantic proof digest. Test coverage now includes disjoint/overlapping P_id extensions, exhaustive binary partition, missing identity evidence and worker fail-on-refutation.
 
 Only BOUNDARY_EXCLUSION and BINARY_OPPOSITION are currently FORMALIZED, and only within a frozen closed finite universe. ENVIRONMENT_DERIVATION, ENVIRONMENT_EVOLUTION, NECESSARY_CAUSAL_POSITION_GENERATION and SYMBIOSIS remain unformalized. Alpha remains NOT_RELEASED; Production GA remains NOT_STARTED.
+
+## 24. Nested baseline P_id attestation replay — worker-level verification (2026-12-24)
+
+CI [51637116016](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51637116016) is fully green at code/test HEAD `b00f18da80b60f0acc91f9a7f74abb424678b9aafb298200f635e66d92c7f8f7`: Python 3.11/3.12/3.13 each 800 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+A new worker-level test now verifies a nested baseline P_id attestation against a frozen baseline evidence snapshot, signed target identity contract, signed Ed25519 revocation snapshot and typed P_ID_IDENTITY leaf consumed by its parent source proof certificate. The worker checks the real certificate DAG edge and independently replays the identity proof. Tampered baseline evidence is rejected. The worker also binds the baseline evidence snapshot into the transitive source-attestation digest.
+
+This is not yet the full combined V6 subprocess regression: the existing A→B→C V6 subprocess closure and this nested-baseline P_id replay are currently verified in separate tests. The combined end-to-end composition remains the next proof-closure task.
+
+The bounded ecological semantic status is unchanged: only BOUNDARY_EXCLUSION and BINARY_OPPOSITION are FORMALIZED. ENVIRONMENT_DERIVATION, ENVIRONMENT_EVOLUTION, NECESSARY_CAUSAL_POSITION_GENERATION and SYMBIOSIS remain unformalized and cannot be admitted as SATISFIED. Alpha remains NOT_RELEASED; Production GA remains NOT_STARTED.
