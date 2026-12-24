@@ -3436,15 +3436,15 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
             if (
                 app_context.current() != principal_value.tenant_ref
                 or request_value.scope_snapshot_ref
-                    != "open-domain-scope-sha256:" + base_scope.scope_digest
+                    != "open-domain-scope-sha256:" + semantic_axis_scope.scope_digest
             ):
                 raise PermissionError("APP_SCOPE_BINDING_INVALID")
-            return base_scope
+            return semantic_axis_scope
 
         def verify(self, snapshot, principal_value, *, now):
             return (
                 app_context.current() == principal_value.tenant_ref
-                and snapshot == base_scope
+                and snapshot == semantic_axis_scope
             )
 
     class AppSIRBuilder:
@@ -3531,7 +3531,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     app_request = replace(
         request(),
         request_id="request:postgres:authenticated-handoff",
-        scope_snapshot_ref="open-domain-scope-sha256:" + base_scope.scope_digest,
+        scope_snapshot_ref="open-domain-scope-sha256:" + semantic_axis_scope.scope_digest,
     )
     recording_bridge = RecordingBridge()
     orchestration = OpenDomainProtocolApplicationService(
