@@ -11,6 +11,7 @@ from lcse_nextgen.dsl_to_sir_v2 import (
 from lcse_nextgen.evidence import EvidenceGraph
 from lcse_nextgen.model import CheckStatus,FourValue,RelationAssertion,StructureSnapshot,StructureRef,IdentityState,ThinkGraph
 from lcse_nextgen.relation_semantics import (
+    EcologicalEnvironmentParameterBoundaryV1,
     EcologicalRelationKind,EcologicalRelationConstraintElementProofInput,
     EcologicalRelationProofInputs,
     build_ecological_relation_proof_target_contract,
@@ -272,6 +273,25 @@ def test_sir_v2_ecological_relation_requires_signed_target_and_independent_repla
             "identity:derived-account"),
         identity_state=IdentityState.UNKNOWN,
     )
+    environment_boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref="environment:delegated-agency",
+        baseline_value_digest="d"*64,
+        expanded_value_digest="e"*64,
+        baseline_scope_basis_digest="f"*64,
+        expanded_scope_basis_digest="a"*64,
+        baseline_object_domain_digest="1"*64,
+        expanded_object_domain_digest="2"*64,
+        baseline_evidence_snapshot_digest="3"*64,
+        expanded_evidence_snapshot_digest=artifact.sir.evidence_snapshot_digest,
+        baseline_rule_snapshot_digest="4"*64,
+        expanded_rule_snapshot_digest="b"*64,
+        logic_layer_ref="logic:lcse",
+        precision_ref="precision:exact",
+        limiting_standard_ref="limit:bounded",
+        application_range_ref="range:bounded",
+        time_window_ref="time:bounded",
+        rank_ref="rank:core",
+    )
     parameters={
         "participant_p_id_proof_refs":("proof:P-id-A","proof:P-id-B"),
         "participant_independence_proof_refs":("proof:independent-A","proof:independent-B"),
@@ -284,8 +304,10 @@ def test_sir_v2_ecological_relation_requires_signed_target_and_independent_repla
         },),
         "scope_digest":"a"*64,
         "domain_rule_snapshot_digest":"b"*64,
-        "parameter_boundary_digest":"c"*64,
+        "parameter_boundary_digest":environment_boundary.boundary_digest,
         "environment_parameter_ref":"environment:delegated-agency",
+        "environment_parameter_proof_ref":"proof:environment-parameter-anchor",
+        "environment_parameter_boundary":asdict(environment_boundary),
         "source_core_preservation_proof_ref":"proof:source-core-intact",
         "source_non_alienation_proof_ref":"proof:no-category-alienation",
         "transition_necessity_proof_refs":("proof:denial-collapses-source",),
@@ -304,7 +326,7 @@ def test_sir_v2_ecological_relation_requires_signed_target_and_independent_repla
         "tenant_ref":context.scope_id,
         "scope_basis_digest":"a"*64,
         "domain_rule_snapshot_digest":"b"*64,
-        "parameter_boundary_digest":"c"*64,
+        "parameter_boundary_digest":environment_boundary.boundary_digest,
     }
     without_contract=validate_sir_v2(sir,context=validation_context)
     assert without_contract.valid
@@ -329,6 +351,8 @@ def test_sir_v2_ecological_relation_requires_signed_target_and_independent_repla
             domain_rule_snapshot_digest=parameters["domain_rule_snapshot_digest"],
             parameter_boundary_digest=parameters["parameter_boundary_digest"],
             environment_parameter_ref=parameters["environment_parameter_ref"],
+            environment_parameter_proof_ref=parameters["environment_parameter_proof_ref"],
+            environment_parameter_boundary=environment_boundary,
             source_core_preservation_proof_ref=parameters["source_core_preservation_proof_ref"],
             source_non_alienation_proof_ref=parameters["source_non_alienation_proof_ref"],
             transition_necessity_proof_refs=parameters["transition_necessity_proof_refs"],
