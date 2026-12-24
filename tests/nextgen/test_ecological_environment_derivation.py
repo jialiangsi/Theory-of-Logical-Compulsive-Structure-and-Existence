@@ -758,10 +758,8 @@ def test_environment_derivation_requires_exact_obligation_to_proof_reference_cov
         SimpleNamespace(
             obligation_kind=item.obligation_kind,
             required_proof_refs=(
-                item.required_proof_refs[:1]
-                if item.obligation_kind in {
-                    "PARTICIPANT_IDENTITY_INDEPENDENCE", "TARGETS_INDEPENDENT",
-                }
+                ()
+                if item.obligation_kind == "RELATION_CONSTRAINT_ELEMENTS_MINIMAL"
                 else item.required_proof_refs
             ),
         )
