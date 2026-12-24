@@ -3347,6 +3347,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         identity_record_store=app_bundle.runtime.identity_record_store,
         evidence_store=app_bundle.runtime.evidence_store,
         tenant_context=app_context,
+        scope_resolver=app_bundle.scope_resolver,
         evidence_verifier=evidence_verifier,
         revocation_verifier=revocation_verifier,
         assembly_provider=assembly_provider,
@@ -3413,8 +3414,12 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
                 or app_context.current() != tenant_ref
             ):
                 return False
+            scope_snapshot = app_bundle.scope_resolver.resolve(
+                principal, app_request, now=now,
+            )
             snapshot = app_bundle.runtime.evidence_store.snapshot_for_claims(
-                (CLAIM.claim_id,), app_request.scope_id, now=now,
+                tuple(scope_snapshot.evidence_domain.claim_refs),
+                app_request.scope_id, now=now,
             )
             return (
                 snapshot.tenant_ref == tenant_ref
