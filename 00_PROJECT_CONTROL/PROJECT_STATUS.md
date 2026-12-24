@@ -565,3 +565,12 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 - Missing exact-scope contract remains INCONCLUSIVE/P_ID_CONTRACT_RENEWAL_REQUIRED; AI reducer has no contract signing key.
 - Next: adversarial approval signature/expiry/scope/tenant replay and event tamper/authority rotation tests; then connect pending-approval state and re-reduction coordinator to OpenDomain durable run lifecycle.
 - Production KMS/HSM and external approval provider not yet integrated. Alpha NOT_RELEASED; Production GA NOT_STARTED; no merge to main. Ecological relation semantics remain DECLARED_NOT_FORMALIZED and V6 worker INCONCLUSIVE remains intentional.
+
+
+## 2026-12-24 authoritative continuation — P_id renewal adversarial suite green
+
+- Active branch: `research/ngm-pid-contract-renewal-2026-12-24`.
+- Verified code/test checkpoint `445a5f872218337fb88a08b1a61a3a4433b303e46bb3a8efef1f667809a24c50`; CI [51593260464](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51593260464): Python 3.11/3.12/3.13 each 783 passed / 4 skipped; PostgreSQL 16 71 passed.
+- Authority-gated P_id contract renewal now has negative tests for tampered/expired approvals, cross-target scope replay, altered terms, unrelated key and shared approval/contract trust-root configuration. PostgreSQL approval event mutation is rejected by immutable trigger; audit chain remains valid.
+- Next critical step: persist PENDING_AUTHORITY_APPROVAL in OpenDomain run lifecycle, issue an authority-signed renewal request bound to frozen scope/evidence/rule snapshots, consume signed approval, issue exact-scope contract, and resume/re-run P_id reduction without recomputing a different scope.
+- Production KMS/HSM and real approval service not integrated. Alpha NOT_RELEASED; Production GA NOT_STARTED; no merge to main. Ecological relation semantics remain DECLARED_NOT_FORMALIZED; V6 worker INCONCLUSIVE remains intentional.
