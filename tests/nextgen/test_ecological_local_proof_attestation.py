@@ -1770,9 +1770,9 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
         evidence_refs=(source_proof_evidence_refs["A"],),
-        certificate_evidence_refs=tuple(sorted((
-            source_proof_evidence_refs["A"], *baseline_evidence_refs,
-        ))),
+        # The source-A certificate commits only the evidence consumed by its
+        # own root node. Baseline P_id evidence remains in the V6 evidence
+        # snapshot and is independently bound by the P_id attestation.
         root_rule_ref=source_root_rule_refs["A"],
         extra_nodes=(baseline_reference_node,),
     )
