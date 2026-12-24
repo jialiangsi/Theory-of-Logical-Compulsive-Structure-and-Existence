@@ -599,6 +599,16 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
         requester_ref="service:open-domain-identity-renewal",
         now=NOW - timedelta(minutes=1),
     )
+    assert PSIdentityTargetContractApprovalRequestV1.from_payload(
+        approval_request.to_payload(),
+    ) == approval_request
+    tampered_request_payload = {
+        **approval_request.to_payload(),
+        "scope_digest": "0" * 64,
+    }
+    with pytest.raises(ValueError, match="PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_PAYLOAD_INTEGRITY_FAILED"):
+        PSIdentityTargetContractApprovalRequestV1.from_payload(tampered_request_payload)
+
     approval_private = Ed25519PrivateKey.generate()
     approval_signer = PSIdentityTargetContractApprovalSigner(
         approval_private,
