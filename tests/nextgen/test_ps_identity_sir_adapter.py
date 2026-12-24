@@ -97,7 +97,6 @@ def build_receipt(
         "rule_snapshot_digest": "1" * 64,
         "certificate_ref": "ps-certificate-sha256:" + certificate_digest,
         "certificate_digest": certificate_digest,
-        "checker_ref": "checker:sir-adapter",
         "checker_version": "1.0.0",
         "issued_at": (NOW - timedelta(minutes=1)).isoformat(),
         "expires_at": (NOW + timedelta(minutes=4)).isoformat(),
