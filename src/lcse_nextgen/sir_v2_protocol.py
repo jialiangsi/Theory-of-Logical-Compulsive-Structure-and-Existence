@@ -226,8 +226,8 @@ def _compile_protocol_request_from_sir_v2(
         target_structure_ref=sir.target_structure_ref,
         identity_contract_ref=sir.identity_contract_ref,
         scope_id=sir.scope_id, semantic_version=sir.semantic_version,
-        evidence_snapshot_ref=sir.evidence_snapshot_ref,
-        evidence_snapshot_digest=sir.evidence_snapshot_digest, now=now):
+        evidence_snapshot_ref=receipt.evidence_snapshot_ref,
+        evidence_snapshot_digest=receipt.evidence_snapshot_digest, now=now):
         raise ValueError("RULE_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID")
     try:
         resolution = context["rule_resolver"].resolve(context["rule_scope_context"], now=now)
