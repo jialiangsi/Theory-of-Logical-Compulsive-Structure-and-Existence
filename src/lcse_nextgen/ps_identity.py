@@ -800,6 +800,7 @@ class PSIdentityRecordStore(Protocol):
 
 class PSIdentityLockStatus(str):
     LOCKED_WITHIN_SCOPE = "LOCKED_WITHIN_SCOPE"
+    CONTRACT_RENEWAL_REQUIRED = "CONTRACT_RENEWAL_REQUIRED"
     BOUNDED_ONLY = "BOUNDED_ONLY"
     INCONCLUSIVE = "INCONCLUSIVE"
     REJECTED = "REJECTED"
@@ -818,6 +819,7 @@ class PSIdentityReductionResult:
     receipt_ref: str = ""
     receipt: PSIdentityReceiptV2 | None = None
     proof_record: LocalProofRecord | None = None
+    contract_renewal_request: PSIdentityTargetContractRenewalRequest | None = None
 
     @property
     def locked(self) -> bool:
@@ -872,6 +874,7 @@ class PSIdentityReductionService:
         )
         scope_digest = ""
         issues: list[str] = []
+        renewal_request: PSIdentityTargetContractRenewalRequest | None = None
 
         def result(status: str, *, ps_status: str = "", checker_status: str = "",
                    certificate_ref: str = "", receipt_ref: str = "",
@@ -879,7 +882,8 @@ class PSIdentityReductionService:
                    proof_record: LocalProofRecord | None = None) -> PSIdentityReductionResult:
             return PSIdentityReductionResult(
                 status, scope_digest, target_ref, tuple(sorted(set(issues))),
-                ps_status, checker_status, certificate_ref, receipt_ref, receipt, proof_record,
+                ps_status, checker_status, certificate_ref, receipt_ref, receipt,
+                proof_record, renewal_request,
             )
 
         if not isinstance(instant, datetime) or instant.tzinfo is None:
@@ -1101,6 +1105,10 @@ class PSIdentityReductionService:
                 certificate_ref=certificate_ref, receipt_ref=receipt.receipt_ref,
                 receipt=receipt, proof_record=proof_record,
             )
+        except PSIdentityTargetContractRenewalRequired as exc:
+            renewal_request = exc.request
+            issues.append("P_ID_TARGET_CONTRACT_RENEWAL_REQUIRED:" + renewal_request.request_ref)
+            return result(PSIdentityLockStatus.CONTRACT_RENEWAL_REQUIRED)
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as exc:
             failure_code = str(exc)[:256]
             if re.fullmatch(r"(?:PS|P_ID)_[A-Z0-9_]+", failure_code):
