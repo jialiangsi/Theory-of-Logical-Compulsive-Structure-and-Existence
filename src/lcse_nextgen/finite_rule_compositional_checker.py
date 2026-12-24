@@ -240,7 +240,10 @@ class FiniteRuleCompositionalCertificateChecker:
                     ):
                         return inconclusive()
 
-            if bundle.ecological_relation_artifacts:
+            if any(
+                artifact.certificate_digest == certificate.certificate_digest
+                for artifact in bundle.ecological_relation_artifacts
+            ):
                 verifier = self.ecological_relation_profile_verifier
                 if verifier is None:
                     return inconclusive()

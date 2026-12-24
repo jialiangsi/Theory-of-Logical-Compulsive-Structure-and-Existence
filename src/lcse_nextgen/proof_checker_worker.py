@@ -762,6 +762,12 @@ class HMACReferenceTrustProfile:
         """Verify the relation artifact and every bounded transitive source attestation."""
         inconclusive = False
         for artifact in bundle.ecological_relation_artifacts:
+            if bundle.certificate.certificate_digest != artifact.certificate_digest:
+                if bundle.ecological_proof_reference_attestations:
+                    return False
+                # Source-proof tasks carry the same target-bound relation artifact,
+                # but only the relation-root task evaluates its full source closure.
+                continue
             if artifact.schema_version not in {
                 "lcse-ecological-relation-proof/3",
                 "lcse-ecological-relation-proof/4",
