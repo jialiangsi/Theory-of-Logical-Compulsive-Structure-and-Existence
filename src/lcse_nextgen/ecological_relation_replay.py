@@ -518,13 +518,13 @@ class EcologicalRelationProofArtifact:
         scope_snapshot,
         evidence_snapshot,
         rule_snapshot,
-        certificate: ProofCertificateV2,
+        certificate: ProofCertificateV2 | None,
         target_contract,
     ) -> tuple[str, ...]:
         issues = list(self.validate())
         if issues:
             return tuple(sorted(set(issues)))
-        if (
+        if certificate is not None and (
             not isinstance(certificate, ProofCertificateV2)
             or certificate.validate()
         ):
@@ -611,7 +611,7 @@ class EcologicalRelationProofArtifact:
             or getattr(rule_snapshot, "snapshot_digest", None) != self.rule_snapshot_digest
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_RULE_BINDING_MISMATCH")
-        if (
+        if certificate is not None and (
             not isinstance(certificate, ProofCertificateV2)
             or certificate.certificate_digest != self.certificate_digest
         ):
