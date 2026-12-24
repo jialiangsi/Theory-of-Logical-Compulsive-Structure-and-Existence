@@ -528,13 +528,15 @@ def _replace_transition_witness(args, witness, *, source_scope=None):
         node_ref=root.node_ref,
         output_structure={"assignment": assignment},
     )
-    replacement = replace(
-        attestation,
-        source_certificate=SimpleNamespace(
-            root_node_ref=replacement_root.node_ref,
-            nodes=(replacement_root,),
-        ),
-        source_scope_snapshot=source_scope or attestation.source_scope_snapshot,
+    replacement = SimpleNamespace(
+        **{
+            **vars(attestation),
+            "source_certificate": SimpleNamespace(
+                root_node_ref=replacement_root.node_ref,
+                nodes=(replacement_root,),
+            ),
+            "source_scope_snapshot": source_scope or attestation.source_scope_snapshot,
+        }
     )
     args["proof_reference_attestations"] = tuple(
         replacement if item is attestation else item
