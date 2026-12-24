@@ -673,6 +673,7 @@ def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
     )
     from .relation_constraints import RelationConstraint, RelationConstraintKind
     from .relation_semantics import (
+        EcologicalEnvironmentParameterBoundaryV1,
         EcologicalRelationConstraint, EcologicalRelationConstraintElementProofInput,
         EcologicalRelationKind,
     )
@@ -691,6 +692,13 @@ def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
                 relation_constraint_element_bindings=tuple(
                     EcologicalRelationConstraintElementProofInput(**binding)
                     for binding in item.get("relation_constraint_element_bindings", ())
+                ),
+                environment_parameter_ref=item.get("environment_parameter_ref", ""),
+                environment_parameter_proof_ref=item.get("environment_parameter_proof_ref", ""),
+                parameter_boundary_digest=item.get("parameter_boundary_digest", ""),
+                environment_parameter_boundary=(
+                    EcologicalEnvironmentParameterBoundaryV1(**item["environment_parameter_boundary"])
+                    if isinstance(item.get("environment_parameter_boundary"), Mapping) else None
                 ),
             ) if "relation_kind" in item else RelationConstraint(
                 item["constraint_ref"], item["relation_ref"],

@@ -20,6 +20,7 @@ from .model import (
 )
 from .sir import ConstraintKind, SIRBackendRequirement, SIRConstraint, SIRProofObligation, SIRReadbackContract
 from .relation_semantics import (
+    EcologicalEnvironmentParameterBoundaryV1,
     EcologicalRelationConstraint, EcologicalRelationKind,
     EcologicalRelationConstraintElementProofInput,
     EcologicalRelationPreconditionStatus, EcologicalRelationProofInputs,
@@ -341,9 +342,23 @@ def _ecological_relation_inputs(
             else:
                 return None, ("SIR_V2_ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDINGS_INVALID",)
         values["relation_constraint_element_bindings"] = tuple(parsed_bindings)
+    if "environment_parameter_boundary" in parameters:
+        raw_boundary = parameters["environment_parameter_boundary"]
+        if isinstance(raw_boundary, EcologicalEnvironmentParameterBoundaryV1):
+            values["environment_parameter_boundary"] = raw_boundary
+        elif isinstance(raw_boundary, Mapping):
+            try:
+                values["environment_parameter_boundary"] = EcologicalEnvironmentParameterBoundaryV1(
+                    **dict(raw_boundary)
+                )
+            except (TypeError, ValueError):
+                return None, ("SIR_V2_ECOLOGICAL_RELATION_ENVIRONMENT_PARAMETER_BOUNDARY_INVALID",)
+        else:
+            return None, ("SIR_V2_ECOLOGICAL_RELATION_ENVIRONMENT_PARAMETER_BOUNDARY_INVALID",)
     for name in (
         "scope_digest", "domain_rule_snapshot_digest", "parameter_boundary_digest",
-        "environment_parameter_ref", "source_core_preservation_proof_ref",
+        "environment_parameter_ref", "environment_parameter_proof_ref",
+        "source_core_preservation_proof_ref",
         "source_non_alienation_proof_ref", "source_core_breakage_proof_ref",
         "source_categorical_alienation_proof_ref", "no_external_environment_proof_ref",
         "source_precedence_proof_ref", "target_dependency_proof_ref",
