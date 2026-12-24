@@ -525,3 +525,13 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 - Still not done: PostgreSQL protocol runtime composed directly behind the OpenDomain bridge, durable lifecycle recovery from that handoff, live authorization/provider side effect, independent authoritative readback, and OS sandbox.
 - Next implementation: add a PostgreSQL bridge E2E using the existing `test_postgres_protocol_store.py` runtime fixture and `create_postgres_protocol_runtime`, retaining authenticated tenant binding and proving exact request/SIR persistence, timeout recovery, audit-chain integrity and no-handoff on trust failure.
 - P_id target-contract renewal must remain independently authority-approved; no reducer self-signing. Ecological proof-reference semantics remain `DECLARED_NOT_FORMALIZED`; V6 worker INCONCLUSIVE remains intentional. Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
+
+
+## 2026-12-24 authoritative continuation — PostgreSQL bridge recovery E2E green
+
+- Active branch: `research/ngm-postgres-handoff-e2e-2026-12-24`.
+- Verified code/test HEAD `eacead01c0e6a8d4d21a4d650754e37dff69b61a47ed90dd470b9660e5e2860e`; CI [51589605991](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51589605991): Python 3.11/3.12/3.13 each 782 passed / 4 skipped; PostgreSQL 16 70 passed; compileall/JSON Schema passed.
+- A new PostgreSQL E2E connects OpenDomain P_id admission → SIR/0.2 backend lowering → RuleProtocol 2.2 → durable PostgreSQL request/SIR snapshot → lifecycle coordinator → idempotent execution → independent evidence-backed readback. It simulates a lost provider response, restarts with a new runtime instance, and reaches VERIFIED_COMMITTED with exact hashes/audit chain preserved and no duplicate non-idempotent effect.
+- This closes the test-level PostgreSQL handoff + lifecycle recovery integration. It remains deterministic test-provider evidence, not live provider acceptance or production security certification.
+- Next: adversarial tenant isolation and persisted request/SIR/lifecycle receipt tamper/replay; then authority-approved P_id contract renewal and formal ecological proof-reference semantics. Real authorization/KMS/provider/readback, OS sandbox, package/install/upgrade/rollback and production security/load acceptance remain open.
+- Alpha NOT_RELEASED; Production GA NOT_STARTED; no merge to main. Ecological relation semantics remain DECLARED_NOT_FORMALIZED and V6 worker INCONCLUSIVE remains intentional.
