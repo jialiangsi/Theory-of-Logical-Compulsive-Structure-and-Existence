@@ -567,43 +567,62 @@ def _verify_environment_denial_witness(
 
 
 def _verify_environment_obligation_witness(
-    attestation: Any,
+    artifact: Any,
+    relation_certificate: Any,
     expected_payload: Mapping[str, Any],
 ) -> bool | None:
-    """Verify a typed, independently replayed obligation witness payload."""
-    certificate = getattr(attestation, "source_certificate", None)
-    if certificate is None:
+    """Verify a typed witness on the relation-root obligation node.
+
+    The relation certificate's output digest and the artifact's obligation
+    binding commit the witness. Keeping it on the relation DAG avoids a
+    circular dependency between P_id snapshots and the rule snapshot that
+    validates the participant/source proof certificates.
+    """
+    if artifact is None or relation_certificate is None:
         return None
-    root_ref = getattr(certificate, "root_node_ref", "")
-    roots = tuple(
-        node for node in getattr(certificate, "nodes", ())
-        if getattr(node, "node_ref", None) == root_ref
+    obligation_kind = expected_payload.get("obligation_kind")
+    bindings = tuple(
+        item for item in getattr(artifact, "obligation_bindings", ())
+        if getattr(item, "obligation_kind", None) == obligation_kind
     )
-    if len(roots) != 1:
+    if len(bindings) != 1:
         return None
-    output = getattr(roots[0], "output_structure", None)
-    assignment = output.get("assignment") if isinstance(output, Mapping) else None
-    raw = assignment.get("environment_obligation_witnesses") if isinstance(assignment, Mapping) else None
-    if not isinstance(raw, (tuple, list)):
+    binding = bindings[0]
+    node_refs = tuple(getattr(binding, "certificate_node_refs", ()))
+    if not node_refs:
         return None
-    matches = tuple(
-        item for item in raw
-        if isinstance(item, Mapping)
-        and item.get("obligation_kind") == expected_payload.get("obligation_kind")
-    )
+    nodes = {
+        getattr(node, "node_ref", None): node
+        for node in getattr(relation_certificate, "nodes", ())
+    }
+    matches = []
+    for node_ref in node_refs:
+        node = nodes.get(node_ref)
+        if node is None:
+            return None
+        output = getattr(node, "output_structure", None)
+        if not isinstance(output, Mapping):
+            return None
+        if output.get("effect") != "ECOLOGICAL_OBLIGATION:" + obligation_kind + ":PROVEN":
+            return False
+        output_digest = getattr(node, "output_digest", "")
+        if output_digest and output_digest != digest(output):
+            return False
+        assignment = output.get("assignment")
+        if not isinstance(assignment, Mapping):
+            continue
+        witness = assignment.get("environment_obligation_witness")
+        if (
+            isinstance(witness, Mapping)
+            and witness.get("obligation_kind") == obligation_kind
+            and witness.get("subject_ref") == expected_payload.get("subject_ref")
+        ):
+            matches.append(witness)
     if not matches:
         return None
     if len(matches) != 1:
         return False
-    witness = matches[0]
-    payload = {
-        key: value for key, value in witness.items()
-        if key != "witness_digest"
-    }
-    return (
-        payload == dict(expected_payload)
-        and witness.get("witness_digest") == digest(payload)
-    )
+    return dict(matches[0]) == dict(expected_payload)
 
 def _environment_derivation_semantics(
     *,
@@ -1099,7 +1118,7 @@ def _environment_derivation_semantics(
             "facts": facts,
         }
         verified = _verify_environment_obligation_witness(
-            direct_attestations.get(proof_ref), expected,
+            artifact, relation_certificate, expected,
         )
         if verified is None:
             return EcologicalRelationSemanticStatus.INCONCLUSIVE
@@ -1116,12 +1135,12 @@ def _environment_derivation_semantics(
         "baseline_receipt_ref": baseline_receipt_ref,
         "preserved_extension": list(baseline_projection.extension),
     }
-    for proof_ref, obligation_kind in (
-        (source_core_refs[0], "SOURCE_CORE_PRESERVED"),
-        (non_alienation_refs[0], "SOURCE_NON_ALIENATION"),
+    for obligation_kind in (
+        "SOURCE_CORE_PRESERVED",
+        "SOURCE_NON_ALIENATION",
     ):
         status = verify_obligation_witness(
-            proof_ref, obligation_kind, source_ref, source_projection_facts,
+            obligation_kind, source_ref, source_projection_facts,
         )
         if status is not EcologicalRelationSemanticStatus.PROVEN:
             return result(
@@ -1132,9 +1151,7 @@ def _environment_derivation_semantics(
 
     # Each participant's independence proof must bind its own P_id projection
     # and every counterpart projection; the target-specific proof is separate.
-    for participant_ref, proof_ref in zip(
-        participants, participant_independence_refs,
-    ):
+    for participant_ref in participants:
         counterpart_refs = tuple(item for item in participants if item != participant_ref)
         facts = {
             "counterpart_refs": list(counterpart_refs),
@@ -1149,7 +1166,7 @@ def _environment_derivation_semantics(
             ) if counterpart_refs else [],
         }
         status = verify_obligation_witness(
-            proof_ref, "PARTICIPANT_IDENTITY_INDEPENDENCE", participant_ref, facts,
+            "PARTICIPANT_IDENTITY_INDEPENDENCE", participant_ref, facts,
         )
         if status is not EcologicalRelationSemanticStatus.PROVEN:
             return result(
@@ -1158,7 +1175,7 @@ def _environment_derivation_semantics(
                 extensions=tuple((key, value) for key, value in sorted(extensions.items())),
             )
 
-    for participant_ref, proof_ref in zip(participants, independence_refs):
+    for participant_ref in participants:
         role = "SOURCE_SIDE" if participant_ref == source_ref else "TARGET_SIDE"
         target_ref = targets[0]
         facts = {
@@ -1170,7 +1187,7 @@ def _environment_derivation_semantics(
             ),
         }
         status = verify_obligation_witness(
-            proof_ref, "TARGETS_INDEPENDENT", participant_ref, facts,
+            "TARGETS_INDEPENDENT", participant_ref, facts,
         )
         if status is not EcologicalRelationSemanticStatus.PROVEN:
             return result(
@@ -1230,30 +1247,14 @@ def _environment_derivation_semantics(
             "participant_identity_receipt_refs": participant_receipt_refs,
             "participant_projection_digests": participant_projection_facts,
         }
-        for proof_ref, obligation_kind, proof_role in (
-            (
-                element.constraint_proof_ref,
-                "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
-                "DERIVED_FROM_PARTICIPANT_P_ID",
-            ),
-            (
-                element.constraint_proof_ref,
-                "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
-                "ESTABLISHED",
-            ),
-            (
-                element.minimality_proof_ref,
-                "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
-                "MINIMAL",
-            ),
-            (
-                element.non_substitution_proof_ref,
-                "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
-                "NON_SUBSTITUTABLE",
-            ),
+        for obligation_kind, proof_role in (
+            ("R_SN_DERIVED_FROM_PARTICIPANT_P_ID", "DERIVED_FROM_PARTICIPANT_P_ID"),
+            ("RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED", "ESTABLISHED"),
+            ("RELATION_CONSTRAINT_ELEMENTS_MINIMAL", "MINIMAL"),
+            ("RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE", "NON_SUBSTITUTABLE"),
         ):
             status = verify_obligation_witness(
-                proof_ref, obligation_kind, element.constraint_ref,
+                obligation_kind, element.constraint_ref,
                 {**element_facts, "proof_role": proof_role},
             )
             if status is not EcologicalRelationSemanticStatus.PROVEN:
