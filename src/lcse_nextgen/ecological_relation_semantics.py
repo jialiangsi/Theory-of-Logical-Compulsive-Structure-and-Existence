@@ -133,8 +133,6 @@ def _participant_extension(
         or contract.candidate_language_complete is not True
         or participant_ref not in contract.target_extension
         or getattr(record, "tenant_ref", None) != scope_snapshot.tenant_ref
-        or getattr(record, "scope_id", None) != scope_snapshot.scope_id
-        or getattr(record, "target_structure_ref", None) != participant_ref
         or receipt.tenant_ref != scope_snapshot.tenant_ref
         or receipt.scope_id != scope_snapshot.scope_id
         or receipt.target_structure_ref != participant_ref
@@ -142,6 +140,29 @@ def _participant_extension(
         or receipt.scope_digest != contract.scope_digest
         or receipt.semantic_version != contract.semantic_version
         or receipt.certificate_digest != digest(certificate)
+        or receipt.source_evidence_snapshot_digest != evidence_snapshot_digest
+        or receipt.scope_evidence_snapshot_digest != scope_snapshot.evidence_domain.snapshot_digest
+        or receipt.rule_snapshot_ref != scope_snapshot.rule_snapshot_ref
+        or receipt.rule_version != scope_snapshot.rule_version
+        or receipt.rule_snapshot_digest != expected_rule_digest
+        or receipt.candidate_language_ref != contract.candidate_language_ref
+        or receipt.candidate_language_version != contract.candidate_language_version
+        or receipt.generation_manifest_digest != (
+            certificate.get("manifest", {}).get("manifest_hash")
+            if isinstance(certificate.get("manifest"), Mapping) else None
+        )
+        or receipt.candidate_language_digest != digest({
+            "language_ref": contract.candidate_language_ref,
+            "language_version": contract.candidate_language_version,
+            "manifest_digest": receipt.generation_manifest_digest,
+            "grammar_version": (
+                certificate.get("manifest", {}).get("grammar_version")
+                if isinstance(certificate.get("manifest"), Mapping) else None
+            ),
+            "generator_ref": contract.candidate_generator_ref,
+            "generator_version": contract.candidate_generator_version,
+            "complete": contract.candidate_language_complete,
+        })
     ):
         return None
 
@@ -154,7 +175,9 @@ def _participant_extension(
         entry.evidence_ref for entry in scope_snapshot.evidence_domain.entries
     ))
     if (
-        cert_universe != universe
+        certificate.get("schema") != "LCSE-EAG-PS-CERT/0.1.0"
+        or not isinstance(certificate.get("manifest"), Mapping)
+        or cert_universe != universe
         or cert_target != tuple(sorted(contract.target_extension))
         or certificate.get("scope_ref") != contract.scope_digest
         or certificate.get("anchor_ref") != scope_snapshot.anchor_ref
