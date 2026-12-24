@@ -25,7 +25,9 @@ from .open_domain_scope import (
     ScopeExpansionDelta as OpenDomainScopeExpansionDelta,
 )
 from .locality import LocalProofRecord, LocalScope, ProofKind
-from .proof_revalidation import ProofRevalidationPlan, build_proof_revalidation_plan
+from .proof_revalidation import (
+    ProofRevalidationPlan, ProofRevalidationStatus, build_proof_revalidation_plan,
+)
 from .proof_certificate_v2 import (
     ProofCertificateV2, build_p_id_identity_certificate_v2,
 )
@@ -744,7 +746,10 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_PROOF_REVALIDATION_STORE_INVALID")
         if type(require_durable_revalidation) is not bool:
             raise ValueError("OPEN_DOMAIN_DURABLE_REVALIDATION_REQUIREMENT_INVALID")
-        if require_durable_revalidation and proof_revalidation_store is None:
+        if require_durable_revalidation and (
+            proof_revalidation_store is None
+            or not callable(getattr(proof_revalidation_store, "list_outcomes_for_scope", None))
+        ):
             raise ValueError("OPEN_DOMAIN_DURABLE_PROOF_REVALIDATION_STORE_REQUIRED")
         self.proof_revalidation_store = proof_revalidation_store
         self.require_durable_revalidation = require_durable_revalidation
@@ -765,6 +770,61 @@ class OpenDomainPipeline:
             raise ValueError("OPEN_DOMAIN_DURABLE_RUN_STORE_REQUIRED")
         self.run_store = run_store
         self.require_durable_journal = require_durable_journal
+
+    def _overlay_revalidated_local_proofs(
+        self, scope_id: str, scope_digest: str,
+        proofs: tuple[LocalProofRecord, ...], *, now: datetime,
+    ) -> tuple[LocalProofRecord, ...]:
+        if self.proof_revalidation_store is None:
+            return proofs
+        list_outcomes = getattr(
+            self.proof_revalidation_store, "list_outcomes_for_scope", None,
+        )
+        if not callable(list_outcomes):
+            if self.require_durable_revalidation:
+                raise ValueError("OPEN_DOMAIN_REVALIDATION_OUTCOME_PROJECTION_REQUIRED")
+            return proofs
+        outcomes = list_outcomes(scope_id, scope_digest)
+        latest_by_historical: dict[str, Any] = {}
+        for outcome in outcomes:
+            if (
+                not hasattr(outcome, "historical_proof_ref")
+                or not hasattr(outcome, "status")
+                or outcome.status not in set(ProofRevalidationStatus)
+            ):
+                raise ValueError("OPEN_DOMAIN_REVALIDATION_OUTCOME_INVALID")
+            latest_by_historical[outcome.historical_proof_ref] = outcome
+
+        # PASS creates a new proof under the exact committed scope. Persist it
+        # into the local-scope ledger before the next expansion so it receives
+        # its own impact record. record_proof is immutable/idempotent, making
+        # this projection safe to replay after a crash.
+        for outcome in latest_by_historical.values():
+            if (
+                outcome.status is ProofRevalidationStatus.PASS
+                and isinstance(outcome.new_proof, LocalProofRecord)
+            ):
+                if self.local_scope_store is not None:
+                    self.local_scope_store.record_proof(outcome.new_proof, now=now)
+
+        superseded = {
+            proof_ref for proof_ref, outcome in latest_by_historical.items()
+            if outcome.status in {
+                ProofRevalidationStatus.PASS, ProofRevalidationStatus.FAIL,
+            }
+        }
+        active = {
+            proof.proof_ref: proof for proof in proofs
+            if proof.proof_ref not in superseded
+        }
+        for outcome in latest_by_historical.values():
+            if (
+                outcome.status is ProofRevalidationStatus.PASS
+                and isinstance(outcome.new_proof, LocalProofRecord)
+                and outcome.new_proof.proof_ref not in superseded
+            ):
+                active[outcome.new_proof.proof_ref] = outcome.new_proof
+        return tuple(active[key] for key in sorted(active))
 
     def run(
         self, request: OpenDomainRequest, *, now: datetime | None = None,
