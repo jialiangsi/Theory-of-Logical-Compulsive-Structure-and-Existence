@@ -343,18 +343,46 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     )
     from lcse_nextgen.relation_semantics import EcologicalRelationKind
 
-    scope, evidence_snapshot, source_resolver, identity_contract, contract_verifier, _ = (
+    scope, evidence_snapshot, source_resolver, identity_contract, contract_verifier, contract_signer = (
         _evidence_backed_fixture()
     )
+    participants = ("object:a", "object:b")
+    scope = replace(scope, identity_target_refs=participants)
+    identity_contracts = {}
+    for participant in participants:
+        body = {
+            key: value for key, value in identity_contract.body().items()
+            if key not in {"issuer_ref", "verifier_id"}
+        }
+        body.update({
+            "scope_digest": scope.to_identity_local_scope(participant).scope_digest,
+            "target_structure_ref": participant,
+            "target_extension": (participant,),
+        })
+        contract = contract_signer.sign(body)
+        assert source_resolver.contract_store.put(contract) is True
+        identity_contracts[participant] = contract
+
     identity_store = MemoryIdentityStore()
     identity_service, identity_receipt_verifier = make_service(
         projector=SnapshotPSReductionProjector(source_resolver),
         store=identity_store,
     )
-    identity_result = identity_service.reduce(scope, evidence_snapshot, now=NOW)
-    identity_record = identity_store.get(identity_result.receipt_ref)
-    assert identity_record is not None and identity_record.validate() == ()
-    identity_receipt = identity_record.receipt
+    identity_results = {
+        participant: identity_service.reduce(
+            scope, evidence_snapshot, target_structure_ref=participant, now=NOW,
+        )
+        for participant in participants
+    }
+    identity_records = {
+        participant: identity_store.get(identity_results[participant].receipt_ref)
+        for participant in participants
+    }
+    assert all(
+        record is not None and record.validate() == ()
+        for record in identity_records.values()
+    )
+    identity_receipt = identity_records[participants[0]].receipt
 
     revocation_private = Ed25519PrivateKey.generate()
     revocation_verifier_id = "ed25519:p-id-revocation:multi-hop"
@@ -472,45 +500,59 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
         source_c, binding_c, parent_ref=source_b["proof"].proof_ref,
     )
 
-    identity_proof_ref = (
-        "proof:p-id:" + identity_receipt.receipt_ref.removeprefix("p-id-receipt-sha256:")
-    )
-    identity_binding = EcologicalParticipantIdentityProofBinding(
-        participant_ref=identity_receipt.target_structure_ref,
-        proof_ref=identity_proof_ref,
-        receipt_ref=identity_receipt.receipt_ref,
-        identity_contract_ref=identity_contract.contract_ref,
-        identity_scope_digest=identity_contract.scope_digest,
-        certificate_digest=identity_receipt.certificate_digest,
-        checker_version=identity_receipt.checker_version,
-        candidate_language_digest=identity_receipt.candidate_language_digest,
-        candidate_language_complete=identity_receipt.candidate_language_complete,
-    )
-    provisional_p_id_binding = EcologicalProofReferenceBinding(
-        proof_ref=identity_proof_ref,
-        source_kind="P_ID_RECEIPT",
-        participant_ref=identity_receipt.target_structure_ref,
-        source_scope_digest=identity_contract.scope_digest,
-        source_certificate_digest=identity_receipt.certificate_digest,
-        source_contract_ref=identity_contract.contract_ref,
-        source_receipt_ref=identity_receipt.receipt_ref,
-        certificate_node_ref="proof-node:relation:child:P-id",
-        rule_ref="rule:lcse.ecological.proof_reference.p_id",
-        rule_version="1.0.0",
-        rule_digest="6" * 64,
-        expected_output_digest="0" * 64,
-    )
-    binding_p_id = replace(
-        provisional_p_id_binding,
-        expected_output_digest=digest(_proof_reference_output(provisional_p_id_binding)),
-    )
-    attestation_p_id = EcologicalProofReferenceAttestation(
-        relation_ref="relation:environment-derivation:multi-hop",
-        binding=binding_p_id,
-        identity_contract=identity_contract,
-        identity_record=identity_record,
-        identity_revocation_snapshot=active_revocation_snapshot,
-    )
+    participant_identity_bindings = []
+    p_id_bindings = []
+    p_id_attestations = []
+    for index, participant in enumerate(participants):
+        record = identity_records[participant]
+        receipt = record.receipt
+        contract = identity_contracts[participant]
+        proof_ref = "proof:p-id:" + receipt.receipt_ref.removeprefix(
+            "p-id-receipt-sha256:"
+        )
+        participant_identity_bindings.append(EcologicalParticipantIdentityProofBinding(
+            participant_ref=participant,
+            proof_ref=proof_ref,
+            receipt_ref=receipt.receipt_ref,
+            identity_contract_ref=contract.contract_ref,
+            identity_scope_digest=contract.scope_digest,
+            certificate_digest=receipt.certificate_digest,
+            checker_version=receipt.checker_version,
+            candidate_language_digest=receipt.candidate_language_digest,
+            candidate_language_complete=receipt.candidate_language_complete,
+        ))
+        provisional = EcologicalProofReferenceBinding(
+            proof_ref=proof_ref,
+            source_kind="P_ID_RECEIPT",
+            participant_ref=participant,
+            source_scope_digest=contract.scope_digest,
+            source_certificate_digest=receipt.certificate_digest,
+            source_contract_ref=contract.contract_ref,
+            source_receipt_ref=receipt.receipt_ref,
+            certificate_node_ref=f"proof-node:relation:child:P-id:{index}",
+            rule_ref="rule:lcse.ecological.proof_reference.p_id",
+            rule_version="1.0.0",
+            rule_digest="6" * 64,
+            expected_output_digest="0" * 64,
+        )
+        binding = replace(
+            provisional,
+            expected_output_digest=digest(_proof_reference_output(provisional)),
+        )
+        p_id_bindings.append(binding)
+        p_id_attestations.append(EcologicalProofReferenceAttestation(
+            relation_ref="relation:environment-derivation:multi-hop",
+            binding=binding,
+            identity_contract=contract,
+            identity_record=record,
+            identity_revocation_snapshot=active_revocation_snapshot,
+        ))
+    participant_identity_bindings = tuple(sorted(
+        participant_identity_bindings, key=lambda item: item.participant_ref,
+    ))
+    p_id_bindings = tuple(sorted(p_id_bindings, key=lambda item: item.proof_ref))
+    p_id_attestations = tuple(p_id_attestations)
+    attestation_p_id = p_id_attestations[0]
 
     obligation_rule = "rule:lcse.ecological.environment_derivation.source_core_preserved"
     obligation = EcologicalProofObligationBinding(
@@ -530,12 +572,12 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
         proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
         obligation_bindings=(obligation,),
         proof_reference_bindings=tuple(sorted(
-            (binding_a, binding_p_id), key=lambda item: item.proof_ref,
+            (binding_a, *p_id_bindings), key=lambda item: item.proof_ref,
         )),
-        participant_identity_bindings=(identity_binding,),
+        participant_identity_bindings=participant_identity_bindings,
     )
     attestations = tuple(sorted(
-        (attestation_a, attestation_p_id, attestation_b, attestation_c),
+        (attestation_a, *p_id_attestations, attestation_b, attestation_c),
         key=lambda item: (
             item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
         ),
@@ -558,11 +600,12 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
             },
         },
     }
+    first_contract = identity_contracts[participants[0]]
     profile.ps_identity_authorities = {
         (
             identity_receipt.issuer_ref, identity_receipt.verifier_id,
-            identity_receipt.checker_ref, identity_contract.issuer_ref,
-            identity_contract.verifier_id,
+            identity_receipt.checker_ref, first_contract.issuer_ref,
+            first_contract.verifier_id,
         ): (identity_receipt_verifier, contract_verifier),
     }
     profile.ps_identity_revocation_authorities = {
