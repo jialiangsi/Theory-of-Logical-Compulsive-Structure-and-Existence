@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 import stat
 import sys
+from types import SimpleNamespace
 from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -25,8 +26,8 @@ from .proof_revalidation import (
     ProofRevalidationStatus,
 )
 from .ps_identity import (
-    Ed25519PSIdentityReceiptVerifier, PSIdentityReductionService,
-    SnapshotPSReductionProjector,
+    Ed25519PSIdentityReceiptVerifier, PIdIdentityProofNodeVerifier,
+    PSIdentityReductionService, SnapshotPSReductionProjector,
 )
 from .ps_identity_sources import (
     Ed25519PSIdentityTargetContractVerifier,
@@ -433,21 +434,80 @@ class HMACReferenceTrustProfile:
         contract = attestation.identity_contract
         record = attestation.identity_record
         receipt = record.receipt
-        scope = bundle.new_scope_snapshot
         binding = attestation.binding
+        nested_baseline = bool(attestation.parent_proof_ref)
+        scope = (
+            attestation.source_scope_snapshot
+            if nested_baseline else bundle.new_scope_snapshot
+        )
+        evidence_snapshot = (
+            attestation.source_evidence_snapshot
+            if nested_baseline else getattr(bundle, "evidence_snapshot", None)
+        )
+        if evidence_snapshot is None:
+            return None
+
         artifacts = tuple(
             item for item in getattr(bundle, "ecological_relation_artifacts", ())
             if getattr(item, "relation_ref", None) == attestation.relation_ref
         )
         if len(artifacts) != 1:
             return False
-        identity_bindings = tuple(
-            item for item in getattr(artifacts[0], "participant_identity_bindings", ())
-            if getattr(item, "participant_ref", None) == binding.participant_ref
-        )
-        if len(identity_bindings) != 1:
-            return False
-        identity_binding = identity_bindings[0]
+
+        p_id_node = None
+        if nested_baseline:
+            parents = tuple(
+                item for item in bundle.ecological_proof_reference_attestations
+                if item.relation_ref == attestation.relation_ref
+                and item.binding.proof_ref == attestation.parent_proof_ref
+                and item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
+            )
+            if len(parents) != 1:
+                return False
+            parent = parents[0]
+            if (
+                parent.source_scope_snapshot is None
+                or parent.source_scope_snapshot.scope_digest != scope.scope_digest
+                or parent.source_certificate is None
+            ):
+                return False
+            p_id_nodes = tuple(
+                node for node in parent.source_certificate.nodes
+                if node.node_kind == "P_ID_IDENTITY"
+                and isinstance(node.output_structure, dict)
+                and isinstance(node.output_structure.get("assignment"), dict)
+                and node.output_structure["assignment"].get("receipt_ref")
+                    == receipt.receipt_ref
+            )
+            if len(p_id_nodes) != 1:
+                return False
+            p_id_node = p_id_nodes[0]
+            if not any(
+                p_id_node.node_ref in node.dependency_refs
+                for node in parent.source_certificate.nodes
+                if node.node_ref != p_id_node.node_ref
+            ):
+                return False
+            identity_binding = SimpleNamespace(
+                proof_ref=binding.proof_ref,
+                receipt_ref=binding.source_receipt_ref,
+                identity_contract_ref=binding.source_contract_ref,
+                identity_scope_digest=binding.source_scope_digest,
+                certificate_digest=binding.source_certificate_digest,
+                checker_version=receipt.checker_version,
+                candidate_language_digest=receipt.candidate_language_digest,
+                candidate_language_complete=receipt.candidate_language_complete,
+                validate=lambda: (),
+            )
+        else:
+            identity_bindings = tuple(
+                item for item in getattr(artifacts[0], "participant_identity_bindings", ())
+                if getattr(item, "participant_ref", None) == binding.participant_ref
+            )
+            if len(identity_bindings) != 1:
+                return False
+            identity_binding = identity_bindings[0]
+
         validate_identity_binding = getattr(identity_binding, "validate", None)
         if (
             not callable(validate_identity_binding)
@@ -498,6 +558,8 @@ class HMACReferenceTrustProfile:
             or contract.candidate_language_complete != (receipt.candidate_language_complete == "true")
             or contract.source_evidence_snapshot_digest != receipt.source_evidence_snapshot_digest
             or contract.scope_evidence_snapshot_digest != receipt.scope_evidence_snapshot_digest
+            or evidence_snapshot.tenant_ref != scope.tenant_ref
+            or evidence_snapshot.snapshot_digest != receipt.source_evidence_snapshot_digest
         ):
             return False
         expected_contract = {
@@ -551,13 +613,6 @@ class HMACReferenceTrustProfile:
             and record.tenant_ref == scope.tenant_ref
         ):
             return False
-
-        # A signed P_id receipt is an attestation, not a substitute for replaying
-        # the finite P(S) certificate. Reconstruct the evidence-backed projector
-        # inside the isolated worker from the pinned trust roots and the V6 bundle.
-        evidence_snapshot = getattr(bundle, "evidence_snapshot", None)
-        if evidence_snapshot is None:
-            return None
 
         class _AttestedContractStore:
             def tenant_context(self):
@@ -618,9 +673,27 @@ class HMACReferenceTrustProfile:
                 receipt_ref=receipt.receipt_ref,
                 now=now,
             )
+            if replay_issues:
+                return False
+            if nested_baseline:
+                claims = tuple(
+                    item for item in evidence_snapshot.claims
+                    if item.claim_id == p_id_node.claim_ref
+                )
+                if len(claims) != 1:
+                    return False
+                node_verifier = PIdIdentityProofNodeVerifier(identity_service)
+                if node_verifier.verify_node(
+                    p_id_node,
+                    scope_snapshot=scope,
+                    evidence_snapshot=evidence_snapshot,
+                    claim=claims[0],
+                    now=now,
+                ) is not True:
+                    return False
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
             return False
-        return not replay_issues
+        return True
 
     def _verify_local_proof_attestation(self, bundle, attestation, now):
         if self.proof_revalidation_verifier is None:
