@@ -12,6 +12,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 psycopg = pytest.importorskip("psycopg")
 
+from lcse_nextgen.eag_ps import digest
+
 from lcse_nextgen.postgres_migrations import apply_migrations
 from lcse_nextgen.postgres_protocol_store import PostgresProtocolStore
 from lcse_nextgen.postgres_proof_revalidation_store import PostgresProofRevalidationStore
@@ -2466,7 +2468,6 @@ def test_postgres_ecological_relation_proof_artifact_store_is_immutable_and_tena
 
 
 def _make_p_id_record(tenant_ref: str, private_key, *, scope_digest="a" * 64):
-    from lcse_nextgen.eag_ps import digest
     from lcse_nextgen.ps_identity import Ed25519PSIdentityReceiptSigner
 
     now = datetime.now(timezone.utc)
