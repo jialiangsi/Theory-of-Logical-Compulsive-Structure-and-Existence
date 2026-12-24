@@ -1312,12 +1312,11 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "A": {
             "proof_ref": "proof:two-p-id-source:A",
             "dependencies": ("proof:two-p-id-source:B",),
-            # _build_local_source canonicalizes child nodes by node_ref;
-            # "baseline-source-A" sorts before "source-A:child-B", so the
-            # P_id receipt occupies the first rule input slot.
+            # The source-A rule slots must follow the canonical child-node
+            # order emitted by _build_local_source.
             "input_effects": (
-                "ECOLOGICAL_PROOF_REFERENCE:P_ID_RECEIPT",
                 "ECOLOGICAL_PROOF_REFERENCE:LOCAL_PROOF_CERTIFICATE",
+                "ECOLOGICAL_PROOF_REFERENCE:P_ID_RECEIPT",
             ),
         },
         "B": {

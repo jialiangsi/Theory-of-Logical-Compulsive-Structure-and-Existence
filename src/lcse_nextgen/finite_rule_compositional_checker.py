@@ -542,14 +542,12 @@ class FiniteRuleCompositionalCertificateChecker:
             or relation_target.target_ref != plan.new_scope.target_ref
             or relation_target.semantic_version != plan.new_scope.semantic_version
         ):
-            if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_1")
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if (
             plan.new_scope.relation_constraints_digest
             and relation_target.relation_constraint_assignment_digest
             != plan.new_scope.relation_constraints_digest
         ):
-            if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_2")
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
 
         # A non-root source proof has its own historical target contract. It is
@@ -583,7 +581,6 @@ class FiniteRuleCompositionalCertificateChecker:
                 or target.required_proof_refs != proof.dependency_refs
                 or target.required_assumption_refs != certificate.assumption_refs
             ):
-                if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_3")
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
             try:
                 trusted_source_target = (
@@ -592,7 +589,6 @@ class FiniteRuleCompositionalCertificateChecker:
             except Exception:
                 trusted_source_target = False
             if not trusted_source_target:
-                if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_4")
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
 
         p_id_targets = tuple(sorted(
@@ -606,7 +602,6 @@ class FiniteRuleCompositionalCertificateChecker:
                 set(relation_target.required_identity_target_refs)
             )
         ):
-            if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_5")
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if not self._scope_replay_compatible(
             proof.scope, plan.new_scope,
@@ -730,7 +725,6 @@ class FiniteRuleCompositionalCertificateChecker:
                 if status == "INCONCLUSIVE":
                     return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
                 if status != "PASS":
-                    if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_6")
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
                 outputs[node.node_ref] = node.output_structure
                 continue
@@ -824,7 +818,6 @@ class FiniteRuleCompositionalCertificateChecker:
                         )
                     )
                 ):
-                    if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_7")
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
                 if source_kind == "LOCAL_PROOF_CERTIFICATE":
                     local_reference_proof_refs.append(assignment["proof_ref"])
@@ -844,7 +837,6 @@ class FiniteRuleCompositionalCertificateChecker:
             for parent_ref, slot_ref in zip(node.input_node_refs, node.input_slot_refs):
                 parent_output = outputs.get(parent_ref)
                 if parent_output is None:
-                    if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_8")
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
                 input_outputs[slot_ref] = parent_output
             evaluation = evaluate_finite_rule_v2(
@@ -853,13 +845,11 @@ class FiniteRuleCompositionalCertificateChecker:
             if evaluation.status is CheckStatus.UNKNOWN:
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
             if evaluation.status is CheckStatus.FAIL:
-                if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_9_" + "_".join(evaluation.errors))
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
             if (
                 evaluation.output != dict(node.output_structure)
                 or evaluation.output_digest != node.output_digest
             ):
-                if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_10")
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
             evidence_status = self._verify_node_evidence(
                 node, evaluation.output, claim, records, entries, graph,
@@ -873,22 +863,18 @@ class FiniteRuleCompositionalCertificateChecker:
                 ),
             )
             if evidence_status is not None:
-                if proof.proof_ref == "proof:two-p-id-source:A" and evidence_status is ProofRevalidationStatus.FAIL: raise ValueError("DEBUG_CHECK_EVIDENCE_FAIL")
                 return self._decision(proof, certificate, evidence_status)
             if not set(node.assumption_refs).issubset(set(plan.new_scope.assumptions)):
-                if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_11")
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
             outputs[node.node_ref] = evaluation.output
 
         root_output = outputs.get(certificate.root_node_ref)
         if root_output is None:
-            if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_12")
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if source_proof_target_contract is not None and (
             tuple(sorted(local_reference_proof_refs))
             != tuple(sorted(proof.dependency_refs))
         ):
-            if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_13")
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if (
             target.expected_structure_ref != root_output["structure_ref"]
@@ -901,7 +887,6 @@ class FiniteRuleCompositionalCertificateChecker:
                 certificate.assumption_refs
             )
         ):
-            if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_14")
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
 
         root_node = next(
@@ -923,7 +908,6 @@ class FiniteRuleCompositionalCertificateChecker:
             or root_claim.subject_ref != root_claim_subject
             or root_claim.semantics_version != plan.new_scope.semantic_version
         ):
-            if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_15")
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         heartbeat()
         instance_ref = (

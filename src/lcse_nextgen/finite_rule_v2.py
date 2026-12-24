@@ -314,25 +314,9 @@ def evaluate_finite_rule_v2(
                 )
             )
             if not typed_proof_reference:
-                reasons = []
-                if source_kind not in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}:
-                    reasons.append("SOURCE_KIND")
-                if not isinstance(proof_ref, str) or not proof_ref.startswith("proof:"):
-                    reasons.append("PROOF_REF")
-                if not isinstance(proof_ref, str) or output["effect"] != (
-                    "ECOLOGICAL_PROOF_REFERENCE:" + proof_ref + ":PROVEN"
-                ):
-                    reasons.append("OUTPUT_EFFECT")
-                if slot.required_effect != (
-                    "ECOLOGICAL_PROOF_REFERENCE:" + str(source_kind)
-                ):
-                    if source_kind == "P_ID_RECEIPT" and slot.required_effect.endswith(":LOCAL_PROOF_CERTIFICATE"):
-                        reasons.append("P_ID_IN_LOCAL_SLOT")
-                    elif source_kind == "LOCAL_PROOF_CERTIFICATE" and slot.required_effect.endswith(":P_ID_RECEIPT"):
-                        reasons.append("LOCAL_IN_P_ID_SLOT")
-                    else:
-                        reasons.append("REQUIRED_EFFECT")
-                raise ValueError("DEBUG_EFFECT_MISMATCH_" + "_".join(reasons or ["UNKNOWN"]))
+                return FiniteRuleV2Evaluation(
+                    CheckStatus.FAIL, errors=("FINITE_RULE_V2_PREDECESSOR_EFFECT_MISMATCH",),
+                )
         if slot.required_structure_ref and output["structure_ref"] != slot.required_structure_ref:
             return FiniteRuleV2Evaluation(
                 CheckStatus.FAIL, errors=("FINITE_RULE_V2_PREDECESSOR_STRUCTURE_MISMATCH",),
