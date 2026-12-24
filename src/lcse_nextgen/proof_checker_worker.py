@@ -481,21 +481,12 @@ class HMACReferenceTrustProfile:
                 or parent_certificate.scope_digest != parent_local_scope.scope_digest
             ):
                 return False
-            p_id_nodes = tuple(
-                node for node in parent.source_certificate.nodes
-                if node.node_kind == "P_ID_IDENTITY"
-                and isinstance(node.output_structure, dict)
-                and isinstance(node.output_structure.get("assignment"), dict)
-                and node.output_structure["assignment"].get("receipt_ref")
-                    == receipt.receipt_ref
-            )
-            if len(p_id_nodes) != 1:
-                return False
-            p_id_node = p_id_nodes[0]
-            if not any(
-                p_id_node.node_ref in node.input_node_refs
-                for node in parent.source_certificate.nodes
-                if node.node_ref != p_id_node.node_ref
+            # The parent certificate consumes a typed P_id reference node.
+            # The referenced identity proof is verified from this attestation's
+            # signed identity record/contract/revocation snapshot; it need not
+            # be duplicated as a P_ID_IDENTITY node inside the local proof DAG.
+            if validate_nested_proof_source_edge(
+                parent.source_certificate, binding,
             ):
                 return False
             identity_binding = SimpleNamespace(
