@@ -910,7 +910,7 @@ def _environment_derivation_semantics(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_ENVIRONMENT_DUPLICATE_DIRECT_PROOF_ATTESTATION",
         )
-    if set(direct_attestations) != required_proofs - direct_p_id_proof_refs:
+    if set(direct_attestations) != required_proofs:
         return result(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_ENVIRONMENT_DIRECT_PROOF_ATTESTATION_COVERAGE_MISMATCH",
