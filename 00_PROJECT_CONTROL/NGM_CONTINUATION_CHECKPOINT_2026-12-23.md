@@ -1721,3 +1721,42 @@ Compose `OpenDomainProtocolHandoffService` with the real `create_postgres_protoc
 - P_id target-contract renewal remains a distinct authority boundary: a changed scope requires a fresh signed contract from an independent authorized issuer; no reducer self-signing or reuse of a prior scope contract.
 - V6 proof-source closure remains complete at its bounded cryptographic claim boundary; ecological relation semantics remain `DECLARED_NOT_FORMALIZED` and the worker INCONCLUSIVE outcome remains intentional.
 - Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
+
+
+## 60. P_id target-contract renewal becomes a typed, authority-approved, durable OpenDomain workflow (2026-12-24)
+
+### Verified checkpoint
+
+- Code/test HEAD: `af4bdefea768de061f4690e42e43668f6126d1d2ffd0454a6bc70afb7668807a`.
+- CI run [51603628606](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51603628606) fully green:
+  - Python 3.11/3.12/3.13: **792 passed / 4 skipped** each.
+  - PostgreSQL 16 tenant-RLS/migration/store integration: **71 passed**.
+  - compileall and JSON schema validation passed.
+
+### New typed renewal lifecycle
+
+- Added `PSIdentityTargetContractRenewalRequest`, derived from the exact current OpenDomain scope and identity-local scope digest, including tenant/scope/target, object-domain digest, semantic version, precision, logic layer, limiting standard, application range, time window, rank, source/scope evidence snapshot digests and rule snapshot binding. Its request reference is content-addressed.
+- A missing exact-scope contract now raises `PSIdentityTargetContractRenewalRequired`; the reducer returns `CONTRACT_RENEWAL_REQUIRED`, exposes the typed request and issues no P_id receipt/proof.
+- Added `PSIdentityTargetContractRenewalService`, separate from the P_id reducer. It requires an injected independent authority approval verifier over **both the exact request and the exact proposed contract terms**, an authority signer and matching verifier, and a tenant-scoped contract store. It constrains term fields, signs the scope-bound contract, verifies it, persists it, reads it back by exact scope digest, and verifies store integrity.
+- OpenDomain blocked results now carry and serialize/hydrate `identity_contract_renewal_requests` in the durable run journal. The blocked state remains `IDENTITY_BLOCKED`; recovery returns the same typed request. A new request only proceeds after the authority issuer persists a fresh contract for the exact new scope digest.
+- Existing contract is never silently reused after object-domain or semantic-scope change. Old and new immutable versions coexist under distinct scope digests.
+
+### PostgreSQL E2E extension
+
+- Extended `test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recovers`:
+  - after object-domain expansion and semantic-domain expansion, each new scope first runs without a matching contract;
+  - OpenDomain returns `CONTRACT_RENEWAL_REQUIRED` with a typed request, no identity binding, and a durable `IDENTITY_BLOCKED` journal;
+  - restart/recovery returns the same typed renewal request;
+  - an authority-approval test verifier checks the digest of the exact request plus exact contract terms;
+  - the independent Ed25519 contract issuer signs and persists the new exact-scope contract into the real PostgreSQL identity-contract store, verifies durable readback/integrity;
+  - a new OpenDomain run then obtains `LOCKED_WITHIN_SCOPE`, binds the new contract ref and creates a fresh P_id receipt/certificate; run recovery returns the same binding.
+- The PostgreSQL test uses a deterministic approval-verifier fixture, not a live enterprise authority/identity approval service. Ed25519 contract signing and PostgreSQL contract-store persistence/readback are real test implementations.
+- Additional unit tests prove approval denial causes no store mutation, approval cannot be replayed with altered candidate-language terms, old-scope contracts are not reused, multiple immutable scope versions coexist, and typed renewal requests round-trip through OpenDomain run-result serialization.
+
+### Remaining boundary
+
+- P_id scope renewal is now closed at the typed protocol + deterministic authority-verifier + Ed25519 signer + PostgreSQL store integration-test level. Production approval identity, delegated authority policy, KMS/HSM key custody, key rotation/revocation and operator workflow remain deployment integrations.
+- The authenticated `OpenDomainProtocolApplicationService` seam is unit-tested, and the bridge→PostgreSQL RuleProtocol runtime E2E is separately tested. One single end-to-end test still needs to compose the real `create_postgres_open_domain_application()`, durable candidate/P_id stores, trusted SIR builder, this protocol orchestration service and `create_postgres_protocol_runtime()` in one least-privilege, migration-runner-backed deployment fixture.
+- External provider effects, provider-side atomic fencing/idempotency and independent authoritative readback remain open.
+- V6 proof-source cryptographic closure remains at its bounded claim boundary; ecological relation semantics remain `DECLARED_NOT_FORMALIZED` and worker INCONCLUSIVE intentional.
+- Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
