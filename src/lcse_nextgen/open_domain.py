@@ -1395,6 +1395,10 @@ class OpenDomainPipeline:
                 "identity_revalidation_proof_plan_digest"
             ):
                 raise ValueError("OPEN_DOMAIN_P_ID_REVALIDATION_PROOF_PLAN_DIGEST_MISMATCH")
+            if self.proof_revalidation_store is not None:
+                self.proof_revalidation_store.register_plan(
+                    proof_plan, local_proofs, now=plan_time,
+                )
             recovered_candidates = []
             for item in base_result.candidates:
                 current = self.candidate_store.get(item.candidate_id)
@@ -2833,6 +2837,10 @@ class OpenDomainPipeline:
             proof_plan = build_proof_revalidation_plan(
                 local_proofs, local_delta, now=now,
             )
+            if self.proof_revalidation_store is not None:
+                self.proof_revalidation_store.register_plan(
+                    proof_plan, local_proofs, now=now,
+                )
             result = replace(
                 result,
                 candidates=candidate_results,
