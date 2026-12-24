@@ -238,3 +238,12 @@ Each negative case asserts that the protocol runtime is not invoked. The revoked
 CI run `51587725222` is green: Python 3.11/3.12/3.13 each 782 passed / 3 skipped; PostgreSQL 16 69 passed; compileall and JSON Schema checks passed.
 
 Still required before Alpha: backend authority signature/trust negative; PostgreSQL protocol runtime composition with authenticated tenant context; durable request/SIR persistence, crash recovery and lifecycle audit through the bridge; actual authorization and provider-side fencing/idempotency; independent readback/postcondition evidence; OS sandbox; package/install/upgrade/rollback/runbook/security/adversarial/load acceptance. The current bridge test uses test stores and a recording runtime; it is not an Alpha deployment or real provider execution.
+
+
+## 14. Backend authority refusal and PostgreSQL bridge gate (2026-12-24)
+
+The bridge now has a green backend-authority negative test: an otherwise signed backend profile/receipt is rejected when the registry is configured with a different authority key. The bridge fails before protocol runtime invocation. Together with the prior negatives, the handoff test rejects candidate source-map digest drift, P_id scope drift, identity-record tenant mismatch, revoked P_id receipt and backend authority trust drift.
+
+Verified CI at checkpoint `402039fdc5cd6f15c6aca47b669cb8246f72c1facb9c8f02237576b11307a50d`, run `51588457560`: Python 3.11/3.12/3.13 each 782 passed / 3 skipped; PostgreSQL 16 69 passed; compileall and JSON Schema checks passed.
+
+The next Alpha gate is direct PostgreSQL runtime composition behind `OpenDomainProtocolHandoffService`: authenticated tenant context, immutable request/SIR persistence, timeout/restart recovery, signed lifecycle receipts and audit-chain integrity. The current bridge test still uses test stores and a recording runtime; it is not a deployment. External authorization/provider/readback, OS sandbox and package/install/upgrade/rollback/security/load acceptance remain outstanding.
