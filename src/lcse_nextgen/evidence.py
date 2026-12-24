@@ -345,6 +345,10 @@ class EvidenceGraph:
             snapshot_body["revocation_receipts"] = [
                 asdict(x) for x in sorted(self.revocations.values(), key=lambda x: x.evidence_id)
             ]
+        # Tenant identity is part of a tenant-scoped evidence snapshot. Match the
+        # authoritative store snapshot digest so SIR/0.2 can bind the exact slice.
+        if source_tenant_ref:
+            snapshot_body["tenant_ref"] = source_tenant_ref
         self.snapshot_digest = digest(snapshot_body)
         if (
             len(self.claims) != len(claims) or len(self.records) != len(records)
