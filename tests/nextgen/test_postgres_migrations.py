@@ -3470,11 +3470,14 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
 
     protocol_runtime = RecordingProtocolRuntime()
 
-    def validation_context_provider(sir, result_value, candidate_record, identity_record, now):
+    def validation_context_provider(
+        result_value, candidate_record, sir, identity_record, *, now,
+    ):
         return sir_builder.validation_context_for(sir)
 
     def protocol_context_provider(
-        sir, result_value, candidate_record, identity_record, backend_artifact, now,
+        result_value, candidate_record, sir, identity_record, *,
+        backend_artifact, now,
     ):
         context = dict(CTX)
         context.update({
