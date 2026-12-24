@@ -244,5 +244,5 @@ def test_coordinator_requires_worker_verified_v6_bundle_store_for_environment_de
 
     assert decision.status == "INCONCLUSIVE"
     assert decision.issues == ("ECOLOGICAL_COORDINATOR_V6_BUNDLE_STORE_REQUIRED",)
-    assert len(replay.calls) == 1
+    assert len(replay.calls) == 0
     assert gate.calls == []

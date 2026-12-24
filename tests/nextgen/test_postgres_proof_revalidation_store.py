@@ -553,11 +553,11 @@ def test_postgres_worker_leases_only_dependency_ready_tasks(postgres_revalidatio
         "worker:dependency-dag", limit=10, lease_seconds=3600, now=NOW,
     )
     assert len(first_batch) == 1
-    assert first_batch[0].task.proof_ref == "proof:leaf"
+    assert first_batch[0].task_record.task.proof_ref == "proof:leaf"
 
     verifier, receipt = make_receipt(first_batch[0].task)
     store.apply_receipt(
-        plan.plan_id, first_batch[0].task.task_id, receipt, verifier,
+        plan.plan_id, first_batch[0].task_record.task.task_id, receipt, verifier,
         expected_version=1, lease=first_batch[0].lease,
         now=NOW + timedelta(minutes=1),
     )
@@ -566,5 +566,5 @@ def test_postgres_worker_leases_only_dependency_ready_tasks(postgres_revalidatio
         now=NOW + timedelta(minutes=2),
     )
     assert len(second_batch) == 1
-    assert second_batch[0].task.proof_ref == "proof:parent"
+    assert second_batch[0].task_record.task.proof_ref == "proof:parent"
     assert store.verify_integrity(verifier)
