@@ -661,7 +661,10 @@ def test_environment_derivation_requires_exact_obligation_to_proof_reference_cov
         SimpleNamespace(
             obligation_kind=item.obligation_kind,
             required_proof_refs=(
-                () if item.obligation_kind == "SOURCE_NON_ALIENATION"
+                item.required_proof_refs[:1]
+                if item.obligation_kind in {
+                    "PARTICIPANT_IDENTITY_INDEPENDENCE", "TARGETS_INDEPENDENT",
+                }
                 else item.required_proof_refs
             ),
         )
