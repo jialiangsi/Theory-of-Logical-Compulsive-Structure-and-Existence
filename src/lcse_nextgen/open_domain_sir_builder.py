@@ -32,6 +32,7 @@ class OpenDomainSIRBuildInput:
     candidate_id: str
     candidate_record: Any
     candidate_digest: str
+    identity_binding: Any
     identity_record: Any
     evidence_snapshot: Any
     evidence_graph: EvidenceGraph
@@ -121,9 +122,19 @@ class OpenDomainSIRBuilder:
         ):
             raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_STORE_BINDING_INVALID")
         candidate_digest = digest(asdict(candidate_record.candidate))
-        if len(result.identity_bindings) != 1:
+        target_structure_ref = getattr(
+            getattr(request, "claim", None), "subject_ref", "",
+        )
+        candidate_target_ref = candidate_record.candidate.payload.get("target_structure_ref")
+        if candidate_target_ref and candidate_target_ref != target_structure_ref:
+            raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_TARGET_BINDING_INVALID")
+        bindings = [
+            item for item in result.identity_bindings
+            if item.target_structure_ref == target_structure_ref
+        ]
+        if len(bindings) != 1:
             raise ValueError("OPEN_DOMAIN_SIR_P_ID_BINDING_NOT_UNIQUE")
-        binding = result.identity_bindings[0]
+        binding = bindings[0]
         if (
             binding.validate()
             or binding.scope_digest != result.result_scope_digest
@@ -170,7 +181,7 @@ class OpenDomainSIRBuilder:
             raise ValueError("OPEN_DOMAIN_SIR_EVIDENCE_GRAPH_DIGEST_MISMATCH")
         return OpenDomainSIRBuildInput(
             principal, request, result, candidate_id, candidate_record,
-            candidate_digest, identity_record, snapshot, graph, instant,
+            candidate_digest, binding, identity_record, snapshot, graph, instant,
         )
 
     @staticmethod
@@ -178,7 +189,7 @@ class OpenDomainSIRBuilder:
         context: SIRV2AssemblyContext, build_input: OpenDomainSIRBuildInput,
     ) -> None:
         result = build_input.result
-        binding = result.identity_bindings[0]
+        binding = build_input.identity_binding
         expected_context_ref = "open-domain-scope-sha256:" + result.result_scope_digest
         if (
             not isinstance(context, SIRV2AssemblyContext)
@@ -234,7 +245,7 @@ class OpenDomainSIRBuilder:
                 + ",".join(artifact.validation.issues + artifact.validation.unresolved)
             )
         sir = artifact.sir
-        binding = result.identity_bindings[0]
+        binding = build_input.identity_binding
         if (
             sir.scope_id != result.scope_id
             or sir.target_structure_ref != binding.target_structure_ref
