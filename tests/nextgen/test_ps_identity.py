@@ -368,9 +368,20 @@ class RenewalApprovalVerifier:
         self.allowed = allowed
         self.calls = []
 
-    def verify(self, approval, request, *, now):
+    def verify(self, approval, request, contract_terms, *, now):
         self.calls.append((approval, request.request_ref))
-        return self.allowed and approval == request.request_ref
+        expected = digest({
+            "request_ref": request.request_ref,
+            "contract_terms": dict(contract_terms),
+        })
+        return self.allowed and approval == expected
+
+
+def renewal_approval(request, terms):
+    return digest({
+        "request_ref": request.request_ref,
+        "contract_terms": dict(terms),
+    })
 
 
 def test_p_id_contract_renewal_issuer_requires_independent_authority_approval():
@@ -397,7 +408,7 @@ def test_p_id_contract_renewal_issuer_requires_independent_authority_approval():
 
     with pytest.raises(PermissionError, match="P_ID_CONTRACT_RENEWAL_AUTHORITY_APPROVAL_REQUIRED"):
         issuer.issue(
-            request, request.request_ref,
+            request, renewal_approval(request, _contract_renewal_terms()),
             contract_terms=_contract_renewal_terms(), now=NOW,
         )
     assert store.get(
@@ -442,11 +453,20 @@ def test_authority_approved_p_id_contract_renewal_persists_exact_new_scope_versi
         approval_verifier=RenewalApprovalVerifier(), contract_store=store,
     )
     old_contract = issuer.issue(
-        old_request, old_request.request_ref,
+        old_request, renewal_approval(old_request, _contract_renewal_terms()),
         contract_terms=_contract_renewal_terms(), now=NOW,
     )
+    altered_terms = {
+        **_contract_renewal_terms(),
+        "candidate_language_version": "0.9.9",
+    }
+    with pytest.raises(PermissionError, match="P_ID_CONTRACT_RENEWAL_AUTHORITY_APPROVAL_REQUIRED"):
+        issuer.issue(
+            new_request, renewal_approval(new_request, _contract_renewal_terms()),
+            contract_terms=altered_terms, now=NOW,
+        )
     new_contract = issuer.issue(
-        new_request, new_request.request_ref,
+        new_request, renewal_approval(new_request, _contract_renewal_terms()),
         contract_terms=_contract_renewal_terms(), now=NOW,
     )
 
