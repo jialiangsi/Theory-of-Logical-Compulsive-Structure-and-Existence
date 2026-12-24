@@ -3506,7 +3506,6 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         validation_context_provider=validation_context_provider,
         protocol_context_provider=protocol_context_provider,
         protocol_runtime=protocol_runtime,
-        backend_artifact_verifier=backend_authority,
     )
     orchestration = OpenDomainProtocolApplicationService(
         app_bundle, bridge, sir_builder,
