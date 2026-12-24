@@ -424,3 +424,11 @@ A new worker-level test now verifies a nested baseline P_id attestation against 
 This is not yet the full combined V6 subprocess regression: the existing A→B→C V6 subprocess closure and this nested-baseline P_id replay are currently verified in separate tests. The combined end-to-end composition remains the next proof-closure task.
 
 The bounded ecological semantic status is unchanged: only BOUNDARY_EXCLUSION and BINARY_OPPOSITION are FORMALIZED. ENVIRONMENT_DERIVATION, ENVIRONMENT_EVOLUTION, NECESSARY_CAUSAL_POSITION_GENERATION and SYMBIOSIS remain unformalized and cannot be admitted as SATISFIED. Alpha remains NOT_RELEASED; Production GA remains NOT_STARTED.
+
+## 25. Full V6 subprocess closure composes nested baseline P_id and A→B→C (2026-12-24)
+
+At `180126141d073317be507d1580d2b595411e37b3137de851932c0afdf6c1ad56`, CI [51639634618](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51639634618) is fully green: Python 3.11/3.12/3.13 each 800 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+The full V6 replay bundle now composes, in one isolated subprocess execution, direct participant P_id attestations, a nested baseline P_id receipt and frozen evidence snapshot, a typed P_ID_IDENTITY leaf consumed through a typed proof-reference node in source A's certificate, and the complete A→B→C local proof/revalidation chain. The worker independently verifies the complete source closure and echoes the exact bundle digest. It correctly returns INCONCLUSIVE for ENVIRONMENT_DERIVATION because that relation's semantics are not yet formalized. Baseline/direct P_id signature tampering, C receipt tampering, target-contract tampering, wrong rule-authority trust root and missing source leaves are rejected.
+
+This does **not** yet establish P(S) preservation across a genuinely changed environment-parameter boundary. The environment parameter anchor, source-A P(S) equivalence, non-alienation, target identity independence/noninheritance, transition necessity, and relation R(Sn) proof obligations still require deterministic semantic verification in both the V6 worker and admission gate. ENVIRONMENT_DERIVATION remains unavailable for SATISFIED admission. Alpha remains NOT_RELEASED until the bounded release acceptance suite is met.

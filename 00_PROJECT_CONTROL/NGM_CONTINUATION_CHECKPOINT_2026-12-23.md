@@ -2085,3 +2085,35 @@ The test exposed and fixed two latent worker defects:
 Ecological semantics remain bounded: only `BOUNDARY_EXCLUSION` and `BINARY_OPPOSITION` are formalized in a closed, frozen finite object universe. `ENVIRONMENT_DERIVATION`, `ENVIRONMENT_EVOLUTION`, `NECESSARY_CAUSAL_POSITION_GENERATION` and `SYMBIOSIS` remain unavailable for SATISFIED admission. No status was promoted merely because the cryptographic source chain verified.
 
 **Next exact engineering step:** compose the nested baseline P_id attestation into the full V6 A→B→C bundle and execute it through the isolated subprocess worker, with independent trust roots, exact digest echo and tamper/revocation/expiry/parent-dependency negatives. Then implement environment-derivation semantics from the source's strict conditions: anchored environment parameter; A's core P(S) preserved without category alienation; denial of B's derivation collapses A's core identity; B/C remain independent structures and do not inherit A's identity; and the relation constraint set R(Sn) remains separate from each participant's P(S). The admission gate must enforce the same semantics as the worker before that relation can be marked FORMALIZED.
+
+## 70. Full V6 subprocess closure now composes nested baseline P_id with A→B→C (2026-12-24)
+
+**Code/test checkpoint:** `research/ngm-handoff-adversarial-2026-12-24` at `180126141d073317be507d1580d2b595411e37b3137de851932c0afdf6c1ad56`.
+
+**CI:** [51639634618](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51639634618) fully green:
+- Python 3.11/3.12/3.13: **800 passed / 4 skipped** each.
+- PostgreSQL 16: **71 passed**.
+
+### Integrated V6 proof composition
+
+The full V6 `lcse-proof-replay-input/6` integration fixture now contains, in the same canonical bundle:
+- the two direct participant P_id receipts and signed identity contracts;
+- an additional signed baseline P_id identity contract/receipt and frozen baseline EvidenceStoreSnapshot;
+- a typed `P_ID_IDENTITY` leaf embedded in source proof A's certificate;
+- a typed P_id proof-reference node that consumes that identity leaf, itself consumed by A's source-proof root;
+- the existing A→B→C local proof/revalidation chain;
+- the ecological relation artifact, signed rule snapshot, relation target contract and all exact scope/evidence/rule bindings.
+
+The isolated subprocess worker, using its separately pinned trust profile, verifies the complete cryptographic source closure. It returns **INCONCLUSIVE** for the relation conclusion, as required, because `ENVIRONMENT_DERIVATION` remains `DECLARED_NOT_FORMALIZED`; it echoes the exact V6 bundle digest. The source closure being valid does not promote the ecological relation to SATISFIED.
+
+### Adversarial coverage and fixes
+
+The combined subprocess fixture rejects tampering of the baseline P_id receipt, direct P_id receipt, C's revalidation receipt, relation target contract and rule-authority trust root; it also rejects missing source leaves. The source-closure graph now requires exact coverage of every typed proof-reference node in each local source certificate. P_id identity leaves are separate typed inputs, not falsely counted as `LocalProofRecord.dependency_refs`; only nested local-proof children must exactly match those dependency refs. A nested baseline P_id may be anchored to an earlier scope snapshot while its consuming parent proof is bound to its own later local scope, provided tenant/scope identity matches and the parent certificate is valid for its own scope.
+
+The worker also requires the nested P_id identity leaf to be consumed by its typed proof-reference node, verifies that node's consumption by the parent certificate, uses the pinned receipt authority for the baseline receipt, and includes the baseline evidence snapshot in the per-source attestation digest.
+
+**Important limit:** this test composes baseline P_id and A→B→C in one V6 subprocess bundle, but it does not yet prove preservation of A's P(S) across a genuinely changed environment-parameter boundary. The current baseline and expanded relation snapshots remain within the same identity-local projection. Do not claim ENVIRONMENT_DERIVATION semantics are complete.
+
+### Next exact engineering stage
+
+Formalize `ENVIRONMENT_DERIVATION` from the theory source (PDF pp. 658–660, 691–692): the environment parameter and its boundary must be explicitly anchored; source A's P(S) must remain unchanged without category alienation; denial of B's derivation must collapse A's core identity; B/C must have independent ontological cores and must not inherit A's identity; and relation constraints R(Sn) must remain separate from each participant's P(S). The same semantic verdict must be enforced by both the V6 worker and ecological admission gate. Keep the relation unavailable for SATISFIED admission until both paths pass the same positive/negative suite.
