@@ -310,3 +310,14 @@ The actual PostgreSQL OpenDomain application bundle now runs through the authent
 Still not a full unified production-like Alpha path: the test uses a test scope resolver and recording bridge/SIR builder. Before Alpha, replace these with the signed `PostgresOpenDomainScopeResolver`, proof-target contract store, trusted deterministic SIR builder, actual `OpenDomainProtocolHandoffService`, and PostgreSQL RuleProtocol runtime. The separate bridge-to-PostgreSQL runtime test remains green, but the full components are not yet combined in one scenario.
 
 Alpha remains NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 17. Signed PostgreSQL scope resolution and tenant-bound SIR evidence snapshot (2026-12-24)
+
+CI [51607248608](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51607248608) is green at code/test HEAD `2dbd8b0ae711ffa2141943a072447521089ce25074db7d3d875e7fed6179b3c1`: Python 3.11/3.12/3.13 each 793 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+The PostgreSQL application composition test now uses the actual signed `PostgresOpenDomainScopeResolver` and persisted proof-target contract; tenant, committed scope digest, semantic version, assumptions, identity target set and CLOSED_PROVEN scope mode are checked. Tenant-scoped EvidenceGraph digest now includes tenant identity and matches the authoritative EvidenceStoreSnapshot digest.
+
+The bridge/SIR builder in the application composition remains a test double. Alpha still requires a trusted dynamic SIR builder and actual `OpenDomainProtocolHandoffService`, then a single-stack composition with `create_postgres_protocol_runtime()`, authorization, provider fencing/idempotency, authoritative readback and recovery.
+
+Alpha remains NOT_RELEASED; Production GA NOT_STARTED.
