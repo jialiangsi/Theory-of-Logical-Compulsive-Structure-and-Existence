@@ -34,6 +34,7 @@ class OpenDomainSIRBuildInput:
     candidate_id: str
     candidate_record: Any
     candidate_digest: str
+    scope_snapshot: Any
     identity_binding: Any
     identity_record: Any
     evidence_snapshot: Any
@@ -54,14 +55,15 @@ class OpenDomainSIRBuilder:
     def __init__(
         self, *, candidate_store: Any, identity_record_store: PSIdentityRecordStore,
         evidence_store: Any, tenant_context: Any, evidence_verifier: Any,
-        revocation_verifier: Any, assembly_provider: OpenDomainSIRAssemblyProvider,
-        context_cache_size: int = 128,
+        revocation_verifier: Any, scope_resolver: Any,
+        assembly_provider: OpenDomainSIRAssemblyProvider, context_cache_size: int = 128,
     ):
         for dependency, methods, code in (
             (candidate_store, ("get", "is_admissible"), "CANDIDATE_STORE"),
             (identity_record_store, ("get",), "IDENTITY_STORE"),
             (evidence_store, ("snapshot_for_claims",), "EVIDENCE_STORE"),
             (tenant_context, ("current",), "TENANT_CONTEXT"),
+            (scope_resolver, ("resolve", "verify"), "SCOPE_RESOLVER"),
             (evidence_verifier, ("verify",), "EVIDENCE_VERIFIER"),
             (revocation_verifier, ("verify",), "REVOCATION_VERIFIER"),
             (assembly_provider, ("build_context", "build_fragments"), "ASSEMBLY_PROVIDER"),
@@ -72,6 +74,7 @@ class OpenDomainSIRBuilder:
         self.identity_record_store = identity_record_store
         self.evidence_store = evidence_store
         self.tenant_context = tenant_context
+        self.scope_resolver = scope_resolver
         self.evidence_verifier = evidence_verifier
         self.revocation_verifier = revocation_verifier
         if type(context_cache_size) is not int or not 1 <= context_cache_size <= 4096:
@@ -165,8 +168,20 @@ class OpenDomainSIRBuilder:
         ):
             raise ValueError("OPEN_DOMAIN_SIR_P_ID_RECORD_BINDING_INVALID")
         instant = self._result_time(result)
+        scope_snapshot = self.scope_resolver.resolve(principal, request, now=instant)
+        if (
+            not self.scope_resolver.verify(scope_snapshot, principal, now=instant)
+            or scope_snapshot.tenant_ref != tenant_ref
+            or scope_snapshot.scope_id != result.scope_id
+            or scope_snapshot.scope_digest != result.result_scope_digest
+            or scope_snapshot.claim_ref != result.claim_id
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_SCOPE_SNAPSHOT_BINDING_INVALID")
+        evidence_claim_refs = tuple(scope_snapshot.evidence_domain.claim_refs)
+        if not evidence_claim_refs or result.claim_id not in evidence_claim_refs:
+            raise ValueError("OPEN_DOMAIN_SIR_SCOPE_EVIDENCE_CLAIMS_INVALID")
         snapshot = self.evidence_store.snapshot_for_claims(
-            (result.claim_id,), result.scope_id, now=instant,
+            evidence_claim_refs, result.scope_id, now=instant,
         )
         if (
             getattr(snapshot, "tenant_ref", None) != tenant_ref
@@ -189,7 +204,7 @@ class OpenDomainSIRBuilder:
             raise ValueError("OPEN_DOMAIN_SIR_EVIDENCE_GRAPH_DIGEST_MISMATCH")
         return OpenDomainSIRBuildInput(
             principal, request, result, candidate_id, candidate_record,
-            candidate_digest, binding, identity_record, snapshot, graph, instant,
+            candidate_digest, scope_snapshot, binding, identity_record, snapshot, graph, instant,
         )
 
     @staticmethod
