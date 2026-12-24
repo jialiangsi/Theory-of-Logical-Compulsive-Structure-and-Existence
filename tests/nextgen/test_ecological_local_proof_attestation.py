@@ -358,7 +358,6 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
             "scope_digest": scope.to_identity_local_scope(participant).scope_digest,
             "target_structure_ref": participant,
             "target_extension": (participant,),
-            "rule_snapshot_digest": rule_snapshot_digest,
         })
         contract = contract_signer.sign(body)
         assert source_resolver.contract_store.put(contract) is True
@@ -1275,6 +1274,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             "scope_digest": scope.to_identity_local_scope(participant).scope_digest,
             "target_structure_ref": participant,
             "target_extension": (participant,),
+            "rule_snapshot_digest": rule_snapshot_digest,
         })
         contract = contract_signer.sign(body)
         assert source_resolver.contract_store.put(contract) is True
