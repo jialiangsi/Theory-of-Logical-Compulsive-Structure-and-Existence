@@ -90,6 +90,12 @@ class OpenDomainProtocolApplicationService:
         )
         if not isinstance(result, OpenDomainRunResult):
             raise ValueError("OPEN_DOMAIN_PROTOCOL_RUN_RESULT_INVALID")
+        if (
+            result.request_id != idempotency_key
+            or result.claim_id != request.claim.claim_id
+            or result.scope_id != request.scope_id
+        ):
+            raise ValueError("OPEN_DOMAIN_PROTOCOL_RUN_BINDING_MISMATCH")
         matches = [item for item in result.candidates if item.candidate_id == candidate_id]
         if len(matches) != 1:
             raise ValueError("OPEN_DOMAIN_PROTOCOL_CANDIDATE_SELECTION_NOT_UNIQUE")
