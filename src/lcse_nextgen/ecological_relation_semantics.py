@@ -15,8 +15,10 @@ from .eag_ps import digest
 from .model import FourValue
 from .relation_semantics import (
     EcologicalEnvironmentParameterBoundaryV1,
+    EcologicalRelationAvailability,
     EcologicalRelationKind,
     EcologicalRelationConstraint,
+    ecological_relation_availability,
 )
 
 SEMANTICS_VERSION = "LCSE-ECOLOGICAL-RELATION-SEM/0.1.0"
@@ -756,6 +758,15 @@ def verify_ecological_relation_semantics(
     """
     kind = getattr(constraint.relation_kind, "value", constraint.relation_kind)
     if kind == EcologicalRelationKind.ENVIRONMENT_DERIVATION.value:
+        if ecological_relation_availability(
+            EcologicalRelationKind.ENVIRONMENT_DERIVATION
+        ) is not EcologicalRelationAvailability.FORMALIZED:
+            return _make_result(
+                EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                "rule:lcse.ecological.unformalized",
+                constraint, scope_snapshot, evidence_snapshot_digest,
+                issues=("ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED",),
+            )
         return _environment_derivation_semantics(
             constraint=constraint,
             scope_snapshot=scope_snapshot,
