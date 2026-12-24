@@ -3,9 +3,11 @@ from types import SimpleNamespace
 
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.ecological_relation_semantics import (
+    EcologicalEnvironmentDenialWitnessV1,
     EcologicalRelationSemanticStatus,
     _environment_derivation_semantics,
 )
+from lcse_nextgen.model import FourValue
 from lcse_nextgen.open_domain_scope import SemanticBinding
 from lcse_nextgen.ps_identity import PSIdentityLockStatus, PSIdentityReductionService, SnapshotPSReductionProjector
 from lcse_nextgen.ps_identity_sources import (
@@ -276,7 +278,95 @@ def _world():
     parameter_certificate = SimpleNamespace(
         root_node_ref=root.node_ref, nodes=(root,),
     )
-    def local_attestation(proof_ref, source_certificate=None):
+
+    denial_domain = replace(
+        expanded_scope.object_domain,
+        snapshot_ref="object-domain:environment-denial:test",
+        entries=tuple(
+            item for item in expanded_scope.object_domain.entries
+            if item.object_ref != "object:b"
+        ),
+        closure_certificate_ref="object-domain-closure:environment-denial:test",
+    )
+    denial_scope_digest = digest({
+        "expanded_scope_digest": expanded_scope.scope_digest,
+        "denied_target_ref": "object:b",
+        "object_domain_digest": denial_domain.snapshot_digest,
+    })
+    denial_scope = SimpleNamespace(
+        tenant_ref=expanded_scope.tenant_ref,
+        scope_id=expanded_scope.scope_id,
+        anchor_ref=expanded_scope.anchor_ref,
+        target_ref=expanded_scope.target_ref,
+        scope_digest=denial_scope_digest,
+        object_domain=denial_domain,
+        semantic_domain=expanded_scope.semantic_domain,
+        evidence_domain=expanded_scope.evidence_domain,
+        identity_target_refs=("object:a",),
+        logic_layer_ref=expanded_scope.logic_layer_ref,
+        limiting_standard_ref=expanded_scope.limiting_standard_ref,
+        application_range_ref=expanded_scope.application_range_ref,
+        time_window_ref=expanded_scope.time_window_ref,
+        rank_ref=expanded_scope.rank_ref,
+        rule_snapshot_ref=expanded_scope.rule_snapshot_ref,
+        rule_version=expanded_scope.rule_version,
+    )
+    selected_predicates = tuple(expanded_identity_record_a.certificate_payload["selected"])
+    denial_universe = tuple(sorted(item.object_ref for item in denial_domain.entries))
+    denial_truth_table = tuple(
+        (
+            candidate_ref,
+            tuple(
+                (
+                    object_ref,
+                    FourValue.FALSE
+                    if candidate_index == 0 and object_ref == "object:a"
+                    else FourValue.TRUE,
+                )
+                for object_ref in denial_universe
+            ),
+        )
+        for candidate_index, candidate_ref in enumerate(selected_predicates)
+    )
+    denial_evidence_refs = tuple(sorted(
+        item.evidence_ref for item in expanded_scope.evidence_domain.entries
+    ))[:1]
+    denial_witness = EcologicalEnvironmentDenialWitnessV1.create(
+        source_ref="object:a",
+        target_ref="object:b",
+        parameter_ref=PARAMETER_REF,
+        boundary_digest=boundary.boundary_digest,
+        counterfactual_scope_digest=denial_scope_digest,
+        counterfactual_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        candidate_language_digest=expanded_identity_record_a.receipt.candidate_language_digest,
+        selected_predicate_refs=selected_predicates,
+        universe=denial_universe,
+        truth_table=denial_truth_table,
+        denial_evidence_refs=denial_evidence_refs,
+    )
+    denial_root = SimpleNamespace(
+        node_ref="proof-node:environment-denial:B:test",
+        output_structure={"assignment": {
+            "environment_denial_witness": denial_witness.body(),
+        }},
+    )
+    denial_certificate = SimpleNamespace(
+        root_node_ref=denial_root.node_ref, nodes=(denial_root,),
+    )
+
+    def local_attestation(
+        proof_ref, source_certificate=None, source_scope=None, source_evidence=None,
+    ):
+        if source_certificate is None:
+            generic_root = SimpleNamespace(
+                node_ref="proof-node:local-proof:" + proof_ref.split(":")[-1],
+                output_structure={"assignment": {
+                    "proof_ref": proof_ref, "relation_ref": RELATION_REF,
+                }},
+            )
+            source_certificate = SimpleNamespace(
+                root_node_ref=generic_root.node_ref, nodes=(generic_root,),
+            )
         return SimpleNamespace(
             relation_ref=RELATION_REF,
             binding=SimpleNamespace(
@@ -284,14 +374,42 @@ def _world():
             ),
             parent_proof_ref="",
             source_certificate=source_certificate,
+            source_scope_snapshot=source_scope,
+            source_evidence_snapshot=source_evidence,
         )
 
     local_proofs = tuple(
         local_attestation(
             proof_ref,
-            parameter_certificate if proof_ref == ENV_PARAMETER_PROOF_REF else None,
+            parameter_certificate if proof_ref == ENV_PARAMETER_PROOF_REF
+            else denial_certificate if proof_ref in TRANSITION_REFS else None,
+            denial_scope if proof_ref in TRANSITION_REFS else None,
+            evidence_snapshot if proof_ref in TRANSITION_REFS else None,
         )
         for proof_ref in constraint.required_proof_refs
+    )
+    relation_root_assignment = {
+        "relation_type": "env_derivation",
+        "original_structure_id": "object:a",
+        "derived_structure_id": "object:b",
+        "env_parameters": boundary.body(),
+        "original_ps_complete": True,
+        "derived_independent_ontology": True,
+        "negation_derived_trigger_original_ca": True,
+        "relation_valid": True,
+    }
+    relation_root = SimpleNamespace(
+        node_ref="proof-node:environment-derivation:root",
+        output_structure={
+            "structure_ref": "structure:environment-derivation",
+            "assignment": relation_root_assignment,
+            "effect": "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+        },
+    )
+    relation_certificate = SimpleNamespace(
+        root_node_ref=relation_root.node_ref,
+        nodes=(relation_root,),
+        validate=lambda: (),
     )
     def p_id_attestation(participant_ref, contract, record, parent_proof_ref="",
                          source_scope=None):
@@ -340,6 +458,7 @@ def _world():
         "proof_reference_attestations": attestations,
         "verified_proof_refs": constraint.required_proof_refs,
         "verified_p_id_receipt_refs": verified_receipts,
+        "relation_certificate": relation_certificate,
     }
 
 
