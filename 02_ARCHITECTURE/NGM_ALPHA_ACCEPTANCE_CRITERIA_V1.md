@@ -277,3 +277,17 @@ The PostgreSQL OpenDomain handoff E2E now verifies immutable request/SIR snapsho
 CI run `51590231391`: Python 3.11/3.12/3.13 each 782 passed / 4 skipped; PostgreSQL 16 70 passed.
 
 This is a complete test-level bridge + PostgreSQL lifecycle integration slice using deterministic providers and test keys. Alpha still requires independent authority-approved P_id contract renewal, formal ecological proof-reference semantics, live provider idempotency/fencing, KMS/HSM, real readback, OS sandbox, deployment package/install/upgrade/rollback, operator runbook and adversarial/load/security acceptance.
+
+
+## 17. P_id contract renewal must remain authority-gated (2026-12-24)
+
+The reducer now treats a missing signed identity contract for an expanded/changed identity scope as `INCONCLUSIVE` with `P_ID_CONTRACT_RENEWAL_REQUIRED`, not `REJECTED`. This is semantically required: no contract is not a structural falsifier. The P_id reduction tests confirm that a fresh signed contract for the exact revised scope digest permits a fresh reduction and P_id receipt.
+
+Before Alpha, implement an authority-side renewal workflow:
+- authority-controlled provider supplies explicitly approved target-extension, candidate-language, generator and schema/constants terms;
+- a dedicated contract signing service binds those terms to the current immutable scope, evidence snapshot, rule snapshot and exact identity-scope digest;
+- the new contract is stored append-only in PostgreSQL and independently read back/verified;
+- only after the fresh contract is present does the reducer re-run and issue a new P_id receipt/proof record;
+- the AI semantic service and reducer never possess the contract signing key and cannot self-authorize changed identity terms.
+
+CI run `51590840686`: Python 3.11/3.12/3.13 each 782 passed / 4 skipped; PostgreSQL 16 70 passed. Alpha remains unreleased until the authority workflow and its adversarial/tenant-isolation tests are complete.
