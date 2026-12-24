@@ -748,17 +748,6 @@ class ProofReplayInputBundleBuilder:
             or certificate.certificate_digest != proof.certificate_digest
         ):
             raise ValueError("PROOF_REPLAY_BUNDLE_INPUT_BINDING_INVALID")
-        if self.ecological_attestation_provider is not None:
-            resolved = self.ecological_attestation_provider.resolve(
-                plan, task, proof, certificate,
-            )
-            if not isinstance(resolved, tuple):
-                raise ValueError("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ATTESTATIONS_INVALID")
-            if ecological_proof_reference_attestations and (
-                ecological_proof_reference_attestations != resolved
-            ):
-                raise ValueError("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ATTESTATIONS_MISMATCH")
-            ecological_proof_reference_attestations = resolved
         if self.bundle_store is not None:
             if (
                 self.bundle_store.tenant_context() != plan.new_scope.tenant_ref
@@ -782,6 +771,17 @@ class ProofReplayInputBundleBuilder:
                 ):
                     raise ValueError("PROOF_REPLAY_BUNDLE_STORE_TASK_BINDING_MISMATCH")
                 return existing
+        if self.ecological_attestation_provider is not None:
+            resolved = self.ecological_attestation_provider.resolve(
+                plan, task, proof, certificate,
+            )
+            if not isinstance(resolved, tuple):
+                raise ValueError("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ATTESTATIONS_INVALID")
+            if ecological_proof_reference_attestations and (
+                ecological_proof_reference_attestations != resolved
+            ):
+                raise ValueError("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ATTESTATIONS_MISMATCH")
+            ecological_proof_reference_attestations = resolved
         now = self.clock()
         if not isinstance(now, datetime) or now.tzinfo is None:
             raise ValueError("PROOF_REPLAY_BUNDLE_CLOCK_INVALID")
