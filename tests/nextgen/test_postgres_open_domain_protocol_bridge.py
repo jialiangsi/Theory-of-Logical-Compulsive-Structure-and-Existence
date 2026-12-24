@@ -301,7 +301,51 @@ def test_postgres_open_domain_bridge_persists_and_recovers_verified_commit(postg
     from lcse_nextgen.sir_v2 import sir_v2_hash
     assert sir_v2_hash(loaded_sir) == sir_v2_hash(inputs["sir"])
 
-    resumed = runtime.resume(handoff.protocol_id)
+    # Recompose the runtime from durable stores to simulate a process restart.
+    restarted_runtime = create_postgres_protocol_runtime(
+        connection_factory=factory,
+        tenant_context=tenant_context,
+        authorization_verifier=authorization_verifier,
+        execution_verifier=execution_verifier,
+        readback_verifier=readback_verifier,
+        compensation_verifier=compensation_verifier,
+        validation_provider=Validation(),
+        authorization_provider=Authorization(signer),
+        execution_provider=execution,
+        readback_provider=Readback(
+            signer,
+            observation_evidence_snapshot_digest=observation_digest,
+            observed_state_hash=observed_state_hash,
+        ),
+        compensation_provider=Compensation(signer),
+        clock=lambda: now,
+    )
+    resumed = restarted_runtime.resume(handoff.protocol_id)
     assert resumed.state is ProtocolState.VERIFIED_COMMITTED
     assert execution.execute_calls == 1
-    assert runtime.verify_protocol_integrity(handoff.protocol_id)
+    assert restarted_runtime.verify_protocol_integrity(handoff.protocol_id)
+    assert restarted_runtime.protocol_store.verify_audit_chain(handoff.protocol_id)
+
+    # A different authenticated tenant cannot load either durable snapshot.
+    other_tenant_runtime = create_postgres_protocol_runtime(
+        connection_factory=factory,
+        tenant_context=lambda: "tenant:other",
+        authorization_verifier=authorization_verifier,
+        execution_verifier=execution_verifier,
+        readback_verifier=readback_verifier,
+        compensation_verifier=compensation_verifier,
+        validation_provider=Validation(),
+        authorization_provider=Authorization(signer),
+        execution_provider=execution,
+        readback_provider=Readback(
+            signer,
+            observation_evidence_snapshot_digest=observation_digest,
+            observed_state_hash=observed_state_hash,
+        ),
+        compensation_provider=Compensation(signer),
+        clock=lambda: now,
+    )
+    with pytest.raises(KeyError):
+        other_tenant_runtime.load_pair(handoff.protocol_id)
+    assert other_tenant_runtime.protocol_store.get(handoff.protocol_id) is None
+    assert execution.execute_calls == 1
