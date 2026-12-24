@@ -7,8 +7,10 @@ and exact scope digest before deterministic assembly and independent replay.
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import asdict, dataclass
 from datetime import datetime
+from threading import RLock
 from typing import Any, Mapping, Protocol
 
 from .eag_ps import digest
@@ -53,6 +55,7 @@ class OpenDomainSIRBuilder:
         self, *, candidate_store: Any, identity_record_store: PSIdentityRecordStore,
         evidence_store: Any, tenant_context: Any, evidence_verifier: Any,
         revocation_verifier: Any, assembly_provider: OpenDomainSIRAssemblyProvider,
+        context_cache_size: int = 128,
     ):
         for dependency, methods, code in (
             (candidate_store, ("get", "is_admissible"), "CANDIDATE_STORE"),
@@ -71,7 +74,12 @@ class OpenDomainSIRBuilder:
         self.tenant_context = tenant_context
         self.evidence_verifier = evidence_verifier
         self.revocation_verifier = revocation_verifier
+        if type(context_cache_size) is not int or not 1 <= context_cache_size <= 4096:
+            raise ValueError("OPEN_DOMAIN_SIR_CONTEXT_CACHE_SIZE_INVALID")
         self.assembly_provider = assembly_provider
+        self._context_cache_size = context_cache_size
+        self._context_cache: OrderedDict[str, Mapping[str, Any]] = OrderedDict()
+        self._context_cache_lock = RLock()
 
     @staticmethod
     def _result_time(result: OpenDomainRunResult) -> datetime:
@@ -272,7 +280,30 @@ class OpenDomainSIRBuilder:
             "plan_context_resolver": context.plan_context_resolver,
             "now": context.now,
         }
+        sir_hash = sir_v2_hash(sir)
+        with self._context_cache_lock:
+            self._context_cache[sir_hash] = dict(validation_context)
+            self._context_cache.move_to_end(sir_hash)
+            while len(self._context_cache) > self._context_cache_size:
+                self._context_cache.popitem(last=False)
         return sir, build_input, validation_context
+
+    def validation_context_for(self, sir: SIRModuleV2) -> Mapping[str, Any]:
+        if not isinstance(sir, SIRModuleV2):
+            raise TypeError("OPEN_DOMAIN_SIR_VALIDATION_CONTEXT_SIR_REQUIRED")
+        key = sir_v2_hash(sir)
+        with self._context_cache_lock:
+            context = self._context_cache.get(key)
+            if context is None:
+                raise ValueError("OPEN_DOMAIN_SIR_VALIDATION_CONTEXT_NOT_CACHED")
+            self._context_cache.move_to_end(key)
+            return dict(context)
+
+    def discard_validation_context(self, sir: SIRModuleV2) -> None:
+        if not isinstance(sir, SIRModuleV2):
+            return
+        with self._context_cache_lock:
+            self._context_cache.pop(sir_v2_hash(sir), None)
 
     def build(
         self, principal: Any, request: Any, result: OpenDomainRunResult,
