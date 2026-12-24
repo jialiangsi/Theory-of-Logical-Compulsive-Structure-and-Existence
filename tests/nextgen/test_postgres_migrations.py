@@ -3416,10 +3416,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
 
     class EvidenceSnapshotVerifier:
         def verify_snapshot_ref(self, snapshot_ref, snapshot_digest, tenant_ref, *, now):
-            if (
-                snapshot_ref != "evidence-snapshot-sha256:" + snapshot_digest
-                or app_context.current() != tenant_ref
-            ):
+            if app_context.current() != tenant_ref:
                 return False
             scope_snapshot = app_bundle.scope_resolver.resolve(
                 principal, app_request, now=now,
@@ -3432,6 +3429,12 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
                 )
                 or scope_snapshot.scope_id != app_request.scope_id
             ):
+                return False
+            if snapshot_ref == (
+                "open-domain-evidence-domain-by-scope-sha256:" + scope_snapshot.scope_digest
+            ):
+                return scope_snapshot.evidence_domain.snapshot_digest == snapshot_digest
+            if snapshot_ref != "evidence-snapshot-sha256:" + snapshot_digest:
                 return False
             snapshot = app_bundle.runtime.evidence_store.snapshot_for_claims(
                 tuple(scope_snapshot.evidence_domain.claim_refs),

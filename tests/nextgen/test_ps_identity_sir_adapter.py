@@ -44,15 +44,26 @@ class RevocationProvider:
 
 
 class EvidenceVerifier:
-    def __init__(self, ref=EVIDENCE_REF, digest_value=EVIDENCE_DIGEST, tenant_ref=TENANT):
+    def __init__(
+        self, ref=EVIDENCE_REF, digest_value=EVIDENCE_DIGEST, tenant_ref=TENANT,
+        identity_scope_ref=None, identity_scope_digest=None,
+    ):
         self.ref = ref
         self.digest_value = digest_value
         self.tenant_ref = tenant_ref
+        self.identity_scope_ref = identity_scope_ref
+        self.identity_scope_digest = identity_scope_digest
     def verify_snapshot_ref(self, ref, digest_value, *, tenant_ref, now):
+        sir_snapshot_match = ref == self.ref and digest_value == self.digest_value
+        identity_scope_match = (
+            self.identity_scope_ref is not None
+            and self.identity_scope_digest is not None
+            and ref == self.identity_scope_ref
+            and digest_value == self.identity_scope_digest
+        )
         return (
             tenant_ref == self.tenant_ref
-            and ref == self.ref
-            and digest_value == self.digest_value
+            and (sir_snapshot_match or identity_scope_match)
             and now.tzinfo is not None
         )
 

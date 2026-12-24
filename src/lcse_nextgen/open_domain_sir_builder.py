@@ -169,7 +169,6 @@ class OpenDomainSIRBuilder:
             or receipt.identity_contract_ref != binding.identity_contract_ref
             or receipt.scope_id != result.scope_id
             or receipt.scope_digest != binding.scope_digest
-            or receipt.scope_evidence_snapshot_digest != result.evidence_snapshot_digest
         ):
             raise ValueError("OPEN_DOMAIN_SIR_P_ID_RECORD_BINDING_INVALID")
         instant = self._result_time(result)
@@ -180,6 +179,7 @@ class OpenDomainSIRBuilder:
             or scope_snapshot.scope_id != result.scope_id
             or scope_snapshot.scope_digest != result.result_scope_digest
             or scope_snapshot.claim_ref != result.claim_id
+            or receipt.scope_evidence_snapshot_digest != scope_snapshot.evidence_domain.snapshot_digest
         ):
             raise ValueError("OPEN_DOMAIN_SIR_SCOPE_SNAPSHOT_BINDING_INVALID")
         evidence_claim_refs = tuple(scope_snapshot.evidence_domain.claim_refs)

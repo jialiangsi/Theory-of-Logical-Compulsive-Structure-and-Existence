@@ -195,11 +195,18 @@ class OpenDomainProtocolHandoffService:
             or identity_receipt.scope_digest != binding.scope_digest
             or identity_receipt.target_structure_ref != binding.target_structure_ref
             or identity_receipt.scope_id != result.scope_id
-            or identity_receipt.scope_evidence_snapshot_digest != result.evidence_snapshot_digest
         ):
             raise ValueError("OPEN_DOMAIN_PROTOCOL_P_ID_RECORD_BINDING_MISMATCH")
+        if self.evidence_snapshot_verifier.verify_snapshot_ref(
+            sir.evidence_snapshot_ref, sir.evidence_snapshot_digest,
+            tenant_ref=identity_receipt.tenant_ref, now=instant,
+        ) is not True:
+            raise ValueError("OPEN_DOMAIN_PROTOCOL_SIR_EVIDENCE_SNAPSHOT_INVALID")
+        identity_scope_evidence_ref = (
+            "open-domain-evidence-domain-by-scope-sha256:" + result.result_scope_digest
+        )
         trust_receipt = build_ps_identity_trust_receipt(
-            identity_receipt, evidence_snapshot_ref=sir.evidence_snapshot_ref,
+            identity_receipt, evidence_snapshot_ref=identity_scope_evidence_ref,
         )
         trust_verifier = PSIdentityPSTrustVerifier(
             self.identity_record_store,

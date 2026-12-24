@@ -63,12 +63,13 @@ def _bridge_inputs():
         (operation.footprint.side_effect_class,), True, True,
     )
     backend_registry = signed_backend_registry(profile, now)
-    scope_digest = "a" * 64
+    scope_digest = "a" * 64  # P_id identity-local scope digest
+    open_domain_scope_digest = "d" * 64  # committed OpenDomain scope digest
     sir = replace(
         sir,
         anchor=replace(
             sir.anchor,
-            context_ref="open-domain-scope-sha256:" + scope_digest,
+            context_ref="open-domain-scope-sha256:" + open_domain_scope_digest,
         ),
     )
     tenant_ref = protocol_context["rule_scope_context"]["tenant"]
@@ -86,6 +87,10 @@ def _bridge_inputs():
         ref=sir.evidence_snapshot_ref,
         digest_value=sir.evidence_snapshot_digest,
         tenant_ref=tenant_ref,
+        identity_scope_ref=(
+            "open-domain-evidence-domain-by-scope-sha256:" + open_domain_scope_digest
+        ),
+        identity_scope_digest=record.receipt.scope_evidence_snapshot_digest,
     )
     candidate_id = "candidate:postgres-open-domain-sir-handoff:" + uuid.uuid4().hex
     candidate = SemanticCandidate(
@@ -97,7 +102,7 @@ def _bridge_inputs():
         generator_version="1.0.0",
         scope_id=sir.scope_id,
         status="PROPOSED_UNVERIFIED",
-        scope_digest=scope_digest,
+        scope_digest=open_domain_scope_digest,
     )
     candidate_digest = digest(asdict(candidate))
     sir = replace(
@@ -145,7 +150,7 @@ def _bridge_inputs():
         completed_at=now.isoformat(),
         evidence_snapshot_digest=sir.evidence_snapshot_digest,
         input_scope_digest="b" * 64,
-        result_scope_digest=scope_digest,
+        result_scope_digest=open_domain_scope_digest,
         identity_lock_status="LOCKED_WITHIN_SCOPE",
         identity_bindings=(binding,),
     )

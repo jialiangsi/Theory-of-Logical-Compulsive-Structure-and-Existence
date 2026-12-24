@@ -86,6 +86,10 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         ref=sir.evidence_snapshot_ref,
         digest_value=sir.evidence_snapshot_digest,
         tenant_ref=protocol_context["rule_scope_context"]["tenant"],
+        identity_scope_ref=(
+            "open-domain-evidence-domain-by-scope-sha256:" + open_domain_scope_digest
+        ),
+        identity_scope_digest=record.receipt.scope_evidence_snapshot_digest,
     )
     candidate_id = "candidate:open-domain-sir-handoff"
     candidate = SemanticCandidate(
