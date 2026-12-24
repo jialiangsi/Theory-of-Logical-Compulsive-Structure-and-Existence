@@ -223,3 +223,18 @@ Before Alpha release, the integrated deployment must add:
 - OS sandbox, package/install/upgrade/rollback/runbook, security and adversarial/load acceptance.
 
 Current verified CI at code/test HEAD `0d4b571970c966dab471158964d83b4b1a1a14264e34b52eec6573d607ead616`: Python 3.11/3.12/3.13 each 782 passed / 3 skipped; PostgreSQL 16 69 passed. The research branch is still pre-Alpha; no Production GA claim is permitted.
+
+
+## 13. Bridge trust refusal coverage delta (2026-12-24)
+
+The OpenDomain→SIR/RuleProtocol bridge test now has positive and negative trust-boundary coverage. In addition to the positive P_id receipt/revocation/evidence and signed backend compilation path, it rejects:
+- a candidate payload whose digest no longer matches the SIR source map;
+- a P_id binding with a different scope digest;
+- an identity record whose tenant differs from its signed receipt;
+- a validly signed P_id receipt listed in a valid signed revocation snapshot.
+
+Each negative case asserts that the protocol runtime is not invoked. The revoked-receipt case reaches the RuleProtocol trust verifier and is rejected with `RULE_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID`.
+
+CI run `51587725222` is green: Python 3.11/3.12/3.13 each 782 passed / 3 skipped; PostgreSQL 16 69 passed; compileall and JSON Schema checks passed.
+
+Still required before Alpha: backend authority signature/trust negative; PostgreSQL protocol runtime composition with authenticated tenant context; durable request/SIR persistence, crash recovery and lifecycle audit through the bridge; actual authorization and provider-side fencing/idempotency; independent readback/postcondition evidence; OS sandbox; package/install/upgrade/rollback/runbook/security/adversarial/load acceptance. The current bridge test uses test stores and a recording runtime; it is not an Alpha deployment or real provider execution.
