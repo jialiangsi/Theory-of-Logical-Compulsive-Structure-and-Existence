@@ -214,3 +214,66 @@ def test_sqlite_store_rejects_impossible_task_version_tampering(tmp_path):
     finally:
         connection.close()
     assert not store.verify_integrity()
+
+
+def test_open_domain_projects_pass_fail_and_inconclusive_revalidation_outcomes(tmp_path):
+    from lcse_nextgen.locality_store import LocalProofRecordStatus, LocalScopeVersion
+    from lcse_nextgen.open_domain import OpenDomainPipeline
+
+    class ScopeStore:
+        def __init__(self, scope):
+            self.scope = LocalScopeVersion(scope, 2, "parent-scope-digest", NOW.isoformat())
+            self.records = {}
+        def get_scope(self, scope_id):
+            return self.scope if self.scope.scope.scope_id == scope_id else None
+        def get_proof(self, proof_ref):
+            return self.records.get(proof_ref)
+        def record_proof(self, proof, *, now=None):
+            previous = self.records.get(proof.proof_ref)
+            if previous is not None and previous.proof != proof:
+                raise ValueError("LOCAL_PROOF_RECORD_IMMUTABLE_CONFLICT")
+            item = previous or LocalProofRecordStatus(proof, (now or NOW).isoformat())
+            self.records[proof.proof_ref] = item
+            return item
+
+    def project(status, db_name):
+        proof, plan, task = make_plan()
+        store = SQLiteProofRevalidationStore(tmp_path / db_name)
+        store.register_plan(plan, (proof,), now=NOW)
+        verifier, receipt = make_receipt(task, status=status)
+        outcome = store.apply_receipt(
+            plan.plan_id, task.task_id, receipt, verifier,
+            expected_version=1, now=NOW + timedelta(minutes=1),
+        )
+        scope_store = ScopeStore(plan.new_scope)
+        pipeline = OpenDomainPipeline.__new__(OpenDomainPipeline)
+        pipeline.proof_revalidation_store = store
+        pipeline.local_scope_store = scope_store
+        pipeline.require_durable_revalidation = True
+        active = pipeline._overlay_revalidated_local_proofs(
+            plan.new_scope.scope_id, plan.new_scope.scope_digest,
+            (proof,), now=NOW + timedelta(minutes=2),
+        )
+        return proof, outcome, scope_store, active
+
+    old, passed, scope_store, active = project(
+        ProofRevalidationStatus.PASS, "outcome-pass.db",
+    )
+    assert passed.new_proof is not None
+    assert active == (passed.new_proof,)
+    assert scope_store.get_proof(old.proof_ref) is None
+    assert scope_store.get_proof(passed.new_proof.proof_ref).proof == passed.new_proof
+
+    old, failed, scope_store, active = project(
+        ProofRevalidationStatus.FAIL, "outcome-fail.db",
+    )
+    assert failed.new_proof is None
+    assert active == ()
+    assert scope_store.records == {}
+
+    old, inconclusive, scope_store, active = project(
+        ProofRevalidationStatus.INCONCLUSIVE, "outcome-inconclusive.db",
+    )
+    assert inconclusive.new_proof is None
+    assert active == (old,)
+    assert scope_store.records == {}
