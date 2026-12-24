@@ -1504,9 +1504,13 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         revocation_verifier=source_resolver.revocation_verifier,
     )
     baseline_identity_store = MemoryIdentityStore()
-    baseline_identity_service, _baseline_receipt_verifier = make_service(
+    from lcse_nextgen.ps_identity import PSIdentityReductionService
+    baseline_identity_service = PSIdentityReductionService(
         projector=SnapshotPSReductionProjector(baseline_resolver),
-        store=baseline_identity_store,
+        signer=identity_service.signer,
+        receipt_verifier=receipt_verifier,
+        record_store=baseline_identity_store,
+        checker_version=identity_service.checker_version,
     )
     baseline_result = baseline_identity_service.reduce(
         scope, evidence_snapshot, target_structure_ref="object:a", now=NOW,

@@ -926,6 +926,19 @@ class HMACReferenceTrustProfile:
                         or child_local_refs != dependencies
                     ):
                         return False
+                    certificate_reference_nodes = {
+                        node.node_ref for node in attestation.source_certificate.nodes
+                        if isinstance(node.output_structure, dict)
+                        and isinstance(node.output_structure.get("effect"), str)
+                        and node.output_structure["effect"].startswith(
+                            "ECOLOGICAL_PROOF_REFERENCE:"
+                        )
+                    }
+                    attested_reference_nodes = {
+                        child.binding.certificate_node_ref for child in children
+                    }
+                    if certificate_reference_nodes != attested_reference_nodes:
+                        return False
                     for child in children:
                         if not verify_nested_edge(attestation, child):
                             return False
