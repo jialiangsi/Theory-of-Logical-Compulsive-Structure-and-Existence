@@ -286,3 +286,14 @@ Direct PDF page reads confirm:
 - Tests distinguish target-contract-only changes (stable P_id scope/relation basis) from genuine assumption changes (new relation basis and full-scope digest). This closes a previously hidden cycle that the V6 builder test had not caught because its full bundle validation was stubbed.
 - Full V4 + real two-participant P_id + A→B→C V6 bundle validation and subprocess replay remain open. Do not infer completion from the new digest-domain tests.
 
+
+
+## 23. Relation semantic-anchor regression correction (2026-12-24)
+
+- Verified continuation HEAD: `fc7ee52427b0ed53affbe90cdca57b57282bc0d942755ea9f18fd14eaf059950`; checkpoint documentation is recorded in section 42 of `NGM_CONTINUATION_CHECKPOINT_2026-12-23.md`.
+- CI run [51469858720](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51469858720) fully green: Python 3.11/3.12/3.13 each **775 passed / 3 skipped**; PostgreSQL 16 tenant-RLS/store integration **69 passed**; source compilation and JSON schema syntax validation passed.
+- Root cause: the two-participant P_id fixture registered one semantic-domain relation reference but later used a different relation reference for the V4 artifact, signed target contract and scope constraint. The scope validator correctly rejected the constraint as out of scope.
+- Correction: align the fixture's semantic binding reference to the exact later artifact/constraint/target-contract reference. One test fixture string changed; no production source, P_id scope derivation, relation validation or security boundary was weakened.
+- This closes the previously failing relation-scope regression only. It does not prove complete V6 bundle validation or subprocess execution of the real P_id + A→B→C source closure.
+- Next: combine the real V4 artifact, two real participant identity records, signed revocation snapshot, A→B→C source attestations, actual rule/evidence/scope snapshots and target contract into one fully validated V6 bundle; canonical roundtrip; independently pinned subprocess worker; exact digest echo and adversarial negative cases.
+- Environment derivation and the thirteen declared ecological relation kinds remain `DECLARED_NOT_FORMALIZED`. This branch remains Research Kernel / Engineering Candidate, not Alpha or Production GA.
