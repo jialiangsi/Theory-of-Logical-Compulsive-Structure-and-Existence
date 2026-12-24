@@ -535,3 +535,13 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 - This closes the test-level PostgreSQL handoff + lifecycle recovery integration. It remains deterministic test-provider evidence, not live provider acceptance or production security certification.
 - Next: adversarial tenant isolation and persisted request/SIR/lifecycle receipt tamper/replay; then authority-approved P_id contract renewal and formal ecological proof-reference semantics. Real authorization/KMS/provider/readback, OS sandbox, package/install/upgrade/rollback and production security/load acceptance remain open.
 - Alpha NOT_RELEASED; Production GA NOT_STARTED; no merge to main. Ecological relation semantics remain DECLARED_NOT_FORMALIZED and V6 worker INCONCLUSIVE remains intentional.
+
+
+## 2026-12-24 authoritative continuation — PostgreSQL bridge isolation/tamper gates green
+
+- Active branch: `research/ngm-postgres-handoff-e2e-2026-12-24`.
+- Verified test checkpoint `9e9ce5fb18344f1572ae52dcba41461f76c0abd29d25900c6fe498023f7d6367`; CI [51590231391](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51590231391): Python 3.11/3.12/3.13 each 782 passed / 4 skipped; PostgreSQL 16 70 passed.
+- PostgreSQL bridge E2E now covers immutable request/SIR snapshot tamper rejection by database trigger, application-role UPDATE denial, and cross-tenant invisibility of lifecycle and request/SIR pair. Audit/hash integrity remains valid after the denied attempts.
+- Test-level OpenDomain→SIR→RuleProtocol→PostgreSQL persistence, provider-timeout restart recovery, independent readback, tenant isolation and immutable snapshot gates are now integrated.
+- Still open: authority-approved durable P_id target-contract renewal; ecological proof-reference semantics; production KMS/HSM and provider-specific idempotency/fencing; live external readback; OS sandbox; Alpha package/install/upgrade/rollback/runbook/security/load acceptance.
+- Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main. Do not promote ecological relation semantics from DECLARED_NOT_FORMALIZED or V6 INCONCLUSIVE.
