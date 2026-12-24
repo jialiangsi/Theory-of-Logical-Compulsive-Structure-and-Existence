@@ -430,3 +430,12 @@ Direct PDF page reads confirm:
 - The test simulates a provider response loss after submission; durable state remains `EXECUTING`. A newly composed runtime resumes from persisted request/SIR, reaches `VERIFIED_COMMITTED`, preserves the audit chain and exact hashes, and does not duplicate the provider side effect beyond the expected idempotent replay (two calls total).
 - Claim boundary: this uses deterministic test providers and test keys. It does not establish live external-provider behavior, KMS/HSM, production sandbox, production load/security or Alpha/GA. Bridge handoff + PostgreSQL lifecycle persistence/recovery are now test-level integrated; provider-specific acceptance remains open.
 - Next: bridge tenant-isolation and immutable snapshot/receipt tamper negatives; authority-approved P_id contract renewal; ecological relation semantic formalization; then deployment packaging and environment gates.
+
+
+## 38. PostgreSQL bridge tenant isolation and immutable request/SIR snapshots verified (2026-12-24)
+
+- CI [51590231391](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51590231391) green at test checkpoint `9e9ce5fb18344f1572ae52dcba41461f76c0abd29d25900c6fe498023f7d6367`: Python 3.11/3.12/3.13 each **782 passed / 4 skipped**; PostgreSQL 16 **70 passed**; compileall/JSON Schema passed.
+- PostgreSQL OpenDomain bridge E2E now attempts an UPDATE against the immutable request/SIR snapshot as migration owner and confirms the database trigger rejects it; the application role is separately denied UPDATE privilege.
+- A second runtime with `tenant:other` sees no lifecycle row and cannot load the request/SIR snapshot, confirming tenant RLS isolation at the bridge recovery boundary.
+- Integrity and audit-chain verification remain valid after rejected tamper attempts. The prior provider-timeout recovery still resumes on a fresh runtime to VERIFIED_COMMITTED.
+- Claim boundary remains deterministic test providers and test keys; live external provider behavior, KMS/HSM, OS sandbox and production acceptance are still open.
