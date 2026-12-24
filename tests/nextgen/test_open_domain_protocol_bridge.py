@@ -73,6 +73,7 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         identity_contract_ref=sir.identity_contract_ref,
         scope_id=sir.scope_id,
         scope_digest=scope_digest,
+        semantic_version=sir.semantic_version,
         evidence_snapshot_digest=sir.evidence_snapshot_digest,
     )
     evidence_verifier = EvidenceVerifier(
