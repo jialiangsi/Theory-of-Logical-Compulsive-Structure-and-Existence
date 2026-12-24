@@ -40,10 +40,11 @@ from lcse_nextgen.ps_identity_sources import (
     Ed25519PSIdentityTargetContractSigner, PSIdentityTargetContractV1,
     PSIdentityTargetContractTerms, PSIdentityTargetContractApprovalSigner,
     Ed25519PSIdentityTargetContractApprovalVerifier,
-    PSIdentityTargetContractRenewalService,
+    PSIdentityTargetContractRenewalService, EvidenceBackedPSReductionSourceResolver,
 )
 from test_ps_identity import (
-    _evidence_backed_fixture, make_service, SnapshotPSReductionProjector, NOW as P_ID_NOW,
+    _evidence_backed_fixture, make_service, SnapshotPSReductionProjector,
+    PSIdentityLockStatus, NOW as P_ID_NOW,
 )
 from lcse_nextgen.ps_identity import (
     Ed25519PSIdentityReceiptSigner, PSIdentityRecord,
@@ -2752,6 +2753,7 @@ def test_postgres_p_id_contract_renewal_persists_signed_approval_and_reduces_new
             "WHERE tenant_id=%s AND contract_ref=%s",
             (tenant, renewed.contract_ref),
         ).fetchone()
+    assert row is not None
     payload = row[0] if not isinstance(row, dict) else row["payload_json"]
     if isinstance(payload, str):
         import json
