@@ -5,12 +5,13 @@ from types import SimpleNamespace
 from lcse_nextgen.candidates import CandidateRecord, CandidateState
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.model import CheckStatus, FourValue, SemanticCandidate
+from lcse_nextgen import BackendCapabilityProfile
 from lcse_nextgen.open_domain import (
     OpenDomainCandidateResult, OpenDomainRunResult, PIdIdentityProofBinding,
 )
 from lcse_nextgen.open_domain_protocol_bridge import OpenDomainProtocolHandoffService
 from test_ps_identity_sir_adapter import EvidenceVerifier, TENANT, build_receipt
-from test_sir_v2_backend import validation_context
+from test_sir_v2_backend import signed_backend_registry, validation_context
 from test_sir_v2_protocol import prepared_inputs
 
 
@@ -51,7 +52,14 @@ class ProtocolRuntime:
 
 
 def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope():
-    sir, sir_context, backend_registry, _old_backend_artifact, _old_receipt, protocol_context = prepared_inputs()
+    sir, sir_context, _old_backend_registry, _old_backend_artifact, _old_receipt, protocol_context = prepared_inputs()
+    operation = sir_context.think_graph.nodes[0].operation
+    profile = BackendCapabilityProfile(
+        "backend:python", "python", "1.0.0", sir.scope_id,
+        ("cap:structural",), (operation.operation_id,), ("Account",), ("budget:1",),
+        (operation.footprint.side_effect_class,), True, True,
+    )
+    backend_registry = signed_backend_registry(profile, NOW)
     scope_digest = "a" * 64
     sir = replace(
         sir,
