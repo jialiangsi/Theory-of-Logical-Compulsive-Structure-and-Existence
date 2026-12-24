@@ -1539,29 +1539,6 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     }
     local_reference_rule = "rule:lcse.ecological.proof_reference.local"
     local_reference_digest = rule_digests[local_reference_rule]
-    source_c = _build_local_source(
-        scope, "proof:two-p-id-source:C", (), (), local_authority, NOW,
-        rule_digests=source_rule_digests,
-        claim_ref=scope.claim_ref,
-        evidence_refs=baseline_evidence_refs,
-        root_rule_ref=source_root_rule_refs["C"],
-    )
-    binding_c = _local_source_binding(
-        source_c, "proof-node:two-p-id-source-B:child-C",
-        rule_digest=local_reference_digest, rule_ref=local_reference_rule,
-    )
-    source_b = _build_local_source(
-        scope, "proof:two-p-id-source:B",
-        (source_c["proof"].proof_ref,), (binding_c,), local_authority, NOW,
-        rule_digests=source_rule_digests,
-        claim_ref=scope.claim_ref,
-        evidence_refs=baseline_evidence_refs,
-        root_rule_ref=source_root_rule_refs["B"],
-    )
-    binding_b = _local_source_binding(
-        source_b, "proof-node:two-p-id-source-A:child-B",
-        rule_digest=local_reference_digest, rule_ref=local_reference_rule,
-    )
     baseline_contract_body = {
         key: value for key, value in contracts["object:a"].body().items()
         if key not in {"issuer_ref", "verifier_id"}
@@ -1594,6 +1571,29 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert baseline_record is not None and baseline_record.validate() == ()
     baseline_receipt = baseline_record.receipt
     baseline_evidence_refs = tuple(baseline_record.certificate_payload["evidence_refs"])
+    source_c = _build_local_source(
+        scope, "proof:two-p-id-source:C", (), (), local_authority, NOW,
+        rule_digests=source_rule_digests,
+        claim_ref=scope.claim_ref,
+        evidence_refs=baseline_evidence_refs,
+        root_rule_ref=source_root_rule_refs["C"],
+    )
+    binding_c = _local_source_binding(
+        source_c, "proof-node:two-p-id-source-B:child-C",
+        rule_digest=local_reference_digest, rule_ref=local_reference_rule,
+    )
+    source_b = _build_local_source(
+        scope, "proof:two-p-id-source:B",
+        (source_c["proof"].proof_ref,), (binding_c,), local_authority, NOW,
+        rule_digests=source_rule_digests,
+        claim_ref=scope.claim_ref,
+        evidence_refs=baseline_evidence_refs,
+        root_rule_ref=source_root_rule_refs["B"],
+    )
+    binding_b = _local_source_binding(
+        source_b, "proof-node:two-p-id-source-A:child-B",
+        rule_digest=local_reference_digest, rule_ref=local_reference_rule,
+    )
     baseline_claim = next(
         item for item in bundle_evidence_snapshot.claims
         if item.claim_id == scope.claim_ref
