@@ -63,12 +63,13 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         (operation.footprint.side_effect_class,), True, True,
     )
     backend_registry = signed_backend_registry(profile, now)
-    scope_digest = "a" * 64
+    scope_digest = "a" * 64  # P_id identity-local scope digest
+    open_domain_scope_digest = "d" * 64  # broader committed OpenDomain scope digest
     sir = replace(
         sir,
         anchor=replace(
             sir.anchor,
-            context_ref="open-domain-scope-sha256:" + scope_digest,
+            context_ref="open-domain-scope-sha256:" + open_domain_scope_digest,
         ),
     )
     record, identity_receipt_verifier, revocation_snapshot, revocation_verifier = build_receipt(
@@ -96,7 +97,7 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         generator_version="1.0.0",
         scope_id=sir.scope_id,
         status="PROPOSED_UNVERIFIED",
-        scope_digest=scope_digest,
+        scope_digest=open_domain_scope_digest,
     )
     candidate_digest = digest(asdict(candidate))
     sir = replace(
@@ -144,7 +145,7 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         completed_at=now.isoformat(),
         evidence_snapshot_digest=sir.evidence_snapshot_digest,
         input_scope_digest="b" * 64,
-        result_scope_digest=scope_digest,
+        result_scope_digest=open_domain_scope_digest,
         identity_lock_status="LOCKED_WITHIN_SCOPE",
         identity_bindings=(binding,),
     )
@@ -193,7 +194,7 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
     service.candidate_store = CandidateStore(candidate_record)
     altered_binding = replace(binding, scope_digest="c" * 64)
     with pytest.raises(
-        ValueError, match="OPEN_DOMAIN_PROTOCOL_P_ID_SCOPE_NOT_LOCKED",
+        ValueError, match="OPEN_DOMAIN_PROTOCOL_P_ID_RECORD_BINDING_MISMATCH",
     ):
         service.handoff(
             replace(result, identity_bindings=(altered_binding,)),
