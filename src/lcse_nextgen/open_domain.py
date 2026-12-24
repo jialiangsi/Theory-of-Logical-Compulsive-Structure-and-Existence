@@ -892,7 +892,7 @@ class OpenDomainPipeline:
                 journal_run_id, request.scope_id, request_digest, now=now,
             )
             if journal.state in {
-                "ADMISSION_COMPLETE", "SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED",
+                "ADMISSION_COMPLETE", "SCOPE_PLANNED", "SCOPE_COMMITTED", "REVALIDATION_ENQUEUED", "COMPLETED",
             }:
                 result_payload = journal.payload.get("run_result")
                 if not isinstance(result_payload, dict):
@@ -1561,7 +1561,7 @@ class OpenDomainPipeline:
         if digest(_to_jsonable(delta)) != journal.payload.get("scope_delta_digest"):
             raise ValueError("OPEN_DOMAIN_RECOVERY_SCOPE_DELTA_DIGEST_MISMATCH")
         if (
-            journal.state in {"SCOPE_COMMITTED", "COMPLETED"}
+            journal.state in {"SCOPE_COMMITTED", "REVALIDATION_ENQUEUED", "COMPLETED"}
             and journal.payload.get("committed_scope_digest") != result_scope.scope_digest
         ):
             raise ValueError("OPEN_DOMAIN_RECOVERY_COMMITTED_SCOPE_DIGEST_MISMATCH")
@@ -1666,7 +1666,7 @@ class OpenDomainPipeline:
             return
         if journal.state not in {
             "EVIDENCE_PREPARED", "EVIDENCE_APPENDED", "ADMISSION_COMPLETE",
-            "SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED",
+            "SCOPE_PLANNED", "SCOPE_COMMITTED", "REVALIDATION_ENQUEUED", "COMPLETED",
         }:
             return
         payload_key = (
@@ -2500,7 +2500,7 @@ class OpenDomainPipeline:
             proofs = tuple(proof_map[key] for key in sorted(proof_map))
 
         journal = existing_journal
-        if journal is not None and journal.state in {"SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED"}:
+        if journal is not None and journal.state in {"SCOPE_PLANNED", "SCOPE_COMMITTED", "REVALIDATION_ENQUEUED", "COMPLETED"}:
             recovered = self._recover_scoped_run(
                 journal, scope_snapshot, input_local_scope, proofs, now=now,
             )
