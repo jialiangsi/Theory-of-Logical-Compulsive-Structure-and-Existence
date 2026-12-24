@@ -45,6 +45,28 @@ def test_sqlite_evidence_store_persists_immutable_records_and_verified_snapshot(
     assert reopened.snapshot().snapshot_digest == snap.snapshot_digest
     assert reopened.verify_integrity()
 
+
+
+def test_tenant_scoped_evidence_graph_digest_matches_authoritative_store_snapshot(tmp_path):
+    tenant_ref = "tenant:evidence-snapshot-binding"
+    store = SQLiteEvidenceStore(
+        tmp_path / "tenant-evidence.db", verifier=VERIFIER, tenant_ref=tenant_ref,
+    )
+    store.register_claim(CLAIM)
+    record = make_record("evidence:tenant-snapshot")
+    store.append_evidence(record, receipt=make_receipt(record))
+    snapshot = store.snapshot_for_claims((CLAIM.claim_id,), CLAIM.scope_id, now=NOW)
+    graph = EvidenceGraph(
+        snapshot.claims, snapshot.records,
+        verification_receipts=snapshot.verification_receipts,
+        revocation_receipts=snapshot.revocation_receipts,
+        verifier=VERIFIER,
+        source_snapshot_digest=snapshot.snapshot_digest,
+        source_tenant_ref=snapshot.tenant_ref,
+    )
+    assert graph.source_snapshot_digest == snapshot.snapshot_digest
+    assert graph.snapshot_digest == snapshot.snapshot_digest
+
 def test_sqlite_evidence_store_rejects_invalid_receipt_and_payload(tmp_path):
     store = SQLiteEvidenceStore(tmp_path / "evidence.db", verifier=VERIFIER)
     store.register_claim(CLAIM)
