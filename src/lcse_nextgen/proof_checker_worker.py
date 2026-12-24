@@ -683,13 +683,17 @@ class HMACReferenceTrustProfile:
                 if len(claims) != 1:
                     return False
                 node_verifier = PIdIdentityProofNodeVerifier(identity_service)
-                if node_verifier.verify_node(
+                node_result = node_verifier.verify_node(
                     p_id_node,
                     scope_snapshot=scope,
                     evidence_snapshot=evidence_snapshot,
                     claim=claims[0],
                     now=now,
-                ) is not True:
+                )
+                if (
+                    getattr(node_result, "status", None) != "PASS"
+                    or getattr(node_result, "issues", ())
+                ):
                     return False
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
             return False
@@ -831,7 +835,7 @@ class HMACReferenceTrustProfile:
                         "source_proof": _jsonable(attestation.source_proof),
                         "source_certificate": _jsonable(attestation.source_certificate),
                         "source_scope_snapshot": _jsonable(attestation.source_scope_snapshot),
-                        "source_evidence_snapshot": _jsonable(attestation.source_evidence_snapshot),
+                        "source_evidence_snapshot": _jsonable(getattr(attestation, "source_evidence_snapshot", None)),
                         "source_target_contract": _jsonable(attestation.source_target_contract),
                         "source_revalidation_task": _jsonable(attestation.source_revalidation_task),
                         "source_revalidation_receipt": _jsonable(attestation.source_revalidation_receipt),
