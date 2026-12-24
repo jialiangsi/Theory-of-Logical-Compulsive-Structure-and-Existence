@@ -341,6 +341,115 @@ class PSReductionSourceSnapshot:
         return tuple(sorted(set(issues)))
 
 
+@dataclass(frozen=True)
+class PSIdentityTargetContractRenewalRequest:
+    """Exact-scope request for an independent authority to issue a fresh P_id contract."""
+
+    tenant_ref: str
+    scope_id: str
+    scope_digest: str
+    target_structure_ref: str
+    object_domain_digest: str
+    semantic_version: str
+    precision_ref: str
+    logic_layer_ref: str
+    limiting_standard_ref: str
+    application_range_ref: str
+    time_window_ref: str
+    rank_ref: str
+    source_evidence_snapshot_digest: str
+    scope_evidence_snapshot_digest: str
+    rule_snapshot_ref: str
+    rule_version: str
+    rule_snapshot_digest: str
+
+    @classmethod
+    def from_scope(
+        cls, scope: OpenDomainScopeSnapshot, target_structure_ref: str,
+        source_evidence_snapshot_digest: str,
+    ) -> "PSIdentityTargetContractRenewalRequest":
+        identity_scope = scope.to_identity_local_scope(target_structure_ref)
+        request = cls(
+            tenant_ref=scope.tenant_ref,
+            scope_id=scope.scope_id,
+            scope_digest=identity_scope.scope_digest,
+            target_structure_ref=target_structure_ref,
+            object_domain_digest=scope.object_domain.snapshot_digest,
+            semantic_version=scope.semantic_domain.semantic_version,
+            precision_ref=scope.semantic_domain.precision_ref,
+            logic_layer_ref=scope.logic_layer_ref,
+            limiting_standard_ref=scope.limiting_standard_ref,
+            application_range_ref=scope.application_range_ref,
+            time_window_ref=scope.time_window_ref,
+            rank_ref=scope.rank_ref,
+            source_evidence_snapshot_digest=source_evidence_snapshot_digest,
+            scope_evidence_snapshot_digest=scope.evidence_domain.snapshot_digest,
+            rule_snapshot_ref=scope.rule_snapshot_ref,
+            rule_version=scope.rule_version,
+            rule_snapshot_digest=dict(scope.parameter_digests).get("rule_snapshot", ""),
+        )
+        if request.validate():
+            raise ValueError("P_ID_CONTRACT_RENEWAL_REQUEST_INVALID")
+        return request
+
+    @property
+    def request_ref(self) -> str:
+        return "ps-identity-contract-renewal-sha256:" + digest(asdict(self))
+
+    def expected_contract_binding(self) -> dict[str, str]:
+        return {
+            "tenant_ref": self.tenant_ref,
+            "scope_id": self.scope_id,
+            "scope_digest": self.scope_digest,
+            "target_structure_ref": self.target_structure_ref,
+            "object_domain_digest": self.object_domain_digest,
+            "semantic_version": self.semantic_version,
+            "precision_ref": self.precision_ref,
+            "logic_layer_ref": self.logic_layer_ref,
+            "limiting_standard_ref": self.limiting_standard_ref,
+            "application_range_ref": self.application_range_ref,
+            "time_window_ref": self.time_window_ref,
+            "rank_ref": self.rank_ref,
+            "source_evidence_snapshot_digest": self.source_evidence_snapshot_digest,
+            "scope_evidence_snapshot_digest": self.scope_evidence_snapshot_digest,
+            "rule_snapshot_ref": self.rule_snapshot_ref,
+            "rule_version": self.rule_version,
+            "rule_snapshot_digest": self.rule_snapshot_digest,
+        }
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        required = (
+            self.tenant_ref, self.scope_id, self.target_structure_ref,
+            self.semantic_version, self.precision_ref, self.logic_layer_ref,
+            self.limiting_standard_ref, self.application_range_ref,
+            self.time_window_ref, self.rank_ref, self.rule_snapshot_ref,
+            self.rule_version,
+        )
+        if any(not isinstance(value, str) or not value.strip() for value in required):
+            issues.append("P_ID_CONTRACT_RENEWAL_REQUIRED_BINDING_INVALID")
+        for name, value in (
+            ("scope", self.scope_digest),
+            ("object_domain", self.object_domain_digest),
+            ("source_evidence", self.source_evidence_snapshot_digest),
+            ("scope_evidence", self.scope_evidence_snapshot_digest),
+            ("rule", self.rule_snapshot_digest),
+        ):
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                issues.append("P_ID_CONTRACT_RENEWAL_" + name.upper() + "_DIGEST_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+class PSIdentityTargetContractRenewalRequired(ValueError):
+    """Raised when the exact current P_id scope has no authority-signed contract."""
+
+    def __init__(self, request: PSIdentityTargetContractRenewalRequest):
+        if not isinstance(request, PSIdentityTargetContractRenewalRequest) or request.validate():
+            raise ValueError("P_ID_CONTRACT_RENEWAL_REQUEST_INVALID")
+        self.request = request
+        super().__init__("P_ID_TARGET_CONTRACT_RENEWAL_REQUIRED:" + request.request_ref)
+
+
 class PSReductionSourceResolver(Protocol):
     def resolve(
         self, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any, *,
