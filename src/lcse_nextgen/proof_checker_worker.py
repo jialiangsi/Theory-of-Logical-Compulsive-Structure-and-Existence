@@ -463,10 +463,22 @@ class HMACReferenceTrustProfile:
             if len(parents) != 1:
                 return False
             parent = parents[0]
+            parent_scope = getattr(parent, "source_scope_snapshot", None)
+            parent_certificate = getattr(parent, "source_certificate", None)
+            try:
+                parent_local_scope = (
+                    parent_scope.to_local_scope()
+                    if parent_scope is not None else None
+                )
+            except (AttributeError, TypeError, ValueError):
+                parent_local_scope = None
             if (
-                parent.source_scope_snapshot is None
-                or parent.source_scope_snapshot.scope_digest != scope.scope_digest
-                or parent.source_certificate is None
+                parent_scope is None or parent_scope.validate()
+                or parent_scope.tenant_ref != scope.tenant_ref
+                or parent_scope.scope_id != scope.scope_id
+                or parent_certificate is None
+                or parent_local_scope is None
+                or parent_certificate.scope_digest != parent_local_scope.scope_digest
             ):
                 return False
             p_id_nodes = tuple(
@@ -904,11 +916,14 @@ class HMACReferenceTrustProfile:
                     proof = attestation.source_proof
                     contract = attestation.source_target_contract
                     dependencies = proof.dependency_refs
-                    child_refs = tuple(sorted(item.binding.proof_ref for item in children))
+                    child_local_refs = tuple(sorted(
+                        item.binding.proof_ref for item in children
+                        if item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
+                    ))
                     if (
                         tuple(sorted(set(dependencies))) != dependencies
                         or contract.required_proof_refs != dependencies
-                        or child_refs != dependencies
+                        or child_local_refs != dependencies
                     ):
                         return False
                     for child in children:

@@ -221,7 +221,7 @@ def _local_source_binding(
 def _build_local_source(
     base_scope, proof_ref, dependencies, child_bindings, authority, now, *,
     rule_digests=None, claim_ref=None, evidence_refs=(),
-    root_rule_ref="rule:source-proof:root",
+    root_rule_ref="rule:source-proof:root", extra_nodes=(),
 ):
     assignment = {
         "proof_ref": proof_ref,
@@ -273,7 +273,15 @@ def _build_local_source(
             output_structure=child_output,
             output_digest=binding.expected_output_digest,
         ))
+    if (
+        not isinstance(extra_nodes, tuple)
+        or any(not isinstance(item, ProofCertificateNodeV2) for item in extra_nodes)
+    ):
+        raise ValueError("LOCAL_SOURCE_EXTRA_CERTIFICATE_NODES_INVALID")
+    child_nodes.extend(extra_nodes)
     child_nodes = sorted(child_nodes, key=lambda item: item.node_ref)
+    if len({item.node_ref for item in child_nodes}) != len(child_nodes):
+        raise ValueError("LOCAL_SOURCE_DUPLICATE_CERTIFICATE_NODE_REF")
     root = ProofCertificateNodeV2(
         node_ref="proof-node:" + proof_ref.removeprefix("proof:").replace(":", "-") + ":root",
         rule_ref=root_rule_ref,
@@ -290,7 +298,7 @@ def _build_local_source(
         output_structure=output,
         output_digest=digest(output),
     )
-    nodes = tuple(child_nodes) + (root,)
+    nodes = tuple(sorted((*child_nodes, root), key=lambda item: item.node_ref))
     certificate = ProofCertificateV2(
         proof_ref=proof_ref,
         scope_digest=local_scope.scope_digest,
