@@ -59,7 +59,7 @@ class ProofRevalidationTask:
     depends_on_proof_refs: tuple[str, ...] = ()
 
     def body(self) -> dict:
-        return {
+        body = {
             "proof_ref": self.proof_ref,
             "old_scope_digest": self.old_scope_digest,
             "new_scope_digest": self.new_scope_digest,
@@ -69,9 +69,12 @@ class ProofRevalidationTask:
             if isinstance(self.invalidation_reasons, tuple) else [],
             "requires_instance_validation": self.requires_instance_validation,
             "historical_proof_retained": self.historical_proof_retained,
-            "depends_on_proof_refs": list(self.depends_on_proof_refs)
-            if isinstance(self.depends_on_proof_refs, tuple) else [],
         }
+        # Omit the optional dependency field when empty to preserve the canonical
+        # digest of historical plans created before the dependency-DAG extension.
+        if self.depends_on_proof_refs:
+            body["depends_on_proof_refs"] = list(self.depends_on_proof_refs)
+        return body
 
     @property
     def task_digest(self) -> str:
