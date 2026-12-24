@@ -223,7 +223,6 @@ class OpenDomainSIRBuilder:
         if (
             not isinstance(context, SIRV2AssemblyContext)
             or context.scope_id != result.scope_id
-            or context.semantic_version != build_input.scope_snapshot.semantic_domain.semantic_version
             or context.target_structure_ref != binding.target_structure_ref
             or context.identity_contract_ref != binding.identity_contract_ref
             or context.evidence_snapshot_digest != result.evidence_snapshot_digest

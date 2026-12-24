@@ -666,7 +666,7 @@ def validate_protocol_p_id_trust_binding(sir:Any,protocol:RuleProtocolRequest,re
  # identity-scope evidence snapshot are separate, independently bound objects.
  if not verifier.verify(receipt,target_structure_ref=sir.target_structure_ref,
      identity_contract_ref=sir.identity_contract_ref,scope_id=sir.scope_id,
-     semantic_version=sir.semantic_version,evidence_snapshot_ref=receipt.evidence_snapshot_ref,
+     semantic_version=receipt.semantic_version,evidence_snapshot_ref=receipt.evidence_snapshot_ref,
      evidence_snapshot_digest=receipt.evidence_snapshot_digest,now=now):
   issues.append("PROTOCOL_P_ID_TRUST_RECEIPT_INVALID")
  return tuple(sorted(set(issues)))
