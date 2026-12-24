@@ -336,13 +336,13 @@ class PSIdentityTargetContractRenewalService:
         instant = now.astimezone(timezone.utc)
         if self.contract_store.tenant_context() != request.tenant_ref:
             raise ValueError("P_ID_CONTRACT_RENEWAL_TENANT_CONTEXT_MISMATCH")
-        if self.approval_verifier.verify(approval, request, now=instant) is not True:
-            raise PermissionError("P_ID_CONTRACT_RENEWAL_AUTHORITY_APPROVAL_REQUIRED")
         if (
             not isinstance(contract_terms, Mapping)
             or set(contract_terms) != self._TERM_FIELDS
         ):
             raise ValueError("P_ID_CONTRACT_RENEWAL_TERMS_INVALID")
+        if self.approval_verifier.verify(approval, request, now=instant) is not True:
+            raise PermissionError("P_ID_CONTRACT_RENEWAL_AUTHORITY_APPROVAL_REQUIRED")
 
         body = request.expected_contract_binding()
         body.update(dict(contract_terms))
