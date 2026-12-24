@@ -1438,3 +1438,34 @@ Replace the artifact-shaped combined fixture with the actual V4 relation artifac
 ### 47.4 Claim boundary
 
 This is an integrated in-process source-closure test, not complete V6 subprocess closure. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; no relation is promoted to `SATISFIED`. Alpha and Production GA remain open.
+
+
+## 48. Actual V4 artifact with two P_id roots and A→B→C source closure (2026-12-24)
+
+### 48.1 Verified checkpoint
+
+- Active branch: `research/ngm-v6-real-pid-closure-2026-12-24`.
+- Code/test HEAD: `52faefa3d51701e76aa2ac1a3167ce502412982ea1cbea76b96e801bf36c3bf9`.
+- CI run [51476372014](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51476372014) fully green:
+  - Python 3.11/3.12/3.13: **775 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+  - compileall and JSON schema syntax validation passed.
+
+### 48.2 Integrated actual V4 source graph
+
+- The actual `EcologicalRelationProofArtifact` V4 test now binds two real P_id participant proof references plus direct local proof A.
+- The relation certificate contains typed proof-reference nodes for both P_id receipts and local A; separate obligation nodes consume the P_id roots and local A respectively; the relation root consumes both obligations.
+- The V4 artifact, relation constraint and signed relation target contract share the exact required proof-reference set. Scope basis remains non-circular while the full relation scope binds the signed target contract and relation constraint.
+- The actual V4 artifact is validated against the relation certificate, relation constraint, scope snapshot, evidence/rule snapshot digests and signed target contract.
+- The same artifact's direct attestations now include both signed P_id receipts and local A, with B nested under A and C nested under B. The in-process pinned trust profile verifies the two P_id contracts/receipts/revocation and the local source target contracts/revalidation receipts and certificate-node edge consumption.
+- Negative cases reject relation-ref scope mismatch, forged P_id receipt, revoked P_id receipt, forged C revalidation receipt and missing C leaf.
+
+### 48.3 Remaining V6 gap
+
+This is now an actual V4 artifact plus an in-process complete two-P_id/A→B→C source closure. It is **not yet** a fully validated V6 `ProofReplayInputBundle`, canonical bundle roundtrip or subprocess worker replay. The current test still uses a compact fixture snapshot for rule/evidence validation; all source and relation certificate rule artifacts have not yet been frozen into the actual bundle builder path.
+
+Next: supply the full real evidence/rule/scope snapshots and every rule artifact for the relation certificate and A/B/C certificates; create the root revalidation plan/task/proof; build V6 with the attestation set and no validation monkeypatch; require `bundle.validate() == ()`, canonical payload roundtrip and exact digest; then invoke the actual isolated worker with a separately pinned trust-profile file. Expect INCONCLUSIVE where ecological proof-reference semantics are not approved, but require actual cryptographic source verification and exact digest echo.
+
+### 48.4 Claim boundary
+
+The V4 graph and in-process cryptographic closure are verified. Full V6 subprocess closure, Alpha and Production GA are not complete. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; no relation is promoted to `SATISFIED`.
