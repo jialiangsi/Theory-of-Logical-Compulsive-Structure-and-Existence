@@ -15,6 +15,7 @@ from .locality import LocalProofRecord
 from .open_domain_scope import OpenDomainScopeSnapshot
 from .proof_certificate_v2 import ProofCertificateV2
 from .proof_revalidation import ProofRevalidationStatus
+from .proof_replay_bundle import ProofReplayInputBundle
 from .proof_target_contract import ProofTargetContract
 from .ps_identity import PSIdentityRecord
 from .ps_identity_sources import PSIdentityTargetContractV1
@@ -58,6 +59,7 @@ class EcologicalRelationAdmissionGate:
         receipt_verifier: Any, local_scope_store: Any, evidence_store: Any,
         rule_store: Any, identity_record_store: Any, identity_receipt_verifier: Any,
         identity_contract_store: Any, identity_contract_verifier: Any,
+        proof_reference_trust_profile: Any = None,
         max_dependency_depth: int = 32, max_dependency_count: int = 256,
     ):
         required = (
@@ -97,6 +99,7 @@ class EcologicalRelationAdmissionGate:
         self.identity_receipt_verifier = identity_receipt_verifier
         self.identity_contract_store = identity_contract_store
         self.identity_contract_verifier = identity_contract_verifier
+        self.proof_reference_trust_profile = proof_reference_trust_profile
         self.max_dependency_depth = max_dependency_depth
         self.max_dependency_count = max_dependency_count
 
@@ -261,6 +264,7 @@ class EcologicalRelationAdmissionGate:
         self, scope_snapshot: OpenDomainScopeSnapshot, *, now: datetime | None = None,
         evidence_snapshot_digest: str | None = None,
         rule_snapshot_digest: str | None = None,
+        proof_replay_bundle: ProofReplayInputBundle | None = None,
     ) -> EcologicalRelationAdmissionPreflight:
         """Verify all signed relation inputs before allocating proof-replay work.
 
@@ -275,6 +279,7 @@ class EcologicalRelationAdmissionGate:
             scope_snapshot, SimpleNamespace(plan_id=sentinel_plan_id), now=now,
             evidence_snapshot_digest=evidence_snapshot_digest,
             rule_snapshot_digest=rule_snapshot_digest,
+            proof_replay_bundle=proof_replay_bundle,
         )
         passed = (
             decision.status == "INCONCLUSIVE"
@@ -291,6 +296,7 @@ class EcologicalRelationAdmissionGate:
         *, now: datetime | None = None,
         evidence_snapshot_digest: str | None = None,
         rule_snapshot_digest: str | None = None,
+        proof_replay_bundle: ProofReplayInputBundle | None = None,
     ) -> EcologicalRelationAdmissionDecision:
         now = now or datetime.now(timezone.utc)
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -405,11 +411,66 @@ class EcologicalRelationAdmissionGate:
             semantic_availability = ecological_relation_availability(constraint.relation_kind)
             if getattr(semantic_availability, "value", semantic_availability) != "FORMALIZED":
                 raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED")
+            semantic_attestations = ()
+            semantic_verified_proofs = ()
+            semantic_verified_p_id_receipts = ()
+            if constraint.relation_kind.value == "ENVIRONMENT_DERIVATION":
+                if not isinstance(proof_replay_bundle, ProofReplayInputBundle):
+                    raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_REQUIRED")
+                if proof_replay_bundle.validate():
+                    raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_INVALID")
+                if (
+                    proof_replay_bundle.new_scope_snapshot is None
+                    or proof_replay_bundle.new_scope_snapshot.scope_digest != scope_snapshot.scope_digest
+                    or proof_replay_bundle.certificate.certificate_digest != certificate.certificate_digest
+                    or proof_replay_bundle.evidence_snapshot.snapshot_digest != evidence_snapshot.snapshot_digest
+                    or proof_replay_bundle.rule_snapshot.snapshot_digest != rule_snapshot.snapshot_digest
+                    or proof_replay_bundle.target_contract.contract_ref != contract.contract_ref
+                    or not any(
+                        item.content_digest == artifact.content_digest
+                        for item in proof_replay_bundle.ecological_relation_artifacts
+                    )
+                ):
+                    raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_BINDING_MISMATCH")
+                if (
+                    self.proof_reference_trust_profile is None
+                    or not callable(getattr(
+                        self.proof_reference_trust_profile, "verify_ecological_artifacts", None,
+                    ))
+                    or self.proof_reference_trust_profile.verify_ecological_artifacts(
+                        proof_replay_bundle
+                    ) is not True
+                ):
+                    raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_SOURCE_CLOSURE_INVALID")
+                semantic_attestations = tuple(
+                    item for item in proof_replay_bundle.ecological_proof_reference_attestations
+                    if item.relation_ref == constraint.relation_ref
+                )
+                semantic_verified_proofs = tuple(artifact.required_proof_refs)
+                semantic_verified_p_id_receipts = tuple(sorted({
+                    item.identity_record.receipt.receipt_ref
+                    for item in semantic_attestations
+                    if getattr(item, "identity_record", None) is not None
+                    and getattr(item.identity_record, "receipt", None) is not None
+                }))
+                for item in semantic_attestations:
+                    if (
+                        getattr(getattr(item, "binding", None), "source_kind", None) == "P_ID_RECEIPT"
+                        and getattr(item, "parent_proof_ref", "")
+                    ):
+                        record = getattr(item, "identity_record", None)
+                        receipt_ref = getattr(getattr(record, "receipt", None), "receipt_ref", "")
+                        if not receipt_ref or self.identity_record_store.get(receipt_ref) != record:
+                            raise ValueError("ECOLOGICAL_ADMISSION_BASELINE_P_ID_READBACK_MISMATCH")
             semantic_result = verify_ecological_relation_semantics(
                 constraint=constraint,
                 scope_snapshot=scope_snapshot,
                 evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
                 participant_identity_evidence=participant_identity_evidence,
+                artifact=artifact,
+                proof_reference_attestations=semantic_attestations,
+                verified_proof_refs=semantic_verified_proofs,
+                verified_p_id_receipt_refs=semantic_verified_p_id_receipts,
             )
             semantic_proof_digest = semantic_result.proof_digest
             if semantic_result.status is not EcologicalRelationSemanticStatus.PROVEN:
@@ -461,6 +522,13 @@ class EcologicalRelationAdmissionGate:
             if plan is None or plan.validate() or plan.new_scope.scope_digest != scope_snapshot.to_local_scope().scope_digest:
                 raise ValueError("ECOLOGICAL_ADMISSION_REPLAY_PLAN_INVALID")
             task_by_proof = {task.proof_ref: task for task in plan.tasks}
+            if proof_replay_bundle is not None and (
+                proof_replay_bundle.plan.plan_id != plan.plan_id
+                or proof_replay_bundle.task.proof_ref != root.proof_ref
+                or proof_replay_bundle.task.task_id != task_by_proof.get(root.proof_ref, SimpleNamespace(task_id="")).task_id
+                or proof_replay_bundle.proof != root
+            ):
+                raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_TASK_BINDING_MISMATCH")
             required_replay_refs = {root.proof_ref, *local_refs}
             if not required_replay_refs.issubset(task_by_proof):
                 raise ValueError("ECOLOGICAL_ADMISSION_REQUIRED_REPLAY_TASK_MISSING")
@@ -490,6 +558,11 @@ class EcologicalRelationAdmissionGate:
                     or receipt.new_scope_digest != plan.new_scope.scope_digest
                     or receipt.status is not ProofRevalidationStatus.PASS
                     or not receipt.input_bundle_digest
+                    or (
+                        proof_replay_bundle is not None
+                        and old_proof.proof_ref == root.proof_ref
+                        and receipt.input_bundle_digest != proof_replay_bundle.bundle_digest
+                    )
                     or not self.receipt_verifier.verify(receipt, task, old_proof, plan.new_scope, now=now)
                 ):
                     raise ValueError("ECOLOGICAL_ADMISSION_SIGNED_RECEIPT_BINDING_INVALID")
