@@ -2125,6 +2125,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     trust_profile_path.write_text(
         json.dumps(trust_profile, sort_keys=True), encoding="utf-8",
     )
+    trust_profile_path.chmod(0o600)
     worker = SubprocessIndependentProofChecker(
         command=(
             sys.executable, "-m", "lcse_nextgen.proof_checker_worker",
