@@ -1141,6 +1141,125 @@ def test_scoped_structure_admission_consumes_verified_p_id_proof_before_candidat
     assert candidate_store.get("candidate:pipeline").candidate.scope_digest == scope.scope_digest
 
 
+def test_scoped_p_id_contract_renewal_waits_for_authority_and_resumes_same_run(tmp_path):
+    from types import SimpleNamespace
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind
+    from lcse_nextgen.ps_identity import PSIdentityLockStatus
+
+    class RenewalAwareIdentityReducer:
+        def __init__(self):
+            self.calls = 0
+            self.availability_checks = 0
+            self.contract_available = False
+
+        def has_current_contract(self, scope, evidence_snapshot, *, target_structure_ref, now):
+            self.availability_checks += 1
+            return self.contract_available
+
+        def reduce(self, scope, evidence_snapshot, *, target_structure_ref, now):
+            self.calls += 1
+            if not self.contract_available:
+                return SimpleNamespace(
+                    locked=False,
+                    status=PSIdentityLockStatus.INCONCLUSIVE,
+                    issues=("P_ID_CONTRACT_RENEWAL_REQUIRED",),
+                    checker_status="NOT_RUN",
+                )
+            identity_scope = scope.to_identity_local_scope(target_structure_ref)
+            receipt_digest = digest({
+                "scope": identity_scope.scope_digest,
+                "target": target_structure_ref,
+                "issued_at": now.isoformat(),
+            })
+            proof = LocalProofRecord(
+                "proof:p-id:" + receipt_digest,
+                identity_scope,
+                ProofKind.STRUCTURAL_IDENTITY,
+                (),
+                tuple(sorted(item.evidence_ref for item in scope.evidence_domain.entries)),
+                (),
+                "b" * 64,
+                "checker:eag-ps:v1",
+                instance_ref=target_structure_ref,
+            )
+            receipt = SimpleNamespace(
+                receipt_ref="p-id-receipt-sha256:" + receipt_digest,
+                scope_digest=identity_scope.scope_digest,
+                target_structure_ref=target_structure_ref,
+                identity_contract_ref="identity-contract:" + target_structure_ref,
+                certificate_digest="b" * 64,
+                checker_version="checker:eag-ps:v1",
+            )
+            return SimpleNamespace(
+                locked=True,
+                scope_digest=identity_scope.scope_digest,
+                status=PSIdentityLockStatus.LOCKED_WITHIN_SCOPE,
+                issues=(),
+                checker_status="PASS",
+                proof_record=proof,
+                receipt=receipt,
+            )
+
+    reducer = RenewalAwareIdentityReducer()
+    pipeline, evidence_store, candidate_store, checker = build_pipeline(
+        tmp_path, identity_reducer=reducer,
+    )
+    pipeline.run_store = MemoryRunStore()
+    pipeline.require_durable_journal = True
+    evidence_store.register_claim(CLAIM)
+    for bundle in pipeline.evidence_provider.bundles:
+        evidence_store.append_evidence(bundle.record, receipt=bundle.receipt, now=NOW)
+    base = make_scope_snapshot(evidence_store)
+    scope = replace(
+        base,
+        object_domain=replace(
+            base.object_domain,
+            closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
+            closure_certificate_ref="proof:object-domain-closure:p-id-renewal",
+        ),
+        logic_layer_ref="logic:structure-computation",
+        limiting_standard_ref="limit:local",
+        application_range_ref="range:entity",
+        time_window_ref="time-window:2026-12",
+        rank_ref="rank:local",
+        identity_lock_required=True,
+        identity_target_refs=(CLAIM.subject_ref,),
+    )
+
+    pending = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW,
+    )
+    assert pending.overall_status == "IDENTITY_PENDING_AUTHORITY_APPROVAL"
+    assert pending.identity_lock_status == "PENDING_AUTHORITY_APPROVAL"
+    assert pending.identity_ps_status == "INCONCLUSIVE"
+    assert "P_ID_CONTRACT_RENEWAL_REQUIRED" in pending.identity_issues
+    assert pending.identity_renewal_request_ref.startswith(
+        "ps-identity-contract-approval-request-sha256:"
+    )
+    assert pending.identity_renewal_request_digest == pending.identity_renewal_request_ref.split(":")[-1]
+    assert pending.candidates == ()
+    assert pipeline.run_store.get(request().request_id).state == "IDENTITY_RENEWAL_PENDING"
+    assert pipeline.generator.calls == 0
+    assert checker.calls == 0
+    assert candidate_store.get("candidate:pipeline") is None
+
+    reducer.contract_available = True
+    completed = pipeline.run_scoped(
+        request(), scope, tenant_ref="tenant:p", now=NOW + timedelta(minutes=2),
+    )
+    assert completed.overall_status == "COMPLETED"
+    assert completed.identity_lock_status == "LOCKED_WITHIN_SCOPE"
+    assert completed.identity_renewal_request_ref == pending.identity_renewal_request_ref
+    assert completed.identity_renewal_request_digest == pending.identity_renewal_request_digest
+    assert len(completed.identity_bindings) == 1
+    assert reducer.calls == 2
+    assert reducer.availability_checks == 1
+    assert pipeline.run_store.get(request().request_id).state == "COMPLETED"
+    assert pipeline.generator.calls == 1
+    assert checker.calls == 1
+    assert candidate_store.get("candidate:pipeline") is not None
+
+
 def test_scoped_ecological_admission_coordinator_is_required_before_candidate_generation(tmp_path):
     from types import SimpleNamespace
     from lcse_nextgen.ecological_relation_admission import EcologicalRelationAdmissionDecision
