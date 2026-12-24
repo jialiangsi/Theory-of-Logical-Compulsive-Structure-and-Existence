@@ -317,3 +317,14 @@ Direct PDF page reads confirm:
 - The non-ecological V6 bundle roundtrip and generic subprocess tests remain valid but independent. Real two-participant P_id signatures and real A→B→C source-chain signatures still exist only in the separate in-process tests.
 - **Still open:** one integrated fully validated V6 bundle combining both real P_id participant receipts, V4 relation certificate/artifact/constraint/signed target contract, A→B→C local source certificates and signed revalidation receipts, real evidence/rule/scope snapshots and rule artifacts, canonical payload roundtrip, and actual isolated subprocess worker execution under a separately pinned trust profile.
 - Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; no relation is promoted to `SATISFIED`. This is neither Alpha nor Production GA.
+
+
+## 26. Combined real two-participant P_id/V4 artifact trust verification (2026-12-24)
+
+- Integration branch `research/ngm-v6-real-pid-closure-2026-12-24`; code/test base `aeefa2a5b5c976826c703afcba52d1ceb996f2536e367284789715533230dba6`.
+- Added a real two-participant direct-source attestation set for the V4 relation artifact. Each attestation carries its actual signed P_id identity contract and receipt record; both share a signed Ed25519 revocation snapshot and are verified through the configured issuer/verifier identity map.
+- Negative cases target the exact participant receipt by ref and reject signature tampering, revocation of that receipt, and omission of one direct source.
+- Local source test helpers now accept explicit local proof-reference rule refs and source root rule refs, enabling future distinct per-source rule artifact construction.
+- This is a combined in-process trust-profile verification only. It is not yet a complete V6 replay bundle and is not subprocess evidence.
+- Remaining release gate: integrate the real A→B→C local proof chain into the same V4 artifact/source graph, construct actual rule/evidence/scope snapshots and all rule artifacts, validate/roundtrip a real V6 bundle, then replay it through the isolated subprocess worker with independently pinned trust roots. Require exact digest echo and tamper/revocation/missing/orphan/cycle/tenant/scope/target negatives.
+- Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; no ecological relation is `SATISFIED`. Alpha and Production GA remain open.
