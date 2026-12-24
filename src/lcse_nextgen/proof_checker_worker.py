@@ -431,6 +431,11 @@ class HMACReferenceTrustProfile:
         return receipt_ref not in snapshot.revoked_receipt_refs
 
     def _verify_p_id_attestation(self, bundle, attestation, now):
+        def fail(reason):
+            self._last_p_id_attestation_error = reason
+            return False
+
+        self._last_p_id_attestation_error = ""
         contract = attestation.identity_contract
         record = attestation.identity_record
         receipt = record.receipt
@@ -450,7 +455,7 @@ class HMACReferenceTrustProfile:
             if getattr(item, "relation_ref", None) == attestation.relation_ref
         )
         if len(artifacts) != 1:
-            return False
+            return fail("RELATION_ARTIFACT_COUNT")
 
         p_id_node = None
         if nested_baseline:
@@ -461,7 +466,7 @@ class HMACReferenceTrustProfile:
                 and item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
             )
             if len(parents) != 1:
-                return False
+                return fail("BASELINE_PARENT_COUNT")
             parent = parents[0]
             parent_scope = getattr(parent, "source_scope_snapshot", None)
             parent_certificate = getattr(parent, "source_certificate", None)
@@ -480,7 +485,7 @@ class HMACReferenceTrustProfile:
                 or parent_local_scope is None
                 or parent_certificate.scope_digest != parent_local_scope.scope_digest
             ):
-                return False
+                return fail("BASELINE_PARENT_SCOPE_BINDING")
             p_id_nodes = tuple(
                 node for node in parent.source_certificate.nodes
                 if node.node_kind == "P_ID_IDENTITY"
@@ -498,16 +503,16 @@ class HMACReferenceTrustProfile:
                     for node in parent.source_certificate.nodes
                     if node.node_ref != p_id_node.node_ref
                 ):
-                    return False
+                    return fail("BASELINE_P_ID_NODE_NOT_CONSUMED")
             elif not p_id_nodes:
                 # A typed P_id reference may instead be the only node in the
                 # parent DAG; its signed identity record is verified below.
                 if validate_nested_proof_source_edge(
                     parent.source_certificate, binding,
                 ):
-                    return False
+                    return fail("BASELINE_TYPED_REFERENCE_EDGE")
             else:
-                return False
+                return fail("BASELINE_P_ID_NODE_AMBIGUOUS")
             identity_binding = SimpleNamespace(
                 proof_ref=binding.proof_ref,
                 receipt_ref=binding.source_receipt_ref,
@@ -545,8 +550,9 @@ class HMACReferenceTrustProfile:
             or identity_binding.candidate_language_digest != receipt.candidate_language_digest
             or identity_binding.candidate_language_complete != receipt.candidate_language_complete
         ):
-            return False
+            return fail("IDENTITY_BINDING_FIELDS")
         if evidence_snapshot is None:
+            self._last_p_id_attestation_error = "EVIDENCE_SNAPSHOT_MISSING"
             return None
         authority_key = (
             receipt.issuer_ref, receipt.verifier_id, receipt.checker_ref,
@@ -554,6 +560,7 @@ class HMACReferenceTrustProfile:
         )
         authority = self.ps_identity_authorities.get(authority_key)
         if authority is None:
+            self._last_p_id_attestation_error = "IDENTITY_AUTHORITY_MISSING"
             return None
         receipt_verifier, contract_verifier = authority
         revocation_snapshot = attestation.identity_revocation_snapshot
@@ -561,9 +568,10 @@ class HMACReferenceTrustProfile:
             revocation_snapshot, receipt.receipt_ref, scope.tenant_ref, now,
         ) if revocation_snapshot is not None else None
         if revocation_status is None:
+            self._last_p_id_attestation_error = "REVOCATION_STATUS_UNKNOWN"
             return None
         if revocation_status is not True:
-            return False
+            return fail("REVOCATION_REJECTED")
         try:
             identity_scope = scope.to_identity_local_scope(binding.participant_ref)
             parameter_digests = dict(scope.parameter_digests)
@@ -583,7 +591,7 @@ class HMACReferenceTrustProfile:
             or evidence_snapshot.tenant_ref != scope.tenant_ref
             or evidence_snapshot.snapshot_digest != receipt.source_evidence_snapshot_digest
         ):
-            return False
+            return fail("IDENTITY_SCOPE_OR_SNAPSHOT_BINDING")
         expected_contract = {
             "tenant_ref": scope.tenant_ref,
             "scope_id": scope.scope_id,
@@ -634,7 +642,7 @@ class HMACReferenceTrustProfile:
             and record.validate() == ()
             and record.tenant_ref == scope.tenant_ref
         ):
-            return False
+            return fail("SIGNED_CONTRACT_OR_RECEIPT")
 
         class _AttestedContractStore:
             def tenant_context(self):
