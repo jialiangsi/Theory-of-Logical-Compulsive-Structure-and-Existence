@@ -247,3 +247,19 @@ The bridge now has a green backend-authority negative test: an otherwise signed 
 Verified CI at checkpoint `402039fdc5cd6f15c6aca47b669cb8246f72c1facb9c8f02237576b11307a50d`, run `51588457560`: Python 3.11/3.12/3.13 each 782 passed / 3 skipped; PostgreSQL 16 69 passed; compileall and JSON Schema checks passed.
 
 The next Alpha gate is direct PostgreSQL runtime composition behind `OpenDomainProtocolHandoffService`: authenticated tenant context, immutable request/SIR persistence, timeout/restart recovery, signed lifecycle receipts and audit-chain integrity. The current bridge test still uses test stores and a recording runtime; it is not a deployment. External authorization/provider/readback, OS sandbox and package/install/upgrade/rollback/security/load acceptance remain outstanding.
+
+
+## 15. PostgreSQL-backed OpenDomain bridge lifecycle recovery gate (2026-12-24)
+
+A PostgreSQL-only integration test now composes the OpenDomain→SIR/RuleProtocol bridge with the actual `create_postgres_protocol_runtime`. It uses tenant-RLS protocol lifecycle storage, immutable request/SIR snapshots, PostgreSQL evidence storage, Ed25519 lifecycle verifiers and deterministic test providers.
+
+The test proves:
+- locked P_id receipt/revocation/evidence binding and signed backend/SIR/RuleProtocol checks occur before runtime invocation;
+- the exact protocol request and SIR/0.2 are durably persisted;
+- after an idempotent provider submission whose response is lost, the lifecycle remains recoverable from `EXECUTING`;
+- a newly composed runtime resumes from the persisted pair, completes independent evidence-backed readback, and reaches `VERIFIED_COMMITTED`;
+- request/SIR hashes and audit chain remain valid; a terminal resume does not execute again.
+
+Verified CI run `51589605991`: Python 3.11/3.12/3.13 each 782 passed / 4 skipped; PostgreSQL 16 70 passed; compileall and JSON Schema checks passed.
+
+This is a test-provider deployment slice, not a live external provider or production KMS/HSM deployment. Before Alpha release, add persisted request/SIR/lifecycle tamper and tenant-isolation negatives, fresh authority-approved P_id contract renewal, formal ecological relation semantics, real provider-side idempotency/fencing and readback, OS sandbox, package/install/upgrade/rollback, operator runbook, and security/adversarial/load acceptance.
