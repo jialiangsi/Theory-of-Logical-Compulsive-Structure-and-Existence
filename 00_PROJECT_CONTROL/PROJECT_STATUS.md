@@ -547,3 +547,15 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 3. Implement the independent-authority P_id target-contract renewal handshake for changed scope digest and test old-contract rejection/new-contract acceptance.
 4. Complete real provider authorization, atomic fencing/idempotency, independent authoritative readback and UNKNOWN/compensation reconciliation.
 5. Complete checker OS sandbox and Alpha packaging/deployment/install/upgrade/rollback/security/adversarial/load acceptance.
+
+
+## 2026-12-24 authoritative continuation — authenticated application handoff seam verified
+
+- Verified code/test HEAD: `390196b23b49b2b8eb69ec5cf0c0ce020391daa200940f26c590468eeea06bea`.
+- CI [51601705273](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51601705273) green: Python 3.11/3.12/3.13 each **787 passed / 4 skipped**; PostgreSQL 16 **70 passed**; compileall/JSON Schema checks passed.
+- Added/exported `OpenDomainProtocolApplicationService`, a fail-closed orchestration seam between authenticated OpenDomain application execution and SIR/RuleProtocol handoff. It preserves the server-derived tenant context, requires an explicit unique admissible candidate, requires a trusted SIR builder with build+verify methods, and binds run ID/claim/scope to the authenticated idempotency key. It refuses before bridge invocation on candidate, SIR, tenant, or request-binding failures.
+- The orchestration tests use fake application/bridge dependencies. They do not prove the complete real PostgreSQL OpenDomain application bundle is wired to the bridge. The previous separate PostgreSQL E2E proves bridge→PostgreSQL protocol runtime persistence, audit chain, fresh-runtime resume and tenant isolation using simulated providers.
+- Next: one migration-runner-backed integration test that composes actual `create_postgres_open_domain_application()`, durable candidate/P_id identity/contract stores, trusted SIR builder, authenticated tenant context and PostgreSQL protocol runtime using a least-privilege runtime login.
+- P_id target-contract renewal remains open and must be authority-approved for the exact changed scope digest; reducer cannot self-sign or silently reuse a prior contract.
+- V6 actual V4/two P_id/A→B→C/full V6 bundle/subprocess closure remains verified at its bounded cryptographic boundary; ecological relation semantics remain `DECLARED_NOT_FORMALIZED`, worker INCONCLUSIVE intentional.
+- Current stage: **NGM Research Kernel / V6 cryptographic proof-source closure / durable P(S)-OpenDomain proof lifecycle / authenticated SIR-RuleProtocol handoff orchestration / Alpha acceptance preparation**. Alpha NOT_RELEASED; Production GA NOT_STARTED; not merged to main.
