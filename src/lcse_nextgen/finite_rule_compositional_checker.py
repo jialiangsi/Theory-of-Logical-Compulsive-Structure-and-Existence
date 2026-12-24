@@ -768,10 +768,7 @@ class FiniteRuleCompositionalCertificateChecker:
                     or not required_fields.issubset(set(assignment))
                     or not set(assignment).issubset(required_fields | optional_fields)
                     or source_kind not in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}
-                    or not isinstance(assignment.get("proof_ref"), str)
-                    or node_effect != (
-                        "ECOLOGICAL_PROOF_REFERENCE:" + assignment["proof_ref"] + ":PROVEN"
-                    )
+                    or node_effect != "ECOLOGICAL_PROOF_REFERENCE:" + source_kind
                     or node_output.get("structure_ref") != "structure:proof-reference"
                     or node.output_digest != digest(node_output)
                     or any(
