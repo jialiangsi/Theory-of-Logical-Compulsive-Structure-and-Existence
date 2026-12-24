@@ -117,7 +117,7 @@ def build_receipt(
         issuer_ref="issuer:sir-adapter-revocation",
     )
     snapshot = revocation_signer.sign(
-        tenant_ref=TENANT,
+        tenant_ref=tenant_ref,
         sequence=1,
         issued_at=(NOW - timedelta(minutes=1)).isoformat(),
         expires_at=(NOW + timedelta(minutes=4)).isoformat(),
