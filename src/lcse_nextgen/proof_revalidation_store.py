@@ -506,6 +506,30 @@ class SQLiteProofRevalidationStore:
         finally:
             connection.close()
 
+    def list_outcomes_for_scope(
+        self, scope_id: str, scope_digest: str,
+    ) -> tuple[ProofRevalidationOutcome, ...]:
+        if not isinstance(scope_id, str) or not scope_id or not isinstance(scope_digest, str) or not scope_digest:
+            raise ValueError("PROOF_REVALIDATION_OUTCOME_SCOPE_BINDING_INVALID")
+        snapshot = self.snapshot()
+        plans_by_task = {
+            task.task_id: plan
+            for plan in snapshot.plans
+            for task in plan.tasks
+        }
+        selected = []
+        for record in snapshot.task_records:
+            plan = plans_by_task.get(record.task.task_id)
+            if (
+                record.outcome is not None
+                and plan is not None
+                and plan.new_scope.scope_id == scope_id
+                and plan.new_scope.scope_digest == scope_digest
+            ):
+                selected.append((plan.created_at, record.task.task_id, record.outcome))
+        selected.sort(key=lambda item: (item[0], item[1]))
+        return tuple(item[2] for item in selected)
+
     def get_proof(self, proof_ref: str) -> LocalProofRecord | None:
         if not self.verify_integrity():
             raise ValueError("PROOF_REVALIDATION_STORE_INTEGRITY_FAILED")
