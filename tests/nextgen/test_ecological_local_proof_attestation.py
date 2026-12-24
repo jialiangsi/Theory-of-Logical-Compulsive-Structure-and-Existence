@@ -1441,7 +1441,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         relation_scope, semantic_domain=mismatched_semantic_domain,
     )
     assert (
-        "RELATION_CONSTRAINT_RELATION_OUT_OF_SCOPE"
+        "ECOLOGICAL_RELATION_CONSTRAINT_RELATION_OUT_OF_SCOPE"
         in mismatched_relation_scope.validate()
     )
 
