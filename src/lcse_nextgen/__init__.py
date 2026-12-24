@@ -570,3 +570,7 @@ from .open_domain_sir_builder import (
 __all__ += [
     "OpenDomainSIRBuildInput", "OpenDomainSIRAssemblyProvider", "OpenDomainSIRBuilder",
 ]
+
+
+from .postgres_proof_replay_bundle_store import PostgresProofReplayInputBundleStore
+__all__ += ["PostgresProofReplayInputBundleStore"]

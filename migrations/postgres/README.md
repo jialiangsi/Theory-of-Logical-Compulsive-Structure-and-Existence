@@ -222,3 +222,11 @@ Adds a generated `scope_digest` column to `lcse_ps_identity_target_contract` and
 47. `047_open_domain_revalidation_enqueue_state.sql`: extends the OpenDomain run ledger with `REVALIDATION_ENQUEUED` and the only allowed durable handoff transitions `SCOPE_COMMITTED → REVALIDATION_ENQUEUED → COMPLETED`. The trigger continues to enforce immutable request identity/payload history and monotonic versions; this is the journal acknowledgement for idempotent proof-plan registration in the separate proof-revalidation store.
 
 `create_postgres_open_domain_runtime()` now wires a `PostgresProofRevalidationStore` alongside the run, scope, evidence, candidate and certificate stores. When the scope saga commits, it records the deterministic proof-plan ID/digest in the run journal, idempotently registers the exact plan and immutable proof set in the proof-revalidation store, advances the journal to `REVALIDATION_ENQUEUED`, then marks the run `COMPLETED`. Recovery from `SCOPE_COMMITTED` or `REVALIDATION_ENQUEUED` rebuilds the plan from the frozen scope-plan timestamp and immutable proof history, replays `register_plan()` idempotently, and completes the journal. The worker runtime can be composed separately over the same PostgreSQL database and authenticated tenant context; migrations remain a separate deployment step.
+
+
+## 048–049 — V6 proof replay input bundle store
+
+48. `048_proof_replay_input_bundle_store.sql`: creates immutable tenant/task-keyed storage for canonical `lcse-proof-replay-input/6` bundles, unique content digests, strict JSON/task/plan/proof/tenant binding checks, FORCE RLS, immutable-row guards and an append-only per-tenant hash-chained audit log.
+49. `049_proof_replay_input_bundle_runtime_grants.sql`: grants the runtime role SELECT/INSERT only, plus column-limited event-head updates; bundle and event rows cannot be updated or deleted.
+
+`PostgresProofReplayInputBundleStore` reads bundles back by task ID or exact digest and rehydrates the full typed V6 object before returning it. Its integrity audit verifies bundle digests, tenant/task bindings, event ordering and the audit-chain head. The in-memory store is only a reference/Alpha adapter; durable environments should use the PostgreSQL store or an equivalently protected immutable object store.
