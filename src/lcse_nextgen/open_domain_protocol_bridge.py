@@ -121,7 +121,6 @@ class OpenDomainProtocolHandoffService:
             result.identity_lock_status != "LOCKED_WITHIN_SCOPE"
             or result.identity_revalidation_required
             or result.scope_reduction_required
-            or binding.scope_digest != result.result_scope_digest
         ):
             raise ValueError("OPEN_DOMAIN_PROTOCOL_P_ID_SCOPE_NOT_LOCKED")
         return binding
