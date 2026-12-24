@@ -398,12 +398,16 @@ class FiniteRuleCompositionalCertificateChecker:
         return rule, document, None
 
     def _verify_node_evidence(
-        self, node, output, claim, records, entries, graph, scope, now,
+        self, node, output, claim, records, entries, graph, scope, now, *,
+        expected_subject_ref: str | None = None,
     ) -> ProofRevalidationStatus | None:
         if (
             claim.scope_id != scope.scope_id
             or claim.semantics_version != scope.semantic_version
-            or claim.subject_ref != output["structure_ref"]
+            or claim.subject_ref != (
+                expected_subject_ref
+                if expected_subject_ref is not None else output["structure_ref"]
+            )
         ):
             return ProofRevalidationStatus.FAIL
         if not node.evidence_refs:
@@ -832,6 +836,13 @@ class FiniteRuleCompositionalCertificateChecker:
             evidence_status = self._verify_node_evidence(
                 node, evaluation.output, claim, records, entries, graph,
                 plan.new_scope, now,
+                expected_subject_ref=(
+                    target.target_ref
+                    if (
+                        source_proof_target_contract is not None
+                        and node.node_ref == certificate.root_node_ref
+                    ) else None
+                ),
             )
             if evidence_status is not None:
                 return self._decision(proof, certificate, evidence_status)
