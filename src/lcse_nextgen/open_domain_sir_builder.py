@@ -168,7 +168,7 @@ class OpenDomainSIRBuilder:
             or receipt.target_structure_ref != binding.target_structure_ref
             or receipt.identity_contract_ref != binding.identity_contract_ref
             or receipt.scope_id != result.scope_id
-            or receipt.scope_digest != result.result_scope_digest
+            or receipt.scope_digest != binding.scope_digest
             or receipt.scope_evidence_snapshot_digest != result.evidence_snapshot_digest
         ):
             raise ValueError("OPEN_DOMAIN_SIR_P_ID_RECORD_BINDING_INVALID")
