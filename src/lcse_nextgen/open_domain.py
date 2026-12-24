@@ -1400,6 +1400,14 @@ class OpenDomainPipeline:
                 "LOCKED_WITHIN_SCOPE" if _identity_bindings else "NOT_REQUIRED"
             ),
             identity_bindings=_identity_bindings,
+            identity_renewal_request_ref=(
+                pending_renewal_request.request_ref
+                if pending_renewal_request is not None else ""
+            ),
+            identity_renewal_request_digest=(
+                pending_renewal_request.request_digest
+                if pending_renewal_request is not None else ""
+            ),
         )
         if journal is not None:
             result_payload = _run_result_to_payload(result)
@@ -2369,6 +2377,7 @@ class OpenDomainPipeline:
             if replay_record is None or replay_record.state not in {
                 "EVIDENCE_PREPARED", "EVIDENCE_APPENDED", "ADMISSION_COMPLETE",
                 "SCOPE_PLANNED", "SCOPE_COMMITTED", "COMPLETED",
+                "IDENTITY_RENEWAL_PENDING",
             }:
                 raise ValueError("OPEN_DOMAIN_INPUT_EVIDENCE_SNAPSHOT_MISMATCH")
             # A scope expansion can commit after the evidence append but before
