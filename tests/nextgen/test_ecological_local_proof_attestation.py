@@ -2140,6 +2140,27 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         ecological_relation_artifacts=(p_id_artifact,),
         ecological_proof_reference_attestations=attestations,
     )
+    from lcse_nextgen.ecological_proof_reference_attestations import (
+        validate_proof_source_closure_graph,
+    )
+    closure_issues = validate_proof_source_closure_graph(
+        attestations,
+        {item.proof_ref: item for item in p_id_artifact.proof_reference_bindings},
+        relation_artifact_ref,
+    )
+    assert closure_issues == (), closure_issues
+    assert profile._verify_p_id_attestation(
+        source_bundle, baseline_attestation, NOW,
+    ) is True
+    assert profile._verify_local_proof_attestation(
+        source_bundle, attestation_a, NOW,
+    ) is True
+    assert profile._verify_local_proof_attestation(
+        source_bundle, attestation_b, NOW,
+    ) is True
+    assert profile._verify_local_proof_attestation(
+        source_bundle, attestation_c, NOW,
+    ) is True
     assert profile.verify_ecological_artifacts(source_bundle) is True
 
     # Build the same actual V4 + two-P_id + A→B→C graph as a complete

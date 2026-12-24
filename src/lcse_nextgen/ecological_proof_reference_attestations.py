@@ -404,6 +404,17 @@ def validate_proof_source_closure_graph(
             or child_local_refs != dependencies
         ):
             issues.append("PROOF_SOURCE_CLOSURE_LOCAL_DEPENDENCY_SET_MISMATCH")
+        certificate_reference_nodes = {
+            node.node_ref for node in item.source_certificate.nodes
+            if isinstance(node.output_structure, Mapping)
+            and isinstance(node.output_structure.get("effect"), str)
+            and node.output_structure["effect"].startswith("ECOLOGICAL_PROOF_REFERENCE:")
+        }
+        attested_reference_nodes = {
+            child.binding.certificate_node_ref for child in children
+        }
+        if certificate_reference_nodes != attested_reference_nodes:
+            issues.append("PROOF_SOURCE_CLOSURE_CHILD_REFERENCE_NODE_COVERAGE_MISMATCH")
         for child in children:
             edge_issues = validate_nested_proof_source_edge(
                 item.source_certificate, child.binding,
