@@ -669,10 +669,21 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
     if context.get("evidence_snapshot_ref") != sir.evidence_snapshot_ref:
         issues.append("SIR_V2_EVIDENCE_SNAPSHOT_REFERENCE_MISMATCH")
     if evidence_graph is not None:
-        if context.get("evidence_snapshot_digest") != evidence_graph.snapshot_digest:
+        expected_snapshot_digest = (
+            evidence_graph.source_snapshot_digest or evidence_graph.snapshot_digest
+        )
+        if context.get("evidence_graph_ref") != (
+            "evidence-graph-sha256:" + evidence_graph.snapshot_digest
+        ):
+            issues.append("SIR_V2_EVIDENCE_GRAPH_DIGEST_REFERENCE_MISMATCH")
+        if context.get("evidence_snapshot_digest") != expected_snapshot_digest:
             issues.append("SIR_V2_EVIDENCE_SNAPSHOT_DIGEST_MISMATCH")
-        if sir.evidence_snapshot_digest != evidence_graph.snapshot_digest:
+        if sir.evidence_snapshot_digest != expected_snapshot_digest:
             issues.append("SIR_V2_MODULE_EVIDENCE_SNAPSHOT_DIGEST_MISMATCH")
+        if sir.evidence_snapshot_ref != (
+            "evidence-snapshot-sha256:" + expected_snapshot_digest
+        ):
+            issues.append("SIR_V2_MODULE_EVIDENCE_SNAPSHOT_REFERENCE_DIGEST_MISMATCH")
     evidence_refs = set()
     for bucket in (anchor.positive_evidence_refs, anchor.negative_evidence_refs,
         anchor.unknown_evidence_refs, anchor.conflict_evidence_refs):

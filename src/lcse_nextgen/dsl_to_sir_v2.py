@@ -363,8 +363,20 @@ def assemble_sir_v2(fragments: tuple[DSLToSIRFragment, ...],
         or not isinstance(context.schema_registry,Mapping)
         or not isinstance(context.additional_proof_obligations,tuple)):
         raise ValueError("SIR_V2_ASSEMBLY_TRUST_CONTEXT_INVALID")
-    if context.evidence_snapshot_digest!=context.evidence_graph.snapshot_digest:
+    expected_snapshot_digest = (
+        context.evidence_graph.source_snapshot_digest
+        or context.evidence_graph.snapshot_digest
+    )
+    if context.evidence_snapshot_digest != expected_snapshot_digest:
         raise ValueError("SIR_V2_ASSEMBLY_EVIDENCE_SNAPSHOT_MISMATCH")
+    if context.evidence_graph_ref != (
+        "evidence-graph-sha256:" + context.evidence_graph.snapshot_digest
+    ):
+        raise ValueError("SIR_V2_ASSEMBLY_EVIDENCE_GRAPH_REFERENCE_MISMATCH")
+    if context.evidence_snapshot_ref != (
+        "evidence-snapshot-sha256:" + context.evidence_snapshot_digest
+    ):
+        raise ValueError("SIR_V2_ASSEMBLY_EVIDENCE_SNAPSHOT_REFERENCE_MISMATCH")
     if not isinstance(fragments,tuple) or len(fragments)<2:
         raise ValueError("SIR_V2_REQUIRES_AT_LEAST_TWO_CONSTRAINT_FRAGMENTS")
     fragment_issues=[]
