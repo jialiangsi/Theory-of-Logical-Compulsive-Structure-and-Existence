@@ -1322,6 +1322,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                     proof_reference_attestations=relation_attestations,
                     verified_proof_refs=tuple(getattr(artifact, "required_proof_refs", ())),
                     verified_p_id_receipt_refs=verified_p_id_receipt_refs,
+                    relation_certificate=bundle.certificate,
                 )
                 if semantic_result.status is EcologicalRelationSemanticStatus.REJECTED:
                     return CheckerDecision(

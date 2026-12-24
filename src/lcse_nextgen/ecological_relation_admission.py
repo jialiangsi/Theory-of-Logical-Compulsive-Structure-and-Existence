@@ -424,6 +424,7 @@ class EcologicalRelationAdmissionGate:
                         evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
                         participant_identity_evidence=participant_identity_evidence,
                         artifact=artifact,
+                        relation_certificate=certificate,
                     )
                     if preliminary.status is EcologicalRelationSemanticStatus.REJECTED:
                         raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN")
@@ -482,6 +483,7 @@ class EcologicalRelationAdmissionGate:
                 proof_reference_attestations=semantic_attestations,
                 verified_proof_refs=semantic_verified_proofs,
                 verified_p_id_receipt_refs=semantic_verified_p_id_receipts,
+                relation_certificate=certificate,
             )
             semantic_proof_digest = semantic_result.proof_digest
             if semantic_result.status is not EcologicalRelationSemanticStatus.PROVEN:
