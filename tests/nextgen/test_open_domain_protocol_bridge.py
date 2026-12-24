@@ -74,11 +74,13 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         scope_id=sir.scope_id,
         scope_digest=scope_digest,
         semantic_version=sir.semantic_version,
+        tenant_ref=sir.anchor.tenant_ref,
         evidence_snapshot_digest=sir.evidence_snapshot_digest,
     )
     evidence_verifier = EvidenceVerifier(
         ref=sir.evidence_snapshot_ref,
         digest_value=sir.evidence_snapshot_digest,
+        tenant_ref=sir.anchor.tenant_ref,
     )
     candidate_id = "candidate:open-domain-sir-handoff"
     candidate = SemanticCandidate(
