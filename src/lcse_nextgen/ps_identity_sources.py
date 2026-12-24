@@ -86,6 +86,13 @@ class PSIdentityTargetContractV1:
             or any(ch not in "0123456789abcdef" for ch in self.request_ref.split(":")[-1])
         ):
             issues.append("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_REF_INVALID")
+        if (
+            not isinstance(self.request_ref, str)
+            or not self.request_ref.startswith("ps-identity-contract-approval-request-sha256:")
+            or len(self.request_ref) != len("ps-identity-contract-approval-request-sha256:") + 64
+            or any(ch not in "0123456789abcdef" for ch in self.request_ref.split(":")[-1])
+        ):
+            issues.append("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_REF_INVALID")
         for name, value in (
             ("scope", self.scope_digest),
             ("object_domain", self.object_domain_digest),
@@ -272,7 +279,6 @@ class PSIdentityTargetContractApprovalRequestV1:
     tenant_ref: str
     scope_id: str
     target_structure_ref: str
-    request_ref: str
     scope_digest: str
     object_domain_digest: str
     semantic_version: str
@@ -310,7 +316,7 @@ class PSIdentityTargetContractApprovalRequestV1:
         issues: list[str] = []
         required = (
             self.tenant_ref, self.scope_id, self.target_structure_ref,
-            self.semantic_version, self.precision_ref, self.logic_layer_ref,
+            self.request_ref, self.semantic_version, self.precision_ref, self.logic_layer_ref,
             self.limiting_standard_ref, self.application_range_ref,
             self.time_window_ref, self.rank_ref, self.rule_snapshot_ref,
             self.rule_version, self.requester_ref,
@@ -394,6 +400,7 @@ class PSIdentityTargetContractApprovalV1:
     tenant_ref: str
     scope_id: str
     target_structure_ref: str
+    request_ref: str
     scope_digest: str
     object_domain_digest: str
     semantic_version: str
