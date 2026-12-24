@@ -917,9 +917,6 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
             closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
             closure_certificate_ref="proof:closed-local-domain"),
         semantic_domain=semantic_domain,
-        parameter_digests=tuple(sorted(
-            (*base.parameter_digests,(environment_parameter_ref,expanded_environment_digest)),
-        )),
         identity_lock_required=True,
         identity_target_refs=tuple(sorted((CLAIM.subject_ref,"structure:derived"))),
         logic_layer_ref="logic:structure-computation",

@@ -111,13 +111,9 @@ def with_environment_parameter(scope, parameter_ref):
          SemanticBinding(parameter_ref, "CONSTRAINT", "v1", expanded_value_digest)),
         key=lambda item: item.semantic_ref,
     ))
-    parameter_digests = tuple(sorted(
-        (*scope.parameter_digests, (parameter_ref, expanded_value_digest)),
-    ))
     scope = replace(
         scope,
         semantic_domain=replace(scope.semantic_domain, bindings=semantic_bindings),
-        parameter_digests=parameter_digests,
     )
     rule_digest = dict(scope.parameter_digests)["rule_snapshot"]
     boundary = EcologicalEnvironmentParameterBoundaryV1.create(
