@@ -1635,3 +1635,19 @@ Next: add backend-authority signature/trust failure at the bridge boundary, then
 - This extends the prior candidate-digest, P_id scope, identity-record tenant and revoked-receipt negatives. No production source is changed.
 - The last completed full-green code/test run remains [51587725222](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51587725222) at HEAD `eee0af4...`: Python 3.11/3.12/3.13 each 782 passed / 3 skipped; PostgreSQL 16 69 passed.
 - The backend-authority negative at commit `5c0ec696...` has not yet been verified by a completed CI run. This branch is isolated because the previous same-branch PostgreSQL CI job remained in progress without a log URL and blocked the queued run. Do not claim this new negative green until the isolated branch's CI completes.
+
+
+## 57. Backend-authority trust negative verified in isolated continuation CI (2026-12-24)
+
+- Active branch: `research/ngm-handoff-adversarial-2026-12-24`.
+- Verified CI run [51588457560](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51588457560) at checkpoint commit `402039fdc5cd6f15c6aca47b669cb8246f72c1facb9c8f02237576b11307a50d`:
+  - Python 3.11/3.12/3.13: **782 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+  - compileall and JSON schema checks passed.
+- The backend trust negative changes only the test registry's authority verifier to an unrelated HMAC key while preserving the signed profile/receipt. The bridge rejects the backend registry with `SIR_V2_BACKEND_REGISTRY_REJECTED:BACKEND_PROFILE_ATTESTATION_INVALID` and does not invoke the protocol runtime.
+- Combined bridge refusal-before-runtime negatives now cover candidate source-map digest drift, P_id scope digest drift, tenant-mismatched identity record, revoked signed P_id receipt, and untrusted backend authority.
+- The isolated branch was created because the prior branch's CI run had a PostgreSQL job stuck in `in_progress` without a log URL; the new branch obtained a fresh complete green matrix. No production source code changed in this test increment.
+
+### Next exact task
+
+Compose `OpenDomainProtocolHandoffService` with the real `create_postgres_protocol_runtime` and authenticated tenant application boundary. Reuse the existing PostgreSQL protocol-runtime integration fixture and add bridge-level persistence, crash recovery, audit-chain and refusal tests. Continue to treat P_id target-contract renewal as an independent authority-approved signing step. External authorization/provider/readback and OS sandbox gates remain open; Alpha and Production GA are not achieved.
