@@ -3436,10 +3436,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
                 return scope_snapshot.evidence_domain.snapshot_digest == snapshot_digest
             if snapshot_ref != "evidence-snapshot-sha256:" + snapshot_digest:
                 return False
-            snapshot = app_bundle.runtime.evidence_store.snapshot_for_claims(
-                tuple(scope_snapshot.evidence_domain.claim_refs),
-                app_request.scope_id, now=now,
-            )
+            snapshot = app_bundle.runtime.evidence_store.snapshot(now=now)
             return (
                 snapshot.tenant_ref == tenant_ref
                 and snapshot.snapshot_digest == snapshot_digest

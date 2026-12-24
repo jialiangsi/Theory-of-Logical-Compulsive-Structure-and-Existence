@@ -61,7 +61,7 @@ class OpenDomainSIRBuilder:
         for dependency, methods, code in (
             (candidate_store, ("get", "is_admissible"), "CANDIDATE_STORE"),
             (identity_record_store, ("get", "tenant_context"), "IDENTITY_STORE"),
-            (evidence_store, ("snapshot_for_claims",), "EVIDENCE_STORE"),
+            (evidence_store, ("snapshot",), "EVIDENCE_STORE"),
             (tenant_context, ("current",), "TENANT_CONTEXT"),
             (scope_resolver, ("resolve", "verify"), "SCOPE_RESOLVER"),
             (evidence_verifier, ("verify",), "EVIDENCE_VERIFIER"),
@@ -184,28 +184,63 @@ class OpenDomainSIRBuilder:
         ):
             raise ValueError("OPEN_DOMAIN_SIR_SCOPE_SNAPSHOT_BINDING_INVALID")
         evidence_claim_refs = tuple(scope_snapshot.evidence_domain.claim_refs)
-        if not evidence_claim_refs or result.claim_id not in evidence_claim_refs:
+        evidence_refs = tuple(sorted({
+            entry.evidence_ref for entry in scope_snapshot.evidence_domain.entries
+            if entry.evidence_ref
+        }))
+        if (
+            not evidence_claim_refs or result.claim_id not in evidence_claim_refs
+            or not evidence_refs
+        ):
             raise ValueError("OPEN_DOMAIN_SIR_SCOPE_EVIDENCE_CLAIMS_INVALID")
-        snapshot = self.evidence_store.snapshot_for_claims(
-            evidence_claim_refs, result.scope_id, now=instant,
-        )
+        # The run binds the complete tenant evidence-store snapshot. The graph
+        # is a scope-local projection of that snapshot, not a competing snapshot.
+        snapshot = self.evidence_store.snapshot(now=instant)
         if (
             getattr(snapshot, "tenant_ref", None) != tenant_ref
             or snapshot.snapshot_digest != result.evidence_snapshot_digest
         ):
             raise ValueError("OPEN_DOMAIN_SIR_EVIDENCE_SNAPSHOT_BINDING_INVALID")
+        claim_ref_set = set(evidence_claim_refs)
+        evidence_ref_set = set(evidence_refs)
+        scope_claims = tuple(
+            item for item in snapshot.claims if item.claim_id in claim_ref_set
+        )
+        scope_records = tuple(
+            item for item in snapshot.records if item.evidence_id in evidence_ref_set
+        )
+        scope_receipts = tuple(
+            item for item in snapshot.verification_receipts
+            if item.evidence_id in evidence_ref_set
+        )
+        scope_revocations = tuple(
+            item for item in snapshot.revocation_receipts
+            if item.evidence_id in evidence_ref_set
+        )
+        if (
+            {item.claim_id for item in scope_claims} != claim_ref_set
+            or {item.evidence_id for item in scope_records} != evidence_ref_set
+            or {item.evidence_id for item in scope_receipts} != evidence_ref_set
+            or any(item.scope_id != result.scope_id for item in scope_claims)
+            or any(item.scope_id != result.scope_id for item in scope_records)
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_SCOPE_EVIDENCE_SNAPSHOT_INCOMPLETE")
         graph = EvidenceGraph(
-            snapshot.claims, snapshot.records,
-            verification_receipts=snapshot.verification_receipts,
-            revocation_receipts=snapshot.revocation_receipts,
+            scope_claims, scope_records,
+            verification_receipts=scope_receipts,
+            revocation_receipts=scope_revocations,
             verifier=self.evidence_verifier,
             revocation_verifier=self.revocation_verifier,
             source_snapshot_digest=snapshot.snapshot_digest,
             source_tenant_ref=snapshot.tenant_ref,
         )
         if (
-            graph.snapshot_digest != snapshot.snapshot_digest
-            or graph.source_snapshot_digest != snapshot.snapshot_digest
+            graph.source_snapshot_digest != snapshot.snapshot_digest
+            or graph.source_tenant_ref != tenant_ref
+            or any(
+                not graph.verify_record(evidence_ref, result.scope_id, now=instant)
+                for evidence_ref in evidence_refs
+            )
         ):
             raise ValueError("OPEN_DOMAIN_SIR_EVIDENCE_GRAPH_DIGEST_MISMATCH")
         return OpenDomainSIRBuildInput(
@@ -228,7 +263,7 @@ class OpenDomainSIRBuilder:
             or context.evidence_snapshot_digest != result.evidence_snapshot_digest
             or context.evidence_graph is not build_input.evidence_graph
             or context.evidence_graph_ref != (
-                "evidence-graph-sha256:" + build_input.evidence_snapshot.snapshot_digest
+                "evidence-graph-sha256:" + build_input.evidence_graph.snapshot_digest
             )
             or context.evidence_snapshot_ref != (
                 "evidence-snapshot-sha256:" + build_input.evidence_snapshot.snapshot_digest
@@ -240,7 +275,7 @@ class OpenDomainSIRBuilder:
             or context.anchor.context_ref != expected_context_ref
             or context.anchor.status is not FourValue.TRUE
             or not set(context.anchor.positive_evidence_refs).issubset(
-                {item.evidence_id for item in build_input.evidence_snapshot.records}
+                set(build_input.evidence_graph.records)
             )
             or not context.anchor.positive_evidence_refs
             or context.now != build_input.now
@@ -257,7 +292,7 @@ class OpenDomainSIRBuilder:
         fragments = self.assembly_provider.build_fragments(build_input)
         if not isinstance(fragments, tuple) or len(fragments) < 2:
             raise ValueError("OPEN_DOMAIN_SIR_FRAGMENTS_INVALID")
-        evidence_refs = {item.evidence_id for item in build_input.evidence_snapshot.records}
+        evidence_refs = set(build_input.evidence_graph.records)
         for fragment in fragments:
             if validate_dsl_to_sir_fragment(fragment):
                 raise ValueError("OPEN_DOMAIN_SIR_DSL_FRAGMENT_INVALID")
