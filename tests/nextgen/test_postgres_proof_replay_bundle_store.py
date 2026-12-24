@@ -52,6 +52,7 @@ def postgres_bundle_store():
     finally:
         with psycopg.connect(dsn) as connection:
             connection.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+            connection.execute(f"REVOKE lcse_runtime FROM {role}")
             connection.execute(f"DROP ROLE IF EXISTS {role}")
 
 
