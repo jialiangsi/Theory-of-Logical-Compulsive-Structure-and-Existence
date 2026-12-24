@@ -1,0 +1,381 @@
+from dataclasses import replace
+from types import SimpleNamespace
+
+from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.ecological_relation_semantics import (
+    EcologicalRelationSemanticStatus,
+    _environment_derivation_semantics,
+)
+from lcse_nextgen.open_domain_scope import SemanticBinding
+from lcse_nextgen.ps_identity import PSIdentityLockStatus, PSIdentityReductionService, SnapshotPSReductionProjector
+from lcse_nextgen.ps_identity_sources import (
+    EvidenceBackedPSReductionSourceResolver,
+    InMemoryPSIdentityTargetContractStore,
+)
+from lcse_nextgen.relation_semantics import (
+    EcologicalEnvironmentParameterBoundaryV1,
+    EcologicalRelationConstraintElementProofInput,
+    EcologicalRelationKind,
+    EcologicalRelationPreconditionStatus,
+    build_ecological_relation_constraint,
+    resolve_ecological_relation_preconditions,
+)
+from test_ps_identity import (
+    NOW, MemoryIdentityStore, _evidence_backed_fixture, make_service,
+)
+
+
+RELATION_REF = "relation:delegated-agency:test"
+PARAMETER_REF = "environment:delegated-agency:test"
+SOURCE_CORE_REF = "proof:source-core-preservation:test"
+ENV_PARAMETER_PROOF_REF = "proof:environment-parameter-anchor:test"
+NON_ALIENATION_REF = "proof:source-non-alienation:test"
+INDEPENDENCE_REFS = (
+    "proof:participant-independent-A:test",
+    "proof:participant-independent-B:test",
+)
+TRANSITION_REFS = ("proof:deny-B-collapses-A:test",)
+
+
+def _contract_for(scope, snapshot, template, signer, target_ref):
+    body = {
+        key: value for key, value in template.body().items()
+        if key not in {"issuer_ref", "verifier_id"}
+    }
+    body.update({
+        "scope_digest": scope.to_identity_local_scope(target_ref).scope_digest,
+        "target_structure_ref": target_ref,
+        "object_domain_digest": scope.object_domain.snapshot_digest,
+        "semantic_version": scope.semantic_domain.semantic_version,
+        "precision_ref": scope.semantic_domain.precision_ref,
+        "logic_layer_ref": scope.logic_layer_ref,
+        "limiting_standard_ref": scope.limiting_standard_ref,
+        "application_range_ref": scope.application_range_ref,
+        "time_window_ref": scope.time_window_ref,
+        "rank_ref": scope.rank_ref,
+        "target_extension": (target_ref,),
+        "source_evidence_snapshot_digest": snapshot.snapshot_digest,
+        "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
+        "rule_snapshot_ref": scope.rule_snapshot_ref,
+        "rule_version": scope.rule_version,
+        "rule_snapshot_digest": dict(scope.parameter_digests)["rule_snapshot"],
+    })
+    return signer.sign(body)
+
+
+def _resolver(scope, contracts, contract_verifier, evidence_verifier, revocation_verifier):
+    store = InMemoryPSIdentityTargetContractStore(scope.tenant_ref)
+    for contract in contracts:
+        assert store.put(contract)
+    return EvidenceBackedPSReductionSourceResolver(
+        contract_store=store,
+        contract_verifier=contract_verifier,
+        evidence_verifier=evidence_verifier,
+        revocation_verifier=revocation_verifier,
+    )
+
+
+def _world():
+    original_scope, evidence_snapshot, original_resolver, template, contract_verifier, contract_signer = (
+        _evidence_backed_fixture()
+    )
+    baseline_value = digest({"parameter": PARAMETER_REF, "value": "baseline"})
+    expanded_value = digest({"parameter": PARAMETER_REF, "value": "expanded"})
+    baseline_binding = SemanticBinding(
+        PARAMETER_REF, "CONSTRAINT", "v1", baseline_value,
+    )
+    expanded_binding = SemanticBinding(
+        PARAMETER_REF, "CONSTRAINT", "v2", expanded_value,
+    )
+    relation_binding = SemanticBinding(
+        RELATION_REF, "RELATION", "v1",
+        digest({"relation_ref": RELATION_REF, "kind": "ENVIRONMENT_DERIVATION"}),
+    )
+    baseline_semantics = replace(
+        original_scope.semantic_domain,
+        bindings=tuple(sorted(
+            (*original_scope.semantic_domain.bindings, baseline_binding),
+            key=lambda item: item.semantic_ref,
+        )),
+    )
+    expanded_semantics = replace(
+        original_scope.semantic_domain,
+        bindings=tuple(sorted(
+            (*original_scope.semantic_domain.bindings, expanded_binding, relation_binding),
+            key=lambda item: item.semantic_ref,
+        )),
+    )
+    baseline_scope = replace(
+        original_scope,
+        identity_lock_required=True,
+        identity_target_refs=("object:a",),
+        semantic_domain=baseline_semantics,
+    )
+    expanded_scope = replace(
+        original_scope,
+        identity_lock_required=True,
+        identity_target_refs=("object:a", "object:b"),
+        semantic_domain=expanded_semantics,
+    )
+    rule_digest = dict(expanded_scope.parameter_digests)["rule_snapshot"]
+    boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref=PARAMETER_REF,
+        baseline_value_digest=baseline_value,
+        expanded_value_digest=expanded_value,
+        baseline_scope_basis_digest=baseline_scope.relation_basis_digest,
+        expanded_scope_basis_digest=expanded_scope.relation_basis_digest,
+        baseline_object_domain_digest=baseline_scope.object_domain.snapshot_digest,
+        expanded_object_domain_digest=expanded_scope.object_domain.snapshot_digest,
+        baseline_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        expanded_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        baseline_rule_snapshot_digest=dict(baseline_scope.parameter_digests)["rule_snapshot"],
+        expanded_rule_snapshot_digest=rule_digest,
+        logic_layer_ref=expanded_scope.logic_layer_ref,
+        precision_ref=expanded_scope.semantic_domain.precision_ref,
+        limiting_standard_ref=expanded_scope.limiting_standard_ref,
+        application_range_ref=expanded_scope.application_range_ref,
+        time_window_ref=expanded_scope.time_window_ref,
+        rank_ref=expanded_scope.rank_ref,
+    )
+    assert boundary.validate() == ()
+    assert baseline_scope.relation_basis_digest != expanded_scope.relation_basis_digest
+
+    baseline_contract = _contract_for(
+        baseline_scope, evidence_snapshot, template, contract_signer, "object:a",
+    )
+    expanded_contract_a = _contract_for(
+        expanded_scope, evidence_snapshot, template, contract_signer, "object:a",
+    )
+    expanded_contract_b = _contract_for(
+        expanded_scope, evidence_snapshot, template, contract_signer, "object:b",
+    )
+
+    receipt_seed, receipt_verifier = make_service(
+        projector=SnapshotPSReductionProjector(original_resolver),
+    )
+    baseline_resolver = _resolver(
+        baseline_scope, (baseline_contract,), contract_verifier,
+        original_resolver.evidence_verifier, original_resolver.revocation_verifier,
+    )
+    expanded_resolver = _resolver(
+        expanded_scope, (expanded_contract_a, expanded_contract_b), contract_verifier,
+        original_resolver.evidence_verifier, original_resolver.revocation_verifier,
+    )
+    baseline_service = PSIdentityReductionService(
+        projector=SnapshotPSReductionProjector(baseline_resolver),
+        signer=receipt_seed.signer,
+        receipt_verifier=receipt_verifier,
+        record_store=MemoryIdentityStore(),
+        checker_version=receipt_seed.checker_version,
+    )
+    expanded_service = PSIdentityReductionService(
+        projector=SnapshotPSReductionProjector(expanded_resolver),
+        signer=receipt_seed.signer,
+        receipt_verifier=receipt_verifier,
+        record_store=MemoryIdentityStore(),
+        checker_version=receipt_seed.checker_version,
+    )
+    baseline_result = baseline_service.reduce(
+        baseline_scope, evidence_snapshot, target_structure_ref="object:a", now=NOW,
+    )
+    expanded_a_result = expanded_service.reduce(
+        expanded_scope, evidence_snapshot, target_structure_ref="object:a", now=NOW,
+    )
+    expanded_b_result = expanded_service.reduce(
+        expanded_scope, evidence_snapshot, target_structure_ref="object:b", now=NOW,
+    )
+    assert baseline_result.status is PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
+    assert expanded_a_result.status is PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
+    assert expanded_b_result.status is PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
+
+    element = EcologicalRelationConstraintElementProofInput(
+        constraint_ref="constraint:delegated-agency:boundary",
+        constraint_proof_ref="proof:Rsn:established:test",
+        minimality_proof_ref="proof:Rsn:minimal:test",
+        non_substitution_proof_ref="proof:Rsn:non-substitutable:test",
+    )
+    relation_inputs = {
+        "kind": EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        "participant_refs": ("object:a", "object:b"),
+        "participant_p_id_proof_refs": (
+            "proof:P-id:A:test", "proof:P-id:B:test",
+        ),
+        "participant_independence_proof_refs": INDEPENDENCE_REFS,
+        "relation_constraint_proof_refs": ("proof:Rsn:derived:test",),
+        "relation_constraint_element_bindings": (element,),
+        "scope_digest": expanded_scope.relation_basis_digest,
+        "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
+        "domain_rule_snapshot_digest": rule_digest,
+        "parameter_boundary_digest": boundary.boundary_digest,
+        "environment_parameter_ref": PARAMETER_REF,
+        "environment_parameter_proof_ref": ENV_PARAMETER_PROOF_REF,
+        "environment_parameter_boundary": boundary,
+        "source_core_preservation_proof_ref": SOURCE_CORE_REF,
+        "source_non_alienation_proof_ref": NON_ALIENATION_REF,
+        "transition_necessity_proof_refs": TRANSITION_REFS,
+    }
+    from lcse_nextgen.relation_semantics import EcologicalRelationProofInputs
+    preconditions = resolve_ecological_relation_preconditions(
+        EcologicalRelationProofInputs(**relation_inputs)
+    )
+    assert preconditions.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK, preconditions.issues
+    constraint = build_ecological_relation_constraint(
+        preconditions,
+        constraint_ref="ecological-relation:delegated-agency:test",
+        relation_ref=RELATION_REF,
+        participant_refs=("object:a", "object:b"),
+        proof_target_contract_ref="proof-target-contract:delegated-agency:test",
+    )
+    expanded_scope = replace(expanded_scope, relation_constraints=(constraint,))
+
+    obligation_refs = {
+        "PARTICIPANT_P_ID_VALID": (),
+        "PARTICIPANT_IDENTITY_INDEPENDENCE": INDEPENDENCE_REFS,
+        "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": ("proof:Rsn:derived:test",),
+        "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING": (),
+        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": (element.constraint_proof_ref,),
+        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": (element.minimality_proof_ref,),
+        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": (element.non_substitution_proof_ref,),
+        "ENVIRONMENT_PARAMETER_ANCHORED": (ENV_PARAMETER_PROOF_REF,),
+        "SOURCE_CORE_PRESERVED": (SOURCE_CORE_REF,),
+        "SOURCE_NON_ALIENATION": (NON_ALIENATION_REF,),
+        "TARGETS_INDEPENDENT": INDEPENDENCE_REFS,
+        "TARGET_DENIAL_COLLAPSES_SOURCE_CORE": TRANSITION_REFS,
+    }
+    artifact = SimpleNamespace(
+        relation_ref=RELATION_REF,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION.value,
+        participant_refs=("object:a", "object:b"),
+        proof_obligation_kinds=constraint.proof_obligation_kinds,
+        required_proof_refs=constraint.required_proof_refs,
+        relation_constraint_element_bindings=constraint.relation_constraint_element_bindings,
+        obligation_bindings=tuple(
+            SimpleNamespace(obligation_kind=kind, required_proof_refs=obligation_refs[kind])
+            for kind in constraint.proof_obligation_kinds
+        ),
+    )
+
+    root = SimpleNamespace(
+        node_ref="proof-node:environment-parameter:test",
+        output_structure={
+            "assignment": {
+                "environment_parameter_ref": PARAMETER_REF,
+                "parameter_boundary_digest": boundary.boundary_digest,
+                "environment_parameter_boundary": boundary.body(),
+            }
+        },
+    )
+    parameter_certificate = SimpleNamespace(
+        root_node_ref=root.node_ref, nodes=(root,),
+    )
+    def local_attestation(proof_ref, source_certificate=None):
+        return SimpleNamespace(
+            relation_ref=RELATION_REF,
+            binding=SimpleNamespace(
+                source_kind="LOCAL_PROOF_CERTIFICATE", proof_ref=proof_ref,
+            ),
+            parent_proof_ref="",
+            source_certificate=source_certificate,
+        )
+
+    local_proofs = tuple(
+        local_attestation(
+            proof_ref,
+            parameter_certificate if proof_ref == ENV_PARAMETER_PROOF_REF else None,
+        )
+        for proof_ref in constraint.required_proof_refs
+    )
+    def p_id_attestation(participant_ref, contract, record, parent_proof_ref="",
+                         source_scope=None):
+        return SimpleNamespace(
+            relation_ref=RELATION_REF,
+            binding=SimpleNamespace(
+                source_kind="P_ID_RECEIPT",
+                participant_ref=participant_ref,
+                proof_ref="proof:P-id:" + participant_ref + ":test",
+            ),
+            parent_proof_ref=parent_proof_ref,
+            identity_contract=contract,
+            identity_record=record,
+            source_scope_snapshot=source_scope,
+            source_evidence_snapshot=evidence_snapshot if source_scope is not None else None,
+        )
+
+    baseline_attestation = p_id_attestation(
+        "object:a", baseline_contract, baseline_result.proof_record,
+        SOURCE_CORE_REF, baseline_scope,
+    )
+    direct_a_attestation = p_id_attestation(
+        "object:a", expanded_contract_a, expanded_a_result.proof_record,
+    )
+    direct_b_attestation = p_id_attestation(
+        "object:b", expanded_contract_b, expanded_b_result.proof_record,
+    )
+    attestations = (
+        baseline_attestation, direct_a_attestation, direct_b_attestation, *local_proofs,
+    )
+    current_evidence = {
+        "object:a": (expanded_contract_a, expanded_a_result.proof_record),
+        "object:b": (expanded_contract_b, expanded_b_result.proof_record),
+    }
+    verified_receipts = tuple(sorted({
+        baseline_result.proof_record.receipt.receipt_ref,
+        expanded_a_result.proof_record.receipt.receipt_ref,
+        expanded_b_result.proof_record.receipt.receipt_ref,
+    }))
+    return {
+        "constraint": constraint,
+        "scope_snapshot": expanded_scope,
+        "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
+        "participant_identity_evidence": current_evidence,
+        "artifact": artifact,
+        "proof_reference_attestations": attestations,
+        "verified_proof_refs": constraint.required_proof_refs,
+        "verified_p_id_receipt_refs": verified_receipts,
+        "baseline_scope": baseline_scope,
+    }
+
+
+def test_environment_derivation_recomputes_source_p_id_preservation_and_target_independence():
+    args = _world()
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.PROVEN, result.issues
+    assert dict(result.participant_extensions) == {
+        "object:a": ("object:a",),
+        "object:b": ("object:b",),
+    }
+    assert len(result.proof_digest) == 64
+
+
+def test_environment_derivation_is_inconclusive_without_baseline_attestation():
+    args = _world()
+    args["proof_reference_attestations"] = tuple(
+        item for item in args["proof_reference_attestations"]
+        if not item.parent_proof_ref
+    )
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+    assert "BASELINE_P_ID_ATTESTATION_NOT_UNIQUE" in result.issues[0]
+
+
+def test_environment_derivation_rejects_a_tampered_environment_parameter_proof():
+    args = _world()
+    attestations = list(args["proof_reference_attestations"])
+    env = next(
+        item for item in attestations
+        if item.binding.proof_ref == ENV_PARAMETER_PROOF_REF
+    )
+    root = env.source_certificate.nodes[0]
+    bad_assignment = dict(root.output_structure["assignment"])
+    bad_assignment["parameter_boundary_digest"] = "0"*64
+    bad_root = SimpleNamespace(
+        node_ref=root.node_ref,
+        output_structure={"assignment": bad_assignment},
+    )
+    env.source_certificate = SimpleNamespace(
+        root_node_ref=bad_root.node_ref, nodes=(bad_root,),
+    )
+    args["proof_reference_attestations"] = tuple(attestations)
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.REJECTED
+    assert "PARAMETER_PROOF_BOUNDARY_ASSIGNMENT_MISMATCH" in result.issues[0]
