@@ -398,6 +398,26 @@ def _world():
         }
         return {**payload, "witness_digest": digest(payload)}
 
+    element_digest = digest({
+        "constraint_ref": element.constraint_ref,
+        "constraint_proof_ref": element.constraint_proof_ref,
+        "minimality_proof_ref": element.minimality_proof_ref,
+        "non_substitution_proof_ref": element.non_substitution_proof_ref,
+    })
+    element_facts = {
+        "constraint_ref": element.constraint_ref,
+        "constraint_element_digest": element_digest,
+        "relation_constraint_basis_digest": constraint.relation_constraint_basis_digest,
+        "proof_target_assignment_digest": constraint.proof_target_assignment_digest,
+        "participant_identity_receipt_refs": [
+            ["object:a", expanded_identity_record_a.receipt.receipt_ref],
+            ["object:b", expanded_identity_record_b.receipt.receipt_ref],
+        ],
+        "participant_projection_digests": [
+            ["object:a", projection_digests["object:a"]],
+            ["object:b", projection_digests["object:b"]],
+        ],
+    }
     obligation_witnesses = {
         SOURCE_CORE_REF: [obligation_witness(
             "SOURCE_CORE_PRESERVED", "object:a", {
@@ -422,6 +442,28 @@ def _world():
                 "counterpart_projection_digests": [["object:b", projection_digests["object:b"]]],
                 "intersection_refs": [],
             },
+        )],
+        element.constraint_proof_ref: [
+            obligation_witness(
+                "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
+                element.constraint_ref,
+                {**element_facts, "proof_role": "DERIVED_FROM_PARTICIPANT_P_ID"},
+            ),
+            obligation_witness(
+                "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
+                element.constraint_ref,
+                {**element_facts, "proof_role": "ESTABLISHED"},
+            ),
+        ],
+        element.minimality_proof_ref: [obligation_witness(
+            "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+            element.constraint_ref,
+            {**element_facts, "proof_role": "MINIMAL"},
+        )],
+        element.non_substitution_proof_ref: [obligation_witness(
+            "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+            element.constraint_ref,
+            {**element_facts, "proof_role": "NON_SUBSTITUTABLE"},
         )],
         INDEPENDENCE_REFS[1]: [
             obligation_witness(
@@ -819,3 +861,56 @@ def test_environment_derivation_is_inconclusive_when_non_alienation_witness_is_m
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
     assert "SOURCE_NON_ALIENATION_WITNESS_INCONCLUSIVE" in result.issues[0]
+
+
+def test_environment_derivation_rejects_r_sn_minimality_witness_for_another_element():
+    args = _world()
+    proof_ref = "proof:Rsn:minimal:test"
+    attestation = next(
+        item for item in args["proof_reference_attestations"]
+        if item.binding.proof_ref == proof_ref
+    )
+    root = attestation.source_certificate.nodes[0]
+    assignment = dict(root.output_structure["assignment"])
+    witnesses = list(assignment["environment_obligation_witnesses"])
+    index = next(
+        i for i, item in enumerate(witnesses)
+        if item["obligation_kind"] == "RELATION_CONSTRAINT_ELEMENTS_MINIMAL"
+    )
+    forged = dict(witnesses[index])
+    payload = {key: value for key, value in forged.items() if key != "witness_digest"}
+    payload["facts"] = {**payload["facts"], "constraint_element_digest": "0" * 64}
+    witnesses[index] = {**payload, "witness_digest": digest(payload)}
+    assignment["environment_obligation_witnesses"] = witnesses
+    forged_root = SimpleNamespace(
+        node_ref=root.node_ref,
+        output_structure={"assignment": assignment},
+    )
+    attestation.source_certificate = SimpleNamespace(
+        root_node_ref=forged_root.node_ref, nodes=(forged_root,),
+    )
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.REJECTED
+    assert "RELATION_CONSTRAINT_ELEMENTS_MINIMAL_WITNESS_REJECTED" in result.issues[0]
+
+
+def test_environment_derivation_is_inconclusive_without_r_sn_non_substitutability_witness():
+    args = _world()
+    proof_ref = "proof:Rsn:non-substitutable:test"
+    attestation = next(
+        item for item in args["proof_reference_attestations"]
+        if item.binding.proof_ref == proof_ref
+    )
+    root = attestation.source_certificate.nodes[0]
+    assignment = dict(root.output_structure["assignment"])
+    assignment["environment_obligation_witnesses"] = []
+    missing_root = SimpleNamespace(
+        node_ref=root.node_ref,
+        output_structure={"assignment": assignment},
+    )
+    attestation.source_certificate = SimpleNamespace(
+        root_node_ref=missing_root.node_ref, nodes=(missing_root,),
+    )
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+    assert "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE_WITNESS_INCONCLUSIVE" in result.issues[0]

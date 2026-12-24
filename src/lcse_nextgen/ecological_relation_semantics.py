@@ -1176,6 +1176,90 @@ def _environment_derivation_semantics(
                 extensions=tuple((key, value) for key, value in sorted(extensions.items())),
             )
 
+    elements = tuple(artifact.relation_constraint_element_bindings)
+    expected_element_obligation_refs = {
+        "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": tuple(sorted(
+            item.constraint_proof_ref for item in elements
+        )),
+        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": tuple(sorted(
+            item.constraint_proof_ref for item in elements
+        )),
+        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": tuple(sorted(
+            item.minimality_proof_ref for item in elements
+        )),
+        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": tuple(sorted(
+            item.non_substitution_proof_ref for item in elements
+        )),
+    }
+    for obligation_kind, expected_refs in expected_element_obligation_refs.items():
+        if tuple(obligation_map[obligation_kind].required_proof_refs) != expected_refs:
+            return result(
+                EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                "ECOLOGICAL_ENVIRONMENT_R_SN_ELEMENT_PROOF_REFERENCE_MAPPING_MISMATCH",
+            )
+
+    participant_receipt_refs = []
+    for participant_ref in participants:
+        _, identity_record = participant_identity_evidence[participant_ref]
+        receipt_ref = getattr(getattr(identity_record, "receipt", None), "receipt_ref", "")
+        if not receipt_ref or receipt_ref not in set(verified_p_id_receipt_refs):
+            return result(
+                EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                "ECOLOGICAL_ENVIRONMENT_R_SN_PARTICIPANT_P_ID_RECEIPT_NOT_VERIFIED",
+            )
+        participant_receipt_refs.append([participant_ref, receipt_ref])
+    participant_projection_facts = [
+        [participant_ref, projection_digests[participant_ref]]
+        for participant_ref in participants
+    ]
+    for element in elements:
+        element_digest = digest({
+            "constraint_ref": element.constraint_ref,
+            "constraint_proof_ref": element.constraint_proof_ref,
+            "minimality_proof_ref": element.minimality_proof_ref,
+            "non_substitution_proof_ref": element.non_substitution_proof_ref,
+        })
+        element_facts = {
+            "constraint_ref": element.constraint_ref,
+            "constraint_element_digest": element_digest,
+            "relation_constraint_basis_digest": constraint.relation_constraint_basis_digest,
+            "proof_target_assignment_digest": constraint.proof_target_assignment_digest,
+            "participant_identity_receipt_refs": participant_receipt_refs,
+            "participant_projection_digests": participant_projection_facts,
+        }
+        for proof_ref, obligation_kind, proof_role in (
+            (
+                element.constraint_proof_ref,
+                "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
+                "DERIVED_FROM_PARTICIPANT_P_ID",
+            ),
+            (
+                element.constraint_proof_ref,
+                "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
+                "ESTABLISHED",
+            ),
+            (
+                element.minimality_proof_ref,
+                "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+                "MINIMAL",
+            ),
+            (
+                element.non_substitution_proof_ref,
+                "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+                "NON_SUBSTITUTABLE",
+            ),
+        ):
+            status = verify_obligation_witness(
+                proof_ref, obligation_kind, element.constraint_ref,
+                {**element_facts, "proof_role": proof_role},
+            )
+            if status is not EcologicalRelationSemanticStatus.PROVEN:
+                return result(
+                    status,
+                    "ECOLOGICAL_ENVIRONMENT_" + obligation_kind + "_WITNESS_" + status.value,
+                    extensions=tuple((key, value) for key, value in sorted(extensions.items())),
+                )
+
     # Each derived target must have an independently replayed counterfactual
     # witness showing that denying that target falsifies at least one selected
     # source P_id predicate under the same expanded environment parameter.
