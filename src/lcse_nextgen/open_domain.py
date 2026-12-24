@@ -498,7 +498,7 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
     if identity_lock_status not in {
         "NOT_REQUIRED", "LOCKED_WITHIN_SCOPE", "REVALIDATION_REQUIRED",
         "INCONCLUSIVE", "REJECTED", "BOUNDED_ONLY",
-        "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE",
+        "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE", "CONTRACT_RENEWAL_REQUIRED",
     }:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_INVALID")
     if identity_lock_status == "NOT_REQUIRED" and identity_bindings:
@@ -507,7 +507,7 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_BINDING_INVALID")
     if identity_lock_status in {
         "INCONCLUSIVE", "REJECTED", "BOUNDED_ONLY",
-        "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE",
+        "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE", "CONTRACT_RENEWAL_REQUIRED",
     } and (
         identity_bindings or not identity_issues or candidates
         or identity_revalidation_required
@@ -2452,7 +2452,7 @@ class OpenDomainPipeline:
                         status = getattr(identity_result, "status", "INCONCLUSIVE")
                         allowed_failure_statuses = {
                             "INCONCLUSIVE", "REJECTED", "BOUNDED_ONLY",
-                            "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE",
+                            "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE", "CONTRACT_RENEWAL_REQUIRED",
                         }
                         if status not in allowed_failure_statuses:
                             status = "REJECTED"
