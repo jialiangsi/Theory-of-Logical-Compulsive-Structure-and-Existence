@@ -231,6 +231,16 @@ def test_missing_exact_scope_contract_returns_typed_authority_renewal_request():
     assert request.expected_contract_binding()["scope_digest"] == request.scope_digest
     assert request.request_ref.startswith("ps-identity-contract-renewal-sha256:")
 
+    reduction_service, _receipt_verifier = make_service(
+        projector=SnapshotPSReductionProjector(resolver),
+        store=MemoryIdentityStore(),
+    )
+    reduction = reduction_service.reduce(scope, evidence, now=NOW)
+    assert reduction.status == "CONTRACT_RENEWAL_REQUIRED"
+    assert reduction.locked is False
+    assert reduction.contract_renewal_request == request
+    assert reduction.receipt is None
+
 
 def test_old_p_id_target_contract_is_not_reused_after_identity_scope_changes():
     scope = make_scope()
