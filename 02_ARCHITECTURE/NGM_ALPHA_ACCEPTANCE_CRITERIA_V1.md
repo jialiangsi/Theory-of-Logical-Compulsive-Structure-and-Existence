@@ -321,3 +321,28 @@ The PostgreSQL application composition test now uses the actual signed `Postgres
 The bridge/SIR builder in the application composition remains a test double. Alpha still requires a trusted dynamic SIR builder and actual `OpenDomainProtocolHandoffService`, then a single-stack composition with `create_postgres_protocol_runtime()`, authorization, provider fencing/idempotency, authoritative readback and recovery.
 
 Alpha remains NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 18. Unified migration-backed OpenDomain/SIR/RuleProtocol composition — implementation pending fresh CI (2026-12-24)
+
+The migration-backed integration test has been advanced to compose in one isolated schema:
+
+- actual PostgreSQL OpenDomain application and claim authorization/rate-limit boundaries;
+- signed PostgreSQL scope resolver and durable proof-target contract;
+- PostgreSQL candidate, P_id identity receipt and target-contract stores;
+- actual `OpenDomainSIRBuilder` with tenant/evidence/scope/P_id/candidate binding and independent rebuild/validation;
+- actual `OpenDomainProtocolHandoffService` and signed backend registry;
+- actual PostgreSQL RuleProtocol request/SIR snapshot and lifecycle runtime, using the non-owner least-privilege role;
+- Ed25519 authorization/execution/readback/compensation receipt verifiers, deterministic provider fixtures, fresh observation evidence in PostgreSQL and independent readback evidence verification;
+- lifecycle/audit/digest integrity, fresh-runtime recovery without duplicate dispatch, and cross-tenant request/SIR read denial.
+
+**Validation status:** the parent run [51611625356](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51611625356) passed all Python jobs but its PostgreSQL job failed on a stale test constructor argument. The stale argument was removed and the PostgreSQL test now exercises the actual durable protocol runtime. HEAD `285125eca608fdeaa90dcdd8b3aaa0549db9620493df4d0d998bf8aeeaeef506` has not yet been freshly run by CI. Treat this as implemented test coverage awaiting validation, not as a green Alpha gate.
+
+Still required before Alpha:
+1. fresh PostgreSQL CI green at the new HEAD and any necessary precise fixes;
+2. same-stack authority-approved P_id renewal → exact new scope → fresh SIR/protocol handoff, preserving old proof history;
+3. formalized ecological relation semantics and independent proof obligations; `DECLARED_NOT_FORMALIZED` / `INCONCLUSIVE` cannot be treated as satisfied;
+4. real controlled provider integration with provider-side atomic fencing/idempotency, UNKNOWN reconciliation, compensation and independent authoritative readback;
+5. checker OS sandbox, KMS/HSM authority lifecycle, deployment packaging, install/upgrade/rollback, operational runbooks, threat model and adversarial/load acceptance.
+
+Alpha remains NOT_RELEASED; Production GA NOT_STARTED.
