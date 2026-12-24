@@ -540,6 +540,7 @@ def _environment_derivation_semantics(
     proof_reference_attestations: tuple[Any, ...],
     verified_proof_refs: tuple[str, ...],
     verified_p_id_receipt_refs: tuple[str, ...],
+    relation_certificate: Any = None,
 ) -> EcologicalRelationSemanticResult:
     rule_ref = "rule:lcse.ecological.environment-derivation.p-id-preservation/0.1.0"
     boundary = getattr(constraint, "environment_parameter_boundary", None)
@@ -608,6 +609,11 @@ def _environment_derivation_semantics(
             "ECOLOGICAL_ENVIRONMENT_BASELINE_SOURCE_NOT_A_RELATION_PARTICIPANT",
         )
     targets = tuple(item for item in participants if item != source_ref)
+    if len(targets) != 1:
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_ENVIRONMENT_DERIVATION_V1_REQUIRES_ONE_DERIVED_TARGET",
+        )
     baseline_scope = getattr(baseline_attestation, "source_scope_snapshot", None)
     baseline_evidence = getattr(baseline_attestation, "source_evidence_snapshot", None)
     baseline_record = getattr(baseline_attestation, "identity_record", None)
@@ -822,6 +828,23 @@ def _environment_derivation_semantics(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_ENVIRONMENT_REQUIRED_PROOF_ATTESTATION_MISSING",
         )
+    if len(direct_attestations) != sum(
+        1 for item in attestations
+        if not getattr(item, "parent_proof_ref", "")
+        and getattr(getattr(item, "binding", None), "source_kind", None) == "LOCAL_PROOF_CERTIFICATE"
+    ):
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_ENVIRONMENT_DUPLICATE_DIRECT_PROOF_ATTESTATION",
+        )
+    if any(
+        getattr(direct_attestations[proof_ref], "source_certificate", None) is None
+        for proof_ref in required_proofs
+    ):
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_ENVIRONMENT_REQUIRED_PROOF_CERTIFICATE_MISSING",
+        )
 
     parameter_proof = direct_attestations.get(constraint.environment_parameter_proof_ref)
     parameter_certificate = getattr(parameter_proof, "source_certificate", None)
@@ -928,6 +951,57 @@ def _environment_derivation_semantics(
             proof_context={"overlap_refs": tuple(sorted(overlap))},
         )
 
+    # Each derived target must have an independently replayed counterfactual
+    # witness showing that denying that target falsifies at least one selected
+    # source P_id predicate under the same expanded environment parameter.
+    verified_denial_targets = []
+    for proof_ref in transition_refs:
+        attestation = direct_attestations.get(proof_ref)
+        source_certificate = getattr(attestation, "source_certificate", None)
+        root_ref = getattr(source_certificate, "root_node_ref", "")
+        root_nodes = tuple(
+            node for node in getattr(source_certificate, "nodes", ())
+            if getattr(node, "node_ref", None) == root_ref
+        )
+        if len(root_nodes) != 1:
+            return result(
+                EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_CERTIFICATE_ROOT_MISSING",
+            )
+        output = getattr(root_nodes[0], "output_structure", None)
+        assignment = output.get("assignment") if isinstance(output, Mapping) else None
+        raw_witness = assignment.get("environment_denial_witness") if isinstance(assignment, Mapping) else None
+        witness = EcologicalEnvironmentDenialWitnessV1.from_body(raw_witness)
+        if witness is None:
+            return result(
+                EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_NOT_FORMALIZED",
+            )
+        if witness.target_ref in verified_denial_targets:
+            return result(
+                EcologicalRelationSemanticStatus.REJECTED,
+                "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_TARGET_DUPLICATE",
+            )
+        verified, issue = _verify_environment_denial_witness(
+            attestation,
+            source_ref=source_ref,
+            target_ref=witness.target_ref,
+            boundary=boundary,
+            expanded_scope=scope_snapshot,
+            expanded_universe=expanded_universe,
+            expanded_projection=expanded_source_projection,
+        )
+        if verified is None:
+            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE, issue)
+        if not verified:
+            return result(EcologicalRelationSemanticStatus.REJECTED, issue)
+        verified_denial_targets.append(witness.target_ref)
+    if set(verified_denial_targets) != set(targets):
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_TARGET_COVERAGE_INCOMPLETE",
+        )
+
     # Relation constraints R(Sn) remain typed constraint elements, separate
     # from participant P_id identity extensions.
     if any(
@@ -939,6 +1013,55 @@ def _environment_derivation_semantics(
             EcologicalRelationSemanticStatus.REJECTED,
             "ECOLOGICAL_ENVIRONMENT_RELATION_CONSTRAINT_NOT_SEPARATE_FROM_P_ID",
             extensions=tuple((key, value) for key, value in sorted(extensions.items())),
+        )
+
+    # The relation-root certificate must state the RuleProtocol REL-01
+    # conclusion schema, and every boolean is recomputed above rather than
+    # accepted as a model-authored assertion.
+    if relation_certificate is None or not callable(getattr(relation_certificate, "validate", None)):
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_ENVIRONMENT_RELATION_ROOT_CERTIFICATE_REQUIRED",
+        )
+    certificate_issues = tuple(relation_certificate.validate())
+    if certificate_issues:
+        return result(
+            EcologicalRelationSemanticStatus.REJECTED,
+            "ECOLOGICAL_ENVIRONMENT_RELATION_ROOT_CERTIFICATE_INVALID",
+            proof_context={"certificate_issues": certificate_issues},
+        )
+    certificate_nodes = tuple(getattr(relation_certificate, "nodes", ()))
+    root_nodes = tuple(
+        node for node in certificate_nodes
+        if getattr(node, "node_ref", None) == getattr(relation_certificate, "root_node_ref", None)
+    )
+    if len(root_nodes) != 1:
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_ENVIRONMENT_RELATION_ROOT_NODE_MISSING",
+        )
+    root_output = getattr(root_nodes[0], "output_structure", None)
+    root_assignment = root_output.get("assignment") if isinstance(root_output, Mapping) else None
+    if not isinstance(root_assignment, Mapping):
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_ENVIRONMENT_RELATION_ROOT_ASSIGNMENT_MISSING",
+        )
+    if (
+        root_assignment.get("relation_type") != "env_derivation"
+        or root_assignment.get("original_structure_id") != source_ref
+        or root_assignment.get("derived_structure_id") != targets[0]
+        or root_assignment.get("env_parameters") != boundary.body()
+        or root_assignment.get("original_ps_complete") is not True
+        or root_assignment.get("derived_independent_ontology") is not True
+        or root_assignment.get("negation_derived_trigger_original_ca") is not True
+        or root_assignment.get("relation_valid") is not True
+        or getattr(root_nodes[0], "output_structure", {}).get("effect")
+            != "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN"
+    ):
+        return result(
+            EcologicalRelationSemanticStatus.REJECTED,
+            "ECOLOGICAL_ENVIRONMENT_RELATION_ROOT_CONCLUSION_MISMATCH",
         )
 
     proof_context = {
@@ -979,6 +1102,7 @@ def verify_ecological_relation_semantics(
     proof_reference_attestations: tuple[Any, ...] = (),
     verified_proof_refs: tuple[str, ...] = (),
     verified_p_id_receipt_refs: tuple[str, ...] = (),
+    relation_certificate: Any = None,
 ) -> EcologicalRelationSemanticResult:
     """Recompute relation membership from independently verified P_id certificates.
 
@@ -1005,6 +1129,7 @@ def verify_ecological_relation_semantics(
             proof_reference_attestations=proof_reference_attestations,
             verified_proof_refs=verified_proof_refs,
             verified_p_id_receipt_refs=verified_p_id_receipt_refs,
+            relation_certificate=relation_certificate,
         )
     if kind == EcologicalRelationKind.BOUNDARY_EXCLUSION.value:
         rule_ref = BOUNDARY_RULE_REF
