@@ -2636,6 +2636,87 @@ class OpenDomainPipeline:
                         )))
                         if not issues:
                             issues = ("P_ID_IDENTITY_LOCK_NOT_ESTABLISHED",)
+                        if (
+                            status == "INCONCLUSIVE"
+                            and "P_ID_CONTRACT_RENEWAL_REQUIRED" in issues
+                        ):
+                            reusable_request = pending_renewal_request
+                            if (
+                                reusable_request is None
+                                or reusable_request.target_structure_ref != identity_target_ref
+                                or reusable_request.scope_digest != scope_snapshot.to_identity_local_scope(
+                                    identity_target_ref,
+                                ).scope_digest
+                                or reusable_request.source_evidence_snapshot_digest
+                                    != identity_input_snapshot.snapshot_digest
+                                or datetime.fromisoformat(
+                                    reusable_request.expires_at.replace("Z", "+00:00")
+                                ) <= now
+                            ):
+                                reusable_request = PSIdentityTargetContractApprovalRequestV1.create(
+                                    scope_snapshot, identity_input_snapshot,
+                                    target_structure_ref=identity_target_ref,
+                                    requester_ref="service:open-domain-pipeline",
+                                    now=now,
+                                )
+                            pending_result = OpenDomainRunResult(
+                                request.request_id,
+                                request.claim.claim_id,
+                                request.scope_id,
+                                (),
+                                now.isoformat(),
+                                frozen_input_evidence_snapshot_digest,
+                                input_scope_digest=scope_snapshot.scope_digest,
+                                result_scope_digest=scope_snapshot.scope_digest,
+                                overall_status="IDENTITY_PENDING_AUTHORITY_APPROVAL",
+                                identity_lock_status="PENDING_AUTHORITY_APPROVAL",
+                                identity_bindings=tuple(sorted(
+                                    derived_identity_bindings,
+                                    key=lambda binding: binding.target_structure_ref,
+                                )),
+                                identity_issues=issues,
+                                identity_ps_status="INCONCLUSIVE",
+                                identity_checker_status=str(
+                                    getattr(identity_result, "checker_status", ""),
+                                ),
+                                identity_renewal_request_ref=reusable_request.request_ref,
+                                identity_renewal_request_digest=reusable_request.request_digest,
+                            )
+                            if self.run_store is not None:
+                                journal = self.run_store.get(request.request_id)
+                                if journal is None or journal.state != "PREPARED":
+                                    raise ValueError("OPEN_DOMAIN_P_ID_RENEWAL_JOURNAL_STATE_INVALID")
+                                next_version = journal.version + 1
+                                result_payload = _run_result_to_payload(pending_result)
+                                payload_delta = {
+                                    "input_evidence_snapshot_digest": frozen_input_evidence_snapshot_digest,
+                                    "identity_evidence_snapshot_digest": identity_evidence_snapshot_digest,
+                                    "identity_evidence_snapshot": (
+                                        _evidence_snapshot_to_payload(identity_input_snapshot)
+                                        if identity_input_snapshot is not None else None
+                                    ),
+                                    f"identity_proofs_v{next_version}": [
+                                        _to_jsonable(proof) for proof in derived_identity_proofs
+                                    ],
+                                    f"identity_bindings_v{next_version}": [
+                                        _to_jsonable(binding) for binding in derived_identity_bindings
+                                    ],
+                                    f"identity_renewal_request_v{next_version}": reusable_request.to_payload(),
+                                    f"identity_renewal_request_ref_v{next_version}": reusable_request.request_ref,
+                                    f"identity_renewal_request_digest_v{next_version}": reusable_request.request_digest,
+                                    f"identity_renewal_request_target_ref_v{next_version}": identity_target_ref,
+                                    f"identity_renewal_request_status_v{next_version}": "PENDING_AUTHORITY_APPROVAL",
+                                    f"run_result_v{next_version}": result_payload,
+                                    f"result_digest_v{next_version}": digest(result_payload),
+                                }
+                                self.run_store.advance(
+                                    request.request_id,
+                                    expected_version=journal.version,
+                                    new_state="IDENTITY_RENEWAL_PENDING",
+                                    payload_delta=payload_delta,
+                                    now=now,
+                                )
+                            return pending_result
                         blocked_result = OpenDomainRunResult(
                             request.request_id,
                             request.claim.claim_id,
