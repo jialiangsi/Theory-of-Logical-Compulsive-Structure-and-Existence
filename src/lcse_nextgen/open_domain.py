@@ -26,7 +26,8 @@ from .open_domain_scope import (
 )
 from .locality import LocalProofRecord, LocalScope, ProofKind
 from .proof_revalidation import (
-    ProofRevalidationPlan, ProofRevalidationStatus, build_proof_revalidation_plan,
+    ProofRevalidationOutcome, ProofRevalidationPlan, ProofRevalidationStatus,
+    build_proof_revalidation_plan,
 )
 from .proof_certificate_v2 import (
     ProofCertificateV2, build_p_id_identity_certificate_v2,
@@ -788,8 +789,8 @@ class OpenDomainPipeline:
         latest_by_historical: dict[str, Any] = {}
         for outcome in outcomes:
             if (
-                not hasattr(outcome, "historical_proof_ref")
-                or not hasattr(outcome, "status")
+                not isinstance(outcome, ProofRevalidationOutcome)
+                or outcome.validate()
                 or outcome.status not in set(ProofRevalidationStatus)
             ):
                 raise ValueError("OPEN_DOMAIN_REVALIDATION_OUTCOME_INVALID")
