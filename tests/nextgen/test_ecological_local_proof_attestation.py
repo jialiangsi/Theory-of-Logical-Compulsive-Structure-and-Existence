@@ -1349,16 +1349,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     )
     relation_artifact_ref = "relation:environment-derivation:two-p-id-artifact"
     evidence_digest = evidence_snapshot.snapshot_digest
-    rule_snapshot_digest = digest("p-id-only-rule-snapshot:v1")
-    rule_digests = {
-        "rule:lcse.ecological.proof_reference.p_id": digest("p-id-reference-rule:v1"),
-        "rule:lcse.ecological.proof_reference.local": "4" * 64,
-        "rule:lcse.ecological.participants.have_p_id": digest("participants-have-p-id-rule:v1"),
-        "rule:lcse.ecological.environment_derivation.source_core_preserved": "7" * 64,
-        "rule:lcse.ecological.environment_derivation.relation_conclusion": digest(
-            "environment-derivation-conclusion-rule:v1"
-        ),
-    }
+    rule_digests = dict(rule_digests)
     relation_basis = digest({
         "relation_ref": relation_artifact_ref,
         "participants": list(participants),
