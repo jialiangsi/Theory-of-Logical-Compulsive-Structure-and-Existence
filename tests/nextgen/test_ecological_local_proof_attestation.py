@@ -1650,7 +1650,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         input_node_refs=(),
         input_slot_refs=(),
         claim_ref=scope.claim_ref,
-        evidence_refs=baseline_evidence_refs,
+        evidence_refs=(),
         assumption_refs=(),
         output_structure=baseline_reference_output,
         output_digest=baseline_binding.expected_output_digest,
