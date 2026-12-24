@@ -1107,7 +1107,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         _evidence_backed_fixture()
     )
     participants = ("object:a", "object:b")
-    relation_ref = "relation:environment-derivation:p-id-scope-test"
+    relation_ref = "relation:environment-derivation:two-p-id-artifact"
     semantic_bindings = tuple(sorted(
         (*scope.semantic_domain.bindings, SemanticBinding(
             relation_ref, "RELATION", "v1", digest({"relation": relation_ref}),
