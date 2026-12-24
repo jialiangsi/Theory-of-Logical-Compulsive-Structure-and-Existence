@@ -1161,6 +1161,8 @@ def test_scoped_p_id_contract_renewal_waits_for_authority_and_resumes_same_run(t
             if not self.contract_available:
                 return SimpleNamespace(
                     locked=False,
+                    scope_digest=scope.to_identity_local_scope(target_structure_ref).scope_digest,
+                    target_structure_ref=target_structure_ref,
                     status=PSIdentityLockStatus.INCONCLUSIVE,
                     issues=("P_ID_CONTRACT_RENEWAL_REQUIRED",),
                     checker_status="NOT_RUN",
