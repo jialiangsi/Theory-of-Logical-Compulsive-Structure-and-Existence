@@ -32,7 +32,10 @@ from .proof_revalidation import (
 from .proof_certificate_v2 import (
     ProofCertificateV2, build_p_id_identity_certificate_v2,
 )
-from .ps_identity import PIdIdentityProofNodeVerifier, PSIdentityReductionService
+from .ps_identity import (
+    PIdIdentityProofNodeVerifier, PSIdentityReductionService,
+    PSIdentityTargetContractRenewalRequest,
+)
 from .eag_ps import digest
 from .relation_constraints import RelationGraphSnapshot, evaluate_relation_constraints
 from .store_ports import (
@@ -404,6 +407,9 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
         "identity_issues": list(result.identity_issues),
         "identity_ps_status": result.identity_ps_status,
         "identity_checker_status": result.identity_checker_status,
+        "identity_contract_renewal_requests": [
+            asdict(item) for item in result.identity_contract_renewal_requests
+        ],
         "identity_revalidation_required": result.identity_revalidation_required,
         "identity_revalidation_target_refs": list(result.identity_revalidation_target_refs),
         "identity_revalidation_scope_digests": [
@@ -487,6 +493,23 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
     identity_issues = payload.get("identity_issues", ())
     identity_ps_status = payload.get("identity_ps_status", "")
     identity_checker_status = payload.get("identity_checker_status", "")
+    raw_contract_renewal_requests = payload.get("identity_contract_renewal_requests", ())
+    if not isinstance(raw_contract_renewal_requests, (list, tuple)):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_CONTRACT_RENEWAL_REQUESTS_INVALID")
+    try:
+        contract_renewal_requests = tuple(
+            PSIdentityTargetContractRenewalRequest(**item)
+            for item in raw_contract_renewal_requests
+        )
+    except (TypeError, ValueError):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_CONTRACT_RENEWAL_REQUESTS_INVALID") from None
+    if (
+        any(item.validate() for item in contract_renewal_requests)
+        or any(item.scope_id != payload.get("scope_id") for item in contract_renewal_requests)
+        or tuple(item.request_ref for item in contract_renewal_requests)
+            != tuple(sorted({item.request_ref for item in contract_renewal_requests}))
+    ):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_CONTRACT_RENEWAL_REQUESTS_INVALID")
     if (
         not isinstance(identity_issues, (list, tuple))
         or any(not isinstance(item, str) or not item.strip() for item in identity_issues)
@@ -505,6 +528,18 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_BINDING_INVALID")
     if identity_lock_status == "LOCKED_WITHIN_SCOPE" and not identity_bindings:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_BINDING_INVALID")
+    if identity_lock_status == "CONTRACT_RENEWAL_REQUIRED":
+        expected_renewal_issue_refs = tuple(sorted(
+            "P_ID_TARGET_CONTRACT_RENEWAL_REQUIRED:" + item.request_ref
+            for item in contract_renewal_requests
+        ))
+        if (
+            not contract_renewal_requests
+            or not set(expected_renewal_issue_refs).issubset(set(identity_issues))
+        ):
+            raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_CONTRACT_RENEWAL_REQUESTS_MISSING")
+    elif contract_renewal_requests:
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_CONTRACT_RENEWAL_REQUESTS_UNEXPECTED")
     if identity_lock_status in {
         "INCONCLUSIVE", "REJECTED", "BOUNDED_ONLY",
         "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE", "CONTRACT_RENEWAL_REQUIRED",
@@ -581,6 +616,7 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         identity_issues=tuple(identity_issues),
         identity_ps_status=identity_ps_status,
         identity_checker_status=identity_checker_status,
+        identity_contract_renewal_requests=contract_renewal_requests,
     )
 
 
