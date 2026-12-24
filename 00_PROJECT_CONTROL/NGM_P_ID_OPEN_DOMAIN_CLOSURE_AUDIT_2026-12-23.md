@@ -328,3 +328,13 @@ Direct PDF page reads confirm:
 - This is a combined in-process trust-profile verification only. It is not yet a complete V6 replay bundle and is not subprocess evidence.
 - Remaining release gate: integrate the real A→B→C local proof chain into the same V4 artifact/source graph, construct actual rule/evidence/scope snapshots and all rule artifacts, validate/roundtrip a real V6 bundle, then replay it through the isolated subprocess worker with independently pinned trust roots. Require exact digest echo and tamper/revocation/missing/orphan/cycle/tenant/scope/target negatives.
 - Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; no ecological relation is `SATISFIED`. Alpha and Production GA remain open.
+
+
+## 27. Green CI for two-participant P_id/V4 in-process source verification (2026-12-24)
+
+- Code/test HEAD: `5ddfe2d1a70e275b538d1548c12526aff0609d5c32a975733ca773cd081dd375`; CI run [51475255202](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51475255202) fully green: Python 3.11/3.12/3.13 each **775 passed / 3 skipped**; PostgreSQL 16 **69 passed**; compileall and JSON schema validation passed.
+- The combined direct-source test verifies two real P_id receipts and their identity contracts under one actual V4 relation artifact and one signed revocation snapshot using the configured in-process trust profile.
+- Negative cases verify rejection of a forged signature on the exact referenced participant receipt, revocation of that same receipt, and omission of one of the two direct attestation roots.
+- A fixture variable mismatch was corrected to use the actual `_contract_verifier` returned by the evidence-backed fixture. No production verifier or acceptance behavior was changed.
+- **Still open:** the two-participant P_id source graph and the A→B→C local source chain remain separate in-process fixtures. They are not yet one artifact/attestation closure, one fully validated V6 bundle, or one isolated subprocess replay. The next gate is to compose those sources, provide all real snapshots/rule artifacts, require `bundle.validate() == ()`, canonical payload roundtrip, and run the actual worker with a separately pinned trust profile.
+- Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; Alpha and Production GA remain unachieved.
