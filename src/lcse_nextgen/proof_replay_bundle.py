@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping as ABCMapping
 from dataclasses import dataclass, fields, is_dataclass, replace
+from threading import RLock
 from datetime import datetime, timezone
 from enum import Enum
 import json
@@ -578,6 +579,69 @@ class ProofReplayInputBundle:
         return tuple(sorted(set(issues)))
 
 
+class InMemoryProofReplayInputBundleStore:
+    """Tenant-scoped immutable bundle readback store for reference/Alpha deployments.
+
+    Production deployments must replace this adapter with a durable, access-
+    controlled object store implementing the same methods.
+    """
+
+    def __init__(self, tenant_ref: str):
+        if not isinstance(tenant_ref, str) or not tenant_ref.strip():
+            raise ValueError("PROOF_REPLAY_BUNDLE_STORE_TENANT_REQUIRED")
+        self._tenant_ref = tenant_ref.strip()
+        self._by_task: dict[str, ProofReplayInputBundle] = {}
+        self._by_digest: dict[str, ProofReplayInputBundle] = {}
+        self._lock = RLock()
+
+    def tenant_context(self) -> str:
+        return self._tenant_ref
+
+    def verify_integrity(self) -> bool:
+        with self._lock:
+            if len(self._by_task) != len(self._by_digest):
+                return False
+            for task_id, bundle in self._by_task.items():
+                if (
+                    not isinstance(bundle, ProofReplayInputBundle)
+                    or bundle.validate()
+                    or bundle.task.task_id != task_id
+                    or bundle.plan.new_scope.tenant_ref != self._tenant_ref
+                    or digest(bundle.body()) != bundle.bundle_digest
+                    or self._by_digest.get(bundle.bundle_digest) != bundle
+                ):
+                    return False
+            return True
+
+    def put(self, bundle: ProofReplayInputBundle) -> bool:
+        if (
+            not isinstance(bundle, ProofReplayInputBundle)
+            or bundle.validate()
+            or bundle.plan.new_scope.tenant_ref != self._tenant_ref
+            or digest(bundle.body()) != bundle.bundle_digest
+        ):
+            raise ValueError("PROOF_REPLAY_BUNDLE_STORE_INPUT_INVALID")
+        with self._lock:
+            task_id = bundle.task.task_id
+            existing_task = self._by_task.get(task_id)
+            existing_digest = self._by_digest.get(bundle.bundle_digest)
+            if existing_task is not None and existing_task != bundle:
+                raise ValueError("PROOF_REPLAY_BUNDLE_STORE_TASK_IMMUTABLE")
+            if existing_digest is not None and existing_digest != bundle:
+                raise ValueError("PROOF_REPLAY_BUNDLE_STORE_DIGEST_COLLISION")
+            self._by_task[task_id] = bundle
+            self._by_digest[bundle.bundle_digest] = bundle
+            return True
+
+    def get_by_task_id(self, task_id: str) -> ProofReplayInputBundle | None:
+        with self._lock:
+            return self._by_task.get(task_id)
+
+    def get_by_digest(self, bundle_digest: str) -> ProofReplayInputBundle | None:
+        with self._lock:
+            return self._by_digest.get(bundle_digest)
+
+
 class ProofReplayInputBundleBuilder:
     """Freeze every proof input needed for an offline independent replay."""
 
@@ -591,6 +655,8 @@ class ProofReplayInputBundleBuilder:
         scope_snapshot_provider: Any | None,
         trust_profile_ref: str,
         ecological_relation_artifact_store: Any | None = None,
+        ecological_attestation_provider: Any | None = None,
+        bundle_store: Any | None = None,
         clock=None,
         require_committed_scope_snapshots: bool = True,
         max_bundle_bytes: int = MAX_PROOF_REPLAY_BUNDLE_BYTES,
@@ -627,6 +693,17 @@ class ProofReplayInputBundleBuilder:
         ):
             raise ValueError("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ARTIFACT_STORE_INVALID")
         self.ecological_relation_artifact_store = ecological_relation_artifact_store
+        if ecological_attestation_provider is not None and not callable(
+            getattr(ecological_attestation_provider, "resolve", None)
+        ):
+            raise ValueError("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ATTESTATION_PROVIDER_INVALID")
+        if bundle_store is not None and any(
+            not callable(getattr(bundle_store, method, None))
+            for method in ("put", "get_by_task_id", "get_by_digest", "verify_integrity", "tenant_context")
+        ):
+            raise ValueError("PROOF_REPLAY_BUNDLE_STORE_INVALID")
+        self.ecological_attestation_provider = ecological_attestation_provider
+        self.bundle_store = bundle_store
         self.trust_profile_ref = trust_profile_ref
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.require_committed_scope_snapshots = require_committed_scope_snapshots
@@ -671,6 +748,40 @@ class ProofReplayInputBundleBuilder:
             or certificate.certificate_digest != proof.certificate_digest
         ):
             raise ValueError("PROOF_REPLAY_BUNDLE_INPUT_BINDING_INVALID")
+        if self.ecological_attestation_provider is not None:
+            resolved = self.ecological_attestation_provider.resolve(
+                plan, task, proof, certificate,
+            )
+            if not isinstance(resolved, tuple):
+                raise ValueError("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ATTESTATIONS_INVALID")
+            if ecological_proof_reference_attestations and (
+                ecological_proof_reference_attestations != resolved
+            ):
+                raise ValueError("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ATTESTATIONS_MISMATCH")
+            ecological_proof_reference_attestations = resolved
+        if self.bundle_store is not None:
+            if (
+                self.bundle_store.tenant_context() != plan.new_scope.tenant_ref
+                or self.bundle_store.verify_integrity() is not True
+            ):
+                raise ValueError("PROOF_REPLAY_BUNDLE_STORE_INTEGRITY_FAILED")
+            existing = self.bundle_store.get_by_task_id(task.task_id)
+            if existing is not None:
+                if (
+                    not isinstance(existing, ProofReplayInputBundle)
+                    or existing.validate()
+                    or existing.plan != plan
+                    or existing.task != task
+                    or existing.proof != proof
+                    or existing.certificate != certificate
+                    or (
+                        ecological_proof_reference_attestations
+                        and existing.ecological_proof_reference_attestations
+                            != ecological_proof_reference_attestations
+                    )
+                ):
+                    raise ValueError("PROOF_REPLAY_BUNDLE_STORE_TASK_BINDING_MISMATCH")
+                return existing
         now = self.clock()
         if not isinstance(now, datetime) or now.tzinfo is None:
             raise ValueError("PROOF_REPLAY_BUNDLE_CLOCK_INVALID")
@@ -775,4 +886,10 @@ class ProofReplayInputBundleBuilder:
         issues = bundle.validate()
         if issues or bundle.canonical_size > self.max_bundle_bytes:
             raise ValueError("PROOF_REPLAY_BUNDLE_INVALID|" + "|".join(issues or ("SIZE_EXCEEDED",)))
+        if self.bundle_store is not None:
+            if self.bundle_store.put(bundle) is not True:
+                raise ValueError("PROOF_REPLAY_BUNDLE_STORE_WRITE_FAILED")
+            stored = self.bundle_store.get_by_digest(bundle.bundle_digest)
+            if stored != bundle or self.bundle_store.verify_integrity() is not True:
+                raise ValueError("PROOF_REPLAY_BUNDLE_STORE_READBACK_MISMATCH")
         return bundle
