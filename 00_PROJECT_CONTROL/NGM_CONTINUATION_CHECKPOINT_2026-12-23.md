@@ -1788,3 +1788,29 @@ Compose `OpenDomainProtocolHandoffService` with the real `create_postgres_protoc
 ### Next integration gate
 
 Compose the actual signed PostgreSQL scope resolver + real proof target contract store + actual bridge service + trusted SIR builder + PostgreSQL protocol runtime into the same test. The current real application composition still uses a fake scope resolver and recording bridge. Provider execution/readback remain simulated in the separate protocol runtime E2E.
+
+
+## 62. Signed PostgreSQL scope resolver + tenant-bound evidence graph digest parity (2026-12-24)
+
+- Verified code/test HEAD: `2dbd8b0ae711ffa2141943a072447521089ce25074db7d3d875e7fed6179b3c1`.
+- CI run [51607248608](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51607248608) fully green:
+  - Python 3.11/3.12/3.13: **793 passed / 4 skipped** each.
+  - PostgreSQL 16: **71 passed**.
+  - compileall and JSON schema validation passed.
+
+### Scope resolver is now real in the application composition test
+
+- Replaced the test scope-resolver stub with `PostgresOpenDomainScopeResolver`, backed by real `PostgresOpenDomainRunStore` and `PostgresProofTargetContractStore`.
+- Added an authority-signed `ProofTargetContract` to the PostgreSQL store and bound the base OpenDomain snapshot to its exact contract ref, semantic version, required assumptions and P_id identity targets.
+- Explicitly declared `scope_mode=CLOSED_PROVEN`; `UNCLASSIFIED` remains non-admissible for the resolver.
+- The authenticated application test now resolves the committed scope snapshot from the real run journal, verifies the signed target contract and tenant context, and executes using the exact scope digest. The recording bridge/SIR builder remain test doubles at this checkpoint.
+
+### Evidence snapshot digest identity correction
+
+- `EvidenceGraph.snapshot_digest` now includes `source_tenant_ref` when the graph is tenant-scoped, matching the authoritative `EvidenceStoreSnapshot.snapshot_digest` calculation.
+- Added a tenant-scoped evidence-store test proving graph digest == store snapshot digest. This is required for SIR/0.2 to bind the same digest that P_id receipts and OpenDomain run results carry; it avoids cross-tenant digest aliasing.
+- Non-tenant-scoped in-memory EvidenceGraph digests remain unchanged.
+
+### Next gate
+
+Replace the recording bridge/static SIR builder with a trusted dynamic SIR builder over the actual OpenDomain result, candidate digest, identity contract/receipt, exact scope and tenant-bound evidence snapshot; invoke the real `OpenDomainProtocolHandoffService` with signed backend profile and real P_id revocation/evidence verifiers. First keep the protocol runtime recording to isolate the bridge; then replace it with `create_postgres_protocol_runtime()` so the same end-to-end test exercises the full persisted lifecycle.
