@@ -2116,20 +2116,25 @@ class OpenDomainPipeline:
         if not isinstance(raw, Mapping):
             raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_RENEWAL_REQUEST_MISSING")
         request = PSIdentityTargetContractApprovalRequestV1.from_payload(raw)
+        requested_at = datetime.fromisoformat(
+            request.requested_at.replace("Z", "+00:00")
+        )
+        expires_at = datetime.fromisoformat(
+            request.expires_at.replace("Z", "+00:00")
+        )
+        expected_request = PSIdentityTargetContractApprovalRequestV1.create(
+            scope_snapshot, evidence_snapshot,
+            target_structure_ref=request.target_structure_ref,
+            requester_ref=request.requester_ref,
+            now=requested_at,
+            ttl=expires_at - requested_at,
+            reason_codes=request.reason_codes,
+        )
         if (
-            request.tenant_ref != scope_snapshot.tenant_ref
-            or request.scope_id != scope_snapshot.scope_id
-            or request.source_evidence_snapshot_digest != evidence_snapshot.snapshot_digest
-            or request.scope_evidence_snapshot_digest != scope_snapshot.evidence_domain.snapshot_digest
-            or request.rule_snapshot_ref != scope_snapshot.rule_snapshot_ref
-            or request.rule_version != scope_snapshot.rule_version
-            or request.rule_snapshot_digest != dict(scope_snapshot.parameter_digests).get("rule_snapshot")
-            or request.scope_digest != scope_snapshot.to_identity_local_scope(
-                request.target_structure_ref,
-            ).scope_digest
-            or request.target_structure_ref not in (
+            request.target_structure_ref not in (
                 scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,)
             )
+            or expected_request != request
         ):
             raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_RENEWAL_REQUEST_BINDING_INVALID")
         return request
