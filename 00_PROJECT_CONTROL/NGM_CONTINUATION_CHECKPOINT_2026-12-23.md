@@ -1626,3 +1626,12 @@ Each refusal asserts that the recording protocol runtime call count remains unch
 These are test-store and recording-runtime bridge tests. They do not yet prove PostgreSQL bridge composition, durable protocol recovery from this bridge, live authorization, external provider effects, or authoritative readback. No production source code was changed in this increment.
 
 Next: add backend-authority signature/trust failure at the bridge boundary, then compose the bridge with `create_postgres_protocol_runtime` and the authenticated tenant OpenDomain application. Fresh P_id target-contract issuance remains an explicit independent authority action; do not self-sign or clone a new identity contract when scope/language changes. Alpha and Production GA remain unreleased.
+
+
+## 56. Backend-authority trust negative added; isolated CI continuation branch (2026-12-24)
+
+- Continuation branch: `research/ngm-handoff-adversarial-2026-12-24`, forked from code/test commit `5c0ec69612c1e478a64de63db443151b347f7dd919d600a39571ab09fb92114e`.
+- Added a bridge negative that replaces the backend registry's trusted authority verifier with a different key while leaving the published profile/receipt unchanged. The expected behavior is fail-closed `SIR_V2_BACKEND_REGISTRY_REJECTED:BACKEND_PROFILE_ATTESTATION_INVALID`, with no call to the protocol runtime.
+- This extends the prior candidate-digest, P_id scope, identity-record tenant and revoked-receipt negatives. No production source is changed.
+- The last completed full-green code/test run remains [51587725222](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51587725222) at HEAD `eee0af4...`: Python 3.11/3.12/3.13 each 782 passed / 3 skipped; PostgreSQL 16 69 passed.
+- The backend-authority negative at commit `5c0ec696...` has not yet been verified by a completed CI run. This branch is isolated because the previous same-branch PostgreSQL CI job remained in progress without a log URL and blocked the queued run. Do not claim this new negative green until the isolated branch's CI completes.
