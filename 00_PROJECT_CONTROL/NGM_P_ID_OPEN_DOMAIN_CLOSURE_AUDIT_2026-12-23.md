@@ -393,3 +393,13 @@ Direct PDF page reads confirm:
 - Repeated projection is idempotent and checks immutable proof equality. A proof can only be newly projected when the local-scope head still matches its scope; otherwise the runtime fails closed.
 - Test suite: Python 3.11/3.12/3.13 each **777 passed / 3 skipped**; PostgreSQL 16 **69 passed**.
 - Remaining P(S)/OpenDomain closure gates: automatic P_id identity re-reduction and new identity receipt issuance; ecological proof-reference/obligation semantics and relation falsifiers; end-to-end operation authorization/execution/provider postcondition/readback; hardened OS sandbox and Alpha deployment acceptance. Do not equate the local-proof feedback loop with full Production GA.
+
+
+## 34. OpenDomain-to-SIR/RuleProtocol handoff boundary (2026-12-24)
+
+- Verified code/test HEAD `0d4b571970c966dab471158964d83b4b1a1a14264e34b52eec6573d607ead616`; CI [51586494882](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51586494882) fully green: Python 3.11/3.12/3.13 each **782 passed / 3 skipped**, PostgreSQL 16 **69 passed**, compileall/JSON schema passed.
+- `OpenDomainProtocolHandoffService` is now exercised by a focused integration test with an admissible candidate, exact candidate digest/source-map binding, locked P_id identity binding, real Ed25519 receipt verification, signed revocation snapshot verification, evidence snapshot verification, signed backend registry resolution, SIR/0.2 backend compilation, RuleProtocol 2.2 compilation and delegation to the injected runtime.
+- Fixture integrity was corrected to use the authenticated protocol scope's tenant and a consistent frozen test time; the reusable identity receipt helper now signs the requested tenant and matching revocation snapshot. No production trust check was bypassed or weakened.
+- Evidence limitation: the bridge test uses in-memory test stores and a recording runtime stub. It does not yet prove bridge composition with PostgreSQL protocol request/lifecycle stores, coordinator recovery, external authorization/provider dispatch or real independent readback. No external side effect is performed.
+- Next: adversarial bridge refusal tests (tenant/receipt/revocation/candidate/scope/backend drift), then compose with the PostgreSQL protocol runtime and authenticated tenant application boundary. Fresh P_id target-contract issuance must remain an explicit trusted authority action; a reducer must not self-issue a new contract when the identity scope or candidate language changes.
+- Ecological proof-reference semantics remain unapproved; V6 subprocess returns intentional INCONCLUSIVE. Alpha and Production GA remain unreleased.
