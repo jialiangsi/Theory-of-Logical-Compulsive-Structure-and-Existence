@@ -2531,6 +2531,85 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         cpu_seconds=10,
         memory_bytes=512 * 1024 * 1024,
     )
+
+    # Execute the source proof DAG in dependency order through the independent
+    # subprocess checker. Only a real PASS decision for the exact source V6
+    # bundle may be turned into a signed source-task receipt.
+    source_worker_decisions = {}
+    for letter in ("C", "B", "A"):
+        proof_ref = source_root_specs[letter]["proof_ref"]
+        source = next(
+            item for item in (source_a, source_b, source_c)
+            if item["proof"].proof_ref == proof_ref
+        )
+        source_bundle = source_bundles[proof_ref]
+        source_task = source_tasks[proof_ref]
+        decision = worker.check_with_bundle(
+            source_plan,
+            source_task,
+            source["proof"],
+            source["certificate"],
+            source_bundle,
+            idempotency_key=source_task.task_id,
+            heartbeat=lambda: None,
+        )
+        assert decision.status is ProofRevalidationStatus.PASS, (
+            letter, decision,
+        )
+        assert decision.input_bundle_digest == source_bundle.bundle_digest
+        source_worker_decisions[proof_ref] = decision
+
+    def bind_worker_receipt_to_source_bundle(attestation):
+        proof = attestation.source_proof
+        task = attestation.source_revalidation_task
+        decision = source_worker_decisions[proof.proof_ref]
+        source_bundle = source_bundles[proof.proof_ref]
+        assert decision.status is ProofRevalidationStatus.PASS
+        assert decision.input_bundle_digest == source_bundle.bundle_digest
+        receipt = source_signer.sign(
+            task,
+            status=decision.status,
+            checker_version=source_checker_version,
+            issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+            expires_at=(NOW + timedelta(hours=1)).isoformat(),
+            certificate_digest=proof.certificate_digest,
+            dependency_refs=proof.dependency_refs,
+            evidence_refs=proof.evidence_refs,
+            assumption_refs=proof.assumption_refs,
+            checker_ref=source_checker_ref,
+            input_bundle_digest=decision.input_bundle_digest,
+        )
+        return replace(
+            attestation,
+            source_revalidation_receipt=receipt,
+            source_replay_bundle_digest=source_bundle.bundle_digest,
+        )
+
+    attestation_a = bind_worker_receipt_to_source_bundle(attestation_a)
+    attestation_b = bind_worker_receipt_to_source_bundle(attestation_b)
+    attestation_c = bind_worker_receipt_to_source_bundle(attestation_c)
+    attestations = tuple(sorted((
+        *p_id_attestations, baseline_attestation,
+        attestation_a, attestation_b, attestation_c,
+    ), key=lambda item: (
+        item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
+    )))
+    assert all(item.validate() == () for item in attestations)
+    replay_bundle = builder.build(
+        source_plan,
+        source_tasks[root_proof.proof_ref],
+        root_proof,
+        relation_certificate,
+        ecological_proof_reference_attestations=attestations,
+    )
+    assert replay_bundle.validate() == ()
+    replay_payload = replay_bundle.to_payload()
+    hydrated_bundle = ProofReplayInputBundle.from_payload(replay_payload)
+    assert hydrated_bundle.validate() == ()
+    assert hydrated_bundle.to_payload() == replay_payload
+    assert hydrated_bundle.bundle_digest == replay_bundle.bundle_digest
+    assert pinned_profile.verify_ecological_artifacts(hydrated_bundle) is True
+
     worker_decision = worker.check_with_bundle(
         source_plan,
         source_tasks[root_proof.proof_ref],
