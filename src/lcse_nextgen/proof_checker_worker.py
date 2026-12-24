@@ -705,7 +705,7 @@ class HMACReferenceTrustProfile:
             )
             if replay_issues:
                 return fail("IDENTITY_RECORD_REPLAY:" + ",".join(str(item) for item in replay_issues))
-            if nested_baseline:
+            if nested_baseline and p_id_node is not None:
                 claims = tuple(
                     item for item in evidence_snapshot.claims
                     if item.claim_id == p_id_node.claim_ref
