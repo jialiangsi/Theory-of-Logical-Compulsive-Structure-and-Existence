@@ -490,3 +490,21 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
     assert semantic_decision.issues == (
         "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN",
     )
+
+    # An inconclusive semantic candidate cannot be admitted from the in-process
+    # fixture alone: environment derivation requires the complete V6 replay
+    # bundle and its independently verified source-closure attestations.
+    monkeypatch.setattr(
+        admission_module, "verify_ecological_relation_semantics",
+        lambda **_kwargs: SimpleNamespace(
+            status=EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            proof_digest="f" * 64,
+        ),
+    )
+    missing_v6_decision = gate.evaluate(
+        scope, SimpleNamespace(plan_id="proof-revalidation-plan:pending"), now=now,
+    )
+    assert missing_v6_decision.status == "INCONCLUSIVE"
+    assert missing_v6_decision.issues == (
+        "ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_REQUIRED",
+    )
