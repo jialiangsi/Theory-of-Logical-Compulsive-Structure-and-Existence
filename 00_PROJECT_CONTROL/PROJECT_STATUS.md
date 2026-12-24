@@ -604,3 +604,16 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 - V6 cryptographic source closure remains bounded and verified by its existing tests. Ecological relation semantics are still `DECLARED_NOT_FORMALIZED`; do not report ecological proof SATISFIED or Alpha released.
 - Next: fresh CI for HEAD 285125e; fix PostgreSQL failures without weakening constraints; compose renewal into the same stack; formalize relation semantics; then controlled external provider integration, atomic provider fencing/idempotency, independent readback/reconciliation, checker sandbox and Alpha deployment acceptance.
 - Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
+
+
+## 2026-12-24 authoritative status — full PostgreSQL application-to-protocol composition GREEN
+
+- Code/test HEAD: `cff36b0303b7a644183fc29461803c4ad46ce5e9586441b3f5f95b497dcd7817`.
+- CI [51619308493](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51619308493) fully green: Python 3.11/3.12/3.13 each **793 passed / 4 skipped**; PostgreSQL 16 **71 passed**; compile-source and JSON syntax validation passed.
+- The unified migration-backed test now uses real PostgreSQL OpenDomain application/scope/identity/candidate/evidence stores, actual trusted SIR builder, actual handoff bridge, and actual PostgreSQL RuleProtocol runtime under the same least-privilege schema. The old recording protocol-runtime double is gone from this path.
+- Verified lifecycle: canonical request/SIR persistence, VERIFIED_COMMITTED, digest/audit integrity, fresh-runtime resume without a second provider dispatch, and cross-tenant load denial. Ed25519 receipts and independently verified PostgreSQL readback evidence are used.
+- Three independent version/digest axes are now explicitly preserved: (1) identity-local P_id scope digest vs full OpenDomain scope digest; (2) P_id scope evidence-domain digest vs SIR evidence-store snapshot digest; (3) P_id domain semantic version vs SIR language semantic version.
+- Provider adapters and SIR assembly authority remain deterministic test fixtures. This is an integrated reference-runtime test, not a real provider production deployment.
+- P_id authority renewal→new scope→fresh SIR/protocol handoff in one test remains open; relation semantics remain DECLARED_NOT_FORMALIZED and INCONCLUSIVE must not be treated as SATISFIED.
+- Next: compose renewal in same stack; formalize ecological relation semantics; integrate controlled real provider with atomic fencing/idempotency/UNKNOWN reconciliation/authoritative readback; finish checker sandbox, KMS/HSM, deployment/upgrade/rollback/runbooks and adversarial/load gates.
+- Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.

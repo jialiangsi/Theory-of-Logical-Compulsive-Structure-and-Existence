@@ -1850,3 +1850,50 @@ The migration-runner-backed test `test_postgres_open_domain_executes_three_predi
 3. Formalize and independently validate ecological relation semantics / relation proof obligations before allowing any relation-dependent candidate to become admissible.
 4. Replace simulated provider adapters with a controlled provider integration proving provider-side atomic fencing, idempotency, reconciliation of UNKNOWN outcomes and independent authoritative readback.
 5. Finish checker OS sandbox, package/install/upgrade/rollback, deployment runbooks, threat model, adversarial/load tests and Alpha acceptance. Alpha remains NOT_RELEASED; Production GA NOT_STARTED; research branch is not merged to main.
+
+
+## 64. Verified full-stack migration-backed P(S)/OpenDomain/SIR/RuleProtocol closure checkpoint (2026-12-24)
+
+### Verified code/test checkpoint
+
+- Code/test HEAD: `cff36b0303b7a644183fc29461803c4ad46ce5e9586441b3f5f95b497dcd7817`.
+- CI run [51619308493](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51619308493) is fully green:
+  - Python 3.11: **793 passed / 4 skipped**
+  - Python 3.12: **793 passed / 4 skipped**
+  - Python 3.13: **793 passed / 4 skipped**
+  - PostgreSQL 16 migration/RLS/tenant integration: **71 passed**
+  - Python compile-source and JSON syntax validation passed.
+
+### The formerly split application/runtime path is now one real PostgreSQL composition test
+
+`test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recovers` now exercises one migration-runner-backed schema and least-privilege runtime role through:
+
+1. Real `create_postgres_open_domain_application()`, PostgreSQL claim grant, tenant rate limiter, run/evidence/candidate/P_id identity/target-contract stores.
+2. Real signed `PostgresOpenDomainScopeResolver` and exact signed proof-target contract.
+3. Real `OpenDomainSIRBuilder`: loads the durable candidate, P_id receipt/identity contract, tenant-bound evidence snapshot and committed scope snapshot; assembles SIR/0.2 through a deterministic test assembly provider; independently rebuilds and verifies the exact SIR before handoff.
+4. Real `OpenDomainProtocolApplicationService` and `OpenDomainProtocolHandoffService`, signed backend registry and Ed25519 P_id receipt/revocation verification.
+5. Real `create_postgres_protocol_runtime()` in the same migration-applied schema and least-privilege role. The old recording protocol-runtime double has been removed from this end-to-end test.
+6. Ed25519 authorization/execution/readback/compensation receipt verifiers and deterministic test provider adapters. The readback adapter writes fresh observation evidence to the actual PostgreSQL evidence store; `EvidenceStoreReadbackResolver` independently checks the readback evidence and postconditions.
+7. Persisted canonical request/SIR pair, VERIFIED_COMMITTED lifecycle, digest and audit-chain integrity, fresh-runtime resume without duplicate provider dispatch, and cross-tenant request/SIR load denial.
+
+### Important semantic corrections locked by the test
+
+- **P_id identity-local scope digest ≠ full OpenDomain scope digest.** The P_id receipt/binding is checked against the identity-local digest; candidate and SIR anchor are checked against the full committed OpenDomain scope digest. They are not collapsed.
+- **P_id scope evidence-domain digest ≠ SIR evidence-store snapshot digest.** The builder verifies the P_id receipt's scope evidence digest against `scope_snapshot.evidence_domain.snapshot_digest`; the SIR evidence snapshot is independently verified against the canonical tenant-bound evidence-store snapshot. The bridge now checks both snapshot references independently.
+- **SIR language semantic version ≠ P_id domain semantic version.** DSL/SIR fragment semantic version remains the SIR language version. The P_id trust receipt's semantic version is verified against the resolved scope semantic-domain version by the trusted SIR builder and then verified from the signed identity receipt. The protocol verifier no longer substitutes the SIR language version for the P_id domain version.
+- `EvidenceDomainSnapshot.claim_refs` is now a canonical sorted/deduplicated projection from its entries. The SIR test assembly provider binds actual evidence IDs into output StructureSnapshots so postcondition witness evidence refs are checked against the exact output.
+- These distinctions preserve the theory's separation between structural identity, execution scope, evidence snapshots and semantic-language versioning.
+
+### Still not claimed
+
+- Provider adapters are deterministic test fixtures. This test does **not** prove integration with a real external provider, provider-side atomic fencing/idempotency, production reconciliation of UNKNOWN outcomes, or real-world authoritative readback.
+- P_id scope renewal and fresh exact-scope contract issuance are PostgreSQL-tested separately. A single test composing authority-approved renewal → new scope → fresh SIR → protocol runtime remains open.
+- V6 cryptographic source closure is verified at its bounded claim boundary. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; a worker INCONCLUSIVE result is correct and must not be reported as ecological proof satisfaction.
+- Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
+
+### Next execution order
+
+1. Extend the unified integration to include the independently authority-approved P_id renewal and fresh scope handoff without reusing the old contract.
+2. Formalize ecological relation semantics and proof obligations; retain fail-closed INCONCLUSIVE until the relation checker has an independently validated semantics.
+3. Integrate a controlled real provider with atomic fencing/idempotency, UNKNOWN reconciliation, compensation and independent authoritative readback.
+4. Finish checker OS sandbox, KMS/HSM authority/key lifecycle, package/install/upgrade/rollback, runbooks, threat model and adversarial/load acceptance before Alpha.

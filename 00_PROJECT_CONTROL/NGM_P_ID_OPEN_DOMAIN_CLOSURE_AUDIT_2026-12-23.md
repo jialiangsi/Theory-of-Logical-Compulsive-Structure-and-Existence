@@ -480,3 +480,19 @@ Direct PDF page reads confirm:
 - This integration test is **written but not freshly CI-verified at HEAD 285125e**. Do not call the entire composition green until a new PostgreSQL run passes.
 - Provider adapters are still deterministic test fixtures, not live external provider integrations. The test does not establish real provider atomic fencing, production KMS/HSM, or production readiness.
 - P(S)/OpenDomain closure status: durable scope/P_id/candidate/evidence binding and handoff path are now composed in one test; the P_id authority renewal path is separately PostgreSQL-tested. Still open: one same-stack test for renewal → new scope → fresh SIR/protocol handoff, plus relation-semantic formalization. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; INCONCLUSIVE is not SATISFIED.
+
+
+## 43. Verified PostgreSQL full-stack SIR/RuleProtocol integration and digest-axis separation (2026-12-24)
+
+- Code/test HEAD `cff36b0303b7a644183fc29461803c4ad46ce5e9586441b3f5f95b497dcd7817`; CI [51619308493](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51619308493) fully green: Python 3.11/3.12/3.13 each 793 passed / 4 skipped; PostgreSQL 16 71 passed; compile-source and JSON syntax checks passed.
+- The migration-backed test now composes the real PostgreSQL OpenDomain application, signed PostgreSQL scope resolver and target contract, durable candidate/P_id stores, real SIR builder, real handoff bridge, and real PostgreSQL RuleProtocol runtime in one least-privilege schema. Deterministic providers remain test adapters.
+- It persists and verifies the canonical request/SIR pair, VERIFIED_COMMITTED lifecycle, request/SIR integrity, audit chain, fresh-runtime resume without duplicate dispatch, and cross-tenant denial. Readback observation evidence is written into PostgreSQL and independently resolved by `EvidenceStoreReadbackResolver`.
+- Corrected a prior semantic conflation:
+  - P_id identity-local `scope_digest` is not `OpenDomainRunResult.result_scope_digest`.
+  - P_id `scope_evidence_snapshot_digest` is not the SIR evidence-store snapshot digest.
+  - SIR DSL semantic version is not the P_id scope semantic-domain version.
+- The SIR builder checks P_id receipt scope digest against its identity binding, P_id scope evidence digest against the resolved `EvidenceDomainSnapshot`, and full OpenDomain scope digest against the committed scope snapshot. The bridge verifies the SIR evidence-store snapshot independently and gives the P_id trust verifier the P_id receipt's own scope-evidence reference/digest.
+- Protocol P_id trust verification now compares the signed identity receipt's domain semantic version rather than incorrectly substituting `sir.semantic_version` (the SIR language version).
+- The above exact implementation is CI-verified at HEAD cff36b.
+- Remaining boundaries: same-stack P_id renewal→fresh SIR/protocol handoff; formal ecological relation semantics; real provider atomic fencing/idempotency, UNKNOWN reconciliation and authoritative readback; production sandbox/KMS/HSM/deployment hardening. Ecological relation semantics remain DECLARED_NOT_FORMALIZED; Alpha NOT_RELEASED.
+

@@ -346,3 +346,25 @@ Still required before Alpha:
 5. checker OS sandbox, KMS/HSM authority lifecycle, deployment packaging, install/upgrade/rollback, operational runbooks, threat model and adversarial/load acceptance.
 
 Alpha remains NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 19. Full PostgreSQL OpenDomain-to-RuleProtocol composition — verified (2026-12-24)
+
+<badge>Not an Alpha release</badge>
+
+CI [51619308493](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51619308493) at code/test HEAD `cff36b0303b7a644183fc29461803c4ad46ce5e9586441b3f5f95b497dcd7817` is fully green: Python 3.11/3.12/3.13 each 793 passed / 4 skipped; PostgreSQL 16 71 passed; source compilation and JSON syntax checks passed.
+
+The migration-backed PostgreSQL integration test now composes the real authenticated OpenDomain application, signed scope resolver, durable candidate/P_id stores, trusted SIR builder, actual handoff bridge and actual PostgreSQL protocol runtime in one least-privilege schema. It verifies canonical request/SIR persistence, VERIFIED_COMMITTED, digest/audit integrity, fresh-runtime resume without duplicate dispatch and cross-tenant denial. Readback evidence is written to PostgreSQL and independently checked. Ed25519 protocol receipts are verified; provider implementations remain deterministic test adapters.
+
+The following separations are Alpha-critical and now enforced:
+- P_id identity-local scope digest vs full OpenDomain scope digest;
+- P_id scope evidence-domain digest vs SIR evidence-store snapshot digest;
+- P_id domain semantic version vs SIR DSL semantic version.
+
+Still required before Alpha:
+1. same-stack authority-approved P_id renewal → exact new scope → fresh SIR/protocol handoff, with old proof history immutable;
+2. formalized ecological relation semantics and independently checked relation proof obligations;
+3. controlled real provider integration proving atomic fencing/idempotency, UNKNOWN reconciliation, compensation and independent authoritative readback;
+4. checker OS sandbox, production KMS/HSM authority lifecycle, package/install/upgrade/rollback, operational runbooks, threat model and adversarial/load acceptance.
+
+Ecological relation semantics remain DECLARED_NOT_FORMALIZED; INCONCLUSIVE is not SATISFIED. Alpha NOT_RELEASED; Production GA NOT_STARTED.
