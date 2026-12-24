@@ -1119,5 +1119,14 @@ def test_relation_basis_and_p_id_scope_exclude_the_consuming_target_contract_dig
         expanded_target.to_identity_local_scope("object:a").scope_digest
         == original_identity_scope
     )
-    # The full scope still records the consuming target contract and changes.
+    # The full scope still records the consuming target contract and changes,
+    # while structural proof replay remains anchored to the same parameters.
     assert expanded_target.scope_digest != base.scope_digest
+    assert (
+        expanded_target.to_local_scope().parameter_snapshot_digest
+        == base.to_local_scope().parameter_snapshot_digest
+    )
+    assert (
+        expanded_target.to_local_scope().scope_digest
+        != base.to_local_scope().scope_digest
+    )

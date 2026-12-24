@@ -504,15 +504,11 @@ class FiniteRuleCompositionalCertificateChecker:
                 and any(node.node_kind != P_ID_IDENTITY_NODE_KIND for node in certificate.nodes)
             )
         ):
-            if proof.proof_ref == "proof:two-p-id-source:C":
-                raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_1")
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         if (
             not self._has_committed_scope_snapshot(proof.scope)
             or not self._has_committed_scope_snapshot(plan.new_scope)
         ):
-            if proof.proof_ref == "proof:two-p-id-source:C":
-                raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_2")
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
 
         heartbeat()
@@ -535,8 +531,6 @@ class FiniteRuleCompositionalCertificateChecker:
         except Exception:
             trusted_relation_target = False
         if not trusted_relation_target:
-            if proof.proof_ref == "proof:two-p-id-source:C":
-                raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_3")
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         if (
             relation_target.contract_ref != plan.new_scope.target_contract_ref
@@ -610,8 +604,6 @@ class FiniteRuleCompositionalCertificateChecker:
             proof.scope, plan.new_scope,
             relation_constraint_assignment_digest=relation_target.relation_constraint_assignment_digest,
         ):
-            if proof.proof_ref == "proof:two-p-id-source:C":
-                raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_4")
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         if (
             not plan.new_scope.tenant_ref
@@ -621,8 +613,6 @@ class FiniteRuleCompositionalCertificateChecker:
             )
             or not set(certificate.assumption_refs).issubset(set(plan.new_scope.assumptions))
         ):
-            if proof.proof_ref == "proof:two-p-id-source:C":
-                raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_5")
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
 
         try:
@@ -633,15 +623,11 @@ class FiniteRuleCompositionalCertificateChecker:
         except (TypeError, ValueError):
             raise ValueError("COMPOSITIONAL_CHECKER_CERTIFICATE_NOT_CANONICAL") from None
         if len(payload) > self.max_certificate_bytes or len(certificate.nodes) > self.max_nodes:
-            if proof.proof_ref == "proof:two-p-id-source:C":
-                raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_6")
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
 
         source_snapshot = self._snapshot(plan.new_scope)
         tenant_ref = getattr(source_snapshot, "tenant_ref", "")
         if tenant_ref != plan.new_scope.tenant_ref:
-            if proof.proof_ref == "proof:two-p-id-source:C":
-                raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_7")
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         if not self.evidence_store.verify_integrity():
             raise ValueError("COMPOSITIONAL_CHECKER_EVIDENCE_STORE_INTEGRITY_FAILED")
@@ -655,8 +641,6 @@ class FiniteRuleCompositionalCertificateChecker:
             or evidence_projection.snapshot_digest != plan.new_scope.evidence_domain_digest
             or evidence_projection.snapshot_digest != plan.new_scope.evidence_snapshot_digest
         ):
-            if proof.proof_ref == "proof:two-p-id-source:C":
-                raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_8")
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         try:
             evidence_payload = json.dumps(
@@ -664,29 +648,19 @@ class FiniteRuleCompositionalCertificateChecker:
                 separators=(",", ":"), ensure_ascii=False, allow_nan=False,
             ).encode("utf-8")
         except (TypeError, ValueError):
-            if proof.proof_ref == "proof:two-p-id-source:C":
-                raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_9")
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         if len(evidence_payload) > self.max_evidence_bytes:
-            if proof.proof_ref == "proof:two-p-id-source:C":
-                raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_10")
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
 
         revocation_receipts = getattr(source_snapshot, "revocation_receipts", ())
         if revocation_receipts and self.revocation_verifier is None:
-            if proof.proof_ref == "proof:two-p-id-source:C":
-                raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_11")
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         if self.revocation_verifier is not None:
             for revocation in revocation_receipts:
                 try:
                     if self.revocation_verifier.verify(revocation, now=now) is not True:
-                        if proof.proof_ref == "proof:two-p-id-source:C":
-                            raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_12")
                         return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
                 except Exception:
-                    if proof.proof_ref == "proof:two-p-id-source:C":
-                        raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_13")
                     return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         try:
             graph = EvidenceGraph(
@@ -706,8 +680,6 @@ class FiniteRuleCompositionalCertificateChecker:
         }
         entries = {item.evidence_ref: item for item in evidence_projection.entries}
         if len(claims) != len(source_snapshot.claims):
-            if proof.proof_ref == "proof:two-p-id-source:C":
-                raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_14")
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
 
         outputs: dict[str, Mapping[str, Any]] = {}
@@ -718,30 +690,22 @@ class FiniteRuleCompositionalCertificateChecker:
             resolver = getattr(self.scope_snapshot_provider, "get_scope_snapshot_by_ref", None)
             snapshot_ref = plan.new_scope.open_domain_scope_snapshot_ref
             if not callable(resolver) or not snapshot_ref or self.p_id_identity_node_verifier is None:
-                if proof.proof_ref == "proof:two-p-id-source:C":
-                    raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_15")
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
             try:
                 trusted_open_domain_scope = resolver(snapshot_ref)
             except Exception:
-                if proof.proof_ref == "proof:two-p-id-source:C":
-                    raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_16")
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
             if (
                 trusted_open_domain_scope is None
                 or not callable(getattr(trusted_open_domain_scope, "validate", None))
                 or not callable(getattr(trusted_open_domain_scope, "to_identity_local_scope", None))
             ):
-                if proof.proof_ref == "proof:two-p-id-source:C":
-                    raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_17")
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
 
         for node in certificate.nodes:
             heartbeat()
             claim = claims.get(node.claim_ref)
             if claim is None:
-                if proof.proof_ref == "proof:two-p-id-source:C":
-                    raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_18")
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
             if node.node_kind == P_ID_IDENTITY_NODE_KIND:
                 try:
@@ -753,13 +717,9 @@ class FiniteRuleCompositionalCertificateChecker:
                         now=now,
                     )
                 except Exception:
-                    if proof.proof_ref == "proof:two-p-id-source:C":
-                        raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_19")
                     return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
                 status = getattr(verification, "status", "")
                 if status == "INCONCLUSIVE":
-                    if proof.proof_ref == "proof:two-p-id-source:C":
-                        raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_20")
                     return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
                 if status != "PASS":
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
@@ -850,13 +810,9 @@ class FiniteRuleCompositionalCertificateChecker:
                 node, plan.new_scope, now,
             )
             if load_status is not None:
-                if proof.proof_ref == "proof:two-p-id-source:C":
-                    raise ValueError("DEBUG_SOURCE_C_LOAD_STATUS:" + str(load_status.value))
                 return self._decision(proof, certificate, load_status)
             total_assignments += prod(len(values) for _, values in document.domains)
             if total_assignments > self.max_total_assignments:
-                if proof.proof_ref == "proof:two-p-id-source:C":
-                    raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_21")
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
 
             input_outputs: dict[str, Mapping[str, Any]] = {}
@@ -869,8 +825,6 @@ class FiniteRuleCompositionalCertificateChecker:
                 document, input_outputs, max_assignments=10_000,
             )
             if evaluation.status is CheckStatus.UNKNOWN:
-                if proof.proof_ref == "proof:two-p-id-source:C":
-                    raise ValueError("DEBUG_SOURCE_C_INCONCLUSIVE_22")
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
             if evaluation.status is CheckStatus.FAIL:
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
