@@ -234,7 +234,8 @@ class EcologicalRelationAdmissionCoordinator:
             )
             plan_id = getattr(replay_result, "plan_id", "")
             proof_replay_bundle = None
-            if getattr(constraint.relation_kind, "value", constraint.relation_kind) == "ENVIRONMENT_DERIVATION":
+            relation_kind = getattr(constraint, "relation_kind", "")
+            if getattr(relation_kind, "value", relation_kind) == "ENVIRONMENT_DERIVATION":
                 bundle_store = self.proof_replay_bundle_store
                 if (
                     bundle_store is None
@@ -285,11 +286,15 @@ class EcologicalRelationAdmissionCoordinator:
                     or proof_replay_bundle.new_scope_snapshot.scope_digest != scope_snapshot.scope_digest
                 ):
                     raise ValueError("ECOLOGICAL_COORDINATOR_V6_BUNDLE_READBACK_MISMATCH")
+            gate_kwargs = {
+                "now": now,
+                "evidence_snapshot_digest": evidence_snapshot_digest,
+                "rule_snapshot_digest": rule_snapshot_digest,
+            }
+            if proof_replay_bundle is not None:
+                gate_kwargs["proof_replay_bundle"] = proof_replay_bundle
             decision = self.admission_gate.evaluate(
-                scope_snapshot, replay_result, now=now,
-                evidence_snapshot_digest=evidence_snapshot_digest,
-                rule_snapshot_digest=rule_snapshot_digest,
-                proof_replay_bundle=proof_replay_bundle,
+                scope_snapshot, replay_result, **gate_kwargs,
             )
             if (
                 not isinstance(decision, EcologicalRelationAdmissionDecision)
