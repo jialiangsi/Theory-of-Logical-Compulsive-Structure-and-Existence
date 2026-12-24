@@ -1935,7 +1935,9 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     # V6 replay bundle. Every store below exposes content-addressed snapshots;
     # no bundle validation monkeypatch is permitted.
     from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
-    from lcse_nextgen.proof_replay_bundle import ProofReplayInputBundleBuilder
+    from lcse_nextgen.proof_replay_bundle import (
+        ProofReplayInputBundle, ProofReplayInputBundleBuilder,
+    )
 
     bundle_evidence_snapshot = EvidenceStoreSnapshot(
         claims=evidence_snapshot.claims,
