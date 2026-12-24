@@ -22,9 +22,7 @@ class PostgresOpenDomainSIRAssemblyProvider:
         tenant_ref = build_input.principal.tenant_ref
         target_ref = build_input.identity_binding.target_structure_ref
         identity_contract_ref = build_input.identity_binding.identity_contract_ref
-        evidence_refs = tuple(
-            item.evidence_id for item in build_input.evidence_snapshot.records
-        )
+        evidence_refs = tuple(sorted(build_input.evidence_graph.records))
         if is_dataclass(value):
             updates = {}
             for field in fields(value):
@@ -119,9 +117,7 @@ class PostgresOpenDomainSIRAssemblyProvider:
             now=now,
         )
 
-        evidence_refs = tuple(
-            item.evidence_id for item in build_input.evidence_snapshot.records
-        )
+        evidence_refs = tuple(sorted(build_input.evidence_graph.records))
         anchor = replace(
             context.anchor,
             reference_ref=build_input.identity_binding.target_structure_ref,
@@ -152,9 +148,7 @@ class PostgresOpenDomainSIRAssemblyProvider:
         return context
 
     def build_fragments(self, build_input):
-        evidence_refs = tuple(
-            item.evidence_id for item in build_input.evidence_snapshot.records
-        )
+        evidence_refs = tuple(sorted(build_input.evidence_graph.records))
         result = []
         for fragment in fragments():
             fragment = self._rebind(fragment, build_input)
