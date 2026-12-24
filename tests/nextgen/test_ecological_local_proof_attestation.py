@@ -2028,7 +2028,21 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         item.name for item in fields(ProofReplayInputBundle)
         if getattr(hydrated_bundle, item.name) != getattr(replay_bundle, item.name)
     )
-    assert unequal_fields == (), unequal_fields
+    attestation_diffs = tuple(
+        (
+            index,
+            tuple(
+                field.name for field in fields(type(original))
+                if getattr(original, field.name) != getattr(hydrated, field.name)
+            ),
+        )
+        for index, (original, hydrated) in enumerate(zip(
+            replay_bundle.ecological_proof_reference_attestations,
+            hydrated_bundle.ecological_proof_reference_attestations,
+        ))
+        if original != hydrated
+    )
+    assert unequal_fields == (), (unequal_fields, attestation_diffs)
     assert hydrated_bundle == replay_bundle
     assert hydrated_bundle.bundle_digest == replay_bundle.bundle_digest
     assert digest(replay_payload) == replay_bundle.bundle_digest
