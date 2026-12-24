@@ -1938,6 +1938,7 @@ def test_postgres_claim_authorizer_is_tenant_scoped_immutable_and_time_aware(mig
 
 def test_postgres_open_domain_application_factory_wires_one_tenant_context(migrated_postgres_runtime):
     app_factory, _, _ = migrated_postgres_runtime
+    revocation_verifier = SimpleNamespace(verify=lambda receipt, *, now: True)
     bundle = create_postgres_open_domain_application(
         SimpleNamespace(verify=lambda principal, *, now: True),
         {
@@ -1957,6 +1958,7 @@ def test_postgres_open_domain_application_factory_wires_one_tenant_context(migra
             b"application-formal-verifier-key-32bytes",
             "formal:application-test:v1",
         ),
+        revocation_verifier=revocation_verifier,
         scope_resolver=SimpleNamespace(
             resolve=lambda principal, request, *, now: None,
             verify=lambda snapshot, principal, *, now: True,
@@ -1965,6 +1967,7 @@ def test_postgres_open_domain_application_factory_wires_one_tenant_context(migra
         ),
     )
     assert bundle.runtime.pipeline.require_durable_journal is True
+    assert bundle.runtime.evidence_store.revocation_verifier is revocation_verifier
     assert bundle.verify_schema() is True
     assert bundle.service.tenant_context is bundle.tenant_context
     assert bundle.claim_authorizer.tenant_context == bundle.tenant_context.current
