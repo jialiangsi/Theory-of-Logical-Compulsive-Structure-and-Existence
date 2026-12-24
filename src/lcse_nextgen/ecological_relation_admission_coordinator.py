@@ -259,8 +259,17 @@ class EcologicalRelationAdmissionCoordinator:
             ):
                 raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_CERTIFICATE_INVALID")
             root_ref = certificate.proof_ref
-            transitive_local_refs = self._local_proof_source_closure(
-                local_refs, tenant_ref=scope_snapshot.tenant_ref,
+            relation_kind = getattr(constraint, "relation_kind", "")
+            is_environment_derivation = (
+                getattr(relation_kind, "value", relation_kind) == "ENVIRONMENT_DERIVATION"
+            )
+            if is_environment_derivation and self.proof_replay_bundle_store is None:
+                raise ValueError("ECOLOGICAL_COORDINATOR_V6_BUNDLE_STORE_REQUIRED")
+            transitive_local_refs = (
+                self._local_proof_source_closure(
+                    local_refs, tenant_ref=scope_snapshot.tenant_ref,
+                )
+                if is_environment_derivation else local_refs
             )
             required_refs = tuple(sorted({root_ref, *transitive_local_refs}))
             if len(required_refs) != 1 + len(transitive_local_refs):
@@ -285,18 +294,19 @@ class EcologicalRelationAdmissionCoordinator:
                 ))
             new_scope = scope_snapshot.to_local_scope()
             delta = ScopeExpansionDelta(new_scope)
+            replay_kwargs = {
+                "required_proof_refs": required_refs,
+                "now": now,
+                "plan_created_at": plan_created_at,
+            }
+            if is_environment_derivation:
+                replay_kwargs["task_dependencies"] = task_dependencies
             replay_result = self.replay_service.replay(
-                delta,
-                historical,
-                required_proof_refs=required_refs,
-                now=now,
-                plan_created_at=plan_created_at,
-                task_dependencies=task_dependencies,
+                delta, historical, **replay_kwargs,
             )
             plan_id = getattr(replay_result, "plan_id", "")
             proof_replay_bundle = None
-            relation_kind = getattr(constraint, "relation_kind", "")
-            if getattr(relation_kind, "value", relation_kind) == "ENVIRONMENT_DERIVATION":
+            if is_environment_derivation:
                 bundle_store = self.proof_replay_bundle_store
                 if (
                     bundle_store is None

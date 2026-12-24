@@ -42,12 +42,21 @@ def _decode_scope(raw: Mapping[str, Any]) -> LocalScope:
 
 
 def _decode_task(raw: Mapping[str, Any]) -> ProofRevalidationTask:
-    values = _strict_dataclass_fields(
-        ProofRevalidationTask, raw, "CHECKER_CLI_TASK_FIELDS_INVALID",
-    )
-    if not isinstance(values["invalidation_reasons"], list):
+    if not isinstance(raw, Mapping):
+        raise ValueError("CHECKER_CLI_TASK_FIELDS_INVALID")
+    expected = {item.name for item in fields(ProofRevalidationTask)}
+    legacy = expected - {"depends_on_proof_refs"}
+    if set(raw) not in (expected, legacy):
+        raise ValueError("CHECKER_CLI_TASK_FIELDS_INVALID")
+    values = dict(raw)
+    values.setdefault("depends_on_proof_refs", [])
+    if (
+        not isinstance(values["invalidation_reasons"], list)
+        or not isinstance(values["depends_on_proof_refs"], list)
+    ):
         raise ValueError("CHECKER_CLI_TASK_ARRAY_INVALID")
     values["invalidation_reasons"] = tuple(values["invalidation_reasons"])
+    values["depends_on_proof_refs"] = tuple(values["depends_on_proof_refs"])
     try:
         values["impact"] = ProofImpactKind(values["impact"])
         values["action"] = ProofRevalidationAction(values["action"])

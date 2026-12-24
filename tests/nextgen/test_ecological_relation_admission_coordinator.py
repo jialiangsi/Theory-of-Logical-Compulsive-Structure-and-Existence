@@ -47,7 +47,10 @@ class _ReplayService:
         self.local_scope_store = local_store
         self.calls = []
 
-    def replay(self, delta, historical_proofs, *, required_proof_refs, now, plan_created_at):
+    def replay(
+        self, delta, historical_proofs, *, required_proof_refs, now, plan_created_at,
+        task_dependencies=None,
+    ):
         self.calls.append((delta, historical_proofs, required_proof_refs, now, plan_created_at))
         return SimpleNamespace(
             plan_id="proof-revalidation-plan:stable",
