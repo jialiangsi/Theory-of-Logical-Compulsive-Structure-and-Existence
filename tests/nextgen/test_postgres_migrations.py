@@ -3503,7 +3503,9 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
             )
 
     execution_provider = Execution(protocol_signer)
-    authorization_provider = Authorization(protocol_signer)
+    authorization_provider = Authorization(
+        protocol_signer, actor=principal.subject_ref,
+    )
     readback_provider = DurableReadback()
     compensation_provider = Compensation(protocol_signer)
 
