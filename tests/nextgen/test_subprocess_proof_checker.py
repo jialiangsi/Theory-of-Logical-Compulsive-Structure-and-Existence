@@ -261,6 +261,19 @@ def test_subprocess_checker_receives_complete_bundle_and_echoes_exact_digest():
             idempotency_key=task.task_id, heartbeat=lambda: None,
         )
 
+    mismatched_payload_bundle = Bundle()
+    mismatched_payload_bundle.to_payload = lambda: {
+        "schema_version": "lcse-proof-replay-input/1",
+        "bundle_digest": mismatched_payload_bundle.bundle_digest,
+    }
+    with pytest.raises(
+        ValueError, match="CHECKER_PROCESS_INPUT_BUNDLE_SCHEMA_UNSUPPORTED",
+    ):
+        checker.check_with_bundle(
+            plan, task, proof, certificate, mismatched_payload_bundle,
+            idempotency_key=task.task_id, heartbeat=lambda: None,
+        )
+
     decision = checker.check_with_bundle(
         plan, task, proof, certificate, bundle,
         idempotency_key=task.task_id, heartbeat=lambda: None,
@@ -296,7 +309,11 @@ def test_subprocess_checker_rejects_bundle_digest_not_echoed_by_checker():
             self.schema_version = "lcse-proof-replay-input/6"
             self.bundle_digest = "d" * 64
         def validate(self): return ()
-        def to_payload(self): return {"bundle_digest": self.bundle_digest}
+        def to_payload(self):
+            return {
+                "schema_version": self.schema_version,
+                "bundle_digest": self.bundle_digest,
+            }
 
     bundle = Bundle()
     script = (
