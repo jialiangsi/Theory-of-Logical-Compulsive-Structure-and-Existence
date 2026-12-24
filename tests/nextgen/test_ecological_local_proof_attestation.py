@@ -1571,17 +1571,22 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     )
     assert profile.verify_ecological_artifacts(source_bundle) is True
 
+    first_receipt = participant_records[participants[0]].receipt
+    target_attestation = next(
+        item for item in attestations
+        if item.binding.source_receipt_ref == first_receipt.receipt_ref
+    )
     forged_record = participant_records[participants[0]]
     forged_receipt = replace(
         forged_record.receipt,
         signature="0" * len(forged_record.receipt.signature),
     )
     forged_attestation = replace(
-        attestations[0],
+        target_attestation,
         identity_record=replace(forged_record, receipt=forged_receipt),
     )
     forged_set = tuple(
-        forged_attestation if item is attestations[0] else item
+        forged_attestation if item is target_attestation else item
         for item in attestations
     )
     assert profile.verify_ecological_artifacts(replace(
@@ -1596,10 +1601,10 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         revoked_receipt_refs=(first_receipt.receipt_ref,),
     )
     revoked_attestation = replace(
-        attestations[0], identity_revocation_snapshot=revoked_snapshot,
+        target_attestation, identity_revocation_snapshot=revoked_snapshot,
     )
     revoked_set = tuple(
-        revoked_attestation if item is attestations[0] else item
+        revoked_attestation if item is target_attestation else item
         for item in attestations
     )
     assert profile.verify_ecological_artifacts(replace(
