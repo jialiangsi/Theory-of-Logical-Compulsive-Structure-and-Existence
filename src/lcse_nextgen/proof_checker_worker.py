@@ -444,8 +444,6 @@ class HMACReferenceTrustProfile:
             attestation.source_evidence_snapshot
             if nested_baseline else getattr(bundle, "evidence_snapshot", None)
         )
-        if evidence_snapshot is None:
-            return None
 
         artifacts = tuple(
             item for item in getattr(bundle, "ecological_relation_artifacts", ())
@@ -526,6 +524,8 @@ class HMACReferenceTrustProfile:
             or identity_binding.candidate_language_complete != receipt.candidate_language_complete
         ):
             return False
+        if evidence_snapshot is None:
+            return None
         authority_key = (
             receipt.issuer_ref, receipt.verifier_id, receipt.checker_ref,
             contract.issuer_ref, contract.verifier_id,
