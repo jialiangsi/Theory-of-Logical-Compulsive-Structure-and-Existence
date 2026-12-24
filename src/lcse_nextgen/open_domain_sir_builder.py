@@ -125,6 +125,7 @@ class OpenDomainSIRBuilder:
             or candidate_record.candidate.candidate_id != candidate_id
             or candidate_record.claim_id != result.claim_id
             or candidate_record.scope_id != result.scope_id
+            or candidate_record.candidate.scope_id != result.scope_id
             or candidate_record.candidate.scope_digest != result.result_scope_digest
             or candidate_record.state is not CandidateState.VALIDATED_WITHIN_SCOPE
             or candidate_record.formal_status is not CheckStatus.PASS
