@@ -825,7 +825,7 @@ class FiniteRuleCompositionalCertificateChecker:
             )
             if load_status is not None:
                 if proof.proof_ref == "proof:two-p-id-source:C":
-                    raise ValueError("DEBUG_SOURCE_C_LOAD_STATUS:" + str(load_status.value))
+                    raise ValueError("DEBUG_SOURCE_C_LOAD_STATUS_" + str(load_status.value))
                 return self._decision(proof, certificate, load_status)
             total_assignments += prod(len(values) for _, values in document.domains)
             if total_assignments > self.max_total_assignments:
@@ -868,7 +868,7 @@ class FiniteRuleCompositionalCertificateChecker:
             )
             if evidence_status is not None:
                 if proof.proof_ref == "proof:two-p-id-source:C":
-                    raise ValueError("DEBUG_SOURCE_C_EVIDENCE_STATUS:" + str(evidence_status.value))
+                    raise ValueError("DEBUG_SOURCE_C_EVIDENCE_STATUS_" + str(evidence_status.value))
                 return self._decision(proof, certificate, evidence_status)
             if not set(node.assumption_refs).issubset(set(plan.new_scope.assumptions)):
                 if proof.proof_ref == "proof:two-p-id-source:C":
