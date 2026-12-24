@@ -853,14 +853,6 @@ def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment(
     base_scope, environment_boundary, rule_digest = with_environment_parameter(
         base_scope, "environment:1",
     )
-    base_scope=make_scope(target_ref="object:a")
-    base_scope=replace(
-        base_scope, identity_lock_required=True,
-        identity_target_refs=("object:a","object:b"),
-    )
-    base_scope, environment_boundary, rule_digest = with_environment_parameter(
-        base_scope, "environment:1",
-    )
     inputs=EcologicalRelationProofInputs(
         kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         participant_refs=("object:a","object:b"),
@@ -908,6 +900,14 @@ def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload(
         build_ecological_relation_constraint,resolve_ecological_relation_preconditions,
     )
     from lcse_nextgen.open_domain import _scope_snapshot_from_payload
+    base_scope=make_scope(target_ref="object:a")
+    base_scope=replace(
+        base_scope, identity_lock_required=True,
+        identity_target_refs=("object:a","object:b"),
+    )
+    base_scope, environment_boundary, rule_digest = with_environment_parameter(
+        base_scope, "environment:1",
+    )
     inputs=EcologicalRelationProofInputs(
         kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         participant_refs=("object:a","object:b"),
