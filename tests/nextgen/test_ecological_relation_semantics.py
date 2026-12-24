@@ -246,3 +246,91 @@ def test_isolated_worker_fails_when_formalized_relation_semantics_refutes(monkey
     decision = proof_checker_worker.evaluate_bundle(bundle, profile)
     assert decision.status is ProofRevalidationStatus.FAIL
     assert decision.input_bundle_digest == bundle.bundle_digest
+
+
+def test_nested_baseline_p_id_attestation_roundtrips_its_own_scope_and_evidence_snapshot():
+    from datetime import timedelta
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from lcse_nextgen.ecological_proof_reference_attestations import (
+        EcologicalProofReferenceAttestation,
+    )
+    from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
+    from lcse_nextgen.proof_replay_bundle import _hydrate
+    from lcse_nextgen.ps_identity_revocation import Ed25519PSIdentityRevocationSnapshotSigner
+
+    scope, evidence_snapshot, resolver, contract, _contract_verifier, _contract_signer = (
+        _evidence_backed_fixture()
+    )
+    store = MemoryIdentityStore()
+    service, _receipt_verifier = make_service(
+        projector=SnapshotPSReductionProjector(resolver), store=store,
+    )
+    result = service.reduce(
+        scope, evidence_snapshot, target_structure_ref="object:a", now=NOW,
+    )
+    assert result.locked is True, result.issues
+    record = store.get(result.receipt_ref)
+    assert record is not None
+
+    proof_ref = "proof:p-id:" + record.receipt.receipt_ref.removeprefix(
+        "p-id-receipt-sha256:"
+    )
+    binding_output = {
+        "structure_ref": "structure:object:a",
+        "assignment": {
+            "proof_ref": proof_ref,
+            "participant_ref": "object:a",
+            "source_kind": "P_ID_RECEIPT",
+            "source_scope_digest": contract.scope_digest,
+            "source_certificate_digest": record.receipt.certificate_digest,
+            "source_contract_ref": contract.contract_ref,
+            "source_receipt_ref": record.receipt.receipt_ref,
+        },
+        "effect": "ECOLOGICAL_PROOF_REFERENCE:" + proof_ref + ":PROVEN",
+    }
+    binding = EcologicalProofReferenceBinding(
+        proof_ref=proof_ref,
+        source_kind="P_ID_RECEIPT",
+        participant_ref="object:a",
+        source_scope_digest=contract.scope_digest,
+        source_certificate_digest=record.receipt.certificate_digest,
+        source_contract_ref=contract.contract_ref,
+        source_receipt_ref=record.receipt.receipt_ref,
+        certificate_node_ref="proof-node:baseline-p-id:" + "a" * 64,
+        rule_ref="rule:lcse.ecological.proof_reference.p_id",
+        rule_version="1.0.0",
+        rule_digest="b" * 64,
+        expected_output_digest=digest(binding_output),
+    )
+    revocation_signer = Ed25519PSIdentityRevocationSnapshotSigner(
+        Ed25519PrivateKey.generate(),
+        "ed25519:baseline-p-id-revocation",
+        issuer_ref="issuer:baseline-p-id-revocation",
+    )
+    revocation = revocation_signer.sign(
+        tenant_ref=scope.tenant_ref,
+        sequence=1,
+        issued_at=NOW.isoformat(),
+        expires_at=(NOW + timedelta(minutes=5)).isoformat(),
+        revoked_receipt_refs=(),
+    )
+    attestation = EcologicalProofReferenceAttestation(
+        relation_ref="relation:baseline-p-id-test",
+        binding=binding,
+        parent_proof_ref="proof:local:source-core-preservation",
+        identity_contract=contract,
+        identity_record=record,
+        identity_revocation_snapshot=revocation,
+        source_scope_snapshot=scope,
+        source_evidence_snapshot=evidence_snapshot,
+        schema_version="lcse-ecological-proof-reference-attestation/2",
+    )
+    assert attestation.validate() == ()
+    payload = attestation.body()
+    assert payload["schema_version"] == "lcse-ecological-proof-reference-attestation/2"
+    assert payload["source_evidence_snapshot"]["snapshot_digest"] == evidence_snapshot.snapshot_digest
+
+    hydrated = _hydrate(EcologicalProofReferenceAttestation, payload)
+    assert hydrated.validate() == ()
+    assert hydrated.source_scope_snapshot.scope_digest == scope.scope_digest
+    assert hydrated.source_evidence_snapshot.snapshot_digest == evidence_snapshot.snapshot_digest
