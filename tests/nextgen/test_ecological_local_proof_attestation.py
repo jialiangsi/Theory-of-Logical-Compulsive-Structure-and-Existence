@@ -627,6 +627,63 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
 
     assert profile.verify_ecological_artifacts(bundle) is True
 
+    # Re-sign a syntactically well-formed receipt over a deliberately invalid
+    # P(S) certificate payload. Receipt signature + digest binding alone must
+    # not make this identity pass: the worker must replay the finite certificate.
+    original_record = identity_records[participants[0]]
+    invalid_certificate_payload = {"schema": "finite-ps-certificate/unsupported"}
+    invalid_certificate_digest = digest(invalid_certificate_payload)
+    invalid_receipt_body = original_record.receipt.body()
+    invalid_receipt_body.update({
+        "certificate_ref": "ps-certificate-sha256:" + invalid_certificate_digest,
+        "certificate_digest": invalid_certificate_digest,
+    })
+    invalid_receipt = identity_service.signer.sign(invalid_receipt_body)
+    invalid_record = replace(
+        original_record,
+        receipt=invalid_receipt,
+        certificate_payload=invalid_certificate_payload,
+    )
+    assert invalid_record.validate() == ()
+    original_p_id_binding = attestation_p_id.binding
+    invalid_p_id_binding = replace(
+        original_p_id_binding,
+        source_certificate_digest=invalid_certificate_digest,
+        expected_output_digest="0" * 64,
+    )
+    invalid_p_id_binding = replace(
+        invalid_p_id_binding,
+        expected_output_digest=digest(_proof_reference_output(invalid_p_id_binding)),
+    )
+    invalid_p_id_attestation = replace(
+        attestation_p_id,
+        binding=invalid_p_id_binding,
+        identity_record=invalid_record,
+    )
+    invalid_identity_binding = replace(
+        next(
+            item for item in participant_identity_bindings
+            if item.participant_ref == original_p_id_binding.participant_ref
+        ),
+        certificate_digest=invalid_certificate_digest,
+    )
+    invalid_artifact = replace(
+        artifact,
+        participant_identity_bindings=tuple(
+            invalid_identity_binding if item.participant_ref == invalid_identity_binding.participant_ref
+            else item
+            for item in participant_identity_bindings
+        ),
+    )
+    invalid_bundle = SimpleNamespace(
+        new_scope_snapshot=scope,
+        evidence_snapshot=evidence_snapshot,
+        ecological_relation_artifacts=(invalid_artifact,),
+    )
+    assert profile._verify_p_id_attestation(
+        invalid_bundle, invalid_p_id_attestation, NOW,
+    ) is False
+
     forged_c_receipt = replace(
         attestation_c.source_revalidation_receipt,
         signature="0" * len(attestation_c.source_revalidation_receipt.signature),
