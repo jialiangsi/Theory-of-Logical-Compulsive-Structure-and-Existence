@@ -378,6 +378,10 @@ def _world():
             source_evidence_snapshot=source_evidence,
         )
 
+    direct_participant_p_id_refs = {
+        "proof:P-id:object:a:test",
+        "proof:P-id:object:b:test",
+    }
     local_proofs = tuple(
         local_attestation(
             proof_ref,
@@ -387,6 +391,7 @@ def _world():
             evidence_snapshot if proof_ref in TRANSITION_REFS else None,
         )
         for proof_ref in constraint.required_proof_refs
+        if proof_ref not in direct_participant_p_id_refs
     )
     relation_root_assignment = {
         "relation_type": "env_derivation",
