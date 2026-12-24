@@ -406,6 +406,13 @@ class EvidenceDomainSnapshot:
     def snapshot_digest(self) -> str:
         return _digest(asdict(self))
 
+    @property
+    def claim_refs(self) -> tuple[str, ...]:
+        """Canonical claim projection for this evidence-domain snapshot."""
+        return tuple(sorted({
+            entry.claim_ref for entry in self.entries if entry.claim_ref
+        }))
+
     @classmethod
     def from_evidence_store_snapshot(
         cls, snapshot: Any, *, claim_id: str | None = None,
