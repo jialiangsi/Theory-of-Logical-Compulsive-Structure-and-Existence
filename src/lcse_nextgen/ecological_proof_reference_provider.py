@@ -36,7 +36,7 @@ class EcologicalProofReferenceAttestationProvider:
             EcologicalProofReferenceAttestation,
         ],
         local_proof_attestation_resolver: Callable[
-            [EcologicalProofReferenceBinding, str, Any],
+            [EcologicalProofReferenceBinding, str, Any, EcologicalRelationProofArtifact],
             EcologicalProofReferenceAttestation,
         ],
         max_nodes: int = 512,
