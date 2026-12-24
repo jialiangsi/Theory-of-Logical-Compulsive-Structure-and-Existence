@@ -1811,7 +1811,11 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     profile.now = lambda: NOW
     source_bundle = SimpleNamespace(
         new_scope_snapshot=relation_scope,
-        plan=source_plan,
+        plan=SimpleNamespace(
+            new_scope=relation_scope.to_local_scope(),
+            tasks=source_plan.tasks,
+            plan_id=source_plan.plan_id,
+        ),
         ecological_relation_artifacts=(p_id_artifact,),
         ecological_proof_reference_attestations=attestations,
     )
