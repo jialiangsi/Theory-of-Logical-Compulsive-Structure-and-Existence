@@ -60,6 +60,7 @@ def build_receipt(
     revoke_self=False, *, target_structure_ref="structure:account:1",
     identity_contract_ref="identity-contract:sir-adapter:1",
     scope_id="scope:sir-adapter", scope_digest=SCOPE_DIGEST,
+    semantic_version="lcse-semantic/1.0.0",
     evidence_snapshot_digest=EVIDENCE_DIGEST,
 ):
     identity_private = Ed25519PrivateKey.generate()
@@ -77,7 +78,7 @@ def build_receipt(
         "scope_id": scope_id,
         "scope_digest": scope_digest,
         "anchor_ref": "open-domain-scope-sha256:" + scope_digest,
-        "semantic_version": "lcse-semantic/1.0.0",
+        "semantic_version": semantic_version,
         "logic_layer_ref": "logic-layer:core",
         "precision_ref": "precision:exact",
         "limiting_standard_ref": "standard:account/1",
