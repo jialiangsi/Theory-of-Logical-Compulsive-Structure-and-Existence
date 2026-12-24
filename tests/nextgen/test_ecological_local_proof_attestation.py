@@ -1325,6 +1325,102 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             "input_effects": (),
         },
     }
+
+    # Source-task certificates need evidence that actually supports each
+    # root output. Reusing the participant P_id claim evidence here would
+    # make the generic checker accept a proof whose evidence says something
+    # else. Add separately signed, content-addressed local-proof facts before
+    # issuing the participant P_id receipts, so every receipt binds the same
+    # complete frozen evidence snapshot.
+    from lcse_nextgen.evidence import EvidenceRecord, EvidenceVerification
+    from lcse_nextgen.open_domain_scope import EvidenceDomainSnapshot
+    source_proof_evidence_refs = {}
+    source_proof_records = []
+    source_proof_receipts = []
+    for letter, spec in source_root_specs.items():
+        proof_ref = spec["proof_ref"]
+        output = {
+            "structure_ref": "structure:" + proof_ref.removeprefix("proof:").replace(":", "-"),
+            "assignment": {
+                "proof_ref": proof_ref,
+                "dependency_refs_digest": digest(list(spec["dependencies"])),
+            },
+            "effect": "LOCAL_PROOF:PROVEN",
+        }
+        evidence_ref = "evidence:local-proof-source:" + letter.lower()
+        source_proof_evidence_refs[letter] = evidence_ref
+        claim = next(item for item in evidence_snapshot.claims if item.claim_id == scope.claim_ref)
+        payload = {
+            "claim_id": claim.claim_id,
+            "tenant_ref": scope.tenant_ref,
+            "scope_id": scope.scope_id,
+            "semantics_version": claim.semantics_version,
+            "subject_ref": claim.subject_ref,
+            "predicate_ref": claim.predicate_ref,
+            "object_ref": claim.object_ref,
+            "lcse_fact": output,
+        }
+        record = EvidenceRecord(
+            evidence_id=evidence_ref,
+            claim_id=claim.claim_id,
+            polarity="SUPPORTS",
+            source_ref="source:" + evidence_ref,
+            source_family="family:" + evidence_ref,
+            scope_id=scope.scope_id,
+            observed_at=(NOW - timedelta(minutes=5)).isoformat(),
+            payload=payload,
+            payload_digest=digest(payload),
+            verification=EvidenceVerification.VERIFIED,
+            valid_until=(NOW + timedelta(hours=1)).isoformat(),
+        )
+        receipt = source_resolver.evidence_verifier.sign(
+            record,
+            verified_at=(NOW - timedelta(minutes=4)).isoformat(),
+            expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        )
+        source_proof_records.append(record)
+        source_proof_receipts.append(receipt)
+
+    all_records = tuple(sorted(
+        (*evidence_snapshot.records, *source_proof_records),
+        key=lambda item: item.evidence_id,
+    ))
+    all_receipts = tuple(sorted(
+        (*evidence_snapshot.verification_receipts, *source_proof_receipts),
+        key=lambda item: item.evidence_id,
+    ))
+    snapshot_candidate = EvidenceStoreSnapshot(
+        claims=evidence_snapshot.claims,
+        records=all_records,
+        verification_receipts=all_receipts,
+        snapshot_digest="",
+        created_at=NOW.isoformat(),
+        tenant_ref=evidence_snapshot.tenant_ref,
+        revocation_receipts=evidence_snapshot.revocation_receipts,
+    )
+    bundle_evidence_snapshot = replace(
+        snapshot_candidate,
+        snapshot_digest=snapshot_candidate.computed_digest(),
+    )
+    assert bundle_evidence_snapshot.validate() == ()
+    evidence_snapshot = SimpleNamespace(
+        claims=bundle_evidence_snapshot.claims,
+        records=bundle_evidence_snapshot.records,
+        verification_receipts=bundle_evidence_snapshot.verification_receipts,
+        revocation_receipts=bundle_evidence_snapshot.revocation_receipts,
+        snapshot_digest=bundle_evidence_snapshot.snapshot_digest,
+        tenant_ref=bundle_evidence_snapshot.tenant_ref,
+    )
+    scope = replace(
+        scope,
+        evidence_domain=EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            bundle_evidence_snapshot,
+            claim_ids=scope.claim_refs,
+            scope_id=scope.scope_id,
+        ),
+    )
+    assert scope.validate() == ()
+
     source_root_rule_refs = {
         letter: "rule:source-proof:root:" + letter
         for letter in source_root_specs
@@ -1575,7 +1671,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         scope, "proof:two-p-id-source:C", (), (), local_authority, NOW,
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
-        evidence_refs=baseline_evidence_refs,
+        evidence_refs=(source_proof_evidence_refs["C"],),
         root_rule_ref=source_root_rule_refs["C"],
     )
     binding_c = _local_source_binding(
@@ -1587,7 +1683,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         (source_c["proof"].proof_ref,), (binding_c,), local_authority, NOW,
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
-        evidence_refs=baseline_evidence_refs,
+        evidence_refs=(source_proof_evidence_refs["B"],),
         root_rule_ref=source_root_rule_refs["B"],
     )
     binding_b = _local_source_binding(
@@ -1662,7 +1758,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         (source_b["proof"].proof_ref,), (binding_b,), local_authority, NOW,
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
-        evidence_refs=baseline_evidence_refs,
+        evidence_refs=(source_proof_evidence_refs["A"],),
         root_rule_ref=source_root_rule_refs["A"],
         extra_nodes=(baseline_reference_node,),
     )
