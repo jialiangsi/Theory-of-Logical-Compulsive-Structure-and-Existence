@@ -1384,3 +1384,29 @@ Continue the same fixture toward one fully validated V6 bundle: add the A→B→
 ### 45.3 Claim boundary
 
 The current added test is in-process and is not evidence of full V6 subprocess closure. Do not claim ecological relation SATISFIED, Alpha, or Production GA. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`.
+
+
+## 46. Two-participant P_id/V4 in-process source verification — green CI checkpoint (2026-12-24)
+
+### 46.1 Verified checkpoint
+
+- Active integration branch: `research/ngm-v6-real-pid-closure-2026-12-24`.
+- Code/test HEAD: `5ddfe2d1a70e275b538d1548c12526aff0609d5c32a975733ca773cd081dd375`.
+- CI run [51475255202](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51475255202) fully green:
+  - Python 3.11/3.12/3.13: **775 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+  - compileall and JSON schema syntax validation passed.
+
+### 46.2 Test result and correction
+
+- The new two-participant V4 source-verification test initially failed because the fixture unpacked its identity-contract verifier as `_contract_verifier`, while the new trust-profile map referred to `contract_verifier`. The test now uses the actual fixture verifier object.
+- The final run confirms both participant P_id attestations are accepted together by the in-process trust profile, while a forged receipt signature, revocation of the exact referenced receipt, and omission of one direct attestation are rejected.
+- The run also confirms the local proof-source fixture helper parameterization and removal of the earlier V6 validation monkeypatch remain green.
+
+### 46.3 Exact continuation gate
+
+The next task remains the single end-to-end V6 ecological bundle. The current two-participant P_id/V4 verification is still in-process; the A→B→C local chain is still covered by a separate in-process fixture. They have not yet been composed into one V4 artifact/source closure, one fully validated V6 bundle, and one actual isolated subprocess replay. Continue from this code/test HEAD; do not repeat the test-integrity fix or the two-participant P_id verification.
+
+### 46.4 Claim boundary
+
+No complete V6 ecological subprocess closure, Alpha deployment, or Production GA is claimed. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; no relation is promoted to `SATISFIED`.
