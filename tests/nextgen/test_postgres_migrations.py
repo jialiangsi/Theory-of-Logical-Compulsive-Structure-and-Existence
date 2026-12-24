@@ -162,7 +162,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == tuple(f"{version:03d}" for version in range(1, 48))
+    assert applied == tuple(f"{version:03d}" for version in range(1, 50))
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -2216,6 +2216,7 @@ def test_postgres_proof_revalidation_runtime_wires_all_tenant_stores_and_trust_r
         "ecological_relation_artifacts": True,
         "open_domain_runs": True,
         "revalidation": True,
+        "input_bundles": True,
     }
     assert runtime.worker.worker_id == "worker:runtime"
     assert runtime.executor.require_certificate_artifact is True
