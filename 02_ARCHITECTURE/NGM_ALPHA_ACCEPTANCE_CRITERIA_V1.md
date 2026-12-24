@@ -207,3 +207,19 @@ P_id/OpenDomain typed non-lock outcome coverage includes evidence conflict, solv
 6. Deterministic Alpha packaging, migration/install/upgrade/rollback procedure, reference deployment, operational runbook, security review and adversarial/load acceptance remain outstanding.
 
 Current CI at research checkpoint 11f34c5561ee4eee841f0560417b86bb428169c72f55c2501abe86edddb251ff, run 51482888632: Python 3.11/3.12/3.13 each 777 passed / 3 skipped; PostgreSQL 16 69 passed. This is a green Engineering Candidate, not an Alpha release or Production GA.
+
+
+## 12. OpenDomain → SIR/RuleProtocol handoff delta (2026-12-24)
+
+The bridge `OpenDomainProtocolHandoffService` now has a green integration test (CI run `51586494882`): an admissible OpenDomain candidate and `LOCKED_WITHIN_SCOPE` P_id result are bound to the exact candidate digest/source map, signed P_id receipt, revocation snapshot and evidence snapshot; the service compiles SIR/0.2 to the signed backend registry and RuleProtocol 2.2, then delegates the exact SIR/protocol pair to the configured runtime.
+
+This closes the test-level handoff contract only. The test uses synthetic in-memory stores and a recording runtime stub. It does not yet exercise the PostgreSQL protocol runtime, durable coordinator recovery, a real authorization provider, a real external provider, or authoritative provider readback. The separate deterministic Alpha demo continues to use a simulated test adapter and performs no external side effects.
+
+Before Alpha release, the integrated deployment must add:
+- bridge negative cases for tenant, receipt freshness/revocation, candidate digest, scope digest, backend signature and protocol trust drift; all must refuse before runtime invocation;
+- PostgreSQL runtime composition with authenticated tenant binding, canonical request/SIR persistence, crash recovery and audit-chain verification;
+- authority-approved P_id target-contract renewal for changed identity scopes. The old contract must not be reused, and the reducer must not self-issue a contract or infer new target-extension/candidate-language terms;
+- typed P_task/P_exec enforcement, authorization, provider-side atomic idempotency/fencing, independent readback and postcondition evidence;
+- OS sandbox, package/install/upgrade/rollback/runbook, security and adversarial/load acceptance.
+
+Current verified CI at code/test HEAD `0d4b571970c966dab471158964d83b4b1a1a14264e34b52eec6573d607ead616`: Python 3.11/3.12/3.13 each 782 passed / 3 skipped; PostgreSQL 16 69 passed. The research branch is still pre-Alpha; no Production GA claim is permitted.
