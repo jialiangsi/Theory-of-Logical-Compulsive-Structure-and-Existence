@@ -174,3 +174,75 @@ def test_ecological_relation_semantics_keeps_missing_identity_evidence_inconclus
     )
     assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
     assert result.issues == ("ECOLOGICAL_RELATION_PARTICIPANT_P_ID_EVIDENCE_MISSING",)
+
+
+def test_isolated_worker_fails_when_formalized_relation_semantics_refutes(monkeypatch):
+    from lcse_nextgen import proof_checker_worker
+    from lcse_nextgen.ecological_relation_semantics import EcologicalRelationSemanticResult
+    from lcse_nextgen.proof_revalidation import ProofRevalidationStatus
+
+    scope, snapshot, constraint, identity_evidence = _relation_fixture(
+        EcologicalRelationKind.BOUNDARY_EXCLUSION,
+    )
+    artifact = SimpleNamespace(
+        relation_ref=constraint.relation_ref,
+        relation_kind=constraint.relation_kind,
+    )
+    attestations = tuple(
+        SimpleNamespace(
+            relation_ref=constraint.relation_ref,
+            binding=SimpleNamespace(
+                source_kind="P_ID_RECEIPT", participant_ref=participant,
+            ),
+            identity_contract=pair[0],
+            identity_record=pair[1],
+        )
+        for participant, pair in identity_evidence.items()
+    )
+    profile = SimpleNamespace(
+        trust_profile_ref="trust-profile:semantic-worker-test",
+        allow_legacy_scope_snapshots=False,
+        checker_ref="checker:semantic-worker-test",
+        checker_version="1.0.0",
+        now=lambda: NOW,
+        target_contract_verifier=SimpleNamespace(verify=lambda *_a, **_k: True),
+        rule_authority_verifier=SimpleNamespace(verify=lambda *_a, **_k: True),
+        verify_ecological_artifacts=lambda _bundle: True,
+    )
+    bundle = SimpleNamespace(
+        trust_profile_ref=profile.trust_profile_ref,
+        committed_scope_snapshots_required=True,
+        validate=lambda: (),
+        target_contract=SimpleNamespace(),
+        rule_snapshot=SimpleNamespace(rules=(), publication_receipts=()),
+        certificate=SimpleNamespace(certificate_digest="c" * 64),
+        proof=SimpleNamespace(
+            dependency_refs=(), evidence_refs=(), assumption_refs=(),
+        ),
+        bundle_digest="b" * 64,
+        ecological_relation_artifacts=(artifact,),
+        new_scope_snapshot=scope,
+        evidence_snapshot=SimpleNamespace(snapshot_digest=snapshot.snapshot_digest),
+        ecological_proof_reference_attestations=attestations,
+        plan=SimpleNamespace(),
+        task=SimpleNamespace(),
+    )
+
+    monkeypatch.setattr(
+        proof_checker_worker,
+        "verify_ecological_relation_semantics",
+        lambda **_kwargs: SimpleNamespace(
+            status=EcologicalRelationSemanticStatus.REJECTED,
+            proof_digest="f" * 64,
+        ),
+    )
+    monkeypatch.setattr(
+        proof_checker_worker,
+        "FiniteRuleCompositionalCertificateChecker",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("generic checker must not override a semantic refutation")
+        ),
+    )
+    decision = proof_checker_worker.evaluate_bundle(bundle, profile)
+    assert decision.status is ProofRevalidationStatus.FAIL
+    assert decision.input_bundle_digest == bundle.bundle_digest
