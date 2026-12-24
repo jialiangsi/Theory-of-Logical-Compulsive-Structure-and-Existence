@@ -481,7 +481,7 @@ class HMACReferenceTrustProfile:
                 return False
             p_id_node = p_id_nodes[0]
             if not any(
-                p_id_node.node_ref in node.dependency_refs
+                p_id_node.node_ref in node.input_node_refs
                 for node in parent.source_certificate.nodes
                 if node.node_ref != p_id_node.node_ref
             ):
@@ -831,6 +831,7 @@ class HMACReferenceTrustProfile:
                         "source_proof": _jsonable(attestation.source_proof),
                         "source_certificate": _jsonable(attestation.source_certificate),
                         "source_scope_snapshot": _jsonable(attestation.source_scope_snapshot),
+                        "source_evidence_snapshot": _jsonable(attestation.source_evidence_snapshot),
                         "source_target_contract": _jsonable(attestation.source_target_contract),
                         "source_revalidation_task": _jsonable(attestation.source_revalidation_task),
                         "source_revalidation_receipt": _jsonable(attestation.source_revalidation_receipt),
