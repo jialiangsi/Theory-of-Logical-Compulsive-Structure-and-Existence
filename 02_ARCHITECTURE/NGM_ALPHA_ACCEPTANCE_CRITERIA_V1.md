@@ -291,3 +291,17 @@ Before Alpha, implement an authority-side renewal workflow:
 - the AI semantic service and reducer never possess the contract signing key and cannot self-authorize changed identity terms.
 
 CI run `51590840686`: Python 3.11/3.12/3.13 each 782 passed / 4 skipped; PostgreSQL 16 70 passed. Alpha remains unreleased until the authority workflow and its adversarial/tenant-isolation tests are complete.
+
+
+## 18. Authority-approved P_id contract renewal gate (2026-12-24)
+
+The P_id renewal path now has distinct approval and contract-signing trust roots:
+- a signed Ed25519 approval binds the exact new identity-scope digest, target, object-domain and semantic/precision/rank/time/range/logic anchors, source/scope evidence snapshots, RuleProtocol snapshot, and digest of all target-extension/candidate-language/generator/schema/constants terms;
+- the renewal service verifies the independent approval before using the P_id contract signer;
+- the new contract is stored and read back from the immutable contract store;
+- the signed approval payload/ref/digest is retained in the same append-only PostgreSQL contract event;
+- the reducer re-runs and emits a fresh P_id receipt only after the exact-scope contract exists; otherwise status remains INCONCLUSIVE/P_ID_CONTRACT_RENEWAL_REQUIRED.
+
+CI run `51592116331`: Python 3.11/3.12/3.13 each 783 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+Still required before Alpha: production HSM/KMS-backed approval and contract keys, real approval workflow, signature/expiry/cross-scope/cross-tenant replay and event-tamper negatives, authority key rotation/revocation, automatic pending-approval lifecycle and re-reduction coordinator integration, plus live provider/readback and OS sandbox/package/ops/security/load acceptance.
