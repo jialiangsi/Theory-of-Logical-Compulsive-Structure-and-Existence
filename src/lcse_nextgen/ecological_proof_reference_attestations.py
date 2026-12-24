@@ -80,7 +80,7 @@ class EcologicalProofReferenceAttestation:
             "source_replay_bundle_digest": self.source_replay_bundle_digest,
         }
         if self.schema_version != "lcse-ecological-proof-reference-attestation/1":
-            body["attestation_schema_version"] = self.schema_version
+            body["schema_version"] = self.schema_version
         if self.source_evidence_snapshot is not None:
             body["source_evidence_snapshot"] = jsonable(self.source_evidence_snapshot)
         return body
