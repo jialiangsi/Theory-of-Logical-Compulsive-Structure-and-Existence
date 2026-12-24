@@ -1712,3 +1712,25 @@ The PostgreSQL bridge E2E now proves:
 This closes test-level tenant isolation and immutable snapshot protections for the PostgreSQL-backed OpenDomain handoff path. It still uses test keys and deterministic simulated providers. It does not establish production KMS/HSM, real provider idempotency/fencing, live readback, OS sandbox, production load/security or GA.
 
 Next: complete P_id contract renewal as a durable authority-approved workflow, formalize ecological proof-reference semantics, and proceed to production-like provider adapters and Alpha packaging/deployment gates.
+
+
+## 61. Missing signed P_id contract now remains INCONCLUSIVE pending authority renewal (2026-12-24)
+
+### Verified checkpoint
+
+- Code/test commit: `8bd50b1e556ba3445bb7616647730af0ca28eaaa0f33a45ac4a656abbbd869e7`.
+- CI [51590840686](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51590840686) fully green:
+  - Python 3.11/3.12/3.13: **782 passed / 4 skipped** each.
+  - PostgreSQL 16: **70 passed**.
+  - compileall and JSON schema checks passed.
+
+### Semantic correction
+
+- Previously, `PSIdentityReductionService.reduce()` mapped a missing exact-scope signed identity contract (`PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND`) to `REJECTED`.
+- A missing authority-issued contract is not evidence that the target structure is false or invalid; it means the identity obligation cannot yet be adjudicated under the changed scope.
+- The reducer now returns `INCONCLUSIVE` and includes both `PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND` and `P_ID_CONTRACT_RENEWAL_REQUIRED`. It still does not issue or reuse a contract.
+- Object-domain expansion and semantic-version expansion tests assert the inconclusive/pending-renewal state. After a fresh signed contract is explicitly inserted for the exact revised scope digest, reduction succeeds and issues a fresh P_id receipt/proof record.
+
+### Next
+
+Build the authority-side contract renewal workflow: a trusted contract authority must supply approved target-extension/candidate-language/schema terms, issue a fresh scope-bound signed contract, persist/read it back through the immutable PostgreSQL contract store, and only then trigger P_id re-reduction. The AI reducer must not hold the contract signing key or self-authorize changed identity terms.
