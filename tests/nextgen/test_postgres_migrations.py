@@ -38,6 +38,12 @@ from lcse_nextgen.postgres_ps_identity_store import PostgresPSIdentityRecordStor
 from lcse_nextgen.postgres_ps_identity_contract_store import PostgresPSIdentityTargetContractStore
 from lcse_nextgen.ps_identity_sources import (
     Ed25519PSIdentityTargetContractSigner, PSIdentityTargetContractV1,
+    PSIdentityTargetContractTerms, PSIdentityTargetContractApprovalSigner,
+    Ed25519PSIdentityTargetContractApprovalVerifier,
+    PSIdentityTargetContractRenewalService,
+)
+from test_ps_identity import (
+    _evidence_backed_fixture, make_service, SnapshotPSReductionProjector, NOW as P_ID_NOW,
 )
 from lcse_nextgen.ps_identity import (
     Ed25519PSIdentityReceiptSigner, PSIdentityRecord,
@@ -2660,6 +2666,120 @@ def test_postgres_p_id_identity_contract_store_keeps_multiple_immutable_scope_ve
         store.get(
             "tenant:contract-versions", first.scope_id, first.target_structure_ref,
         )
+    assert store.verify_integrity()
+
+
+def test_postgres_p_id_contract_renewal_persists_signed_approval_and_reduces_new_scope(migrated_postgres_runtime):
+    app_factory, _, _ = migrated_postgres_runtime
+    scope, snapshot, old_resolver, old_contract, contract_verifier, contract_signer = _evidence_backed_fixture()
+    tenant = scope.tenant_ref
+    store = PostgresPSIdentityTargetContractStore(
+        app_factory, tenant_context=lambda: tenant, verify_on_startup=False,
+    )
+    assert store.put(old_contract)
+
+    expanded_scope = replace(
+        scope,
+        object_domain=replace(
+            scope.object_domain,
+            snapshot_ref="objects:postgres-authority-renewal",
+            closure_certificate_ref="proof:closed-object-universe:postgres-authority-renewal",
+        ),
+    )
+    terms = PSIdentityTargetContractTerms(
+        target_extension=old_contract.target_extension,
+        candidate_language_ref=old_contract.candidate_language_ref,
+        candidate_language_version=old_contract.candidate_language_version,
+        candidate_generator_ref=old_contract.candidate_generator_ref,
+        candidate_generator_version=old_contract.candidate_generator_version,
+        schema=old_contract.schema,
+        constants=old_contract.constants,
+        candidate_language_complete=old_contract.candidate_language_complete,
+    )
+    approval_private = Ed25519PrivateKey.generate()
+    approval_signer = PSIdentityTargetContractApprovalSigner(
+        approval_private, "ed25519:ps-identity-contract-approval:postgres",
+        issuer_ref="issuer:postgres-identity-governance",
+    )
+    approval_verifier = Ed25519PSIdentityTargetContractApprovalVerifier(
+        approval_private.public_key(), "ed25519:ps-identity-contract-approval:postgres",
+        issuer_ref="issuer:postgres-identity-governance",
+    )
+    identity_scope = expanded_scope.to_identity_local_scope("object:a")
+    approval_body = {
+        "tenant_ref": tenant,
+        "scope_id": expanded_scope.scope_id,
+        "target_structure_ref": "object:a",
+        "scope_digest": identity_scope.scope_digest,
+        "object_domain_digest": expanded_scope.object_domain.snapshot_digest,
+        "semantic_version": expanded_scope.semantic_domain.semantic_version,
+        "precision_ref": expanded_scope.semantic_domain.precision_ref,
+        "logic_layer_ref": expanded_scope.logic_layer_ref,
+        "limiting_standard_ref": expanded_scope.limiting_standard_ref,
+        "application_range_ref": expanded_scope.application_range_ref,
+        "time_window_ref": expanded_scope.time_window_ref,
+        "rank_ref": expanded_scope.rank_ref,
+        "source_evidence_snapshot_digest": snapshot.snapshot_digest,
+        "scope_evidence_snapshot_digest": expanded_scope.evidence_domain.snapshot_digest,
+        "rule_snapshot_ref": expanded_scope.rule_snapshot_ref,
+        "rule_version": expanded_scope.rule_version,
+        "rule_snapshot_digest": dict(expanded_scope.parameter_digests)["rule_snapshot"],
+        "terms_digest": digest(terms.body()),
+        "approver_ref": "approver:postgres-identity-governance",
+        "issued_at": (P_ID_NOW - timedelta(minutes=1)).isoformat(),
+        "expires_at": (P_ID_NOW + timedelta(hours=1)).isoformat(),
+    }
+    approval = approval_signer.sign(approval_body)
+    renewal = PSIdentityTargetContractRenewalService(
+        contract_store=store,
+        contract_signer=contract_signer,
+        contract_verifier=contract_verifier,
+        approval_verifier=approval_verifier,
+    )
+    renewed = renewal.issue(
+        expanded_scope, snapshot, target_structure_ref="object:a",
+        terms=terms, approval=approval, now=P_ID_NOW,
+    )
+    assert renewed.scope_digest == identity_scope.scope_digest
+    assert store.get(tenant, expanded_scope.scope_id, "object:a", identity_scope.scope_digest) == renewed
+    assert store.verify_integrity()
+
+    # The approval record is retained in the same append-only event as the
+    # contract issuance, so the audit chain binds approval to contract.
+    with app_factory.admin_factory() as connection:
+        row = connection.execute(
+            "SELECT payload_json FROM lcse_ps_identity_target_contract_event "
+            "WHERE tenant_id=%s AND contract_ref=%s",
+            (tenant, renewed.contract_ref),
+        ).fetchone()
+    payload = row[0] if not isinstance(row, dict) else row["payload_json"]
+    if isinstance(payload, str):
+        import json
+        payload = json.loads(payload)
+    assert payload["approval_ref"] == approval.approval_ref
+    assert payload["approval_digest"] == approval.approval_digest
+    assert payload["approval_record"]["signature"] == approval.signature
+
+    source_resolver = EvidenceBackedPSReductionSourceResolver(
+        contract_store=store,
+        contract_verifier=contract_verifier,
+        evidence_verifier=old_resolver.evidence_verifier,
+        revocation_verifier=old_resolver.revocation_verifier,
+    )
+    reducer, _ = make_service(projector=SnapshotPSReductionProjector(source_resolver))
+    result = reducer.reduce(expanded_scope, snapshot, now=P_ID_NOW)
+    assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
+    assert result.receipt is not None
+    assert result.receipt.scope_digest == identity_scope.scope_digest
+
+    other_tenant = PostgresPSIdentityTargetContractStore(
+        app_factory, tenant_context=lambda: "tenant:contract-renewal-other",
+        verify_on_startup=False,
+    )
+    assert other_tenant.get(
+        "tenant:contract-renewal-other", expanded_scope.scope_id,
+        "object:a", identity_scope.scope_digest,
+    ) is None
     assert store.verify_integrity()
 
 
