@@ -785,14 +785,23 @@ class FiniteRuleCompositionalCertificateChecker:
                     or not isinstance(assignment.get("proof_ref"), str)
                     or not assignment["proof_ref"].startswith("proof:")
                     or not isinstance(assignment.get("source_contract_ref"), str)
-                    or not assignment["source_contract_ref"].startswith(
-                        "proof-target-contract:"
-                    )
                     or node.input_node_refs or node.input_slot_refs
                     or (
                         source_kind == "P_ID_RECEIPT"
                         and (
-                            not isinstance(assignment.get("participant_ref"), str)
+                            not assignment["source_contract_ref"].startswith(
+                                "ps-identity-contract-sha256:"
+                            )
+                            or len(assignment["source_contract_ref"].removeprefix(
+                                "ps-identity-contract-sha256:"
+                            )) != 64
+                            or any(
+                                ch not in "0123456789abcdef"
+                                for ch in assignment["source_contract_ref"].removeprefix(
+                                    "ps-identity-contract-sha256:"
+                                )
+                            )
+                            or not isinstance(assignment.get("participant_ref"), str)
                             or not assignment["participant_ref"].startswith(("object:", "structure:"))
                             or not isinstance(assignment.get("source_receipt_ref"), str)
                             or not assignment["source_receipt_ref"].startswith("p-id-receipt-sha256:")
@@ -801,7 +810,10 @@ class FiniteRuleCompositionalCertificateChecker:
                     or (
                         source_kind == "LOCAL_PROOF_CERTIFICATE"
                         and (
-                            assignment.get("participant_ref") != ""
+                            not assignment["source_contract_ref"].startswith(
+                                "proof-target-contract:"
+                            )
+                            or assignment.get("participant_ref") != ""
                             or assignment.get("source_receipt_ref") != ""
                         )
                     )
