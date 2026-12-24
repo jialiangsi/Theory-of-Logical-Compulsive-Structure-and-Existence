@@ -2098,6 +2098,32 @@ class OpenDomainPipeline:
             )
         return binding
 
+    def _load_journal_identity_renewal_request(
+        self, journal: Any, scope_snapshot: OpenDomainScopeSnapshot, *,
+        evidence_snapshot: EvidenceStoreSnapshot,
+    ) -> PSIdentityTargetContractApprovalRequestV1:
+        raw = _latest_versioned_payload(journal.payload, "identity_renewal_request")
+        if not isinstance(raw, Mapping):
+            raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_RENEWAL_REQUEST_MISSING")
+        request = PSIdentityTargetContractApprovalRequestV1.from_payload(raw)
+        if (
+            request.tenant_ref != scope_snapshot.tenant_ref
+            or request.scope_id != scope_snapshot.scope_id
+            or request.source_evidence_snapshot_digest != evidence_snapshot.snapshot_digest
+            or request.scope_evidence_snapshot_digest != scope_snapshot.evidence_domain.snapshot_digest
+            or request.rule_snapshot_ref != scope_snapshot.rule_snapshot_ref
+            or request.rule_version != scope_snapshot.rule_version
+            or request.rule_snapshot_digest != dict(scope_snapshot.parameter_digests).get("rule_snapshot")
+            or request.scope_digest != scope_snapshot.to_identity_local_scope(
+                request.target_structure_ref,
+            ).scope_digest
+            or request.target_structure_ref not in (
+                scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,)
+            )
+        ):
+            raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_RENEWAL_REQUEST_BINDING_INVALID")
+        return request
+
     def _load_journal_identity_proofs(
         self, journal: Any, scope_snapshot: OpenDomainScopeSnapshot, *,
         now: datetime, allow_partial: bool = False,
