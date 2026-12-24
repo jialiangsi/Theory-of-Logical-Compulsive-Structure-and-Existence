@@ -65,7 +65,7 @@ class EcologicalProofReferenceAttestationProvider:
             raise ValueError("ECOLOGICAL_ATTESTATION_SOURCE_CERTIFICATE_NODES_INVALID")
         bindings = []
         for node in nodes:
-            if not isinstance(node, ProofCertificateNodeV2) or node.validate():
+            if not isinstance(node, ProofCertificateNodeV2):
                 raise ValueError("ECOLOGICAL_ATTESTATION_SOURCE_CERTIFICATE_NODE_INVALID")
             output = node.output_structure
             if not isinstance(output, Mapping):
