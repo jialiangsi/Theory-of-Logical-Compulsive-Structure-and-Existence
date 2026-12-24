@@ -334,6 +334,24 @@ class PSIdentityTargetContractApprovalRequestV1:
         return tuple(sorted(set(issues)))
 
     @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> "PSIdentityTargetContractApprovalRequestV1":
+        if not isinstance(payload, Mapping):
+            raise ValueError("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_PAYLOAD_INVALID")
+        expected = set(cls.__dataclass_fields__) | {"request_digest", "request_ref"}
+        if set(payload) != expected:
+            raise ValueError("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_PAYLOAD_FIELDS_INVALID")
+        values = {key: payload[key] for key in cls.__dataclass_fields__}
+        values["reason_codes"] = tuple(values.get("reason_codes", ()))
+        request = cls(**values)
+        if (
+            request.validate()
+            or payload.get("request_digest") != request.request_digest
+            or payload.get("request_ref") != request.request_ref
+        ):
+            raise ValueError("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_PAYLOAD_INTEGRITY_FAILED")
+        return request
+
+    @classmethod
     def create(
         cls, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any, *,
         target_structure_ref: str, requester_ref: str,
