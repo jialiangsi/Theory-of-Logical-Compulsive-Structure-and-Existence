@@ -277,8 +277,8 @@ class PSIdentityContractRenewalApprovalVerifier(Protocol):
     """Verifies an independent authority's approval for one exact renewal request."""
 
     def verify(
-        self, approval: Any, request: PSIdentityTargetContractRenewalRequest, *,
-        now: datetime,
+        self, approval: Any, request: PSIdentityTargetContractRenewalRequest,
+        contract_terms: Mapping[str, Any], *, now: datetime,
     ) -> bool: ...
 
 
@@ -341,7 +341,9 @@ class PSIdentityTargetContractRenewalService:
             or set(contract_terms) != self._TERM_FIELDS
         ):
             raise ValueError("P_ID_CONTRACT_RENEWAL_TERMS_INVALID")
-        if self.approval_verifier.verify(approval, request, now=instant) is not True:
+        if self.approval_verifier.verify(
+            approval, request, contract_terms, now=instant,
+        ) is not True:
             raise PermissionError("P_ID_CONTRACT_RENEWAL_AUTHORITY_APPROVAL_REQUIRED")
 
         body = request.expected_contract_binding()
