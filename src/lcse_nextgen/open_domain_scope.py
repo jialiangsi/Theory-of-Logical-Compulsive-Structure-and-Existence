@@ -777,13 +777,7 @@ class OpenDomainScopeSnapshot:
             "maximum_converged_boundary_ref": self.maximum_converged_boundary_ref,
             "resource_budget_ref": self.resource_budget_ref,
             "assumptions": tuple(sorted(self.assumptions)),
-            # The consuming target contract is independently signed and
-            # bound through target_contract_ref. It must not mutate the
-            # structural parameter snapshot used to replay source proofs.
-            "parameter_digests": tuple(
-                (key, value) for key, value in self.parameter_digests
-                if key != "target_contract"
-            ),
+            "parameter_digests": self.parameter_digests,
             "structural_parameters": {
                 "logic_layer_ref": self.logic_layer_ref,
                 "precision_ref": self.semantic_domain.precision_ref,
@@ -910,7 +904,13 @@ class OpenDomainScopeSnapshot:
             maximum_converged_boundary_ref=self.maximum_converged_boundary_ref,
             resource_budget_ref=self.resource_budget_ref,
             parameter_snapshot_digest=_digest({
-                "parameter_digests": self.parameter_digests,
+                # The consuming target contract is independently signed and
+                # bound through target_contract_ref. It must not mutate the
+                # structural parameter snapshot used to replay source proofs.
+                "parameter_digests": tuple(
+                    (key, value) for key, value in self.parameter_digests
+                    if key != "target_contract"
+                ),
                 "structural_parameters": {
                     "logic_layer_ref": self.logic_layer_ref,
                     "precision_ref": self.semantic_domain.precision_ref,
