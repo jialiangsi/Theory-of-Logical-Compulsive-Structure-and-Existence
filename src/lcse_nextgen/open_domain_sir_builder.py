@@ -226,9 +226,15 @@ class OpenDomainSIRBuilder:
             or context.identity_contract_ref != binding.identity_contract_ref
             or context.evidence_snapshot_digest != result.evidence_snapshot_digest
             or context.evidence_graph is not build_input.evidence_graph
-            or context.evidence_graph_ref == ""
-            or context.evidence_snapshot_ref == ""
+            or context.evidence_graph_ref != (
+                "evidence-graph-sha256:" + build_input.evidence_snapshot.snapshot_digest
+            )
+            or context.evidence_snapshot_ref != (
+                "evidence-snapshot-sha256:" + build_input.evidence_snapshot.snapshot_digest
+            )
             or context.anchor.scope_id != result.scope_id
+            or context.anchor.version != context.target_structure_version
+            or context.anchor.precision != context.precision
             or context.anchor.reference_ref != binding.target_structure_ref
             or context.anchor.context_ref != expected_context_ref
             or context.anchor.status is not FourValue.TRUE
