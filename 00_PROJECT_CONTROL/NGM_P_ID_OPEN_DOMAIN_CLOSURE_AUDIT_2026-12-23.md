@@ -412,3 +412,11 @@ Direct PDF page reads confirm:
 - Every negative case fails before `protocol_runtime.create_and_run`; the runtime call count remains unchanged. Revocation reaches the RuleProtocol trust verifier and produces `RULE_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID`.
 - The preceding positive test still verifies the locked P_id binding, Ed25519 receipt, revocation snapshot, evidence snapshot, signed backend registry, SIR/0.2 lowering and RuleProtocol 2.2 compilation.
 - Remaining bridge boundary gaps: backend-authority signature/trust negative, PostgreSQL protocol runtime composition, durable request/SIR recovery and lifecycle audit from this handoff, and real authorization/provider/readback integration. Alpha remains unreleased.
+
+
+## 36. Backend registry authority refusal added and verified (2026-12-24)
+
+- CI [51588457560](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51588457560) fully green at checkpoint `402039fdc5cd6f15c6aca47b669cb8246f72c1facb9c8f02237576b11307a50d`: Python 3.11/3.12/3.13 each **782 passed / 3 skipped**, PostgreSQL 16 **69 passed**, compileall/JSON Schema passed.
+- The bridge test replaces the backend registry's authority verifier with an unrelated key while leaving the profile publication receipt untouched. SIR backend lowering rejects with `BACKEND_PROFILE_ATTESTATION_INVALID` and the protocol runtime is not called.
+- The bridge now has tested fail-closed negatives for candidate source-map digest drift, P_id scope drift, tenant mismatch, revoked P_id receipt and backend authority trust drift.
+- This remains a test-store/recording-runtime bridge test. PostgreSQL protocol-runtime composition, bridge-level durable recovery, actual authorization/provider execution and authoritative readback remain unproven. No Alpha release.
