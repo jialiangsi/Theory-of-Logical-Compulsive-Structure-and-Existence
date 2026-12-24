@@ -226,11 +226,12 @@ def test_subprocess_checker_receives_complete_bundle_and_echoes_exact_digest():
     class Bundle:
         def __init__(self):
             self.plan, self.task, self.proof, self.certificate = plan, task, proof, certificate
+            self.schema_version = "lcse-proof-replay-input/6"
             self.bundle_digest = "c" * 64
         def validate(self): return ()
         def to_payload(self):
             return {
-                "schema_version": "lcse-proof-replay-input/1",
+                "schema_version": "lcse-proof-replay-input/6",
                 "bundle_digest": self.bundle_digest,
                 "trust_profile_ref": "checker-trust-profile:test",
             }
@@ -250,6 +251,16 @@ def test_subprocess_checker_receives_complete_bundle_and_echoes_exact_digest():
         command(script), timeout_seconds=2, heartbeat_interval_seconds=0.1,
         cpu_seconds=5, memory_bytes=256 * 1024 * 1024,
     )
+    unsupported_bundle = Bundle()
+    unsupported_bundle.schema_version = "lcse-proof-replay-input/1"
+    with pytest.raises(
+        ValueError, match="CHECKER_PROCESS_INPUT_BUNDLE_SCHEMA_UNSUPPORTED",
+    ):
+        checker.check_with_bundle(
+            plan, task, proof, certificate, unsupported_bundle,
+            idempotency_key=task.task_id, heartbeat=lambda: None,
+        )
+
     decision = checker.check_with_bundle(
         plan, task, proof, certificate, bundle,
         idempotency_key=task.task_id, heartbeat=lambda: None,
@@ -282,6 +293,7 @@ def test_subprocess_checker_rejects_bundle_digest_not_echoed_by_checker():
     class Bundle:
         def __init__(self):
             self.plan, self.task, self.proof, self.certificate = plan, task, proof, certificate
+            self.schema_version = "lcse-proof-replay-input/6"
             self.bundle_digest = "d" * 64
         def validate(self): return ()
         def to_payload(self): return {"bundle_digest": self.bundle_digest}
