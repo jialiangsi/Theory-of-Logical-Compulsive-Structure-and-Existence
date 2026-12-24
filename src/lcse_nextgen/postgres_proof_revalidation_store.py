@@ -393,7 +393,15 @@ class PostgresProofRevalidationStore:
                     "ON l.tenant_id=t.tenant_id AND l.task_id=t.task_id "
                     "WHERE t.tenant_id=%s AND t.status='PENDING' "
                     "AND (l.task_id IS NULL OR l.lease_expires_at <= %s) "
-                    "ORDER BY t.created_at,t.task_id LIMIT %s FOR UPDATE OF t SKIP LOCKED",
+                    "AND NOT EXISTS ("
+                    "SELECT 1 FROM jsonb_array_elements_text("
+                    "COALESCE(t.task_json -> 'depends_on_proof_refs','[]'::jsonb)) AS dep(proof_ref) "
+                    "LEFT JOIN lcse_proof_revalidation_task d "
+                    "ON d.tenant_id=t.tenant_id AND d.plan_id=t.plan_id "
+                    "AND d.task_json ->> 'proof_ref'=dep.proof_ref "
+                    "WHERE d.task_id IS NULL OR d.status <> 'PASS') "
+                    "ORDER BY t.created_at,t.task_json ->> 'proof_ref',t.task_id "
+                    "LIMIT %s FOR UPDATE OF t SKIP LOCKED",
                     (tenant_id, now_text, limit),
                 )
                 rows = [self._row_dict(cursor, raw) for raw in cursor.fetchall()]
