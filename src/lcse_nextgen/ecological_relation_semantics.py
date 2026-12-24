@@ -60,7 +60,7 @@ class EcologicalEnvironmentDenialWitnessV1:
     denial_evidence_refs: tuple[str, ...]
     witness_digest: str
 
-    def body(self) -> dict[str, Any]:
+    def payload(self) -> dict[str, Any]:
         return {
             "schema": "lcse-ecological-environment-denial-witness/1",
             "source_ref": self.source_ref,
@@ -79,10 +79,13 @@ class EcologicalEnvironmentDenialWitnessV1:
             "denial_evidence_refs": list(self.denial_evidence_refs),
         }
 
+    def body(self) -> dict[str, Any]:
+        return {**self.payload(), "witness_digest": self.witness_digest}
+
     @classmethod
     def create(cls, **values):
         provisional = cls(**values, witness_digest="")
-        return cls(**values, witness_digest=digest(provisional.body()))
+        return cls(**values, witness_digest=digest(provisional.payload()))
 
     @classmethod
     def from_body(cls, value: Any) -> "EcologicalEnvironmentDenialWitnessV1 | None":
@@ -183,7 +186,7 @@ class EcologicalEnvironmentDenialWitnessV1:
             not isinstance(self.witness_digest, str)
             or len(self.witness_digest) != 64
             or any(ch not in "0123456789abcdef" for ch in self.witness_digest)
-            or self.witness_digest != digest(self.body())
+            or self.witness_digest != digest(self.payload())
         ):
             issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_WITNESS_DIGEST_INVALID")
         return tuple(sorted(set(issues)))
