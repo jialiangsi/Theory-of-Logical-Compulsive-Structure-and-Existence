@@ -255,7 +255,7 @@ def _participant_projection(
     selected_truth = tuple(
         (
             candidate_id,
-            tuple((object_ref, truth[candidate_id][object_ref]) for object_ref in universe),
+            tuple((object_ref, table[candidate_id][object_ref]) for object_ref in universe),
         )
         for candidate_id in selected
     )
