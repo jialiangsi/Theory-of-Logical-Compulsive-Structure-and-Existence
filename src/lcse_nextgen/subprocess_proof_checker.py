@@ -172,6 +172,8 @@ class SubprocessIndependentProofChecker:
         self, plan, task, proof, certificate, bundle, *,
         idempotency_key: str, heartbeat: Callable[[], object],
     ) -> CheckerDecision:
+        if getattr(bundle, "schema_version", None) != "lcse-proof-replay-input/6":
+            raise ValueError("CHECKER_PROCESS_INPUT_BUNDLE_SCHEMA_UNSUPPORTED")
         if (
             not isinstance(certificate, ProofCertificateV2)
             or not callable(getattr(bundle, "validate", None))
@@ -190,6 +192,11 @@ class SubprocessIndependentProofChecker:
         self, plan, task, proof, *, idempotency_key: str,
         heartbeat: Callable[[], object], certificate=None, input_bundle=None,
     ) -> CheckerDecision:
+        if (
+            input_bundle is not None
+            and getattr(input_bundle, "schema_version", None) != "lcse-proof-replay-input/6"
+        ):
+            raise ValueError("CHECKER_PROCESS_INPUT_BUNDLE_SCHEMA_UNSUPPORTED")
         if (
             not isinstance(idempotency_key, str) or not idempotency_key.strip()
             or len(idempotency_key) > 256 or "\x00" in idempotency_key
