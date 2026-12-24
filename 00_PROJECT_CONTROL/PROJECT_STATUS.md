@@ -559,3 +559,15 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 - P_id target-contract renewal remains open and must be authority-approved for the exact changed scope digest; reducer cannot self-sign or silently reuse a prior contract.
 - V6 actual V4/two P_id/A→B→C/full V6 bundle/subprocess closure remains verified at its bounded cryptographic boundary; ecological relation semantics remain `DECLARED_NOT_FORMALIZED`, worker INCONCLUSIVE intentional.
 - Current stage: **NGM Research Kernel / V6 cryptographic proof-source closure / durable P(S)-OpenDomain proof lifecycle / authenticated SIR-RuleProtocol handoff orchestration / Alpha acceptance preparation**. Alpha NOT_RELEASED; Production GA NOT_STARTED; not merged to main.
+
+
+## 2026-12-24 authoritative continuation — P_id contract renewal closed at PostgreSQL integration-test level
+
+- Verified code/test HEAD: `af4bdefea768de061f4690e42e43668f6126d1d2ffd0454a6bc70afb7668807a`.
+- CI [51603628606](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51603628606) green: Python 3.11/3.12/3.13 each **792 passed / 4 skipped**; PostgreSQL 16 **71 passed**; compileall/JSON Schema checks passed.
+- P_id renewal now has a typed exact-scope request and `CONTRACT_RENEWAL_REQUIRED` reducer status. The reducer issues no P_id receipt while renewal is pending.
+- Added independent `PSIdentityTargetContractRenewalService`: it requires an approval verifier over exact request + exact proposed terms, authority signer/verifier agreement, exact scope binding, tenant match, durable store persistence, exact readback and integrity verification.
+- OpenDomain blocked result persists the typed request and recovers it from the journal. PostgreSQL E2E exercises object-axis and semantic-axis scope changes: no contract → typed renewal request → durable blocked recovery → authority-approved Ed25519 contract issuance in PostgreSQL store → new run → fresh `LOCKED_WITHIN_SCOPE` P_id receipt/certificate bound to the new contract. Old contracts remain immutable and are not reused.
+- Test authority approval verifier is deterministic, not a live enterprise identity approval service. KMS/HSM, real delegated authority, key rotation/revocation and operator approval workflow remain deployment tasks.
+- Remaining integrated runtime gate: compose actual `create_postgres_open_domain_application()`, Postgres candidate/P_id stores, trusted SIR builder, `OpenDomainProtocolApplicationService`, and `create_postgres_protocol_runtime()` in one least-privilege migration-runner-backed scenario. Real external provider effects, provider-side fencing/idempotency and independent authoritative readback remain open.
+- Current stage: **NGM Research Kernel / V6 cryptographic proof-source closure / durable P(S)-OpenDomain lifecycle with authority-gated P_id renewal / authenticated SIR-RuleProtocol orchestration / Alpha acceptance preparation**. Alpha NOT_RELEASED; Production GA NOT_STARTED; not merged to main.
