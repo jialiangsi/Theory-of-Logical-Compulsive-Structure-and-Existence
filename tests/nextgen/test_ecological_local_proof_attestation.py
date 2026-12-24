@@ -1280,7 +1280,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
 
     from dataclasses import asdict
     from lcse_nextgen.finite_rule_v2 import (
-        FiniteRuleExpressionV2, FiniteRuleOutputBindingV2,
+        FiniteRuleExpressionV2, FiniteRuleInputSlotV2, FiniteRuleOutputBindingV2,
         finite_rule_v2_digest,
     )
     from lcse_nextgen.rules import (
@@ -1299,7 +1299,72 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "rule:lcse.ecological.environment_derivation.source_core_preserved",
         "rule:lcse.ecological.environment_derivation.relation_conclusion",
         "rule:source-proof:root",
+        "rule:source-proof:root:A",
+        "rule:source-proof:root:B",
+        "rule:source-proof:root:C",
     )
+    source_root_specs = {
+        "A": {
+            "proof_ref": "proof:two-p-id-source:A",
+            "dependencies": ("proof:two-p-id-source:B",),
+            "input_effects": (
+                "ECOLOGICAL_PROOF_REFERENCE:LOCAL_PROOF_CERTIFICATE",
+                "ECOLOGICAL_PROOF_REFERENCE:P_ID_RECEIPT",
+            ),
+        },
+        "B": {
+            "proof_ref": "proof:two-p-id-source:B",
+            "dependencies": ("proof:two-p-id-source:C",),
+            "input_effects": (
+                "ECOLOGICAL_PROOF_REFERENCE:LOCAL_PROOF_CERTIFICATE",
+            ),
+        },
+        "C": {
+            "proof_ref": "proof:two-p-id-source:C",
+            "dependencies": (),
+            "input_effects": (),
+        },
+    }
+    source_root_rule_refs = {
+        letter: "rule:source-proof:root:" + letter
+        for letter in source_root_specs
+    }
+    source_root_expressions = {}
+    for letter, spec in source_root_specs.items():
+        proof_ref = spec["proof_ref"]
+        output = {
+            "structure_ref": "structure:" + proof_ref.removeprefix("proof:").replace(":", "-"),
+            "assignment": {
+                "proof_ref": proof_ref,
+                "dependency_refs_digest": digest(list(spec["dependencies"])),
+            },
+            "effect": "LOCAL_PROOF:PROVEN",
+        }
+        input_slots = tuple(
+            FiniteRuleInputSlotV2(
+                "slot:source-proof-dependency:" + str(index),
+                effect,
+                "structure:proof-reference",
+            )
+            for index, effect in enumerate(spec["input_effects"])
+        )
+        assignment_fields = tuple(sorted(output["assignment"].items()))
+        source_root_expressions[source_root_rule_refs[letter]] = FiniteRuleExpressionV2(
+            "finite-rule/2",
+            input_slots,
+            tuple((field, (value,)) for field, value in assignment_fields),
+            {"op": "const", "value": output["structure_ref"]},
+            tuple(
+                FiniteRuleOutputBindingV2(field, {"op": "const", "value": value})
+                for field, value in assignment_fields
+            ),
+            {
+                "op": "eq",
+                "field": assignment_fields[0][0],
+                "value": assignment_fields[0][1],
+            },
+            output["effect"],
+        )
     replay_expression = FiniteRuleExpressionV2(
         "finite-rule/2",
         (),
@@ -1335,7 +1400,9 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             evidence_requirements=(),
             status=RuleStatus.ACTIVE,
             formal_expression_ref="expr:two-pid-v6:" + ref.removeprefix("rule:"),
-            formal_expression_hash=finite_rule_v2_digest(replay_expression),
+            formal_expression_hash=finite_rule_v2_digest(
+                source_root_expressions.get(ref, replay_expression),
+            ),
             semantic_version=scope.semantic_domain.semantic_version,
             created_at=(NOW - timedelta(hours=2)).isoformat(),
         )
@@ -1467,13 +1534,16 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         local_authority_key, "issuer:two-p-id-v4-local-source",
     )
     source_rule_digests = {
-        "rule:source-proof:root": rule_digests["rule:source-proof:root"],
+        rule_ref: rule_digests[rule_ref]
+        for rule_ref in source_root_rule_refs.values()
     }
     local_reference_rule = "rule:lcse.ecological.proof_reference.local"
     local_reference_digest = rule_digests[local_reference_rule]
     source_c = _build_local_source(
         scope, "proof:two-p-id-source:C", (), (), local_authority, NOW,
-        rule_digests=source_rule_digests, claim_ref=scope.claim_ref,
+        rule_digests=source_rule_digests,
+        claim_ref=scope.claim_ref,
+        root_rule_ref=source_root_rule_refs["C"],
     )
     binding_c = _local_source_binding(
         source_c, "proof-node:two-p-id-source-B:child-C",
@@ -1482,7 +1552,9 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     source_b = _build_local_source(
         scope, "proof:two-p-id-source:B",
         (source_c["proof"].proof_ref,), (binding_c,), local_authority, NOW,
-        rule_digests=source_rule_digests, claim_ref=scope.claim_ref,
+        rule_digests=source_rule_digests,
+        claim_ref=scope.claim_ref,
+        root_rule_ref=source_root_rule_refs["B"],
     )
     binding_b = _local_source_binding(
         source_b, "proof-node:two-p-id-source-A:child-B",
@@ -1575,8 +1647,8 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         rule_ref=baseline_binding.rule_ref,
         rule_version=baseline_binding.rule_version,
         rule_digest=baseline_binding.rule_digest,
-        input_node_refs=(baseline_p_id_node.node_ref,),
-        input_slot_refs=("slot:two-p-id:baseline-p-id",),
+        input_node_refs=(),
+        input_slot_refs=(),
         claim_ref=scope.claim_ref,
         evidence_refs=baseline_evidence_refs,
         assumption_refs=(),
@@ -1586,9 +1658,11 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     source_a = _build_local_source(
         scope, "proof:two-p-id-source:A",
         (source_b["proof"].proof_ref,), (binding_b,), local_authority, NOW,
-        rule_digests=source_rule_digests, claim_ref=scope.claim_ref,
-        evidence_refs=baseline_evidence_refs,
-        extra_nodes=(baseline_p_id_node, baseline_reference_node),
+        rule_digests=source_rule_digests,
+        claim_ref=scope.claim_ref,
+        evidence_refs=(),
+        root_rule_ref=source_root_rule_refs["A"],
+        extra_nodes=(baseline_reference_node,),
     )
     provisional_binding_a = _local_source_binding(
         source_a, "proof-node:two-p-id:source-A",
@@ -2197,8 +2271,15 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             return rule, receipt
 
     class BundleExpressionProvider:
+        expressions = {
+            "expr:two-pid-v6:" + rule_ref.removeprefix("rule:"): expression
+            for rule_ref, expression in source_root_expressions.items()
+        }
         def resolve(self, expression_ref):
-            return replay_expression if expression_ref.startswith("expr:two-pid-v6:") else None
+            return self.expressions.get(
+                expression_ref,
+                replay_expression if expression_ref.startswith("expr:two-pid-v6:") else None,
+            )
 
     class BundleTargetContractStore:
         contracts = {
