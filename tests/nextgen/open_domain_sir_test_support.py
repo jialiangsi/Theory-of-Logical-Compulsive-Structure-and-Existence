@@ -32,8 +32,8 @@ class PostgresOpenDomainSIRAssemblyProvider:
                 updates[field.name] = self._rebind(current, build_input, field.name)
             return replace(value, **updates)
         if isinstance(value, tuple):
-            if field_name in {"evidence_refs", "positive_evidence_refs"} and (
-                not value or set(value) == {"evidence:anchor"}
+            if field_name in {"evidence_refs", "positive_evidence_refs"} and value and (
+                set(value) == {"evidence:anchor"}
             ):
                 return evidence_refs
             return tuple(self._rebind(item, build_input, field_name) for item in value)
