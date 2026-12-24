@@ -184,3 +184,26 @@ Candidate-level result presentation is now explicit and journal-stable: each res
 
 
 P_id/OpenDomain typed non-lock outcome coverage includes evidence conflict, solver budget exhaustion, rejected contract, bounded-only and not-representable statuses. All are journaled as IDENTITY_BLOCKED and short-circuit candidate generation. Candidate source-path assertions cover conflict, false/refuted, out-of-scope, formal invalidity, UNKNOWN and RESOURCE_LIMIT. Object/semantic fresh-contract re-proof and PostgreSQL scope-CAS E2E are now green. Remaining Alpha work is cross-artifact tamper/replay, solver and execution resource ceilings, operation postcondition/independent readback contracts, SIR/RuleProtocol semantic closure, and operator/security acceptance.
+
+
+## 11. 2026-12-24 proof-closure and OpenDomain runtime acceptance delta
+
+### Passed research-kernel gates
+
+- Real V4 relation artifact + two P_id participant receipts/contracts + signed revocation snapshot + A→B→C local proof-source closure are assembled by the actual V6 bundle builder with no validation monkeypatch.
+- Full V6 validation, canonical payload roundtrip and exact digest preservation pass.
+- The canonical V6 bundle runs through the actual isolated subprocess worker with a separately pinned trust profile. The worker verifies P_id, revocation, local source contracts/receipts, root target contract, rule publication receipts and bounded source closure. It returns INCONCLUSIVE while ecological proof-reference semantics remain unapproved; this is the required fail-closed result, not a failed integration.
+- Subprocess negatives cover forged P_id receipt, forged C-leaf revalidation receipt, altered root target-contract signature and an incorrect RuleProtocol publication authority key.
+- PostgreSQL OpenDomain runtime now durably journals SCOPE_COMMITTED → REVALIDATION_ENQUEUED → COMPLETED, registers the exact proof-revalidation plan idempotently, and replays registration after interruption.
+- Completed PASS/FAIL/INCONCLUSIVE proof-revalidation outcomes are projected by exact scope into subsequent OpenDomain proof processing. PASS replaces the active proof with its new scoped proof; FAIL removes the historical proof from active proof computation; INCONCLUSIVE remains unresolved.
+
+### Still blocking Alpha release
+
+1. P_id identity re-reduction must be an automatic durable workflow: re-run the reducer against the new immutable identity scope, obtain a fresh identity contract/receipt/revocation binding, and project it into the active identity proof set. Current P_id branch persists local proof revalidation plans but does not itself issue the fresh P_id receipt.
+2. Ecological proof-reference and obligation semantics must be frozen per relation kind, with falsifiers, scope/rank/time/precision rules, evidence policy and four-valued UNKNOWN/CONFLICT handling. Until then the V6 worker must remain INCONCLUSIVE; no ecological relation is SATISFIED.
+3. SIR/RuleProtocol must bind the admitted structure and proof obligations to operation semantics, pre/postconditions, authorization and resource budgets.
+4. Provider execution must use independent authorization, idempotent dispatch/outbox, fencing tokens, durable execution journal, authoritative readback and postcondition verification. A completed plan or provider acknowledgement is not VERIFIED_COMMITTED.
+5. The subprocess checker needs an actual OS sandbox boundary: non-root UID/GID, read-only filesystem, no ambient credentials, default-deny network, syscall confinement, cgroups and measured CPU/memory/time budgets.
+6. Deterministic Alpha packaging, migration/install/upgrade/rollback procedure, reference deployment, operational runbook, security review and adversarial/load acceptance remain outstanding.
+
+Current CI at research checkpoint 11f34c5561ee4eee841f0560417b86bb428169c72f55c2501abe86edddb251ff, run 51482888632: Python 3.11/3.12/3.13 each 777 passed / 3 skipped; PostgreSQL 16 69 passed. This is a green Engineering Candidate, not an Alpha release or Production GA.
