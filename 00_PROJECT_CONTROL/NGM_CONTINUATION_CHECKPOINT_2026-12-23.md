@@ -1559,3 +1559,33 @@ The subprocess adapter is not a complete OS sandbox. This branch remains an Engi
 - The same overlay is used during recovery. Existing new proofs are checked for immutable equality; a missing proof can only be projected while the local-scope head still matches the proof's scope, otherwise the pipeline fails closed.
 - Tests cover exact-scope filtering and PASS/FAIL/INCONCLUSIVE projection; PostgreSQL store lookup and the existing full OpenDomain journal/recovery integration pass.
 - This closes the previously missing local-proof revalidation feedback loop into subsequent P(S)/OpenDomain scope processing. It does not complete automatic P_id identity re-reduction, ecological relation semantic approval, external operation execution/readback, or production isolation. No relation is promoted to SATISFIED by this lifecycle alone.
+
+
+## 53. OpenDomain → SIR/RuleProtocol handoff integration test and fixture hardening (2026-12-24)
+
+### Verified code/test checkpoint
+
+- Code/test HEAD: `0d4b571970c966dab471158964d83b4b1a1a14264e34b52eec6573d607ead616`.
+- CI run [51586494882](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51586494882) fully green:
+  - Python 3.11/3.12/3.13: **782 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+  - compileall and JSON schema checks passed.
+
+### Handoff path exercised
+
+- Added an integration test for `OpenDomainProtocolHandoffService`: an admitted candidate and a `LOCKED_WITHIN_SCOPE` OpenDomain result carry a P_id proof/receipt binding; the bridge checks candidate digest and scope binding, loads the identity record, verifies the Ed25519 P_id receipt and signed revocation snapshot, checks the evidence snapshot, compiles SIR/0.2 to the signed backend profile and RuleProtocol 2.2 artifact, and delegates the exact protocol/SIR pair to the injected protocol runtime.
+- The test verifies the resulting SIR and RuleProtocol hashes, receipt/certificate references, and that the runtime receives the same SIR object.
+- Test fixture corrections: derive tenant identity from the trusted protocol scope context (not a nonexistent SIR anchor field); make the reusable P_id receipt/revocation fixture honor its explicit tenant and supplied validation time. The test now uses the same frozen instant as its signed SIR/evidence/plan-context fixtures. No production validation logic was changed to accommodate the test.
+- CI history includes intermediate red runs while correcting the fixture's tenant and clock binding; the final run above is green.
+
+### Claim boundary
+
+This test exercises the handoff service with synthetic candidate/identity stores, signed test keys, and a recording protocol-runtime stub. It proves the bridge's admission-to-SIR/RuleProtocol handoff contract, not a PostgreSQL-backed bridge deployment, real authorization decision, external provider side effect, authoritative provider readback, or full lifecycle completion. The separate Alpha demo still uses `SIMULATED_TEST_ADAPTER` and explicitly performs no external side effects.
+
+### Next engineering continuation
+
+1. Add adversarial bridge negatives for tenant mismatch, stale/revoked identity receipt, candidate digest drift, scope digest drift, and backend/protocol trust failure; assert the runtime is never called.
+2. Compose the bridge with `create_postgres_protocol_runtime` and the authenticated PostgreSQL OpenDomain application boundary; verify durable request/SIR snapshot persistence and recovery.
+3. Close the still-open P_id contract renewal boundary: new scope requires a newly signed, authority-approved target contract before reducer execution; do not silently clone or self-issue a contract when object/semantic language changes.
+4. Connect typed P_task/P_exec constraints and SIR readback contracts to authorization, provider fencing, idempotent dispatch, independent postcondition evidence and authoritative readback.
+5. Proceed to deterministic Alpha package/deployment gates only after the above end-to-end path and sandbox acceptance are demonstrable.
