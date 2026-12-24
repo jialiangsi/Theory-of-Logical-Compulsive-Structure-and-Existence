@@ -56,6 +56,7 @@ class EcologicalRelationKind(str, Enum):
 
 
 class EcologicalRelationAvailability(str, Enum):
+    FORMALIZED = "FORMALIZED"
     DECLARED_NOT_FORMALIZED = "DECLARED_NOT_FORMALIZED"
     RESERVED_NON_OPERATIONAL = "RESERVED_NON_OPERATIONAL"
 
@@ -788,6 +789,11 @@ def ecological_relation_availability(
         raise TypeError("ECOLOGICAL_RELATION_KIND_INVALID")
     if kind is EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN:
         return EcologicalRelationAvailability.RESERVED_NON_OPERATIONAL
+    if kind in {
+        EcologicalRelationKind.BOUNDARY_EXCLUSION,
+        EcologicalRelationKind.BINARY_OPPOSITION,
+    }:
+        return EcologicalRelationAvailability.FORMALIZED
     return EcologicalRelationAvailability.DECLARED_NOT_FORMALIZED
 
 
