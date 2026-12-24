@@ -53,7 +53,7 @@ class EvidenceVerifier:
         )
 
 
-def build_receipt(revoked_refs=()):
+def build_receipt(revoke_self=False):
     identity_private = Ed25519PrivateKey.generate()
     identity_signer = Ed25519PSIdentityReceiptSigner(
         identity_private, "ed25519:sir-adapter-identity",
@@ -111,7 +111,7 @@ def build_receipt(revoked_refs=()):
         sequence=1,
         issued_at=(NOW - timedelta(minutes=1)).isoformat(),
         expires_at=(NOW + timedelta(minutes=4)).isoformat(),
-        revoked_receipt_refs=tuple(sorted(revoked_refs)),
+        revoked_receipt_refs=(receipt.receipt_ref,) if revoke_self else (),
     )
     receipt_verifier = Ed25519PSIdentityReceiptVerifier(
         identity_private.public_key(), receipt.verifier_id,
@@ -182,12 +182,11 @@ def test_sir_identity_trust_adapter_rejects_receipt_scope_evidence_and_signature
 
 
 def test_sir_identity_trust_adapter_rejects_revoked_receipt():
-    record, receipt_verifier, snapshot, revocation_verifier = build_receipt()
-    revoked_record, _, revoked_snapshot, _ = build_receipt(
-        revoked_refs=(record.receipt.receipt_ref,),
+    record, receipt_verifier, revoked_snapshot, revocation_verifier = build_receipt(
+        revoke_self=True,
     )
-    # The provider returns a signed snapshot whose revocation list contains the
-    # receipt being presented, while the identity record remains unchanged.
+    # The provider returns a validly signed snapshot whose revocation list
+    # contains the exact receipt being presented.
     verifier = make_verifier(
         record, receipt_verifier, revoked_snapshot, revocation_verifier,
     )
