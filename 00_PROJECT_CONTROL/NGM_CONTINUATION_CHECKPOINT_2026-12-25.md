@@ -120,6 +120,14 @@ However, the single integrated cryptographic end-to-end acceptance test is still
 
 These are meaningful separate validations, but they do not prove the complete chain above in one subprocess test. Do not report V6 proof closure, P(S)/OpenDomain runtime closure, or ecological relation admission as fully closed until the integrated test passes.
 
+## 4.1 New audit finding after the checkpoint
+
+A focused audit of the existing integrated V6 test found that it does construct a real V6 root bundle and invokes the isolated subprocess worker, but A/B/C source-task receipts are still signed over synthetic tuple digests rather than actual source V6 bundle digests. The test intentionally expects the root worker to return INCONCLUSIVE while the relation family remains DECLARED_NOT_FORMALIZED. This must remain fail-closed.
+
+A further contract-role mismatch blocks genuine source-task PASS: the source task's historical proof target contract is distinct from the expanded relation-root target contract, but the V6 bundle/checker currently has only one target_contract role. The non-root worker path also reaches the relation semantic availability gate before source-certificate replay. See `02_ARCHITECTURE/NGM_V6_SOURCE_TASK_REPLAY_CONTRACT_SEPARATION_V1.md` for the exact evidence, role separation and acceptance sequence.
+
+This supersedes any interpretation that the previous V6 integration fixture already satisfies the full source-task replay acceptance gate. The next work is to add the separate source-proof contract role to V6 in a backward-compatible way, let non-root source tasks replay independently, bind each signed PASS receipt to an actual immutable source-bundle digest, and only then assemble the root V6 closure. Root relation semantics remain INCONCLUSIVE until separately formalized.
+
 ## 5. Alpha and production status
 
 | Stage | Status | Evidence / remaining work |
