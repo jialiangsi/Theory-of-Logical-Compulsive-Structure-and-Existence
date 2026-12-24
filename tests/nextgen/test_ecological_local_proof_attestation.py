@@ -2201,13 +2201,25 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             return replay_expression if expression_ref.startswith("expr:two-pid-v6:") else None
 
     class BundleTargetContractStore:
+        contracts = {
+            target_contract.contract_ref: target_contract,
+            **{
+                item["contract"].contract_ref: item["contract"]
+                for item in (source_a, source_b, source_c)
+            },
+        }
         def get(self, contract_ref):
-            return target_contract if contract_ref == target_contract.contract_ref else None
+            return self.contracts.get(contract_ref)
 
     class BundleScopeSnapshotProvider:
         snapshots = {
             "open-domain-scope-sha256:" + scope.scope_digest: scope,
             "open-domain-scope-sha256:" + relation_scope.scope_digest: relation_scope,
+            **{
+                "open-domain-scope-sha256:" + item["scope_snapshot"].scope_digest:
+                    item["scope_snapshot"]
+                for item in (source_a, source_b, source_c)
+            },
         }
         def get_scope_snapshot_by_ref(self, snapshot_ref):
             return self.snapshots.get(snapshot_ref)
@@ -2226,6 +2238,23 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         trust_profile_ref="checker-trust-profile:two-pid-v6-e2e",
         clock=lambda: NOW,
     )
+    # Each non-root source task receives a real V6 bundle with two distinct
+    # contract roles: the expanded relation contract and its own historical
+    # source-proof contract. The root bundle keeps only the relation contract.
+    source_bundles = {}
+    for source in (source_a, source_b, source_c):
+        source_proof = source["proof"]
+        source_bundle = builder.build(
+            source_plan,
+            source_tasks[source_proof.proof_ref],
+            source_proof,
+            source["certificate"],
+        )
+        assert source_bundle.validate() == ()
+        assert source_bundle.target_contract == target_contract
+        assert source_bundle.source_proof_target_contract == source["contract"]
+        source_bundles[source_proof.proof_ref] = source_bundle
+
     replay_bundle = builder.build(
         source_plan,
         source_tasks[root_proof.proof_ref],
@@ -2233,6 +2262,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         relation_certificate,
         ecological_proof_reference_attestations=attestations,
     )
+    assert replay_bundle.source_proof_target_contract is None
     assert replay_bundle.schema_version == "lcse-proof-replay-input/6"
     assert replay_bundle.validate() == ()
     replay_payload = replay_bundle.to_payload()
