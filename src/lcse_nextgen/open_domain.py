@@ -805,7 +805,14 @@ class OpenDomainPipeline:
                 and isinstance(outcome.new_proof, LocalProofRecord)
             ):
                 if self.local_scope_store is not None:
-                    self.local_scope_store.record_proof(outcome.new_proof, now=now)
+                    existing = self.local_scope_store.get_proof(outcome.new_proof.proof_ref)
+                    if existing is None:
+                        current = self.local_scope_store.get_scope(scope_id)
+                        if current is None or current.scope.scope_digest != scope_digest:
+                            raise ValueError("OPEN_DOMAIN_REVALIDATED_PROOF_PROJECTION_SCOPE_CONFLICT")
+                        self.local_scope_store.record_proof(outcome.new_proof, now=now)
+                    elif existing.proof != outcome.new_proof:
+                        raise ValueError("OPEN_DOMAIN_REVALIDATED_PROOF_PROJECTION_IMMUTABLE_CONFLICT")
 
         superseded = {
             proof_ref for proof_ref, outcome in latest_by_historical.items()
@@ -1641,6 +1648,9 @@ class OpenDomainPipeline:
             current_scope = self.local_scope_store.get_scope(scope_snapshot.scope_id)
             if current_scope is None:
                 raise ValueError("OPEN_DOMAIN_RECOVERY_LOCAL_SCOPE_MISSING")
+            proofs = self._overlay_revalidated_local_proofs(
+                scope_snapshot.scope_id, input_local_scope.scope_digest, proofs, now=now,
+            )
             result_local_digest = result_scope.to_local_scope().scope_digest
             if journal.state == "SCOPE_PLANNED":
                 if current_scope.scope.scope_digest == input_local_scope.scope_digest:
@@ -1670,6 +1680,9 @@ class OpenDomainPipeline:
                 recovered_proof_map[stored_proof.proof_ref] = stored_proof
             proofs = tuple(
                 recovered_proof_map[key] for key in sorted(recovered_proof_map)
+            )
+            proofs = self._overlay_revalidated_local_proofs(
+                scope_snapshot.scope_id, input_local_scope.scope_digest, proofs, now=now,
             )
             for proof in proofs:
                 impact = self.local_scope_store.get_proof_impact(
@@ -3054,6 +3067,9 @@ class OpenDomainPipeline:
             )
 
         if self.local_scope_store is not None and local_scope_version is not None:
+            proofs = self._overlay_revalidated_local_proofs(
+                scope_snapshot.scope_id, input_local_scope.scope_digest, proofs, now=now,
+            )
             if result_scope.scope_digest != frozen_scope_digest:
                 expanded = self.local_scope_store.expand_scope(
                     local_delta, expected_version=local_scope_version.version, now=now,
@@ -3073,6 +3089,9 @@ class OpenDomainPipeline:
                 persisted_proof_map[stored_proof.proof_ref] = stored_proof
             proofs = tuple(
                 persisted_proof_map[key] for key in sorted(persisted_proof_map)
+            )
+            proofs = self._overlay_revalidated_local_proofs(
+                scope_snapshot.scope_id, input_local_scope.scope_digest, proofs, now=now,
             )
             for proof in proofs:
                 impact = self.local_scope_store.get_proof_impact(
