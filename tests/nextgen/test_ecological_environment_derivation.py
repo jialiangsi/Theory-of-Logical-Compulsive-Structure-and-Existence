@@ -254,19 +254,6 @@ def _world():
         "TARGETS_INDEPENDENT": INDEPENDENCE_REFS,
         "TARGET_DENIAL_COLLAPSES_SOURCE_CORE": TRANSITION_REFS,
     }
-    artifact = SimpleNamespace(
-        relation_ref=RELATION_REF,
-        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION.value,
-        participant_refs=("object:a", "object:b"),
-        proof_obligation_kinds=constraint.proof_obligation_kinds,
-        required_proof_refs=constraint.required_proof_refs,
-        relation_constraint_element_bindings=constraint.relation_constraint_element_bindings,
-        obligation_bindings=tuple(
-            SimpleNamespace(obligation_kind=kind, required_proof_refs=obligation_refs[kind])
-            for kind in constraint.proof_obligation_kinds
-        ),
-    )
-
     root = SimpleNamespace(
         node_ref="proof-node:environment-parameter:test",
         output_structure={
@@ -396,7 +383,7 @@ def _world():
             "subject_ref": subject_ref,
             "facts": facts,
         }
-        return {**payload, "witness_digest": digest(payload)}
+        return payload
 
     element_digest = digest({
         "constraint_ref": element.constraint_ref,
@@ -502,8 +489,6 @@ def _world():
             assignment = {
                 "proof_ref": proof_ref, "relation_ref": RELATION_REF,
             }
-            if proof_ref in obligation_witnesses:
-                assignment["environment_obligation_witnesses"] = obligation_witnesses[proof_ref]
             generic_root = SimpleNamespace(
                 node_ref="proof-node:local-proof:" + proof_ref.split(":")[-1],
                 output_structure={"assignment": assignment},
@@ -547,17 +532,75 @@ def _world():
         "negation_derived_trigger_original_ca": True,
         "relation_valid": True,
     }
+    witnesses_by_kind = {}
+    for witness_list in obligation_witnesses.values():
+        for witness in witness_list:
+            witnesses_by_kind.setdefault(witness["obligation_kind"], []).append(witness)
+    obligation_nodes = []
+    obligation_bindings = []
+    for obligation_kind in constraint.proof_obligation_kinds:
+        witnesses = sorted(
+            witnesses_by_kind.get(obligation_kind, ()),
+            key=lambda item: item["subject_ref"],
+        )
+        node_witnesses = witnesses or (None,)
+        node_refs = []
+        output_digests = []
+        for index, witness in enumerate(node_witnesses):
+            node_ref = (
+                "proof-node:environment-obligation:"
+                + obligation_kind.lower() + ":" + str(index)
+            )
+            assignment = {
+                "obligation_kind": obligation_kind,
+                "required_proof_refs_digest": digest(list(obligation_refs[obligation_kind])),
+            }
+            if witness is not None:
+                assignment["environment_obligation_witness"] = witness
+            output = {
+                "structure_ref": "structure:environment-obligation:" + obligation_kind.lower(),
+                "assignment": assignment,
+                "effect": "ECOLOGICAL_OBLIGATION:" + obligation_kind + ":PROVEN",
+            }
+            output_digest = digest(output)
+            obligation_nodes.append(SimpleNamespace(
+                node_ref=node_ref,
+                input_node_refs=(),
+                output_structure=output,
+                output_digest=output_digest,
+            ))
+            node_refs.append(node_ref)
+            output_digests.append(output_digest)
+        obligation_bindings.append(SimpleNamespace(
+            obligation_kind=obligation_kind,
+            required_proof_refs=obligation_refs[obligation_kind],
+            certificate_node_refs=tuple(node_refs),
+            expected_effect="ECOLOGICAL_OBLIGATION:" + obligation_kind + ":PROVEN",
+            expected_output_digests=tuple(output_digests),
+        ))
+    artifact = SimpleNamespace(
+        relation_ref=RELATION_REF,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION.value,
+        participant_refs=("object:a", "object:b"),
+        proof_obligation_kinds=constraint.proof_obligation_kinds,
+        required_proof_refs=constraint.required_proof_refs,
+        relation_constraint_element_bindings=constraint.relation_constraint_element_bindings,
+        obligation_bindings=tuple(obligation_bindings),
+    )
+    relation_root_output = {
+        "structure_ref": "structure:environment-derivation",
+        "assignment": relation_root_assignment,
+        "effect": "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+    }
     relation_root = SimpleNamespace(
         node_ref="proof-node:environment-derivation:root",
-        output_structure={
-            "structure_ref": "structure:environment-derivation",
-            "assignment": relation_root_assignment,
-            "effect": "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
-        },
+        input_node_refs=tuple(item.node_ref for item in obligation_nodes),
+        output_structure=relation_root_output,
+        output_digest=digest(relation_root_output),
     )
     relation_certificate = SimpleNamespace(
         root_node_ref=relation_root.node_ref,
-        nodes=(relation_root,),
+        nodes=(relation_root, *obligation_nodes),
         validate=lambda: (),
     )
     def p_id_attestation(participant_ref, contract, record, parent_proof_ref="",
@@ -610,6 +653,39 @@ def _world():
         "relation_certificate": relation_certificate,
     }
 
+
+
+def _replace_relation_obligation_witness(args, obligation_kind, subject_ref, mutate):
+    artifact = args["artifact"]
+    certificate = args["relation_certificate"]
+    binding = next(
+        item for item in artifact.obligation_bindings
+        if item.obligation_kind == obligation_kind
+    )
+    nodes = list(certificate.nodes)
+    node_index = next(
+        index for index, node in enumerate(nodes)
+        if node.node_ref in binding.certificate_node_refs
+        and node.output_structure["assignment"].get(
+            "environment_obligation_witness", {}
+        ).get("subject_ref") == subject_ref
+    )
+    node = nodes[node_index]
+    output = dict(node.output_structure)
+    assignment = dict(output["assignment"])
+    mutate(assignment)
+    output["assignment"] = assignment
+    nodes[node_index] = SimpleNamespace(
+        node_ref=node.node_ref,
+        input_node_refs=getattr(node, "input_node_refs", ()),
+        output_structure=output,
+        output_digest=digest(output),
+    )
+    args["relation_certificate"] = SimpleNamespace(
+        root_node_ref=certificate.root_node_ref,
+        nodes=tuple(nodes),
+        validate=certificate.validate,
+    )
 
 def test_environment_derivation_recomputes_source_p_id_preservation_and_target_independence():
     args = _world()
