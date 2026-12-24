@@ -38,7 +38,8 @@ from lcse_nextgen.postgres_ps_identity_store import PostgresPSIdentityRecordStor
 from lcse_nextgen.postgres_ps_identity_contract_store import PostgresPSIdentityTargetContractStore
 from lcse_nextgen.ps_identity_sources import (
     Ed25519PSIdentityTargetContractSigner, PSIdentityTargetContractV1,
-    PSIdentityTargetContractTerms, PSIdentityTargetContractApprovalSigner,
+    PSIdentityTargetContractTerms, PSIdentityTargetContractApprovalRequestV1,
+    PSIdentityTargetContractApprovalSigner,
     Ed25519PSIdentityTargetContractApprovalVerifier,
     PSIdentityTargetContractRenewalService, EvidenceBackedPSReductionSourceResolver,
 )
@@ -2697,6 +2698,11 @@ def test_postgres_p_id_contract_renewal_persists_signed_approval_and_reduces_new
         constants=old_contract.constants,
         candidate_language_complete=old_contract.candidate_language_complete,
     )
+    approval_request = PSIdentityTargetContractApprovalRequestV1.create(
+        expanded_scope, snapshot, target_structure_ref="object:a",
+        requester_ref="service:postgres-open-domain-renewal",
+        now=P_ID_NOW - timedelta(minutes=1),
+    )
     approval_private = Ed25519PrivateKey.generate()
     approval_signer = PSIdentityTargetContractApprovalSigner(
         approval_private, "ed25519:ps-identity-contract-approval:postgres",
@@ -2711,6 +2717,7 @@ def test_postgres_p_id_contract_renewal_persists_signed_approval_and_reduces_new
         "tenant_ref": tenant,
         "scope_id": expanded_scope.scope_id,
         "target_structure_ref": "object:a",
+        "request_ref": approval_request.request_ref,
         "scope_digest": identity_scope.scope_digest,
         "object_domain_digest": expanded_scope.object_domain.snapshot_digest,
         "semantic_version": expanded_scope.semantic_domain.semantic_version,
@@ -2739,7 +2746,7 @@ def test_postgres_p_id_contract_renewal_persists_signed_approval_and_reduces_new
     )
     renewed = renewal.issue(
         expanded_scope, snapshot, target_structure_ref="object:a",
-        terms=terms, approval=approval, now=P_ID_NOW,
+        terms=terms, approval_request=approval_request, approval=approval, now=P_ID_NOW,
     )
     assert renewed.scope_digest == identity_scope.scope_digest
     assert store.get(tenant, expanded_scope.scope_id, "object:a", identity_scope.scope_digest) == renewed
@@ -2778,7 +2785,8 @@ def test_postgres_p_id_contract_renewal_persists_signed_approval_and_reduces_new
     ):
         renewal.issue(
             expanded_scope, snapshot, target_structure_ref="object:a",
-            terms=terms, approval=tampered_approval, now=P_ID_NOW,
+            terms=terms, approval_request=approval_request,
+            approval=tampered_approval, now=P_ID_NOW,
         )
     assert store.verify_integrity()
 
