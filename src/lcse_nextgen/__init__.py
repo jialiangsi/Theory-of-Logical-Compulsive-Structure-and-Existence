@@ -561,3 +561,11 @@ __all__ += [
     "OpenDomainProtocolApplicationResult", "OpenDomainProtocolApplicationService",
     "TrustedOpenDomainSIRBuilder",
 ]
+
+
+from .open_domain_sir_builder import (
+    OpenDomainSIRBuildInput, OpenDomainSIRAssemblyProvider, OpenDomainSIRBuilder,
+)
+__all__ += [
+    "OpenDomainSIRBuildInput", "OpenDomainSIRAssemblyProvider", "OpenDomainSIRBuilder",
+]
