@@ -1,4 +1,6 @@
 from dataclasses import asdict, replace
+
+import pytest
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from types import SimpleNamespace
@@ -22,11 +24,13 @@ from lcse_nextgen.ps_identity import (
     PSIdentityLockStatus, PSIdentityRecord, PSIdentityReductionService,
     PIdIdentityProofNodeVerifier,
     PSReductionProjection, PSReductionSourceSnapshot, SnapshotPSReductionProjector,
+    PSIdentityTargetContractRenewalRequired, PSIdentityTargetContractRenewalRequest,
 )
 from lcse_nextgen.proof_certificate_v2 import build_p_id_identity_certificate_v2
 from lcse_nextgen.ps_identity_sources import (
     Ed25519PSIdentityTargetContractSigner, Ed25519PSIdentityTargetContractVerifier,
     InMemoryPSIdentityTargetContractStore, EvidenceBackedPSReductionSourceResolver,
+    PSIdentityTargetContractV1,
 )
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
@@ -191,6 +195,116 @@ def make_service(*, projector=None, store=None):
 def evidence_snapshot():
     return SimpleNamespace(snapshot_digest=h("source-evidence-snapshot"), tenant_ref="tenant:alpha")
 
+
+
+
+def test_missing_exact_scope_contract_returns_typed_authority_renewal_request():
+    scope = make_scope()
+    evidence = evidence_snapshot()
+    store = InMemoryPSIdentityTargetContractStore("tenant:alpha")
+    private = Ed25519PrivateKey.generate()
+    contract_verifier = Ed25519PSIdentityTargetContractVerifier(
+        private.public_key(), "ed25519:contract-renewal-test:v1",
+        issuer_ref="issuer:contract-renewal-test",
+    )
+    resolver = EvidenceBackedPSReductionSourceResolver(
+        contract_store=store,
+        contract_verifier=contract_verifier,
+        evidence_verifier=SimpleNamespace(verify=lambda *_args, **_kwargs: True),
+        revocation_verifier=SimpleNamespace(verify=lambda *_args, **_kwargs: True),
+    )
+
+    with pytest.raises(PSIdentityTargetContractRenewalRequired) as raised:
+        resolver.resolve(
+            scope, evidence, target_structure_ref="object:a", now=NOW,
+        )
+
+    request = raised.value.request
+    assert isinstance(request, PSIdentityTargetContractRenewalRequest)
+    assert request.validate() == ()
+    assert request.tenant_ref == scope.tenant_ref
+    assert request.scope_id == scope.scope_id
+    assert request.target_structure_ref == "object:a"
+    assert request.scope_digest == scope.to_identity_local_scope("object:a").scope_digest
+    assert request.source_evidence_snapshot_digest == evidence.snapshot_digest
+    assert request.scope_evidence_snapshot_digest == scope.evidence_domain.snapshot_digest
+    assert request.expected_contract_binding()["scope_digest"] == request.scope_digest
+    assert request.request_ref.startswith("ps-identity-contract-renewal-sha256:")
+
+
+def test_old_p_id_target_contract_is_not_reused_after_identity_scope_changes():
+    scope = make_scope()
+    evidence = evidence_snapshot()
+    private = Ed25519PrivateKey.generate()
+    verifier_id = "ed25519:contract-renewal-test:v1"
+    issuer_ref = "issuer:contract-renewal-test"
+    signer = Ed25519PSIdentityTargetContractSigner(
+        private, verifier_id, issuer_ref=issuer_ref,
+    )
+    verifier = Ed25519PSIdentityTargetContractVerifier(
+        private.public_key(), verifier_id, issuer_ref=issuer_ref,
+    )
+    store = InMemoryPSIdentityTargetContractStore("tenant:alpha")
+    identity_scope = scope.to_identity_local_scope("object:a")
+    old_contract = signer.sign({
+        "tenant_ref": scope.tenant_ref,
+        "scope_id": scope.scope_id,
+        "scope_digest": identity_scope.scope_digest,
+        "target_structure_ref": "object:a",
+        "object_domain_digest": scope.object_domain.snapshot_digest,
+        "semantic_version": scope.semantic_domain.semantic_version,
+        "precision_ref": scope.semantic_domain.precision_ref,
+        "logic_layer_ref": scope.logic_layer_ref,
+        "limiting_standard_ref": scope.limiting_standard_ref,
+        "application_range_ref": scope.application_range_ref,
+        "time_window_ref": scope.time_window_ref,
+        "rank_ref": scope.rank_ref,
+        "target_extension": ("object:a",),
+        "candidate_language_ref": "language:eag-ps",
+        "candidate_language_version": "0.2.0",
+        "candidate_generator_ref": "eag-ps-finite-enumerator",
+        "candidate_generator_version": "0.2.0",
+        "schema": (("active", "Bool"),),
+        "constants": (("active", (False, True)),),
+        "candidate_language_complete": True,
+        "source_evidence_snapshot_digest": evidence.snapshot_digest,
+        "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
+        "rule_snapshot_ref": scope.rule_snapshot_ref,
+        "rule_version": scope.rule_version,
+        "rule_snapshot_digest": dict(scope.parameter_digests)["rule_snapshot"],
+        "issued_at": (NOW - timedelta(minutes=1)).isoformat(),
+        "expires_at": (NOW + timedelta(hours=1)).isoformat(),
+    })
+    assert old_contract.validate() == ()
+    assert store.put(old_contract)
+
+    changed_semantics = replace(
+        scope.semantic_domain, semantic_version="sem:v2",
+    )
+    changed_scope = replace(scope, semantic_domain=changed_semantics)
+    assert changed_scope.validate() == ()
+    new_identity_scope = changed_scope.to_identity_local_scope("object:a")
+    assert new_identity_scope.scope_digest != old_contract.scope_digest
+
+    resolver = EvidenceBackedPSReductionSourceResolver(
+        contract_store=store,
+        contract_verifier=verifier,
+        evidence_verifier=SimpleNamespace(verify=lambda *_args, **_kwargs: True),
+        revocation_verifier=SimpleNamespace(verify=lambda *_args, **_kwargs: True),
+    )
+    with pytest.raises(PSIdentityTargetContractRenewalRequired) as raised:
+        resolver.resolve(
+            changed_scope, evidence, target_structure_ref="object:a", now=NOW,
+        )
+    request = raised.value.request
+    assert request.scope_digest == new_identity_scope.scope_digest
+    assert request.scope_digest != old_contract.scope_digest
+    assert store.get(
+        "tenant:alpha", scope.scope_id, "object:a", old_contract.scope_digest,
+    ) == old_contract
+    assert store.get(
+        "tenant:alpha", changed_scope.scope_id, "object:a", request.scope_digest,
+    ) is None
 
 def test_ps_identity_service_issues_scope_bound_receipt_only_after_checker_and_readback():
     scope = make_scope()
