@@ -305,3 +305,14 @@ The P_id renewal path now has distinct approval and contract-signing trust roots
 CI run `51592116331`: Python 3.11/3.12/3.13 each 783 passed / 4 skipped; PostgreSQL 16 71 passed.
 
 Still required before Alpha: production HSM/KMS-backed approval and contract keys, real approval workflow, signature/expiry/cross-scope/cross-tenant replay and event-tamper negatives, authority key rotation/revocation, automatic pending-approval lifecycle and re-reduction coordinator integration, plus live provider/readback and OS sandbox/package/ops/security/load acceptance.
+
+
+## 20. P_id renewal adversarial approval and trust-root separation gates (2026-12-24)
+
+The authority renewal service now refuses tampered approval signatures, expired approvals, cross-target/scope replay, altered target-extension/language terms, unrelated approval keys, and configurations where approval and contract-signing verifier IDs or issuer refs are the same. The approval-verifier Protocol is exported so production HSM/KMS-backed implementations can be supplied without exposing signing keys to the reducer.
+
+The PostgreSQL contract store persists the full signed approval payload/ref/digest in the same append-only contract event. A migration-owner attempt to mutate that event is rejected by the immutable trigger, and the event chain remains valid.
+
+CI run `51593260464`: Python 3.11/3.12/3.13 each 783 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+Still required before Alpha: durable OpenDomain PENDING_AUTHORITY_APPROVAL state and signed renewal-request workflow, approval consumption and automatic P_id re-reduction against frozen snapshots, production key rotation/revocation/HSM/KMS, live approval service, plus real provider/readback, OS sandbox and deployment/operations/security/load acceptance.
