@@ -951,10 +951,7 @@ def test_proof_replay_bundle_v6_builder_rejects_unattested_v4_ecological_artifac
     artifact = replace(artifact, artifact_ref=artifact.expected_artifact_ref)
     assert artifact.validate() == ()
 
-    authority = HMACProofTargetContractAuthority(
-        b"proof-replay-v6-ecological-target-contract-key",
-        "issuer:proof-replay-v6-ecological",
-    )
+    authority = local_authority
     target_contract = authority.sign(
         tenant_ref=scope.tenant_ref,
         scope_id=scope.scope_id,
