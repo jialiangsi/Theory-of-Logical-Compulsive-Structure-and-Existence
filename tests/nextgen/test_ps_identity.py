@@ -683,20 +683,13 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
             terms=terms, approval=expired_approval, now=NOW,
         )
 
-    different_scope = replace(
-        expanded_scope,
-        object_domain=replace(
-            expanded_scope.object_domain,
-            snapshot_ref="objects:alpha:other-authority-scope",
-            closure_certificate_ref="proof:closed-object-universe:other-authority-scope",
-        ),
-    )
+    cross_target_terms = replace(terms, target_extension=("object:b",))
     with pytest.raises(
         ValueError, match="PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_VERIFICATION_FAILED",
     ):
         renewal.issue(
-            different_scope, snapshot, target_structure_ref="object:a",
-            terms=terms, approval=approval, now=NOW,
+            expanded_scope, snapshot, target_structure_ref="object:b",
+            terms=cross_target_terms, approval=approval, now=NOW,
         )
 
     wrong_approval_key = Ed25519PrivateKey.generate()
