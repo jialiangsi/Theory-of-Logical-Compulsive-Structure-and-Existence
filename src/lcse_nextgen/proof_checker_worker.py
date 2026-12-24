@@ -728,7 +728,7 @@ class HMACReferenceTrustProfile:
                         str(item) for item in getattr(node_result, "issues", ())
                     ))
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as exc:
-            return fail("P_ID_REPLAY_EXCEPTION:" + type(exc).__name__)
+            return fail("P_ID_REPLAY_EXCEPTION:" + type(exc).__name__ + ":" + str(exc))
         return True
 
     def _verify_local_proof_attestation(self, bundle, attestation, now):
