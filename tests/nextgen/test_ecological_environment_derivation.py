@@ -161,18 +161,20 @@ def _world():
         expanded_scope, (expanded_contract_a, expanded_contract_b), contract_verifier,
         original_resolver.evidence_verifier, original_resolver.revocation_verifier,
     )
+    baseline_store = MemoryIdentityStore()
+    expanded_store = MemoryIdentityStore()
     baseline_service = PSIdentityReductionService(
         projector=SnapshotPSReductionProjector(baseline_resolver),
         signer=receipt_seed.signer,
         receipt_verifier=receipt_verifier,
-        record_store=MemoryIdentityStore(),
+        record_store=baseline_store,
         checker_version=receipt_seed.checker_version,
     )
     expanded_service = PSIdentityReductionService(
         projector=SnapshotPSReductionProjector(expanded_resolver),
         signer=receipt_seed.signer,
         receipt_verifier=receipt_verifier,
-        record_store=MemoryIdentityStore(),
+        record_store=expanded_store,
         checker_version=receipt_seed.checker_version,
     )
     baseline_result = baseline_service.reduce(
@@ -187,6 +189,12 @@ def _world():
     assert baseline_result.status is PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
     assert expanded_a_result.status is PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
     assert expanded_b_result.status is PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
+    baseline_identity_record = baseline_store.get(baseline_result.receipt_ref)
+    expanded_identity_record_a = expanded_store.get(expanded_a_result.receipt_ref)
+    expanded_identity_record_b = expanded_store.get(expanded_b_result.receipt_ref)
+    assert baseline_identity_record is not None
+    assert expanded_identity_record_a is not None
+    assert expanded_identity_record_b is not None
 
     element = EcologicalRelationConstraintElementProofInput(
         constraint_ref="constraint:delegated-agency:boundary",
@@ -302,26 +310,26 @@ def _world():
         )
 
     baseline_attestation = p_id_attestation(
-        "object:a", baseline_contract, baseline_result.proof_record,
+        "object:a", baseline_contract, baseline_identity_record,
         SOURCE_CORE_REF, baseline_scope,
     )
     direct_a_attestation = p_id_attestation(
-        "object:a", expanded_contract_a, expanded_a_result.proof_record,
+        "object:a", expanded_contract_a, expanded_identity_record_a,
     )
     direct_b_attestation = p_id_attestation(
-        "object:b", expanded_contract_b, expanded_b_result.proof_record,
+        "object:b", expanded_contract_b, expanded_identity_record_b,
     )
     attestations = (
         baseline_attestation, direct_a_attestation, direct_b_attestation, *local_proofs,
     )
     current_evidence = {
-        "object:a": (expanded_contract_a, expanded_a_result.proof_record),
-        "object:b": (expanded_contract_b, expanded_b_result.proof_record),
+        "object:a": (expanded_contract_a, expanded_identity_record_a),
+        "object:b": (expanded_contract_b, expanded_identity_record_b),
     }
     verified_receipts = tuple(sorted({
-        baseline_result.proof_record.receipt.receipt_ref,
-        expanded_a_result.proof_record.receipt.receipt_ref,
-        expanded_b_result.proof_record.receipt.receipt_ref,
+        baseline_identity_record.receipt.receipt_ref,
+        expanded_identity_record_a.receipt.receipt_ref,
+        expanded_identity_record_b.receipt.receipt_ref,
     }))
     return {
         "constraint": constraint,
