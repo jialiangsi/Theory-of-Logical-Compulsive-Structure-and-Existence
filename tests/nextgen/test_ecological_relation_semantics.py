@@ -261,6 +261,16 @@ def test_nested_baseline_p_id_attestation_roundtrips_its_own_scope_and_evidence_
     scope, evidence_snapshot, resolver, contract, _contract_verifier, _contract_signer = (
         _evidence_backed_fixture()
     )
+    from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
+    baseline_snapshot = EvidenceStoreSnapshot(
+        claims=evidence_snapshot.claims,
+        records=evidence_snapshot.records,
+        verification_receipts=evidence_snapshot.verification_receipts,
+        snapshot_digest=evidence_snapshot.snapshot_digest,
+        created_at=NOW.isoformat(),
+        tenant_ref=evidence_snapshot.tenant_ref,
+        revocation_receipts=evidence_snapshot.revocation_receipts,
+    )
     store = MemoryIdentityStore()
     service, _receipt_verifier = make_service(
         projector=SnapshotPSReductionProjector(resolver), store=store,
@@ -322,15 +332,15 @@ def test_nested_baseline_p_id_attestation_roundtrips_its_own_scope_and_evidence_
         identity_record=record,
         identity_revocation_snapshot=revocation,
         source_scope_snapshot=scope,
-        source_evidence_snapshot=evidence_snapshot,
+        source_evidence_snapshot=baseline_snapshot,
         schema_version="lcse-ecological-proof-reference-attestation/2",
     )
     assert attestation.validate() == ()
     payload = attestation.body()
     assert payload["schema_version"] == "lcse-ecological-proof-reference-attestation/2"
-    assert payload["source_evidence_snapshot"]["snapshot_digest"] == evidence_snapshot.snapshot_digest
+    assert payload["source_evidence_snapshot"]["snapshot_digest"] == baseline_snapshot.snapshot_digest
 
     hydrated = _hydrate(EcologicalProofReferenceAttestation, payload)
     assert hydrated.validate() == ()
     assert hydrated.source_scope_snapshot.scope_digest == scope.scope_digest
-    assert hydrated.source_evidence_snapshot.snapshot_digest == evidence_snapshot.snapshot_digest
+    assert hydrated.source_evidence_snapshot.snapshot_digest == baseline_snapshot.snapshot_digest
