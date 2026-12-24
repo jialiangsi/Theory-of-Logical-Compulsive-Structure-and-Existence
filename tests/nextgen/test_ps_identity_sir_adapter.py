@@ -44,12 +44,13 @@ class RevocationProvider:
 
 
 class EvidenceVerifier:
-    def __init__(self, ref=EVIDENCE_REF, digest_value=EVIDENCE_DIGEST):
+    def __init__(self, ref=EVIDENCE_REF, digest_value=EVIDENCE_DIGEST, tenant_ref=TENANT):
         self.ref = ref
         self.digest_value = digest_value
+        self.tenant_ref = tenant_ref
     def verify_snapshot_ref(self, ref, digest_value, *, tenant_ref, now):
         return (
-            tenant_ref == TENANT
+            tenant_ref == self.tenant_ref
             and ref == self.ref
             and digest_value == self.digest_value
             and now.tzinfo is not None
@@ -61,6 +62,7 @@ def build_receipt(
     identity_contract_ref="identity-contract:sir-adapter:1",
     scope_id="scope:sir-adapter", scope_digest=SCOPE_DIGEST,
     semantic_version="lcse-semantic/1.0.0",
+    tenant_ref=TENANT,
     evidence_snapshot_digest=EVIDENCE_DIGEST,
 ):
     identity_private = Ed25519PrivateKey.generate()
@@ -72,7 +74,7 @@ def build_receipt(
     certificate_payload = {"certificate": "p-id-identity"}
     certificate_digest = digest(certificate_payload)
     receipt = identity_signer.sign({
-        "tenant_ref": TENANT,
+        "tenant_ref": tenant_ref,
         "target_structure_ref": target_structure_ref,
         "identity_contract_ref": identity_contract_ref,
         "scope_id": scope_id,
