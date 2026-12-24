@@ -3400,7 +3400,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
 
     signed_p_id_revocation_snapshot = revocation_signer.sign(
         tenant_ref=tenant, sequence=1,
-        issued_at=(app_now - timedelta(seconds=1)).isoformat(),
+        issued_at=app_now.isoformat(),
         expires_at=(app_now + timedelta(minutes=30)).isoformat(),
         revoked_receipt_refs=(),
     )
