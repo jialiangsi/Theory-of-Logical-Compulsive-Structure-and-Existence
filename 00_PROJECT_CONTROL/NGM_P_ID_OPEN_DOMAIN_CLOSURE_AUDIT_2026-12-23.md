@@ -403,3 +403,12 @@ Direct PDF page reads confirm:
 - Evidence limitation: the bridge test uses in-memory test stores and a recording runtime stub. It does not yet prove bridge composition with PostgreSQL protocol request/lifecycle stores, coordinator recovery, external authorization/provider dispatch or real independent readback. No external side effect is performed.
 - Next: adversarial bridge refusal tests (tenant/receipt/revocation/candidate/scope/backend drift), then compose with the PostgreSQL protocol runtime and authenticated tenant application boundary. Fresh P_id target-contract issuance must remain an explicit trusted authority action; a reducer must not self-issue a new contract when the identity scope or candidate language changes.
 - Ecological proof-reference semantics remain unapproved; V6 subprocess returns intentional INCONCLUSIVE. Alpha and Production GA remain unreleased.
+
+
+## 35. Bridge trust-boundary adversarial refusal coverage (2026-12-24)
+
+- Code/test HEAD `eee0af4aca22211baea15b9d68ca92d4fd19099d9ba896d9746079ec2b161168`; CI [51587725222](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51587725222) fully green: Python 3.11/3.12/3.13 each **782 passed / 3 skipped**, PostgreSQL 16 **69 passed**, compileall/JSON Schema passed.
+- The OpenDomain handoff test now checks four negative conditions: altered candidate payload/digest, altered P_id scope digest, identity-record tenant mismatch, and a valid signed receipt explicitly revoked by the signed revocation snapshot.
+- Every negative case fails before `protocol_runtime.create_and_run`; the runtime call count remains unchanged. Revocation reaches the RuleProtocol trust verifier and produces `RULE_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID`.
+- The preceding positive test still verifies the locked P_id binding, Ed25519 receipt, revocation snapshot, evidence snapshot, signed backend registry, SIR/0.2 lowering and RuleProtocol 2.2 compilation.
+- Remaining bridge boundary gaps: backend-authority signature/trust negative, PostgreSQL protocol runtime composition, durable request/SIR recovery and lifecycle audit from this handoff, and real authorization/provider/readback integration. Alpha remains unreleased.
