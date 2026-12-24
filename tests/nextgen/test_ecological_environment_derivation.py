@@ -645,3 +645,49 @@ def test_environment_derivation_rejects_root_certificate_claim_not_matching_reco
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.REJECTED
     assert "RELATION_ROOT_CONCLUSION_MISMATCH" in result.issues[0]
+
+
+def test_environment_derivation_requires_exact_obligation_to_proof_reference_coverage():
+    args = _world()
+    artifact = args["artifact"]
+    bindings = tuple(
+        SimpleNamespace(
+            obligation_kind=item.obligation_kind,
+            required_proof_refs=(
+                () if item.obligation_kind == "SOURCE_NON_ALIENATION"
+                else item.required_proof_refs
+            ),
+        )
+        for item in artifact.obligation_bindings
+    )
+    args["artifact"] = SimpleNamespace(
+        relation_ref=artifact.relation_ref,
+        relation_kind=artifact.relation_kind,
+        participant_refs=artifact.participant_refs,
+        proof_obligation_kinds=artifact.proof_obligation_kinds,
+        required_proof_refs=artifact.required_proof_refs,
+        relation_constraint_element_bindings=artifact.relation_constraint_element_bindings,
+        obligation_bindings=bindings,
+    )
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+    assert "OBLIGATION_TO_PROOF_REFERENCE_COVERAGE_MISMATCH" in result.issues[0]
+
+
+def test_environment_derivation_rejects_unbound_direct_proof_attestation():
+    args = _world()
+    extra = SimpleNamespace(
+        relation_ref=RELATION_REF,
+        binding=SimpleNamespace(
+            source_kind="LOCAL_PROOF_CERTIFICATE",
+            proof_ref="proof:unbound-extra:test",
+        ),
+        parent_proof_ref="",
+        source_certificate=SimpleNamespace(root_node_ref="root", nodes=()),
+    )
+    args["proof_reference_attestations"] = (
+        *args["proof_reference_attestations"], extra,
+    )
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+    assert "DIRECT_PROOF_ATTESTATION_COVERAGE_MISMATCH" in result.issues[0]

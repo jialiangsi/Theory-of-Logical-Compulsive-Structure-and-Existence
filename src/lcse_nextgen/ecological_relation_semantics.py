@@ -827,6 +827,18 @@ def _environment_derivation_semantics(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_ENVIRONMENT_PROOF_OBLIGATION_BINDINGS_INCOMPLETE",
         )
+    obligation_proof_refs = set()
+    for binding in artifact.obligation_bindings:
+        refs = tuple(getattr(binding, "required_proof_refs", ()))
+        if (
+            any(not isinstance(ref, str) or not ref.strip() for ref in refs)
+            or refs != tuple(sorted(set(refs)))
+        ):
+            return result(
+                EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                "ECOLOGICAL_ENVIRONMENT_PROOF_OBLIGATION_REFERENCE_SET_INVALID",
+            )
+        obligation_proof_refs.update(refs)
     environment_refs = tuple(obligation_map["ENVIRONMENT_PARAMETER_ANCHORED"].required_proof_refs)
     source_core_refs = tuple(obligation_map["SOURCE_CORE_PRESERVED"].required_proof_refs)
     non_alienation_refs = tuple(obligation_map["SOURCE_NON_ALIENATION"].required_proof_refs)
@@ -853,6 +865,16 @@ def _environment_derivation_semantics(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_ENVIRONMENT_REQUIRED_PROOF_NOT_REPLAYED",
         )
+    direct_p_id_proof_refs = {
+        item.binding.proof_ref for item in attestations
+        if getattr(getattr(item, "binding", None), "source_kind", None) == "P_ID_RECEIPT"
+        and not getattr(item, "parent_proof_ref", "")
+    }
+    if obligation_proof_refs | direct_p_id_proof_refs != required_proofs:
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_ENVIRONMENT_OBLIGATION_TO_PROOF_REFERENCE_COVERAGE_MISMATCH",
+        )
     direct_attestations = {
         item.binding.proof_ref: item for item in attestations
         if not getattr(item, "parent_proof_ref", "")
@@ -871,6 +893,11 @@ def _environment_derivation_semantics(
         return result(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_ENVIRONMENT_DUPLICATE_DIRECT_PROOF_ATTESTATION",
+        )
+    if set(direct_attestations) != required_proofs - direct_p_id_proof_refs:
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_ENVIRONMENT_DIRECT_PROOF_ATTESTATION_COVERAGE_MISMATCH",
         )
     if any(
         getattr(direct_attestations[proof_ref], "source_certificate", None) is None
