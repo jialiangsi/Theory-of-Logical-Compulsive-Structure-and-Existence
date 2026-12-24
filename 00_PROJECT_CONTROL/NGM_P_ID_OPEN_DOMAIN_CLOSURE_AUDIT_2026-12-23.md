@@ -448,3 +448,14 @@ Direct PDF page reads confirm:
 - Rationale: absence of a fresh signed contract for the exact identity-scope digest is a missing authority prerequisite, not a structural counterexample. It must not be projected to FALSE or REJECTED.
 - Object-domain and semantic expansion tests verify that the reducer remains inconclusive until an independently signed contract is explicitly stored for the revised scope. Once present, the reducer re-runs and emits a fresh P_id receipt/proof record.
 - Next: build authority-side contract renewal/approval workflow with approved target-extension and candidate-language terms, immutable PostgreSQL store/readback, and only then invoke reducer. AI/reducer must never hold or use the authority signing key.
+
+
+## 40. P_id contract renewal now has independent approval and durable PostgreSQL audit
+
+- CI [51592116331](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51592116331) green at code/test HEAD `4ae99f6e91fdb5b98978a0f439973bf5ce2b60660d3e7b9190762be99d6b90ff`: Python 3.11/3.12/3.13 each **783 passed / 4 skipped**; PostgreSQL 16 **71 passed**.
+- A separate Ed25519 approval trust root signs `PSIdentityTargetContractApprovalV1`; approval covers exact scope/target, semantic and precision anchors, object-domain digest, evidence and RuleProtocol snapshot digests, and a digest of all proposed target-extension/candidate-language/generator/schema/constants terms.
+- `PSIdentityTargetContractRenewalService` verifies that approval before invoking the contract authority signer. It derives the new contract scope fields from the current immutable scope/evidence snapshots, signs, stores, reads back and verifies the new contract.
+- The complete signed approval payload and content-addressed ref/digest are retained in the same append-only contract event. PostgreSQL contract-store integrity now checks the approval payload linkage as part of the event chain.
+- PostgreSQL E2E proves expanded-scope contract renewal, approval event persistence, tenant isolation, integrity and fresh P_id reduction only after contract issuance.
+- Claim boundary: test keys/approval signer only; production KMS/HSM and actual approval workflow remain open. AI reducer has no signing key. Missing contract remains INCONCLUSIVE until authority approval.
+- Next: approval signature/expiry/scope/tenant replay and event tamper negatives; wire a pending-approval/reduction-resume coordinator into OpenDomain; then production adapter and Alpha packaging.
