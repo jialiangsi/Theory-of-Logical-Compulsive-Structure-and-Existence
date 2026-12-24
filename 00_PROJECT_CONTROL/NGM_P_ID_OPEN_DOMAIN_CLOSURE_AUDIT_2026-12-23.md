@@ -297,3 +297,13 @@ Direct PDF page reads confirm:
 - This closes the previously failing relation-scope regression only. It does not prove complete V6 bundle validation or subprocess execution of the real P_id + A→B→C source closure.
 - Next: combine the real V4 artifact, two real participant identity records, signed revocation snapshot, A→B→C source attestations, actual rule/evidence/scope snapshots and target contract into one fully validated V6 bundle; canonical roundtrip; independently pinned subprocess worker; exact digest echo and adversarial negative cases.
 - Environment derivation and the thirteen declared ecological relation kinds remain `DECLARED_NOT_FORMALIZED`. This branch remains Research Kernel / Engineering Candidate, not Alpha or Production GA.
+
+
+## 24. V6 subprocess schema downgrade rejection and relation-scope negative control
+
+- Verified code/test HEAD: `6880c103c7dc2dc88ab8c049b4cbd19efcf3cc36bfb6e1b38417e9540d076679`; CI run [51470803643](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51470803643) fully green: Python 3.11/3.12/3.13 each **775 passed / 3 skipped**; PostgreSQL 16 **69 passed**.
+- The subprocess adapter now requires `lcse-proof-replay-input/6` on both the in-memory bundle and the serialized payload returned by `to_payload()`. Direct lower-level calls cannot bypass the schema pin. Legacy V1 and in-memory/payload schema disagreement fail closed before process launch.
+- The relation-scope test now explicitly confirms that the correct semantic anchor validates and a mismatched relation reference remains rejected as `ECOLOGICAL_RELATION_CONSTRAINT_RELATION_OUT_OF_SCOPE`.
+- This closes the adapter's V6 schema downgrade gap and adds a negative regression for the relation scope gate. It does not close the real V6 ecological multi-hop subprocess path.
+- Remaining: one fully validated V6 bundle containing real P_id identity records and revocation snapshot, V4 relation artifact/constraint/target contract, A→B→C local proof-source attestation closure, complete rule/evidence/scope artifacts, canonical roundtrip, actual subprocess worker, independent trust profile, exact digest echo and adversarial negatives.
+- Environment derivation and all thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; no Alpha or Production GA claim.
