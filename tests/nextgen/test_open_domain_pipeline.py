@@ -925,9 +925,7 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
         time_window_ref="time-window:2026-12",
         rank_ref="rank:domain-local",
     )
-    domain_rule_digest = digest({
-        "rule_snapshot_ref":base.rule_snapshot_ref,"rule_version":base.rule_version,
-    })
+    domain_rule_digest = dict(base.parameter_digests)["rule_snapshot"]
     environment_boundary = EcologicalEnvironmentParameterBoundaryV1.create(
         parameter_ref=environment_parameter_ref,
         baseline_value_digest=digest({"environment_parameter":"baseline"}),
