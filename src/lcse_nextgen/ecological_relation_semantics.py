@@ -892,7 +892,7 @@ def _environment_derivation_semantics(
         or len(source_core_refs) != 1
         or len(non_alienation_refs) != 1
         or len(participant_independence_refs) != len(participants)
-        or len(independence_refs) != len(targets)
+        or independence_refs != participant_independence_refs
         or len(transition_refs) != len(targets)
         or baseline_attestation.parent_proof_ref != source_core_refs[0]
         or not artifact.relation_constraint_element_bindings
@@ -1158,8 +1158,11 @@ def _environment_derivation_semantics(
                 extensions=tuple((key, value) for key, value in sorted(extensions.items())),
             )
 
-    for target_ref, proof_ref in zip(targets, independence_refs):
+    for participant_ref, proof_ref in zip(participants, independence_refs):
+        role = "SOURCE_SIDE" if participant_ref == source_ref else "TARGET_SIDE"
+        target_ref = targets[0]
         facts = {
+            "role": role,
             "source_projection_digest": projection_digests[source_ref],
             "target_projection_digest": projection_digests[target_ref],
             "intersection_refs": sorted(
@@ -1167,7 +1170,7 @@ def _environment_derivation_semantics(
             ),
         }
         status = verify_obligation_witness(
-            proof_ref, "TARGETS_INDEPENDENT", target_ref, facts,
+            proof_ref, "TARGETS_INDEPENDENT", participant_ref, facts,
         )
         if status is not EcologicalRelationSemanticStatus.PROVEN:
             return result(

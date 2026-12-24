@@ -251,7 +251,7 @@ def _world():
         "ENVIRONMENT_PARAMETER_ANCHORED": (ENV_PARAMETER_PROOF_REF,),
         "SOURCE_CORE_PRESERVED": (SOURCE_CORE_REF,),
         "SOURCE_NON_ALIENATION": (NON_ALIENATION_REF,),
-        "TARGETS_INDEPENDENT": (INDEPENDENCE_REFS[1],),
+        "TARGETS_INDEPENDENT": INDEPENDENCE_REFS,
         "TARGET_DENIAL_COLLAPSES_SOURCE_CORE": TRANSITION_REFS,
     }
     artifact = SimpleNamespace(
@@ -435,14 +435,24 @@ def _world():
                 "preserved_extension": list(baseline_projection.extension),
             },
         )],
-        INDEPENDENCE_REFS[0]: [obligation_witness(
-            "PARTICIPANT_IDENTITY_INDEPENDENCE", "object:a", {
-                "counterpart_refs": ["object:b"],
-                "participant_projection_digest": projection_digests["object:a"],
-                "counterpart_projection_digests": [["object:b", projection_digests["object:b"]]],
-                "intersection_refs": [],
-            },
-        )],
+        INDEPENDENCE_REFS[0]: [
+            obligation_witness(
+                "PARTICIPANT_IDENTITY_INDEPENDENCE", "object:a", {
+                    "counterpart_refs": ["object:b"],
+                    "participant_projection_digest": projection_digests["object:a"],
+                    "counterpart_projection_digests": [["object:b", projection_digests["object:b"]]],
+                    "intersection_refs": [],
+                },
+            ),
+            obligation_witness(
+                "TARGETS_INDEPENDENT", "object:a", {
+                    "role": "SOURCE_SIDE",
+                    "source_projection_digest": projection_digests["object:a"],
+                    "target_projection_digest": projection_digests["object:b"],
+                    "intersection_refs": [],
+                },
+            ),
+        ],
         element.constraint_proof_ref: [
             obligation_witness(
                 "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
@@ -476,6 +486,7 @@ def _world():
             ),
             obligation_witness(
                 "TARGETS_INDEPENDENT", "object:b", {
+                    "role": "TARGET_SIDE",
                     "source_projection_digest": projection_digests["object:a"],
                     "target_projection_digest": projection_digests["object:b"],
                     "intersection_refs": [],
