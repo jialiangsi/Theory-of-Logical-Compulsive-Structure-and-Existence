@@ -2030,6 +2030,123 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert hydrated_bundle.bundle_digest == replay_bundle.bundle_digest
     assert digest(replay_bundle.body()) == replay_bundle.bundle_digest
 
+
+    import base64
+    import json
+    import sys
+    from cryptography.hazmat.primitives import serialization
+    from lcse_nextgen.proof_revalidation import ProofRevalidationStatus
+    from lcse_nextgen.subprocess_proof_checker import SubprocessIndependentProofChecker
+
+    def public_key_b64(key):
+        raw = key.public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+        return base64.b64encode(raw).decode("ascii")
+
+    first_receipt = participant_records[participants[0]].receipt
+    first_contract = participant_contracts[participants[0]]
+    trust_profile = {
+        "schema_version": "lcse-checker-trust-profile/1",
+        "trust_profile_ref": "checker-trust-profile:two-pid-v6-e2e",
+        "checker_ref": "checker:two-pid-v6-subprocess",
+        "checker_version": "checker:two-pid-v6-subprocess:1",
+        "evaluation_time": NOW.isoformat(),
+        "max_total_assignments": 10000,
+        "allow_legacy_scope_snapshots": False,
+        "evidence_verifier": {
+            "verifier_id": "evidence-verifier:ps-source:v1",
+            "key_b64": base64.b64encode(
+                b"test-ps-source-evidence-key-32-bytes-minimum!!"
+            ).decode("ascii"),
+        },
+        "revocation_verifier": {
+            "verifier_id": "revocation-verifier:two-pid-v6",
+            "key_b64": base64.b64encode(
+                b"two-pid-v6-evidence-revocation-key-32-bytes"
+            ).decode("ascii"),
+        },
+        "rule_authority_verifier": {
+            "verifier_id": rule_authority_id,
+            "key_b64": base64.b64encode(rule_authority_key).decode("ascii"),
+        },
+        "target_contract_verifier": {
+            "issuer_ref": local_authority.issuer_ref,
+            "key_b64": base64.b64encode(local_authority_key).decode("ascii"),
+        },
+        "ecological_rule_profiles": [{
+            "relation_kind": "ENVIRONMENT_DERIVATION",
+            "obligations": [
+                {
+                    "obligation_kind": obligation_kind,
+                    "rules": [{
+                        "rule_ref": obligation_rule,
+                        "rule_version": "1.0.0",
+                        "rule_digest": rule_digests[obligation_rule],
+                    }],
+                },
+                {
+                    "obligation_kind": source_core_obligation_kind,
+                    "rules": [{
+                        "rule_ref": source_core_obligation_rule,
+                        "rule_version": "1.0.0",
+                        "rule_digest": rule_digests[source_core_obligation_rule],
+                    }],
+                },
+            ],
+        }],
+        "ps_identity_authorities": [{
+            "contract_issuer_ref": first_contract.issuer_ref,
+            "contract_verifier_id": first_contract.verifier_id,
+            "contract_key_b64": public_key_b64(_contract_verifier.verification_key),
+            "receipt_issuer_ref": first_receipt.issuer_ref,
+            "receipt_verifier_id": first_receipt.verifier_id,
+            "receipt_checker_ref": first_receipt.checker_ref,
+            "receipt_key_b64": public_key_b64(identity_receipt_verifier.verification_key),
+        }],
+        "ps_identity_revocation_authorities": [{
+            "issuer_ref": revocation_issuer,
+            "verifier_id": revocation_verifier_id,
+            "key_b64": public_key_b64(revocation_private.public_key()),
+            "max_age_seconds": 300,
+            "max_ttl_seconds": 600,
+            "minimum_sequence": 1,
+        }],
+        "proof_revalidation_verifier": {
+            "algorithm": "ED25519",
+            "signer_id": source_signer_id,
+            "checker_ref": source_checker_ref,
+            "checker_version": source_checker_version,
+            "public_key_b64": public_key_b64(source_private.public_key()),
+        },
+    }
+    trust_profile_path = tmp_path / "two-pid-v6-trust-profile.json"
+    trust_profile_path.write_text(
+        json.dumps(trust_profile, sort_keys=True), encoding="utf-8",
+    )
+    worker = SubprocessIndependentProofChecker(
+        command=(
+            sys.executable, "-m", "lcse_nextgen.proof_checker_worker",
+            "--trust-profile-file", str(trust_profile_path),
+        ),
+        timeout_seconds=15,
+        heartbeat_interval_seconds=0.1,
+        cpu_seconds=10,
+        memory_bytes=512 * 1024 * 1024,
+    )
+    worker_decision = worker.check_with_bundle(
+        source_plan,
+        source_tasks[root_proof.proof_ref],
+        root_proof,
+        relation_certificate,
+        replay_bundle,
+        idempotency_key=source_tasks[root_proof.proof_ref].task_id,
+        heartbeat=lambda: None,
+    )
+    assert worker_decision.status is ProofRevalidationStatus.INCONCLUSIVE
+    assert worker_decision.input_bundle_digest == replay_bundle.bundle_digest
+
     def bundle_with_attestations(items):
         return SimpleNamespace(
             **{
