@@ -47,6 +47,7 @@ from .rules import (
 )
 from .subprocess_proof_checker import BUNDLE_PROTOCOL
 from .eag_ps import digest
+from .relation_semantics import ecological_relation_availability
 
 
 MAX_TRUST_PROFILE_BYTES = 64 * 1024
@@ -1077,14 +1078,29 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
         # obligation predicates have approved meanings. Never let the generic
         # finite-rule checker turn one into PASS without that semantic profile.
         profile_status = profile.verify_ecological_artifacts(bundle)
-        if profile_status is not True:
+        if profile_status is False:
             return CheckerDecision(
                 checker_ref=profile.checker_ref,
                 checker_version=profile.checker_version,
-                status=(
-                    ProofRevalidationStatus.INCONCLUSIVE
-                    if profile_status is None else ProofRevalidationStatus.FAIL
-                ),
+                status=ProofRevalidationStatus.FAIL,
+                certificate_digest=bundle.certificate.certificate_digest,
+                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                input_bundle_digest=bundle.bundle_digest,
+            )
+        semantics_formalized = all(
+            ecological_relation_availability(artifact.relation_kind).value == "FORMALIZED"
+            for artifact in bundle.ecological_relation_artifacts
+        )
+        if profile_status is not True or not semantics_formalized:
+            # Cryptographic source closure may be fully verified, but neither a
+            # trust-profile allowlist nor a valid root certificate can promote
+            # a relation whose domain semantics are still DECLARED_NOT_FORMALIZED.
+            return CheckerDecision(
+                checker_ref=profile.checker_ref,
+                checker_version=profile.checker_version,
+                status=ProofRevalidationStatus.INCONCLUSIVE,
                 certificate_digest=bundle.certificate.certificate_digest,
                 dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
                 evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
