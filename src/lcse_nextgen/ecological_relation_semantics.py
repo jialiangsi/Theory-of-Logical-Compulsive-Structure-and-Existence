@@ -115,7 +115,7 @@ class EcologicalEnvironmentDenialWitnessV1:
                 denial_evidence_refs=tuple(value["denial_evidence_refs"]),
                 witness_digest=value["witness_digest"],
             )
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, IndexError, AttributeError):
             return None
         return witness if not witness.validate() else None
 
@@ -138,7 +138,7 @@ class EcologicalEnvironmentDenialWitnessV1:
         if (
             not isinstance(self.selected_predicate_refs, tuple)
             or not self.selected_predicate_refs
-            or self.selected_predicate_refs != tuple(sorted(set(self.selected_predicate_refs)))
+            or len(set(self.selected_predicate_refs)) != len(self.selected_predicate_refs)
             or any(not isinstance(item, str) or not item for item in self.selected_predicate_refs)
         ):
             issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_SELECTED_PREDICATES_INVALID")
