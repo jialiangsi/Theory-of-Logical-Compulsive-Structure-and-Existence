@@ -530,8 +530,14 @@ class EcologicalRelationAdmissionGate:
                     source_proof = attestation.source_proof
                     if (
                         not isinstance(source_proof, LocalProofRecord)
+                        or source_proof.validate()
                         or source_proof.proof_ref != attestation.binding.proof_ref
-                        or source_proof.scope.digest if False else False
+                        or source_proof.certificate_digest
+                            != attestation.binding.source_certificate_digest
+                        or source_proof.scope.scope_digest
+                            != attestation.binding.source_scope_digest
+                        or source_proof.scope.tenant_ref != scope_snapshot.tenant_ref
+                        or source_proof.scope.scope_id != scope_snapshot.scope_id
                     ):
                         raise ValueError("ECOLOGICAL_ADMISSION_NESTED_SOURCE_PROOF_INVALID")
                     existing = local_dependency_proofs.get(source_proof.proof_ref)
