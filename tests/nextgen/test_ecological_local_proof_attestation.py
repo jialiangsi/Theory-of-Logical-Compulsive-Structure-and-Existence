@@ -676,13 +676,16 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
         receipt_ref=invalid_receipt.receipt_ref,
         certificate_digest=invalid_certificate_digest,
     )
-    invalid_artifact = replace(
-        artifact,
-        participant_identity_bindings=tuple(
-            invalid_identity_binding if item.participant_ref == invalid_identity_binding.participant_ref
-            else item
-            for item in participant_identity_bindings
-        ),
+    invalid_artifact = SimpleNamespace(
+        **{
+            **vars(artifact),
+            "participant_identity_bindings": tuple(
+                invalid_identity_binding
+                if item.participant_ref == invalid_identity_binding.participant_ref
+                else item
+                for item in participant_identity_bindings
+            ),
+        },
     )
     invalid_bundle = SimpleNamespace(
         new_scope_snapshot=scope,
