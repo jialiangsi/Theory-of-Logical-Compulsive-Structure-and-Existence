@@ -583,18 +583,24 @@ def _verify_environment_obligation_witness(
         return None
     output = getattr(roots[0], "output_structure", None)
     assignment = output.get("assignment") if isinstance(output, Mapping) else None
-    raw = assignment.get("environment_obligation_witness") if isinstance(assignment, Mapping) else None
-    if raw is None:
+    raw = assignment.get("environment_obligation_witnesses") if isinstance(assignment, Mapping) else None
+    if not isinstance(raw, (tuple, list)):
         return None
-    if not isinstance(raw, Mapping):
+    matches = tuple(
+        item for item in raw
+        if isinstance(item, Mapping)
+        and item.get("obligation_kind") == expected_payload.get("obligation_kind")
+    )
+    if len(matches) != 1:
         return False
+    witness = matches[0]
     payload = {
-        key: value for key, value in raw.items()
+        key: value for key, value in witness.items()
         if key != "witness_digest"
     }
     return (
         payload == dict(expected_payload)
-        and raw.get("witness_digest") == digest(payload)
+        and witness.get("witness_digest") == digest(payload)
     )
 
 def _environment_derivation_semantics(

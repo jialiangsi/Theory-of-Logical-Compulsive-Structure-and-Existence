@@ -399,38 +399,47 @@ def _world():
         return {**payload, "witness_digest": digest(payload)}
 
     obligation_witnesses = {
-        SOURCE_CORE_REF: obligation_witness(
+        SOURCE_CORE_REF: [obligation_witness(
             "SOURCE_CORE_PRESERVED", "object:a", {
                 "baseline_projection_digest": _projection_digest(baseline_projection),
                 "expanded_projection_digest": projection_digests["object:a"],
                 "baseline_receipt_ref": baseline_identity_record.receipt.receipt_ref,
                 "preserved_extension": list(baseline_projection.extension),
             },
-        ),
-        NON_ALIENATION_REF: obligation_witness(
+        )],
+        NON_ALIENATION_REF: [obligation_witness(
             "SOURCE_NON_ALIENATION", "object:a", {
                 "baseline_projection_digest": _projection_digest(baseline_projection),
                 "expanded_projection_digest": projection_digests["object:a"],
                 "baseline_receipt_ref": baseline_identity_record.receipt.receipt_ref,
                 "preserved_extension": list(baseline_projection.extension),
             },
-        ),
-        INDEPENDENCE_REFS[0]: obligation_witness(
+        )],
+        INDEPENDENCE_REFS[0]: [obligation_witness(
             "PARTICIPANT_IDENTITY_INDEPENDENCE", "object:a", {
                 "counterpart_refs": ["object:b"],
                 "participant_projection_digest": projection_digests["object:a"],
                 "counterpart_projection_digests": [["object:b", projection_digests["object:b"]]],
                 "intersection_refs": [],
             },
-        ),
-        INDEPENDENCE_REFS[1]: obligation_witness(
-            "PARTICIPANT_IDENTITY_INDEPENDENCE", "object:b", {
-                "counterpart_refs": ["object:a"],
-                "participant_projection_digest": projection_digests["object:b"],
-                "counterpart_projection_digests": [["object:a", projection_digests["object:a"]]],
-                "intersection_refs": [],
-            },
-        ),
+        )],
+        INDEPENDENCE_REFS[1]: [
+            obligation_witness(
+                "PARTICIPANT_IDENTITY_INDEPENDENCE", "object:b", {
+                    "counterpart_refs": ["object:a"],
+                    "participant_projection_digest": projection_digests["object:b"],
+                    "counterpart_projection_digests": [["object:a", projection_digests["object:a"]]],
+                    "intersection_refs": [],
+                },
+            ),
+            obligation_witness(
+                "TARGETS_INDEPENDENT", "object:b", {
+                    "source_projection_digest": projection_digests["object:a"],
+                    "target_projection_digest": projection_digests["object:b"],
+                    "intersection_refs": [],
+                },
+            ),
+        ],
     }
 
     def local_attestation(
@@ -441,7 +450,7 @@ def _world():
                 "proof_ref": proof_ref, "relation_ref": RELATION_REF,
             }
             if proof_ref in obligation_witnesses:
-                assignment["environment_obligation_witness"] = obligation_witnesses[proof_ref]
+                assignment["environment_obligation_witnesses"] = obligation_witnesses[proof_ref]
             generic_root = SimpleNamespace(
                 node_ref="proof-node:local-proof:" + proof_ref.split(":")[-1],
                 output_structure={"assignment": assignment},
