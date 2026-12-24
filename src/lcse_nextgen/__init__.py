@@ -397,11 +397,12 @@ __all__ += [
 
 from .proof_replay_bundle import (
     ProofReplayRuleArtifact, ProofReplayInputBundle, ProofReplayInputBundleBuilder,
-    MAX_PROOF_REPLAY_BUNDLE_BYTES,
+    InMemoryProofReplayInputBundleStore, MAX_PROOF_REPLAY_BUNDLE_BYTES,
 )
 __all__ += [
     "ProofReplayRuleArtifact", "ProofReplayInputBundle",
-    "ProofReplayInputBundleBuilder", "MAX_PROOF_REPLAY_BUNDLE_BYTES",
+    "ProofReplayInputBundleBuilder", "InMemoryProofReplayInputBundleStore",
+    "MAX_PROOF_REPLAY_BUNDLE_BYTES",
 ]
 
 

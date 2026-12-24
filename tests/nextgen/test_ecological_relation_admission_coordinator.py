@@ -223,3 +223,23 @@ def test_coordinator_stops_before_replay_when_signed_semantic_preflight_fails():
     )
     assert not replay.calls
     assert gate.calls == []
+
+
+
+def test_coordinator_requires_worker_verified_v6_bundle_store_for_environment_derivation():
+    from lcse_nextgen.relation_semantics import EcologicalRelationKind
+
+    coordinator, replay, gate, scope = _coordinator()
+    relation = SimpleNamespace(
+        relation_ref="relation:eco-replay",
+        proof_target_contract_ref="proof-target-contract:eco-replay",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+    )
+    scope = replace(scope, relation_constraints=(relation,))
+
+    decision = coordinator.evaluate(scope, now=NOW, plan_created_at=PLAN_CREATED_AT)
+
+    assert decision.status == "INCONCLUSIVE"
+    assert decision.issues == ("ECOLOGICAL_COORDINATOR_V6_BUNDLE_STORE_REQUIRED",)
+    assert len(replay.calls) == 1
+    assert gate.calls == []
