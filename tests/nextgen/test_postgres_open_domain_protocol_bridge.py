@@ -366,6 +366,7 @@ def test_postgres_open_domain_bridge_persists_and_recovers_verified_commit(postg
                 "WHERE tenant_id=%s AND protocol_id=%s",
                 ("0" * 64, "tenant:pg-test", protocol_id),
             )
+        app_connection.rollback()
     assert runtime_after_restart.verify_protocol_integrity(protocol_id)
 
     other_tenant_runtime = create_postgres_protocol_runtime(
