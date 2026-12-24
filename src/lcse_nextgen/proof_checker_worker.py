@@ -530,7 +530,7 @@ class HMACReferenceTrustProfile:
                 if getattr(item, "participant_ref", None) == binding.participant_ref
             )
             if len(identity_bindings) != 1:
-                return False
+                return fail("PARTICIPANT_IDENTITY_BINDING_COUNT")
             identity_binding = identity_bindings[0]
 
         validate_identity_binding = getattr(identity_binding, "validate", None)
@@ -576,8 +576,8 @@ class HMACReferenceTrustProfile:
             identity_scope = scope.to_identity_local_scope(binding.participant_ref)
             parameter_digests = dict(scope.parameter_digests)
             object_refs = {item.object_ref for item in scope.object_domain.entries}
-        except (AttributeError, TypeError, ValueError):
-            return False
+        except (AttributeError, TypeError, ValueError) as exc:
+            return fail("IDENTITY_SCOPE_RESOLUTION:" + type(exc).__name__)
         if (
             identity_scope.scope_digest != binding.source_scope_digest
             or binding.participant_ref not in scope.identity_target_refs
@@ -704,14 +704,14 @@ class HMACReferenceTrustProfile:
                 now=now,
             )
             if replay_issues:
-                return False
+                return fail("IDENTITY_RECORD_REPLAY:" + ",".join(str(item) for item in replay_issues))
             if nested_baseline:
                 claims = tuple(
                     item for item in evidence_snapshot.claims
                     if item.claim_id == p_id_node.claim_ref
                 )
                 if len(claims) != 1:
-                    return False
+                    return fail("BASELINE_P_ID_CLAIM_COUNT")
                 node_verifier = PIdIdentityProofNodeVerifier(identity_service)
                 node_result = node_verifier.verify_node(
                     p_id_node,
@@ -724,9 +724,11 @@ class HMACReferenceTrustProfile:
                     getattr(node_result, "status", None) != "PASS"
                     or getattr(node_result, "issues", ())
                 ):
-                    return False
-        except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
-            return False
+                    return fail("BASELINE_P_ID_NODE_REPLAY:" + ",".join(
+                        str(item) for item in getattr(node_result, "issues", ())
+                    ))
+        except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as exc:
+            return fail("P_ID_REPLAY_EXCEPTION:" + type(exc).__name__)
         return True
 
     def _verify_local_proof_attestation(self, bundle, attestation, now):
