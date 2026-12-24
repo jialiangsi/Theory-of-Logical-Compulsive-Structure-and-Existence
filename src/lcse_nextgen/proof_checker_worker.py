@@ -1191,8 +1191,6 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
         if not profile.target_contract_verifier.verify(
             bundle.target_contract, now=profile.now(),
         ):
-            if bundle.proof.proof_ref == "proof:two-p-id-source:B":
-                raise ValueError("DEBUG_B_RELATION_TARGET_UNTRUSTED")
             return CheckerDecision(
                 checker_ref=profile.checker_ref,
                 checker_version=profile.checker_version,
@@ -1210,8 +1208,6 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
             if not profile.rule_authority_verifier.verify(
                 receipt, rule, now=profile.now(),
             ):
-                if bundle.proof.proof_ref == "proof:two-p-id-source:B":
-                    raise ValueError("DEBUG_B_RULE_PUBLICATION_UNTRUSTED")
                 return CheckerDecision(
                     checker_ref=profile.checker_ref,
                     checker_version=profile.checker_version,
@@ -1228,8 +1224,6 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
         # finite-rule checker turn one into PASS without that semantic profile.
         profile_status = profile.verify_ecological_artifacts(bundle)
         if profile_status is False:
-            if bundle.proof.proof_ref == "proof:two-p-id-source:B":
-                raise ValueError("DEBUG_B_ECOLOGICAL_PROFILE_FALSE")
             return CheckerDecision(
                 checker_ref=profile.checker_ref,
                 checker_version=profile.checker_version,
