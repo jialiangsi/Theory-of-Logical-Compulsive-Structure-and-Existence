@@ -53,13 +53,14 @@ class ProtocolRuntime:
 
 def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope():
     sir, sir_context, _old_backend_registry, _old_backend_artifact, _old_receipt, protocol_context = prepared_inputs()
+    now = sir_context.now
     operation = sir_context.think_graph.nodes[0].operation
     profile = BackendCapabilityProfile(
         "backend:python", "python", "1.0.0", sir.scope_id,
         ("cap:structural",), (operation.operation_id,), ("Account",), ("budget:1",),
         (operation.footprint.side_effect_class,), True, True,
     )
-    backend_registry = signed_backend_registry(profile, NOW)
+    backend_registry = signed_backend_registry(profile, now)
     scope_digest = "a" * 64
     sir = replace(
         sir,
@@ -76,6 +77,7 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         semantic_version=sir.semantic_version,
         tenant_ref=protocol_context["rule_scope_context"]["tenant"],
         evidence_snapshot_digest=sir.evidence_snapshot_digest,
+        now=now,
     )
     evidence_verifier = EvidenceVerifier(
         ref=sir.evidence_snapshot_ref,
@@ -137,7 +139,7 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         claim_id="claim:open-domain-handoff",
         scope_id=sir.scope_id,
         candidates=(candidate_result,),
-        completed_at=NOW.isoformat(),
+        completed_at=now.isoformat(),
         evidence_snapshot_digest=sir.evidence_snapshot_digest,
         input_scope_digest="b" * 64,
         result_scope_digest=scope_digest,
@@ -158,9 +160,9 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
             replace(sir_context, now=now),
         ),
         protocol_context_provider=lambda *_args, **_kwargs: protocol_context,
-        clock=lambda: NOW,
+        clock=lambda: now,
     )
-    handoff = service.handoff(result, candidate_id, sir, now=NOW)
+    handoff = service.handoff(result, candidate_id, sir, now=now)
     assert handoff.candidate_id == candidate_id
     assert handoff.p_id_receipt_ref == receipt.receipt_ref
     assert handoff.p_id_receipt_digest == digest(asdict(receipt))
