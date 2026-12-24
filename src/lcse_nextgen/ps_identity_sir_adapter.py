@@ -165,6 +165,7 @@ class PSIdentityPSTrustVerifier:
                 or identity_receipt.issued_at != receipt.issued_at
                 or identity_receipt.expires_at != receipt.expires_at
                 or identity_receipt.verifier_id != receipt.verifier_id
+                or identity_receipt.signature != receipt.signature
             ):
                 return False
             expected = {
