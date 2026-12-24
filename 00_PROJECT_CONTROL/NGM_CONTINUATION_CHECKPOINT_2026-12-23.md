@@ -1589,3 +1589,12 @@ This test exercises the handoff service with synthetic candidate/identity stores
 3. Close the still-open P_id contract renewal boundary: new scope requires a newly signed, authority-approved target contract before reducer execution; do not silently clone or self-issue a contract when object/semantic language changes.
 4. Connect typed P_task/P_exec constraints and SIR readback contracts to authorization, provider fencing, idempotent dispatch, independent postcondition evidence and authoritative readback.
 5. Proceed to deterministic Alpha package/deployment gates only after the above end-to-end path and sandbox acceptance are demonstrable.
+
+
+## 54. OpenDomain handoff refusal-before-runtime adversarial cases (2026-12-24)
+
+- Test-only commit: `095cc7da18d152dc1bc1269b3a0b2c010db60a4e0eeaaaff8457c1d81d5c9fc8`.
+- Added negative cases to the bridge integration test for (a) candidate payload/digest drift against the SIR source map, (b) P_id binding scope digest drift, and (c) an identity record whose tenant differs from the signed receipt tenant.
+- Each case asserts that `OpenDomainProtocolHandoffService.handoff` raises a fail-closed error and the recording protocol runtime call count does not increase. This directly tests the no-handoff-before-trust-check property.
+- The last completed full-green CI remains run `51586494882` at code/test HEAD `0d4b571...` (782 passed / 3 skipped on Python 3.11/3.12/3.13; PostgreSQL 16 69 passed). CI run `51586893403` for the new negative cases is queued behind a prior same-branch run that has not reported completion; do not claim the new cases green until a completed run is observed.
+- No production source changed in this increment. Next: complete CI, then add stale/revoked receipt and backend-signature negatives before PostgreSQL runtime composition.
