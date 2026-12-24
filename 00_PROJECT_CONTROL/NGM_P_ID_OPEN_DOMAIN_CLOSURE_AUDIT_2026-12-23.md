@@ -377,3 +377,19 @@ Direct PDF page reads confirm:
 - A second subprocess case pins an incorrect RuleProtocol publication authority key; the otherwise valid bundle is rejected with FAIL because the worker cannot verify the rule publication receipts.
 - Combined with the earlier forged P_id receipt and forged C-leaf Ed25519 receipt tests, the actual worker now has end-to-end negative coverage for identity, transitive source proof, root target contract and rule-authority trust.
 - Semantic profile omission remains an intentional INCONCLUSIVE outcome after trust verification; this does not authorize ecological relation PASS.
+
+
+## 32. Durable OpenDomain scope-commit → revalidation-plan enqueue saga (2026-12-24)
+
+- Code/test HEAD `11f34c5561ee4eee841f0560417b86bb428169c72f55c2501abe86edddb251ff`; CI [51482888632](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51482888632) green: Python 3.11/3.12/3.13 each **777 passed / 3 skipped**; PostgreSQL 16 **69 passed**.
+- `PostgresOpenDomainRuntime` now wires a durable `PostgresProofRevalidationStore`; the journal state machine and migration 047 add `REVALIDATION_ENQUEUED`.
+- The committed scope and deterministic plan ID/digest are journaled before idempotent `register_plan`; only after registration does the journal advance to REVALIDATION_ENQUEUED and COMPLETED. Crash recovery rebuilds the exact plan from the frozen plan timestamp and immutable proof history and replays registration idempotently.
+- This is a replay-safe outbox-style saga across two PostgreSQL stores, not a cross-store ACID transaction. Worker leasing remains independently enforced by the proof-revalidation store.
+
+## 33. Proof-revalidation outcome projection into the next OpenDomain scope computation (2026-12-24)
+
+- Both SQLite and PostgreSQL proof-revalidation stores now expose completed outcomes by exact `(scope_id, scope_digest)`.
+- OpenDomain overlays the outcomes before scope expansion and again during recovery. PASS persists the new proof in the local-scope ledger and replaces the historical proof in the active proof set; FAIL excludes the historical proof from active proof computation but retains its audit record; INCONCLUSIVE remains unresolved and cannot be projected as PASS.
+- Repeated projection is idempotent and checks immutable proof equality. A proof can only be newly projected when the local-scope head still matches its scope; otherwise the runtime fails closed.
+- Test suite: Python 3.11/3.12/3.13 each **777 passed / 3 skipped**; PostgreSQL 16 **69 passed**.
+- Remaining P(S)/OpenDomain closure gates: automatic P_id identity re-reduction and new identity receipt issuance; ecological proof-reference/obligation semantics and relation falsifiers; end-to-end operation authorization/execution/provider postcondition/readback; hardened OS sandbox and Alpha deployment acceptance. Do not equate the local-proof feedback loop with full Production GA.
