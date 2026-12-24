@@ -3397,3 +3397,158 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert semantic_axis_result.identity_bindings[0].scope_digest != (
         object_axis_result.identity_bindings[0].scope_digest
     )
+
+    # Compose the real PostgreSQL OpenDomain application boundary with the
+    # trusted SIR orchestration seam. The bridge is a recording test double here;
+    # its PostgreSQL protocol-runtime path is covered by the separate bridge E2E.
+    from lcse_nextgen.open_domain_application import (
+        AuthenticatedPrincipal, TenantContextProvider,
+    )
+    from lcse_nextgen.open_domain_protocol_application import (
+        OpenDomainProtocolApplicationService,
+    )
+    from lcse_nextgen.open_domain_protocol_bridge import OpenDomainProtocolHandoffResult
+    from lcse_nextgen.postgres_open_domain_application import (
+        create_postgres_open_domain_application,
+    )
+    from lcse_nextgen.postgres_tenant_rate_limiter import TenantRateLimitPolicy
+    from test_sir_v2_protocol import prepared_inputs
+
+    app_context = TenantContextProvider()
+    app_candidate = SemanticCandidate(
+        "candidate:postgres:authenticated-handoff", "RELATION",
+        {"predicate": CLAIM.predicate_ref, "value": "true"},
+        (), "generator:postgres:authenticated-handoff", "1.0", CLAIM.scope_id,
+    )
+
+    class AppGenerator:
+        def generate(self, run_request):
+            return (app_candidate,)
+
+    class AppScopeResolver:
+        def verify_schema(self):
+            return True
+
+        def verify_integrity(self):
+            return True
+
+        def resolve(self, principal_value, request_value, *, now):
+            if (
+                app_context.current() != principal_value.tenant_ref
+                or request_value.scope_snapshot_ref
+                    != "open-domain-scope-sha256:" + base_scope.scope_digest
+            ):
+                raise PermissionError("APP_SCOPE_BINDING_INVALID")
+            return base_scope
+
+        def verify(self, snapshot, principal_value, *, now):
+            return (
+                app_context.current() == principal_value.tenant_ref
+                and snapshot == base_scope
+            )
+
+    class AppSIRBuilder:
+        def build(self, principal_value, request_value, result_value, candidate_id):
+            assert app_context.current() == principal_value.tenant_ref
+            return prepared_inputs()[0]
+
+        def verify(self, sir, principal_value, request_value, result_value, candidate_id):
+            return (
+                app_context.current() == principal_value.tenant_ref
+                and candidate_id == app_candidate.candidate_id
+            )
+
+    class RecordingBridge:
+        def __init__(self):
+            self.calls = []
+
+        def handoff(self, result_value, candidate_id, sir):
+            assert app_context.current() == tenant
+            self.calls.append((result_value.request_id, candidate_id, sir))
+            return OpenDomainProtocolHandoffResult(
+                candidate_id=candidate_id,
+                protocol_id="rp:postgres:authenticated-handoff",
+                sir_hash="a" * 64,
+                protocol_hash="b" * 64,
+                p_id_receipt_ref=result_value.identity_bindings[0].receipt_ref,
+                p_id_receipt_digest="c" * 64,
+                backend_artifact_hash="d" * 64,
+                lifecycle_state="VERIFIED_COMMITTED",
+                lifecycle_version=1,
+            )
+
+    app_bundle = create_postgres_open_domain_application(
+        SimpleNamespace(verify=lambda principal_value, *, now: True),
+        {
+            "open_domain:execute": TenantRateLimitPolicy(
+                capacity=20, refill_per_second="1", max_cost=20, version="v1",
+            ),
+        },
+        connection_factory=app_factory,
+        tenant_context=app_context,
+        generator=AppGenerator(),
+        evidence_provider=provider,
+        formal_checker=Checker(),
+        evidence_verifier=evidence_verifier,
+        formal_verifier=formal_verifier,
+        revocation_verifier=revocation_verifier,
+        scope_resolver=AppScopeResolver(),
+        identity_reducer=identity_reducer,
+    )
+    assert app_bundle.verify_schema()
+    app_now = datetime.now(timezone.utc)
+    principal = AuthenticatedPrincipal(
+        subject_ref="subject:postgres-app-operator",
+        tenant_ref=tenant,
+        issuer_ref="issuer:postgres-app-test",
+        token_id="token:postgres-app-test",
+        credential="postgres.app.test.credential",
+        capabilities=("capability:open-domain:execute",),
+        issued_at=(app_now - timedelta(minutes=1)).isoformat(),
+        expires_at=(app_now + timedelta(hours=1)).isoformat(),
+    )
+    grant_connection = app_factory()
+    try:
+        with grant_connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO lcse_claim_access_grant "
+                "(tenant_id,grant_id,claim_id,scope_id,subject_ref,action,valid_from,"
+                "valid_until,issuer_ref,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                (
+                    tenant, "claim-grant:postgres-app-handoff", CLAIM.claim_id,
+                    CLAIM.scope_id, principal.subject_ref, "open_domain:execute",
+                    app_now - timedelta(minutes=1), app_now + timedelta(hours=1),
+                    "issuer:postgres-app-test", app_now,
+                ),
+            )
+        grant_connection.commit()
+    except Exception:
+        grant_connection.rollback()
+        raise
+    finally:
+        grant_connection.close()
+
+    app_request = replace(
+        request(),
+        request_id="request:postgres:authenticated-handoff",
+        scope_snapshot_ref="open-domain-scope-sha256:" + base_scope.scope_digest,
+    )
+    recording_bridge = RecordingBridge()
+    orchestration = OpenDomainProtocolApplicationService(
+        app_bundle, recording_bridge, AppSIRBuilder(),
+    )
+    handoff_result = orchestration.execute_and_handoff(
+        principal, app_request,
+        idempotency_key="request:postgres:authenticated-handoff",
+        candidate_id=app_candidate.candidate_id,
+    )
+    assert handoff_result.open_domain_result.request_id == "request:postgres:authenticated-handoff"
+    assert handoff_result.open_domain_result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
+    assert handoff_result.handoff.lifecycle_state == "VERIFIED_COMMITTED"
+    assert len(recording_bridge.calls) == 1
+    with app_context.bind(tenant):
+        persisted_candidate = app_bundle.runtime.candidate_store.get(
+            app_candidate.candidate_id,
+        )
+        assert persisted_candidate is not None
+        assert app_bundle.verify_tenant_integrity()
