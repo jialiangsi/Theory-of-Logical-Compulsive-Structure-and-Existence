@@ -1,0 +1,292 @@
+"""Trusted OpenDomain-to-SIR/0.2 assembly boundary.
+
+The builder does not invent constraints. A trusted assembly provider supplies
+versioned DSL fragments and an SIR context; this module binds them to the
+admitted OpenDomain candidate, P_id receipt, tenant-scoped evidence snapshot
+and exact scope digest before deterministic assembly and independent replay.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from typing import Any, Mapping, Protocol
+
+from .eag_ps import digest
+from .evidence import EvidenceGraph
+from .model import CheckStatus, FourValue
+from .open_domain import OpenDomainRunResult
+from .ps_identity import PSIdentityRecordStore
+from .dsl_to_sir_v2 import (
+    DSLToSIRFragment, SIRV2AssemblyContext, assemble_sir_v2,
+    validate_dsl_to_sir_fragment,
+)
+from .sir_v2 import SIRModuleV2, sir_v2_hash
+from .candidate_store import CandidateState
+
+
+@dataclass(frozen=True)
+class OpenDomainSIRBuildInput:
+    principal: Any
+    request: Any
+    result: OpenDomainRunResult
+    candidate_id: str
+    candidate_record: Any
+    candidate_digest: str
+    identity_record: Any
+    evidence_snapshot: Any
+    evidence_graph: EvidenceGraph
+    now: datetime
+
+
+class OpenDomainSIRAssemblyProvider(Protocol):
+    def build_context(self, build_input: OpenDomainSIRBuildInput) -> SIRV2AssemblyContext: ...
+    def build_fragments(
+        self, build_input: OpenDomainSIRBuildInput,
+    ) -> tuple[DSLToSIRFragment, ...]: ...
+
+
+class OpenDomainSIRBuilder:
+    """Assemble and replay a candidate-bound, tenant-bound SIR/0.2 artifact."""
+
+    def __init__(
+        self, *, candidate_store: Any, identity_record_store: PSIdentityRecordStore,
+        evidence_store: Any, tenant_context: Any, evidence_verifier: Any,
+        revocation_verifier: Any, assembly_provider: OpenDomainSIRAssemblyProvider,
+    ):
+        for dependency, methods, code in (
+            (candidate_store, ("get", "is_admissible"), "CANDIDATE_STORE"),
+            (identity_record_store, ("get",), "IDENTITY_STORE"),
+            (evidence_store, ("snapshot_for_claims",), "EVIDENCE_STORE"),
+            (tenant_context, ("current",), "TENANT_CONTEXT"),
+            (evidence_verifier, ("verify",), "EVIDENCE_VERIFIER"),
+            (revocation_verifier, ("verify",), "REVOCATION_VERIFIER"),
+            (assembly_provider, ("build_context", "build_fragments"), "ASSEMBLY_PROVIDER"),
+        ):
+            if any(not callable(getattr(dependency, method, None)) for method in methods):
+                raise ValueError("OPEN_DOMAIN_SIR_" + code + "_INVALID")
+        self.candidate_store = candidate_store
+        self.identity_record_store = identity_record_store
+        self.evidence_store = evidence_store
+        self.tenant_context = tenant_context
+        self.evidence_verifier = evidence_verifier
+        self.revocation_verifier = revocation_verifier
+        self.assembly_provider = assembly_provider
+
+    @staticmethod
+    def _result_time(result: OpenDomainRunResult) -> datetime:
+        try:
+            value = datetime.fromisoformat(result.completed_at.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError):
+            raise ValueError("OPEN_DOMAIN_SIR_RESULT_TIME_INVALID") from None
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("OPEN_DOMAIN_SIR_RESULT_TIME_INVALID")
+        return value
+
+    def _load_input(
+        self, principal: Any, request: Any, result: OpenDomainRunResult,
+        candidate_id: str,
+    ) -> OpenDomainSIRBuildInput:
+        tenant_ref = getattr(principal, "tenant_ref", "")
+        if (
+            not isinstance(tenant_ref, str) or not tenant_ref
+            or self.tenant_context.current() != tenant_ref
+        ):
+            raise PermissionError("OPEN_DOMAIN_SIR_TENANT_CONTEXT_MISMATCH")
+        if (
+            not isinstance(result, OpenDomainRunResult)
+            or result.overall_status != "COMPLETED"
+            or result.identity_lock_status != "LOCKED_WITHIN_SCOPE"
+            or result.identity_revalidation_required
+            or result.scope_reduction_required
+            or result.request_id != getattr(request, "request_id", None)
+            or result.claim_id != getattr(getattr(request, "claim", None), "claim_id", None)
+            or result.scope_id != getattr(request, "scope_id", None)
+            or not result.result_scope_digest or not result.evidence_snapshot_digest
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_OPEN_DOMAIN_RESULT_NOT_ADMITTED")
+        matches = [item for item in result.candidates if item.candidate_id == candidate_id]
+        if len(matches) != 1 or not matches[0].admissible:
+            raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_RESULT_NOT_ADMISSIBLE")
+        candidate_record = self.candidate_store.get(candidate_id)
+        if (
+            candidate_record is None
+            or candidate_record.candidate.candidate_id != candidate_id
+            or candidate_record.claim_id != result.claim_id
+            or candidate_record.scope_id != result.scope_id
+            or candidate_record.candidate.scope_digest != result.result_scope_digest
+            or candidate_record.state is not CandidateState.VALIDATED_WITHIN_SCOPE
+            or candidate_record.formal_status is not CheckStatus.PASS
+            or candidate_record.evidence_value is not FourValue.TRUE
+            or not self.candidate_store.is_admissible(candidate_id, now=self._result_time(result))
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_STORE_BINDING_INVALID")
+        candidate_digest = digest(asdict(candidate_record.candidate))
+        bindings = [
+            item for item in result.identity_bindings
+            if item.target_structure_ref == candidate_record.candidate.payload.get("target_structure_ref",
+                item.target_structure_ref)
+        ]
+        if len(result.identity_bindings) != 1:
+            raise ValueError("OPEN_DOMAIN_SIR_P_ID_BINDING_NOT_UNIQUE")
+        binding = result.identity_bindings[0]
+        if (
+            binding.validate()
+            or binding.scope_digest != result.result_scope_digest
+            or result.identity_lock_status != "LOCKED_WITHIN_SCOPE"
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_P_ID_SCOPE_BINDING_INVALID")
+        identity_record = self.identity_record_store.get(binding.receipt_ref)
+        if identity_record is None or identity_record.validate():
+            raise ValueError("OPEN_DOMAIN_SIR_P_ID_RECORD_UNAVAILABLE")
+        receipt = identity_record.receipt
+        if (
+            receipt.receipt_ref != binding.receipt_ref
+            or receipt.certificate_ref != binding.certificate_ref
+            or receipt.certificate_digest != binding.certificate_digest
+            or receipt.target_structure_ref != binding.target_structure_ref
+            or receipt.identity_contract_ref != binding.identity_contract_ref
+            or receipt.scope_id != result.scope_id
+            or receipt.scope_digest != result.result_scope_digest
+            or receipt.scope_evidence_snapshot_digest != result.evidence_snapshot_digest
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_P_ID_RECORD_BINDING_INVALID")
+        instant = self._result_time(result)
+        snapshot = self.evidence_store.snapshot_for_claims(
+            (result.claim_id,), result.scope_id, now=instant,
+        )
+        if (
+            getattr(snapshot, "tenant_ref", None) != tenant_ref
+            or snapshot.snapshot_digest != result.evidence_snapshot_digest
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_EVIDENCE_SNAPSHOT_BINDING_INVALID")
+        graph = EvidenceGraph(
+            snapshot.claims, snapshot.records,
+            verification_receipts=snapshot.verification_receipts,
+            revocation_receipts=snapshot.revocation_receipts,
+            verifier=self.evidence_verifier,
+            revocation_verifier=self.revocation_verifier,
+            source_snapshot_digest=snapshot.snapshot_digest,
+            source_tenant_ref=snapshot.tenant_ref,
+        )
+        if (
+            graph.snapshot_digest != snapshot.snapshot_digest
+            or graph.source_snapshot_digest != snapshot.snapshot_digest
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_EVIDENCE_GRAPH_DIGEST_MISMATCH")
+        return OpenDomainSIRBuildInput(
+            principal, request, result, candidate_id, candidate_record,
+            candidate_digest, identity_record, snapshot, graph, instant,
+        )
+
+    @staticmethod
+    def _validate_context(
+        context: SIRV2AssemblyContext, build_input: OpenDomainSIRBuildInput,
+    ) -> None:
+        result = build_input.result
+        binding = result.identity_bindings[0]
+        expected_context_ref = "open-domain-scope-sha256:" + result.result_scope_digest
+        if (
+            not isinstance(context, SIRV2AssemblyContext)
+            or context.scope_id != result.scope_id
+            or context.target_structure_ref != binding.target_structure_ref
+            or context.identity_contract_ref != binding.identity_contract_ref
+            or context.evidence_snapshot_digest != result.evidence_snapshot_digest
+            or context.evidence_graph is not build_input.evidence_graph
+            or context.evidence_graph_ref == ""
+            or context.evidence_snapshot_ref == ""
+            or context.anchor.scope_id != result.scope_id
+            or context.anchor.reference_ref != binding.target_structure_ref
+            or context.anchor.context_ref != expected_context_ref
+            or context.anchor.status is not FourValue.TRUE
+            or not set(context.anchor.positive_evidence_refs).issubset(
+                {item.evidence_id for item in build_input.evidence_snapshot.records}
+            )
+            or not context.anchor.positive_evidence_refs
+            or context.now != build_input.now
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_ASSEMBLY_CONTEXT_BINDING_INVALID")
+
+    def _assemble(
+        self, principal: Any, request: Any, result: OpenDomainRunResult,
+        candidate_id: str,
+    ) -> tuple[SIRModuleV2, OpenDomainSIRBuildInput, Mapping[str, Any]]:
+        build_input = self._load_input(principal, request, result, candidate_id)
+        context = self.assembly_provider.build_context(build_input)
+        self._validate_context(context, build_input)
+        fragments = self.assembly_provider.build_fragments(build_input)
+        if not isinstance(fragments, tuple) or len(fragments) < 2:
+            raise ValueError("OPEN_DOMAIN_SIR_FRAGMENTS_INVALID")
+        evidence_refs = {item.evidence_id for item in build_input.evidence_snapshot.records}
+        for fragment in fragments:
+            if validate_dsl_to_sir_fragment(fragment):
+                raise ValueError("OPEN_DOMAIN_SIR_DSL_FRAGMENT_INVALID")
+            if (
+                fragment.constraint.scope_id != result.scope_id
+                or not set(fragment.constraint.evidence_refs).issubset(evidence_refs)
+                or fragment.source_map.source_ref != candidate_id
+                or fragment.source_map.content_hash != build_input.candidate_digest
+                or fragment.source_map.target_ref != fragment.constraint.constraint_id
+                or any(item.scope_id != result.scope_id for item in fragment.proof_obligations)
+            ):
+                raise ValueError("OPEN_DOMAIN_SIR_FRAGMENT_BINDING_INVALID")
+        kinds = {item.constraint.kind.value for item in fragments}
+        if not {"P_ID", "P_TASK"}.issubset(kinds):
+            raise ValueError("OPEN_DOMAIN_SIR_P_ID_P_TASK_CONSTRAINTS_REQUIRED")
+        artifact = assemble_sir_v2(fragments, context)
+        if not artifact.validation.valid or not artifact.validation.admissible:
+            raise ValueError(
+                "OPEN_DOMAIN_SIR_NOT_ADMISSIBLE:"
+                + ",".join(artifact.validation.issues + artifact.validation.unresolved)
+            )
+        sir = artifact.sir
+        binding = result.identity_bindings[0]
+        if (
+            sir.scope_id != result.scope_id
+            or sir.target_structure_ref != binding.target_structure_ref
+            or sir.identity_contract_ref != binding.identity_contract_ref
+            or sir.evidence_snapshot_digest != result.evidence_snapshot_digest
+            or sir.anchor.context_ref != (
+                "open-domain-scope-sha256:" + result.result_scope_digest
+            )
+            or candidate_id not in sir.source_refs
+            or not any(
+                item.source_ref == candidate_id
+                and item.content_hash == build_input.candidate_digest
+                for item in sir.source_map
+            )
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_ASSEMBLY_OUTPUT_BINDING_INVALID")
+        validation_context = {
+            "schema_registry": context.schema_registry,
+            "evidence_graph": context.evidence_graph,
+            "evidence_graph_ref": context.evidence_graph_ref,
+            "evidence_snapshot_ref": context.evidence_snapshot_ref,
+            "evidence_snapshot_digest": context.evidence_snapshot_digest,
+            "operation_registry": context.operation_registry,
+            "plan_context_resolver": context.plan_context_resolver,
+            "now": context.now,
+        }
+        return sir, build_input, validation_context
+
+    def build(
+        self, principal: Any, request: Any, result: OpenDomainRunResult,
+        candidate_id: str,
+    ) -> SIRModuleV2:
+        sir, _, _ = self._assemble(principal, request, result, candidate_id)
+        return sir
+
+    def verify(
+        self, sir: SIRModuleV2, principal: Any, request: Any,
+        result: OpenDomainRunResult, candidate_id: str,
+    ) -> bool:
+        try:
+            rebuilt, _, context = self._assemble(principal, request, result, candidate_id)
+            from .sir_v2 import validate_sir_v2
+            validation = validate_sir_v2(sir, context=context)
+            return (
+                sir_v2_hash(sir) == sir_v2_hash(rebuilt)
+                and validation.valid and validation.admissible
+                and sir == rebuilt
+            )
+        except Exception:
+            return False
