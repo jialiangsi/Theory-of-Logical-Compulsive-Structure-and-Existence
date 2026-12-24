@@ -477,6 +477,7 @@ class ProofReplayInputBundle:
                 not isinstance(source_contract, ProofTargetContract)
                 or source_contract.validate()
                 or not isinstance(self.proof, LocalProofRecord)
+                or not isinstance(self.certificate, ProofCertificateV2)
                 or source_contract.contract_ref != self.proof.scope.target_contract_ref
                 or source_contract.tenant_ref != self.proof.scope.tenant_ref
                 or source_contract.scope_id != self.proof.scope.scope_id
@@ -495,6 +496,10 @@ class ProofReplayInputBundle:
                 isinstance(self.ecological_relation_artifacts, tuple)
                 and len(self.ecological_relation_artifacts) == 1
                 and isinstance(self.certificate, ProofCertificateV2)
+                and isinstance(
+                    self.ecological_relation_artifacts[0],
+                    EcologicalRelationProofArtifact,
+                )
                 and self.certificate.certificate_digest
                     == self.ecological_relation_artifacts[0].certificate_digest
             ):
