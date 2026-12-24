@@ -554,3 +554,14 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 - Next engineering priority: authority-side contract renewal service that receives approved target-extension/candidate-language terms, signs a new scope-bound contract with a dedicated authority key, persists and verifies it through the PostgreSQL immutable contract store, and triggers reducer re-execution. The AI/reducer must not have the signing key.
 - PostgreSQL OpenDomain→SIR/RuleProtocol handoff, lifecycle timeout recovery, readback, tenant isolation and immutable request/SIR snapshot tests remain green at their stated deterministic test-provider boundary.
 - Alpha NOT_RELEASED; Production GA NOT_STARTED; no main merge. Ecological relation semantics remain DECLARED_NOT_FORMALIZED and V6 worker INCONCLUSIVE remains intentional.
+
+
+## 2026-12-24 authoritative continuation — authority-approved P_id renewal is integrated
+
+- Active branch: `research/ngm-postgres-handoff-e2e-2026-12-24`.
+- Verified code/test HEAD `4ae99f6e91fdb5b98978a0f439973bf5ce2b60660d3e7b9190762be99d6b90ff`; CI [51592116331](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51592116331): Python 3.11/3.12/3.13 each 783 passed / 4 skipped; PostgreSQL 16 71 passed.
+- Authority-approved P_id renewal now has separate Ed25519 approval and contract-signing trust roots. The approval cryptographically binds exact scope/target, object-domain, semantic/precision/rank/time/range/logic anchors, evidence/rule snapshots and approved target-extension/candidate-language/generator/schema/constants terms. The renewal service verifies approval, signs a fresh exact-scope contract, persists and reads it back.
+- PostgreSQL contract store retains signed approval payload/ref/digest in the same append-only event chain. The integration test verifies approval linkage, expanded-scope P_id re-reduction, fresh receipt, tenant isolation and integrity.
+- Missing exact-scope contract remains INCONCLUSIVE/P_ID_CONTRACT_RENEWAL_REQUIRED; AI reducer has no contract signing key.
+- Next: adversarial approval signature/expiry/scope/tenant replay and event tamper/authority rotation tests; then connect pending-approval state and re-reduction coordinator to OpenDomain durable run lifecycle.
+- Production KMS/HSM and external approval provider not yet integrated. Alpha NOT_RELEASED; Production GA NOT_STARTED; no merge to main. Ecological relation semantics remain DECLARED_NOT_FORMALIZED and V6 worker INCONCLUSIVE remains intentional.
