@@ -713,6 +713,22 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
         )
     assert resolver.contract_store.verify_integrity() is True
 
+    same_root_verifier = Ed25519PSIdentityTargetContractApprovalVerifier(
+        contract_signer.signing_key.public_key(),
+        contract_signer.verifier_id,
+        issuer_ref=contract_signer.issuer_ref,
+    )
+    with pytest.raises(
+        ValueError, match="PS_IDENTITY_CONTRACT_RENEWAL_TRUST_ROOTS_NOT_SEPARATE",
+    ):
+        PSIdentityTargetContractRenewalService(
+            contract_store=resolver.contract_store,
+            contract_signer=contract_signer,
+            contract_verifier=contract_verifier,
+            approval_verifier=same_root_verifier,
+        )
+    assert resolver.contract_store.verify_integrity() is True
+
 
 def test_p_id_identity_contract_cannot_be_reused_after_object_or_semantic_scope_expansion():
     scope, snapshot, resolver, _, _, _signer = _evidence_backed_fixture()
