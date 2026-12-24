@@ -709,7 +709,9 @@ class OpenDomainPipeline:
                  identity_reducer: Any | None = None,
                  ecological_relation_admission_coordinator: Any | None = None,
                  proof_certificate_store: Any | None = None,
-                 require_p_id_compositional_certificate: bool = False):
+                 proof_revalidation_store: Any | None = None,
+                 require_p_id_compositional_certificate: bool = False,
+                 require_durable_revalidation: bool = False):
         if (evidence_store.verifier is None
             or candidate_store.verifier is not evidence_store.verifier
             or candidate_store.formal_verifier is None):
@@ -736,6 +738,16 @@ class OpenDomainPipeline:
         ):
             raise ValueError("OPEN_DOMAIN_P_ID_COMPOSITION_DEPENDENCIES_REQUIRED")
         self.proof_certificate_store = proof_certificate_store
+        if proof_revalidation_store is not None and not callable(
+            getattr(proof_revalidation_store, "register_plan", None)
+        ):
+            raise ValueError("OPEN_DOMAIN_PROOF_REVALIDATION_STORE_INVALID")
+        if type(require_durable_revalidation) is not bool:
+            raise ValueError("OPEN_DOMAIN_DURABLE_REVALIDATION_REQUIREMENT_INVALID")
+        if require_durable_revalidation and proof_revalidation_store is None:
+            raise ValueError("OPEN_DOMAIN_DURABLE_PROOF_REVALIDATION_STORE_REQUIRED")
+        self.proof_revalidation_store = proof_revalidation_store
+        self.require_durable_revalidation = require_durable_revalidation
         self.require_p_id_compositional_certificate = require_p_id_compositional_certificate
         if (
             ecological_relation_admission_coordinator is not None
