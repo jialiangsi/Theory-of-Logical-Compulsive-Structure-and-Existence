@@ -66,6 +66,7 @@ def _task_from_dict(value: dict[str, Any]) -> ProofRevalidationTask:
     data["impact"] = ProofImpactKind(data["impact"])
     data["action"] = ProofRevalidationAction(data["action"])
     data["invalidation_reasons"] = tuple(data.get("invalidation_reasons", ()))
+    data["depends_on_proof_refs"] = tuple(data.get("depends_on_proof_refs", ()))
     return ProofRevalidationTask(**data)
 
 

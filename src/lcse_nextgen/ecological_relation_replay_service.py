@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Mapping
 
 from .locality import LocalProofRecord, ScopeExpansionDelta
 from .proof_revalidation import (
@@ -96,6 +96,7 @@ class EcologicalRelationProofReplayService:
         required_proof_refs: tuple[str, ...] = (),
         now: datetime | None = None,
         plan_created_at: datetime | None = None,
+        task_dependencies: Mapping[str, tuple[str, ...]] | None = None,
     ) -> EcologicalRelationReplayResult:
         now = now or datetime.now(timezone.utc)
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -148,6 +149,7 @@ class EcologicalRelationProofReplayService:
         plan = build_proof_revalidation_plan(
             historical_proofs, delta, now=plan_created_at,
             force_revalidate_refs=required_proof_refs,
+            task_dependencies=task_dependencies,
         )
         if not plan.tasks:
             return EcologicalRelationReplayResult(
@@ -165,7 +167,13 @@ class EcologicalRelationProofReplayService:
             raise ValueError("ECOLOGICAL_REPLAY_REQUIRED_PROOF_TASKS_INCOMPLETE")
         self.revalidation_store.register_plan(plan, historical_proofs, now=now)
         try:
-            self.worker.run_once(limit=len(plan.tasks))
+            # A proof-source DAG is replayed from leaves toward its consumers.
+            # The durable store only leases tasks whose in-plan dependencies have
+            # already reached PASS; repeated bounded batches advance one layer.
+            for _ in range(len(plan.tasks)):
+                worker_results = self.worker.run_once(limit=len(plan.tasks))
+                if not worker_results:
+                    break
         except Exception as exc:
             return EcologicalRelationReplayResult(
                 plan.plan_id, ProofRevalidationStatus.INCONCLUSIVE, (),
