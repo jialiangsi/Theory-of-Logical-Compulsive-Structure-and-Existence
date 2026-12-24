@@ -651,6 +651,10 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     original_p_id_binding = attestation_p_id.binding
     invalid_p_id_binding = replace(
         original_p_id_binding,
+        proof_ref="proof:p-id:" + invalid_receipt.receipt_ref.removeprefix(
+            "p-id-receipt-sha256:"
+        ),
+        source_receipt_ref=invalid_receipt.receipt_ref,
         source_certificate_digest=invalid_certificate_digest,
         expected_output_digest="0" * 64,
     )
@@ -668,6 +672,8 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
             item for item in participant_identity_bindings
             if item.participant_ref == original_p_id_binding.participant_ref
         ),
+        proof_ref=invalid_p_id_binding.proof_ref,
+        receipt_ref=invalid_receipt.receipt_ref,
         certificate_digest=invalid_certificate_digest,
     )
     invalid_artifact = replace(
