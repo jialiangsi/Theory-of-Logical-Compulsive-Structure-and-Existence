@@ -551,8 +551,11 @@ class ProofReplayInputBundle:
                         rule_snapshot=self.rule_snapshot,
                         certificate=(
                             self.certificate
-                            if self.certificate.certificate_digest
-                                == self.ecological_relation_artifacts[0].certificate_digest
+                            if (
+                                isinstance(self.certificate, ProofCertificateV2)
+                                and self.certificate.certificate_digest
+                                    == self.ecological_relation_artifacts[0].certificate_digest
+                            )
                             else None
                         ),
                         target_contract=self.target_contract,
