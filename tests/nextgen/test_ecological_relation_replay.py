@@ -923,7 +923,7 @@ def test_independent_worker_recursively_verifies_nested_proof_source_attestation
     parent_binding = _closure_binding(parent_ref, marker="2")
     parent_source = _attestation_for_source(
         relation_ref, parent_binding,
-        dependencies=(child_binding.proof_ref,), certificate=parent_certificate,
+        dependencies=(), certificate=parent_certificate,
     )
     child_source = _attestation_for_source(
         relation_ref, child_binding, parent_ref=parent_ref,

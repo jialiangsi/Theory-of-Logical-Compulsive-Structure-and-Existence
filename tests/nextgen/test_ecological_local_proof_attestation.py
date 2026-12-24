@@ -1488,7 +1488,10 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         source_b, "proof-node:two-p-id-source-A:child-B",
         rule_digest=local_reference_digest, rule_ref=local_reference_rule,
     )
-    baseline_contract_body = dict(contracts["object:a"].body())
+    baseline_contract_body = {
+        key: value for key, value in contracts["object:a"].body().items()
+        if key not in {"issuer_ref", "verifier_id"}
+    }
     baseline_contract_body["issued_at"] = (NOW - timedelta(minutes=2)).isoformat()
     baseline_contract_body["expires_at"] = (NOW + timedelta(hours=1)).isoformat()
     baseline_contract = contract_signer.sign(baseline_contract_body)
