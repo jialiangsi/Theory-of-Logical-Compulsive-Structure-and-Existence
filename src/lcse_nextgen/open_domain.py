@@ -1629,10 +1629,46 @@ class OpenDomainPipeline:
             journal = self.run_store.advance(
                 journal.run_id, expected_version=journal.version,
                 new_state="SCOPE_COMMITTED",
-                payload_delta={"committed_scope_digest": result_scope.scope_digest},
+                payload_delta={
+                    "committed_scope_digest": result_scope.scope_digest,
+                    "proof_plan_id": proof_plan.plan_id,
+                    "proof_plan_digest": proof_plan.plan_digest,
+                },
                 now=now,
             )
-        if journal.state == "SCOPE_COMMITTED":
+        elif journal.state in {"SCOPE_COMMITTED", "REVALIDATION_ENQUEUED", "COMPLETED"} and (
+            journal.payload.get("proof_plan_digest") != proof_plan.plan_digest
+            or journal.payload.get("proof_plan_id", proof_plan.plan_id) != proof_plan.plan_id
+        ):
+            raise ValueError("OPEN_DOMAIN_RECOVERY_COMPLETED_PLAN_DIGEST_MISMATCH")
+
+        if self.proof_revalidation_store is not None:
+            # Replaying a committed journal row may occur after a crash between
+            # enqueue and journal acknowledgement. The durable store guarantees
+            # idempotency for the exact plan and immutable proof set.
+            self.proof_revalidation_store.register_plan(
+                proof_plan, local_proofs, now=now,
+            )
+            if journal.state == "SCOPE_COMMITTED":
+                journal = self.run_store.advance(
+                    journal.run_id, expected_version=journal.version,
+                    new_state="REVALIDATION_ENQUEUED",
+                    payload_delta={
+                        "revalidation_enqueue_status": "REGISTERED",
+                        "revalidation_plan_id": proof_plan.plan_id,
+                        "revalidation_plan_digest": proof_plan.plan_digest,
+                    },
+                    now=now,
+                )
+            elif journal.state == "REVALIDATION_ENQUEUED" and (
+                journal.payload.get("revalidation_enqueue_status") != "REGISTERED"
+                or journal.payload.get("revalidation_plan_digest") != proof_plan.plan_digest
+            ):
+                raise ValueError("OPEN_DOMAIN_RECOVERY_REVALIDATION_ENQUEUE_BINDING_INVALID")
+        elif journal.state == "REVALIDATION_ENQUEUED":
+            raise ValueError("OPEN_DOMAIN_RECOVERY_REVALIDATION_STORE_REQUIRED")
+
+        if journal.state in {"SCOPE_COMMITTED", "REVALIDATION_ENQUEUED"}:
             self.run_store.advance(
                 journal.run_id, expected_version=journal.version,
                 new_state="COMPLETED",
