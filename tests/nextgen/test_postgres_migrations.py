@@ -3399,7 +3399,10 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     )
 
     class PIdRevocationProvider:
-        def get_current(self, tenant_ref, *, now):
+        def get_current(self, *, tenant_ref, issuer_ref):
+            now = datetime.now(timezone.utc)
+            if issuer_ref != revocation_signer.issuer_ref:
+                return None
             return revocation_signer.sign(
                 tenant_ref=tenant_ref, sequence=1,
                 issued_at=(now - timedelta(seconds=1)).isoformat(),
