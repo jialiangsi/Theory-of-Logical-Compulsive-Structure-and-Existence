@@ -3081,6 +3081,20 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         app_factory, tenant_context=lambda: tenant, verify_on_startup=False,
     )
     identity_contract_store.put(contract, now=now)
+
+    class RenewalAuthorityApprovalVerifier:
+        def verify(self, approval, renewal_request, contract_terms, *, now):
+            return approval == digest({
+                "request_ref": renewal_request.request_ref,
+                "contract_terms": dict(contract_terms),
+            })
+
+    renewal_issuer = PSIdentityTargetContractRenewalService(
+        signer=contract_signer,
+        contract_verifier=contract_verifier,
+        approval_verifier=RenewalAuthorityApprovalVerifier(),
+        contract_store=identity_contract_store,
+    )
     source_resolver = EvidenceBackedPSReductionSourceResolver(
         contract_store=identity_contract_store,
         contract_verifier=contract_verifier,
@@ -3265,20 +3279,33 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         identity_snapshot = seed_evidence_store.snapshot_for_claims(
             axis_scope.claim_refs, axis_scope.scope_id, now=now,
         )
-        identity_scope = axis_scope.to_identity_local_scope(valid_ref)
-        fresh_contract = contract_signer.sign({
-            "tenant_ref": tenant,
-            "scope_id": axis_scope.scope_id,
-            "scope_digest": identity_scope.scope_digest,
-            "target_structure_ref": valid_ref,
-            "object_domain_digest": axis_scope.object_domain.snapshot_digest,
-            "semantic_version": axis_scope.semantic_domain.semantic_version,
-            "precision_ref": axis_scope.semantic_domain.precision_ref,
-            "logic_layer_ref": axis_scope.logic_layer_ref,
-            "limiting_standard_ref": axis_scope.limiting_standard_ref,
-            "application_range_ref": axis_scope.application_range_ref,
-            "time_window_ref": axis_scope.time_window_ref,
-            "rank_ref": axis_scope.rank_ref,
+        renewal_request_id = "request:postgres:deployment:" + suffix + ":renewal-pending"
+        blocked_request = replace(request(), request_id=renewal_request_id)
+        blocked_result = runtime.pipeline.run_scoped(
+            blocked_request, axis_scope, tenant_ref=tenant, now=now,
+        )
+        assert blocked_result.identity_lock_status == "CONTRACT_RENEWAL_REQUIRED"
+        assert blocked_result.overall_status == "IDENTITY_CONTRACT_RENEWAL_REQUIRED"
+        assert blocked_result.identity_bindings == ()
+        assert len(blocked_result.identity_contract_renewal_requests) == 1
+        renewal_request = blocked_result.identity_contract_renewal_requests[0]
+        assert renewal_request.validate() == ()
+        assert renewal_request.scope_digest == axis_scope.to_identity_local_scope(
+            valid_ref,
+        ).scope_digest
+        assert renewal_request.source_evidence_snapshot_digest == identity_snapshot.snapshot_digest
+        blocked_journal = runtime.run_store.get(renewal_request_id)
+        assert blocked_journal is not None and blocked_journal.state == "IDENTITY_BLOCKED"
+        recovered_blocked = runtime.pipeline.run_scoped(
+            blocked_request, axis_scope, tenant_ref=tenant,
+            now=now + timedelta(minutes=1),
+        )
+        assert recovered_blocked == blocked_result
+        assert recovered_blocked.identity_contract_renewal_requests == (
+            renewal_request,
+        )
+
+        contract_terms = {
             "target_extension": (valid_ref,),
             "candidate_language_ref": "language:eag-ps:deployment",
             "candidate_language_version": "0.2.0",
@@ -3287,22 +3314,26 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
             "schema": schema,
             "constants": tuple((field, (False, True)) for field, _ in schema),
             "candidate_language_complete": True,
-            "source_evidence_snapshot_digest": identity_snapshot.snapshot_digest,
-            "scope_evidence_snapshot_digest": axis_scope.evidence_domain.snapshot_digest,
-            "rule_snapshot_ref": axis_scope.rule_snapshot_ref,
-            "rule_version": axis_scope.rule_version,
-            "rule_snapshot_digest": dict(axis_scope.parameter_digests)["rule_snapshot"],
-            "issued_at": (now - timedelta(minutes=1)).isoformat(),
-            "expires_at": (now + timedelta(hours=1)).isoformat(),
+        }
+        approval = digest({
+            "request_ref": renewal_request.request_ref,
+            "contract_terms": contract_terms,
         })
-        identity_contract_store.put(fresh_contract, now=now)
+        fresh_contract = renewal_issuer.issue(
+            renewal_request, approval, contract_terms=contract_terms, now=now,
+        )
+        assert fresh_contract.scope_digest == renewal_request.scope_digest
+        assert identity_contract_store.get(
+            tenant, axis_scope.scope_id, valid_ref, renewal_request.scope_digest,
+        ) == fresh_contract
+
         candidate = SemanticCandidate(
             "candidate:postgres:deployment:" + suffix, "RELATION",
             {"predicate": CLAIM.predicate_ref, "value": "true"},
             (), "generator:postgres:deployment", "1.0", axis_scope.scope_id,
         )
         axis_request = replace(
-            request(), request_id="request:postgres:deployment:" + suffix,
+            request(), request_id="request:postgres:deployment:" + suffix + ":after-renewal",
         )
         axis_result = runtime.pipeline.run_scoped(
             axis_request, axis_scope, tenant_ref=tenant, now=now,
@@ -3312,7 +3343,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
             axis_result.identity_ps_status,
             axis_result.identity_checker_status,
         )
-        assert axis_result.identity_bindings[0].scope_digest == identity_scope.scope_digest
+        assert axis_result.identity_bindings[0].scope_digest == renewal_request.scope_digest
         assert axis_result.identity_bindings[0].identity_contract_ref == fresh_contract.contract_ref
         assert axis_result.candidates[0].admissible
         assert identity_record_store.get(axis_result.identity_bindings[0].receipt_ref) is not None
