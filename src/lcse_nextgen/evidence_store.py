@@ -55,6 +55,75 @@ class EvidenceStoreSnapshot:
     tenant_ref: str = ""
     revocation_receipts: tuple[EvidenceRevocationReceipt, ...] = ()
 
+    def computed_digest(self) -> str:
+        body = {
+            "claims": [asdict(item) for item in self.claims],
+            "records": [asdict(item) for item in self.records],
+            "verification_receipts": [asdict(item) for item in self.verification_receipts],
+        }
+        if self.revocation_receipts:
+            body["revocation_receipts"] = [
+                asdict(item) for item in self.revocation_receipts
+            ]
+        if self.tenant_ref:
+            body["tenant_ref"] = self.tenant_ref
+        return digest(body)
+
+    def validate(self) -> tuple[str, ...]:
+        issues: list[str] = []
+        if (
+            not isinstance(self.claims, tuple)
+            or any(not isinstance(item, ClaimRecord) for item in self.claims)
+            or tuple(item.claim_id for item in self.claims)
+                != tuple(sorted(set(item.claim_id for item in self.claims)))
+        ):
+            issues.append("EVIDENCE_STORE_SNAPSHOT_CLAIMS_INVALID")
+        if (
+            not isinstance(self.records, tuple)
+            or any(not isinstance(item, EvidenceRecord) for item in self.records)
+            or tuple(item.evidence_id for item in self.records)
+                != tuple(sorted(set(item.evidence_id for item in self.records)))
+        ):
+            issues.append("EVIDENCE_STORE_SNAPSHOT_RECORDS_INVALID")
+        if (
+            not isinstance(self.verification_receipts, tuple)
+            or any(not isinstance(item, EvidenceVerificationReceipt) for item in self.verification_receipts)
+            or tuple(item.evidence_id for item in self.verification_receipts)
+                != tuple(sorted(set(item.evidence_id for item in self.verification_receipts)))
+        ):
+            issues.append("EVIDENCE_STORE_SNAPSHOT_RECEIPTS_INVALID")
+        if (
+            not isinstance(self.revocation_receipts, tuple)
+            or any(not isinstance(item, EvidenceRevocationReceipt) for item in self.revocation_receipts)
+            or tuple(item.evidence_id for item in self.revocation_receipts)
+                != tuple(sorted(set(item.evidence_id for item in self.revocation_receipts)))
+        ):
+            issues.append("EVIDENCE_STORE_SNAPSHOT_REVOCATIONS_INVALID")
+        if not isinstance(self.tenant_ref, str):
+            issues.append("EVIDENCE_STORE_SNAPSHOT_TENANT_INVALID")
+        if not isinstance(self.created_at, str):
+            issues.append("EVIDENCE_STORE_SNAPSHOT_CREATED_AT_INVALID")
+        else:
+            try:
+                created = datetime.fromisoformat(self.created_at.replace("Z", "+00:00"))
+                if created.tzinfo is None or created.utcoffset() is None:
+                    raise ValueError
+            except (AttributeError, TypeError, ValueError):
+                issues.append("EVIDENCE_STORE_SNAPSHOT_CREATED_AT_INVALID")
+        if (
+            not isinstance(self.snapshot_digest, str)
+            or len(self.snapshot_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in self.snapshot_digest)
+        ):
+            issues.append("EVIDENCE_STORE_SNAPSHOT_DIGEST_INVALID")
+        elif not issues:
+            try:
+                if self.computed_digest() != self.snapshot_digest:
+                    issues.append("EVIDENCE_STORE_SNAPSHOT_CONTENT_DIGEST_MISMATCH")
+            except (TypeError, ValueError):
+                issues.append("EVIDENCE_STORE_SNAPSHOT_CONTENT_INVALID")
+        return tuple(sorted(set(issues)))
+
 
 class SQLiteEvidenceStore:
     """Immutable claim/evidence/receipt storage with append-only revocation events."""

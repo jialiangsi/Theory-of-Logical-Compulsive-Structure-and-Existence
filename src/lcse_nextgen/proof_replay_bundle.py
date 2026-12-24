@@ -325,6 +325,8 @@ class ProofReplayInputBundle:
 
         if not isinstance(self.evidence_snapshot, EvidenceStoreSnapshot):
             issues.append("PROOF_REPLAY_BUNDLE_EVIDENCE_SNAPSHOT_INVALID")
+        elif self.evidence_snapshot.validate():
+            issues.append("PROOF_REPLAY_BUNDLE_EVIDENCE_SNAPSHOT_CONTENT_INVALID")
         elif isinstance(self.plan, ProofRevalidationPlan):
             scope = self.plan.new_scope
             if self.evidence_snapshot.tenant_ref != scope.tenant_ref:

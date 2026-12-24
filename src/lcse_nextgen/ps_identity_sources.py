@@ -436,6 +436,9 @@ class EvidenceBackedPSReductionSourceResolver:
             raise ValueError("PS_SOURCE_TENANT_CONTEXT_MISMATCH")
         if self.contract_store.verify_integrity() is not True:
             raise ValueError("PS_SOURCE_IDENTITY_CONTRACT_STORE_INTEGRITY_FAILED")
+        snapshot_validate = getattr(evidence_snapshot, "validate", None)
+        if callable(snapshot_validate) and snapshot_validate():
+            raise ValueError("PS_SOURCE_EVIDENCE_SNAPSHOT_INVALID")
         if getattr(evidence_snapshot, "tenant_ref", "") != tenant:
             raise ValueError("PS_SOURCE_EVIDENCE_TENANT_MISMATCH")
         identity_scope = scope.to_identity_local_scope(target_structure_ref)

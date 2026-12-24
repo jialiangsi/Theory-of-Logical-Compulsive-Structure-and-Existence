@@ -165,6 +165,7 @@ class EcologicalProofReferenceAttestation:
                             or len(self.source_evidence_snapshot.snapshot_digest) != 64
                             or self.source_evidence_snapshot.snapshot_digest
                                 != self.identity_contract.source_evidence_snapshot_digest
+                            or self.source_evidence_snapshot.validate()
                             or self.source_scope_snapshot.evidence_domain.snapshot_digest
                                 != self.identity_contract.scope_evidence_snapshot_digest
                         ):
