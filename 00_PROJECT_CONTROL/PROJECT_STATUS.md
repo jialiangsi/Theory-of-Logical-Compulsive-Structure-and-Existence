@@ -571,3 +571,14 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 - Test authority approval verifier is deterministic, not a live enterprise identity approval service. KMS/HSM, real delegated authority, key rotation/revocation and operator approval workflow remain deployment tasks.
 - Remaining integrated runtime gate: compose actual `create_postgres_open_domain_application()`, Postgres candidate/P_id stores, trusted SIR builder, `OpenDomainProtocolApplicationService`, and `create_postgres_protocol_runtime()` in one least-privilege migration-runner-backed scenario. Real external provider effects, provider-side fencing/idempotency and independent authoritative readback remain open.
 - Current stage: **NGM Research Kernel / V6 cryptographic proof-source closure / durable P(S)-OpenDomain lifecycle with authority-gated P_id renewal / authenticated SIR-RuleProtocol orchestration / Alpha acceptance preparation**. Alpha NOT_RELEASED; Production GA NOT_STARTED; not merged to main.
+
+
+## 2026-12-24 authoritative continuation — PostgreSQL application/orchestration composition verified
+
+- Verified code/test HEAD: `62e82648134b25a46dc306a7515a352274b627f3774051d3e4b24cb944a1f476`.
+- CI [51605854800](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51605854800) green: Python 3.11/3.12/3.13 each **792 passed / 4 skipped**; PostgreSQL 16 **71 passed**; compileall/JSON Schema checks passed.
+- The real `create_postgres_open_domain_application()` bundle is now composed with `OpenDomainProtocolApplicationService` in a PostgreSQL integration test: real Postgres claim authorization grant, tenant rate limiter, run/evidence/candidate/P_id stores, authenticated principal, explicit candidate, request/claim/scope/idempotency binding and same tenant context through SIR builder/bridge call. The factory now exposes the revocation verifier to the underlying runtime.
+- Test-only scope resolver and recording bridge/SIR builder remain. The actual signed Postgres scope resolver, actual bridge compilation/admission and Postgres protocol runtime are still separate green components; one unified all-real-boundary test remains.
+- The test correctly rejects stale base scope after expansions; it now uses the latest semantic-axis scope digest. Shared fixture now distinguishes tenant_ref from scope_id (`tenant:p` vs `scope:pipeline`).
+- Next: replace test scope resolver with real `PostgresOpenDomainScopeResolver` + signed proof-target contract store; replace recording bridge with real `OpenDomainProtocolHandoffService` + trusted SIR builder + `create_postgres_protocol_runtime()`.
+- Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
