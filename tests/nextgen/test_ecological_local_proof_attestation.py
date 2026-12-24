@@ -1931,6 +1931,89 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     )
     assert profile.verify_ecological_artifacts(source_bundle) is True
 
+    # Build the same actual V4 + two-P_id + A→B→C graph as a complete
+    # V6 replay bundle. Every store below exposes content-addressed snapshots;
+    # no bundle validation monkeypatch is permitted.
+    from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
+    from lcse_nextgen.proof_replay_bundle import ProofReplayInputBundleBuilder
+
+    bundle_evidence_snapshot = EvidenceStoreSnapshot(
+        claims=evidence_snapshot.claims,
+        records=evidence_snapshot.records,
+        verification_receipts=evidence_snapshot.verification_receipts,
+        snapshot_digest=evidence_snapshot.snapshot_digest,
+        created_at=NOW.isoformat(),
+        tenant_ref=evidence_snapshot.tenant_ref,
+        revocation_receipts=evidence_snapshot.revocation_receipts,
+    )
+
+    class BundleEvidenceStore:
+        def snapshot_for_claims(self, *_args, **_kwargs):
+            return bundle_evidence_snapshot
+
+    class BundleRuleStore:
+        def __init__(self):
+            self._rules = {
+                rule_ref_for_record(rule): rule for rule in rules
+            }
+            self._receipts = {
+                rule_ref_for_record(rule): receipt
+                for rule, receipt in zip(rules, rule_receipts)
+            }
+        def snapshot(self):
+            return rule_snapshot
+        def get_rule_with_receipt(self, rule_ref, rule_version, *, now):
+            rule = self._rules.get(rule_ref)
+            receipt = self._receipts.get(rule_ref)
+            if rule is None or receipt is None or rule.version != rule_version:
+                return None
+            return rule, receipt
+
+    class BundleExpressionProvider:
+        def resolve(self, expression_ref):
+            return replay_expression if expression_ref.startswith("expr:two-pid-v6:") else None
+
+    class BundleTargetContractStore:
+        def get(self, contract_ref):
+            return target_contract if contract_ref == target_contract.contract_ref else None
+
+    class BundleScopeSnapshotProvider:
+        snapshots = {
+            "open-domain-scope-sha256:" + scope.scope_digest: scope,
+            "open-domain-scope-sha256:" + relation_scope.scope_digest: relation_scope,
+        }
+        def get_scope_snapshot_by_ref(self, snapshot_ref):
+            return self.snapshots.get(snapshot_ref)
+
+    class BundleEcologicalArtifactStore:
+        def get_by_digest(self, artifact_digest):
+            return p_id_artifact if artifact_digest == p_id_artifact.content_digest else None
+
+    builder = ProofReplayInputBundleBuilder(
+        evidence_store=BundleEvidenceStore(),
+        rule_store=BundleRuleStore(),
+        rule_expression_provider=BundleExpressionProvider(),
+        target_contract_store=BundleTargetContractStore(),
+        scope_snapshot_provider=BundleScopeSnapshotProvider(),
+        ecological_relation_artifact_store=BundleEcologicalArtifactStore(),
+        trust_profile_ref="checker-trust-profile:two-pid-v6-e2e",
+        clock=lambda: NOW,
+    )
+    replay_bundle = builder.build(
+        source_plan,
+        source_tasks[root_proof.proof_ref],
+        root_proof,
+        relation_certificate,
+        ecological_proof_reference_attestations=attestations,
+    )
+    assert replay_bundle.schema_version == "lcse-proof-replay-input/6"
+    assert replay_bundle.validate() == ()
+    replay_payload = replay_bundle.to_payload()
+    hydrated_bundle = ProofReplayInputBundle.from_payload(replay_payload)
+    assert hydrated_bundle == replay_bundle
+    assert hydrated_bundle.bundle_digest == replay_bundle.bundle_digest
+    assert digest(replay_payload) == replay_bundle.bundle_digest
+
     def bundle_with_attestations(items):
         return SimpleNamespace(
             **{
