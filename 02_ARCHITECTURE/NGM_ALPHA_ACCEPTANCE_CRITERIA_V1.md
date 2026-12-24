@@ -247,3 +247,22 @@ The bridge now has a green backend-authority negative test: an otherwise signed 
 Verified CI at checkpoint `402039fdc5cd6f15c6aca47b669cb8246f72c1facb9c8f02237576b11307a50d`, run `51588457560`: Python 3.11/3.12/3.13 each 782 passed / 3 skipped; PostgreSQL 16 69 passed; compileall and JSON Schema checks passed.
 
 The next Alpha gate is direct PostgreSQL runtime composition behind `OpenDomainProtocolHandoffService`: authenticated tenant context, immutable request/SIR persistence, timeout/restart recovery, signed lifecycle receipts and audit-chain integrity. The current bridge test still uses test stores and a recording runtime; it is not a deployment. External authorization/provider/readback, OS sandbox and package/install/upgrade/rollback/security/load acceptance remain outstanding.
+
+
+## 13. PostgreSQL handoff persistence and restart-recovery evidence (2026-12-24)
+
+CI run `51600579858` is green at code/test HEAD `84e126e801d604936e7590f2d5ec276bcf9ad30a99a1d9eeb1c586449f137c47`: Python 3.11/3.12/3.13 each 782 passed / 4 skipped; PostgreSQL 16 70 passed.
+
+The new PostgreSQL bridge E2E demonstrates exact request/SIR snapshot persistence, lifecycle audit-chain verification, readback hash equality, fresh-runtime resume from `VERIFIED_COMMITTED` without duplicate simulated execution, and cross-tenant isolation. The protocol runtime uses real PostgreSQL lifecycle and request/SIR stores.
+
+This is not yet an Alpha acceptance pass. Test-only in-memory candidate/P_id stores and simulated authorization/execution/readback/compensation providers remain; the full authenticated PostgreSQL OpenDomain application boundary is not composed into the bridge. The request-snapshot table is created in the isolated test schema according to migration 032 rather than testing the complete production migration-runner deployment. No real external provider effect or authoritative provider readback is claimed.
+
+Required next Alpha gates:
+- compose the bridge behind `create_postgres_open_domain_application()` using one authenticated tenant context, claim authorization, quota, signed scope resolver and PostgreSQL candidate/P_id/identity-contract stores;
+- migrate a clean PostgreSQL schema using the production migration runner and verify runtime-role least privilege, RLS, immutability and startup schema checks;
+- require an explicit admissible candidate and trusted deterministic SIR builder; reject untrusted SIR and candidate ambiguity;
+- authority-approved P_id target-contract renewal for each changed identity scope, with old-scope contract reuse rejected;
+- real authorization/provider adapter, atomic provider fencing/idempotency, independent authoritative postcondition readback, UNKNOWN reconciliation and compensation;
+- OS sandbox, install/upgrade/rollback, deployment runbook, secrets/KMS, adversarial/load/chaos/backup/restore acceptance.
+
+Alpha remains NOT_RELEASED and Production GA remains NOT_STARTED.
