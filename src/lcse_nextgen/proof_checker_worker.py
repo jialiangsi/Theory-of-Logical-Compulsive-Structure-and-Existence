@@ -944,12 +944,46 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
     if bundle.validate():
         raise ValueError("PROOF_REPLAY_BUNDLE_INVALID")
 
-    # The reference trust profile currently pins only finite-rule/evidence/rule/
-    # target authorities. It does not yet pin an ecological obligation-to-rule
-    # semantic profile. A structurally valid ecological artifact is not proof
-    # that its obligation predicates have approved meanings, so never let the
-    # generic finite-rule checker turn one into PASS.
+    # Before an unapproved ecological rule profile can force an
+    # INCONCLUSIVE result, still verify the cryptographic trust envelope that
+    # is independent of ecological predicate semantics: the root relation
+    # target contract and every publication receipt in the pinned rule snapshot.
+    # A missing semantic profile must not skip these trust checks.
     if bundle.ecological_relation_artifacts:
+        if not profile.target_contract_verifier.verify(
+            bundle.target_contract, now=profile.now(),
+        ):
+            return CheckerDecision(
+                checker_ref=profile.checker_ref,
+                checker_version=profile.checker_version,
+                status=ProofRevalidationStatus.FAIL,
+                certificate_digest=bundle.certificate.certificate_digest,
+                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                input_bundle_digest=bundle.bundle_digest,
+            )
+        for rule, receipt in zip(
+            bundle.rule_snapshot.rules,
+            bundle.rule_snapshot.publication_receipts,
+        ):
+            if not profile.rule_authority_verifier.verify(
+                receipt, rule, now=profile.now(),
+            ):
+                return CheckerDecision(
+                    checker_ref=profile.checker_ref,
+                    checker_version=profile.checker_version,
+                    status=ProofRevalidationStatus.FAIL,
+                    certificate_digest=bundle.certificate.certificate_digest,
+                    dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                    evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                    assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                    input_bundle_digest=bundle.bundle_digest,
+                )
+
+        # A structurally valid ecological artifact is not proof that its
+        # obligation predicates have approved meanings. Never let the generic
+        # finite-rule checker turn one into PASS without that semantic profile.
         profile_status = profile.verify_ecological_artifacts(bundle)
         if profile_status is not True:
             return CheckerDecision(
