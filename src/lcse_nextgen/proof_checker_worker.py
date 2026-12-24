@@ -1235,19 +1235,34 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                     assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
                     input_bundle_digest=bundle.bundle_digest,
                 )
+            relation_attestations = tuple(
+                item for item in bundle.ecological_proof_reference_attestations
+                if item.relation_ref == artifact.relation_ref
+            )
             participant_identity_evidence = {
                 item.binding.participant_ref: (
                     item.identity_contract, item.identity_record,
                 )
-                for item in bundle.ecological_proof_reference_attestations
-                if item.relation_ref == artifact.relation_ref
-                and item.binding.source_kind == "P_ID_RECEIPT"
+                for item in relation_attestations
+                if item.binding.source_kind == "P_ID_RECEIPT"
+                and not item.parent_proof_ref
             }
+            verified_p_id_receipt_refs = tuple(sorted({
+                item.identity_record.receipt.receipt_ref
+                for item in relation_attestations
+                if item.binding.source_kind == "P_ID_RECEIPT"
+                and getattr(item, "identity_record", None) is not None
+                and getattr(item.identity_record, "receipt", None) is not None
+            }))
             semantic_result = verify_ecological_relation_semantics(
                 constraint=constraints[0],
                 scope_snapshot=bundle.new_scope_snapshot,
                 evidence_snapshot_digest=bundle.evidence_snapshot.snapshot_digest,
                 participant_identity_evidence=participant_identity_evidence,
+                artifact=artifact,
+                proof_reference_attestations=relation_attestations,
+                verified_proof_refs=tuple(artifact.required_proof_refs),
+                verified_p_id_receipt_refs=verified_p_id_receipt_refs,
             )
             if semantic_result.status is EcologicalRelationSemanticStatus.REJECTED:
                 return CheckerDecision(
