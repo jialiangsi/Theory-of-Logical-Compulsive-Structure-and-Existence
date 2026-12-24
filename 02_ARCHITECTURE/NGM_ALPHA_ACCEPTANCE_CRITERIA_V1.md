@@ -282,3 +282,20 @@ Additional Alpha gate:
 - then replace simulated auth/provider/readback adapters with real controlled integrations and prove provider-side idempotency/fencing and authoritative readback.
 
 Alpha remains NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 15. Authority-gated P_id target-contract renewal evidence (2026-12-24)
+
+CI [51603628606](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51603628606) is green at code/test HEAD `af4bdefea768de061f4690e42e43668f6126d1d2ffd0454a6bc70afb7668807a`: Python 3.11/3.12/3.13 each 792 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+P_id target-contract renewal now has a typed request bound to the exact identity-local scope digest and source/scope evidence/rule snapshots. Missing contract returns `CONTRACT_RENEWAL_REQUIRED` and no identity receipt. A separate authority-side issuer requires an approval verifier over both the exact request and exact contract terms, then signs with Ed25519, persists to the PostgreSQL target-contract store, reads back the exact scope version and verifies store integrity.
+
+The PostgreSQL OpenDomain E2E now proves object-domain and semantic-domain expansion each produce a durable blocked renewal request; the same request survives run-journal recovery; authority approval and a fresh contract for the new scope digest then allow a new run to issue a new P_id receipt/certificate. The prior contract remains immutable and cannot be reused.
+
+The test approval verifier is deterministic and test-only. Before Alpha:
+- replace it with a real independently authenticated authority approval service and durable approval/audit evidence;
+- use KMS/HSM-backed signing keys, authority policy, key rotation/revocation and operator workflows;
+- compose the actual authenticated PostgreSQL OpenDomain application, durable candidate/P_id stores, trusted SIR builder, orchestration service and PostgreSQL RuleProtocol runtime in one least-privilege migration-runner-backed E2E;
+- integrate real external provider adapters with provider-side atomic fencing/idempotency and independent authoritative readback.
+
+Alpha remains NOT_RELEASED; Production GA NOT_STARTED.
