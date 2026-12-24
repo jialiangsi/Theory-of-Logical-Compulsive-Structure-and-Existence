@@ -3460,17 +3460,63 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
             now=app_now,
         )
 
-    class RecordingProtocolRuntime:
-        def __init__(self):
-            self.calls = []
+    # Use the real PostgreSQL protocol runtime in this same migration-runner
+    # schema. Provider adapters remain deterministic test fixtures, but the
+    # request/SIR snapshot, lifecycle, receipts, audit chain and readback evidence
+    # all cross the actual least-privilege PostgreSQL stores.
+    protocol_private = Ed25519PrivateKey.from_private_bytes(bytes([29]) * 32)
+    protocol_signer = Ed25519ProtocolReceiptSigner(protocol_private, VERIFIER_ID)
+    authorization_verifier = Ed25519AuthorizationVerifier(
+        protocol_private.public_key(), VERIFIER_ID,
+    )
+    execution_verifier = Ed25519ExecutionVerifier(
+        protocol_private.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
+    )
+    readback_verifier = Ed25519ReadbackVerifier(
+        protocol_private.public_key(), VERIFIER_ID,
+        evidence_resolver=EvidenceStoreReadbackResolver(
+            app_bundle.runtime.evidence_store,
+            expected_tenant_ref=app_context.current,
+        ),
+    )
+    compensation_verifier = Ed25519CompensationVerifier(
+        protocol_private.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
+    )
 
-        def create_and_run(self, protocol, sir):
-            self.calls.append((protocol, sir))
-            return SimpleNamespace(
-                state=ProtocolState.VERIFIED_COMMITTED, version=1,
+    class DurableReadback:
+        def readback(self, protocol_request, record, *, now):
+            observation_digest, observed_state_hash = populate_readback_evidence_store(
+                app_bundle.runtime.evidence_store, protocol_request, now=now,
+            )
+            contract = record.readback_contracts[0]
+            return protocol_signer.sign_readback(
+                record,
+                readback_contract_ref=contract[0],
+                target_structure_ref=contract[1],
+                observed_version=contract[2],
+                observed_state_hash=observed_state_hash,
+                outcome="MATCH",
+                observed_at=now.isoformat(),
+                receipt_id="readback:postgres-open-domain-authenticated-handoff",
+                provider_ref=contract[5],
+                observation_evidence_snapshot_digest=observation_digest,
             )
 
-    protocol_runtime = RecordingProtocolRuntime()
+    protocol_runtime = create_postgres_protocol_runtime(
+        connection_factory=app_factory,
+        tenant_context=app_context.current,
+        authorization_verifier=authorization_verifier,
+        execution_verifier=execution_verifier,
+        readback_verifier=readback_verifier,
+        compensation_verifier=compensation_verifier,
+        validation_provider=Validation(),
+        authorization_provider=Authorization(protocol_signer),
+        execution_provider=Execution(protocol_signer),
+        readback_provider=DurableReadback(),
+        compensation_provider=Compensation(protocol_signer),
+        clock=lambda: datetime.now(timezone.utc),
+    )
+    assert protocol_runtime.verify_schema()
 
     def validation_context_provider(
         result_value, candidate_record, sir, identity_record, *, now,
@@ -3518,8 +3564,15 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert handoff_result.open_domain_result.request_id == "request:postgres:authenticated-handoff"
     assert handoff_result.open_domain_result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
     assert handoff_result.handoff.lifecycle_state == "VERIFIED_COMMITTED"
-    assert len(protocol_runtime.calls) == 1
-    assert protocol_runtime.calls[0][1].target_structure_ref == CLAIM.subject_ref
+    protocol_id = handoff_result.handoff.protocol_id
+    assert protocol_runtime.verify_protocol_integrity(protocol_id)
+    assert protocol_runtime.protocol_store.verify_audit_chain(protocol_id)
+    persisted_request, persisted_sir = protocol_runtime.load_pair(protocol_id)
+    assert persisted_request.protocol_id == protocol_id
+    assert persisted_request.sir_hash == handoff_result.handoff.sir_hash
+    from lcse_nextgen.sir_v2 import sir_v2_hash
+    assert sir_v2_hash(persisted_sir) == handoff_result.handoff.sir_hash
+    assert protocol_runtime.protocol_store.get(protocol_id).state is ProtocolState.VERIFIED_COMMITTED
     with app_context.bind(tenant):
         persisted_candidate = app_bundle.runtime.candidate_store.get(
             app_candidate.candidate_id,
