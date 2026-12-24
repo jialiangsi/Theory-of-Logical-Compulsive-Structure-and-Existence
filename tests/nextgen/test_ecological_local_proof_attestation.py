@@ -1424,6 +1424,27 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         relation_constraints=(constraint,),
     )
     assert relation_scope.validate() == ()
+
+    # Keep the negative boundary explicit: a constraint whose relation ref is
+    # absent from the semantic-domain snapshot must remain out of scope.
+    mismatched_semantic_domain = replace(
+        relation_scope.semantic_domain,
+        bindings=tuple(
+            replace(
+                item,
+                semantic_ref="relation:environment-derivation:p-id-scope-test",
+            ) if item.semantic_ref == relation_artifact_ref else item
+            for item in relation_scope.semantic_domain.bindings
+        ),
+    )
+    mismatched_relation_scope = replace(
+        relation_scope, semantic_domain=mismatched_semantic_domain,
+    )
+    assert (
+        "RELATION_CONSTRAINT_RELATION_OUT_OF_SCOPE"
+        in mismatched_relation_scope.validate()
+    )
+
     assert relation_scope.relation_basis_digest == p_id_artifact.scope_basis_digest
     assert p_id_artifact.validate_against(
         constraint=constraint,
