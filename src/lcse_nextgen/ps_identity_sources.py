@@ -13,7 +13,11 @@ from .eag_ps import digest
 from .evidence import EvidenceGraph, EvidenceVerification
 from .model import FourValue
 from .open_domain_scope import OpenDomainScopeSnapshot
-from .ps_identity import PSReductionSourceSnapshot
+from .ps_identity import (
+    PSIdentityTargetContractRenewalRequest,
+    PSIdentityTargetContractRenewalRequired,
+    PSReductionSourceSnapshot,
+)
 
 
 def _canonical(value: Any) -> str:
@@ -335,8 +339,15 @@ class EvidenceBackedPSReductionSourceResolver:
         contract = self.contract_store.get(
             tenant, scope.scope_id, target_structure_ref, identity_scope.scope_digest,
         )
+        if contract is None:
+            raise PSIdentityTargetContractRenewalRequired(
+                PSIdentityTargetContractRenewalRequest.from_scope(
+                    scope, target_structure_ref,
+                    evidence_snapshot.snapshot_digest,
+                ),
+            )
         if not isinstance(contract, PSIdentityTargetContractV1):
-            raise ValueError("PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND")
+            raise ValueError("PS_SOURCE_IDENTITY_CONTRACT_RECORD_INVALID")
         parameter_digests = dict(scope.parameter_digests)
         expected = {
             "tenant_ref": tenant,
