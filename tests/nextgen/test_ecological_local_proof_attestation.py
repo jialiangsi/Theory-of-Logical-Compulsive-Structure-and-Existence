@@ -1389,7 +1389,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     local_reference_digest = rule_digests[local_reference_rule]
     source_c = _build_local_source(
         scope, "proof:two-p-id-source:C", (), (), local_authority, NOW,
-        rule_digests=source_rule_digests,
+        rule_digests=source_rule_digests, claim_ref=scope.claim_ref,
     )
     binding_c = _local_source_binding(
         source_c, "proof-node:two-p-id-source-B:child-C",
@@ -1398,7 +1398,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     source_b = _build_local_source(
         scope, "proof:two-p-id-source:B",
         (source_c["proof"].proof_ref,), (binding_c,), local_authority, NOW,
-        rule_digests=source_rule_digests,
+        rule_digests=source_rule_digests, claim_ref=scope.claim_ref,
     )
     binding_b = _local_source_binding(
         source_b, "proof-node:two-p-id-source-A:child-B",
@@ -1407,7 +1407,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     source_a = _build_local_source(
         scope, "proof:two-p-id-source:A",
         (source_b["proof"].proof_ref,), (binding_b,), local_authority, NOW,
-        rule_digests=source_rule_digests,
+        rule_digests=source_rule_digests, claim_ref=scope.claim_ref,
     )
     provisional_binding_a = _local_source_binding(
         source_a, "proof-node:two-p-id:source-A",
