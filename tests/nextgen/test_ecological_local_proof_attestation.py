@@ -1483,3 +1483,131 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         scope_snapshot=relation_scope,
         participant_refs=participants,
     ) == participant_bindings
+
+    # Exercise the two real participant receipts together as one V4 artifact
+    # source-closure set. This is still an in-process trust-profile test; the
+    # V6 bundle/subprocess integration is a separate release gate.
+    from lcse_nextgen.ecological_proof_reference_attestations import (
+        EcologicalProofReferenceAttestation,
+    )
+    from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
+    from lcse_nextgen.ps_identity_revocation import (
+        Ed25519PSIdentityRevocationSnapshotSigner,
+        Ed25519PSIdentityRevocationSnapshotVerifier,
+    )
+
+    revocation_private = Ed25519PrivateKey.generate()
+    revocation_verifier_id = "ed25519:p-id-revocation:two-participant"
+    revocation_issuer = "issuer:p-id-revocation:two-participant"
+    revocation_signer = Ed25519PSIdentityRevocationSnapshotSigner(
+        revocation_private, revocation_verifier_id, issuer_ref=revocation_issuer,
+    )
+    revocation_verifier = Ed25519PSIdentityRevocationSnapshotVerifier(
+        revocation_private.public_key(), revocation_verifier_id,
+        issuer_ref=revocation_issuer,
+        max_age=timedelta(minutes=5), max_ttl=timedelta(minutes=10),
+        minimum_sequence=1,
+    )
+    active_revocation_snapshot = revocation_signer.sign(
+        tenant_ref=scope.tenant_ref, sequence=1,
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(minutes=2)).isoformat(),
+        revoked_receipt_refs=(),
+    )
+    participant_contracts = {item.participant_ref: contracts[item.participant_ref]
+                              for item in participant_bindings}
+    participant_records = {
+        participant: identity_store.get(results[participant].receipt_ref)
+        for participant in participants
+    }
+    attestations = tuple(sorted((
+        EcologicalProofReferenceAttestation(
+            relation_ref=relation_artifact_ref,
+            binding=binding,
+            identity_contract=participant_contracts[binding.participant_ref],
+            identity_record=participant_records[binding.participant_ref],
+            identity_revocation_snapshot=active_revocation_snapshot,
+        )
+        for binding in p_id_artifact.proof_reference_bindings
+    ), key=lambda item: (
+        item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
+    )))
+    assert all(item.validate() == () for item in attestations)
+
+    profile = object.__new__(HMACReferenceTrustProfile)
+    profile.ecological_rule_profiles = {
+        "ENVIRONMENT_DERIVATION": {
+            obligation_kind: {
+                (obligation_rule, "1.0.0", rule_digests[obligation_rule]),
+            },
+        },
+    }
+    profile.ecological_proof_reference_rules = {
+        "ENVIRONMENT_DERIVATION": {
+            "P_ID_RECEIPT": {
+                (item.rule_ref, item.rule_version, item.rule_digest)
+                for item in p_id_artifact.proof_reference_bindings
+            },
+        },
+    }
+    first_receipt = participant_records[participants[0]].receipt
+    first_contract = participant_contracts[participants[0]]
+    profile.ps_identity_authorities = {
+        (
+            first_receipt.issuer_ref, first_receipt.verifier_id,
+            first_receipt.checker_ref, first_contract.issuer_ref,
+            first_contract.verifier_id,
+        ): (receipt_verifier, contract_verifier),
+    }
+    profile.ps_identity_revocation_authorities = {
+        (revocation_issuer, revocation_verifier_id): revocation_verifier,
+    }
+    profile.now = lambda: NOW
+    source_bundle = SimpleNamespace(
+        new_scope_snapshot=relation_scope,
+        plan=SimpleNamespace(new_scope=relation_scope.to_local_scope()),
+        ecological_relation_artifacts=(p_id_artifact,),
+        ecological_proof_reference_attestations=attestations,
+    )
+    assert profile.verify_ecological_artifacts(source_bundle) is True
+
+    forged_record = participant_records[participants[0]]
+    forged_receipt = replace(
+        forged_record.receipt,
+        signature="0" * len(forged_record.receipt.signature),
+    )
+    forged_attestation = replace(
+        attestations[0],
+        identity_record=replace(forged_record, receipt=forged_receipt),
+    )
+    forged_set = tuple(
+        forged_attestation if item is attestations[0] else item
+        for item in attestations
+    )
+    assert profile.verify_ecological_artifacts(replace(
+        source_bundle,
+        ecological_proof_reference_attestations=forged_set,
+    )) is False
+
+    revoked_snapshot = revocation_signer.sign(
+        tenant_ref=scope.tenant_ref, sequence=2,
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(minutes=2)).isoformat(),
+        revoked_receipt_refs=(first_receipt.receipt_ref,),
+    )
+    revoked_attestation = replace(
+        attestations[0], identity_revocation_snapshot=revoked_snapshot,
+    )
+    revoked_set = tuple(
+        revoked_attestation if item is attestations[0] else item
+        for item in attestations
+    )
+    assert profile.verify_ecological_artifacts(replace(
+        source_bundle,
+        ecological_proof_reference_attestations=revoked_set,
+    )) is False
+
+    assert profile.verify_ecological_artifacts(replace(
+        source_bundle,
+        ecological_proof_reference_attestations=attestations[:1],
+    )) is False
