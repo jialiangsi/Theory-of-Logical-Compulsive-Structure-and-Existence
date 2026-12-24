@@ -513,3 +513,12 @@ Direct PDF page reads confirm:
 - Readback test helper retains stable claim identities and writes unique observation records/receipts per protocol; all observations must agree with the signed current state.
 - Remaining: production authority/KMS/HSM; real provider atomic fencing/idempotency, UNKNOWN reconciliation and authoritative readback; ecological relation semantics; OS sandbox and Alpha deployment hardening. Alpha NOT_RELEASED.
 
+
+
+## 45. P_id finite-certificate replay added to the isolated V6 worker (2026-12-24)
+
+CI [51625368212](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51625368212) is fully green at code/test HEAD `78ec9300c95a8c1164420fb3302dc75c3ca41c43714924fe9b43a567b742198f`: Python 3.11/3.12/3.13 each 793 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+The isolated V6 worker no longer treats a valid P_id receipt signature plus certificate digest as sufficient. It reconstructs an evidence-backed P_id projector from the frozen bundle scope/evidence snapshot and pinned trust roots, then independently replays the stored finite candidate language, generation manifest, projection and EAG-PS certificate via `PSIdentityReductionService.verify_record` / `check_ps_certificate_detailed`. The replay path is read-only. A test re-signs a receipt over an invalid finite certificate payload with matching certificate digest and confirms the worker rejects it.
+
+The full V6 subprocess composition with real P_id participants and A→B→C local proof attestations remains INCONCLUSIVE. This is not ecological proof satisfaction. The next task is to isolate the INCONCLUSIVE cause and formalize the first ecological relation semantic profile; do not relax fail-closed behavior. Alpha NOT_RELEASED; Production GA NOT_STARTED.

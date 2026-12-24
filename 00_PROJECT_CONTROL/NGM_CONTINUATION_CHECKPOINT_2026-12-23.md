@@ -1946,3 +1946,42 @@ The PostgreSQL test fixture now retains stable readback claim identities while c
 2. Integrate one controlled real provider with atomic fencing/idempotency, UNKNOWN reconciliation, compensation and independent authoritative readback.
 3. Move P_id authority approval/signing into a production KMS/HSM-backed authority service with auditable operator policy and rotation/revocation.
 4. Complete checker OS sandbox, package/install/upgrade/rollback, operational runbooks, threat model, adversarial/load testing and Alpha acceptance.
+
+
+## 66. V6 worker now independently replays signed P_id finite certificates (2026-12-24)
+
+### Verified checkpoint
+
+- Code/test HEAD: `78ec9300c95a8c1164420fb3302dc75c3ca41c43714924fe9b43a567b742198f`.
+- CI [51625368212](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51625368212) fully green:
+  - Python 3.11/3.12/3.13: **793 passed / 4 skipped** each.
+  - PostgreSQL 16: **71 passed**.
+
+### Closure delta
+
+Previously, the isolated V6 worker verified the P_id receipt signature, signed target contract, identity binding, revocation snapshot and certificate digest linkage, but it did not independently replay the P(S) finite certificate payload carried by the identity record. A valid signature over a digest was therefore not itself a proof that the certificate still passed the independent EAG-PS checker.
+
+The worker now reconstructs the P_id verification path inside the isolated process from:
+- the V6 bundle's frozen OpenDomain scope and evidence-store snapshot;
+- the participant's signed P_id target contract and identity record;
+- the pinned Ed25519 receipt/contract trust roots and revocation authority;
+- the pinned evidence/revocation verifiers from the checker trust profile.
+
+It builds a read-only, attestation-scoped contract/record store, an evidence-backed source resolver and a deterministic P_id projector, then calls the independent `PSIdentityReductionService.verify_record` path. This rechecks tenant and identity-local scope binding, source evidence provenance, candidate generation manifest, declared finite language completeness, projection digest, receipt fields/signature, and the actual finite P(S) certificate through `check_ps_certificate_detailed`. The worker never signs or mutates identity state during replay.
+
+Missing evidence snapshot remains INCONCLUSIVE; invalid evidence or a certificate that does not independently PASS is rejected. The new negative test constructs a syntactically valid identity record with a newly signed receipt and matching certificate digest around an invalid finite certificate payload; the worker rejects it. Thus a forged/re-signed digest pair cannot bypass P(S) replay.
+
+### What this does and does not close
+
+- The full V6 bundle path now carries real participant P_id records and A→B→C local-proof source attestations into the subprocess worker. The V6 worker still returns INCONCLUSIVE for the ecological relation composition test; that is deliberately not promoted to SATISFIED.
+- The in-process multi-hop source-closure test continues to cover valid P_id + A→B→C chain, revoked receipt, forged local replay receipt and missing leaf.
+- This closes the missing independent P_id certificate replay boundary. It does **not** complete ecological relation semantics, prove the relation's obligation predicates, or make the full ecological V6 result SATISFIED.
+- `ecological_relation_availability` remains DECLARED_NOT_FORMALIZED for the four first-wave ecological relation kinds. The admission gate therefore remains fail-closed.
+- Alpha remains NOT_RELEASED; Production GA remains NOT_STARTED.
+
+### Next engineering sequence
+
+1. Inspect why the full V6 subprocess composition remains INCONCLUSIVE after P_id replay; distinguish P_id replay, local proof replay, root certificate evaluation, and ecological semantic-profile causes. Do not relax fail-closed semantics to force PASS.
+2. Formalize one first-wave ecological relation kind end-to-end (start with ENVIRONMENT_DERIVATION): freeze exact obligation schema, proof-reference coverage, semantic rule profile, proof checker interpretation, and independent positive/negative fixtures. Only then expose FORMALIZED availability for that exact version/kind.
+3. Prove the same relation's P_id + R(S_n) + local proof closure in a complete V6 subprocess bundle with exact digest echo and tamper/revocation/cross-tenant refusal.
+4. After semantic and V6 gates pass, integrate one controlled real provider and complete Alpha deployment hardening: atomic provider fencing/idempotency, UNKNOWN reconciliation, compensation, authoritative readback, KMS/HSM, OS sandbox, package/rollback/runbooks and adversarial/load acceptance.

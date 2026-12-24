@@ -629,3 +629,12 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 - Authority approval, provider execution, readback and compensation are deterministic test fixtures. No real enterprise authority/KMS/HSM or external provider has been integrated.
 - Ecological relation semantics remain DECLARED_NOT_FORMALIZED; V6 worker INCONCLUSIVE is not SATISFIED. Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
 - Next: formalize ecological relation semantics; real provider atomic fencing/idempotency and UNKNOWN reconciliation; independent authoritative readback and compensation; KMS/HSM authority lifecycle; sandbox, deployment, runbooks, adversarial/load gates.
+
+
+## 2026-12-24 checkpoint: isolated worker independently replays P_id finite certificates
+
+At code/test HEAD `78ec9300c95a8c1164420fb3302dc75c3ca41c43714924fe9b43a567b742198f`, CI [51625368212](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51625368212) is fully green: Python 3.11/3.12/3.13 each 793 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+The V6 worker now independently reconstructs the evidence-backed P_id projection from the frozen bundle scope/evidence snapshot and pinned trust roots, then replays candidate generation, manifest, finite truth table, receipt bindings and the EAG-PS certificate. A newly signed receipt around an invalid certificate payload is rejected even when its digest binding is internally consistent. Missing source snapshot remains INCONCLUSIVE.
+
+This is a verified P_id replay closure improvement, not full V6 ecological closure. The complete V6 subprocess composition still returns INCONCLUSIVE, and ecological relation availability remains DECLARED_NOT_FORMALIZED. Alpha NOT_RELEASED; Production GA NOT_STARTED. Next: isolate the remaining V6 INCONCLUSIVE source and formalize one first-wave ecological relation's exact proof semantics before any SATISFIED/FORMALIZED status can be emitted.

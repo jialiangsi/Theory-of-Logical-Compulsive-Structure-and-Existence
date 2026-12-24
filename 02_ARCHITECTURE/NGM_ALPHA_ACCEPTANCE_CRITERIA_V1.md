@@ -385,3 +385,12 @@ Still required before Alpha:
 4. checker OS sandbox, package/install/upgrade/rollback, runbooks, threat model and adversarial/load acceptance.
 
 Alpha NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 21. Independent P_id certificate replay in the isolated V6 worker (2026-12-24)
+
+CI [51625368212](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51625368212) is fully green at code/test HEAD `78ec9300c95a8c1164420fb3302dc75c3ca41c43714924fe9b43a567b742198f`: Python 3.11/3.12/3.13 each 793 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+The isolated worker now independently replays the signed P_id certificate payload against the frozen OpenDomain scope and full evidence-store snapshot. It reconstructs the evidence-backed projection with the pinned contract/receipt/evidence/revocation trust roots, regenerates the finite candidate language and manifest, recomputes the truth table and runs the independent EAG-PS certificate checker. A negative test re-signs an invalid certificate payload with a matching digest and confirms refusal.
+
+This closes the worker's P_id signature-versus-proof gap. It does not close ecological relation semantics: the full V6 subprocess relation composition still returns INCONCLUSIVE, and the relation semantic profile is not formalized. Alpha NOT_RELEASED; Production GA NOT_STARTED.
