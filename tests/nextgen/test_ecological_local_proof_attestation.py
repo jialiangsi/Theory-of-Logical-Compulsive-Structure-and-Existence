@@ -1258,7 +1258,9 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     rule_snapshot_digest = digest("p-id-only-rule-snapshot:v1")
     rule_digests = {
         "rule:lcse.ecological.proof_reference.p_id": digest("p-id-reference-rule:v1"),
+        "rule:lcse.ecological.proof_reference.local": "4" * 64,
         "rule:lcse.ecological.participants.have_p_id": digest("participants-have-p-id-rule:v1"),
+        "rule:lcse.ecological.environment_derivation.source_core_preserved": "7" * 64,
         "rule:lcse.ecological.environment_derivation.relation_conclusion": digest(
             "environment-derivation-conclusion-rule:v1"
         ),
@@ -1268,14 +1270,49 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "participants": list(participants),
         "scope_basis": scope.relation_basis_digest,
     })
+
+    local_authority = HMACProofTargetContractAuthority(
+        b"two-p-id-v4-local-source-target-contract-key",
+        "issuer:two-p-id-v4-local-source",
+    )
+    source_c = _build_local_source(
+        scope, "proof:two-p-id-source:C", (), (), local_authority, NOW,
+    )
+    binding_c = _local_source_binding(
+        source_c, "proof-node:two-p-id-source-B:child-C",
+    )
+    source_b = _build_local_source(
+        scope, "proof:two-p-id-source:B",
+        (source_c["proof"].proof_ref,), (binding_c,), local_authority, NOW,
+    )
+    binding_b = _local_source_binding(
+        source_b, "proof-node:two-p-id-source-A:child-B",
+    )
+    source_a = _build_local_source(
+        scope, "proof:two-p-id-source:A",
+        (source_b["proof"].proof_ref,), (binding_b,), local_authority, NOW,
+    )
+    provisional_binding_a = _local_source_binding(
+        source_a, "proof-node:two-p-id:source-A",
+    )
     obligation_kind = "PARTICIPANTS_HAVE_P_ID"
+    source_core_obligation_kind = "SOURCE_CORE_PRESERVED"
     obligation_rule = "rule:lcse.ecological.participants.have_p_id"
+    source_core_obligation_rule = (
+        "rule:lcse.ecological.environment_derivation.source_core_preserved"
+    )
     participant_identity_proof_refs = tuple(sorted(
         item.proof_ref for item in participant_bindings
     ))
+    relation_proof_refs = tuple(sorted((
+        *participant_identity_proof_refs, source_a["proof"].proof_ref,
+    )))
+    relation_obligation_kinds = tuple(sorted((
+        obligation_kind, source_core_obligation_kind,
+    )))
     relation_assignment = ecological_relation_assignment_digest(
         EcologicalRelationKind.ENVIRONMENT_DERIVATION,
-        relation_basis, (obligation_kind,), participant_identity_proof_refs, (),
+        relation_basis, relation_obligation_kinds, relation_proof_refs, (),
     )
     identity_bindings_digest = digest([item.body() for item in participant_bindings])
     proof_reference_nodes = []
