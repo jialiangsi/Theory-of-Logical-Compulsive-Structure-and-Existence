@@ -3394,21 +3394,25 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     p_id_revocation_verifier = Ed25519PSIdentityRevocationSnapshotVerifier(
         revocation_private.public_key(), revocation_verifier_id,
         issuer_ref="issuer:p-id-revocation:postgres-app",
-        max_age=timedelta(minutes=5), max_ttl=timedelta(minutes=10),
+        max_age=timedelta(minutes=30), max_ttl=timedelta(minutes=30),
         minimum_sequence=1,
+    )
+
+    signed_p_id_revocation_snapshot = revocation_signer.sign(
+        tenant_ref=tenant, sequence=1,
+        issued_at=(app_now - timedelta(seconds=1)).isoformat(),
+        expires_at=(app_now + timedelta(minutes=30)).isoformat(),
+        revoked_receipt_refs=(),
     )
 
     class PIdRevocationProvider:
         def get_current(self, *, tenant_ref, issuer_ref):
-            now = datetime.now(timezone.utc)
-            if issuer_ref != revocation_signer.issuer_ref:
+            if (
+                tenant_ref != signed_p_id_revocation_snapshot.tenant_ref
+                or issuer_ref != revocation_signer.issuer_ref
+            ):
                 return None
-            return revocation_signer.sign(
-                tenant_ref=tenant_ref, sequence=1,
-                issued_at=(now - timedelta(seconds=1)).isoformat(),
-                expires_at=(now + timedelta(minutes=5)).isoformat(),
-                revoked_receipt_refs=(),
-            )
+            return signed_p_id_revocation_snapshot
 
     class EvidenceSnapshotVerifier:
         def verify_snapshot_ref(self, snapshot_ref, snapshot_digest, tenant_ref, *, now):
