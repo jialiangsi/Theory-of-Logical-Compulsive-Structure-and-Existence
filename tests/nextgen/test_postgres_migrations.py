@@ -3573,24 +3573,25 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert handoff_result.open_domain_result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
     assert handoff_result.handoff.lifecycle_state == "VERIFIED_COMMITTED"
     protocol_id = handoff_result.handoff.protocol_id
-    assert protocol_runtime.verify_protocol_integrity(protocol_id)
-    assert protocol_runtime.protocol_store.verify_audit_chain(protocol_id)
-    persisted_request, persisted_sir = protocol_runtime.load_pair(protocol_id)
-    assert persisted_request.protocol_id == protocol_id
-    assert persisted_request.sir_hash == handoff_result.handoff.sir_hash
     from lcse_nextgen.sir_v2 import sir_v2_hash
-    assert sir_v2_hash(persisted_sir) == handoff_result.handoff.sir_hash
-    assert protocol_runtime.protocol_store.get(protocol_id).state is ProtocolState.VERIFIED_COMMITTED
-    assert execution_provider.execute_calls == 1
+    with app_context.bind(tenant):
+        assert protocol_runtime.verify_protocol_integrity(protocol_id)
+        assert protocol_runtime.protocol_store.verify_audit_chain(protocol_id)
+        persisted_request, persisted_sir = protocol_runtime.load_pair(protocol_id)
+        assert persisted_request.protocol_id == protocol_id
+        assert persisted_request.sir_hash == handoff_result.handoff.sir_hash
+        assert sir_v2_hash(persisted_sir) == handoff_result.handoff.sir_hash
+        assert protocol_runtime.protocol_store.get(protocol_id).state is ProtocolState.VERIFIED_COMMITTED
+        assert execution_provider.execute_calls == 1
 
-    # A fresh process composition must recover the committed lifecycle without
-    # dispatching the simulated provider a second time.
-    restarted_protocol_runtime = make_protocol_runtime()
-    resumed = restarted_protocol_runtime.resume(protocol_id)
-    assert resumed.state is ProtocolState.VERIFIED_COMMITTED
-    assert execution_provider.execute_calls == 1
-    assert restarted_protocol_runtime.verify_protocol_integrity(protocol_id)
-    assert restarted_protocol_runtime.protocol_store.verify_audit_chain(protocol_id)
+        # A fresh process composition must recover the committed lifecycle without
+        # dispatching the simulated provider a second time.
+        restarted_protocol_runtime = make_protocol_runtime()
+        resumed = restarted_protocol_runtime.resume(protocol_id)
+        assert resumed.state is ProtocolState.VERIFIED_COMMITTED
+        assert execution_provider.execute_calls == 1
+        assert restarted_protocol_runtime.verify_protocol_integrity(protocol_id)
+        assert restarted_protocol_runtime.protocol_store.verify_audit_chain(protocol_id)
 
     other_tenant_runtime = make_protocol_runtime(lambda: "tenant:other")
     with pytest.raises(KeyError):
