@@ -2,7 +2,7 @@ from dataclasses import asdict, fields, is_dataclass, replace
 from datetime import timedelta
 
 from lcse_nextgen.eag_ps import digest
-from lcse_nextgen.four_value import FourValue
+from lcse_nextgen.model import FourValue
 from lcse_nextgen.operations import (
     HMACOperationAuthorityVerifier, OperationDefinitionRecord, OperationRegistry,
 )
