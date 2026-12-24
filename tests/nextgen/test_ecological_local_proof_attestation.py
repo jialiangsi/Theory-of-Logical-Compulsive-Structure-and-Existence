@@ -2103,7 +2103,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             "receipt_issuer_ref": first_receipt.issuer_ref,
             "receipt_verifier_id": first_receipt.verifier_id,
             "receipt_checker_ref": first_receipt.checker_ref,
-            "receipt_key_b64": public_key_b64(identity_receipt_verifier.verification_key),
+            "receipt_key_b64": public_key_b64(receipt_verifier.verification_key),
         }],
         "ps_identity_revocation_authorities": [{
             "issuer_ref": revocation_issuer,
