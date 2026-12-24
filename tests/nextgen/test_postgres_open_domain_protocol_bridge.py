@@ -80,7 +80,7 @@ def _bridge_inputs():
         scope_digest=scope_digest,
         semantic_version=sir.semantic_version,
         tenant_ref=tenant_ref,
-        evidence_snapshot_digest=sir.evidence_snapshot_digest,
+        evidence_snapshot_digest="e" * 64,
         now=now,
     )
     evidence_verifier = EvidenceVerifier(

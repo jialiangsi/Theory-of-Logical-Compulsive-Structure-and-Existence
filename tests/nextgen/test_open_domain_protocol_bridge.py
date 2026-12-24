@@ -79,7 +79,7 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         scope_digest=scope_digest,
         semantic_version=sir.semantic_version,
         tenant_ref=protocol_context["rule_scope_context"]["tenant"],
-        evidence_snapshot_digest=sir.evidence_snapshot_digest,
+        evidence_snapshot_digest="e" * 64,
         now=now,
     )
     evidence_verifier = EvidenceVerifier(
