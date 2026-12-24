@@ -64,7 +64,9 @@ def build_receipt(
     semantic_version="lcse-semantic/1.0.0",
     tenant_ref=TENANT,
     evidence_snapshot_digest=EVIDENCE_DIGEST,
+    now=None,
 ):
+    instant = now or NOW
     identity_private = Ed25519PrivateKey.generate()
     identity_signer = Ed25519PSIdentityReceiptSigner(
         identity_private, "ed25519:sir-adapter-identity",
@@ -101,15 +103,15 @@ def build_receipt(
         "certificate_ref": "ps-certificate-sha256:" + certificate_digest,
         "certificate_digest": certificate_digest,
         "checker_version": "1.0.0",
-        "issued_at": (NOW - timedelta(minutes=1)).isoformat(),
-        "expires_at": (NOW + timedelta(minutes=4)).isoformat(),
+        "issued_at": (instant - timedelta(minutes=1)).isoformat(),
+        "expires_at": (instant + timedelta(minutes=4)).isoformat(),
     })
     record = PSIdentityRecord(
         tenant_ref=tenant_ref,
         receipt=receipt,
         certificate_payload=certificate_payload,
         projection_digest=receipt.projection_digest,
-        created_at=NOW.isoformat(),
+        created_at=instant.isoformat(),
     )
     revocation_private = Ed25519PrivateKey.generate()
     revocation_signer = Ed25519PSIdentityRevocationSnapshotSigner(
@@ -119,8 +121,8 @@ def build_receipt(
     snapshot = revocation_signer.sign(
         tenant_ref=tenant_ref,
         sequence=1,
-        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
-        expires_at=(NOW + timedelta(minutes=4)).isoformat(),
+        issued_at=(instant - timedelta(minutes=1)).isoformat(),
+        expires_at=(instant + timedelta(minutes=4)).isoformat(),
         revoked_receipt_refs=(receipt.receipt_ref,) if revoke_self else (),
     )
     receipt_verifier = Ed25519PSIdentityReceiptVerifier(
