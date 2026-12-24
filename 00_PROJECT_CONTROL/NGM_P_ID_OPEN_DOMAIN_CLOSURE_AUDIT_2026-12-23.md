@@ -459,3 +459,13 @@ Direct PDF page reads confirm:
 - PostgreSQL E2E proves expanded-scope contract renewal, approval event persistence, tenant isolation, integrity and fresh P_id reduction only after contract issuance.
 - Claim boundary: test keys/approval signer only; production KMS/HSM and actual approval workflow remain open. AI reducer has no signing key. Missing contract remains INCONCLUSIVE until authority approval.
 - Next: approval signature/expiry/scope/tenant replay and event tamper negatives; wire a pending-approval/reduction-resume coordinator into OpenDomain; then production adapter and Alpha packaging.
+
+
+## 42. P_id renewal approval adversarial suite and separate trust roots verified
+
+- CI [51593260464](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51593260464) green at code/test checkpoint `445a5f872218337fb88a08b1a61a3a4433b303e46bb3a8efef1f667809a24c50`: Python 3.11/3.12/3.13 each **783 passed / 4 skipped**; PostgreSQL 16 **71 passed**.
+- Renewal rejects tampered signatures, expired approvals, cross-target/scope replay, altered terms digests and unrelated approval keys.
+- Service construction rejects shared approval/contract verifier IDs or issuer refs. A generic approval-verifier Protocol is exported for future HSM/KMS-backed implementations.
+- PostgreSQL contract-event trigger rejects migration-owner tampering of the signed approval payload; event-chain integrity remains valid.
+- Approval payload and digest are included in the same append-only contract issuance event, preserving audit linkage.
+- Remaining: durable OpenDomain pending-approval lifecycle and re-reduction coordinator, production key custody/rotation/revocation, real authority approval integration. AI/reducer remains unable to sign identity contracts.
