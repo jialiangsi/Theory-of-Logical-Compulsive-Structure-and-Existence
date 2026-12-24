@@ -611,12 +611,15 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     profile.ps_identity_revocation_authorities = {
         (revocation_issuer, revocation_verifier_id): revocation_verifier,
     }
+    profile.evidence_verifier = source_resolver.evidence_verifier
+    profile.revocation_verifier = source_resolver.revocation_verifier
     profile.proof_revalidation_verifier = source_verifier
     profile._proof_revalidation_checker_version = source_checker_version
     profile.target_contract_verifier = local_authority
     profile.now = lambda: NOW
     bundle = SimpleNamespace(
         new_scope_snapshot=scope,
+        evidence_snapshot=evidence_snapshot,
         plan=SimpleNamespace(new_scope=new_relation_scope),
         ecological_relation_artifacts=(artifact,),
         ecological_proof_reference_attestations=attestations,
