@@ -338,3 +338,13 @@ Direct PDF page reads confirm:
 - A fixture variable mismatch was corrected to use the actual `_contract_verifier` returned by the evidence-backed fixture. No production verifier or acceptance behavior was changed.
 - **Still open:** the two-participant P_id source graph and the A→B→C local source chain remain separate in-process fixtures. They are not yet one artifact/attestation closure, one fully validated V6 bundle, or one isolated subprocess replay. The next gate is to compose those sources, provide all real snapshots/rule artifacts, require `bundle.validate() == ()`, canonical payload roundtrip, and run the actual worker with a separately pinned trust profile.
 - Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; Alpha and Production GA remain unachieved.
+
+
+## 28. Combined two-participant P_id and A→B→C in-process closure graph (2026-12-24)
+
+- Code/test HEAD: `38a3eec0c3b91586dcbc0ff2818814613ffb776fbd45ff6647d23f469f356afe`; CI run [51475618016](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51475618016) fully green: Python 3.11/3.12/3.13 each **775 passed / 3 skipped**; PostgreSQL 16 **69 passed**; compileall and JSON schema checks passed.
+- The real multi-hop source fixture now issues two distinct P_id participant receipts/contracts. One attestation graph contains both direct P_id roots and the direct local proof A with nested B and C. The in-process pinned trust profile verifies the P_id contract/receipt signatures, revocation snapshot, local source target contracts, Ed25519 revalidation receipts and nested certificate-node consumption.
+- Negative coverage includes forged C receipt, revocation of the referenced participant P_id receipt, and omission of the C leaf.
+- **Representation boundary:** this combined traversal test uses an artifact-shaped `SimpleNamespace` fixture. It is not an actual V4 `EcologicalRelationProofArtifact` instance, and it is not a fully validated V6 bundle or subprocess execution. The separate two-participant test does validate the actual V4 artifact and direct P_id bindings.
+- Next: merge the tested two-P_id + A→B→C source graph into one actual V4 artifact/certificate/constraint/target contract, supply all actual evidence/rule/scope snapshots and rule artifacts, build a real V6 bundle with no validation stubs, canonical roundtrip and run the isolated worker under a separately pinned trust profile. Expect INCONCLUSIVE if ecological relation semantics remain unapproved, but verify all configured cryptographic sources and exact digest echo.
+- Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; Alpha and Production GA remain open.
