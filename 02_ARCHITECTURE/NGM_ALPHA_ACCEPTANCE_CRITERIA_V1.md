@@ -368,3 +368,20 @@ Still required before Alpha:
 4. checker OS sandbox, production KMS/HSM authority lifecycle, package/install/upgrade/rollback, operational runbooks, threat model and adversarial/load acceptance.
 
 Ecological relation semantics remain DECLARED_NOT_FORMALIZED; INCONCLUSIVE is not SATISFIED. Alpha NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 20. Authority-renewed P_id scope and repeated protocol handoff — verified (2026-12-24)
+
+CI [51621364639](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51621364639) at code/test HEAD `b3489b7963e6ab496da3cc50ab2dd1c774b49ea70e601392429ff5af27c3d0f9` is green: Python 3.11/3.12/3.13 each 793 passed / 4 skipped; PostgreSQL 16 71 passed; source compilation and JSON syntax checks passed.
+
+The migration-backed E2E now proves a second authenticated OpenDomain → P_id → trusted SIR/0.2 → PostgreSQL RuleProtocol → signed readback → VERIFIED_COMMITTED lifecycle after object/semantic scope expansion and independent authority-approved P_id contract renewal. The second protocol runs after the first protocol's readback evidence has changed the full tenant evidence-store snapshot. The SIR builder binds the full source snapshot separately from the scope-local EvidenceGraph projection and refuses missing or invalid scope evidence. A fresh runtime resumes the second protocol without duplicate dispatch; cross-tenant load remains denied.
+
+This closes the previously separate renewal and protocol-runtime paths in one deterministic reference integration. It does not prove a live enterprise approval authority, KMS/HSM, or real external provider. Ecological relation semantics remain DECLARED_NOT_FORMALIZED and INCONCLUSIVE is not SATISFIED.
+
+Still required before Alpha:
+1. formal ecological relation semantics and independently checked proof obligations;
+2. controlled real provider with atomic fencing/idempotency, UNKNOWN reconciliation, compensation and authoritative readback;
+3. KMS/HSM-backed P_id authority identity, policy, rotation and revocation;
+4. checker OS sandbox, package/install/upgrade/rollback, runbooks, threat model and adversarial/load acceptance.
+
+Alpha NOT_RELEASED; Production GA NOT_STARTED.

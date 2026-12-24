@@ -1897,3 +1897,52 @@ The migration-runner-backed test `test_postgres_open_domain_executes_three_predi
 2. Formalize ecological relation semantics and proof obligations; retain fail-closed INCONCLUSIVE until the relation checker has an independently validated semantics.
 3. Integrate a controlled real provider with atomic fencing/idempotency, UNKNOWN reconciliation, compensation and independent authoritative readback.
 4. Finish checker OS sandbox, KMS/HSM authority/key lifecycle, package/install/upgrade/rollback, runbooks, threat model and adversarial/load acceptance before Alpha.
+
+
+## 65. Authority-renewed P_id scope → fresh SIR → PostgreSQL RuleProtocol runtime: same-stack E2E GREEN (2026-12-24)
+
+### Verified checkpoint
+
+- Code/test HEAD: `b3489b7963e6ab496da3cc50ab2dd1c774b49ea70e601392429ff5af27c3d0f9`.
+- CI [51621364639](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51621364639) fully green:
+  - Python 3.11/3.12/3.13: **793 passed / 4 skipped** each.
+  - PostgreSQL 16: **71 passed**.
+  - Source compilation and JSON syntax validation passed.
+
+### New same-stack lifecycle closure
+
+The migration-backed integration test now continues beyond the first successful protocol commit:
+
+1. Initial authenticated OpenDomain run → durable P_id receipt → trusted SIR/0.2 → real PostgreSQL RuleProtocol runtime → provider execution → signed readback written to PostgreSQL evidence store → independent readback verification → VERIFIED_COMMITTED.
+2. Object-domain and semantic-domain expansions each require typed P_id target-contract renewal; the reducer remains blocked until an independent test authority approves the exact request/terms and issues a fresh Ed25519 contract. Old scope contracts are not silently reused.
+3. A new authenticated application request then targets the authority-renewed semantic scope snapshot. It obtains a new candidate and P_id binding, passes the same `OpenDomainProtocolApplicationService`, real `OpenDomainSIRBuilder`, real handoff bridge and real PostgreSQL protocol runtime.
+4. The second SIR is built after the first protocol's readback evidence has already been appended to the tenant evidence store. It therefore proves the full evidence snapshot can change while the scope-local evidence graph remains exact and bounded.
+5. The second protocol reaches VERIFIED_COMMITTED, its request/SIR pair and audit chain verify, a fresh runtime resumes it without duplicate dispatch, provider execution count remains exactly two, and a different tenant cannot load its pair or lifecycle.
+
+### Full snapshot vs scope-local graph — corrected model
+
+- `OpenDomainRunResult.evidence_snapshot_digest` binds the complete canonical tenant evidence-store snapshot.
+- `EvidenceGraph.source_snapshot_digest` binds that same complete source snapshot.
+- `EvidenceGraph.snapshot_digest` hashes only the scope-local projection: the exact claim/evidence refs in the signed `EvidenceDomainSnapshot`, with only their verification/revocation receipts.
+- SIR `evidence_snapshot_ref/digest` binds the full snapshot; SIR `evidence_graph_ref` binds the scope-local graph projection. They are intentionally different references/digests.
+- `OpenDomainSIRBuilder` loads the full store snapshot, checks its tenant and digest against the OpenDomain result, projects only the exact evidence-domain entries, verifies every projected record, and refuses missing claims/records/receipts or scope drift.
+- The SIR assembler and independent validator now require the evidence snapshot digest to equal `EvidenceGraph.source_snapshot_digest` (falling back to the graph digest for legacy contexts), rather than incorrectly requiring the full snapshot digest to equal the scope graph's projection digest.
+- The assembly provider binds output/postcondition evidence refs from the scope-local graph, never from the full tenant snapshot. Thus unrelated evidence is committed in the source snapshot but is not silently injected into the scope-local proof graph.
+
+### Readback evidence across repeated commits
+
+The PostgreSQL test fixture now retains stable readback claim identities while creating unique evidence record IDs and unique signed readback receipt IDs for each protocol. The resolver sees all observations for the relevant target/scope/predicates and requires them to agree with the current signed observed state. This is a deterministic test provider, not a production provider integration.
+
+### Remaining limits
+
+- The authority approval verifier is still a deterministic test fixture; live enterprise authority identity, operator workflow, KMS/HSM, key rotation/revocation and external policy integration remain open.
+- Provider authorization/execution/readback/compensation adapters remain deterministic fixtures. Real provider atomic fencing/idempotency, UNKNOWN reconciliation and real authoritative readback are not yet proven.
+- V6 cryptographic source closure is verified at its bounded claim boundary; ecological relation semantics remain `DECLARED_NOT_FORMALIZED`. A worker INCONCLUSIVE outcome is not ecological proof satisfaction.
+- Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
+
+### Next execution order
+
+1. Formalize and independently verify ecological relation semantics/proof obligations while preserving INCONCLUSIVE fail-closed behavior.
+2. Integrate one controlled real provider with atomic fencing/idempotency, UNKNOWN reconciliation, compensation and independent authoritative readback.
+3. Move P_id authority approval/signing into a production KMS/HSM-backed authority service with auditable operator policy and rotation/revocation.
+4. Complete checker OS sandbox, package/install/upgrade/rollback, operational runbooks, threat model, adversarial/load testing and Alpha acceptance.

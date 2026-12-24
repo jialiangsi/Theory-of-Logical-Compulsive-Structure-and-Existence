@@ -496,3 +496,20 @@ Direct PDF page reads confirm:
 - The above exact implementation is CI-verified at HEAD cff36b.
 - Remaining boundaries: same-stack P_id renewal→fresh SIR/protocol handoff; formal ecological relation semantics; real provider atomic fencing/idempotency, UNKNOWN reconciliation and authoritative readback; production sandbox/KMS/HSM/deployment hardening. Ecological relation semantics remain DECLARED_NOT_FORMALIZED; Alpha NOT_RELEASED.
 
+
+
+## 44. Same-stack authority-renewed P_id scope and repeated full-snapshot SIR/RuleProtocol execution (2026-12-24)
+
+- Verified code/test HEAD `b3489b7963e6ab496da3cc50ab2dd1c774b49ea70e601392429ff5af27c3d0f9`; CI [51621364639](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51621364639) green: Python 3.11/3.12/3.13 each 793 passed / 4 skipped; PostgreSQL 16 71 passed; source compilation/JSON syntax passed.
+- The migration-backed integration test now composes not only the initial OpenDomain→SIR→PostgreSQL RuleProtocol commit but also a second authenticated handoff against the independently authority-renewed semantic scope.
+- The second handoff runs after the first protocol has appended signed readback evidence to the tenant evidence store. The full evidence-store digest changes, while the signed scope evidence-domain snapshot remains a distinct bounded projection. The SIR builder successfully binds both without polluting the scope graph with unrelated tenant evidence.
+- The SIR builder now loads the complete canonical tenant evidence snapshot and verifies it against `OpenDomainRunResult.evidence_snapshot_digest`; it projects exact scope-local claims/records/verification receipts/revocations from `EvidenceDomainSnapshot.entries`, validates every record, and binds the projection through `EvidenceGraph.snapshot_digest`.
+- SIR now preserves:
+  - full evidence snapshot: `evidence_snapshot_ref/digest`;
+  - scope-local evidence graph: `evidence_graph_ref` with `EvidenceGraph.snapshot_digest`;
+  - source linkage: `EvidenceGraph.source_snapshot_digest` equal to the full snapshot digest.
+- Generic SIR assembler/validator accepts this explicit source/projection distinction while retaining legacy graph-only contexts. SIR builder-specific validation still checks content-addressed graph and snapshot references.
+- The second protocol is VERIFIED_COMMITTED; integrity/audit chain verify; fresh-runtime resume does not dispatch again; execution provider count is exactly two; cross-tenant load is refused.
+- Readback test helper retains stable claim identities and writes unique observation records/receipts per protocol; all observations must agree with the signed current state.
+- Remaining: production authority/KMS/HSM; real provider atomic fencing/idempotency, UNKNOWN reconciliation and authoritative readback; ecological relation semantics; OS sandbox and Alpha deployment hardening. Alpha NOT_RELEASED.
+

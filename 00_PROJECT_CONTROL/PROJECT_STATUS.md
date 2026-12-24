@@ -617,3 +617,15 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 - P_id authority renewal→new scope→fresh SIR/protocol handoff in one test remains open; relation semantics remain DECLARED_NOT_FORMALIZED and INCONCLUSIVE must not be treated as SATISFIED.
 - Next: compose renewal in same stack; formalize ecological relation semantics; integrate controlled real provider with atomic fencing/idempotency/UNKNOWN reconciliation/authoritative readback; finish checker sandbox, KMS/HSM, deployment/upgrade/rollback/runbooks and adversarial/load gates.
 - Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
+
+
+## 2026-12-24 authoritative status — authority-renewed P_id scope has completed a second real PostgreSQL protocol handoff
+
+- Code/test HEAD: `b3489b7963e6ab496da3cc50ab2dd1c774b49ea70e601392429ff5af27c3d0f9`.
+- CI [51621364639](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51621364639) fully green: Python 3.11/3.12/3.13 each **793 passed / 4 skipped**; PostgreSQL 16 **71 passed**; compile-source and JSON syntax validation passed.
+- The full PostgreSQL composition test now proves two complete authenticated SIR/RuleProtocol commits: the first on the initial scope and the second on the independently authority-renewed semantic scope.
+- The second handoff happens after the first signed readback evidence has been appended to the tenant evidence store. Full tenant evidence snapshot digest changes; scope-local EvidenceGraph remains bounded to the exact evidence-domain entries. SIR binds both digests separately.
+- Both protocols reach VERIFIED_COMMITTED; the second survives fresh-runtime resume without duplicate dispatch; execution count remains two; cross-tenant reads are refused.
+- Authority approval, provider execution, readback and compensation are deterministic test fixtures. No real enterprise authority/KMS/HSM or external provider has been integrated.
+- Ecological relation semantics remain DECLARED_NOT_FORMALIZED; V6 worker INCONCLUSIVE is not SATISFIED. Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
+- Next: formalize ecological relation semantics; real provider atomic fencing/idempotency and UNKNOWN reconciliation; independent authoritative readback and compensation; KMS/HSM authority lifecycle; sandbox, deployment, runbooks, adversarial/load gates.
