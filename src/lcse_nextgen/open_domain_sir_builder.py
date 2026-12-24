@@ -121,11 +121,6 @@ class OpenDomainSIRBuilder:
         ):
             raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_STORE_BINDING_INVALID")
         candidate_digest = digest(asdict(candidate_record.candidate))
-        bindings = [
-            item for item in result.identity_bindings
-            if item.target_structure_ref == candidate_record.candidate.payload.get("target_structure_ref",
-                item.target_structure_ref)
-        ]
         if len(result.identity_bindings) != 1:
             raise ValueError("OPEN_DOMAIN_SIR_P_ID_BINDING_NOT_UNIQUE")
         binding = result.identity_bindings[0]
