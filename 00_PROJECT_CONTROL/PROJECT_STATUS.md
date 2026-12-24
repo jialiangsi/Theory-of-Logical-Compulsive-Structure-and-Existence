@@ -669,3 +669,12 @@ Tests cover disjoint and overlapping P_id extensions, exhaustive binary partitio
 - **Not closed:** `ENVIRONMENT_DERIVATION` remains `DECLARED_NOT_FORMALIZED`; the public V6 worker must continue to return INCONCLUSIVE. New semantic tests are in-process and do not prove the full changed-boundary V6 subprocess path. The cryptographic V6 A→B→C + two participant P_id + nested baseline P_id source closure remains separately verified.
 - Next: exact typed proof-reference → certificate-node → expected-output/root-DAG binding for each obligation; independently verify non-alienation, target independence and `R(Sn)` established/minimal/non-substitutable proofs; integrate the genuinely changed environment-boundary P_id comparison into one full V6 subprocess bundle; then complete Alpha acceptance gates.
 - Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
+
+
+## 2026-12-25 authoritative continuation — typed environment obligation witnesses
+
+- Branch/HEAD: `research/ngm-handoff-adversarial-2026-12-24` / `34257d9899ce9fcefa254f1bcf0c923825be59eda78900f9f6446ccaacca4ae4`.
+- CI [51686467763](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51686467763) fully green: Python 3.11/3.12/3.13 each **825 passed / 5 skipped**; PostgreSQL 16 **75 passed**.
+- Environment-derivation in-process semantic verifier now checks digest-bound typed witness payloads for source P_id preservation/non-alienation, participant and target independence (both sides), and each R(Sn) element's derived/established/minimal/non-substitutable proof roles. Missing evidence remains INCONCLUSIVE; mismatches REJECTED.
+- The real V6 subprocess source-closure path (direct participant P_id receipts + nested baseline P_id + A→B→C chain) remains verified. **Not yet done:** integrate changed baseline/expanded environment parameter boundary and all 12 environment obligations into the same complete V6 bundle and isolated subprocess.
+- Registry remains DECLARED_NOT_FORMALIZED; worker/admission remain fail-closed. Alpha NOT_RELEASED; Production GA NOT_STARTED. Do not merge this research branch to main yet.

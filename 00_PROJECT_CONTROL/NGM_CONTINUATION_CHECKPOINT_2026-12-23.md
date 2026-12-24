@@ -2199,3 +2199,41 @@ This is a semantic-verifier hardening and unit-test checkpoint, **not** completi
 5. Only after this gate and remaining P(S)/OpenDomain lifecycle acceptance, proceed to controlled-provider Alpha acceptance. Alpha NOT_RELEASED; Production GA NOT_STARTED; no merge to `main`.
 
 No code changes were made to `main`; no excluded repositories were accessed.
+
+
+## 73. Environment-derivation semantic obligations bound to recomputed P_id/R(Sn) witnesses (2026-12-25)
+
+**Code/test checkpoint:** `research/ngm-handoff-adversarial-2026-12-24` at `34257d9899ce9fcefa254f1bcf0c923825be59eda78900f9f6446ccaacca4ae4`.
+
+**CI:** [51686467763](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51686467763) fully green:
+- Python 3.11 / 3.12 / 3.13: **825 passed / 5 skipped** each.
+- PostgreSQL 16: **75 passed**.
+
+### New semantic checks in the bounded in-process verifier
+
+The environment-derivation verifier now requires each local proof source to carry a typed `environment_obligation_witnesses` payload in its independently replayed certificate root. The payload is digest-checked and compared against facts recomputed from the frozen baseline/expanded scopes and P_id projections.
+
+Covered obligation classes:
+- `SOURCE_CORE_PRESERVED` and `SOURCE_NON_ALIENATION`: exact baseline/expanded source P_id projection digests, baseline receipt and preserved extension.
+- `PARTICIPANT_IDENTITY_INDEPENDENCE`: each participant's projection and all counterpart projections, with recomputed empty intersections.
+- `TARGETS_INDEPENDENT`: separate source-side and target-side witnesses, each tied to the exact source/target P_id projections and empty intersection.
+- `R_SN_DERIVED_FROM_PARTICIPANT_P_ID`, `RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED`, `RELATION_CONSTRAINT_ELEMENTS_MINIMAL`, and `RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE`: each witness is bound to the exact constraint element digest, relation basis, target assignment, participant P_id receipt refs, participant projection digests and proof role.
+- Missing witnesses return INCONCLUSIVE; mismatched or duplicate witnesses reject. Participant P_id receipts remain separate from local relation-proof references.
+- Existing parameter-boundary assignment and counterfactual denial witness checks remain in force; root relation conclusion fields are checked only after the supporting facts are recomputed.
+
+### Strict integration boundary remains
+
+This closes more of the **semantic verifier's in-process proof obligations**, not the full V6 environment-derivation worker path:
+- `ENVIRONMENT_DERIVATION` remains `DECLARED_NOT_FORMALIZED`; public `verify_ecological_relation_semantics`, worker and admission gate must continue to return INCONCLUSIVE for this relation kind.
+- The existing genuine V6 subprocess test still proves the two direct participant P_id receipts + nested baseline P_id + A→B→C source-proof chain, exact V6 digest echo and tamper/revocation failures. That existing relation artifact does not yet carry the changed environment boundary plus all 12 environment-derivation obligations/witnesses.
+- The new environment semantic fixture still uses lightweight in-process certificate/attestation objects. It does not prove that the typed witnesses can be built, serialized, hydrated and independently replayed as one complete V6 bundle.
+
+### Next work, without repeating completed modules
+
+1. Compose the changed baseline/expanded environment parameter boundary, baseline A P_id receipt, expanded A/B P_id receipts, all 12 obligation nodes and source attestations into one real `ProofReplayInputBundle/6`.
+2. Bind each new witness to actual typed `ProofCertificateV2` source roots and their source target contracts/revalidation receipts. Reuse the already-working V6 A→B→C proof-source closure; do not rebuild that chain.
+3. Execute the root bundle in the isolated subprocess with pinned rule and P_id trust profiles. Require exact digest echo, semantic result digest consistency and fail-closed tamper/revocation/expiry/scope/tenant negatives.
+4. Only after the same semantic result is recomputed by worker and admission, promote the relation registry from DECLARED_NOT_FORMALIZED. Then close the P(S)↔OpenDomain lifecycle acceptance and proceed to Alpha deployment gates.
+5. Alpha NOT_RELEASED; Production GA NOT_STARTED; no research-branch merge to `main`.
+
+No changes to `main`; no access to excluded repositories.
