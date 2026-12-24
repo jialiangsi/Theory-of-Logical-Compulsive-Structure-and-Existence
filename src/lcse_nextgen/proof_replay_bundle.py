@@ -122,10 +122,27 @@ def _hydrate(annotation: Any, value: Any) -> Any:
         declared = {field.name for field in fields(annotation) if field.init}
         if set(value) != declared:
             raise ValueError("PROOF_REPLAY_BUNDLE_DATACLASS_FIELDS_INVALID")
-        return annotation(**{
-            field.name: _hydrate(hints.get(field.name, Any), value[field.name])
-            for field in fields(annotation) if field.init
-        })
+        hydrated_fields = {}
+        for field in fields(annotation):
+            if not field.init:
+                continue
+            field_value = value[field.name]
+            field_type = hints.get(field.name, Any)
+            # OpenDomainScopeSnapshot intentionally types relation_constraints
+            # as Any for package decoupling. The V6 JSON payload nevertheless
+            # has a concrete, versioned relation-constraint contract; leaving
+            # these as dicts makes a canonical V4/V6 roundtrip fail closed.
+            if annotation.__name__ == "OpenDomainScopeSnapshot" and field.name == "relation_constraints":
+                if not isinstance(field_value, list):
+                    raise ValueError("PROOF_REPLAY_BUNDLE_RELATION_CONSTRAINTS_INVALID")
+                from .relation_semantics import EcologicalRelationConstraint
+                hydrated_fields[field.name] = tuple(
+                    _hydrate(EcologicalRelationConstraint, item)
+                    for item in field_value
+                )
+            else:
+                hydrated_fields[field.name] = _hydrate(field_type, field_value)
+        return annotation(**hydrated_fields)
     return value
 
 
