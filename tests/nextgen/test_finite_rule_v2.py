@@ -84,6 +84,58 @@ def test_finite_rule_v2_composes_parent_output_through_typed_input_slot():
     assert result.output["assignment"] == {"amount": 200, "region": "EU"}
 
 
+def test_finite_rule_v2_matches_proof_reference_effect_by_typed_source_kind():
+    for source_kind in ("P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"):
+        proof_ref = "proof:typed-source:" + source_kind.lower()
+        output = {
+            "structure_ref": "structure:proof-reference",
+            "assignment": {
+                "proof_ref": proof_ref,
+                "source_kind": source_kind,
+            },
+            "effect": "ECOLOGICAL_PROOF_REFERENCE:" + proof_ref + ":PROVEN",
+        }
+        document = FiniteRuleExpressionV2(
+            schema_version="finite-rule/2",
+            input_slots=(
+                FiniteRuleInputSlotV2(
+                    "slot:proof",
+                    "ECOLOGICAL_PROOF_REFERENCE:" + source_kind,
+                    required_structure_ref="structure:proof-reference",
+                ),
+            ),
+            domains=(("proof_ref", (proof_ref,)),),
+            structure_ref_binding={
+                "op": "input", "slot_ref": "slot:proof", "path": "structure_ref",
+            },
+            output_bindings=(
+                FiniteRuleOutputBindingV2(
+                    "proof_ref",
+                    {"op": "input", "slot_ref": "slot:proof", "path": "assignment.proof_ref"},
+                ),
+            ),
+            condition={"op": "eq", "field": "proof_ref", "value": proof_ref},
+            effect="PROOF_REFERENCE_CONSUMED",
+        )
+        result = evaluate_finite_rule_v2(document, {"slot:proof": output})
+        assert result.status is CheckStatus.PASS
+        assert result.output["assignment"]["proof_ref"] == proof_ref
+
+        wrong_kind = {
+            **output,
+            "assignment": {**output["assignment"], "source_kind": "UNTRUSTED_KIND"},
+        }
+        rejected = evaluate_finite_rule_v2(document, {"slot:proof": wrong_kind})
+        assert rejected.status is CheckStatus.FAIL
+
+        wrong_effect = {
+            **output,
+            "effect": "ECOLOGICAL_PROOF_REFERENCE:proof:substituted:PROVEN",
+        }
+        rejected = evaluate_finite_rule_v2(document, {"slot:proof": wrong_effect})
+        assert rejected.status is CheckStatus.FAIL
+
+
 def test_finite_rule_v2_rejects_missing_or_reordered_input_slots():
     valid = FiniteRuleExpressionV2(
         schema_version="finite-rule/2",

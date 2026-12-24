@@ -299,9 +299,24 @@ def evaluate_finite_rule_v2(
                 CheckStatus.FAIL, errors=("FINITE_RULE_V2_PREDECESSOR_OUTPUT_INVALID",),
             )
         if output["effect"] != slot.required_effect:
-            return FiniteRuleV2Evaluation(
-                CheckStatus.FAIL, errors=("FINITE_RULE_V2_PREDECESSOR_EFFECT_MISMATCH",),
+            assignment = output["assignment"]
+            proof_ref = assignment.get("proof_ref")
+            source_kind = assignment.get("source_kind")
+            typed_proof_reference = (
+                source_kind in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}
+                and isinstance(proof_ref, str)
+                and proof_ref.startswith("proof:")
+                and output["effect"] == (
+                    "ECOLOGICAL_PROOF_REFERENCE:" + proof_ref + ":PROVEN"
+                )
+                and slot.required_effect == (
+                    "ECOLOGICAL_PROOF_REFERENCE:" + source_kind
+                )
             )
+            if not typed_proof_reference:
+                return FiniteRuleV2Evaluation(
+                    CheckStatus.FAIL, errors=("FINITE_RULE_V2_PREDECESSOR_EFFECT_MISMATCH",),
+                )
         if slot.required_structure_ref and output["structure_ref"] != slot.required_structure_ref:
             return FiniteRuleV2Evaluation(
                 CheckStatus.FAIL, errors=("FINITE_RULE_V2_PREDECESSOR_STRUCTURE_MISMATCH",),

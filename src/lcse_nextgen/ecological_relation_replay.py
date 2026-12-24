@@ -130,9 +130,7 @@ class EcologicalProofReferenceBinding:
 
     @property
     def expected_effect(self) -> str:
-        # The effect is the typed source category; the exact proof identity
-        # is bound separately in the canonical assignment and its digest.
-        return "ECOLOGICAL_PROOF_REFERENCE:" + self.source_kind
+        return "ECOLOGICAL_PROOF_REFERENCE:" + self.proof_ref + ":PROVEN"
 
     def validate(self) -> tuple[str, ...]:
         issues = []
