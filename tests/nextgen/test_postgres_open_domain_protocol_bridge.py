@@ -253,7 +253,7 @@ def test_postgres_open_domain_bridge_persists_and_recovers_verified_commit(postg
     compensation_verifier = Ed25519CompensationVerifier(
         private.public_key(), VERIFIER_ID, provider_ref=PROVIDER_REF,
     )
-    execution = Execution(signer)
+    execution = Execution(signer, crash_once=True)
     runtime = create_postgres_protocol_runtime(
         connection_factory=factory,
         tenant_context=tenant_context,
@@ -289,19 +289,59 @@ def test_postgres_open_domain_bridge_persists_and_recovers_verified_commit(postg
         protocol_context_provider=lambda *_args, **_kwargs: inputs["protocol_context"],
         clock=lambda: now,
     )
-    handoff = service.handoff(
-        inputs["result"], inputs["candidate_id"], inputs["sir"], now=now,
-    )
-    assert handoff.lifecycle_state == ProtocolState.VERIFIED_COMMITTED.value
-    assert runtime.verify_protocol_integrity(handoff.protocol_id)
-    assert runtime.protocol_store.verify_audit_chain(handoff.protocol_id)
-    loaded_request, loaded_sir = runtime.load_pair(handoff.protocol_id)
-    assert loaded_request.protocol_id == handoff.protocol_id
-    assert loaded_request.sir_hash == handoff.sir_hash
     from lcse_nextgen.sir_v2 import sir_v2_hash
+
+    binding = inputs["result"].identity_bindings[0]
+    candidate_digest = digest(asdict(inputs["candidate_record"].candidate))
+    handoff_digest = digest({
+        "open_domain_request_id": inputs["result"].request_id,
+        "candidate_id": inputs["candidate_id"],
+        "candidate_digest": candidate_digest,
+        "sir_hash": sir_v2_hash(inputs["sir"]),
+        "p_id_receipt_ref": binding.receipt_ref,
+        "scope_digest": binding.scope_digest,
+    })
+    protocol_id = "rp:open-domain:" + handoff_digest
+
+    # Simulate a lost provider response after idempotent submission. The bridge
+    # must leave a durable lifecycle/request pair for a fresh runtime to resume.
+    with pytest.raises(TimeoutError):
+        service.handoff(
+            inputs["result"], inputs["candidate_id"], inputs["sir"], now=now,
+        )
+    pending = runtime.protocol_store.get(protocol_id)
+    assert pending is not None and pending.state is ProtocolState.EXECUTING
+    assert runtime.verify_protocol_integrity(protocol_id)
+
+    runtime_after_restart = create_postgres_protocol_runtime(
+        connection_factory=factory,
+        tenant_context=tenant_context,
+        authorization_verifier=authorization_verifier,
+        execution_verifier=execution_verifier,
+        readback_verifier=readback_verifier,
+        compensation_verifier=compensation_verifier,
+        validation_provider=Validation(),
+        authorization_provider=Authorization(signer),
+        execution_provider=execution,
+        readback_provider=Readback(
+            signer,
+            observation_evidence_snapshot_digest=observation_digest,
+            observed_state_hash=observed_state_hash,
+        ),
+        compensation_provider=Compensation(signer),
+        clock=lambda: now,
+    )
+    completed = runtime_after_restart.resume(protocol_id)
+    assert completed.state is ProtocolState.VERIFIED_COMMITTED
+    assert execution.execute_calls == 2
+    assert runtime_after_restart.verify_protocol_integrity(protocol_id)
+    assert runtime_after_restart.protocol_store.verify_audit_chain(protocol_id)
+    loaded_request, loaded_sir = runtime_after_restart.load_pair(protocol_id)
+    assert loaded_request.protocol_id == protocol_id
+    assert loaded_request.sir_hash == sir_v2_hash(inputs["sir"])
     assert sir_v2_hash(loaded_sir) == sir_v2_hash(inputs["sir"])
 
-    resumed = runtime.resume(handoff.protocol_id)
+    resumed = runtime_after_restart.resume(protocol_id)
     assert resumed.state is ProtocolState.VERIFIED_COMMITTED
-    assert execution.execute_calls == 1
-    assert runtime.verify_protocol_integrity(handoff.protocol_id)
+    assert execution.execute_calls == 2
+    assert runtime_after_restart.verify_protocol_integrity(protocol_id)
