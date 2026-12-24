@@ -483,7 +483,7 @@ from .ps_identity_sources import (
     Ed25519PSIdentityTargetContractSigner, Ed25519PSIdentityTargetContractVerifier,
     InMemoryPSIdentityTargetContractStore, EvidenceBackedPSReductionSourceResolver,
     PSIdentityTargetContractTerms, PSIdentityTargetContractApprovalV1,
-    PSIdentityTargetContractRenewalService,
+    PSIdentityTargetContractApprovalVerifier, PSIdentityTargetContractRenewalService,
     PSIdentityTargetContractApprovalSigner, Ed25519PSIdentityTargetContractApprovalVerifier,
 )
 __all__ += [
@@ -492,7 +492,8 @@ __all__ += [
     "Ed25519PSIdentityTargetContractSigner", "Ed25519PSIdentityTargetContractVerifier",
     "InMemoryPSIdentityTargetContractStore", "EvidenceBackedPSReductionSourceResolver",
     "PSIdentityTargetContractTerms", "PSIdentityTargetContractApprovalV1",
-    "PSIdentityTargetContractApprovalSigner", "Ed25519PSIdentityTargetContractApprovalVerifier",
+    "PSIdentityTargetContractApprovalVerifier", "PSIdentityTargetContractApprovalSigner",
+    "Ed25519PSIdentityTargetContractApprovalVerifier",
     "PSIdentityTargetContractRenewalService",
 ]
 
