@@ -44,16 +44,24 @@ class RevocationProvider:
 
 
 class EvidenceVerifier:
+    def __init__(self, ref=EVIDENCE_REF, digest_value=EVIDENCE_DIGEST):
+        self.ref = ref
+        self.digest_value = digest_value
     def verify_snapshot_ref(self, ref, digest_value, *, tenant_ref, now):
         return (
             tenant_ref == TENANT
-            and ref == EVIDENCE_REF
-            and digest_value == EVIDENCE_DIGEST
+            and ref == self.ref
+            and digest_value == self.digest_value
             and now.tzinfo is not None
         )
 
 
-def build_receipt(revoke_self=False):
+def build_receipt(
+    revoke_self=False, *, target_structure_ref="structure:account:1",
+    identity_contract_ref="identity-contract:sir-adapter:1",
+    scope_id="scope:sir-adapter", scope_digest=SCOPE_DIGEST,
+    evidence_snapshot_digest=EVIDENCE_DIGEST,
+):
     identity_private = Ed25519PrivateKey.generate()
     identity_signer = Ed25519PSIdentityReceiptSigner(
         identity_private, "ed25519:sir-adapter-identity",
@@ -64,11 +72,11 @@ def build_receipt(revoke_self=False):
     certificate_digest = digest(certificate_payload)
     receipt = identity_signer.sign({
         "tenant_ref": TENANT,
-        "target_structure_ref": "structure:account:1",
-        "identity_contract_ref": "identity-contract:sir-adapter:1",
-        "scope_id": "scope:sir-adapter",
-        "scope_digest": SCOPE_DIGEST,
-        "anchor_ref": SCOPE,
+        "target_structure_ref": target_structure_ref,
+        "identity_contract_ref": identity_contract_ref,
+        "scope_id": scope_id,
+        "scope_digest": scope_digest,
+        "anchor_ref": "open-domain-scope-sha256:" + scope_digest,
         "semantic_version": "lcse-semantic/1.0.0",
         "logic_layer_ref": "logic-layer:core",
         "precision_ref": "precision:exact",
@@ -83,7 +91,7 @@ def build_receipt(revoke_self=False):
         "generation_manifest_digest": "d" * 64,
         "projection_digest": "e" * 64,
         "source_evidence_snapshot_digest": "f" * 64,
-        "scope_evidence_snapshot_digest": EVIDENCE_DIGEST,
+        "scope_evidence_snapshot_digest": evidence_snapshot_digest,
         "rule_snapshot_ref": "rule-snapshot:sir-adapter",
         "rule_version": "1.0.0",
         "rule_snapshot_digest": "1" * 64,
@@ -127,14 +135,17 @@ def build_receipt(revoke_self=False):
     return record, receipt_verifier, snapshot, revocation_verifier
 
 
-def make_verifier(record, receipt_verifier, snapshot, revocation_verifier):
+def make_verifier(
+    record, receipt_verifier, snapshot, revocation_verifier,
+    *, evidence_snapshot_verifier=None,
+):
     return PSIdentityPSTrustVerifier(
         RecordStore(record),
         receipt_verifier,
         RevocationProvider(snapshot),
         revocation_verifier,
-        EvidenceVerifier(),
-        expected_scope_digest=SCOPE_DIGEST,
+        evidence_snapshot_verifier or EvidenceVerifier(),
+        expected_scope_digest=record.receipt.scope_digest,
         verifier_id=record.receipt.verifier_id,
     )
 
@@ -156,7 +167,7 @@ def test_ed25519_identity_receipt_is_preserved_and_revocation_checked_for_sir():
         scope_id=record.receipt.scope_id,
         semantic_version=record.receipt.semantic_version,
         evidence_snapshot_ref=EVIDENCE_REF,
-        evidence_snapshot_digest=EVIDENCE_DIGEST,
+        evidence_snapshot_digest=record.receipt.scope_evidence_snapshot_digest,
         now=NOW,
     )
 
