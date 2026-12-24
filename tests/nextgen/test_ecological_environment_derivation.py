@@ -865,15 +865,22 @@ def test_environment_derivation_rejects_root_certificate_claim_not_matching_reco
     assignment["relation_valid"] = False
     forged_root = SimpleNamespace(
         node_ref=root.node_ref,
+        input_node_refs=getattr(root, "input_node_refs", ()),
         output_structure={
             **root.output_structure,
             "assignment": assignment,
         },
+        output_digest=digest({
+            **root.output_structure,
+            "assignment": assignment,
+        }),
     )
+    nodes = list(certificate.nodes)
+    nodes[0] = forged_root
     args["relation_certificate"] = SimpleNamespace(
         root_node_ref=certificate.root_node_ref,
-        nodes=(forged_root,),
-        validate=lambda: (),
+        nodes=tuple(nodes),
+        validate=certificate.validate,
     )
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.REJECTED
@@ -929,22 +936,10 @@ def test_environment_derivation_rejects_unbound_direct_proof_attestation():
 
 def test_environment_derivation_is_inconclusive_when_non_alienation_witness_is_missing():
     args = _world()
-    attestations = list(args["proof_reference_attestations"])
-    attestation = next(
-        item for item in attestations
-        if item.binding.proof_ref == NON_ALIENATION_REF
+    _replace_relation_obligation_witness(
+        args, "SOURCE_NON_ALIENATION", "object:a",
+        lambda assignment: assignment.pop("environment_obligation_witness"),
     )
-    root = attestation.source_certificate.nodes[0]
-    assignment = dict(root.output_structure["assignment"])
-    assignment.pop("environment_obligation_witnesses")
-    missing_root = SimpleNamespace(
-        node_ref=root.node_ref,
-        output_structure={"assignment": assignment},
-    )
-    attestation.source_certificate = SimpleNamespace(
-        root_node_ref=missing_root.node_ref, nodes=(missing_root,),
-    )
-    args["proof_reference_attestations"] = tuple(attestations)
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
     assert "SOURCE_NON_ALIENATION_WITNESS_INCONCLUSIVE" in result.issues[0]
@@ -952,29 +947,15 @@ def test_environment_derivation_is_inconclusive_when_non_alienation_witness_is_m
 
 def test_environment_derivation_rejects_r_sn_minimality_witness_for_another_element():
     args = _world()
-    proof_ref = "proof:Rsn:minimal:test"
-    attestation = next(
-        item for item in args["proof_reference_attestations"]
-        if item.binding.proof_ref == proof_ref
-    )
-    root = attestation.source_certificate.nodes[0]
-    assignment = dict(root.output_structure["assignment"])
-    witnesses = list(assignment["environment_obligation_witnesses"])
-    index = next(
-        i for i, item in enumerate(witnesses)
-        if item["obligation_kind"] == "RELATION_CONSTRAINT_ELEMENTS_MINIMAL"
-    )
-    forged = dict(witnesses[index])
-    payload = {key: value for key, value in forged.items() if key != "witness_digest"}
-    payload["facts"] = {**payload["facts"], "constraint_element_digest": "0" * 64}
-    witnesses[index] = {**payload, "witness_digest": digest(payload)}
-    assignment["environment_obligation_witnesses"] = witnesses
-    forged_root = SimpleNamespace(
-        node_ref=root.node_ref,
-        output_structure={"assignment": assignment},
-    )
-    attestation.source_certificate = SimpleNamespace(
-        root_node_ref=forged_root.node_ref, nodes=(forged_root,),
+    def tamper(assignment):
+        witness = dict(assignment["environment_obligation_witness"])
+        witness["facts"] = {
+            **witness["facts"], "constraint_element_digest": "0" * 64,
+        }
+        assignment["environment_obligation_witness"] = witness
+    _replace_relation_obligation_witness(
+        args, "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+        "constraint:delegated-agency:boundary", tamper,
     )
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.REJECTED
@@ -983,20 +964,10 @@ def test_environment_derivation_rejects_r_sn_minimality_witness_for_another_elem
 
 def test_environment_derivation_is_inconclusive_without_r_sn_non_substitutability_witness():
     args = _world()
-    proof_ref = "proof:Rsn:non-substitutable:test"
-    attestation = next(
-        item for item in args["proof_reference_attestations"]
-        if item.binding.proof_ref == proof_ref
-    )
-    root = attestation.source_certificate.nodes[0]
-    assignment = dict(root.output_structure["assignment"])
-    assignment["environment_obligation_witnesses"] = []
-    missing_root = SimpleNamespace(
-        node_ref=root.node_ref,
-        output_structure={"assignment": assignment},
-    )
-    attestation.source_certificate = SimpleNamespace(
-        root_node_ref=missing_root.node_ref, nodes=(missing_root,),
+    _replace_relation_obligation_witness(
+        args, "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+        "constraint:delegated-agency:boundary",
+        lambda assignment: assignment.pop("environment_obligation_witness"),
     )
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
@@ -1005,29 +976,12 @@ def test_environment_derivation_is_inconclusive_without_r_sn_non_substitutabilit
 
 def test_environment_derivation_rejects_target_independence_witness_with_wrong_side_role():
     args = _world()
-    proof_ref = INDEPENDENCE_REFS[1]
-    attestation = next(
-        item for item in args["proof_reference_attestations"]
-        if item.binding.proof_ref == proof_ref
-    )
-    root = attestation.source_certificate.nodes[0]
-    assignment = dict(root.output_structure["assignment"])
-    witnesses = list(assignment["environment_obligation_witnesses"])
-    index = next(
-        i for i, item in enumerate(witnesses)
-        if item["obligation_kind"] == "TARGETS_INDEPENDENT"
-    )
-    forged = dict(witnesses[index])
-    payload = {key: value for key, value in forged.items() if key != "witness_digest"}
-    payload["facts"] = {**payload["facts"], "role": "SOURCE_SIDE"}
-    witnesses[index] = {**payload, "witness_digest": digest(payload)}
-    assignment["environment_obligation_witnesses"] = witnesses
-    forged_root = SimpleNamespace(
-        node_ref=root.node_ref,
-        output_structure={"assignment": assignment},
-    )
-    attestation.source_certificate = SimpleNamespace(
-        root_node_ref=forged_root.node_ref, nodes=(forged_root,),
+    def tamper(assignment):
+        witness = dict(assignment["environment_obligation_witness"])
+        witness["facts"] = {**witness["facts"], "role": "SOURCE_SIDE"}
+        assignment["environment_obligation_witness"] = witness
+    _replace_relation_obligation_witness(
+        args, "TARGETS_INDEPENDENT", "object:b", tamper,
     )
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.REJECTED
@@ -1036,23 +990,9 @@ def test_environment_derivation_rejects_target_independence_witness_with_wrong_s
 
 def test_environment_derivation_is_inconclusive_without_target_independence_witness():
     args = _world()
-    proof_ref = INDEPENDENCE_REFS[1]
-    attestation = next(
-        item for item in args["proof_reference_attestations"]
-        if item.binding.proof_ref == proof_ref
-    )
-    root = attestation.source_certificate.nodes[0]
-    assignment = dict(root.output_structure["assignment"])
-    assignment["environment_obligation_witnesses"] = [
-        item for item in assignment["environment_obligation_witnesses"]
-        if item["obligation_kind"] != "TARGETS_INDEPENDENT"
-    ]
-    missing_root = SimpleNamespace(
-        node_ref=root.node_ref,
-        output_structure={"assignment": assignment},
-    )
-    attestation.source_certificate = SimpleNamespace(
-        root_node_ref=missing_root.node_ref, nodes=(missing_root,),
+    _replace_relation_obligation_witness(
+        args, "TARGETS_INDEPENDENT", "object:b",
+        lambda assignment: assignment.pop("environment_obligation_witness"),
     )
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
