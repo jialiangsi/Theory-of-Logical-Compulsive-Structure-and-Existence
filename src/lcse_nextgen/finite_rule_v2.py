@@ -314,9 +314,20 @@ def evaluate_finite_rule_v2(
                 )
             )
             if not typed_proof_reference:
-                return FiniteRuleV2Evaluation(
-                    CheckStatus.FAIL, errors=("FINITE_RULE_V2_PREDECESSOR_EFFECT_MISMATCH",),
-                )
+                reasons = []
+                if source_kind not in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}:
+                    reasons.append("SOURCE_KIND")
+                if not isinstance(proof_ref, str) or not proof_ref.startswith("proof:"):
+                    reasons.append("PROOF_REF")
+                if not isinstance(proof_ref, str) or output["effect"] != (
+                    "ECOLOGICAL_PROOF_REFERENCE:" + proof_ref + ":PROVEN"
+                ):
+                    reasons.append("OUTPUT_EFFECT")
+                if slot.required_effect != (
+                    "ECOLOGICAL_PROOF_REFERENCE:" + str(source_kind)
+                ):
+                    reasons.append("REQUIRED_EFFECT")
+                raise ValueError("DEBUG_EFFECT_MISMATCH_" + "_".join(reasons or ["UNKNOWN"]))
         if slot.required_structure_ref and output["structure_ref"] != slot.required_structure_ref:
             return FiniteRuleV2Evaluation(
                 CheckStatus.FAIL, errors=("FINITE_RULE_V2_PREDECESSOR_STRUCTURE_MISMATCH",),
