@@ -183,7 +183,7 @@ def _participant_extension(
         or certificate.get("anchor_ref") != scope_snapshot.anchor_ref
         or certificate.get("precision") != scope_snapshot.semantic_domain.precision_ref
         or evidence_refs != expected_evidence_refs
-        or not selected or not candidate_ids
+        or not candidate_ids
         or len(set(selected)) != len(selected)
         or len(set(candidate_ids)) != len(candidate_ids)
         or not set(selected).issubset(candidate_ids)
