@@ -3507,7 +3507,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         issued_at=(app_now - timedelta(minutes=1)).isoformat(),
         expires_at=(app_now + timedelta(hours=1)).isoformat(),
     )
-    grant_connection = app_factory()
+    grant_connection = app_factory.admin_factory()
     try:
         with grant_connection.cursor() as cursor:
             cursor.execute(
