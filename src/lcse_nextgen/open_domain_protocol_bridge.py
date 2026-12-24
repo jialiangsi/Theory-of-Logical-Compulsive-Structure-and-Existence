@@ -147,16 +147,21 @@ class OpenDomainProtocolHandoffService:
             raise ValueError("OPEN_DOMAIN_PROTOCOL_OPEN_DOMAIN_RESULT_NOT_EXECUTABLE")
         candidate_result = self._candidate_result(result, candidate_id)
         candidate_record = self.candidate_store.get(candidate_id)
+        candidate_digest = (
+            digest(asdict(candidate_record.candidate))
+            if candidate_record is not None else ""
+        )
         if (
             candidate_record is None
             or candidate_record.candidate.candidate_id != candidate_id
             or candidate_record.scope_id != result.scope_id
             or candidate_record.claim_id != result.claim_id
             or candidate_record.candidate.scope_digest != result.result_scope_digest
-            or digest(asdict(candidate_record.candidate)) != candidate_result.candidate_digest
             or candidate_record.state is not CandidateState.VALIDATED_WITHIN_SCOPE
             or candidate_record.formal_status is not CheckStatus.PASS
             or candidate_record.evidence_value is not FourValue.TRUE
+            or candidate_result.state is not CandidateState.VALIDATED_WITHIN_SCOPE
+            or candidate_result.evidence_value != FourValue.TRUE.value
             or not self.candidate_store.is_admissible(candidate_id, now=instant)
         ):
             raise ValueError("OPEN_DOMAIN_PROTOCOL_CANDIDATE_STORE_BINDING_INVALID")
@@ -171,7 +176,7 @@ class OpenDomainProtocolHandoffService:
             or candidate_id not in sir.source_refs
             or not any(
                 item.source_ref == candidate_id
-                and item.content_hash == candidate_result.candidate_digest
+                and item.content_hash == candidate_digest
                 for item in sir.source_map
             )
         ):
