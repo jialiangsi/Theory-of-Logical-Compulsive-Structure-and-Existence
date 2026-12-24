@@ -658,3 +658,14 @@ At code/test HEAD `7e4b7bbf741cb6b338eb0c945f8ef30c4068c5c3e6ca2be2bf9bbafdc483f
 The finite semantic verifier for BOUNDARY_EXCLUSION and BINARY_OPPOSITION is now invoked by both the isolated V6 worker and the ecological admission gate. The worker requires PROVEN before proceeding to the compositional root checker; REJECTED returns FAIL, and unknown remains INCONCLUSIVE. Admission records the semantic proof digest and cannot return SATISFIED without PROVEN.
 
 Tests cover disjoint and overlapping P_id extensions, exhaustive binary partition, missing identity evidence and worker fail-on-refutation. ENVIRONMENT_DERIVATION remains DECLARED_NOT_FORMALIZED; the complete V6 composition still returns INCONCLUSIVE because it requires baseline-vs-expanded source P_id preservation proof. Alpha NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 2026-12-25 authoritative continuation — environment-derivation proof-reference coverage hardened
+
+- Verified branch/HEAD: `research/ngm-handoff-adversarial-2026-12-24` / `edf5f2dbc9917eb8fa73ffcc697ab0c8d0a3bceb1c6372cb927fbda5b37aae7d`.
+- CI [51684572831](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51684572831) fully green: Python 3.11/3.12/3.13 each **820 passed / 5 skipped**; PostgreSQL 16 **75 passed**.
+- Hardened `ENVIRONMENT_DERIVATION` verifier proof-reference coverage: exact union of obligation-bound local proofs equals required local proof refs; direct P_id receipt references are kept separate; each participant has one direct P_id attestation; every local proof ref has exactly one direct attestation; unbound extras fail closed.
+- Added adversarial unit coverage for counterfactual witness digest, UNKNOWN truth, scope-anchor drift, evidence-snapshot scope, root conclusion, obligation coverage and extra local attestation.
+- **Not closed:** `ENVIRONMENT_DERIVATION` remains `DECLARED_NOT_FORMALIZED`; the public V6 worker must continue to return INCONCLUSIVE. New semantic tests are in-process and do not prove the full changed-boundary V6 subprocess path. The cryptographic V6 A→B→C + two participant P_id + nested baseline P_id source closure remains separately verified.
+- Next: exact typed proof-reference → certificate-node → expected-output/root-DAG binding for each obligation; independently verify non-alienation, target independence and `R(Sn)` established/minimal/non-substitutable proofs; integrate the genuinely changed environment-boundary P_id comparison into one full V6 subprocess bundle; then complete Alpha acceptance gates.
+- Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.

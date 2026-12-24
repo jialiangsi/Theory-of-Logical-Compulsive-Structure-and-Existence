@@ -2162,3 +2162,40 @@ Next exact work:
 4. Keep ENVIRONMENT_DERIVATION unavailable for SATISFIED admission until that semantic suite is complete. Only then resume the remaining controlled-provider Alpha release gates.
 
 **Release state:** internal Alpha NOT_RELEASED; Production GA NOT_STARTED. The research CI pass is not a live-provider or production-security acceptance.
+
+
+## 72. Environment-derivation semantic proof-reference coverage hardened (2026-12-25)
+
+**Code/test checkpoint:** `research/ngm-handoff-adversarial-2026-12-24` at `edf5f2dbc9917eb8fa73ffcc697ab0c8d0a3bceb1c6372cb927fbda5b37aae7d`.
+
+**CI:** [51684572831](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51684572831) fully green:
+- Python 3.11 / 3.12 / 3.13: **820 passed / 5 skipped** each.
+- PostgreSQL 16: **75 passed**.
+
+### Verified implementation delta
+
+The bounded `ENVIRONMENT_DERIVATION` semantic verifier now requires exact obligation-to-proof-reference coverage:
+- The union of the typed relation-obligation proof references must equal the constraint's exact required local-proof set.
+- Direct participant `P_ID_RECEIPT` attestations remain a separate typed identity-proof class; they are not incorrectly counted as local relation-obligation proofs.
+- Every required local proof reference must have exactly one direct local-proof attestation; extra, missing or duplicate direct attestations fail closed.
+- Direct P_id attestations must cover each relation participant exactly once and may not collide with local relation-proof references.
+
+Additional adversarial unit cases cover denial-witness digest tampering, UNKNOWN counterfactual P_id truth, counterfactual scope-anchor drift, denial evidence outside the frozen evidence snapshot, root-certificate conclusion mismatch, missing obligation-to-proof coverage and unbound extra local-proof attestations.
+
+### Strict remaining boundary
+
+This is a semantic-verifier hardening and unit-test checkpoint, **not** completion of environment-derivation semantics:
+- The public relation registry still marks `ENVIRONMENT_DERIVATION` as `DECLARED_NOT_FORMALIZED`. Only `BOUNDARY_EXCLUSION` and `BINARY_OPPOSITION` remain FORMALIZED, within a frozen closed finite universe.
+- The V6 A→B→C + two direct P_id + nested baseline P_id subprocess proof-source closure remains independently verified at the earlier full-V6 checkpoint. The full V6 worker must still return INCONCLUSIVE for environment derivation.
+- The new environment-derivation fixture remains an in-process semantic test with lightweight certificate/attestation objects. It does not yet combine the genuinely changed baseline/expanded environment parameter, all semantic obligations and the full V6 bundle in one isolated subprocess execution.
+- Do not promote the relation registry, worker outcome or admission gate to FORMALIZED/PROVEN/SATISFIED based on this unit-test result.
+
+### Next exact work
+
+1. Bind each obligation-specific proof reference to its exact typed `EcologicalProofReferenceBinding`, certificate node, expected output digest and root-DAG consumption; in particular independently check source non-alienation, target independence and the three `R(Sn)` element obligations (established, minimal, non-substitutable), not merely their reference counts.
+2. Build one actual V6 fixture with a genuinely changed environment-parameter boundary, baseline and expanded source-A P_id certificates/receipts, expanded target P_id, counterfactual denial witness, relation-root certificate and A→B→C source closure.
+3. Execute that exact canonical V6 bundle through the isolated subprocess checker using independently pinned trust roots; require exact bundle digest echo and adversarial tamper/revocation/expiry/scope-drift/cross-tenant negatives.
+4. Make worker and admission gate consume the same recomputed semantic proof digest and status. Keep the relation unavailable until all semantic obligations are independently verified.
+5. Only after this gate and remaining P(S)/OpenDomain lifecycle acceptance, proceed to controlled-provider Alpha acceptance. Alpha NOT_RELEASED; Production GA NOT_STARTED; no merge to `main`.
+
+No code changes were made to `main`; no excluded repositories were accessed.
