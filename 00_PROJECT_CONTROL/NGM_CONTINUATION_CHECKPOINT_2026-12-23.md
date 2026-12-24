@@ -1339,3 +1339,28 @@ This correction resolves the previously failing test and restores a green resear
 Build one complete, non-mocked V6 ecological replay fixture combining two real participant P_id receipts/contracts, signed revocation snapshot, actual V4 relation artifact/constraint/target contract, A→B→C local proof-source certificates and signed revalidation receipts, real scope/evidence/rule snapshots and all required rule artifacts. Require `bundle.validate() == ()`, canonical payload roundtrip, then invoke the actual worker via the subprocess adapter with an independently pinned trust-profile file. Verify exact digest echo and independent decision plus adversarial tamper/revocation/missing/orphan/cycle/tenant/scope/target/trust-root negatives.
 
 The complete V6 ecological multi-hop subprocess E2E is still **NOT CLOSED**. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; no relation is to be promoted to `SATISFIED`. Alpha and Production GA acceptance remain open.
+
+
+## 44. Remove V6 builder validation bypass from ecological artifact fixture (2026-12-24)
+
+### 44.1 Verified checkpoint
+
+- Code/test commit: `388a952e76b9fe2a8dd40d30a438e925ec27c9b2c1d4393f6579fc1bc8957cef`.
+- CI run [51474261181](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51474261181) fully green:
+  - Python 3.11/3.12/3.13: **775 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+
+### 44.2 Test-integrity correction
+
+- The earlier test `test_proof_replay_bundle_v6_builder_roundtrips_v4_ecological_artifact` monkeypatched `ProofReplayInputBundle.validate` to return an empty issue set. Its fixture contained placeholder P_id source bindings, no real participant receipts/attestations, and no matching relation constraint in the scope snapshot.
+- That test could demonstrate hydration mechanics only; it could not establish that the builder produced a valid ecological V6 replay bundle. Its previous name and roundtrip assertion overstated the evidence.
+- Removed the validation monkeypatch and converted the test into an explicit fail-closed assertion: the builder must reject this unattested V4 artifact rather than serialize it as replayable.
+- No production source code or acceptance rule was relaxed. The existing non-ecological V6 builder/roundtrip and subprocess integration tests remain separate evidence for their own paths.
+
+### 44.3 Next exact task
+
+The real V6 ecological integration remains the critical unfinished item. Extend the existing real two-participant P_id fixture and real A→B→C local source fixture into one integrated artifact/attestation set; construct the actual V4 relation certificate, target contract, constraint, snapshots and rule artifacts; pass the complete set through `ProofReplayInputBundleBuilder.build(..., ecological_proof_reference_attestations=...)` without monkeypatches; require `bundle.validate() == ()`, canonical roundtrip and exact digest; then run the real `proof_checker_worker` subprocess with a separately pinned trust-profile file. Include signed receipt/revocation and source-edge tamper negatives. Preserve UNKNOWN/INCONCLUSIVE for any ecological relation whose semantics are not independently formalized.
+
+### 44.4 Claim boundary
+
+The verified achievement is test-integrity hardening: incomplete V4 ecological fixtures can no longer bypass V6 semantic validation. This does not close the complete V6 multi-hop subprocess path. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; Alpha and Production GA remain open.
