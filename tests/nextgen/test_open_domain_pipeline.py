@@ -18,6 +18,7 @@ from lcse_nextgen.evidence import HMACEvidenceRevocationVerifier
 from lcse_nextgen.locality_store import SQLiteLocalScopeStore
 from lcse_nextgen.relation_constraints import RelationConstraint, RelationConstraintKind
 from lcse_nextgen.relation_semantics import (
+    EcologicalEnvironmentParameterBoundaryV1,
     EcologicalRelationKind,EcologicalRelationConstraintElementProofInput,
         EcologicalRelationProofInputs,
     build_ecological_relation_constraint,build_ecological_relation_proof_target_contract,
@@ -898,9 +899,16 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
     relation_binding=SemanticBinding(
         "relation:derived","RELATION","v1",digest({"relation":"derived"}),
     )
+    environment_parameter_ref = "environment:delegated-agency"
+    expanded_environment_digest = digest({"environment_parameter": "delegated-agency:v2"})
+    environment_binding = SemanticBinding(
+        environment_parameter_ref, "CONSTRAINT", "v1", expanded_environment_digest,
+    )
     semantic_domain=replace(base.semantic_domain,
-        bindings=tuple(sorted(base.semantic_domain.bindings+(relation_binding,),
-            key=lambda item:item.semantic_ref)))
+        bindings=tuple(sorted(
+            base.semantic_domain.bindings+(relation_binding,environment_binding),
+            key=lambda item:item.semantic_ref,
+        )))
     # The run target remains the claim subject; the ecological relation is
     # a scoped constraint over that target, not a replacement target identity.
     base=replace(
@@ -909,8 +917,38 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
             closure_status=ObjectDomainClosureStatus.CLOSED_PROVEN,
             closure_certificate_ref="proof:closed-local-domain"),
         semantic_domain=semantic_domain,
+        parameter_digests=tuple(sorted(
+            (*base.parameter_digests,(environment_parameter_ref,expanded_environment_digest)),
+        )),
         identity_lock_required=True,
         identity_target_refs=tuple(sorted((CLAIM.subject_ref,"structure:derived"))),
+        logic_layer_ref="logic:structure-computation",
+        limiting_standard_ref="limit:declared-local",
+        application_range_ref="range:bounded-objects",
+        time_window_ref="time-window:2026-12",
+        rank_ref="rank:domain-local",
+    )
+    domain_rule_digest = digest({
+        "rule_snapshot_ref":base.rule_snapshot_ref,"rule_version":base.rule_version,
+    })
+    environment_boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref=environment_parameter_ref,
+        baseline_value_digest=digest({"environment_parameter":"baseline"}),
+        expanded_value_digest=expanded_environment_digest,
+        baseline_scope_basis_digest=digest({"scope":"baseline"}),
+        expanded_scope_basis_digest=base.relation_basis_digest,
+        baseline_object_domain_digest=digest({"objects":"baseline"}),
+        expanded_object_domain_digest=base.object_domain.snapshot_digest,
+        baseline_evidence_snapshot_digest=digest({"evidence":"baseline"}),
+        expanded_evidence_snapshot_digest=base.evidence_domain.snapshot_digest,
+        baseline_rule_snapshot_digest=digest({"rules":"baseline"}),
+        expanded_rule_snapshot_digest=domain_rule_digest,
+        logic_layer_ref=base.logic_layer_ref,
+        precision_ref=base.semantic_domain.precision_ref,
+        limiting_standard_ref=base.limiting_standard_ref,
+        application_range_ref=base.application_range_ref,
+        time_window_ref=base.time_window_ref,
+        rank_ref=base.rank_ref,
     )
     preconditions=resolve_ecological_relation_preconditions(EcologicalRelationProofInputs(
         kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
@@ -926,11 +964,11 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
         ),
         scope_digest=base.relation_basis_digest,
         evidence_snapshot_digest=base.evidence_domain.snapshot_digest,
-        domain_rule_snapshot_digest=digest({
-            "rule_snapshot_ref":base.rule_snapshot_ref,"rule_version":base.rule_version,
-        }),
-        parameter_boundary_digest=digest(base.parameter_digests),
-        environment_parameter_ref="environment:delegated-agency",
+        domain_rule_snapshot_digest=domain_rule_digest,
+        parameter_boundary_digest=environment_boundary.boundary_digest,
+        environment_parameter_ref=environment_parameter_ref,
+        environment_parameter_proof_ref="proof:environment-parameter-anchor",
+        environment_parameter_boundary=environment_boundary,
         source_core_preservation_proof_ref="proof:source-core-preserved",
         source_non_alienation_proof_ref="proof:no-category-alienation",
         transition_necessity_proof_refs=("proof:denial-collapses-source",),
@@ -953,12 +991,7 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
         participant_refs=(CLAIM.subject_ref,"structure:derived"),
         proof_target_contract_ref=contract.contract_ref,
     )
-    scope=replace(base,relation_constraints=(constraint,),
-        logic_layer_ref="logic:structure-computation",
-        limiting_standard_ref="limit:declared-local",
-        application_range_ref="range:bounded-objects",
-        time_window_ref="time-window:2026-12",
-        rank_ref="rank:domain-local")
+    scope=replace(base,relation_constraints=(constraint,))
     assert scope.validate()==()
     assert scope.relation_constraints_digest==contract.relation_constraint_assignment_digest
     assert contract.expected_assignment_digest==""
