@@ -1651,3 +1651,11 @@ Next: add backend-authority signature/trust failure at the bridge boundary, then
 ### Next exact task
 
 Compose `OpenDomainProtocolHandoffService` with the real `create_postgres_protocol_runtime` and authenticated tenant application boundary. Reuse the existing PostgreSQL protocol-runtime integration fixture and add bridge-level persistence, crash recovery, audit-chain and refusal tests. Continue to treat P_id target-contract renewal as an independent authority-approved signing step. External authorization/provider/readback and OS sandbox gates remain open; Alpha and Production GA are not achieved.
+
+
+## 58. PostgreSQL OpenDomain bridge E2E introduced (2026-12-24)
+
+- Continuation branch: `research/ngm-postgres-handoff-e2e-2026-12-24`, forked from test commit `d124b3611fa39e939b6c6e037030eadc2da567d73231a5cf29a3261f462f7f0b`.
+- Added `tests/nextgen/test_postgres_open_domain_protocol_bridge.py`: it composes `OpenDomainProtocolHandoffService` with the actual `create_postgres_protocol_runtime`, a tenant-RLS protocol store, immutable request/SIR snapshot table, PostgreSQL evidence store, Ed25519 lifecycle verifiers/signers, and the existing deterministic validation/authorization/execution/readback providers.
+- Intended acceptance: the OpenDomain handoff must finish at `VERIFIED_COMMITTED`; the exact request/SIR pair must persist and hash-verify; lifecycle audit chain must verify; restart/resume must remain terminal and must not re-execute the provider.
+- The test has not yet been executed in a completed CI run. Its expected success, database schema compatibility, and readback evidence binding remain unverified. Do not claim PostgreSQL bridge E2E complete until CI passes.
