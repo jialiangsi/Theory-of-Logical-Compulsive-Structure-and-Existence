@@ -358,6 +358,7 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
             "scope_digest": scope.to_identity_local_scope(participant).scope_digest,
             "target_structure_ref": participant,
             "target_extension": (participant,),
+            "rule_snapshot_digest": rule_snapshot_digest,
         })
         contract = contract_signer.sign(body)
         assert source_resolver.contract_store.put(contract) is True
@@ -1172,6 +1173,99 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         identity_lock_required=True,
         identity_target_refs=participants,
     )
+    assert scope.validate() == ()
+
+    from dataclasses import asdict
+    from lcse_nextgen.finite_rule_v2 import (
+        FiniteRuleExpressionV2, FiniteRuleOutputBindingV2,
+        finite_rule_v2_digest,
+    )
+    from lcse_nextgen.rules import (
+        HMACRuleAuthorityVerifier, RuleConflictPolicy, RuleLevel, RuleRecord,
+        RuleStatus, _rule_body, rule_record_digest, rule_ref_for_record,
+    )
+    from lcse_nextgen.rule_store import RuleStoreSnapshot
+
+    rule_authority_key = b"two-pid-v6-rule-authority-key-at-least-32-bytes"
+    rule_authority_id = "authority:two-pid-v6-rule-publication"
+    rule_authority = HMACRuleAuthorityVerifier(rule_authority_key, rule_authority_id)
+    rule_refs = (
+        "rule:lcse.ecological.proof_reference.p_id",
+        "rule:lcse.ecological.proof_reference.local",
+        "rule:lcse.ecological.participants.have_p_id",
+        "rule:lcse.ecological.environment_derivation.source_core_preserved",
+        "rule:lcse.ecological.environment_derivation.relation_conclusion",
+        "rule:source-proof:root",
+    )
+    replay_expression = FiniteRuleExpressionV2(
+        "finite-rule/2",
+        (),
+        (("value", (0,)),),
+        {"op": "const", "value": "structure:two-pid-v6-rule-fixture"},
+        (FiniteRuleOutputBindingV2("value", {"op": "const", "value": 0}),),
+        {"op": "gt", "field": "value", "value": -1},
+        "ALLOW",
+    )
+    rule_scope = {
+        "tenant": scope.tenant_ref,
+        "scope": scope.scope_id,
+        "target": scope.target_ref,
+        "anchor": scope.anchor_ref,
+        "semantic_version": scope.semantic_domain.semantic_version,
+    }
+    rules = tuple(sorted((
+        RuleRecord(
+            rule_id=ref.removeprefix("rule:"),
+            rule_level=RuleLevel.L3,
+            name="two participant V6 replay fixture rule",
+            scope=rule_scope,
+            issuer="issuer:two-pid-v6-rule",
+            role="role:formal-rules",
+            approval_ref="approval:two-pid-v6-rule",
+            source_ref="source:two-pid-v6-rule",
+            source_content_hash=digest({"rule_ref": ref}),
+            version="1.0.0",
+            effective_at=(NOW - timedelta(hours=1)).isoformat(),
+            expires_at="",
+            conflict_policy=RuleConflictPolicy.DENY,
+            modification_permissions=(),
+            evidence_requirements=(),
+            status=RuleStatus.ACTIVE,
+            formal_expression_ref="expr:two-pid-v6:" + ref.removeprefix("rule:"),
+            formal_expression_hash=finite_rule_v2_digest(replay_expression),
+            semantic_version=scope.semantic_domain.semantic_version,
+            created_at=(NOW - timedelta(hours=2)).isoformat(),
+        )
+        for ref in rule_refs
+    ), key=lambda item: (item.rule_id, item.version)))
+    rule_receipts = tuple(
+        rule_authority.sign(
+            rule, action="PUBLISH",
+            issued_at=(NOW - timedelta(minutes=30)).isoformat(),
+            expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        )
+        for rule in rules
+    )
+    rule_snapshot_body = {
+        "rules": [_rule_body(rule) for rule in rules],
+        "publication_receipts": [asdict(receipt) for receipt in rule_receipts],
+        "tenant_ref": scope.tenant_ref,
+    }
+    rule_snapshot_digest = digest(rule_snapshot_body)
+    rule_snapshot = RuleStoreSnapshot(
+        rules=rules,
+        snapshot_digest=rule_snapshot_digest,
+        created_at=NOW.isoformat(),
+        publication_receipts=rule_receipts,
+        tenant_ref=scope.tenant_ref,
+    )
+    assert rule_snapshot.validate() == ()
+    rule_digests = {
+        rule_ref_for_record(rule): rule_record_digest(rule) for rule in rules
+    }
+    scope_params = dict(scope.parameter_digests)
+    scope_params["rule_snapshot"] = rule_snapshot_digest
+    scope = replace(scope, parameter_digests=tuple(sorted(scope_params.items())))
     assert scope.validate() == ()
 
     contracts = {}
