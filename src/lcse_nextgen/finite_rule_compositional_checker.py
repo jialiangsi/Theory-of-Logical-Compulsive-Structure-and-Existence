@@ -471,6 +471,7 @@ class FiniteRuleCompositionalCertificateChecker:
     def check_with_certificate(
         self, plan, task, proof, certificate: ProofCertificateV2, *,
         idempotency_key: str, heartbeat: Callable[[], object],
+        source_proof_target_contract: ProofTargetContract | None = None,
     ) -> CheckerDecision:
         if (
             not isinstance(certificate, ProofCertificateV2)
@@ -512,19 +513,77 @@ class FiniteRuleCompositionalCertificateChecker:
             raise ValueError("COMPOSITIONAL_CHECKER_CLOCK_INVALID")
         now = instant.astimezone(timezone.utc)
         try:
-            target = self.target_contract_store.get(plan.new_scope.target_contract_ref)
-        except Exception:
-            target = None
-        try:
-            trusted_target = (
-                isinstance(target, ProofTargetContract)
-                and not target.validate()
-                and self.target_contract_verifier.verify(target, now=now) is True
+            relation_target = self.target_contract_store.get(
+                plan.new_scope.target_contract_ref,
             )
         except Exception:
-            trusted_target = False
-        if not trusted_target:
+            relation_target = None
+        try:
+            trusted_relation_target = (
+                isinstance(relation_target, ProofTargetContract)
+                and not relation_target.validate()
+                and self.target_contract_verifier.verify(relation_target, now=now) is True
+            )
+        except Exception:
+            trusted_relation_target = False
+        if not trusted_relation_target:
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+        if (
+            relation_target.contract_ref != plan.new_scope.target_contract_ref
+            or relation_target.tenant_ref != plan.new_scope.tenant_ref
+            or relation_target.scope_id != plan.new_scope.scope_id
+            or relation_target.target_ref != plan.new_scope.target_ref
+            or relation_target.semantic_version != plan.new_scope.semantic_version
+        ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+        if (
+            plan.new_scope.relation_constraints_digest
+            and relation_target.relation_constraint_assignment_digest
+            != plan.new_scope.relation_constraints_digest
+        ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+
+        # A non-root source proof has its own historical target contract. It is
+        # not the relation-root permit: verify it against the proof's old scope,
+        # while the relation contract above remains authoritative for expanded-
+        # scope and relation-constraint compatibility.
+        target = source_proof_target_contract or relation_target
+        if source_proof_target_contract is not None:
+            root = next(
+                (node for node in certificate.nodes
+                 if node.node_ref == certificate.root_node_ref), None,
+            )
+            root_output = getattr(root, "output_structure", None)
+            root_assignment = (
+                root_output.get("assignment")
+                if isinstance(root_output, Mapping) else None
+            )
+            if (
+                not isinstance(target, ProofTargetContract)
+                or target.validate()
+                or target.contract_ref != proof.scope.target_contract_ref
+                or target.tenant_ref != proof.scope.tenant_ref
+                or target.scope_id != proof.scope.scope_id
+                or target.target_ref != proof.scope.target_ref
+                or target.semantic_version != proof.scope.semantic_version
+                or not isinstance(root_output, Mapping)
+                or not isinstance(root_assignment, Mapping)
+                or target.expected_structure_ref != root_output.get("structure_ref")
+                or target.expected_effect != root_output.get("effect")
+                or target.expected_assignment_digest != digest(root_assignment)
+                or target.required_proof_refs != proof.dependency_refs
+                or target.required_assumption_refs != certificate.assumption_refs
+            ):
+                return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+            try:
+                trusted_source_target = (
+                    self.target_contract_verifier.verify(target, now=now) is True
+                )
+            except Exception:
+                trusted_source_target = False
+            if not trusted_source_target:
+                return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+
         p_id_targets = tuple(sorted(
             node.output_structure["assignment"]["target_structure_ref"]
             for node in certificate.nodes
@@ -532,26 +591,14 @@ class FiniteRuleCompositionalCertificateChecker:
         ))
         if (
             p_id_targets
-            and not set(p_id_targets).issubset(set(target.required_identity_target_refs))
-        ):
-            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
-        if (
-            target.contract_ref != plan.new_scope.target_contract_ref
-            or target.tenant_ref != plan.new_scope.tenant_ref
-            or target.scope_id != plan.new_scope.scope_id
-            or target.target_ref != plan.new_scope.target_ref
-            or target.semantic_version != plan.new_scope.semantic_version
-        ):
-            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
-        if (
-            plan.new_scope.relation_constraints_digest
-            and target.relation_constraint_assignment_digest
-            != plan.new_scope.relation_constraints_digest
+            and not set(p_id_targets).issubset(
+                set(relation_target.required_identity_target_refs)
+            )
         ):
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if not self._scope_replay_compatible(
             proof.scope, plan.new_scope,
-            relation_constraint_assignment_digest=target.relation_constraint_assignment_digest,
+            relation_constraint_assignment_digest=relation_target.relation_constraint_assignment_digest,
         ):
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
         if (

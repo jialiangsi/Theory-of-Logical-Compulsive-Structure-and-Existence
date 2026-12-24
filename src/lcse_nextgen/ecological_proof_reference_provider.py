@@ -183,6 +183,7 @@ class EcologicalProofReferenceAttestationProvider:
                 or source_bundle.proof != source_proof
                 or source_bundle.certificate.certificate_digest
                     != source_certificate.certificate_digest
+                or source_bundle.source_proof_target_contract != source_target_contract
             ):
                 raise ValueError("ECOLOGICAL_ATTESTATION_LOCAL_SOURCE_BUNDLE_READBACK_MISMATCH")
             return EcologicalProofReferenceAttestation(

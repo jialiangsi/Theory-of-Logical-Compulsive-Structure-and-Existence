@@ -205,10 +205,11 @@ class ProofReplayInputBundle:
     ecological_proof_reference_attestations: tuple[EcologicalProofReferenceAttestation, ...] = ()
     committed_scope_snapshots_required: bool = True
     schema_version: str = "lcse-proof-replay-input/6"
+    source_proof_target_contract: ProofTargetContract | None = None
     bundle_digest: str = ""
 
     def body(self) -> dict[str, Any]:
-        return {
+        body = {
             "schema_version": self.schema_version,
             "trust_profile_ref": self.trust_profile_ref,
             "created_at": self.created_at,
@@ -226,6 +227,13 @@ class ProofReplayInputBundle:
             "ecological_proof_reference_attestations": _jsonable(self.ecological_proof_reference_attestations),
             "committed_scope_snapshots_required": self.committed_scope_snapshots_required,
         }
+        # Optional source-proof contract is additive: legacy V6 payloads that
+        # omit it retain their original canonical body and digest.
+        if self.source_proof_target_contract is not None:
+            body["source_proof_target_contract"] = _jsonable(
+                self.source_proof_target_contract,
+            )
+        return body
 
     def to_payload(self) -> dict[str, Any]:
         return {**self.body(), "bundle_digest": self.bundle_digest}
@@ -241,9 +249,12 @@ class ProofReplayInputBundle:
             "ecological_relation_artifacts", "ecological_proof_reference_attestations",
             "committed_scope_snapshots_required", "bundle_digest",
         }
-        if set(payload) != expected:
+        extended = expected | {"source_proof_target_contract"}
+        if set(payload) not in (expected, extended):
             raise ValueError("PROOF_REPLAY_BUNDLE_PAYLOAD_FIELDS_INVALID")
-        bundle = _hydrate(cls, payload)
+        hydration_payload = dict(payload)
+        hydration_payload.setdefault("source_proof_target_contract", None)
+        bundle = _hydrate(cls, hydration_payload)
         if not isinstance(bundle, cls) or bundle.validate():
             raise ValueError("PROOF_REPLAY_BUNDLE_PAYLOAD_INVALID")
         if bundle.to_payload() != dict(payload):
@@ -445,6 +456,44 @@ class ProofReplayInputBundle:
             ):
                 issues.append("PROOF_REPLAY_BUNDLE_RELATION_CONSTRAINT_TARGET_BINDING_MISMATCH")
 
+        if self.source_proof_target_contract is not None:
+            source_contract = self.source_proof_target_contract
+            root = (
+                next((node for node in self.certificate.nodes
+                      if node.node_ref == self.certificate.root_node_ref), None)
+                if isinstance(self.certificate, ProofCertificateV2) else None
+            )
+            root_output = getattr(root, "output_structure", None)
+            root_assignment = (
+                root_output.get("assignment")
+                if isinstance(root_output, Mapping) else None
+            )
+            if (
+                not isinstance(source_contract, ProofTargetContract)
+                or source_contract.validate()
+                or not isinstance(self.proof, LocalProofRecord)
+                or source_contract.contract_ref != self.proof.scope.target_contract_ref
+                or source_contract.tenant_ref != self.proof.scope.tenant_ref
+                or source_contract.scope_id != self.proof.scope.scope_id
+                or source_contract.target_ref != self.proof.scope.target_ref
+                or source_contract.semantic_version != self.proof.scope.semantic_version
+                or not isinstance(root_output, Mapping)
+                or not isinstance(root_assignment, Mapping)
+                or source_contract.expected_structure_ref != root_output.get("structure_ref")
+                or source_contract.expected_effect != root_output.get("effect")
+                or source_contract.expected_assignment_digest != digest(root_assignment)
+                or source_contract.required_proof_refs != self.proof.dependency_refs
+                or source_contract.required_assumption_refs != self.certificate.assumption_refs
+            ):
+                issues.append("PROOF_REPLAY_BUNDLE_SOURCE_PROOF_TARGET_CONTRACT_BINDING_MISMATCH")
+            if (
+                isinstance(self.ecological_relation_artifacts, tuple)
+                and len(self.ecological_relation_artifacts) == 1
+                and isinstance(self.certificate, ProofCertificateV2)
+                and self.certificate.certificate_digest
+                    == self.ecological_relation_artifacts[0].certificate_digest
+            ):
+                issues.append("PROOF_REPLAY_BUNDLE_ROOT_SOURCE_TARGET_CONTRACT_FORBIDDEN")
         if (
             not isinstance(self.ecological_relation_artifacts, tuple)
             or any(not isinstance(item, EcologicalRelationProofArtifact)
@@ -819,6 +868,7 @@ class ProofReplayInputBundleBuilder:
         if not isinstance(target_contract, ProofTargetContract) or target_contract.validate():
             raise ValueError("PROOF_REPLAY_BUNDLE_TARGET_CONTRACT_UNAVAILABLE")
         ecological_relation_artifacts: tuple[EcologicalRelationProofArtifact, ...] = ()
+        source_proof_target_contract = None
         if target_contract.ecological_relation_artifact_digest:
             artifact_store = self.ecological_relation_artifact_store
             if artifact_store is None:
@@ -852,6 +902,18 @@ class ProofReplayInputBundleBuilder:
                 if ecological_proof_reference_attestations:
                     raise ValueError("PROOF_REPLAY_BUNDLE_NONROOT_ATTESTATIONS_FORBIDDEN")
                 ecological_proof_reference_attestations = ()
+                source_proof_target_contract = self.target_contract_store.get(
+                    proof.scope.target_contract_ref,
+                )
+                if (
+                    not isinstance(source_proof_target_contract, ProofTargetContract)
+                    or source_proof_target_contract.validate()
+                    or source_proof_target_contract.contract_ref
+                        != proof.scope.target_contract_ref
+                ):
+                    raise ValueError(
+                        "PROOF_REPLAY_BUNDLE_SOURCE_PROOF_TARGET_CONTRACT_UNAVAILABLE"
+                    )
         elif ecological_proof_reference_attestations:
             raise ValueError("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ARTIFACT_REQUIRED")
 
@@ -907,6 +969,7 @@ class ProofReplayInputBundleBuilder:
             ecological_relation_artifacts=ecological_relation_artifacts,
             ecological_proof_reference_attestations=ecological_proof_reference_attestations,
             committed_scope_snapshots_required=self.require_committed_scope_snapshots,
+            source_proof_target_contract=source_proof_target_contract,
         )
         bundle = replace(bundle, bundle_digest=digest(bundle.body()))
         issues = bundle.validate()

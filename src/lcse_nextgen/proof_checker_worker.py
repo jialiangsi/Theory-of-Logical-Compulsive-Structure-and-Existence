@@ -1214,11 +1214,33 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                 assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
                 input_bundle_digest=bundle.bundle_digest,
             )
+        relation_root_task = any(
+            artifact.certificate_digest == bundle.certificate.certificate_digest
+            for artifact in bundle.ecological_relation_artifacts
+        )
+        if (
+            bundle.ecological_relation_artifacts
+            and not relation_root_task
+            and bundle.source_proof_target_contract is None
+        ):
+            return CheckerDecision(
+                checker_ref=profile.checker_ref,
+                checker_version=profile.checker_version,
+                status=ProofRevalidationStatus.INCONCLUSIVE,
+                certificate_digest=bundle.certificate.certificate_digest,
+                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                input_bundle_digest=bundle.bundle_digest,
+            )
         semantics_formalized = all(
             ecological_relation_availability(artifact.relation_kind).value == "FORMALIZED"
             for artifact in bundle.ecological_relation_artifacts
         )
-        if profile_status is not True or not semantics_formalized:
+        # Only the relation-root task may conclude the relation family. A
+        # dependency/source task replays its own certificate under the expanded
+        # context and never inherits the root relation's semantic conclusion.
+        if profile_status is not True or (relation_root_task and not semantics_formalized):
             # Cryptographic source closure may be fully verified, but neither a
             # trust-profile allowlist nor a valid root certificate can promote
             # a relation whose domain semantics are still DECLARED_NOT_FORMALIZED.
@@ -1321,6 +1343,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
     decision = checker.check_with_certificate(
         bundle.plan, bundle.task, bundle.proof, bundle.certificate,
         idempotency_key=bundle.task.task_id, heartbeat=lambda: None,
+        source_proof_target_contract=bundle.source_proof_target_contract,
     )
     decision = replace(decision, input_bundle_digest=bundle.bundle_digest)
     issues = decision.validate(bundle.task)
