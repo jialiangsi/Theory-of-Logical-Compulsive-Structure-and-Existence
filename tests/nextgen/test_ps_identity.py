@@ -11,6 +11,9 @@ from lcse_nextgen.eag_ps import (
     digest, evaluate_candidate_table, generate_finite_candidates,
 )
 from lcse_nextgen.model import FourValue
+from lcse_nextgen.open_domain import (
+    OpenDomainRunResult, _run_result_from_payload, _run_result_to_payload,
+)
 from lcse_nextgen.evidence import (
     ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceVerifier,
 )
@@ -315,6 +318,35 @@ def test_old_p_id_target_contract_is_not_reused_after_identity_scope_changes():
     assert store.get(
         "tenant:alpha", changed_scope.scope_id, "object:a", request.scope_digest,
     ) is None
+
+
+
+def test_p_id_contract_renewal_request_roundtrips_in_open_domain_blocked_result():
+    scope = make_scope()
+    evidence = evidence_snapshot()
+    request = PSIdentityTargetContractRenewalRequest.from_scope(
+        scope, "object:a", evidence.snapshot_digest,
+    )
+    result = OpenDomainRunResult(
+        request_id="request:renewal",
+        claim_id="claim:alpha",
+        scope_id=scope.scope_id,
+        candidates=(),
+        completed_at=NOW.isoformat(),
+        evidence_snapshot_digest=evidence.snapshot_digest,
+        input_scope_digest=scope.scope_digest,
+        result_scope_digest=scope.scope_digest,
+        overall_status="IDENTITY_CONTRACT_RENEWAL_REQUIRED",
+        identity_lock_status="CONTRACT_RENEWAL_REQUIRED",
+        identity_issues=(
+            "P_ID_TARGET_CONTRACT_RENEWAL_REQUIRED:" + request.request_ref,
+        ),
+        identity_contract_renewal_requests=(request,),
+    )
+    payload = _run_result_to_payload(result)
+    restored = _run_result_from_payload(payload)
+    assert restored == result
+    assert restored.identity_contract_renewal_requests == (request,)
 
 def test_ps_identity_service_issues_scope_bound_receipt_only_after_checker_and_readback():
     scope = make_scope()
