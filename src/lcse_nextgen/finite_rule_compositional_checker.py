@@ -853,7 +853,7 @@ class FiniteRuleCompositionalCertificateChecker:
             if evaluation.status is CheckStatus.UNKNOWN:
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
             if evaluation.status is CheckStatus.FAIL:
-                if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_9")
+                if proof.proof_ref == "proof:two-p-id-source:A": raise ValueError("DEBUG_CHECK_FAIL_9_" + node.node_ref + "_" + "_".join(evaluation.errors))
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
             if (
                 evaluation.output != dict(node.output_structure)
