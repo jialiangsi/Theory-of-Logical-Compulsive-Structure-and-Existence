@@ -105,7 +105,7 @@ def build_receipt(
         "expires_at": (NOW + timedelta(minutes=4)).isoformat(),
     })
     record = PSIdentityRecord(
-        tenant_ref=TENANT,
+        tenant_ref=tenant_ref,
         receipt=receipt,
         certificate_payload=certificate_payload,
         projection_digest=receipt.projection_digest,
