@@ -299,3 +299,14 @@ The test approval verifier is deterministic and test-only. Before Alpha:
 - integrate real external provider adapters with provider-side atomic fencing/idempotency and independent authoritative readback.
 
 Alpha remains NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 16. Real PostgreSQL application + orchestration composition (2026-12-24)
+
+CI [51605854800](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51605854800) is green at code/test HEAD `62e82648134b25a46dc306a7515a352274b627f3774051d3e4b24cb944a1f476`: Python 3.11/3.12/3.13 each 792 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+The actual PostgreSQL OpenDomain application bundle now runs through the authenticated orchestration wrapper in an integration test. It uses real PostgreSQL claim grant, rate limiter, evidence/candidate/run/P_id stores and preserves the authenticated tenant context through the handoff. The application factory now accepts an injectable revocation verifier.
+
+Still not a full unified production-like Alpha path: the test uses a test scope resolver and recording bridge/SIR builder. Before Alpha, replace these with the signed `PostgresOpenDomainScopeResolver`, proof-target contract store, trusted deterministic SIR builder, actual `OpenDomainProtocolHandoffService`, and PostgreSQL RuleProtocol runtime. The separate bridge-to-PostgreSQL runtime test remains green, but the full components are not yet combined in one scenario.
+
+Alpha remains NOT_RELEASED; Production GA NOT_STARTED.
