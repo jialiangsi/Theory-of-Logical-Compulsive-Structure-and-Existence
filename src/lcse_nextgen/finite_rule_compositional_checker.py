@@ -755,9 +755,6 @@ class FiniteRuleCompositionalCertificateChecker:
                 }
                 digest_fields = {
                     "source_scope_digest", "source_certificate_digest",
-                    *(
-                        optional_fields
-                    ),
                 }
                 if (
                     not isinstance(assignment, Mapping)
@@ -771,7 +768,9 @@ class FiniteRuleCompositionalCertificateChecker:
                         not isinstance(assignment.get(field), str)
                         or len(assignment[field]) != 64
                         or any(ch not in "0123456789abcdef" for ch in assignment[field])
-                        for field in digest_fields
+                        for field in (
+                            digest_fields | (optional_fields & set(assignment))
+                        )
                     )
                     or not isinstance(assignment.get("proof_ref"), str)
                     or not assignment["proof_ref"].startswith("proof:")
