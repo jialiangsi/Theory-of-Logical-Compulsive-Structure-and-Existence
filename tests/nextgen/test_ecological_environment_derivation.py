@@ -201,7 +201,7 @@ def _world():
             "proof:P-id:A:test", "proof:P-id:B:test",
         ),
         "participant_independence_proof_refs": INDEPENDENCE_REFS,
-        "relation_constraint_proof_refs": ("proof:Rsn:derived:test",),
+        "relation_constraint_proof_refs": (element.constraint_proof_ref,),
         "relation_constraint_element_bindings": (element,),
         "scope_digest": expanded_scope.relation_basis_digest,
         "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
@@ -231,7 +231,7 @@ def _world():
     obligation_refs = {
         "PARTICIPANT_P_ID_VALID": (),
         "PARTICIPANT_IDENTITY_INDEPENDENCE": INDEPENDENCE_REFS,
-        "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": ("proof:Rsn:derived:test",),
+        "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": (element.constraint_proof_ref,),
         "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING": (),
         "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": (element.constraint_proof_ref,),
         "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": (element.minimality_proof_ref,),
