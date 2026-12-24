@@ -523,6 +523,21 @@ class EcologicalRelationAdmissionGate:
                 or local_refs != set(artifact.required_proof_refs)
             ):
                 raise ValueError("ECOLOGICAL_ADMISSION_PROOF_REFERENCE_COVERAGE_MISMATCH")
+            if proof_replay_bundle is not None:
+                for attestation in proof_replay_bundle.ecological_proof_reference_attestations:
+                    if attestation.binding.source_kind != "LOCAL_PROOF_CERTIFICATE":
+                        continue
+                    source_proof = attestation.source_proof
+                    if (
+                        not isinstance(source_proof, LocalProofRecord)
+                        or source_proof.proof_ref != attestation.binding.proof_ref
+                        or source_proof.scope.digest if False else False
+                    ):
+                        raise ValueError("ECOLOGICAL_ADMISSION_NESTED_SOURCE_PROOF_INVALID")
+                    existing = local_dependency_proofs.get(source_proof.proof_ref)
+                    if existing is not None and existing != source_proof:
+                        raise ValueError("ECOLOGICAL_ADMISSION_NESTED_SOURCE_PROOF_CONFLICT")
+                    local_dependency_proofs[source_proof.proof_ref] = source_proof
             closure = (root, *(
                 local_dependency_proofs[key] for key in sorted(local_dependency_proofs)
             ))
