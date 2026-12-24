@@ -3427,7 +3427,9 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
             if (
                 not app_bundle.scope_resolver.verify(scope_snapshot, principal, now=now)
                 or scope_snapshot.tenant_ref != tenant_ref
-                or scope_snapshot.scope_digest != app_request.scope_snapshot_ref
+                or app_request.scope_snapshot_ref != (
+                    "open-domain-scope-sha256:" + scope_snapshot.scope_digest
+                )
                 or scope_snapshot.scope_id != app_request.scope_id
             ):
                 return False
