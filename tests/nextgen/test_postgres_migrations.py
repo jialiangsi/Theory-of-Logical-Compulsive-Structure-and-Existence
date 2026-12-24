@@ -1482,6 +1482,36 @@ def test_postgres_open_domain_run_ledger_is_idempotent_monotonic_and_tenant_isol
             new_state="GENERATED", payload_delta={},
             now=now + timedelta(seconds=2),
         )
+    pending = tenant_a.begin(
+        "run:identity-renewal-pending", "scope:renewal",
+        digest({"run": "identity-renewal-pending"}), now=now,
+    )
+    pending = tenant_a.advance(
+        "run:identity-renewal-pending", expected_version=pending.version,
+        new_state="IDENTITY_RENEWAL_PENDING",
+        payload_delta={
+            "identity_renewal_request_ref": "ps-identity-contract-approval-request-sha256:" + "1" * 64,
+            "identity_renewal_request_digest": "1" * 64,
+        },
+        now=now + timedelta(seconds=1),
+    )
+    assert pending.state == "IDENTITY_RENEWAL_PENDING"
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_RUN_TRANSITION_INVALID"):
+        tenant_a.advance(
+            "run:identity-renewal-pending", expected_version=pending.version,
+            new_state="GENERATED", payload_delta={},
+            now=now + timedelta(seconds=2),
+        )
+    prepared_again = tenant_a.advance(
+        "run:identity-renewal-pending", expected_version=pending.version,
+        new_state="PREPARED",
+        payload_delta={"identity_reduction_started_at_v3": (now + timedelta(seconds=3)).isoformat()},
+        now=now + timedelta(seconds=3),
+    )
+    assert prepared_again.state == "PREPARED"
+    assert prepared_again.payload["identity_renewal_request_digest"] == "1" * 64
+    assert tenant_a.verify_integrity()
+
     assert tenant_a.verify_integrity()
 
     with app_factory() as connection:
