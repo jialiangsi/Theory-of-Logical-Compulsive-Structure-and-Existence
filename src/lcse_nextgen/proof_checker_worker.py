@@ -1245,7 +1245,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                 )
                 for item in relation_attestations
                 if item.binding.source_kind == "P_ID_RECEIPT"
-                and not item.parent_proof_ref
+                and not getattr(item, "parent_proof_ref", "")
             }
             verified_p_id_receipt_refs = tuple(sorted({
                 item.identity_record.receipt.receipt_ref
