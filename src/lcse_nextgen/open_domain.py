@@ -436,6 +436,19 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
     }
 
 
+def _latest_versioned_payload(payload: Mapping[str, Any], prefix: str):
+    candidates = []
+    version_prefix = prefix + "_v"
+    for key, value in payload.items():
+        if isinstance(key, str) and key.startswith(version_prefix):
+            suffix = key[len(version_prefix):]
+            if suffix.isdigit():
+                candidates.append((int(suffix), value))
+    if candidates:
+        return max(candidates, key=lambda item: item[0])[1]
+    return payload.get(prefix)
+
+
 def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
     candidate_results = []
     for item in payload["candidates"]:
@@ -2087,9 +2100,9 @@ class OpenDomainPipeline:
 
     def _load_journal_identity_proofs(
         self, journal: Any, scope_snapshot: OpenDomainScopeSnapshot, *,
-        now: datetime,
+        now: datetime, allow_partial: bool = False,
     ) -> tuple[LocalProofRecord, ...]:
-        raw = journal.payload.get("identity_proofs")
+        raw = _latest_versioned_payload(journal.payload, "identity_proofs")
         if not isinstance(raw, list):
             raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_IDENTITY_PROOFS_MISSING")
         proofs = tuple(_local_proof_from_payload(item) for item in raw)
@@ -2097,10 +2110,14 @@ class OpenDomainPipeline:
             scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,)
         ))
         actual_targets = tuple(sorted(proof.instance_ref for proof in proofs))
+        coverage_valid = (
+            set(actual_targets).issubset(set(targets))
+            if allow_partial else actual_targets == targets
+        )
         if (
             len(actual_targets) != len(set(actual_targets))
             or len({proof.proof_ref for proof in proofs}) != len(proofs)
-            or actual_targets != targets
+            or not coverage_valid
             or any(proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY for proof in proofs)
         ):
             raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_IDENTITY_PROOF_COVERAGE_INVALID")
@@ -2117,8 +2134,9 @@ class OpenDomainPipeline:
         self, journal: Any, proofs: tuple[LocalProofRecord, ...],
         scope_snapshot: OpenDomainScopeSnapshot, *, now: datetime,
         evidence_snapshot: EvidenceStoreSnapshot | None = None,
+        allow_partial: bool = False,
     ) -> tuple[PIdIdentityProofBinding, ...]:
-        raw = journal.payload.get("identity_bindings")
+        raw = _latest_versioned_payload(journal.payload, "identity_bindings")
         if not isinstance(raw, list):
             raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_BINDINGS_MISSING")
         try:
@@ -2130,6 +2148,10 @@ class OpenDomainPipeline:
             or tuple(sorted(item.target_structure_ref for item in bindings))
                 != tuple(sorted(item.instance_ref for item in proofs))
             or len({item.target_structure_ref for item in bindings}) != len(bindings)
+            or (not allow_partial and tuple(sorted(item.target_structure_ref for item in bindings))
+                != tuple(sorted(
+                    scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,)
+                )))
         ):
             raise ValueError("OPEN_DOMAIN_RUN_JOURNAL_P_ID_BINDINGS_INVALID")
         proof_by_target = {proof.instance_ref: proof for proof in proofs}
