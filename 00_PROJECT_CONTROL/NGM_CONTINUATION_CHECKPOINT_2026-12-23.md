@@ -1410,3 +1410,31 @@ The next task remains the single end-to-end V6 ecological bundle. The current tw
 ### 46.4 Claim boundary
 
 No complete V6 ecological subprocess closure, Alpha deployment, or Production GA is claimed. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; no relation is promoted to `SATISFIED`.
+
+
+## 47. Two P_id roots plus A→B→C cryptographic source closure in one in-process graph (2026-12-24)
+
+### 47.1 Verified checkpoint
+
+- Active branch: `research/ngm-v6-real-pid-closure-2026-12-24`.
+- Code/test HEAD: `38a3eec0c3b91586dcbc0ff2818814613ffb776fbd45ff6647d23f469f356afe`.
+- CI run [51475618016](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51475618016) fully green:
+  - Python 3.11/3.12/3.13: **775 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+  - compileall and JSON schema syntax validation passed.
+
+### 47.2 Combined source-closure test
+
+- Extended the real multi-hop cryptographic fixture to issue two distinct participant P_id receipts/contracts under one identity scope, rather than one.
+- The same attestation graph now contains both direct P_id receipt roots plus direct local proof A, nested proof B under A, and nested proof C under B.
+- A pinned in-process trust profile verifies both P_id receipt/contract signatures, the signed revocation snapshot, each local source target contract, each Ed25519 revalidation receipt, exact parent-child certificate-node consumption, and the complete reachable A→B→C closure.
+- Negative tests continue to reject a forged C revalidation receipt, revocation of the participant P_id receipt, and omission of the C leaf.
+- **Important representation boundary:** this combined test uses an artifact-shaped `SimpleNamespace` for the profile traversal fixture. It is not yet the actual `EcologicalRelationProofArtifact` V4 instance, and it is not a V6 bundle or subprocess run. The separate two-participant test still exercises the actual V4 artifact's validation and direct P_id bindings.
+
+### 47.3 Next exact task
+
+Replace the artifact-shaped combined fixture with the actual V4 relation artifact and its relation certificate/obligation nodes, while preserving the now-tested two-P_id + A→B→C cryptographic closure. Then freeze actual scope/evidence/rule snapshots and all rule artifacts, construct a V6 bundle without monkeypatches, require `bundle.validate() == ()`, canonical roundtrip and exact digest preservation, and invoke the real isolated worker with a separately pinned trust-profile file. The worker may be INCONCLUSIVE where ecological rule semantics are not formally approved, but must still independently verify all configured source signatures and return the exact input bundle digest.
+
+### 47.4 Claim boundary
+
+This is an integrated in-process source-closure test, not complete V6 subprocess closure. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; no relation is promoted to `SATISFIED`. Alpha and Production GA remain open.
