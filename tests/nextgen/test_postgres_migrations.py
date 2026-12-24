@@ -3502,20 +3502,28 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
                 observation_evidence_snapshot_digest=observation_digest,
             )
 
-    protocol_runtime = create_postgres_protocol_runtime(
-        connection_factory=app_factory,
-        tenant_context=app_context.current,
-        authorization_verifier=authorization_verifier,
-        execution_verifier=execution_verifier,
-        readback_verifier=readback_verifier,
-        compensation_verifier=compensation_verifier,
-        validation_provider=Validation(),
-        authorization_provider=Authorization(protocol_signer),
-        execution_provider=Execution(protocol_signer),
-        readback_provider=DurableReadback(),
-        compensation_provider=Compensation(protocol_signer),
-        clock=lambda: datetime.now(timezone.utc),
-    )
+    execution_provider = Execution(protocol_signer)
+    authorization_provider = Authorization(protocol_signer)
+    readback_provider = DurableReadback()
+    compensation_provider = Compensation(protocol_signer)
+
+    def make_protocol_runtime():
+        return create_postgres_protocol_runtime(
+            connection_factory=app_factory,
+            tenant_context=app_context.current,
+            authorization_verifier=authorization_verifier,
+            execution_verifier=execution_verifier,
+            readback_verifier=readback_verifier,
+            compensation_verifier=compensation_verifier,
+            validation_provider=Validation(),
+            authorization_provider=authorization_provider,
+            execution_provider=execution_provider,
+            readback_provider=readback_provider,
+            compensation_provider=compensation_provider,
+            clock=lambda: datetime.now(timezone.utc),
+        )
+
+    protocol_runtime = make_protocol_runtime()
     assert protocol_runtime.verify_schema()
 
     def validation_context_provider(
@@ -3573,6 +3581,17 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     from lcse_nextgen.sir_v2 import sir_v2_hash
     assert sir_v2_hash(persisted_sir) == handoff_result.handoff.sir_hash
     assert protocol_runtime.protocol_store.get(protocol_id).state is ProtocolState.VERIFIED_COMMITTED
+    assert execution_provider.execute_calls == 1
+
+    # A fresh process composition must recover the committed lifecycle without
+    # dispatching the simulated provider a second time.
+    restarted_protocol_runtime = make_protocol_runtime()
+    resumed = restarted_protocol_runtime.resume(protocol_id)
+    assert resumed.state is ProtocolState.VERIFIED_COMMITTED
+    assert execution_provider.execute_calls == 1
+    assert restarted_protocol_runtime.verify_protocol_integrity(protocol_id)
+    assert restarted_protocol_runtime.protocol_store.verify_audit_chain(protocol_id)
+
     with app_context.bind(tenant):
         persisted_candidate = app_bundle.runtime.candidate_store.get(
             app_candidate.candidate_id,
