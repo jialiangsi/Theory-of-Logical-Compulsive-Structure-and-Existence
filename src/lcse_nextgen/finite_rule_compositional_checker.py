@@ -477,6 +477,29 @@ class FiniteRuleCompositionalCertificateChecker:
         idempotency_key: str, heartbeat: Callable[[], object],
         source_proof_target_contract: ProofTargetContract | None = None,
     ) -> CheckerDecision:
+        if proof.proof_ref == "proof:two-p-id-source:B":
+            if not isinstance(certificate, ProofCertificateV2):
+                raise ValueError("DEBUG_B_CERT_TYPE")
+            if certificate.validate():
+                raise ValueError("DEBUG_B_CERT_INVALID")
+            if idempotency_key != task.task_id:
+                raise ValueError("DEBUG_B_IDEMPOTENCY")
+            if task.proof_ref != proof.proof_ref:
+                raise ValueError("DEBUG_B_TASK_PROOF_REF")
+            if certificate.proof_ref != proof.proof_ref:
+                raise ValueError("DEBUG_B_CERT_PROOF_REF")
+            if certificate.scope_digest != proof.scope.scope_digest:
+                raise ValueError("DEBUG_B_CERT_SCOPE")
+            if certificate.scope_digest != task.old_scope_digest:
+                raise ValueError("DEBUG_B_TASK_OLD_SCOPE")
+            if certificate.certificate_digest != proof.certificate_digest:
+                raise ValueError("DEBUG_B_CERT_DIGEST")
+            if certificate.dependency_refs:
+                raise ValueError("DEBUG_B_EXTERNAL_CERT_DEPENDENCIES")
+            if certificate.evidence_refs != tuple(sorted(proof.evidence_refs)):
+                raise ValueError("DEBUG_B_EVIDENCE_REFS")
+            if certificate.assumption_refs != tuple(sorted(proof.assumption_refs)):
+                raise ValueError("DEBUG_B_ASSUMPTION_REFS")
         if (
             not isinstance(certificate, ProofCertificateV2)
             or certificate.validate()
