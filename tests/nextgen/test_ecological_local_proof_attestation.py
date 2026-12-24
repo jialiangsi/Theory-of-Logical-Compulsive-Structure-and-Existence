@@ -1439,15 +1439,49 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         rule_ref=obligation_rule,
         rule_version="1.0.0",
         rule_digest=rule_digests[obligation_rule],
-        input_node_refs=tuple(item.node_ref for item in proof_reference_nodes),
+        input_node_refs=tuple(item.node_ref for item in proof_reference_nodes
+                              if item.node_ref != binding_a.certificate_node_ref),
         input_slot_refs=tuple(
-            "slot:two-p-id:" + str(index) for index, _item in enumerate(proof_reference_nodes)
+            "slot:two-p-id:" + str(index)
+            for index, _item in enumerate(
+                item for item in proof_reference_nodes
+                if item.node_ref != binding_a.certificate_node_ref
+            )
         ),
         claim_ref=scope.claim_ref,
         evidence_refs=(),
         assumption_refs=(),
         output_structure=obligation_output,
         output_digest=obligation_output_digest,
+    )
+    source_core_output = {
+        "structure_ref": "structure:environment-derivation-source-core-obligation",
+        "assignment": required_assignment,
+        "effect": "ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
+    }
+    source_core_output_digest = digest(source_core_output)
+    source_core_obligation = EcologicalProofObligationBinding(
+        obligation_kind=source_core_obligation_kind,
+        certificate_node_refs=("proof-node:two-p-id:source-core-obligation",),
+        rule_refs=(source_core_obligation_rule,),
+        rule_versions=("1.0.0",),
+        rule_digests=(rule_digests[source_core_obligation_rule],),
+        required_proof_refs=(source_a["proof"].proof_ref,),
+        expected_effect="ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
+        expected_output_digests=(source_core_output_digest,),
+    )
+    source_core_node = ProofCertificateNodeV2(
+        node_ref="proof-node:two-p-id:source-core-obligation",
+        rule_ref=source_core_obligation_rule,
+        rule_version="1.0.0",
+        rule_digest=rule_digests[source_core_obligation_rule],
+        input_node_refs=(binding_a.certificate_node_ref,),
+        input_slot_refs=("slot:two-p-id:source-core",),
+        claim_ref=scope.claim_ref,
+        evidence_refs=(),
+        assumption_refs=(),
+        output_structure=source_core_output,
+        output_digest=source_core_output_digest,
     )
     root_structure_ref = "structure:environment-derivation:two-p-id"
     root_output = {
@@ -1462,15 +1496,21 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         rule_digest=rule_digests[
             "rule:lcse.ecological.environment_derivation.relation_conclusion"
         ],
-        input_node_refs=(obligation_node.node_ref,),
-        input_slot_refs=("slot:two-p-id:root-obligation",),
+        input_node_refs=tuple(sorted((
+            obligation_node.node_ref, source_core_node.node_ref,
+        ))),
+        input_slot_refs=("slot:two-p-id:root-obligation", "slot:two-p-id:source-core"),
         claim_ref=scope.claim_ref,
         evidence_refs=(),
         assumption_refs=(),
         output_structure=root_output,
         output_digest=digest(root_output),
     )
-    certificate_nodes = tuple(proof_reference_nodes) + (obligation_node, root_node)
+    certificate_nodes = (
+        tuple(proof_reference_nodes)
+        + tuple(sorted((obligation_node, source_core_node), key=lambda item: item.node_ref))
+        + (root_node,)
+    )
     relation_certificate = ProofCertificateV2(
         proof_ref="proof:relation:two-p-id",
         scope_digest=scope.to_local_scope().scope_digest,
