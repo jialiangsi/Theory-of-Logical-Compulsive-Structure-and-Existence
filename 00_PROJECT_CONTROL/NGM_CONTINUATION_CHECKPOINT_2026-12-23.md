@@ -1734,3 +1734,28 @@ Next: complete P_id contract renewal as a durable authority-approved workflow, f
 ### Next
 
 Build the authority-side contract renewal workflow: a trusted contract authority must supply approved target-extension/candidate-language/schema terms, issue a fresh scope-bound signed contract, persist/read it back through the immutable PostgreSQL contract store, and only then trigger P_id re-reduction. The AI reducer must not hold the contract signing key or self-authorize changed identity terms.
+
+
+## 62. Authority-approved P_id contract renewal service and PostgreSQL approval audit are green (2026-12-24)
+
+### Verified checkpoint
+
+- Code/test HEAD: `4ae99f6e91fdb5b98978a0f439973bf5ce2b60660d3e7b9190762be99d6b90ff`.
+- CI [51592116331](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51592116331) fully green:
+  - Python 3.11/3.12/3.13: **783 passed / 4 skipped** each.
+  - PostgreSQL 16 migration/RLS/store suite: **71 passed**.
+  - compileall and JSON schema checks passed.
+
+### Implemented authority-gated renewal
+
+- Added immutable `PSIdentityTargetContractTerms`, `PSIdentityTargetContractApprovalV1`, independent Ed25519 approval signer/verifier, and `PSIdentityTargetContractRenewalService`.
+- The authority approval binds tenant, scope, target, exact P_id scope digest, object-domain digest, semantic/precision/rank/time/range/logic anchors, source/scope evidence snapshots, RuleProtocol snapshot ref/version/digest, and the exact approved terms digest (target extension, candidate language/generator versions, schema/constants and completeness).
+- The renewal service requires a valid, unexpired signature from a separate approval trust root before using the contract-authority signer. It derives scope-bound contract fields from immutable OpenDomain/evidence snapshots, signs a fresh P_id contract, writes it to the contract store, reads it back, and independently verifies it.
+- The contract store now retains the complete signed approval payload, approval ref and digest in the same append-only contract event chain. Both in-memory and PostgreSQL stores enforce content-addressed approval linkage; PostgreSQL `verify_integrity()` covers the linked approval payload.
+- The PostgreSQL test proves fresh contract issuance for an expanded object domain, durable signed approval event linkage, tenant isolation, store integrity, and successful P_id re-reduction/fresh receipt only after the authority-approved contract exists. Altered terms cannot replay the prior approval.
+
+### Claim boundary and next tasks
+
+This is authority-gated contract renewal using test Ed25519 keys and test approval provider; production HSM/KMS and enterprise approval integration remain open. The AI reducer still has no contract signing key. Missing contract remains INCONCLUSIVE until renewal is approved and issued.
+
+Next: add negative tests for approval signature tampering, expiry, cross-tenant/scope replay, event payload mutation and authority-key rotation/revocation; then wire the renewal coordinator into the authenticated OpenDomain runtime with explicit pending-approval state and automatic re-reduction after issuance. Alpha packaging/deployment and ecological relation semantic formalization remain open.
