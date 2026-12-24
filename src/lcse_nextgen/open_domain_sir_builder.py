@@ -154,11 +154,15 @@ class OpenDomainSIRBuilder:
         ):
             raise ValueError("OPEN_DOMAIN_SIR_P_ID_SCOPE_BINDING_INVALID")
         identity_record = self.identity_record_store.get(binding.receipt_ref)
-        if identity_record is None or identity_record.validate():
+        if (
+            identity_record is None or identity_record.validate()
+            or identity_record.tenant_ref != tenant_ref
+        ):
             raise ValueError("OPEN_DOMAIN_SIR_P_ID_RECORD_UNAVAILABLE")
         receipt = identity_record.receipt
         if (
-            receipt.receipt_ref != binding.receipt_ref
+            receipt.tenant_ref != tenant_ref
+            or receipt.receipt_ref != binding.receipt_ref
             or receipt.certificate_ref != binding.certificate_ref
             or receipt.certificate_digest != binding.certificate_digest
             or receipt.target_structure_ref != binding.target_structure_ref
