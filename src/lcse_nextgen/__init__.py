@@ -461,6 +461,7 @@ from .ps_identity import (
     PSReductionProjection, PSReductionSourceSnapshot, PSReductionSourceResolver,
     SnapshotPSReductionProjector, PSIdentityReceiptV2, PSIdentityRecord,
     PSIdentityLockStatus, PSIdentityReductionResult, PSIdentityReductionService,
+    PSIdentityTargetContractRenewalRequest, PSIdentityTargetContractRenewalRequired,
     PIdIdentityNodeVerification, PIdIdentityProofNodeVerifier,
     Ed25519PSIdentityReceiptSigner, Ed25519PSIdentityReceiptVerifier,
 )
@@ -468,6 +469,7 @@ __all__ += [
     "PSReductionProjection", "PSReductionSourceSnapshot", "PSReductionSourceResolver",
     "SnapshotPSReductionProjector", "PSIdentityReceiptV2", "PSIdentityRecord",
     "PSIdentityLockStatus", "PSIdentityReductionResult", "PSIdentityReductionService",
+    "PSIdentityTargetContractRenewalRequest", "PSIdentityTargetContractRenewalRequired",
     "PIdIdentityNodeVerification", "PIdIdentityProofNodeVerifier",
     "Ed25519PSIdentityReceiptSigner", "Ed25519PSIdentityReceiptVerifier",
 ]
