@@ -2019,6 +2019,9 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert replay_bundle.schema_version == "lcse-proof-replay-input/6"
     assert replay_bundle.validate() == ()
     replay_payload = replay_bundle.to_payload()
+    from lcse_nextgen.proof_replay_bundle import _hydrate
+    hydrated_candidate = _hydrate(ProofReplayInputBundle, replay_payload)
+    assert hydrated_candidate.validate() == ()
     hydrated_bundle = ProofReplayInputBundle.from_payload(replay_payload)
     assert hydrated_bundle == replay_bundle
     assert hydrated_bundle.bundle_digest == replay_bundle.bundle_digest
