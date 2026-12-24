@@ -11,7 +11,7 @@ import hmac
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Protocol
+from typing import Mapping, Protocol
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -56,6 +56,7 @@ class ProofRevalidationTask:
     invalidation_reasons: tuple[str, ...]
     requires_instance_validation: bool
     historical_proof_retained: bool = True
+    depends_on_proof_refs: tuple[str, ...] = ()
 
     def body(self) -> dict:
         return {
@@ -68,6 +69,8 @@ class ProofRevalidationTask:
             if isinstance(self.invalidation_reasons, tuple) else [],
             "requires_instance_validation": self.requires_instance_validation,
             "historical_proof_retained": self.historical_proof_retained,
+            "depends_on_proof_refs": list(self.depends_on_proof_refs)
+            if isinstance(self.depends_on_proof_refs, tuple) else [],
         }
 
     @property
@@ -99,6 +102,14 @@ class ProofRevalidationTask:
             issues.append("PROOF_REVALIDATION_FLAGS_INVALID")
         elif not self.historical_proof_retained:
             issues.append("PROOF_REVALIDATION_HISTORICAL_PROOF_MUST_BE_RETAINED")
+        if (
+            not isinstance(self.depends_on_proof_refs, tuple)
+            or any(not _valid_ref(item) for item in self.depends_on_proof_refs)
+            or self.proof_ref in self.depends_on_proof_refs
+        ):
+            issues.append("PROOF_REVALIDATION_TASK_DEPENDENCIES_INVALID")
+        elif tuple(sorted(set(self.depends_on_proof_refs))) != self.depends_on_proof_refs:
+            issues.append("PROOF_REVALIDATION_TASK_DEPENDENCIES_NOT_CANONICAL")
         if self.impact is ProofImpactKind.PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK:
             if self.action is not ProofRevalidationAction.INSTANCE_CHECK or not self.requires_instance_validation:
                 issues.append("PARAMETERIZED_PROOF_INSTANCE_CHECK_REQUIRED")
@@ -177,6 +188,31 @@ class ProofRevalidationPlan:
                 issues.extend(task.validate())
                 if new_scope_digest and task.new_scope_digest != new_scope_digest:
                     issues.append("PROOF_REVALIDATION_TASK_SCOPE_MISMATCH")
+            task_by_ref = {
+                task.proof_ref: task for task in self.tasks
+                if isinstance(task, ProofRevalidationTask)
+            }
+            for task in task_by_ref.values():
+                if not set(task.depends_on_proof_refs).issubset(task_by_ref):
+                    issues.append("PROOF_REVALIDATION_TASK_DEPENDENCY_MISSING")
+            visiting: set[str] = set()
+            visited: set[str] = set()
+            def visit(proof_ref: str) -> None:
+                if proof_ref in visiting:
+                    issues.append("PROOF_REVALIDATION_TASK_DEPENDENCY_CYCLE")
+                    return
+                if proof_ref in visited:
+                    return
+                visiting.add(proof_ref)
+                task = task_by_ref.get(proof_ref)
+                if task is not None:
+                    for dependency_ref in task.depends_on_proof_refs:
+                        if dependency_ref in task_by_ref:
+                            visit(dependency_ref)
+                visiting.remove(proof_ref)
+                visited.add(proof_ref)
+            for proof_ref in sorted(task_by_ref):
+                visit(proof_ref)
                 expected_task_id = "proof-revalidation-task:" + digest({
                     "plan_id": self.plan_id, "task_body": task.body(),
                 })
@@ -214,6 +250,7 @@ def build_proof_revalidation_plan(
     *,
     now: datetime | None = None,
     force_revalidate_refs: tuple[str, ...] = (),
+    task_dependencies: Mapping[str, tuple[str, ...]] | None = None,
 ) -> ProofRevalidationPlan:
     """Classify proof impact and force explicitly required dependencies into replay."""
     now = now or datetime.now(timezone.utc)
@@ -247,6 +284,19 @@ def build_proof_revalidation_plan(
     missing_forced = set(force_revalidate_refs) - set(proof_refs)
     if missing_forced:
         raise ValueError("PROOF_REVALIDATION_FORCED_PROOF_MISSING")
+    if task_dependencies is None:
+        task_dependencies = {}
+    if (
+        not isinstance(task_dependencies, Mapping)
+        or any(key not in set(proof_refs) for key in task_dependencies)
+        or any(
+            not isinstance(value, tuple)
+            or value != tuple(sorted(set(value)))
+            or any(not _valid_ref(ref) for ref in value)
+            for value in task_dependencies.values()
+        )
+    ):
+        raise ValueError("PROOF_REVALIDATION_TASK_DEPENDENCIES_INVALID")
 
     tasks = []
     retained = []
@@ -283,6 +333,10 @@ def build_proof_revalidation_plan(
             invalidation_reasons=tuple(sorted(set(invalidation_reasons))),
             requires_instance_validation=requires_instance,
             historical_proof_retained=True,
+            depends_on_proof_refs=tuple(sorted(
+                set(proof.dependency_refs).intersection(proof_refs)
+                | set(task_dependencies.get(proof.proof_ref, ()))
+            )),
         ))
 
     created_at = now.astimezone(timezone.utc).isoformat()
