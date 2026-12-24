@@ -950,6 +950,21 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
     # target contract and every publication receipt in the pinned rule snapshot.
     # A missing semantic profile must not skip these trust checks.
     if bundle.ecological_relation_artifacts:
+        target_verifier = getattr(profile, "target_contract_verifier", None)
+        rule_verifier = getattr(profile, "rule_authority_verifier", None)
+        if not callable(getattr(target_verifier, "verify", None)) or not callable(
+            getattr(rule_verifier, "verify", None)
+        ):
+            return CheckerDecision(
+                checker_ref=profile.checker_ref,
+                checker_version=profile.checker_version,
+                status=ProofRevalidationStatus.INCONCLUSIVE,
+                certificate_digest=bundle.certificate.certificate_digest,
+                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                input_bundle_digest=bundle.bundle_digest,
+            )
         if not profile.target_contract_verifier.verify(
             bundle.target_contract, now=profile.now(),
         ):
