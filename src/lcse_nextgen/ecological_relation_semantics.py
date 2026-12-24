@@ -120,7 +120,7 @@ class EcologicalEnvironmentDenialWitnessV1:
             )
         except (KeyError, TypeError, ValueError, IndexError, AttributeError):
             return None
-        return witness if not witness.validate() else None
+        return witness
 
     def validate(self) -> tuple[str, ...]:
         issues = []
@@ -472,8 +472,15 @@ def _verify_environment_denial_witness(
     output = getattr(roots[0], "output_structure", None)
     assignment = output.get("assignment") if isinstance(output, Mapping) else None
     raw_witness = assignment.get("environment_denial_witness") if isinstance(assignment, Mapping) else None
+    if raw_witness is None:
+        return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_NOT_FORMALIZED"
     witness = EcologicalEnvironmentDenialWitnessV1.from_body(raw_witness)
     if witness is None:
+        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_INVALID"
+    witness_issues = witness.validate()
+    if "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_NOT_CLOSED" in witness_issues:
+        return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_P_ID_TRUTH_TABLE_NOT_CLOSED"
+    if witness_issues:
         return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_INVALID"
     if (
         witness.source_ref != source_ref
@@ -492,15 +499,34 @@ def _verify_environment_denial_witness(
         item.object_ref for item in getattr(domain, "entries", ())
     ))
     expected_universe = tuple(sorted(set(expanded_universe) - {target_ref}))
+    if closure != "CLOSED_PROVEN" or not getattr(domain, "closure_certificate_ref", ""):
+        return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_SCOPE_NOT_CLOSED"
     if (
-        closure != "CLOSED_PROVEN"
-        or not getattr(domain, "closure_certificate_ref", "")
-        or denial_universe != expected_universe
+        denial_universe != expected_universe
         or witness.universe != denial_universe
         or source_ref not in denial_universe
         or target_ref in denial_universe
     ):
-        return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_SCOPE_NOT_CLOSED_OR_NOT_DENIED"
+        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_TARGET_NOT_DENIED"
+    expanded_entries = {
+        item.object_ref: item for item in getattr(expanded_scope.object_domain, "entries", ())
+    }
+    denial_entries = {item.object_ref: item for item in getattr(domain, "entries", ())}
+    if any(denial_entries.get(ref) != expanded_entries.get(ref) for ref in expected_universe):
+        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_EXISTING_OBJECT_MUTATED"
+    for name in ("inclusion_rule_ref", "exclusion_rule_refs", "source_scope_id"):
+        if getattr(domain, name, None) != getattr(expanded_scope.object_domain, name, None):
+            return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_OBJECT_DOMAIN_RULE_DRIFT"
+    if tuple(source_scope.semantic_domain.bindings) != tuple(expanded_scope.semantic_domain.bindings):
+        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_SEMANTIC_BINDING_DRIFT"
+    expanded_evidence_refs = {
+        item.evidence_ref for item in getattr(expanded_scope.evidence_domain, "entries", ())
+    }
+    denial_evidence_domain_refs = {
+        item.evidence_ref for item in getattr(source_scope.evidence_domain, "entries", ())
+    }
+    if not expanded_evidence_refs.issubset(denial_evidence_domain_refs):
+        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_EVIDENCE_DOMAIN_SHRANK"
     for name in (
         "tenant_ref", "scope_id", "anchor_ref", "target_ref",
         "logic_layer_ref", "limiting_standard_ref", "application_range_ref",
@@ -528,7 +554,13 @@ def _verify_environment_denial_witness(
     evidence_refs = {
         item.evidence_ref for item in getattr(source_scope.evidence_domain, "entries", ())
     }
-    if not set(witness.denial_evidence_refs).issubset(evidence_refs):
+    snapshot_refs = {
+        getattr(item, "evidence_id", "") for item in getattr(source_evidence, "records", ())
+    }
+    if (
+        not set(witness.denial_evidence_refs).issubset(evidence_refs)
+        or not set(witness.denial_evidence_refs).issubset(snapshot_refs)
+    ):
         return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_DENIAL_EVIDENCE_OUT_OF_SCOPE"
     return True, ""
 
@@ -974,11 +1006,16 @@ def _environment_derivation_semantics(
         output = getattr(root_nodes[0], "output_structure", None)
         assignment = output.get("assignment") if isinstance(output, Mapping) else None
         raw_witness = assignment.get("environment_denial_witness") if isinstance(assignment, Mapping) else None
-        witness = EcologicalEnvironmentDenialWitnessV1.from_body(raw_witness)
-        if witness is None:
+        if raw_witness is None:
             return result(
                 EcologicalRelationSemanticStatus.INCONCLUSIVE,
                 "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_NOT_FORMALIZED",
+            )
+        witness = EcologicalEnvironmentDenialWitnessV1.from_body(raw_witness)
+        if witness is None:
+            return result(
+                EcologicalRelationSemanticStatus.REJECTED,
+                "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_INVALID",
             )
         if witness.target_ref in verified_denial_targets:
             return result(
