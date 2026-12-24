@@ -2023,6 +2023,12 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     hydrated_candidate = _hydrate(ProofReplayInputBundle, replay_payload)
     assert hydrated_candidate.validate() == ()
     hydrated_bundle = ProofReplayInputBundle.from_payload(replay_payload)
+    from dataclasses import fields
+    unequal_fields = tuple(
+        item.name for item in fields(ProofReplayInputBundle)
+        if getattr(hydrated_bundle, item.name) != getattr(replay_bundle, item.name)
+    )
+    assert unequal_fields == (), unequal_fields
     assert hydrated_bundle == replay_bundle
     assert hydrated_bundle.bundle_digest == replay_bundle.bundle_digest
     assert digest(replay_payload) == replay_bundle.bundle_digest
