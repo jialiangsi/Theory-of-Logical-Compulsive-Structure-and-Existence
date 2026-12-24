@@ -33,7 +33,7 @@ from lcse_nextgen.proof_certificate_v2 import build_p_id_identity_certificate_v2
 from lcse_nextgen.ps_identity_sources import (
     Ed25519PSIdentityTargetContractSigner, Ed25519PSIdentityTargetContractVerifier,
     InMemoryPSIdentityTargetContractStore, EvidenceBackedPSReductionSourceResolver,
-    PSIdentityTargetContractV1,
+    PSIdentityTargetContractV1, PSIdentityTargetContractRenewalService,
 )
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
@@ -347,6 +347,121 @@ def test_p_id_contract_renewal_request_roundtrips_in_open_domain_blocked_result(
     restored = _run_result_from_payload(payload)
     assert restored == result
     assert restored.identity_contract_renewal_requests == (request,)
+
+
+
+def _contract_renewal_terms(target_ref="object:a"):
+    return {
+        "target_extension": (target_ref,),
+        "candidate_language_ref": "language:eag-ps",
+        "candidate_language_version": "0.2.0",
+        "candidate_generator_ref": "eag-ps-finite-enumerator",
+        "candidate_generator_version": "0.2.0",
+        "schema": (("active", "Bool"),),
+        "constants": (("active", (False, True)),),
+        "candidate_language_complete": True,
+    }
+
+
+class RenewalApprovalVerifier:
+    def __init__(self, allowed=True):
+        self.allowed = allowed
+        self.calls = []
+
+    def verify(self, approval, request, *, now):
+        self.calls.append((approval, request.request_ref))
+        return self.allowed and approval == request.request_ref
+
+
+def test_p_id_contract_renewal_issuer_requires_independent_authority_approval():
+    scope = make_scope()
+    evidence = evidence_snapshot()
+    request = PSIdentityTargetContractRenewalRequest.from_scope(
+        scope, "object:a", evidence.snapshot_digest,
+    )
+    private = Ed25519PrivateKey.generate()
+    signer = Ed25519PSIdentityTargetContractSigner(
+        private, "ed25519:contract-renewal-issuer:v1",
+        issuer_ref="issuer:independent-identity-authority",
+    )
+    verifier = Ed25519PSIdentityTargetContractVerifier(
+        private.public_key(), "ed25519:contract-renewal-issuer:v1",
+        issuer_ref="issuer:independent-identity-authority",
+    )
+    store = InMemoryPSIdentityTargetContractStore("tenant:alpha")
+    approval_verifier = RenewalApprovalVerifier(allowed=False)
+    issuer = PSIdentityTargetContractRenewalService(
+        signer=signer, contract_verifier=verifier,
+        approval_verifier=approval_verifier, contract_store=store,
+    )
+
+    with pytest.raises(PermissionError, match="P_ID_CONTRACT_RENEWAL_AUTHORITY_APPROVAL_REQUIRED"):
+        issuer.issue(
+            request, request.request_ref,
+            contract_terms=_contract_renewal_terms(), now=NOW,
+        )
+    assert store.get(
+        "tenant:alpha", scope.scope_id, "object:a", request.scope_digest,
+    ) is None
+    with pytest.raises(ValueError, match="P_ID_CONTRACT_RENEWAL_TERMS_INVALID"):
+        issuer.issue(
+            request, request.request_ref,
+            contract_terms={**_contract_renewal_terms(), "tenant_ref": "tenant:other"},
+            now=NOW,
+        )
+    assert store.verify_integrity()
+
+
+def test_authority_approved_p_id_contract_renewal_persists_exact_new_scope_version():
+    scope = make_scope()
+    evidence = evidence_snapshot()
+    changed_scope = replace(
+        scope,
+        semantic_domain=replace(scope.semantic_domain, semantic_version="sem:v2"),
+    )
+    old_request = PSIdentityTargetContractRenewalRequest.from_scope(
+        scope, "object:a", evidence.snapshot_digest,
+    )
+    new_request = PSIdentityTargetContractRenewalRequest.from_scope(
+        changed_scope, "object:a", evidence.snapshot_digest,
+    )
+    assert old_request.scope_digest != new_request.scope_digest
+
+    private = Ed25519PrivateKey.generate()
+    signer = Ed25519PSIdentityTargetContractSigner(
+        private, "ed25519:contract-renewal-issuer:v1",
+        issuer_ref="issuer:independent-identity-authority",
+    )
+    verifier = Ed25519PSIdentityTargetContractVerifier(
+        private.public_key(), "ed25519:contract-renewal-issuer:v1",
+        issuer_ref="issuer:independent-identity-authority",
+    )
+    store = InMemoryPSIdentityTargetContractStore("tenant:alpha")
+    issuer = PSIdentityTargetContractRenewalService(
+        signer=signer, contract_verifier=verifier,
+        approval_verifier=RenewalApprovalVerifier(), contract_store=store,
+    )
+    old_contract = issuer.issue(
+        old_request, old_request.request_ref,
+        contract_terms=_contract_renewal_terms(), now=NOW,
+    )
+    new_contract = issuer.issue(
+        new_request, new_request.request_ref,
+        contract_terms=_contract_renewal_terms(), now=NOW,
+    )
+
+    assert old_contract.validate() == ()
+    assert new_contract.validate() == ()
+    assert old_contract.scope_digest == old_request.scope_digest
+    assert new_contract.scope_digest == new_request.scope_digest
+    assert old_contract.contract_ref != new_contract.contract_ref
+    assert store.get(
+        "tenant:alpha", scope.scope_id, "object:a", old_request.scope_digest,
+    ) == old_contract
+    assert store.get(
+        "tenant:alpha", changed_scope.scope_id, "object:a", new_request.scope_digest,
+    ) == new_contract
+    assert store.verify_integrity()
 
 def test_ps_identity_service_issues_scope_bound_receipt_only_after_checker_and_readback():
     scope = make_scope()
