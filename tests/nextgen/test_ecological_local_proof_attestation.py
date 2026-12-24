@@ -1776,12 +1776,29 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         Ed25519ProofRevalidationSigner, Ed25519ProofRevalidationVerifier,
         ProofRevalidationStatus, build_proof_revalidation_plan,
     )
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind
+    root_proof = LocalProofRecord(
+        proof_ref=relation_certificate.proof_ref,
+        scope=scope.to_local_scope(),
+        proof_kind=ProofKind.INSTANCE,
+        dependency_refs=relation_proof_refs,
+        evidence_refs=relation_certificate.evidence_refs,
+        assumption_refs=relation_certificate.assumption_refs,
+        certificate_digest=relation_certificate.certificate_digest,
+        checker_version="checker:relation-proof:1",
+        instance_ref=scope.target_ref,
+    )
+    historical_proofs = (
+        source_a["proof"], source_b["proof"], source_c["proof"], root_proof,
+    )
     source_plan = build_proof_revalidation_plan(
-        (source_a["proof"], source_b["proof"], source_c["proof"]),
+        historical_proofs,
         ScopeExpansionDelta(relation_scope.to_local_scope()),
         now=NOW,
+        force_revalidate_refs=tuple(item.proof_ref for item in historical_proofs),
     )
     source_tasks = {item.proof_ref: item for item in source_plan.tasks}
+    assert set(source_tasks) == {item.proof_ref for item in historical_proofs}
     source_private = Ed25519PrivateKey.generate()
     source_signer_id = "ed25519:proof-revalidation:two-p-id-v4"
     source_checker_ref = "checker:independent-proof-replay:two-p-id-v4"
@@ -1908,11 +1925,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     profile.now = lambda: NOW
     source_bundle = SimpleNamespace(
         new_scope_snapshot=relation_scope,
-        plan=SimpleNamespace(
-            new_scope=relation_scope.to_local_scope(),
-            tasks=source_plan.tasks,
-            plan_id=source_plan.plan_id,
-        ),
+        plan=source_plan,
         ecological_relation_artifacts=(p_id_artifact,),
         ecological_proof_reference_attestations=attestations,
     )
