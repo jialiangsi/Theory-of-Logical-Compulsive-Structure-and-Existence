@@ -544,3 +544,20 @@ The bounded finite semantic verifier is now called by both the isolated V6 worke
 Tests now cover boundary-exclusion disjoint/overlap outcomes, binary-opposition exhaustive partition, missing identity evidence and worker fail-on-refutation. The P_id semantic extension check now binds receipt fields and generation/candidate-language digests to the actual PSIdentityRecord schema. A zero-predicate minimum is allowed only when it correctly represents the entire frozen finite universe.
 
 The only currently FORMALIZED ecological kinds remain BOUNDARY_EXCLUSION and BINARY_OPPOSITION within a closed finite universe. ENVIRONMENT_DERIVATION, ENVIRONMENT_EVOLUTION, NECESSARY_CAUSAL_POSITION_GENERATION and SYMBIOSIS remain DECLARED_NOT_FORMALIZED. The full V6 environment-derivation bundle therefore remains INCONCLUSIVE. Alpha NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 48. Full V6 source-closure subprocess gate passes; semantic closure remains open (2026-12-24)
+
+**Verified branch/HEAD:** `research/ngm-handoff-adversarial-2026-12-24` / `ed742f00d987ed6a0afd041ad9fd1c2b0a85a83cd48e31666ac4ec4b8b5eba70`.
+
+**CI:** [51678507859](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51678507859) fully green: Python 3.11/3.12/3.13 each **813 passed / 5 skipped**; PostgreSQL 16.16 **75 passed**; compileall and JSON Schema syntax checks passed.
+
+The full V6 test now drives three real source tasks (C, B, A) through the isolated subprocess checker, obtains PASS decisions and exact bundle-digest echoes, and signs each source revalidation receipt over the exact V6 source bundle. The final V6 relation bundle includes two participant P_id records, a nested baseline P_id record with its own frozen source evidence snapshot, A→B→C certificates/attestations, rule/evidence artifacts, scope snapshots and the root target contract. Canonical hydration preserves the exact bundle digest.
+
+The final root subprocess verifies the complete source closure but remains **INCONCLUSIVE** because ENVIRONMENT_DERIVATION is still DECLARED_NOT_FORMALIZED. This correctly separates cryptographic provenance from relation semantics. Negative subprocess cases reject tampered direct P_id receipt, nested baseline P_id receipt, C-leaf revalidation receipt, root target-contract signature and incorrect rule-authority key; additional source-closure checks reject revoked P_id and missing leaf cases.
+
+The work corrected source-kind-specific contract reference validation and corrected the source-A certificate's evidence binding: baseline identity evidence belongs to the frozen evidence snapshot and nested P_id attestation, not as direct evidence for a typed proof-reference node. The source-A rule inputs are aligned to its actual certificate node order.
+
+**Remaining semantic gate:** a separate in-process environment-derivation fixture exercises baseline/expanded P_id records and an anchored parameter-boundary semantic verifier, but it does not yet compose those artifacts into this same full V6 subprocess path. A's P(S) preservation across a genuinely changed environment-parameter boundary is therefore not yet proven end-to-end. Complete that binding and the source-core preservation, non-alienation, target B/C independence/non-inheritance obligations; then enforce the same semantic verifier in worker and admission gate. Keep ENVIRONMENT_DERIVATION unavailable for SATISFIED until then.
+
+**Release boundary:** V6 cryptographic source closure is now verified at the research-kernel level. This is not an Alpha release, not live-provider execution, and not Production GA. External provider fencing/idempotency/readback, production trust roots/KMS/HSM, OS sandbox, WORM audit, resilience and operational acceptance remain outstanding.

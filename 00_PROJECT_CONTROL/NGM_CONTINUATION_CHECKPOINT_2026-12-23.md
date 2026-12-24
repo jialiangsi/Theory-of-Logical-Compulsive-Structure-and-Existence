@@ -2117,3 +2117,48 @@ The worker also requires the nested P_id identity leaf to be consumed by its typ
 ### Next exact engineering stage
 
 Formalize `ENVIRONMENT_DERIVATION` from the theory source (PDF pp. 658–660, 691–692): the environment parameter and its boundary must be explicitly anchored; source A's P(S) must remain unchanged without category alienation; denial of B's derivation must collapse A's core identity; B/C must have independent ontological cores and must not inherit A's identity; and relation constraints R(Sn) must remain separate from each participant's P(S). The same semantic verdict must be enforced by both the V6 worker and ecological admission gate. Keep the relation unavailable for SATISFIED admission until both paths pass the same positive/negative suite.
+
+
+## 71. Full V6 two-participant P_id + nested baseline + A→B→C subprocess closure verified (2026-12-24)
+
+**Code/test checkpoint:** `research/ngm-handoff-adversarial-2026-12-24` at `ed742f00d987ed6a0afd041ad9fd1c2b0a85a83cd48e31666ac4ec4b8b5eba70`.
+
+**CI:** [51678507859](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51678507859) fully green:
+- Python 3.11: **813 passed / 5 skipped**.
+- Python 3.12: **813 passed / 5 skipped**.
+- Python 3.13: **813 passed / 5 skipped**.
+- PostgreSQL 16.16: **75 passed**.
+- Source compilation and JSON Schema syntax checks passed.
+
+### What is now genuinely exercised end-to-end
+
+The full `lcse-proof-replay-input/6` fixture now uses the real bundle builder, canonical payload hydration/round-trip and the isolated subprocess checker with a separately supplied trust-profile file. It combines, in one final V6 relation bundle:
+- two direct participant P_id identity records, signed identity contracts, Ed25519 receipts and revocation snapshot;
+- a nested baseline P_id record/contract/receipt and its frozen source EvidenceStoreSnapshot;
+- the typed P_id proof-reference node consumed by source proof A;
+- source proofs A→B→C, each with its own certificate, source target contract, V6 replay bundle, independently executed subprocess decision and Ed25519 revalidation receipt bound to that exact source bundle digest;
+- the relation artifact, signed root target contract, rule publication snapshot/artifacts, evidence snapshot, scope snapshots and complete attestation closure.
+
+Each source task C, B and A returns **PASS** from the independent subprocess worker and echoes its exact V6 bundle digest. The final root V6 bundle round-trips with an unchanged canonical digest. The root worker verifies the source closure but returns **INCONCLUSIVE** for the relation conclusion because `ENVIRONMENT_DERIVATION` is still `DECLARED_NOT_FORMALIZED`. This is the required fail-closed result; it is not a source-closure failure and must not be relabeled SATISFIED.
+
+### Defects found and corrected while closing the path
+
+1. Typed proof-reference nodes now validate source-contract identifiers by source kind: P_id references require `ps-identity-contract-sha256:`, while local proof references require `proof-target-contract:`. Treating both as proof-target contracts rejected a valid P_id source node.
+2. The source-A certificate now binds only evidence facts consumed by its own proof nodes. Baseline P_id evidence remains in the frozen V6 evidence snapshot and is independently authenticated by the nested baseline P_id attestation; it is not misrepresented as direct evidence for the typed reference node.
+3. Source-A rule input slots now match the actual canonical certificate input-node order. The V6 subprocess path checks the typed source-kind/effect contract rather than relying on a test-only in-process shortcut.
+
+### Adversarial evidence
+
+The subprocess integration rejects a tampered direct participant P_id receipt, nested baseline P_id receipt, C-leaf revalidation receipt, root target-contract signature and a wrong rule-authority trust key. The trust-profile source-closure checks also reject a revoked P_id receipt and a missing A→B→C leaf. The exact bundle digest is checked on every source-task decision and on the final root decision.
+
+### Boundary that remains open
+
+This closes the cryptographic V6 proof-source closure through the actual subprocess worker. It does **not** complete the semantic proof of environment derivation. The separate `test_ecological_environment_derivation.py` fixture exercises baseline/expanded P_id records and a parameter-boundary semantic verifier in-process, but its proof artifacts are assembled with lightweight test objects; it is not yet the same complete V6/subprocess composition. The full V6 fixture also does not yet demonstrate A's P(S) invariance across a genuinely changed environment-parameter boundary.
+
+Next exact work:
+1. Connect the actual baseline-scope and expanded-scope P_id certificates/records to the V6 bundle and independently compare A's P(S) extension/projection across the anchored environment change.
+2. Complete the environment-parameter boundary, source-core preservation, non-alienation, B/C independence and non-inheritance obligations with explicit scope/rank/time/precision/evidence/rule anchors.
+3. Enforce the same deterministic semantic result in both the V6 worker and ecological admission gate; positive, refutation, substitution, missing-baseline, scope-drift, stale/revoked, cross-tenant and resource-limit cases must agree.
+4. Keep ENVIRONMENT_DERIVATION unavailable for SATISFIED admission until that semantic suite is complete. Only then resume the remaining controlled-provider Alpha release gates.
+
+**Release state:** internal Alpha NOT_RELEASED; Production GA NOT_STARTED. The research CI pass is not a live-provider or production-security acceptance.
