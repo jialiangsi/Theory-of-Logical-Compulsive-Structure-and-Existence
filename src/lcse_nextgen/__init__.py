@@ -531,3 +531,20 @@ __all__ += [
 
 from .readback_evidence import EvidenceStoreReadbackResolver
 __all__ += ["EvidenceStoreReadbackResolver"]
+
+
+from .ps_identity_sir_adapter import (
+    PSIdentityPSTrustReceipt, PSIdentityPSTrustVerifier,
+    build_ps_identity_trust_receipt,
+)
+__all__ += [
+    "PSIdentityPSTrustReceipt", "PSIdentityPSTrustVerifier",
+    "build_ps_identity_trust_receipt",
+]
+
+from .open_domain_protocol_bridge import (
+    OpenDomainProtocolHandoffResult, OpenDomainProtocolHandoffService,
+)
+__all__ += [
+    "OpenDomainProtocolHandoffResult", "OpenDomainProtocolHandoffService",
+]
