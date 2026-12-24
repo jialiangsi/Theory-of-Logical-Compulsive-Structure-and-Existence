@@ -3267,36 +3267,6 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         tenant_context=app_context.current,
     )
 
-    class AppSIRBuilder:
-        def build(self, principal_value, request_value, result_value, candidate_id):
-            assert app_context.current() == principal_value.tenant_ref
-            return prepared_inputs()[0]
-
-        def verify(self, sir, principal_value, request_value, result_value, candidate_id):
-            return (
-                app_context.current() == principal_value.tenant_ref
-                and candidate_id == app_candidate.candidate_id
-            )
-
-    class RecordingBridge:
-        def __init__(self):
-            self.calls = []
-
-        def handoff(self, result_value, candidate_id, sir):
-            assert app_context.current() == tenant
-            self.calls.append((result_value.request_id, candidate_id, sir))
-            return OpenDomainProtocolHandoffResult(
-                candidate_id=candidate_id,
-                protocol_id="rp:postgres:authenticated-handoff",
-                sir_hash="a" * 64,
-                protocol_hash="b" * 64,
-                p_id_receipt_ref=result_value.identity_bindings[0].receipt_ref,
-                p_id_receipt_digest="c" * 64,
-                backend_artifact_hash="d" * 64,
-                lifecycle_state="VERIFIED_COMMITTED",
-                lifecycle_version=1,
-            )
-
     app_bundle = create_postgres_open_domain_application(
         SimpleNamespace(verify=lambda principal_value, *, now: True),
         {
@@ -3353,9 +3323,169 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         request_id="request:postgres:authenticated-handoff",
         scope_snapshot_ref="open-domain-scope-sha256:" + base_scope.scope_digest,
     )
-    recording_bridge = RecordingBridge()
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from lcse_nextgen import ProtocolState
+    from lcse_nextgen.backend_registry import (
+        BackendProfileRecord, BackendRegistry, HMACBackendAuthorityVerifier,
+    )
+    from lcse_nextgen.compiler import BackendCapabilityProfile
+    from lcse_nextgen.eag_ps import digest
+    from lcse_nextgen.open_domain_protocol_bridge import OpenDomainProtocolHandoffService
+    from lcse_nextgen.open_domain_sir_builder import OpenDomainSIRBuilder
+    from lcse_nextgen.ps_identity_revocation import (
+        Ed25519PSIdentityRevocationSnapshotSigner,
+        Ed25519PSIdentityRevocationSnapshotVerifier,
+    )
+    from lcse_nextgen.rules import RuleRegistry
+    from test_sir_protocol import CTX, RULE_AUTHORITY, RULE_REGISTRY
+    from test_sir_v2_backend import admissible_context
+    from open_domain_sir_test_support import PostgresOpenDomainSIRAssemblyProvider
+
+    assembly_provider = PostgresOpenDomainSIRAssemblyProvider()
+    sir_builder = OpenDomainSIRBuilder(
+        candidate_store=app_bundle.runtime.candidate_store,
+        identity_record_store=app_bundle.runtime.identity_record_store,
+        evidence_store=app_bundle.runtime.evidence_store,
+        tenant_context=app_context,
+        evidence_verifier=evidence_verifier,
+        revocation_verifier=revocation_verifier,
+        assembly_provider=assembly_provider,
+    )
+
+    backend_context = admissible_context()
+    backend_operation = backend_context.think_graph.nodes[0].operation
+    backend_profile = BackendCapabilityProfile(
+        "backend:postgres-open-domain-python", "python", "1.0.0",
+        base_scope.scope_id, ("cap:structural",),
+        (backend_operation.operation_id,), ("Account",), ("budget:1",),
+        (backend_operation.footprint.side_effect_class,), True, True,
+    )
+    backend_authority = HMACBackendAuthorityVerifier(
+        b"postgres-open-domain-backend-authority-key-32bytes",
+        "backend:postgres-open-domain:v1",
+    )
+    backend_record = BackendProfileRecord(
+        backend_profile, "issuer:postgres-open-domain-backend",
+        "role:backend-authority", "approval:postgres-open-domain-backend",
+        "source:postgres-open-domain-backend",
+        digest(asdict(backend_profile)),
+        (app_now - timedelta(minutes=2)).isoformat(),
+        (app_now - timedelta(minutes=1)).isoformat(),
+        (app_now + timedelta(hours=1)).isoformat(),
+    )
+    backend_registry = BackendRegistry(backend_authority)
+    backend_registry.register(
+        backend_record,
+        backend_authority.sign(
+            backend_record,
+            issued_at=(app_now - timedelta(minutes=1)).isoformat(),
+            expires_at=(app_now + timedelta(hours=1)).isoformat(),
+        ),
+        now=app_now,
+    )
+
+    revocation_private = Ed25519PrivateKey.generate()
+    revocation_verifier_id = "ed25519:p-id-revocation:postgres-app"
+    revocation_signer = Ed25519PSIdentityRevocationSnapshotSigner(
+        revocation_private, revocation_verifier_id,
+        issuer_ref="issuer:p-id-revocation:postgres-app",
+    )
+    p_id_revocation_verifier = Ed25519PSIdentityRevocationSnapshotVerifier(
+        revocation_private.public_key(), revocation_verifier_id,
+        issuer_ref="issuer:p-id-revocation:postgres-app",
+        max_age=timedelta(minutes=5), max_ttl=timedelta(minutes=10),
+        minimum_sequence=1,
+    )
+
+    class PIdRevocationProvider:
+        def get_current(self, tenant_ref, *, now):
+            return revocation_signer.sign(
+                tenant_ref=tenant_ref, sequence=1,
+                issued_at=(now - timedelta(seconds=1)).isoformat(),
+                expires_at=(now + timedelta(minutes=5)).isoformat(),
+                revoked_receipt_refs=(),
+            )
+
+    class EvidenceSnapshotVerifier:
+        def verify_snapshot_ref(self, snapshot_ref, snapshot_digest, tenant_ref, *, now):
+            if (
+                snapshot_ref != "evidence-snapshot-sha256:" + snapshot_digest
+                or app_context.current() != tenant_ref
+            ):
+                return False
+            snapshot = app_bundle.runtime.evidence_store.snapshot_for_claims(
+                (CLAIM.claim_id,), app_request.scope_id, now=now,
+            )
+            return (
+                snapshot.tenant_ref == tenant_ref
+                and snapshot.snapshot_digest == snapshot_digest
+            )
+
+    rule_registry = RuleRegistry(
+        authority_verifier=RULE_AUTHORITY,
+        refinement_checker=RULE_REGISTRY.refinement_checker,
+        conflict_checker=RULE_REGISTRY.conflict_checker,
+        required_levels=RULE_REGISTRY.required_levels,
+    )
+    for rule, _receipt in RULE_REGISTRY._records.values():
+        scoped_rule = replace(rule, scope={"tenant": tenant})
+        rule_registry.register(
+            scoped_rule,
+            RULE_AUTHORITY.sign(
+                scoped_rule, action="PUBLISH",
+                issued_at=(app_now - timedelta(minutes=1)).isoformat(),
+                expires_at=(app_now + timedelta(hours=1)).isoformat(),
+            ),
+            now=app_now,
+        )
+
+    class RecordingProtocolRuntime:
+        def __init__(self):
+            self.calls = []
+
+        def create_and_run(self, protocol, sir):
+            self.calls.append((protocol, sir))
+            return SimpleNamespace(
+                state=ProtocolState.VERIFIED_COMMITTED, version=1,
+            )
+
+    protocol_runtime = RecordingProtocolRuntime()
+
+    def validation_context_provider(sir, result_value, candidate_record, identity_record, now):
+        return sir_builder.validation_context_for(sir)
+
+    def protocol_context_provider(
+        sir, result_value, candidate_record, identity_record, backend_artifact, now,
+    ):
+        context = dict(CTX)
+        context.update({
+            "rule_resolver": rule_registry,
+            "rule_scope_context": {"tenant": tenant},
+            "now": now,
+            "issued_at": (now - timedelta(seconds=1)).isoformat(),
+            "expires_at": (now + timedelta(minutes=30)).isoformat(),
+            "evidence_snapshot_digest": sir.evidence_snapshot_digest,
+            "output_contract": {"target": sir.target_structure_ref},
+            "actor_context": {"actor": principal.subject_ref},
+            "nonce": "nonce:open-domain:" + digest({"request": result_value.request_id})[:24],
+        })
+        return context
+
+    bridge = OpenDomainProtocolHandoffService(
+        candidate_store=app_bundle.runtime.candidate_store,
+        identity_record_store=app_bundle.runtime.identity_record_store,
+        identity_receipt_verifier=receipt_verifier,
+        revocation_snapshot_provider=PIdRevocationProvider(),
+        revocation_snapshot_verifier=p_id_revocation_verifier,
+        evidence_snapshot_verifier=EvidenceSnapshotVerifier(),
+        backend_registry=backend_registry,
+        validation_context_provider=validation_context_provider,
+        protocol_context_provider=protocol_context_provider,
+        protocol_runtime=protocol_runtime,
+        backend_artifact_verifier=backend_authority,
+    )
     orchestration = OpenDomainProtocolApplicationService(
-        app_bundle, recording_bridge, AppSIRBuilder(),
+        app_bundle, bridge, sir_builder,
     )
     handoff_result = orchestration.execute_and_handoff(
         principal, app_request,
@@ -3365,7 +3495,8 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert handoff_result.open_domain_result.request_id == "request:postgres:authenticated-handoff"
     assert handoff_result.open_domain_result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
     assert handoff_result.handoff.lifecycle_state == "VERIFIED_COMMITTED"
-    assert len(recording_bridge.calls) == 1
+    assert len(protocol_runtime.calls) == 1
+    assert protocol_runtime.calls[0][1].target_structure_ref == CLAIM.subject_ref
     with app_context.bind(tenant):
         persisted_candidate = app_bundle.runtime.candidate_store.get(
             app_candidate.candidate_id,
