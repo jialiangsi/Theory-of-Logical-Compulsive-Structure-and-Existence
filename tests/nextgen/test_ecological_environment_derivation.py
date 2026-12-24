@@ -600,9 +600,15 @@ def test_environment_derivation_rejects_counterfactual_scope_anchor_drift():
     witness = EcologicalEnvironmentDenialWitnessV1.from_body(
         root.output_structure["assignment"]["environment_denial_witness"]
     )
-    drifted_scope = replace(
-        attestation.source_scope_snapshot,
-        rank_ref="rank:counterfactual-drift",
+    drifted_scope = SimpleNamespace(
+        **{
+            **vars(attestation.source_scope_snapshot),
+            "rank_ref": "rank:counterfactual-drift",
+            "scope_digest": digest({
+                "prior_scope_digest": attestation.source_scope_snapshot.scope_digest,
+                "rank_ref": "rank:counterfactual-drift",
+            }),
+        }
     )
     drifted_witness = _rebuild_denial_witness(
         witness, counterfactual_scope_digest=drifted_scope.scope_digest,
