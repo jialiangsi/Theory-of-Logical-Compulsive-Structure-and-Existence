@@ -2263,6 +2263,47 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         )
         source_bundles[source_proof.proof_ref] = source_bundle
 
+    # Re-sign each source-task receipt over the exact canonical V6 bundle
+    # digest. The checker signer is a deterministic test fixture here; a
+    # production PASS must be emitted by the isolated source-task worker.
+    def bind_test_receipt_to_source_bundle(attestation):
+        proof = attestation.source_proof
+        task = attestation.source_revalidation_task
+        source_bundle = source_bundles[proof.proof_ref]
+        receipt = source_signer.sign(
+            task,
+            status=ProofRevalidationStatus.PASS,
+            checker_version=source_checker_version,
+            issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+            expires_at=(NOW + timedelta(hours=1)).isoformat(),
+            certificate_digest=proof.certificate_digest,
+            dependency_refs=proof.dependency_refs,
+            evidence_refs=proof.evidence_refs,
+            assumption_refs=proof.assumption_refs,
+            checker_ref=source_checker_ref,
+            input_bundle_digest=source_bundle.bundle_digest,
+        )
+        return replace(
+            attestation,
+            source_revalidation_receipt=receipt,
+            source_replay_bundle_digest=source_bundle.bundle_digest,
+        )
+
+    attestation_a = bind_test_receipt_to_source_bundle(attestation_a)
+    attestation_b = bind_test_receipt_to_source_bundle(attestation_b)
+    attestation_c = bind_test_receipt_to_source_bundle(attestation_c)
+    attestations = tuple(sorted((
+        *p_id_attestations, baseline_attestation,
+        attestation_a, attestation_b, attestation_c,
+    ), key=lambda item: (
+        item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
+    )))
+    assert all(item.validate() == () for item in attestations)
+    for attestation in (attestation_a, attestation_b, attestation_c):
+        source_bundle = source_bundles[attestation.binding.proof_ref]
+        assert attestation.source_replay_bundle_digest == source_bundle.bundle_digest
+        assert attestation.source_revalidation_receipt.input_bundle_digest == source_bundle.bundle_digest
+
     replay_bundle = builder.build(
         source_plan,
         source_tasks[root_proof.proof_ref],
