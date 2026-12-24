@@ -79,27 +79,6 @@ class PSIdentityTargetContractV1:
         )
         if any(not isinstance(value, str) or not value.strip() for value in required):
             issues.append("PS_IDENTITY_CONTRACT_REQUIRED_FIELD_INVALID")
-        if (
-            not isinstance(self.request_ref, str)
-            or not self.request_ref.startswith("ps-identity-contract-approval-request-sha256:")
-            or len(self.request_ref) != len("ps-identity-contract-approval-request-sha256:") + 64
-            or any(ch not in "0123456789abcdef" for ch in self.request_ref.split(":")[-1])
-        ):
-            issues.append("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_REF_INVALID")
-        if (
-            not isinstance(self.request_ref, str)
-            or not self.request_ref.startswith("ps-identity-contract-approval-request-sha256:")
-            or len(self.request_ref) != len("ps-identity-contract-approval-request-sha256:") + 64
-            or any(ch not in "0123456789abcdef" for ch in self.request_ref.split(":")[-1])
-        ):
-            issues.append("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_REF_INVALID")
-        if (
-            not isinstance(self.request_ref, str)
-            or not self.request_ref.startswith("ps-identity-contract-approval-request-sha256:")
-            or len(self.request_ref) != len("ps-identity-contract-approval-request-sha256:") + 64
-            or any(ch not in "0123456789abcdef" for ch in self.request_ref.split(":")[-1])
-        ):
-            issues.append("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_REF_INVALID")
         for name, value in (
             ("scope", self.scope_digest),
             ("object_domain", self.object_domain_digest),
@@ -460,6 +439,13 @@ class PSIdentityTargetContractApprovalV1:
         )
         if any(not isinstance(value, str) or not value.strip() for value in required):
             issues.append("PS_IDENTITY_CONTRACT_APPROVAL_REQUIRED_FIELD_INVALID")
+        if (
+            not isinstance(self.request_ref, str)
+            or not self.request_ref.startswith("ps-identity-contract-approval-request-sha256:")
+            or len(self.request_ref) != len("ps-identity-contract-approval-request-sha256:") + 64
+            or any(ch not in "0123456789abcdef" for ch in self.request_ref.split(":")[-1])
+        ):
+            issues.append("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_REF_INVALID")
         for name, value in (
             ("scope", self.scope_digest),
             ("object_domain", self.object_domain_digest),
