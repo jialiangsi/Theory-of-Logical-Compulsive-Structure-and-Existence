@@ -1773,6 +1773,12 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             obligation_kind: {
                 (obligation_rule, "1.0.0", rule_digests[obligation_rule]),
             },
+            source_core_obligation_kind: {
+                (
+                    source_core_obligation_rule, "1.0.0",
+                    rule_digests[source_core_obligation_rule],
+                ),
+            },
         },
     }
     profile.ecological_proof_reference_rules = {
@@ -1780,6 +1786,10 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             "P_ID_RECEIPT": {
                 (item.rule_ref, item.rule_version, item.rule_digest)
                 for item in p_id_artifact.proof_reference_bindings
+                if item.source_kind == "P_ID_RECEIPT"
+            },
+            "LOCAL_PROOF_CERTIFICATE": {
+                (binding_a.rule_ref, binding_a.rule_version, binding_a.rule_digest),
             },
         },
     }
@@ -1795,10 +1805,13 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     profile.ps_identity_revocation_authorities = {
         (revocation_issuer, revocation_verifier_id): revocation_verifier,
     }
+    profile.proof_revalidation_verifier = source_verifier
+    profile._proof_revalidation_checker_version = source_checker_version
+    profile.target_contract_verifier = local_authority
     profile.now = lambda: NOW
     source_bundle = SimpleNamespace(
         new_scope_snapshot=relation_scope,
-        plan=SimpleNamespace(new_scope=relation_scope.to_local_scope()),
+        plan=source_plan,
         ecological_relation_artifacts=(p_id_artifact,),
         ecological_proof_reference_attestations=attestations,
     )
@@ -1851,6 +1864,21 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         bundle_with_attestations(revoked_set),
     ) is False
 
+    forged_c_receipt = replace(
+        attestation_c.source_revalidation_receipt,
+        signature="0" * len(attestation_c.source_revalidation_receipt.signature),
+    )
+    forged_c = replace(
+        attestation_c, source_revalidation_receipt=forged_c_receipt,
+    )
+    forged_c_set = tuple(
+        forged_c if item is attestation_c else item for item in attestations
+    )
     assert profile.verify_ecological_artifacts(
-        bundle_with_attestations(attestations[:1]),
+        bundle_with_attestations(forged_c_set),
+    ) is False
+
+    missing_leaf = tuple(item for item in attestations if item is not attestation_c)
+    assert profile.verify_ecological_artifacts(
+        bundle_with_attestations(missing_leaf),
     ) is False
