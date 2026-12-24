@@ -185,7 +185,7 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         replace(candidate_record, candidate=altered_candidate),
     )
     with pytest.raises(
-        ValueError, match="OPEN_DOMAIN_PROTOCOL_CANDIDATE_STORE_BINDING_INVALID",
+        ValueError, match="OPEN_DOMAIN_PROTOCOL_SIR_OPEN_DOMAIN_BINDING_MISMATCH",
     ):
         service.handoff(result, candidate_id, sir, now=now)
     assert len(runtime.calls) == runtime_call_count
