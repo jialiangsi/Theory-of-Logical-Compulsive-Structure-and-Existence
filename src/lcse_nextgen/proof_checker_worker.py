@@ -47,7 +47,9 @@ from .rules import (
 )
 from .subprocess_proof_checker import BUNDLE_PROTOCOL
 from .eag_ps import digest
-from .relation_semantics import ecological_relation_availability
+from .relation_semantics import (
+    EcologicalRelationConstraint, ecological_relation_availability,
+)
 from .ecological_relation_semantics import (
     EcologicalRelationSemanticStatus, verify_ecological_relation_semantics,
 )

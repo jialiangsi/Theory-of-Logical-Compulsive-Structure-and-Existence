@@ -42,6 +42,7 @@ class EcologicalRelationAdmissionDecision:
     replay_plan_id: str
     verified_proof_refs: tuple[str, ...]
     issues: tuple[str, ...]
+    semantic_proof_digest: str = ""
 
     @property
     def satisfied(self) -> bool:
@@ -519,7 +520,7 @@ class EcologicalRelationAdmissionGate:
                     raise ValueError("ECOLOGICAL_ADMISSION_NEW_CERTIFICATE_INVALID")
             return EcologicalRelationAdmissionDecision(
                 "SATISFIED", relation_ref, scope_digest, artifact_digest, plan_id,
-                verified_refs, (),
+                verified_refs, (), semantic_proof_digest,
             )
         except Exception as exc:
             code = str(exc).split("|", 1)[0]
@@ -528,5 +529,5 @@ class EcologicalRelationAdmissionGate:
             issues.append(code)
             return EcologicalRelationAdmissionDecision(
                 "INCONCLUSIVE", relation_ref, scope_digest, artifact_digest, plan_id,
-                verified_refs, tuple(sorted(set(issues))),
+                verified_refs, tuple(sorted(set(issues))), semantic_proof_digest,
             )
