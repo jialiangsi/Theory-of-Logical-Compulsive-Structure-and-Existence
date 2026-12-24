@@ -3,6 +3,8 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from types import SimpleNamespace
 
+import pytest
+
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from lcse_nextgen.eag_ps import (
@@ -27,6 +29,9 @@ from lcse_nextgen.proof_certificate_v2 import build_p_id_identity_certificate_v2
 from lcse_nextgen.ps_identity_sources import (
     Ed25519PSIdentityTargetContractSigner, Ed25519PSIdentityTargetContractVerifier,
     InMemoryPSIdentityTargetContractStore, EvidenceBackedPSReductionSourceResolver,
+    PSIdentityTargetContractTerms, PSIdentityTargetContractApprovalSigner,
+    Ed25519PSIdentityTargetContractApprovalVerifier,
+    PSIdentityTargetContractRenewalService,
 )
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
@@ -562,6 +567,99 @@ def test_evidence_backed_projector_preserves_conflict_and_missing_attribute_as_u
     missing = missing_service.reduce(missing_scope, missing_snapshot, now=NOW)
     assert missing.status == PSIdentityLockStatus.INCONCLUSIVE
     assert missing.ps_status == "INSUFFICIENT_EVIDENCE"
+
+
+def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contract():
+    scope, snapshot, resolver, old_contract, contract_verifier, contract_signer = _evidence_backed_fixture()
+    expanded_scope = replace(
+        scope,
+        object_domain=replace(
+            scope.object_domain,
+            snapshot_ref="objects:alpha:authority-renewal",
+            closure_certificate_ref="proof:closed-object-universe:authority-renewal",
+        ),
+    )
+    terms = PSIdentityTargetContractTerms(
+        target_extension=old_contract.target_extension,
+        candidate_language_ref=old_contract.candidate_language_ref,
+        candidate_language_version=old_contract.candidate_language_version,
+        candidate_generator_ref=old_contract.candidate_generator_ref,
+        candidate_generator_version=old_contract.candidate_generator_version,
+        schema=old_contract.schema,
+        constants=old_contract.constants,
+        candidate_language_complete=old_contract.candidate_language_complete,
+    )
+    approval_private = Ed25519PrivateKey.generate()
+    approval_signer = PSIdentityTargetContractApprovalSigner(
+        approval_private,
+        "ed25519:ps-identity-contract-approval:test",
+        issuer_ref="issuer:independent-identity-governance",
+    )
+    approval_verifier = Ed25519PSIdentityTargetContractApprovalVerifier(
+        approval_private.public_key(),
+        "ed25519:ps-identity-contract-approval:test",
+        issuer_ref="issuer:independent-identity-governance",
+    )
+    identity_scope = expanded_scope.to_identity_local_scope("object:a")
+    approval_body = {
+        "tenant_ref": expanded_scope.tenant_ref,
+        "scope_id": expanded_scope.scope_id,
+        "target_structure_ref": "object:a",
+        "scope_digest": identity_scope.scope_digest,
+        "object_domain_digest": expanded_scope.object_domain.snapshot_digest,
+        "semantic_version": expanded_scope.semantic_domain.semantic_version,
+        "precision_ref": expanded_scope.semantic_domain.precision_ref,
+        "logic_layer_ref": expanded_scope.logic_layer_ref,
+        "limiting_standard_ref": expanded_scope.limiting_standard_ref,
+        "application_range_ref": expanded_scope.application_range_ref,
+        "time_window_ref": expanded_scope.time_window_ref,
+        "rank_ref": expanded_scope.rank_ref,
+        "source_evidence_snapshot_digest": snapshot.snapshot_digest,
+        "scope_evidence_snapshot_digest": expanded_scope.evidence_domain.snapshot_digest,
+        "rule_snapshot_ref": expanded_scope.rule_snapshot_ref,
+        "rule_version": expanded_scope.rule_version,
+        "rule_snapshot_digest": dict(expanded_scope.parameter_digests)["rule_snapshot"],
+        "terms_digest": digest(terms.body()),
+        "approver_ref": "approver:identity-governance-board",
+        "issued_at": (NOW - timedelta(minutes=1)).isoformat(),
+        "expires_at": (NOW + timedelta(hours=1)).isoformat(),
+    }
+    approval = approval_signer.sign(approval_body)
+    renewal = PSIdentityTargetContractRenewalService(
+        contract_store=resolver.contract_store,
+        contract_signer=contract_signer,
+        contract_verifier=contract_verifier,
+        approval_verifier=approval_verifier,
+    )
+    renewed = renewal.issue(
+        expanded_scope, snapshot, target_structure_ref="object:a",
+        terms=terms, approval=approval, now=NOW,
+    )
+    assert renewed.validate() == ()
+    assert renewed.scope_digest == identity_scope.scope_digest
+    assert renewed.contract_ref != old_contract.contract_ref
+    assert resolver.contract_store.get(
+        expanded_scope.tenant_ref, expanded_scope.scope_id,
+        "object:a", identity_scope.scope_digest,
+    ) == renewed
+    assert resolver.contract_store.verify_integrity() is True
+
+    service, _ = make_service(projector=SnapshotPSReductionProjector(resolver))
+    result = service.reduce(expanded_scope, snapshot, now=NOW)
+    assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
+    assert result.receipt is not None
+    assert result.receipt.scope_digest == identity_scope.scope_digest
+
+    # Approval cannot be replayed for altered target-extension or language terms.
+    altered_terms = replace(terms, target_extension=("object:a", "object:b"))
+    with pytest.raises(
+        ValueError, match="PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_VERIFICATION_FAILED",
+    ):
+        renewal.issue(
+            expanded_scope, snapshot, target_structure_ref="object:a",
+            terms=altered_terms, approval=approval, now=NOW,
+        )
+    assert resolver.contract_store.verify_integrity() is True
 
 
 def test_p_id_identity_contract_cannot_be_reused_after_object_or_semantic_scope_expansion():
