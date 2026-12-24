@@ -42,6 +42,7 @@ from lcse_nextgen.ps_identity_sources import (
 )
 from lcse_nextgen.ps_identity import (
     Ed25519PSIdentityReceiptSigner, PSIdentityRecord,
+    PSIdentityTargetContractRenewalRequest,
 )
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalProofObligationBinding, EcologicalParticipantIdentityProofBinding,
