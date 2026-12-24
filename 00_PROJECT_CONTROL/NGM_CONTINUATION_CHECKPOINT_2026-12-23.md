@@ -1759,3 +1759,13 @@ Build the authority-side contract renewal workflow: a trusted contract authority
 This is authority-gated contract renewal using test Ed25519 keys and test approval provider; production HSM/KMS and enterprise approval integration remain open. The AI reducer still has no contract signing key. Missing contract remains INCONCLUSIVE until renewal is approved and issued.
 
 Next: add negative tests for approval signature tampering, expiry, cross-tenant/scope replay, event payload mutation and authority-key rotation/revocation; then wire the renewal coordinator into the authenticated OpenDomain runtime with explicit pending-approval state and automatic re-reduction after issuance. Alpha packaging/deployment and ecological relation semantic formalization remain open.
+
+
+## 63. P_id renewal approval adversarial gates and trust-root separation (2026-12-24)
+
+- Continuation branch: `research/ngm-pid-contract-renewal-2026-12-24`, based on `445a5f872218337fb88a08b1a61a3a4433b303e46bb3a8efef1f667809a24c50`.
+- Added approval refusal cases for signature tampering, expired approval, cross-target identity-scope replay, altered terms digest and an unrelated approval key. Every case must fail before writing a new contract.
+- The renewal service now enforces separate approval and contract trust-root identifiers (distinct verifier IDs and issuer refs), and exports a verifier Protocol so a production KMS/HSM-backed approval verifier can implement the same interface.
+- PostgreSQL renewal integration also attempts to mutate the signed approval event as migration owner; the immutable event trigger rejects it, and the contract event-chain integrity check remains valid.
+- Previous full-green baseline: CI [51592697236](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51592697236) at `8eb3721...`: Python 3.11/3.12/3.13 each 783 passed / 4 skipped; PostgreSQL 16 71 passed.
+- The latest trust-root separation and negative tests are pending verification in this isolated continuation branch. Do not claim these new assertions green until CI completes.
