@@ -2991,9 +2991,30 @@ class OpenDomainPipeline:
             journal = self.run_store.advance(
                 request.request_id, expected_version=journal.version,
                 new_state="SCOPE_COMMITTED",
-                payload_delta={"committed_scope_digest": result_scope.scope_digest},
+                payload_delta={
+                    "committed_scope_digest": result_scope.scope_digest,
+                    "proof_plan_id": proof_plan.plan_id,
+                    "proof_plan_digest": proof_plan.plan_digest,
+                },
                 now=now,
             )
+            if self.proof_revalidation_store is not None:
+                # The committed scope and immutable plan digest are journaled
+                # before enqueue. A crash before/after register_plan is replay-safe:
+                # register_plan is idempotent on plan_id + plan_digest + proof payloads.
+                self.proof_revalidation_store.register_plan(
+                    proof_plan, local_proofs, now=now,
+                )
+                journal = self.run_store.advance(
+                    request.request_id, expected_version=journal.version,
+                    new_state="REVALIDATION_ENQUEUED",
+                    payload_delta={
+                        "revalidation_enqueue_status": "REGISTERED",
+                        "revalidation_plan_id": proof_plan.plan_id,
+                        "revalidation_plan_digest": proof_plan.plan_digest,
+                    },
+                    now=now,
+                )
             self.run_store.advance(
                 request.request_id, expected_version=journal.version,
                 new_state="COMPLETED",
@@ -3007,6 +3028,10 @@ class OpenDomainPipeline:
                     } if final_local_assessment is not None else {}),
                 },
                 now=now,
+            )
+        elif self.proof_revalidation_store is not None:
+            self.proof_revalidation_store.register_plan(
+                proof_plan, local_proofs, now=now,
             )
         return replace(
             result,
