@@ -17,6 +17,7 @@ from .postgres_evidence_store import PostgresEvidenceStore
 from .postgres_locality_store import PostgresLocalScopeStore
 from .postgres_open_domain_run_store import PostgresOpenDomainRunStore
 from .postgres_proof_certificate_store import PostgresProofCertificateStore
+from .postgres_proof_revalidation_store import PostgresProofRevalidationStore
 from .postgres_ps_identity_store import PostgresPSIdentityRecordStore
 from .postgres_ps_identity_contract_store import PostgresPSIdentityTargetContractStore
 
@@ -29,6 +30,7 @@ class PostgresOpenDomainRuntime:
     local_scope_store: PostgresLocalScopeStore
     run_store: PostgresOpenDomainRunStore
     proof_certificate_store: PostgresProofCertificateStore
+    proof_revalidation_store: PostgresProofRevalidationStore
     identity_record_store: PostgresPSIdentityRecordStore | None = None
     identity_contract_store: PostgresPSIdentityTargetContractStore | None = None
     ecological_relation_admission_coordinator: Any | None = None
@@ -103,6 +105,10 @@ def create_postgres_open_domain_runtime(
         **connection_args, tenant_context=tenant_context,
         verify_on_startup=verify_certificate_integrity_on_startup,
     )
+    proof_revalidation_store = PostgresProofRevalidationStore(
+        **connection_args, tenant_context=tenant_context,
+        require_worker_lease=True,
+    )
     identity_record_store = None
     identity_contract_store = None
     if identity_reducer is not None:
@@ -134,10 +140,12 @@ def create_postgres_open_domain_runtime(
         identity_reducer=identity_reducer,
         ecological_relation_admission_coordinator=ecological_coordinator,
         proof_certificate_store=proof_certificate_store,
+        proof_revalidation_store=proof_revalidation_store,
         require_p_id_compositional_certificate=identity_reducer is not None,
+        require_durable_revalidation=True,
     )
     return PostgresOpenDomainRuntime(
         pipeline, evidence_store, candidate_store, local_scope_store, run_store,
-        proof_certificate_store, identity_record_store, identity_contract_store,
-        ecological_coordinator,
+        proof_certificate_store, proof_revalidation_store,
+        identity_record_store, identity_contract_store, ecological_coordinator,
     )
