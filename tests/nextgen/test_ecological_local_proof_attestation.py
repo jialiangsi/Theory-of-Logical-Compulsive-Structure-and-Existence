@@ -2216,6 +2216,61 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert tampered_p_id_decision.status is ProofRevalidationStatus.FAIL
     assert tampered_p_id_decision.input_bundle_digest == tampered_p_id_bundle.bundle_digest
 
+
+    tampered_target_contract = replace(
+        replay_bundle.target_contract,
+        signature="0" * len(replay_bundle.target_contract.signature),
+    )
+    tampered_target_bundle = rehash_bundle(replace(
+        replay_bundle, target_contract=tampered_target_contract,
+    ))
+    assert tampered_target_bundle.validate() == ()
+    tampered_target_decision = worker.check_with_bundle(
+        source_plan,
+        source_tasks[root_proof.proof_ref],
+        root_proof,
+        relation_certificate,
+        tampered_target_bundle,
+        idempotency_key=source_tasks[root_proof.proof_ref].task_id,
+        heartbeat=lambda: None,
+    )
+    assert tampered_target_decision.status is ProofRevalidationStatus.FAIL
+    assert tampered_target_decision.input_bundle_digest == tampered_target_bundle.bundle_digest
+
+    wrong_rule_profile = dict(trust_profile)
+    wrong_rule_profile["rule_authority_verifier"] = {
+        "verifier_id": rule_authority_id,
+        "key_b64": base64.b64encode(
+            b"wrong-two-pid-v6-rule-authority-key-32-bytes"
+        ).decode("ascii"),
+    }
+    wrong_rule_profile_path = tmp_path / "wrong-rule-authority-trust-profile.json"
+    wrong_rule_profile_path.write_text(
+        json.dumps(wrong_rule_profile, sort_keys=True), encoding="utf-8",
+    )
+    wrong_rule_profile_path.chmod(0o600)
+    wrong_rule_worker = SubprocessIndependentProofChecker(
+        command=(
+            sys.executable, "-m", "lcse_nextgen.proof_checker_worker",
+            "--trust-profile-file", str(wrong_rule_profile_path),
+        ),
+        timeout_seconds=15,
+        heartbeat_interval_seconds=0.1,
+        cpu_seconds=10,
+        memory_bytes=512 * 1024 * 1024,
+    )
+    wrong_rule_decision = wrong_rule_worker.check_with_bundle(
+        source_plan,
+        source_tasks[root_proof.proof_ref],
+        root_proof,
+        relation_certificate,
+        replay_bundle,
+        idempotency_key=source_tasks[root_proof.proof_ref].task_id,
+        heartbeat=lambda: None,
+    )
+    assert wrong_rule_decision.status is ProofRevalidationStatus.FAIL
+    assert wrong_rule_decision.input_bundle_digest == replay_bundle.bundle_digest
+
     def bundle_with_attestations(items):
         return SimpleNamespace(
             **{
