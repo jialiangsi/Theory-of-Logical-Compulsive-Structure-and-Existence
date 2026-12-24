@@ -2028,7 +2028,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     # certificate payloads are normalized to JSON arrays during transport.
     assert hydrated_bundle.to_payload() == replay_payload
     assert hydrated_bundle.bundle_digest == replay_bundle.bundle_digest
-    assert digest(replay_payload) == replay_bundle.bundle_digest
+    assert digest(replay_bundle.body()) == replay_bundle.bundle_digest
 
     def bundle_with_attestations(items):
         return SimpleNamespace(
