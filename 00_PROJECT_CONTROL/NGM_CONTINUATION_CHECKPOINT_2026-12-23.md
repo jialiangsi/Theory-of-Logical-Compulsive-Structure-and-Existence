@@ -1523,3 +1523,16 @@ This closes the previously missing real V6 + two-P_id + A→B→C + isolated sub
 5. complete Alpha packaging/deployment acceptance, then production operational/security/load gates.
 
 The subprocess adapter is not a complete OS sandbox. This branch remains an Engineering Candidate, not Alpha or Production GA. No ecological relation is promoted to `SATISFIED` solely by this integration test.
+
+
+## 50. Subprocess trust-envelope negative cases and verified checkpoint (2026-12-24)
+
+- Code/test HEAD: `b2974b8bc0016ee3d9a8a6b470cc6868c50f6b023ffcd7fdd3b1a86268061e68`.
+- CI run [51480091731](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51480091731) fully green:
+  - Python 3.11/3.12/3.13: **775 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+  - compileall and JSON schema syntax validation passed.
+- Added subprocess negative coverage for a structurally valid V6 bundle whose root relation target-contract signature is altered: worker returns FAIL and echoes the altered bundle's exact digest.
+- Added a wrong rule-authority trust-root subprocess case: the valid bundle is rejected with FAIL when the independently pinned rule-authority key cannot verify the RuleProtocol publication receipts.
+- Existing subprocess negatives continue to reject forged P_id receipt and forged C-leaf revalidation receipt.
+- This confirms the worker checks root target-contract and rule-publication trust before returning semantic-profile INCONCLUSIVE. Ecological proof-reference semantics remain intentionally unapproved; no PASS is claimed.
