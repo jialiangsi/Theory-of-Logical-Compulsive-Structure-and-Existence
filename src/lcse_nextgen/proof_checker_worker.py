@@ -762,11 +762,15 @@ class HMACReferenceTrustProfile:
         """Verify the relation artifact and every bounded transitive source attestation."""
         inconclusive = False
         for artifact in bundle.ecological_relation_artifacts:
+            artifact_certificate_digest = getattr(artifact, "certificate_digest", None)
             bundle_certificate_digest = getattr(
-                getattr(bundle, "certificate", None), "certificate_digest",
-                artifact.certificate_digest,
+                getattr(bundle, "certificate", None), "certificate_digest", None,
             )
-            if bundle_certificate_digest != artifact.certificate_digest:
+            if (
+                artifact_certificate_digest is not None
+                and bundle_certificate_digest is not None
+                and bundle_certificate_digest != artifact_certificate_digest
+            ):
                 if bundle.ecological_proof_reference_attestations:
                     return False
                 # Source-proof tasks carry the same target-bound relation artifact,
