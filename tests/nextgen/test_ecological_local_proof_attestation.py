@@ -1571,6 +1571,14 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     )
     assert profile.verify_ecological_artifacts(source_bundle) is True
 
+    def bundle_with_attestations(items):
+        return SimpleNamespace(
+            **{
+                **vars(source_bundle),
+                "ecological_proof_reference_attestations": items,
+            },
+        )
+
     first_receipt = participant_records[participants[0]].receipt
     target_attestation = next(
         item for item in attestations
@@ -1589,10 +1597,9 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         forged_attestation if item is target_attestation else item
         for item in attestations
     )
-    assert profile.verify_ecological_artifacts(replace(
-        source_bundle,
-        ecological_proof_reference_attestations=forged_set,
-    )) is False
+    assert profile.verify_ecological_artifacts(
+        bundle_with_attestations(forged_set),
+    ) is False
 
     revoked_snapshot = revocation_signer.sign(
         tenant_ref=scope.tenant_ref, sequence=2,
@@ -1607,12 +1614,10 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         revoked_attestation if item is target_attestation else item
         for item in attestations
     )
-    assert profile.verify_ecological_artifacts(replace(
-        source_bundle,
-        ecological_proof_reference_attestations=revoked_set,
-    )) is False
+    assert profile.verify_ecological_artifacts(
+        bundle_with_attestations(revoked_set),
+    ) is False
 
-    assert profile.verify_ecological_artifacts(replace(
-        source_bundle,
-        ecological_proof_reference_attestations=attestations[:1],
-    )) is False
+    assert profile.verify_ecological_artifacts(
+        bundle_with_attestations(attestations[:1]),
+    ) is False
