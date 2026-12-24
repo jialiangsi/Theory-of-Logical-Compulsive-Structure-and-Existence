@@ -60,7 +60,7 @@ class OpenDomainSIRBuilder:
     ):
         for dependency, methods, code in (
             (candidate_store, ("get", "is_admissible"), "CANDIDATE_STORE"),
-            (identity_record_store, ("get",), "IDENTITY_STORE"),
+            (identity_record_store, ("get", "tenant_context"), "IDENTITY_STORE"),
             (evidence_store, ("snapshot_for_claims",), "EVIDENCE_STORE"),
             (tenant_context, ("current",), "TENANT_CONTEXT"),
             (scope_resolver, ("resolve", "verify"), "SCOPE_RESOLVER"),
@@ -102,6 +102,7 @@ class OpenDomainSIRBuilder:
         if (
             not isinstance(tenant_ref, str) or not tenant_ref
             or self.tenant_context.current() != tenant_ref
+            or self.identity_record_store.tenant_context() != tenant_ref
         ):
             raise PermissionError("OPEN_DOMAIN_SIR_TENANT_CONTEXT_MISMATCH")
         if (
