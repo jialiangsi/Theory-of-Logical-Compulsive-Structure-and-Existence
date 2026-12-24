@@ -1557,7 +1557,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             first_receipt.issuer_ref, first_receipt.verifier_id,
             first_receipt.checker_ref, first_contract.issuer_ref,
             first_contract.verifier_id,
-        ): (receipt_verifier, contract_verifier),
+        ): (receipt_verifier, _contract_verifier),
     }
     profile.ps_identity_revocation_authorities = {
         (revocation_issuer, revocation_verifier_id): revocation_verifier,
