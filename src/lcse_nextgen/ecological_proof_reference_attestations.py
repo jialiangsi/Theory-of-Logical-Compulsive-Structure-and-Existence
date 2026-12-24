@@ -12,6 +12,7 @@ from typing import Any, Mapping
 
 from .ecological_relation_replay import EcologicalProofReferenceBinding
 from .eag_ps import digest
+from .evidence_store import EvidenceStoreSnapshot
 from .locality import LocalProofRecord
 from .open_domain_scope import OpenDomainScopeSnapshot
 from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
@@ -33,6 +34,7 @@ class EcologicalProofReferenceAttestation:
     source_proof: LocalProofRecord | None = None
     source_certificate: ProofCertificateV2 | None = None
     source_scope_snapshot: OpenDomainScopeSnapshot | None = None
+    source_evidence_snapshot: EvidenceStoreSnapshot | None = None
     source_target_contract: ProofTargetContract | None = None
     source_revalidation_task: ProofRevalidationTask | None = None
     source_revalidation_receipt: ProofRevalidationReceipt | None = None
@@ -71,6 +73,7 @@ class EcologicalProofReferenceAttestation:
             "source_proof": jsonable(self.source_proof),
             "source_certificate": jsonable(self.source_certificate),
             "source_scope_snapshot": jsonable(self.source_scope_snapshot),
+            "source_evidence_snapshot": jsonable(self.source_evidence_snapshot),
             "source_target_contract": jsonable(self.source_target_contract),
             "source_revalidation_task": jsonable(self.source_revalidation_task),
             "source_revalidation_receipt": jsonable(self.source_revalidation_receipt),
@@ -95,17 +98,30 @@ class EcologicalProofReferenceAttestation:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_PARENT_PROOF_REF_INVALID")
 
         if isinstance(self.binding, EcologicalProofReferenceBinding) and self.binding.source_kind == "P_ID_RECEIPT":
-            if (
+            nested_baseline = bool(self.parent_proof_ref)
+            common_invalid = (
                 not isinstance(self.identity_contract, PSIdentityTargetContractV1)
                 or not isinstance(self.identity_record, PSIdentityRecord)
                 or not isinstance(self.identity_revocation_snapshot, PSIdentityRevocationSnapshotV1)
                 or any(value is not None for value in (
-                    self.source_proof, self.source_certificate, self.source_scope_snapshot,
+                    self.source_proof, self.source_certificate,
                     self.source_target_contract, self.source_revalidation_task,
                     self.source_revalidation_receipt,
                 ))
                 or self.source_replay_bundle_digest
-            ):
+            )
+            baseline_invalid = (
+                nested_baseline and (
+                    not isinstance(self.source_scope_snapshot, OpenDomainScopeSnapshot)
+                    or not isinstance(self.source_evidence_snapshot, EvidenceStoreSnapshot)
+                )
+            ) or (
+                not nested_baseline and (
+                    self.source_scope_snapshot is not None
+                    or self.source_evidence_snapshot is not None
+                )
+            )
+            if common_invalid or baseline_invalid:
                 issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_ATTESTATION_SHAPE_INVALID")
             else:
                 contract_issues = self.identity_contract.validate()
@@ -117,6 +133,28 @@ class EcologicalProofReferenceAttestation:
                 if self.identity_revocation_snapshot.tenant_ref != self.identity_contract.tenant_ref:
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_REVOCATION_TENANT_MISMATCH")
                 receipt = self.identity_record.receipt
+                if nested_baseline and not self.source_scope_snapshot.validate():
+                    try:
+                        identity_scope = self.source_scope_snapshot.to_identity_local_scope(
+                            self.binding.participant_ref,
+                        )
+                        if (
+                            self.source_scope_snapshot.tenant_ref != self.identity_contract.tenant_ref
+                            or self.source_scope_snapshot.scope_id != self.identity_contract.scope_id
+                            or identity_scope.scope_digest != self.binding.source_scope_digest
+                            or self.source_evidence_snapshot.tenant_ref != self.identity_contract.tenant_ref
+                            or not isinstance(self.source_evidence_snapshot.snapshot_digest, str)
+                            or len(self.source_evidence_snapshot.snapshot_digest) != 64
+                            or self.source_evidence_snapshot.snapshot_digest
+                                != self.identity_contract.source_evidence_snapshot_digest
+                            or self.source_scope_snapshot.evidence_domain.snapshot_digest
+                                != self.identity_contract.scope_evidence_snapshot_digest
+                        ):
+                            issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_BASELINE_SNAPSHOT_BINDING_MISMATCH")
+                    except (AttributeError, TypeError, ValueError):
+                        issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_BASELINE_SNAPSHOT_INVALID")
+                elif nested_baseline:
+                    issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_BASELINE_SCOPE_INVALID")
                 if not contract_issues and not record_issues and receipt is not None and (
                     self.identity_contract.contract_ref != self.binding.source_contract_ref
                     or self.identity_contract.scope_digest != self.binding.source_scope_digest
@@ -127,6 +165,11 @@ class EcologicalProofReferenceAttestation:
                     or receipt.target_structure_ref != self.binding.participant_ref
                     or receipt.scope_digest != self.binding.source_scope_digest
                     or receipt.certificate_digest != self.binding.source_certificate_digest
+                    or (
+                        nested_baseline
+                        and receipt.source_evidence_snapshot_digest
+                            != self.source_evidence_snapshot.snapshot_digest
+                    )
                 ):
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_ATTESTATION_BINDING_MISMATCH")
                 elif not record_issues and receipt is None:
