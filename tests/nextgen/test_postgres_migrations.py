@@ -2762,6 +2762,26 @@ def test_postgres_p_id_contract_renewal_persists_signed_approval_and_reduces_new
     assert payload["approval_digest"] == approval.approval_digest
     assert payload["approval_record"]["signature"] == approval.signature
 
+    with app_factory.admin_factory() as connection:
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE lcse_ps_identity_target_contract_event SET payload_json=%s "
+                "WHERE tenant_id=%s AND contract_ref=%s",
+                ("{}" , tenant, renewed.contract_ref),
+            )
+        connection.rollback()
+    assert store.verify_integrity()
+
+    tampered_approval = replace(approval, signature="A" * 86)
+    with pytest.raises(
+        ValueError, match="PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_VERIFICATION_FAILED",
+    ):
+        renewal.issue(
+            expanded_scope, snapshot, target_structure_ref="object:a",
+            terms=terms, approval=tampered_approval, now=P_ID_NOW,
+        )
+    assert store.verify_integrity()
+
     source_resolver = EvidenceBackedPSReductionSourceResolver(
         contract_store=store,
         contract_verifier=contract_verifier,
