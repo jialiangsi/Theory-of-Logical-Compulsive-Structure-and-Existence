@@ -505,3 +505,143 @@ def test_environment_derivation_rejects_a_tampered_environment_parameter_proof()
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.REJECTED
     assert "PARAMETER_PROOF_BOUNDARY_ASSIGNMENT_MISMATCH" in result.issues[0]
+
+
+def _transition_attestation(args):
+    return next(
+        item for item in args["proof_reference_attestations"]
+        if item.binding.proof_ref == TRANSITION_REFS[0]
+    )
+
+
+def _replace_transition_witness(args, witness, *, source_scope=None):
+    attestation = _transition_attestation(args)
+    root = attestation.source_certificate.nodes[0]
+    assignment = dict(root.output_structure["assignment"])
+    assignment["environment_denial_witness"] = witness.body()
+    replacement_root = SimpleNamespace(
+        node_ref=root.node_ref,
+        output_structure={"assignment": assignment},
+    )
+    replacement = replace(
+        attestation,
+        source_certificate=SimpleNamespace(
+            root_node_ref=replacement_root.node_ref,
+            nodes=(replacement_root,),
+        ),
+        source_scope_snapshot=source_scope or attestation.source_scope_snapshot,
+    )
+    args["proof_reference_attestations"] = tuple(
+        replacement if item is attestation else item
+        for item in args["proof_reference_attestations"]
+    )
+
+
+def _rebuild_denial_witness(witness, **changes):
+    fields = (
+        "source_ref", "target_ref", "parameter_ref", "boundary_digest",
+        "counterfactual_scope_digest", "counterfactual_evidence_snapshot_digest",
+        "candidate_language_digest", "selected_predicate_refs", "universe",
+        "truth_table", "denial_evidence_refs",
+    )
+    values = {name: getattr(witness, name) for name in fields}
+    values.update(changes)
+    return EcologicalEnvironmentDenialWitnessV1.create(**values)
+
+
+def test_environment_derivation_rejects_counterfactual_witness_digest_tampering():
+    args = _world()
+    attestation = _transition_attestation(args)
+    root = attestation.source_certificate.nodes[0]
+    witness = EcologicalEnvironmentDenialWitnessV1.from_body(
+        root.output_structure["assignment"]["environment_denial_witness"]
+    )
+    _replace_transition_witness(
+        args, replace(witness, witness_digest="0" * 64),
+    )
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.REJECTED
+    assert "COUNTERFACTUAL_CA_WITNESS_INVALID" in result.issues[0]
+
+
+def test_environment_derivation_keeps_unknown_counterfactual_truth_inconclusive():
+    args = _world()
+    attestation = _transition_attestation(args)
+    root = attestation.source_certificate.nodes[0]
+    witness = EcologicalEnvironmentDenialWitnessV1.from_body(
+        root.output_structure["assignment"]["environment_denial_witness"]
+    )
+    rows = []
+    for candidate_ref, values in witness.truth_table:
+        table = dict(values)
+        if candidate_ref == witness.selected_predicate_refs[0]:
+            table[witness.source_ref] = FourValue.UNKNOWN
+        rows.append((candidate_ref, tuple((ref, table[ref]) for ref in witness.universe)))
+    unknown_witness = _rebuild_denial_witness(
+        witness, truth_table=tuple(rows),
+    )
+    _replace_transition_witness(args, unknown_witness)
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+    assert "COUNTERFACTUAL_P_ID_TRUTH_TABLE_NOT_CLOSED" in result.issues[0]
+
+
+def test_environment_derivation_rejects_counterfactual_scope_anchor_drift():
+    args = _world()
+    attestation = _transition_attestation(args)
+    root = attestation.source_certificate.nodes[0]
+    witness = EcologicalEnvironmentDenialWitnessV1.from_body(
+        root.output_structure["assignment"]["environment_denial_witness"]
+    )
+    drifted_scope = replace(
+        attestation.source_scope_snapshot,
+        rank_ref="rank:counterfactual-drift",
+    )
+    drifted_witness = _rebuild_denial_witness(
+        witness, counterfactual_scope_digest=drifted_scope.scope_digest,
+    )
+    _replace_transition_witness(
+        args, drifted_witness, source_scope=drifted_scope,
+    )
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.REJECTED
+    assert "COUNTERFACTUAL_SCOPE_ANCHOR_MISMATCH" in result.issues[0]
+
+
+def test_environment_derivation_rejects_counterfactual_denial_evidence_out_of_snapshot():
+    args = _world()
+    attestation = _transition_attestation(args)
+    root = attestation.source_certificate.nodes[0]
+    witness = EcologicalEnvironmentDenialWitnessV1.from_body(
+        root.output_structure["assignment"]["environment_denial_witness"]
+    )
+    forged_witness = _rebuild_denial_witness(
+        witness, denial_evidence_refs=("evidence:not-in-frozen-snapshot",),
+    )
+    _replace_transition_witness(args, forged_witness)
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.REJECTED
+    assert "COUNTERFACTUAL_DENIAL_EVIDENCE_OUT_OF_SCOPE" in result.issues[0]
+
+
+def test_environment_derivation_rejects_root_certificate_claim_not_matching_recomputed_relation():
+    args = _world()
+    certificate = args["relation_certificate"]
+    root = certificate.nodes[0]
+    assignment = dict(root.output_structure["assignment"])
+    assignment["relation_valid"] = False
+    forged_root = SimpleNamespace(
+        node_ref=root.node_ref,
+        output_structure={
+            **root.output_structure,
+            "assignment": assignment,
+        },
+    )
+    args["relation_certificate"] = SimpleNamespace(
+        root_node_ref=certificate.root_node_ref,
+        nodes=(forged_root,),
+        validate=lambda: (),
+    )
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.REJECTED
+    assert "RELATION_ROOT_CONCLUSION_MISMATCH" in result.issues[0]
