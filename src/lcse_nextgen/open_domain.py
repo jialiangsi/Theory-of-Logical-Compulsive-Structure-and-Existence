@@ -33,6 +33,7 @@ from .proof_certificate_v2 import (
     ProofCertificateV2, build_p_id_identity_certificate_v2,
 )
 from .ps_identity import PIdIdentityProofNodeVerifier, PSIdentityReductionService
+from .ps_identity_sources import PSIdentityTargetContractApprovalRequestV1
 from .eag_ps import digest
 from .relation_constraints import RelationGraphSnapshot, evaluate_relation_constraints
 from .store_ports import (
@@ -218,6 +219,8 @@ class OpenDomainRunResult:
     identity_issues: tuple[str, ...] = ()
     identity_ps_status: str = ""
     identity_checker_status: str = ""
+    identity_renewal_request_ref: str = ""
+    identity_renewal_request_digest: str = ""
 
 
 def _to_jsonable(value):
@@ -404,6 +407,8 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
         "identity_issues": list(result.identity_issues),
         "identity_ps_status": result.identity_ps_status,
         "identity_checker_status": result.identity_checker_status,
+        "identity_renewal_request_ref": result.identity_renewal_request_ref,
+        "identity_renewal_request_digest": result.identity_renewal_request_digest,
         "identity_revalidation_required": result.identity_revalidation_required,
         "identity_revalidation_target_refs": list(result.identity_revalidation_target_refs),
         "identity_revalidation_scope_digests": [
@@ -498,19 +503,48 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
     if identity_lock_status not in {
         "NOT_REQUIRED", "LOCKED_WITHIN_SCOPE", "REVALIDATION_REQUIRED",
         "INCONCLUSIVE", "REJECTED", "BOUNDED_ONLY",
-        "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE",
+        "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE", "PENDING_AUTHORITY_APPROVAL",
     }:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_INVALID")
     if identity_lock_status == "NOT_REQUIRED" and identity_bindings:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_BINDING_INVALID")
     if identity_lock_status == "LOCKED_WITHIN_SCOPE" and not identity_bindings:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_BINDING_INVALID")
-    if identity_lock_status in {
+    renewal_request_ref = payload.get("identity_renewal_request_ref", "")
+    renewal_request_digest = payload.get("identity_renewal_request_digest", "")
+    if bool(renewal_request_ref) != bool(renewal_request_digest):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_RENEWAL_BINDING_INVALID")
+    if renewal_request_ref and (
+        not isinstance(renewal_request_ref, str)
+        or not renewal_request_ref.startswith("ps-identity-contract-approval-request-sha256:")
+        or renewal_request_ref.split(":")[-1] != renewal_request_digest
+        or len(renewal_request_digest) != 64
+        or any(ch not in "0123456789abcdef" for ch in renewal_request_digest)
+    ):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_RENEWAL_BINDING_INVALID")
+    if identity_lock_status == "PENDING_AUTHORITY_APPROVAL":
+        if (
+            "P_ID_CONTRACT_RENEWAL_REQUIRED" not in identity_issues
+            or not renewal_request_ref or not renewal_request_digest
+            or candidates or identity_revalidation_required
+            or payload.get("overall_status") != "IDENTITY_PENDING_AUTHORITY_APPROVAL"
+            or identity_ps_status != "INCONCLUSIVE"
+            or not all(
+                isinstance(value, str) and len(value) == 64
+                and all(ch in "0123456789abcdef" for ch in value)
+                for value in (
+                    payload.get("input_scope_digest", ""),
+                    payload.get("result_scope_digest", ""),
+                )
+            )
+        ):
+            raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_RENEWAL_PRESENTATION_INVALID")
+    elif identity_lock_status in {
         "INCONCLUSIVE", "REJECTED", "BOUNDED_ONLY",
         "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE",
     } and (
         identity_bindings or not identity_issues or candidates
-        or identity_revalidation_required
+        or identity_revalidation_required or renewal_request_ref
         or payload.get("overall_status") != "IDENTITY_" + identity_lock_status
         or not all(
             isinstance(value, str) and len(value) == 64
@@ -522,6 +556,8 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         )
     ):
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_FAILURE_PRESENTATION_INVALID")
+    elif renewal_request_ref and identity_lock_status != "LOCKED_WITHIN_SCOPE":
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_RENEWAL_STATUS_INVALID")
     if identity_lock_status in {
         "NOT_REQUIRED", "LOCKED_WITHIN_SCOPE", "REVALIDATION_REQUIRED",
     } and (identity_issues or identity_ps_status or identity_checker_status):
@@ -581,6 +617,8 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         identity_issues=tuple(identity_issues),
         identity_ps_status=identity_ps_status,
         identity_checker_status=identity_checker_status,
+        identity_renewal_request_ref=renewal_request_ref,
+        identity_renewal_request_digest=renewal_request_digest,
     )
 
 
