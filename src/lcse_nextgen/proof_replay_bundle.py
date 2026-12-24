@@ -486,7 +486,16 @@ class ProofReplayInputBundle:
                         issues.append("PROOF_REPLAY_BUNDLE_P_ID_ATTESTATION_PLAN_INVALID")
                         continue
                     try:
-                        identity_scope = self.new_scope_snapshot.to_identity_local_scope(
+                        nested_baseline = bool(attestation.parent_proof_ref)
+                        source_scope = (
+                            attestation.source_scope_snapshot
+                            if nested_baseline else self.new_scope_snapshot
+                        )
+                        source_evidence = (
+                            attestation.source_evidence_snapshot
+                            if nested_baseline else self.evidence_snapshot
+                        )
+                        identity_scope = source_scope.to_identity_local_scope(
                             attestation.binding.participant_ref,
                         )
                         if (
@@ -494,8 +503,12 @@ class ProofReplayInputBundle:
                             or attestation.identity_record.tenant_ref != self.plan.new_scope.tenant_ref
                             or attestation.identity_revocation_snapshot.tenant_ref
                                 != self.plan.new_scope.tenant_ref
+                            or source_scope.tenant_ref != self.plan.new_scope.tenant_ref
+                            or source_evidence.tenant_ref != self.plan.new_scope.tenant_ref
                             or identity_scope.scope_digest != attestation.binding.source_scope_digest
                             or attestation.identity_record.receipt.scope_digest != identity_scope.scope_digest
+                            or source_evidence.snapshot_digest
+                                != attestation.identity_record.receipt.source_evidence_snapshot_digest
                         ):
                             issues.append("PROOF_REPLAY_BUNDLE_P_ID_ATTESTATION_SCOPE_MISMATCH")
                     except (AttributeError, TypeError, ValueError):
