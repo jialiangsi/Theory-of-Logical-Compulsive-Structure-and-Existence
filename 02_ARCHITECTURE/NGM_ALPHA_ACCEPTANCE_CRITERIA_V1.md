@@ -266,3 +266,19 @@ Required next Alpha gates:
 - OS sandbox, install/upgrade/rollback, deployment runbook, secrets/KMS, adversarial/load/chaos/backup/restore acceptance.
 
 Alpha remains NOT_RELEASED and Production GA remains NOT_STARTED.
+
+
+## 14. Authenticated OpenDomain-to-protocol orchestration contract (2026-12-24)
+
+Verified CI [51601705273](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51601705273) at code/test HEAD `390196b23b49b2b8eb69ec5cf0c0ce020391daa200940f26c590468eeea06bea`: Python 3.11/3.12/3.13 each 787 passed / 4 skipped; PostgreSQL 16 70 passed.
+
+The new `OpenDomainProtocolApplicationService` establishes a test-covered orchestration contract: authenticated OpenDomain application execution precedes handoff; one server-derived tenant context is rebound through trusted SIR build/verification and bridge invocation; candidate selection is explicit and unique; only admissible, within-scope, four-valued TRUE candidates may proceed; and the run ID, claim and scope must match the authenticated idempotency key/request. The SIR is built by an injected trusted builder and must pass its independent binding verifier; caller/model-supplied SIR is not accepted.
+
+This is unit-tested with fake application/bridge dependencies. It is not a full PostgreSQL authenticated application E2E. The separate PostgreSQL bridge E2E uses the actual protocol lifecycle/request stores but test candidate/P_id stores and simulated authorization/execution/readback providers.
+
+Additional Alpha gate:
+- combine this orchestration with `create_postgres_open_domain_application()`, PostgreSQL candidate/P_id identity/target-contract stores, the migration runner, least-privilege runtime credentials, and `create_postgres_protocol_runtime()` in one integration scenario;
+- exercise changed-scope P_id contract renewal through an independent authority-signed contract and reject reuse of the old contract;
+- then replace simulated auth/provider/readback adapters with real controlled integrations and prove provider-side idempotency/fencing and authoritative readback.
+
+Alpha remains NOT_RELEASED; Production GA NOT_STARTED.
