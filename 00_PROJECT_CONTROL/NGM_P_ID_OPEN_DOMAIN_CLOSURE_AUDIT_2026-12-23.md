@@ -307,3 +307,13 @@ Direct PDF page reads confirm:
 - This closes the adapter's V6 schema downgrade gap and adds a negative regression for the relation scope gate. It does not close the real V6 ecological multi-hop subprocess path.
 - Remaining: one fully validated V6 bundle containing real P_id identity records and revocation snapshot, V4 relation artifact/constraint/target contract, A→B→C local proof-source attestation closure, complete rule/evidence/scope artifacts, canonical roundtrip, actual subprocess worker, independent trust profile, exact digest echo and adversarial negatives.
 - Environment derivation and all thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; no Alpha or Production GA claim.
+
+
+## 25. V6 builder validation-bypass removal (2026-12-24)
+
+- Code/test HEAD: `388a952e76b9fe2a8dd40d30a438e925ec27c9b2c1d4393f6579fc1bc8957cef`; CI run [51474261181](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51474261181) fully green: Python 3.11/3.12/3.13 each **775 passed / 3 skipped**; PostgreSQL 16 integration **69 passed**.
+- Removed the `ProofReplayInputBundle.validate` monkeypatch from the V4 ecological artifact builder fixture. The fixture had synthetic P_id binding placeholders, no real P_id receipt attestations and no corresponding ecological relation constraint; it therefore was not a valid V6 ecological bundle.
+- The test now asserts that `ProofReplayInputBundleBuilder.build()` rejects this incomplete artifact. This prevents a test-only validation bypass from being misread as a successful V6 roundtrip.
+- The non-ecological V6 bundle roundtrip and generic subprocess tests remain valid but independent. Real two-participant P_id signatures and real A→B→C source-chain signatures still exist only in the separate in-process tests.
+- **Still open:** one integrated fully validated V6 bundle combining both real P_id participant receipts, V4 relation certificate/artifact/constraint/signed target contract, A→B→C local source certificates and signed revalidation receipts, real evidence/rule/scope snapshots and rule artifacts, canonical payload roundtrip, and actual isolated subprocess worker execution under a separately pinned trust profile.
+- Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; no relation is promoted to `SATISFIED`. This is neither Alpha nor Production GA.
