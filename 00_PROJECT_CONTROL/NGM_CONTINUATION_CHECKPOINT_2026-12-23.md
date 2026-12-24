@@ -1769,3 +1769,28 @@ Next: add negative tests for approval signature tampering, expiry, cross-tenant/
 - PostgreSQL renewal integration also attempts to mutate the signed approval event as migration owner; the immutable event trigger rejects it, and the contract event-chain integrity check remains valid.
 - Previous full-green baseline: CI [51592697236](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51592697236) at `8eb3721...`: Python 3.11/3.12/3.13 each 783 passed / 4 skipped; PostgreSQL 16 71 passed.
 - The latest trust-root separation and negative tests are pending verification in this isolated continuation branch. Do not claim these new assertions green until CI completes.
+
+
+## 64. P_id renewal adversarial approval and trust-root separation gates green (2026-12-24)
+
+- Active branch: `research/ngm-pid-contract-renewal-2026-12-24`.
+- Code/test checkpoint: `445a5f872218337fb88a08b1a61a3a4433b303e46bb3a8efef1f667809a24c50`.
+- CI [51593260464](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51593260464) fully green:
+  - Python 3.11/3.12/3.13: **783 passed / 4 skipped** each.
+  - PostgreSQL 16: **71 passed**.
+  - compileall and JSON schema checks passed.
+
+### Verified adversarial controls
+
+- Approval signature tampering is rejected.
+- Expired approval is rejected.
+- Cross-target identity-scope replay is rejected even when the alternate target is in the current object domain.
+- Altered target-extension/candidate-language terms cannot reuse the prior approval digest.
+- An unrelated approval key is rejected.
+- The renewal service refuses configuration where approval and contract-signing trust roots share verifier ID or issuer reference.
+- PostgreSQL stores the full signed approval record/ref/digest in the same immutable contract event; migration-owner UPDATE is rejected by the database immutability trigger and the event-chain integrity check remains valid.
+- Only after independent approval verification does the service sign/store/read back the exact-scope P_id contract; reducer re-runs and emits a fresh receipt. Missing contract remains INCONCLUSIVE/P_ID_CONTRACT_RENEWAL_REQUIRED.
+
+### Next
+
+Wire this authority-gated service into the durable OpenDomain run lifecycle: persist P_ID_CONTRACT_RENEWAL_REQUIRED / PENDING_AUTHORITY_APPROVAL, expose a signed approval request to the independent authority, consume approval, issue contract, then resume/re-run P_id reduction against the exact frozen scope/evidence/rule snapshots. Preserve expiry, cancellation, supersession, key rotation/revocation and replay protection. The AI semantic service/reducer must never hold the contract authority key.
