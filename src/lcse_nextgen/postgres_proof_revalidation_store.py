@@ -894,6 +894,46 @@ class PostgresProofRevalidationStore:
         finally:
             connection.close()
 
+    def list_outcomes_for_scope(
+        self, scope_id: str, scope_digest: str,
+    ) -> tuple[ProofRevalidationOutcome, ...]:
+        tenant_id = self._tenant_id()
+        if not isinstance(scope_id, str) or not scope_id or not isinstance(scope_digest, str) or not scope_digest:
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_OUTCOME_SCOPE_BINDING_INVALID")
+        if not self.verify_integrity():
+            raise ValueError("POSTGRES_PROOF_REVALIDATION_STORE_INTEGRITY_FAILED")
+        connection = self._connect()
+        try:
+            with connection.cursor() as cursor:
+                self._set_tenant(cursor, tenant_id)
+                cursor.execute(
+                    "SELECT p.plan_json,t.task_id,t.outcome_json,t.updated_at "
+                    "FROM lcse_proof_revalidation_task t "
+                    "JOIN lcse_proof_revalidation_plan p "
+                    "ON p.tenant_id=t.tenant_id AND p.plan_id=t.plan_id "
+                    "WHERE t.tenant_id=%s AND t.status <> 'PENDING' "
+                    "AND t.outcome_json IS NOT NULL "
+                    "ORDER BY t.updated_at,t.task_id",
+                    (tenant_id,),
+                )
+                selected = []
+                for raw_plan, task_id, raw_outcome, updated_at in cursor.fetchall():
+                    plan = _plan_from_dict(self._json_object(raw_plan))
+                    if (
+                        plan.new_scope.scope_id != scope_id
+                        or plan.new_scope.scope_digest != scope_digest
+                    ):
+                        continue
+                    outcome = _outcome_from_dict(self._json_object(raw_outcome))
+                    selected.append((
+                        plan.created_at, updated_at.isoformat() if hasattr(updated_at, "isoformat") else str(updated_at),
+                        task_id, outcome,
+                    ))
+            selected.sort(key=lambda item: (item[0], item[1], item[2]))
+            return tuple(item[3] for item in selected)
+        finally:
+            connection.close()
+
     def get_proof(self, proof_ref: str) -> LocalProofRecord | None:
         tenant_id = self._tenant_id()
         if not self.verify_integrity():
