@@ -43,6 +43,151 @@ class EcologicalRelationSemanticResult:
     uncovered_refs: tuple[str, ...] = ()
     issues: tuple[str, ...] = ()
 
+@dataclass(frozen=True)
+class EcologicalEnvironmentDenialWitnessV1:
+    """Counterfactual P_id witness: denying one derived target falsifies A's core."""
+
+    source_ref: str
+    target_ref: str
+    parameter_ref: str
+    boundary_digest: str
+    counterfactual_scope_digest: str
+    counterfactual_evidence_snapshot_digest: str
+    candidate_language_digest: str
+    selected_predicate_refs: tuple[str, ...]
+    universe: tuple[str, ...]
+    truth_table: tuple[tuple[str, tuple[tuple[str, FourValue], ...]], ...]
+    denial_evidence_refs: tuple[str, ...]
+    witness_digest: str
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "schema": "lcse-ecological-environment-denial-witness/1",
+            "source_ref": self.source_ref,
+            "target_ref": self.target_ref,
+            "parameter_ref": self.parameter_ref,
+            "boundary_digest": self.boundary_digest,
+            "counterfactual_scope_digest": self.counterfactual_scope_digest,
+            "counterfactual_evidence_snapshot_digest": self.counterfactual_evidence_snapshot_digest,
+            "candidate_language_digest": self.candidate_language_digest,
+            "selected_predicate_refs": list(self.selected_predicate_refs),
+            "universe": list(self.universe),
+            "truth_table": [
+                [candidate_ref, [[object_ref, value.value] for object_ref, value in values]]
+                for candidate_ref, values in self.truth_table
+            ],
+            "denial_evidence_refs": list(self.denial_evidence_refs),
+        }
+
+    @classmethod
+    def create(cls, **values):
+        provisional = cls(**values, witness_digest="")
+        return cls(**values, witness_digest=digest(provisional.body()))
+
+    @classmethod
+    def from_body(cls, value: Any) -> "EcologicalEnvironmentDenialWitnessV1 | None":
+        if not isinstance(value, Mapping) or value.get("schema") != "lcse-ecological-environment-denial-witness/1":
+            return None
+        try:
+            truth_table = tuple(
+                (
+                    candidate_ref,
+                    tuple((object_ref, _four(raw_value)) for object_ref, raw_value in rows),
+                )
+                for candidate_ref, rows in value["truth_table"]
+            )
+            if any(
+                not isinstance(parsed, FourValue)
+                for _, rows in truth_table for _, parsed in rows
+            ):
+                return None
+            witness = cls(
+                source_ref=value["source_ref"],
+                target_ref=value["target_ref"],
+                parameter_ref=value["parameter_ref"],
+                boundary_digest=value["boundary_digest"],
+                counterfactual_scope_digest=value["counterfactual_scope_digest"],
+                counterfactual_evidence_snapshot_digest=value["counterfactual_evidence_snapshot_digest"],
+                candidate_language_digest=value["candidate_language_digest"],
+                selected_predicate_refs=tuple(value["selected_predicate_refs"]),
+                universe=tuple(value["universe"]),
+                truth_table=truth_table,
+                denial_evidence_refs=tuple(value["denial_evidence_refs"]),
+                witness_digest=value["witness_digest"],
+            )
+        except (KeyError, TypeError, ValueError):
+            return None
+        return witness if not witness.validate() else None
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        for name, value in (
+            ("SOURCE", self.source_ref), ("TARGET", self.target_ref),
+            ("PARAMETER", self.parameter_ref),
+        ):
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_" + name + "_REF_INVALID")
+        for name, value in (
+            ("BOUNDARY", self.boundary_digest),
+            ("SCOPE", self.counterfactual_scope_digest),
+            ("EVIDENCE", self.counterfactual_evidence_snapshot_digest),
+            ("CANDIDATE_LANGUAGE", self.candidate_language_digest),
+        ):
+            if not isinstance(value, str) or len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
+                issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_" + name + "_DIGEST_INVALID")
+        if (
+            not isinstance(self.selected_predicate_refs, tuple)
+            or not self.selected_predicate_refs
+            or self.selected_predicate_refs != tuple(sorted(set(self.selected_predicate_refs)))
+            or any(not isinstance(item, str) or not item for item in self.selected_predicate_refs)
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_SELECTED_PREDICATES_INVALID")
+        if (
+            not isinstance(self.universe, tuple) or not self.universe
+            or self.universe != tuple(sorted(set(self.universe)))
+            or any(not isinstance(item, str) or not item for item in self.universe)
+            or self.source_ref not in self.universe or self.target_ref in self.universe
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_UNIVERSE_INVALID")
+        if (
+            not isinstance(self.truth_table, tuple)
+            or tuple(item[0] for item in self.truth_table) != self.selected_predicate_refs
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_INVALID")
+        else:
+            source_values = []
+            for candidate_ref, rows in self.truth_table:
+                if (
+                    not isinstance(rows, tuple)
+                    or tuple(item[0] for item in rows) != self.universe
+                    or any(not isinstance(value, FourValue) for _, value in rows)
+                ):
+                    issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_INVALID")
+                    break
+                source_values.append(dict(rows)[self.source_ref])
+            if not issues and any(
+                value in {FourValue.UNKNOWN, FourValue.CONFLICT}
+                for value in source_values
+            ):
+                issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_NOT_CLOSED")
+            if not issues and not any(value is FourValue.FALSE for value in source_values):
+                issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_DOES_NOT_BREAK_SOURCE_P_ID")
+        if (
+            not isinstance(self.denial_evidence_refs, tuple)
+            or not self.denial_evidence_refs
+            or self.denial_evidence_refs != tuple(sorted(set(self.denial_evidence_refs)))
+            or any(not isinstance(item, str) or not item for item in self.denial_evidence_refs)
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_EVIDENCE_REFS_INVALID")
+        if (
+            not isinstance(self.witness_digest, str)
+            or len(self.witness_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in self.witness_digest)
+            or self.witness_digest != digest(self.body())
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_WITNESS_DIGEST_INVALID")
+        return tuple(sorted(set(issues)))
+
 
 def _four(value: Any) -> FourValue | None:
     if isinstance(value, FourValue):
@@ -299,6 +444,90 @@ def _projection_digest(projection: _ParticipantProjection) -> str:
             for candidate_id, values in projection.truth_table
         ),
     })
+
+
+def _verify_environment_denial_witness(
+    attestation: Any,
+    *,
+    source_ref: str,
+    target_ref: str,
+    boundary: EcologicalEnvironmentParameterBoundaryV1,
+    expanded_scope: Any,
+    expanded_universe: tuple[str, ...],
+    expanded_projection: _ParticipantProjection,
+) -> tuple[bool | None, str]:
+    source_scope = getattr(attestation, "source_scope_snapshot", None)
+    source_evidence = getattr(attestation, "source_evidence_snapshot", None)
+    source_certificate = getattr(attestation, "source_certificate", None)
+    if source_scope is None or source_evidence is None or source_certificate is None:
+        return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_NOT_FORMALIZED"
+    root_node_ref = getattr(source_certificate, "root_node_ref", "")
+    nodes = tuple(getattr(source_certificate, "nodes", ()))
+    roots = tuple(node for node in nodes if getattr(node, "node_ref", None) == root_node_ref)
+    if len(roots) != 1:
+        return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_CERTIFICATE_ROOT_MISSING"
+    output = getattr(roots[0], "output_structure", None)
+    assignment = output.get("assignment") if isinstance(output, Mapping) else None
+    raw_witness = assignment.get("environment_denial_witness") if isinstance(assignment, Mapping) else None
+    witness = EcologicalEnvironmentDenialWitnessV1.from_body(raw_witness)
+    if witness is None:
+        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_INVALID"
+    if (
+        witness.source_ref != source_ref
+        or witness.target_ref != target_ref
+        or witness.parameter_ref != boundary.parameter_ref
+        or witness.boundary_digest != boundary.boundary_digest
+        or witness.counterfactual_scope_digest != getattr(source_scope, "scope_digest", None)
+        or witness.counterfactual_evidence_snapshot_digest != getattr(source_evidence, "snapshot_digest", None)
+        or witness.candidate_language_digest != expanded_projection.candidate_language_digest
+        or witness.selected_predicate_refs != expanded_projection.selected
+    ):
+        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_BINDING_MISMATCH"
+    domain = getattr(source_scope, "object_domain", None)
+    closure = getattr(getattr(domain, "closure_status", None), "value", getattr(domain, "closure_status", None))
+    denial_universe = tuple(sorted(
+        item.object_ref for item in getattr(domain, "entries", ())
+    ))
+    expected_universe = tuple(sorted(set(expanded_universe) - {target_ref}))
+    if (
+        closure != "CLOSED_PROVEN"
+        or not getattr(domain, "closure_certificate_ref", "")
+        or denial_universe != expected_universe
+        or witness.universe != denial_universe
+        or source_ref not in denial_universe
+        or target_ref in denial_universe
+    ):
+        return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_SCOPE_NOT_CLOSED_OR_NOT_DENIED"
+    for name in (
+        "tenant_ref", "scope_id", "anchor_ref", "target_ref",
+        "logic_layer_ref", "limiting_standard_ref", "application_range_ref",
+        "time_window_ref", "rank_ref", "rule_snapshot_ref", "rule_version",
+    ):
+        if getattr(source_scope, name, None) != getattr(expanded_scope, name, None):
+            return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_SCOPE_ANCHOR_MISMATCH"
+    if (
+        source_scope.semantic_domain.semantic_version != expanded_scope.semantic_domain.semantic_version
+        or source_scope.semantic_domain.precision_ref != expanded_scope.semantic_domain.precision_ref
+        or source_scope.semantic_domain.precision_ref != boundary.precision_ref
+        or getattr(source_scope, "identity_target_refs", ()) != (source_ref,)
+    ):
+        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_IDENTITY_OR_PRECISION_SCOPE_MISMATCH"
+    parameter_bindings = tuple(
+        item for item in source_scope.semantic_domain.bindings
+        if item.semantic_ref == boundary.parameter_ref
+    )
+    if (
+        len(parameter_bindings) != 1
+        or parameter_bindings[0].kind != "CONSTRAINT"
+        or parameter_bindings[0].signature_digest != boundary.expanded_value_digest
+    ):
+        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_PARAMETER_BINDING_MISMATCH"
+    evidence_refs = {
+        item.evidence_ref for item in getattr(source_scope.evidence_domain, "entries", ())
+    }
+    if not set(witness.denial_evidence_refs).issubset(evidence_refs):
+        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_DENIAL_EVIDENCE_OUT_OF_SCOPE"
+    return True, ""
 
 
 def _environment_derivation_semantics(
