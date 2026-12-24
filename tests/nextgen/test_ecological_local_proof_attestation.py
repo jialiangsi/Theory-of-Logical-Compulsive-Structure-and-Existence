@@ -1543,6 +1543,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         scope, "proof:two-p-id-source:C", (), (), local_authority, NOW,
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
+        evidence_refs=baseline_evidence_refs,
         root_rule_ref=source_root_rule_refs["C"],
     )
     binding_c = _local_source_binding(
@@ -1554,6 +1555,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         (source_c["proof"].proof_ref,), (binding_c,), local_authority, NOW,
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
+        evidence_refs=baseline_evidence_refs,
         root_rule_ref=source_root_rule_refs["B"],
     )
     binding_b = _local_source_binding(
@@ -1650,7 +1652,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         input_node_refs=(),
         input_slot_refs=(),
         claim_ref=scope.claim_ref,
-        evidence_refs=(),
+        evidence_refs=baseline_evidence_refs,
         assumption_refs=(),
         output_structure=baseline_reference_output,
         output_digest=baseline_binding.expected_output_digest,
@@ -1660,7 +1662,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         (source_b["proof"].proof_ref,), (binding_b,), local_authority, NOW,
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
-        evidence_refs=(),
+        evidence_refs=baseline_evidence_refs,
         root_rule_ref=source_root_rule_refs["A"],
         extra_nodes=(baseline_reference_node,),
     )
