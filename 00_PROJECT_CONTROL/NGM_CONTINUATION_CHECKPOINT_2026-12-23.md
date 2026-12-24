@@ -1814,3 +1814,39 @@ Compose the actual signed PostgreSQL scope resolver + real proof target contract
 ### Next gate
 
 Replace the recording bridge/static SIR builder with a trusted dynamic SIR builder over the actual OpenDomain result, candidate digest, identity contract/receipt, exact scope and tenant-bound evidence snapshot; invoke the real `OpenDomainProtocolHandoffService` with signed backend profile and real P_id revocation/evidence verifiers. First keep the protocol runtime recording to isolate the bridge; then replace it with `create_postgres_protocol_runtime()` so the same end-to-end test exercises the full persisted lifecycle.
+
+
+## 63. Unified migration-backed OpenDomain → trusted SIR → PostgreSQL RuleProtocol composition (2026-12-24)
+
+### Current code checkpoint
+
+- Latest code/test branch HEAD: `285125eca608fdeaa90dcdd8b3aaa0549db9620493df4d0d998bf8aeeaeef506`.
+- Parent CI run [51611625356](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51611625356) at `e902e4d411d8799afc6535aa5e17ae04fae149cc43665e1bb712414080981be0`: Python 3.11/3.12/3.13 jobs passed; PostgreSQL job failed only because the integration test still passed the removed `backend_artifact_verifier` constructor argument to `OpenDomainProtocolHandoffService`. That obsolete argument was removed.
+- **The updated PostgreSQL integration test at HEAD 285125e has not yet been run by a fresh CI workflow. Do not report the latest commit as green.**
+
+### What the integrated test now composes
+
+The migration-runner-backed test `test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recovers` now composes, in one isolated schema:
+
+1. `create_postgres_open_domain_application()` with actual PostgreSQL claim grants, tenant rate limiter, run/evidence/candidate/P_id identity and target-contract stores.
+2. Actual `PostgresOpenDomainScopeResolver`, immutable scope snapshot and signed proof-target contract.
+3. Actual `OpenDomainSIRBuilder`, loading the durable candidate record, P_id receipt/identity contract, tenant-bound evidence snapshot and exact scope digest; deterministic assembly provider supplies the versioned SIR fragments/context, while the builder enforces binding, assembles SIR/0.2 and independently rebuilds/replays it in `verify()`.
+4. Actual `OpenDomainProtocolApplicationService` and `OpenDomainProtocolHandoffService`, signed backend registry, Ed25519 P_id receipt/revocation verification and evidence snapshot binding.
+5. Actual `create_postgres_protocol_runtime()` using the same migration-applied schema and non-owner, non-superuser runtime role. The former recording runtime double was removed from this integration test.
+6. Ed25519 protocol authorization/execution/readback/compensation receipt verifiers and deterministic provider test adapters. The readback adapter writes fresh observation evidence to the real PostgreSQL evidence store; `EvidenceStoreReadbackResolver` independently verifies the resulting evidence snapshot and postconditions.
+7. Assertions for persisted canonical request/SIR pair, lifecycle `VERIFIED_COMMITTED`, request/SIR digest integrity, audit-chain integrity, fresh-runtime resume without a second provider dispatch, and cross-tenant denial of request/SIR loading.
+
+### Validation boundary
+
+- This is a much stronger single-stack integration test design, but HEAD 285125e is still awaiting fresh PostgreSQL CI execution. The green Python jobs at parent HEAD do not validate the changed PostgreSQL path.
+- Authorization/execution/readback/compensation adapters remain deterministic test providers; this is not a real external-provider integration or production deployment.
+- The assembly provider is a deterministic test fixture/template authority. The production SIR builder class itself enforces candidate/P_id/scope/evidence binding and independent deterministic rebuild/validation; the test fixture does not constitute a general-purpose domain-specific SIR policy pack.
+- Existing V6 cryptographic source-closure tests remain the evidence for the bounded V6 claim. Ecological relation semantics are still `DECLARED_NOT_FORMALIZED`; a V6 worker `INCONCLUSIVE` result for that obligation is correct and must not be relabeled as satisfied.
+
+### Next work from this exact checkpoint
+
+1. Obtain a fresh Python + PostgreSQL CI run for HEAD 285125e; fix failures at the precise boundary, never weaken identity/scope/RLS/readback constraints.
+2. Extend the unified composition to cover authority-approved P_id scope renewal followed by fresh authenticated handoff under the new exact scope digest; preserve old-scope proof history.
+3. Formalize and independently validate ecological relation semantics / relation proof obligations before allowing any relation-dependent candidate to become admissible.
+4. Replace simulated provider adapters with a controlled provider integration proving provider-side atomic fencing, idempotency, reconciliation of UNKNOWN outcomes and independent authoritative readback.
+5. Finish checker OS sandbox, package/install/upgrade/rollback, deployment runbooks, threat model, adversarial/load tests and Alpha acceptance. Alpha remains NOT_RELEASED; Production GA NOT_STARTED; research branch is not merged to main.
