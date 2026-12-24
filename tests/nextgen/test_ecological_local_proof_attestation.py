@@ -950,7 +950,10 @@ def test_proof_replay_bundle_v6_builder_rejects_unattested_v4_ecological_artifac
     artifact = replace(artifact, artifact_ref=artifact.expected_artifact_ref)
     assert artifact.validate() == ()
 
-    authority = local_authority
+    authority = HMACProofTargetContractAuthority(
+        b"proof-replay-v6-ecological-target-contract-key",
+        "issuer:proof-replay-v6-ecological",
+    )
     target_contract = authority.sign(
         tenant_ref=scope.tenant_ref,
         scope_id=scope.scope_id,
@@ -1645,10 +1648,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         item.proof_ref for item in p_id_artifact.proof_reference_bindings
     } == set(relation_proof_refs)
 
-    relation_authority = HMACProofTargetContractAuthority(
-        b"two-participant-relation-target-contract-key-32-bytes",
-        "issuer:two-participant-relation-target",
-    )
+    relation_authority = local_authority
     target_contract = relation_authority.sign(
         tenant_ref=scope.tenant_ref,
         scope_id=scope.scope_id,
@@ -1792,7 +1792,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         historical_proofs,
         ScopeExpansionDelta(relation_scope.to_local_scope()),
         now=NOW,
-        force_revalidate_refs=tuple(item.proof_ref for item in historical_proofs),
+        force_revalidate_refs=tuple(sorted(item.proof_ref for item in historical_proofs)),
     )
     source_tasks = {item.proof_ref: item for item in source_plan.tasks}
     assert set(source_tasks) == {item.proof_ref for item in historical_proofs}
