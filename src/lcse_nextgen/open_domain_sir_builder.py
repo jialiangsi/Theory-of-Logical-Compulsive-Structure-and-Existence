@@ -150,7 +150,6 @@ class OpenDomainSIRBuilder:
         binding = bindings[0]
         if (
             binding.validate()
-            or binding.scope_digest != result.result_scope_digest
             or result.identity_lock_status != "LOCKED_WITHIN_SCOPE"
         ):
             raise ValueError("OPEN_DOMAIN_SIR_P_ID_SCOPE_BINDING_INVALID")
