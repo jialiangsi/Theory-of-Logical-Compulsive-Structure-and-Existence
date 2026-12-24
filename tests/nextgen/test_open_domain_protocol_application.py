@@ -78,7 +78,7 @@ class FakeApplicationService:
     def execute(self, principal_value, request_value, *, idempotency_key):
         self.calls.append((principal_value.tenant_ref, idempotency_key))
         with self.tenant_context.bind(principal_value.tenant_ref):
-            return self.result
+            return replace(self.result, request_id=idempotency_key)
 
 
 class FakeApplication:
@@ -170,6 +170,20 @@ def test_untrusted_sir_builder_result_never_reaches_protocol_runtime():
             principal(), request(), idempotency_key="idem:alpha", candidate_id="candidate:alpha",
         )
     assert builder.build_calls == ["candidate:alpha"]
+    assert bridge.calls == []
+    with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
+        context.current()
+
+
+
+def test_run_result_must_match_authenticated_request_claim_and_scope():
+    mismatched = replace(run_result(), claim_id="claim:other")
+    service, context, _application, builder, bridge = make_service(result=mismatched)
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_PROTOCOL_RUN_BINDING_MISMATCH"):
+        service.execute_and_handoff(
+            principal(), request(), idempotency_key="idem:alpha", candidate_id="candidate:alpha",
+        )
+    assert builder.build_calls == []
     assert bridge.calls == []
     with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
         context.current()
