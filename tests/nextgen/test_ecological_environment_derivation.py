@@ -332,7 +332,6 @@ def _world():
         "proof_reference_attestations": attestations,
         "verified_proof_refs": constraint.required_proof_refs,
         "verified_p_id_receipt_refs": verified_receipts,
-        "baseline_scope": baseline_scope,
     }
 
 
