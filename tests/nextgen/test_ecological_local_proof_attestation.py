@@ -770,8 +770,9 @@ def test_ecological_relation_artifact_v4_breaks_full_scope_contract_content_addr
     assert artifact.content_digest == digest(artifact.body())
 
 
-def test_proof_replay_bundle_v6_builder_roundtrips_v4_ecological_artifact(monkeypatch):
+def test_proof_replay_bundle_v6_builder_rejects_unattested_v4_ecological_artifact():
     from dataclasses import replace
+    import pytest
 
     from lcse_nextgen.eag_ps import digest
     from lcse_nextgen.ecological_relation_replay import (
@@ -989,7 +990,6 @@ def test_proof_replay_bundle_v6_builder_roundtrips_v4_ecological_artifact(monkey
         def resolve(self, *_args, **_kwargs):
             raise AssertionError("P_ID-only root certificate must not resolve expressions")
 
-    monkeypatch.setattr(ProofReplayInputBundle, "validate", lambda self: ())
     builder = ProofReplayInputBundleBuilder(
         evidence_store=EvidenceStore(),
         rule_store=RuleStore(),
@@ -1000,12 +1000,17 @@ def test_proof_replay_bundle_v6_builder_roundtrips_v4_ecological_artifact(monkey
         trust_profile_ref="checker-trust-profile:ecological-v4-v6-test",
         clock=lambda: NOW,
     )
-    bundle = builder.build(plan, task, proof, identity_certificate)
-    assert bundle.schema_version == "lcse-proof-replay-input/6"
-    assert bundle.ecological_relation_artifacts == (artifact,)
-    hydrated = ProofReplayInputBundle.from_payload(bundle.to_payload())
-    assert hydrated == bundle
-    assert hydrated.ecological_relation_artifacts[0].schema_version == "lcse-ecological-relation-proof/4"
+    # The fixture deliberately has no real participant receipts or source
+    # attestations and its scope has no matching ecological relation constraint.
+    # A V4 artifact must therefore never be made to look replayable by stubbing
+    # the bundle's semantic validator.
+    with pytest.raises(ValueError, match="PROOF_REPLAY_BUNDLE_INVALID\\|") as exc:
+        builder.build(plan, task, proof, identity_certificate)
+    assert (
+        "PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_DIRECT_BINDINGS_MISMATCH" in str(exc.value)
+        or "PROOF_REPLAY_BUNDLE_ECOLOGICAL_TARGET_BINDING_ORPHANED" in str(exc.value)
+        or "PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ATTESTATIONS_ORPHANED" in str(exc.value)
+    )
 
 
 def test_isolated_worker_parses_pinned_hmac_and_ed25519_source_replay_authorities():
