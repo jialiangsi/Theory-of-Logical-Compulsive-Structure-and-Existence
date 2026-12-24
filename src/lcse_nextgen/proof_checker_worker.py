@@ -1215,7 +1215,9 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                 input_bundle_digest=bundle.bundle_digest,
             )
         relation_root_task = any(
-            artifact.certificate_digest == bundle.certificate.certificate_digest
+            getattr(artifact, "certificate_digest", None) in {
+                None, bundle.certificate.certificate_digest,
+            }
             for artifact in bundle.ecological_relation_artifacts
         )
         if (

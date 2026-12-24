@@ -121,6 +121,11 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             raise ValueError("PROOF_REPLAY_BUNDLE_DATACLASS_FIELD_INVALID")
         hints = get_type_hints(annotation)
         declared = {field.name for field in fields(annotation) if field.init}
+        value = dict(value)
+        # V6 adds an optional contract role without invalidating already
+        # persisted canonical payloads. Keep every other dataclass exact-shape.
+        if annotation.__name__ == "ProofReplayInputBundle":
+            value.setdefault("source_proof_target_contract", None)
         if set(value) != declared:
             raise ValueError("PROOF_REPLAY_BUNDLE_DATACLASS_FIELDS_INVALID")
         hydrated_fields = {}
