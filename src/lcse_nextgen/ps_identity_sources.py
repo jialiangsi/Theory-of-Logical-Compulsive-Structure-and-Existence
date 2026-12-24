@@ -79,6 +79,13 @@ class PSIdentityTargetContractV1:
         )
         if any(not isinstance(value, str) or not value.strip() for value in required):
             issues.append("PS_IDENTITY_CONTRACT_REQUIRED_FIELD_INVALID")
+        if (
+            not isinstance(self.request_ref, str)
+            or not self.request_ref.startswith("ps-identity-contract-approval-request-sha256:")
+            or len(self.request_ref) != len("ps-identity-contract-approval-request-sha256:") + 64
+            or any(ch not in "0123456789abcdef" for ch in self.request_ref.split(":")[-1])
+        ):
+            issues.append("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_REF_INVALID")
         for name, value in (
             ("scope", self.scope_digest),
             ("object_domain", self.object_domain_digest),
@@ -255,6 +262,131 @@ class PSIdentityTargetContractTerms:
         if type(self.candidate_language_complete) is not bool:
             issues.append("PS_IDENTITY_RENEWAL_LANGUAGE_COMPLETENESS_INVALID")
         return tuple(sorted(set(issues)))
+
+
+
+@dataclass(frozen=True)
+class PSIdentityTargetContractApprovalRequestV1:
+    """Content-addressed request for an independent authority to approve new P_id terms."""
+
+    tenant_ref: str
+    scope_id: str
+    target_structure_ref: str
+    request_ref: str
+    scope_digest: str
+    object_domain_digest: str
+    semantic_version: str
+    precision_ref: str
+    logic_layer_ref: str
+    limiting_standard_ref: str
+    application_range_ref: str
+    time_window_ref: str
+    rank_ref: str
+    source_evidence_snapshot_digest: str
+    scope_evidence_snapshot_digest: str
+    rule_snapshot_ref: str
+    rule_version: str
+    rule_snapshot_digest: str
+    requester_ref: str
+    reason_codes: tuple[str, ...]
+    requested_at: str
+    expires_at: str
+
+    def body(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @property
+    def request_digest(self) -> str:
+        return digest(self.body())
+
+    @property
+    def request_ref(self) -> str:
+        return "ps-identity-contract-approval-request-sha256:" + self.request_digest
+
+    def to_payload(self) -> dict[str, Any]:
+        return {**self.body(), "request_digest": self.request_digest, "request_ref": self.request_ref}
+
+    def validate(self) -> tuple[str, ...]:
+        issues: list[str] = []
+        required = (
+            self.tenant_ref, self.scope_id, self.target_structure_ref,
+            self.semantic_version, self.precision_ref, self.logic_layer_ref,
+            self.limiting_standard_ref, self.application_range_ref,
+            self.time_window_ref, self.rank_ref, self.rule_snapshot_ref,
+            self.rule_version, self.requester_ref,
+        )
+        if any(not isinstance(value, str) or not value.strip() for value in required):
+            issues.append("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_REQUIRED_FIELD_INVALID")
+        for name, value in (
+            ("scope", self.scope_digest),
+            ("object_domain", self.object_domain_digest),
+            ("source_evidence", self.source_evidence_snapshot_digest),
+            ("scope_evidence", self.scope_evidence_snapshot_digest),
+            ("rule", self.rule_snapshot_digest),
+        ):
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                issues.append("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_" + name.upper() + "_DIGEST_INVALID")
+        if (
+            not isinstance(self.reason_codes, tuple) or not self.reason_codes
+            or self.reason_codes != tuple(sorted(set(self.reason_codes)))
+            or any(not isinstance(item, str) or not item.strip() for item in self.reason_codes)
+        ):
+            issues.append("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_REASONS_INVALID")
+        try:
+            requested = datetime.fromisoformat(self.requested_at.replace("Z", "+00:00"))
+            expires = datetime.fromisoformat(self.expires_at.replace("Z", "+00:00"))
+            if requested.tzinfo is None or expires.tzinfo is None or expires <= requested:
+                raise ValueError
+        except (AttributeError, TypeError, ValueError):
+            issues.append("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_TIME_WINDOW_INVALID")
+        return tuple(sorted(set(issues)))
+
+    @classmethod
+    def create(
+        cls, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any, *,
+        target_structure_ref: str, requester_ref: str,
+        now: datetime | None = None,
+        ttl: timedelta = timedelta(hours=24),
+        reason_codes: tuple[str, ...] = ("P_ID_CONTRACT_RENEWAL_REQUIRED",),
+    ) -> "PSIdentityTargetContractApprovalRequestV1":
+        instant = now or datetime.now(timezone.utc)
+        if (
+            not isinstance(instant, datetime) or instant.tzinfo is None
+            or not isinstance(ttl, timedelta)
+            or not timedelta(minutes=1) <= ttl <= timedelta(days=7)
+            or not isinstance(scope, OpenDomainScopeSnapshot) or scope.validate()
+            or getattr(evidence_snapshot, "tenant_ref", "") != scope.tenant_ref
+            or not re.fullmatch(r"[0-9a-f]{64}", getattr(evidence_snapshot, "snapshot_digest", ""))
+        ):
+            raise ValueError("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_INPUT_INVALID")
+        identity_scope = scope.to_identity_local_scope(target_structure_ref)
+        parameter_digests = dict(scope.parameter_digests)
+        request = cls(
+            tenant_ref=scope.tenant_ref,
+            scope_id=scope.scope_id,
+            target_structure_ref=target_structure_ref,
+            scope_digest=identity_scope.scope_digest,
+            object_domain_digest=scope.object_domain.snapshot_digest,
+            semantic_version=scope.semantic_domain.semantic_version,
+            precision_ref=scope.semantic_domain.precision_ref,
+            logic_layer_ref=scope.logic_layer_ref,
+            limiting_standard_ref=scope.limiting_standard_ref,
+            application_range_ref=scope.application_range_ref,
+            time_window_ref=scope.time_window_ref,
+            rank_ref=scope.rank_ref,
+            source_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+            scope_evidence_snapshot_digest=scope.evidence_domain.snapshot_digest,
+            rule_snapshot_ref=scope.rule_snapshot_ref,
+            rule_version=scope.rule_version,
+            rule_snapshot_digest=parameter_digests.get("rule_snapshot", ""),
+            requester_ref=requester_ref,
+            reason_codes=tuple(sorted(set(reason_codes))),
+            requested_at=instant.astimezone(timezone.utc).isoformat(),
+            expires_at=(instant.astimezone(timezone.utc) + ttl).isoformat(),
+        )
+        if request.validate():
+            raise ValueError("PS_IDENTITY_CONTRACT_APPROVAL_REQUEST_INVALID")
+        return request
 
 
 @dataclass(frozen=True)
@@ -440,6 +572,7 @@ class PSIdentityTargetContractRenewalService:
     def issue(
         self, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any, *,
         target_structure_ref: str, terms: PSIdentityTargetContractTerms,
+        approval_request: PSIdentityTargetContractApprovalRequestV1,
         approval: PSIdentityTargetContractApprovalV1, now: datetime | None = None,
     ) -> PSIdentityTargetContractV1:
         instant = now or datetime.now(timezone.utc)
@@ -449,6 +582,8 @@ class PSIdentityTargetContractRenewalService:
             raise ValueError("PS_IDENTITY_CONTRACT_RENEWAL_SCOPE_INVALID")
         if not isinstance(terms, PSIdentityTargetContractTerms) or terms.validate():
             raise ValueError("PS_IDENTITY_CONTRACT_RENEWAL_TERMS_INVALID")
+        if not isinstance(approval_request, PSIdentityTargetContractApprovalRequestV1) or approval_request.validate():
+            raise ValueError("PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_REQUEST_INVALID")
         if not isinstance(approval, PSIdentityTargetContractApprovalV1) or approval.validate():
             raise ValueError("PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_INVALID")
         tenant = scope.tenant_ref
@@ -484,7 +619,27 @@ class PSIdentityTargetContractRenewalService:
             "rule_version": scope.rule_version,
             "rule_snapshot_digest": parameter_digests.get("rule_snapshot"),
         }
-        approval_expected = {**expected, "terms_digest": digest(terms.body())}
+        expected_request = PSIdentityTargetContractApprovalRequestV1.create(
+            scope, evidence_snapshot, target_structure_ref=target_structure_ref,
+            requester_ref=approval_request.requester_ref,
+            now=datetime.fromisoformat(approval_request.requested_at.replace("Z", "+00:00")),
+            ttl=datetime.fromisoformat(approval_request.expires_at.replace("Z", "+00:00"))
+                - datetime.fromisoformat(approval_request.requested_at.replace("Z", "+00:00")),
+            reason_codes=approval_request.reason_codes,
+        )
+        if expected_request != approval_request:
+            raise ValueError("PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_REQUEST_BINDING_INVALID")
+        approval_expected = {
+            **expected,
+            "request_ref": approval_request.request_ref,
+            "terms_digest": digest(terms.body()),
+        }
+        approval_issued = datetime.fromisoformat(approval.issued_at.replace("Z", "+00:00"))
+        approval_expires = datetime.fromisoformat(approval.expires_at.replace("Z", "+00:00"))
+        request_issued = datetime.fromisoformat(approval_request.requested_at.replace("Z", "+00:00"))
+        request_expires = datetime.fromisoformat(approval_request.expires_at.replace("Z", "+00:00"))
+        if approval_issued < request_issued or approval_expires > request_expires:
+            raise ValueError("PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_REQUEST_TIME_BINDING_INVALID")
         if not self.approval_verifier.verify(approval, approval_expected, now=instant):
             raise ValueError("PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_VERIFICATION_FAILED")
         issued_at = instant.astimezone(timezone.utc).isoformat()
