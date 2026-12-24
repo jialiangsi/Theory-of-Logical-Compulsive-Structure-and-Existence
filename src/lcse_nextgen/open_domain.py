@@ -2395,7 +2395,7 @@ class OpenDomainPipeline:
                     or blocked_result.input_scope_digest != scope_snapshot.scope_digest
                     or blocked_result.identity_lock_status not in {
                         "INCONCLUSIVE", "REJECTED", "BOUNDED_ONLY",
-                        "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE",
+                        "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE", "CONTRACT_RENEWAL_REQUIRED",
                     }
                 ):
                     raise ValueError("OPEN_DOMAIN_P_ID_BLOCKED_RESULT_BINDING_MISMATCH")
