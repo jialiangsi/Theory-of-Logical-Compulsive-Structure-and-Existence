@@ -818,7 +818,7 @@ def test_proof_source_closure_graph_accepts_exact_nested_leaf_coverage():
     parent_binding = _closure_binding(parent_proof_ref, marker="2")
     direct = _attestation_for_source(
         relation_ref, parent_binding,
-        dependencies=(child_binding.proof_ref,), certificate=parent_certificate,
+        dependencies=(), certificate=parent_certificate,
     )
     child = _attestation_for_source(
         relation_ref, child_binding, parent_ref=parent_proof_ref,

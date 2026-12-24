@@ -298,7 +298,7 @@ def _build_local_source(
         output_structure=output,
         output_digest=digest(output),
     )
-    nodes = tuple(sorted((*child_nodes, root), key=lambda item: item.node_ref))
+    nodes = tuple(child_nodes) + (root,)
     certificate = ProofCertificateV2(
         proof_ref=proof_ref,
         scope_digest=local_scope.scope_digest,
