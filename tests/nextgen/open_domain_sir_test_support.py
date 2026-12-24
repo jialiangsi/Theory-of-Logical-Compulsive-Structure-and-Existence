@@ -2,7 +2,7 @@ from dataclasses import asdict, fields, is_dataclass, replace
 from datetime import timedelta
 
 from lcse_nextgen.eag_ps import digest
-from lcse_nextgen.model import FourValue
+from lcse_nextgen.model import FourValue, StructureSnapshot
 from lcse_nextgen.operations import (
     HMACOperationAuthorityVerifier, OperationDefinitionRecord, OperationRegistry,
 )
@@ -30,6 +30,10 @@ class PostgresOpenDomainSIRAssemblyProvider:
             for field in fields(value):
                 current = getattr(value, field.name)
                 updates[field.name] = self._rebind(current, build_input, field.name)
+            if isinstance(value, StructureSnapshot) and (
+                not value.evidence_refs or set(value.evidence_refs) == {"evidence:anchor"}
+            ):
+                updates["evidence_refs"] = evidence_refs
             return replace(value, **updates)
         if isinstance(value, tuple):
             if field_name in {"evidence_refs", "positive_evidence_refs"} and value and (
