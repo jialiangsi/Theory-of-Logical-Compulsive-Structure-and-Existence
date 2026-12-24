@@ -190,9 +190,14 @@ class PSIdentityPSTrustVerifier:
                 tenant_ref=identity_receipt.tenant_ref, now=now,
             ):
                 return False
+            revocation_issuer_ref = getattr(
+                self.revocation_snapshot_verifier, "issuer_ref", "",
+            )
+            if not isinstance(revocation_issuer_ref, str) or not revocation_issuer_ref:
+                return False
             revocation = self.revocation_snapshot_provider.get_current(
                 tenant_ref=identity_receipt.tenant_ref,
-                issuer_ref=identity_receipt.issuer_ref,
+                issuer_ref=revocation_issuer_ref,
             )
             if (
                 not isinstance(revocation, PSIdentityRevocationSnapshotV1)
