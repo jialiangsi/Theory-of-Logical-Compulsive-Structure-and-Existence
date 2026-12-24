@@ -504,3 +504,14 @@ The research branch is not merged into main. PR creation was unavailable through
 5. OS sandbox and Alpha package/deployment/install/upgrade/rollback/runbook/security/adversarial/load acceptance remain open.
 
 Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof lifecycle / SIR-RuleProtocol handoff integration / Alpha acceptance preparation**. Ecological proof-reference semantics remain `DECLARED_NOT_FORMALIZED`; V6 worker INCONCLUSIVE remains intentional. Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
+
+
+## 2026-12-24 authoritative continuation — bridge trust negatives green
+
+- Active branch: `research/ngm-v6-handoff-integration-2026-12-24`.
+- Verified code/test HEAD: `eee0af4aca22211baea15b9d68ca92d4fd19099d9ba896d9746079ec2b161168`.
+- CI [51587725222](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51587725222): Python 3.11/3.12/3.13 each **782 passed / 3 skipped**; PostgreSQL 16 **69 passed**; compileall/JSON Schema passed.
+- OpenDomain→SIR/RuleProtocol bridge fail-closed tests now cover candidate source-map digest drift, P_id scope digest drift, tenant mismatch in the identity record, and a signed revoked P_id receipt. All assert no protocol runtime invocation on refusal.
+- This is still an injected recording-runtime/test-store integration. PostgreSQL protocol runtime composition, bridge-level durable lifecycle recovery, live authorization/provider dispatch and authoritative readback are not yet demonstrated.
+- Next: backend authority signature/trust refusal, then authenticated tenant PostgreSQL composition and durable request/SIR/lifecycle recovery. P_id contract renewal remains a trusted-authority issuance step, not an automatic reducer self-signing action.
+- V6 ecological subprocess proof closure and durable OpenDomain proof-revalidation outcome projection remain completed at their existing research-kernel claim boundaries. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED` and V6 worker INCONCLUSIVE remains intentional. Alpha NOT_RELEASED; Production GA NOT_STARTED; not merged to main.
