@@ -233,9 +233,12 @@ class OpenDomainProtocolHandoffService:
         protocol_context = dict(protocol_context)
         protocol_context.update({
             "now": instant,
+            "p_id_certificate_ref": trust_receipt.certificate_ref,
+            "p_id_certificate_digest": trust_receipt.certificate_digest,
             "p_id_trust_receipt": trust_receipt,
             "p_id_trust_verifier": trust_verifier,
             "p_id_scope_digest": binding.scope_digest,
+            "evidence_snapshot_digest": sir.evidence_snapshot_digest,
         })
         artifact = compile_sir_v2_to_protocol(
             sir,
