@@ -261,6 +261,12 @@ def test_postgres_proof_revalidation_worker_heartbeats_and_applies_signed_receip
     assert results[0].outcome.status is ProofRevalidationStatus.PASS
     assert executor.renewed_lease is not None
     assert executor.renewed_lease.fencing_token == 1
+    assert store.list_outcomes_for_scope(
+        plan.new_scope.scope_id, plan.new_scope.scope_digest,
+    ) == (results[0].outcome,)
+    assert store.list_outcomes_for_scope(
+        plan.new_scope.scope_id, "f" * 64,
+    ) == ()
     assert store.verify_integrity(verifier)
 
 
