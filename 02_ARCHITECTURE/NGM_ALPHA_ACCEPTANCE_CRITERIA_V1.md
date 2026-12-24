@@ -394,3 +394,14 @@ CI [51625368212](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Stru
 The isolated worker now independently replays the signed P_id certificate payload against the frozen OpenDomain scope and full evidence-store snapshot. It reconstructs the evidence-backed projection with the pinned contract/receipt/evidence/revocation trust roots, regenerates the finite candidate language and manifest, recomputes the truth table and runs the independent EAG-PS certificate checker. A negative test re-signs an invalid certificate payload with a matching digest and confirms refusal.
 
 This closes the worker's P_id signature-versus-proof gap. It does not close ecological relation semantics: the full V6 subprocess relation composition still returns INCONCLUSIVE, and the relation semantic profile is not formalized. Alpha NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 22. Full V6 source closure passes independently; environment derivation remains unformalized (2026-12-24)
+
+CI [51626435498](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51626435498) is fully green at code/test HEAD `2d83a1dccd27a4c44f6fbc4155f3bbb95aa98d93c9a98d85ebd041e8a2efadb0`: Python 3.11/3.12/3.13 each 793 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+The full V6 subprocess fixture now has an exact trusted proof-reference profile. Its preflight assertion confirms that the isolated trust profile verifies both participant P_id certificates and the A→B→C local proof source closure. The subprocess outcome remains INCONCLUSIVE because ENVIRONMENT_DERIVATION semantics are not yet formalized. The worker enforces this boundary and will not promote a valid cryptographic closure to PASS for an unformalized relation.
+
+Existing bounded semantic verifiers cover BOUNDARY_EXCLUSION and BINARY_OPPOSITION within a closed finite object universe. ENVIRONMENT_DERIVATION, ENVIRONMENT_EVOLUTION, NECESSARY_CAUSAL_POSITION_GENERATION and SYMBIOSIS remain unavailable for SATISFIED admission.
+
+Alpha remains NOT_RELEASED. Production GA remains NOT_STARTED.

@@ -522,3 +522,14 @@ CI [51625368212](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Stru
 The isolated V6 worker no longer treats a valid P_id receipt signature plus certificate digest as sufficient. It reconstructs an evidence-backed P_id projector from the frozen bundle scope/evidence snapshot and pinned trust roots, then independently replays the stored finite candidate language, generation manifest, projection and EAG-PS certificate via `PSIdentityReductionService.verify_record` / `check_ps_certificate_detailed`. The replay path is read-only. A test re-signs a receipt over an invalid finite certificate payload with matching certificate digest and confirms the worker rejects it.
 
 The full V6 subprocess composition with real P_id participants and A→B→C local proof attestations remains INCONCLUSIVE. This is not ecological proof satisfaction. The next task is to isolate the INCONCLUSIVE cause and formalize the first ecological relation semantic profile; do not relax fail-closed behavior. Alpha NOT_RELEASED; Production GA NOT_STARTED.
+
+
+## 46. Full V6 source closure verified; relation semantics remain the admission blocker (2026-12-24)
+
+CI [51626435498](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51626435498) is fully green at code/test HEAD `2d83a1dccd27a4c44f6fbc4155f3bbb95aa98d93c9a98d85ebd041e8a2efadb0`: Python 3.11/3.12/3.13 each 793 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+The full V6 test now supplies exact signed rule digests for P_id and local proof reference nodes. The isolated trust profile verifies the complete source closure as True: two participant P_id records and finite-certificate replay, signed identity contracts/receipts/revocation, and the A→B→C local proof chain. The subprocess result remains INCONCLUSIVE, not because the source closure failed, but because ENVIRONMENT_DERIVATION is still DECLARED_NOT_FORMALIZED.
+
+The worker now explicitly refuses to convert a valid cryptographic source closure or trusted rule allowlist into ecological PASS when the relation kind's semantic availability is not FORMALIZED. Existing bounded semantics for BOUNDARY_EXCLUSION and BINARY_OPPOSITION remain the only two ecological kinds currently marked FORMALIZED; their claims are limited to a frozen closed object universe.
+
+Next: implement ENVIRONMENT_DERIVATION semantics from source/expanded P_id certificate comparison, environment-parameter anchoring, target independence, non-alienation and non-inheritance. Then bind the result into both worker and admission gate. Alpha NOT_RELEASED; Production GA NOT_STARTED.

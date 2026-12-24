@@ -1985,3 +1985,41 @@ Missing evidence snapshot remains INCONCLUSIVE; invalid evidence or a certificat
 2. Formalize one first-wave ecological relation kind end-to-end (start with ENVIRONMENT_DERIVATION): freeze exact obligation schema, proof-reference coverage, semantic rule profile, proof checker interpretation, and independent positive/negative fixtures. Only then expose FORMALIZED availability for that exact version/kind.
 3. Prove the same relation's P_id + R(S_n) + local proof closure in a complete V6 subprocess bundle with exact digest echo and tamper/revocation/cross-tenant refusal.
 4. After semantic and V6 gates pass, integrate one controlled real provider and complete Alpha deployment hardening: atomic provider fencing/idempotency, UNKNOWN reconciliation, compensation, authoritative readback, KMS/HSM, OS sandbox, package/rollback/runbooks and adversarial/load acceptance.
+
+
+## 67. V6 source-closure PASS is now separated from ecological semantic admission (2026-12-24)
+
+### Verified checkpoint
+
+- Code/test HEAD: `2d83a1dccd27a4c44f6fbc4155f3bbb95aa98d93c9a98d85ebd041e8a2efadb0`.
+- CI [51626435498](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51626435498) fully green:
+  - Python 3.11/3.12/3.13: **793 passed / 4 skipped** each.
+  - PostgreSQL 16: **71 passed**.
+
+### Exact V6 result
+
+The complete V6 integration test now configures the exact signed rule digests for both P_id receipt-reference and local-proof-certificate-reference nodes. The test first asserts that the isolated trust profile independently verifies the full ecological source closure, including:
+- both real participant P_id records and their independently replayed finite P(S) certificates;
+- signed identity contracts, Ed25519 receipts and revocation snapshots;
+- A→B→C local proof certificates and revalidation receipts;
+- exact V6 bundle, scope, evidence and rule snapshot bindings.
+
+That source-closure verification returns **True**. The subprocess worker nevertheless returns **INCONCLUSIVE**, by design, because the relation kind in this composition is ENVIRONMENT_DERIVATION and its domain semantics are still DECLARED_NOT_FORMALIZED.
+
+The V6 worker now explicitly enforces this separation: cryptographic source closure may be valid, but a trust-profile allowlist or a valid root certificate cannot upgrade an unformalized relation into PASS/SATISFIED. It checks `ecological_relation_availability` after source verification and keeps the decision INCONCLUSIVE until the relation-specific semantic checker is formalized.
+
+### Existing semantic implementation correction
+
+The repository already contains `ecological_relation_semantics.py` v0.1.0, which implements bounded finite semantics for:
+- BOUNDARY_EXCLUSION;
+- BINARY_OPPOSITION.
+
+`ecological_relation_availability` correctly marks these two kinds FORMALIZED within their frozen, closed object-universe limits. This is not universal/open-world semantics. The four first-wave precondition kinds ENVIRONMENT_DERIVATION, ENVIRONMENT_EVOLUTION, NECESSARY_CAUSAL_POSITION_GENERATION and SYMBIOSIS remain DECLARED_NOT_FORMALIZED; the full V6 composition under test is the first of these.
+
+### Next exact work
+
+1. Formalize ENVIRONMENT_DERIVATION from the source definition, not by reusing boundary-exclusion logic: preserve source A's P(S) across the anchored environment change; prove the environment parameter boundary; prove independent target B/C emergence; prove non-alienation and target identity non-inheritance; bind all to the same scope, evidence/rule snapshots and time/rank/precision anchors.
+2. Implement a deterministic semantic verifier that consumes independently verified base-scope and expanded-scope P_id certificates plus the typed relation proof artifact. It must compare source identity projections across the two scopes and verify target identity independence/noninheritance; unknown or conflicting evidence remains INCONCLUSIVE.
+3. Add exact positive, negative, substitution, scope-drift, stale/revoked, cross-tenant and resource-limit tests. Keep ENVIRONMENT_DERIVATION unavailable until this verifier is complete and independently checked.
+4. Wire the same semantic result into V6 worker and the ecological admission gate; only then may the relation progress beyond INCONCLUSIVE.
+5. Proceed to controlled-provider Alpha deployment only after this gate. Alpha NOT_RELEASED; Production GA NOT_STARTED.

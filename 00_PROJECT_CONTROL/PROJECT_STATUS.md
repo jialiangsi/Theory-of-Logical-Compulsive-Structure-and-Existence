@@ -638,3 +638,14 @@ At code/test HEAD `78ec9300c95a8c1164420fb3302dc75c3ca41c43714924fe9b43a567b7421
 The V6 worker now independently reconstructs the evidence-backed P_id projection from the frozen bundle scope/evidence snapshot and pinned trust roots, then replays candidate generation, manifest, finite truth table, receipt bindings and the EAG-PS certificate. A newly signed receipt around an invalid certificate payload is rejected even when its digest binding is internally consistent. Missing source snapshot remains INCONCLUSIVE.
 
 This is a verified P_id replay closure improvement, not full V6 ecological closure. The complete V6 subprocess composition still returns INCONCLUSIVE, and ecological relation availability remains DECLARED_NOT_FORMALIZED. Alpha NOT_RELEASED; Production GA NOT_STARTED. Next: isolate the remaining V6 INCONCLUSIVE source and formalize one first-wave ecological relation's exact proof semantics before any SATISFIED/FORMALIZED status can be emitted.
+
+
+## 2026-12-24 checkpoint: V6 cryptographic source closure PASS; ecological semantics remain INCONCLUSIVE
+
+At code/test HEAD `2d83a1dccd27a4c44f6fbc4155f3bbb95aa98d93c9a98d85ebd041e8a2efadb0`, CI [51626435498](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51626435498) is fully green: Python 3.11/3.12/3.13 each 793 passed / 4 skipped; PostgreSQL 16 71 passed.
+
+The complete V6 test now configures exact signed P_id/local-proof reference rules. The isolated trust profile verifies both participant P_id finite certificates, Ed25519 identity receipts/contracts/revocation, and the A→B→C local proof source closure. The V6 subprocess still returns INCONCLUSIVE by design because the tested relation is ENVIRONMENT_DERIVATION and remains DECLARED_NOT_FORMALIZED.
+
+The worker now enforces the semantic boundary after source verification: valid cryptographic closure is necessary but insufficient for ecological PASS. BOUNDARY_EXCLUSION and BINARY_OPPOSITION already have bounded finite semantics in `ecological_relation_semantics.py` and are FORMALIZED only within a frozen closed object universe. ENVIRONMENT_DERIVATION, ENVIRONMENT_EVOLUTION, NECESSARY_CAUSAL_POSITION_GENERATION and SYMBIOSIS remain unformalized.
+
+Next: formalize ENVIRONMENT_DERIVATION by comparing source P_id certificates across baseline and environment-expanded scopes, binding the environment parameter boundary, independent target emergence, non-alienation and target identity non-inheritance; then wire the semantic result into worker and admission gate. Alpha NOT_RELEASED; Production GA NOT_STARTED.
