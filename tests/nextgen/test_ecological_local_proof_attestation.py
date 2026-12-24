@@ -2229,9 +2229,12 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         relation_artifact_ref,
     )
     assert closure_issues == (), closure_issues
-    assert profile._verify_p_id_attestation(
+    baseline_attestation_verified = profile._verify_p_id_attestation(
         source_bundle, baseline_attestation, NOW,
-    ) is True
+    )
+    assert baseline_attestation_verified is True, getattr(
+        profile, "_last_p_id_attestation_error", "NO_DIAGNOSTIC",
+    )
     assert profile._verify_local_proof_attestation(
         source_bundle, attestation_a, NOW,
     ) is True
