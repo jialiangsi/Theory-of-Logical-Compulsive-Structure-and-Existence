@@ -1580,6 +1580,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         scope, "proof:two-p-id-source:A",
         (source_b["proof"].proof_ref,), (binding_b,), local_authority, NOW,
         rule_digests=source_rule_digests, claim_ref=scope.claim_ref,
+        evidence_refs=baseline_evidence_refs,
         extra_nodes=(baseline_p_id_node, baseline_reference_node),
     )
     provisional_binding_a = _local_source_binding(
