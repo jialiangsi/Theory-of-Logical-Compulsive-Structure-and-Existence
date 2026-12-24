@@ -403,74 +403,6 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
         revoked_receipt_refs=(),
     )
 
-    from lcse_nextgen.proof_revalidation import (
-        Ed25519ProofRevalidationSigner, Ed25519ProofRevalidationVerifier,
-        ProofRevalidationStatus, build_proof_revalidation_plan,
-    )
-    source_plan = build_proof_revalidation_plan(
-        (source_a["proof"], source_b["proof"], source_c["proof"]),
-        ScopeExpansionDelta(relation_scope.to_local_scope()),
-        now=NOW,
-    )
-    source_tasks = {item.proof_ref: item for item in source_plan.tasks}
-    source_private = Ed25519PrivateKey.generate()
-    source_signer_id = "ed25519:proof-revalidation:two-p-id-v4"
-    source_checker_ref = "checker:independent-proof-replay:two-p-id-v4"
-    source_checker_version = "checker:source-proof:1"
-    source_signer = Ed25519ProofRevalidationSigner(
-        source_private, source_signer_id, checker_ref=source_checker_ref,
-    )
-    source_verifier = Ed25519ProofRevalidationVerifier(
-        source_private.public_key(), source_signer_id,
-        checker_ref=source_checker_ref,
-    )
-
-    def make_local_source_attestation(source, binding, parent_ref=""):
-        proof = source["proof"]
-        certificate = source["certificate"]
-        contract = source["contract"]
-        task = source_tasks[proof.proof_ref]
-        replay_digest = digest({
-            "proof_ref": proof.proof_ref,
-            "certificate_digest": proof.certificate_digest,
-            "source_scope_digest": proof.scope.scope_digest,
-            "source_contract_ref": contract.contract_ref,
-            "revalidation_plan_id": source_plan.plan_id,
-        })
-        receipt = source_signer.sign(
-            task,
-            status=ProofRevalidationStatus.PASS,
-            checker_version=source_checker_version,
-            issued_at=(NOW - timedelta(minutes=1)).isoformat(),
-            expires_at=(NOW + timedelta(hours=1)).isoformat(),
-            certificate_digest=proof.certificate_digest,
-            dependency_refs=proof.dependency_refs,
-            evidence_refs=proof.evidence_refs,
-            assumption_refs=proof.assumption_refs,
-            checker_ref=source_checker_ref,
-            input_bundle_digest=replay_digest,
-        )
-        return EcologicalProofReferenceAttestation(
-            relation_ref=relation_artifact_ref,
-            binding=binding,
-            parent_proof_ref=parent_ref,
-            source_proof=proof,
-            source_certificate=certificate,
-            source_scope_snapshot=source["scope_snapshot"],
-            source_target_contract=contract,
-            source_revalidation_task=task,
-            source_revalidation_receipt=receipt,
-            source_replay_bundle_digest=replay_digest,
-        )
-
-    attestation_a = make_local_source_attestation(source_a, binding_a)
-    attestation_b = make_local_source_attestation(
-        source_b, binding_b, parent_ref=source_a["proof"].proof_ref,
-    )
-    attestation_c = make_local_source_attestation(
-        source_c, binding_c, parent_ref=source_b["proof"].proof_ref,
-    )
-
     local_authority = HMACProofTargetContractAuthority(
         b"multi-hop-local-proof-target-contract-key-32-bytes",
         "issuer:multi-hop-local-proof-target-contract",
@@ -1743,6 +1675,75 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         expires_at=(NOW + timedelta(minutes=2)).isoformat(),
         revoked_receipt_refs=(),
     )
+
+    from lcse_nextgen.proof_revalidation import (
+        Ed25519ProofRevalidationSigner, Ed25519ProofRevalidationVerifier,
+        ProofRevalidationStatus, build_proof_revalidation_plan,
+    )
+    source_plan = build_proof_revalidation_plan(
+        (source_a["proof"], source_b["proof"], source_c["proof"]),
+        ScopeExpansionDelta(relation_scope.to_local_scope()),
+        now=NOW,
+    )
+    source_tasks = {item.proof_ref: item for item in source_plan.tasks}
+    source_private = Ed25519PrivateKey.generate()
+    source_signer_id = "ed25519:proof-revalidation:two-p-id-v4"
+    source_checker_ref = "checker:independent-proof-replay:two-p-id-v4"
+    source_checker_version = "checker:source-proof:1"
+    source_signer = Ed25519ProofRevalidationSigner(
+        source_private, source_signer_id, checker_ref=source_checker_ref,
+    )
+    source_verifier = Ed25519ProofRevalidationVerifier(
+        source_private.public_key(), source_signer_id,
+        checker_ref=source_checker_ref,
+    )
+
+    def make_local_source_attestation(source, binding, parent_ref=""):
+        proof = source["proof"]
+        certificate = source["certificate"]
+        contract = source["contract"]
+        task = source_tasks[proof.proof_ref]
+        replay_digest = digest({
+            "proof_ref": proof.proof_ref,
+            "certificate_digest": proof.certificate_digest,
+            "source_scope_digest": proof.scope.scope_digest,
+            "source_contract_ref": contract.contract_ref,
+            "revalidation_plan_id": source_plan.plan_id,
+        })
+        receipt = source_signer.sign(
+            task,
+            status=ProofRevalidationStatus.PASS,
+            checker_version=source_checker_version,
+            issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+            expires_at=(NOW + timedelta(hours=1)).isoformat(),
+            certificate_digest=proof.certificate_digest,
+            dependency_refs=proof.dependency_refs,
+            evidence_refs=proof.evidence_refs,
+            assumption_refs=proof.assumption_refs,
+            checker_ref=source_checker_ref,
+            input_bundle_digest=replay_digest,
+        )
+        return EcologicalProofReferenceAttestation(
+            relation_ref=relation_artifact_ref,
+            binding=binding,
+            parent_proof_ref=parent_ref,
+            source_proof=proof,
+            source_certificate=certificate,
+            source_scope_snapshot=source["scope_snapshot"],
+            source_target_contract=contract,
+            source_revalidation_task=task,
+            source_revalidation_receipt=receipt,
+            source_replay_bundle_digest=replay_digest,
+        )
+
+    attestation_a = make_local_source_attestation(source_a, binding_a)
+    attestation_b = make_local_source_attestation(
+        source_b, binding_b, parent_ref=source_a["proof"].proof_ref,
+    )
+    attestation_c = make_local_source_attestation(
+        source_c, binding_c, parent_ref=source_b["proof"].proof_ref,
+    )
+
     participant_contracts = {item.participant_ref: contracts[item.participant_ref]
                               for item in participant_bindings}
     participant_records = {
