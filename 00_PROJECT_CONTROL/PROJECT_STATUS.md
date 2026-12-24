@@ -545,3 +545,12 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 - Test-level OpenDomain→SIR→RuleProtocol→PostgreSQL persistence, provider-timeout restart recovery, independent readback, tenant isolation and immutable snapshot gates are now integrated.
 - Still open: authority-approved durable P_id target-contract renewal; ecological proof-reference semantics; production KMS/HSM and provider-specific idempotency/fencing; live external readback; OS sandbox; Alpha package/install/upgrade/rollback/runbook/security/load acceptance.
 - Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main. Do not promote ecological relation semantics from DECLARED_NOT_FORMALIZED or V6 INCONCLUSIVE.
+
+
+## 2026-12-24 authoritative continuation — P_id contract renewal state semantics corrected
+
+- Verified code/test HEAD `8bd50b1e556ba3445bb7616647730af0ca28eaaa0f33a45ac4a656abbbd869e7`; CI [51590840686](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51590840686): Python 3.11/3.12/3.13 each 782 passed / 4 skipped; PostgreSQL 16 70 passed.
+- Missing exact-scope signed P_id contract now returns INCONCLUSIVE with `P_ID_CONTRACT_RENEWAL_REQUIRED`, not REJECTED. This preserves the distinction between a missing authority prerequisite and a structural falsifier. Object-domain/semantic expansion remain unresolved until a fresh signed contract for the new scope is stored; then reduction issues a fresh P_id receipt.
+- Next engineering priority: authority-side contract renewal service that receives approved target-extension/candidate-language terms, signs a new scope-bound contract with a dedicated authority key, persists and verifies it through the PostgreSQL immutable contract store, and triggers reducer re-execution. The AI/reducer must not have the signing key.
+- PostgreSQL OpenDomain→SIR/RuleProtocol handoff, lifecycle timeout recovery, readback, tenant isolation and immutable request/SIR snapshot tests remain green at their stated deterministic test-provider boundary.
+- Alpha NOT_RELEASED; Production GA NOT_STARTED; no main merge. Ecological relation semantics remain DECLARED_NOT_FORMALIZED and V6 worker INCONCLUSIVE remains intentional.
