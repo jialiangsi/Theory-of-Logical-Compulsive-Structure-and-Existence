@@ -1009,6 +1009,44 @@ class PSIdentityReductionService:
             return result(PSIdentityLockStatus.REJECTED)
 
 
+    def has_current_contract(
+        self, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any, *,
+        target_structure_ref: str, now: datetime,
+    ) -> bool:
+        """Check exact-scope authority contract availability without issuing a receipt."""
+        if (
+            not isinstance(scope, OpenDomainScopeSnapshot)
+            or scope.validate()
+            or not isinstance(now, datetime)
+            or now.tzinfo is None
+        ):
+            raise ValueError("P_ID_CONTRACT_AVAILABILITY_INPUT_INVALID")
+        try:
+            projection = self.projector.project(
+                scope, evidence_snapshot,
+                target_structure_ref=target_structure_ref,
+                generation=None, now=now,
+            )
+        except ValueError as exc:
+            if str(exc) == "PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND":
+                return False
+            raise
+        if not isinstance(projection, PSReductionProjection) or projection.validate():
+            raise ValueError("P_ID_CONTRACT_AVAILABILITY_PROJECTION_INVALID")
+        expected_scope = scope.to_identity_local_scope(target_structure_ref)
+        if (
+            projection.tenant_ref != scope.tenant_ref
+            or projection.scope_digest != expected_scope.scope_digest
+            or projection.target_structure_ref != target_structure_ref
+            or projection.source_evidence_snapshot_digest != evidence_snapshot.snapshot_digest
+            or projection.scope_evidence_snapshot_digest != scope.evidence_domain.snapshot_digest
+            or projection.rule_snapshot_ref != scope.rule_snapshot_ref
+            or projection.rule_version != scope.rule_version
+            or projection.rule_snapshot_digest != dict(scope.parameter_digests).get("rule_snapshot")
+        ):
+            raise ValueError("P_ID_CONTRACT_AVAILABILITY_SCOPE_BINDING_INVALID")
+        return True
+
     def verify_record(
         self, *, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any,
         receipt_ref: str, now: datetime,
