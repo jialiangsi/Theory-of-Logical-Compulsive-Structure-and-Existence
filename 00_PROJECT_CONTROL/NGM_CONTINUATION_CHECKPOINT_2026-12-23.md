@@ -1651,3 +1651,40 @@ Next: add backend-authority signature/trust failure at the bridge boundary, then
 ### Next exact task
 
 Compose `OpenDomainProtocolHandoffService` with the real `create_postgres_protocol_runtime` and authenticated tenant application boundary. Reuse the existing PostgreSQL protocol-runtime integration fixture and add bridge-level persistence, crash recovery, audit-chain and refusal tests. Continue to treat P_id target-contract renewal as an independent authority-approved signing step. External authorization/provider/readback and OS sandbox gates remain open; Alpha and Production GA are not achieved.
+
+
+## 58. PostgreSQL OpenDomain handoff runtime persistence, restart recovery and tenant isolation (2026-12-24)
+
+### Verified checkpoint
+
+- Code/test HEAD: `84e126e801d604936e7590f2d5ec276bcf9ad30a99a1d9eeb1c586449f137c47`.
+- CI run [51600579858](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51600579858) fully green:
+  - Python 3.11/3.12/3.13: **782 passed / 4 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **70 passed**.
+  - compileall and JSON schema validation passed.
+
+### What the new E2E actually proves
+
+- New test: `tests/nextgen/test_postgres_open_domain_protocol_bridge.py`.
+- It calls the real `OpenDomainProtocolHandoffService` with a P_id receipt/identity binding and SIR whose candidate source-map digest is checked; the service delegates to the real `create_postgres_protocol_runtime`.
+- The PostgreSQL protocol runtime persists the canonical RuleProtocol request/SIR pair and lifecycle/audit events. The test reads the pair back, checks exact SIR/request hash binding and audit-chain integrity, and observes `VERIFIED_COMMITTED`.
+- It then constructs a fresh runtime composition over the same PostgreSQL stores and resumes the already committed protocol. The simulated execution provider is called exactly once, proving restart recovery does not redispatch a completed operation.
+- A different tenant context cannot read either request/SIR snapshot or lifecycle record.
+- The test uses PostgreSQL 16, a real tenant-RLS app role and a request snapshot table matching migration 032. The test setup creates that request-snapshot table in its isolated schema rather than applying the full production migration chain in this test.
+- Trust dependencies and providers are test fixtures: in-memory candidate/identity stores, signed test P_id/backend material, and deterministic simulated authorization/execution/readback/compensation providers. Thus the E2E proves durable protocol-store composition and state-machine recovery, not a live provider side effect, live OIDC/JWT verification, production KMS/HSM, or authoritative external-system readback.
+
+### Updated closure boundary
+
+- Newly demonstrated: OpenDomain handoff → SIR/RuleProtocol → PostgreSQL request/SIR snapshot + lifecycle journal → audit verification → fresh-runtime resume → tenant-isolated readback.
+- Still not demonstrated: composition of the bridge itself inside `create_postgres_open_domain_application()` under its real authenticated-principal/claim-authorizer/rate-limiter/scope-resolver boundary; durable PostgreSQL P_id candidate/identity/contract stores feeding this exact bridge path; migration-runner deployment of all required migrations in a production-like schema; external authorization/provider effects and independent authoritative readback.
+- P_id identity reduction remains scope-bound and requires a pre-issued authority-signed target contract. On a changed identity scope, the resolver must find a newly signed contract for the new scope digest; no reducer self-issuance is permitted.
+- Ecological proof-reference semantics remain `DECLARED_NOT_FORMALIZED`; V6 worker INCONCLUSIVE remains intentional. This E2E does not change the existing V6 semantic claim boundary.
+- Alpha remains NOT_RELEASED; Production GA remains NOT_STARTED; this research branch is not merged to main.
+
+### Next exact tasks
+
+1. Add an authenticated OpenDomain application → bridge orchestration seam that binds the same server-derived tenant context, requires an explicit admissible candidate, invokes a trusted deterministic SIR builder, and refuses before protocol runtime on principal/claim/scope/P_id failure. Do not select an arbitrary candidate or accept SIR supplied by an untrusted model/request.
+2. Extend the PostgreSQL E2E to exercise the actual `create_postgres_open_domain_application()` and its authenticated tenant context, with PostgreSQL candidate, P_id identity-record and target-contract stores. Use migration-runner-applied schema and least-privilege runtime role, not test-only schema shortcuts.
+3. Exercise P_id target-contract renewal as a two-party flow: reducer emits a typed renewal requirement for the exact new scope digest; independent authorized issuer signs the new contract; store persists and reads it back; only then may reduction issue a fresh receipt. Until then return a typed pending/inconclusive state and do not reuse the prior contract.
+4. Continue SIR/RuleProtocol → authorization → provider-side atomic fencing/idempotency → independent postcondition evidence/readback → VERIFIED_COMMITTED or explicit UNKNOWN/compensation flow.
+5. Harden checker OS sandbox and Alpha packaging/deployment/install/upgrade/rollback/security/adversarial/load acceptance.
