@@ -141,7 +141,8 @@ def test_authenticated_application_binds_tenant_through_trusted_sir_and_handoff(
     result = service.execute_and_handoff(
         principal(), request(), idempotency_key="idem:alpha", candidate_id="candidate:alpha",
     )
-    assert result.open_domain_result is application.service.result
+    assert result.open_domain_result.request_id == "idem:alpha"
+    assert result.open_domain_result.claim_id == application.service.result.claim_id
     assert result.handoff.lifecycle_state == "VERIFIED_COMMITTED"
     assert application.service.calls == [("tenant:alpha", "idem:alpha")]
     assert builder.build_calls == ["candidate:alpha"]
