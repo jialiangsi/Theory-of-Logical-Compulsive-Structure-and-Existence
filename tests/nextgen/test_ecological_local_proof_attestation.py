@@ -221,6 +221,7 @@ def _local_source_binding(
 def _build_local_source(
     base_scope, proof_ref, dependencies, child_bindings, authority, now, *,
     rule_digests=None, claim_ref=None, evidence_refs=(),
+    certificate_evidence_refs=None,
     root_rule_ref="rule:source-proof:root", extra_nodes=(),
 ):
     assignment = {
@@ -299,12 +300,16 @@ def _build_local_source(
         output_digest=digest(output),
     )
     nodes = tuple(child_nodes) + (root,)
+    complete_evidence_refs = tuple(sorted(set(
+        evidence_refs if certificate_evidence_refs is None
+        else certificate_evidence_refs
+    )))
     certificate = ProofCertificateV2(
         proof_ref=proof_ref,
         scope_digest=local_scope.scope_digest,
         root_node_ref=root.node_ref,
         nodes=nodes,
-        evidence_refs=tuple(evidence_refs),
+        evidence_refs=complete_evidence_refs,
         assumption_refs=(),
         created_at=now.isoformat(),
         rule_protocol_digest=rule_protocol_digest_v2(nodes),
@@ -1759,6 +1764,9 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
         evidence_refs=(source_proof_evidence_refs["A"],),
+        certificate_evidence_refs=tuple(sorted((
+            source_proof_evidence_refs["A"], *baseline_evidence_refs,
+        ))),
         root_rule_ref=source_root_rule_refs["A"],
         extra_nodes=(baseline_reference_node,),
     )
