@@ -801,6 +801,20 @@ class OpenDomainScopeSnapshot:
                         "proof_target_contract_ref": item.proof_target_contract_ref,
                         "proof_obligation_kinds": item.proof_obligation_kinds,
                         "required_proof_refs": item.required_proof_refs,
+                        **({
+                            "environment_parameter_ref": item.environment_parameter_ref,
+                            "environment_parameter_proof_ref": item.environment_parameter_proof_ref,
+                            "parameter_boundary_digest": item.parameter_boundary_digest,
+                            "environment_parameter_boundary": (
+                                item.environment_parameter_boundary.body()
+                                if item.environment_parameter_boundary is not None else None
+                            ),
+                        } if (
+                            getattr(item, "environment_parameter_boundary", None) is not None
+                            or getattr(item, "environment_parameter_ref", "")
+                            or getattr(item, "environment_parameter_proof_ref", "")
+                            or getattr(item, "parameter_boundary_digest", "")
+                        ) else {}),
                     } if hasattr(item, "relation_kind") else {
                         "constraint_ref": item.constraint_ref,
                         "relation_ref": item.relation_ref,

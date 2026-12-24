@@ -208,6 +208,106 @@ class EcologicalRelationConstraintElementProofInput:
 
 
 @dataclass(frozen=True)
+class EcologicalEnvironmentParameterBoundaryV1:
+    """Frozen baseline→expanded environment parameter boundary.
+
+    Scope basis digests deliberately exclude relation_constraints, avoiding a
+    circular digest when this boundary is carried by an ecological relation.
+    Value digests commit to canonical parameter-value sets, not free text.
+    """
+    parameter_ref: str
+    baseline_value_digest: str
+    expanded_value_digest: str
+    baseline_scope_basis_digest: str
+    expanded_scope_basis_digest: str
+    baseline_object_domain_digest: str
+    expanded_object_domain_digest: str
+    baseline_evidence_snapshot_digest: str
+    expanded_evidence_snapshot_digest: str
+    baseline_rule_snapshot_digest: str
+    expanded_rule_snapshot_digest: str
+    logic_layer_ref: str
+    precision_ref: str
+    limiting_standard_ref: str
+    application_range_ref: str
+    time_window_ref: str
+    rank_ref: str
+    boundary_digest: str
+
+    def body(self) -> dict:
+        return {
+            "schema": "lcse-ecological-environment-parameter-boundary/1",
+            "parameter_ref": self.parameter_ref,
+            "baseline_value_digest": self.baseline_value_digest,
+            "expanded_value_digest": self.expanded_value_digest,
+            "baseline_scope_basis_digest": self.baseline_scope_basis_digest,
+            "expanded_scope_basis_digest": self.expanded_scope_basis_digest,
+            "baseline_object_domain_digest": self.baseline_object_domain_digest,
+            "expanded_object_domain_digest": self.expanded_object_domain_digest,
+            "baseline_evidence_snapshot_digest": self.baseline_evidence_snapshot_digest,
+            "expanded_evidence_snapshot_digest": self.expanded_evidence_snapshot_digest,
+            "baseline_rule_snapshot_digest": self.baseline_rule_snapshot_digest,
+            "expanded_rule_snapshot_digest": self.expanded_rule_snapshot_digest,
+            "logic_layer_ref": self.logic_layer_ref,
+            "precision_ref": self.precision_ref,
+            "limiting_standard_ref": self.limiting_standard_ref,
+            "application_range_ref": self.application_range_ref,
+            "time_window_ref": self.time_window_ref,
+            "rank_ref": self.rank_ref,
+        }
+
+    @classmethod
+    def create(cls, **values):
+        provisional = cls(**values, boundary_digest="")
+        return cls(**values, boundary_digest=digest(provisional.body()))
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if (
+            not isinstance(self.parameter_ref, str)
+            or not self.parameter_ref.strip()
+            or self.parameter_ref.startswith("proof:")
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_PARAMETER_REF_INVALID")
+        digest_fields = (
+            "baseline_value_digest", "expanded_value_digest",
+            "baseline_scope_basis_digest", "expanded_scope_basis_digest",
+            "baseline_object_domain_digest", "expanded_object_domain_digest",
+            "baseline_evidence_snapshot_digest", "expanded_evidence_snapshot_digest",
+            "baseline_rule_snapshot_digest", "expanded_rule_snapshot_digest",
+        )
+        for name in digest_fields:
+            value = getattr(self, name)
+            if (
+                not isinstance(value, str) or len(value) != 64
+                or any(ch not in "0123456789abcdef" for ch in value)
+            ):
+                issues.append("ECOLOGICAL_ENVIRONMENT_PARAMETER_" + name.upper() + "_INVALID")
+        if self.baseline_value_digest == self.expanded_value_digest:
+            issues.append("ECOLOGICAL_ENVIRONMENT_PARAMETER_VALUE_DID_NOT_CHANGE")
+        if self.baseline_scope_basis_digest == self.expanded_scope_basis_digest:
+            issues.append("ECOLOGICAL_ENVIRONMENT_PARAMETER_SCOPE_BASIS_DID_NOT_CHANGE")
+        for name, value in (
+            ("logic_layer_ref", self.logic_layer_ref),
+            ("precision_ref", self.precision_ref),
+            ("limiting_standard_ref", self.limiting_standard_ref),
+            ("application_range_ref", self.application_range_ref),
+            ("time_window_ref", self.time_window_ref),
+            ("rank_ref", self.rank_ref),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                issues.append("ECOLOGICAL_ENVIRONMENT_PARAMETER_" + name.upper() + "_REQUIRED")
+        if (
+            not isinstance(self.boundary_digest, str)
+            or len(self.boundary_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in self.boundary_digest)
+            or self.boundary_digest != digest(self.body())
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_PARAMETER_BOUNDARY_DIGEST_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
 class EcologicalRelationProofInputs:
     kind: EcologicalRelationKind
     participant_refs: tuple[str, ...]
@@ -218,6 +318,8 @@ class EcologicalRelationProofInputs:
     domain_rule_snapshot_digest: str
     parameter_boundary_digest: str
     environment_parameter_ref: str = ""
+    environment_parameter_proof_ref: str = ""
+    environment_parameter_boundary: EcologicalEnvironmentParameterBoundaryV1 | None = None
     participant_independence_proof_refs: tuple[str, ...] = ()
     transition_necessity_proof_refs: tuple[str, ...] = ()
     source_core_preservation_proof_ref: str = ""
@@ -246,6 +348,10 @@ def ecological_relation_assignment_digest(
     proof_obligation_kinds: tuple[str, ...],
     required_proof_refs: tuple[str, ...],
     relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = (),
+    environment_parameter_ref: str = "",
+    environment_parameter_proof_ref: str = "",
+    parameter_boundary_digest: str = "",
+    environment_parameter_boundary: EcologicalEnvironmentParameterBoundaryV1 | None = None,
 ) -> str:
     payload = {
         "relation_kind": relation_kind.value,
@@ -253,6 +359,13 @@ def ecological_relation_assignment_digest(
         "proof_obligation_kinds": list(proof_obligation_kinds),
         "required_proof_refs": list(required_proof_refs),
     }
+    if environment_parameter_boundary is not None:
+        payload["environment_parameter"] = {
+            "parameter_ref": environment_parameter_ref,
+            "proof_ref": environment_parameter_proof_ref,
+            "parameter_boundary_digest": parameter_boundary_digest,
+            "boundary": environment_parameter_boundary.body(),
+        }
     if relation_constraint_element_bindings:
         payload["relation_constraint_element_bindings"] = [
             asdict(item) for item in relation_constraint_element_bindings
@@ -272,6 +385,10 @@ class EcologicalRelationConstraint:
     proof_obligation_kinds: tuple[str, ...]
     required_proof_refs: tuple[str, ...]
     relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = ()
+    environment_parameter_ref: str = ""
+    environment_parameter_proof_ref: str = ""
+    parameter_boundary_digest: str = ""
+    environment_parameter_boundary: EcologicalEnvironmentParameterBoundaryV1 | None = None
 
     def validate(self, graph_domain: object) -> tuple[str, ...]:
         issues: list[str] = []
@@ -359,6 +476,33 @@ class EcologicalRelationConstraint:
                 or not element_obligations.issubset(set(self.proof_obligation_kinds))
             ):
                 issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDING_COVERAGE_INVALID")
+        environment_fields_present = bool(
+            self.environment_parameter_ref
+            or self.environment_parameter_proof_ref
+            or self.parameter_boundary_digest
+            or self.environment_parameter_boundary is not None
+        )
+        environment_kinds = {
+            EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+            EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        }
+        if environment_fields_present and self.relation_kind not in environment_kinds:
+            issues.append("ECOLOGICAL_RELATION_ENVIRONMENT_PARAMETER_FIELDS_NOT_APPLICABLE")
+        if self.environment_parameter_boundary is not None:
+            boundary = self.environment_parameter_boundary
+            if not isinstance(boundary, EcologicalEnvironmentParameterBoundaryV1):
+                issues.append("ECOLOGICAL_RELATION_ENVIRONMENT_PARAMETER_BOUNDARY_INVALID")
+            else:
+                issues.extend(boundary.validate())
+                if (
+                    self.environment_parameter_ref != boundary.parameter_ref
+                    or self.parameter_boundary_digest != boundary.boundary_digest
+                    or not isinstance(self.environment_parameter_proof_ref, str)
+                    or not self.environment_parameter_proof_ref.startswith("proof:")
+                    or self.environment_parameter_proof_ref not in self.required_proof_refs
+                    or "ENVIRONMENT_PARAMETER_ANCHORED" not in self.proof_obligation_kinds
+                ):
+                    issues.append("ECOLOGICAL_RELATION_ENVIRONMENT_PARAMETER_BINDING_MISMATCH")
         if (
             isinstance(self.relation_kind, EcologicalRelationKind)
             and isinstance(self.proof_obligation_kinds, tuple)
@@ -372,6 +516,8 @@ class EcologicalRelationConstraint:
             expected = ecological_relation_assignment_digest(
                 self.relation_kind, self.relation_constraint_basis_digest,
                 self.proof_obligation_kinds, self.required_proof_refs, bindings,
+                self.environment_parameter_ref, self.environment_parameter_proof_ref,
+                self.parameter_boundary_digest, self.environment_parameter_boundary,
             )
             if expected != self.proof_target_assignment_digest:
                 issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ASSIGNMENT_DIGEST_MISMATCH")
@@ -403,6 +549,10 @@ def build_ecological_relation_constraint(
         proof_obligation_kinds=preconditions.proof_obligation_kinds,
         required_proof_refs=preconditions.required_proof_refs,
         relation_constraint_element_bindings=preconditions.relation_constraint_element_bindings,
+        environment_parameter_ref=preconditions.environment_parameter_ref,
+        environment_parameter_proof_ref=preconditions.environment_parameter_proof_ref,
+        parameter_boundary_digest=preconditions.parameter_boundary_digest,
+        environment_parameter_boundary=preconditions.environment_parameter_boundary,
     )
 
 
@@ -415,6 +565,10 @@ class EcologicalRelationPreconditionResult:
     relation_kind: EcologicalRelationKind | None = None
     proof_obligation_kinds: tuple[str, ...] = ()
     relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = ()
+    environment_parameter_ref: str = ""
+    environment_parameter_proof_ref: str = ""
+    parameter_boundary_digest: str = ""
+    environment_parameter_boundary: EcologicalEnvironmentParameterBoundaryV1 | None = None
 
     @property
     def proof_target_assignment_digest(self) -> str:
@@ -424,6 +578,8 @@ class EcologicalRelationPreconditionResult:
             self.relation_kind, self.relation_constraint_basis_digest,
             self.proof_obligation_kinds, self.required_proof_refs,
             self.relation_constraint_element_bindings,
+            self.environment_parameter_ref, self.environment_parameter_proof_ref,
+            self.parameter_boundary_digest, self.environment_parameter_boundary,
         )
 
 
@@ -621,12 +777,34 @@ def resolve_ecological_relation_preconditions(
     ):
         issues.append("ECOLOGICAL_RELATION_TRANSITION_NECESSITY_PROOFS_REQUIRED")
 
+    if inputs.kind in {
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+    }:
+        require("environment_parameter_proof_ref", inputs.environment_parameter_proof_ref)
+        if (
+            not isinstance(inputs.environment_parameter_ref, str)
+            or not inputs.environment_parameter_ref.strip()
+            or inputs.environment_parameter_ref.startswith("proof:")
+        ):
+            issues.append("ECOLOGICAL_RELATION_ENVIRONMENT_PARAMETER_REF_INVALID")
+        boundary = inputs.environment_parameter_boundary
+        if not isinstance(boundary, EcologicalEnvironmentParameterBoundaryV1):
+            issues.append("ECOLOGICAL_RELATION_ENVIRONMENT_PARAMETER_BOUNDARY_REQUIRED")
+        else:
+            issues.extend(boundary.validate())
+            if (
+                boundary.parameter_ref != inputs.environment_parameter_ref
+                or boundary.boundary_digest != inputs.parameter_boundary_digest
+                or boundary.expanded_scope_basis_digest != inputs.scope_digest
+                or boundary.expanded_evidence_snapshot_digest != inputs.evidence_snapshot_digest
+                or boundary.expanded_rule_snapshot_digest != inputs.domain_rule_snapshot_digest
+            ):
+                issues.append("ECOLOGICAL_RELATION_ENVIRONMENT_PARAMETER_BOUNDARY_INPUT_MISMATCH")
     if inputs.kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION:
-        require("environment_parameter_ref", inputs.environment_parameter_ref)
         require("source_core_preservation_proof_ref", inputs.source_core_preservation_proof_ref)
         require("source_non_alienation_proof_ref", inputs.source_non_alienation_proof_ref)
     elif inputs.kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
-        require("environment_parameter_ref", inputs.environment_parameter_ref)
         require("source_core_breakage_proof_ref", inputs.source_core_breakage_proof_ref)
         require("source_categorical_alienation_proof_ref", inputs.source_categorical_alienation_proof_ref)
         if (
@@ -718,7 +896,7 @@ def resolve_ecological_relation_preconditions(
             binding.non_substitution_proof_ref,
         ))
     for value in (
-        inputs.environment_parameter_ref, inputs.source_core_preservation_proof_ref,
+        inputs.environment_parameter_proof_ref, inputs.source_core_preservation_proof_ref,
         inputs.source_non_alienation_proof_ref, inputs.source_core_breakage_proof_ref,
         inputs.source_categorical_alienation_proof_ref,
         inputs.no_external_environment_proof_ref, inputs.source_precedence_proof_ref,
@@ -732,8 +910,17 @@ def resolve_ecological_relation_preconditions(
         if isinstance(value, str) and value.strip():
             required_refs.add(value)
     return EcologicalRelationPreconditionResult(
-        status, basis_digest, tuple(sorted(required_refs)), tuple(sorted(set(issues))),
-        inputs.kind, proof_obligation_kinds, valid_constraint_bindings,
+        status=status,
+        relation_constraint_basis_digest=basis_digest,
+        required_proof_refs=tuple(sorted(required_refs)),
+        issues=tuple(sorted(set(issues))),
+        relation_kind=inputs.kind,
+        proof_obligation_kinds=proof_obligation_kinds,
+        relation_constraint_element_bindings=valid_constraint_bindings,
+        environment_parameter_ref=inputs.environment_parameter_ref,
+        environment_parameter_proof_ref=inputs.environment_parameter_proof_ref,
+        parameter_boundary_digest=inputs.parameter_boundary_digest,
+        environment_parameter_boundary=inputs.environment_parameter_boundary,
     )
 
 
