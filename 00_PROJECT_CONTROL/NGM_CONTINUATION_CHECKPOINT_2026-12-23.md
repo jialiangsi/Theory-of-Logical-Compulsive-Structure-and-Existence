@@ -1598,3 +1598,31 @@ This test exercises the handoff service with synthetic candidate/identity stores
 - Each case asserts that `OpenDomainProtocolHandoffService.handoff` raises a fail-closed error and the recording protocol runtime call count does not increase. This directly tests the no-handoff-before-trust-check property.
 - The last completed full-green CI remains run `51586494882` at code/test HEAD `0d4b571...` (782 passed / 3 skipped on Python 3.11/3.12/3.13; PostgreSQL 16 69 passed). CI run `51586893403` for the new negative cases is queued behind a prior same-branch run that has not reported completion; do not claim the new cases green until a completed run is observed.
 - No production source changed in this increment. Next: complete CI, then add stale/revoked receipt and backend-signature negatives before PostgreSQL runtime composition.
+
+
+## 55. Revoked P_id and bridge refusal-before-runtime suite verified (2026-12-24)
+
+### Verified checkpoint
+
+- Active continuation branch: `research/ngm-v6-handoff-integration-2026-12-24`.
+- Code/test HEAD: `eee0af4aca22211baea15b9d68ca92d4fd19099d9ba896d9746079ec2b161168`.
+- CI run [51587725222](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51587725222) fully green:
+  - Python 3.11/3.12/3.13: **782 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+  - compileall and JSON schema checks passed.
+
+### Bridge adversarial coverage
+
+The OpenDomain→SIR/RuleProtocol bridge integration test now verifies fail-closed refusal before protocol runtime invocation for:
+1. candidate payload digest drift against the SIR source-map binding;
+2. P_id identity binding scope-digest drift;
+3. identity record tenant mismatch against its signed receipt;
+4. a validly signed P_id receipt that appears in the signed revocation snapshot.
+
+Each refusal asserts that the recording protocol runtime call count remains unchanged. The revocation case reaches the actual RuleProtocol P_id trust verifier and fails with `RULE_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID`. The positive path continues to verify Ed25519 receipt/revocation/evidence binding, signed backend resolution, SIR/0.2 lowering and RuleProtocol 2.2 compilation.
+
+### Claim boundary and next work
+
+These are test-store and recording-runtime bridge tests. They do not yet prove PostgreSQL bridge composition, durable protocol recovery from this bridge, live authorization, external provider effects, or authoritative readback. No production source code was changed in this increment.
+
+Next: add backend-authority signature/trust failure at the bridge boundary, then compose the bridge with `create_postgres_protocol_runtime` and the authenticated tenant OpenDomain application. Fresh P_id target-contract issuance remains an explicit independent authority action; do not self-sign or clone a new identity contract when scope/language changes. Alpha and Production GA remain unreleased.
