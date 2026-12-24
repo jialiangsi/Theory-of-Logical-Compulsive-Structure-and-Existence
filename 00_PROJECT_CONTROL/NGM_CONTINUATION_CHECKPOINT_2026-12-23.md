@@ -1659,3 +1659,29 @@ Compose `OpenDomainProtocolHandoffService` with the real `create_postgres_protoc
 - Added `tests/nextgen/test_postgres_open_domain_protocol_bridge.py`: it composes `OpenDomainProtocolHandoffService` with the actual `create_postgres_protocol_runtime`, a tenant-RLS protocol store, immutable request/SIR snapshot table, PostgreSQL evidence store, Ed25519 lifecycle verifiers/signers, and the existing deterministic validation/authorization/execution/readback providers.
 - Intended acceptance: the OpenDomain handoff must finish at `VERIFIED_COMMITTED`; the exact request/SIR pair must persist and hash-verify; lifecycle audit chain must verify; restart/resume must remain terminal and must not re-execute the provider.
 - The test has not yet been executed in a completed CI run. Its expected success, database schema compatibility, and readback evidence binding remain unverified. Do not claim PostgreSQL bridge E2E complete until CI passes.
+
+
+## 59. PostgreSQL OpenDomain → SIR/RuleProtocol durable recovery E2E green (2026-12-24)
+
+### Verified checkpoint
+
+- Active branch: `research/ngm-postgres-handoff-e2e-2026-12-24`.
+- Code/test HEAD: `eacead01c0e6a8d4d21a4d650754e37dff69b61a47ed90dd470b9660e5e2860e`.
+- CI run [51589605991](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51589605991) fully green:
+  - Python 3.11/3.12/3.13: **782 passed / 4 skipped** each (the additional skip is the PostgreSQL-only test module in non-PostgreSQL jobs).
+  - PostgreSQL 16 tenant-RLS/store integration: **70 passed**.
+  - compileall and JSON schema checks passed.
+
+### End-to-end runtime closure exercised
+
+- The new PostgreSQL-only E2E composes `OpenDomainProtocolHandoffService` with the actual `create_postgres_protocol_runtime`, tenant-RLS `PostgresProtocolStore`, immutable request/SIR snapshot store, PostgreSQL evidence store, Ed25519 authorization/execution/readback/compensation verifiers and deterministic test providers.
+- OpenDomain P_id receipt/scope/candidate bindings are validated, SIR/0.2 is lowered and bound into RuleProtocol 2.2, and the exact request/SIR pair is durably persisted before lifecycle execution.
+- The provider test adapter simulates a lost response after idempotent submission. The first handoff raises `TimeoutError`; the persisted lifecycle remains `EXECUTING`. A newly composed PostgreSQL runtime resumes from the durable request/SIR snapshot, completes independent readback and reaches `VERIFIED_COMMITTED`.
+- Verified exact request/SIR hash integrity, lifecycle audit-chain integrity, terminal restart/resume idempotency, and no duplicate provider execution (two execute calls total: first timed out after submission, second idempotent replay completed).
+- PostgreSQL test matrix increased from 69 to **70 passed**.
+
+### Claim boundary and next tasks
+
+This proves the bridge-to-PostgreSQL durable lifecycle path with test keys and deterministic simulated providers. It is not a live external provider integration, production KMS/HSM deployment, OS sandbox, production load/security acceptance, or GA. The independent authorization/execution/readback provider interfaces are exercised, but real provider-specific idempotency and readback trust remain environment acceptance work.
+
+Next: adversarially tamper the immutable request/SIR snapshot and lifecycle receipts after this bridge E2E; prove tenant isolation for bridge handoff and recovery; then formalize authority-approved P_id contract renewal and close ecological proof-reference semantics before Alpha package/deployment.
