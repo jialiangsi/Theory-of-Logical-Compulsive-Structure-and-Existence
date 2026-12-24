@@ -1685,3 +1685,30 @@ Compose `OpenDomainProtocolHandoffService` with the real `create_postgres_protoc
 This proves the bridge-to-PostgreSQL durable lifecycle path with test keys and deterministic simulated providers. It is not a live external provider integration, production KMS/HSM deployment, OS sandbox, production load/security acceptance, or GA. The independent authorization/execution/readback provider interfaces are exercised, but real provider-specific idempotency and readback trust remain environment acceptance work.
 
 Next: adversarially tamper the immutable request/SIR snapshot and lifecycle receipts after this bridge E2E; prove tenant isolation for bridge handoff and recovery; then formalize authority-approved P_id contract renewal and close ecological proof-reference semantics before Alpha package/deployment.
+
+
+## 60. PostgreSQL bridge tenant isolation and immutable snapshot gates green (2026-12-24)
+
+### Verified checkpoint
+
+- Active branch: `research/ngm-postgres-handoff-e2e-2026-12-24`.
+- Test checkpoint: `9e9ce5fb18344f1572ae52dcba41461f76c0abd29d25900c6fe498023f7d6367`.
+- CI [51590231391](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51590231391) fully green:
+  - Python 3.11/3.12/3.13: **782 passed / 4 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **70 passed**.
+  - compileall and JSON schema checks passed.
+
+### Additional adversarial proof
+
+The PostgreSQL bridge E2E now proves:
+- privileged migration-owner UPDATE against the immutable request/SIR snapshot fires the database immutability trigger (`CheckViolation`);
+- the application role has no UPDATE privilege on the request/SIR snapshot;
+- a separately composed runtime under `tenant:other` cannot see the lifecycle row and cannot load the request/SIR pair (`KeyError` under RLS);
+- after rejected tampering attempts, the original request/SIR hashes and lifecycle audit chain remain valid;
+- the prior provider-timeout recovery still reaches `VERIFIED_COMMITTED` on a new runtime instance without repeating a non-idempotent effect.
+
+### Claim boundary
+
+This closes test-level tenant isolation and immutable snapshot protections for the PostgreSQL-backed OpenDomain handoff path. It still uses test keys and deterministic simulated providers. It does not establish production KMS/HSM, real provider idempotency/fencing, live readback, OS sandbox, production load/security or GA.
+
+Next: complete P_id contract renewal as a durable authority-approved workflow, formalize ecological proof-reference semantics, and proceed to production-like provider adapters and Alpha packaging/deployment gates.
