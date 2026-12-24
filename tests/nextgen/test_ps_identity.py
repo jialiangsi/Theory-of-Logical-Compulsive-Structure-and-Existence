@@ -590,6 +590,10 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
         constants=old_contract.constants,
         candidate_language_complete=old_contract.candidate_language_complete,
     )
+    service, _ = make_service(projector=SnapshotPSReductionProjector(resolver))
+    assert service.has_current_contract(
+        expanded_scope, snapshot, target_structure_ref="object:a", now=NOW,
+    ) is False
     approval_request = PSIdentityTargetContractApprovalRequestV1.create(
         expanded_scope, snapshot, target_structure_ref="object:a",
         requester_ref="service:open-domain-identity-renewal",
@@ -651,7 +655,9 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
     ) == renewed
     assert resolver.contract_store.verify_integrity() is True
 
-    service, _ = make_service(projector=SnapshotPSReductionProjector(resolver))
+    assert service.has_current_contract(
+        expanded_scope, snapshot, target_structure_ref="object:a", now=NOW,
+    ) is True
     result = service.reduce(expanded_scope, snapshot, now=NOW)
     assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE
     assert result.receipt is not None
