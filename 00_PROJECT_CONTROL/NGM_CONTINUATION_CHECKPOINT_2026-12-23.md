@@ -1469,3 +1469,57 @@ Next: supply the full real evidence/rule/scope snapshots and every rule artifact
 ### 48.4 Claim boundary
 
 The V4 graph and in-process cryptographic closure are verified. Full V6 subprocess closure, Alpha and Production GA are not complete. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; no relation is promoted to `SATISFIED`.
+
+
+## 49. Full V6 two-P_id + A→B→C bundle validation, canonical roundtrip and subprocess replay (2026-12-24)
+
+### 49.1 Verified engineering checkpoint
+
+- Active branch: `research/ngm-v6-real-pid-closure-2026-12-24`.
+- Code/test HEAD: `021ac0f8666e60c7d2b89326f71fdc6b32308fd909daecc482f13a1cd7b5d9bd`.
+- CI run [51479761990](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51479761990) fully green:
+  - Python 3.11/3.12/3.13: **775 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+  - compileall and JSON schema syntax validation passed.
+
+### 49.2 Actual V6 bundle is now constructed and validated
+
+The actual V4 relation artifact/certificate/constraint/signed target contract now travels through the real V6 builder with:
+- two real P_id participant receipts, identity contracts and a signed revocation snapshot;
+- direct local proof A, nested local proof B, nested local proof C;
+- actual source target contracts and signed Ed25519 source revalidation receipts;
+- actual old/new OpenDomainScopeSnapshot objects, including the V4 relation constraint;
+- actual EvidenceStoreSnapshot projection;
+- actual RuleStoreSnapshot, signed publication receipts and every rule artifact used by the relation and A/B/C certificates;
+- one root relation proof and a single revalidation plan containing the root and A/B/C tasks.
+
+The test uses `ProofReplayInputBundleBuilder` with no `validate` monkeypatch. It requires `bundle.validate() == ()`, V6 schema, `ProofReplayInputBundle.from_payload(bundle.to_payload())`, canonical payload equality and exact bundle digest preservation.
+
+### 49.3 Actual isolated subprocess worker replay
+
+The canonical V6 payload is sent through `SubprocessIndependentProofChecker` to the actual `lcse_nextgen.proof_checker_worker` process using a separately pinned trust-profile file with restrictive file permissions.
+
+The worker returns **INCONCLUSIVE**, not PASS, because the trust profile deliberately does not approve ecological proof-reference rule semantics. Before returning INCONCLUSIVE, the worker verifies:
+- the signed root relation target contract;
+- every RuleProtocol publication receipt in the rule snapshot;
+- both P_id identity contract/receipt signatures and the signed revocation snapshot;
+- local A/B/C target contracts and Ed25519 revalidation receipts;
+- the exact bounded transitive source-closure graph.
+
+The subprocess response must echo the exact V6 input bundle digest. Negative subprocess cases alter the referenced P_id receipt signature and the C-leaf revalidation receipt signature; both bundles remain structurally valid but the independent worker returns FAIL with the corresponding exact input digest.
+
+### 49.4 Additional implementation correction
+
+- V6 hydration now explicitly restores `OpenDomainScopeSnapshot.relation_constraints` as typed `EcologicalRelationConstraint` objects. Without this, canonical JSON roundtrip left relation constraints as raw dictionaries and invalidated the hydrated V4 scope/artifact bindings.
+- Worker ecological preflight now verifies root target-contract and rule-publication signatures before an unapproved ecological semantic profile can force INCONCLUSIVE. If required trust adapters are absent, it remains INCONCLUSIVE rather than attempting a generic PASS.
+
+### 49.5 Remaining gates
+
+This closes the previously missing real V6 + two-P_id + A→B→C + isolated subprocess integration path at the reference-worker level. It does **not** approve the ecological relation semantics themselves, and the worker's INCONCLUSIVE result is intentional. Remaining work:
+1. formally approve/freeze proof-reference and ecological obligation semantics with falsifiers, scope/rank/time/precision rules and four-valued unknown/conflict handling;
+2. test adversarial root target-contract and rule-publication receipt tampering in the subprocess;
+3. harden process isolation beyond POSIX rlimits (network/filesystem/syscall isolation, UID/GID, cgroups/seccomp);
+4. close P(S) + OpenDomainPipeline durable transaction/revalidation/readback integration;
+5. complete Alpha packaging/deployment acceptance, then production operational/security/load gates.
+
+The subprocess adapter is not a complete OS sandbox. This branch remains an Engineering Candidate, not Alpha or Production GA. No ecological relation is promoted to `SATISFIED` solely by this integration test.
