@@ -2765,9 +2765,9 @@ def test_postgres_p_id_contract_renewal_persists_signed_approval_and_reduces_new
     with app_factory.admin_factory() as connection:
         with pytest.raises(psycopg.errors.CheckViolation):
             connection.execute(
-                "UPDATE lcse_ps_identity_target_contract_event SET payload_json=%s "
+                "UPDATE lcse_ps_identity_target_contract_event SET payload_json='{}'::jsonb "
                 "WHERE tenant_id=%s AND contract_ref=%s",
-                ("{}" , tenant, renewed.contract_ref),
+                (tenant, renewed.contract_ref),
             )
         connection.rollback()
     assert store.verify_integrity()
