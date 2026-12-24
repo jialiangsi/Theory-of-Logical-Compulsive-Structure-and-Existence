@@ -102,6 +102,46 @@ def make_scope(*, version="1", object_entries=None, semantic_bindings=None,
     )
 
 
+def with_environment_parameter(scope, parameter_ref):
+    from lcse_nextgen.relation_semantics import EcologicalEnvironmentParameterBoundaryV1
+
+    expanded_value_digest = h(parameter_ref + "|expanded")
+    semantic_bindings = tuple(sorted(
+        (*scope.semantic_domain.bindings,
+         SemanticBinding(parameter_ref, "CONSTRAINT", "v1", expanded_value_digest)),
+        key=lambda item: item.semantic_ref,
+    ))
+    parameter_digests = tuple(sorted(
+        (*scope.parameter_digests, (parameter_ref, expanded_value_digest)),
+    ))
+    scope = replace(
+        scope,
+        semantic_domain=replace(scope.semantic_domain, bindings=semantic_bindings),
+        parameter_digests=parameter_digests,
+    )
+    rule_digest = dict(scope.parameter_digests)["rule_snapshot"]
+    boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref=parameter_ref,
+        baseline_value_digest=h(parameter_ref + "|baseline"),
+        expanded_value_digest=expanded_value_digest,
+        baseline_scope_basis_digest=h(parameter_ref + "|baseline-scope"),
+        expanded_scope_basis_digest=scope.relation_basis_digest,
+        baseline_object_domain_digest=h(parameter_ref + "|baseline-objects"),
+        expanded_object_domain_digest=scope.object_domain.snapshot_digest,
+        baseline_evidence_snapshot_digest=h(parameter_ref + "|baseline-evidence"),
+        expanded_evidence_snapshot_digest=scope.evidence_domain.snapshot_digest,
+        baseline_rule_snapshot_digest=h(parameter_ref + "|baseline-rules"),
+        expanded_rule_snapshot_digest=rule_digest,
+        logic_layer_ref=scope.logic_layer_ref,
+        precision_ref=scope.semantic_domain.precision_ref,
+        limiting_standard_ref=scope.limiting_standard_ref,
+        application_range_ref=scope.application_range_ref,
+        time_window_ref=scope.time_window_ref,
+        rank_ref=scope.rank_ref,
+    )
+    return scope, boundary, rule_digest
+
+
 def test_three_axis_scope_snapshot_is_valid_and_digest_binds_each_axis():
     base = make_scope()
     assert base.validate() == ()
@@ -810,6 +850,17 @@ def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment(
         base_scope, identity_lock_required=True,
         identity_target_refs=("object:a","object:b"),
     )
+    base_scope, environment_boundary, rule_digest = with_environment_parameter(
+        base_scope, "environment:1",
+    )
+    base_scope=make_scope(target_ref="object:a")
+    base_scope=replace(
+        base_scope, identity_lock_required=True,
+        identity_target_refs=("object:a","object:b"),
+    )
+    base_scope, environment_boundary, rule_digest = with_environment_parameter(
+        base_scope, "environment:1",
+    )
     inputs=EcologicalRelationProofInputs(
         kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         participant_refs=("object:a","object:b"),
@@ -824,9 +875,11 @@ def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment(
         ),
         scope_digest=base_scope.relation_basis_digest,
         evidence_snapshot_digest=base_scope.evidence_domain.snapshot_digest,
-        domain_rule_snapshot_digest=h("rules:v1"),
-        parameter_boundary_digest=h("parameters:v1"),
+        domain_rule_snapshot_digest=rule_digest,
+        parameter_boundary_digest=environment_boundary.boundary_digest,
         environment_parameter_ref="environment:1",
+        environment_parameter_proof_ref="proof:environment-parameter-anchor",
+        environment_parameter_boundary=environment_boundary,
         source_core_preservation_proof_ref="proof:core-preserved",
         source_non_alienation_proof_ref="proof:not-alienated",
         transition_necessity_proof_refs=("proof:denial-collapses-source",),
@@ -867,9 +920,13 @@ def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload(
                 "proof:Rsn-minimal-a-b", "proof:Rsn-nonsubstitute-a-b",
             ),
         ),
-        scope_digest="a"*64,evidence_snapshot_digest="b"*64,
-        domain_rule_snapshot_digest="c"*64,parameter_boundary_digest="d"*64,
+        scope_digest=base_scope.relation_basis_digest,
+        evidence_snapshot_digest=base_scope.evidence_domain.snapshot_digest,
+        domain_rule_snapshot_digest=rule_digest,
+        parameter_boundary_digest=environment_boundary.boundary_digest,
         environment_parameter_ref="environment:1",
+        environment_parameter_proof_ref="proof:environment-parameter-anchor",
+        environment_parameter_boundary=environment_boundary,
         source_core_preservation_proof_ref="proof:core-preserved",
         source_non_alienation_proof_ref="proof:not-alienated",
         transition_necessity_proof_refs=("proof:denial-collapses-source",),
@@ -880,9 +937,11 @@ def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload(
         relation_ref="relation:owns",participant_refs=("object:a","object:b"),
         proof_target_contract_ref="contract:ecological:1",
     )
-    scope=make_scope(target_ref="object:a", relation_constraints=(constraint,))
-    scope=replace(scope, identity_lock_required=True,
-        identity_target_refs=("object:a","object:b"))
+    scope=replace(
+        base_scope,
+        target_contract_ref="contract:ecological:1",
+        relation_constraints=(constraint,),
+    )
     payload=json.loads(json.dumps(asdict(scope)))
     restored=_scope_snapshot_from_payload(payload)
     assert restored.validate()==()
