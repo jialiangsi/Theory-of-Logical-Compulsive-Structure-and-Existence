@@ -37,7 +37,8 @@ from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
 from lcse_nextgen.postgres_ps_identity_store import PostgresPSIdentityRecordStore
 from lcse_nextgen.postgres_ps_identity_contract_store import PostgresPSIdentityTargetContractStore
 from lcse_nextgen.ps_identity_sources import (
-    Ed25519PSIdentityTargetContractSigner, PSIdentityTargetContractV1,
+    Ed25519PSIdentityTargetContractSigner, Ed25519PSIdentityTargetContractVerifier,
+    PSIdentityTargetContractRenewalService, PSIdentityTargetContractV1,
 )
 from lcse_nextgen.ps_identity import (
     Ed25519PSIdentityReceiptSigner, PSIdentityRecord,
@@ -2687,6 +2688,94 @@ def test_postgres_p_id_identity_contract_store_rejects_tenant_and_immutable_subs
         tenant_a.put(altered)
     assert tenant_a.verify_integrity()
 
+
+
+
+def test_postgres_p_id_contract_renewal_requires_approval_and_durable_readback(
+    migrated_postgres_runtime,
+):
+    app_factory, _, _ = migrated_postgres_runtime
+    tenant = "tenant:postgres-contract-renewal"
+    private = Ed25519PrivateKey.generate()
+    verifier_id = "ed25519:postgres-contract-renewal:v1"
+    issuer_ref = "issuer:postgres-independent-authority"
+    signer = Ed25519PSIdentityTargetContractSigner(
+        private, verifier_id, issuer_ref=issuer_ref,
+    )
+    contract_verifier = Ed25519PSIdentityTargetContractVerifier(
+        private.public_key(), verifier_id, issuer_ref=issuer_ref,
+    )
+    store = PostgresPSIdentityTargetContractStore(
+        app_factory, tenant_context=lambda: tenant, verify_on_startup=False,
+    )
+    request = PSIdentityTargetContractRenewalRequest(
+        tenant_ref=tenant,
+        scope_id="scope:postgres-renewal",
+        scope_digest="a" * 64,
+        target_structure_ref="structure:postgres-renewal",
+        object_domain_digest="b" * 64,
+        semantic_version="sem:postgres-renewal:v2",
+        precision_ref="precision:postgres-renewal",
+        logic_layer_ref="logic:structure-computation",
+        limiting_standard_ref="limit:postgres-renewal",
+        application_range_ref="range:postgres-renewal",
+        time_window_ref="time:postgres-renewal",
+        rank_ref="rank:postgres-renewal",
+        source_evidence_snapshot_digest="c" * 64,
+        scope_evidence_snapshot_digest="d" * 64,
+        rule_snapshot_ref="rules:postgres-renewal",
+        rule_version="v2",
+        rule_snapshot_digest="e" * 64,
+    )
+    assert request.validate() == ()
+    terms = {
+        "target_extension": ("structure:postgres-renewal",),
+        "candidate_language_ref": "language:eag-ps",
+        "candidate_language_version": "0.2.0",
+        "candidate_generator_ref": "eag-ps-finite-enumerator",
+        "candidate_generator_version": "0.2.0",
+        "schema": (("active", "Bool"),),
+        "constants": (("active", (False, True)),),
+        "candidate_language_complete": True,
+    }
+
+    class ApprovalVerifier:
+        def verify(self, approval, renewal_request, contract_terms, *, now):
+            expected = digest({
+                "request_ref": renewal_request.request_ref,
+                "contract_terms": dict(contract_terms),
+            })
+            return approval == expected
+
+    issuer = PSIdentityTargetContractRenewalService(
+        signer=signer,
+        contract_verifier=contract_verifier,
+        approval_verifier=ApprovalVerifier(),
+        contract_store=store,
+    )
+    now = datetime.now(timezone.utc)
+    with pytest.raises(PermissionError, match="P_ID_CONTRACT_RENEWAL_AUTHORITY_APPROVAL_REQUIRED"):
+        issuer.issue(request, "unapproved", contract_terms=terms, now=now)
+    assert store.get(
+        tenant, request.scope_id, request.target_structure_ref, request.scope_digest,
+    ) is None
+
+    approval = digest({
+        "request_ref": request.request_ref,
+        "contract_terms": terms,
+    })
+    contract = issuer.issue(
+        request, approval, contract_terms=terms, now=now,
+    )
+    assert contract.validate() == ()
+    assert contract.scope_digest == request.scope_digest
+    assert store.get(
+        tenant, request.scope_id, request.target_structure_ref, request.scope_digest,
+    ) == contract
+    altered_terms = {**terms, "candidate_language_version": "0.9.9"}
+    with pytest.raises(PermissionError, match="P_ID_CONTRACT_RENEWAL_AUTHORITY_APPROVAL_REQUIRED"):
+        issuer.issue(request, approval, contract_terms=altered_terms, now=now)
+    assert store.verify_integrity()
 
 def test_postgres_runtime_requires_both_durable_p_id_stores(migrated_postgres_runtime):
     from types import SimpleNamespace
