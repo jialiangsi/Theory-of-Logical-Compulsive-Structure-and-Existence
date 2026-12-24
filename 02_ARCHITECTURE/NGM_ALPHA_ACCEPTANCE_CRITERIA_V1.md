@@ -263,3 +263,17 @@ The test proves:
 Verified CI run `51589605991`: Python 3.11/3.12/3.13 each 782 passed / 4 skipped; PostgreSQL 16 70 passed; compileall and JSON Schema checks passed.
 
 This is a test-provider deployment slice, not a live external provider or production KMS/HSM deployment. Before Alpha release, add persisted request/SIR/lifecycle tamper and tenant-isolation negatives, fresh authority-approved P_id contract renewal, formal ecological relation semantics, real provider-side idempotency/fencing and readback, OS sandbox, package/install/upgrade/rollback, operator runbook, and security/adversarial/load acceptance.
+
+
+## 16. PostgreSQL bridge isolation and immutable snapshot gates (2026-12-24)
+
+The PostgreSQL OpenDomain handoff E2E now verifies immutable request/SIR snapshot and tenant boundaries in addition to durable provider-timeout recovery:
+- migration-owner UPDATE against the request/SIR snapshot is rejected by the immutable database trigger;
+- application-role UPDATE is denied by database privileges;
+- a separate tenant runtime cannot see the lifecycle record or load the request/SIR pair;
+- rejected tamper attempts leave request/SIR hashes and lifecycle audit chain valid;
+- restart recovery still reaches VERIFIED_COMMITTED without duplicating a non-idempotent side effect.
+
+CI run `51590231391`: Python 3.11/3.12/3.13 each 782 passed / 4 skipped; PostgreSQL 16 70 passed.
+
+This is a complete test-level bridge + PostgreSQL lifecycle integration slice using deterministic providers and test keys. Alpha still requires independent authority-approved P_id contract renewal, formal ecological proof-reference semantics, live provider idempotency/fencing, KMS/HSM, real readback, OS sandbox, deployment package/install/upgrade/rollback, operator runbook and adversarial/load/security acceptance.
