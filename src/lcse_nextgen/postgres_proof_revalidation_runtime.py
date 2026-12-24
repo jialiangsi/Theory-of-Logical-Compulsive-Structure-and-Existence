@@ -17,6 +17,7 @@ from .postgres_evidence_store import PostgresEvidenceStore
 from .postgres_open_domain_run_store import PostgresOpenDomainRunStore
 from .postgres_proof_certificate_store import PostgresProofCertificateStore
 from .postgres_proof_revalidation_store import PostgresProofRevalidationStore
+from .postgres_proof_replay_bundle_store import PostgresProofReplayInputBundleStore
 from .postgres_proof_target_contract_store import PostgresProofTargetContractStore
 from .postgres_ecological_relation_proof_artifact_store import PostgresEcologicalRelationProofArtifactStore
 from .postgres_rule_expression_store import PostgresRuleExpressionStore
@@ -42,6 +43,7 @@ class PostgresProofRevalidationRuntime:
     receipt_verifier: Any
     independent_checker: Any | None = None
     input_bundle_builder: ProofReplayInputBundleBuilder | None = None
+    input_bundle_store: PostgresProofReplayInputBundleStore | None = None
     ecological_relation_artifact_store: Any | None = None
 
     def verify_schema(self) -> bool:
@@ -49,7 +51,7 @@ class PostgresProofRevalidationRuntime:
             self.evidence_store, self.rule_store, self.rule_expression_store,
             self.certificate_store, self.target_contract_store, self.open_domain_run_store,
             self.revalidation_store,
-        )
+        ) + (() if self.input_bundle_store is None else (self.input_bundle_store,))
         return all(store.verify_schema() for store in stores) and (
             self.ecological_relation_artifact_store is None
             or not callable(getattr(self.ecological_relation_artifact_store, "verify_schema", None))
@@ -69,6 +71,10 @@ class PostgresProofRevalidationRuntime:
             ),
             "open_domain_runs": self.open_domain_run_store.verify_integrity(),
             "revalidation": self.revalidation_store.verify_integrity(self.receipt_verifier),
+            "input_bundles": (
+                True if self.input_bundle_store is None
+                else self.input_bundle_store.verify_integrity()
+            ),
         }
 
 
@@ -95,6 +101,7 @@ def create_postgres_proof_revalidation_runtime(
     trust_profile_ref: str = "",
     ecological_relation_artifact_store: Any | None = None,
     ecological_relation_profile_verifier: Any | None = None,
+    ecological_attestation_provider: Any | None = None,
 ) -> PostgresProofRevalidationRuntime:
     """Create a fully artifact-bound checker worker over migrated PostgreSQL tables."""
     if not callable(connection_factory) or not callable(tenant_context):
@@ -108,6 +115,12 @@ def create_postgres_proof_revalidation_runtime(
         getattr(ecological_relation_profile_verifier, "verify", None)
     ):
         raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_ECOLOGICAL_PROFILE_VERIFIER_INVALID")
+    if ecological_attestation_provider is not None and not callable(
+        getattr(ecological_attestation_provider, "resolve", None)
+    ):
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_ECOLOGICAL_ATTESTATION_PROVIDER_INVALID")
+    if ecological_attestation_provider is not None and independent_checker is None:
+        raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_ATTESTATION_PROVIDER_REQUIRES_EXTERNAL_CHECKER")
     for value, name in (
         (evidence_verifier, "EVIDENCE_VERIFIER"),
         (evidence_revocation_verifier, "EVIDENCE_REVOCATION_VERIFIER"),
@@ -218,11 +231,18 @@ def create_postgres_proof_revalidation_runtime(
             ecological_relation_profile_verifier=ecological_relation_profile_verifier,
         )
     bundle_builder = None
+    input_bundle_store = None
     effective_checker = semantic_checker
     if independent_checker is not None:
         checker_input_limit = getattr(independent_checker, "max_input_bytes", 8 * 1024 * 1024)
         if type(checker_input_limit) is not int or checker_input_limit < 2048:
             raise ValueError("POSTGRES_PROOF_REVALIDATION_RUNTIME_CHECKER_INPUT_LIMIT_INVALID")
+        input_bundle_store = PostgresProofReplayInputBundleStore(
+            connection_factory, tenant_context=tenant_context, verify_on_startup=True,
+            max_bundle_bytes=min(
+                MAX_PROOF_REPLAY_BUNDLE_BYTES, checker_input_limit - 64 * 1024,
+            ),
+        )
         bundle_builder = ProofReplayInputBundleBuilder(
             evidence_store=evidence_store,
             rule_store=rule_store,
@@ -233,6 +253,8 @@ def create_postgres_proof_revalidation_runtime(
             clock=clock,
             require_committed_scope_snapshots=True,
             ecological_relation_artifact_store=ecological_relation_artifact_store,
+            ecological_attestation_provider=ecological_attestation_provider,
+            bundle_store=input_bundle_store,
             max_bundle_bytes=min(
                 MAX_PROOF_REPLAY_BUNDLE_BYTES, checker_input_limit - 64 * 1024,
             ),
@@ -256,7 +278,8 @@ def create_postgres_proof_revalidation_runtime(
         evidence_store, rule_store, rule_expression_store, certificate_store,
         target_contract_store, open_domain_run_store, revalidation_store,
         semantic_checker, executor, worker, receipt_verifier,
-        independent_checker, bundle_builder, ecological_relation_artifact_store,
+        independent_checker, bundle_builder, input_bundle_store,
+        ecological_relation_artifact_store,
     )
     if not runtime.verify_schema():
         raise RuntimeError("POSTGRES_PROOF_REVALIDATION_RUNTIME_SCHEMA_NOT_READY")
