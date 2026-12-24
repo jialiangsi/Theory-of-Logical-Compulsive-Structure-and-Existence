@@ -449,3 +449,39 @@ The source review phase is complete. Engineering is now back in code-audit / har
 
 
 补充理论来源校准：环境衍生关系的定义及三项刚性边界见 PDF 印刷页 658–659；结构间客观逻辑生态关系公理、R 与 R(Sn) 的范畴区分、禁止循环论证、双向双维双重否定及不可替代性见印刷页 691–693；RuleProtocol REL-01 见印刷页 1832–1834。印刷页 688–690 实际讨论逻辑协议切换，不再将其误记为关系最小性章节。
+
+
+## 2026-12-24 authoritative continuation status — supersedes older checkpoint summaries above
+
+**Active engineering branch:** `research/ngm-v6-real-pid-closure-2026-12-24`
+
+**Latest verified code/test checkpoint:** `11f34c5561ee4eee841f0560417b86bb428169c72f55c2501abe86edddb251ff`
+
+**Latest full green CI:** [51482888632](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51482888632)
+- Python 3.11/3.12/3.13: 777 passed / 3 skipped each.
+- PostgreSQL 16 tenant-RLS/store integration: 69 passed.
+- compileall and JSON schema syntax validation passed.
+
+### Newly closed engineering gates
+
+1. The real V4 relation artifact + two real P_id participants + signed revocation snapshot + A→B→C local source-proof closure are now built into one fully validated V6 ProofReplayInputBundle without validation monkeypatches.
+2. Canonical V6 payload roundtrip, exact digest preservation and actual isolated subprocess worker replay pass. The worker verifies P_id, revocation, local source contracts/receipts, root target contract, RuleProtocol publication receipts and bounded source closure. It returns INCONCLUSIVE because ecological proof-reference semantics remain unapproved; this is the correct fail-closed result.
+3. Subprocess negative tests reject forged P_id receipt, forged C-leaf revalidation receipt, altered root target-contract signature and an incorrect rule-authority trust root.
+4. PostgreSQL OpenDomain runtime now wires a durable proof-revalidation store. Run journal transition SCOPE_COMMITTED → REVALIDATION_ENQUEUED → COMPLETED records the deterministic plan identity, registers it idempotently and recovers safely after interruption. Migration 047 implements the database transition guard.
+5. Proof-revalidation outcomes are now projected by exact scope into active OpenDomain proof lineage: PASS installs the new scoped proof and replaces the old active proof; FAIL removes the failed proof from active proof computation while retaining history; INCONCLUSIVE remains unresolved. Both SQLite and PostgreSQL outcome lookups are tested.
+
+### Current stage and remaining blockers
+
+Current stage: **NGM Research Kernel / P(S)-OpenDomain durable proof lifecycle integration / Alpha acceptance preparation**. Do not treat the green CI as Alpha release.
+
+Remaining critical gates:
+- automatic P_id identity re-reduction and fresh contract/receipt/revocation issuance after identity-scope changes;
+- formally approved ecological proof-reference and per-relation obligation semantics, falsifiers, scope/rank/time/precision constraints and four-valued UNKNOWN/CONFLICT policy;
+- complete SIR/RuleProtocol binding into operation authorization, execution, postcondition checks and authoritative readback;
+- hardened checker OS sandbox (network/filesystem/syscall isolation, UID/GID, cgroups/seccomp);
+- deterministic Alpha package, install/upgrade/rollback, deployment runbook, security/adversarial/load acceptance;
+- production KMS/HSM/PKI, real provider integrations, durable external-effect reconciliation, SLO/backup/restore/chaos and operational acceptance.
+
+No ecological relation is SATISFIED merely because the V6 transport/proof-source closure is structurally verified. The worker's INCONCLUSIVE outcome is intentional until semantic rules are frozen and trusted. No Alpha release or Production GA claim is authorized.
+
+The research branch is not merged into main. PR creation was unavailable through the current GitHub integration; no merge is claimed. The only authorized repository remains this repository; the two other repositories remain excluded.
