@@ -1272,3 +1272,40 @@ Added a deterministic multi-hop trust-profile fixture that uses actual signed ar
 ### 41.3 Next exact task
 
 Resume at the V6 full-validation fixture, not at general scope redesign: produce two real participant P_id identity records on the stable identity scope; construct the V4 relation certificate/artifact and signed relation target contract; include the real A→B→C local proof-source attestation closure and all rule/evidence artifacts; then validate and replay the canonical V6 payload through the isolated subprocess. The current builder test still stubs `ProofReplayInputBundle.validate`, and the multi-hop cryptographic fixture still runs in-process.
+
+
+## 42. P_id relation semantic-anchor fixture correction and green CI (2026-12-24)
+
+### 42.1 Verified engineering checkpoint
+
+- Active continuation branch: `research/ngm-p-id-relation-scope-anchor-2026-12-24`.
+- Code/test HEAD: `fc7ee52427b0ed53affbe90cdca57b57282bc0d942755ea9f18fd14eaf059950`.
+- Parent/base checkpoint: `3bde7fa952a97107a71446776b18d6365a15b14c915b8ea12039144fab8e293d`.
+- CI run [51469858720](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51469858720) fully green:
+  - Python 3.11/3.12/3.13: **775 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+  - Source compilation and JSON schema syntax checks passed.
+- The earlier CI failure `ECOLOGICAL_RELATION_CONSTRAINT_RELATION_OUT_OF_SCOPE` is resolved on this continuation branch. No validation rule was weakened and no scope check was bypassed.
+
+### 42.2 Exact cause and minimal correction
+
+- The regression fixture `test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding` initially inserted semantic binding `relation:environment-derivation:p-id-scope-test`.
+- Later in that same fixture, it created the V4 relation artifact, relation target contract and relation constraint using `relation:environment-derivation:two-p-id-artifact`.
+- `OpenDomainScopeSnapshot.validate()` correctly requires every relation constraint's `relation_ref` to exist in the anchored semantic domain. The fixture had two different relation identities, so the correct fail-closed result was `RELATION_CONSTRAINT_RELATION_OUT_OF_SCOPE`.
+- The fix aligns the initial semantic-domain anchor with the later artifact/constraint/target-contract relation reference. It changes one fixture string only; it does not change production source code, relation semantics, P_id identity scope, proof validation, or scope enforcement.
+- Verification is a complete GitHub Actions run, not a local test claim: all three Python versions and PostgreSQL 16 passed.
+
+### 42.3 Exact remaining continuation task
+
+Resume at the already identified V6 integration gap; do not repeat the relation-scope correction or redesign the P_id scope model.
+
+1. Combine the real Ed25519 P_id receipt/identity contract/revocation snapshot and A→B→C local proof-source attestation closure with one actual V4 `EcologicalRelationProofArtifact`, actual relation constraint and signed target contract.
+2. Build a fully valid `ProofReplayInputBundle` V6 using real evidence/rule/scope stores and rule artifacts. Remove semantic validation stubs from the integration path; require `bundle.validate() == ()` before serialization.
+3. Require canonical `to_payload()` → `from_payload()` equality and exact bundle digest preservation.
+4. Run that exact V6 payload through `SubprocessIndependentProofChecker.check_with_bundle` and the isolated `proof_checker_worker` using a separately pinned trust-profile file.
+5. Verify worker decision and exact digest echo; negative cases must reject altered P_id receipt/contract/revocation, each A/B/C certificate or parent edge, scope/target binding, trust root, missing/orphan/cyclic source, and bundle digest.
+6. Only after this closure is green, continue Alpha acceptance gaps and deployment packaging.
+
+### 42.4 Claim boundary
+
+This correction resolves the previously failing test and restores a green research-kernel CI matrix. It does **not** close the full V6 ecological proof-source subprocess path. Environment derivation and all thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; no relation is to be promoted to `SATISFIED`. The branch remains an unmerged Research Kernel / Engineering Candidate, not an Alpha release or Production GA.
