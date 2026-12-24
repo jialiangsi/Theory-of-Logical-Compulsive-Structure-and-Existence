@@ -372,6 +372,13 @@ class PSIdentityTargetContractApprovalSigner:
         return signed
 
 
+class PSIdentityTargetContractApprovalVerifier(Protocol):
+    def verify(
+        self, approval: PSIdentityTargetContractApprovalV1,
+        expected: Mapping[str, Any], *, now: datetime,
+    ) -> bool: ...
+
+
 class Ed25519PSIdentityTargetContractApprovalVerifier:
     def __init__(self, verification_key: Any, verifier_id: str, *, issuer_ref: str):
         if not callable(getattr(verification_key, "verify", None)):
@@ -411,12 +418,19 @@ class PSIdentityTargetContractRenewalService:
         self, *, contract_store: "PSIdentityTargetContractStore",
         contract_signer: PSIdentityTargetContractSigner,
         contract_verifier: PSIdentityTargetContractVerifier,
-        approval_verifier: Ed25519PSIdentityTargetContractApprovalVerifier,
+        approval_verifier: PSIdentityTargetContractApprovalVerifier,
         contract_ttl: timedelta = timedelta(days=7),
     ):
         if (not isinstance(contract_ttl, timedelta)
             or not timedelta(seconds=1) <= contract_ttl <= timedelta(days=30)):
             raise ValueError("PS_IDENTITY_CONTRACT_RENEWAL_TTL_INVALID")
+        if (
+            getattr(contract_signer, "verifier_id", None)
+                == getattr(approval_verifier, "verifier_id", None)
+            or getattr(contract_signer, "issuer_ref", None)
+                == getattr(approval_verifier, "issuer_ref", None)
+        ):
+            raise ValueError("PS_IDENTITY_CONTRACT_RENEWAL_TRUST_ROOTS_NOT_SEPARATE")
         self.contract_store = contract_store
         self.contract_signer = contract_signer
         self.contract_verifier = contract_verifier
