@@ -2170,6 +2170,20 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                     }],
                 },
             ],
+            "proof_reference_rules": [
+                {
+                    "source_kind": "P_ID_RECEIPT",
+                    "rule_ref": "rule:lcse.ecological.proof_reference.p_id",
+                    "rule_version": "1.0.0",
+                    "rule_digest": "6" * 64,
+                },
+                {
+                    "source_kind": "LOCAL_PROOF_CERTIFICATE",
+                    "rule_ref": "rule:lcse.ecological.proof_reference.local",
+                    "rule_version": "1.0.0",
+                    "rule_digest": "4" * 64,
+                },
+            ],
         }],
         "ps_identity_authorities": [{
             "contract_issuer_ref": first_contract.issuer_ref,
@@ -2196,6 +2210,10 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             "public_key_b64": public_key_b64(source_private.public_key()),
         },
     }
+    from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
+    pinned_profile = HMACReferenceTrustProfile(trust_profile)
+    assert pinned_profile.verify_ecological_artifacts(hydrated_bundle) is True
+
     trust_profile_path = tmp_path / "two-pid-v6-trust-profile.json"
     trust_profile_path.write_text(
         json.dumps(trust_profile, sort_keys=True), encoding="utf-8",
