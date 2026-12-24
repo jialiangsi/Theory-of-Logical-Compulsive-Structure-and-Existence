@@ -1364,6 +1364,44 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             output_structure=output,
             output_digest=binding.expected_output_digest,
         ))
+    local_reference_assignment = {
+        "proof_ref": provisional_binding_a.proof_ref,
+        "source_kind": provisional_binding_a.source_kind,
+        "participant_ref": provisional_binding_a.participant_ref,
+        "source_scope_digest": provisional_binding_a.source_scope_digest,
+        "source_certificate_digest": provisional_binding_a.source_certificate_digest,
+        "source_contract_ref": provisional_binding_a.source_contract_ref,
+        "source_receipt_ref": provisional_binding_a.source_receipt_ref,
+        "relation_scope_basis_digest": scope.relation_basis_digest,
+        "relation_evidence_snapshot_digest": evidence_digest,
+        "relation_rule_snapshot_digest": rule_snapshot_digest,
+    }
+    local_reference_output = {
+        "structure_ref": "structure:proof-reference",
+        "assignment": local_reference_assignment,
+        "effect": provisional_binding_a.expected_effect,
+    }
+    binding_a = replace(
+        provisional_binding_a,
+        expected_output_digest=digest(local_reference_output),
+    )
+    participant_reference_bindings.append(binding_a)
+    proof_reference_nodes.append(ProofCertificateNodeV2(
+        node_ref=binding_a.certificate_node_ref,
+        rule_ref=binding_a.rule_ref,
+        rule_version=binding_a.rule_version,
+        rule_digest=binding_a.rule_digest,
+        input_node_refs=(),
+        input_slot_refs=(),
+        claim_ref=scope.claim_ref,
+        evidence_refs=(),
+        assumption_refs=(),
+        output_structure=local_reference_output,
+        output_digest=binding_a.expected_output_digest,
+    ))
+    proof_reference_nodes = sorted(
+        proof_reference_nodes, key=lambda item: item.node_ref,
+    )
     participant_reference_bindings = tuple(sorted(
         participant_reference_bindings, key=lambda item: item.proof_ref,
     ))
