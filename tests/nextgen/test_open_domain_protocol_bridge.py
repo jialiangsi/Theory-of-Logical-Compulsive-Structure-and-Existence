@@ -257,6 +257,19 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         )
     assert len(runtime.calls) == runtime_call_count
 
+    from lcse_nextgen.backend_registry import HMACBackendAuthorityVerifier
+
+    service.identity_record_store = IdentityRecordStore(record)
+    backend_registry.authority_verifier = HMACBackendAuthorityVerifier(
+        b"wrong-backend-authority-key-at-least-32-bytes!!",
+        "sir-v2-backend:v1",
+    )
+    with pytest.raises(
+        ValueError, match="SIR_V2_BACKEND_REGISTRY_REJECTED:BACKEND_PROFILE_ATTESTATION_INVALID",
+    ):
+        service.handoff(result, candidate_id, sir, now=now)
+    assert len(runtime.calls) == runtime_call_count
+
 
 def test_open_domain_protocol_handoff_rejects_unlocked_or_scope_mismatched_result():
     sir, _context, _registry, _backend, _receipt, _protocol_context = prepared_inputs()
