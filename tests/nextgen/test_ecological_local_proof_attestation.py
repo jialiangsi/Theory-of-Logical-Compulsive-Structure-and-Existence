@@ -2048,7 +2048,7 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     first_receipt = participant_records[participants[0]].receipt
     first_contract = participant_contracts[participants[0]]
     trust_profile = {
-        "schema_version": "lcse-checker-trust-profile/1",
+        "schema_version": "lcse-checker-trust-profile-hmac/1",
         "trust_profile_ref": "checker-trust-profile:two-pid-v6-e2e",
         "checker_ref": "checker:two-pid-v6-subprocess",
         "checker_version": "checker:two-pid-v6-subprocess:1",
