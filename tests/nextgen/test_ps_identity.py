@@ -679,8 +679,8 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
 
     expired_approval = approval_signer.sign({
         **approval_body,
-        "issued_at": (NOW - timedelta(hours=2)).isoformat(),
-        "expires_at": (NOW - timedelta(hours=1)).isoformat(),
+        "issued_at": (NOW - timedelta(minutes=1)).isoformat(),
+        "expires_at": (NOW - timedelta(seconds=30)).isoformat(),
     })
     with pytest.raises(
         ValueError, match="PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_VERIFICATION_FAILED",
