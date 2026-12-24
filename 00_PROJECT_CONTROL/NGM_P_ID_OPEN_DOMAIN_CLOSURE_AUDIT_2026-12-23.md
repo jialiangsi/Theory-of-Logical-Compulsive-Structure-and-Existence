@@ -420,3 +420,13 @@ Direct PDF page reads confirm:
 - The bridge test replaces the backend registry's authority verifier with an unrelated key while leaving the profile publication receipt untouched. SIR backend lowering rejects with `BACKEND_PROFILE_ATTESTATION_INVALID` and the protocol runtime is not called.
 - The bridge now has tested fail-closed negatives for candidate source-map digest drift, P_id scope drift, tenant mismatch, revoked P_id receipt and backend authority trust drift.
 - This remains a test-store/recording-runtime bridge test. PostgreSQL protocol-runtime composition, bridge-level durable recovery, actual authorization/provider execution and authoritative readback remain unproven. No Alpha release.
+
+
+## 37. PostgreSQL-backed OpenDomain/SIR/RuleProtocol lifecycle recovery closure (2026-12-24)
+
+- Code/test HEAD `eacead01c0e6a8d4d21a4d650754e37dff69b61a47ed90dd470b9660e5e2860e`; CI [51589605991](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51589605991) fully green: Python 3.11/3.12/3.13 each **782 passed / 4 skipped**; PostgreSQL 16 **70 passed**; compileall/JSON Schema passed.
+- New PostgreSQL-only E2E connects the actual OpenDomain handoff bridge to `create_postgres_protocol_runtime`, tenant-RLS lifecycle store, immutable request/SIR snapshot store and PostgreSQL evidence store.
+- P_id receipt/revocation/evidence and backend/SIR/RuleProtocol binding are verified before runtime invocation. The exact RuleProtocol request and SIR/0.2 pair are persisted, then the lifecycle coordinator runs validation, authorization, idempotent execution and independent evidence-backed readback.
+- The test simulates a provider response loss after submission; durable state remains `EXECUTING`. A newly composed runtime resumes from persisted request/SIR, reaches `VERIFIED_COMMITTED`, preserves the audit chain and exact hashes, and does not duplicate the provider side effect beyond the expected idempotent replay (two calls total).
+- Claim boundary: this uses deterministic test providers and test keys. It does not establish live external-provider behavior, KMS/HSM, production sandbox, production load/security or Alpha/GA. Bridge handoff + PostgreSQL lifecycle persistence/recovery are now test-level integrated; provider-specific acceptance remains open.
+- Next: bridge tenant-isolation and immutable snapshot/receipt tamper negatives; authority-approved P_id contract renewal; ecological relation semantic formalization; then deployment packaging and environment gates.
