@@ -1158,6 +1158,26 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     scope, evidence_snapshot, source_resolver, identity_contract, _contract_verifier, contract_signer = (
         _evidence_backed_fixture()
     )
+
+    from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
+    from lcse_nextgen.open_domain_scope import EvidenceDomainSnapshot
+    bundle_evidence_snapshot = EvidenceStoreSnapshot(
+        claims=evidence_snapshot.claims,
+        records=evidence_snapshot.records,
+        verification_receipts=evidence_snapshot.verification_receipts,
+        snapshot_digest=evidence_snapshot.snapshot_digest,
+        created_at=NOW.isoformat(),
+        tenant_ref=evidence_snapshot.tenant_ref,
+        revocation_receipts=evidence_snapshot.revocation_receipts,
+    )
+    scope = replace(
+        scope,
+        evidence_domain=EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            bundle_evidence_snapshot,
+            claim_ids=scope.claim_refs,
+            scope_id=scope.scope_id,
+        ),
+    )
     participants = ("object:a", "object:b")
     relation_ref = "relation:environment-derivation:two-p-id-artifact"
     semantic_bindings = tuple(sorted(
@@ -1278,6 +1298,8 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             "target_structure_ref": participant,
             "target_extension": (participant,),
             "rule_snapshot_digest": rule_snapshot_digest,
+            "source_evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
+            "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
         })
         contract = contract_signer.sign(body)
         assert source_resolver.contract_store.put(contract) is True
@@ -1931,19 +1953,8 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     # Build the same actual V4 + two-P_id + A→B→C graph as a complete
     # V6 replay bundle. Every store below exposes content-addressed snapshots;
     # no bundle validation monkeypatch is permitted.
-    from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
     from lcse_nextgen.proof_replay_bundle import (
         ProofReplayInputBundle, ProofReplayInputBundleBuilder,
-    )
-
-    bundle_evidence_snapshot = EvidenceStoreSnapshot(
-        claims=evidence_snapshot.claims,
-        records=evidence_snapshot.records,
-        verification_receipts=evidence_snapshot.verification_receipts,
-        snapshot_digest=evidence_snapshot.snapshot_digest,
-        created_at=NOW.isoformat(),
-        tenant_ref=evidence_snapshot.tenant_ref,
-        revocation_receipts=evidence_snapshot.revocation_receipts,
     )
 
     class BundleEvidenceStore:
