@@ -994,6 +994,14 @@ class PSIdentityReductionService:
             )
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as exc:
             failure_code = str(exc)[:256]
+            if failure_code == "PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND":
+                # A missing authority-issued contract is not a structural
+                # falsifier. Keep the identity unresolved and require renewal.
+                issues.extend((
+                    "PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND",
+                    "P_ID_CONTRACT_RENEWAL_REQUIRED",
+                ))
+                return result(PSIdentityLockStatus.INCONCLUSIVE)
             if re.fullmatch(r"(?:PS|P_ID)_[A-Z0-9_]+", failure_code):
                 issues.append(failure_code)
             else:
