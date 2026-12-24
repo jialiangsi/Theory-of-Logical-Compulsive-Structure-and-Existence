@@ -548,3 +548,12 @@ from .open_domain_protocol_bridge import (
 __all__ += [
     "OpenDomainProtocolHandoffResult", "OpenDomainProtocolHandoffService",
 ]
+
+from .open_domain_protocol_application import (
+    OpenDomainProtocolApplicationResult, OpenDomainProtocolApplicationService,
+    TrustedOpenDomainSIRBuilder,
+)
+__all__ += [
+    "OpenDomainProtocolApplicationResult", "OpenDomainProtocolApplicationService",
+    "TrustedOpenDomainSIRBuilder",
+]
