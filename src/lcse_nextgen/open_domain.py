@@ -2499,6 +2499,30 @@ class OpenDomainPipeline:
                         )))
                         if not issues:
                             issues = ("P_ID_IDENTITY_LOCK_NOT_ESTABLISHED",)
+                        renewal_request = getattr(
+                            identity_result, "contract_renewal_request", None,
+                        )
+                        if status == "CONTRACT_RENEWAL_REQUIRED":
+                            if (
+                                not isinstance(
+                                    renewal_request, PSIdentityTargetContractRenewalRequest,
+                                )
+                                or renewal_request.validate()
+                                or renewal_request.tenant_ref != tenant_ref
+                                or renewal_request.scope_id != scope_snapshot.scope_id
+                                or renewal_request.target_structure_ref != identity_target_ref
+                                or (
+                                    "P_ID_TARGET_CONTRACT_RENEWAL_REQUIRED:"
+                                    + renewal_request.request_ref
+                                ) not in issues
+                            ):
+                                raise ValueError(
+                                    "OPEN_DOMAIN_P_ID_CONTRACT_RENEWAL_REQUEST_BINDING_INVALID"
+                                )
+                        elif renewal_request is not None:
+                            raise ValueError(
+                                "OPEN_DOMAIN_P_ID_CONTRACT_RENEWAL_REQUEST_UNEXPECTED"
+                            )
                         blocked_result = OpenDomainRunResult(
                             request.request_id,
                             request.claim.claim_id,
@@ -2513,6 +2537,10 @@ class OpenDomainPipeline:
                             identity_issues=issues,
                             identity_ps_status=str(getattr(identity_result, "ps_status", "")),
                             identity_checker_status=str(getattr(identity_result, "checker_status", "")),
+                            identity_contract_renewal_requests=(
+                                (renewal_request,)
+                                if renewal_request is not None else ()
+                            ),
                         )
                         if self.run_store is not None:
                             journal = self.run_store.get(request.request_id)
