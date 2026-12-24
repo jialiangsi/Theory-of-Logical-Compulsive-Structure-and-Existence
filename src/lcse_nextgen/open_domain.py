@@ -2552,6 +2552,12 @@ class OpenDomainPipeline:
             identity_targets = tuple(sorted(
                 scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,)
             ))
+            resume_identity_renewal = (
+                existing_journal is not None
+                and _latest_versioned_payload(
+                    existing_journal.payload, "identity_renewal_request",
+                ) is not None
+            )
             if existing_journal is not None and existing_journal.state != "PREPARED":
                 identity_proofs = self._load_journal_identity_proofs(
                     existing_journal, scope_snapshot, now=now,
@@ -2561,23 +2567,47 @@ class OpenDomainPipeline:
                     evidence_snapshot=identity_input_snapshot,
                 )
             else:
+                if resume_identity_renewal:
+                    identity_proofs = self._load_journal_identity_proofs(
+                        existing_journal, scope_snapshot, now=now, allow_partial=True,
+                    )
+                    identity_bindings = self._load_journal_identity_bindings(
+                        existing_journal, identity_proofs, scope_snapshot, now=now,
+                        evidence_snapshot=identity_input_snapshot, allow_partial=True,
+                    )
                 identity_now = now
                 if existing_journal is not None:
-                    created_at = getattr(existing_journal, "created_at", None)
-                    if isinstance(created_at, str) and created_at:
+                    stored_identity_now = _latest_versioned_payload(
+                        existing_journal.payload, "identity_reduction_started_at",
+                    )
+                    if isinstance(stored_identity_now, str) and stored_identity_now:
                         try:
                             identity_now = datetime.fromisoformat(
-                                created_at.replace("Z", "+00:00")
+                                stored_identity_now.replace("Z", "+00:00")
                             )
                         except ValueError:
-                            raise ValueError("OPEN_DOMAIN_RUN_CREATED_AT_INVALID") from None
-                        if identity_now.tzinfo is None:
-                            raise ValueError("OPEN_DOMAIN_RUN_CREATED_AT_MUST_BE_AWARE")
-                    elif self.require_durable_journal:
-                        raise ValueError("OPEN_DOMAIN_RUN_CREATED_AT_REQUIRED_FOR_P_ID_RECOVERY")
-                derived_identity_proofs = []
-                derived_identity_bindings = []
+                            raise ValueError("OPEN_DOMAIN_P_ID_REDUCTION_TIME_INVALID") from None
+                    else:
+                        created_at = getattr(existing_journal, "created_at", None)
+                        if isinstance(created_at, str) and created_at:
+                            try:
+                                identity_now = datetime.fromisoformat(
+                                    created_at.replace("Z", "+00:00")
+                                )
+                            except ValueError:
+                                raise ValueError("OPEN_DOMAIN_RUN_CREATED_AT_INVALID") from None
+                        elif self.require_durable_journal:
+                            raise ValueError("OPEN_DOMAIN_RUN_CREATED_AT_REQUIRED_FOR_P_ID_RECOVERY")
+                    if identity_now.tzinfo is None:
+                        raise ValueError("OPEN_DOMAIN_RUN_CREATED_AT_MUST_BE_AWARE")
+                derived_identity_proofs = list(identity_proofs)
+                derived_identity_bindings = list(identity_bindings)
+                covered_identity_targets = {
+                    proof.instance_ref for proof in derived_identity_proofs
+                }
                 for identity_target_ref in identity_targets:
+                    if identity_target_ref in covered_identity_targets:
+                        continue
                     identity_result = self.identity_reducer.reduce(
                         scope_snapshot, identity_input_snapshot,
                         target_structure_ref=identity_target_ref, now=identity_now,
