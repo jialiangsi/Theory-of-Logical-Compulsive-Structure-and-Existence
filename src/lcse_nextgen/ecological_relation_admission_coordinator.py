@@ -108,6 +108,54 @@ class EcologicalRelationAdmissionCoordinator:
             (issue,),
         )
 
+    def _local_proof_source_closure(
+        self, direct_refs: tuple[str, ...], *, tenant_ref: str,
+    ) -> tuple[str, ...]:
+        """Resolve every transitive local proof consumed by source certificates."""
+        pending = list(direct_refs)
+        seen: set[str] = set()
+        while pending:
+            proof_ref = pending.pop()
+            if proof_ref in seen:
+                continue
+            try:
+                proof = self._proof_from_store(self.local_scope_store, proof_ref)
+            except ValueError:
+                proof = self._proof_from_store(self.revalidation_store, proof_ref)
+            if proof.scope.tenant_ref != tenant_ref:
+                raise ValueError("ECOLOGICAL_COORDINATOR_SOURCE_PROOF_TENANT_MISMATCH")
+            certificate = self.certificate_store.get(proof.certificate_digest)
+            if (
+                not isinstance(certificate, ProofCertificateV2)
+                or certificate.validate()
+                or certificate.proof_ref != proof.proof_ref
+                or certificate.scope_digest != proof.scope.scope_digest
+                or certificate.certificate_digest != proof.certificate_digest
+            ):
+                raise ValueError("ECOLOGICAL_COORDINATOR_SOURCE_CERTIFICATE_INVALID")
+            child_local_refs = []
+            for node in certificate.nodes:
+                output = node.output_structure
+                if not isinstance(output, dict) or not str(output.get("effect", "")).startswith(
+                    "ECOLOGICAL_PROOF_REFERENCE:"
+                ):
+                    continue
+                assignment = output.get("assignment")
+                if not isinstance(assignment, dict):
+                    raise ValueError("ECOLOGICAL_COORDINATOR_SOURCE_REFERENCE_ASSIGNMENT_INVALID")
+                source_kind = assignment.get("source_kind")
+                child_ref = assignment.get("proof_ref")
+                if source_kind == "LOCAL_PROOF_CERTIFICATE":
+                    if not isinstance(child_ref, str) or not child_ref.startswith("proof:"):
+                        raise ValueError("ECOLOGICAL_COORDINATOR_SOURCE_REFERENCE_PROOF_REF_INVALID")
+                    child_local_refs.append(child_ref)
+            children = tuple(sorted(set(child_local_refs)))
+            if children != proof.dependency_refs:
+                raise ValueError("ECOLOGICAL_COORDINATOR_SOURCE_DEPENDENCY_COVERAGE_MISMATCH")
+            seen.add(proof_ref)
+            pending.extend(children)
+        return tuple(sorted(seen))
+
     def evaluate(
         self,
         scope_snapshot: Any,
@@ -211,8 +259,11 @@ class EcologicalRelationAdmissionCoordinator:
             ):
                 raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_CERTIFICATE_INVALID")
             root_ref = certificate.proof_ref
-            required_refs = tuple(sorted({root_ref, *local_refs}))
-            if len(required_refs) != 1 + len(local_refs):
+            transitive_local_refs = self._local_proof_source_closure(
+                local_refs, tenant_ref=scope_snapshot.tenant_ref,
+            )
+            required_refs = tuple(sorted({root_ref, *transitive_local_refs}))
+            if len(required_refs) != 1 + len(transitive_local_refs):
                 raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_PROOF_REF_COLLISION")
 
             historical_items = []
@@ -223,6 +274,15 @@ class EcologicalRelationAdmissionCoordinator:
                     proof = self._proof_from_store(self.revalidation_store, proof_ref)
                 historical_items.append(proof)
             historical = tuple(historical_items)
+            historical_by_ref = {proof.proof_ref: proof for proof in historical}
+            task_dependencies = {
+                root_ref: local_refs,
+            }
+            for proof_ref in transitive_local_refs:
+                proof = historical_by_ref[proof_ref]
+                task_dependencies[proof_ref] = tuple(sorted(
+                    set(proof.dependency_refs).intersection(transitive_local_refs)
+                ))
             new_scope = scope_snapshot.to_local_scope()
             delta = ScopeExpansionDelta(new_scope)
             replay_result = self.replay_service.replay(
@@ -231,6 +291,7 @@ class EcologicalRelationAdmissionCoordinator:
                 required_proof_refs=required_refs,
                 now=now,
                 plan_created_at=plan_created_at,
+                task_dependencies=task_dependencies,
             )
             plan_id = getattr(replay_result, "plan_id", "")
             proof_replay_bundle = None
