@@ -661,6 +661,65 @@ def test_authority_approved_p_id_contract_renewal_issues_fresh_scope_bound_contr
         )
     assert resolver.contract_store.verify_integrity() is True
 
+    tampered_approval = replace(approval, signature="A" * 86)
+    with pytest.raises(
+        ValueError, match="PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_VERIFICATION_FAILED",
+    ):
+        renewal.issue(
+            expanded_scope, snapshot, target_structure_ref="object:a",
+            terms=terms, approval=tampered_approval, now=NOW,
+        )
+
+    expired_approval = approval_signer.sign({
+        **approval_body,
+        "issued_at": (NOW - timedelta(hours=2)).isoformat(),
+        "expires_at": (NOW - timedelta(hours=1)).isoformat(),
+    })
+    with pytest.raises(
+        ValueError, match="PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_VERIFICATION_FAILED",
+    ):
+        renewal.issue(
+            expanded_scope, snapshot, target_structure_ref="object:a",
+            terms=terms, approval=expired_approval, now=NOW,
+        )
+
+    different_scope = replace(
+        expanded_scope,
+        object_domain=replace(
+            expanded_scope.object_domain,
+            snapshot_ref="objects:alpha:other-authority-scope",
+            closure_certificate_ref="proof:closed-object-universe:other-authority-scope",
+        ),
+    )
+    with pytest.raises(
+        ValueError, match="PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_VERIFICATION_FAILED",
+    ):
+        renewal.issue(
+            different_scope, snapshot, target_structure_ref="object:a",
+            terms=terms, approval=approval, now=NOW,
+        )
+
+    wrong_approval_key = Ed25519PrivateKey.generate()
+    wrong_key_verifier = Ed25519PSIdentityTargetContractApprovalVerifier(
+        wrong_approval_key.public_key(),
+        "ed25519:ps-identity-contract-approval:test",
+        issuer_ref="issuer:independent-identity-governance",
+    )
+    wrong_key_renewal = PSIdentityTargetContractRenewalService(
+        contract_store=resolver.contract_store,
+        contract_signer=contract_signer,
+        contract_verifier=contract_verifier,
+        approval_verifier=wrong_key_verifier,
+    )
+    with pytest.raises(
+        ValueError, match="PS_IDENTITY_CONTRACT_RENEWAL_APPROVAL_VERIFICATION_FAILED",
+    ):
+        wrong_key_renewal.issue(
+            expanded_scope, snapshot, target_structure_ref="object:a",
+            terms=terms, approval=approval, now=NOW,
+        )
+    assert resolver.contract_store.verify_integrity() is True
+
 
 def test_p_id_identity_contract_cannot_be_reused_after_object_or_semantic_scope_expansion():
     scope, snapshot, resolver, _, _, _signer = _evidence_backed_fixture()
