@@ -24,8 +24,14 @@ from .proof_revalidation import (
     Ed25519ProofRevalidationVerifier, HMACProofRevalidationVerifier,
     ProofRevalidationStatus,
 )
-from .ps_identity import Ed25519PSIdentityReceiptVerifier
-from .ps_identity_sources import Ed25519PSIdentityTargetContractVerifier
+from .ps_identity import (
+    Ed25519PSIdentityReceiptVerifier, PSIdentityReductionService,
+    SnapshotPSReductionProjector,
+)
+from .ps_identity_sources import (
+    Ed25519PSIdentityTargetContractVerifier,
+    EvidenceBackedPSReductionSourceResolver,
+)
 from .ps_identity_revocation import Ed25519PSIdentityRevocationSnapshotVerifier
 from .finite_rule_v2 import finite_rule_v2_digest, validate_finite_rule_v2
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
@@ -532,12 +538,83 @@ class HMACReferenceTrustProfile:
             "candidate_language_digest": identity_binding.candidate_language_digest,
             "candidate_language_complete": identity_binding.candidate_language_complete,
         }
-        return bool(
+        if not (
             contract_verifier.verify(contract, expected_contract, now=now)
             and receipt_verifier.verify(receipt, expected_receipt, now=now)
             and record.validate() == ()
             and record.tenant_ref == scope.tenant_ref
-        )
+        ):
+            return False
+
+        # A signed P_id receipt is an attestation, not a substitute for replaying
+        # the finite P(S) certificate. Reconstruct the evidence-backed projector
+        # inside the isolated worker from the pinned trust roots and the V6 bundle.
+        evidence_snapshot = getattr(bundle, "evidence_snapshot", None)
+        if evidence_snapshot is None:
+            return None
+
+        class _AttestedContractStore:
+            def tenant_context(self):
+                return scope.tenant_ref
+
+            def verify_integrity(self):
+                return not contract.validate()
+
+            def get(self, tenant_ref, scope_id, target_structure_ref, scope_digest):
+                if (
+                    tenant_ref == contract.tenant_ref
+                    and scope_id == contract.scope_id
+                    and target_structure_ref == contract.target_structure_ref
+                    and scope_digest == contract.scope_digest
+                ):
+                    return contract
+                return None
+
+        class _AttestedRecordStore:
+            def tenant_context(self):
+                return scope.tenant_ref
+
+            def verify_integrity(self):
+                return not record.validate()
+
+            def get(self, receipt_ref):
+                return record if receipt_ref == receipt.receipt_ref else None
+
+            def put(self, _record, *, now=None):
+                raise ValueError("P_ID_REPLAY_STORE_IS_READ_ONLY")
+
+        class _PinnedReceiptSignerIdentity:
+            issuer_ref = receipt.issuer_ref
+            verifier_id = receipt.verifier_id
+            checker_ref = receipt.checker_ref
+
+            @staticmethod
+            def sign(_body):
+                raise ValueError("P_ID_REPLAY_SIGNING_FORBIDDEN")
+
+        try:
+            source_resolver = EvidenceBackedPSReductionSourceResolver(
+                contract_store=_AttestedContractStore(),
+                contract_verifier=contract_verifier,
+                evidence_verifier=self.evidence_verifier,
+                revocation_verifier=self.revocation_verifier,
+            )
+            identity_service = PSIdentityReductionService(
+                projector=SnapshotPSReductionProjector(source_resolver),
+                signer=_PinnedReceiptSignerIdentity(),
+                receipt_verifier=receipt_verifier,
+                record_store=_AttestedRecordStore(),
+                checker_version=receipt.checker_version,
+            )
+            replay_issues = identity_service.verify_record(
+                scope=scope,
+                evidence_snapshot=evidence_snapshot,
+                receipt_ref=receipt.receipt_ref,
+                now=now,
+            )
+        except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
+            return False
+        return not replay_issues
 
     def _verify_local_proof_attestation(self, bundle, attestation, now):
         if self.proof_revalidation_verifier is None:
