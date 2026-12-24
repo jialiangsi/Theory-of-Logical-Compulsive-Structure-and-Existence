@@ -1149,7 +1149,7 @@ def test_isolated_worker_parses_pinned_hmac_and_ed25519_source_replay_authoritie
     ) is False
 
 
-def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding():
+def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(tmp_path):
     from lcse_nextgen.open_domain_scope import SemanticBinding
     from test_ps_identity import (
         MemoryIdentityStore, SnapshotPSReductionProjector, make_service,
@@ -1378,9 +1378,9 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "scope_basis": scope.relation_basis_digest,
     })
 
+    local_authority_key = b"two-p-id-v4-local-source-target-contract-key"
     local_authority = HMACProofTargetContractAuthority(
-        b"two-p-id-v4-local-source-target-contract-key",
-        "issuer:two-p-id-v4-local-source",
+        local_authority_key, "issuer:two-p-id-v4-local-source",
     )
     source_rule_digests = {
         "rule:source-proof:root": rule_digests["rule:source-proof:root"],
