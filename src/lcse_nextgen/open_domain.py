@@ -2419,6 +2419,7 @@ class OpenDomainPipeline:
             identity_evidence_snapshot_digest = identity_input_snapshot.snapshot_digest
         journal_request_digest = ""
         existing_journal = None
+        pending_renewal_request = None
         if self.run_store is not None:
             run_store_tenant = getattr(self.run_store, "tenant_context", None)
             if callable(run_store_tenant) and run_store_tenant() != tenant_ref:
@@ -2502,7 +2503,6 @@ class OpenDomainPipeline:
                 ):
                     raise ValueError("OPEN_DOMAIN_P_ID_BLOCKED_RESULT_BINDING_MISMATCH")
                 return blocked_result
-        pending_renewal_request = None
         if existing_journal is not None and existing_journal.state == "IDENTITY_RENEWAL_PENDING":
             raw_pending_result = _latest_versioned_payload(
                 existing_journal.payload, "run_result",
