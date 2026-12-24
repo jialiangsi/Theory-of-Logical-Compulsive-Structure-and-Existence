@@ -90,6 +90,26 @@ def test_sqlite_store_registers_plan_and_applies_receipt_atomically(tmp_path):
     assert snapshot.snapshot_digest == store.snapshot().snapshot_digest
 
 
+def test_sqlite_store_lists_scope_bound_revalidation_outcomes(tmp_path):
+    proof, plan, task = make_plan()
+    store = SQLiteProofRevalidationStore(tmp_path / "scope-outcomes.db")
+    assert store.register_plan(plan, (proof,), now=NOW)
+    verifier, receipt = make_receipt(task)
+    outcome = store.apply_receipt(
+        plan.plan_id, task.task_id, receipt, verifier,
+        expected_version=1, now=NOW + timedelta(minutes=1),
+    )
+    assert store.list_outcomes_for_scope(
+        plan.new_scope.scope_id, plan.new_scope.scope_digest,
+    ) == (outcome,)
+    assert store.list_outcomes_for_scope(
+        plan.new_scope.scope_id, "f" * 64,
+    ) == ()
+    assert store.list_outcomes_for_scope(
+        "other-scope", plan.new_scope.scope_digest,
+    ) == ()
+
+
 def test_sqlite_store_receipt_replay_is_idempotent_and_other_receipts_are_rejected(tmp_path):
     proof, plan, task = make_plan()
     store = SQLiteProofRevalidationStore(tmp_path / "replay.db")
