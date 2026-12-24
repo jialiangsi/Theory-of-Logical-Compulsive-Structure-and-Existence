@@ -1309,3 +1309,33 @@ Resume at the already identified V6 integration gap; do not repeat the relation-
 ### 42.4 Claim boundary
 
 This correction resolves the previously failing test and restores a green research-kernel CI matrix. It does **not** close the full V6 ecological proof-source subprocess path. Environment derivation and all thirteen ecological relation kinds remain `DECLARED_NOT_FORMALIZED`; no relation is to be promoted to `SATISFIED`. The branch remains an unmerged Research Kernel / Engineering Candidate, not an Alpha release or Production GA.
+
+
+## 43. V6 subprocess transport schema pin and relation-scope negative regression (2026-12-24)
+
+### 43.1 Verified code/test checkpoint
+
+- Code/test HEAD: `6880c103c7dc2dc88ab8c049b4cbd19efcf3cc36bfb6e1b38417e9540d076679`.
+- CI run [51470803643](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51470803643) fully green:
+  - Python 3.11/3.12/3.13: **775 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+  - compileall and JSON schema syntax validation passed.
+
+### 43.2 Subprocess protocol hardening
+
+- `SubprocessIndependentProofChecker.check_with_bundle()` now rejects any in-memory bundle whose schema is not exactly `lcse-proof-replay-input/6`.
+- The lower-level `check(..., input_bundle=...)` path enforces the same V6 requirement, so callers cannot bypass the public wrapper.
+- Immediately before writing stdin, the adapter also checks the serialized `to_payload()` object is a mapping whose `schema_version` is exactly V6. A mismatch between the in-memory schema marker and serialized payload is rejected with `CHECKER_PROCESS_INPUT_BUNDLE_SCHEMA_UNSUPPORTED`.
+- Tests cover legacy V1 rejection, in-memory/serialized schema disagreement, valid V6 envelope transport and exact bundle-digest echo. This closes a protocol downgrade/adapter-boundary gap: the previous generic adapter could transport a mock V1 payload under the V6 envelope and defer rejection to the worker.
+- This is transport-schema hardening only. Test doubles still do not substitute for a fully validated real V6 ecological bundle.
+
+### 43.3 Relation-scope fail-closed regression
+
+- The two-participant P_id fixture now explicitly tests both sides: the correctly anchored relation reference validates, while changing the semantic-domain relation reference away from the constraint/artifact reference returns `ECOLOGICAL_RELATION_CONSTRAINT_RELATION_OUT_OF_SCOPE`.
+- This confirms the earlier correction aligned the fixture rather than weakening the semantic-domain scope gate.
+
+### 43.4 Next exact task remains unchanged
+
+Build one complete, non-mocked V6 ecological replay fixture combining two real participant P_id receipts/contracts, signed revocation snapshot, actual V4 relation artifact/constraint/target contract, A→B→C local proof-source certificates and signed revalidation receipts, real scope/evidence/rule snapshots and all required rule artifacts. Require `bundle.validate() == ()`, canonical payload roundtrip, then invoke the actual worker via the subprocess adapter with an independently pinned trust-profile file. Verify exact digest echo and independent decision plus adversarial tamper/revocation/missing/orphan/cycle/tenant/scope/target/trust-root negatives.
+
+The complete V6 ecological multi-hop subprocess E2E is still **NOT CLOSED**. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; no relation is to be promoted to `SATISFIED`. Alpha and Production GA acceptance remain open.
