@@ -2148,6 +2148,74 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert worker_decision.status is ProofRevalidationStatus.INCONCLUSIVE
     assert worker_decision.input_bundle_digest == replay_bundle.bundle_digest
 
+
+    def rehash_bundle(bundle):
+        unsigned = replace(bundle, bundle_digest="")
+        return replace(unsigned, bundle_digest=digest(unsigned.body()))
+
+    tampered_c_receipt = replace(
+        attestation_c.source_revalidation_receipt,
+        signature="0" * len(attestation_c.source_revalidation_receipt.signature),
+    )
+    tampered_c_attestation = replace(
+        attestation_c, source_revalidation_receipt=tampered_c_receipt,
+    )
+    tampered_c_attestations = tuple(
+        tampered_c_attestation if item is attestation_c else item
+        for item in attestations
+    )
+    tampered_c_bundle = rehash_bundle(replace(
+        replay_bundle,
+        ecological_proof_reference_attestations=tampered_c_attestations,
+    ))
+    assert tampered_c_bundle.validate() == ()
+    tampered_c_decision = worker.check_with_bundle(
+        source_plan,
+        source_tasks[root_proof.proof_ref],
+        root_proof,
+        relation_certificate,
+        tampered_c_bundle,
+        idempotency_key=source_tasks[root_proof.proof_ref].task_id,
+        heartbeat=lambda: None,
+    )
+    assert tampered_c_decision.status is ProofRevalidationStatus.FAIL
+    assert tampered_c_decision.input_bundle_digest == tampered_c_bundle.bundle_digest
+
+    p_id_attestation = next(
+        item for item in attestations
+        if item.binding.source_kind == "P_ID_RECEIPT"
+        and item.binding.participant_ref == participants[0]
+    )
+    p_id_record = participant_records[participants[0]]
+    p_id_receipt = replace(
+        p_id_record.receipt,
+        signature="0" * len(p_id_record.receipt.signature),
+    )
+    tampered_p_id_attestation = replace(
+        p_id_attestation,
+        identity_record=replace(p_id_record, receipt=p_id_receipt),
+    )
+    tampered_p_id_attestations = tuple(
+        tampered_p_id_attestation if item is p_id_attestation else item
+        for item in attestations
+    )
+    tampered_p_id_bundle = rehash_bundle(replace(
+        replay_bundle,
+        ecological_proof_reference_attestations=tampered_p_id_attestations,
+    ))
+    assert tampered_p_id_bundle.validate() == ()
+    tampered_p_id_decision = worker.check_with_bundle(
+        source_plan,
+        source_tasks[root_proof.proof_ref],
+        root_proof,
+        relation_certificate,
+        tampered_p_id_bundle,
+        idempotency_key=source_tasks[root_proof.proof_ref].task_id,
+        heartbeat=lambda: None,
+    )
+    assert tampered_p_id_decision.status is ProofRevalidationStatus.FAIL
+    assert tampered_p_id_decision.input_bundle_digest == tampered_p_id_bundle.bundle_digest
+
     def bundle_with_attestations(items):
         return SimpleNamespace(
             **{
