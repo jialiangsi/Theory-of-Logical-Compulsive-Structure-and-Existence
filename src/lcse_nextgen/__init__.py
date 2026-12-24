@@ -574,3 +574,7 @@ __all__ += [
 
 from .postgres_proof_replay_bundle_store import PostgresProofReplayInputBundleStore
 __all__ += ["PostgresProofReplayInputBundleStore"]
+
+
+from .ecological_proof_reference_provider import EcologicalProofReferenceAttestationProvider
+__all__ += ["EcologicalProofReferenceAttestationProvider"]
