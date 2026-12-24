@@ -147,7 +147,8 @@ def test_authenticated_application_binds_tenant_through_trusted_sir_and_handoff(
     assert builder.build_calls == ["candidate:alpha"]
     assert builder.verify_calls == ["candidate:alpha"]
     assert len(bridge.calls) == 1
-    assert context.current() == ""
+    with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
+        context.current()
 
 
 def test_non_admissible_candidate_never_reaches_sir_builder_or_protocol_runtime():
@@ -158,7 +159,8 @@ def test_non_admissible_candidate_never_reaches_sir_builder_or_protocol_runtime(
         )
     assert builder.build_calls == []
     assert bridge.calls == []
-    assert context.current() == ""
+    with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
+        context.current()
 
 
 def test_untrusted_sir_builder_result_never_reaches_protocol_runtime():
@@ -169,7 +171,8 @@ def test_untrusted_sir_builder_result_never_reaches_protocol_runtime():
         )
     assert builder.build_calls == ["candidate:alpha"]
     assert bridge.calls == []
-    assert context.current() == ""
+    with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
+        context.current()
 
 
 def test_candidate_selection_must_be_explicit_and_unique():
@@ -182,4 +185,5 @@ def test_candidate_selection_must_be_explicit_and_unique():
         )
     assert builder.build_calls == []
     assert bridge.calls == []
-    assert context.current() == ""
+    with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
+        context.current()
