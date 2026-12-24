@@ -1083,6 +1083,8 @@ def test_worker_verifies_real_signed_p_id_contract_receipt_and_revocation_snapsh
     profile.ps_identity_revocation_authorities = {
         (revocation_issuer, revocation_verifier_id): revocation_verifier,
     }
+    profile.evidence_verifier = _resolver.evidence_verifier
+    profile.revocation_verifier = _resolver.revocation_verifier
     identity_binding = EcologicalParticipantIdentityProofBinding(
         participant_ref=binding.participant_ref,
         proof_ref=binding.proof_ref,
@@ -1100,6 +1102,7 @@ def test_worker_verifies_real_signed_p_id_contract_receipt_and_revocation_snapsh
     )
     bundle = SimpleNamespace(
         new_scope_snapshot=scope,
+        evidence_snapshot=source_snapshot,
         ecological_relation_artifacts=(artifact,),
     )
     assert profile._verify_p_id_attestation(bundle, attestation, NOW) is True

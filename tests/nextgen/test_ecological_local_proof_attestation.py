@@ -1941,12 +1941,15 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     profile.ps_identity_revocation_authorities = {
         (revocation_issuer, revocation_verifier_id): revocation_verifier,
     }
+    profile.evidence_verifier = source_resolver.evidence_verifier
+    profile.revocation_verifier = source_resolver.revocation_verifier
     profile.proof_revalidation_verifier = source_verifier
     profile._proof_revalidation_checker_version = source_checker_version
     profile.target_contract_verifier = local_authority
     profile.now = lambda: NOW
     source_bundle = SimpleNamespace(
         new_scope_snapshot=relation_scope,
+        evidence_snapshot=bundle_evidence_snapshot,
         plan=source_plan,
         ecological_relation_artifacts=(p_id_artifact,),
         ecological_proof_reference_attestations=attestations,
