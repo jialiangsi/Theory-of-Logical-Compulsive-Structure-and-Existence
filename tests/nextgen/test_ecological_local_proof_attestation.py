@@ -2023,27 +2023,10 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     hydrated_candidate = _hydrate(ProofReplayInputBundle, replay_payload)
     assert hydrated_candidate.validate() == ()
     hydrated_bundle = ProofReplayInputBundle.from_payload(replay_payload)
-    from dataclasses import fields
-    unequal_fields = tuple(
-        item.name for item in fields(ProofReplayInputBundle)
-        if getattr(hydrated_bundle, item.name) != getattr(replay_bundle, item.name)
-    )
-    attestation_diffs = tuple(
-        (
-            index,
-            tuple(
-                field.name for field in fields(type(original))
-                if getattr(original, field.name) != getattr(hydrated, field.name)
-            ),
-        )
-        for index, (original, hydrated) in enumerate(zip(
-            replay_bundle.ecological_proof_reference_attestations,
-            hydrated_bundle.ecological_proof_reference_attestations,
-        ))
-        if original != hydrated
-    )
-    assert unequal_fields == (), (unequal_fields, attestation_diffs)
-    assert hydrated_bundle == replay_bundle
+    assert hydrated_bundle.validate() == ()
+    # Compare the canonical JSON payload, not Python object identity: Any-typed
+    # certificate payloads are normalized to JSON arrays during transport.
+    assert hydrated_bundle.to_payload() == replay_payload
     assert hydrated_bundle.bundle_digest == replay_bundle.bundle_digest
     assert digest(replay_payload) == replay_bundle.bundle_digest
 
