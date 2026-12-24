@@ -1364,3 +1364,23 @@ The real V6 ecological integration remains the critical unfinished item. Extend 
 ### 44.4 Claim boundary
 
 The verified achievement is test-integrity hardening: incomplete V4 ecological fixtures can no longer bypass V6 semantic validation. This does not close the complete V6 multi-hop subprocess path. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`; Alpha and Production GA remain open.
+
+
+## 45. Two real participant P_id receipts verified together against one V4 relation artifact (2026-12-24)
+
+### 45.1 Code checkpoint and test scope
+
+- Active V6 integration branch: `research/ngm-v6-real-pid-closure-2026-12-24`.
+- Code/test base: `aeefa2a5b5c976826c703afcba52d1ceb996f2536e367284789715533230dba6`.
+- The local-source fixture helpers now accept explicit source-reference rule refs and local root rule refs, allowing later composition with distinct versioned rule artifacts without changing existing fixture defaults.
+- The real two-participant P_id test now builds two signed P_id receipt/identity-contract bindings, one signed revocation snapshot, and two direct `EcologicalProofReferenceAttestation` records under the same actual V4 relation artifact. A pinned in-process trust-profile verifier validates the complete direct-source set.
+- Negative tests reject a forged participant receipt signature, a signed revocation snapshot that revokes the exact bound participant receipt, and omission of one of the two direct attestations.
+- This closes a combined in-process two-participant P_id/V4-artifact trust check. It does not yet combine A→B→C local sources with those two participants in one artifact, nor does it run this fixture through a fully validated V6 bundle/subprocess.
+
+### 45.2 Exact next integration task
+
+Continue the same fixture toward one fully validated V6 bundle: add the A→B→C local proof-source closure as another typed direct/nested source set, ensure relation certificate/obligation nodes consume the direct source nodes, freeze actual evidence/rule/scope snapshots and all rule artifacts, then build through `ProofReplayInputBundleBuilder` without validation stubs. Require `bundle.validate() == ()`, canonical payload roundtrip, and actual `proof_checker_worker` subprocess execution under a separate pinned trust-profile file. The worker may return INCONCLUSIVE when the ecological proof-reference rule semantics are not formally approved, but it must still verify the real source signatures and echo the exact bundle digest.
+
+### 45.3 Claim boundary
+
+The current added test is in-process and is not evidence of full V6 subprocess closure. Do not claim ecological relation SATISFIED, Alpha, or Production GA. Ecological relation semantics remain `DECLARED_NOT_FORMALIZED`.
