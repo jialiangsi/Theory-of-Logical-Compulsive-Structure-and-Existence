@@ -585,8 +585,9 @@ def test_p_id_identity_contract_cannot_be_reused_after_object_or_semantic_scope_
         ),
     )
     object_result = service.reduce(object_expanded_scope, snapshot, now=NOW)
-    assert object_result.status == PSIdentityLockStatus.REJECTED
+    assert object_result.status == PSIdentityLockStatus.INCONCLUSIVE
     assert "PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND" in object_result.issues
+    assert "P_ID_CONTRACT_RENEWAL_REQUIRED" in object_result.issues
 
     expanded_semantics = tuple(sorted(
         scope.semantic_domain.bindings + (
@@ -606,8 +607,9 @@ def test_p_id_identity_contract_cannot_be_reused_after_object_or_semantic_scope_
         ),
     )
     semantic_result = service.reduce(semantic_expanded_scope, snapshot, now=NOW)
-    assert semantic_result.status == PSIdentityLockStatus.REJECTED
+    assert semantic_result.status == PSIdentityLockStatus.INCONCLUSIVE
     assert "PS_SOURCE_IDENTITY_CONTRACT_NOT_FOUND" in semantic_result.issues
+    assert "P_ID_CONTRACT_RENEWAL_REQUIRED" in semantic_result.issues
 
     # A fresh signed contract can close the same proof obligation under a
     # revised object-domain snapshot, without reusing the old contract.
