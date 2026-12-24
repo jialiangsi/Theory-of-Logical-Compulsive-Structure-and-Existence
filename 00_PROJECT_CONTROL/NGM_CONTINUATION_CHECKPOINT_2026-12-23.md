@@ -1688,3 +1688,36 @@ Compose `OpenDomainProtocolHandoffService` with the real `create_postgres_protoc
 3. Exercise P_id target-contract renewal as a two-party flow: reducer emits a typed renewal requirement for the exact new scope digest; independent authorized issuer signs the new contract; store persists and reads it back; only then may reduction issue a fresh receipt. Until then return a typed pending/inconclusive state and do not reuse the prior contract.
 4. Continue SIR/RuleProtocol → authorization → provider-side atomic fencing/idempotency → independent postcondition evidence/readback → VERIFIED_COMMITTED or explicit UNKNOWN/compensation flow.
 5. Harden checker OS sandbox and Alpha packaging/deployment/install/upgrade/rollback/security/adversarial/load acceptance.
+
+
+## 59. Authenticated OpenDomain → trusted SIR → protocol handoff orchestration seam (2026-12-24)
+
+### Verified checkpoint
+
+- Code/test HEAD: `390196b23b49b2b8eb69ec5cf0c0ce020391daa200940f26c590468eeea06bea`.
+- CI run [51601705273](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51601705273) fully green:
+  - Python 3.11/3.12/3.13: **787 passed / 4 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **70 passed**.
+  - compileall and JSON schema validation passed.
+
+### New orchestration seam
+
+- Added `OpenDomainProtocolApplicationService` in `src/lcse_nextgen/open_domain_protocol_application.py`, exported by the package.
+- It accepts either an `OpenDomainApplicationService` or a `PostgresOpenDomainApplication` bundle, then:
+  1. calls the authenticated application service first (principal verification, capability, claim authorization, quota, signed scope resolution and OpenDomain execution remain owned by that service);
+  2. binds the same server-side `TenantContextProvider` tenant for SIR building and protocol handoff;
+  3. requires the caller to name one exact candidate ID; duplicate/missing candidate selection is refused;
+  4. requires the exact candidate to be admissible, `VALIDATED_WITHIN_SCOPE`, four-valued TRUE, and the run to be completed without pending scope reduction or P_id revalidation;
+  5. invokes an injected `TrustedOpenDomainSIRBuilder.build()`, then requires its independent `verify()` to affirm the SIR against the exact principal/request/result/candidate tuple;
+  6. only then invokes `OpenDomainProtocolHandoffService.handoff()`.
+- It also binds the returned OpenDomain run ID to the authenticated idempotency key, claim ID and scope ID. It never accepts an arbitrary caller/model-supplied SIR.
+- Tests cover successful context continuity, non-admissible candidate refusal, untrusted SIR refusal, duplicate candidate selection, request/claim/scope drift, and tenant-context cleanup on success and failure.
+
+### Claim boundary
+
+- This is a tested orchestration contract with fake application/bridge and a deterministic test SIR builder. It is not yet a full `create_postgres_open_domain_application()` + PostgreSQL candidate/P_id stores + PostgreSQL protocol runtime E2E through this new wrapper.
+- The preceding PostgreSQL E2E still separately proves the bridge → PostgreSQL protocol runtime path, canonical request/SIR persistence, audit chain, fresh-runtime resume without duplicate simulated dispatch, and cross-tenant refusal.
+- The next integration gate is to compose the real authenticated PostgreSQL OpenDomain application bundle, durable candidate and P_id identity/contract stores, trusted SIR builder, and PostgreSQL protocol runtime in one migration-runner-backed test schema with least-privilege credentials.
+- P_id target-contract renewal remains a distinct authority boundary: a changed scope requires a fresh signed contract from an independent authorized issuer; no reducer self-signing or reuse of a prior scope contract.
+- V6 proof-source closure remains complete at its bounded cryptographic claim boundary; ecological relation semantics remain `DECLARED_NOT_FORMALIZED` and the worker INCONCLUSIVE outcome remains intentional.
+- Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
