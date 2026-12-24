@@ -582,3 +582,12 @@ Current stage remains **NGM Research Kernel / P(S)-OpenDomain durable proof life
 - The test correctly rejects stale base scope after expansions; it now uses the latest semantic-axis scope digest. Shared fixture now distinguishes tenant_ref from scope_id (`tenant:p` vs `scope:pipeline`).
 - Next: replace test scope resolver with real `PostgresOpenDomainScopeResolver` + signed proof-target contract store; replace recording bridge with real `OpenDomainProtocolHandoffService` + trusted SIR builder + `create_postgres_protocol_runtime()`.
 - Alpha NOT_RELEASED; Production GA NOT_STARTED; research branch not merged to main.
+
+
+## 2026-12-24 authoritative continuation — signed PostgreSQL scope resolver and evidence digest parity
+
+- Verified code/test HEAD: `2dbd8b0ae711ffa2141943a072447521089ce25074db7d3d875e7fed6179b3c1`.
+- CI [51607248608](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51607248608) green: Python 3.11/3.12/3.13 each **793 passed / 4 skipped**; PostgreSQL 16 **71 passed**; compileall/JSON Schema checks passed.
+- PostgreSQL application composition now uses actual `PostgresOpenDomainScopeResolver`, run store and proof-target-contract store; an Ed25519/HMAC-authority-signed target contract is persisted and verified against the committed scope, tenant, semantic version, assumptions and identity target set. Scope mode explicitly CLOSED_PROVEN.
+- Tenant-scoped `EvidenceGraph.snapshot_digest` now includes tenant binding and matches the authoritative `EvidenceStoreSnapshot.snapshot_digest`; this resolves the digest aliasing/mismatch that would otherwise block exact SIR/P_id/OpenDomain evidence binding.
+- Remaining in this composition: trusted dynamic SIR builder and actual OpenDomainProtocolHandoffService. Next keep protocol runtime recording to isolate bridge, then switch to actual `create_postgres_protocol_runtime()`.
