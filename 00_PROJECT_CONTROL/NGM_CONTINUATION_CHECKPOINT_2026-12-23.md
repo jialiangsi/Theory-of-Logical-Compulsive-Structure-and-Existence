@@ -1536,3 +1536,26 @@ The subprocess adapter is not a complete OS sandbox. This branch remains an Engi
 - Added a wrong rule-authority trust-root subprocess case: the valid bundle is rejected with FAIL when the independently pinned rule-authority key cannot verify the RuleProtocol publication receipts.
 - Existing subprocess negatives continue to reject forged P_id receipt and forged C-leaf revalidation receipt.
 - This confirms the worker checks root target-contract and rule-publication trust before returning semantic-profile INCONCLUSIVE. Ecological proof-reference semantics remain intentionally unapproved; no PASS is claimed.
+
+
+## 51. Durable OpenDomain → proof-revalidation enqueue and crash recovery (2026-12-24)
+
+- Code/test HEAD: `11f34c5561ee4eee841f0560417b86bb428169c72f55c2501abe86edddb251ff`.
+- CI run [51482888632](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51482888632) fully green:
+  - Python 3.11/3.12/3.13: **777 passed / 3 skipped** each.
+  - PostgreSQL 16 tenant-RLS/store integration: **69 passed**.
+- OpenDomain now receives a durable `PostgresProofRevalidationStore` in the PostgreSQL runtime composition. The run journal gains the explicit `REVALIDATION_ENQUEUED` state and migration 047.
+- The scope saga records the committed scope digest plus deterministic proof-plan ID/digest in `SCOPE_COMMITTED`, idempotently registers the exact plan and immutable proof set in the proof-revalidation store, advances to `REVALIDATION_ENQUEUED`, then to `COMPLETED`.
+- Recovery from `SCOPE_PLANNED`, `SCOPE_COMMITTED`, and `REVALIDATION_ENQUEUED` rebuilds the plan from the frozen plan timestamp and immutable proof history, repeats `register_plan` idempotently, and completes the journal. The P_id-revalidation branch likewise records its plan digest and replays registration after journal recovery.
+- This is a durable journal/outbox-style saga across the run ledger and revalidation task store; it is not a cross-database atomic transaction. Idempotency and immutable plan/proof bindings make the handoff replay-safe.
+
+## 52. Revalidation outcome projection back into active P(S)/OpenDomain proof lineage (2026-12-24)
+
+- Added exact-scope `list_outcomes_for_scope(scope_id, scope_digest)` to SQLite and PostgreSQL proof-revalidation stores.
+- Before a later scope expansion, OpenDomain overlays completed outcomes for the exact current scope:
+  - PASS: records the new proof idempotently in the local-scope ledger and replaces the historical proof in the active proof set;
+  - FAIL: excludes the failed historical proof from the active proof set while preserving its immutable audit history;
+  - INCONCLUSIVE: preserves the historical proof as unresolved and does not project a false success.
+- The same overlay is used during recovery. Existing new proofs are checked for immutable equality; a missing proof can only be projected while the local-scope head still matches the proof's scope, otherwise the pipeline fails closed.
+- Tests cover exact-scope filtering and PASS/FAIL/INCONCLUSIVE projection; PostgreSQL store lookup and the existing full OpenDomain journal/recovery integration pass.
+- This closes the previously missing local-proof revalidation feedback loop into subsequent P(S)/OpenDomain scope processing. It does not complete automatic P_id identity re-reduction, ecological relation semantic approval, external operation execution/readback, or production isolation. No relation is promoted to SATISFIED by this lifecycle alone.
