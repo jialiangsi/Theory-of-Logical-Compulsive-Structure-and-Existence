@@ -679,6 +679,7 @@ class FiniteRuleCompositionalCertificateChecker:
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
 
         outputs: dict[str, Mapping[str, Any]] = {}
+        local_reference_proof_refs: list[str] = []
         total_assignments = 0
         trusted_open_domain_scope = None
         if any(node.node_kind == P_ID_IDENTITY_NODE_KIND for node in certificate.nodes):
@@ -720,6 +721,88 @@ class FiniteRuleCompositionalCertificateChecker:
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
                 outputs[node.node_ref] = node.output_structure
                 continue
+
+            # Typed proof-reference nodes are not generic finite-rule nodes.
+            # Their source binding and digest are checked here; the independent
+            # ecological source-closure verifier authenticates the referenced
+            # P_id/local proof, while this checker verifies the parent rule
+            # consumes the exact typed output.
+            node_output = node.output_structure
+            node_effect = (
+                node_output.get("effect")
+                if isinstance(node_output, Mapping) else None
+            )
+            if isinstance(node_effect, str) and node_effect.startswith(
+                "ECOLOGICAL_PROOF_REFERENCE:"
+            ):
+                assignment = (
+                    node_output.get("assignment")
+                    if isinstance(node_output, Mapping) else None
+                )
+                source_kind = (
+                    assignment.get("source_kind")
+                    if isinstance(assignment, Mapping) else None
+                )
+                required_fields = {
+                    "proof_ref", "source_kind", "participant_ref",
+                    "source_scope_digest", "source_certificate_digest",
+                    "source_contract_ref", "source_receipt_ref",
+                }
+                optional_fields = {
+                    "relation_scope_basis_digest",
+                    "relation_evidence_snapshot_digest",
+                    "relation_rule_snapshot_digest",
+                }
+                digest_fields = {
+                    "source_scope_digest", "source_certificate_digest",
+                    *(
+                        optional_fields
+                    ),
+                }
+                if (
+                    not isinstance(assignment, Mapping)
+                    or not required_fields.issubset(set(assignment))
+                    or not set(assignment).issubset(required_fields | optional_fields)
+                    or source_kind not in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}
+                    or node_effect != "ECOLOGICAL_PROOF_REFERENCE:" + source_kind
+                    or node_output.get("structure_ref") != "structure:proof-reference"
+                    or node.output_digest != digest(node_output)
+                    or any(
+                        not isinstance(assignment.get(field), str)
+                        or len(assignment[field]) != 64
+                        or any(ch not in "0123456789abcdef" for ch in assignment[field])
+                        for field in digest_fields
+                    )
+                    or not isinstance(assignment.get("proof_ref"), str)
+                    or not assignment["proof_ref"].startswith("proof:")
+                    or not isinstance(assignment.get("source_contract_ref"), str)
+                    or not assignment["source_contract_ref"].startswith(
+                        "proof-target-contract:"
+                    )
+                    or node.input_node_refs or node.input_slot_refs
+                    or (
+                        source_kind == "P_ID_RECEIPT"
+                        and (
+                            not isinstance(assignment.get("participant_ref"), str)
+                            or not assignment["participant_ref"].startswith(("object:", "structure:"))
+                            or not isinstance(assignment.get("source_receipt_ref"), str)
+                            or not assignment["source_receipt_ref"].startswith("p-id-receipt-sha256:")
+                        )
+                    )
+                    or (
+                        source_kind == "LOCAL_PROOF_CERTIFICATE"
+                        and (
+                            assignment.get("participant_ref") != ""
+                            or assignment.get("source_receipt_ref") != ""
+                        )
+                    )
+                ):
+                    return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+                if source_kind == "LOCAL_PROOF_CERTIFICATE":
+                    local_reference_proof_refs.append(assignment["proof_ref"])
+                outputs[node.node_ref] = node_output
+                continue
+
             rule, document, load_status = self._load_rule_and_expression(
                 node, plan.new_scope, now,
             )
@@ -760,6 +843,11 @@ class FiniteRuleCompositionalCertificateChecker:
         root_output = outputs.get(certificate.root_node_ref)
         if root_output is None:
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+        if source_proof_target_contract is not None and (
+            tuple(sorted(local_reference_proof_refs))
+            != tuple(sorted(proof.dependency_refs))
+        ):
+            return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if (
             target.expected_structure_ref != root_output["structure_ref"]
             or target.expected_effect != root_output["effect"]
@@ -781,7 +869,11 @@ class FiniteRuleCompositionalCertificateChecker:
         root_claim_subject = (
             root_output["assignment"]["target_structure_ref"]
             if root_node.node_kind == P_ID_IDENTITY_NODE_KIND
-            else root_output["structure_ref"]
+            else (
+                target.target_ref
+                if source_proof_target_contract is not None
+                else root_output["structure_ref"]
+            )
         )
         if (
             root_claim is None
