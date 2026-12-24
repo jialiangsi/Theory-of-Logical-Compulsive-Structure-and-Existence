@@ -3330,7 +3330,6 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         BackendProfileRecord, BackendRegistry, HMACBackendAuthorityVerifier,
     )
     from lcse_nextgen.compiler import BackendCapabilityProfile
-    from lcse_nextgen.eag_ps import digest
     from lcse_nextgen.open_domain_protocol_bridge import OpenDomainProtocolHandoffService
     from lcse_nextgen.open_domain_sir_builder import OpenDomainSIRBuilder
     from lcse_nextgen.ps_identity_revocation import (
