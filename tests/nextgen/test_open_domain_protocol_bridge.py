@@ -249,7 +249,7 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         clock=lambda: now,
     )
     with pytest.raises(
-        ValueError, match="SIR_V2_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID",
+        ValueError, match="RULE_PROTOCOL_P_ID_TRUST_RECEIPT_INVALID",
     ):
         revoked_service.handoff(
             replace(result, identity_bindings=(revoked_binding,)),
