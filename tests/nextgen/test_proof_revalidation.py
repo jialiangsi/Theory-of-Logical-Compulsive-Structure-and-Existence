@@ -104,6 +104,35 @@ def test_revalidation_plan_and_task_ids_are_deterministic_and_tamper_evident():
     assert "PROOF_REVALIDATION_HISTORICAL_PROOF_MUST_BE_RETAINED" in no_history_plan.validate()
 
 
+def test_revalidation_plan_carries_canonical_dependency_dag():
+    leaf = proof(proof_ref="proof:leaf", dependency_refs=())
+    parent = proof(proof_ref="proof:parent", dependency_refs=("proof:leaf",))
+    expanded = scope(evidence_snapshot_digest="evidence:snapshot:2")
+    plan = build_proof_revalidation_plan(
+        (parent, leaf),
+        ScopeExpansionDelta(expanded, revoked_evidence_refs=("evidence:1",)),
+        now=NOW,
+        force_revalidate_refs=("proof:leaf", "proof:parent"),
+    )
+    by_ref = {task.proof_ref: task for task in plan.tasks}
+    assert by_ref["proof:leaf"].depends_on_proof_refs == ()
+    assert by_ref["proof:parent"].depends_on_proof_refs == ("proof:leaf",)
+    assert plan.validate() == ()
+
+
+def test_revalidation_plan_rejects_dependency_cycles():
+    first = proof(proof_ref="proof:first", dependency_refs=("proof:second",))
+    second = proof(proof_ref="proof:second", dependency_refs=("proof:first",))
+    expanded = scope(evidence_snapshot_digest="evidence:snapshot:2")
+    with pytest.raises(ValueError, match="PROOF_REVALIDATION_TASK_DEPENDENCY_CYCLE"):
+        build_proof_revalidation_plan(
+            (first, second),
+            ScopeExpansionDelta(expanded, revoked_evidence_refs=("evidence:1",)),
+            now=NOW,
+            force_revalidate_refs=("proof:first", "proof:second"),
+        )
+
+
 def test_duplicate_proof_refs_and_naive_time_fail_closed():
     with pytest.raises(ValueError, match="PROOF_REVALIDATION_DUPLICATE_PROOF_REF"):
         build_proof_revalidation_plan((proof(), proof()), ScopeExpansionDelta(scope()), now=NOW)
