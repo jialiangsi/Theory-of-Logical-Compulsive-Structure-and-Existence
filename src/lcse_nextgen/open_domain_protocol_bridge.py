@@ -231,7 +231,19 @@ class OpenDomainProtocolHandoffService:
         if not isinstance(protocol_context, Mapping):
             raise ValueError("OPEN_DOMAIN_PROTOCOL_REQUEST_CONTEXT_INVALID")
         protocol_context = dict(protocol_context)
+        handoff_digest = digest({
+            "open_domain_request_id": result.request_id,
+            "candidate_id": candidate_id,
+            "candidate_digest": candidate_digest,
+            "sir_hash": sir_v2_hash(sir),
+            "p_id_receipt_ref": binding.receipt_ref,
+            "scope_digest": binding.scope_digest,
+        })
         protocol_context.update({
+            "protocol_id": "rp:open-domain:" + handoff_digest,
+            "request_id": "req:open-domain:" + handoff_digest,
+            "task_id": "task:open-domain:" + handoff_digest,
+            "idempotency_key": "idem:open-domain:" + handoff_digest,
             "now": instant,
             "p_id_certificate_ref": trust_receipt.certificate_ref,
             "p_id_certificate_digest": trust_receipt.certificate_digest,
