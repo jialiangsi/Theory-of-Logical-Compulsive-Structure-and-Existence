@@ -39,6 +39,7 @@ class EcologicalProofReferenceAttestation:
     source_revalidation_task: ProofRevalidationTask | None = None
     source_revalidation_receipt: ProofRevalidationReceipt | None = None
     source_replay_bundle_digest: str = ""
+    schema_version: str = "lcse-ecological-proof-reference-attestation/1"
 
     def body(self) -> dict[str, Any]:
         def jsonable(value):
@@ -63,7 +64,7 @@ class EcologicalProofReferenceAttestation:
                 return value
             raise ValueError("PROOF_REFERENCE_ATTESTATION_VALUE_INVALID")
 
-        return {
+        body = {
             "relation_ref": self.relation_ref,
             "binding": jsonable(self.binding),
             "parent_proof_ref": self.parent_proof_ref,
@@ -73,12 +74,16 @@ class EcologicalProofReferenceAttestation:
             "source_proof": jsonable(self.source_proof),
             "source_certificate": jsonable(self.source_certificate),
             "source_scope_snapshot": jsonable(self.source_scope_snapshot),
-            "source_evidence_snapshot": jsonable(self.source_evidence_snapshot),
             "source_target_contract": jsonable(self.source_target_contract),
             "source_revalidation_task": jsonable(self.source_revalidation_task),
             "source_revalidation_receipt": jsonable(self.source_revalidation_receipt),
             "source_replay_bundle_digest": self.source_replay_bundle_digest,
         }
+        if self.schema_version != "lcse-ecological-proof-reference-attestation/1":
+            body["attestation_schema_version"] = self.schema_version
+        if self.source_evidence_snapshot is not None:
+            body["source_evidence_snapshot"] = jsonable(self.source_evidence_snapshot)
+        return body
 
     @property
     def attestation_digest(self) -> str:
@@ -88,6 +93,11 @@ class EcologicalProofReferenceAttestation:
         issues = list(self.binding.validate()) if isinstance(
             self.binding, EcologicalProofReferenceBinding,
         ) else ["ECOLOGICAL_PROOF_REFERENCE_ATTESTATION_BINDING_INVALID"]
+        if self.schema_version not in {
+            "lcse-ecological-proof-reference-attestation/1",
+            "lcse-ecological-proof-reference-attestation/2",
+        }:
+            issues.append("ECOLOGICAL_PROOF_REFERENCE_ATTESTATION_SCHEMA_UNSUPPORTED")
         if not isinstance(self.relation_ref, str) or not self.relation_ref.startswith("relation:"):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_ATTESTATION_RELATION_INVALID")
         if (not isinstance(self.parent_proof_ref, str)
@@ -99,6 +109,14 @@ class EcologicalProofReferenceAttestation:
 
         if isinstance(self.binding, EcologicalProofReferenceBinding) and self.binding.source_kind == "P_ID_RECEIPT":
             nested_baseline = bool(self.parent_proof_ref)
+            if (
+                nested_baseline
+                and self.schema_version != "lcse-ecological-proof-reference-attestation/2"
+            ) or (
+                not nested_baseline
+                and self.schema_version != "lcse-ecological-proof-reference-attestation/1"
+            ):
+                issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_ATTESTATION_SCHEMA_MISMATCH")
             common_invalid = (
                 not isinstance(self.identity_contract, PSIdentityTargetContractV1)
                 or not isinstance(self.identity_record, PSIdentityRecord)
@@ -175,6 +193,8 @@ class EcologicalProofReferenceAttestation:
                 elif not record_issues and receipt is None:
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_ATTESTATION_BINDING_MISMATCH")
         elif isinstance(self.binding, EcologicalProofReferenceBinding) and self.binding.source_kind == "LOCAL_PROOF_CERTIFICATE":
+            if self.schema_version != "lcse-ecological-proof-reference-attestation/1" or self.source_evidence_snapshot is not None:
+                issues.append("ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_SCHEMA_MISMATCH")
             required = (
                 self.source_proof, self.source_certificate, self.source_scope_snapshot,
                 self.source_target_contract, self.source_revalidation_task,
