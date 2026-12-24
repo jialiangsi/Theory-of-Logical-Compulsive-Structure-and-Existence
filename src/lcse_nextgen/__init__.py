@@ -484,12 +484,14 @@ from .ps_identity_sources import (
     PSIdentityTargetContractSigner, PSIdentityTargetContractVerifier,
     Ed25519PSIdentityTargetContractSigner, Ed25519PSIdentityTargetContractVerifier,
     InMemoryPSIdentityTargetContractStore, EvidenceBackedPSReductionSourceResolver,
+    PSIdentityContractRenewalApprovalVerifier, PSIdentityTargetContractRenewalService,
 )
 __all__ += [
     "PSIdentityTargetContractV1", "PSIdentityTargetContractStore",
     "PSIdentityTargetContractSigner", "PSIdentityTargetContractVerifier",
     "Ed25519PSIdentityTargetContractSigner", "Ed25519PSIdentityTargetContractVerifier",
     "InMemoryPSIdentityTargetContractStore", "EvidenceBackedPSReductionSourceResolver",
+    "PSIdentityContractRenewalApprovalVerifier", "PSIdentityTargetContractRenewalService",
 ]
 
 
