@@ -460,3 +460,11 @@ Direct PDF page reads confirm:
 - Scope resolver and bridge/SIR builder are test doubles in this composition test. The actual signed Postgres scope resolver and actual bridge compilation/admission + Postgres protocol runtime remain separately covered components, not yet one unified test.
 - The stale base-scope attempt failed as designed with local-scope head mismatch after expansion; using the latest semantic-axis scope/digest passes. Scope and tenant identifiers are now distinct in the shared pipeline test fixture and conform to the DB claim-grant scope namespace.
 - Next: replace the test scope resolver with `PostgresOpenDomainScopeResolver` and signed proof-target contract store; replace recording bridge with actual `OpenDomainProtocolHandoffService`, a trusted SIR builder, and `create_postgres_protocol_runtime()`. Keep simulated auth/provider/readback adapters explicitly labeled until real controlled provider integration.
+
+
+## 41. Signed PostgreSQL scope resolver and tenant-bound evidence snapshot parity (2026-12-24)
+
+- Verified code/test HEAD `2dbd8b0ae711ffa2141943a072447521089ce25074db7d3d875e7fed6179b3c1`; CI [51607248608](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51607248608): Python 3.11/3.12/3.13 each 793 passed / 4 skipped; PostgreSQL 16 71 passed.
+- Application composition now uses real `PostgresOpenDomainScopeResolver`, `PostgresOpenDomainRunStore` and `PostgresProofTargetContractStore`; a signed target contract is persisted and checked against the committed scope snapshot, tenant, semantic version, assumptions and P_id target set. Scope mode is explicitly `CLOSED_PROVEN`.
+- EvidenceGraph tenant-scoped digest now includes source tenant identity and is tested to equal the authoritative EvidenceStoreSnapshot digest. This closes the digest identity mismatch between P_id receipt, OpenDomain result and SIR snapshot anchoring for tenant-scoped graphs.
+- The SIR builder and bridge in this application composition test are still test doubles; actual signed scope resolver is no longer a test double. Next: trusted dynamic SIR assembly + real `OpenDomainProtocolHandoffService`, initially with recording protocol runtime, then actual PostgreSQL protocol runtime.
