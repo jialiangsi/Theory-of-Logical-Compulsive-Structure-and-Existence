@@ -244,6 +244,7 @@ def ecological_inputs(kind, **changes):
         parameter_boundary_digest=(
             boundary.boundary_digest if boundary is not None else "4"*64
         ),
+        environment_parameter_ref=changes.get("environment_parameter_ref", ""),
         environment_parameter_proof_ref=(
             "proof:environment-parameter-anchor" if boundary is not None else ""
         ),
