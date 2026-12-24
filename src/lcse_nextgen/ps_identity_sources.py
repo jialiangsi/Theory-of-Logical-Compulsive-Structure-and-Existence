@@ -273,6 +273,107 @@ class InMemoryPSIdentityTargetContractStore:
         )
 
 
+class PSIdentityContractRenewalApprovalVerifier(Protocol):
+    """Verifies an independent authority's approval for one exact renewal request."""
+
+    def verify(
+        self, approval: Any, request: PSIdentityTargetContractRenewalRequest, *,
+        now: datetime,
+    ) -> bool: ...
+
+
+class PSIdentityTargetContractRenewalService:
+    """Authority-side issuer; deliberately separate from the P_id reduction service."""
+
+    _TERM_FIELDS = frozenset({
+        "target_extension", "candidate_language_ref", "candidate_language_version",
+        "candidate_generator_ref", "candidate_generator_version", "schema",
+        "constants", "candidate_language_complete",
+    })
+
+    def __init__(
+        self, *, signer: PSIdentityTargetContractSigner,
+        contract_verifier: PSIdentityTargetContractVerifier,
+        approval_verifier: PSIdentityContractRenewalApprovalVerifier,
+        contract_store: PSIdentityTargetContractStore,
+        contract_ttl: timedelta = timedelta(days=7),
+    ):
+        for dependency, methods, label in (
+            (signer, ("sign",), "SIGNER"),
+            (contract_verifier, ("verify",), "CONTRACT_VERIFIER"),
+            (approval_verifier, ("verify",), "APPROVAL_VERIFIER"),
+            (contract_store, ("tenant_context", "put", "get", "verify_integrity"), "STORE"),
+        ):
+            if any(not callable(getattr(dependency, method, None)) for method in methods):
+                raise ValueError("P_ID_CONTRACT_RENEWAL_" + label + "_INVALID")
+        if (
+            getattr(signer, "issuer_ref", None) != getattr(contract_verifier, "issuer_ref", None)
+            or getattr(signer, "verifier_id", None) != getattr(contract_verifier, "verifier_id", None)
+        ):
+            raise ValueError("P_ID_CONTRACT_RENEWAL_SIGNER_VERIFIER_MISMATCH")
+        if (
+            not isinstance(contract_ttl, timedelta)
+            or not timedelta(seconds=1) <= contract_ttl <= timedelta(days=30)
+        ):
+            raise ValueError("P_ID_CONTRACT_RENEWAL_TTL_INVALID")
+        self.signer = signer
+        self.contract_verifier = contract_verifier
+        self.approval_verifier = approval_verifier
+        self.contract_store = contract_store
+        self.contract_ttl = contract_ttl
+
+    def issue(
+        self, request: PSIdentityTargetContractRenewalRequest, approval: Any,
+        *, contract_terms: Mapping[str, Any], now: datetime,
+    ) -> PSIdentityTargetContractV1:
+        if (
+            not isinstance(request, PSIdentityTargetContractRenewalRequest)
+            or request.validate()
+        ):
+            raise ValueError("P_ID_CONTRACT_RENEWAL_REQUEST_INVALID")
+        if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+            raise ValueError("P_ID_CONTRACT_RENEWAL_TIME_INVALID")
+        instant = now.astimezone(timezone.utc)
+        if self.contract_store.tenant_context() != request.tenant_ref:
+            raise ValueError("P_ID_CONTRACT_RENEWAL_TENANT_CONTEXT_MISMATCH")
+        if self.approval_verifier.verify(approval, request, now=instant) is not True:
+            raise PermissionError("P_ID_CONTRACT_RENEWAL_AUTHORITY_APPROVAL_REQUIRED")
+        if (
+            not isinstance(contract_terms, Mapping)
+            or set(contract_terms) != self._TERM_FIELDS
+        ):
+            raise ValueError("P_ID_CONTRACT_RENEWAL_TERMS_INVALID")
+
+        body = request.expected_contract_binding()
+        body.update(dict(contract_terms))
+        body.update({
+            "issued_at": instant.isoformat(),
+            "expires_at": (instant + self.contract_ttl).isoformat(),
+        })
+        contract = self.signer.sign(body)
+        if (
+            not isinstance(contract, PSIdentityTargetContractV1)
+            or contract.validate()
+            or not self.contract_verifier.verify(
+                contract, request.expected_contract_binding(), now=instant,
+            )
+        ):
+            raise ValueError("P_ID_CONTRACT_RENEWAL_SIGNED_CONTRACT_INVALID")
+        self.contract_store.put(contract)
+        stored = self.contract_store.get(
+            request.tenant_ref, request.scope_id, request.target_structure_ref,
+            request.scope_digest,
+        )
+        if (
+            stored != contract
+            or stored.contract_ref != contract.contract_ref
+            or stored.content_digest != contract.content_digest
+            or self.contract_store.verify_integrity() is not True
+        ):
+            raise ValueError("P_ID_CONTRACT_RENEWAL_DURABLE_READBACK_FAILED")
+        return stored
+
+
 class EvidenceBackedPSReductionSourceResolver:
     """Builds typed P(S) rows from scope-bound claims and verified evidence."""
 
