@@ -344,3 +344,204 @@ def test_nested_baseline_p_id_attestation_roundtrips_its_own_scope_and_evidence_
     assert hydrated.validate() == ()
     assert hydrated.source_scope_snapshot.scope_digest == scope.scope_digest
     assert hydrated.source_evidence_snapshot.snapshot_digest == baseline_snapshot.snapshot_digest
+
+
+def test_nested_baseline_p_id_attestation_is_independently_replayed_by_worker():
+    from datetime import timedelta
+    from dataclasses import replace
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
+    from lcse_nextgen.ecological_proof_reference_attestations import (
+        EcologicalProofReferenceAttestation,
+    )
+    from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
+    from lcse_nextgen.proof_certificate_v2 import (
+        ProofCertificateNodeV2,
+        ProofCertificateV2,
+        build_p_id_identity_certificate_v2,
+        rule_protocol_digest_v2,
+    )
+    from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
+    from lcse_nextgen.ps_identity_revocation import (
+        Ed25519PSIdentityRevocationSnapshotSigner,
+        Ed25519PSIdentityRevocationSnapshotVerifier,
+    )
+    from test_ps_identity import (
+        MemoryIdentityStore, SnapshotPSReductionProjector,
+        _evidence_backed_fixture, make_service,
+    )
+
+    scope, source_snapshot, resolver, contract, contract_verifier, _contract_signer = (
+        _evidence_backed_fixture()
+    )
+    baseline_snapshot = EvidenceStoreSnapshot(
+        claims=source_snapshot.claims,
+        records=source_snapshot.records,
+        verification_receipts=source_snapshot.verification_receipts,
+        snapshot_digest=source_snapshot.snapshot_digest,
+        created_at=NOW.isoformat(),
+        tenant_ref=source_snapshot.tenant_ref,
+        revocation_receipts=source_snapshot.revocation_receipts,
+    )
+    identity_store = MemoryIdentityStore()
+    identity_service, receipt_verifier = make_service(
+        projector=SnapshotPSReductionProjector(resolver),
+        store=identity_store,
+    )
+    locked = identity_service.reduce(
+        scope, source_snapshot, target_structure_ref="object:a", now=NOW,
+    )
+    assert locked.locked is True, locked.issues
+    record = identity_store.get(locked.receipt_ref)
+    assert record is not None and record.validate() == ()
+    receipt = record.receipt
+    evidence_refs = tuple(record.certificate_payload["evidence_refs"])
+    claim = next(
+        item for item in baseline_snapshot.claims
+        if item.claim_id == "claim:active:a"
+    )
+
+    p_id_certificate = build_p_id_identity_certificate_v2(
+        proof_ref="proof:p-id:" + receipt.receipt_ref.removeprefix("p-id-receipt-sha256:"),
+        identity_proof_ref="proof:p-id:" + receipt.receipt_ref.removeprefix("p-id-receipt-sha256:"),
+        scope_digest=receipt.scope_digest,
+        claim_ref=claim.claim_id,
+        evidence_refs=evidence_refs,
+        target_structure_ref=receipt.target_structure_ref,
+        identity_contract_ref=receipt.identity_contract_ref,
+        receipt_ref=receipt.receipt_ref,
+        certificate_ref="ps-certificate-sha256:" + receipt.certificate_digest,
+        certificate_digest=receipt.certificate_digest,
+        projection_digest=receipt.projection_digest,
+        source_evidence_snapshot_digest=receipt.source_evidence_snapshot_digest,
+        scope_evidence_snapshot_digest=receipt.scope_evidence_snapshot_digest,
+        rule_snapshot_ref=receipt.rule_snapshot_ref,
+        rule_snapshot_digest=receipt.rule_snapshot_digest,
+        candidate_language_digest=receipt.candidate_language_digest,
+        checker_version=receipt.checker_version,
+        created_at=NOW.isoformat(),
+    )
+    p_id_node = p_id_certificate.nodes[0]
+    source_root_output = {
+        "structure_ref": "structure:source-core:object-a",
+        "assignment": {"source_core_preserved": True},
+        "effect": "SOURCE_CORE_PRESERVATION_WITNESS",
+    }
+    source_root = ProofCertificateNodeV2(
+        node_ref="proof-node:source-core:object-a",
+        rule_ref="rule:source-core:preservation-witness",
+        rule_version="1.0.0",
+        rule_digest="a" * 64,
+        input_node_refs=(p_id_node.node_ref,),
+        input_slot_refs=("slot:source-core:p-id",),
+        claim_ref=claim.claim_id,
+        evidence_refs=evidence_refs,
+        assumption_refs=(),
+        output_structure=source_root_output,
+        output_digest=digest(source_root_output),
+    )
+    source_nodes = tuple(sorted((p_id_node, source_root), key=lambda item: item.node_ref))
+    source_certificate = ProofCertificateV2(
+        proof_ref="proof:source-core:object-a",
+        scope_digest=scope.to_local_scope().scope_digest,
+        root_node_ref=source_root.node_ref,
+        nodes=source_nodes,
+        evidence_refs=evidence_refs,
+        assumption_refs=(),
+        created_at=NOW.isoformat(),
+        rule_protocol_digest=rule_protocol_digest_v2(source_nodes),
+    )
+    assert source_certificate.validate() == ()
+
+    revocation_private = Ed25519PrivateKey.generate()
+    revocation_id = "ed25519:baseline-p-id-revocation"
+    revocation_issuer = "issuer:baseline-p-id-revocation"
+    revocation_signer = Ed25519PSIdentityRevocationSnapshotSigner(
+        revocation_private, revocation_id, issuer_ref=revocation_issuer,
+    )
+    revocation_verifier = Ed25519PSIdentityRevocationSnapshotVerifier(
+        revocation_private.public_key(), revocation_id,
+        issuer_ref=revocation_issuer,
+        max_age=timedelta(minutes=5), max_ttl=timedelta(minutes=10),
+    )
+    revocation = revocation_signer.sign(
+        tenant_ref=scope.tenant_ref,
+        sequence=1,
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(minutes=2)).isoformat(),
+        revoked_receipt_refs=(),
+    )
+
+    proof_ref = "proof:p-id:" + receipt.receipt_ref.removeprefix("p-id-receipt-sha256:")
+    identity_scope = scope.to_identity_local_scope("object:a")
+    binding = EcologicalProofReferenceBinding(
+        proof_ref=proof_ref,
+        source_kind="P_ID_RECEIPT",
+        participant_ref="object:a",
+        source_scope_digest=identity_scope.scope_digest,
+        source_certificate_digest=receipt.certificate_digest,
+        source_contract_ref=contract.contract_ref,
+        source_receipt_ref=receipt.receipt_ref,
+        certificate_node_ref=p_id_node.node_ref,
+        rule_ref="rule:lcse.ecological.proof_reference.p_id",
+        rule_version="1.0.0",
+        rule_digest="b" * 64,
+        expected_output_digest=p_id_node.output_digest,
+    )
+    attestation = EcologicalProofReferenceAttestation(
+        relation_ref="relation:environment-derivation:baseline-test",
+        binding=binding,
+        parent_proof_ref="proof:source-core:object-a",
+        identity_contract=contract,
+        identity_record=record,
+        identity_revocation_snapshot=revocation,
+        source_scope_snapshot=scope,
+        source_evidence_snapshot=baseline_snapshot,
+        schema_version="lcse-ecological-proof-reference-attestation/2",
+    )
+    assert attestation.validate() == ()
+
+    parent_binding = SimpleNamespace(
+        proof_ref="proof:source-core:object-a",
+        source_kind="LOCAL_PROOF_CERTIFICATE",
+    )
+    parent = SimpleNamespace(
+        relation_ref=attestation.relation_ref,
+        parent_proof_ref="",
+        binding=parent_binding,
+        source_scope_snapshot=scope,
+        source_certificate=source_certificate,
+    )
+    bundle = SimpleNamespace(
+        ecological_relation_artifacts=(
+            SimpleNamespace(relation_ref=attestation.relation_ref),
+        ),
+        ecological_proof_reference_attestations=(parent, attestation),
+    )
+    profile = object.__new__(HMACReferenceTrustProfile)
+    profile.ps_identity_authorities = {
+        (
+            receipt.issuer_ref, receipt.verifier_id, receipt.checker_ref,
+            contract.issuer_ref, contract.verifier_id,
+        ): (receipt_verifier, contract_verifier),
+    }
+    profile.ps_identity_revocation_authorities = {
+        (revocation_issuer, revocation_id): revocation_verifier,
+    }
+    profile.evidence_verifier = resolver.evidence_verifier
+    profile.revocation_verifier = resolver.revocation_verifier
+
+    assert profile._verify_p_id_attestation(bundle, attestation, NOW) is True
+
+    # A baseline evidence payload that no longer matches its content digest
+    # must fail before the worker can replay the source P_id certificate.
+    tampered_snapshot = replace(
+        baseline_snapshot,
+        records=tuple(reversed(baseline_snapshot.records)),
+    )
+    tampered_attestation = replace(
+        attestation, source_evidence_snapshot=tampered_snapshot,
+    )
+    assert profile._verify_p_id_attestation(
+        bundle, tampered_attestation, NOW,
+    ) is False
