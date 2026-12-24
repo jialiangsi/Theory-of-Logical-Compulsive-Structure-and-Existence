@@ -1,4 +1,6 @@
 from dataclasses import asdict, replace
+
+import pytest
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -175,6 +177,38 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
     assert protocol.p_id_certificate_ref == receipt.certificate_ref
     assert protocol.sir_hash == handoff.sir_hash
     assert persisted_sir == sir
+
+    # The bridge must refuse stale OpenDomain bindings before calling the runtime.
+    runtime_call_count = len(runtime.calls)
+    altered_candidate = replace(candidate, payload={"target_structure_ref": "structure:other"})
+    service.candidate_store = CandidateStore(
+        replace(candidate_record, candidate=altered_candidate),
+    )
+    with pytest.raises(
+        ValueError, match="OPEN_DOMAIN_PROTOCOL_CANDIDATE_STORE_BINDING_INVALID",
+    ):
+        service.handoff(result, candidate_id, sir, now=now)
+    assert len(runtime.calls) == runtime_call_count
+
+    service.candidate_store = CandidateStore(candidate_record)
+    altered_binding = replace(binding, scope_digest="c" * 64)
+    with pytest.raises(
+        ValueError, match="OPEN_DOMAIN_PROTOCOL_P_ID_SCOPE_NOT_LOCKED",
+    ):
+        service.handoff(
+            replace(result, identity_bindings=(altered_binding,)),
+            candidate_id, sir, now=now,
+        )
+    assert len(runtime.calls) == runtime_call_count
+
+    service.identity_record_store = IdentityRecordStore(
+        replace(record, tenant_ref="tenant:other"),
+    )
+    with pytest.raises(
+        ValueError, match="OPEN_DOMAIN_PROTOCOL_P_ID_RECORD_UNAVAILABLE",
+    ):
+        service.handoff(result, candidate_id, sir, now=now)
+    assert len(runtime.calls) == runtime_call_count
 
 
 def test_open_domain_protocol_handoff_rejects_unlocked_or_scope_mismatched_result():
