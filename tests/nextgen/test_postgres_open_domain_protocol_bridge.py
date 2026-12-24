@@ -345,3 +345,47 @@ def test_postgres_open_domain_bridge_persists_and_recovers_verified_commit(postg
     assert resumed.state is ProtocolState.VERIFIED_COMMITTED
     assert execution.execute_calls == 2
     assert runtime_after_restart.verify_protocol_integrity(protocol_id)
+
+    # The persisted SIR/request snapshot is immutable even for the privileged
+    # migration owner; the application role also has no UPDATE privilege.
+    with psycopg.connect(dsn) as migration_connection:
+        migration_connection.execute(f'SET search_path TO "{schema}"')
+        with pytest.raises(psycopg.errors.CheckViolation):
+            migration_connection.execute(
+                "UPDATE lcse_protocol_request_snapshot SET request_hash=%s "
+                "WHERE tenant_id=%s AND protocol_id=%s",
+                ("0" * 64, "tenant:pg-test", protocol_id),
+            )
+    with factory() as app_connection:
+        app_connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)", ("tenant:pg-test",),
+        )
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            app_connection.execute(
+                "UPDATE lcse_protocol_request_snapshot SET request_hash=%s "
+                "WHERE tenant_id=%s AND protocol_id=%s",
+                ("0" * 64, "tenant:pg-test", protocol_id),
+            )
+    assert runtime_after_restart.verify_protocol_integrity(protocol_id)
+
+    other_tenant_runtime = create_postgres_protocol_runtime(
+        connection_factory=factory,
+        tenant_context=lambda: "tenant:other",
+        authorization_verifier=authorization_verifier,
+        execution_verifier=execution_verifier,
+        readback_verifier=readback_verifier,
+        compensation_verifier=compensation_verifier,
+        validation_provider=Validation(),
+        authorization_provider=Authorization(signer),
+        execution_provider=execution,
+        readback_provider=Readback(
+            signer,
+            observation_evidence_snapshot_digest=observation_digest,
+            observed_state_hash=observed_state_hash,
+        ),
+        compensation_provider=Compensation(signer),
+        clock=lambda: now,
+    )
+    assert other_tenant_runtime.protocol_store.get(protocol_id) is None
+    with pytest.raises(KeyError):
+        other_tenant_runtime.load_pair(protocol_id)
