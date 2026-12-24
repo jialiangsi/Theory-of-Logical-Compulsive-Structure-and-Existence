@@ -1234,6 +1234,10 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     from test_ps_identity import (
         MemoryIdentityStore, SnapshotPSReductionProjector, make_service,
     )
+    from lcse_nextgen.ps_identity_sources import (
+        EvidenceBackedPSReductionSourceResolver,
+        InMemoryPSIdentityTargetContractStore,
+    )
 
     scope, evidence_snapshot, source_resolver, identity_contract, _contract_verifier, contract_signer = (
         _evidence_backed_fixture()
@@ -1484,10 +1488,99 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         source_b, "proof-node:two-p-id-source-A:child-B",
         rule_digest=local_reference_digest, rule_ref=local_reference_rule,
     )
+    baseline_contract_body = dict(contracts["object:a"].body())
+    baseline_contract_body["issued_at"] = (NOW - timedelta(minutes=2)).isoformat()
+    baseline_contract_body["expires_at"] = (NOW + timedelta(hours=1)).isoformat()
+    baseline_contract = contract_signer.sign(baseline_contract_body)
+    baseline_contract_store = InMemoryPSIdentityTargetContractStore(scope.tenant_ref)
+    assert baseline_contract_store.put(baseline_contract) is True
+    baseline_resolver = EvidenceBackedPSReductionSourceResolver(
+        contract_store=baseline_contract_store,
+        contract_verifier=_contract_verifier,
+        evidence_verifier=source_resolver.evidence_verifier,
+        revocation_verifier=source_resolver.revocation_verifier,
+    )
+    baseline_identity_store = MemoryIdentityStore()
+    baseline_identity_service, _baseline_receipt_verifier = make_service(
+        projector=SnapshotPSReductionProjector(baseline_resolver),
+        store=baseline_identity_store,
+    )
+    baseline_result = baseline_identity_service.reduce(
+        scope, evidence_snapshot, target_structure_ref="object:a", now=NOW,
+    )
+    assert baseline_result.locked is True, baseline_result.issues
+    baseline_record = baseline_identity_store.get(baseline_result.receipt_ref)
+    assert baseline_record is not None and baseline_record.validate() == ()
+    baseline_receipt = baseline_record.receipt
+    baseline_evidence_refs = tuple(baseline_record.certificate_payload["evidence_refs"])
+    baseline_claim = next(
+        item for item in bundle_evidence_snapshot.claims
+        if item.claim_id == scope.claim_ref
+    )
+
+    from lcse_nextgen.proof_certificate_v2 import build_p_id_identity_certificate_v2
+    baseline_p_id_certificate = build_p_id_identity_certificate_v2(
+        proof_ref="proof:p-id:" + baseline_receipt.receipt_ref.removeprefix(
+            "p-id-receipt-sha256:"
+        ),
+        identity_proof_ref="proof:p-id:" + baseline_receipt.receipt_ref.removeprefix(
+            "p-id-receipt-sha256:"
+        ),
+        scope_digest=baseline_receipt.scope_digest,
+        claim_ref=baseline_claim.claim_id,
+        evidence_refs=baseline_evidence_refs,
+        target_structure_ref=baseline_receipt.target_structure_ref,
+        identity_contract_ref=baseline_receipt.identity_contract_ref,
+        receipt_ref=baseline_receipt.receipt_ref,
+        certificate_ref="ps-certificate-sha256:" + baseline_receipt.certificate_digest,
+        certificate_digest=baseline_receipt.certificate_digest,
+        projection_digest=baseline_receipt.projection_digest,
+        source_evidence_snapshot_digest=baseline_receipt.source_evidence_snapshot_digest,
+        scope_evidence_snapshot_digest=baseline_receipt.scope_evidence_snapshot_digest,
+        rule_snapshot_ref=baseline_receipt.rule_snapshot_ref,
+        rule_snapshot_digest=baseline_receipt.rule_snapshot_digest,
+        candidate_language_digest=baseline_receipt.candidate_language_digest,
+        checker_version=baseline_receipt.checker_version,
+        created_at=NOW.isoformat(),
+    )
+    baseline_p_id_node = baseline_p_id_certificate.nodes[0]
+    baseline_binding_provisional = EcologicalProofReferenceBinding(
+        proof_ref=baseline_p_id_certificate.proof_ref,
+        source_kind="P_ID_RECEIPT",
+        participant_ref="object:a",
+        source_scope_digest=baseline_receipt.scope_digest,
+        source_certificate_digest=baseline_receipt.certificate_digest,
+        source_contract_ref=baseline_contract.contract_ref,
+        source_receipt_ref=baseline_receipt.receipt_ref,
+        certificate_node_ref="proof-node:two-p-id:baseline-source-A",
+        rule_ref="rule:lcse.ecological.proof_reference.p_id",
+        rule_version="1.0.0",
+        rule_digest=rule_digests["rule:lcse.ecological.proof_reference.p_id"],
+        expected_output_digest="0" * 64,
+    )
+    baseline_reference_output = _proof_reference_output(baseline_binding_provisional)
+    baseline_binding = replace(
+        baseline_binding_provisional,
+        expected_output_digest=digest(baseline_reference_output),
+    )
+    baseline_reference_node = ProofCertificateNodeV2(
+        node_ref=baseline_binding.certificate_node_ref,
+        rule_ref=baseline_binding.rule_ref,
+        rule_version=baseline_binding.rule_version,
+        rule_digest=baseline_binding.rule_digest,
+        input_node_refs=(baseline_p_id_node.node_ref,),
+        input_slot_refs=("slot:two-p-id:baseline-p-id",),
+        claim_ref=scope.claim_ref,
+        evidence_refs=baseline_evidence_refs,
+        assumption_refs=(),
+        output_structure=baseline_reference_output,
+        output_digest=baseline_binding.expected_output_digest,
+    )
     source_a = _build_local_source(
         scope, "proof:two-p-id-source:A",
         (source_b["proof"].proof_ref,), (binding_b,), local_authority, NOW,
         rule_digests=source_rule_digests, claim_ref=scope.claim_ref,
+        extra_nodes=(baseline_p_id_node, baseline_reference_node),
     )
     provisional_binding_a = _local_source_binding(
         source_a, "proof-node:two-p-id:source-A",
@@ -1962,6 +2055,17 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         participant: identity_store.get(results[participant].receipt_ref)
         for participant in participants
     }
+    baseline_attestation = EcologicalProofReferenceAttestation(
+        relation_ref=relation_artifact_ref,
+        binding=baseline_binding,
+        parent_proof_ref=source_a["proof"].proof_ref,
+        identity_contract=baseline_contract,
+        identity_record=baseline_record,
+        identity_revocation_snapshot=active_revocation_snapshot,
+        source_scope_snapshot=scope,
+        source_evidence_snapshot=bundle_evidence_snapshot,
+        schema_version="lcse-ecological-proof-reference-attestation/2",
+    )
     p_id_attestations = tuple(
         EcologicalProofReferenceAttestation(
             relation_ref=relation_artifact_ref,
@@ -1974,7 +2078,8 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         if binding.source_kind == "P_ID_RECEIPT"
     )
     attestations = tuple(sorted((
-        *p_id_attestations, attestation_a, attestation_b, attestation_c,
+        *p_id_attestations, baseline_attestation,
+        attestation_a, attestation_b, attestation_c,
     ), key=lambda item: (
         item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
     )))
@@ -2317,6 +2422,37 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert tampered_p_id_decision.status is ProofRevalidationStatus.FAIL
     assert tampered_p_id_decision.input_bundle_digest == tampered_p_id_bundle.bundle_digest
 
+
+    tampered_baseline_receipt = replace(
+        baseline_record.receipt,
+        signature="0" * len(baseline_record.receipt.signature),
+    )
+    tampered_baseline_attestation = replace(
+        baseline_attestation,
+        identity_record=replace(
+            baseline_record, receipt=tampered_baseline_receipt,
+        ),
+    )
+    tampered_baseline_attestations = tuple(
+        tampered_baseline_attestation if item is baseline_attestation else item
+        for item in attestations
+    )
+    tampered_baseline_bundle = rehash_bundle(replace(
+        replay_bundle,
+        ecological_proof_reference_attestations=tampered_baseline_attestations,
+    ))
+    assert tampered_baseline_bundle.validate() == ()
+    tampered_baseline_decision = worker.check_with_bundle(
+        source_plan,
+        source_tasks[root_proof.proof_ref],
+        root_proof,
+        relation_certificate,
+        tampered_baseline_bundle,
+        idempotency_key=source_tasks[root_proof.proof_ref].task_id,
+        heartbeat=lambda: None,
+    )
+    assert tampered_baseline_decision.status is ProofRevalidationStatus.FAIL
+    assert tampered_baseline_decision.input_bundle_digest == tampered_baseline_bundle.bundle_digest
 
     tampered_target_contract = replace(
         replay_bundle.target_contract,

@@ -393,12 +393,15 @@ def validate_proof_source_closure_graph(
             issues.append("PROOF_SOURCE_CLOSURE_LOCAL_SOURCE_INCOMPLETE")
             continue
         dependencies = proof.dependency_refs
-        child_refs = tuple(sorted(child.binding.proof_ref for child in children))
+        child_local_refs = tuple(sorted(
+            child.binding.proof_ref for child in children
+            if child.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
+        ))
         if (
             not isinstance(dependencies, tuple)
             or dependencies != tuple(sorted(set(dependencies)))
             or contract.required_proof_refs != dependencies
-            or child_refs != dependencies
+            or child_local_refs != dependencies
         ):
             issues.append("PROOF_SOURCE_CLOSURE_LOCAL_DEPENDENCY_SET_MISMATCH")
         for child in children:
