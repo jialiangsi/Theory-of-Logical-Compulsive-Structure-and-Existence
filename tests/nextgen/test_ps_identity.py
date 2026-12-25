@@ -991,6 +991,39 @@ def test_eag_ps_proposal_subset_stays_bounded_and_cannot_issue_p_id_lock():
     assert next(iter(store._batches.values())).validate() == ()
 
 
+@pytest.mark.parametrize(
+    "failure_code",
+    [
+        "SUBPROCESS_PREDICATE_PROPOSAL_DEADLINE_EXCEEDED",
+        "SUBPROCESS_PREDICATE_PROPOSAL_OUTPUT_LIMIT_EXCEEDED",
+        "SUBPROCESS_PREDICATE_PROPOSAL_PROCESS_FAILED:7",
+    ],
+)
+def test_p_id_semantic_search_failure_is_inconclusive_not_identity_rejection(failure_code):
+    scope, snapshot, base_resolver, _contract, _verifier, _signer = _evidence_backed_fixture()
+    resolver, _provider, store = _with_predicate_proposals(
+        base_resolver, scope.tenant_ref, complete=True,
+    )
+
+    class FailedProvider:
+        def propose(self, *args, **kwargs):
+            raise ValueError(failure_code)
+
+    resolver.predicate_proposal_provider = FailedProvider()
+    service, _ = make_service(projector=SnapshotPSReductionProjector(resolver))
+    result = service.reduce(scope, snapshot, now=NOW)
+
+    assert result.status == PSIdentityLockStatus.INCONCLUSIVE
+    assert result.ps_status == "SEARCH_INCOMPLETE"
+    assert result.receipt is None
+    assert result.proof_record is None
+    assert any(
+        issue == "P_ID_SEMANTIC_SEARCH_INCOMPLETE:" + failure_code
+        for issue in result.issues
+    )
+    assert store._batches == {}
+
+
 def test_evidence_backed_projector_preserves_conflict_and_missing_attribute_as_unknown():
     conflict_scope, conflict_snapshot, conflict_resolver, _, _, _ = _evidence_backed_fixture(conflicting=True)
     conflict_service, _ = make_service(
