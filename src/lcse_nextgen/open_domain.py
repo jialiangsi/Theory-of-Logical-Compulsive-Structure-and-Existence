@@ -2870,13 +2870,16 @@ class OpenDomainPipeline:
                             return pending_result
 
                         if (
-                            status in {"INCONCLUSIVE", "BOUNDED_ONLY"}
+                            status == "INCONCLUSIVE"
                             and getattr(identity_result, "ps_status", "") == "SEARCH_INCOMPLETE"
                         ):
-                            # Semantic discovery did not finish. This is not a
-                            # negative identity judgment and must not terminally
-                            # block the durable run. Leave PREPARED intact so the
-                            # exact frozen request/scope can be retried.
+                            # The provider could not complete this attempt before
+                            # producing a durable proposal batch. This is not a
+                            # negative identity judgment. Leave PREPARED intact so
+                            # the exact frozen request/scope can be retried. A
+                            # persisted partial batch is BOUNDED_ONLY and remains
+                            # terminal for this run until an explicit refresh path
+                            # exists; never silently replace its replay evidence.
                             return OpenDomainRunResult(
                                 request.request_id,
                                 request.claim.claim_id,
