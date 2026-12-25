@@ -2,14 +2,14 @@
 
 **Authority:** live active-branch code, commit ancestry, repository API metadata, and Actions runs. This baseline supersedes older README/status/checkpoint/registry statements wherever they conflict. It does not claim a line-by-line audit of every source file.
 
-**Latest verified code/test checkpoint (2026-12-26):** HEAD `a496eadb2c2e3c490a5d23e2b52bbb64470d95e2e84ac92fcb1a4ac4db799ae3`; CI [run 51838746558](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51838746558) fully green: Python 3.11/3.12/3.13 each **858 passed / 6 skipped**, PostgreSQL 16 **82 passed**, Alpha Compose acceptance container **82 passed**, compileall and JSON syntax checks passed. Repository API `pushed_at` observed with this HEAD: `2026-12-25T19:47:18Z` (refresh live API on resume). The latest change moves relation-gate evaluation before candidate lookup and adds a PostgreSQL integration where the real A/B/C/root relation coordinator executes inside the authenticated OpenDomain application boundary; the INCONCLUSIVE result is rejected before candidate selection/SIR/handoff.
+**Latest verified code/test checkpoint (2026-12-26):** HEAD `39666b902f9f0271abe6c9fa22c7373900fd3fff003139a2128e902521b02f32`; CI [run 51840185292](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51840185292) fully green: Python 3.11/3.12/3.13 each **858 passed / 6 skipped**, PostgreSQL 16 **82 passed**, Alpha Compose acceptance container **82 passed**, compileall and JSON syntax checks passed. Repository API `pushed_at` observed with this HEAD: `2026-12-25T19:59:58Z` (refresh live API on resume). U12 now passes the actual PostgreSQL OpenDomainRuntime/OpenDomainPipeline integration: authenticated request → P_id identity reduction → A/B/C V6 source replay → relation root subprocess/readback → final handoff gate. Root remains INCONCLUSIVE/UNKNOWN and is rejected before SIR/RuleProtocol; candidate/evidence/formal adapters are deterministic test providers.
 
 ## 1. Repository and verified continuation point
 
 - Sole authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`.
 - Active NGM branch: `research/ngm-handoff-adversarial-2026-12-24`.
-- Last green code/test HEAD: `a496eadb2c2e3c490a5d23e2b52bbb64470d95e2e84ac92fcb1a4ac4db799ae3`.
-- Last green CI: [run 51838746558](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51838746558).
+- Last green code/test HEAD: `39666b902f9f0271abe6c9fa22c7373900fd3fff003139a2128e902521b02f32`.
+- Last green CI: [run 51840185292](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51838746558).
   - Python 3.11: 858 passed / 6 skipped.
   - Python 3.12: 858 passed / 6 skipped.
   - Python 3.13: 858 passed / 6 skipped.
@@ -19,7 +19,7 @@
   - Alpha Compose PostgreSQL acceptance container: 82 passed.
 - The six Python-matrix skips are PostgreSQL-specific tests not installed in that matrix; the dedicated PostgreSQL job and Alpha container execute them.
 - Current `main` SHA at last refresh: `7af0a14e22f110d2ef49800db4b28fdeefcee743a8ecf1e810d51c77d22ff92a`. NGM research work remains on the active research branch and is not merged to main.
-- Repository API `pushed_at` observed with the latest green code HEAD was `2026-12-25T19:47:18Z`; subsequent documentation commits update the repository timestamp. Always refresh the live branch ref and repository metadata before using this snapshot as a current SHA.
+- Repository API `pushed_at` observed with the latest green code HEAD was `2026-12-25T19:59:58Z`; subsequent documentation commits update the repository timestamp. Always refresh the live branch ref and repository metadata before using this snapshot as a current SHA.
 - The old `LCSE_Middleware_V5.0_GA_BASELINE_CANDIDATE_DEV_0.17.0` is a historical Middleware Engineering V2.0 reference, not the active NGM mainline.
 - Only this authorized repository is used. The two excluded repositories remain untouched.
 
@@ -102,7 +102,7 @@ Primary code: `proof_replay_bundle.py`, `ecological_proof_reference_attestations
 
 The PostgreSQL OpenDomain integration test covers authenticated application execution, P_id reduction/renewal, trusted SIR construction, P_ID/P_TASK/P_EXEC RuleProtocol request persistence, simulated protocol execution/readback, recovery, tenant isolation and three-axis reproof. The separate PostgreSQL ecological V6 test covers A/B/C source DAG and root readback.
 
-The two paths were initially verified separately. U12 now adds a PostgreSQL integration that runs the real A/B/C source DAG/root subprocess/readback and EcologicalRelationAdmissionCoordinator inside an authenticated OpenDomainApplicationService boundary; the resulting INCONCLUSIVE relation value is rejected by OpenDomainProtocolApplicationService before candidate lookup, SIR construction or RuleProtocol handoff. The test uses a thin test pipeline adapter to invoke the real coordinator. The actual production OpenDomainPipeline composition with the same coordinator remains open. The handoff permits only relation_value NOT_REQUIRED or TRUE; FALSE, UNKNOWN, CONFLICT, INCONCLUSIVE and invalid values fail before SIR construction. Regression tests cover no-candidate blocked results, all four non-PASS outcomes, SEARCH_INCOMPLETE retry and the satisfied path. See [OPEN_DOMAIN_PROTOCOL_RELATION_GATE_AUDIT_2026-12-26.md](OPEN_DOMAIN_PROTOCOL_RELATION_GATE_AUDIT_2026-12-26.md).
+U12 now passes a single PostgreSQL relation-bearing request through the actual `create_postgres_open_domain_runtime` composition and `OpenDomainPipeline`, not a thin pipeline adapter. The authenticated OpenDomainApplicationService runs P_id identity reduction, invokes the real EcologicalRelationAdmissionCoordinator, replays A/B/C V6 source tasks, builds/replays the root bundle and performs exact root readback. The coordinator status remains INCONCLUSIVE while environment-derivation semantics are unformalized; OpenDomain projects this to relation_value UNKNOWN and OpenDomainProtocolApplicationService rejects it before candidate selection, SIR construction or RuleProtocol handoff. Candidate/evidence/formal providers in this test are deterministic test adapters, not production providers. The handoff permits only relation_value NOT_REQUIRED or TRUE; FALSE, UNKNOWN, CONFLICT, INCONCLUSIVE and invalid values fail before SIR construction. Regression tests cover no-candidate blocked results, all four non-PASS outcomes, SEARCH_INCOMPLETE retry and the satisfied path. See [OPEN_DOMAIN_PROTOCOL_RELATION_GATE_AUDIT_2026-12-26.md](OPEN_DOMAIN_PROTOCOL_RELATION_GATE_AUDIT_2026-12-26.md).
 
 ### 3.6 Alpha acceptance harness
 
@@ -113,7 +113,7 @@ Added:
 - root `.dockerignore`
 - CI Compose configuration and image-build validation; the newest workflow revision executes the complete PostgreSQL test suite inside the Compose acceptance container.
 
-The harness uses PostgreSQL 16 and test/simulation adapters. CI run 51830942600 executed the complete Compose stack and passed all 82 PostgreSQL integration tests inside the container. It is not a deployed FastAPI service and does not provide production external providers, production key custody or customer-data readiness.
+The harness uses PostgreSQL 16 and test/simulation adapters. CI run 51840185292 executed the complete Compose stack and passed all 82 PostgreSQL integration tests inside the container. It is not a deployed FastAPI service and does not provide production external providers, production key custody or customer-data readiness.
 
 ## 4. PostgreSQL migration and security baseline
 
@@ -147,13 +147,14 @@ Still open for production:
 
 The 53 migration files and PostgreSQL runbook have been mapped and their high-risk RLS/grant/immutability/event-chain patterns reviewed. The audit has also read the critical P_id/OpenDomain/V6/SIR/RuleProtocol/PostgreSQL/Auth/JWKS/API/worker/ThinkGraph composition paths and the relevant integration tests.
 
-At the audited code HEAD a496ead, the recursive repository tree contains 387 paths (368 blobs), including 119 `src/lcse_nextgen` source files, 84 `tests/nextgen` test files and 53 PostgreSQL SQL migrations. This is not a claim that every source file has been reviewed line by line. Remaining source audit work is tracked in the engineering unit registry and must continue without repeating the already verified units.
+At the audited code HEAD 39666b9, the recursive repository tree contains 387 paths (368 blobs), including 119 `src/lcse_nextgen` source files, 84 `tests/nextgen` test files and 53 PostgreSQL SQL migrations. This is not a claim that every source file has been reviewed line by line. Remaining source audit work is tracked in the engineering unit registry and must continue without repeating the already verified units.
 
 ## 7. Next continuation order
 
 1. Continue U21/U22 by wiring the resource-bounded proposal adapter behind a trusted, versioned provider configuration and designing explicit partial-batch refresh/supersession that preserves exact historical replay. Do not repeat the already green typed compiler, PostgreSQL batch store, P_id replay integration, subprocess limit tests or transient PREPARED retry test. Keep EXISTS/EQ/NE frozen until new atom semantics, typing, normalization/equivalence, cost, evidence and independent-check rules are specified.
-2. Replace the U12 thin test pipeline adapter with the actual OpenDomainPipeline configured against the existing PostgreSQL runtime/stores and the same relation coordinator; expected root remains INCONCLUSIVE until environment-derivation semantics are formalized.
+2. Generalize P(S) from the theory's strict semantics: versioned typed atom/term grammar, normalization/equivalence, four-valued evidence semantics, cost/budget model, completeness contract and independent checker before adding new operators. Keep P_id/P_task/P_exec/R(S_n) separate.
 3. Continue independent formalization and adversarial falsification of environment-derivation semantics; never upgrade public status from INCONCLUSIVE on the basis of internal witness unit tests.
-4. Complete remaining source audit: RuleProtocol transition/compensation recovery, OIDC/JWKS key lifecycle, runtime deadline enforcement, API lifecycle/error/backpressure, ThinkGraph parallel conflict/termination, packaging and release.
-5. Integrate real domain validation/authorization/execution/readback/compensation providers and production KMS/HSM trust roots.
-6. Freeze Alpha API deployment only after provider wiring, deployment factory and operational safeguards are accepted; Production GA remains a separate later gate.
+4. Alpha API deployment: audit and complete a production composition root, real OIDC/JWKS configuration, trusted provider interfaces, graceful lifespan, concurrency/deadline controls, observability, TLS/secrets and rollback. The current Compose harness is acceptance-only.
+5. Complete remaining source audit: RuleProtocol transition/compensation recovery, OIDC/JWKS key lifecycle, runtime deadline enforcement, API lifecycle/error/backpressure, ThinkGraph parallel conflict/termination, packaging and release.
+6. Integrate real domain validation/authorization/execution/readback/compensation providers and production KMS/HSM trust roots.
+7. Freeze Alpha API deployment only after provider wiring, deployment factory and operational safeguards are accepted; Production GA remains a separate later gate.
