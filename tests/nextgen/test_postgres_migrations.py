@@ -12,7 +12,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 psycopg = pytest.importorskip("psycopg")
 
-from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.eag_ps import digest, generate_finite_candidates
+from lcse_nextgen.eag_ps_discovery import PredicateProposalV1
 
 from lcse_nextgen.postgres_migrations import apply_migrations
 from lcse_nextgen.postgres_protocol_store import PostgresProtocolStore
@@ -38,6 +39,7 @@ from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
 )
 from lcse_nextgen.postgres_ps_identity_store import PostgresPSIdentityRecordStore
 from lcse_nextgen.postgres_ps_identity_contract_store import PostgresPSIdentityTargetContractStore
+from lcse_nextgen.postgres_ps_predicate_proposal_batch_store import PostgresPSPredicateProposalBatchStore
 from lcse_nextgen.ps_identity_sources import (
     Ed25519PSIdentityTargetContractSigner, Ed25519PSIdentityTargetContractVerifier,
     PSIdentityTargetContractRenewalService, PSIdentityTargetContractV1,
@@ -3329,12 +3331,53 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         app_factory, tenant_context=lambda: tenant, verify_on_startup=False,
     )
     identity_contract_store.put(contract, now=now)
+    proposal_batch_store = PostgresPSPredicateProposalBatchStore(
+        app_factory, tenant_context=lambda: tenant, verify_on_startup=False,
+    )
 
+    class PredicateProposalProvider:
+        calls = 0
+        last_anchor = None
+        last_universe_refs = ()
+
+        def propose(self, anchor, *, schema, constants, universe_refs, rows, now):
+            self.calls += 1
+            self.last_anchor = anchor
+            self.last_universe_refs = universe_refs
+            generation = generate_finite_candidates(schema, constants)
+            evidence_refs = tuple(sorted(
+                set(anchor.positive_evidence_refs) | set(anchor.negative_evidence_refs)
+            ))
+            if not evidence_refs:
+                raise AssertionError("P_id proposal generation requires verified evidence")
+            counterexample_refs = (universe_refs[-1],) if universe_refs else ()
+            return tuple(
+                PredicateProposalV1(
+                    proposal_ref="proposal:postgres:deployment:" + atom.candidate_id,
+                    anchor_ref=anchor.anchor_ref,
+                    scope_ref=anchor.scope_ref,
+                    op=atom.op,
+                    field=atom.field,
+                    field_type=atom.field_type,
+                    value=atom.value,
+                    definition=f"Finite deployment predicate proposal for {atom.op} {atom.field}.",
+                    evidence_refs=evidence_refs,
+                    counterexample_refs=counterexample_refs,
+                    generator_ref=contract.candidate_generator_ref,
+                    generator_version=contract.candidate_generator_version,
+                    semantics_version="EAG-PS/0.2.0",
+                )
+                for atom in generation.candidates
+            )
+
+    proposal_provider = PredicateProposalProvider()
     source_resolver = EvidenceBackedPSReductionSourceResolver(
         contract_store=identity_contract_store,
         contract_verifier=contract_verifier,
         evidence_verifier=evidence_verifier,
         revocation_verifier=revocation_verifier,
+        predicate_proposal_provider=proposal_provider,
+        proposal_batch_store=proposal_batch_store,
     )
     receipt_private = Ed25519PrivateKey.generate()
     receipt_signer = Ed25519PSIdentityReceiptSigner(
@@ -3390,6 +3433,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     )
     assert runtime.identity_record_store is identity_record_store
     assert runtime.identity_contract_store is identity_contract_store
+    assert runtime.predicate_proposal_batch_store is proposal_batch_store
     assert runtime.pipeline.require_p_id_compositional_certificate
     result = runtime.pipeline.run_scoped(
         request(), base_scope, tenant_ref=tenant, now=now,
@@ -3403,6 +3447,12 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert stored_record is not None and stored_record.validate() == ()
     assert stored_record.certificate_payload["minimum_cardinality"] == 3
     assert len(stored_record.certificate_payload["selected"]) == 3
+    assert proposal_provider.calls == 1
+    assert proposal_batch_store.get_for_anchor(
+        proposal_provider.last_anchor.anchor_digest,
+        scope_ref=proposal_provider.last_anchor.scope_ref,
+        universe_digest=digest(proposal_provider.last_universe_refs),
+    ) is not None
     assert set(stored_record.certificate_payload["negative_witnesses"]) == (
         set(witness_values) - {valid_ref}
     )
@@ -3420,6 +3470,16 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert runtime.proof_certificate_store.verify_integrity()
     assert identity_record_store.verify_integrity()
     assert identity_contract_store.verify_integrity()
+    assert proposal_batch_store.verify_integrity()
+
+    # Independent receipt verification replays the durable proposal batch
+    # without requiring the original semantic proposal provider to be online.
+    source_resolver.predicate_proposal_provider = None
+    assert identity_reducer.verify_record(
+        scope=base_scope, evidence_snapshot=identity_source_snapshot,
+        receipt_ref=binding.receipt_ref, now=now + timedelta(minutes=1),
+    ) == ()
+    assert proposal_provider.calls == 1
 
     recovered = runtime.pipeline.run_scoped(
         request(), base_scope, tenant_ref=tenant, now=now + timedelta(minutes=1),
