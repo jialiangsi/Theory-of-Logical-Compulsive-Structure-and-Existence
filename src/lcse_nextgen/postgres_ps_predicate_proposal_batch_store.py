@@ -341,7 +341,10 @@ class PostgresPSPredicateProposalBatchStore:
                 stored_batches = {}
                 for row in cursor.fetchall():
                     item = self._row_dict(cursor, row)
-                    batch = self._batch_from_payload(item["batch_json"])
+                    try:
+                        batch = self._batch_from_payload(item["batch_json"])
+                    except (TypeError, ValueError, KeyError, json.JSONDecodeError):
+                        return False
                     if (
                         batch.tenant_ref != tenant_id
                         or batch.batch_digest != item["batch_digest"]
@@ -379,7 +382,10 @@ class PostgresPSPredicateProposalBatchStore:
                         or event["batch_digest"] in seen
                     ):
                         return False
-                    payload = self._json_object(event["payload_json"])
+                    try:
+                        payload = self._json_object(event["payload_json"])
+                    except (TypeError, ValueError, json.JSONDecodeError):
+                        return False
                     batch = stored_batches[event["batch_digest"]]
                     expected_payload = {
                         "batch_digest": batch.batch_digest,
