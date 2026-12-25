@@ -572,9 +572,10 @@ class EcologicalRelationAdmissionGate:
                 if binding.source_kind == "P_ID_RECEIPT"
             }
             local_refs = set(local_dependency_proofs)
+            required_local_refs = set(artifact.required_proof_refs) - p_id_refs
             if (
                 p_id_refs != set(verified_refs)
-                or local_refs != set(artifact.required_proof_refs)
+                or local_refs != required_local_refs
             ):
                 raise ValueError("ECOLOGICAL_ADMISSION_PROOF_REFERENCE_COVERAGE_MISMATCH")
             if proof_replay_bundle is not None:
