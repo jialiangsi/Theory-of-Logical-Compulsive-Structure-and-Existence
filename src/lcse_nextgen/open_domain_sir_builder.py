@@ -316,8 +316,40 @@ class OpenDomainSIRBuilder:
             ):
                 raise ValueError("OPEN_DOMAIN_SIR_FRAGMENT_BINDING_INVALID")
         kinds = {item.constraint.kind.value for item in fragments}
-        if not {"P_ID", "P_TASK"}.issubset(kinds):
-            raise ValueError("OPEN_DOMAIN_SIR_P_ID_P_TASK_CONSTRAINTS_REQUIRED")
+        required_kinds = {"P_ID", "P_TASK", "P_EXEC"}
+        if not required_kinds.issubset(kinds):
+            missing = ",".join(sorted(required_kinds - kinds))
+            raise ValueError(f"OPEN_DOMAIN_SIR_REQUIRED_CONSTRAINT_KINDS_MISSING:{missing}")
+        identity_constraints = tuple(
+            item.constraint for item in fragments
+            if item.constraint.kind.value == "P_ID"
+        )
+        task_constraints = tuple(
+            item.constraint for item in fragments
+            if item.constraint.kind.value == "P_TASK"
+        )
+        execution_constraints = tuple(
+            item.constraint for item in fragments
+            if item.constraint.kind.value == "P_EXEC"
+        )
+        if any(
+            item.owner_ref != binding.target_structure_ref
+            for item in identity_constraints
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_P_ID_TARGET_BINDING_INVALID")
+        if any(
+            item.owner_ref != result.claim_id
+            for item in task_constraints
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_P_TASK_GOAL_BINDING_INVALID")
+        operation_refs = {
+            node.operation.operation_id for node in context.think_graph.nodes
+        }
+        if not operation_refs or any(
+            item.owner_ref not in operation_refs
+            for item in execution_constraints
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_P_EXEC_OPERATION_BINDING_INVALID")
         artifact = assemble_sir_v2(fragments, context)
         if not artifact.validation.valid or not artifact.validation.admissible:
             raise ValueError(
