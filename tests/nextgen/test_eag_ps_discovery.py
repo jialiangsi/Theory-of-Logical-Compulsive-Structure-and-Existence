@@ -67,7 +67,7 @@ def formalize(item):
 def test_semantic_proposal_compiles_to_incomplete_generation_and_never_claims_global_minimum():
     card = formalize(proposal("EQ", True))
     compiled = compile_predicate_cards(
-        anchor(), (card,), schema=SCHEMA, constants=CONSTANTS,
+        anchor(), (card,), schema=SCHEMA, constants=CONSTANTS, universe_refs=UNIVERSE,
     )
     assert compiled.validate() == ()
     assert compiled.generation.status is GenerationStatus.GENERATION_INCOMPLETE
@@ -168,7 +168,49 @@ def test_proposal_batch_rejects_candidate_ast_substitution_after_rehash():
     assert "EAG_PS_PREDICATE_CARD_CANDIDATE_ID_INVALID" in forged.validate()
     with pytest.raises(ValueError, match="PREDICATE_CARD_BINDING_INVALID"):
         compile_predicate_cards(
-            anchor(), (forged,), schema=SCHEMA, constants=CONSTANTS,
+            anchor(), (forged,), schema=SCHEMA, constants=CONSTANTS, universe_refs=UNIVERSE,
+        )
+
+
+def test_compiler_rechecks_anchor_evidence_and_universe_even_for_rehashed_cards():
+    card = formalize(proposal("EQ", True))
+
+    outside_evidence = replace(
+        card.proposal, evidence_refs=("evidence:outside",),
+    )
+    evidence_body = card.body()
+    evidence_body["proposal"] = outside_evidence.body()
+    evidence_body["proposal_digest"] = outside_evidence.proposal_digest
+    evidence_body["evidence_refs"] = outside_evidence.evidence_refs
+    forged_evidence = replace(
+        card, proposal=outside_evidence,
+        proposal_digest=outside_evidence.proposal_digest,
+        evidence_refs=outside_evidence.evidence_refs,
+        card_digest=digest(evidence_body),
+    )
+    with pytest.raises(ValueError, match="PREDICATE_CARD_BINDING_INVALID"):
+        compile_predicate_cards(
+            anchor(), (forged_evidence,), schema=SCHEMA,
+            constants=CONSTANTS, universe_refs=UNIVERSE,
+        )
+
+    outside_counterexample = replace(
+        card.proposal, counterexample_refs=("object:outside",),
+    )
+    counterexample_body = card.body()
+    counterexample_body["proposal"] = outside_counterexample.body()
+    counterexample_body["proposal_digest"] = outside_counterexample.proposal_digest
+    counterexample_body["counterexample_refs"] = outside_counterexample.counterexample_refs
+    forged_counterexample = replace(
+        card, proposal=outside_counterexample,
+        proposal_digest=outside_counterexample.proposal_digest,
+        counterexample_refs=outside_counterexample.counterexample_refs,
+        card_digest=digest(counterexample_body),
+    )
+    with pytest.raises(ValueError, match="PREDICATE_CARD_BINDING_INVALID"):
+        compile_predicate_cards(
+            anchor(), (forged_counterexample,), schema=SCHEMA,
+            constants=CONSTANTS, universe_refs=UNIVERSE,
         )
 
 
