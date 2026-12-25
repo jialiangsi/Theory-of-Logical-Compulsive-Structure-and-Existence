@@ -1282,6 +1282,11 @@ class EvidenceBackedPSReductionSourceResolver:
                 or proposal_batch.tenant_ref != tenant
                 or proposal_batch.scope_ref != identity_scope.scope_digest
                 or proposal_batch.universe_digest != digest(object_refs)
+                or any(
+                    card.proposal.generator_ref != contract.candidate_generator_ref
+                    or card.proposal.generator_version != contract.candidate_generator_version
+                    for card in proposal_batch.cards
+                )
             ):
                 raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_BINDING_MISMATCH")
             compilation = compile_predicate_cards(
