@@ -69,7 +69,8 @@ class OpenDomainRunStorePort(Protocol):
 
     def begin(
         self, run_id: str, scope_id: str, request_digest: str,
-        *, now: datetime | None = None,
+        *, input_scope_snapshot: Any | None = None,
+        now: datetime | None = None,
     ): ...
     def get(self, run_id: str): ...
     def advance(
