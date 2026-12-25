@@ -4084,7 +4084,7 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
 
         evidence_snapshot = context["bundle_evidence_snapshot"]
         for claim in evidence_snapshot.claims:
-            proof_runtime.evidence_store.register_claim(claim, now=now)
+            proof_runtime.evidence_store.register_claim(claim)
         receipts_by_evidence = {
             item.evidence_id: item for item in evidence_snapshot.verification_receipts
         }
@@ -4093,7 +4093,7 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
                 record, receipts_by_evidence.get(record.evidence_id), now=now,
             )
         for receipt in evidence_snapshot.revocation_receipts:
-            proof_runtime.evidence_store.revoke_evidence(receipt, now=now)
+            proof_runtime.evidence_store.revoke_evidence(receipt.evidence_id, receipt=receipt)
         persisted_evidence = proof_runtime.evidence_store.snapshot_for_claims(
             context["scope"].claim_refs, context["scope"].scope_id, now=now,
         )
