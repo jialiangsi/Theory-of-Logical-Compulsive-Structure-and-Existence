@@ -13,7 +13,7 @@ from typing import Any, Mapping
 from .ecological_relation_replay import EcologicalProofReferenceBinding
 from .eag_ps import digest
 from .evidence_store import EvidenceStoreSnapshot
-from .locality import LocalProofRecord
+from .locality import LocalProofRecord, LocalScope
 from .open_domain_scope import OpenDomainScopeSnapshot
 from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
 from .proof_revalidation import ProofRevalidationReceipt, ProofRevalidationStatus, ProofRevalidationTask
@@ -38,6 +38,7 @@ class EcologicalProofReferenceAttestation:
     source_target_contract: ProofTargetContract | None = None
     source_revalidation_task: ProofRevalidationTask | None = None
     source_revalidation_receipt: ProofRevalidationReceipt | None = None
+    source_revalidation_scope: LocalScope | None = None
     source_replay_bundle_digest: str = ""
     schema_version: str = "lcse-ecological-proof-reference-attestation/1"
 
@@ -83,6 +84,8 @@ class EcologicalProofReferenceAttestation:
             body["schema_version"] = self.schema_version
         if self.source_evidence_snapshot is not None:
             body["source_evidence_snapshot"] = jsonable(self.source_evidence_snapshot)
+        if self.source_revalidation_scope is not None:
+            body["source_revalidation_scope"] = jsonable(self.source_revalidation_scope)
         return body
 
     @property
@@ -96,6 +99,7 @@ class EcologicalProofReferenceAttestation:
         if self.schema_version not in {
             "lcse-ecological-proof-reference-attestation/1",
             "lcse-ecological-proof-reference-attestation/2",
+            "lcse-ecological-proof-reference-attestation/3",
         }:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_ATTESTATION_SCHEMA_UNSUPPORTED")
         if not isinstance(self.relation_ref, str) or not self.relation_ref.startswith("relation:"):
@@ -194,12 +198,12 @@ class EcologicalProofReferenceAttestation:
                 elif not record_issues and receipt is None:
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_ATTESTATION_BINDING_MISMATCH")
         elif isinstance(self.binding, EcologicalProofReferenceBinding) and self.binding.source_kind == "LOCAL_PROOF_CERTIFICATE":
-            if self.schema_version != "lcse-ecological-proof-reference-attestation/1" or self.source_evidence_snapshot is not None:
+            if self.schema_version != "lcse-ecological-proof-reference-attestation/3" or self.source_evidence_snapshot is not None:
                 issues.append("ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_SCHEMA_MISMATCH")
             required = (
                 self.source_proof, self.source_certificate, self.source_scope_snapshot,
                 self.source_target_contract, self.source_revalidation_task,
-                self.source_revalidation_receipt,
+                self.source_revalidation_receipt, self.source_revalidation_scope,
             )
             if (
                 self.identity_contract is not None or self.identity_record is not None
@@ -217,9 +221,11 @@ class EcologicalProofReferenceAttestation:
                 contract = self.source_target_contract
                 task = self.source_revalidation_task
                 receipt = self.source_revalidation_receipt
+                source_revalidation_scope = self.source_revalidation_scope
                 source_issues = (
                     proof.validate() + certificate.validate() + snapshot.validate()
                     + contract.validate() + task.validate() + receipt.validate()
+                    + source_revalidation_scope.validate()
                 )
                 issues.extend(source_issues)
                 try:
@@ -247,6 +253,9 @@ class EcologicalProofReferenceAttestation:
                     or task.task_id != receipt.task_id
                     or task.proof_ref != receipt.proof_ref
                     or task.new_scope_digest != receipt.new_scope_digest
+                    or source_revalidation_scope.scope_digest != task.new_scope_digest
+                    or source_revalidation_scope.tenant_ref != proof.scope.tenant_ref
+                    or source_revalidation_scope.scope_id != proof.scope.scope_id
                     or receipt.status is not ProofRevalidationStatus.PASS
                     or receipt.certificate_digest != proof.certificate_digest
                     or receipt.input_bundle_digest != self.source_replay_bundle_digest
