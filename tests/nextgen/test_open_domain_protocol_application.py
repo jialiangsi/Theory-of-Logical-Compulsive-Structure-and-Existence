@@ -111,7 +111,7 @@ class FakeHandoff:
         self.context = context
         self.calls = []
 
-    def handoff(self, result, candidate_id, sir):
+    def handoff(self, result, candidate_id, sir, *, now=None):
         assert self.context.current() == "tenant:alpha"
         self.calls.append((candidate_id, sir))
         return OpenDomainProtocolHandoffResult(
