@@ -4,8 +4,8 @@
 **Repository:** `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`
 **Active branch:** `research/ngm-handoff-adversarial-2026-12-24`
 **Last green code/test HEAD:** `39666b902f9f0271abe6c9fa22c7373900fd3fff003139a2128e902521b02f32`
-**Last green CI:** [run 51840185292](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51838746558) — Python 3.11/3.12/3.13 each **858 passed / 6 skipped**, PostgreSQL 16 **82 passed**, compileall and JSON syntax checks passed, Alpha Compose PostgreSQL acceptance container passed 82 tests; compileall and JSON syntax checks passed.
-**Current continuation authority:** [NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md](NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md). The relation-gate fail-closed regression, seven EAG-PS compiler tests and two P_id proposal-provider/replay tests are included in the 844-test Python matrix; the PostgreSQL suite and full Compose acceptance each pass 82 tests.
+**Last green CI:** [run 51840185292](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51840185292) — Python 3.11/3.12/3.13 each **858 passed / 6 skipped**, PostgreSQL 16 **82 passed**, compileall and JSON syntax checks passed, Alpha Compose PostgreSQL acceptance container passed 82 tests; compileall and JSON syntax checks passed.
+**Current continuation authority:** [NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md](NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md). The 858-test Python matrix includes the relation-gate fail-closed guard, no-candidate gate ordering, retryable SEARCH_INCOMPLETE handling, EAG-PS compiler/proposal adapter tests, and actual PostgreSQL OpenDomainPipeline relation closure; the PostgreSQL suite and full Compose acceptance each pass 82 tests.
 
 This registry is the unit-level source for engineering continuation and final assembly. Unit completion means implementation + test evidence + acceptance boundary, not merely a design document.
 

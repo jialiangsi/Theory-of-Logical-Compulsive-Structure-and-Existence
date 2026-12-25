@@ -9,7 +9,7 @@
 - Sole authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`.
 - Active NGM branch: `research/ngm-handoff-adversarial-2026-12-24`.
 - Last green code/test HEAD: `39666b902f9f0271abe6c9fa22c7373900fd3fff003139a2128e902521b02f32`.
-- Last green CI: [run 51840185292](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51838746558).
+- Last green CI: [run 51840185292](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51840185292).
   - Python 3.11: 858 passed / 6 skipped.
   - Python 3.12: 858 passed / 6 skipped.
   - Python 3.13: 858 passed / 6 skipped.
