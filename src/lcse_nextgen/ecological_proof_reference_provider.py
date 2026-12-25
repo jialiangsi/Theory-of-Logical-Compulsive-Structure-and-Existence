@@ -318,6 +318,40 @@ class EcologicalProofReferenceAttestationProvider:
                 or attestation_issues
             ):
                 details = list(attestation_issues)
+                if (
+                    isinstance(binding, EcologicalProofReferenceBinding)
+                    and binding.source_kind == "P_ID_RECEIPT"
+                ):
+                    receipt = identity_record.receipt if identity_record is not None else None
+                    if identity_contract is not None:
+                        if identity_contract.contract_ref != binding.source_contract_ref:
+                            details.append("IDENTITY_CONTRACT_REF_MISMATCH")
+                        if identity_contract.scope_digest != binding.source_scope_digest:
+                            details.append("IDENTITY_CONTRACT_SCOPE_DIGEST_MISMATCH")
+                        if identity_contract.target_structure_ref != binding.participant_ref:
+                            details.append("IDENTITY_CONTRACT_TARGET_MISMATCH")
+                    if identity_record is not None and identity_contract is not None:
+                        if identity_record.tenant_ref != identity_contract.tenant_ref:
+                            details.append("IDENTITY_RECORD_TENANT_MISMATCH")
+                    if receipt is None:
+                        details.append("IDENTITY_RECEIPT_MISSING")
+                    else:
+                        if receipt.receipt_ref != binding.source_receipt_ref:
+                            details.append("IDENTITY_RECEIPT_REF_MISMATCH")
+                        if receipt.identity_contract_ref != binding.source_contract_ref:
+                            details.append("IDENTITY_RECEIPT_CONTRACT_REF_MISMATCH")
+                        if receipt.target_structure_ref != binding.participant_ref:
+                            details.append("IDENTITY_RECEIPT_TARGET_MISMATCH")
+                        if receipt.scope_digest != binding.source_scope_digest:
+                            details.append("IDENTITY_RECEIPT_SCOPE_DIGEST_MISMATCH")
+                        if receipt.certificate_digest != binding.source_certificate_digest:
+                            details.append("IDENTITY_RECEIPT_CERTIFICATE_DIGEST_MISMATCH")
+                        if (
+                            source_evidence is not None
+                            and receipt.source_evidence_snapshot_digest
+                                != source_evidence.snapshot_digest
+                        ):
+                            details.append("IDENTITY_RECEIPT_SOURCE_EVIDENCE_DIGEST_MISMATCH")
                 if attestation.relation_ref != artifact.relation_ref:
                     details.append("RELATION_REF_MISMATCH")
                 if attestation.binding != binding:
