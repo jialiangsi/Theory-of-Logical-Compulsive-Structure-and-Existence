@@ -256,15 +256,15 @@ class ProofRevalidationWorker:
                             continue
                     except Exception:
                         pass
-                raw_error_code = str(exc).split("|", 1)[0]
-                if (
-                    not raw_error_code
-                    or not all(
+                raw_error_parts = str(exc).split("|")
+                safe_error_parts = [
+                    part for part in raw_error_parts
+                    if part and all(
                         ch.isupper() or ch.isdigit() or ch == "_"
-                        for ch in raw_error_code
+                        for ch in part
                     )
-                ):
-                    raw_error_code = type(exc).__name__.upper()
+                ]
+                raw_error_code = "|".join(safe_error_parts) or type(exc).__name__.upper()
                 results.append(ProofRevalidationWorkerResult(
                     task.task_id, ProofRevalidationWorkerDisposition.RETRYABLE_FAILURE,
                     error_type=type(exc).__name__,
