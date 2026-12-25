@@ -166,6 +166,7 @@ class EcologicalRelationProofReplayService:
         if not set(required_proof_refs).issubset(task_proof_refs):
             raise ValueError("ECOLOGICAL_REPLAY_REQUIRED_PROOF_TASKS_INCOMPLETE")
         self.revalidation_store.register_plan(plan, historical_proofs, now=now)
+        worker_issues = []
         try:
             # A proof-source DAG is replayed from leaves toward its consumers.
             # The durable store only leases tasks whose in-plan dependencies have
@@ -174,6 +175,18 @@ class EcologicalRelationProofReplayService:
                 worker_results = self.worker.run_once(limit=len(plan.tasks))
                 if not worker_results:
                     break
+                for worker_result in worker_results:
+                    disposition = getattr(
+                        getattr(worker_result, "disposition", None), "value",
+                        getattr(worker_result, "disposition", ""),
+                    )
+                    if disposition == "RETRYABLE_FAILURE":
+                        error_type = getattr(worker_result, "error_type", "UNKNOWN")
+                        worker_issues.append(
+                            "ECOLOGICAL_REPLAY_WORKER_RETRYABLE_FAILURE:"
+                            + str(getattr(worker_result, "task_id", ""))
+                            + ":" + str(error_type).upper()
+                        )
         except Exception as exc:
             return EcologicalRelationReplayResult(
                 plan.plan_id, ProofRevalidationStatus.INCONCLUSIVE, (),
@@ -182,7 +195,7 @@ class EcologicalRelationProofReplayService:
 
         new_proofs = []
         task_statuses = []
-        issues = []
+        issues = list(worker_issues)
         statuses = []
         for task in plan.tasks:
             record = self.revalidation_store.get_task_record(task.task_id)
