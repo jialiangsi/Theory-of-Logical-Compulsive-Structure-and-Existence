@@ -337,6 +337,26 @@ def validate_protocol_sir_v2_alignment(
         issues.append("PROTOCOL_SIR_V2_CORE_CONSTRAINT_MISMATCH")
     if set(protocol.task_constraints) != {x.constraint_id for x in sir.constraints if x.kind is ConstraintKind.P_TASK}:
         issues.append("PROTOCOL_SIR_V2_TASK_CONSTRAINT_MISMATCH")
+    identity_constraints = tuple(
+        item for item in sir.constraints if item.kind is ConstraintKind.P_ID
+    )
+    task_constraints = tuple(
+        item for item in sir.constraints if item.kind is ConstraintKind.P_TASK
+    )
+    execution_constraints = tuple(
+        item for item in sir.constraints if item.kind is ConstraintKind.P_EXEC
+    )
+    if not identity_constraints:
+        issues.append("PROTOCOL_SIR_V2_P_ID_CONSTRAINTS_REQUIRED")
+    if not task_constraints:
+        issues.append("PROTOCOL_SIR_V2_P_TASK_CONSTRAINTS_REQUIRED")
+    if not execution_constraints:
+        issues.append("PROTOCOL_SIR_V2_P_EXEC_CONSTRAINTS_REQUIRED")
+    if any(item.owner_ref != sir.target_structure_ref for item in identity_constraints):
+        issues.append("PROTOCOL_SIR_V2_P_ID_TARGET_BINDING_MISMATCH")
+    operation_refs = {node.operation.operation_id for node in sir.think_graph.nodes}
+    if any(item.owner_ref not in operation_refs for item in execution_constraints):
+        issues.append("PROTOCOL_SIR_V2_P_EXEC_OPERATION_BINDING_MISMATCH")
     if set(protocol.formal_constraints) != {x.constraint_id for x in sir.constraints}:
         issues.append("PROTOCOL_SIR_V2_FORMAL_CONSTRAINT_MISMATCH")
     if set(protocol.identity_policies) != {x.identity_policy.value for x in sir.think_graph.nodes}:
