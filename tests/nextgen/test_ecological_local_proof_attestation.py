@@ -159,7 +159,9 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
         source_target_contract=target_contract,
         source_revalidation_task=task,
         source_revalidation_receipt=receipt,
+        source_revalidation_scope=new_scope,
         source_replay_bundle_digest=replay_bundle_digest,
+        schema_version="lcse-ecological-proof-reference-attestation/3",
     )
 
     assert attestation.validate() == ()
@@ -502,7 +504,9 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
             source_target_contract=contract,
             source_revalidation_task=task,
             source_revalidation_receipt=receipt,
+            source_revalidation_scope=plan.new_scope,
             source_replay_bundle_digest=replay_digest,
+            schema_version="lcse-ecological-proof-reference-attestation/3",
         )
 
     attestation_a = local_attestation(source_a, binding_a)
@@ -2234,7 +2238,9 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             source_target_contract=contract,
             source_revalidation_task=task,
             source_revalidation_receipt=receipt,
+            source_revalidation_scope=source_plan.new_scope,
             source_replay_bundle_digest=replay_digest,
+            schema_version="lcse-ecological-proof-reference-attestation/3",
         )
 
     attestation_a = make_local_source_attestation(source_a, binding_a)
