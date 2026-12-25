@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Protocol
 
 from .candidates import CandidateFormalReceipt, CandidateRecord, CandidateFormalVerifier
 from .evidence import (
@@ -69,8 +69,7 @@ class OpenDomainRunStorePort(Protocol):
 
     def begin(
         self, run_id: str, scope_id: str, request_digest: str,
-        *, input_scope_snapshot: Any | None = None,
-        now: datetime | None = None,
+        *, now: datetime | None = None,
     ): ...
     def get(self, run_id: str): ...
     def advance(
