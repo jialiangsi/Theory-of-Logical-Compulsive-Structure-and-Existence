@@ -58,7 +58,7 @@ class FakeEvidenceStore:
         return True
     def snapshot(self):
         return self._snapshot
-    def snapshot_for_claims(self, claim_ids, scope_id):
+    def snapshot_for_claims(self, claim_ids, scope_id, *, now=None):
         assert scope_id == SCOPE
         assert tuple(claim_ids) == tuple(sorted((LEAF_CLAIM, ROOT_CLAIM)))
         return self._snapshot
