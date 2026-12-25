@@ -233,6 +233,8 @@ class PostgresOpenDomainRunStore:
                 "input_scope_snapshot": _scope_snapshot_to_payload(input_scope_snapshot),
                 "input_scope_snapshot_digest": input_scope_snapshot.scope_digest,
             }
+        if len(_canonical(initial_payload).encode("utf-8")) > 16 * 1024 * 1024:
+            raise ValueError("OPEN_DOMAIN_RUN_INPUT_SCOPE_SNAPSHOT_TOO_LARGE")
         payload_digest = digest(initial_payload)
         connection = self._connect()
         try:
