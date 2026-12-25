@@ -3328,26 +3328,47 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         checker_version="eag-ps-checker:0.2.0",
     )
 
-    coordinator_dependencies = {}
+    from lcse_nextgen.ecological_relation_admission import EcologicalRelationAdmissionGate
+    from lcse_nextgen.ecological_relation_admission_coordinator import (
+        EcologicalRelationAdmissionCoordinator,
+    )
+    from lcse_nextgen.ecological_relation_replay_service import (
+        EcologicalRelationProofReplayService,
+    )
 
-    class CoordinatorWiringProbe:
-        def __init__(self, dependencies):
-            self.local_scope_store = dependencies.local_scope_store
-            self.revalidation_store = dependencies.proof_revalidation_store
-            self.replay_service = SimpleNamespace(
-                worker=dependencies.proof_revalidation_runtime.worker,
-                local_scope_store=dependencies.local_scope_store,
-            )
-            self.certificate_store = dependencies.proof_certificate_store
-            self.target_contract_store = dependencies.proof_target_contract_store
-            self.artifact_store = dependencies.ecological_relation_artifact_store
-            self.proof_replay_bundle_store = dependencies.proof_replay_bundle_store
-        def evaluate(self, *args, **kwargs):
-            raise AssertionError("coordinator wiring probe must not be invoked")
+    coordinator_dependencies = {}
 
     def coordinator_factory(dependencies):
         coordinator_dependencies["value"] = dependencies
-        return CoordinatorWiringProbe(dependencies)
+        proof_runtime = dependencies.proof_revalidation_runtime
+        replay_service = EcologicalRelationProofReplayService(
+            dependencies.proof_revalidation_store,
+            proof_runtime.worker,
+            dependencies.local_scope_store,
+        )
+        checker = proof_runtime.semantic_checker
+        admission_gate = EcologicalRelationAdmissionGate(
+            target_contract_store=dependencies.proof_target_contract_store,
+            target_contract_verifier=checker.target_contract_verifier,
+            artifact_store=dependencies.ecological_relation_artifact_store,
+            certificate_store=dependencies.proof_certificate_store,
+            revalidation_store=dependencies.proof_revalidation_store,
+            receipt_verifier=proof_runtime.receipt_verifier,
+            local_scope_store=dependencies.local_scope_store,
+            evidence_store=dependencies.evidence_store,
+            rule_store=proof_runtime.rule_store,
+            identity_record_store=dependencies.identity_record_store,
+            identity_receipt_verifier=app_identity_reducer.receipt_verifier,
+            identity_contract_store=dependencies.identity_contract_store,
+            identity_contract_verifier=(
+                app_identity_reducer.projector.resolver.contract_verifier
+            ),
+        )
+        return EcologicalRelationAdmissionCoordinator(
+            replay_service,
+            admission_gate,
+            proof_replay_bundle_store=dependencies.proof_replay_bundle_store,
+        )
 
     app_bundle = create_postgres_open_domain_application(
         SimpleNamespace(verify=lambda principal_value, *, now: True),
@@ -3380,7 +3401,14 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert dependencies.identity_record_store.tenant_context == app_context.current
     assert dependencies.identity_contract_store.tenant_context == app_context.current
     assert app_bundle.runtime.proof_replay_bundle_store is app_proof_runtime.input_bundle_store
-    assert app_bundle.runtime.ecological_relation_admission_coordinator is not None
+    assert isinstance(
+        app_bundle.runtime.ecological_relation_admission_coordinator,
+        EcologicalRelationAdmissionCoordinator,
+    )
+    assert (
+        app_bundle.runtime.ecological_relation_admission_coordinator.replay_service.worker
+        is app_proof_runtime.worker
+    )
     assert app_bundle.verify_schema()
     app_now = datetime.now(timezone.utc)
     principal = AuthenticatedPrincipal(
