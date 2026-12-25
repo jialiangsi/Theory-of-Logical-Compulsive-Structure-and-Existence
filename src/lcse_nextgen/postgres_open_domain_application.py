@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Callable, Mapping
 
 from .open_domain import CandidateGenerator, EvidenceProvider, FormalCandidateChecker
@@ -101,6 +102,7 @@ def create_postgres_open_domain_application(
     ecological_relation_admission_coordinator_factory: Callable[
         [PostgresOpenDomainCoordinatorDependencies], Any
     ] | None = None,
+    clock: Callable[[], datetime] | None = None,
 ) -> PostgresOpenDomainApplication:
     """Compose stores against one authenticated tenant context.
 
@@ -150,6 +152,7 @@ def create_postgres_open_domain_application(
         runtime.pipeline, context, principal_verifier,
         claim_authorizer, rate_limiter,
         scope_resolver=scope_resolver,
+        clock=clock,
     )
     return PostgresOpenDomainApplication(
         context, runtime, claim_authorizer, rate_limiter, scope_resolver, service,
