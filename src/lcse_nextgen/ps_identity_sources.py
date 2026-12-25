@@ -1275,6 +1275,11 @@ class EvidenceBackedPSReductionSourceResolver:
                 )
                 if proposal_batch != compilation.batch:
                     raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_READBACK_FAILED")
+        elif self.proposal_batch_store is not None:
+            proposal_batch = self.proposal_batch_store.get_for_anchor(
+                anchor.anchor_digest, scope_ref=identity_scope.scope_digest,
+                universe_digest=digest(object_refs),
+            )
         if proposal_batch is not None:
             if (
                 proposal_batch.validate()
