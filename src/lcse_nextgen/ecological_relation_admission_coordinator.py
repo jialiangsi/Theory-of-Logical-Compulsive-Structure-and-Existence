@@ -13,6 +13,7 @@ from .ecological_relation_admission import (
     EcologicalRelationAdmissionDecision,
 )
 from .locality import LocalProofRecord, ScopeExpansionDelta
+from .proof_certificate_v2 import ProofCertificateV2
 from .proof_replay_bundle import ProofReplayInputBundle
 
 
