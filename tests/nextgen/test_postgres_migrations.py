@@ -165,7 +165,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == tuple(f"{version:03d}" for version in range(1, 52))
+    assert applied == tuple(f"{version:03d}" for version in range(1, 54))
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
