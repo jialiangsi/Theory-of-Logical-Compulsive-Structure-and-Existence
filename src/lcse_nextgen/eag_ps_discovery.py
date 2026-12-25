@@ -25,12 +25,12 @@ from .eag_ps import (
 
 
 def _refs(values: Any) -> bool:
-    return (
-        isinstance(values, tuple)
-        and tuple(sorted(values)) == values
-        and len(values) == len(set(values))
-        and all(isinstance(item, str) and item.strip() and len(item) <= 512 for item in values)
-    )
+    if not isinstance(values, tuple) or any(
+        not isinstance(item, str) or not item.strip() or len(item) > 512
+        for item in values
+    ):
+        return False
+    return tuple(sorted(values)) == values and len(values) == len(set(values))
 
 
 def _sha256(value: Any) -> bool:
@@ -255,11 +255,12 @@ class PredicateCardBatchV1:
             issues.append("EAG_PS_PREDICATE_BATCH_BINDING_INVALID")
         if not isinstance(self.cards, tuple) or any(not isinstance(item, PredicateCardV1) for item in self.cards):
             issues.append("EAG_PS_PREDICATE_BATCH_CARDS_INVALID")
+        elif any(item.validate() for item in self.cards):
+            issues.append("EAG_PS_PREDICATE_BATCH_CARD_BINDING_INVALID")
         elif (
             tuple(sorted(self.cards, key=lambda item: item.candidate_id)) != self.cards
             or len({item.candidate_id for item in self.cards}) != len(self.cards)
             or len({item.proposal_ref for item in self.cards}) != len(self.cards)
-            or any(item.validate() for item in self.cards)
             or any(item.anchor_digest != self.anchor_digest or item.scope_ref != self.scope_ref for item in self.cards)
         ):
             issues.append("EAG_PS_PREDICATE_BATCH_CARD_BINDING_INVALID")
@@ -279,8 +280,10 @@ class EAGPSProposalCompilation:
 
     def validate(self) -> tuple[str, ...]:
         issues = list(self.batch.validate())
+        if issues:
+            return tuple(sorted(set(issues)))
         if not validate_candidate_generation(self.generation):
-            issues.append("EAG_PS_PROPOSAL_GENERATION_INVALID")
+            return ("EAG_PS_PROPOSAL_GENERATION_INVALID",)
         expected = tuple(sorted(item.candidate_id for item in self.batch.cards))
         actual = tuple(sorted(item.candidate_id for item in self.generation.candidates))
         if expected != actual:
@@ -374,16 +377,19 @@ def compile_predicate_cards(
         raise ValueError("EAG_PS_ANCHOR_INVALID")
     if not isinstance(cards, tuple) or any(not isinstance(item, PredicateCardV1) for item in cards):
         raise ValueError("EAG_PS_PREDICATE_CARDS_INVALID")
-    ordered = tuple(sorted(cards, key=lambda item: item.candidate_id))
-    if len({item.candidate_id for item in ordered}) != len(ordered):
-        raise ValueError("EAG_PS_DUPLICATE_PREDICATE_CANDIDATE")
     if any(
         item.validate()
         or item.anchor_digest != anchor.anchor_digest
         or item.scope_ref != anchor.scope_ref
-        for item in ordered
+        for item in cards
     ):
         raise ValueError("EAG_PS_PREDICATE_CARD_BINDING_INVALID")
+    ordered = tuple(sorted(cards, key=lambda item: item.candidate_id))
+    if (
+        len({item.candidate_id for item in ordered}) != len(ordered)
+        or len({item.proposal_ref for item in ordered}) != len(ordered)
+    ):
+        raise ValueError("EAG_PS_DUPLICATE_PREDICATE_CANDIDATE")
 
     exhaustive = generate_finite_candidates(
         schema, constants, max_nodes=max_nodes,
