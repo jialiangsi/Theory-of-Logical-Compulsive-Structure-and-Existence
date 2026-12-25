@@ -16,6 +16,9 @@ from .eag_ps import (
     CandidateManifest,
     GenerationStatus,
     GRAMMAR_VERSION,
+    MAX_CANDIDATE_NODES,
+    MAX_EVIDENCE_REFS,
+    MAX_UNIVERSE_OBJECTS,
     canonical_json,
     digest,
     generate_finite_candidates,
@@ -24,10 +27,10 @@ from .eag_ps import (
 )
 
 
-def _refs(values: Any) -> bool:
-    if not isinstance(values, tuple) or any(
-        not isinstance(item, str) or not item.strip() or len(item) > 512
-        for item in values
+def _refs(values: Any, *, max_items: int = MAX_EVIDENCE_REFS) -> bool:
+    if (
+        not isinstance(values, tuple) or len(values) > max_items
+        or any(not isinstance(item, str) or not item.strip() or len(item) > 512 for item in values)
     ):
         return False
     return tuple(sorted(values)) == values and len(values) == len(set(values))
@@ -83,7 +86,10 @@ class EAGPSAnchorV1:
         ):
             if not _refs(value):
                 issues.append("EAG_PS_ANCHOR_" + name.upper() + "_REFS_INVALID")
-        if set(self.positive_evidence_refs).intersection(self.negative_evidence_refs):
+        if (
+            len(self.positive_evidence_refs) + len(self.negative_evidence_refs) > MAX_EVIDENCE_REFS
+            or set(self.positive_evidence_refs).intersection(self.negative_evidence_refs)
+        ):
             issues.append("EAG_PS_ANCHOR_EVIDENCE_POLARITY_OVERLAP")
         if not _sha256(self.context_digest):
             issues.append("EAG_PS_ANCHOR_CONTEXT_DIGEST_INVALID")
@@ -134,7 +140,7 @@ class PredicateProposalV1:
             issues.append("EAG_PS_PROPOSAL_OPERATOR_UNSUPPORTED")
         if not _refs(self.evidence_refs) or not self.evidence_refs:
             issues.append("EAG_PS_PROPOSAL_EVIDENCE_REFS_REQUIRED")
-        if not _refs(self.counterexample_refs):
+        if not _refs(self.counterexample_refs, max_items=MAX_UNIVERSE_OBJECTS):
             issues.append("EAG_PS_PROPOSAL_COUNTEREXAMPLE_REFS_INVALID")
         return tuple(sorted(set(issues)))
 
@@ -144,6 +150,7 @@ class PredicateCardV1:
     """Typed, provenance-bound predicate card admitted to the formal kernel."""
 
     proposal_ref: str
+    proposal: PredicateProposalV1
     proposal_digest: str
     anchor_digest: str
     scope_ref: str
@@ -164,6 +171,7 @@ class PredicateCardV1:
     def body(self) -> dict[str, Any]:
         return {
             "proposal_ref": self.proposal_ref,
+            "proposal": self.proposal.body() if isinstance(self.proposal, PredicateProposalV1) else self.proposal,
             "proposal_digest": self.proposal_digest,
             "anchor_digest": self.anchor_digest,
             "scope_ref": self.scope_ref,
@@ -187,6 +195,30 @@ class PredicateCardV1:
             issues.append("EAG_PS_PREDICATE_CARD_GRAMMAR_INVALID")
         if not _sha256(self.proposal_digest) or not _sha256(self.anchor_digest):
             issues.append("EAG_PS_PREDICATE_CARD_SOURCE_DIGEST_INVALID")
+        if not isinstance(self.proposal, PredicateProposalV1):
+            issues.append("EAG_PS_PREDICATE_CARD_PROPOSAL_MISSING")
+        else:
+            try:
+                proposal_matches = (
+                    not self.proposal.validate_shape()
+                    and self.proposal.proposal_digest == self.proposal_digest
+                    and self.proposal.proposal_ref == self.proposal_ref
+                    and self.proposal.scope_ref == self.scope_ref
+                    and self.proposal.op == self.op
+                    and self.proposal.field == self.field
+                    and self.proposal.field_type == self.field_type
+                    and self.proposal.value == self.value
+                    and self.proposal.definition == self.definition
+                    and self.proposal.evidence_refs == self.evidence_refs
+                    and self.proposal.counterexample_refs == self.counterexample_refs
+                    and self.proposal.generator_ref == self.generator_ref
+                    and self.proposal.generator_version == self.generator_version
+                    and self.proposal.semantics_version == self.semantics_version
+                )
+            except (TypeError, ValueError):
+                proposal_matches = False
+            if not proposal_matches:
+                issues.append("EAG_PS_PREDICATE_CARD_PROPOSAL_BINDING_INVALID")
         try:
             expected_card_digest = digest(self.body())
             expected_candidate_id = digest({
@@ -201,13 +233,6 @@ class PredicateCardV1:
             expected_candidate_id = ""
         if not _sha256(self.card_digest) or self.card_digest != expected_card_digest:
             issues.append("EAG_PS_PREDICATE_CARD_DIGEST_INVALID")
-        atom_body = {
-            "grammar": GRAMMAR_VERSION,
-            "op": self.op,
-            "field": self.field,
-            "field_type": self.field_type,
-            "value": self.value,
-        }
         if (
             not isinstance(self.candidate_id, str)
             or self.candidate_id != expected_candidate_id
@@ -223,7 +248,7 @@ class PredicateCardV1:
             issues.append("EAG_PS_PREDICATE_CARD_REQUIRED_FIELD_INVALID")
         if not _refs(self.evidence_refs) or not self.evidence_refs:
             issues.append("EAG_PS_PREDICATE_CARD_EVIDENCE_REFS_INVALID")
-        if not _refs(self.counterexample_refs):
+        if not _refs(self.counterexample_refs, max_items=MAX_UNIVERSE_OBJECTS):
             issues.append("EAG_PS_PREDICATE_CARD_COUNTEREXAMPLE_REFS_INVALID")
         return tuple(sorted(set(issues)))
 
@@ -239,6 +264,7 @@ class PredicateCardV1:
 class PredicateCardBatchV1:
     anchor_digest: str
     scope_ref: str
+    universe_digest: str
     cards: tuple[PredicateCardV1, ...]
     batch_digest: str
 
@@ -246,14 +272,21 @@ class PredicateCardBatchV1:
         return {
             "anchor_digest": self.anchor_digest,
             "scope_ref": self.scope_ref,
+            "universe_digest": self.universe_digest,
             "cards": [item.body() | {"card_digest": item.card_digest} for item in self.cards],
         }
 
     def validate(self) -> tuple[str, ...]:
         issues = []
-        if not _sha256(self.anchor_digest) or not isinstance(self.scope_ref, str) or not self.scope_ref:
+        if (
+            not _sha256(self.anchor_digest) or not _sha256(self.universe_digest)
+            or not isinstance(self.scope_ref, str) or not self.scope_ref
+        ):
             issues.append("EAG_PS_PREDICATE_BATCH_BINDING_INVALID")
-        if not isinstance(self.cards, tuple) or any(not isinstance(item, PredicateCardV1) for item in self.cards):
+        if (
+            not isinstance(self.cards, tuple) or len(self.cards) > MAX_CANDIDATE_NODES
+            or any(not isinstance(item, PredicateCardV1) for item in self.cards)
+        ):
             issues.append("EAG_PS_PREDICATE_BATCH_CARDS_INVALID")
         elif any(item.validate() for item in self.cards):
             issues.append("EAG_PS_PREDICATE_BATCH_CARD_BINDING_INVALID")
@@ -345,6 +378,7 @@ def formalize_predicate_proposal(
     candidate_id = digest(atom_body)[:20]
     body = {
         "proposal_ref": proposal.proposal_ref,
+        "proposal": proposal.body(),
         "proposal_digest": proposal.proposal_digest,
         "anchor_digest": anchor.anchor_digest,
         "scope_ref": proposal.scope_ref,
@@ -361,7 +395,10 @@ def formalize_predicate_proposal(
         "semantics_version": proposal.semantics_version,
         "grammar_version": GRAMMAR_VERSION,
     }
-    return PredicateCardV1(**body, card_digest=digest(body))
+    card_fields = {key: value for key, value in body.items() if key != "proposal"}
+    return PredicateCardV1(
+        **card_fields, proposal=proposal, card_digest=digest(body),
+    )
 
 
 def compile_predicate_cards(
@@ -370,17 +407,29 @@ def compile_predicate_cards(
     *,
     schema: Mapping[str, str],
     constants: Mapping[str, list[Any] | tuple[Any, ...]],
+    universe_refs: tuple[str, ...],
     max_nodes: int = 10000,
 ) -> EAGPSProposalCompilation:
     """Compile cards to the frozen EAG-PS grammar without overstating completeness."""
     if not isinstance(anchor, EAGPSAnchorV1) or anchor.validate():
         raise ValueError("EAG_PS_ANCHOR_INVALID")
-    if not isinstance(cards, tuple) or any(not isinstance(item, PredicateCardV1) for item in cards):
+    if (
+        not isinstance(cards, tuple) or len(cards) > MAX_CANDIDATE_NODES
+        or any(not isinstance(item, PredicateCardV1) for item in cards)
+    ):
         raise ValueError("EAG_PS_PREDICATE_CARDS_INVALID")
+    if not _refs(universe_refs, max_items=MAX_UNIVERSE_OBJECTS):
+        raise ValueError("EAG_PS_PROPOSAL_UNIVERSE_INVALID")
+    allowed_evidence = set(anchor.positive_evidence_refs) | set(anchor.negative_evidence_refs)
+    universe_set = set(universe_refs)
     if any(
         item.validate()
         or item.anchor_digest != anchor.anchor_digest
         or item.scope_ref != anchor.scope_ref
+        or not isinstance(item.proposal, PredicateProposalV1)
+        or item.proposal.anchor_ref != anchor.anchor_ref
+        or not set(item.evidence_refs).issubset(allowed_evidence)
+        or not set(item.counterexample_refs).issubset(universe_set)
         for item in cards
     ):
         raise ValueError("EAG_PS_PREDICATE_CARD_BINDING_INVALID")
@@ -405,13 +454,16 @@ def compile_predicate_cards(
     selected_atoms = tuple(
         atom for atom in exhaustive.candidates if atom.candidate_id in selected_ids
     )
+    universe_digest = digest(universe_refs)
     batch_body = {
         "anchor_digest": anchor.anchor_digest,
         "scope_ref": anchor.scope_ref,
+        "universe_digest": universe_digest,
         "cards": [item.body() | {"card_digest": item.card_digest} for item in ordered],
     }
     batch = PredicateCardBatchV1(
-        anchor.anchor_digest, anchor.scope_ref, ordered, digest(batch_body),
+        anchor.anchor_digest, anchor.scope_ref, universe_digest,
+        ordered, digest(batch_body),
     )
     complete = len(selected_atoms) == len(exhaustive.candidates)
     manifest_body = asdict(exhaustive.manifest)
