@@ -963,7 +963,7 @@ class EvidenceBackedPSReductionSourceResolver:
             raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_STORE_REQUIRED")
         if proposal_batch_store is not None and any(
             not callable(getattr(proposal_batch_store, method, None))
-            for method in ("tenant_context", "put", "get_by_digest", "verify_integrity")
+            for method in ("tenant_context", "put", "get_by_digest", "get_for_anchor", "verify_integrity")
         ):
             raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_STORE_INVALID")
         for dependency, methods, label in (
@@ -1221,42 +1221,47 @@ class EvidenceBackedPSReductionSourceResolver:
             if proposal_batch is None:
                 raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_MISSING")
         elif self.predicate_proposal_provider is not None:
-            proposals = self.predicate_proposal_provider.propose(
-                anchor,
-                schema=dict(contract.schema),
-                constants=dict(contract.constants),
-                universe_refs=object_refs,
-                rows=tuple(rows),
-                now=now,
+            proposal_batch = self.proposal_batch_store.get_for_anchor(
+                anchor.anchor_digest, scope_ref=identity_scope.scope_digest,
+                universe_digest=digest(object_refs),
             )
-            if (
-                not isinstance(proposals, tuple)
-                or len(proposals) > 10000
-                or any(not isinstance(item, PredicateProposalV1) for item in proposals)
-            ):
-                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_OUTPUT_INVALID")
-            cards = []
-            for proposal in proposals:
+            if proposal_batch is None:
+                proposals = self.predicate_proposal_provider.propose(
+                    anchor,
+                    schema=dict(contract.schema),
+                    constants=dict(contract.constants),
+                    universe_refs=object_refs,
+                    rows=tuple(rows),
+                    now=now,
+                )
                 if (
-                    proposal.generator_ref != contract.candidate_generator_ref
-                    or proposal.generator_version != contract.candidate_generator_version
+                    not isinstance(proposals, tuple)
+                    or len(proposals) > 10000
+                    or any(not isinstance(item, PredicateProposalV1) for item in proposals)
                 ):
-                    raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_GENERATOR_CONTRACT_MISMATCH")
-                cards.append(formalize_predicate_proposal(
-                    proposal, anchor, schema=dict(contract.schema),
+                    raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_OUTPUT_INVALID")
+                cards = []
+                for proposal in proposals:
+                    if (
+                        proposal.generator_ref != contract.candidate_generator_ref
+                        or proposal.generator_version != contract.candidate_generator_version
+                    ):
+                        raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_GENERATOR_CONTRACT_MISMATCH")
+                    cards.append(formalize_predicate_proposal(
+                        proposal, anchor, schema=dict(contract.schema),
+                        constants=dict(contract.constants), universe_refs=object_refs,
+                    ))
+                compilation = compile_predicate_cards(
+                    anchor, tuple(cards), schema=dict(contract.schema),
                     constants=dict(contract.constants), universe_refs=object_refs,
-                ))
-            compilation = compile_predicate_cards(
-                anchor, tuple(cards), schema=dict(contract.schema),
-                constants=dict(contract.constants), universe_refs=object_refs,
-            )
-            if self.proposal_batch_store.put(compilation.batch, now=now) not in {True, False}:
-                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_STORE_FAILED")
-            proposal_batch = self.proposal_batch_store.get_by_digest(
-                compilation.batch.batch_digest,
-            )
-            if proposal_batch != compilation.batch:
-                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_READBACK_FAILED")
+                )
+                if self.proposal_batch_store.put(compilation.batch, now=now) not in {True, False}:
+                    raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_STORE_FAILED")
+                proposal_batch = self.proposal_batch_store.get_by_digest(
+                    compilation.batch.batch_digest,
+                )
+                if proposal_batch != compilation.batch:
+                    raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_READBACK_FAILED")
         if proposal_batch is not None:
             if (
                 proposal_batch.validate()
