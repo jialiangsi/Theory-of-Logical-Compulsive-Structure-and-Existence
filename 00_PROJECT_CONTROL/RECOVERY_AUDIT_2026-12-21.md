@@ -1,3 +1,5 @@
+> **HISTORICAL RECOVERY AUDIT — SUPERSEDED 2026-12-26:** Use [NGM_CONTINUATION_CHECKPOINT_2026-12-26.md](NGM_CONTINUATION_CHECKPOINT_2026-12-26.md) for current recovery position. This document records an earlier recovery session only.
+
 # 恢复审计与工程连续性检查（2026-12-21）
 
 状态：RECOVERY CHECKPOINT / NOT A RELEASE  
