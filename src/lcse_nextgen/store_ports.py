@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 
 from .candidates import CandidateFormalReceipt, CandidateRecord, CandidateFormalVerifier
 from .evidence import (
