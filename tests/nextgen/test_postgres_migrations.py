@@ -4226,6 +4226,18 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             identity_contract_verifier=source_resolver.contract_verifier,
             proof_reference_trust_profile=context["profile"],
         )
+        replay_capture = {}
+        original_replay = replay_service.replay
+
+        def capture_replay(*args, **kwargs):
+            replay_result = original_replay(*args, **kwargs)
+            replay_capture["result"] = replay_result
+            replay_capture["plan"] = proof_runtime.revalidation_store.get_plan(
+                replay_result.plan_id,
+            )
+            return replay_result
+
+        replay_service.replay = capture_replay
         coordinator = EcologicalRelationAdmissionCoordinator(
             replay_service,
             admission_gate,
@@ -4242,9 +4254,8 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         assert decision.status == "INCONCLUSIVE", decision
         assert "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED" in decision.issues
 
-        replay_plan = proof_runtime.revalidation_store.get_plan(
-            decision.replay_plan_id,
-        )
+        assert replay_capture["result"].plan_id == decision.replay_plan_id
+        replay_plan = replay_capture["plan"]
         assert replay_plan is not None
         tasks_by_proof_ref = {item.proof_ref: item for item in replay_plan.tasks}
         root_task_record = proof_runtime.revalidation_store.get_task_record(
