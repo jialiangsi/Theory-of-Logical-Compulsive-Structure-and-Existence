@@ -4,7 +4,7 @@
 **Repository:** `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`
 **Active branch:** `research/ngm-handoff-adversarial-2026-12-24`
 **Last green code/test HEAD:** `ef6f6859282eaa2356ca04d006e0ad26615bc4cb8cb4110e2825681d28da7051`
-**Last green CI:** [run 51830942600](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51826765319) — Python 3.11/3.12/3.13 each **844 passed / 6 skipped**, PostgreSQL 16 **82 passed**, compileall and JSON syntax checks passed, Alpha Compose PostgreSQL acceptance container passed 77 tests; compileall and JSON syntax checks passed.
+**Last green CI:** [run 51830942600](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51830942600) — Python 3.11/3.12/3.13 each **844 passed / 6 skipped**, PostgreSQL 16 **82 passed**, compileall and JSON syntax checks passed, Alpha Compose PostgreSQL acceptance container passed 82 tests; compileall and JSON syntax checks passed.
 **Current continuation authority:** [NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md](NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md). The relation-gate fail-closed regression, seven EAG-PS compiler tests and two P_id proposal-provider/replay tests are included in the 844-test Python matrix; the PostgreSQL suite and full Compose acceptance each pass 82 tests.
 
 This registry is the unit-level source for engineering continuation and final assembly. Unit completion means implementation + test evidence + acceptance boundary, not merely a design document.
