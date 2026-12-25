@@ -4622,82 +4622,131 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         )
         proof_runtime.input_bundle_builder.ecological_attestation_provider = provider
 
-        replay_service = EcologicalRelationProofReplayService(
-            proof_runtime.revalidation_store,
-            proof_runtime.worker,
-            local_scope_store,
-        )
-        admission_gate = EcologicalRelationAdmissionGate(
-            target_contract_store=proof_runtime.target_contract_store,
-            target_contract_verifier=proof_runtime.semantic_checker.target_contract_verifier,
-            artifact_store=proof_runtime.ecological_relation_artifact_store,
-            certificate_store=proof_runtime.certificate_store,
-            revalidation_store=proof_runtime.revalidation_store,
-            receipt_verifier=proof_runtime.receipt_verifier,
-            local_scope_store=local_scope_store,
-            evidence_store=proof_runtime.evidence_store,
-            rule_store=proof_runtime.rule_store,
-            identity_record_store=identity_record_store,
-            identity_receipt_verifier=context["receipt_verifier"],
-            identity_contract_store=identity_contract_store,
-            identity_contract_verifier=source_resolver.contract_verifier,
-            proof_reference_trust_profile=context["profile"],
-        )
         replay_capture = {}
-        original_replay = replay_service.replay
+        decision_capture = {}
 
-        def capture_replay(*args, **kwargs):
-            replay_result = original_replay(*args, **kwargs)
-            replay_capture["result"] = replay_result
-            replay_capture["plan"] = proof_runtime.revalidation_store.get_plan(
-                replay_result.plan_id,
-            )
-            return replay_result
-
-        replay_service.replay = capture_replay
-        coordinator = EcologicalRelationAdmissionCoordinator(
-            replay_service,
-            admission_gate,
-            proof_replay_bundle_store=proof_runtime.input_bundle_store,
+        from lcse_nextgen.postgres_open_domain_runtime import (
+            create_postgres_open_domain_runtime,
         )
-
-        from lcse_nextgen.open_domain import OpenDomainRequest, OpenDomainRunResult
+        from lcse_nextgen.open_domain import OpenDomainRequest
         from lcse_nextgen.open_domain_application import (
             AuthenticatedPrincipal, OpenDomainApplicationService, TenantContextProvider,
         )
         from lcse_nextgen.open_domain_protocol_application import (
             OpenDomainProtocolApplicationService,
         )
+        from lcse_nextgen import (
+            CheckStatus, HMACCandidateFormalVerifier, SemanticCandidate,
+        )
 
-        decision_capture = {}
+        def build_ecological_coordinator(dependencies):
+            replay_service = EcologicalRelationProofReplayService(
+                dependencies.proof_revalidation_store,
+                dependencies.proof_revalidation_runtime.worker,
+                dependencies.local_scope_store,
+            )
+            original_replay = replay_service.replay
 
-        class RelationPipeline:
-            def run_scoped(self, request, scope_snapshot, *, tenant_ref, proofs, now):
-                assert tenant_ref == tenant
-                assert scope_snapshot == context["scope"]
-                decision_capture["decision"] = coordinator.evaluate(
-                    context["relation_scope"],
-                    now=now,
-                    plan_created_at=now,
-                    evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
-                    rule_snapshot_digest=context["rule_snapshot_digest"],
+            def capture_replay(*args, **kwargs):
+                replay_result = original_replay(*args, **kwargs)
+                replay_capture["result"] = replay_result
+                replay_capture["plan"] = dependencies.proof_revalidation_store.get_plan(
+                    replay_result.plan_id,
                 )
-                selected = decision_capture["decision"]
-                return OpenDomainRunResult(
-                    request.request_id,
-                    request.claim.claim_id,
+                return replay_result
+
+            replay_service.replay = capture_replay
+            admission_gate = EcologicalRelationAdmissionGate(
+                target_contract_store=dependencies.proof_target_contract_store,
+                target_contract_verifier=(
+                    dependencies.proof_revalidation_runtime
+                    .semantic_checker.target_contract_verifier
+                ),
+                artifact_store=dependencies.ecological_relation_artifact_store,
+                certificate_store=dependencies.proof_certificate_store,
+                revalidation_store=dependencies.proof_revalidation_store,
+                receipt_verifier=dependencies.proof_revalidation_runtime.receipt_verifier,
+                local_scope_store=dependencies.local_scope_store,
+                evidence_store=dependencies.evidence_store,
+                rule_store=dependencies.proof_revalidation_runtime.rule_store,
+                identity_record_store=dependencies.identity_record_store,
+                identity_receipt_verifier=dependencies.identity_reducer.receipt_verifier,
+                identity_contract_store=dependencies.identity_contract_store,
+                identity_contract_verifier=(
+                    dependencies.identity_reducer.projector.resolver.contract_verifier
+                ),
+                proof_reference_trust_profile=context["profile"],
+            )
+            return EcologicalRelationAdmissionCoordinator(
+                replay_service, admission_gate,
+                proof_replay_bundle_store=dependencies.proof_replay_bundle_store,
+            )
+
+        formal_verifier = HMACCandidateFormalVerifier(
+            b"postgres-relation-gate-formal-key-at-least-32-bytes",
+            "formal-verifier:postgres-relation-gate",
+        )
+        app_claim = context["claim"]
+        candidate_evidence_refs = tuple(sorted(
+            record.evidence_id
+            for record in evidence_snapshot.records
+            if record.claim_id == app_claim.claim_id
+        ))
+
+        class RelationCandidateGenerator:
+            def generate(self, request):
+                return (SemanticCandidate(
+                    "candidate:postgres:relation-gate",
+                    "RELATION",
+                    {
+                        "claim_id": request.claim.claim_id,
+                        "subject_ref": request.claim.subject_ref,
+                        "predicate_ref": request.claim.predicate_ref,
+                        "object_ref": request.claim.object_ref,
+                    },
+                    candidate_evidence_refs,
+                    "generator:postgres:relation-gate",
+                    "1.0",
                     request.scope_id,
-                    (),
-                    now.isoformat(),
-                    overall_status="RELATION_INCONCLUSIVE",
-                    relation_value="INCONCLUSIVE",
-                    relation_evaluation_digest=digest({
-                        "status": selected.status,
-                        "artifact_digest": selected.artifact_digest,
-                        "replay_plan_id": selected.replay_plan_id,
-                        "issues": selected.issues,
-                    }),
+                ),)
+
+        class ExistingEvidenceProvider:
+            def collect(self, candidate, claim, *, now):
+                # The signed evidence snapshot is already durable in the shared
+                # PostgreSQL EvidenceStore; this provider adds no duplicate facts.
+                return ()
+
+        class CandidateFormalChecker:
+            def assess(self, candidate, *, scope_id, now):
+                return formal_verifier.sign(
+                    candidate,
+                    scope_id=scope_id,
+                    status=CheckStatus.PASS,
+                    checked_at=now.isoformat(),
+                    expires_at=(now + timedelta(minutes=5)).isoformat(),
                 )
+
+        postgres_open_domain = create_postgres_open_domain_runtime(
+            generator=RelationCandidateGenerator(),
+            evidence_provider=ExistingEvidenceProvider(),
+            formal_checker=CandidateFormalChecker(),
+            tenant_context=tenant_context,
+            evidence_verifier=source_resolver.evidence_verifier,
+            formal_verifier=formal_verifier,
+            connection_factory=app_factory,
+            identity_reducer=identity_reducer,
+            proof_revalidation_runtime=proof_runtime,
+            ecological_relation_admission_coordinator_factory=build_ecological_coordinator,
+        )
+        coordinator = postgres_open_domain.ecological_relation_admission_coordinator
+        original_evaluate = coordinator.evaluate
+
+        def capture_evaluate(*args, **kwargs):
+            selected = original_evaluate(*args, **kwargs)
+            decision_capture["decision"] = selected
+            return selected
+
+        coordinator.evaluate = capture_evaluate
 
         class PrincipalVerifier:
             def verify(self, principal, *, now):
@@ -4713,13 +4762,13 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
 
         class ScopeResolver:
             def resolve(self, principal, request, *, now):
-                return context["scope"]
+                return context["relation_scope"]
             def verify(self, snapshot, principal, *, now):
-                return snapshot == context["scope"]
+                return snapshot == context["relation_scope"]
 
         tenant_context = TenantContextProvider()
         application = OpenDomainApplicationService(
-            RelationPipeline(), tenant_context,
+            postgres_open_domain.pipeline, tenant_context,
             PrincipalVerifier(), ClaimAuthorizer(), RateLimiter(),
             scope_resolver=ScopeResolver(), clock=lambda: now,
         )
@@ -4750,10 +4799,10 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         app_request = OpenDomainRequest(
             "untrusted-body-request-id",
             app_claim,
-            context["scope"].scope_id,
+            context["relation_scope"].scope_id,
             "Evaluate the relation-bearing source closure",
             1,
-            "open-domain-scope-sha256:" + context["scope"].scope_digest,
+            "open-domain-scope-sha256:" + context["relation_scope"].scope_digest,
         )
         app_principal = AuthenticatedPrincipal(
             "subject:postgres-relation-gate",
