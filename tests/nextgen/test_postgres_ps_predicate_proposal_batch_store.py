@@ -24,27 +24,40 @@ def postgres_predicate_proposal_store():
     if not dsn:
         pytest.skip("LCSE_TEST_POSTGRES_DSN is not configured")
     schema = "lcse_ps_proposal_" + uuid.uuid4().hex
-    role = "lcse_ps_proposal_app_" + uuid.uuid4().hex
-    password = uuid.uuid4().hex + uuid.uuid4().hex
-    with psycopg.connect(dsn) as connection:
-        connection.execute(
+    owner_role = "lcse_ps_proposal_owner_" + uuid.uuid4().hex
+    app_role = "lcse_ps_proposal_app_" + uuid.uuid4().hex
+    owner_password = uuid.uuid4().hex + uuid.uuid4().hex
+    app_password = uuid.uuid4().hex + uuid.uuid4().hex
+    with psycopg.connect(dsn) as admin:
+        admin.execute(
             "DO $$ BEGIN IF NOT EXISTS "
             "(SELECT 1 FROM pg_roles WHERE rolname='lcse_runtime') "
             "THEN CREATE ROLE lcse_runtime NOLOGIN; END IF; END $$"
         )
-        connection.execute(
-            f"CREATE ROLE {role} LOGIN PASSWORD '{password}' NOSUPERUSER NOBYPASSRLS"
+        admin.execute(
+            f"CREATE ROLE {owner_role} LOGIN PASSWORD '{owner_password}' NOSUPERUSER NOBYPASSRLS"
         )
-        connection.execute(f"GRANT lcse_runtime TO {role}")
-        connection.execute(f"CREATE SCHEMA {schema} AUTHORIZATION {role}")
+        admin.execute(
+            f"CREATE ROLE {app_role} LOGIN PASSWORD '{app_password}' NOSUPERUSER NOBYPASSRLS"
+        )
+        admin.execute(f"GRANT lcse_runtime TO {app_role}")
+        admin.execute(f"CREATE SCHEMA {schema} AUTHORIZATION {owner_role}")
+        admin.execute(f"GRANT USAGE ON SCHEMA {schema} TO lcse_runtime")
 
-    def factory():
+    def owner_factory():
         return psycopg.connect(
-            dsn, user=role, password=password, options=f"-c search_path={schema}",
+            dsn, user=owner_role, password=owner_password,
+            options=f"-c search_path={schema}",
+        )
+
+    def app_factory():
+        return psycopg.connect(
+            dsn, user=app_role, password=app_password,
+            options=f"-c search_path={schema}",
         )
 
     migration_root = Path(__file__).resolve().parents[2] / "migrations" / "postgres"
-    with factory() as connection:
+    with owner_factory() as connection:
         connection.execute(
             (migration_root / "052_ps_predicate_proposal_batch_store.sql").read_text()
         )
@@ -54,15 +67,16 @@ def postgres_predicate_proposal_store():
 
     tenant = {"value": "tenant:ps-predicate-proposal-test"}
     store = PostgresPSPredicateProposalBatchStore(
-        factory, tenant_context=lambda: tenant["value"],
+        app_factory, tenant_context=lambda: tenant["value"],
     )
     try:
-        yield store, tenant, factory
+        yield store, tenant, app_factory
     finally:
-        with psycopg.connect(dsn) as connection:
-            connection.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
-            connection.execute(f"REVOKE lcse_runtime FROM {role}")
-            connection.execute(f"DROP ROLE IF EXISTS {role}")
+        with psycopg.connect(dsn) as admin:
+            admin.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+            admin.execute(f"REVOKE lcse_runtime FROM {app_role}")
+            admin.execute(f"DROP ROLE IF EXISTS {app_role}")
+            admin.execute(f"DROP ROLE IF EXISTS {owner_role}")
 
 
 def proposal_batch(tenant_ref="tenant:ps-predicate-proposal-test"):
