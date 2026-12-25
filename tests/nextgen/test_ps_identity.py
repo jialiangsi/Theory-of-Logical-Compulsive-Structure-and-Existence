@@ -93,7 +93,10 @@ class _FinitePredicateProposalProvider:
     def propose(self, anchor, *, schema, constants, universe_refs, rows, now):
         self.calls += 1
         generation = generate_finite_candidates(schema, constants)
-        atoms = generation.candidates if self.complete else generation.candidates[:1]
+        atoms = generation.candidates if self.complete else tuple(
+            item for item in generation.candidates
+            if item.op == "EQ" and item.value is True
+        )[:1]
         evidence_refs = tuple(sorted(
             set(anchor.positive_evidence_refs) | set(anchor.negative_evidence_refs)
         ))
