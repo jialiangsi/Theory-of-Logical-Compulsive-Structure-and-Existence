@@ -125,8 +125,11 @@ class PostgresPSIdentityTargetContractStore:
             "lcse_ps_identity_target_contract_event": "lcse_ps_identity_target_contract_event_tenant_policy",
         })
 
-    def _append_event(self, cursor, *, tenant_id: str,
-                      contract: PSIdentityTargetContractV1, occurred_at: str) -> None:
+    def _append_event(
+        self, cursor, *, tenant_id: str,
+        contract: PSIdentityTargetContractV1, occurred_at: str,
+        approval_record: Mapping[str, Any] | None = None,
+    ) -> None:
         cursor.execute(
             "INSERT INTO lcse_ps_identity_target_contract_event_head(tenant_id,last_sequence,last_hash) "
             "VALUES(%s,0,'') ON CONFLICT(tenant_id) DO NOTHING", (tenant_id,),
@@ -143,6 +146,10 @@ class PostgresPSIdentityTargetContractStore:
             "content_digest": contract.content_digest,
             "issuer_ref": contract.issuer_ref,
         }
+        if approval_record is not None:
+            payload["approval_record"] = dict(approval_record)
+            payload["approval_ref"] = approval_record["approval_ref"]
+            payload["approval_digest"] = approval_record["approval_digest"]
         body = {
             "tenant_id": tenant_id, "sequence": sequence,
             "contract_ref": contract.contract_ref, "action": "P_ID_IDENTITY_CONTRACT_STORED",
@@ -163,13 +170,34 @@ class PostgresPSIdentityTargetContractStore:
             (sequence, event_hash, tenant_id),
         )
 
-    def put(self, contract: PSIdentityTargetContractV1, *,
-            now: datetime | None = None) -> bool:
+    def put(
+        self, contract: PSIdentityTargetContractV1, *,
+        now: datetime | None = None,
+        approval_record: Mapping[str, Any] | None = None,
+    ) -> bool:
         if not isinstance(contract, PSIdentityTargetContractV1) or contract.validate():
             raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_RECORD_INVALID")
         tenant_id = self._tenant_id()
         if contract.tenant_ref != tenant_id:
             raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_TENANT_BINDING_MISMATCH")
+        approval_payload = None
+        if approval_record is not None:
+            if not isinstance(approval_record, Mapping):
+                raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_APPROVAL_RECORD_INVALID")
+            approval_payload = dict(approval_record)
+            approval_body = {
+                key: value for key, value in approval_payload.items()
+                if key not in {"approval_ref", "approval_digest", "signature"}
+            }
+            approval_digest = digest(approval_body)
+            if (
+                approval_payload.get("approval_digest") != approval_digest
+                or approval_payload.get("approval_ref")
+                    != "ps-identity-contract-approval-sha256:" + approval_digest
+                or not isinstance(approval_payload.get("signature"), str)
+                or not approval_payload.get("signature")
+            ):
+                raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_APPROVAL_CONTENT_ADDRESS_INVALID")
         payload = self._contract_payload(contract)
         canonical = _canonical(payload)
         if len(canonical.encode("utf-8")) > self.max_contract_bytes:
@@ -192,8 +220,10 @@ class PostgresPSIdentityTargetContractStore:
                 )
                 inserted = cursor.rowcount == 1
                 if inserted:
-                    self._append_event(cursor, tenant_id=tenant_id,
-                                       contract=contract, occurred_at=occurred_at)
+                    self._append_event(
+                        cursor, tenant_id=tenant_id, contract=contract,
+                        occurred_at=occurred_at, approval_record=approval_payload,
+                    )
                 cursor.execute(
                     "SELECT contract_ref,content_digest,scope_digest,contract_json "
                     "FROM lcse_ps_identity_target_contract "
@@ -210,6 +240,20 @@ class PostgresPSIdentityTargetContractStore:
                     or stored["scope_digest"] != contract.scope_digest
                     or _canonical(stored_payload) != canonical):
                     raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_IMMUTABLE_CONFLICT")
+                if approval_payload is not None:
+                    cursor.execute(
+                        "SELECT payload_json FROM lcse_ps_identity_target_contract_event "
+                        "WHERE tenant_id=%s AND contract_ref=%s",
+                        (tenant_id, contract.contract_ref),
+                    )
+                    event_row = cursor.fetchone()
+                    if event_row is None:
+                        raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_APPROVAL_AUDIT_MISSING")
+                    event_payload = self._json_object(
+                        event_row["payload_json"] if isinstance(event_row, Mapping) else event_row[0]
+                    )
+                    if event_payload.get("approval_record") != approval_payload:
+                        raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_APPROVAL_AUDIT_MISMATCH")
             connection.commit()
             return inserted
         except Exception:
@@ -337,12 +381,38 @@ class PostgresPSIdentityTargetContractStore:
                     }
                     event_hash = digest(body)
                     contract = contracts[contract_ref]
-                    if (event_hash != event["event_hash"]
-                        or payload != {
-                            "contract_ref": contract.contract_ref,
-                            "content_digest": contract.content_digest,
-                            "issuer_ref": contract.issuer_ref,
-                        }):
+                    expected_payload = {
+                        "contract_ref": contract.contract_ref,
+                        "content_digest": contract.content_digest,
+                        "issuer_ref": contract.issuer_ref,
+                    }
+                    if "approval_record" in payload:
+                        approval_payload = payload["approval_record"]
+                        if not isinstance(approval_payload, Mapping):
+                            return False
+                        approval_body = {
+                            key: value for key, value in approval_payload.items()
+                            if key not in {"approval_ref", "approval_digest", "signature"}
+                        }
+                        approval_digest = digest(approval_body)
+                        approval_ref = "ps-identity-contract-approval-sha256:" + approval_digest
+                        if (
+                            approval_payload.get("approval_digest") != approval_digest
+                            or approval_payload.get("approval_ref") != approval_ref
+                            or payload.get("approval_digest") != approval_digest
+                            or payload.get("approval_ref") != approval_ref
+                            or not isinstance(approval_payload.get("signature"), str)
+                            or not approval_payload.get("signature")
+                        ):
+                            return False
+                        expected_payload.update({
+                            "approval_record": dict(approval_payload),
+                            "approval_ref": approval_ref,
+                            "approval_digest": approval_digest,
+                        })
+                    elif "approval_ref" in payload or "approval_digest" in payload:
+                        return False
+                    if event_hash != event["event_hash"] or payload != expected_payload:
                         return False
                     seen.add(contract_ref)
                     previous_hash = event_hash
