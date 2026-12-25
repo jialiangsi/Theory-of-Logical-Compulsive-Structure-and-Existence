@@ -6,6 +6,7 @@ checks the typed DAG. Cryptographic validation remains in the isolated checker.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from datetime import datetime, timezone
 from typing import Any
 
 from .eag_ps import digest
@@ -73,6 +74,7 @@ class EcologicalProofReferenceAttestationProvider:
         certificate_store: Any,
         scope_snapshot_store: Any,
         bundle_store: Any,
+        clock: Callable[[], datetime] | None = None,
         max_nodes: int = 512,
         max_depth: int = 32,
     ) -> "EcologicalProofReferenceAttestationProvider":
@@ -90,9 +92,12 @@ class EcologicalProofReferenceAttestationProvider:
             if not callable(resolver):
                 raise ValueError("ECOLOGICAL_ATTESTATION_PROVIDER_SNAPSHOT_RESOLVER_INVALID")
 
+        now_provider = clock or (lambda: datetime.now(timezone.utc))
+
         def resolve_artifact(plan, task, proof, certificate):
             target_contract = target_contract_store.get(
                 plan.new_scope.target_contract_ref,
+                now=now_provider(),
             )
             if (
                 target_contract is None
@@ -109,6 +114,7 @@ class EcologicalProofReferenceAttestationProvider:
                 plan.new_scope.scope_id,
                 binding.participant_ref,
                 binding.source_scope_digest,
+                now=now_provider(),
             )
             identity_record = identity_record_store.get(binding.source_receipt_ref)
             if identity_contract is None or identity_record is None:
@@ -151,6 +157,7 @@ class EcologicalProofReferenceAttestationProvider:
             )
             source_target_contract = target_contract_store.get(
                 source_proof.scope.target_contract_ref,
+                now=now_provider(),
             )
             source_task = next(
                 (item for item in plan.tasks if item.proof_ref == binding.proof_ref),
