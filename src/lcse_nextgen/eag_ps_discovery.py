@@ -189,8 +189,26 @@ class PredicateCardV1:
             issues.append("EAG_PS_PREDICATE_CARD_SOURCE_DIGEST_INVALID")
         if not _sha256(self.card_digest) or self.card_digest != digest(self.body()):
             issues.append("EAG_PS_PREDICATE_CARD_DIGEST_INVALID")
-        if not isinstance(self.candidate_id, str) or not self.candidate_id:
+        atom_body = {
+            "grammar": GRAMMAR_VERSION,
+            "op": self.op,
+            "field": self.field,
+            "field_type": self.field_type,
+            "value": self.value,
+        }
+        if (
+            not isinstance(self.candidate_id, str)
+            or self.candidate_id != digest(atom_body)[:20]
+        ):
             issues.append("EAG_PS_PREDICATE_CARD_CANDIDATE_ID_INVALID")
+        if any(
+            not isinstance(value, str) or not value.strip()
+            for value in (
+                self.proposal_ref, self.scope_ref, self.field, self.definition,
+                self.generator_ref, self.generator_version, self.semantics_version,
+            )
+        ):
+            issues.append("EAG_PS_PREDICATE_CARD_REQUIRED_FIELD_INVALID")
         if not _refs(self.evidence_refs) or not self.evidence_refs:
             issues.append("EAG_PS_PREDICATE_CARD_EVIDENCE_REFS_INVALID")
         if not _refs(self.counterexample_refs):
@@ -228,6 +246,7 @@ class PredicateCardBatchV1:
         elif (
             tuple(sorted(self.cards, key=lambda item: item.candidate_id)) != self.cards
             or len({item.candidate_id for item in self.cards}) != len(self.cards)
+            or len({item.proposal_ref for item in self.cards}) != len(self.cards)
             or any(item.validate() for item in self.cards)
             or any(item.anchor_digest != self.anchor_digest or item.scope_ref != self.scope_ref for item in self.cards)
         ):
