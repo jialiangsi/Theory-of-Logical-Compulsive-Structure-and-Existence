@@ -4251,6 +4251,24 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
             rule_snapshot_digest=context["rule_snapshot_digest"],
         )
+        captured_replay = replay_capture.get("result")
+        captured_plan = replay_capture.get("plan")
+        assert captured_replay is not None and captured_plan is not None
+        statuses_by_task = dict(captured_replay.task_statuses)
+        statuses_by_proof = {
+            task.proof_ref: statuses_by_task.get(task.task_id, "MISSING")
+            for task in captured_plan.tasks
+        }
+        assert {
+            context["source_a"]["proof"].proof_ref: "PASS",
+            context["source_b"]["proof"].proof_ref: "PASS",
+            context["source_c"]["proof"].proof_ref: "PASS",
+        }.items() <= statuses_by_proof.items(), (
+            statuses_by_proof, captured_replay.issues,
+        )
+        assert statuses_by_proof[context["root_proof"].proof_ref] in {
+            "PASS", "INCONCLUSIVE",
+        }, (statuses_by_proof, captured_replay.issues)
         assert decision.status == "INCONCLUSIVE", decision
         assert (
             "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED" in decision.issues
