@@ -67,7 +67,7 @@ def formalize(item):
 def test_semantic_proposal_compiles_to_incomplete_generation_and_never_claims_global_minimum():
     card = formalize(proposal("EQ", True))
     compiled = compile_predicate_cards(
-        anchor(), (card,), schema=SCHEMA, constants=CONSTANTS, universe_refs=UNIVERSE, universe_refs=UNIVERSE,
+        anchor(), (card,), schema=SCHEMA, constants=CONSTANTS, universe_refs=UNIVERSE,
     )
     assert compiled.validate() == ()
     assert compiled.generation.status is GenerationStatus.GENERATION_INCOMPLETE
@@ -217,7 +217,7 @@ def test_compiler_rechecks_anchor_evidence_and_universe_even_for_rehashed_cards(
 def test_unknown_or_conflicting_evidence_from_formalized_predicate_never_becomes_false():
     card = formalize(proposal("EQ", True))
     compiled = compile_predicate_cards(
-        anchor(), (card,), schema=SCHEMA, constants=CONSTANTS,
+        anchor(), (card,), schema=SCHEMA, constants=CONSTANTS, universe_refs=UNIVERSE,
     )
     rows = [
         {"id": "object:other", "active": FourValue.UNKNOWN},
