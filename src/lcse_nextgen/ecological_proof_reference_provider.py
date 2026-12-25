@@ -97,7 +97,6 @@ class EcologicalProofReferenceAttestationProvider:
         def resolve_artifact(plan, task, proof, certificate):
             target_contract = target_contract_store.get(
                 plan.new_scope.target_contract_ref,
-                now=now_provider(),
             )
             if (
                 target_contract is None
@@ -157,7 +156,6 @@ class EcologicalProofReferenceAttestationProvider:
             )
             source_target_contract = target_contract_store.get(
                 source_proof.scope.target_contract_ref,
-                now=now_provider(),
             )
             source_task = next(
                 (item for item in plan.tasks if item.proof_ref == binding.proof_ref),
