@@ -4687,6 +4687,13 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             "formal-verifier:postgres-relation-gate",
         )
         app_claim = context["claim"]
+        semantic_predicate_refs = tuple(sorted(
+            binding.semantic_ref
+            for binding in context["relation_scope"].semantic_domain.bindings
+            if binding.kind == "PREDICATE"
+        ))
+        assert semantic_predicate_refs
+        candidate_predicate_ref = semantic_predicate_refs[0]
         candidate_evidence_refs = tuple(sorted(
             record.evidence_id
             for record in evidence_snapshot.records
@@ -4701,7 +4708,7 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
                     {
                         "claim_id": request.claim.claim_id,
                         "subject_ref": request.claim.subject_ref,
-                        "predicate_ref": request.claim.predicate_ref,
+                        "predicate_ref": candidate_predicate_ref,
                         "object_ref": request.claim.object_ref,
                     },
                     candidate_evidence_refs,
