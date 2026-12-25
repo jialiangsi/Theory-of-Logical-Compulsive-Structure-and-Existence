@@ -243,8 +243,12 @@ class EcologicalRelationAdmissionCoordinator:
                 binding.proof_ref for binding in artifact.proof_reference_bindings
                 if binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
             ))
+            identity_bindings = getattr(artifact, "participant_identity_bindings", ())
+            if not isinstance(identity_bindings, tuple):
+                raise ValueError("ECOLOGICAL_COORDINATOR_P_ID_BINDINGS_INVALID")
             identity_refs = {
-                item.proof_ref for item in artifact.participant_identity_bindings
+                item.proof_ref for item in identity_bindings
+                if isinstance(getattr(item, "proof_ref", None), str)
             }
             required_local_refs = tuple(sorted(
                 set(artifact.required_proof_refs) - identity_refs
