@@ -331,7 +331,7 @@ class EcologicalProofReferenceAttestationProvider:
                         if attestation.identity_contract.target_structure_ref != binding.participant_ref:
                             details.append("IDENTITY_CONTRACT_TARGET_MISMATCH")
                     if attestation.identity_record is not None and attestation.identity_contract is not None:
-                        if identity_record.tenant_ref != identity_contract.tenant_ref:
+                        if attestation.identity_record.tenant_ref != attestation.identity_contract.tenant_ref:
                             details.append("IDENTITY_RECORD_TENANT_MISMATCH")
                     if receipt is None:
                         details.append("IDENTITY_RECEIPT_MISSING")
@@ -347,9 +347,9 @@ class EcologicalProofReferenceAttestationProvider:
                         if receipt.certificate_digest != binding.source_certificate_digest:
                             details.append("IDENTITY_RECEIPT_CERTIFICATE_DIGEST_MISMATCH")
                         if (
-                            source_evidence is not None
+                            attestation.source_evidence_snapshot is not None
                             and receipt.source_evidence_snapshot_digest
-                                != source_evidence.snapshot_digest
+                                != attestation.source_evidence_snapshot.snapshot_digest
                         ):
                             details.append("IDENTITY_RECEIPT_SOURCE_EVIDENCE_DIGEST_MISMATCH")
                 if attestation.relation_ref != artifact.relation_ref:
