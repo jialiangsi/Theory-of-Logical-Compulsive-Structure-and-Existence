@@ -92,7 +92,8 @@ class EcologicalProofReferenceAttestationProvider:
             if not callable(resolver):
                 raise ValueError("ECOLOGICAL_ATTESTATION_PROVIDER_SNAPSHOT_RESOLVER_INVALID")
 
-        now_provider = clock or (lambda: datetime.now(timezone.utc))
+        if clock is not None and not callable(clock):
+            raise ValueError("ECOLOGICAL_ATTESTATION_PROVIDER_CLOCK_INVALID")
 
         def resolve_artifact(plan, task, proof, certificate):
             target_contract = target_contract_store.get(
@@ -113,7 +114,6 @@ class EcologicalProofReferenceAttestationProvider:
                 plan.new_scope.scope_id,
                 binding.participant_ref,
                 binding.source_scope_digest,
-                now=now_provider(),
             )
             identity_record = identity_record_store.get(binding.source_receipt_ref)
             if identity_contract is None or identity_record is None:
