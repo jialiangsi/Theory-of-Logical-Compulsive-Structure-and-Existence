@@ -2899,7 +2899,7 @@ def test_postgres_p_id_identity_contract_store_rejects_tenant_and_immutable_subs
     # payload must not overwrite the originally persisted contract.
     altered = replace(
         contract,
-        signature="ed25519:" + base64.b64encode(b"\x00" * 64).decode("ascii"),
+        signature=base64.urlsafe_b64encode(b"\x00" * 64).rstrip(b"=").decode("ascii"),
     )
     assert altered.contract_ref == contract.contract_ref
     with pytest.raises(ValueError, match="IMMUTABLE_CONFLICT"):
@@ -4582,7 +4582,10 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
                 source_verification[key] = context["profile"]._verify_local_proof_attestation(
                     root_bundle, item, context["profile"].now(),
                 )
-        assert all(value is True for value in source_verification.values()), source_verification
+        source_verification_failures = {
+            key: value for key, value in source_verification.items() if value is not True
+        }
+        assert not source_verification_failures, source_verification_failures
         assert context["profile"].verify_ecological_artifacts(root_bundle) is True
         assert (
             "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED" in decision.issues
