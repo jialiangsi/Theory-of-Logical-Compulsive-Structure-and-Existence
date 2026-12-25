@@ -2899,7 +2899,7 @@ def test_postgres_p_id_identity_contract_store_rejects_tenant_and_immutable_subs
     # payload must not overwrite the originally persisted contract.
     altered = replace(
         contract,
-        signature=base64.b64encode(b"\x00" * 64).decode("ascii"),
+        signature="ed25519:" + base64.b64encode(b"\x00" * 64).decode("ascii"),
     )
     assert altered.contract_ref == contract.contract_ref
     with pytest.raises(ValueError, match="IMMUTABLE_CONFLICT"):
