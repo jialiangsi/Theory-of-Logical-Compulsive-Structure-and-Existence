@@ -753,10 +753,19 @@ class HMACReferenceTrustProfile:
         task = attestation.source_revalidation_task
         receipt = attestation.source_revalidation_receipt
         source_snapshot = attestation.source_scope_snapshot
+        source_revalidation_scope = attestation.source_revalidation_scope
         if not isinstance(source_snapshot, OpenDomainScopeSnapshot):
             return fail("SOURCE_OPEN_DOMAIN_SCOPE_SNAPSHOT_MISSING")
         if source_snapshot.validate():
             return fail("SOURCE_OPEN_DOMAIN_SCOPE_SNAPSHOT_INVALID")
+        if (
+            source_revalidation_scope is None
+            or source_revalidation_scope.validate()
+            or source_revalidation_scope.scope_digest != task.new_scope_digest
+            or source_revalidation_scope.tenant_ref != proof.scope.tenant_ref
+            or source_revalidation_scope.scope_id != proof.scope.scope_id
+        ):
+            return fail("SOURCE_REVALIDATION_SCOPE_BINDING_INVALID")
         try:
             projected_source_scope = source_snapshot.to_local_scope()
         except (AttributeError, TypeError, ValueError):
@@ -787,7 +796,7 @@ class HMACReferenceTrustProfile:
                 self._proof_revalidation_checker_version is not None
                 and receipt.checker_version != self._proof_revalidation_checker_version
             )
-            or proof.scope.tenant_ref != bundle.plan.new_scope.tenant_ref
+            or proof.scope.tenant_ref != source_revalidation_scope.tenant_ref
         ):
             return fail("SOURCE_REVALIDATION_AUTHORITY_OR_TENANT_MISMATCH")
         if (
@@ -817,7 +826,7 @@ class HMACReferenceTrustProfile:
         ):
             return fail("SOURCE_TARGET_CONTRACT_BINDING_OR_SIGNATURE_INVALID")
         if not self.proof_revalidation_verifier.verify(
-            receipt, task, proof, bundle.plan.new_scope, now=now,
+            receipt, task, proof, source_revalidation_scope, now=now,
         ):
             return fail("SOURCE_REVALIDATION_RECEIPT_INVALID_FOR_ROOT_SCOPE")
         return True
