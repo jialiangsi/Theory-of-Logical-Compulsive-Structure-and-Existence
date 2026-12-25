@@ -243,9 +243,16 @@ class EcologicalRelationAdmissionCoordinator:
                 binding.proof_ref for binding in artifact.proof_reference_bindings
                 if binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
             ))
+            identity_refs = {
+                item.proof_ref for item in artifact.participant_identity_bindings
+            }
+            required_local_refs = tuple(sorted(
+                set(artifact.required_proof_refs) - identity_refs
+            ))
             if (
-                local_refs != artifact.required_proof_refs
+                local_refs != required_local_refs
                 or len(local_refs) != len(set(local_refs))
+                or not identity_refs.issubset(set(artifact.required_proof_refs))
             ):
                 raise ValueError("ECOLOGICAL_COORDINATOR_LOCAL_PROOF_COVERAGE_MISMATCH")
 
