@@ -1,7 +1,7 @@
 # EAG-PS semantic predicate proposal bridge audit — 2026-12-26
 
-**Code/test HEAD:** `a496eadb2c2e3c490a5d23e2b52bbb64470d95e2e84ac92fcb1a4ac4db799ae3`
-**CI:** [run 51838746558](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51838746558) — Python 3.11/3.12/3.13 each **858 passed / 6 skipped**; PostgreSQL 16 **82 passed**; Alpha Compose PostgreSQL acceptance **82 passed**; compileall and JSON schema checks passed.
+**Code/test HEAD:** `39666b902f9f0271abe6c9fa22c7373900fd3fff003139a2128e902521b02f32`
+**CI:** [run 51840185292](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51838746558) — Python 3.11/3.12/3.13 each **858 passed / 6 skipped**; PostgreSQL 16 **82 passed**; Alpha Compose PostgreSQL acceptance **82 passed**; compileall and JSON schema checks passed.
 **New implementation:** `src/lcse_nextgen/eag_ps_discovery.py`, `src/lcse_nextgen/subprocess_predicate_proposal_provider.py`, `src/lcse_nextgen/postgres_ps_predicate_proposal_batch_store.py`, `src/lcse_nextgen/ps_identity_sources.py`, `src/lcse_nextgen/ps_identity.py`, `src/lcse_nextgen/open_domain.py`, `src/lcse_nextgen/postgres_open_domain_runtime.py`, migrations 052/053.
 **Regression tests:** `tests/nextgen/test_eag_ps_discovery.py` (7 compiler tests), `tests/nextgen/test_subprocess_predicate_proposal_provider.py` (9 subprocess resource/validation tests), `tests/nextgen/test_ps_identity.py` (provider/replay plus three transient-search-failure tests), `tests/nextgen/test_open_domain_pipeline.py` (PREPARED same-scope retry), `tests/nextgen/test_postgres_ps_predicate_proposal_batch_store.py` (5 PostgreSQL store tests), and the PostgreSQL three-predicate P_id end-to-end integration test.
 
