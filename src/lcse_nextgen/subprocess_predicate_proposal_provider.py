@@ -349,7 +349,7 @@ class SubprocessPredicateProposalProvider:
                 semantics_version=item["semantics_version"],
             )
             if (
-                proposal.validate()
+                proposal.validate_shape()
                 or proposal.anchor_ref != anchor.anchor_ref
                 or proposal.scope_ref != anchor.scope_ref
                 or not set(proposal.evidence_refs).issubset(anchor_evidence_refs)
