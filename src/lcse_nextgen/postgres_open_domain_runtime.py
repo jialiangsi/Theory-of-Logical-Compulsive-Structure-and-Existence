@@ -117,10 +117,15 @@ def create_postgres_open_domain_runtime(
     if revocation_verifier is not None:
         evidence_kwargs["revocation_verifier"] = revocation_verifier
     if proof_revalidation_runtime is not None:
+        if connection_factory is None:
+            raise ValueError(
+                "POSTGRES_OPEN_DOMAIN_SHARED_CONNECTION_FACTORY_REQUIRED"
+            )
         required_runtime_stores = (
             "evidence_store", "certificate_store", "open_domain_run_store",
             "revalidation_store", "target_contract_store",
             "ecological_relation_artifact_store", "input_bundle_store",
+            "rule_store", "rule_expression_store",
         )
         if any(getattr(proof_revalidation_runtime, name, None) is None
                for name in required_runtime_stores):
@@ -135,16 +140,34 @@ def create_postgres_open_domain_runtime(
                     and getattr(candidate, "__func__", None) is getattr(tenant_context, "__func__", None)
                 )
             )
-        runtime_contexts = (
-            getattr(proof_revalidation_runtime.evidence_store, "tenant_context", None),
-            getattr(proof_revalidation_runtime.certificate_store, "tenant_context", None),
-            getattr(proof_revalidation_runtime.open_domain_run_store, "tenant_context", None),
-            getattr(proof_revalidation_runtime.revalidation_store, "tenant_context", None),
-            getattr(proof_revalidation_runtime.target_contract_store, "tenant_context", None),
-            getattr(proof_revalidation_runtime.input_bundle_store, "tenant_context", None),
+        runtime_stores = (
+            proof_revalidation_runtime.evidence_store,
+            proof_revalidation_runtime.certificate_store,
+            proof_revalidation_runtime.open_domain_run_store,
+            proof_revalidation_runtime.revalidation_store,
+            proof_revalidation_runtime.target_contract_store,
+            proof_revalidation_runtime.ecological_relation_artifact_store,
+            proof_revalidation_runtime.input_bundle_store,
+            proof_revalidation_runtime.rule_store,
+            proof_revalidation_runtime.rule_expression_store,
         )
-        if not all(same_context(item) for item in runtime_contexts):
+        if not all(
+            same_context(getattr(store, "tenant_context", None))
+            for store in runtime_stores
+        ):
             raise ValueError("POSTGRES_OPEN_DOMAIN_PROOF_REVALIDATION_TENANT_CONTEXT_MISMATCH")
+        if not all(
+            getattr(store, "connection_factory", None) is connection_factory
+            for store in runtime_stores
+        ):
+            raise ValueError("POSTGRES_OPEN_DOMAIN_PROOF_REVALIDATION_DATABASE_MISMATCH")
+        if proof_revalidation_runtime.evidence_store.verifier is not evidence_verifier:
+            raise ValueError("POSTGRES_OPEN_DOMAIN_PROOF_REVALIDATION_EVIDENCE_VERIFIER_MISMATCH")
+        if (
+            revocation_verifier is not None
+            and proof_revalidation_runtime.evidence_store.revocation_verifier is not revocation_verifier
+        ):
+            raise ValueError("POSTGRES_OPEN_DOMAIN_PROOF_REVALIDATION_REVOCATION_VERIFIER_MISMATCH")
         if proof_revalidation_runtime.verify_schema() is not True:
             raise ValueError("POSTGRES_OPEN_DOMAIN_PROOF_REVALIDATION_SCHEMA_NOT_READY")
         evidence_store = proof_revalidation_runtime.evidence_store
