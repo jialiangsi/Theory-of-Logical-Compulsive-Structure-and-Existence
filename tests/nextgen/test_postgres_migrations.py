@@ -4052,6 +4052,13 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             checker_version=context["identity_service"].checker_version,
         )
 
+        from types import SimpleNamespace
+        independent_checker = SimpleNamespace(
+            checker_ref=context["source_checker_ref"],
+            checker_version=context["source_checker_version"],
+            check_with_bundle=context["worker"].check_with_bundle,
+            check_with_certificate=context["worker"].check_with_certificate,
+        )
         proof_runtime = create_postgres_proof_revalidation_runtime(
             app_factory,
             tenant_context=tenant_context,
@@ -4065,7 +4072,7 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             checker_version=context["source_checker_version"],
             worker_id="worker:postgres-two-pid-v6",
             checker_profile="finite-rule/2",
-            independent_checker=context["worker"],
+            independent_checker=independent_checker,
             trust_profile_ref="checker-trust-profile:two-pid-v6-e2e",
             clock=lambda: now,
             lease_seconds=60,
