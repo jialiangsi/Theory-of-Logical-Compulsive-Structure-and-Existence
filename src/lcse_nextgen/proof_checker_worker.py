@@ -828,7 +828,7 @@ class HMACReferenceTrustProfile:
         if not self.proof_revalidation_verifier.verify(
             receipt, task, proof, source_revalidation_scope, now=now,
         ):
-            return fail("SOURCE_REVALIDATION_RECEIPT_INVALID_FOR_ROOT_SCOPE")
+            return fail("SOURCE_REVALIDATION_RECEIPT_INVALID_FOR_ATTESTED_SCOPE")
         return True
 
     def verify_ecological_artifacts(self, bundle: ProofReplayInputBundle):
