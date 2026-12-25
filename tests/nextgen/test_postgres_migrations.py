@@ -4256,6 +4256,10 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         )
         for contract in context["contracts"].values():
             identity_contract_store.put(contract, now=now)
+        # The baseline P_id receipt is a first-class source in the relation
+        # artifact, not merely a historical identity record. Persist its exact
+        # immutable contract alongside the participant contracts.
+        identity_contract_store.put(context["baseline_contract"], now=now)
         for record in (*context["participant_records"].values(), context["baseline_record"]):
             identity_record_store.put(record, now=now)
 
