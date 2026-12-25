@@ -590,3 +590,16 @@ __all__ += ["PostgresProofReplayInputBundleStore"]
 
 from .ecological_proof_reference_provider import EcologicalProofReferenceAttestationProvider
 __all__ += ["EcologicalProofReferenceAttestationProvider"]
+
+from .application_closure import (
+    ClosureDimension, ObligationStatus, OutsideScopePolicy,
+    ApplicationClosureStatus, LocalApplicationClosureContract,
+    ClosureObligation, LocalApplicationClosureResult,
+    evaluate_local_application_closure,
+)
+__all__ += [
+    "ClosureDimension", "ObligationStatus", "OutsideScopePolicy",
+    "ApplicationClosureStatus", "LocalApplicationClosureContract",
+    "ClosureObligation", "LocalApplicationClosureResult",
+    "evaluate_local_application_closure",
+]

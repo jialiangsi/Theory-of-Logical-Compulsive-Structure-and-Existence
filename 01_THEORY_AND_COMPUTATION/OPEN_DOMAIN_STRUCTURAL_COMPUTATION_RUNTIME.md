@@ -310,3 +310,18 @@ The deterministic demo now connects the P_id compositional proof to `StructuralR
 Latest green SHA `8b4c0e9f1bc77e08149181628a8da494a5e739bc5aac030bd77613dbe8320d45`, CI run `51362994453`: Python matrices each 721 passed / 3 skipped; PostgreSQL 16 51 passed.
 
 Next: three-axis scope/evidence expansion and revalidation, typed uncertainty/conflict outcomes and adversarial cases.
+
+
+## 14. Normative correction: application closure and live work-unit ledger (2026-12-26)
+
+This section supersedes any older wording in this document that could be read as requiring exhaustive global reconstruction or treating all relation kinds as a prerequisite for all tasks.
+
+Open-domain closure is **application closure within a sufficient local task boundary**. It is not exhaustive reconstruction of the unknown global universe. A task closes when its required local structures, task-required relations and operations, evidence/proof obligations, canonical result presentation and change policy are explicitly handled. UNKNOWN, CONFLICT, OUT_OF_SCOPE, RESOURCE_LIMIT and UNDECIDABLE are valid closed presentations when they truthfully resolve the current task attempt; missing obligations are not closed. Deterministic factual closure is stricter than application closure.
+
+Only relations in the current task's dependency closure are required. An unformalized relation outside that dependency closure does not block the application. An unformalized relation required by the task remains UNKNOWN/INCONCLUSIVE and blocks only the dependent operation.
+
+The normative definition, four meta-classes / 24 structure-information types, reduction branches, S_target contract, relation distinctions, closure formula and acceptance suite are maintained in:
+- `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_APPLICATION_CLOSURE_SPEC_V1.md`
+- `00_PROJECT_CONTROL/OPEN_DOMAIN_APPLICATION_CLOSURE_WORK_UNITS.md`
+
+The older implementation roadmap above is historical design context. Resume work from the work-unit ledger's first unmet acceptance criterion; do not restart U12/U21/U22/U23.
