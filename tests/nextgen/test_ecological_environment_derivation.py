@@ -962,7 +962,7 @@ def test_environment_derivation_is_inconclusive_when_non_alienation_witness_is_m
 
 def test_environment_derivation_rejects_r_sn_minimality_witness_for_another_element():
     args = _world()
-    def tamper(assignment):
+    def tamper(witness):
         witness["constraint_element_digest"] = "0" * 64
     _replace_relation_obligation_witness(
         args, "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
