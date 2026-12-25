@@ -553,6 +553,11 @@ class SnapshotPSReductionProjector:
                 or batch.universe_digest != digest(source.universe)
                 or batch.anchor.precision_ref != source.precision_ref
                 or batch.anchor.version != source.candidate_language_version
+                or any(
+                    card.proposal.generator_ref != source.candidate_generator_ref
+                    or card.proposal.generator_version != source.candidate_generator_version
+                    for card in batch.cards
+                )
             ):
                 raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_BINDING_MISMATCH")
             compilation = compile_predicate_cards(
@@ -647,6 +652,11 @@ class SnapshotPSReductionProjector:
                 or batch.universe_digest != digest(projection.universe)
                 or batch.anchor.precision_ref != projection.precision_ref
                 or batch.anchor.version != projection.candidate_language_version
+                or any(
+                    card.proposal.generator_ref != projection.candidate_generator_ref
+                    or card.proposal.generator_version != projection.candidate_generator_version
+                    for card in batch.cards
+                )
             ):
                 raise ValueError("P_ID_PROPOSAL_BATCH_REPLAY_BINDING_MISMATCH")
             compilation = compile_predicate_cards(
