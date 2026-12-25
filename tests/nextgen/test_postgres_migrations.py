@@ -4582,8 +4582,16 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
                 source_verification[key] = context["profile"]._verify_local_proof_attestation(
                     root_bundle, item, context["profile"].now(),
                 )
+                if source_verification[key] is not True:
+                    source_verification[key] = (
+                        source_verification[key],
+                        context["profile"].last_local_proof_attestation_failure,
+                    )
         source_verification_failures = {
-            key: value for key, value in source_verification.items() if value is not True
+            key: value for key, value in source_verification.items()
+            if value is not True and not (
+                isinstance(value, tuple) and value[0] is True
+            )
         }
         assert not source_verification_failures, source_verification_failures
         assert context["profile"].verify_ecological_artifacts(root_bundle) is True
