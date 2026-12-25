@@ -180,11 +180,12 @@ def _program(expression: dict[str, Any]) -> dict[str, Any]:
 
 def _binding(
     constraint_id: str, kind: ConstraintKind, rule_ref: str,
-    scope_id: str, evidence_refs: tuple[str, ...],
+    scope_id: str, evidence_refs: tuple[str, ...], *,
+    owner_ref: str | None = None,
 ) -> DSLConstraintBinding:
     source_ref = "source:" + constraint_id
     return DSLConstraintBinding(
-        constraint_id, kind, "owner:" + constraint_id, rule_ref,
+        constraint_id, kind, owner_ref or ("owner:" + constraint_id), rule_ref,
         scope_id, DSL_SEMANTIC_VERSION, evidence_refs,
         "expression:" + constraint_id, SCHEMA_REF, source_ref, 1, 1,
         digest({"source_ref": source_ref, "schema_ref": SCHEMA_REF}),
@@ -195,19 +196,31 @@ def _eq(field: str, value: str) -> dict[str, Any]:
     return {"op": "EQ", "args": [{"field": field}, {"const": value, "type": "String"}]}
 
 
-def _build_fragments(scope_id: str, evidence_refs: tuple[str, ...]):
+def _build_fragments(
+    scope_id: str, evidence_refs: tuple[str, ...], *,
+    target_structure_ref: str, task_goal_ref: str, operation_ref: str,
+):
     return (
         compile_dsl_constraint(
             _program(_eq("identity_state", "LOCKED")), SCHEMA,
-            _binding("constraint:alpha:p-id", ConstraintKind.P_ID, "rule:L0", scope_id, evidence_refs),
+            _binding(
+                "constraint:alpha:p-id", ConstraintKind.P_ID, "rule:L0",
+                scope_id, evidence_refs, owner_ref=target_structure_ref,
+            ),
         ),
         compile_dsl_constraint(
             _program(_eq("services.auth.host", "host-c")), SCHEMA,
-            _binding("constraint:alpha:p-task", ConstraintKind.P_TASK, "rule:L1", scope_id, evidence_refs),
+            _binding(
+                "constraint:alpha:p-task", ConstraintKind.P_TASK, "rule:L1",
+                scope_id, evidence_refs, owner_ref=task_goal_ref,
+            ),
         ),
         compile_dsl_constraint(
             _program(_eq("services.auth.host", "host-c")), SCHEMA,
-            _binding("constraint:alpha:p-exec", ConstraintKind.P_EXEC, "rule:L2", scope_id, evidence_refs),
+            _binding(
+                "constraint:alpha:p-exec", ConstraintKind.P_EXEC, "rule:L2",
+                scope_id, evidence_refs, owner_ref=operation_ref,
+            ),
         ),
         compile_dsl_constraint(
             _program(_eq("services.auth.host", "host-c")), SCHEMA,
@@ -388,7 +401,12 @@ def _build_sir_and_protocol(context):
         (backend_requirement,), (readback_contract,), (),
         context["operation_registry"], plan_registry,
     )
-    fragments = _build_fragments(scope_id, proof_evidence_refs)
+    fragments = _build_fragments(
+        scope_id, proof_evidence_refs,
+        target_structure_ref=output.ref.structure_id,
+        task_goal_ref="task:alpha-demo:deployment",
+        operation_ref=operation.operation_id,
+    )
     assembled = assemble_sir_v2(fragments, assembly_context)
     if not assembled.validation.admissible:
         raise RuntimeError(
