@@ -79,9 +79,9 @@ class MemoryRunStore:
     ):
         payload = {}
         if input_scope_snapshot is not None:
-            from lcse_nextgen.open_domain import _scope_snapshot_to_payload
+            from lcse_nextgen.open_domain import _to_jsonable
             payload = {
-                "input_scope_snapshot": _scope_snapshot_to_payload(input_scope_snapshot),
+                "input_scope_snapshot": _to_jsonable(input_scope_snapshot),
                 "input_scope_snapshot_digest": input_scope_snapshot.scope_digest,
             }
         record = self.records.get(run_id)
