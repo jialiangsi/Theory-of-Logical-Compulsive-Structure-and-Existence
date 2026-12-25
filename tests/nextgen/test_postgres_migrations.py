@@ -4542,10 +4542,6 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             "PASS", "INCONCLUSIVE",
         }, (statuses_by_proof, captured_replay.issues, debug_executor_errors)
         assert decision.status == "INCONCLUSIVE", decision
-        assert (
-            "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED" in decision.issues
-        ), (decision, replay_capture.get("result"))
-
         assert replay_capture["result"].plan_id == decision.replay_plan_id
         replay_plan = replay_capture["plan"]
         assert replay_plan is not None
@@ -4566,7 +4562,15 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         assert root_bundle.bundle_digest == root_receipt.input_bundle_digest
         assert root_bundle.proof.proof_ref == context["root_proof"].proof_ref
         assert root_bundle.new_scope_snapshot.scope_digest == context["relation_scope"].scope_digest
+        attestation_issues = {
+            item.binding.proof_ref: item.validate()
+            for item in root_bundle.ecological_proof_reference_attestations
+        }
+        assert all(not issues for issues in attestation_issues.values()), attestation_issues
         assert context["profile"].verify_ecological_artifacts(root_bundle) is True
+        assert (
+            "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED" in decision.issues
+        ), decision
         root_local_attestations = tuple(
             item for item in root_bundle.ecological_proof_reference_attestations
             if item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
