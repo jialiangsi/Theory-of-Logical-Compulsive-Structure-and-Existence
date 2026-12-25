@@ -2442,6 +2442,7 @@ class OpenDomainPipeline:
                     not persisted_scope_digest
                     and existing_journal.state not in {
                         "SCOPE_COMMITTED", "REVALIDATION_ENQUEUED", "COMPLETED",
+                        "IDENTITY_BLOCKED",
                     }
                 ):
                     raise ValueError("OPEN_DOMAIN_RUN_INPUT_SCOPE_SNAPSHOT_MISSING")
