@@ -333,7 +333,7 @@ class OpenDomainSIRBuilder:
             if item.constraint.kind.value == "P_EXEC"
         )
         if any(
-            item.owner_ref != binding.target_structure_ref
+            item.owner_ref != build_input.identity_binding.target_structure_ref
             for item in identity_constraints
         ):
             raise ValueError("OPEN_DOMAIN_SIR_P_ID_TARGET_BINDING_INVALID")
