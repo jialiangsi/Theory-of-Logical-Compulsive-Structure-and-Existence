@@ -529,6 +529,9 @@ class EcologicalRelationAdmissionGate:
             ):
                 raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN")
             root = self.revalidation_store.get_proof(certificate.proof_ref)
+            if root is None and allow_unformalized_semantics:
+                stored_root = self.local_scope_store.get_proof(certificate.proof_ref)
+                root = getattr(stored_root, "proof", stored_root)
             if not isinstance(root, LocalProofRecord) or root.validate():
                 raise ValueError("ECOLOGICAL_ADMISSION_ROOT_PROOF_MISSING")
             if (
@@ -542,6 +545,9 @@ class EcologicalRelationAdmissionGate:
                 if binding.source_kind != "LOCAL_PROOF_CERTIFICATE":
                     continue
                 dependency = self.revalidation_store.get_proof(binding.proof_ref)
+                if dependency is None and allow_unformalized_semantics:
+                    stored_dependency = self.local_scope_store.get_proof(binding.proof_ref)
+                    dependency = getattr(stored_dependency, "proof", stored_dependency)
                 if not isinstance(dependency, LocalProofRecord) or dependency.validate():
                     raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_PROOF_MISSING")
                 if (
