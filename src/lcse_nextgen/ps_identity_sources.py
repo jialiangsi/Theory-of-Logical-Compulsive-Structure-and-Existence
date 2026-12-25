@@ -9,7 +9,13 @@ import math
 import re
 from typing import Any, Mapping, Protocol
 
-from .eag_ps import digest
+from .eag_ps import GenerationStatus, digest
+from .eag_ps_discovery import (
+    EAGPSAnchorV1,
+    PredicateProposalV1,
+    compile_predicate_cards,
+    formalize_predicate_proposal,
+)
 from .evidence import EvidenceGraph, EvidenceVerification
 from .model import FourValue
 from .open_domain_scope import OpenDomainScopeSnapshot
@@ -946,7 +952,20 @@ class EvidenceBackedPSReductionSourceResolver:
         self, *, contract_store: PSIdentityTargetContractStore,
         contract_verifier: PSIdentityTargetContractVerifier,
         evidence_verifier: Any, revocation_verifier: Any,
+        predicate_proposal_provider: Any | None = None,
+        proposal_batch_store: Any | None = None,
     ):
+        if predicate_proposal_provider is not None and not callable(
+            getattr(predicate_proposal_provider, "propose", None)
+        ):
+            raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_PROVIDER_INVALID")
+        if predicate_proposal_provider is not None and proposal_batch_store is None:
+            raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_STORE_REQUIRED")
+        if proposal_batch_store is not None and any(
+            not callable(getattr(proposal_batch_store, method, None))
+            for method in ("tenant_context", "put", "get_by_digest", "verify_integrity")
+        ):
+            raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_STORE_INVALID")
         for dependency, methods, label in (
             (contract_store, ("tenant_context", "get", "verify_integrity"), "CONTRACT_STORE"),
             (contract_verifier, ("verify",), "CONTRACT_VERIFIER"),
@@ -959,12 +978,20 @@ class EvidenceBackedPSReductionSourceResolver:
         self.contract_verifier = contract_verifier
         self.evidence_verifier = evidence_verifier
         self.revocation_verifier = revocation_verifier
+        self.predicate_proposal_provider = predicate_proposal_provider
+        self.proposal_batch_store = proposal_batch_store
 
     def tenant_context(self) -> str:
         return self.contract_store.tenant_context()
 
     def verify_integrity(self) -> bool:
-        return self.contract_store.verify_integrity()
+        return (
+            self.contract_store.verify_integrity() is True
+            and (
+                self.proposal_batch_store is None
+                or self.proposal_batch_store.verify_integrity() is True
+            )
+        )
 
     @staticmethod
     def _decode_value(value: str, field_type: str) -> Any:
@@ -991,6 +1018,7 @@ class EvidenceBackedPSReductionSourceResolver:
     def resolve(
         self, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any, *,
         target_structure_ref: str, now: datetime,
+        proposal_batch_digest: str | None = None,
     ) -> PSReductionSourceSnapshot:
         from .evidence import EvidenceGraph
 
@@ -999,6 +1027,13 @@ class EvidenceBackedPSReductionSourceResolver:
             raise ValueError("PS_SOURCE_TENANT_CONTEXT_MISMATCH")
         if self.contract_store.verify_integrity() is not True:
             raise ValueError("PS_SOURCE_IDENTITY_CONTRACT_STORE_INTEGRITY_FAILED")
+        if self.proposal_batch_store is not None:
+            if self.proposal_batch_store.verify_integrity() is not True:
+                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_STORE_INTEGRITY_FAILED")
+            if self.proposal_batch_store.tenant_context() != tenant:
+                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_TENANT_CONTEXT_MISMATCH")
+        if proposal_batch_digest is not None and self.proposal_batch_store is None:
+            raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_STORE_REQUIRED")
         snapshot_validate = getattr(evidence_snapshot, "validate", None)
         if callable(snapshot_validate) and snapshot_validate():
             raise ValueError("PS_SOURCE_EVIDENCE_SNAPSHOT_INVALID")
@@ -1148,11 +1183,110 @@ class EvidenceBackedPSReductionSourceResolver:
             rows.append((object_ref, tuple(fields)))
         if not used_evidence_refs.issubset(set(domain_entries)):
             raise ValueError("PS_SOURCE_EVIDENCE_OUTSIDE_SCOPE_SNAPSHOT")
+        record_by_id = {record.evidence_id: record for record in evidence_snapshot.records}
+        positive_evidence_refs = tuple(sorted(
+            evidence_id for evidence_id in used_evidence_refs
+            if record_by_id[evidence_id].polarity == "SUPPORTS"
+        ))
+        negative_evidence_refs = tuple(sorted(
+            evidence_id for evidence_id in used_evidence_refs
+            if record_by_id[evidence_id].polarity == "DENIES"
+        ))
+        anchor = EAGPSAnchorV1(
+            anchor_ref="p-id-anchor:" + contract.contract_ref,
+            tenant_ref=tenant,
+            scope_ref=identity_scope.scope_digest,
+            precision_ref=contract.precision_ref,
+            positive_evidence_refs=positive_evidence_refs,
+            negative_evidence_refs=negative_evidence_refs,
+            norm_refs=tuple(sorted({
+                contract.logic_layer_ref, contract.limiting_standard_ref,
+                contract.rule_snapshot_ref,
+            })),
+            context_digest=digest({
+                "identity_scope_digest": identity_scope.scope_digest,
+                "contract_digest": contract.content_digest,
+                "source_evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
+                "scope_evidence_snapshot_digest": scope.evidence_domain.snapshot_digest,
+                "rule_snapshot_digest": contract.rule_snapshot_digest,
+                "target_extension": contract.target_extension,
+            }),
+            version=contract.candidate_language_version,
+        )
+        if anchor.validate():
+            raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_ANCHOR_INVALID")
+        proposal_batch = None
+        if proposal_batch_digest is not None:
+            proposal_batch = self.proposal_batch_store.get_by_digest(proposal_batch_digest)
+            if proposal_batch is None:
+                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_MISSING")
+        elif self.predicate_proposal_provider is not None:
+            proposals = self.predicate_proposal_provider.propose(
+                anchor,
+                schema=dict(contract.schema),
+                constants=dict(contract.constants),
+                universe_refs=object_refs,
+                rows=tuple(rows),
+                now=now,
+            )
+            if (
+                not isinstance(proposals, tuple)
+                or len(proposals) > 10000
+                or any(not isinstance(item, PredicateProposalV1) for item in proposals)
+            ):
+                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_OUTPUT_INVALID")
+            cards = []
+            for proposal in proposals:
+                if (
+                    proposal.generator_ref != contract.candidate_generator_ref
+                    or proposal.generator_version != contract.candidate_generator_version
+                ):
+                    raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_GENERATOR_CONTRACT_MISMATCH")
+                cards.append(formalize_predicate_proposal(
+                    proposal, anchor, schema=dict(contract.schema),
+                    constants=dict(contract.constants), universe_refs=object_refs,
+                ))
+            compilation = compile_predicate_cards(
+                anchor, tuple(cards), schema=dict(contract.schema),
+                constants=dict(contract.constants), universe_refs=object_refs,
+            )
+            if self.proposal_batch_store.put(compilation.batch, now=now) not in {True, False}:
+                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_STORE_FAILED")
+            proposal_batch = self.proposal_batch_store.get_by_digest(
+                compilation.batch.batch_digest,
+            )
+            if proposal_batch != compilation.batch:
+                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_READBACK_FAILED")
+        if proposal_batch is not None:
+            if (
+                proposal_batch.validate()
+                or proposal_batch.anchor != anchor
+                or proposal_batch.tenant_ref != tenant
+                or proposal_batch.scope_ref != identity_scope.scope_digest
+                or proposal_batch.universe_digest != digest(object_refs)
+            ):
+                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_BINDING_MISMATCH")
+            compilation = compile_predicate_cards(
+                anchor, proposal_batch.cards,
+                schema=dict(contract.schema), constants=dict(contract.constants),
+                universe_refs=object_refs,
+            )
+            if compilation.batch != proposal_batch or compilation.validate():
+                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_REPLAY_FAILED")
+        batch_digest = proposal_batch.batch_digest if proposal_batch is not None else ""
+        candidate_language_complete = (
+            contract.candidate_language_complete
+            and (
+                proposal_batch is None
+                or compilation.generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
+            )
+        )
         source_ref = "ps-source-snapshot:" + digest({
             "scope": identity_scope.scope_digest,
             "target": target_structure_ref,
             "identity_contract": contract.contract_ref,
             "source_evidence": evidence_snapshot.snapshot_digest,
+            "predicate_batch_digest": batch_digest,
         })
         source = PSReductionSourceSnapshot(
             source_snapshot_ref=source_ref,
@@ -1171,7 +1305,7 @@ class EvidenceBackedPSReductionSourceResolver:
             candidate_generator_ref=contract.candidate_generator_ref,
             candidate_generator_version=contract.candidate_generator_version,
             schema=contract.schema, constants=contract.constants,
-            candidate_language_complete=contract.candidate_language_complete,
+            candidate_language_complete=candidate_language_complete,
             universe=object_refs, target_extension=contract.target_extension,
             rows=tuple(rows), evidence_refs=tuple(sorted(used_evidence_refs)),
             source_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
@@ -1179,6 +1313,7 @@ class EvidenceBackedPSReductionSourceResolver:
             rule_snapshot_ref=contract.rule_snapshot_ref,
             rule_version=contract.rule_version,
             rule_snapshot_digest=contract.rule_snapshot_digest,
+            predicate_batch_digest=batch_digest,
         )
         if source.validate():
             raise ValueError("PS_SOURCE_SNAPSHOT_INVALID")
@@ -1192,6 +1327,7 @@ class EvidenceBackedPSReductionSourceResolver:
             return self.resolve(
                 scope, evidence_snapshot, target_structure_ref=target_structure_ref,
                 now=now,
+                proposal_batch_digest=source.predicate_batch_digest or None,
             ) == source
         except (TypeError, ValueError, KeyError, AttributeError):
             return False
