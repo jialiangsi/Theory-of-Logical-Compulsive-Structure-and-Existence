@@ -28,7 +28,7 @@ CREATE TABLE lcse_ps_predicate_proposal_batch (
 
 CREATE UNIQUE INDEX lcse_ps_predicate_proposal_batch_anchor_lookup_idx
 ON lcse_ps_predicate_proposal_batch
-    (tenant_id,anchor_digest,scope_ref,universe_digest,created_at,batch_digest);
+    (tenant_id,anchor_digest,scope_ref,universe_digest);
 
 CREATE TABLE lcse_ps_predicate_proposal_batch_event_head (
     tenant_id TEXT PRIMARY KEY,
