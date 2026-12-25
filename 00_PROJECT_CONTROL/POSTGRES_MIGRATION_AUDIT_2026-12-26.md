@@ -2,9 +2,9 @@
 
 **Repository:** `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`
 **Audited branch snapshot:** `research/ngm-handoff-adversarial-2026-12-24`
-**Code snapshot:** `ef6f6859282eaa2356ca04d006e0ad26615bc4cb8cb4110e2825681d28da7051`
+**Code/test snapshot:** `39666b902f9f0271abe6c9fa22c7373900fd3fff003139a2128e902521b02f32`
 **Migration range:** `001`–`053` (53 numbered SQL migrations)
-**CI evidence:** [run 51830942600](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51821297161) — PostgreSQL 16 integration **82 passed**; Python 3.11/3.12/3.13 each **844 passed / 6 skipped**; Alpha Compose PostgreSQL acceptance **82 passed**; compileall and JSON syntax checks passed.
+**CI evidence:** [run 51840185292](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51840185292) — PostgreSQL 16 integration **82 passed**; Python 3.11/3.12/3.13 each **858 passed / 6 skipped**; Alpha Compose PostgreSQL acceptance **82 passed**; compileall and JSON syntax checks passed.
 
 This is a structural and high-risk-path audit of the complete numbered migration chain, migration runbook, PostgreSQL store implementations and PostgreSQL integration suite. It is not a claim of formal verification of every SQL statement or a production DBA sign-off.
 
