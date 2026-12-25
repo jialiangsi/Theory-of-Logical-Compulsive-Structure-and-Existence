@@ -6,17 +6,17 @@
 
 - Sole authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`.
 - Active NGM branch: `research/ngm-handoff-adversarial-2026-12-24`.
-- Last green code/test HEAD: `24fd0d27d3f5316b0e54d05869be2f2367052bec526b6d8efc7d30633d681550`.
-- Last green CI: [run 51826765319](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51826765319).
-  - Python 3.11: 842 passed / 5 skipped.
-  - Python 3.12: 842 passed / 5 skipped.
-  - Python 3.13: 842 passed / 5 skipped.
-  - PostgreSQL 16: 77 passed.
+- Last green code/test HEAD: `ef6f6859282eaa2356ca04d006e0ad26615bc4cb8cb4110e2825681d28da7051`.
+- Last green CI: [run 51830942600](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51826765319).
+  - Python 3.11: 844 passed / 6 skipped.
+  - Python 3.12: 844 passed / 6 skipped.
+  - Python 3.13: 844 passed / 6 skipped.
+  - PostgreSQL 16: 82 passed.
   - compileall and JSON syntax checks passed.
-  - Alpha Compose PostgreSQL acceptance container: 77 passed.
-- The five Python-matrix skips are PostgreSQL-specific tests not installed in that matrix; the dedicated PostgreSQL job and Alpha container execute them.
+  - Alpha Compose PostgreSQL acceptance container: 82 passed.
+- The six Python-matrix skips are PostgreSQL-specific tests not installed in that matrix; the dedicated PostgreSQL job and Alpha container execute them.
 - Current `main` SHA at last refresh: `7af0a14e22f110d2ef49800db4b28fdeefcee743a8ecf1e810d51c77d22ff92a`. NGM research work remains on the active research branch and is not merged to main.
-- Repository API `pushed_at` at the last green code HEAD was `2026-12-25T18:08:00Z`; subsequent documentation/workflow commits update the repository timestamp. Always refresh the live branch ref and repository metadata before using this snapshot as a current SHA.
+- Repository API `pushed_at` at the last green code HEAD was `2026-12-25T18:42:02Z`; subsequent documentation/workflow commits update the repository timestamp. Always refresh the live branch ref and repository metadata before using this snapshot as a current SHA.
 - The old `LCSE_Middleware_V5.0_GA_BASELINE_CANDIDATE_DEV_0.17.0` is a historical Middleware Engineering V2.0 reference, not the active NGM mainline.
 - Only this authorized repository is used. The two excluded repositories remain untouched.
 
@@ -51,12 +51,11 @@ Implemented and tested:
 - Migration 051 allows multiple immutable target-contract versions for the same scope digest without mutating old contract rows.
 - The reducer remains bounded by declared scope, candidate language, evidence/rule snapshot and resource budget. It does not prove unrestricted global P(S).
 - The current `eag_ps.py` v0.2 finite enumerator generates only `EXISTS`, `EQ` and `NE` atoms over declared typed schema fields/constants. It can certify generation completeness and minimum only inside that frozen grammar/schema/constants/budget; it explicitly returns incomplete/budget/evidence outcomes otherwise.
-- A bounded semantic proposal compiler now exists in `eag_ps_discovery.py`: `EAGPSAnchorV1`, `PredicateProposalV1`, `PredicateCardV1`, and `PredicateCardBatchV1` bind proposals to anchor/scope, typed AST, evidence refs, counterexample refs within a frozen universe, generator/version, semantics version and content digests. Candidate IDs are recomputed against the formal grammar. A proposal subset is explicitly `GENERATION_INCOMPLETE`; only exact coverage of the frozen finite grammar can be marked complete. This formalizes proposal syntax/provenance, not truth or necessity; four-valued evidence evaluation and independent P(S) certification remain separate.
-- The proposal compiler is not yet integrated with `EvidenceBackedPSReductionSourceResolver`, authority-signed P_id target-contract renewal, or a durable PostgreSQL proposal-batch store. General P(S), richer predicate grammar, cross-domain semantic discovery and end-to-end runtime integration remain PARTIAL. See [EAG_PS_DISCOVERY_BRIDGE_AUDIT_2026-12-26.md](EAG_PS_DISCOVERY_BRIDGE_AUDIT_2026-12-26.md).
+- U21 is now integrated with `EvidenceBackedPSReductionSourceResolver`, `SnapshotPSReductionProjector`, P_id producer/verifier replay and `PostgresOpenDomainRuntime`. The optional `PredicateProposalProvider` output must match the signed target contract's generator/version and is formalized only inside the frozen grammar/schema/constants/evidence/universe. A tenant-bound `PredicateCardBatchV1` stores the full anchor and cards in `PostgresPSPredicateProposalBatchStore`; migration 052/053 provides FORCE RLS, immutable batch/event rows, a unique tenant+anchor+scope+universe key, least-privilege runtime grants and a per-tenant hash-chained event ledger. The exact batch is replayed by digest or unique anchor lookup, including when the original proposal provider is offline. The PostgreSQL P_id E2E test uses a deterministic test provider and verifies batch persistence, independent receipt revalidation and recovery. This is still a bounded proposal bridge: no production AI semantic provider, no expanded relational/temporal/state grammar, and no global open-world P(S) proof. See [EAG_PS_DISCOVERY_BRIDGE_AUDIT_2026-12-26.md](EAG_PS_DISCOVERY_BRIDGE_AUDIT_2026-12-26.md).
 - `SubprocessCandidateGenerator` is a proposal adapter: its output remains `PROPOSED_UNVERIFIED` and is not promoted to a formal predicate without typed candidate, provenance, evidence, scope, and independent confirmation.
 - Therefore the general P(S) operator, richer atomic grammar and composition, open-domain semantic discovery completeness, equivalence/alias handling, and the end-to-end bridge from discovery proposals to a certified expanded P(S) remain PARTIAL. P_id's three-axis runtime closure is a bounded local mechanism, not unrestricted ontology closure.
 
-Primary code: `ps_identity.py`, `ps_identity_sources.py`, `postgres_ps_identity_contract_store.py`, `open_domain.py`. Migrations 039–042, 045, 050–051.
+Primary code: `ps_identity.py`, `ps_identity_sources.py`, `eag_ps_discovery.py`, `postgres_ps_identity_contract_store.py`, `postgres_ps_predicate_proposal_batch_store.py`, `postgres_open_domain_runtime.py`, `open_domain.py`. Migrations 039–042, 045, 050–053.
 
 ### 3.2 OpenDomain three-axis closure and durable recovery
 
@@ -111,16 +110,16 @@ Added:
 - root `.dockerignore`
 - CI Compose configuration and image-build validation; the newest workflow revision executes the complete PostgreSQL test suite inside the Compose acceptance container.
 
-The harness uses PostgreSQL 16 and test/simulation adapters. CI run 51826765319 executed the complete Compose stack and passed all 77 PostgreSQL integration tests inside the container. It is not a deployed FastAPI service and does not provide production external providers, production key custody or customer-data readiness.
+The harness uses PostgreSQL 16 and test/simulation adapters. CI run 51830942600 executed the complete Compose stack and passed all 82 PostgreSQL integration tests inside the container. It is not a deployed FastAPI service and does not provide production external providers, production key custody or customer-data readiness.
 
 ## 4. PostgreSQL migration and security baseline
 
-- Numbered migrations: 001–051.
+- Numbered migrations: 001–053.
 - The migration chain covers RuleProtocol, proof revalidation, evidence, candidates, rules, operations, PlanContext, LocalScope, worker leases, backend/rule registries, OpenDomain run ledger, certificates, tenant rate limiting, claim access, global token revocation, proof target contracts, ecological artifacts, P_id records/contracts, V6 bundle store, identity renewal and same-scope contract versions.
 - Tenant-owned stores use RLS/FORCE RLS and least-privilege runtime grants. Migration 031 is intentionally global for issuer/JWT-ID revocation and is runtime read-only.
 - Immutable records, CAS state transitions, per-tenant event chains and constrained event-head updates are present.
 - Migration runner uses advisory locking, checksums and forward-only idempotent application. The application runtime does not run DDL.
-- The detailed 001–051 mapping is in [POSTGRES_MIGRATION_AUDIT_2026-12-26.md](POSTGRES_MIGRATION_AUDIT_2026-12-26.md); operational details are in [migrations/postgres/README.md](../../migrations/postgres/README.md).
+- The detailed 001–053 mapping is in [POSTGRES_MIGRATION_AUDIT_2026-12-26.md](POSTGRES_MIGRATION_AUDIT_2026-12-26.md); operational details are in [migrations/postgres/README.md](../../migrations/postgres/README.md).
 
 The PostgreSQL integration tests do not establish multi-store ACID atomicity, external WORM anchoring, production backup/restore, DR or DBA sign-off.
 
@@ -143,14 +142,14 @@ Still open for production:
 
 ## 6. Audit coverage boundary
 
-The 51 migration files and PostgreSQL runbook have been mapped and their high-risk RLS/grant/immutability/event-chain patterns reviewed. The audit has also read the critical P_id/OpenDomain/V6/SIR/RuleProtocol/PostgreSQL/Auth/JWKS/API/worker/ThinkGraph composition paths and the relevant integration tests.
+The 53 migration files and PostgreSQL runbook have been mapped and their high-risk RLS/grant/immutability/event-chain patterns reviewed. The audit has also read the critical P_id/OpenDomain/V6/SIR/RuleProtocol/PostgreSQL/Auth/JWKS/API/worker/ThinkGraph composition paths and the relevant integration tests.
 
-At the audited code HEAD 24fd0d27, the recursive repository tree contains 380 paths (361 blobs), including 116 `src/lcse_nextgen` source files, 82 `tests/nextgen` test files and 51 PostgreSQL SQL migrations. This is not a claim that every source file has been reviewed line by line. Remaining source audit work is tracked in the engineering unit registry and must continue without repeating the already verified units.
+At the audited code HEAD ef6f6859, the recursive repository tree contains 385 paths (366 blobs), including 117 `src/lcse_nextgen` source files, 83 `tests/nextgen` test files and 53 PostgreSQL SQL migrations. This is not a claim that every source file has been reviewed line by line. Remaining source audit work is tracked in the engineering unit registry and must continue without repeating the already verified units.
 
 ## 7. Next continuation order
 
-1. Integrate U21 with the evidence-backed P_id source resolver and authority contract-renewal flow; persist the full proposal batch and exact anchor/universe digest, while preserving the distinction between proposal formalization and evidence truth. Do not widen the grammar without type/semantics/normalization/cost/evidence/independent-check rules.
-2. Add one relation-bearing top-level OpenDomainProtocolApplicationService integration test that exercises the already-tested A/B/C V6 source DAG, PostgreSQL root bundle readback and final gate in one invocation; expected root result remains INCONCLUSIVE until semantics are formalized. The protocol handoff boundary now rejects every non-PASS relation value before SIR construction.
+1. Continue U21 by implementing a resource-bounded semantic proposal provider adapter (deadline, output-size, cancellation, retry/partial-result and SEARCH_INCOMPLETE contract) and adversarial provider tests. Do not repeat the already green typed compiler, PostgreSQL batch store or P_id replay integration. Keep EXISTS/EQ/NE frozen until new atom semantics, typing, normalization/equivalence, cost, evidence and independent-check rules are specified.
+2. Add one relation-bearing top-level OpenDomainProtocolApplicationService integration test that exercises the already-tested A/B/C V6 source DAG, PostgreSQL root bundle readback and final gate in one invocation; expected root result remains INCONCLUSIVE until environment-derivation semantics are formalized.
 3. Continue independent formalization and adversarial falsification of environment-derivation semantics; never upgrade public status from INCONCLUSIVE on the basis of internal witness unit tests.
 4. Complete remaining source audit: RuleProtocol transition/compensation recovery, OIDC/JWKS key lifecycle, runtime deadline enforcement, API lifecycle/error/backpressure, ThinkGraph parallel conflict/termination, packaging and release.
 5. Integrate real domain validation/authorization/execution/readback/compensation providers and production KMS/HSM trust roots.
