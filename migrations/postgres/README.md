@@ -240,6 +240,13 @@ Adds a generated `scope_digest` column to `lcse_ps_identity_target_contract` and
 
 `051_ps_identity_contract_same_scope_versions.sql` changes the P_id target-contract uniqueness key to permit multiple immutable versions for the same tenant/scope/participant/scope-digest tuple. Each contract retains a globally unique immutable `contract_ref` and content digest; exact historical contract lookup remains possible for proof replay. The migration does not update or replace prior contract rows.
 
+## 052–053 — Tenant-scoped EAG-PS predicate proposal batch store
+
+52. `052_ps_predicate_proposal_batch_store.sql`: immutable tenant-scoped content-addressed predicate-card batches, full anchor payload, exact object-universe digest, indexed anchor lookup, FORCE RLS, immutable batch/event guards, monotonic event-head guard and append-only per-tenant hash chain.
+53. `053_ps_predicate_proposal_batch_runtime_grants.sql`: runtime SELECT/INSERT only for batch/event rows and column-limited event-head updates; no batch/event UPDATE or DELETE.
+
+`PostgresPSPredicateProposalBatchStore` stores and rehydrates the full typed Anchor→Proposal→Card batch by exact digest, verifies content digests and the event chain, and rejects tenant mismatch. Anchor lookup returns one exact batch or fails closed on ambiguity; it never silently chooses between different proposal batches for the same anchor. `EvidenceBackedPSReductionSourceResolver` can use an injected `PredicateProposalProvider`, but provider proposals must match the signed target contract's generator/version and pass the frozen EAG-PS grammar, schema/constants, anchor, evidence and universe checks. The batch is persisted before P_id projection and reloaded during verification; a subset remains GENERATION_INCOMPLETE and cannot issue a locked identity proof. `create_postgres_open_domain_runtime()` validates that this store shares the same PostgreSQL connection factory and authenticated tenant context as the P_id record/contract stores.
+
 ## Current migration audit
 
-The complete numbered chain 001–051 is mapped in [POSTGRES_MIGRATION_AUDIT_2026-12-26.md](../../00_PROJECT_CONTROL/POSTGRES_MIGRATION_AUDIT_2026-12-26.md). The PostgreSQL 16 integration job at CI run 51821297161 reports 77 passing tests. This is integration evidence, not a substitute for production DBA sign-off, forward-upgrade rehearsal, backup/restore, external audit anchoring or KMS/HSM validation.
+The complete numbered chain 001–053 is mapped in [POSTGRES_MIGRATION_AUDIT_2026-12-26.md](../../00_PROJECT_CONTROL/POSTGRES_MIGRATION_AUDIT_2026-12-26.md). The PostgreSQL 16 integration job and Alpha Compose acceptance run must be read from the latest CI linked in that audit. This is integration evidence, not a substitute for production DBA sign-off, forward-upgrade rehearsal, backup/restore, external audit anchoring or KMS/HSM validation.
