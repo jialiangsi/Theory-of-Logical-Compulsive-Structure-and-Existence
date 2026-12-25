@@ -135,7 +135,7 @@ All PostgreSQL stores (RuleProtocol, proof revalidation, evidence, candidate reg
 - Set up backups, point-in-time recovery and restore drills.
 - Anchor audit-chain heads externally (signed KMS/PKI checkpoints or immutable audit storage); database hash chains alone are not WORM.
 - Configure monitoring for RLS/schema readiness, transaction conflicts, task queue age and audit-integrity failures.
-- Remaining PostgreSQL gaps are identity/authority state, multi-node orchestration/recovery, execution receipt reconciliation and service-level authenticated read/write API; all ten core stores/registries are now present.
+- P_id identity records/contracts and the resumable authority-renewal journal state are now present (migrations 039–042 and 050); multiple immutable same-scope contract versions are supported (051). Remaining gaps are production KMS/HSM custody, external execution/readback/compensation provider reconciliation, multi-node failure-injection, external audit-chain anchoring, backup/restore/DR, and a production API deployment factory.
 - Complete real checker execution, production signer authority, provider execution/readback, load/chaos/security tests and production acceptance.
 
 No migration or CI test in this repository is evidence of a production deployment or customer-data readiness.
@@ -230,3 +230,16 @@ Adds a generated `scope_digest` column to `lcse_ps_identity_target_contract` and
 49. `049_proof_replay_input_bundle_runtime_grants.sql`: grants the runtime role SELECT/INSERT only, plus column-limited event-head updates; bundle and event rows cannot be updated or deleted.
 
 `PostgresProofReplayInputBundleStore` reads bundles back by task ID or exact digest and rehydrates the full typed V6 object before returning it. Its integrity audit verifies bundle digests, tenant/task bindings, event ordering and the audit-chain head. The in-memory store is only a reference/Alpha adapter; durable environments should use the PostgreSQL store or an equivalently protected immutable object store.
+
+
+## 050 — Resumable P_id identity-contract renewal
+
+`050_open_domain_identity_renewal_pending.sql` adds the durable `IDENTITY_RENEWAL_PENDING` state and the constrained transitions for a P_id authority-approval wait. The journal retains the frozen input scope, renewal request/result digests and versioned payload. The OpenDomain application can resume the same run after the exact target contract becomes available, returning the journal to `PREPARED` before continuing uncovered identity targets. `IDENTITY_BLOCKED` remains a distinct terminal fail-closed outcome.
+
+## 051 — Multiple immutable P_id contracts for the same scope digest
+
+`051_ps_identity_contract_same_scope_versions.sql` changes the P_id target-contract uniqueness key to permit multiple immutable versions for the same tenant/scope/participant/scope-digest tuple. Each contract retains a globally unique immutable `contract_ref` and content digest; exact historical contract lookup remains possible for proof replay. The migration does not update or replace prior contract rows.
+
+## Current migration audit
+
+The complete numbered chain 001–051 is mapped in [POSTGRES_MIGRATION_AUDIT_2026-12-26.md](../../00_PROJECT_CONTROL/POSTGRES_MIGRATION_AUDIT_2026-12-26.md). The PostgreSQL 16 integration job at CI run 51821297161 reports 77 passing tests. This is integration evidence, not a substitute for production DBA sign-off, forward-upgrade rehearsal, backup/restore, external audit anchoring or KMS/HSM validation.
