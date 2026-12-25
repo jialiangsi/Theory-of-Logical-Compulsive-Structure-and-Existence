@@ -89,7 +89,14 @@ class MemoryRunStore:
             if (
                 record.scope_id != scope_id
                 or record.request_digest != request_digest
-                or record.payload != payload
+                or (
+                    input_scope_snapshot is not None
+                    and (
+                        record.payload.get("input_scope_snapshot") != payload.get("input_scope_snapshot")
+                        or record.payload.get("input_scope_snapshot_digest")
+                            != payload.get("input_scope_snapshot_digest")
+                    )
+                )
             ):
                 raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_CONFLICT")
             return record
