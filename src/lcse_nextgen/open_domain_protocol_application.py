@@ -7,7 +7,8 @@ frozen OpenDomain result while the authenticated tenant context is bound.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Protocol
+from datetime import datetime, timezone
+from typing import Any, Callable, Protocol
 
 from .candidates import CandidateState
 from .model import FourValue
@@ -48,6 +49,7 @@ class OpenDomainProtocolApplicationService:
     def __init__(
         self, application: Any, handoff_service: OpenDomainProtocolHandoffService,
         sir_builder: TrustedOpenDomainSIRBuilder,
+        *, clock: Callable[[], datetime] | None = None,
     ):
         application_service = getattr(application, "service", application)
         tenant_context = getattr(application, "tenant_context", None)
@@ -63,10 +65,17 @@ class OpenDomainProtocolApplicationService:
             raise ValueError("OPEN_DOMAIN_PROTOCOL_TRUSTED_SIR_BUILDER_REQUIRED")
         if getattr(application_service, "tenant_context", tenant_context) is not tenant_context:
             raise ValueError("OPEN_DOMAIN_PROTOCOL_TENANT_CONTEXT_MISMATCH")
+        inherited_clock = getattr(application_service, "clock", None)
+        resolved_clock = clock or inherited_clock or (lambda: datetime.now(timezone.utc))
+        if not callable(resolved_clock):
+            raise ValueError("OPEN_DOMAIN_PROTOCOL_CLOCK_INVALID")
         self.application_service = application_service
         self.tenant_context = tenant_context
         self.handoff_service = handoff_service
         self.sir_builder = sir_builder
+        # Share the exact evaluation clock with OpenDomain so a frozen run
+        # result and its protocol handoff are checked at one coherent instant.
+        self.clock = resolved_clock
 
     def execute_and_handoff(
         self, principal: AuthenticatedPrincipal, request: OpenDomainRequest, *,
@@ -125,7 +134,12 @@ class OpenDomainProtocolApplicationService:
                 sir, principal, request, result, candidate_id,
             ) is not True:
                 raise PermissionError("OPEN_DOMAIN_PROTOCOL_SIR_BINDING_UNTRUSTED")
-            handoff = self.handoff_service.handoff(result, candidate_id, sir)
+            instant = self.clock()
+            if not isinstance(instant, datetime) or instant.tzinfo is None:
+                raise ValueError("OPEN_DOMAIN_PROTOCOL_CLOCK_INVALID")
+            handoff = self.handoff_service.handoff(
+                result, candidate_id, sir, now=instant,
+            )
             if (
                 not isinstance(handoff, OpenDomainProtocolHandoffResult)
                 or handoff.candidate_id != candidate_id
