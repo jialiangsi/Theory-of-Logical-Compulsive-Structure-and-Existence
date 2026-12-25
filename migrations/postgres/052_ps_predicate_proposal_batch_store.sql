@@ -20,8 +20,10 @@ CREATE TABLE lcse_ps_predicate_proposal_batch (
         AND batch_json ->> 'anchor_digest' = anchor_digest
         AND batch_json ->> 'scope_ref' = scope_ref
         AND batch_json ->> 'universe_digest' = universe_digest
+        AND jsonb_typeof(batch_json -> 'anchor') = 'object'
+        AND batch_json -> 'anchor' ->> 'tenant_ref' = tenant_id
     ),
-    CHECK (octet_length(batch_json::text) <= 4194304)
+    CHECK (octet_length(batch_json::text) <= 8388608)
 );
 
 CREATE TABLE lcse_ps_predicate_proposal_batch_event_head (
