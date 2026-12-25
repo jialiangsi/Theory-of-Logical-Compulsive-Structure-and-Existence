@@ -88,16 +88,21 @@ class _Gate:
         )
         return SimpleNamespace(passed=self.preflight_passed, decision=decision)
 
-    def evaluate(self, scope_snapshot, replay_result, *, now, evidence_snapshot_digest=None, rule_snapshot_digest=None):
-        self.calls.append((scope_snapshot, replay_result, now))
+    def evaluate(
+        self, scope_snapshot, replay_result, *, now,
+        evidence_snapshot_digest=None, rule_snapshot_digest=None,
+        proof_replay_bundle=None,
+    ):
+        self.calls.append((scope_snapshot, replay_result, now, proof_replay_bundle))
         return EcologicalRelationAdmissionDecision(
-            "SATISFIED",
+            "INCONCLUSIVE" if proof_replay_bundle is not None else "SATISFIED",
             "relation:eco-replay",
             scope_snapshot.scope_digest,
             "f" * 64,
             replay_result.plan_id,
             ("proof:p-id:A", "proof:p-id:B"),
-            (),
+            ("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED",)
+            if proof_replay_bundle is not None else (),
         )
 
 
@@ -192,6 +197,109 @@ def test_coordinator_replays_root_and_local_obligation_proofs_not_p_id_edges():
     assert plan_created_at == PLAN_CREATED_AT
     assert len(gate.calls) == 1
 
+
+
+def test_coordinator_reads_back_root_bundle_when_root_replay_is_inconclusive(monkeypatch):
+    from lcse_nextgen import ecological_relation_admission_coordinator as coordinator_module
+    from lcse_nextgen.relation_semantics import EcologicalRelationKind
+
+    coordinator, replay, gate, scope = _coordinator()
+    artifact = coordinator.artifact_store.get_by_digest("f" * 64)
+    artifact.required_proof_refs = ()
+    artifact.proof_reference_bindings = tuple(
+        binding for binding in artifact.proof_reference_bindings
+        if binding.source_kind == "P_ID_RECEIPT"
+    )
+    relation = SimpleNamespace(
+        relation_ref="relation:eco-replay",
+        proof_target_contract_ref="proof-target-contract:eco-replay",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+    )
+    scope = replace(scope, relation_constraints=(relation,))
+
+    root = coordinator.local_scope_store.get_proof("proof:relation-root").proof
+    root_task = SimpleNamespace(task_id="proof-revalidation-task:root", proof_ref=root.proof_ref)
+    replay_plan = SimpleNamespace(
+        plan_id="proof-revalidation-plan:stable",
+        tasks=(root_task,),
+        validate=lambda: (),
+    )
+    receipt_digest = "c" * 64
+    bundle_digest = "b" * 64
+    task_record = SimpleNamespace(status="INCONCLUSIVE", receipt_digest=receipt_digest)
+    receipt = SimpleNamespace(
+        task_id=root_task.task_id,
+        proof_ref=root.proof_ref,
+        status=ProofRevalidationStatus.INCONCLUSIVE,
+        input_bundle_digest=bundle_digest,
+        validate=lambda: (),
+    )
+
+    class _ReadbackStore:
+        def get_proof(self, proof_ref):
+            return coordinator.local_scope_store.get_proof(proof_ref)
+
+        def get_plan(self, plan_id):
+            return replay_plan if plan_id == replay_plan.plan_id else None
+
+        def get_task_record(self, task_id):
+            return task_record if task_id == root_task.task_id else None
+
+        def get_receipt(self, digest):
+            return receipt if digest == receipt_digest else None
+
+    class _FakeBundle:
+        def __init__(self):
+            self.bundle_digest = bundle_digest
+            self.plan = replay_plan
+            self.task = root_task
+            self.proof = root
+            self.certificate = coordinator.certificate_store.get(root.certificate_digest)
+            self.new_scope_snapshot = scope
+
+        def validate(self):
+            return ()
+
+    bundle = _FakeBundle()
+
+    class _BundleStore:
+        def __init__(self):
+            self.lookups = []
+
+        def tenant_context(self):
+            return TENANT
+
+        def verify_integrity(self):
+            return True
+
+        def get_by_digest(self, digest):
+            self.lookups.append(digest)
+            return bundle if digest == bundle_digest else None
+
+    store = _ReadbackStore()
+    replay.revalidation_store = store
+    gate.revalidation_store = store
+    replay.replay = lambda *args, **kwargs: SimpleNamespace(
+        plan_id=replay_plan.plan_id,
+        status=ProofRevalidationStatus.INCONCLUSIVE,
+        task_statuses=(("proof-revalidation-task:root", "INCONCLUSIVE"),),
+        issues=("ROOT_SEMANTICS_NOT_FORMALIZED",),
+        replay_passed=False,
+    )
+    bundle_store = _BundleStore()
+    monkeypatch.setattr(coordinator_module, "ProofReplayInputBundle", _FakeBundle)
+    coordinator = EcologicalRelationAdmissionCoordinator(
+        replay, gate, proof_replay_bundle_store=bundle_store,
+    )
+
+    decision = coordinator.evaluate(
+        scope, now=NOW, plan_created_at=PLAN_CREATED_AT,
+    )
+
+    assert decision.status == "INCONCLUSIVE"
+    assert bundle_store.lookups == [bundle_digest]
+    assert len(gate.calls) == 1
+    assert gate.calls[0][3] is bundle
 
 def test_coordinator_fails_closed_when_historical_relation_proof_is_missing():
     coordinator, replay, gate, scope = _coordinator(include_local=False)
