@@ -11,7 +11,6 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Protocol
 
 from .candidates import CandidateState
-from .model import FourValue
 from .open_domain import OpenDomainRequest, OpenDomainRunResult
 from .open_domain_application import AuthenticatedPrincipal, TenantContextProvider
 from .open_domain_protocol_bridge import (
@@ -114,7 +113,7 @@ class OpenDomainProtocolApplicationService:
         # Evaluate the relation gate before candidate lookup. A correctly
         # blocked relation-bearing run may have no candidates at all, and its
         # failure must remain the relation gate, not a misleading candidate error.
-        if result.relation_value not in {"NOT_REQUIRED", FourValue.TRUE.value}:
+        if result.relation_value not in {"NOT_REQUIRED", "SATISFIED"}:
             raise ValueError("OPEN_DOMAIN_PROTOCOL_RELATION_GATE_NOT_SATISFIED")
         if result.overall_status != "COMPLETED":
             raise ValueError("OPEN_DOMAIN_PROTOCOL_CANDIDATE_NOT_EXECUTABLE")

@@ -152,7 +152,7 @@ def test_authenticated_application_binds_tenant_through_trusted_sir_and_handoff(
         context.current()
 
 
-@pytest.mark.parametrize("relation_value", ["FALSE", "UNKNOWN", "CONFLICT", "INCONCLUSIVE"])
+@pytest.mark.parametrize("relation_value", ["FALSE", "UNKNOWN", "CONFLICT", "INCONCLUSIVE", "TRUE"])
 def test_unsatisfied_or_inconclusive_relation_gate_never_reaches_sir_or_protocol(
     relation_value,
 ):
@@ -219,13 +219,13 @@ def test_identity_search_incomplete_is_reported_as_retryable_before_candidate_se
 
 
 def test_satisfied_relation_gate_can_reach_trusted_sir_and_protocol():
-    result = replace(run_result(), relation_value=FourValue.TRUE.value)
+    result = replace(run_result(), relation_value="SATISFIED")
     service, _context, _application, builder, bridge = make_service(result=result)
     completed = service.execute_and_handoff(
         principal(), request(), idempotency_key="idem:alpha:relation-satisfied",
         candidate_id="candidate:alpha",
     )
-    assert completed.open_domain_result.relation_value == FourValue.TRUE.value
+    assert completed.open_domain_result.relation_value == "SATISFIED"
     assert builder.build_calls == ["candidate:alpha"]
     assert len(bridge.calls) == 1
 
