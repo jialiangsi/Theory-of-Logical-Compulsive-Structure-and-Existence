@@ -219,7 +219,9 @@ class PSIdentityTargetContractStore(Protocol):
     ) -> bool: ...
     def get(
         self, tenant_ref: str, scope_id: str, target_ref: str,
-        scope_digest: str | None = None,
+        scope_digest: str | None = None, *,
+        contract_ref: str | None = None,
+        now: datetime | None = None,
     ) -> PSIdentityTargetContractV1 | None: ...
     def verify_integrity(self) -> bool: ...
 
@@ -229,7 +231,9 @@ class InMemoryPSIdentityTargetContractStore:
 
     def __init__(self, tenant_ref: str):
         self._tenant_ref = tenant_ref
-        self._contracts: dict[tuple[str, str, str, str], PSIdentityTargetContractV1] = {}
+        self._contracts: dict[
+            tuple[str, str, str, str, str], PSIdentityTargetContractV1
+        ] = {}
         self._approval_records: dict[str, dict[str, Any]] = {}
 
     def tenant_context(self) -> str:
@@ -264,6 +268,7 @@ class InMemoryPSIdentityTargetContractStore:
         key = (
             contract.tenant_ref, contract.scope_id,
             contract.target_structure_ref, contract.scope_digest,
+            contract.contract_ref,
         )
         existing = self._contracts.get(key)
         if existing is not None and existing != contract:
@@ -284,19 +289,41 @@ class InMemoryPSIdentityTargetContractStore:
 
     def get(
         self, tenant_ref: str, scope_id: str, target_ref: str,
-        scope_digest: str | None = None,
+        scope_digest: str | None = None, *,
+        contract_ref: str | None = None,
+        now: datetime | None = None,
     ):
         if tenant_ref != self._tenant_ref:
             return None
-        if scope_digest is not None:
-            return self._contracts.get((tenant_ref, scope_id, target_ref, scope_digest))
+        if now is not None and (not isinstance(now, datetime) or now.tzinfo is None):
+            raise ValueError("PS_IDENTITY_CONTRACT_STORE_NOW_INVALID")
         matches = tuple(
             contract for key, contract in self._contracts.items()
             if key[:3] == (tenant_ref, scope_id, target_ref)
+            and (scope_digest is None or key[3] == scope_digest)
+            and (contract_ref is None or key[4] == contract_ref)
         )
-        if len(matches) > 1:
-            raise ValueError("PS_IDENTITY_CONTRACT_SCOPE_DIGEST_REQUIRED")
-        return matches[0] if matches else None
+        if now is not None:
+            instant = now.astimezone(timezone.utc)
+            matches = tuple(
+                contract for contract in matches
+                if datetime.fromisoformat(contract.issued_at.replace("Z", "+00:00")) <= instant
+                and datetime.fromisoformat(contract.expires_at.replace("Z", "+00:00")) > instant
+            )
+        if not matches:
+            return None
+        if scope_digest is None and contract_ref is None:
+            scope_digests = {contract.scope_digest for contract in matches}
+            if len(scope_digests) > 1:
+                raise ValueError("PS_IDENTITY_CONTRACT_SCOPE_DIGEST_REQUIRED")
+        if contract_ref is not None:
+            return matches[0] if len(matches) == 1 else None
+        return max(
+            matches,
+            key=lambda contract: datetime.fromisoformat(
+                contract.issued_at.replace("Z", "+00:00")
+            ),
+        )
 
     def verify_integrity(self) -> bool:
         contracts_valid = all(
@@ -304,6 +331,7 @@ class InMemoryPSIdentityTargetContractStore:
             and key == (
                 contract.tenant_ref, contract.scope_id,
                 contract.target_structure_ref, contract.scope_digest,
+                contract.contract_ref,
             )
             and contract.contract_ref == "ps-identity-contract-sha256:" + digest(contract.body())
             for key, contract in self._contracts.items()
