@@ -10,6 +10,9 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Mapping
 
+MAX_PREDICATE_PROPOSAL_BATCH_BYTES = 4 * 1024 * 1024
+
+
 from .eag_ps import (
     CandidateAtom,
     CandidateGeneration,
@@ -45,9 +48,10 @@ def _sha256(value: Any) -> bool:
 
 @dataclass(frozen=True)
 class EAGPSAnchorV1:
-    """Immutable anchor for one local predicate-discovery round."""
+    """Immutable tenant- and scope-bound anchor for one predicate-discovery round."""
 
     anchor_ref: str
+    tenant_ref: str
     scope_ref: str
     precision_ref: str
     positive_evidence_refs: tuple[str, ...]
@@ -59,6 +63,7 @@ class EAGPSAnchorV1:
     def body(self) -> dict[str, Any]:
         return {
             "anchor_ref": self.anchor_ref,
+            "tenant_ref": self.tenant_ref,
             "scope_ref": self.scope_ref,
             "precision_ref": self.precision_ref,
             "positive_evidence_refs": self.positive_evidence_refs,
@@ -76,7 +81,7 @@ class EAGPSAnchorV1:
         issues = []
         if any(
             not isinstance(value, str) or not value.strip() or len(value) > 512
-            for value in (self.anchor_ref, self.scope_ref, self.precision_ref, self.version)
+            for value in (self.anchor_ref, self.tenant_ref, self.scope_ref, self.precision_ref, self.version)
         ):
             issues.append("EAG_PS_ANCHOR_REQUIRED_BINDING_INVALID")
         for name, value in (
@@ -263,6 +268,7 @@ class PredicateCardV1:
 @dataclass(frozen=True)
 class PredicateCardBatchV1:
     anchor_digest: str
+    tenant_ref: str
     scope_ref: str
     universe_digest: str
     cards: tuple[PredicateCardV1, ...]
@@ -271,6 +277,7 @@ class PredicateCardBatchV1:
     def body(self) -> dict[str, Any]:
         return {
             "anchor_digest": self.anchor_digest,
+            "tenant_ref": self.tenant_ref,
             "scope_ref": self.scope_ref,
             "universe_digest": self.universe_digest,
             "cards": [item.body() | {"card_digest": item.card_digest} for item in self.cards],
@@ -280,6 +287,7 @@ class PredicateCardBatchV1:
         issues = []
         if (
             not _sha256(self.anchor_digest) or not _sha256(self.universe_digest)
+            or not isinstance(self.tenant_ref, str) or not self.tenant_ref
             or not isinstance(self.scope_ref, str) or not self.scope_ref
         ):
             issues.append("EAG_PS_PREDICATE_BATCH_BINDING_INVALID")
@@ -455,13 +463,14 @@ def compile_predicate_cards(
     universe_digest = digest(universe_refs)
     batch_body = {
         "anchor_digest": anchor.anchor_digest,
+        "tenant_ref": anchor.tenant_ref,
         "scope_ref": anchor.scope_ref,
         "universe_digest": universe_digest,
         "cards": [item.body() | {"card_digest": item.card_digest} for item in ordered],
     }
     batch = PredicateCardBatchV1(
-        anchor.anchor_digest, anchor.scope_ref, universe_digest,
-        ordered, digest(batch_body),
+        anchor.anchor_digest, anchor.tenant_ref, anchor.scope_ref,
+        universe_digest, ordered, digest(batch_body),
     )
     complete = len(selected_atoms) == len(exhaustive.candidates)
     manifest_body = asdict(exhaustive.manifest)
