@@ -340,22 +340,28 @@ class EcologicalRelationAdmissionCoordinator:
                     getattr(replay_result, "status", None), "value",
                     getattr(replay_result, "status", ""),
                 )
-                if (
-                    task_record is None
-                    or task_record.status not in {"PASS", "INCONCLUSIVE"}
-                    or replay_status != task_record.status
-                    or not getattr(task_record, "receipt_digest", "")
-                ):
+                if task_record is None:
+                    raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_TASK_READBACK_MISSING")
+                task_status = getattr(
+                    getattr(task_record, "status", None), "value",
+                    getattr(task_record, "status", ""),
+                )
+                if task_status not in {"PASS", "INCONCLUSIVE"}:
                     raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_TASK_NOT_TERMINAL")
+                if replay_status != task_status:
+                    raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_REPLAY_STATUS_MISMATCH")
+                root_receipt_digest = getattr(task_record, "receipt_digest", "")
+                if not isinstance(root_receipt_digest, str) or not root_receipt_digest:
+                    raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_TASK_RECEIPT_DIGEST_MISSING")
                 replay_receipt = self.revalidation_store.get_receipt(
-                    task_record.receipt_digest,
+                    root_receipt_digest,
                 )
                 if (
                     replay_receipt is None
                     or replay_receipt.validate()
                     or replay_receipt.task_id != root_task.task_id
                     or replay_receipt.proof_ref != root_ref
-                    or replay_receipt.status.value != task_record.status
+                    or replay_receipt.status.value != task_status
                     or not replay_receipt.input_bundle_digest
                 ):
                     raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_V6_RECEIPT_INVALID")
