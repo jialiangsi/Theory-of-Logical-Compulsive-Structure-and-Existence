@@ -603,3 +603,9 @@ __all__ += [
     "ClosureObligation", "LocalApplicationClosureResult",
     "evaluate_local_application_closure",
 ]
+
+from .structure_information_taxonomy import (
+ StructureInformationMetaClass, StructureInformationType, StructureInformationTypeDefinition,
+ StructureInformationTaxonomyRegistry, StructureInformationClassification,
+)
+__all__ += ["StructureInformationMetaClass","StructureInformationType","StructureInformationTypeDefinition","StructureInformationTaxonomyRegistry","StructureInformationClassification"]
