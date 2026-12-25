@@ -4127,7 +4127,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
             now=now + timedelta(minutes=3),
         )
         assert axis_result.completed_at == (now + timedelta(minutes=3)).isoformat()
-    assert axis_result.identity_lock_status == "LOCKED_WITHIN_SCOPE", (
+        assert axis_result.identity_lock_status == "LOCKED_WITHIN_SCOPE", (
             axis_result.identity_issues,
             axis_result.identity_ps_status,
             axis_result.identity_checker_status,
