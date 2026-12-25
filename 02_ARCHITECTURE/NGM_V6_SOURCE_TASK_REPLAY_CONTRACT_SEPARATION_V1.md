@@ -1,10 +1,10 @@
 # V6 source-task replay contract separation — implementation and acceptance record
 
-**Status:** IMPLEMENTED AND TESTED IN THE NGM RESEARCH KERNEL; PostgreSQL OpenDomain/coordinator/root-readback composition remains an integration gap.  
+**Status:** V6 source-task contract separation and PostgreSQL OpenDomain/coordinator composition are IMPLEMENTED AND TESTED; full relation-bearing PostgreSQL execution/root-readback E2E remains pending.  
 **Current authority:** [NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md](../00_PROJECT_CONTROL/NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md).  
 **Active branch:** `research/ngm-handoff-adversarial-2026-12-24`.  
-**Verified code/test HEAD:** `ec47f97e70fca4200ef356a4cc4a90ae2b47c12ab3e828f0098d75ef7ab02a79`.  
-**CI:** [51785644442](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51785644442) — Python 3.11/3.12/3.13 each 825 passed / 5 skipped; PostgreSQL 16 integration job passed.
+**Verified code/test HEAD:** `ab3ceb1a2aa516d35bc3f899319cd7898ca06bf17f96003bf4f2116b120b3311`.  
+**CI:** [51787396433](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51787396433) — Python 3.11/3.12/3.13 each 825 passed / 5 skipped; PostgreSQL 16 integration 75 passed.
 
 > Historical design notes below have been replaced by the current implementation facts. Do not treat the former “single target_contract” blocker or synthetic source-receipt digest as current.
 
@@ -60,24 +60,24 @@ This closes the prior contract-role and synthetic-source-receipt gaps for the cr
 - Migration `048_proof_replay_input_bundle_store.sql` creates tenant-scoped immutable bundle storage, event head and append-only hash-chained audit events.
 - Migration `049_proof_replay_input_bundle_runtime_grants.sql` applies least-privilege runtime permissions.
 - `PostgresProofReplayInputBundleStore` performs typed V6 readback, content digest checks, tenant binding, immutable conflict detection and audit-chain integrity verification.
-- The PostgreSQL 16 CI job exercises migration/RLS/store integration and passed in CI run 51785644442.
+- The PostgreSQL 16 CI job exercises migration/RLS/store integration and passed in CI run 51787396433.
 
-## 5. Remaining end-to-end composition gap
+## 5. PostgreSQL OpenDomain composition: wired and CI-verified; full execution E2E remains
 
-The individual V6 bundle store, proof revalidation store, P_id stores, subprocess workers and ecological coordinator exist, but the ordinary PostgreSQL OpenDomain composition root does not yet wire them as one executable service:
+The standard PostgreSQL application composition now reuses the exact durable proof-runtime stores and wires the ecological coordinator through a typed dependency context:
 
-- `create_postgres_open_domain_runtime()` accepts an optional ecological coordinator factory, but currently passes only the LocalScope store to that factory. The coordinator requires the exact same revalidation-store and LocalScope-store instances as the replay service and admission gate, and also needs target-contract, artifact and certificate stores.
-- `create_postgres_open_domain_application()` does not expose or forward that coordinator factory.
-- `PostgresOpenDomainRuntime` does not expose a first-class V6 bundle-store field; the V6 bundle store is composed in the proof-revalidation runtime/builder path and supplied separately.
-- Therefore separate PostgreSQL store tests plus the A/B/C subprocess test do not yet prove one path from authenticated `PostgresOpenDomainApplication` entry through source replay, root V6 worker, exact durable root readback and OpenDomain admission.
+- `create_postgres_open_domain_runtime()` accepts a prebuilt `PostgresProofRevalidationRuntime` and reuses its exact Evidence, Run, Certificate, Revalidation, Target Contract, Ecological Artifact, V6 Bundle, Rule and Rule Expression stores. It exposes the V6 bundle store as a first-class `PostgresOpenDomainRuntime` field.
+- `PostgresOpenDomainCoordinatorDependencies` gives the factory the exact LocalScope, revalidation, certificate, target-contract, artifact, bundle, P_id identity stores and identity reducer, plus the proof runtime/worker/builder.
+- `create_postgres_open_domain_application()` exposes and forwards the proof runtime and coordinator factory; it requires the ScopeResolver to use the same proof-runtime Run and Target Contract stores.
+- Runtime composition checks same tenant-context provider and PostgreSQL connection-factory identity, Evidence/revocation verifier identity, bundle-builder → executor → worker chain identity, and exact coordinator/replay-service/admission-gate store/worker/P_id verifier identities.
+- Application schema and tenant-integrity verification includes the proof runtime, V6 bundle store and ecological artifact store.
+- The PostgreSQL migration integration test now constructs a real `EcologicalRelationProofReplayService`, `EcologicalRelationAdmissionGate` and `EcologicalRelationAdmissionCoordinator` through the ordinary application factory and asserts shared store/worker identity. CI run 51787396433 reports 75 PostgreSQL tests passed.
 
-### Required next implementation
+### Remaining execution acceptance
 
-1. Introduce a typed composition dependency object/factory that receives the exact runtime-created run, LocalScope, revalidation, certificate and P_id stores, and accepts caller-supplied target-contract/artifact/trust/worker dependencies plus the PostgreSQL V6 bundle store.
-2. Expose and forward that composition through `create_postgres_open_domain_application()`; validate tenant-context identity and exact store-instance identity.
-3. Add a PostgreSQL 16 end-to-end test from authenticated application entry through A/B/C dependency replay, source bundle/receipt readback, root V6 subprocess and exact root bundle readback.
-4. Assert final INCONCLUSIVE while environment-derivation semantics remain not FORMALIZED. Add crash/recovery, duplicate delivery, wrong tenant, stale digest, missing bundle, tampered receipt and source omission negatives.
-5. Only after this gate passes, proceed to bounded Alpha packaging. Production release still requires real KMS/HSM/PKI, provider adapters, authorization and independent live readback, security/load/chaos/DR and operational acceptance.
+The current PostgreSQL test proves actual composition and exact store/worker identity; it does not yet execute a relation-bearing request through the complete application pipeline. The next acceptance test must run source A/B/C V6 bundles in independent subprocesses, execute the root V6 subprocess, read back the exact root bundle by the durable receipt digest, and pass that result into the final admission gate. Add crash/recovery, duplicate delivery, wrong tenant, stale digest, missing bundle, tampered receipt and source omission negatives. Final relation status remains INCONCLUSIVE until environment-derivation semantics are FORMALIZED.
+
+Only after this execution gate passes should bounded Alpha packaging begin. Production release still requires real KMS/HSM/PKI, provider adapters, authorization and independent live readback, security/load/chaos/DR and operational acceptance.
 
 ## 6. Non-negotiable semantic boundary
 
