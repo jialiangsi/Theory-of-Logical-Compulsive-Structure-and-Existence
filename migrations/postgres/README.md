@@ -249,4 +249,4 @@ Adds a generated `scope_digest` column to `lcse_ps_identity_target_contract` and
 
 ## Current migration audit
 
-The complete numbered chain 001–053 is mapped in [POSTGRES_MIGRATION_AUDIT_2026-12-26.md](../../00_PROJECT_CONTROL/POSTGRES_MIGRATION_AUDIT_2026-12-26.md). The PostgreSQL 16 integration job and Alpha Compose acceptance run must be read from the latest CI linked in that audit. This is integration evidence, not a substitute for production DBA sign-off, forward-upgrade rehearsal, backup/restore, external audit anchoring or KMS/HSM validation.
+The complete numbered chain 001–053 is mapped in [POSTGRES_MIGRATION_AUDIT_2026-12-26.md](../../00_PROJECT_CONTROL/POSTGRES_MIGRATION_AUDIT_2026-12-26.md). The current green evidence is CI run 51830942600: PostgreSQL 16 integration 82 passed and the Alpha Compose container independently passed the same 82 tests. This is integration evidence, not a substitute for production DBA sign-off, forward-upgrade rehearsal, backup/restore, external audit anchoring or KMS/HSM validation.
