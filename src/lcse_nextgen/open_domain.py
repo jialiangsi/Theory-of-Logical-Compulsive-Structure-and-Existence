@@ -2429,6 +2429,22 @@ class OpenDomainPipeline:
                 )
             elif existing_journal.request_digest != journal_request_digest:
                 raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_DIGEST_CONFLICT")
+            if existing_journal is not None:
+                persisted_scope_digest = existing_journal.payload.get(
+                    "input_scope_snapshot_digest",
+                )
+                if (
+                    persisted_scope_digest
+                    and persisted_scope_digest != scope_snapshot.scope_digest
+                ):
+                    raise ValueError("OPEN_DOMAIN_RUN_INPUT_SCOPE_SNAPSHOT_MISMATCH")
+                if (
+                    not persisted_scope_digest
+                    and existing_journal.state not in {
+                        "SCOPE_COMMITTED", "REVALIDATION_ENQUEUED", "COMPLETED",
+                    }
+                ):
+                    raise ValueError("OPEN_DOMAIN_RUN_INPUT_SCOPE_SNAPSHOT_MISSING")
             if existing_journal.state == "IDENTITY_BLOCKED":
                 blocked_payload = existing_journal.payload.get("run_result")
                 if (
