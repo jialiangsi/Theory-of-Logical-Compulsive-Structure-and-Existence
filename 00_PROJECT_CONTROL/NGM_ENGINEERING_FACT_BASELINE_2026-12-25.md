@@ -1,3 +1,5 @@
+> **SUPERSEDED 2026-12-26:** Current engineering facts are recorded in [NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md](NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md). Do not reuse this file's HEAD, CI counts, migration range or feature-gap statements as current.
+
 # NGM engineering fact baseline — 2026-12-25
 
 **Authority:** branch/commit/CI evidence recorded below. This file supersedes older branch, SHA, test-count, migration-number and feature-gap statements where they conflict. It is a dated evidence snapshot, not a claim that the full source tree has been line-by-line audited.
