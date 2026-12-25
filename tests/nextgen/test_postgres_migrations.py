@@ -4145,7 +4145,7 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             )
 
         local_scope_store = PostgresLocalScopeStore(
-            app_factory, tenant_context=tenant_context, verify_on_startup=False,
+            app_factory, tenant_context=tenant_context,
         )
         current = local_scope_store.create_scope(
             context["scope"].to_local_scope(), now=now,
