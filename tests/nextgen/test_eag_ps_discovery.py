@@ -67,7 +67,7 @@ def formalize(item):
 def test_semantic_proposal_compiles_to_incomplete_generation_and_never_claims_global_minimum():
     card = formalize(proposal("EQ", True))
     compiled = compile_predicate_cards(
-        anchor(), (card,), schema=SCHEMA, constants=CONSTANTS, universe_refs=UNIVERSE,
+        anchor(), (card,), schema=SCHEMA, constants=CONSTANTS, universe_refs=UNIVERSE, universe_refs=UNIVERSE,
     )
     assert compiled.validate() == ()
     assert compiled.generation.status is GenerationStatus.GENERATION_INCOMPLETE
@@ -107,7 +107,7 @@ def test_exact_cover_of_frozen_grammar_can_be_marked_complete_and_independently_
             ref="proposal:" + atom.op.lower() + ":" + atom.candidate_id,
         )))
     compiled = compile_predicate_cards(
-        anchor(), tuple(cards), schema=SCHEMA, constants=CONSTANTS,
+        anchor(), tuple(cards), schema=SCHEMA, constants=CONSTANTS, universe_refs=UNIVERSE,
     )
     assert compiled.validate() == ()
     assert compiled.generation.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
