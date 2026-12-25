@@ -154,6 +154,9 @@ def test_postgres_ps_predicate_proposal_store_rejects_second_batch_for_same_anch
         constants={"active": [True]},
         universe_refs=("object:other", "object:target"),
     ).batch
+    assert incomplete_batch.batch_digest != batch.batch_digest
+    assert incomplete_batch.anchor_digest == batch.anchor_digest
+    assert incomplete_batch.universe_digest == batch.universe_digest
     assert store.put(batch)
     with pytest.raises(
         RuntimeError, match="POSTGRES_PS_PREDICATE_PROPOSAL_WRITE_READBACK_MISSING",
