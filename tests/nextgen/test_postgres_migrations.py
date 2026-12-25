@@ -3053,6 +3053,10 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         Ed25519PSIdentityTargetContractSigner,
         Ed25519PSIdentityTargetContractVerifier,
         EvidenceBackedPSReductionSourceResolver,
+        PSIdentityTargetContractTerms,
+        PSIdentityTargetContractApprovalSigner,
+        Ed25519PSIdentityTargetContractApprovalVerifier,
+        PSIdentityTargetContractApprovalRenewalServiceV1,
     )
     from lcse_nextgen.postgres_open_domain_runtime import create_postgres_open_domain_runtime
 
@@ -3294,19 +3298,6 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     )
     identity_contract_store.put(contract, now=now)
 
-    class RenewalAuthorityApprovalVerifier:
-        def verify(self, approval, renewal_request, contract_terms, *, now):
-            return approval == digest({
-                "request_ref": renewal_request.request_ref,
-                "contract_terms": dict(contract_terms),
-            })
-
-    renewal_issuer = PSIdentityTargetContractRenewalService(
-        signer=contract_signer,
-        contract_verifier=contract_verifier,
-        approval_verifier=RenewalAuthorityApprovalVerifier(),
-        contract_store=identity_contract_store,
-    )
     source_resolver = EvidenceBackedPSReductionSourceResolver(
         contract_store=identity_contract_store,
         contract_verifier=contract_verifier,
