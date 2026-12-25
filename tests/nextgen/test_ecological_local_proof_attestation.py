@@ -2166,7 +2166,10 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         proof_ref=relation_certificate.proof_ref,
         scope=scope.to_local_scope(),
         proof_kind=ProofKind.INSTANCE,
-        dependency_refs=relation_proof_refs,
+        # Root dependencies are represented by the signed certificate DAG and
+        # the coordinator's explicit replay task-dependency map, not by legacy
+        # LocalProofRecord dependency_refs.
+        dependency_refs=(),
         evidence_refs=relation_certificate.evidence_refs,
         assumption_refs=relation_certificate.assumption_refs,
         certificate_digest=relation_certificate.certificate_digest,
