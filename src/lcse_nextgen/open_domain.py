@@ -2420,16 +2420,29 @@ class OpenDomainPipeline:
                 ],
             })
             if existing_journal is None:
-                existing_journal = self.run_store.begin(
-                    request.request_id,
-                    request.scope_id,
-                    journal_request_digest,
-                    input_scope_snapshot=scope_snapshot,
-                    now=now,
+                begin_with_scope_snapshot = getattr(
+                    self.run_store, "begin_with_scope_snapshot", None,
                 )
+                if callable(begin_with_scope_snapshot):
+                    existing_journal = begin_with_scope_snapshot(
+                        request.request_id,
+                        request.scope_id,
+                        journal_request_digest,
+                        input_scope_snapshot=scope_snapshot,
+                        now=now,
+                    )
+                    scope_snapshot_journaled = True
+                else:
+                    existing_journal = self.run_store.begin(
+                        request.request_id,
+                        request.scope_id,
+                        journal_request_digest,
+                        now=now,
+                    )
+                    scope_snapshot_journaled = False
             elif existing_journal.request_digest != journal_request_digest:
                 raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_DIGEST_CONFLICT")
-            if existing_journal is not None:
+            if existing_journal is not None and scope_snapshot_journaled:
                 persisted_scope_digest = existing_journal.payload.get(
                     "input_scope_snapshot_digest",
                 )
