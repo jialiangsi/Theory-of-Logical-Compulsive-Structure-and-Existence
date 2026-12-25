@@ -204,12 +204,15 @@ class EcologicalRelationProofReplayService:
                 statuses.append(ProofRevalidationStatus.INCONCLUSIVE)
                 issues.append("ECOLOGICAL_REPLAY_TASK_READBACK_MISSING")
                 continue
+            raw_status = getattr(record.status, "value", record.status)
             try:
-                status = ProofRevalidationStatus(record.status)
+                status = ProofRevalidationStatus(raw_status)
             except (TypeError, ValueError):
                 status = ProofRevalidationStatus.INCONCLUSIVE
             statuses.append(status)
-            task_statuses.append((task.task_id, status.value))
+            # Preserve the durable store's actual state (including PENDING)
+            # for diagnostics; aggregate status remains INCONCLUSIVE for nonterminal rows.
+            task_statuses.append((task.task_id, str(raw_status)))
             outcome = record.outcome
             if status is not ProofRevalidationStatus.PASS:
                 continue
