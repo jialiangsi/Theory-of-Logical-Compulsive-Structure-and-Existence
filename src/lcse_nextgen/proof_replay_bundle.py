@@ -126,6 +126,10 @@ def _hydrate(annotation: Any, value: Any) -> Any:
         # persisted canonical payloads. Keep every other dataclass exact-shape.
         if annotation.__name__ == "ProofReplayInputBundle":
             value.setdefault("source_proof_target_contract", None)
+        if annotation.__name__ == "EcologicalProofReferenceAttestation":
+            # Local-proof attestations bind the exact source replay scope in
+            # schema v3. Older P_id attestations omit this optional field.
+            value.setdefault("source_revalidation_scope", None)
         if set(value) != declared:
             raise ValueError("PROOF_REPLAY_BUNDLE_DATACLASS_FIELDS_INVALID")
         hydrated_fields = {}
