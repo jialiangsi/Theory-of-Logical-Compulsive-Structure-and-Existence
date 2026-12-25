@@ -258,6 +258,25 @@ def _compile_protocol_request_from_sir_v2(
     core = tuple(c.constraint_id for c in sir.constraints if c.kind is ConstraintKind.P_ID)
     task = tuple(c.constraint_id for c in sir.constraints if c.kind is ConstraintKind.P_TASK)
     execution = tuple(c.constraint_id for c in sir.constraints if c.kind is ConstraintKind.P_EXEC)
+    if not core:
+        raise ValueError("RULE_PROTOCOL_P_ID_CONSTRAINTS_REQUIRED")
+    if not task:
+        raise ValueError("RULE_PROTOCOL_P_TASK_CONSTRAINTS_REQUIRED")
+    if not execution:
+        raise ValueError("RULE_PROTOCOL_P_EXEC_CONSTRAINTS_REQUIRED")
+    operation_refs = {node.operation.operation_id for node in sir.think_graph.nodes}
+    if any(
+        constraint.owner_ref != sir.target_structure_ref
+        for constraint in sir.constraints
+        if constraint.kind is ConstraintKind.P_ID
+    ):
+        raise ValueError("RULE_PROTOCOL_P_ID_TARGET_BINDING_INVALID")
+    if any(
+        constraint.owner_ref not in operation_refs
+        for constraint in sir.constraints
+        if constraint.kind is ConstraintKind.P_EXEC
+    ):
+        raise ValueError("RULE_PROTOCOL_P_EXEC_OPERATION_BINDING_INVALID")
     identities = tuple(sorted({n.identity_policy.value for n in sir.think_graph.nodes}))
     pre = tuple(sorted({x for n in sir.think_graph.nodes for x in n.operation.precondition_ids}))
     post = tuple(sorted({x for n in sir.think_graph.nodes for x in n.operation.postcondition_ids}))
