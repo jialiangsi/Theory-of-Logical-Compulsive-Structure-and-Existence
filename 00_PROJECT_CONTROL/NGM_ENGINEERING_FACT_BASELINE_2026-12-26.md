@@ -140,7 +140,7 @@ Still open for production:
 
 The 51 migration files and PostgreSQL runbook have been mapped and their high-risk RLS/grant/immutability/event-chain patterns reviewed. The audit has also read the critical P_id/OpenDomain/V6/SIR/RuleProtocol/PostgreSQL/Auth/JWKS/API/worker/ThinkGraph composition paths and the relevant integration tests.
 
-This is not a claim that every source file in the 118-entry source tree has been reviewed line by line. Remaining source audit work is tracked in the engineering unit registry and must continue without repeating the already verified units.
+At the audited code HEAD 2441c67, the recursive repository tree contains 373 paths (354 blobs), including 116 `src/lcse_nextgen` entries, 81 `tests/nextgen` entries and 51 PostgreSQL SQL migrations. This is not a claim that every source file has been reviewed line by line. Remaining source audit work is tracked in the engineering unit registry and must continue without repeating the already verified units.
 
 ## 7. Next continuation order
 
