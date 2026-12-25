@@ -4294,6 +4294,20 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             receipt_ttl_seconds=300,
         )
 
+        debug_executor_errors = []
+        original_executor_execute = proof_runtime.worker.executor.execute
+
+        def capture_executor_error(*args, **kwargs):
+            try:
+                return original_executor_execute(*args, **kwargs)
+            except Exception as exc:
+                debug_executor_errors.append(
+                    type(exc).__name__ + ": " + repr(exc)
+                )
+                raise
+
+        proof_runtime.worker.executor.execute = capture_executor_error
+
         evidence_snapshot = context["bundle_evidence_snapshot"]
         for claim in evidence_snapshot.claims:
             proof_runtime.evidence_store.register_claim(claim)
@@ -4476,11 +4490,11 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             context["source_b"]["proof"].proof_ref: "PASS",
             context["source_c"]["proof"].proof_ref: "PASS",
         }.items() <= statuses_by_proof.items(), (
-            statuses_by_proof, captured_replay.issues,
+            statuses_by_proof, captured_replay.issues, debug_executor_errors,
         )
         assert statuses_by_proof[context["root_proof"].proof_ref] in {
             "PASS", "INCONCLUSIVE",
-        }, (statuses_by_proof, captured_replay.issues)
+        }, (statuses_by_proof, captured_replay.issues, debug_executor_errors)
         assert decision.status == "INCONCLUSIVE", decision
         assert (
             "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED" in decision.issues
