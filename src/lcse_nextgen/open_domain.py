@@ -2869,6 +2869,35 @@ class OpenDomainPipeline:
                             )
                             return pending_result
 
+                        if (
+                            status in {"INCONCLUSIVE", "BOUNDED_ONLY"}
+                            and getattr(identity_result, "ps_status", "") == "SEARCH_INCOMPLETE"
+                        ):
+                            # Semantic discovery did not finish. This is not a
+                            # negative identity judgment and must not terminally
+                            # block the durable run. Leave PREPARED intact so the
+                            # exact frozen request/scope can be retried.
+                            return OpenDomainRunResult(
+                                request.request_id,
+                                request.claim.claim_id,
+                                request.scope_id,
+                                (),
+                                identity_now.isoformat(),
+                                frozen_input_evidence_snapshot_digest,
+                                input_scope_digest=scope_snapshot.scope_digest,
+                                result_scope_digest=scope_snapshot.scope_digest,
+                                overall_status="IDENTITY_SEARCH_INCOMPLETE_RETRYABLE",
+                                identity_lock_status="SEARCH_INCOMPLETE",
+                                identity_bindings=tuple(sorted(
+                                    derived_identity_bindings,
+                                    key=lambda binding: binding.target_structure_ref,
+                                )),
+                                identity_issues=issues,
+                                identity_ps_status="SEARCH_INCOMPLETE",
+                                identity_checker_status=str(
+                                    getattr(identity_result, "checker_status", ""),
+                                ),
+                            )
                         allowed_failure_statuses = {
                             "INCONCLUSIVE", "REJECTED", "BOUNDED_ONLY",
                             "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE",
