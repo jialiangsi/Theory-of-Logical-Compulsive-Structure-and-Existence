@@ -3258,21 +3258,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
                 ),)
             return (app_candidate,)
 
-    from lcse_nextgen.postgres_open_domain_run_store import PostgresOpenDomainRunStore
     from lcse_nextgen.postgres_open_domain_scope_resolver import PostgresOpenDomainScopeResolver
-
-    scope_run_store = PostgresOpenDomainRunStore(
-        app_factory, tenant_context=app_context.current, verify_on_startup=False,
-    )
-    scope_contract_store = PostgresProofTargetContractStore(
-        app_factory, tenant_context=app_context.current, verify_on_startup=False,
-    )
-    scope_resolver = PostgresOpenDomainScopeResolver(
-        run_store=scope_run_store,
-        target_contract_store=scope_contract_store,
-        target_contract_verifier=proof_target_authority,
-        tenant_context=app_context.current,
-    )
 
     # Build the independent proof runtime first, then inject its exact durable
     # stores into the OpenDomain composition. The coordinator factory receives
@@ -3313,6 +3299,13 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         checker_profile="finite-rule/2",
         independent_checker=AppIndependentChecker(),
         trust_profile_ref="checker-trust-profile:postgres-app-coordinator",
+    )
+
+    scope_resolver = PostgresOpenDomainScopeResolver(
+        run_store=app_proof_runtime.open_domain_run_store,
+        target_contract_store=app_proof_runtime.target_contract_store,
+        target_contract_verifier=proof_target_authority,
+        tenant_context=app_context.current,
     )
 
     coordinator_dependencies = {}
