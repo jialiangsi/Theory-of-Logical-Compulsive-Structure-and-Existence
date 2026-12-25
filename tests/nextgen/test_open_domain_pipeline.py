@@ -1893,31 +1893,33 @@ def test_open_domain_pipeline_runs_real_evidence_backed_p_id_reduction_before_ca
     pipeline.require_p_id_compositional_certificate = True
     pipeline.run_store = MemoryRunStore()
     pipeline.generator.calls = 0
-    real_identity_reducer = pipeline.identity_reducer
+    real_identity_reduce = pipeline.identity_reducer.reduce
+    identity_attempts = {"count": 0}
 
-    class IncompleteOnceIdentityReducer:
-        def __init__(self):
-            self.calls = 0
-        def reduce(self, selected_scope, selected_snapshot, *, target_structure_ref, now):
-            self.calls += 1
-            if self.calls == 1:
-                return SimpleNamespace(
-                    status="INCONCLUSIVE",
-                    ps_status="SEARCH_INCOMPLETE",
-                    scope_digest=selected_scope.to_identity_local_scope(
-                        target_structure_ref,
-                    ).scope_digest,
-                    target_structure_ref=target_structure_ref,
-                    locked=False,
-                    issues=("P_ID_SEMANTIC_SEARCH_INCOMPLETE:TEST_DEADLINE",),
-                    checker_status="",
-                )
-            return real_identity_reducer.reduce(
-                selected_scope, selected_snapshot,
-                target_structure_ref=target_structure_ref, now=now,
+    def incomplete_once_reduce(
+        selected_scope, selected_snapshot, *, target_structure_ref, now,
+    ):
+        identity_attempts["count"] += 1
+        if identity_attempts["count"] == 1:
+            return SimpleNamespace(
+                status="INCONCLUSIVE",
+                ps_status="SEARCH_INCOMPLETE",
+                scope_digest=selected_scope.to_identity_local_scope(
+                    target_structure_ref,
+                ).scope_digest,
+                target_structure_ref=target_structure_ref,
+                locked=False,
+                issues=("P_ID_SEMANTIC_SEARCH_INCOMPLETE:TEST_DEADLINE",),
+                checker_status="",
             )
+        return real_identity_reduce(
+            selected_scope, selected_snapshot,
+            target_structure_ref=target_structure_ref, now=now,
+        )
 
-    pipeline.identity_reducer = IncompleteOnceIdentityReducer()
+    # Keep the concrete P_id service type intact: OpenDomain requires its
+    # compositional certificate API, while only the first reduction is faulted.
+    pipeline.identity_reducer.reduce = incomplete_once_reduce
     first_attempt = pipeline.run_scoped(
         request(), scope, tenant_ref="tenant:p", now=NOW,
     )
