@@ -2462,6 +2462,7 @@ class OpenDomainPipeline:
             identity_evidence_snapshot_digest = identity_input_snapshot.snapshot_digest
         journal_request_digest = ""
         existing_journal = None
+        pending_renewal_request = None
         if self.run_store is not None:
             run_store_tenant = getattr(self.run_store, "tenant_context", None)
             if callable(run_store_tenant) and run_store_tenant() != tenant_ref:
@@ -2554,7 +2555,7 @@ class OpenDomainPipeline:
                     not persisted_scope_digest
                     and existing_journal.state not in {
                         "SCOPE_COMMITTED", "REVALIDATION_ENQUEUED", "COMPLETED",
-                        "IDENTITY_BLOCKED",
+                        "IDENTITY_BLOCKED", "IDENTITY_RENEWAL_PENDING",
                     }
                 ):
                     raise ValueError("OPEN_DOMAIN_RUN_INPUT_SCOPE_SNAPSHOT_MISSING")
@@ -2578,6 +2579,75 @@ class OpenDomainPipeline:
                 ):
                     raise ValueError("OPEN_DOMAIN_P_ID_BLOCKED_RESULT_BINDING_MISMATCH")
                 return blocked_result
+        if (
+            existing_journal is not None
+            and existing_journal.state == "IDENTITY_RENEWAL_PENDING"
+        ):
+            raw_pending_result = _latest_versioned_payload(
+                existing_journal.payload, "run_result",
+            )
+            pending_result_digest = _latest_versioned_payload(
+                existing_journal.payload, "result_digest",
+            )
+            if (
+                not isinstance(raw_pending_result, dict)
+                or digest(raw_pending_result) != pending_result_digest
+            ):
+                raise ValueError("OPEN_DOMAIN_P_ID_RENEWAL_RESULT_DIGEST_MISMATCH")
+            pending_result = _run_result_from_payload(raw_pending_result)
+            pending_renewal_request = self._load_journal_identity_renewal_request(
+                existing_journal, scope_snapshot,
+                evidence_snapshot=identity_input_snapshot,
+            )
+            if (
+                pending_result.request_id != request.request_id
+                or pending_result.claim_id != request.claim.claim_id
+                or pending_result.scope_id != request.scope_id
+                or pending_result.identity_lock_status != "PENDING_AUTHORITY_APPROVAL"
+                or pending_result.identity_renewal_request_ref != pending_renewal_request.request_ref
+                or pending_result.identity_renewal_request_digest != pending_renewal_request.request_digest
+            ):
+                raise ValueError("OPEN_DOMAIN_P_ID_RENEWAL_RESULT_BINDING_MISMATCH")
+            request_expires = datetime.fromisoformat(
+                pending_renewal_request.expires_at.replace("Z", "+00:00")
+            )
+            if request_expires.tzinfo is None:
+                raise ValueError("OPEN_DOMAIN_P_ID_RENEWAL_REQUEST_TIME_INVALID")
+            contract_available = False
+            if now < request_expires:
+                availability_check = getattr(
+                    self.identity_reducer, "has_current_contract", None,
+                )
+                if not callable(availability_check):
+                    raise ValueError("OPEN_DOMAIN_P_ID_RENEWAL_AVAILABILITY_CHECK_REQUIRED")
+                contract_available = availability_check(
+                    scope_snapshot, identity_input_snapshot,
+                    target_structure_ref=pending_renewal_request.target_structure_ref,
+                    now=now,
+                )
+                if not contract_available:
+                    return pending_result
+            next_version = existing_journal.version + 1
+            existing_journal = self.run_store.advance(
+                request.request_id,
+                expected_version=existing_journal.version,
+                new_state="PREPARED",
+                payload_delta={
+                    f"identity_reduction_started_at_v{next_version}": now.isoformat(),
+                },
+                now=now,
+            )
+        if (
+            existing_journal is not None
+            and pending_renewal_request is None
+            and _latest_versioned_payload(
+                existing_journal.payload, "identity_renewal_request",
+            ) is not None
+        ):
+            pending_renewal_request = self._load_journal_identity_renewal_request(
+                existing_journal, scope_snapshot,
+                evidence_snapshot=identity_input_snapshot,
+            )
         identity_proofs: tuple[LocalProofRecord, ...] = ()
         identity_bindings: tuple[PIdIdentityProofBinding, ...] = ()
         if scope_snapshot.identity_lock_required:
