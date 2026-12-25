@@ -1788,9 +1788,9 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     participant_identity_proof_refs = tuple(sorted(
         item.proof_ref for item in participant_bindings
     ))
-    # P_id proof references are carried by participant_identity_bindings;
-    # required_proof_refs is reserved for the local proof-source DAG.
-    relation_proof_refs = (source_a["proof"].proof_ref,)
+    relation_proof_refs = tuple(sorted((
+        *participant_identity_proof_refs, source_a["proof"].proof_ref,
+    )))
     relation_obligation_kinds = tuple(sorted((
         obligation_kind, source_core_obligation_kind,
     )))
