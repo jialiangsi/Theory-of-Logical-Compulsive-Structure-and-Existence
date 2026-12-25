@@ -39,6 +39,8 @@ class PostgresOpenDomainCoordinatorDependencies:
     proof_target_contract_store: PostgresProofTargetContractStore
     ecological_relation_artifact_store: PostgresEcologicalRelationProofArtifactStore
     proof_replay_bundle_store: PostgresProofReplayInputBundleStore
+    identity_record_store: PostgresPSIdentityRecordStore | None
+    identity_contract_store: PostgresPSIdentityTargetContractStore | None
     proof_revalidation_runtime: Any
 
 
@@ -233,6 +235,8 @@ def create_postgres_open_domain_runtime(
             proof_target_contract_store=proof_target_contract_store,
             ecological_relation_artifact_store=ecological_relation_artifact_store,
             proof_replay_bundle_store=proof_replay_bundle_store,
+            identity_record_store=identity_record_store,
+            identity_contract_store=identity_contract_store,
             proof_revalidation_runtime=proof_revalidation_runtime,
         )
         ecological_coordinator = ecological_relation_admission_coordinator_factory(
