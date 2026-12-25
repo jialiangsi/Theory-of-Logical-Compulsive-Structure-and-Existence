@@ -4230,10 +4230,17 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         assert decision.status == "INCONCLUSIVE", decision
         assert "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN" in decision.issues
 
+        replay_plan = proof_runtime.revalidation_store.get_plan(
+            decision.replay_plan_id,
+        )
+        assert replay_plan is not None
+        tasks_by_proof_ref = {item.proof_ref: item for item in replay_plan.tasks}
+        root_task_record = proof_runtime.revalidation_store.get_task_record(
+            tasks_by_proof_ref[context["root_proof"].proof_ref].task_id,
+        )
+        assert root_task_record is not None
         root_receipt = proof_runtime.revalidation_store.get_receipt(
-            proof_runtime.revalidation_store.get_task_record(
-                context["root_proof"].proof_ref,
-            ).receipt_digest,
+            root_task_record.receipt_digest,
         )
         assert root_receipt is not None
         assert root_receipt.status.value == "INCONCLUSIVE"
@@ -4247,7 +4254,7 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
 
         for source in (context["source_c"], context["source_b"], context["source_a"]):
             task_record = proof_runtime.revalidation_store.get_task_record(
-                source["proof"].proof_ref,
+                tasks_by_proof_ref[source["proof"].proof_ref].task_id,
             )
             assert task_record is not None and task_record.status == "PASS"
             receipt = proof_runtime.revalidation_store.get_receipt(task_record.receipt_digest)
