@@ -1481,6 +1481,33 @@ def test_postgres_open_domain_run_ledger_is_idempotent_monotonic_and_tenant_isol
             new_state="GENERATED", payload_delta={},
             now=now + timedelta(seconds=2),
         )
+    renewal = tenant_a.begin(
+        "run:identity-renewal", "scope:1",
+        digest({"run": "identity-renewal"}), now=now,
+    )
+    renewal = tenant_a.advance(
+        "run:identity-renewal", expected_version=renewal.version,
+        new_state="IDENTITY_RENEWAL_PENDING",
+        payload_delta={
+            "identity_renewal_request_ref": "ps-identity-contract-approval-request-sha256:" + "a" * 64,
+            "identity_renewal_request_digest": "a" * 64,
+        },
+        now=now + timedelta(seconds=1),
+    )
+    assert renewal.state == "IDENTITY_RENEWAL_PENDING"
+    renewal = tenant_a.advance(
+        "run:identity-renewal", expected_version=renewal.version,
+        new_state="PREPARED",
+        payload_delta={"identity_reduction_started_at_v3": (now + timedelta(minutes=1)).isoformat()},
+        now=now + timedelta(minutes=1),
+    )
+    assert renewal.state == "PREPARED"
+    renewal = tenant_a.advance(
+        "run:identity-renewal", expected_version=renewal.version,
+        new_state="GENERATED", payload_delta={"generated_candidates": []},
+        now=now + timedelta(minutes=1, seconds=1),
+    )
+    assert renewal.state == "GENERATED"
     assert tenant_a.verify_integrity()
 
     with app_factory() as connection:
