@@ -20,7 +20,8 @@ from .proof_target_contract import ProofTargetContract
 from .ps_identity import PSIdentityRecord
 from .ps_identity_sources import PSIdentityTargetContractV1
 from .relation_semantics import (
-    EcologicalRelationConstraint, ecological_relation_availability,
+    EcologicalRelationConstraint, EcologicalRelationKind,
+    ecological_relation_availability,
 )
 from .ecological_relation_semantics import (
     EcologicalRelationSemanticStatus, verify_ecological_relation_semantics,
