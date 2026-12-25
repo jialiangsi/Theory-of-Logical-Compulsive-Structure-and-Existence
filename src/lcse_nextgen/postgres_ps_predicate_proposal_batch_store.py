@@ -9,6 +9,7 @@ from typing import Any, Callable, Mapping
 from .eag_ps import digest
 from .eag_ps_discovery import (
     MAX_PREDICATE_PROPOSAL_BATCH_BYTES,
+    EAGPSAnchorV1,
     PredicateCardBatchV1,
     PredicateCardV1,
     PredicateProposalV1,
@@ -111,6 +112,13 @@ class PostgresPSPredicateProposalBatchStore:
     def _batch_from_payload(cls, value: Any) -> PredicateCardBatchV1:
         payload = cls._json_object(value)
         expected_digest = payload.pop("batch_digest", None)
+        raw_anchor = payload.pop("anchor", None)
+        if not isinstance(raw_anchor, Mapping):
+            raise ValueError("POSTGRES_PS_PREDICATE_PROPOSAL_ANCHOR_INVALID")
+        anchor_payload = dict(raw_anchor)
+        for field in ("positive_evidence_refs", "negative_evidence_refs", "norm_refs"):
+            anchor_payload[field] = tuple(anchor_payload.get(field, ()))
+        anchor = EAGPSAnchorV1(**anchor_payload)
         raw_cards = payload.get("cards")
         if not isinstance(raw_cards, list):
             raise ValueError("POSTGRES_PS_PREDICATE_PROPOSAL_CARDS_INVALID")
@@ -133,7 +141,7 @@ class PostgresPSPredicateProposalBatchStore:
                 **card_payload, proposal=proposal, card_digest=card_digest,
             ))
         payload["cards"] = tuple(cards)
-        batch = PredicateCardBatchV1(**payload, batch_digest=expected_digest)
+        batch = PredicateCardBatchV1(**payload, anchor=anchor, batch_digest=expected_digest)
         if batch.validate():
             raise ValueError("POSTGRES_PS_PREDICATE_PROPOSAL_CONTENT_ADDRESS_MISMATCH")
         return batch
