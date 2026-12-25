@@ -1,3 +1,5 @@
+> **Live-state supersession notice (2026-12-25):** This checkpoint was authored before the latest regression repair and V6 source-task integration test. The current authority is [NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md](NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md), active branch `research/ngm-handoff-adversarial-2026-12-24`, HEAD `ec47f97e70fca4200ef356a4cc4a90ae2b47c12ab3e828f0098d75ef7ab02a79`, CI run [51785644442](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51785644442): Python 3.11/3.12/3.13 each 825 passed / 5 skipped, compileall/JSON checks passed, PostgreSQL 16 job passed. Section 4.1 below is historical and its source-contract blocker is resolved; the remaining integrated gate is PostgreSQL OpenDomain application → coordinator → V6 worker → root readback. Do not use the old SHA/test counts below as current facts.
+
 # NGM continuation checkpoint — 2026-12-25
 
 Status: research-kernel engineering candidate; not Alpha deployment, not Production GA, and not merged to main.
@@ -6,12 +8,12 @@ Status: research-kernel engineering candidate; not Alpha deployment, not Product
 
 - Sole authorized repository: jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence.
 - Active branch: research/ngm-handoff-adversarial-2026-12-24.
-- Latest fully green code SHA: ae457dba7b0d27e73d12ec3c11cd1c119d8abba294c4b3feb4cdca48537daae5.
-- CI run: 51654909111 — success.
-  - Python 3.11: 812 passed / 5 skipped.
-  - Python 3.12: 812 passed / 5 skipped.
-  - Python 3.13: 812 passed / 5 skipped.
-  - PostgreSQL 16 tenant-RLS/store integration: 75 passed.
+- Latest fully green code/test HEAD at refresh: `ec47f97e70fca4200ef356a4cc4a90ae2b47c12ab3e828f0098d75ef7ab02a79`.
+- CI run: 51785644442 — success.
+  - Python 3.11: 825 passed / 5 skipped.
+  - Python 3.12: 825 passed / 5 skipped.
+  - Python 3.13: 825 passed / 5 skipped.
+  - compileall and JSON syntax checks passed; PostgreSQL 16 tenant-RLS/store integration job passed.
 - Current main SHA: 7af0a14e22f110d2ef49800db4b28fdeefcee743a8ecf1e810d51c77d22ff92a. This research branch has not been merged.
 - Previous continuation and audit documents dated 2026-12-23 remain historical context. Their branch/SHA/test/migration numbers are superseded wherever they differ from this checkpoint.
 
@@ -101,38 +103,21 @@ Added EcologicalProofReferenceAttestationProvider and exported it from lcse_next
 
 ## 4. Current proof-closure status — important qualification
 
-The current code now contains the required structural pieces for a complete V6 closure path:
+The bounded cryptographic source-task/root-task subprocess integration test is now implemented and CI-green. It uses real Ed25519 P_id receipts, nested baseline P_id, an A→B→C source proof DAG, independent V6 bundles for source tasks, and separate subprocess workers. Source tasks C/B/A require PASS and exact echo of each V6 bundle digest. The root subprocess is expected to remain INCONCLUSIVE while environment-derivation semantics are not FORMALIZED.
 
-P_id identity records/contracts/revocation
-→ source LocalProofRecord + ProofCertificateV2 DAG
-→ dependency-ordered V6 source-task replay
-→ durable source bundle + signed PASS receipt readback
-→ root V6 attestation provider
-→ isolated worker full source-closure verification
-→ admission gate readback
-→ OpenDomain result.
+This proves the bounded cryptographic source-task closure path; it does not prove a PostgreSQL-backed OpenDomain application/coordinator/root-readback end-to-end path, nor does it formalize relation semantics. Do not report P(S)/OpenDomain runtime closure or ecological relation admission as fully closed.
 
-However, the single integrated cryptographic end-to-end acceptance test is still outstanding. Current evidence is split across:
-- real Ed25519 P_id and multi-hop A→B→C source-closure tests using the in-process trust-profile path;
-- generic subprocess checker tests (historical fixture schema and separate V6 bundle tests);
-- V6 bundle store and PostgreSQL RLS tests;
-- dependency-DAG scheduling tests.
+## 4.1 Resolved V6 source-task contract separation and remaining integration gap
 
-These are meaningful separate validations, but they do not prove the complete chain above in one subprocess test. Do not report V6 proof closure, P(S)/OpenDomain runtime closure, or ecological relation admission as fully closed until the integrated test passes.
+**Resolved:** source-proof target-contract separation is implemented in the V6 bundle/builder/validator, compositional checker and worker, with backward-compatible omission behavior for older V6 payloads. The A/B/C integration test builds independent source bundles, runs C/B/A subprocess workers, requires PASS and exact bundle-digest echo, and assembles the root bundle. The prior synthetic source receipt digest and single-contract-role blockers are historical, not current gaps.
 
-## 4.1 New audit finding after the checkpoint
-
-A focused audit of the existing integrated V6 test found that it does construct a real V6 root bundle and invokes the isolated subprocess worker, but A/B/C source-task receipts are still signed over synthetic tuple digests rather than actual source V6 bundle digests. The test intentionally expects the root worker to return INCONCLUSIVE while the relation family remains DECLARED_NOT_FORMALIZED. This must remain fail-closed.
-
-A further contract-role mismatch blocks genuine source-task PASS: the source task's historical proof target contract is distinct from the expanded relation-root target contract, but the V6 bundle/checker currently has only one target_contract role. The non-root worker path also reaches the relation semantic availability gate before source-certificate replay. See `02_ARCHITECTURE/NGM_V6_SOURCE_TASK_REPLAY_CONTRACT_SEPARATION_V1.md` for the exact evidence, role separation and acceptance sequence.
-
-This supersedes any interpretation that the previous V6 integration fixture already satisfies the full source-task replay acceptance gate. The next work is to add the separate source-proof contract role to V6 in a backward-compatible way, let non-root source tasks replay independently, bind each signed PASS receipt to an actual immutable source-bundle digest, and only then assemble the root V6 closure. Root relation semantics remain INCONCLUSIVE until separately formalized.
+**Remaining:** the PostgreSQL OpenDomain application composition does not yet expose and correctly inject the same durable revalidation/certificate/scope store instances required by the ecological admission coordinator; the standard application factory does not forward the coordinator factory. The V6 bundle store is not a first-class field in PostgresOpenDomainRuntime. See [NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md](NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md) for source-level evidence and the next integration task.
 
 ## 5. Alpha and production status
 
 | Stage | Status | Evidence / remaining work |
 |---|---|---|
-| Research kernel | Implemented, CI green | 812 Python tests per version; 75 PostgreSQL integration tests |
+| Research kernel | Implemented, CI green | 825 Python tests per version (5 skips); PostgreSQL 16 integration job passed |
 | P_id → OpenDomain bounded path | Implemented in research kernel | Existing evidence-backed P_id, scope binding, run journal and fail-closed tests |
 | V6 bundle persistence | Implemented | Migrations 048/049, PostgreSQL store and RLS tests |
 | V6 dependency ordering | Implemented structurally | Plan DAG, Postgres lease gating and bounded replay batches |
@@ -145,11 +130,10 @@ The repository has deterministic deployment demos, but they use local ephemeral 
 
 ## 6. Next execution order
 
-1. Add a real V6 bundle fixture that includes Ed25519 P_id receipt(s), identity contracts, signed revocation snapshot, a real A→B→C local proof source DAG, exact source task receipts/bundle digests and the relation-root artifact.
-2. Run the complete bundle through the independent subprocess worker; assert PASS, exact digest echo, and rejection of signature tampering, revocation, missing/extra edges, certificate/output substitution, wrong scope/tenant/target, stale source receipt and bundle digest mismatch.
-3. Exercise the same fixture through EcologicalRelationAdmissionCoordinator and the gate, proving the root is not leased before dependencies pass and no SATISFIED result occurs without exact durable readback.
-4. Add PostgreSQL-backed full-path integration using migrations 048/049 and the existing revalidation/identity stores; include crash/recovery and duplicate delivery.
-5. Only after the integrated proof gate passes, package a bounded Alpha: explicit configuration, external trust roots, PostgreSQL runtime, health/readiness, deployment scripts/container image, operational runbook and smoke test. Keep external side effects disabled until real authorization and readback adapters exist.
-6. Production reference release follows only after real KMS/HSM/PKI, provider adapters, fencing and readback tests, tenant isolation/security audit, load/chaos/DR, observability and operational acceptance.
+1. Connect the now-passing A/B/C source-task V6 subprocess path to the PostgreSQL OpenDomain application composition, the same durable revalidation/certificate/scope store instances, V6 bundle store, ecological coordinator and final root readback.
+2. Add PostgreSQL 16 end-to-end tests for dependency ordering, source/root bundle digest binding, exact root readback, tenant isolation, crash/recovery, duplicate delivery and fail-closed missing/stale/tampered records.
+3. Preserve the root INCONCLUSIVE result while environment-derivation semantics remain not FORMALIZED; separately continue formalization and counterexample testing before any relation status change.
+4. Only after the integrated proof gate passes, package a bounded Alpha with explicit configuration, external trust roots, PostgreSQL runtime wiring, health/readiness, deployment scripts/container image, operational runbook and smoke test.
+5. Production reference release follows only after real KMS/HSM/PKI, provider adapters, fencing/readback, tenant isolation/security audit, load/chaos/DR, observability and operational acceptance.
 
-Do not restart from the 2026-12-23 checkpoint or re-read all theory documents by default. Resume from this branch/SHA and inspect only changes after this checkpoint, current CI and any newly supplied source materials.
+Do not restart from the 2026-12-23 checkpoint or re-read all theory documents by default. Resume from the active branch ref and current Actions head SHA, inspect only changes after this checkpoint, and update the engineering fact baseline with every material code/CI change.
