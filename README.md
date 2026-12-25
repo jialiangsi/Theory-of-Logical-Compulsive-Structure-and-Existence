@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**NGM Research Kernel / Engineering Candidate（2026-12-25）：当前分支 HEAD `ec47f97e70fca4200ef356a4cc4a90ae2b47c12ab3e828f0098d75ef7ab02a79`；CI run [51785644442](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51785644442) 全绿：Python 3.11/3.12/3.13 各 825 passed / 5 skipped，compileall/JSON 检查通过，PostgreSQL 16 集成 job 通过。真实 Ed25519 P_id + A→B→C source V6 bundle + 独立 subprocess 已有集成测试：source tasks PASS 且精确回显 bundle digest，root 在环境衍生关系语义尚未 FORMALIZED 时保持 INCONCLUSIVE。PostgreSQL bundle store、dependency DAG、source/root contract 分离已实现；但完整 PostgreSQL OpenDomain application → coordinator → root readback 一体化验收仍未完成。Alpha 未部署，Production GA 未开始。**
+**NGM Research Kernel / Engineering Candidate（2026-12-25）：最新代码/测试 HEAD `ab3ceb1a2aa516d35bc3f899319cd7898ca06bf17f96003bf4f2116b120b3311`；CI run [51787396433](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51787396433) 全绿：Python 3.11/3.12/3.13 各 825 passed / 5 skipped，compileall/JSON 检查通过，PostgreSQL 16 集成 75 passed。真实 Ed25519 P_id + A→B→C source-task V6 bundle/subprocess 集成测试已通过：source tasks PASS 且精确回显 bundle digest，root 在环境衍生关系语义尚未 FORMALIZED 时保持 INCONCLUSIVE。PostgreSQL OpenDomain runtime/application 现在复用同一组 proof runtime、V6 bundle、P_id stores，且真实 coordinator/gate/replay service 已通过 PostgreSQL composition test；但完整 relation-bearing OpenDomain request → A/B/C replay → root subprocess → durable root readback → final gate 的单一路径验收仍未完成。Alpha 未部署，Production GA 未开始。**
 
 当前工程事实权威基线为 [NGM_ENGINEERING_FACT_BASELINE_2026-12-25](00_PROJECT_CONTROL/NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md)。本基线以活动分支 ref、commit parent chain、Actions run 和代码核验为准；旧 checkpoint、项目状态和审计文件仅作为历史证据，冲突时不得引用其旧 SHA/测试数字/功能缺口。
 
@@ -69,19 +69,19 @@
 - L0–L4 规则注册/层级解析、有限域蕴含/冲突 checker 与 SQLiteRuleExpressionStore；
 - SQLiteEvidenceStore、SQLiteCandidateStore、SQLiteProtocolStore、SQLiteRuleStore、SQLiteRuleExpressionStore、SQLiteOperationStore、SQLitePlanContextStore、SQLiteLocalScopeStore 本地参考适配器；
 - PostgreSQL 16+ RuleProtocol、ProofRevalidation、Evidence、Candidate、L0-L4 Rule、Operation、PlanContext、LocalScope、BackendRegistry、RuleExpression、P_id identity/contract 等租户隔离 store；迁移 001–049、checksum/advisory-lock runner、RLS/FORCE RLS、列级最小权限、不可变记录与单调事件头数据库触发器；OpenDomainPipeline 已改为通用 EvidenceStorePort/CandidateStorePort/LocalScopeStorePort，可组合 PostgreSQL 证据、候选准入与 proof-lineage 存储；run_scoped 会持久化 scope expansion 和 proof-impact closure；PostgreSQL proof queue 具备 SKIP LOCKED lease acquisition、monotonic fencing token、renewal 与独立 lease audit chain；
-- 受限 NGM→V5 DEV-0.17 单结构桥接；V6 有界传递 source-closure、PostgreSQL immutable bundle store、root/source proof 分阶段 bundle 语义、proof-task dependency DAG、source/root target-contract separation、独立 worker 和 attestation provider 已实现。真实 Ed25519 P_id + A→B→C source-task V6 bundle/subprocess 集成测试已通过；root 语义结论仍 INCONCLUSIVE，且完整 PostgreSQL OpenDomain application/coordinator/root readback E2E 尚未通过。
+- 受限 NGM→V5 DEV-0.17 单结构桥接；V6 有界传递 source-closure、PostgreSQL immutable bundle store、root/source proof 分阶段 bundle 语义、proof-task dependency DAG、source/root target-contract separation、独立 worker 和 attestation provider 已实现。真实 Ed25519 P_id + A→B→C source-task V6 bundle/subprocess 集成测试已通过；PostgreSQL OpenDomain runtime/application 已通过真实 coordinator/gate/replay service 的 composition test；完整 relation-bearing app→A/B/C replay→root subprocess→durable root readback E2E 仍待验收，root 语义结论仍 INCONCLUSIVE。
 
 SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产 KMS/HSM、外部可信来源或真实 Provider。PostgreSQL adapter 与迁移路径已具备，但未经过真实部署、压力/混沌/灾备与安全验收。当前内核不签发生产 capability，也不执行外部副作用。
 
 ## 验证（2026-12-25 当前分支）
 
 - 当前隔离研究分支：research/ngm-handoff-adversarial-2026-12-24。
-- 当前研究分支 HEAD：`ec47f97e70fca4200ef356a4cc4a90ae2b47c12ab3e828f0098d75ef7ab02a79`。
-- 当前 CI：run 51785644442，success；Python 3.11/3.12/3.13 各 825 passed / 5 skipped；compileall/JSON 检查通过；PostgreSQL 16 tenant-RLS/store integration job 通过。
+- 当前研究分支代码/测试 HEAD：`ab3ceb1a2aa516d35bc3f899319cd7898ca06bf17f96003bf4f2116b120b3311`。
+- 当前 CI：run 51787396433，success；Python 3.11/3.12/3.13 各 825 passed / 5 skipped；compileall/JSON 检查通过；PostgreSQL 16 tenant-RLS/store integration 75 passed。
 - 当前 main HEAD：7af0a14e22f110d2ef49800db4b28fdeefcee743a8ecf1e810d51c77d22ff92a；研究分支尚未合并到 main。
 - 迁移 048/049 新增 tenant-scoped immutable V6 replay bundle store、append-only audit chain、RLS/FORCE RLS 和最小权限 runtime grants。
 - 研究分支测试结果只证明相应自动化环境中的有限代码路径；不证明全局开放域完备、真实外部 PKI/KMS、商业 Provider、副作用执行、长期负载/灾备或 Production GA。
-- 尚未完成的关键发布门槛：将上述真实 A/B/C subprocess 闭包路径与 PostgreSQL 16 durable stores、标准 PostgresOpenDomainApplication composition、EcologicalRelationAdmissionCoordinator 和 root bundle/receipt readback 接成单一端到端验收；当前 application composition 未暴露 coordinator factory，runtime factory 的依赖注入也不足以自然提供同一组 revalidation/certificate store 实例。
+- 尚未完成的关键发布门槛：将已经接通的 PostgreSQL 16 durable stores、标准 PostgresOpenDomainApplication、EcologicalRelationAdmissionCoordinator 和真实 A/B/C source/root subprocess path 接成单一 relation-bearing request 端到端验收，覆盖 exact root bundle/receipt readback、crash/recovery、duplicate delivery、wrong tenant、stale digest、missing bundle、tampered receipt 和 source omission。当前 application composition 与同实例依赖注入已完成并有 75 项 PostgreSQL CI 验证；尚缺的是执行级完整闭环验收。
 
 ## SIR Schema 版本
 
