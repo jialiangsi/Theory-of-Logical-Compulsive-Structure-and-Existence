@@ -85,6 +85,10 @@ FOR EACH ROW EXECUTE FUNCTION lcse_guard_ps_predicate_proposal_batch_event_immut
 CREATE OR REPLACE FUNCTION lcse_guard_ps_predicate_proposal_batch_event_head_update()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'LCSE_PS_PREDICATE_PROPOSAL_BATCH_EVENT_HEAD_IMMUTABLE'
+            USING ERRCODE = '23514';
+    END IF;
     IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
         OR NEW.last_sequence <> OLD.last_sequence + 1
         OR NEW.last_hash IS NULL OR NEW.last_hash = OLD.last_hash THEN
@@ -93,10 +97,10 @@ BEGIN
     END IF;
     RETURN NEW;
 END
-$$;
+$;
 
 CREATE TRIGGER lcse_ps_predicate_proposal_batch_event_head_guard
-BEFORE UPDATE ON lcse_ps_predicate_proposal_batch_event_head
+BEFORE UPDATE OR DELETE ON lcse_ps_predicate_proposal_batch_event_head
 FOR EACH ROW EXECUTE FUNCTION lcse_guard_ps_predicate_proposal_batch_event_head_update();
 
 ALTER TABLE lcse_ps_predicate_proposal_batch ENABLE ROW LEVEL SECURITY;
