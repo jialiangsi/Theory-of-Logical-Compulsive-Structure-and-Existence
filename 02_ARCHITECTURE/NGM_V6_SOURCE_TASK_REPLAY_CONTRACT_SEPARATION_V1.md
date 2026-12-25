@@ -3,8 +3,8 @@
 **Status (2026-12-26):** V6 source/root contract separation, exact source revalidation-scope attestation, PostgreSQL A/B/C/root readback and the single relation-bearing authenticated OpenDomainPipeline integration are IMPLEMENTED AND CI VERIFIED.
 **Current authority:** [NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md](../00_PROJECT_CONTROL/NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md).
 **Active branch:** `research/ngm-handoff-adversarial-2026-12-24`.
-**Last green code/test HEAD:** `39666b902f9f0271abe6c9fa22c7373900fd3fff003139a2128e902521b02f32`.
-**CI:** [51840185292](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51840185292) — Python 3.11/3.12/3.13 each 858 passed / 6 skipped; PostgreSQL 16 integration 82 passed; Alpha Compose PostgreSQL acceptance 82 passed; compileall/JSON checks passed.
+**Last green code/test HEAD:** `330b5e7fed96f0105329dbed81b6c381105d17b33b698c4c0456bf34e0d3d3eb`.
+**CI:** [51841866906](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51840185292) — Python 3.11/3.12/3.13 each 863 passed / 6 skipped; PostgreSQL 16 integration 82 passed; Alpha Compose PostgreSQL acceptance 82 passed; compileall/JSON checks passed.
 
 ## 1. Why two contract roles are required
 

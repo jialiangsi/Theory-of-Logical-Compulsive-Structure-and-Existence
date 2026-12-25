@@ -1,3 +1,5 @@
+> **Deployment status (2026-12-26):** This directory is a PostgreSQL acceptance harness only. The codebase now has an optional authenticated `/v1/open-domain/protocol-handoffs` API route, but there is no API-serving Compose service, production composition root, real OIDC/JWKS configuration or trusted external provider deployment. Do not describe this harness as an Alpha API deployment. Current code/CI facts: [NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md](../../00_PROJECT_CONTROL/NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md).
+
 # NGM Alpha PostgreSQL acceptance deployment
 
 This is the first reproducible Alpha deployment unit: an isolated PostgreSQL 16 environment plus the complete PostgreSQL integration acceptance suite. It is deliberately a **simulation/test-adapter deployment**, not a production API service and not a claim that external execution providers are production-ready.
