@@ -251,6 +251,8 @@ def create_postgres_open_domain_runtime(
                 raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_STORE_CONTEXT_MISMATCH")
     ecological_coordinator = None
     if ecological_relation_admission_coordinator_factory is not None:
+        if identity_reducer is None or identity_record_store is None or identity_contract_store is None:
+            raise ValueError("POSTGRES_OPEN_DOMAIN_COORDINATOR_P_ID_STORES_REQUIRED")
         dependencies = PostgresOpenDomainCoordinatorDependencies(
             tenant_context=tenant_context,
             evidence_store=evidence_store,
@@ -269,6 +271,11 @@ def create_postgres_open_domain_runtime(
         ecological_coordinator = ecological_relation_admission_coordinator_factory(
             dependencies,
         )
+        replay_service = getattr(ecological_coordinator, "replay_service", None)
+        admission_gate = getattr(ecological_coordinator, "admission_gate", None)
+        identity_resolver = getattr(
+            getattr(identity_reducer, "projector", None), "resolver", None,
+        )
         if (
             not callable(getattr(ecological_coordinator, "evaluate", None))
             or getattr(ecological_coordinator, "local_scope_store", None) is not local_scope_store
@@ -277,13 +284,25 @@ def create_postgres_open_domain_runtime(
             or getattr(ecological_coordinator, "target_contract_store", None) is not proof_target_contract_store
             or getattr(ecological_coordinator, "artifact_store", None) is not ecological_relation_artifact_store
             or getattr(ecological_coordinator, "proof_replay_bundle_store", None) is not proof_replay_bundle_store
-            or getattr(
-                getattr(ecological_coordinator, "replay_service", None), "worker", None,
-            ) is not proof_revalidation_runtime.worker
-            or getattr(
-                getattr(ecological_coordinator, "replay_service", None),
-                "local_scope_store", None,
-            ) is not local_scope_store
+            or getattr(replay_service, "worker", None) is not proof_revalidation_runtime.worker
+            or getattr(replay_service, "revalidation_store", None) is not proof_revalidation_store
+            or getattr(replay_service, "local_scope_store", None) is not local_scope_store
+            or getattr(admission_gate, "local_scope_store", None) is not local_scope_store
+            or getattr(admission_gate, "revalidation_store", None) is not proof_revalidation_store
+            or getattr(admission_gate, "certificate_store", None) is not proof_certificate_store
+            or getattr(admission_gate, "target_contract_store", None) is not proof_target_contract_store
+            or getattr(admission_gate, "artifact_store", None) is not ecological_relation_artifact_store
+            or getattr(admission_gate, "evidence_store", None) is not evidence_store
+            or getattr(admission_gate, "rule_store", None) is not proof_revalidation_runtime.rule_store
+            or getattr(admission_gate, "receipt_verifier", None) is not proof_revalidation_runtime.receipt_verifier
+            or getattr(admission_gate, "identity_record_store", None) is not identity_record_store
+            or getattr(admission_gate, "identity_receipt_verifier", None)
+                is not getattr(identity_reducer, "receipt_verifier", None)
+            or getattr(admission_gate, "identity_contract_store", None) is not identity_contract_store
+            or getattr(admission_gate, "identity_contract_verifier", None)
+                is not getattr(identity_resolver, "contract_verifier", None)
+            or getattr(admission_gate, "target_contract_verifier", None)
+                is not proof_revalidation_runtime.semantic_checker.target_contract_verifier
         ):
             raise ValueError("OPEN_DOMAIN_RUNTIME_ECOLOGICAL_COORDINATOR_WIRING_INVALID")
     pipeline = OpenDomainPipeline(
