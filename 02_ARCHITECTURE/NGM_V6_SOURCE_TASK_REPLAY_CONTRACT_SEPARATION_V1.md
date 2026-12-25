@@ -1,10 +1,10 @@
 # V6 source-task replay contract separation — implementation and acceptance record
 
-**Status:** V6 source-task contract separation and PostgreSQL OpenDomain/coordinator composition are IMPLEMENTED AND TESTED; full relation-bearing PostgreSQL execution/root-readback E2E remains pending.  
-**Current authority:** [NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md](../00_PROJECT_CONTROL/NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md).  
+**Status:** V6 source-task/root contract separation, exact source revalidation-scope attestation and PostgreSQL A/B/C/root-readback path are IMPLEMENTED AND CI VERIFIED. The single top-level relation-bearing OpenDomain application → source DAG → root replay/readback → final gate path remains a separate acceptance gate.  
+**Current authority:** [NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md](../00_PROJECT_CONTROL/NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md).  
 **Active branch:** `research/ngm-handoff-adversarial-2026-12-24`.  
-**Verified code/test HEAD:** `ab3ceb1a2aa516d35bc3f899319cd7898ca06bf17f96003bf4f2116b120b3311`.  
-**CI:** [51787396433](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51787396433) — Python 3.11/3.12/3.13 each 825 passed / 5 skipped; PostgreSQL 16 integration 75 passed.
+**Last green code/test HEAD:** `2441c67c68df149c92522d56cf565d74ba4881584136de7b2390bb2a05086b66`.  
+**CI:** [51821297161](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51821297161) — Python 3.11/3.12/3.13 each 830 passed / 5 skipped; PostgreSQL 16 integration 77 passed; Alpha Compose config and image build passed.
 
 > Historical design notes below have been replaced by the current implementation facts. Do not treat the former “single target_contract” blocker or synthetic source-receipt digest as current.
 
@@ -82,3 +82,25 @@ Only after this execution gate passes should bounded Alpha packaging begin. Prod
 ## 6. Non-negotiable semantic boundary
 
 A source-task PASS only proves that the pinned independent checker accepted that source V6 replay input. It does not prove the relation. The relation-root result must remain INCONCLUSIVE until its semantic obligations have an independently specified, formalized and adversarially tested checker. Do not loosen this gate to make integration tests return SATISFIED.
+
+
+## 5. Local-proof attestation schema v3: exact source revalidation scope
+
+The historical source proof scope and the scope under which the source task was independently revalidated are separate objects and are both bound:
+
+- `source_scope_snapshot` remains the immutable historical OpenDomain scope snapshot projected to the local proof's original `LocalScope`.
+- `source_revalidation_scope` is the exact `LocalScope` from the persisted source V6 bundle's revalidation plan. It is required by local-proof attestation schema `lcse-ecological-proof-reference-attestation/3`.
+- The attestation validates that the revalidation scope digest equals `task.new_scope_digest`, and that its tenant/scope identity is bound to the source proof.
+- `EcologicalProofReferenceAttestationProvider` resolves the exact source V6 bundle and includes `source_bundle.plan.new_scope` in the attestation digest.
+- `HMACReferenceTrustProfile`/the worker verifies the source receipt against this attested source revalidation scope, not by substituting the relation-root bundle's plan scope.
+- `proof_replay_bundle.py` hydrates older P_id attestations that omit the optional field as `None`, preserving historical payload compatibility; local-proof schema v3 requires the field.
+
+This corrects a false scope substitution: a source receipt must be verified against the exact scope for which its source task was executed. The relation-root expanded target contract remains a separate root-level obligation.
+
+## 6. Current verified paths and remaining integration boundary
+
+- In-process A/B/C tests use real Ed25519 participant P_id receipts, exact source bundles and independent source-task subprocess workers.
+- PostgreSQL integration persists the V6 bundles, executes A/B/C source tasks, builds the relation-root bundle, invokes the root worker and reads the root result back by the exact receipt `input_bundle_digest`.
+- The root relation remains INCONCLUSIVE while environment-derivation semantics are not FORMALIZED. This is the correct fail-closed outcome.
+- The separate PostgreSQL OpenDomain application test covers P_id → SIR P_ID/P_TASK/P_EXEC → RuleProtocol → signed readback/recovery and independent object/semantic/evidence-axis reproof.
+- Still open: a single relation-bearing top-level `OpenDomainProtocolApplicationService` request that drives the A/B/C source DAG, relation-root subprocess/readback and final gate decision through one complete invocation. Do not mark U12 complete for that combined path until its test is green.
