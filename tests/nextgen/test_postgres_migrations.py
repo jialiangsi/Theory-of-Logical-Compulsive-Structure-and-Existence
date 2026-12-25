@@ -3398,6 +3398,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert dependencies.proof_replay_bundle_store is app_proof_runtime.input_bundle_store
     assert dependencies.identity_record_store is app_bundle.runtime.identity_record_store
     assert dependencies.identity_contract_store is app_bundle.runtime.identity_contract_store
+    assert dependencies.identity_reducer is app_bundle.runtime.pipeline.identity_reducer
     assert dependencies.identity_record_store.tenant_context == app_context.current
     assert dependencies.identity_contract_store.tenant_context == app_context.current
     assert app_bundle.runtime.proof_replay_bundle_store is app_proof_runtime.input_bundle_store
