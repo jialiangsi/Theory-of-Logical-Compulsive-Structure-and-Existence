@@ -750,7 +750,7 @@ def test_snapshot_ps_projector_preserves_incomplete_language_and_unknown_evidenc
     )
     incomplete = incomplete_service.reduce(make_scope(), evidence_snapshot(), now=NOW)
     assert incomplete.status == PSIdentityLockStatus.BOUNDED_ONLY
-    assert incomplete.ps_status == "MINIMAL_WITHIN_GENERATED_CANDIDATES"
+    assert incomplete.ps_status == "SEARCH_INCOMPLETE"
 
     unknown_service, _ = make_service(
         projector=SnapshotPSReductionProjector(
