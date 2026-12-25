@@ -4189,10 +4189,88 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         object_axis_result.identity_bindings[0].scope_digest
     )
 
+    # The third independent expansion changes only the evidence projection:
+    # same object universe and semantic bindings, with one additional verified
+    # evidence record for an already-declared claim.
+    evidence_axis_evidence_id = "evidence:postgres:evidence-axis-reproof"
+    evidence_axis_claim = next(
+        item for item in claims if item.claim_id == CLAIM.claim_id
+    )
+    evidence_axis_payload = {
+        "claim_id": evidence_axis_claim.claim_id,
+        "tenant_ref": tenant,
+        "scope_id": evidence_axis_claim.scope_id,
+        "subject_ref": evidence_axis_claim.subject_ref,
+        "predicate_ref": evidence_axis_claim.predicate_ref,
+        "object_ref": evidence_axis_claim.object_ref,
+        "semantics_version": evidence_axis_claim.semantics_version,
+    }
+    evidence_axis_record = EvidenceRecord(
+        evidence_axis_evidence_id,
+        evidence_axis_claim.claim_id,
+        "SUPPORTS",
+        "source:postgres:evidence-axis-reproof",
+        "family:postgres:evidence-axis-reproof",
+        evidence_axis_claim.scope_id,
+        (now - timedelta(minutes=1)).isoformat(),
+        evidence_axis_payload,
+        digest(evidence_axis_payload),
+        EvidenceVerification.VERIFIED,
+        (now + timedelta(hours=1)).isoformat(),
+        ("source-doc:postgres:evidence-axis-reproof",),
+    )
+    evidence_axis_receipt = evidence_verifier.sign(
+        evidence_axis_record,
+        verified_at=now.isoformat(),
+        expires_at=(now + timedelta(hours=1)).isoformat(),
+    )
+    assert seed_evidence_store.append_evidence(
+        evidence_axis_record, receipt=evidence_axis_receipt, now=now,
+    )
+    evidence_axis_snapshot = seed_evidence_store.snapshot(now=now)
+    evidence_axis_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        evidence_axis_snapshot,
+        claim_ids=semantic_axis_scope.claim_refs,
+        scope_id=semantic_axis_scope.scope_id,
+    )
+    evidence_axis_scope = replace(
+        semantic_axis_scope, evidence_domain=evidence_axis_domain,
+    )
+    assert evidence_axis_scope.validate() == ()
+    assert (
+        evidence_axis_scope.object_domain.snapshot_digest
+        == semantic_axis_scope.object_domain.snapshot_digest
+    )
+    assert (
+        evidence_axis_scope.semantic_domain.snapshot_digest
+        == semantic_axis_scope.semantic_domain.snapshot_digest
+    )
+    assert (
+        evidence_axis_scope.evidence_domain.snapshot_digest
+        != semantic_axis_scope.evidence_domain.snapshot_digest
+    )
+    evidence_axis_delta = ScopeExpansionDelta(
+        new_scope=evidence_axis_scope.to_local_scope(),
+        added_evidence_refs=(evidence_axis_evidence_id,),
+    )
+    expanded_evidence_head = runtime.local_scope_store.expand_scope(
+        evidence_axis_delta, expected_version=3, now=now,
+    )
+    assert (
+        expanded_evidence_head.scope.scope_digest
+        == evidence_axis_scope.to_local_scope().scope_digest
+    )
+    evidence_axis_result = run_postgres_axis_reproof(
+        evidence_axis_scope, "evidence-axis-reproof",
+    )
+    assert evidence_axis_result.identity_bindings[0].scope_digest != (
+        semantic_axis_result.identity_bindings[0].scope_digest
+    )
+
     renewed_app_request = replace(
         request(),
         request_id="request:postgres:authenticated-handoff:renewed-scope-handoff",
-        scope_snapshot_ref="open-domain-scope-sha256:" + semantic_axis_scope.scope_digest,
+        scope_snapshot_ref="open-domain-scope-sha256:" + evidence_axis_scope.scope_digest,
     )
     # The first protocol's readback evidence is now present in the full tenant
     # evidence-store snapshot but is not part of this scope's evidence-domain
@@ -4209,8 +4287,8 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert renewed_handoff.open_domain_result.overall_status == "COMPLETED"
     assert renewed_handoff.open_domain_result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
     renewed_binding = renewed_handoff.open_domain_result.identity_bindings[0]
-    assert renewed_binding.scope_digest == semantic_axis_result.identity_bindings[0].scope_digest
-    assert renewed_binding.identity_contract_ref == semantic_axis_result.identity_bindings[0].identity_contract_ref
+    assert renewed_binding.scope_digest == evidence_axis_result.identity_bindings[0].scope_digest
+    assert renewed_binding.identity_contract_ref == evidence_axis_result.identity_bindings[0].identity_contract_ref
     assert renewed_handoff.handoff.lifecycle_state == "VERIFIED_COMMITTED"
     renewed_protocol_id = renewed_handoff.handoff.protocol_id
     assert renewed_protocol_id != protocol_id
