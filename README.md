@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**NGM Research Kernel / Engineering Candidate（2026-12-26）：最近全绿代码/测试 HEAD `ef6f6859282eaa2356ca04d006e0ad26615bc4cb8cb4110e2825681d28da7051`；CI run [51830942600](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51830942600) is green: Python 3.11/3.12/3.13 each **844 passed / 6 skipped**, PostgreSQL 16 **82 passed**, Alpha Compose PostgreSQL acceptance **82 passed**, compileall and JSON syntax checks passed. U21 的 EAG-PS proposal bridge 已接入 `EvidenceBackedPSReductionSourceResolver`、P_id projector/独立回放和 PostgreSQL OpenDomain runtime：tenant/scope/precision/evidence/universe-bound Anchor 与完整 ProposalCardBatch 通过 migration 052/053 持久化；批次按 anchor 唯一约束，P_id 验证可在原 proposal provider 离线时精确重放已持久化批次。PostgreSQL 端到端测试以确定性 test provider 覆盖 P_id reduction、批次持久化、独立 receipt revalidation 和 recovery。**但候选语法仍严格限于冻结的 EXISTS/EQ/NE 有限语言；尚无生产 AI semantic proposal provider、完整开放域谓词语法或全局 P(S) 完备性证明，故一般 P(S) 仍为 PARTIAL。** 协议交接的关系门禁 fail-closed 已验证：只有 `NOT_REQUIRED` 或 `TRUE` 可进入 SIR/RuleProtocol；FALSE、UNKNOWN、CONFLICT、INCONCLUSIVE 均在 SIR 构建前拒绝。P_id 续期状态机、同 scope 多版本合同、OpenDomain 三轴 object/semantic/evidence reproof、冻结输入 scope 持久化、SIR P_ID/P_TASK/P_EXEC 类型分离与 owner binding、V6 source/root contract separation、A/B/C subprocess 和 PostgreSQL root readback 均已实现并通过对应测试。关系根在环境衍生语义尚未 FORMALIZED 时保持 INCONCLUSIVE。OpenDomain 应用→SIR/RuleProtocol→PostgreSQL signed readback/recovery 与 A/B/C→root readback 两条路径分别通过；单一 relation-bearing OpenDomain application request 串联两条路径的验收仍未完成。Alpha PostgreSQL acceptance harness 已可复现，但尚无真实 provider/API 服务部署；Production GA 未开始。**
+**NGM Research Kernel / Engineering Candidate（2026-12-26）：最近全绿代码/测试 HEAD `a496eadb2c2e3c490a5d23e2b52bbb64470d95e2e84ac92fcb1a4ac4db799ae3`；CI run [51838746558](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51838746558) 全绿：Python 3.11/3.12/3.13 各 858 passed / 6 skipped，PostgreSQL 16 82 passed，Alpha Compose PostgreSQL acceptance 82 passed，compileall/JSON 检查通过。U21/U22 已实现 bounded EAG-PS 提案桥、资源受限 subprocess adapter、SEARCH_INCOMPLETE 非PASS状态和 transient pre-batch failure 的 PREPARED same-scope retry。U12 新增 PostgreSQL 真实 A/B/C/root replay 在认证 OpenDomainApplicationService 边界内运行，并由 OpenDomainProtocolApplicationService 在候选查找/SIR/RuleProtocol 前拒绝 INCONCLUSIVE relation gate；该测试使用薄 pipeline adapter，真实 OpenDomainPipeline 的完整组合仍待验收。一般 P(S) 仍限 EXISTS/EQ/NE 有限语法，不是全局开放域完备性。关系根在环境衍生语义未 FORMALIZED 时保持 INCONCLUSIVE。Alpha Compose 是 PostgreSQL 验收 harness，不是已部署 API 服务；Production GA 未开始。**
 
 当前工程事实权威基线为 [NGM_ENGINEERING_FACT_BASELINE_2026-12-26](00_PROJECT_CONTROL/NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md)，续接检查点为 [NGM_CONTINUATION_CHECKPOINT_2026-12-26](00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-26.md)，工程单元清单为 [NGM_ENGINEERING_UNIT_REGISTRY_V2](00_PROJECT_CONTROL/NGM_ENGINEERING_UNIT_REGISTRY_V2.md)，PostgreSQL 迁移审计为 [POSTGRES_MIGRATION_AUDIT_2026-12-26](00_PROJECT_CONTROL/POSTGRES_MIGRATION_AUDIT_2026-12-26.md)，关系门禁审计为 [OPEN_DOMAIN_PROTOCOL_RELATION_GATE_AUDIT_2026-12-26](00_PROJECT_CONTROL/OPEN_DOMAIN_PROTOCOL_RELATION_GATE_AUDIT_2026-12-26.md)，EAG-PS 提案桥审计为 [EAG_PS_DISCOVERY_BRIDGE_AUDIT_2026-12-26](00_PROJECT_CONTROL/EAG_PS_DISCOVERY_BRIDGE_AUDIT_2026-12-26.md)，Alpha 验收环境说明见 [deploy/alpha](deploy/alpha/README.md)。以活动分支 ref、commit parent chain、仓库 API pushed_at、Actions run 和实际代码为准；旧 checkpoint、项目状态和审计文件仅作为历史证据，冲突时不得引用其旧 SHA/测试数字/功能缺口。
 
@@ -56,6 +56,8 @@
 
 ## 当前参考内核
 
+> **历史模块清单：** 以下长篇模块盘点保留早期工程记录，可能包含旧迁移编号、旧完成度或旧验证结果；不得据此判断当前进度。当前事实以本文件顶部状态、NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md 和 NGM_ENGINEERING_UNIT_REGISTRY_V2.md 为准。
+
 实现位于 `src/lcse_nextgen`，测试位于 `tests/nextgen`。当前已有：
 - 完整结构运算的 Nmind/ThinkGraph/Event 结构模型、双 checker 与 fail-closed StructuralRuntime；
 - SIR/0.1、SIR/0.2 候选验证，以及 RuleProtocol 请求编译/状态机；
@@ -73,9 +75,9 @@
 
 SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产 KMS/HSM、外部可信来源或真实 Provider。PostgreSQL adapter 与迁移路径已具备，但未经过真实部署、压力/混沌/灾备与安全验收。当前内核不签发生产 capability，也不执行外部副作用。
 
-## 验证（2026-12-25 当前分支）
+## 历史验证快照（2026-12-25，已被 2026-12-26 基线取代）
 
-- 当前隔离研究分支：research/ngm-handoff-adversarial-2026-12-24。
+- **历史快照，仅供审计：** 当前分支/HEAD/CI 以顶部 2026-12-26 状态和实时 GitHub API 为准。
 - 当前研究分支代码/测试 HEAD：`ab3ceb1a2aa516d35bc3f899319cd7898ca06bf17f96003bf4f2116b120b3311`。
 - 当前 CI：run 51787396433，success；Python 3.11/3.12/3.13 各 825 passed / 5 skipped；compileall/JSON 检查通过；PostgreSQL 16 tenant-RLS/store integration 75 passed。
 - 当前 main HEAD：7af0a14e22f110d2ef49800db4b28fdeefcee743a8ecf1e810d51c77d22ff92a；研究分支尚未合并到 main。
