@@ -29,6 +29,7 @@ TARGET = ("object:target",)
 def anchor():
     return EAGPSAnchorV1(
         anchor_ref="anchor:deployment",
+        tenant_ref="tenant:deployment",
         scope_ref="scope:deployment:local",
         precision_ref="precision:declared",
         positive_evidence_refs=("evidence:positive",),
