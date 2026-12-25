@@ -227,8 +227,8 @@ class PostgresPSIdentityTargetContractStore:
                 cursor.execute(
                     "SELECT contract_ref,content_digest,scope_digest,contract_json "
                     "FROM lcse_ps_identity_target_contract "
-                    "WHERE tenant_id=%s AND scope_id=%s AND target_structure_ref=%s AND scope_digest=%s",
-                    (tenant_id, contract.scope_id, contract.target_structure_ref, contract.scope_digest),
+                    "WHERE tenant_id=%s AND contract_ref=%s",
+                    (tenant_id, contract.contract_ref),
                 )
                 row = cursor.fetchone()
                 if row is None:
@@ -264,7 +264,9 @@ class PostgresPSIdentityTargetContractStore:
 
     def get(
         self, tenant_ref: str, scope_id: str, target_ref: str,
-        scope_digest: str | None = None,
+        scope_digest: str | None = None, *,
+        contract_ref: str | None = None,
+        now: datetime | None = None,
     ) -> PSIdentityTargetContractV1 | None:
         tenant_id = self._tenant_id()
         if tenant_ref != tenant_id:
@@ -276,47 +278,67 @@ class PostgresPSIdentityTargetContractStore:
                 scope_digest is not None
                 and (not isinstance(scope_digest, str) or not scope_digest.strip())
             )
+            or (
+                contract_ref is not None
+                and (not isinstance(contract_ref, str) or not contract_ref.strip())
+            )
+            or (now is not None and (not isinstance(now, datetime) or now.tzinfo is None))
         ):
             raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_LOOKUP_INVALID")
+        clauses = [
+            "tenant_id=%s", "scope_id=%s", "target_structure_ref=%s",
+        ]
+        params: list[Any] = [tenant_id, scope_id, target_ref]
+        if scope_digest is not None:
+            clauses.append("scope_digest=%s")
+            params.append(scope_digest)
+        if contract_ref is not None:
+            clauses.append("contract_ref=%s")
+            params.append(contract_ref)
+        if now is not None:
+            instant = now.astimezone(timezone.utc)
+            clauses.extend([
+                "(contract_json->>'issued_at')::timestamptz <= %s",
+                "(contract_json->>'expires_at')::timestamptz > %s",
+            ])
+            params.extend([instant, instant])
+        query = (
+            "SELECT contract_ref,content_digest,scope_digest,contract_json "
+            "FROM lcse_ps_identity_target_contract WHERE "
+            + " AND ".join(clauses) + " ORDER BY created_at DESC"
+        )
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
                 self._set_tenant(cursor, tenant_id)
-                if scope_digest is None:
-                    cursor.execute(
-                        "SELECT contract_ref,content_digest,scope_digest,contract_json "
-                        "FROM lcse_ps_identity_target_contract "
-                        "WHERE tenant_id=%s AND scope_id=%s AND target_structure_ref=%s "
-                        "ORDER BY created_at DESC LIMIT 2",
-                        (tenant_id, scope_id, target_ref),
-                    )
-                    rows = cursor.fetchall()
-                    if len(rows) > 1:
-                        raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_SCOPE_DIGEST_REQUIRED")
-                    row = rows[0] if rows else None
-                else:
-                    cursor.execute(
-                        "SELECT contract_ref,content_digest,scope_digest,contract_json "
-                        "FROM lcse_ps_identity_target_contract "
-                        "WHERE tenant_id=%s AND scope_id=%s AND target_structure_ref=%s AND scope_digest=%s",
-                        (tenant_id, scope_id, target_ref, scope_digest),
-                    )
-                    row = cursor.fetchone()
-                if row is None:
+                cursor.execute(query, tuple(params))
+                rows = cursor.fetchall()
+                if not rows:
                     connection.commit()
                     return None
-                stored = self._row_dict(cursor, row)
+                if contract_ref is not None and len(rows) != 1:
+                    raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_REF_NOT_UNIQUE")
+                if scope_digest is None and contract_ref is None:
+                    row_digests = {
+                        self._row_dict(cursor, row)["scope_digest"] for row in rows
+                    }
+                    if len(row_digests) > 1:
+                        raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_SCOPE_DIGEST_REQUIRED")
+                stored = self._row_dict(cursor, rows[0])
                 payload = self._json_object(stored["contract_json"])
                 if len(_canonical(payload).encode("utf-8")) > self.max_contract_bytes:
                     raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_READBACK_TOO_LARGE")
                 contract = self._contract_from_payload(payload)
-                if (contract.contract_ref != stored["contract_ref"]
+                if (
+                    contract.contract_ref != stored["contract_ref"]
                     or contract.content_digest != stored["content_digest"]
                     or contract.tenant_ref != tenant_id
                     or contract.scope_id != scope_id
                     or contract.target_structure_ref != target_ref
                     or contract.scope_digest != stored["scope_digest"]
-                    or (scope_digest is not None and contract.scope_digest != scope_digest)):
+                    or (scope_digest is not None and contract.scope_digest != scope_digest)
+                    or (contract_ref is not None and contract.contract_ref != contract_ref)
+                ):
                     raise ValueError("POSTGRES_PS_IDENTITY_CONTRACT_READBACK_BINDING_MISMATCH")
             connection.commit()
             return contract
