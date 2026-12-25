@@ -23,6 +23,7 @@ from .postgres_proof_target_contract_store import PostgresProofTargetContractSto
 from .postgres_ecological_relation_proof_artifact_store import PostgresEcologicalRelationProofArtifactStore
 from .postgres_ps_identity_store import PostgresPSIdentityRecordStore
 from .postgres_ps_identity_contract_store import PostgresPSIdentityTargetContractStore
+from .postgres_ps_predicate_proposal_batch_store import PostgresPSPredicateProposalBatchStore
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class PostgresOpenDomainCoordinatorDependencies:
     identity_contract_store: PostgresPSIdentityTargetContractStore | None
     identity_reducer: Any
     proof_revalidation_runtime: Any
+    predicate_proposal_batch_store: PostgresPSPredicateProposalBatchStore | None = None
 
 
 @dataclass(frozen=True)
@@ -61,6 +63,7 @@ class PostgresOpenDomainRuntime:
     proof_target_contract_store: PostgresProofTargetContractStore | None = None
     ecological_relation_artifact_store: PostgresEcologicalRelationProofArtifactStore | None = None
     proof_revalidation_runtime: Any | None = None
+    predicate_proposal_batch_store: PostgresPSPredicateProposalBatchStore | None = None
 
 
 def create_postgres_open_domain_runtime(
@@ -78,6 +81,7 @@ def create_postgres_open_domain_runtime(
     verify_certificate_integrity_on_startup: bool = True,
     identity_reducer: Any | None = None,
     proof_revalidation_runtime: Any | None = None,
+    predicate_proposal_batch_store: PostgresPSPredicateProposalBatchStore | None = None,
     ecological_relation_admission_coordinator_factory: Callable[
         [PostgresOpenDomainCoordinatorDependencies], Any
     ] | None = None,
@@ -225,6 +229,10 @@ def create_postgres_open_domain_runtime(
     )
     identity_record_store = None
     identity_contract_store = None
+    if predicate_proposal_batch_store is not None and not isinstance(
+        predicate_proposal_batch_store, PostgresPSPredicateProposalBatchStore,
+    ):
+        raise ValueError("POSTGRES_OPEN_DOMAIN_PREDICATE_PROPOSAL_STORE_INVALID")
     if identity_reducer is not None:
         identity_record_store = getattr(identity_reducer, "record_store", None)
         if not isinstance(identity_record_store, PostgresPSIdentityRecordStore):
@@ -234,9 +242,30 @@ def create_postgres_open_domain_runtime(
         identity_contract_store = getattr(source_resolver, "contract_store", None)
         if not isinstance(identity_contract_store, PostgresPSIdentityTargetContractStore):
             raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_CONTRACT_POSTGRES_STORE_REQUIRED")
-        if not identity_record_store.verify_schema() or not identity_contract_store.verify_schema():
+        resolver_proposal_store = getattr(source_resolver, "proposal_batch_store", None)
+        if predicate_proposal_batch_store is not None and resolver_proposal_store is not predicate_proposal_batch_store:
+            raise ValueError("POSTGRES_OPEN_DOMAIN_PREDICATE_PROPOSAL_STORE_WIRING_MISMATCH")
+        predicate_proposal_batch_store = resolver_proposal_store
+        if predicate_proposal_batch_store is not None and not isinstance(
+            predicate_proposal_batch_store, PostgresPSPredicateProposalBatchStore,
+        ):
+            raise ValueError("POSTGRES_OPEN_DOMAIN_PREDICATE_PROPOSAL_POSTGRES_STORE_REQUIRED")
+        if (
+            not identity_record_store.verify_schema()
+            or not identity_contract_store.verify_schema()
+            or (
+                predicate_proposal_batch_store is not None
+                and (
+                    not predicate_proposal_batch_store.verify_schema()
+                    or not predicate_proposal_batch_store.verify_integrity()
+                )
+            )
+        ):
             raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_SCHEMA_NOT_READY")
-        for store in (identity_record_store, identity_contract_store):
+        stores_to_bind = [identity_record_store, identity_contract_store]
+        if predicate_proposal_batch_store is not None:
+            stores_to_bind.append(predicate_proposal_batch_store)
+        for store in stores_to_bind:
             store_context = getattr(store, "tenant_context", None)
             context_matches = (
                 store_context is tenant_context
@@ -279,6 +308,7 @@ def create_postgres_open_domain_runtime(
             identity_contract_store=identity_contract_store,
             identity_reducer=identity_reducer,
             proof_revalidation_runtime=proof_revalidation_runtime,
+            predicate_proposal_batch_store=predicate_proposal_batch_store,
         )
         ecological_coordinator = ecological_relation_admission_coordinator_factory(
             dependencies,
@@ -344,4 +374,5 @@ def create_postgres_open_domain_runtime(
         proof_target_contract_store=proof_target_contract_store,
         ecological_relation_artifact_store=ecological_relation_artifact_store,
         proof_revalidation_runtime=proof_revalidation_runtime,
+        predicate_proposal_batch_store=predicate_proposal_batch_store,
     )
