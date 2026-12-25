@@ -152,6 +152,8 @@ def create_fastapi_app(
     *,
     readiness_probe: Callable[[], bool] | None = None,
     max_body_bytes: int = 1_048_576,
+    protocol_application: Any | None = None,
+    protocol_readiness_probe: Callable[[], bool] | None = None,
 ):
     """Create a no-CORS-by-default API; all write execution stays in application service."""
     try:
@@ -166,6 +168,15 @@ def create_fastapi_app(
     probe = readiness_probe or getattr(application, "verify_schema", None)
     if not callable(probe):
         raise ValueError("OPEN_DOMAIN_API_READINESS_PROBE_REQUIRED")
+    if protocol_application is not None:
+        if not callable(getattr(protocol_application, "execute_and_handoff", None)):
+            raise ValueError("OPEN_DOMAIN_API_PROTOCOL_APPLICATION_INVALID")
+        if getattr(protocol_application, "application_service", None) is not application.service:
+            raise ValueError("OPEN_DOMAIN_API_PROTOCOL_APPLICATION_MISMATCH")
+        if not callable(protocol_readiness_probe):
+            raise ValueError("OPEN_DOMAIN_API_PROTOCOL_READINESS_PROBE_REQUIRED")
+    elif protocol_readiness_probe is not None:
+        raise ValueError("OPEN_DOMAIN_API_PROTOCOL_READINESS_PROBE_WITHOUT_APPLICATION")
 
     app = FastAPI(
         title="LCSE OpenDomain API",
@@ -184,6 +195,9 @@ def create_fastapi_app(
     def ready():
         try:
             healthy = probe()
+            if protocol_application is not None:
+                protocol_healthy = protocol_readiness_probe()
+                healthy = healthy is True and protocol_healthy is True
         except Exception:
             healthy = False
         if type(healthy) is not bool or not healthy:
@@ -238,6 +252,77 @@ def create_fastapi_app(
             if str(exc) == "OPEN_DOMAIN_TENANT_QUOTA_EXCEEDED":
                 raise HTTPException(status_code=429, detail="tenant_quota_exceeded") from None
             raise HTTPException(status_code=503, detail="open_domain_service_unavailable") from None
+
+    if protocol_application is not None:
+        @app.post("/v1/open-domain/protocol-handoffs")
+        def create_protocol_handoff(
+            payload: dict,
+            authorization: str | None = Header(default=None, alias="Authorization"),
+            idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+        ):
+            try:
+                principal = _principal_from_bearer(authorization)
+                claim_payload = payload.get("claim")
+                if not isinstance(claim_payload, dict):
+                    raise ValueError("OPEN_DOMAIN_CLAIM_REQUIRED")
+                claim = ClaimRecord(
+                    claim_id=claim_payload["claim_id"],
+                    subject_ref=claim_payload["subject_ref"],
+                    predicate_ref=claim_payload["predicate_ref"],
+                    object_ref=claim_payload["object_ref"],
+                    scope_id=claim_payload["scope_id"],
+                    semantics_version=claim_payload["semantics_version"],
+                )
+                if not isinstance(idempotency_key, str):
+                    raise ValueError("IDEMPOTENCY_KEY_REQUIRED")
+                request = OpenDomainRequest(
+                    request_id=idempotency_key,
+                    claim=claim,
+                    scope_id=payload["scope_id"],
+                    prompt=payload["prompt"],
+                    max_candidates=payload.get("max_candidates", 8),
+                    scope_snapshot_ref=payload["scope_snapshot_ref"],
+                )
+                result = protocol_application.execute_and_handoff(
+                    principal,
+                    request,
+                    idempotency_key=idempotency_key,
+                    candidate_id=payload.get("candidate_id"),
+                )
+                return _jsonable(result)
+            except CredentialError:
+                raise HTTPException(status_code=401, detail="invalid_bearer_credential") from None
+            except PermissionError as exc:
+                status = 401 if str(exc) in {
+                    "OPEN_DOMAIN_PRINCIPAL_REQUIRED", "OPEN_DOMAIN_PRINCIPAL_INVALID",
+                } else 403
+                raise HTTPException(
+                    status_code=status, detail="authentication_or_authorization_failed",
+                ) from None
+            except ValueError as exc:
+                code = str(exc)
+                if code in {
+                    "OPEN_DOMAIN_PROTOCOL_RELATION_GATE_NOT_SATISFIED",
+                    "OPEN_DOMAIN_PROTOCOL_CANDIDATE_NOT_EXECUTABLE",
+                    "OPEN_DOMAIN_PROTOCOL_CANDIDATE_SELECTION_NOT_UNIQUE",
+                }:
+                    raise HTTPException(
+                        status_code=409, detail={"code": code},
+                    ) from None
+                raise HTTPException(
+                    status_code=422, detail={"code": "invalid_open_domain_protocol_request"},
+                ) from None
+            except RuntimeError as exc:
+                code = str(exc)
+                if code == "OPEN_DOMAIN_TENANT_QUOTA_EXCEEDED":
+                    raise HTTPException(status_code=429, detail="tenant_quota_exceeded") from None
+                if code == "OPEN_DOMAIN_PROTOCOL_IDENTITY_SEARCH_INCOMPLETE_RETRYABLE":
+                    raise HTTPException(
+                        status_code=503,
+                        detail={"code": code},
+                        headers={"Retry-After": "1"},
+                    ) from None
+                raise HTTPException(status_code=503, detail="open_domain_service_unavailable") from None
 
     @app.exception_handler(Exception)
     async def unhandled_exception(_request, _exc):
