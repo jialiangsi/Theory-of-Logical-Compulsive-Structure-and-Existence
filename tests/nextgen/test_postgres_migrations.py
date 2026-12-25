@@ -4032,7 +4032,7 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         identity_record_store = PostgresPSIdentityRecordStore(
             app_factory, tenant_context=tenant_context, verify_on_startup=False,
         )
-        for contract in (*context["contracts"].values(), context["baseline_contract"]):
+        for contract in context["contracts"].values():
             identity_contract_store.put(contract, now=now)
         for record in (*context["participant_records"].values(), context["baseline_record"]):
             identity_record_store.put(record, now=now)
