@@ -1464,7 +1464,7 @@ class OpenDomainPipeline:
         }[_relation_gate_status]
         result = OpenDomainRunResult(
             request.request_id, request.claim.claim_id, request.scope_id, tuple(results),
-            datetime.now(timezone.utc).isoformat(), run_evidence_snapshot_digest,
+            now.isoformat(), run_evidence_snapshot_digest,
             overall_status=overall_status,
             relation_value=_relation_value,
             relation_graph_digest=_relation_graph_digest,
