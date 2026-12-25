@@ -959,6 +959,8 @@ class OpenDomainPipeline:
         _input_evidence_snapshot_digest: str = "",
         _identity_evidence_snapshot_digest: str = "",
         _identity_evidence_snapshot: EvidenceStoreSnapshot | None = None,
+        _identity_renewal_request_ref: str = "",
+        _identity_renewal_request_digest: str = "",
     ) -> OpenDomainRunResult:
         now = datetime.now(timezone.utc) if now is None else now
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -1449,6 +1451,8 @@ class OpenDomainPipeline:
                 "LOCKED_WITHIN_SCOPE" if _identity_bindings else "NOT_REQUIRED"
             ),
             identity_bindings=_identity_bindings,
+            identity_renewal_request_ref=_identity_renewal_request_ref,
+            identity_renewal_request_digest=_identity_renewal_request_digest,
         )
         if journal is not None:
             result_payload = _run_result_to_payload(result)
@@ -3240,6 +3244,14 @@ class OpenDomainPipeline:
             _input_evidence_snapshot_digest=frozen_input_evidence_snapshot_digest,
             _identity_evidence_snapshot_digest=identity_evidence_snapshot_digest,
             _identity_evidence_snapshot=identity_input_snapshot,
+            _identity_renewal_request_ref=(
+                pending_renewal_request.request_ref
+                if pending_renewal_request is not None else ""
+            ),
+            _identity_renewal_request_digest=(
+                pending_renewal_request.request_digest
+                if pending_renewal_request is not None else ""
+            ),
         )
         if self.run_store is not None:
             journal = self.run_store.get(request.request_id)
