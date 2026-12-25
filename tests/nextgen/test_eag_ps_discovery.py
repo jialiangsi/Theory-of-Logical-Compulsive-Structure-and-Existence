@@ -165,7 +165,7 @@ def test_proposal_batch_rejects_candidate_ast_substitution_after_rehash():
     forged_body = card.body()
     forged_body["op"] = "NE"
     forged = replace(card, op="NE", card_digest=digest(forged_body))
-    assert "PREDICATE_CARD_CANDIDATE_ID_INVALID" in forged.validate()
+    assert "EAG_PS_PREDICATE_CARD_CANDIDATE_ID_INVALID" in forged.validate()
     with pytest.raises(ValueError, match="PREDICATE_CARD_BINDING_INVALID"):
         compile_predicate_cards(
             anchor(), (forged,), schema=SCHEMA, constants=CONSTANTS,
