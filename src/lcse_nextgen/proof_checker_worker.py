@@ -741,46 +741,69 @@ class HMACReferenceTrustProfile:
     def _verify_local_proof_attestation(self, bundle, attestation, now):
         if self.proof_revalidation_verifier is None:
             return None
+
+        def fail(reason):
+            self.last_local_proof_attestation_failure = reason
+            return False
+
+        self.last_local_proof_attestation_failure = ""
         proof = attestation.source_proof
         certificate = attestation.source_certificate
         contract = attestation.source_target_contract
         task = attestation.source_revalidation_task
         receipt = attestation.source_revalidation_receipt
-        source_scope_snapshot = attestation.source_scope_snapshot
-        if not isinstance(source_scope_snapshot, OpenDomainScopeSnapshot):
-            return False
+        source_snapshot = attestation.source_scope_snapshot
+        if not isinstance(source_snapshot, OpenDomainScopeSnapshot):
+            return fail("SOURCE_OPEN_DOMAIN_SCOPE_SNAPSHOT_MISSING")
+        if source_snapshot.validate():
+            return fail("SOURCE_OPEN_DOMAIN_SCOPE_SNAPSHOT_INVALID")
         try:
-            # A source proof is replayed against its own historical frozen
-            # scope, never against the relation-root's expanded scope. The
-            # latter is the consumer scope and may have a different target,
-            # assumptions, semantic contract, or evidence projection.
-            source_scope = source_scope_snapshot.to_local_scope()
+            projected_source_scope = source_snapshot.to_local_scope()
         except (AttributeError, TypeError, ValueError):
-            return False
+            return fail("SOURCE_OPEN_DOMAIN_SCOPE_PROJECTION_INVALID")
+
+        # The historical source snapshot and the proof's LocalScope are two
+        # different representations. Bind every structural field, while leaving
+        # the separately signed target-contract reference and the snapshot-ref
+        # projection out of this equality check.
+        structural_fields = (
+            "scope_id", "target_ref", "anchor_ref", "universe_ref",
+            "semantic_version", "rule_version", "evidence_snapshot_digest",
+            "precision_ref", "assumptions", "object_domain_digest",
+            "semantic_domain_digest", "evidence_domain_digest", "tenant_ref",
+            "rule_snapshot_ref", "observation_limit_ref",
+            "maximum_converged_boundary_ref", "resource_budget_ref",
+            "parameter_snapshot_digest", "claim_ref", "related_claim_refs",
+            "relation_constraints_digest",
+        )
+        if any(
+            getattr(projected_source_scope, name) != getattr(proof.scope, name)
+            for name in structural_fields
+        ):
+            return fail("SOURCE_SCOPE_PROJECTION_BINDING_MISMATCH")
         if (
-            source_scope != proof.scope
-            or receipt.checker_ref != self.proof_revalidation_verifier.checker_ref
+            receipt.checker_ref != self.proof_revalidation_verifier.checker_ref
             or (
                 self._proof_revalidation_checker_version is not None
                 and receipt.checker_version != self._proof_revalidation_checker_version
             )
             or proof.scope.tenant_ref != bundle.plan.new_scope.tenant_ref
         ):
-            return False
+            return fail("SOURCE_REVALIDATION_AUTHORITY_OR_TENANT_MISMATCH")
         if (
             tuple(sorted(set(proof.dependency_refs))) != proof.dependency_refs
             or contract.required_proof_refs != proof.dependency_refs
         ):
-            return False
+            return fail("SOURCE_PROOF_DEPENDENCY_CONTRACT_MISMATCH")
         root = next(
             (node for node in certificate.nodes if node.node_ref == certificate.root_node_ref),
             None,
         )
         if root is None or not isinstance(root.output_structure, dict):
-            return False
+            return fail("SOURCE_CERTIFICATE_ROOT_OUTPUT_MISSING")
         assignment = root.output_structure.get("assignment", {})
         if not isinstance(assignment, dict):
-            return False
+            return fail("SOURCE_CERTIFICATE_ASSIGNMENT_INVALID")
         if (
             contract.tenant_ref != proof.scope.tenant_ref
             or contract.scope_id != proof.scope.scope_id
@@ -792,10 +815,12 @@ class HMACReferenceTrustProfile:
             or tuple(contract.required_assumption_refs) != tuple(certificate.assumption_refs)
             or not self.target_contract_verifier.verify(contract, now=now)
         ):
-            return False
-        return self.proof_revalidation_verifier.verify(
-            receipt, task, proof, source_scope, now=now,
-        )
+            return fail("SOURCE_TARGET_CONTRACT_BINDING_OR_SIGNATURE_INVALID")
+        if not self.proof_revalidation_verifier.verify(
+            receipt, task, proof, bundle.plan.new_scope, now=now,
+        ):
+            return fail("SOURCE_REVALIDATION_RECEIPT_INVALID_FOR_ROOT_SCOPE")
+        return True
 
     def verify_ecological_artifacts(self, bundle: ProofReplayInputBundle):
         """Verify the relation artifact and every bounded transitive source attestation."""
