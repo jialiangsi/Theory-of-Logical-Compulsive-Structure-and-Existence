@@ -1,5 +1,8 @@
 # NGM P_id / OpenDomain closure audit delta — 2026-12-23
 
+> **Historical audit snapshot (2026-12-23):** This document records the code and CI state at its original date. Its branch/SHA/test counts and any later-described missing features are not the current authority. Use [NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md](NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md) for current implementation status, latest HEAD/CI and remaining gaps.
+
+
 **Status:** VERIFIED RESEARCH-KERNEL AUDIT DELTA — NOT A PRODUCTION OR ALPHA ACCEPTANCE  
 **Repository:** `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`  
 **Branch:** `research/ngm-proof-closure-admission-gate-2026-12-23`  
