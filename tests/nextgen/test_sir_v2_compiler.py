@@ -47,10 +47,16 @@ def fragments():
     task=compile_dsl_constraint(program({"op":"GE","args":[
         {"field":"cpu"},{"const":2,"type":"Int"}]}),SCHEMA,
         binding("constraint:task",ConstraintKind.P_TASK,"source:task"))
+    execution_binding=replace(
+        binding("constraint:execution",ConstraintKind.P_EXEC,"source:execution"),
+        owner_ref="set-balance",
+    )
+    execution=compile_dsl_constraint(program({"op":"GE","args":[
+        {"field":"cpu"},{"const":2,"type":"Int"}]}),SCHEMA,execution_binding)
     postcondition=compile_dsl_constraint(program({"op":"EQ","args":[
         {"field":"identity_state"},{"const":"UNKNOWN","type":"String"}]}),SCHEMA,
         binding("balance-updated",ConstraintKind.POSTCONDITION,"source:postcondition"))
-    return identity,task,postcondition
+    return identity,task,execution,postcondition
 
 def assembly_context():
     node=sample()
@@ -89,7 +95,8 @@ def test_dsl_fragments_assemble_into_valid_but_non_admissible_sir_v2():
     assert "SIR_V2_TRUSTED_EXECUTION_PLAN_REQUIRED" in artifact.validation.unresolved
     assert artifact.sir.identity_constraint_refs==("constraint:id",)
     assert artifact.sir.task_constraint_refs==("constraint:task",)
-    assert artifact.sir.source_refs==("source:identity","source:postcondition","source:task")
+    assert artifact.sir.environment_constraint_refs==("constraint:execution",)
+    assert artifact.sir.source_refs==("source:execution","source:identity","source:postcondition","source:task")
     assert artifact.sir.think_graph.nodes[0].postcondition_contract_required is True
     assert artifact.sir.think_graph.nodes[0].postcondition_witnesses
     assert artifact.sir.think_graph.nodes[0].readback_contract.contract_ref==artifact.sir.readback_contracts[0].contract_id
