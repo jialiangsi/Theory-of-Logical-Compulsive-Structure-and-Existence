@@ -10,6 +10,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from lcse_nextgen.eag_ps import (
     digest, evaluate_candidate_table, generate_finite_candidates,
 )
+from lcse_nextgen.eag_ps_discovery import (
+    EAGPSAnchorV1, PredicateProposalV1,
+)
 from lcse_nextgen.model import FourValue
 from lcse_nextgen.open_domain import (
     OpenDomainRunResult, _run_result_from_payload, _run_result_to_payload,
@@ -40,6 +43,97 @@ from lcse_nextgen.ps_identity_sources import (
 )
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
+
+
+class _MemoryPSProposalBatchStore:
+    def __init__(self, tenant_ref):
+        self._tenant_ref = tenant_ref
+        self._batches = {}
+
+    def tenant_context(self):
+        return self._tenant_ref
+
+    def put(self, batch, *, now=None):
+        if batch.tenant_ref != self._tenant_ref or batch.validate():
+            raise ValueError("MEMORY_PROPOSAL_BATCH_BINDING_INVALID")
+        existing = self._batches.get(batch.batch_digest)
+        if existing is not None and existing != batch:
+            raise ValueError("MEMORY_PROPOSAL_BATCH_DIGEST_CONFLICT")
+        self._batches[batch.batch_digest] = batch
+        return existing is None
+
+    def get_by_digest(self, batch_digest):
+        return self._batches.get(batch_digest)
+
+    def get_for_anchor(self, anchor_digest, *, scope_ref, universe_digest):
+        matches = [
+            item for item in self._batches.values()
+            if item.anchor_digest == anchor_digest
+            and item.scope_ref == scope_ref
+            and item.universe_digest == universe_digest
+        ]
+        if len(matches) > 1:
+            raise ValueError("MEMORY_PROPOSAL_BATCH_ANCHOR_AMBIGUOUS")
+        return matches[0] if matches else None
+
+    def verify_integrity(self):
+        return all(
+            item.tenant_ref == self._tenant_ref and not item.validate()
+            for item in self._batches.values()
+        )
+
+
+class _FinitePredicateProposalProvider:
+    def __init__(self, generator_ref, generator_version, *, complete=True):
+        self.generator_ref = generator_ref
+        self.generator_version = generator_version
+        self.complete = complete
+        self.calls = 0
+
+    def propose(self, anchor, *, schema, constants, universe_refs, rows, now):
+        self.calls += 1
+        generation = generate_finite_candidates(schema, constants)
+        atoms = generation.candidates if self.complete else generation.candidates[:1]
+        evidence_refs = tuple(sorted(
+            set(anchor.positive_evidence_refs) | set(anchor.negative_evidence_refs)
+        ))
+        if not evidence_refs:
+            raise ValueError("TEST_PROPOSAL_PROVIDER_NO_EVIDENCE")
+        counterexamples = (universe_refs[-1],) if universe_refs else ()
+        return tuple(
+            PredicateProposalV1(
+                proposal_ref="proposal:" + atom.candidate_id,
+                anchor_ref=anchor.anchor_ref,
+                scope_ref=anchor.scope_ref,
+                op=atom.op,
+                field=atom.field,
+                field_type=atom.field_type,
+                value=atom.value,
+                definition=f"Finite proposal for {atom.op} on {atom.field}.",
+                evidence_refs=evidence_refs,
+                counterexample_refs=counterexamples,
+                generator_ref=self.generator_ref,
+                generator_version=self.generator_version,
+                semantics_version="EAG-PS/0.2.0",
+            )
+            for atom in atoms
+        )
+
+
+def _with_predicate_proposals(base_resolver, tenant_ref, *, complete=True):
+    store = _MemoryPSProposalBatchStore(tenant_ref)
+    provider = _FinitePredicateProposalProvider(
+        "eag-ps-finite-enumerator", "0.2.0", complete=complete,
+    )
+    resolver = EvidenceBackedPSReductionSourceResolver(
+        contract_store=base_resolver.contract_store,
+        contract_verifier=base_resolver.contract_verifier,
+        evidence_verifier=base_resolver.evidence_verifier,
+        revocation_verifier=base_resolver.revocation_verifier,
+        predicate_proposal_provider=provider,
+        proposal_batch_store=store,
+    )
+    return resolver, provider, store
 CHECKER = "checker:eag-ps-independent:v2"
 ISSUER = "issuer:p-id-control-plane:v2"
 VERIFIER_ID = "ed25519:p-id-receipts:key-v2"
@@ -838,6 +932,58 @@ def test_signed_identity_contract_and_evidence_backed_projector_issue_p_id_lock(
     assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE, result.issues
     assert result.receipt.identity_contract_ref == contract.contract_ref
     assert result.proof_record.instance_ref == "object:a"
+
+
+
+
+
+def test_eag_ps_proposal_batch_is_persisted_once_and_replayed_for_p_id_lock():
+    scope, snapshot, base_resolver, contract, _verifier, _signer = _evidence_backed_fixture()
+    resolver, provider, store = _with_predicate_proposals(
+        base_resolver, scope.tenant_ref, complete=True,
+    )
+    projector = SnapshotPSReductionProjector(resolver)
+    service, _ = make_service(projector=projector)
+
+    result = service.reduce(scope, snapshot, now=NOW)
+    assert result.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE, result.issues
+    assert provider.calls == 1
+    batches = tuple(store._batches.values())
+    assert len(batches) == 1
+    batch = batches[0]
+    assert batch.anchor.tenant_ref == scope.tenant_ref
+    assert batch.anchor.scope_ref == scope.to_identity_local_scope("object:a").scope_digest
+    assert batch.validate() == ()
+
+    projection = projector.project(
+        scope, snapshot, target_structure_ref="object:a",
+        generation=None, now=NOW,
+    )
+    assert projection.predicate_batch_digest == batch.batch_digest
+    generation = projector.generation_for_projection(projection)
+    assert generation.status.value == "GENERATION_COMPLETE_WITHIN_BOUNDS"
+    assert provider.calls == 1
+
+    assert service.verify_record(
+        scope=scope, evidence_snapshot=snapshot,
+        receipt_ref=result.receipt_ref, now=NOW,
+    ) == ()
+    assert provider.calls == 1
+
+
+def test_eag_ps_proposal_subset_stays_bounded_and_cannot_issue_p_id_lock():
+    scope, snapshot, base_resolver, _contract, _verifier, _signer = _evidence_backed_fixture()
+    resolver, provider, store = _with_predicate_proposals(
+        base_resolver, scope.tenant_ref, complete=False,
+    )
+    service, _ = make_service(projector=SnapshotPSReductionProjector(resolver))
+    result = service.reduce(scope, snapshot, now=NOW)
+    assert result.status == PSIdentityLockStatus.BOUNDED_ONLY
+    assert result.ps_status == "MINIMAL_WITHIN_GENERATED_CANDIDATES"
+    assert result.receipt is None
+    assert provider.calls == 1
+    assert len(store._batches) == 1
+    assert next(iter(store._batches.values())).validate() == ()
 
 
 def test_evidence_backed_projector_preserves_conflict_and_missing_attribute_as_unknown():
