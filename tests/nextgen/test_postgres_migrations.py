@@ -3569,6 +3569,11 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         identity_reducer=app_identity_reducer,
         proof_revalidation_runtime=app_proof_runtime,
         ecological_relation_admission_coordinator_factory=coordinator_factory,
+        # The approved contract is issued at now + 2 minutes by the renewal
+        # workflow below. Pin this application clock beyond that instant so
+        # the protocol request tests the valid-current-contract path rather
+        # than racing wall-clock time against a future-dated contract.
+        clock=lambda: now + timedelta(minutes=5),
     )
     dependencies = coordinator_dependencies["value"]
     assert dependencies.proof_revalidation_runtime is app_proof_runtime
