@@ -4056,6 +4056,9 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         independent_checker = SimpleNamespace(
             checker_ref=context["source_checker_ref"],
             checker_version=context["source_checker_version"],
+            check=lambda *args, **kwargs: context["worker"].check_with_certificate(
+                *args, **kwargs,
+            ),
             check_with_bundle=context["worker"].check_with_bundle,
             check_with_certificate=context["worker"].check_with_certificate,
         )
