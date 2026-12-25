@@ -876,8 +876,22 @@ class ProofReplayInputBundleBuilder:
 
         old_snapshot = self._scope_snapshot(proof.scope)
         new_snapshot = self._scope_snapshot(plan.new_scope)
+        # Evidence-domain digests bind not only evidence rows and receipts but also
+        # the evaluation instant used to derive ACTIVE/EXPIRED status. Rebuild the
+        # slice at the exact instant frozen in the committed new-scope snapshot;
+        # using wall-clock "now" would make an otherwise identical PostgreSQL
+        # readback produce a different projection digest during replay.
+        evidence_evaluated_at = (
+            datetime.fromisoformat(
+                new_snapshot.evidence_domain.evaluated_at.replace("Z", "+00:00"),
+            )
+            if new_snapshot is not None
+            else now
+        )
         evidence_snapshot = self.evidence_store.snapshot_for_claims(
-            plan.new_scope.claim_refs, plan.new_scope.scope_id,
+            plan.new_scope.claim_refs,
+            plan.new_scope.scope_id,
+            now=evidence_evaluated_at,
         )
         rule_snapshot = self.rule_store.snapshot()
         if (
