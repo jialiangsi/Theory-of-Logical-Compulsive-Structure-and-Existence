@@ -121,19 +121,29 @@ class OpenDomainSIRBuilder:
         if len(matches) != 1 or not matches[0].admissible:
             raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_RESULT_NOT_ADMISSIBLE")
         candidate_record = self.candidate_store.get(candidate_id)
+        if candidate_record is None:
+            raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_STORE_RECORD_MISSING")
+        if candidate_record.candidate.candidate_id != candidate_id:
+            raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_STORE_ID_MISMATCH")
+        if candidate_record.claim_id != result.claim_id:
+            raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_STORE_CLAIM_MISMATCH")
         if (
-            candidate_record is None
-            or candidate_record.candidate.candidate_id != candidate_id
-            or candidate_record.claim_id != result.claim_id
-            or candidate_record.scope_id != result.scope_id
+            candidate_record.scope_id != result.scope_id
             or candidate_record.candidate.scope_id != result.scope_id
-            or candidate_record.candidate.scope_digest != result.result_scope_digest
-            or candidate_record.state is not CandidateState.VALIDATED_WITHIN_SCOPE
-            or candidate_record.formal_status is not CheckStatus.PASS
-            or candidate_record.evidence_value is not FourValue.TRUE
-            or not self.candidate_store.is_admissible(candidate_id, now=self._result_time(result))
         ):
-            raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_STORE_BINDING_INVALID")
+            raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_STORE_SCOPE_MISMATCH")
+        if candidate_record.candidate.scope_digest != result.result_scope_digest:
+            raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_STORE_SCOPE_DIGEST_MISMATCH")
+        if candidate_record.state is not CandidateState.VALIDATED_WITHIN_SCOPE:
+            raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_STORE_STATE_NOT_ADMISSIBLE")
+        if candidate_record.formal_status is not CheckStatus.PASS:
+            raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_STORE_FORMAL_STATUS_NOT_PASS")
+        if candidate_record.evidence_value is not FourValue.TRUE:
+            raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_STORE_EVIDENCE_NOT_TRUE")
+        if not self.candidate_store.is_admissible(
+            candidate_id, now=self._result_time(result),
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_STORE_ADMISSIBILITY_EXPIRED")
         candidate_digest = digest(asdict(candidate_record.candidate))
         target_structure_ref = getattr(
             getattr(request, "claim", None), "subject_ref", "",
