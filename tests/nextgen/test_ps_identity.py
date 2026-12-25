@@ -967,6 +967,8 @@ def test_eag_ps_proposal_batch_is_persisted_once_and_replayed_for_p_id_lock():
     assert generation.status.value == "GENERATION_COMPLETE_WITHIN_BOUNDS"
     assert provider.calls == 1
 
+    # Revalidation must replay the durable exact batch without the live proposal provider.
+    resolver.predicate_proposal_provider = None
     assert service.verify_record(
         scope=scope, evidence_snapshot=snapshot,
         receipt_ref=result.receipt_ref, now=NOW,
