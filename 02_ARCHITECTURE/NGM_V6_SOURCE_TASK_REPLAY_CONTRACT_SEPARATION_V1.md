@@ -1,80 +1,84 @@
-# V6 source-task replay contract separation — engineering decision
+# V6 source-task replay contract separation — implementation and acceptance record
 
-Status: design constraint identified from the 2026-12-25 branch audit. No production PASS is claimed by this note.
+**Status:** IMPLEMENTED AND TESTED IN THE NGM RESEARCH KERNEL; PostgreSQL OpenDomain/coordinator/root-readback composition remains an integration gap.  
+**Current authority:** [NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md](../00_PROJECT_CONTROL/NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md).  
+**Active branch:** `research/ngm-handoff-adversarial-2026-12-24`.  
+**Verified code/test HEAD:** `ec47f97e70fca4200ef356a4cc4a90ae2b47c12ab3e828f0098d75ef7ab02a79`.  
+**CI:** [51785644442](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51785644442) — Python 3.11/3.12/3.13 each 825 passed / 5 skipped; PostgreSQL 16 integration job passed.
 
-## 1. Current evidence
+> Historical design notes below have been replaced by the current implementation facts. Do not treat the former “single target_contract” blocker or synthetic source-receipt digest as current.
 
-The active branch is `research/ngm-handoff-adversarial-2026-12-24`. The latest code checkpoint `ae457dba7b0d27e73d12ec3c11cd1c119d8abba294c4b3feb4cdca48537daae5` is CI-green: Python 3.11/3.12/3.13 each report 812 passed and 5 skipped; PostgreSQL 16 reports 75 passed. The following observations are from source inspection at that exact code checkpoint.
+## 1. Why two contract roles are required
 
-The test `test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding` already constructs:
-- two real Ed25519 P_id receipts and identity contracts;
-- a signed revocation snapshot;
-- a relation-root V6 bundle;
-- a P_id baseline attestation and a local proof source chain A→B→C;
-- an isolated subprocess invocation with a separately pinned trust-profile file;
-- tampering cases for a local receipt, P_id receipt, baseline P_id receipt, target contract and trust root.
+A relation-scoped replay has two different proof targets:
 
-It is an important integration fixture, but it is not yet the complete acceptance test:
-1. The A/B/C source-task receipts are currently signed over a synthetic digest derived from `proof_ref`, `certificate_digest`, `source_scope_digest`, `source_contract_ref` and `plan_id`; this is not the digest of an actual V6 source-task bundle.
-2. The test's root subprocess decision is explicitly expected to be `INCONCLUSIVE`. This is appropriate while the relation family remains `DECLARED_NOT_FORMALIZED`; it is not evidence of an accepted ecological relation conclusion.
-3. The source-task V6 bundles are not independently replayed to PASS and then read back by their exact bundle digest before their receipts are placed into the root bundle.
+- **Relation target contract:** binds the expanded relation scope, relation artifact, root certificate, target assignment and expected relation conclusion.
+- **Source proof target contract:** binds a non-root source certificate to its own historical `LocalScope`, target structure, effect, assignment and dependency set.
 
-Do not remove the `INCONCLUSIVE` semantic gate to make the test green. A trust-profile allowlist and valid cryptographic source closure do not formalize a relation's domain semantics.
+A local source proof cannot be validated by pretending its historical `LOCAL_PROOF:PROVEN` output is the relation root's `ECOLOGICAL_RELATION:...:PROVEN` output. Nor may either contract be skipped. The source contract establishes the source certificate's own target; the independent checker separately determines whether that source proof remains replay-compatible in the expanded scope.
 
-## 2. Contract-role mismatch blocking actual source-task PASS
+## 2. Implemented contract separation
 
-A V6 bundle currently has one `target_contract`, obtained by the builder from `plan.new_scope.target_contract_ref`. For a relation-root task this is the correct relation target contract: it binds the expanded relation scope, relation artifact, target assignment and expected relation conclusion.
+The active code now implements the separation across:
 
-A local source proof has a different target contract:
-- `EcologicalProofReferenceAttestation.source_target_contract` is bound to the historical source proof's own `LocalScope`;
-- it validates the source certificate's root structure/effect/assignment and exact dependency set;
-- its contract reference is not the expanded relation scope's root target contract reference.
+- `src/lcse_nextgen/proof_replay_bundle.py`
+  - `ProofReplayInputBundle` has the optional typed `source_proof_target_contract` field.
+  - Legacy V6 canonical payloads omit the field when absent, preserving prior canonical digest compatibility.
+  - Builder resolves a non-root source contract using the source proof's historical `target_contract_ref`.
+  - Root tasks retain the expanded relation target contract and relation attestation graph.
+- `src/lcse_nextgen/finite_rule_compositional_checker.py`
+  - Accepts `source_proof_target_contract` separately from the relation target.
+  - Validates the source contract against historical proof scope and source certificate root output/dependencies.
+  - Continues to use the relation target for expanded-scope and relation-constraint compatibility.
+  - Checks typed proof-reference nodes and exact dependency coverage.
+- `src/lcse_nextgen/proof_checker_worker.py`
+  - Passes the source contract into the compositional checker.
+  - Non-root source tasks replay their own source certificate without concluding the ecological relation.
+  - Root relation semantics remain independently gated.
+- `src/lcse_nextgen/ecological_proof_reference_provider.py`
+  - Builds root source attestations from durable source-task PASS receipts and exact source-bundle readback.
+- `src/lcse_nextgen/ecological_relation_admission_coordinator.py`
+  - Traverses transitive local proof dependencies, creates dependency-ordered tasks, requires the durable V6 bundle store for environment derivation, reads the root bundle by the exact receipt `input_bundle_digest`, and supplies that bundle to the admission gate.
 
-The generic V6 replay checker currently resolves and uses the expanded scope's single target contract for the source certificate as well. This conflates two distinct obligations:
-- relation target contract: authorizes/checks the relation-root target in the expanded scope;
-- source proof target contract: validates the source certificate's own declared target in its historical scope, while the checker independently evaluates whether its rules/evidence remain replay-compatible in the expanded scope.
+## 3. Verified A/B/C subprocess integration
 
-A source certificate whose root output is `LOCAL_PROOF:PROVEN` cannot be checked against a relation contract whose expected effect is `ECOLOGICAL_RELATION:...:PROVEN`. Returning PASS by bypassing either contract would be unsound.
+The test `test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding` in `tests/nextgen/test_ecological_local_proof_attestation.py` exercises:
 
-There is a second control-flow issue: the worker's relation semantic availability gate is currently applied to non-root source-task bundles as well as the relation-root bundle. The source-task path should perform its own certificate replay, but must not attempt to conclude the ecological relation. The root task alone runs the full relation source-closure and relation semantic gate.
+1. Two real Ed25519 participant P_id receipts and a nested historical baseline P_id attestation.
+2. An A→B→C local source proof DAG with independent V6 source-task bundles.
+3. Independent subprocess workers for source tasks in dependency order C, B, A.
+4. PASS decisions for each source task and exact echo of its corresponding V6 bundle digest.
+5. Durable source receipt binding to the exact V6 bundle digest.
+6. Construction of the relation-root V6 bundle from the source receipts/attestations.
+7. A separate root subprocess invocation. It returns INCONCLUSIVE because environment-derivation relation semantics remain not FORMALIZED; this is the required fail-closed result, not a test failure.
+8. Negative cases for altered source receipt, participant P_id receipt, baseline P_id receipt, root target contract, trust profile and missing source leaf.
 
-## 3. Required V6 semantics
+This closes the prior contract-role and synthetic-source-receipt gaps for the cryptographic V6 subprocess test. It does not establish a public relation theorem or a production provider.
 
-Keep the following roles separate:
+## 4. PostgreSQL V6 bundle store
 
-| Object | Binding | What it proves |
-|---|---|---|
-| Relation target contract | Expanded relation scope and root certificate | The exact relation target, assignment and relation artifact are authorized and bound |
-| Source proof target contract | Historical source proof scope and source certificate | The source proof's own output and dependencies are bound to its original target |
-| Source-task V6 bundle | Source task, source proof/certificate, old/new scope snapshots, evidence/rules, both contract roles | The independent checker can replay that source proof in the expanded context without treating it as the relation conclusion |
-| Source-task receipt | Exact source task + source bundle digest + checker identity/version + PASS | The pinned checker actually accepted that source replay input |
-| Root V6 bundle | Relation-root task/certificate + relation target contract + P_id and transitive source attestations | The independent checker can verify the complete cryptographic source closure |
-| Root relation decision | Root V6 replay + separately formalized relation semantics | Only this layer can produce a relation conclusion |
+- Migration `048_proof_replay_input_bundle_store.sql` creates tenant-scoped immutable bundle storage, event head and append-only hash-chained audit events.
+- Migration `049_proof_replay_input_bundle_runtime_grants.sql` applies least-privilege runtime permissions.
+- `PostgresProofReplayInputBundleStore` performs typed V6 readback, content digest checks, tenant binding, immutable conflict detection and audit-chain integrity verification.
+- The PostgreSQL 16 CI job exercises migration/RLS/store integration and passed in CI run 51785644442.
 
-A source-task PASS is not a relation PASS. The root relation result must remain `INCONCLUSIVE` until its independently specified semantic checker is formalized and returns `PROVEN`.
+## 5. Remaining end-to-end composition gap
 
-## 4. Implementation sequence
+The individual V6 bundle store, proof revalidation store, P_id stores, subprocess workers and ecological coordinator exist, but the ordinary PostgreSQL OpenDomain composition root does not yet wire them as one executable service:
 
-1. Add a typed, optional source-proof target-contract field/role to V6 while preserving canonical compatibility for existing V6 payloads that omit it.
-2. In bundle construction, resolve the source proof contract by the historical proof's exact `target_contract_ref`; validate it against the historical proof scope and certificate root. Keep the relation target contract bound to the expanded scope.
-3. In the isolated worker, verify both contract signatures against its pinned trust profile. Use the relation contract for expanded-scope and relation-constraint compatibility; use the source contract for the source certificate's root output and dependency binding.
-4. Apply relation-family semantic availability only to the relation-root task. A non-root task must still run the full finite-rule/evidence/P_id checks for its own certificate; it must not produce a relation conclusion.
-5. Treat typed `ECOLOGICAL_PROOF_REFERENCE:` nodes as typed references only after exact binding, output digest, node consumption and dependency coverage checks. Their cryptographic source attestations are verified by the dedicated source-closure verifier; do not let a generic LLM or a generic rule allowlist substitute for that verifier.
-6. Run source tasks A, B and C through the independent subprocess worker. Only after each returns PASS, sign its receipt over the exact V6 source-bundle digest and read the bundle back from the immutable bundle store by that digest.
-7. Build the root V6 bundle from the provider's durable readback of those exact source bundles/receipts, then run it through the independent subprocess worker.
-8. Preserve negative tests for signature tampering, revocation, omitted/extra edges, dependency mismatch, target/scope/tenant substitution, stale receipt, wrong trust root and digest mismatch.
-9. Exercise the same path through the admission coordinator and PostgreSQL bundle/revalidation stores. The root gate must read back every source task, receipt and bundle digest before any admission result.
+- `create_postgres_open_domain_runtime()` accepts an optional ecological coordinator factory, but currently passes only the LocalScope store to that factory. The coordinator requires the exact same revalidation-store and LocalScope-store instances as the replay service and admission gate, and also needs target-contract, artifact and certificate stores.
+- `create_postgres_open_domain_application()` does not expose or forward that coordinator factory.
+- `PostgresOpenDomainRuntime` does not expose a first-class V6 bundle-store field; the V6 bundle store is composed in the proof-revalidation runtime/builder path and supplied separately.
+- Therefore separate PostgreSQL store tests plus the A/B/C subprocess test do not yet prove one path from authenticated `PostgresOpenDomainApplication` entry through source replay, root V6 worker, exact durable root readback and OpenDomain admission.
 
-## 5. Acceptance criteria
+### Required next implementation
 
-- Source A/B/C each have an actual V6 bundle and an isolated subprocess PASS decision.
-- Each source receipt's `input_bundle_digest` equals the exact immutable V6 bundle digest and is independently verified.
-- The root V6 bundle contains real P_id receipts, signed revocation snapshot, baseline P_id evidence, the A→B→C certificate DAG, and the exact source-task receipts/digests.
-- The root subprocess verifies the entire cryptographic source closure and echoes the exact root bundle digest.
-- Tampering or omission fails closed.
-- With ecological semantics not yet formalized, the root result is `INCONCLUSIVE`, never PASS.
-- Only after the relation semantics are independently formalized and tested can the root result progress to `PROVEN` and admission be considered.
+1. Introduce a typed composition dependency object/factory that receives the exact runtime-created run, LocalScope, revalidation, certificate and P_id stores, and accepts caller-supplied target-contract/artifact/trust/worker dependencies plus the PostgreSQL V6 bundle store.
+2. Expose and forward that composition through `create_postgres_open_domain_application()`; validate tenant-context identity and exact store-instance identity.
+3. Add a PostgreSQL 16 end-to-end test from authenticated application entry through A/B/C dependency replay, source bundle/receipt readback, root V6 subprocess and exact root bundle readback.
+4. Assert final INCONCLUSIVE while environment-derivation semantics remain not FORMALIZED. Add crash/recovery, duplicate delivery, wrong tenant, stale digest, missing bundle, tampered receipt and source omission negatives.
+5. Only after this gate passes, proceed to bounded Alpha packaging. Production release still requires real KMS/HSM/PKI, provider adapters, authorization and independent live readback, security/load/chaos/DR and operational acceptance.
 
-## 6. Scope and release boundary
+## 6. Non-negotiable semantic boundary
 
-This is a research-kernel integration gap, not evidence that the P_id, V6 bundle store, dependency DAG, provider or subprocess checker should be rebuilt. Reuse those existing components. The next implementation must be a narrow contract-role and worker-flow correction, followed by a genuine source-task fixture. Alpha deployment remains gated on this acceptance path; production-grade release additionally requires real external PKI/KMS, provider fencing/readback, multi-tenant security, load/chaos/DR and operations evidence.
+A source-task PASS only proves that the pinned independent checker accepted that source V6 replay input. It does not prove the relation. The relation-root result must remain INCONCLUSIVE until its semantic obligations have an independently specified, formalized and adversarially tested checker. Do not loosen this gate to make integration tests return SATISFIED.
