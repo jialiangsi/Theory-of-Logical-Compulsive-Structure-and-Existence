@@ -4567,6 +4567,22 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             for item in root_bundle.ecological_proof_reference_attestations
         }
         assert all(not issues for issues in attestation_issues.values()), attestation_issues
+        source_verification = {}
+        for item in root_bundle.ecological_proof_reference_attestations:
+            key = (
+                item.binding.source_kind,
+                item.parent_proof_ref,
+                item.binding.proof_ref,
+            )
+            if item.binding.source_kind == "P_ID_RECEIPT":
+                source_verification[key] = context["profile"]._verify_p_id_attestation(
+                    root_bundle, item, context["profile"].now(),
+                )
+            else:
+                source_verification[key] = context["profile"]._verify_local_proof_attestation(
+                    root_bundle, item, context["profile"].now(),
+                )
+        assert all(value is True for value in source_verification.values()), source_verification
         assert context["profile"].verify_ecological_artifacts(root_bundle) is True
         assert (
             "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED" in decision.issues
