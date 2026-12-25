@@ -112,6 +112,12 @@ class OpenDomainProtocolApplicationService:
                 + str(len(matches))
             )
         candidate = matches[0]
+        # A completed candidate/evidence evaluation is not sufficient when
+        # the frozen OpenDomain scope declares relation constraints. Ecological
+        # relation admission is a separate gate and UNKNOWN/CONFLICT/INCONCLUSIVE
+        # must never be promoted into an executable RuleProtocol handoff.
+        if result.relation_value not in {"NOT_REQUIRED", FourValue.TRUE.value}:
+            raise ValueError("OPEN_DOMAIN_PROTOCOL_RELATION_GATE_NOT_SATISFIED")
         if (
             candidate.admissible is not True
             or candidate.state is not CandidateState.VALIDATED_WITHIN_SCOPE
