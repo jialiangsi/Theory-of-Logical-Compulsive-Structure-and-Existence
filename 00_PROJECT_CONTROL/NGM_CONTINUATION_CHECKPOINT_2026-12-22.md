@@ -1,3 +1,5 @@
+> **SUPERSEDED 2026-12-26:** Resume from [NGM_CONTINUATION_CHECKPOINT_2026-12-26.md](NGM_CONTINUATION_CHECKPOINT_2026-12-26.md) and [NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md](NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md). This dated checkpoint is historical only.
+
 # NGM Continuation Checkpoint — 2026-12-22
 
 ## Scope and source boundary
