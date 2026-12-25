@@ -344,7 +344,7 @@ class PostgresPSPredicateProposalBatchStore:
             with connection.cursor() as cursor:
                 self._set_tenant(cursor, tenant_id)
                 cursor.execute(
-                    "SELECT anchor_digest,scope_ref,universe_digest,batch_json "
+                    "SELECT batch_digest,anchor_digest,scope_ref,universe_digest,batch_json "
                     "FROM lcse_ps_predicate_proposal_batch "
                     "WHERE tenant_id=%s AND anchor_digest=%s AND scope_ref=%s AND universe_digest=%s "
                     "ORDER BY created_at DESC,batch_digest DESC LIMIT %s",
@@ -356,7 +356,8 @@ class PostgresPSPredicateProposalBatchStore:
                     stored = self._row_dict(cursor, row)
                     batch = self._batch_from_payload(stored["batch_json"])
                     if (
-                        batch.tenant_ref != tenant_id
+                        batch.batch_digest != stored["batch_digest"]
+                        or batch.tenant_ref != tenant_id
                         or batch.anchor_digest != stored["anchor_digest"]
                         or batch.scope_ref != stored["scope_ref"]
                         or batch.universe_digest != stored["universe_digest"]
