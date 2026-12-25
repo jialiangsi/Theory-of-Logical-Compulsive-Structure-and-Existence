@@ -308,14 +308,26 @@ class EcologicalProofReferenceAttestationProvider:
                 else self.local_proof_attestation_resolver
             )
             attestation = resolver(binding, parent_proof_ref, plan, artifact)
+            if not isinstance(attestation, EcologicalProofReferenceAttestation):
+                raise ValueError("ECOLOGICAL_ATTESTATION_SOURCE_RECORD_TYPE_INVALID")
+            attestation_issues = attestation.validate()
             if (
-                not isinstance(attestation, EcologicalProofReferenceAttestation)
-                or attestation.relation_ref != artifact.relation_ref
+                attestation.relation_ref != artifact.relation_ref
                 or attestation.binding != binding
                 or attestation.parent_proof_ref != parent_proof_ref
-                or attestation.validate()
+                or attestation_issues
             ):
-                raise ValueError("ECOLOGICAL_ATTESTATION_SOURCE_RECORD_INVALID")
+                details = list(attestation_issues)
+                if attestation.relation_ref != artifact.relation_ref:
+                    details.append("RELATION_REF_MISMATCH")
+                if attestation.binding != binding:
+                    details.append("BINDING_MISMATCH")
+                if attestation.parent_proof_ref != parent_proof_ref:
+                    details.append("PARENT_PROOF_REF_MISMATCH")
+                raise ValueError(
+                    "ECOLOGICAL_ATTESTATION_SOURCE_RECORD_INVALID|"
+                    + "|".join(sorted(set(details)))
+                )
             seen_edges.add(edge)
             attestations.append(attestation)
             if binding.source_kind == "P_ID_RECEIPT":
