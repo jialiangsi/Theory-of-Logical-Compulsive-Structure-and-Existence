@@ -1,11 +1,12 @@
 # NGM continuation checkpoint — 2026-12-26
 
 **Checkpoint branch ref:** `research/ngm-handoff-adversarial-2026-12-24`
-**Branch SHA observed immediately before this checkpoint-file update:** `b54ab865c67c6c805fb48b1b8810ba493e072c306d91d03a0c7b6f9bce2411e5`
-**Repository API pushed_at at checkpoint:** `2026-12-25T17:30:43Z`
-**Last green code/test HEAD:** `2441c67c68df149c92522d56cf565d74ba4881584136de7b2390bb2a05086b66`
-**Last green CI:** [51821297161](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51821297161) — Python 3.11/3.12/3.13 each 830 passed / 5 skipped; PostgreSQL 16 77 passed; compileall/JSON checks and Alpha Compose config/image build passed.
-**Latest CI after enabling Compose runtime execution:** run 51822238047 was pending at the pre-checkpoint snapshot and may be canceled by subsequent documentation commits under the branch concurrency policy. Refresh the live Actions list before making any test-status claim. This checkpoint file's own commit advances the branch ref; the live ref API is authoritative on resume.
+**Branch SHA observed immediately before this checkpoint-file update:** `3f63801b118d7290930ad567c1865f0988edc31a8987f09042f4c57de5a99710`
+**Repository API pushed_at at checkpoint:** `2026-12-25T17:56:41Z`
+**Last green code/test HEAD:** `76835bec46ec9757e4abb97379f4af1786ecba365ed797d58a3a14e4c5a6af10`
+**Last green CI:** [51824930311](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51824930311) — Python 3.11/3.12/3.13 each 835 passed / 5 skipped; PostgreSQL 16 77 passed; Docker Compose Alpha PostgreSQL acceptance 77 passed; compileall/JSON checks passed.
+**Code-level correction:** `OpenDomainProtocolApplicationService` now fails closed unless relation_value is `NOT_REQUIRED` or `TRUE`; regression tests reject FALSE/UNKNOWN/CONFLICT/INCONCLUSIVE before SIR or protocol handoff. Audit: [OPEN_DOMAIN_PROTOCOL_RELATION_GATE_AUDIT_2026-12-26.md](OPEN_DOMAIN_PROTOCOL_RELATION_GATE_AUDIT_2026-12-26.md).
+This checkpoint file's own commit advances the branch ref; the live ref API and repository `pushed_at` are authoritative on resume.
 
 ## 1. Resume discipline
 
@@ -33,8 +34,8 @@
 ## 3. Important boundaries that remain
 
 - Environment-derivation relation semantics are **NOT FORMALIZED**. Do not upgrade the public root to SATISFIED or treat internal witness tests as formalization.
-- The A/B/C V6 PostgreSQL root path and the OpenDomain application→RuleProtocol→readback path are verified separately. One relation-bearing top-level OpenDomainProtocolApplicationService request joining both paths remains open.
-- The Alpha Compose unit is a PostgreSQL acceptance harness, not a deployed FastAPI service.
+- The A/B/C V6 PostgreSQL root path and the OpenDomain application→RuleProtocol→readback path are verified separately. One relation-bearing top-level OpenDomainProtocolApplicationService request joining both paths remains open. The protocol handoff boundary now independently rejects all non-PASS relation values before SIR construction.
+- The Alpha Compose unit is a PostgreSQL acceptance harness, not a deployed FastAPI service. Its full PostgreSQL suite now passes inside the container in CI run 51824930311.
 - Test/simulation providers are not production validation/authorization/execution/readback/compensation providers.
 - HMAC/reference trust profiles are not production KMS/HSM custody.
 - The checker subprocess has resource limits; network namespace/seccomp/filesystem sandboxing remains deployment work.
@@ -43,7 +44,7 @@
 
 ## 4. Exact next work order
 
-1. Refresh and inspect CI run 51821956054 (and any newer run). If the Compose acceptance container fails, fix the deployment harness without weakening tests; run the full PostgreSQL suite inside the container to green.
+1. Alpha Compose acceptance is green: run 51824930311 executes the PostgreSQL suite inside the container (77 passed). Do not redo the deployment harness unless a later change breaks it.
 2. Add one relation-bearing top-level OpenDomainProtocolApplicationService test that uses the existing A/B/C V6 source tasks, Postgres bundle store, coordinator, root subprocess/readback and final gate. Expected final root remains INCONCLUSIVE until semantics are formalized.
 3. Continue independent formalization/adversarial falsification of environment-derivation semantics. Keep this as a separate theory/semantic unit; do not mix it with infrastructure test fixes.
 4. Complete remaining source audit: RuleProtocol transition/compensation recovery, OIDC/JWKS key lifecycle, plan-level wall-clock deadline enforcement, API graceful lifecycle/error/backpressure, ThinkGraph parallel conflict/termination, packaging/release.
@@ -55,6 +56,7 @@
 - [Engineering fact baseline](NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md)
 - [Engineering unit registry V2](NGM_ENGINEERING_UNIT_REGISTRY_V2.md)
 - [PostgreSQL migration audit](POSTGRES_MIGRATION_AUDIT_2026-12-26.md)
+- [OpenDomain relation-gate handoff audit](OPEN_DOMAIN_PROTOCOL_RELATION_GATE_AUDIT_2026-12-26.md)
 - [V6 source/root contract separation and schema-v3 attestation](../02_ARCHITECTURE/NGM_V6_SOURCE_TASK_REPLAY_CONTRACT_SEPARATION_V1.md)
 - [Alpha PostgreSQL acceptance harness](../../deploy/alpha/README.md)
 - [PostgreSQL migration runbook](../../migrations/postgres/README.md)
