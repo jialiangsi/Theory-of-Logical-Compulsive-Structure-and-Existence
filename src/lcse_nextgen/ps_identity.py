@@ -62,6 +62,7 @@ class PSReductionProjection:
     rule_snapshot_digest: str
     candidate_language_complete: bool = True
     predicate_batch_digest: str = ""
+    precision_ref: str = ""
 
     def validate(self) -> tuple[str, ...]:
         issues: list[str] = []
@@ -117,6 +118,10 @@ class PSReductionProjection:
             issues.append("PS_PROJECTION_LANGUAGE_COMPLETENESS_FLAG_INVALID")
         if self.predicate_batch_digest and not re.fullmatch(r"[0-9a-f]{64}", self.predicate_batch_digest):
             issues.append("PS_PROJECTION_PREDICATE_BATCH_DIGEST_INVALID")
+        if self.predicate_batch_digest and (
+            not isinstance(self.precision_ref, str) or not self.precision_ref
+        ):
+            issues.append("PS_PROJECTION_PREDICATE_BATCH_PRECISION_BINDING_INVALID")
         if not isinstance(self.truth_table, tuple):
             issues.append("PS_PROJECTION_TRUTH_TABLE_INVALID")
         else:
@@ -171,6 +176,7 @@ class PSReductionProjection:
         }
         if self.predicate_batch_digest:
             body["predicate_batch_digest"] = self.predicate_batch_digest
+            body["precision_ref"] = self.precision_ref
         return digest(body)
 
 
@@ -605,6 +611,7 @@ class SnapshotPSReductionProjector:
                 and generated.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
             ),
             predicate_batch_digest=source.predicate_batch_digest,
+            precision_ref=source.precision_ref if source.predicate_batch_digest else "",
         )
         if projection.validate():
             raise ValueError("PS_REDUCTION_PROJECTION_INVALID")
