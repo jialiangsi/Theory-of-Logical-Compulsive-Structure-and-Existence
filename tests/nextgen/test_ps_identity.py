@@ -76,6 +76,15 @@ class _MemoryPSProposalBatchStore:
             raise ValueError("MEMORY_PROPOSAL_BATCH_ANCHOR_AMBIGUOUS")
         return matches[0] if matches else None
 
+    def list_for_anchor(self, anchor_digest, *, scope_ref, universe_digest, limit=32):
+        matches = [
+            item for item in self._batches.values()
+            if item.anchor_digest == anchor_digest
+            and item.scope_ref == scope_ref
+            and item.universe_digest == universe_digest
+        ]
+        return tuple(reversed(matches))[:limit]
+
     def verify_integrity(self):
         return all(
             item.tenant_ref == self._tenant_ref and not item.validate()
@@ -976,19 +985,44 @@ def test_eag_ps_proposal_batch_is_persisted_once_and_replayed_for_p_id_lock():
     assert provider.calls == 1
 
 
-def test_eag_ps_proposal_subset_stays_bounded_and_cannot_issue_p_id_lock():
+def test_eag_ps_partial_batch_can_refresh_to_complete_without_mutating_history():
     scope, snapshot, base_resolver, _contract, _verifier, _signer = _evidence_backed_fixture()
     resolver, provider, store = _with_predicate_proposals(
         base_resolver, scope.tenant_ref, complete=False,
     )
     service, _ = make_service(projector=SnapshotPSReductionProjector(resolver))
-    result = service.reduce(scope, snapshot, now=NOW)
-    assert result.status == PSIdentityLockStatus.BOUNDED_ONLY
-    assert result.ps_status == "SEARCH_INCOMPLETE"
-    assert result.receipt is None
+    first = service.reduce(scope, snapshot, now=NOW)
+    assert first.status == PSIdentityLockStatus.BOUNDED_ONLY
+    assert first.ps_status == "SEARCH_INCOMPLETE"
+    assert first.receipt is None
     assert provider.calls == 1
     assert len(store._batches) == 1
-    assert next(iter(store._batches.values())).validate() == ()
+    partial_batch = next(iter(store._batches.values()))
+    assert partial_batch.validate() == ()
+
+    # A later run retries the provider; the prior immutable partial attempt remains
+    # addressable by digest and cannot displace a newly complete batch.
+    provider.complete = True
+    second_now = NOW + timedelta(seconds=1)
+    second = service.reduce(scope, snapshot, now=second_now)
+    assert second.status == PSIdentityLockStatus.LOCKED_WITHIN_SCOPE, second.issues
+    assert provider.calls == 2
+    assert len(store._batches) == 2
+
+    historical = resolver.resolve(
+        scope, snapshot, target_structure_ref="object:a",
+        now=second_now, proposal_batch_digest=partial_batch.batch_digest,
+    )
+    assert historical.predicate_batch_digest == partial_batch.batch_digest
+    assert historical.candidate_language_complete is False
+
+    current = resolver.resolve(
+        scope, snapshot, target_structure_ref="object:a",
+        now=second_now + timedelta(seconds=1),
+    )
+    assert current.predicate_batch_digest != partial_batch.batch_digest
+    assert current.candidate_language_complete is True
+    assert provider.calls == 2
 
 
 @pytest.mark.parametrize(
