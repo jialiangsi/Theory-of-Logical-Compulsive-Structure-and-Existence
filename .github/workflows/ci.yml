@@ -83,3 +83,19 @@ jobs:
         env:
           LCSE_TEST_POSTGRES_DSN: postgresql://postgres:postgres@localhost:5432/lcse_test
         run: python -m pytest -q tests/nextgen/test_postgres_*.py
+
+  alpha-container-build:
+    name: Alpha acceptance image / Compose validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Configure SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Validate Alpha Compose configuration
+        run: docker compose -f deploy/alpha/compose.yaml config --quiet
+      - name: Build non-root Alpha acceptance image
+        run: docker build --file deploy/alpha/Dockerfile --tag lcse-ngm-alpha-acceptance .
