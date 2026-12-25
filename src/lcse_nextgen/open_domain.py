@@ -629,7 +629,9 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         )
     ):
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_FAILURE_PRESENTATION_INVALID")
-    elif renewal_request_ref and identity_lock_status != "LOCKED_WITHIN_SCOPE":
+    if renewal_request_ref and identity_lock_status not in {
+        "PENDING_AUTHORITY_APPROVAL", "LOCKED_WITHIN_SCOPE",
+    }:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_RENEWAL_STATUS_INVALID")
     if identity_lock_status in {
         "NOT_REQUIRED", "LOCKED_WITHIN_SCOPE", "REVALIDATION_REQUIRED",
