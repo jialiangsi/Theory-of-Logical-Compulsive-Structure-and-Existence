@@ -3308,6 +3308,26 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         tenant_context=app_context.current,
     )
 
+    app_identity_contract_store = PostgresPSIdentityTargetContractStore(
+        app_factory, tenant_context=app_context.current, verify_on_startup=False,
+    )
+    app_identity_record_store = PostgresPSIdentityRecordStore(
+        app_factory, tenant_context=app_context.current, verify_on_startup=False,
+    )
+    app_source_resolver = EvidenceBackedPSReductionSourceResolver(
+        contract_store=app_identity_contract_store,
+        contract_verifier=contract_verifier,
+        evidence_verifier=evidence_verifier,
+        revocation_verifier=revocation_verifier,
+    )
+    app_identity_reducer = PSIdentityReductionService(
+        projector=SnapshotPSReductionProjector(app_source_resolver),
+        signer=receipt_signer,
+        receipt_verifier=receipt_verifier,
+        record_store=app_identity_record_store,
+        checker_version="eag-ps-checker:0.2.0",
+    )
+
     coordinator_dependencies = {}
 
     class CoordinatorWiringProbe:
@@ -3345,7 +3365,7 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         formal_verifier=formal_verifier,
         revocation_verifier=revocation_verifier,
         scope_resolver=scope_resolver,
-        identity_reducer=identity_reducer,
+        identity_reducer=app_identity_reducer,
         proof_revalidation_runtime=app_proof_runtime,
         ecological_relation_admission_coordinator_factory=coordinator_factory,
     )
@@ -3357,6 +3377,8 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert dependencies.proof_replay_bundle_store is app_proof_runtime.input_bundle_store
     assert dependencies.identity_record_store is app_bundle.runtime.identity_record_store
     assert dependencies.identity_contract_store is app_bundle.runtime.identity_contract_store
+    assert dependencies.identity_record_store.tenant_context == app_context.current
+    assert dependencies.identity_contract_store.tenant_context == app_context.current
     assert app_bundle.runtime.proof_replay_bundle_store is app_proof_runtime.input_bundle_store
     assert app_bundle.runtime.ecological_relation_admission_coordinator is not None
     assert app_bundle.verify_schema()
