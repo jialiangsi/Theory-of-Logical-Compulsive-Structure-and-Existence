@@ -12,6 +12,7 @@ from typing import Any, Callable, Protocol
 
 from .candidates import CandidateState
 from .open_domain import OpenDomainRequest, OpenDomainRunResult
+from .model import FourValue
 from .open_domain_application import AuthenticatedPrincipal, TenantContextProvider
 from .open_domain_protocol_bridge import (
     OpenDomainProtocolHandoffResult,
