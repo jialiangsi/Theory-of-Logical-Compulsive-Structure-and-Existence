@@ -980,6 +980,7 @@ class OpenDomainPipeline:
         _identity_evidence_snapshot: EvidenceStoreSnapshot | None = None,
         _identity_renewal_request_ref: str = "",
         _identity_renewal_request_digest: str = "",
+        _identity_renewal_request: PSIdentityTargetContractApprovalRequestV1 | None = None,
     ) -> OpenDomainRunResult:
         now = datetime.now(timezone.utc) if now is None else now
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -1472,6 +1473,7 @@ class OpenDomainPipeline:
             identity_bindings=_identity_bindings,
             identity_renewal_request_ref=_identity_renewal_request_ref,
             identity_renewal_request_digest=_identity_renewal_request_digest,
+            identity_renewal_request=_identity_renewal_request,
         )
         if journal is not None:
             result_payload = _run_result_to_payload(result)
@@ -2828,6 +2830,7 @@ class OpenDomainPipeline:
                                 ),
                                 identity_renewal_request_ref=reusable_request.request_ref,
                                 identity_renewal_request_digest=reusable_request.request_digest,
+                                identity_renewal_request=reusable_request,
                             )
                             journal = self.run_store.get(request.request_id)
                             if journal is None or journal.state != "PREPARED":
@@ -3271,6 +3274,7 @@ class OpenDomainPipeline:
                 pending_renewal_request.request_digest
                 if pending_renewal_request is not None else ""
             ),
+            _identity_renewal_request=pending_renewal_request,
         )
         if self.run_store is not None:
             journal = self.run_store.get(request.request_id)
