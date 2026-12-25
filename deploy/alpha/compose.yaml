@@ -2,11 +2,11 @@ services:
   postgres:
     image: postgres:16
     environment:
-      POSTGRES_USER: lcse
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: lcse-alpha-test-only
       POSTGRES_DB: lcse_alpha
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U lcse -d lcse_alpha"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lcse_alpha"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -21,7 +21,7 @@ services:
       context: ../..
       dockerfile: deploy/alpha/Dockerfile
     environment:
-      LCSE_TEST_POSTGRES_DSN: postgresql://lcse:lcse-alpha-test-only@postgres:5432/lcse_alpha
+      LCSE_TEST_POSTGRES_DSN: postgresql://postgres:lcse-alpha-test-only@postgres:5432/lcse_alpha
       PYTHONPATH: /workspace/src:/workspace/tests/nextgen
       PYTHONDONTWRITEBYTECODE: "1"
     depends_on:
