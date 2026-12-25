@@ -161,3 +161,17 @@ def test_outside_scope_policy_is_bound_into_contract_digest():
     report = contract(outside_scope_policy=OutsideScopePolicy.REPORT_OUT_OF_SCOPE)
     expand = contract(outside_scope_policy=OutsideScopePolicy.REQUEST_SCOPE_EXPANSION)
     assert report.contract_digest != expand.contract_digest
+
+
+def test_optional_obligation_cannot_hide_dangling_dependency():
+    optional = obligation("optional", ClosureDimension.RELATION,
+                          ObligationStatus.NOT_REQUIRED, required=False,
+                          depends=("missing",))
+    result = evaluate_local_application_closure(contract(), minimum_obligations() + (optional,))
+    assert "APPLICATION_CLOSURE_DEPENDENCY_MISSING:optional:missing" in result.issues
+
+
+def test_dimension_order_does_not_change_contract_digest():
+    a = contract()
+    b = replace(a, required_dimensions=tuple(reversed(a.required_dimensions)))
+    assert a.contract_digest == b.contract_digest

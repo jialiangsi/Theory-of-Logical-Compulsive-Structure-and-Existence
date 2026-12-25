@@ -92,8 +92,6 @@ class LocalApplicationClosureContract:
                 issues.append("APPLICATION_CLOSURE_REQUIRED_DIMENSION_TYPE_INVALID")
             elif len(set(self.required_dimensions)) != len(self.required_dimensions):
                 issues.append("APPLICATION_CLOSURE_REQUIRED_DIMENSION_DUPLICATE")
-            elif tuple(sorted(self.required_dimensions, key=lambda item: item.value)) != self.required_dimensions:
-                issues.append("APPLICATION_CLOSURE_REQUIRED_DIMENSIONS_NOT_CANONICAL")
             else:
                 required = set(self.required_dimensions)
                 for mandatory in (ClosureDimension.TARGET, ClosureDimension.SCOPE,
@@ -113,7 +111,10 @@ class LocalApplicationClosureContract:
         issues = self.validate()
         if issues:
             raise ValueError("|".join(issues))
-        return digest(asdict(self))
+        body = asdict(self)
+        body["required_dimensions"] = tuple(sorted(item.value for item in self.required_dimensions))
+        body["outside_scope_policy"] = self.outside_scope_policy.value
+        return digest(body)
 
 
 @dataclass(frozen=True)
@@ -239,13 +240,13 @@ def evaluate_local_application_closure(
     present_dimensions = {item.dimension for item in required.values()}
     missing_dimensions = tuple(sorted(item.value for item in required_dimensions - present_dimensions))
 
-    for item in required.values():
+    for item in by_ref.values():
         for dependency_ref in item.depends_on:
             if dependency_ref not in by_ref:
                 issues.append("APPLICATION_CLOSURE_DEPENDENCY_MISSING:" + item.obligation_ref + ":" + dependency_ref)
-            elif not by_ref[dependency_ref].required:
+            elif item.required and not by_ref[dependency_ref].required:
                 issues.append("APPLICATION_CLOSURE_REQUIRED_OBLIGATION_DEPENDS_ON_OPTIONAL:" + item.obligation_ref)
-            elif by_ref[dependency_ref].status is ObligationStatus.NOT_REQUIRED:
+            elif item.required and by_ref[dependency_ref].status is ObligationStatus.NOT_REQUIRED:
                 issues.append("APPLICATION_CLOSURE_DEPENDENCY_NOT_REQUIRED:" + dependency_ref)
     if not issues and _has_cycle(by_ref):
         issues.append("APPLICATION_CLOSURE_DEPENDENCY_CYCLE")
