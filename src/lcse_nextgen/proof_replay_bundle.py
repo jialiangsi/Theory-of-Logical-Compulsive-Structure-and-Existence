@@ -354,6 +354,18 @@ class ProofReplayInputBundle:
                     claim_ids=scope.claim_refs,
                     scope_id=scope.scope_id,
                 )
+                if projection.validate():
+                    issues.append("PROOF_REPLAY_BUNDLE_EVIDENCE_SCOPE_PROJECTION_INVALID")
+                if (
+                    not scope.evidence_domain_digest
+                    or projection.snapshot_digest != scope.evidence_domain_digest
+                ):
+                    issues.append("PROOF_REPLAY_BUNDLE_EVIDENCE_DOMAIN_DIGEST_MISMATCH")
+                if (
+                    not scope.evidence_snapshot_digest
+                    or projection.snapshot_digest != scope.evidence_snapshot_digest
+                ):
+                    issues.append("PROOF_REPLAY_BUNDLE_EVIDENCE_SNAPSHOT_DIGEST_MISMATCH")
                 if (
                     projection.validate()
                     or not scope.evidence_domain_digest
