@@ -237,17 +237,27 @@ def create_postgres_open_domain_runtime(
         if not identity_record_store.verify_schema() or not identity_contract_store.verify_schema():
             raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_SCHEMA_NOT_READY")
         for store in (identity_record_store, identity_contract_store):
+            store_context = getattr(store, "tenant_context", None)
+            context_matches = (
+                store_context is tenant_context
+                or (
+                    getattr(store_context, "__self__", None)
+                        is getattr(tenant_context, "__self__", object())
+                    and getattr(store_context, "__func__", None)
+                        is getattr(tenant_context, "__func__", None)
+                )
+            )
+            if not context_matches:
+                try:
+                    context_matches = (
+                        callable(store_context)
+                        and store_context() == tenant_context()
+                    )
+                except Exception:
+                    context_matches = False
             if (
                 getattr(store, "connection_factory", None) is not connection_factory
-                or not (
-                    getattr(store, "tenant_context", None) is tenant_context
-                    or (
-                        getattr(getattr(store, "tenant_context", None), "__self__", None)
-                            is getattr(tenant_context, "__self__", object())
-                        and getattr(getattr(store, "tenant_context", None), "__func__", None)
-                            is getattr(tenant_context, "__func__", None)
-                    )
-                )
+                or not context_matches
             ):
                 raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_STORE_CONTEXT_MISMATCH")
     ecological_coordinator = None
