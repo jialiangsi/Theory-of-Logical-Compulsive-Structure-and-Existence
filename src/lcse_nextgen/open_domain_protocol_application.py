@@ -98,7 +98,10 @@ class OpenDomainProtocolApplicationService:
             raise ValueError("OPEN_DOMAIN_PROTOCOL_RUN_BINDING_MISMATCH")
         matches = [item for item in result.candidates if item.candidate_id == candidate_id]
         if len(matches) != 1:
-            raise ValueError("OPEN_DOMAIN_PROTOCOL_CANDIDATE_SELECTION_NOT_UNIQUE")
+            raise ValueError(
+                "OPEN_DOMAIN_PROTOCOL_CANDIDATE_SELECTION_NOT_UNIQUE:"
+                + str(len(matches))
+            )
         candidate = matches[0]
         if (
             candidate.admissible is not True
