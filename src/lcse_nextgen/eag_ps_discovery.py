@@ -130,7 +130,7 @@ class PredicateProposalV1:
             )
         ):
             issues.append("EAG_PS_PROPOSAL_REQUIRED_FIELD_INVALID")
-        if self.op not in {"EXISTS", "EQ", "NE"}:
+        if not isinstance(self.op, str) or self.op not in {"EXISTS", "EQ", "NE"}:
             issues.append("EAG_PS_PROPOSAL_OPERATOR_UNSUPPORTED")
         if not _refs(self.evidence_refs) or not self.evidence_refs:
             issues.append("EAG_PS_PROPOSAL_EVIDENCE_REFS_REQUIRED")
@@ -183,11 +183,23 @@ class PredicateCardV1:
 
     def validate(self) -> tuple[str, ...]:
         issues = []
-        if self.grammar_version != GRAMMAR_VERSION or self.op not in {"EXISTS", "EQ", "NE"}:
+        if self.grammar_version != GRAMMAR_VERSION or not isinstance(self.op, str) or self.op not in {"EXISTS", "EQ", "NE"}:
             issues.append("EAG_PS_PREDICATE_CARD_GRAMMAR_INVALID")
         if not _sha256(self.proposal_digest) or not _sha256(self.anchor_digest):
             issues.append("EAG_PS_PREDICATE_CARD_SOURCE_DIGEST_INVALID")
-        if not _sha256(self.card_digest) or self.card_digest != digest(self.body()):
+        try:
+            expected_card_digest = digest(self.body())
+            expected_candidate_id = digest({
+                "grammar": GRAMMAR_VERSION,
+                "op": self.op,
+                "field": self.field,
+                "field_type": self.field_type,
+                "value": self.value,
+            })[:20]
+        except (TypeError, ValueError):
+            expected_card_digest = ""
+            expected_candidate_id = ""
+        if not _sha256(self.card_digest) or self.card_digest != expected_card_digest:
             issues.append("EAG_PS_PREDICATE_CARD_DIGEST_INVALID")
         atom_body = {
             "grammar": GRAMMAR_VERSION,
@@ -198,7 +210,7 @@ class PredicateCardV1:
         }
         if (
             not isinstance(self.candidate_id, str)
-            or self.candidate_id != digest(atom_body)[:20]
+            or self.candidate_id != expected_candidate_id
         ):
             issues.append("EAG_PS_PREDICATE_CARD_CANDIDATE_ID_INVALID")
         if any(
@@ -251,7 +263,11 @@ class PredicateCardBatchV1:
             or any(item.anchor_digest != self.anchor_digest or item.scope_ref != self.scope_ref for item in self.cards)
         ):
             issues.append("EAG_PS_PREDICATE_BATCH_CARD_BINDING_INVALID")
-        if not _sha256(self.batch_digest) or self.batch_digest != digest(self.body()):
+        try:
+            expected_batch_digest = digest(self.body())
+        except (TypeError, ValueError):
+            expected_batch_digest = ""
+        if not _sha256(self.batch_digest) or self.batch_digest != expected_batch_digest:
             issues.append("EAG_PS_PREDICATE_BATCH_DIGEST_INVALID")
         return tuple(sorted(set(issues)))
 
