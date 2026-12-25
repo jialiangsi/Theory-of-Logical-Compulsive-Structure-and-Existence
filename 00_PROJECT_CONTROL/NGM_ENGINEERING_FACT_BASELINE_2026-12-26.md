@@ -6,17 +6,17 @@
 
 - Sole authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`.
 - Active NGM branch: `research/ngm-handoff-adversarial-2026-12-24`.
-- Last green code/test HEAD: `76835bec46ec9757e4abb97379f4af1786ecba365ed797d58a3a14e4c5a6af10`.
-- Last green CI: [run 51824930311](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51824930311).
-  - Python 3.11: 835 passed / 5 skipped.
-  - Python 3.12: 830 passed / 5 skipped.
-  - Python 3.13: 830 passed / 5 skipped.
+- Last green code/test HEAD: `24fd0d27d3f5316b0e54d05869be2f2367052bec526b6d8efc7d30633d681550`.
+- Last green CI: [run 51826765319](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51826765319).
+  - Python 3.11: 842 passed / 5 skipped.
+  - Python 3.12: 842 passed / 5 skipped.
+  - Python 3.13: 842 passed / 5 skipped.
   - PostgreSQL 16: 77 passed.
   - compileall and JSON syntax checks passed.
-  - Alpha Compose configuration and Docker image build passed.
-- Alpha Docker Compose PostgreSQL acceptance container: 77 passed. The five Python-matrix skips are PostgreSQL-specific tests not installed in that matrix; the dedicated PostgreSQL job and Alpha container execute them.
+  - Alpha Compose PostgreSQL acceptance container: 77 passed.
+- The five Python-matrix skips are PostgreSQL-specific tests not installed in that matrix; the dedicated PostgreSQL job and Alpha container execute them.
 - Current `main` SHA at last refresh: `7af0a14e22f110d2ef49800db4b28fdeefcee743a8ecf1e810d51c77d22ff92a`. NGM research work remains on the active research branch and is not merged to main.
-- Repository API `pushed_at` at the last green code HEAD was `2026-12-25T17:52:51Z`; subsequent documentation/workflow commits update the repository timestamp. Always refresh the live branch ref and repository metadata before using this snapshot as a current SHA.
+- Repository API `pushed_at` at the last green code HEAD was `2026-12-25T18:08:00Z`; subsequent documentation/workflow commits update the repository timestamp. Always refresh the live branch ref and repository metadata before using this snapshot as a current SHA.
 - The old `LCSE_Middleware_V5.0_GA_BASELINE_CANDIDATE_DEV_0.17.0` is a historical Middleware Engineering V2.0 reference, not the active NGM mainline.
 - Only this authorized repository is used. The two excluded repositories remain untouched.
 
@@ -51,6 +51,8 @@ Implemented and tested:
 - Migration 051 allows multiple immutable target-contract versions for the same scope digest without mutating old contract rows.
 - The reducer remains bounded by declared scope, candidate language, evidence/rule snapshot and resource budget. It does not prove unrestricted global P(S).
 - The current `eag_ps.py` v0.2 finite enumerator generates only `EXISTS`, `EQ` and `NE` atoms over declared typed schema fields/constants. It can certify generation completeness and minimum only inside that frozen grammar/schema/constants/budget; it explicitly returns incomplete/budget/evidence outcomes otherwise.
+- A bounded semantic proposal compiler now exists in `eag_ps_discovery.py`: `EAGPSAnchorV1`, `PredicateProposalV1`, `PredicateCardV1`, and `PredicateCardBatchV1` bind proposals to anchor/scope, typed AST, evidence refs, counterexample refs within a frozen universe, generator/version, semantics version and content digests. Candidate IDs are recomputed against the formal grammar. A proposal subset is explicitly `GENERATION_INCOMPLETE`; only exact coverage of the frozen finite grammar can be marked complete. This formalizes proposal syntax/provenance, not truth or necessity; four-valued evidence evaluation and independent P(S) certification remain separate.
+- The proposal compiler is not yet integrated with `EvidenceBackedPSReductionSourceResolver`, authority-signed P_id target-contract renewal, or a durable PostgreSQL proposal-batch store. General P(S), richer predicate grammar, cross-domain semantic discovery and end-to-end runtime integration remain PARTIAL. See [EAG_PS_DISCOVERY_BRIDGE_AUDIT_2026-12-26.md](EAG_PS_DISCOVERY_BRIDGE_AUDIT_2026-12-26.md).
 - `SubprocessCandidateGenerator` is a proposal adapter: its output remains `PROPOSED_UNVERIFIED` and is not promoted to a formal predicate without typed candidate, provenance, evidence, scope, and independent confirmation.
 - Therefore the general P(S) operator, richer atomic grammar and composition, open-domain semantic discovery completeness, equivalence/alias handling, and the end-to-end bridge from discovery proposals to a certified expanded P(S) remain PARTIAL. P_id's three-axis runtime closure is a bounded local mechanism, not unrestricted ontology closure.
 
@@ -109,7 +111,7 @@ Added:
 - root `.dockerignore`
 - CI Compose configuration and image-build validation; the newest workflow revision executes the complete PostgreSQL test suite inside the Compose acceptance container.
 
-The harness uses PostgreSQL 16 and test/simulation adapters. CI run 51824930311 executed the complete Compose stack and passed all 77 PostgreSQL integration tests inside the container. It is not a deployed FastAPI service and does not provide production external providers, production key custody or customer-data readiness.
+The harness uses PostgreSQL 16 and test/simulation adapters. CI run 51826765319 executed the complete Compose stack and passed all 77 PostgreSQL integration tests inside the container. It is not a deployed FastAPI service and does not provide production external providers, production key custody or customer-data readiness.
 
 ## 4. PostgreSQL migration and security baseline
 
@@ -143,11 +145,11 @@ Still open for production:
 
 The 51 migration files and PostgreSQL runbook have been mapped and their high-risk RLS/grant/immutability/event-chain patterns reviewed. The audit has also read the critical P_id/OpenDomain/V6/SIR/RuleProtocol/PostgreSQL/Auth/JWKS/API/worker/ThinkGraph composition paths and the relevant integration tests.
 
-At the audited code HEAD 76835bec, the recursive repository tree contains 377 paths (358 blobs), including 115 `src/lcse_nextgen` source files, 81 `tests/nextgen` test files and 51 PostgreSQL SQL migrations. This is not a claim that every source file has been reviewed line by line. Remaining source audit work is tracked in the engineering unit registry and must continue without repeating the already verified units.
+At the audited code HEAD 24fd0d27, the recursive repository tree contains 380 paths (361 blobs), including 116 `src/lcse_nextgen` source files, 82 `tests/nextgen` test files and 51 PostgreSQL SQL migrations. This is not a claim that every source file has been reviewed line by line. Remaining source audit work is tracked in the engineering unit registry and must continue without repeating the already verified units.
 
 ## 7. Next continuation order
 
-1. The Alpha Compose PostgreSQL acceptance stack is green at run 51824930311 (77/77 tests inside the container); preserve this as the reproducible acceptance harness.
+1. Integrate U21 with the evidence-backed P_id source resolver and authority contract-renewal flow; persist the full proposal batch and exact anchor/universe digest, while preserving the distinction between proposal formalization and evidence truth. Do not widen the grammar without type/semantics/normalization/cost/evidence/independent-check rules.
 2. Add one relation-bearing top-level OpenDomainProtocolApplicationService integration test that exercises the already-tested A/B/C V6 source DAG, PostgreSQL root bundle readback and final gate in one invocation; expected root result remains INCONCLUSIVE until semantics are formalized. The protocol handoff boundary now rejects every non-PASS relation value before SIR construction.
 3. Continue independent formalization and adversarial falsification of environment-derivation semantics; never upgrade public status from INCONCLUSIVE on the basis of internal witness unit tests.
 4. Complete remaining source audit: RuleProtocol transition/compensation recovery, OIDC/JWKS key lifecycle, runtime deadline enforcement, API lifecycle/error/backpressure, ThinkGraph parallel conflict/termination, packaging and release.
