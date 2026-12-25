@@ -268,7 +268,15 @@ class PostgresOpenDomainRunStore:
                 if (
                     record.scope_id != scope_id
                     or record.request_digest != request_digest
-                    or record.payload != initial_payload
+                    or (
+                        input_scope_snapshot is not None
+                        and (
+                            record.payload.get("input_scope_snapshot")
+                                != initial_payload.get("input_scope_snapshot")
+                            or record.payload.get("input_scope_snapshot_digest")
+                                != initial_payload.get("input_scope_snapshot_digest")
+                        )
+                    )
                 ):
                     raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_CONFLICT")
             connection.commit()
