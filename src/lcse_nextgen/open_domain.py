@@ -2419,11 +2419,12 @@ class OpenDomainPipeline:
                     if proof.proof_kind is not ProofKind.STRUCTURAL_IDENTITY
                 ],
             })
+            begin_with_scope_snapshot = getattr(
+                self.run_store, "begin_with_scope_snapshot", None,
+            )
+            scope_snapshot_journaled = callable(begin_with_scope_snapshot)
             if existing_journal is None:
-                begin_with_scope_snapshot = getattr(
-                    self.run_store, "begin_with_scope_snapshot", None,
-                )
-                if callable(begin_with_scope_snapshot):
+                if scope_snapshot_journaled:
                     existing_journal = begin_with_scope_snapshot(
                         request.request_id,
                         request.scope_id,
@@ -2431,7 +2432,6 @@ class OpenDomainPipeline:
                         input_scope_snapshot=scope_snapshot,
                         now=now,
                     )
-                    scope_snapshot_journaled = True
                 else:
                     existing_journal = self.run_store.begin(
                         request.request_id,
@@ -2439,7 +2439,6 @@ class OpenDomainPipeline:
                         journal_request_digest,
                         now=now,
                     )
-                    scope_snapshot_journaled = False
             elif existing_journal.request_digest != journal_request_digest:
                 raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_DIGEST_CONFLICT")
             if existing_journal is not None and scope_snapshot_journaled:
