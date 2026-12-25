@@ -135,6 +135,13 @@ def create_postgres_open_domain_application(
     )
     claim_authorizer = PostgresClaimAuthorizer(**common)
     rate_limiter = PostgresTenantRateLimiter(**common, policies=policies)
+    if proof_revalidation_runtime is not None and (
+        getattr(scope_resolver, "run_store", None)
+            is not proof_revalidation_runtime.open_domain_run_store
+        or getattr(scope_resolver, "target_contract_store", None)
+            is not proof_revalidation_runtime.target_contract_store
+    ):
+        raise ValueError("POSTGRES_OPEN_DOMAIN_SCOPE_RESOLVER_STORE_WIRING_MISMATCH")
     if not callable(getattr(scope_resolver, "verify_schema", None)) or not callable(
         getattr(scope_resolver, "verify_integrity", None)
     ):
