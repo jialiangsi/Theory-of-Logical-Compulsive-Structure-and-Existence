@@ -172,6 +172,52 @@ def test_unsatisfied_or_inconclusive_relation_gate_never_reaches_sir_or_protocol
         context.current()
 
 
+def test_relation_gate_is_checked_before_candidate_selection_when_blocked_run_has_no_candidates():
+    result = replace(
+        run_result(),
+        candidates=(),
+        relation_value="INCONCLUSIVE",
+        overall_status="RELATION_INCONCLUSIVE",
+    )
+    service, context, _application, builder, bridge = make_service(result=result)
+    with pytest.raises(
+        ValueError, match="OPEN_DOMAIN_PROTOCOL_RELATION_GATE_NOT_SATISFIED",
+    ):
+        service.execute_and_handoff(
+            principal(), request(), idempotency_key="idem:alpha:no-candidates",
+            candidate_id="candidate:not-present",
+        )
+    assert builder.build_calls == []
+    assert builder.verify_calls == []
+    assert bridge.calls == []
+    with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
+        context.current()
+
+
+def test_identity_search_incomplete_is_reported_as_retryable_before_candidate_selection():
+    result = replace(
+        run_result(),
+        candidates=(),
+        overall_status="IDENTITY_SEARCH_INCOMPLETE_RETRYABLE",
+        identity_lock_status="SEARCH_INCOMPLETE",
+        identity_ps_status="SEARCH_INCOMPLETE",
+    )
+    service, context, _application, builder, bridge = make_service(result=result)
+    with pytest.raises(
+        RuntimeError,
+        match="OPEN_DOMAIN_PROTOCOL_IDENTITY_SEARCH_INCOMPLETE_RETRYABLE",
+    ):
+        service.execute_and_handoff(
+            principal(), request(), idempotency_key="idem:alpha:search-incomplete",
+            candidate_id="candidate:not-present",
+        )
+    assert builder.build_calls == []
+    assert builder.verify_calls == []
+    assert bridge.calls == []
+    with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
+        context.current()
+
+
 def test_satisfied_relation_gate_can_reach_trusted_sir_and_protocol():
     result = replace(run_result(), relation_value=FourValue.TRUE.value)
     service, _context, _application, builder, bridge = make_service(result=result)

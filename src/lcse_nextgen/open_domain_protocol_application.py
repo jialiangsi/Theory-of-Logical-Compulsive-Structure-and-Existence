@@ -105,6 +105,19 @@ class OpenDomainProtocolApplicationService:
             or result.scope_id != request.scope_id
         ):
             raise ValueError("OPEN_DOMAIN_PROTOCOL_RUN_BINDING_MISMATCH")
+        # Non-terminal P_id search exhaustion is retryable under the same
+        # frozen request/scope; it is not a candidate-selection failure.
+        if result.overall_status == "IDENTITY_SEARCH_INCOMPLETE_RETRYABLE":
+            raise RuntimeError(
+                "OPEN_DOMAIN_PROTOCOL_IDENTITY_SEARCH_INCOMPLETE_RETRYABLE"
+            )
+        # Evaluate the relation gate before candidate lookup. A correctly
+        # blocked relation-bearing run may have no candidates at all, and its
+        # failure must remain the relation gate, not a misleading candidate error.
+        if result.relation_value not in {"NOT_REQUIRED", FourValue.TRUE.value}:
+            raise ValueError("OPEN_DOMAIN_PROTOCOL_RELATION_GATE_NOT_SATISFIED")
+        if result.overall_status != "COMPLETED":
+            raise ValueError("OPEN_DOMAIN_PROTOCOL_CANDIDATE_NOT_EXECUTABLE")
         matches = [item for item in result.candidates if item.candidate_id == candidate_id]
         if len(matches) != 1:
             raise ValueError(
@@ -112,17 +125,10 @@ class OpenDomainProtocolApplicationService:
                 + str(len(matches))
             )
         candidate = matches[0]
-        # A completed candidate/evidence evaluation is not sufficient when
-        # the frozen OpenDomain scope declares relation constraints. Ecological
-        # relation admission is a separate gate and UNKNOWN/CONFLICT/INCONCLUSIVE
-        # must never be promoted into an executable RuleProtocol handoff.
-        if result.relation_value not in {"NOT_REQUIRED", FourValue.TRUE.value}:
-            raise ValueError("OPEN_DOMAIN_PROTOCOL_RELATION_GATE_NOT_SATISFIED")
         if (
             candidate.admissible is not True
             or candidate.state is not CandidateState.VALIDATED_WITHIN_SCOPE
             or candidate.evidence_value != FourValue.TRUE.value
-            or result.overall_status != "COMPLETED"
             or result.scope_reduction_required
             or result.identity_revalidation_required
         ):

@@ -4661,13 +4661,122 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             proof_replay_bundle_store=proof_runtime.input_bundle_store,
         )
 
-        decision = coordinator.evaluate(
-            context["relation_scope"],
-            now=now,
-            plan_created_at=now,
-            evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
-            rule_snapshot_digest=context["rule_snapshot_digest"],
+        from lcse_nextgen.open_domain import OpenDomainRequest, OpenDomainRunResult
+        from lcse_nextgen.open_domain_application import (
+            AuthenticatedPrincipal, OpenDomainApplicationService, TenantContextProvider,
         )
+        from lcse_nextgen.open_domain_protocol_application import (
+            OpenDomainProtocolApplicationService,
+        )
+
+        decision_capture = {}
+
+        class RelationPipeline:
+            def run_scoped(self, request, scope_snapshot, *, tenant_ref, proofs, now):
+                assert tenant_ref == tenant
+                assert scope_snapshot == context["scope"]
+                decision_capture["decision"] = coordinator.evaluate(
+                    context["relation_scope"],
+                    now=now,
+                    plan_created_at=now,
+                    evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+                    rule_snapshot_digest=context["rule_snapshot_digest"],
+                )
+                selected = decision_capture["decision"]
+                return OpenDomainRunResult(
+                    request.request_id,
+                    request.claim.claim_id,
+                    request.scope_id,
+                    (),
+                    now.isoformat(),
+                    overall_status="RELATION_INCONCLUSIVE",
+                    relation_value="INCONCLUSIVE",
+                    relation_evaluation_digest=digest({
+                        "status": selected.status,
+                        "artifact_digest": selected.artifact_digest,
+                        "replay_plan_id": selected.replay_plan_id,
+                        "issues": selected.issues,
+                    }),
+                )
+
+        class PrincipalVerifier:
+            def verify(self, principal, *, now):
+                return True
+
+        class ClaimAuthorizer:
+            def authorize(self, principal, **kwargs):
+                return True
+
+        class RateLimiter:
+            def allow(self, **kwargs):
+                return True
+
+        class ScopeResolver:
+            def resolve(self, principal, request, *, now):
+                return context["scope"]
+            def verify(self, snapshot, principal, *, now):
+                return snapshot == context["scope"]
+
+        tenant_context = TenantContextProvider()
+        application = OpenDomainApplicationService(
+            RelationPipeline(), tenant_context,
+            PrincipalVerifier(), ClaimAuthorizer(), RateLimiter(),
+            scope_resolver=ScopeResolver(), clock=lambda: now,
+        )
+
+        class NeverSIRBuilder:
+            def __init__(self):
+                self.calls = []
+            def build(self, *args):
+                self.calls.append("build")
+                raise AssertionError("INCONCLUSIVE relation must not build SIR")
+            def verify(self, *args):
+                self.calls.append("verify")
+                raise AssertionError("INCONCLUSIVE relation must not verify SIR")
+
+        class NeverHandoff:
+            def __init__(self):
+                self.calls = []
+            def handoff(self, *args, **kwargs):
+                self.calls.append("handoff")
+                raise AssertionError("INCONCLUSIVE relation must not hand off")
+
+        sir_builder = NeverSIRBuilder()
+        handoff_service = NeverHandoff()
+        orchestration = OpenDomainProtocolApplicationService(
+            application, handoff_service, sir_builder, clock=lambda: now,
+        )
+        app_claim = context["claim"]
+        app_request = OpenDomainRequest(
+            "untrusted-body-request-id",
+            app_claim,
+            context["scope"].scope_id,
+            "Evaluate the relation-bearing source closure",
+            1,
+            "open-domain-scope-sha256:" + context["scope"].scope_digest,
+        )
+        app_principal = AuthenticatedPrincipal(
+            "subject:postgres-relation-gate",
+            tenant,
+            "issuer:postgres-relation-gate",
+            "token:postgres-relation-gate",
+            "test-credential",
+            ("capability:open-domain:execute",),
+            (now - timedelta(minutes=1)).isoformat(),
+            (now + timedelta(minutes=10)).isoformat(),
+        )
+        app_idempotency_key = "request:postgres:relation-gate-handoff"
+        with pytest.raises(
+            ValueError, match="OPEN_DOMAIN_PROTOCOL_RELATION_GATE_NOT_SATISFIED",
+        ):
+            orchestration.execute_and_handoff(
+                app_principal, app_request,
+                idempotency_key=app_idempotency_key,
+                candidate_id="candidate:must-not-exist",
+            )
+        decision = decision_capture["decision"]
+        assert sir_builder.calls == []
+        assert handoff_service.calls == []
         captured_replay = replay_capture.get("result")
         captured_plan = replay_capture.get("plan")
         assert captured_replay is not None and captured_plan is not None
