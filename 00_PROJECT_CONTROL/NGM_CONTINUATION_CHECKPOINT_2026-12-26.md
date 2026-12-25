@@ -1,11 +1,11 @@
 # NGM continuation checkpoint — 2026-12-26
 
 **Checkpoint branch ref:** `research/ngm-handoff-adversarial-2026-12-24`
-**Checkpoint documentation HEAD:** `b54ab865c67c6c805fb48b1b8810ba493e072c306d91d03a0c7b6f9bce2411e5`
+**Branch SHA observed immediately before this checkpoint-file update:** `b54ab865c67c6c805fb48b1b8810ba493e072c306d91d03a0c7b6f9bce2411e5`
 **Repository API pushed_at at checkpoint:** `2026-12-25T17:30:43Z`
 **Last green code/test HEAD:** `2441c67c68df149c92522d56cf565d74ba4881584136de7b2390bb2a05086b66`
 **Last green CI:** [51821297161](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51821297161) — Python 3.11/3.12/3.13 each 830 passed / 5 skipped; PostgreSQL 16 77 passed; compileall/JSON checks and Alpha Compose config/image build passed.
-**Latest CI after enabling Compose runtime execution:** run 51822238047 was pending at checkpoint creation; earlier documentation-triggered runs were canceled by the branch concurrency policy. Refresh Actions before making any test-status claim.
+**Latest CI after enabling Compose runtime execution:** run 51822238047 was pending at the pre-checkpoint snapshot and may be canceled by subsequent documentation commits under the branch concurrency policy. Refresh the live Actions list before making any test-status claim. This checkpoint file's own commit advances the branch ref; the live ref API is authoritative on resume.
 
 ## 1. Resume discipline
 
