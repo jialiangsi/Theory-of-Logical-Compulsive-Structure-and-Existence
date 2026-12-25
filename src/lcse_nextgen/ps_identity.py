@@ -61,6 +61,7 @@ class PSReductionProjection:
     rule_version: str
     rule_snapshot_digest: str
     candidate_language_complete: bool = True
+    predicate_batch_digest: str = ""
 
     def validate(self) -> tuple[str, ...]:
         issues: list[str] = []
@@ -114,6 +115,8 @@ class PSReductionProjection:
             issues.append("PS_PROJECTION_EVIDENCE_REFS_INVALID")
         if type(self.candidate_language_complete) is not bool:
             issues.append("PS_PROJECTION_LANGUAGE_COMPLETENESS_FLAG_INVALID")
+        if self.predicate_batch_digest and not re.fullmatch(r"[0-9a-f]{64}", self.predicate_batch_digest):
+            issues.append("PS_PROJECTION_PREDICATE_BATCH_DIGEST_INVALID")
         if not isinstance(self.truth_table, tuple):
             issues.append("PS_PROJECTION_TRUTH_TABLE_INVALID")
         else:
@@ -166,6 +169,8 @@ class PSReductionProjection:
             "rule_snapshot_digest": self.rule_snapshot_digest,
             "candidate_language_complete": self.candidate_language_complete,
         }
+        if self.predicate_batch_digest:
+            body["predicate_batch_digest"] = self.predicate_batch_digest
         return digest(body)
 
 
@@ -227,9 +232,10 @@ class PSReductionSourceSnapshot:
     rule_snapshot_ref: str
     rule_version: str
     rule_snapshot_digest: str
+    predicate_batch_digest: str = ""
 
     def body(self) -> dict[str, Any]:
-        return {
+        body = {
             "source_snapshot_ref": self.source_snapshot_ref,
             "tenant_ref": self.tenant_ref,
             "scope_digest": self.scope_digest,
@@ -261,6 +267,9 @@ class PSReductionSourceSnapshot:
             "rule_version": self.rule_version,
             "rule_snapshot_digest": self.rule_snapshot_digest,
         }
+        if self.predicate_batch_digest:
+            body["predicate_batch_digest"] = self.predicate_batch_digest
+        return body
 
     @property
     def source_digest(self) -> str:
@@ -289,6 +298,8 @@ class PSReductionSourceSnapshot:
                 issues.append("PS_SOURCE_SNAPSHOT_" + name.upper() + "_DIGEST_INVALID")
         if type(self.candidate_language_complete) is not bool:
             issues.append("PS_SOURCE_SNAPSHOT_LANGUAGE_COMPLETENESS_INVALID")
+        if self.predicate_batch_digest and not re.fullmatch(r"[0-9a-f]{64}", self.predicate_batch_digest):
+            issues.append("PS_SOURCE_SNAPSHOT_PREDICATE_BATCH_DIGEST_INVALID")
         if (not isinstance(self.schema, tuple) or not self.schema
             or tuple(sorted(self.schema)) != self.schema
             or len({item[0] for item in self.schema if isinstance(item, tuple) and item}) != len(self.schema)
@@ -522,13 +533,38 @@ class SnapshotPSReductionProjector:
         ) is not True:
             raise ValueError("PS_SOURCE_SNAPSHOT_PROVENANCE_VERIFICATION_FAILED")
         from .eag_ps import generate_finite_candidates
-        generated = generate_finite_candidates(
-            dict(source.schema), dict(source.constants),
-            max_nodes=self.max_candidate_nodes,
-            generator=source.candidate_generator_ref,
-            generator_version=source.candidate_generator_version,
-        )
-        if not source.candidate_language_complete:
+        if source.predicate_batch_digest:
+            from .eag_ps_discovery import compile_predicate_cards
+            proposal_store = getattr(self.resolver, "proposal_batch_store", None)
+            if proposal_store is None:
+                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_STORE_REQUIRED")
+            batch = proposal_store.get_by_digest(source.predicate_batch_digest)
+            if (
+                batch is None or batch.validate()
+                or batch.batch_digest != source.predicate_batch_digest
+                or batch.tenant_ref != source.tenant_ref
+                or batch.scope_ref != source.scope_digest
+                or batch.universe_digest != digest(source.universe)
+                or batch.anchor.precision_ref != source.precision_ref
+                or batch.anchor.version != source.candidate_language_version
+            ):
+                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_BINDING_MISMATCH")
+            compilation = compile_predicate_cards(
+                batch.anchor, batch.cards,
+                schema=dict(source.schema), constants=dict(source.constants),
+                universe_refs=source.universe, max_nodes=self.max_candidate_nodes,
+            )
+            if compilation.batch != batch or compilation.validate():
+                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_REPLAY_FAILED")
+            generated = compilation.generation
+        else:
+            generated = generate_finite_candidates(
+                dict(source.schema), dict(source.constants),
+                max_nodes=self.max_candidate_nodes,
+                generator=source.candidate_generator_ref,
+                generator_version=source.candidate_generator_version,
+            )
+        if not source.candidate_language_complete and generated.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS:
             generated = mark_generation_incomplete(
                 generated, reason="declared-language-incomplete",
             )
@@ -564,7 +600,11 @@ class SnapshotPSReductionProjector:
             rule_snapshot_ref=source.rule_snapshot_ref,
             rule_version=source.rule_version,
             rule_snapshot_digest=source.rule_snapshot_digest,
-            candidate_language_complete=source.candidate_language_complete,
+            candidate_language_complete=(
+                source.candidate_language_complete
+                and generated.status is GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
+            ),
+            predicate_batch_digest=source.predicate_batch_digest,
         )
         if projection.validate():
             raise ValueError("PS_REDUCTION_PROJECTION_INVALID")
