@@ -53,7 +53,7 @@ The `20856d2` scalar relation-node witness refactor introduced 11 test failures.
 1. The source non-alienation fixture still emitted `preserved_extension`, while the checker required `preserved_extension_digest`.
 2. The adversarial mutation helper flattened witness fields out of the assignment before invoking callbacks, while callbacks still attempted to mutate the removed scalar keys or old nested key.
 
-Commits `661b7ac` and `ec47f97` corrected the non-alienation fixture, changed mutations to operate on the extracted witness mapping, and made missing-witness cases clear that mapping before scalar serialization. The checker and expected negative outcomes were not weakened. CI run 51785644442 confirms 825 passed / 5 skipped on all three Python versions, compileall/schema checks passed, and the PostgreSQL job passed.
+Commits `661b7ac` and `ec47f97` corrected the non-alienation fixture, changed mutations to operate on the extracted witness mapping, and made missing-witness cases clear that mapping before scalar serialization. The checker and expected negative outcomes were not weakened. CI run 51787396433 confirms 825 passed / 5 skipped on all three Python versions, compileall/JSON checks passed, and 75 PostgreSQL 16 integration tests passed.
 
 ## 5. P_id renewal branch distinction
 
