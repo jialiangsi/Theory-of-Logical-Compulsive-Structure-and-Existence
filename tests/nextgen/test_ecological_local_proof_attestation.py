@@ -1238,7 +1238,9 @@ def test_isolated_worker_parses_pinned_hmac_and_ed25519_source_replay_authoritie
     ) is False
 
 
-def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(tmp_path, integration_callback=None):
+def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
+    tmp_path, integration_callback=None, *, include_claim_predicate_binding=False,
+):
     from lcse_nextgen.open_domain_scope import SemanticBinding
     from test_ps_identity import (
         MemoryIdentityStore, SnapshotPSReductionProjector, make_service,
@@ -1251,6 +1253,27 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     scope, evidence_snapshot, source_resolver, identity_contract, _contract_verifier, contract_signer = (
         _evidence_backed_fixture()
     )
+    if include_claim_predicate_binding:
+        # The real OpenDomain application request must use a predicate that
+        # is explicitly declared in the same frozen semantic domain as its
+        # claim. Add the fixture's actual claim predicate before issuing P_id
+        # contracts/receipts so identity scope and source attestations remain
+        # consistently bound to the expanded semantic snapshot.
+        semantic_bindings = tuple(sorted(
+            (
+                *scope.semantic_domain.bindings,
+                SemanticBinding(
+                    "active", "PREDICATE", "v1", digest({"predicate": "active"}),
+                ),
+            ),
+            key=lambda item: item.semantic_ref,
+        ))
+        scope = replace(
+            scope,
+            semantic_domain=replace(
+                scope.semantic_domain, bindings=semantic_bindings,
+            ),
+        )
 
     from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
     from lcse_nextgen.open_domain_scope import EvidenceDomainSnapshot

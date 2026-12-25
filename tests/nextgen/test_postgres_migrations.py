@@ -4947,4 +4947,5 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
     _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
         tmp_path,
         integration_callback=run_postgres_closure,
+        include_claim_predicate_binding=True,
     )
