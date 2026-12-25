@@ -47,6 +47,23 @@ class FakeService:
         }
 
 
+class FakeProtocolApplication:
+    def __init__(self, application_service, *, error=None):
+        self.application_service = application_service
+        self.error = error
+        self.calls = []
+
+    def execute_and_handoff(self, principal, request, *, idempotency_key, candidate_id):
+        self.calls.append((principal, request, idempotency_key, candidate_id))
+        if self.error is not None:
+            raise self.error
+        return {
+            "request_id": idempotency_key,
+            "candidate_id": candidate_id,
+            "status": "RULE_PROTOCOL_HANDOFF_ACCEPTED",
+        }
+
+
 def make_token(private):
     claims = {
         "iss": ISSUER,
@@ -192,3 +209,113 @@ def test_api_rejects_missing_claim_fields_as_client_error():
         json={"scope_id": "scope:api", "prompt": "missing claim"},
     )
     assert response.status_code == 422
+
+
+def test_protocol_handoff_api_uses_same_authenticated_application_and_trusted_service():
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    service = FakeService()
+    protocol = FakeProtocolApplication(service)
+    app = create_fastapi_app(
+        SimpleNamespace(service=service, verify_schema=lambda: True),
+        protocol_application=protocol,
+        protocol_readiness_probe=lambda: True,
+    )
+    body = payload()
+    body["candidate_id"] = "candidate:api"
+    body["sir"] = {"caller_authored": "must be ignored"}
+    response = APIClient(app).post(
+        "/v1/open-domain/protocol-handoffs",
+        headers={
+            "Authorization": "Bearer " + make_token(private),
+            "Idempotency-Key": "run:api-protocol-001",
+        },
+        json=body,
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "RULE_PROTOCOL_HANDOFF_ACCEPTED"
+    principal, request, idempotency_key, candidate_id = protocol.calls[0]
+    assert principal.tenant_ref == "tenant:api"
+    assert request.request_id == "run:api-protocol-001"
+    assert idempotency_key == "run:api-protocol-001"
+    assert candidate_id == "candidate:api"
+    assert service.calls == []
+
+
+def test_protocol_handoff_api_maps_relation_gate_to_conflict():
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    service = FakeService()
+    protocol = FakeProtocolApplication(
+        service, error=ValueError("OPEN_DOMAIN_PROTOCOL_RELATION_GATE_NOT_SATISFIED"),
+    )
+    app = create_fastapi_app(
+        SimpleNamespace(service=service, verify_schema=lambda: True),
+        protocol_application=protocol,
+        protocol_readiness_probe=lambda: True,
+    )
+    body = payload()
+    body["candidate_id"] = "candidate:api"
+    response = APIClient(app).post(
+        "/v1/open-domain/protocol-handoffs",
+        headers={
+            "Authorization": "Bearer " + make_token(private),
+            "Idempotency-Key": "run:api-protocol-002",
+        },
+        json=body,
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "OPEN_DOMAIN_PROTOCOL_RELATION_GATE_NOT_SATISFIED"
+
+
+def test_protocol_handoff_api_surfaces_retryable_identity_search_incomplete():
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    service = FakeService()
+    protocol = FakeProtocolApplication(
+        service, error=RuntimeError("OPEN_DOMAIN_PROTOCOL_IDENTITY_SEARCH_INCOMPLETE_RETRYABLE"),
+    )
+    app = create_fastapi_app(
+        SimpleNamespace(service=service, verify_schema=lambda: True),
+        protocol_application=protocol,
+        protocol_readiness_probe=lambda: True,
+    )
+    body = payload()
+    body["candidate_id"] = "candidate:api"
+    response = APIClient(app).post(
+        "/v1/open-domain/protocol-handoffs",
+        headers={
+            "Authorization": "Bearer " + make_token(private),
+            "Idempotency-Key": "run:api-protocol-003",
+        },
+        json=body,
+    )
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "1"
+    assert response.json()["detail"]["code"] == "OPEN_DOMAIN_PROTOCOL_IDENTITY_SEARCH_INCOMPLETE_RETRYABLE"
+
+
+def test_protocol_handoff_api_requires_protocol_readiness_and_is_not_exposed_without_service():
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    service = FakeService()
+    protocol = FakeProtocolApplication(service)
+    import pytest
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_API_PROTOCOL_READINESS_PROBE_REQUIRED"):
+        create_fastapi_app(
+            SimpleNamespace(service=service, verify_schema=lambda: True),
+            protocol_application=protocol,
+        )
+    client_, _, token = client()
+    response = client_.post(
+        "/v1/open-domain/protocol-handoffs",
+        headers={
+            "Authorization": "Bearer " + token,
+            "Idempotency-Key": "run:api-protocol-004",
+        },
+        json={**payload(), "candidate_id": "candidate:api"},
+    )
+    assert response.status_code == 404
+
+    app = create_fastapi_app(
+        SimpleNamespace(service=service, verify_schema=lambda: True),
+        protocol_application=protocol,
+        protocol_readiness_probe=lambda: False,
+    )
+    assert APIClient(app).get("/health/ready").status_code == 503
