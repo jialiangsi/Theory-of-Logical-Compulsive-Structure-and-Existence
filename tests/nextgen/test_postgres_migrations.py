@@ -3923,6 +3923,9 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         persisted_request, persisted_sir = protocol_runtime.load_pair(protocol_id)
         assert persisted_request.protocol_id == protocol_id
         assert persisted_request.sir_hash == handoff_result.handoff.sir_hash
+        assert persisted_request.core_constraints
+        assert persisted_request.task_constraints
+        assert "constraint:execution" in persisted_request.execution_scope
         assert sir_v2_hash(persisted_sir) == handoff_result.handoff.sir_hash
         assert protocol_runtime.protocol_store.get(protocol_id).state is ProtocolState.VERIFIED_COMMITTED
         assert execution_provider.execute_calls == 1
