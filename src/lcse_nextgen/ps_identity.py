@@ -1224,6 +1224,14 @@ class PSIdentityReductionService:
             return result(PSIdentityLockStatus.CONTRACT_RENEWAL_REQUIRED)
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as exc:
             failure_code = str(exc)[:256]
+            if failure_code.startswith("SUBPROCESS_PREDICATE_PROPOSAL_"):
+                # A semantic-search worker failure is not evidence that the
+                # target identity is false. Preserve the non-decision explicitly.
+                issues.append("P_ID_SEMANTIC_SEARCH_INCOMPLETE:" + failure_code)
+                return result(
+                    PSIdentityLockStatus.INCONCLUSIVE,
+                    ps_status=PSStatus.SEARCH_INCOMPLETE.value,
+                )
             if re.fullmatch(r"(?:PS|P_ID)_[A-Z0-9_]+", failure_code):
                 issues.append(failure_code)
             else:
