@@ -1,9 +1,9 @@
 # EAG-PS semantic predicate proposal bridge audit — 2026-12-26
 
-**Code/test HEAD:** `24fd0d27d3f5316b0e54d05869be2f2367052bec526b6d8efc7d30633d681550`
-**CI:** [run 51826765319](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51826765319) — Python 3.11/3.12/3.13 each **842 passed / 5 skipped**; PostgreSQL 16 **77 passed**; Alpha Compose PostgreSQL acceptance **77 passed**; compileall and JSON schema checks passed.
-**New implementation:** `src/lcse_nextgen/eag_ps_discovery.py`
-**Regression tests:** `tests/nextgen/test_eag_ps_discovery.py` (7 tests).
+**Code/test HEAD:** `ef6f6859282eaa2356ca04d006e0ad26615bc4cb8cb4110e2825681d28da7051`
+**CI:** [run 51830942600](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51830942600) — Python 3.11/3.12/3.13 each **844 passed / 6 skipped**; PostgreSQL 16 **82 passed**; Alpha Compose PostgreSQL acceptance **82 passed**; compileall and JSON schema checks passed.
+**New implementation:** `src/lcse_nextgen/eag_ps_discovery.py`, `src/lcse_nextgen/postgres_ps_predicate_proposal_batch_store.py`, `src/lcse_nextgen/ps_identity_sources.py`, `src/lcse_nextgen/ps_identity.py`, `src/lcse_nextgen/postgres_open_domain_runtime.py`, migrations 052/053.
+**Regression tests:** `tests/nextgen/test_eag_ps_discovery.py` (7 compiler tests), `tests/nextgen/test_ps_identity.py` (2 provider/replay tests), `tests/nextgen/test_postgres_ps_predicate_proposal_batch_store.py` (5 PostgreSQL store tests), and the PostgreSQL three-predicate P_id end-to-end integration test.
 
 ## 1. Theory boundary
 
@@ -14,10 +14,10 @@ Semantic discovery may propose candidates; it may not assert that a predicate is
 ## 2. New typed proposal boundary
 
 The module defines:
-- `EAGPSAnchorV1`: anchor ref, scope ref, precision ref, positive/negative evidence refs, norm refs, context digest and version.
+- `EAGPSAnchorV1`: anchor ref, tenant ref, scope ref, precision ref, positive/negative evidence refs, norm refs, context digest and version.
 - `PredicateProposalV1`: untrusted proposal with proposal ref, anchor/scope, AST operator/field/type/value, explanatory definition, evidence refs, counterexample refs, generator/version and semantics version.
 - `PredicateCardV1`: typed formal card containing the full proposal payload, proposal digest, anchor digest, exact candidate ID, grammar version, provenance, evidence/counterexample refs and card digest.
-- `PredicateCardBatchV1`: canonical ordered cards bound to anchor digest, scope and frozen universe digest.
+- `PredicateCardBatchV1`: canonical ordered cards and full Anchor payload bound to tenant, anchor digest, scope and frozen universe digest.
 - `EAGPSProposalCompilation`: batch plus CandidateGeneration with a generator manifest bound to the batch digest.
 
 ## 3. Validation and fail-closed behavior
@@ -38,7 +38,7 @@ Formalization is not truth or necessity proof. The separate EAG-PS four-valued e
 
 ## 4. Regression coverage
 
-Seven tests verify:
+The compiler suite's seven tests verify:
 - A proposal subset remains GENERATION_INCOMPLETE and its solver result is only minimum-within-generated-candidates.
 - Exact coverage of the frozen grammar can be independently certified within that grammar.
 - Anchor/scope mismatch, evidence outside anchor and counterexamples outside universe are rejected.
@@ -47,15 +47,23 @@ Seven tests verify:
 - A forged card cannot move evidence refs outside the anchor or counterexamples outside the universe by recomputing its digests.
 - UNKNOWN and CONFLICT evidence are preserved by the solver.
 
+The P_id integration suite additionally verifies that:
+- Proposal generator/version must match the signed P_id target contract.
+- The resolver stores the full tenant-bound Anchor and exact proposal batch before projection.
+- The P_id projector and independent receipt verifier reconstruct the same generation from the persisted batch digest.
+- The provider is not required during later verification when the exact batch is available.
+- PostgreSQL RLS, unique anchor key, append-only event chain, idempotent readback and runtime non-owner grants are enforced.
+- The PostgreSQL OpenDomain P_id E2E uses a deterministic test provider, persists the batch, verifies the receipt with the provider disabled, and recovers the durable run.
+
 ## 5. Remaining work — U21 is partial
 
-This is a typed proposal compiler, not a complete semantic discovery service or a completed P(S) runtime. Still open:
-- Integrate with `EvidenceBackedPSReductionSourceResolver` and the P_id projector, keeping authority-signed target-contract language/version approval distinct from untrusted proposals.
-- Persist the full proposal/card batch in a tenant-scoped durable store and retrieve it by exact digest during independent replay.
-- Define a pluggable, resource-bounded predicate proposal provider and its retry/partial-result/search-incomplete contract.
+This is an integrated bounded proposal-to-P_id replay path, not a complete semantic discovery service or a completed general P(S) runtime. Still open:
+- Implement a production-grade semantic proposal provider adapter with explicit wall-clock deadline, cancellation, output-size limits, retry policy, partial-result handling and SEARCH_INCOMPLETE semantics. The current PostgreSQL E2E uses a deterministic test provider only.
+- Keep proposal formalization distinct from truth/necessity: only the independent four-valued evidence evaluator and P_id certificate checker can accept a predicate within the declared finite grammar.
 - Expand the grammar only with complete type signatures, interpretation rules, normalization/equivalence rules, versioning, cost rules, evidence rules and independent-check rules.
 - Add relation/type/state/temporal/evidence atoms only after their semantics and four-valued evidence behavior are formalized.
 - Add counterexample-driven candidate refinement and scope-expansion reproof without promoting heuristic completeness.
-- Connect the resulting P_id proof to the existing three-axis OpenDomain lifecycle and authority renewal.
+- Compose P_id with P_task/P_exec/R(S_n) without collapsing their distinct roles.
+- The current resolver/store/projector integration is local to the declared tenant/scope/precision/evidence/universe and does not establish global open-world closure.
 
 Do not describe U21 as complete, and do not treat this increment as global open-world P(S) closure.
