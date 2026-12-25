@@ -73,15 +73,29 @@ class MemoryRunStore:
     def __init__(self):
         self.records = {}
 
-    def begin(self, run_id, scope_id, request_digest, *, now=None):
+    def begin(
+        self, run_id, scope_id, request_digest, *,
+        input_scope_snapshot=None, now=None,
+    ):
+        payload = {}
+        if input_scope_snapshot is not None:
+            from lcse_nextgen.open_domain import _scope_snapshot_to_payload
+            payload = {
+                "input_scope_snapshot": _scope_snapshot_to_payload(input_scope_snapshot),
+                "input_scope_snapshot_digest": input_scope_snapshot.scope_digest,
+            }
         record = self.records.get(run_id)
         if record is not None:
-            if record.scope_id != scope_id or record.request_digest != request_digest:
+            if (
+                record.scope_id != scope_id
+                or record.request_digest != request_digest
+                or record.payload != payload
+            ):
                 raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_CONFLICT")
             return record
         record = SimpleNamespace(
             run_id=run_id, scope_id=scope_id, request_digest=request_digest,
-            state="PREPARED", version=1, payload={},
+            state="PREPARED", version=1, payload=payload,
             created_at=(now or NOW).isoformat(),
         )
         self.records[run_id] = record
