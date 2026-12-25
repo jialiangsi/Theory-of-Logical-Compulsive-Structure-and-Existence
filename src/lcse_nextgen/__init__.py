@@ -253,10 +253,12 @@ __all__ += ["PostgresBackendRegistryStore", "PostgresRuleExpressionStore"]
 
 from .postgres_open_domain_run_store import PostgresOpenDomainRunStore, OpenDomainRunRecord
 from .postgres_open_domain_runtime import (
+    PostgresOpenDomainCoordinatorDependencies,
     PostgresOpenDomainRuntime, create_postgres_open_domain_runtime,
 )
 __all__ += [
     "PostgresOpenDomainRunStore", "OpenDomainRunRecord",
+    "PostgresOpenDomainCoordinatorDependencies",
     "PostgresOpenDomainRuntime", "create_postgres_open_domain_runtime",
 ]
 
