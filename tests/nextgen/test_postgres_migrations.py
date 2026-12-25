@@ -4201,6 +4201,7 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             certificate_store=proof_runtime.certificate_store,
             scope_snapshot_store=run_store,
             bundle_store=proof_runtime.input_bundle_store,
+            clock=lambda: now,
         )
         proof_runtime.input_bundle_builder.ecological_attestation_provider = provider
 
