@@ -4708,6 +4708,7 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
                     {
                         "claim_id": request.claim.claim_id,
                         "subject_ref": request.claim.subject_ref,
+                        "predicate": candidate_predicate_ref,
                         "predicate_ref": candidate_predicate_ref,
                         "object_ref": request.claim.object_ref,
                     },
