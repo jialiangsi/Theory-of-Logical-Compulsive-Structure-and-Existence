@@ -4090,7 +4090,9 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         }
         for record in evidence_snapshot.records:
             proof_runtime.evidence_store.append_evidence(
-                record, receipts_by_evidence.get(record.evidence_id), now=now,
+                record,
+                receipt=receipts_by_evidence.get(record.evidence_id),
+                now=now,
             )
         for receipt in evidence_snapshot.revocation_receipts:
             proof_runtime.evidence_store.revoke_evidence(receipt.evidence_id, receipt=receipt)
