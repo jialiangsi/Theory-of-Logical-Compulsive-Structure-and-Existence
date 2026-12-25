@@ -4155,6 +4155,11 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     # readback records into the scope-local EvidenceGraph.
     app_request = renewed_app_request
     renewed_candidate_id = "candidate:postgres:authenticated-handoff:renewed"
+    candidate = SemanticCandidate(
+        renewed_candidate_id, "RELATION",
+        {"predicate": CLAIM.predicate_ref, "value": "true"},
+        (), "generator:postgres:deployment", "1.0", semantic_axis_scope.scope_id,
+    )
     with app_context.bind(tenant):
         renewed_handoff = orchestration.execute_and_handoff(
             principal, renewed_app_request,
