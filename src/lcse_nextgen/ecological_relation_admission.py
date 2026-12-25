@@ -435,6 +435,13 @@ class EcologicalRelationAdmissionGate:
             if constraint.relation_kind.value == "ENVIRONMENT_DERIVATION":
                 if not isinstance(proof_replay_bundle, ProofReplayInputBundle):
                     if not allow_unformalized_semantics:
+                        if (
+                            getattr(semantic_availability, "value", semantic_availability)
+                            != "FORMALIZED"
+                        ):
+                            raise ValueError(
+                                "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED"
+                            )
                         # Preserve an independently established semantic rejection as the
                         # primary failure; an inconclusive result still requires V6 closure.
                         preliminary = verify_ecological_relation_semantics(
