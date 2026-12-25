@@ -327,6 +327,46 @@ class PostgresPSPredicateProposalBatchStore:
         finally:
             connection.close()
 
+    def list_for_anchor(
+        self, anchor_digest: str, *, scope_ref: str, universe_digest: str,
+        limit: int = 32,
+    ) -> tuple[PredicateCardBatchV1, ...]:
+        if (
+            not isinstance(anchor_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", anchor_digest)
+            or not isinstance(universe_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", universe_digest)
+            or not isinstance(scope_ref, str) or not scope_ref
+            or type(limit) is not int or not 1 <= limit <= 64
+        ):
+            raise ValueError("POSTGRES_PS_PREDICATE_PROPOSAL_ANCHOR_LOOKUP_INVALID")
+        tenant_id = self._tenant_id()
+        connection = self._connect()
+        try:
+            with connection.cursor() as cursor:
+                self._set_tenant(cursor, tenant_id)
+                cursor.execute(
+                    "SELECT anchor_digest,scope_ref,universe_digest,batch_json "
+                    "FROM lcse_ps_predicate_proposal_batch "
+                    "WHERE tenant_id=%s AND anchor_digest=%s AND scope_ref=%s AND universe_digest=%s "
+                    "ORDER BY created_at DESC,batch_digest DESC LIMIT %s",
+                    (tenant_id, anchor_digest, scope_ref, universe_digest, limit),
+                )
+                rows = cursor.fetchall()
+                batches = []
+                for row in rows:
+                    stored = self._row_dict(cursor, row)
+                    batch = self._batch_from_payload(stored["batch_json"])
+                    if (
+                        batch.tenant_ref != tenant_id
+                        or batch.anchor_digest != stored["anchor_digest"]
+                        or batch.scope_ref != stored["scope_ref"]
+                        or batch.universe_digest != stored["universe_digest"]
+                    ):
+                        raise ValueError("POSTGRES_PS_PREDICATE_PROPOSAL_READBACK_BINDING_MISMATCH")
+                    batches.append(batch)
+                return tuple(batches)
+        finally:
+            connection.close()
+
     def verify_integrity(self) -> bool:
         tenant_id = self._tenant_id()
         connection = self._connect()
