@@ -3985,3 +3985,291 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         other_tenant_runtime.load_pair(renewed_protocol_id)
     assert other_tenant_runtime.protocol_store.get(renewed_protocol_id) is None
 
+
+
+def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
+    tmp_path, migrated_postgres_runtime,
+):
+    from test_ecological_local_proof_attestation import (
+        _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding,
+    )
+
+    app_factory, _, _ = migrated_postgres_runtime
+
+    def run_postgres_closure(context):
+        from lcse_nextgen.eag_ps import digest
+        from lcse_nextgen.ecological_proof_reference_provider import (
+            EcologicalProofReferenceAttestationProvider,
+        )
+        from lcse_nextgen.ecological_relation_admission import EcologicalRelationAdmissionGate
+        from lcse_nextgen.ecological_relation_admission_coordinator import (
+            EcologicalRelationAdmissionCoordinator,
+        )
+        from lcse_nextgen.ecological_relation_replay_service import (
+            EcologicalRelationProofReplayService,
+        )
+        from lcse_nextgen.locality import ScopeExpansionDelta
+        from lcse_nextgen.ps_identity import (
+            PSIdentityReductionService, SnapshotPSReductionProjector,
+        )
+        from lcse_nextgen.ps_identity_sources import EvidenceBackedPSReductionSourceResolver
+        from lcse_nextgen.postgres_locality_store import PostgresLocalScopeStore
+        from lcse_nextgen.postgres_ps_identity_contract_store import (
+            PostgresPSIdentityTargetContractStore,
+        )
+        from lcse_nextgen.postgres_ps_identity_store import PostgresPSIdentityRecordStore
+        from lcse_nextgen.postgres_proof_revalidation_runtime import (
+            create_postgres_proof_revalidation_runtime,
+        )
+
+        tenant = context["scope"].tenant_ref
+        tenant_context = lambda: tenant
+        now = context["NOW"]
+
+        identity_contract_store = PostgresPSIdentityTargetContractStore(
+            app_factory, tenant_context=tenant_context, verify_on_startup=False,
+        )
+        identity_record_store = PostgresPSIdentityRecordStore(
+            app_factory, tenant_context=tenant_context, verify_on_startup=False,
+        )
+        for contract in (*context["contracts"].values(), context["baseline_contract"]):
+            identity_contract_store.put(contract, now=now)
+        for record in (*context["participant_records"].values(), context["baseline_record"]):
+            identity_record_store.put(record, now=now)
+
+        source_resolver = context["source_resolver"]
+        identity_source_resolver = EvidenceBackedPSReductionSourceResolver(
+            contract_store=identity_contract_store,
+            contract_verifier=source_resolver.contract_verifier,
+            evidence_verifier=source_resolver.evidence_verifier,
+            revocation_verifier=source_resolver.revocation_verifier,
+        )
+        identity_reducer = PSIdentityReductionService(
+            projector=SnapshotPSReductionProjector(identity_source_resolver),
+            signer=context["identity_service"].signer,
+            receipt_verifier=context["receipt_verifier"],
+            record_store=identity_record_store,
+            checker_version=context["identity_service"].checker_version,
+        )
+
+        proof_runtime = create_postgres_proof_revalidation_runtime(
+            app_factory,
+            tenant_context=tenant_context,
+            evidence_verifier=source_resolver.evidence_verifier,
+            evidence_revocation_verifier=source_resolver.revocation_verifier,
+            rule_authority_verifier=context["rule_authority"],
+            target_contract_verifier=context["local_authority"],
+            receipt_signer=context["source_signer"],
+            receipt_verifier=context["source_verifier"],
+            checker_ref=context["source_checker_ref"],
+            checker_version=context["source_checker_version"],
+            worker_id="worker:postgres-two-pid-v6",
+            checker_profile="finite-rule/2",
+            independent_checker=context["worker"],
+            trust_profile_ref="checker-trust-profile:two-pid-v6-e2e",
+            clock=lambda: now,
+            lease_seconds=60,
+            receipt_ttl_seconds=300,
+        )
+
+        evidence_snapshot = context["bundle_evidence_snapshot"]
+        for claim in evidence_snapshot.claims:
+            proof_runtime.evidence_store.register_claim(claim, now=now)
+        receipts_by_evidence = {
+            item.evidence_id: item for item in evidence_snapshot.verification_receipts
+        }
+        for record in evidence_snapshot.records:
+            proof_runtime.evidence_store.append_evidence(
+                record, receipts_by_evidence.get(record.evidence_id), now=now,
+            )
+        for receipt in evidence_snapshot.revocation_receipts:
+            proof_runtime.evidence_store.revoke_evidence(receipt, now=now)
+        persisted_evidence = proof_runtime.evidence_store.snapshot_for_claims(
+            context["scope"].claim_refs, context["scope"].scope_id, now=now,
+        )
+        assert persisted_evidence.snapshot_digest == evidence_snapshot.snapshot_digest
+
+        for rule_ref, rule in zip(context["rule_refs"], context["rules"]):
+            expression = context["source_root_expressions"].get(
+                rule_ref, context["replay_expression"],
+            )
+            proof_runtime.rule_expression_store.register(
+                rule.formal_expression_ref, expression,
+            )
+        for rule, receipt in zip(context["rules"], context["rule_receipts"]):
+            proof_runtime.rule_store.register(rule, receipt, now=now)
+        assert proof_runtime.rule_store.snapshot().snapshot_digest == context["rule_snapshot_digest"]
+
+        for source in (context["source_a"], context["source_b"], context["source_c"]):
+            proof_runtime.target_contract_store.put(source["contract"], now=now)
+        proof_runtime.target_contract_store.put(context["target_contract"], now=now)
+        proof_runtime.ecological_relation_artifact_store.put(
+            context["p_id_artifact"], now=now,
+        )
+        for certificate in (
+            context["source_a"]["certificate"],
+            context["source_b"]["certificate"],
+            context["source_c"]["certificate"],
+            context["relation_certificate"],
+        ):
+            proof_runtime.certificate_store.put(certificate, now=now)
+
+        run_store = proof_runtime.open_domain_run_store
+        scope_snapshots = (
+            ("base", context["scope"]),
+            ("source-c", context["source_c"]["scope_snapshot"]),
+            ("source-b", context["source_b"]["scope_snapshot"]),
+            ("source-a", context["source_a"]["scope_snapshot"]),
+            ("relation", context["relation_scope"]),
+        )
+        for name, snapshot in scope_snapshots:
+            run_id = "run:postgres-v6-scope:" + name
+            run_store.begin_with_scope_snapshot(
+                run_id,
+                snapshot.scope_id,
+                digest({"run_id": run_id, "scope_digest": snapshot.scope_digest}),
+                input_scope_snapshot=snapshot,
+                now=now,
+            )
+
+        local_scope_store = PostgresLocalScopeStore(
+            app_factory, tenant_context=tenant_context, verify_on_startup=False,
+        )
+        current = local_scope_store.create_scope(
+            context["scope"].to_local_scope(), now=now,
+        )
+        local_scope_store.record_proof(context["root_proof"], now=now)
+        for source in (
+            context["source_c"], context["source_b"], context["source_a"],
+        ):
+            proof = source["proof"]
+            current = local_scope_store.get_scope(context["scope"].scope_id)
+            if current.scope.scope_digest != proof.scope.scope_digest:
+                current = local_scope_store.expand_scope(
+                    ScopeExpansionDelta(proof.scope),
+                    expected_version=current.version,
+                    now=now,
+                )
+            local_scope_store.record_proof(proof, now=now)
+        current = local_scope_store.get_scope(context["scope"].scope_id)
+        relation_local_scope = context["relation_scope"].to_local_scope()
+        if current.scope.scope_digest != relation_local_scope.scope_digest:
+            current = local_scope_store.expand_scope(
+                ScopeExpansionDelta(relation_local_scope),
+                expected_version=current.version,
+                now=now,
+            )
+        assert current.scope.scope_digest == relation_local_scope.scope_digest
+
+        def resolve_baseline_scope(participant_ref, source_scope_digest, contract):
+            candidate = context["scope"]
+            if candidate.to_identity_local_scope(participant_ref).scope_digest != source_scope_digest:
+                return None
+            return candidate
+
+        def resolve_baseline_evidence(snapshot_digest, tenant_ref):
+            if (
+                tenant_ref != tenant
+                or snapshot_digest != evidence_snapshot.snapshot_digest
+            ):
+                return None
+            return evidence_snapshot
+
+        provider = EcologicalProofReferenceAttestationProvider.from_stores(
+            artifact_store=proof_runtime.ecological_relation_artifact_store,
+            target_contract_store=proof_runtime.target_contract_store,
+            identity_contract_store=identity_contract_store,
+            identity_record_store=identity_record_store,
+            identity_revocation_snapshot_resolver=lambda contract, record: (
+                context["active_revocation_snapshot"]
+            ),
+            baseline_scope_snapshot_resolver=resolve_baseline_scope,
+            baseline_evidence_snapshot_resolver=resolve_baseline_evidence,
+            revalidation_store=proof_runtime.revalidation_store,
+            certificate_store=proof_runtime.certificate_store,
+            scope_snapshot_store=run_store,
+            bundle_store=proof_runtime.input_bundle_store,
+            receipt_verifier=context["source_verifier"],
+        )
+        proof_runtime.input_bundle_builder.ecological_attestation_provider = provider
+
+        replay_service = EcologicalRelationProofReplayService(
+            proof_runtime.revalidation_store,
+            proof_runtime.worker,
+            local_scope_store,
+        )
+        admission_gate = EcologicalRelationAdmissionGate(
+            target_contract_store=proof_runtime.target_contract_store,
+            target_contract_verifier=proof_runtime.semantic_checker.target_contract_verifier,
+            artifact_store=proof_runtime.ecological_relation_artifact_store,
+            certificate_store=proof_runtime.certificate_store,
+            revalidation_store=proof_runtime.revalidation_store,
+            receipt_verifier=proof_runtime.receipt_verifier,
+            local_scope_store=local_scope_store,
+            evidence_store=proof_runtime.evidence_store,
+            rule_store=proof_runtime.rule_store,
+            identity_record_store=identity_record_store,
+            identity_receipt_verifier=context["receipt_verifier"],
+            identity_contract_store=identity_contract_store,
+            identity_contract_verifier=source_resolver.contract_verifier,
+            proof_reference_trust_profile=context["profile"],
+        )
+        coordinator = EcologicalRelationAdmissionCoordinator(
+            replay_service,
+            admission_gate,
+            proof_replay_bundle_store=proof_runtime.input_bundle_store,
+        )
+
+        decision = coordinator.evaluate(
+            context["relation_scope"],
+            now=now,
+            plan_created_at=now,
+            evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+            rule_snapshot_digest=context["rule_snapshot_digest"],
+        )
+        assert decision.status == "INCONCLUSIVE", decision
+        assert "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN" in decision.issues
+
+        root_receipt = proof_runtime.revalidation_store.get_receipt(
+            proof_runtime.revalidation_store.get_task_record(
+                context["root_proof"].proof_ref,
+            ).receipt_digest,
+        )
+        assert root_receipt is not None
+        assert root_receipt.status.value == "INCONCLUSIVE"
+        root_bundle = proof_runtime.input_bundle_store.get_by_digest(
+            root_receipt.input_bundle_digest,
+        )
+        assert root_bundle is not None
+        assert root_bundle.bundle_digest == root_receipt.input_bundle_digest
+        assert root_bundle.proof.proof_ref == context["root_proof"].proof_ref
+        assert root_bundle.new_scope_snapshot.scope_digest == context["relation_scope"].scope_digest
+
+        for source in (context["source_c"], context["source_b"], context["source_a"]):
+            task_record = proof_runtime.revalidation_store.get_task_record(
+                source["proof"].proof_ref,
+            )
+            assert task_record is not None and task_record.status == "PASS"
+            receipt = proof_runtime.revalidation_store.get_receipt(task_record.receipt_digest)
+            assert receipt is not None and receipt.status.value == "PASS"
+            source_bundle = proof_runtime.input_bundle_store.get_by_digest(
+                receipt.input_bundle_digest,
+            )
+            assert source_bundle is not None
+            assert source_bundle.bundle_digest == receipt.input_bundle_digest
+
+        assert proof_runtime.input_bundle_store.verify_integrity() is True
+        assert proof_runtime.revalidation_store.verify_integrity(
+            proof_runtime.receipt_verifier,
+        ) is True
+        assert run_store.get_scope_snapshot_by_ref(
+            context["relation_scope"].to_local_scope().open_domain_scope_snapshot_ref,
+        ) == context["relation_scope"]
+        assert local_scope_store.verify_integrity() is True
+        assert identity_contract_store.verify_integrity() is True
+        assert identity_record_store.verify_integrity() is True
+
+    _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
+        tmp_path,
+        integration_callback=run_postgres_closure,
+    )
