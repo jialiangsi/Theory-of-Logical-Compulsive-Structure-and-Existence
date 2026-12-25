@@ -3351,6 +3351,8 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
     assert dependencies.proof_revalidation_store is app_proof_runtime.revalidation_store
     assert dependencies.proof_certificate_store is app_proof_runtime.certificate_store
     assert dependencies.proof_replay_bundle_store is app_proof_runtime.input_bundle_store
+    assert dependencies.identity_record_store is app_bundle.runtime.identity_record_store
+    assert dependencies.identity_contract_store is app_bundle.runtime.identity_contract_store
     assert app_bundle.runtime.proof_replay_bundle_store is app_proof_runtime.input_bundle_store
     assert app_bundle.runtime.ecological_relation_admission_coordinator is not None
     assert app_bundle.verify_schema()
