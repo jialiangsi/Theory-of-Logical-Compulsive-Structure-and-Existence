@@ -10,8 +10,9 @@ from lcse_nextgen.plan_context_registry import (
     HMACPlanContextAuthorityVerifier, PlanContextDefinitionRecord, PlanContextRegistry,
 )
 from lcse_nextgen.planning_contracts import ResourceBudgetSnapshot, TerminationSnapshot
+from lcse_nextgen.sir import ConstraintKind
 from test_sir_v2_backend import admissible_context
-from test_sir_v2_compiler import fragments
+from test_sir_v2_compiler import SCHEMA, binding, compile_dsl_constraint, fragments, program
 
 
 class PostgresOpenDomainSIRAssemblyProvider:
@@ -149,11 +150,35 @@ class PostgresOpenDomainSIRAssemblyProvider:
 
     def build_fragments(self, build_input):
         evidence_refs = tuple(sorted(build_input.evidence_graph.records))
+        context = self.build_context(build_input)
+        operation_refs = tuple(sorted({
+            node.operation.operation_id for node in context.think_graph.nodes
+        }))
+        if not operation_refs:
+            raise ValueError("OPEN_DOMAIN_SIR_TEST_CONTEXT_HAS_NO_EXECUTABLE_OPERATION")
+        execution_fragment = compile_dsl_constraint(
+            program({
+                "op": "GE",
+                "args": [{"field": "cpu"}, {"const": 2, "type": "Int"}],
+            }),
+            SCHEMA,
+            binding(
+                "constraint:execution", ConstraintKind.P_EXEC, "source:execution",
+            ),
+        )
         result = []
-        for fragment in fragments():
+        for fragment in (*fragments(), execution_fragment):
             fragment = self._rebind(fragment, build_input)
+            owner_ref = fragment.constraint.owner_ref
+            if fragment.constraint.kind is ConstraintKind.P_ID:
+                owner_ref = build_input.identity_binding.target_structure_ref
+            elif fragment.constraint.kind is ConstraintKind.P_TASK:
+                owner_ref = build_input.result.claim_id
+            elif fragment.constraint.kind is ConstraintKind.P_EXEC:
+                owner_ref = operation_refs[0]
             constraint = replace(
                 fragment.constraint,
+                owner_ref=owner_ref,
                 scope_id=build_input.result.scope_id,
                 evidence_refs=evidence_refs,
             )
