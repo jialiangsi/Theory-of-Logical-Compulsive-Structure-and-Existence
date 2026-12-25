@@ -429,14 +429,6 @@ class EcologicalRelationAdmissionGate:
                 artifact, scope_snapshot, tenant, now,
             )
             semantic_availability = ecological_relation_availability(constraint.relation_kind)
-            if (
-                getattr(semantic_availability, "value", semantic_availability) != "FORMALIZED"
-                and not (
-                    allow_unformalized_semantics
-                    and constraint.relation_kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION
-                )
-            ):
-                raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED")
             semantic_attestations = ()
             semantic_verified_proofs = ()
             semantic_verified_p_id_receipts = ()
@@ -502,6 +494,14 @@ class EcologicalRelationAdmissionGate:
                             receipt_ref = getattr(getattr(record, "receipt", None), "receipt_ref", "")
                             if not receipt_ref or self.identity_record_store.get(receipt_ref) != record:
                                 raise ValueError("ECOLOGICAL_ADMISSION_BASELINE_P_ID_READBACK_MISMATCH")
+            if (
+                getattr(semantic_availability, "value", semantic_availability) != "FORMALIZED"
+                and not (
+                    allow_unformalized_semantics
+                    and constraint.relation_kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION
+                )
+            ):
+                raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED")
             semantic_result = verify_ecological_relation_semantics(
                 constraint=constraint,
                 scope_snapshot=scope_snapshot,
