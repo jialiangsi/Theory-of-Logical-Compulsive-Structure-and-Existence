@@ -746,8 +746,20 @@ class HMACReferenceTrustProfile:
         contract = attestation.source_target_contract
         task = attestation.source_revalidation_task
         receipt = attestation.source_revalidation_receipt
+        source_scope_snapshot = attestation.source_scope_snapshot
+        if not isinstance(source_scope_snapshot, OpenDomainScopeSnapshot):
+            return False
+        try:
+            # A source proof is replayed against its own historical frozen
+            # scope, never against the relation-root's expanded scope. The
+            # latter is the consumer scope and may have a different target,
+            # assumptions, semantic contract, or evidence projection.
+            source_scope = source_scope_snapshot.to_local_scope()
+        except (AttributeError, TypeError, ValueError):
+            return False
         if (
-            receipt.checker_ref != self.proof_revalidation_verifier.checker_ref
+            source_scope != proof.scope
+            or receipt.checker_ref != self.proof_revalidation_verifier.checker_ref
             or (
                 self._proof_revalidation_checker_version is not None
                 and receipt.checker_version != self._proof_revalidation_checker_version
@@ -782,7 +794,7 @@ class HMACReferenceTrustProfile:
         ):
             return False
         return self.proof_revalidation_verifier.verify(
-            receipt, task, proof, bundle.plan.new_scope, now=now,
+            receipt, task, proof, source_scope, now=now,
         )
 
     def verify_ecological_artifacts(self, bundle: ProofReplayInputBundle):
