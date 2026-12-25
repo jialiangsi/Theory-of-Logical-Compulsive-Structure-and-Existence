@@ -297,6 +297,36 @@ class PostgresPSPredicateProposalBatchStore:
         finally:
             connection.close()
 
+    def get_for_anchor(
+        self, anchor_digest: str, *, scope_ref: str, universe_digest: str,
+    ) -> PredicateCardBatchV1 | None:
+        if (
+            not isinstance(anchor_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", anchor_digest)
+            or not isinstance(universe_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", universe_digest)
+            or not isinstance(scope_ref, str) or not scope_ref
+        ):
+            raise ValueError("POSTGRES_PS_PREDICATE_PROPOSAL_ANCHOR_LOOKUP_INVALID")
+        tenant_id = self._tenant_id()
+        connection = self._connect()
+        try:
+            with connection.cursor() as cursor:
+                self._set_tenant(cursor, tenant_id)
+                cursor.execute(
+                    "SELECT batch_digest FROM lcse_ps_predicate_proposal_batch "
+                    "WHERE tenant_id=%s AND anchor_digest=%s AND scope_ref=%s AND universe_digest=%s "
+                    "ORDER BY created_at,batch_digest LIMIT 2",
+                    (tenant_id, anchor_digest, scope_ref, universe_digest),
+                )
+                rows = cursor.fetchall()
+                if not rows:
+                    return None
+                if len(rows) > 1:
+                    raise ValueError("POSTGRES_PS_PREDICATE_PROPOSAL_ANCHOR_AMBIGUOUS")
+                value = self._row_dict(cursor, rows[0])["batch_digest"]
+            return self.get_by_digest(value)
+        finally:
+            connection.close()
+
     def verify_integrity(self) -> bool:
         tenant_id = self._tenant_id()
         connection = self._connect()
