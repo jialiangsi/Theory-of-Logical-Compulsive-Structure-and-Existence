@@ -12,7 +12,7 @@ from lcse_nextgen.plan_context_registry import (
 from lcse_nextgen.planning_contracts import ResourceBudgetSnapshot, TerminationSnapshot
 from lcse_nextgen.sir import ConstraintKind
 from test_sir_v2_backend import admissible_context
-from test_sir_v2_compiler import SCHEMA, binding, compile_dsl_constraint, fragments, program
+from test_sir_v2_compiler import fragments
 
 
 class PostgresOpenDomainSIRAssemblyProvider:
@@ -156,18 +156,8 @@ class PostgresOpenDomainSIRAssemblyProvider:
         }))
         if not operation_refs:
             raise ValueError("OPEN_DOMAIN_SIR_TEST_CONTEXT_HAS_NO_EXECUTABLE_OPERATION")
-        execution_fragment = compile_dsl_constraint(
-            program({
-                "op": "GE",
-                "args": [{"field": "cpu"}, {"const": 2, "type": "Int"}],
-            }),
-            SCHEMA,
-            binding(
-                "constraint:execution", ConstraintKind.P_EXEC, "source:execution",
-            ),
-        )
         result = []
-        for fragment in (*fragments(), execution_fragment):
+        for fragment in fragments():
             fragment = self._rebind(fragment, build_input)
             owner_ref = fragment.constraint.owner_ref
             if fragment.constraint.kind is ConstraintKind.P_ID:
