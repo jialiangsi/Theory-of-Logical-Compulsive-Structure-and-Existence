@@ -3274,6 +3274,64 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         tenant_context=app_context.current,
     )
 
+    # Build the independent proof runtime first, then inject its exact durable
+    # stores into the OpenDomain composition. The coordinator factory receives
+    # these same instances rather than constructing shadow stores.
+    app_checker_ref = "checker:postgres-open-domain-coordinator"
+    app_receipt_authority = HMACProofRevalidationVerifier(
+        b"postgres-app-coordinator-receipt-key-32-bytes",
+        "signer:postgres-app-coordinator",
+        checker_ref=app_checker_ref,
+    )
+
+    class AppIndependentChecker:
+        checker_ref = app_checker_ref
+        checker_version = "2.0.0"
+        max_input_bytes = 8 * 1024 * 1024
+        def check(self, *args, **kwargs):
+            raise AssertionError("bundle-aware checker path required")
+        def check_with_certificate(self, *args, **kwargs):
+            raise AssertionError("bundle-aware checker path required")
+        def check_with_bundle(self, *args, **kwargs):
+            raise AssertionError("coordinator wiring test does not execute proof tasks")
+
+    app_proof_runtime = create_postgres_proof_revalidation_runtime(
+        app_factory,
+        tenant_context=app_context.current,
+        evidence_verifier=evidence_verifier,
+        evidence_revocation_verifier=revocation_verifier,
+        rule_authority_verifier=HMACRuleAuthorityVerifier(
+            b"postgres-app-coordinator-rule-authority-key",
+            "issuer:postgres-app-coordinator-rules",
+        ),
+        target_contract_verifier=proof_target_authority,
+        receipt_signer=app_receipt_authority,
+        receipt_verifier=app_receipt_authority,
+        checker_ref=app_checker_ref,
+        checker_version="2.0.0",
+        worker_id="worker:postgres-app-coordinator",
+        checker_profile="finite-rule/2",
+        independent_checker=AppIndependentChecker(),
+        trust_profile_ref="checker-trust-profile:postgres-app-coordinator",
+    )
+
+    coordinator_dependencies = {}
+
+    class CoordinatorWiringProbe:
+        def __init__(self, dependencies):
+            self.local_scope_store = dependencies.local_scope_store
+            self.revalidation_store = dependencies.proof_revalidation_store
+            self.certificate_store = dependencies.proof_certificate_store
+            self.target_contract_store = dependencies.proof_target_contract_store
+            self.artifact_store = dependencies.ecological_relation_artifact_store
+            self.proof_replay_bundle_store = dependencies.proof_replay_bundle_store
+        def evaluate(self, *args, **kwargs):
+            raise AssertionError("coordinator wiring probe must not be invoked")
+
+    def coordinator_factory(dependencies):
+        coordinator_dependencies["value"] = dependencies
+        return CoordinatorWiringProbe(dependencies)
+
     app_bundle = create_postgres_open_domain_application(
         SimpleNamespace(verify=lambda principal_value, *, now: True),
         {
@@ -3291,7 +3349,17 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         revocation_verifier=revocation_verifier,
         scope_resolver=scope_resolver,
         identity_reducer=identity_reducer,
+        proof_revalidation_runtime=app_proof_runtime,
+        ecological_relation_admission_coordinator_factory=coordinator_factory,
     )
+    dependencies = coordinator_dependencies["value"]
+    assert dependencies.proof_revalidation_runtime is app_proof_runtime
+    assert dependencies.local_scope_store is app_bundle.runtime.local_scope_store
+    assert dependencies.proof_revalidation_store is app_proof_runtime.revalidation_store
+    assert dependencies.proof_certificate_store is app_proof_runtime.certificate_store
+    assert dependencies.proof_replay_bundle_store is app_proof_runtime.input_bundle_store
+    assert app_bundle.runtime.proof_replay_bundle_store is app_proof_runtime.input_bundle_store
+    assert app_bundle.runtime.ecological_relation_admission_coordinator is not None
     assert app_bundle.verify_schema()
     app_now = datetime.now(timezone.utc)
     principal = AuthenticatedPrincipal(
