@@ -2667,7 +2667,20 @@ def test_postgres_p_id_identity_contract_store_keeps_multiple_immutable_scope_ve
         first.scope_digest,
     ) == first
     assert store.get(
-        "tenant:contract-versions", second.scope_id, second.target_structure_redef test_postgres_p_id_contract_renewal_persists_signed_approval_and_reduces_new_scope(migrated_postgres_runtime):
+        "tenant:contract-versions", second.scope_id, second.target_structure_ref,
+        second.scope_digest,
+    ) == second
+    with pytest.raises(ValueError, match="SCOPE_DIGEST_REQUIRED"):
+        store.get(
+            "tenant:contract-versions", first.scope_id, first.target_structure_ref,
+        )
+    assert store.verify_integrity()
+
+
+
+def test_postgres_p_id_contract_renewal_persists_signed_approval_and_reduces_new_scope(migrated_postgres_runtime):
+    from test_ps_identity import _evidence_backed_fixture, make_service, NOW as P_ID_NOW
+    from lcse_nextgen.ps_identity import PSIdentityLockStatus, SnapshotPSReductionProjector
     app_factory, _, _ = migrated_postgres_runtime
     scope, snapshot, old_resolver, old_contract, contract_verifier, contract_signer = _evidence_backed_fixture()
     tenant = scope.tenant_ref
@@ -2808,16 +2821,6 @@ def test_postgres_p_id_identity_contract_store_keeps_multiple_immutable_scope_ve
     ) is None
     assert store.verify_integrity()
 
-
-
-f,
-        second.scope_digest,
-    ) == second
-    with pytest.raises(ValueError, match="SCOPE_DIGEST_REQUIRED"):
-        store.get(
-            "tenant:contract-versions", first.scope_id, first.target_structure_ref,
-        )
-    assert store.verify_integrity()
 
 
 def test_postgres_p_id_identity_contract_store_rejects_tenant_and_immutable_substitution(migrated_postgres_runtime):
