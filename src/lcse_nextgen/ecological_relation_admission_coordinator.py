@@ -324,12 +324,17 @@ class EcologicalRelationAdmissionCoordinator:
                     raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_TASK_NOT_UNIQUE")
                 root_task = root_tasks[0]
                 task_record = self.revalidation_store.get_task_record(root_task.task_id)
+                replay_status = getattr(
+                    getattr(replay_result, "status", None), "value",
+                    getattr(replay_result, "status", ""),
+                )
                 if (
                     task_record is None
-                    or task_record.status != "PASS"
+                    or task_record.status not in {"PASS", "INCONCLUSIVE"}
+                    or replay_status != task_record.status
                     or not getattr(task_record, "receipt_digest", "")
                 ):
-                    raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_TASK_NOT_PASSED")
+                    raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_TASK_NOT_TERMINAL")
                 replay_receipt = self.revalidation_store.get_receipt(
                     task_record.receipt_digest,
                 )
@@ -338,7 +343,7 @@ class EcologicalRelationAdmissionCoordinator:
                     or replay_receipt.validate()
                     or replay_receipt.task_id != root_task.task_id
                     or replay_receipt.proof_ref != root_ref
-                    or replay_receipt.status.value != "PASS"
+                    or replay_receipt.status.value != task_record.status
                     or not replay_receipt.input_bundle_digest
                 ):
                     raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_V6_RECEIPT_INVALID")
