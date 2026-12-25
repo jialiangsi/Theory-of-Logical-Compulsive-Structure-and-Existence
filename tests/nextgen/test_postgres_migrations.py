@@ -2687,12 +2687,30 @@ def test_postgres_p_id_identity_contract_store_keeps_multiple_immutable_scope_ve
         source_evidence_digest="1" * 64,
         scope_evidence_digest="2" * 64,
     )
+    third = _make_ps_identity_target_contract(
+        "tenant:contract-versions", private,
+        scope_digest=first.scope_digest,
+        source_evidence_digest="9" * 64,
+        scope_evidence_digest="8" * 64,
+    )
     assert store.put(first)
     assert store.put(second)
+    # The same local identity scope may have multiple immutable source-snapshot
+    # versions. Replay resolves the exact historical contract_ref; current
+    # scope lookup selects the newest version.
+    assert store.put(third)
     assert store.get(
         "tenant:contract-versions", first.scope_id, first.target_structure_ref,
-        first.scope_digest,
+        first.scope_digest, contract_ref=first.contract_ref,
     ) == first
+    assert store.get(
+        "tenant:contract-versions", third.scope_id, third.target_structure_ref,
+        third.scope_digest, contract_ref=third.contract_ref,
+    ) == third
+    assert store.get(
+        "tenant:contract-versions", third.scope_id, third.target_structure_ref,
+        third.scope_digest,
+    ) == third
     assert store.get(
         "tenant:contract-versions", second.scope_id, second.target_structure_ref,
         second.scope_digest,
@@ -2876,12 +2894,14 @@ def test_postgres_p_id_identity_contract_store_rejects_tenant_and_immutable_subs
     invalid = replace(contract, signature="")
     with pytest.raises(ValueError, match="RECORD_INVALID"):
         tenant_a.put(invalid)
-    altered = _make_ps_identity_target_contract(
-        "tenant:contract-a", private,
-        scope_id="scope:postgres-identity-contract-immutable",
-        target_ref="object:postgres-identity-contract-immutable",
-        scope_digest="9" * 64,
+    alternate_signer = Ed25519PSIdentityTargetContractSigner(
+        Ed25519PrivateKey.generate(), contract.verifier_id,
+        issuer_ref=contract.issuer_ref,
     )
+    # Same immutable content address but a different signature payload must
+    # not overwrite the originally persisted contract.
+    altered = alternate_signer.sign(contract.body())
+    assert altered.contract_ref == contract.contract_ref
     with pytest.raises(ValueError, match="IMMUTABLE_CONFLICT"):
         tenant_a.put(altered)
     assert tenant_a.verify_integrity()
