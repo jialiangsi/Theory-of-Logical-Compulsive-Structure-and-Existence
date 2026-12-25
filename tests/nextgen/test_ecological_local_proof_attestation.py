@@ -2957,7 +2957,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     ) is False
 
     if integration_callback is not None:
-        integration_callback(locals())
+        integration_callback({**locals(), "NOW": NOW})
 
 
 def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(tmp_path):
