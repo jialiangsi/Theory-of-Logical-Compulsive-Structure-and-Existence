@@ -122,6 +122,11 @@ def test_postgres_ps_predicate_proposal_store_is_idempotent_and_content_addresse
     assert not store.put(batch)
     restored = store.get_by_digest(batch.batch_digest)
     assert restored == batch
+    restored_by_anchor = store.get_for_anchor(
+        batch.anchor_digest, scope_ref=batch.scope_ref,
+        universe_digest=batch.universe_digest,
+    )
+    assert restored_by_anchor == batch
     assert store.verify_integrity()
 
 
