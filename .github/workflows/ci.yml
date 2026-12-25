@@ -97,5 +97,11 @@ jobs:
           ref: ${{ github.ref }}
       - name: Validate Alpha Compose configuration
         run: docker compose -f deploy/alpha/compose.yaml config --quiet
-      - name: Build non-root Alpha acceptance image
-        run: docker build --file deploy/alpha/Dockerfile --tag lcse-ngm-alpha-acceptance .
+      - name: Run the PostgreSQL Alpha acceptance deployment
+        run: >-
+          docker compose -f deploy/alpha/compose.yaml up
+          --build --abort-on-container-exit
+          --exit-code-from alpha-acceptance alpha-acceptance
+      - name: Remove Alpha acceptance containers and test volume
+        if: always()
+        run: docker compose -f deploy/alpha/compose.yaml down -v
