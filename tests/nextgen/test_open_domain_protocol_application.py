@@ -152,6 +152,38 @@ def test_authenticated_application_binds_tenant_through_trusted_sir_and_handoff(
         context.current()
 
 
+@pytest.mark.parametrize("relation_value", ["FALSE", "UNKNOWN", "CONFLICT", "INCONCLUSIVE"])
+def test_unsatisfied_or_inconclusive_relation_gate_never_reaches_sir_or_protocol(
+    relation_value,
+):
+    result = replace(run_result(), relation_value=relation_value)
+    service, context, _application, builder, bridge = make_service(result=result)
+    with pytest.raises(
+        ValueError, match="OPEN_DOMAIN_PROTOCOL_RELATION_GATE_NOT_SATISFIED",
+    ):
+        service.execute_and_handoff(
+            principal(), request(), idempotency_key="idem:alpha:relation",
+            candidate_id="candidate:alpha",
+        )
+    assert builder.build_calls == []
+    assert builder.verify_calls == []
+    assert bridge.calls == []
+    with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
+        context.current()
+
+
+def test_satisfied_relation_gate_can_reach_trusted_sir_and_protocol():
+    result = replace(run_result(), relation_value=FourValue.TRUE.value)
+    service, _context, _application, builder, bridge = make_service(result=result)
+    completed = service.execute_and_handoff(
+        principal(), request(), idempotency_key="idem:alpha:relation-satisfied",
+        candidate_id="candidate:alpha",
+    )
+    assert completed.open_domain_result.relation_value == FourValue.TRUE.value
+    assert builder.build_calls == ["candidate:alpha"]
+    assert len(bridge.calls) == 1
+
+
 def test_non_admissible_candidate_never_reaches_sir_builder_or_protocol_runtime():
     service, context, _application, builder, bridge = make_service(result=run_result(admissible=False))
     with pytest.raises(ValueError, match="OPEN_DOMAIN_PROTOCOL_CANDIDATE_NOT_EXECUTABLE"):
