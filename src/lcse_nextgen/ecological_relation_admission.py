@@ -441,49 +441,47 @@ class EcologicalRelationAdmissionGate:
             semantic_verified_proofs = ()
             semantic_verified_p_id_receipts = ()
             if constraint.relation_kind.value == "ENVIRONMENT_DERIVATION":
-                if (
-                    not isinstance(proof_replay_bundle, ProofReplayInputBundle)
-                    and not allow_unformalized_semantics
-                ):
-                    # Preserve an independently established semantic rejection as the
-                    # primary failure; an inconclusive result still requires V6 closure.
-                    preliminary = verify_ecological_relation_semantics(
-                        constraint=constraint,
-                        scope_snapshot=scope_snapshot,
-                        evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
-                        participant_identity_evidence=participant_identity_evidence,
-                        artifact=artifact,
-                        relation_certificate=certificate,
-                    )
-                    if preliminary.status is EcologicalRelationSemanticStatus.REJECTED:
-                        raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN")
-                    raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_REQUIRED")
-                if isinstance(proof_replay_bundle, ProofReplayInputBundle):
+                if not isinstance(proof_replay_bundle, ProofReplayInputBundle):
+                    if not allow_unformalized_semantics:
+                        # Preserve an independently established semantic rejection as the
+                        # primary failure; an inconclusive result still requires V6 closure.
+                        preliminary = verify_ecological_relation_semantics(
+                            constraint=constraint,
+                            scope_snapshot=scope_snapshot,
+                            evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+                            participant_identity_evidence=participant_identity_evidence,
+                            artifact=artifact,
+                            relation_certificate=certificate,
+                        )
+                        if preliminary.status is EcologicalRelationSemanticStatus.REJECTED:
+                            raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN")
+                        raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_REQUIRED")
+                else:
                     if proof_replay_bundle.validate():
-                    raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_INVALID")
+                        raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_INVALID")
                     if (
                         proof_replay_bundle.new_scope_snapshot is None
                         or proof_replay_bundle.new_scope_snapshot.scope_digest != scope_snapshot.scope_digest
-                    or proof_replay_bundle.certificate.certificate_digest != certificate.certificate_digest
-                    or proof_replay_bundle.evidence_snapshot.snapshot_digest != evidence_snapshot.snapshot_digest
-                    or proof_replay_bundle.rule_snapshot.snapshot_digest != rule_snapshot.snapshot_digest
-                    or proof_replay_bundle.target_contract.contract_ref != contract.contract_ref
-                    or not any(
-                        item.content_digest == artifact.content_digest
-                        for item in proof_replay_bundle.ecological_relation_artifacts
-                    )
-                ):
-                    raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_BINDING_MISMATCH")
+                        or proof_replay_bundle.certificate.certificate_digest != certificate.certificate_digest
+                        or proof_replay_bundle.evidence_snapshot.snapshot_digest != evidence_snapshot.snapshot_digest
+                        or proof_replay_bundle.rule_snapshot.snapshot_digest != rule_snapshot.snapshot_digest
+                        or proof_replay_bundle.target_contract.contract_ref != contract.contract_ref
+                        or not any(
+                            item.content_digest == artifact.content_digest
+                            for item in proof_replay_bundle.ecological_relation_artifacts
+                        )
+                    ):
+                        raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_BINDING_MISMATCH")
                     if (
                         self.proof_reference_trust_profile is None
                         or not callable(getattr(
-                        self.proof_reference_trust_profile, "verify_ecological_artifacts", None,
-                    ))
-                    or self.proof_reference_trust_profile.verify_ecological_artifacts(
-                        proof_replay_bundle
-                    ) is not True
-                ):
-                    raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_SOURCE_CLOSURE_INVALID")
+                            self.proof_reference_trust_profile, "verify_ecological_artifacts", None,
+                        ))
+                        or self.proof_reference_trust_profile.verify_ecological_artifacts(
+                            proof_replay_bundle
+                        ) is not True
+                    ):
+                        raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_SOURCE_CLOSURE_INVALID")
                     semantic_attestations = tuple(
                         item for item in proof_replay_bundle.ecological_proof_reference_attestations
                         if item.relation_ref == constraint.relation_ref
