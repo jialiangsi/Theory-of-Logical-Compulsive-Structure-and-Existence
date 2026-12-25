@@ -50,6 +50,9 @@ Implemented and tested:
 - Exact historical contract reference resolution.
 - Migration 051 allows multiple immutable target-contract versions for the same scope digest without mutating old contract rows.
 - The reducer remains bounded by declared scope, candidate language, evidence/rule snapshot and resource budget. It does not prove unrestricted global P(S).
+- The current `eag_ps.py` v0.2 finite enumerator generates only `EXISTS`, `EQ` and `NE` atoms over declared typed schema fields/constants. It can certify generation completeness and minimum only inside that frozen grammar/schema/constants/budget; it explicitly returns incomplete/budget/evidence outcomes otherwise.
+- `SubprocessCandidateGenerator` is a proposal adapter: its output remains `PROPOSED_UNVERIFIED` and is not promoted to a formal predicate without typed candidate, provenance, evidence, scope, and independent confirmation.
+- Therefore the general P(S) operator, richer atomic grammar and composition, open-domain semantic discovery completeness, equivalence/alias handling, and the end-to-end bridge from discovery proposals to a certified expanded P(S) remain PARTIAL. P_id's three-axis runtime closure is a bounded local mechanism, not unrestricted ontology closure.
 
 Primary code: `ps_identity.py`, `ps_identity_sources.py`, `postgres_ps_identity_contract_store.py`, `open_domain.py`. Migrations 039–042, 045, 050–051.
 
