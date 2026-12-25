@@ -1007,6 +1007,7 @@ class EvidenceBackedPSReductionSourceResolver:
         identity_scope = scope.to_identity_local_scope(target_structure_ref)
         contract = self.contract_store.get(
             tenant, scope.scope_id, target_structure_ref, identity_scope.scope_digest,
+            now=now,
         )
         if contract is None:
             raise PSIdentityTargetContractRenewalRequired(
