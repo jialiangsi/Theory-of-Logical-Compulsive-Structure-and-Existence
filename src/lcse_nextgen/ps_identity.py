@@ -1035,7 +1035,23 @@ class PSIdentityReductionService:
                 issues.extend(projection.validate() if isinstance(projection, PSReductionProjection)
                               else ("P_ID_PROJECTION_TYPE_INVALID",))
                 return result(PSIdentityLockStatus.REJECTED)
-            generation = self.projector.generation_for_projection(projection)
+            generation_builder = getattr(self.projector, "generation_for_projection", None)
+            if callable(generation_builder):
+                generation = generation_builder(projection)
+            elif projection.predicate_batch_digest:
+                raise ValueError("P_ID_PROPOSAL_BATCH_PROJECTOR_UNSUPPORTED")
+            else:
+                from .eag_ps import generate_finite_candidates, mark_generation_incomplete
+                generation = generate_finite_candidates(
+                    dict(projection.schema), dict(projection.constants),
+                    max_nodes=self.max_candidate_nodes,
+                    generator=projection.candidate_generator_ref,
+                    generator_version=projection.candidate_generator_version,
+                )
+                if not projection.candidate_language_complete:
+                    generation = mark_generation_incomplete(
+                        generation, reason="declared-language-incomplete",
+                    )
             if projection.generation_manifest_digest != generation.manifest.manifest_hash:
                 issues.append("P_ID_GENERATION_MANIFEST_BINDING_MISMATCH")
                 return result(PSIdentityLockStatus.REJECTED)
@@ -1303,7 +1319,23 @@ class PSIdentityReductionService:
                 issues.append("P_ID_REPLAY_PROJECTION_SCOPE_BINDING_MISMATCH")
             if projection.candidate_language_complete is not True:
                 issues.append("P_ID_REPLAY_CANDIDATE_LANGUAGE_NOT_COMPLETE")
-            generation = self.projector.generation_for_projection(projection)
+            generation_builder = getattr(self.projector, "generation_for_projection", None)
+            if callable(generation_builder):
+                generation = generation_builder(projection)
+            elif projection.predicate_batch_digest:
+                raise ValueError("P_ID_PROPOSAL_BATCH_PROJECTOR_UNSUPPORTED")
+            else:
+                from .eag_ps import generate_finite_candidates, mark_generation_incomplete
+                generation = generate_finite_candidates(
+                    dict(projection.schema), dict(projection.constants),
+                    max_nodes=getattr(self.projector, "max_candidate_nodes", 10000),
+                    generator=projection.candidate_generator_ref,
+                    generator_version=projection.candidate_generator_version,
+                )
+                if not projection.candidate_language_complete:
+                    generation = mark_generation_incomplete(
+                        generation, reason="declared-language-incomplete",
+                    )
             if generation.manifest.manifest_hash != projection.generation_manifest_digest:
                 issues.append("P_ID_REPLAY_GENERATION_MANIFEST_MISMATCH")
             certificate_digest = digest(record.certificate_payload)
