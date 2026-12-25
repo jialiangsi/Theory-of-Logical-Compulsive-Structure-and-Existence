@@ -503,12 +503,18 @@ class SnapshotPSReductionProjector:
     def _project(
         self, scope: OpenDomainScopeSnapshot, evidence_snapshot: Any, *,
         target_structure_ref: str, now: datetime, generation: Any = None,
+        proposal_batch_digest: str | None = None,
     ) -> PSReductionProjection:
         if self.tenant_context() != scope.tenant_ref:
             raise ValueError("PS_SOURCE_RESOLVER_TENANT_MISMATCH")
-        source = self.resolver.resolve(
-            scope, evidence_snapshot, target_structure_ref=target_structure_ref, now=now,
-        )
+        resolve_kwargs = {"target_structure_ref": target_structure_ref, "now": now}
+        if proposal_batch_digest is not None:
+            if not isinstance(proposal_batch_digest, str) or not re.fullmatch(
+                r"[0-9a-f]{64}", proposal_batch_digest,
+            ):
+                raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_DIGEST_INVALID")
+            resolve_kwargs["proposal_batch_digest"] = proposal_batch_digest
+        source = self.resolver.resolve(scope, evidence_snapshot, **resolve_kwargs)
         if not isinstance(source, PSReductionSourceSnapshot) or source.validate():
             raise ValueError("PS_SOURCE_SNAPSHOT_INVALID")
         parameter_digests = dict(scope.parameter_digests)
@@ -695,6 +701,7 @@ class SnapshotPSReductionProjector:
             expected = self._project(
                 scope, evidence_snapshot, target_structure_ref=target_structure_ref,
                 generation=generation, now=now,
+                proposal_batch_digest=projection.predicate_batch_digest or None,
             )
             return expected == projection
         except (TypeError, ValueError, KeyError, AttributeError):
