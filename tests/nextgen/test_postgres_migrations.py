@@ -3281,32 +3281,33 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         def check_with_bundle(self, *args, **kwargs):
             raise AssertionError("coordinator wiring test does not execute proof tasks")
 
-    app_proof_runtime = create_postgres_proof_revalidation_runtime(
-        app_factory,
-        tenant_context=app_context.current,
-        evidence_verifier=evidence_verifier,
-        evidence_revocation_verifier=revocation_verifier,
-        rule_authority_verifier=HMACRuleAuthorityVerifier(
-            b"postgres-app-coordinator-rule-authority-key",
-            "issuer:postgres-app-coordinator-rules",
-        ),
-        target_contract_verifier=proof_target_authority,
-        receipt_signer=app_receipt_authority,
-        receipt_verifier=app_receipt_authority,
-        checker_ref=app_checker_ref,
-        checker_version="2.0.0",
-        worker_id="worker:postgres-app-coordinator",
-        checker_profile="finite-rule/2",
-        independent_checker=AppIndependentChecker(),
-        trust_profile_ref="checker-trust-profile:postgres-app-coordinator",
-    )
-
-    scope_resolver = PostgresOpenDomainScopeResolver(
-        run_store=app_proof_runtime.open_domain_run_store,
-        target_contract_store=app_proof_runtime.target_contract_store,
-        target_contract_verifier=proof_target_authority,
-        tenant_context=app_context.current,
-    )
+    with app_context.bind(tenant):
+        app_proof_runtime = create_postgres_proof_revalidation_runtime(
+            app_factory,
+            tenant_context=app_context.current,
+            evidence_verifier=evidence_verifier,
+            evidence_revocation_verifier=revocation_verifier,
+            rule_authority_verifier=HMACRuleAuthorityVerifier(
+                b"postgres-app-coordinator-rule-authority-key",
+                "issuer:postgres-app-coordinator-rules",
+            ),
+            target_contract_verifier=proof_target_authority,
+            receipt_signer=app_receipt_authority,
+            receipt_verifier=app_receipt_authority,
+            checker_ref=app_checker_ref,
+            checker_version="2.0.0",
+            worker_id="worker:postgres-app-coordinator",
+            checker_profile="finite-rule/2",
+            independent_checker=AppIndependentChecker(),
+            trust_profile_ref="checker-trust-profile:postgres-app-coordinator",
+        )
+    
+        scope_resolver = PostgresOpenDomainScopeResolver(
+            run_store=app_proof_runtime.open_domain_run_store,
+            target_contract_store=app_proof_runtime.target_contract_store,
+            target_contract_verifier=proof_target_authority,
+            tenant_context=app_context.current,
+        )
 
     app_identity_contract_store = PostgresPSIdentityTargetContractStore(
         app_factory, tenant_context=app_context.current, verify_on_startup=False,
