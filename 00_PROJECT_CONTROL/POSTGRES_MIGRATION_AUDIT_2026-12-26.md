@@ -2,9 +2,9 @@
 
 **Repository:** `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`
 **Audited branch snapshot:** `research/ngm-handoff-adversarial-2026-12-24`
-**Code snapshot:** `2441c67c68df149c92522d56cf565d74ba4881584136de7b2390bb2a05086b66`
-**Migration range:** `001`–`051` (51 numbered SQL migrations)
-**CI evidence:** [run 51821297161](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51821297161) — PostgreSQL 16 integration **77 passed**; Python matrix **830 passed / 5 skipped** per version. The separate Alpha Compose execution is being added to the next CI run.
+**Code snapshot:** `ef6f6859282eaa2356ca04d006e0ad26615bc4cb8cb4110e2825681d28da7051`
+**Migration range:** `001`–`053` (53 numbered SQL migrations)
+**CI evidence:** [run 51830942600](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51821297161) — PostgreSQL 16 integration **82 passed**; Python 3.11/3.12/3.13 each **844 passed / 6 skipped**; Alpha Compose PostgreSQL acceptance **82 passed**; compileall and JSON syntax checks passed.
 
 This is a structural and high-risk-path audit of the complete numbered migration chain, migration runbook, PostgreSQL store implementations and PostgreSQL integration suite. It is not a claim of formal verification of every SQL statement or a production DBA sign-off.
 
@@ -27,6 +27,7 @@ This is a structural and high-risk-path audit of the complete numbered migration
 | 048–049 | V6 replay input bundle store/grants | Immutable content-addressed V6 replay bundles, tenant RLS, exact digest readback and append-only hash-chained event log. |
 | 050 | OpenDomain identity renewal pending | Resumable P_id authority approval lifecycle with `IDENTITY_RENEWAL_PENDING` and controlled return to `PREPARED`. |
 | 051 | P_id contract same-scope versions | Allows multiple immutable contracts for the same tenant/scope/participant/scope-digest key while preserving unique immutable `contract_ref` and content digest. |
+| 052–053 | EAG-PS proposal batch store and runtime grants | Tenant-bound full Anchor/PredicateCardBatch content-addressed store, unique anchor/scope/universe key, FORCE RLS, immutable batch/event rows and per-tenant hash chain; runtime SELECT/INSERT and column-limited event-head update only. |
 
 ## 2. Cross-migration security and integrity observations
 
@@ -59,13 +60,19 @@ The migration runbook specifies PostgreSQL 16+, a separate migration-owner login
 
 The current `open_domain.py` path uses `begin_with_scope_snapshot` where available, persisting the immutable input scope snapshot before replay admission. Recovery rejects a mismatched or missing frozen input snapshot for non-terminal runs. This is separate from the later committed result-scope snapshot.
 
+### EAG-PS proposal batch persistence and P_id replay
+
+Migrations 052/053 add the tenant-scoped immutable `lcse_ps_predicate_proposal_batch` store, full Anchor payload, scope/universe digests, a unique (tenant, anchor, scope, universe) index, append-only event/head tables, FORCE RLS, immutability guards and least-privilege runtime grants. The exact batch is content-addressed and the per-tenant event chain is verified on integrity checks.
+
+`PostgresPSPredicateProposalBatchStore` persists/reloads the full Anchor→Proposal→Card batch. The source resolver checks proposal generator/version against the signed P_id target contract, replays by exact digest or unique anchor and fails closed if a conflicting batch is attempted. The PostgreSQL runtime factory verifies that this store shares the same connection factory and tenant context as the P_id record/contract stores. The PostgreSQL integration test `test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recovers` now exercises a deterministic test proposal provider, batch persistence, independent receipt revalidation with the provider disabled, and durable recovery.
+
 ## 4. PostgreSQL integration evidence
 
-The green PostgreSQL 16 job at run 51821297161 reports 77 passing tests across the `tests/nextgen/test_postgres_*.py` suite. The integration suite includes:
+The green PostgreSQL 16 job at run 51830942600 reports 82 passing tests across the `tests/nextgen/test_postgres_*.py` suite; the Alpha Compose container independently executes the same 82-test suite. The integration suite includes:
 - migration ordering, checksums and idempotent application;
 - RLS and cross-tenant access denial;
 - append-only/immutability and event-chain integrity;
-- P_id identity/contract persistence and renewal;
+- P_id identity/contract persistence and renewal, including EAG-PS proposal-batch persistence and providerless independent receipt replay;
 - OpenDomain durable run/scope/evidence/candidate/proof stores;
 - three-axis object/semantic/evidence reproof;
 - SIR P_ID/P_TASK/P_EXEC handoff and PostgreSQL RuleProtocol persistence;
@@ -80,7 +87,7 @@ The root relation test intentionally expects INCONCLUSIVE while environment-deri
 2. PostgreSQL hash chains are not WORM by themselves. External signed anchoring (KMS/PKI checkpoint or immutable audit storage) is required.
 3. The repository does not prove multi-store atomicity across OpenDomain run journal, proof-revalidation store, V6 bundle store, ecological artifact store and external provider systems. The design relies on idempotent sagas, exact digests, durable state and recovery; crash/failure injection must continue.
 4. TLS, connection pooling, network allowlists, statement/idle-transaction timeouts, secret rotation, PITR, backup/restore and DR are deployment responsibilities and are not established by the SQL migrations.
-5. Real KMS/HSM custody, production signer authority, external provider execution/readback/compensation, load/soak testing and independent security review remain open.
+5. Real KMS/HSM custody, production signer authority, a resource-bounded AI semantic proposal provider (the E2E currently uses a deterministic test provider), external provider execution/readback/compensation, load/soak testing and independent security review remain open.
 6. The Alpha Compose harness is a test-adapter acceptance environment. It is not a production API service or customer-data deployment.
 
 ## 6. Continuation rule
