@@ -10,6 +10,11 @@
 
 核心原则：统一底层元逻辑贯穿完整结构运算，包括结构指称/身份、关系成立、具体运算、结构变化、目标输出、输入输出对应和结果验证；结构还原只是完整结构运算中的一类机制，不是全部体系。
 
+
+## Open-domain application-closure continuation (2026-12-26)
+
+The normative open-domain target is **task-local application closure, not exhaustive reconstruction of the unknown global universe**. See [Open-Domain Application Closure Specification V1](01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_APPLICATION_CLOSURE_SPEC_V1.md) and [work-unit ledger](00_PROJECT_CONTROL/OPEN_DOMAIN_APPLICATION_CLOSURE_WORK_UNITS.md). The new isolated working branch is `research/open-domain-application-closure-2026-12-26`, based on the live research baseline `fedbb2a9...`; it preserves the normal U12/U21/U22/U23 checkpoint ending at `ad4e4a4d...` and the later exact-batch-replay patch separately. First local closure evaluator is implemented; initial CI run exposed contract-order assumptions in its tests, corrected in commit `85bfe9c...`; rerun is pending. Do not treat it as accepted until the rerun is green. This branch does not modify or replace the earlier research branch.
+
 ## 项目边界
 
 - 仅使用本仓库。

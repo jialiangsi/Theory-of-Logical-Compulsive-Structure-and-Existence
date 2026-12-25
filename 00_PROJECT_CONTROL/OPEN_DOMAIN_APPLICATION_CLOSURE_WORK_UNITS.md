@@ -32,7 +32,7 @@ Normal engineering checkpoint before isolated patch: `ad4e4a4d4dda46bad1970aaa4b
 | ID | Work unit | Dependencies | Existing assets | Remaining work / acceptance evidence | Status at baseline |
 |---|---|---|---|---|---|
 | ODC-00 | Source synthesis and normative application-closure specification | SRC-001 Parts V/VII, reduction tool, computation-thinking taxonomy | Existing locality/runtime/relation documents and source PDF | Freeze normative definition, formulas, taxonomy crosswalk, non-goals and work-unit ledger | FORMALIZED (this branch) |
-| ODC-01 | Local application closure contract/evaluator | ODC-00 | `locality.py` LocalScope, Dependency, LocalPresentation, present_local_result | Typed obligation graph, terminal states, required-vs-optional dependencies, cycle/missing-dependency rejection, canonical digest, tests | IMPLEMENTED/TESTED pending CI |
+| ODC-01 | Local application closure contract/evaluator | ODC-00 | `locality.py` LocalScope, Dependency, LocalPresentation, present_local_result | Typed obligation graph, terminal states, required-vs-optional dependencies, cycle/missing-dependency rejection, canonical digest, tests | IMPLEMENTED; first CI exposed ordering-test defect; corrected in `85bfe9c...`; rerun pending |
 | ODC-02 | Four-meta-class / 24-type structure information registry | ODC-00 | model.py StructureRef/StructuralInformation; five-element model | Versioned source-preserving registry, orthogonal multi-classification, allowed-combination checks and task-scoped relevance; tests | DEFINED |
 | ODC-03 | Executable seven-step structural reducer and branch orchestration | ODC-00, ODC-02 | locality.py ReductionAnchor/branch guards; EAG-PS finite P_id | Orchestrator with typed stage outputs, candidate-vs-proof boundary, falsification/alternative checks, audit trace; tests | PARTIAL |
 | ODC-04 | Local P(S)/P_id reduction language and proof contract | ODC-03 | eag_ps.py, ps_identity.py, finite DSL, signed receipts | Extend language/adapter contracts by task-required types; retain bounded-language completeness labels and independent replay | PARTIAL |
@@ -58,7 +58,7 @@ Normal engineering checkpoint before isolated patch: `ad4e4a4d4dda46bad1970aaa4b
 | Checkpoint | Commit / evidence | Changes | Status |
 |---|---|---|---|
 | Baseline | `fedbb2a9...` | Latest API HEAD; includes isolated exact EAG-PS batch replay and migration 054 test fix | Existing baseline |
-| ODC-00/01 implementation | To be filled after commit | Normative spec, ledger, typed local closure evaluator and tests | Pending CI |
+| ODC-00/01 implementation | `8ca7a8a...` then fix `85bfe9c...`; first CI run `51859771749` failed 13 new tests because the contract incorrectly required enum-value ordering; fixed by canonicalizing only the digest. New commit push run `51859874974` pending. | Spec, ledger, locality/runtime crosswalk, evaluator, package exports, tests | Await corrected CI; do not mark ACCEPTED until green |
 
 ## 6. Resume protocol
 
