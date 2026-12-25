@@ -130,6 +130,28 @@ def test_postgres_ps_predicate_proposal_store_is_idempotent_and_content_addresse
     assert store.verify_integrity()
 
 
+def test_postgres_ps_predicate_proposal_store_fails_closed_on_ambiguous_anchor_lookup(
+    postgres_predicate_proposal_store,
+):
+    store, _tenant, _factory = postgres_predicate_proposal_store
+    batch = proposal_batch()
+    incomplete_batch = compile_predicate_cards(
+        batch.anchor, (), schema={"active": "Bool"},
+        constants={"active": [True]},
+        universe_refs=("object:other", "object:target"),
+    ).batch
+    assert store.put(batch)
+    assert store.put(incomplete_batch)
+    with pytest.raises(
+        ValueError, match="POSTGRES_PS_PREDICATE_PROPOSAL_ANCHOR_AMBIGUOUS",
+    ):
+        store.get_for_anchor(
+            batch.anchor_digest, scope_ref=batch.scope_ref,
+            universe_digest=batch.universe_digest,
+        )
+    assert store.verify_integrity()
+
+
 def test_postgres_ps_predicate_proposal_store_enforces_tenant_binding_and_rls(
     postgres_predicate_proposal_store,
 ):
