@@ -36,6 +36,7 @@ from .ps_identity import (
     PIdIdentityProofNodeVerifier, PSIdentityReductionService,
     PSIdentityTargetContractRenewalRequest,
 )
+from .ps_identity_sources import PSIdentityTargetContractApprovalRequestV1
 from .eag_ps import digest
 from .relation_constraints import RelationGraphSnapshot, evaluate_relation_constraints
 from .store_ports import (
@@ -222,6 +223,8 @@ class OpenDomainRunResult:
     identity_ps_status: str = ""
     identity_checker_status: str = ""
     identity_contract_renewal_requests: tuple[PSIdentityTargetContractRenewalRequest, ...] = ()
+    identity_renewal_request_ref: str = ""
+    identity_renewal_request_digest: str = ""
 
 
 def _to_jsonable(value):
@@ -408,6 +411,8 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
         "identity_issues": list(result.identity_issues),
         "identity_ps_status": result.identity_ps_status,
         "identity_checker_status": result.identity_checker_status,
+        "identity_renewal_request_ref": result.identity_renewal_request_ref,
+        "identity_renewal_request_digest": result.identity_renewal_request_digest,
         "identity_contract_renewal_requests": [
             asdict(item) for item in result.identity_contract_renewal_requests
         ],
@@ -436,6 +441,21 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
             for item in result.identity_bindings
         ],
     }
+
+
+def _latest_versioned_payload(payload: Mapping[str, Any], prefix: str):
+    if prefix in payload:
+        return payload[prefix]
+    candidates = []
+    version_prefix = prefix + "_v"
+    for key, value in payload.items():
+        if isinstance(key, str) and key.startswith(version_prefix):
+            suffix = key[len(version_prefix):]
+            if suffix.isdigit():
+                candidates.append((int(suffix), value))
+    if candidates:
+        return max(candidates, key=lambda item: item[0])[1]
+    return None
 
 
 def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
