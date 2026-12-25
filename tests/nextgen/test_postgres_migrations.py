@@ -1682,6 +1682,10 @@ def test_postgres_scoped_open_domain_recovers_after_scope_commit_before_journal_
         )
     journal = run_store.get(request.request_id)
     assert journal is not None and journal.state == "SCOPE_PLANNED"
+    assert journal.payload["input_scope_snapshot_digest"] == scope.scope_digest
+    assert run_store.get_scope_snapshot_by_ref(
+        scope.to_local_scope().open_domain_scope_snapshot_ref
+    ) == scope
     committed = local_scope_store.get_scope(scope.scope_id)
     assert committed is not None and committed.version == 2
 
