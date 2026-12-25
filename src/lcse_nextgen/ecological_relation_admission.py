@@ -275,11 +275,12 @@ class EcologicalRelationAdmissionGate:
         represents a successful preflight.
         """
         sentinel_plan_id = "proof-revalidation-plan:" + ("0" * 64)
-        decision = self.evaluate(
+        decision = self._evaluate(
             scope_snapshot, SimpleNamespace(plan_id=sentinel_plan_id), now=now,
             evidence_snapshot_digest=evidence_snapshot_digest,
             rule_snapshot_digest=rule_snapshot_digest,
             proof_replay_bundle=proof_replay_bundle,
+            allow_unformalized_semantics=True,
         )
         passed = (
             decision.status == "INCONCLUSIVE"
@@ -297,6 +298,24 @@ class EcologicalRelationAdmissionGate:
         evidence_snapshot_digest: str | None = None,
         rule_snapshot_digest: str | None = None,
         proof_replay_bundle: ProofReplayInputBundle | None = None,
+    ) -> EcologicalRelationAdmissionDecision:
+        return self._evaluate(
+            scope_snapshot,
+            replay_result,
+            now=now,
+            evidence_snapshot_digest=evidence_snapshot_digest,
+            rule_snapshot_digest=rule_snapshot_digest,
+            proof_replay_bundle=proof_replay_bundle,
+            allow_unformalized_semantics=False,
+        )
+
+    def _evaluate(
+        self, scope_snapshot: OpenDomainScopeSnapshot, replay_result: Any,
+        *, now: datetime | None = None,
+        evidence_snapshot_digest: str | None = None,
+        rule_snapshot_digest: str | None = None,
+        proof_replay_bundle: ProofReplayInputBundle | None = None,
+        allow_unformalized_semantics: bool = False,
     ) -> EcologicalRelationAdmissionDecision:
         now = now or datetime.now(timezone.utc)
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -486,7 +505,19 @@ class EcologicalRelationAdmissionGate:
                 relation_certificate=certificate,
             )
             semantic_proof_digest = semantic_result.proof_digest
-            if semantic_result.status is not EcologicalRelationSemanticStatus.PROVEN:
+            semantic_status = semantic_result.status
+            unformalized_environment_only = (
+                allow_unformalized_semantics
+                and semantic_status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+                and tuple(semantic_result.issues) == (
+                    "ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED",
+                )
+                and constraint.relation_kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION
+            )
+            if (
+                semantic_status is not EcologicalRelationSemanticStatus.PROVEN
+                and not unformalized_environment_only
+            ):
                 raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN")
             root = self.revalidation_store.get_proof(certificate.proof_ref)
             if not isinstance(root, LocalProofRecord) or root.validate():
