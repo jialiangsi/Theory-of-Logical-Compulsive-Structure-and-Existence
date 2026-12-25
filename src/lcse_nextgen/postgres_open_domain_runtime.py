@@ -18,8 +18,28 @@ from .postgres_locality_store import PostgresLocalScopeStore
 from .postgres_open_domain_run_store import PostgresOpenDomainRunStore
 from .postgres_proof_certificate_store import PostgresProofCertificateStore
 from .postgres_proof_revalidation_store import PostgresProofRevalidationStore
+from .postgres_proof_replay_bundle_store import PostgresProofReplayInputBundleStore
+from .postgres_proof_target_contract_store import PostgresProofTargetContractStore
+from .postgres_ecological_relation_proof_artifact_store import PostgresEcologicalRelationProofArtifactStore
 from .postgres_ps_identity_store import PostgresPSIdentityRecordStore
 from .postgres_ps_identity_contract_store import PostgresPSIdentityTargetContractStore
+
+
+@dataclass(frozen=True)
+class PostgresOpenDomainCoordinatorDependencies:
+    """Exact store instances available when composing ecological replay/admission."""
+
+    tenant_context: Callable[[], str]
+    evidence_store: PostgresEvidenceStore
+    candidate_store: PostgresCandidateStore
+    local_scope_store: PostgresLocalScopeStore
+    run_store: PostgresOpenDomainRunStore
+    proof_certificate_store: PostgresProofCertificateStore
+    proof_revalidation_store: PostgresProofRevalidationStore
+    proof_target_contract_store: PostgresProofTargetContractStore
+    ecological_relation_artifact_store: PostgresEcologicalRelationProofArtifactStore
+    proof_replay_bundle_store: PostgresProofReplayInputBundleStore
+    proof_revalidation_runtime: Any
 
 
 @dataclass(frozen=True)
@@ -34,6 +54,10 @@ class PostgresOpenDomainRuntime:
     identity_record_store: PostgresPSIdentityRecordStore | None = None
     identity_contract_store: PostgresPSIdentityTargetContractStore | None = None
     ecological_relation_admission_coordinator: Any | None = None
+    proof_replay_bundle_store: PostgresProofReplayInputBundleStore | None = None
+    proof_target_contract_store: PostgresProofTargetContractStore | None = None
+    ecological_relation_artifact_store: PostgresEcologicalRelationProofArtifactStore | None = None
+    proof_revalidation_runtime: Any | None = None
 
 
 def create_postgres_open_domain_runtime(
@@ -50,7 +74,10 @@ def create_postgres_open_domain_runtime(
     verify_run_integrity_on_startup: bool = True,
     verify_certificate_integrity_on_startup: bool = True,
     identity_reducer: Any | None = None,
-    ecological_relation_admission_coordinator_factory: Callable[[PostgresLocalScopeStore], Any] | None = None,
+    proof_revalidation_runtime: Any | None = None,
+    ecological_relation_admission_coordinator_factory: Callable[
+        [PostgresOpenDomainCoordinatorDependencies], Any
+    ] | None = None,
 ) -> PostgresOpenDomainRuntime:
     """Build an OpenDomain pipeline with durable PostgreSQL stores.
 
@@ -89,25 +116,73 @@ def create_postgres_open_domain_runtime(
     }
     if revocation_verifier is not None:
         evidence_kwargs["revocation_verifier"] = revocation_verifier
-    evidence_store = PostgresEvidenceStore(**evidence_kwargs)
+    if proof_revalidation_runtime is not None:
+        required_runtime_stores = (
+            "evidence_store", "certificate_store", "open_domain_run_store",
+            "revalidation_store", "target_contract_store",
+            "ecological_relation_artifact_store", "input_bundle_store",
+        )
+        if any(getattr(proof_revalidation_runtime, name, None) is None
+               for name in required_runtime_stores):
+            raise ValueError("POSTGRES_OPEN_DOMAIN_PROOF_REVALIDATION_RUNTIME_INCOMPLETE")
+        if not callable(getattr(proof_revalidation_runtime, "verify_schema", None)):
+            raise ValueError("POSTGRES_OPEN_DOMAIN_PROOF_REVALIDATION_RUNTIME_INVALID")
+        def same_context(candidate):
+            return (
+                candidate is tenant_context
+                or (
+                    getattr(candidate, "__self__", None) is getattr(tenant_context, "__self__", object())
+                    and getattr(candidate, "__func__", None) is getattr(tenant_context, "__func__", None)
+                )
+            )
+        runtime_contexts = (
+            getattr(proof_revalidation_runtime.evidence_store, "tenant_context", None),
+            getattr(proof_revalidation_runtime.certificate_store, "tenant_context", None),
+            getattr(proof_revalidation_runtime.open_domain_run_store, "tenant_context", None),
+            getattr(proof_revalidation_runtime.revalidation_store, "tenant_context", None),
+            getattr(proof_revalidation_runtime.target_contract_store, "tenant_context", None),
+            getattr(proof_revalidation_runtime.input_bundle_store, "tenant_context", None),
+        )
+        if not all(same_context(item) for item in runtime_contexts):
+            raise ValueError("POSTGRES_OPEN_DOMAIN_PROOF_REVALIDATION_TENANT_CONTEXT_MISMATCH")
+        if proof_revalidation_runtime.verify_schema() is not True:
+            raise ValueError("POSTGRES_OPEN_DOMAIN_PROOF_REVALIDATION_SCHEMA_NOT_READY")
+        evidence_store = proof_revalidation_runtime.evidence_store
+        run_store = proof_revalidation_runtime.open_domain_run_store
+        proof_certificate_store = proof_revalidation_runtime.certificate_store
+        proof_revalidation_store = proof_revalidation_runtime.revalidation_store
+        proof_target_contract_store = proof_revalidation_runtime.target_contract_store
+        ecological_relation_artifact_store = (
+            proof_revalidation_runtime.ecological_relation_artifact_store
+        )
+        proof_replay_bundle_store = proof_revalidation_runtime.input_bundle_store
+    else:
+        if ecological_relation_admission_coordinator_factory is not None:
+            raise ValueError(
+                "POSTGRES_OPEN_DOMAIN_COORDINATOR_REQUIRES_PROOF_REVALIDATION_RUNTIME"
+            )
+        evidence_store = PostgresEvidenceStore(**evidence_kwargs)
+        run_store = PostgresOpenDomainRunStore(
+            **connection_args, tenant_context=tenant_context,
+            verify_on_startup=verify_run_integrity_on_startup,
+        )
+        proof_certificate_store = PostgresProofCertificateStore(
+            **connection_args, tenant_context=tenant_context,
+            verify_on_startup=verify_certificate_integrity_on_startup,
+        )
+        proof_revalidation_store = PostgresProofRevalidationStore(
+            **connection_args, tenant_context=tenant_context,
+            require_worker_lease=True,
+        )
+        proof_target_contract_store = None
+        ecological_relation_artifact_store = None
+        proof_replay_bundle_store = None
     candidate_store = PostgresCandidateStore(
         **connection_args, tenant_context=tenant_context,
         verifier=evidence_verifier, formal_verifier=formal_verifier,
     )
     local_scope_store = PostgresLocalScopeStore(
         **connection_args, tenant_context=tenant_context,
-    )
-    run_store = PostgresOpenDomainRunStore(
-        **connection_args, tenant_context=tenant_context,
-        verify_on_startup=verify_run_integrity_on_startup,
-    )
-    proof_certificate_store = PostgresProofCertificateStore(
-        **connection_args, tenant_context=tenant_context,
-        verify_on_startup=verify_certificate_integrity_on_startup,
-    )
-    proof_revalidation_store = PostgresProofRevalidationStore(
-        **connection_args, tenant_context=tenant_context,
-        require_worker_lease=True,
     )
     identity_record_store = None
     identity_contract_store = None
@@ -124,12 +199,30 @@ def create_postgres_open_domain_runtime(
             raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_SCHEMA_NOT_READY")
     ecological_coordinator = None
     if ecological_relation_admission_coordinator_factory is not None:
+        dependencies = PostgresOpenDomainCoordinatorDependencies(
+            tenant_context=tenant_context,
+            evidence_store=evidence_store,
+            candidate_store=candidate_store,
+            local_scope_store=local_scope_store,
+            run_store=run_store,
+            proof_certificate_store=proof_certificate_store,
+            proof_revalidation_store=proof_revalidation_store,
+            proof_target_contract_store=proof_target_contract_store,
+            ecological_relation_artifact_store=ecological_relation_artifact_store,
+            proof_replay_bundle_store=proof_replay_bundle_store,
+            proof_revalidation_runtime=proof_revalidation_runtime,
+        )
         ecological_coordinator = ecological_relation_admission_coordinator_factory(
-            local_scope_store,
+            dependencies,
         )
         if (
             not callable(getattr(ecological_coordinator, "evaluate", None))
             or getattr(ecological_coordinator, "local_scope_store", None) is not local_scope_store
+            or getattr(ecological_coordinator, "revalidation_store", None) is not proof_revalidation_store
+            or getattr(ecological_coordinator, "certificate_store", None) is not proof_certificate_store
+            or getattr(ecological_coordinator, "target_contract_store", None) is not proof_target_contract_store
+            or getattr(ecological_coordinator, "artifact_store", None) is not ecological_relation_artifact_store
+            or getattr(ecological_coordinator, "proof_replay_bundle_store", None) is not proof_replay_bundle_store
         ):
             raise ValueError("OPEN_DOMAIN_RUNTIME_ECOLOGICAL_COORDINATOR_WIRING_INVALID")
     pipeline = OpenDomainPipeline(
@@ -145,7 +238,18 @@ def create_postgres_open_domain_runtime(
         require_durable_revalidation=True,
     )
     return PostgresOpenDomainRuntime(
-        pipeline, evidence_store, candidate_store, local_scope_store, run_store,
-        proof_certificate_store, proof_revalidation_store,
-        identity_record_store, identity_contract_store, ecological_coordinator,
+        pipeline=pipeline,
+        evidence_store=evidence_store,
+        candidate_store=candidate_store,
+        local_scope_store=local_scope_store,
+        run_store=run_store,
+        proof_certificate_store=proof_certificate_store,
+        proof_revalidation_store=proof_revalidation_store,
+        identity_record_store=identity_record_store,
+        identity_contract_store=identity_contract_store,
+        ecological_relation_admission_coordinator=ecological_coordinator,
+        proof_replay_bundle_store=proof_replay_bundle_store,
+        proof_target_contract_store=proof_target_contract_store,
+        ecological_relation_artifact_store=ecological_relation_artifact_store,
+        proof_revalidation_runtime=proof_revalidation_runtime,
     )
