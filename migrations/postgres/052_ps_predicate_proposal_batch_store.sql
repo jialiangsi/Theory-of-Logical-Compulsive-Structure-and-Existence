@@ -26,7 +26,7 @@ CREATE TABLE lcse_ps_predicate_proposal_batch (
     CHECK (octet_length(batch_json::text) <= 8388608)
 );
 
-CREATE INDEX lcse_ps_predicate_proposal_batch_anchor_lookup_idx
+CREATE UNIQUE INDEX lcse_ps_predicate_proposal_batch_anchor_lookup_idx
 ON lcse_ps_predicate_proposal_batch
     (tenant_id,anchor_digest,scope_ref,universe_digest,created_at,batch_digest);
 
