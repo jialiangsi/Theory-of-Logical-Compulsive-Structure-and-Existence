@@ -101,7 +101,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END
-$;
+$$;
 
 CREATE TRIGGER lcse_ps_predicate_proposal_batch_event_head_guard
 BEFORE UPDATE OR DELETE ON lcse_ps_predicate_proposal_batch_event_head
