@@ -220,7 +220,7 @@ class PostgresOpenDomainRunStore:
         occurred_at = _aware_text(now)
         initial_payload: dict[str, Any] = {}
         if input_scope_snapshot is not None:
-            from .open_domain import _scope_snapshot_to_payload
+            from .open_domain import _to_jsonable
             from .open_domain_scope import OpenDomainScopeSnapshot
             if (
                 not isinstance(input_scope_snapshot, OpenDomainScopeSnapshot)
@@ -230,7 +230,7 @@ class PostgresOpenDomainRunStore:
             ):
                 raise ValueError("OPEN_DOMAIN_RUN_INPUT_SCOPE_SNAPSHOT_INVALID")
             initial_payload = {
-                "input_scope_snapshot": _scope_snapshot_to_payload(input_scope_snapshot),
+                "input_scope_snapshot": _to_jsonable(input_scope_snapshot),
                 "input_scope_snapshot_digest": input_scope_snapshot.scope_digest,
             }
         if len(_canonical(initial_payload).encode("utf-8")) > 16 * 1024 * 1024:
@@ -368,6 +368,19 @@ class PostgresOpenDomainRunStore:
         ):
             raise ValueError("OPEN_DOMAIN_SCOPE_SNAPSHOT_BINDING_INVALID")
         return scope
+
+    def begin_with_scope_snapshot(
+        self, run_id: str, scope_id: str, request_digest: str, *,
+        input_scope_snapshot: Any, now: datetime | None = None,
+    ) -> OpenDomainRunRecord:
+        """Begin a run with its immutable input scope available to proof replay."""
+        return self.begin(
+            run_id,
+            scope_id,
+            request_digest,
+            input_scope_snapshot=input_scope_snapshot,
+            now=now,
+        )
 
     def advance(
         self, run_id: str, *, expected_version: int, new_state: str,
