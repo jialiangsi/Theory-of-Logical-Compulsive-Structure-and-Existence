@@ -350,7 +350,7 @@ class ProofRevalidationCheckerExecutor:
             if (
                 decision.status is ProofRevalidationStatus.PASS
                 and (
-                    decision.dependency_refs != certificate.dependency_refs
+                    decision.dependency_refs != _certificate_dependency_refs(certificate)
                     or decision.evidence_refs != certificate.evidence_refs
                     or decision.assumption_refs != certificate.assumption_refs
                 )
