@@ -77,6 +77,7 @@ class ProofRevalidationWorkerResult:
     disposition: ProofRevalidationWorkerDisposition
     outcome: ProofRevalidationOutcome | None = None
     error_type: str = ""
+    error_code: str = ""
 
 
 class ProofRevalidationWorker:
@@ -255,8 +256,18 @@ class ProofRevalidationWorker:
                             continue
                     except Exception:
                         pass
+                raw_error_code = str(exc).split("|", 1)[0]
+                if (
+                    not raw_error_code
+                    or not all(
+                        ch.isupper() or ch.isdigit() or ch == "_"
+                        for ch in raw_error_code
+                    )
+                ):
+                    raw_error_code = type(exc).__name__.upper()
                 results.append(ProofRevalidationWorkerResult(
                     task.task_id, ProofRevalidationWorkerDisposition.RETRYABLE_FAILURE,
                     error_type=type(exc).__name__,
+                    error_code=raw_error_code,
                 ))
         return tuple(results)
