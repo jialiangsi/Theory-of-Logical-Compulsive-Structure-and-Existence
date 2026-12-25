@@ -4252,7 +4252,9 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             rule_snapshot_digest=context["rule_snapshot_digest"],
         )
         assert decision.status == "INCONCLUSIVE", decision
-        assert "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED" in decision.issues
+        assert (
+            "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED" in decision.issues
+        ), (decision, replay_capture.get("result"))
 
         assert replay_capture["result"].plan_id == decision.replay_plan_id
         replay_plan = replay_capture["plan"]
