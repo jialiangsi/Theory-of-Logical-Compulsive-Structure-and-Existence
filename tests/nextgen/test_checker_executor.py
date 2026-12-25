@@ -82,6 +82,92 @@ def make_executor(decision):
     return executor, checker
 
 
+def test_v2_certificate_dependencies_are_bound_through_typed_local_proof_nodes():
+    from lcse_nextgen.checker_executor import _certificate_dependency_refs
+
+    output = {
+        "structure_ref": "structure:proof-reference",
+        "assignment": {
+            "proof_ref": "proof:child",
+            "source_kind": "LOCAL_PROOF_CERTIFICATE",
+            "participant_ref": "",
+            "source_scope_digest": "a" * 64,
+            "source_certificate_digest": "b" * 64,
+            "source_contract_ref": "proof-target-contract:child",
+            "source_receipt_ref": "",
+        },
+        "effect": "ECOLOGICAL_PROOF_REFERENCE:proof:child:PROVEN",
+    }
+    node = ProofCertificateNodeV2(
+        node_ref="proof-node:child-reference",
+        rule_ref="rule:lcse.ecological.proof_reference.local",
+        rule_version="1.0.0",
+        rule_digest="c" * 64,
+        input_node_refs=(),
+        input_slot_refs=(),
+        claim_ref="claim:checker",
+        evidence_refs=(),
+        assumption_refs=(),
+        output_structure=output,
+        output_digest=digest(output),
+    )
+    certificate = ProofCertificateV2(
+        proof_ref="proof:parent",
+        scope_digest="d" * 64,
+        root_node_ref=node.node_ref,
+        nodes=(node,),
+        evidence_refs=(),
+        assumption_refs=(),
+        created_at=NOW.isoformat(),
+        rule_protocol_digest=rule_protocol_digest_v2((node,)),
+    )
+    assert certificate.validate() == ()
+    assert certificate.dependency_refs == ()
+    assert _certificate_dependency_refs(certificate) == ("proof:child",)
+
+
+def test_v2_certificate_dependency_binding_rejects_duplicate_or_malformed_references():
+    from lcse_nextgen.checker_executor import _certificate_dependency_refs
+
+    def node(node_ref, proof_ref):
+        output = {
+            "structure_ref": "structure:proof-reference",
+            "assignment": {
+                "proof_ref": proof_ref,
+                "source_kind": "LOCAL_PROOF_CERTIFICATE",
+                "participant_ref": "",
+                "source_scope_digest": "a" * 64,
+                "source_certificate_digest": "b" * 64,
+                "source_contract_ref": "proof-target-contract:child",
+                "source_receipt_ref": "",
+            },
+            "effect": "ECOLOGICAL_PROOF_REFERENCE:" + proof_ref + ":PROVEN",
+        }
+        return ProofCertificateNodeV2(
+            node_ref=node_ref,
+            rule_ref="rule:lcse.ecological.proof_reference.local",
+            rule_version="1.0.0",
+            rule_digest="c" * 64,
+            input_node_refs=(),
+            input_slot_refs=(),
+            claim_ref="claim:checker",
+            evidence_refs=(),
+            assumption_refs=(),
+            output_structure=output,
+            output_digest=digest(output),
+        )
+
+    first = node("proof-node:child-reference-1", "proof:child")
+    second = node("proof-node:child-reference-2", "proof:child")
+    duplicate = ProofCertificateV2(
+        proof_ref="proof:parent", scope_digest="d" * 64,
+        root_node_ref=second.node_ref, nodes=(first, second),
+        evidence_refs=(), assumption_refs=(), created_at=NOW.isoformat(),
+        rule_protocol_digest=rule_protocol_digest_v2((first, second)),
+    )
+    assert _certificate_dependency_refs(duplicate) is None
+
+
 def test_checker_executor_binds_independent_decision_and_signed_receipt():
     proof, plan, task = make_plan()
     executor, checker = make_executor(valid_decision(
