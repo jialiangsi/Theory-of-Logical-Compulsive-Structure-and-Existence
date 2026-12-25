@@ -1,5 +1,8 @@
 # NGM Alpha Acceptance Criteria V1
 
+> **Acceptance contract versus implementation status:** The requirements in this document remain normative. Status claims in sections 4, 6 and 8 are historical snapshots and must not be used to infer current code gaps. For current implementation/CI evidence and current PostgreSQL integration blockers, use [NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md](../00_PROJECT_CONTROL/NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md). P_id typed ProofCertificateV2 composition, evidence/object/semantic scope re-proof paths, and A/B/C V6 source-task subprocess integration have advanced beyond the older status text; Alpha is still NOT_RELEASED.
+
+
 **Status:** PRE-ALPHA ENGINEERING CONTRACT — NOT AN ALPHA RELEASE  
 **Current branch:** `research/ngm-handoff-adversarial-2026-12-24`  
 **Purpose:** Freeze the smallest end-to-end demonstration that proves the P(S) identity path is genuinely connected to the open-domain runtime, while preserving the LCSE theory's scope and proof boundaries.
