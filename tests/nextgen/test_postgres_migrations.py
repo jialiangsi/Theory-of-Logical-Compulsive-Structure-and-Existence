@@ -4271,6 +4271,10 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         tenant = context["scope"].tenant_ref
         tenant_context = lambda: tenant
         now = context["NOW"]
+        # The PostgreSQL worker uses a monotonic test clock that advances a
+        # few milliseconds while issuing source-task receipts. Verify those
+        # receipts at a later instant, not at the pre-execution fixture time.
+        context["profile"].now = lambda: now + timedelta(seconds=10)
 
         identity_contract_store = PostgresPSIdentityTargetContractStore(
             app_factory, tenant_context=tenant_context, verify_on_startup=False,
