@@ -284,8 +284,20 @@ class ProofRevalidationCheckerExecutor:
                     binding_issues.append("PROOF_REF_MISMATCH")
                 if certificate.scope_digest != proof.scope.scope_digest:
                     binding_issues.append("SCOPE_DIGEST_MISMATCH")
-                encoded_dependencies = _certificate_dependency_refs(certificate)
-                if encoded_dependencies != tuple(sorted(proof.dependency_refs)):
+                # With a V6 bundle, typed dependency closure is verified by the
+                # bundle validator and independent compositional checker. Root
+                # relation proofs intentionally keep LocalProofRecord.dependencies
+                # empty because the coordinator owns their task-dependency DAG.
+                if (
+                    isinstance(certificate, ProofCertificateV2)
+                    and self.input_bundle_provider is None
+                ):
+                    encoded_dependencies = _certificate_dependency_refs(certificate)
+                    if encoded_dependencies != tuple(sorted(proof.dependency_refs)):
+                        binding_issues.append("DEPENDENCY_REFS_MISMATCH")
+                elif isinstance(certificate, ProofCertificate) and (
+                    certificate.dependency_refs != tuple(sorted(proof.dependency_refs))
+                ):
                     binding_issues.append("DEPENDENCY_REFS_MISMATCH")
                 if certificate.evidence_refs != tuple(sorted(proof.evidence_refs)):
                     binding_issues.append("EVIDENCE_REFS_MISMATCH")
@@ -350,7 +362,11 @@ class ProofRevalidationCheckerExecutor:
             if (
                 decision.status is ProofRevalidationStatus.PASS
                 and (
-                    decision.dependency_refs != _certificate_dependency_refs(certificate)
+                    (
+                        not isinstance(certificate, ProofCertificateV2)
+                        or self.input_bundle_provider is None
+                    )
+                    and decision.dependency_refs != _certificate_dependency_refs(certificate)
                     or decision.evidence_refs != certificate.evidence_refs
                     or decision.assumption_refs != certificate.assumption_refs
                 )
