@@ -651,14 +651,19 @@ class HMACReferenceTrustProfile:
             def verify_integrity(self):
                 return not contract.validate()
 
-            def get(self, tenant_ref, scope_id, target_structure_ref, scope_digest, *, now=None):
-                # Match the durable contract-store port: replay must evaluate
-                # validity at the caller's frozen verification instant.
+            def get(
+                self, tenant_ref, scope_id, target_structure_ref, scope_digest,
+                *, contract_ref=None, now=None,
+            ):
+                # Match the durable contract-store port: source replay resolves
+                # the exact historical contract_ref, at the caller's frozen
+                # verification instant, without substituting a later renewal.
                 if (
                     tenant_ref == contract.tenant_ref
                     and scope_id == contract.scope_id
                     and target_structure_ref == contract.target_structure_ref
                     and scope_digest == contract.scope_digest
+                    and (contract_ref is None or contract_ref == contract.contract_ref)
                 ):
                     return contract
                 return None
