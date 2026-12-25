@@ -417,7 +417,7 @@ def _world():
                 "baseline_projection_digest": _projection_digest(baseline_projection),
                 "expanded_projection_digest": projection_digests["object:a"],
                 "baseline_receipt_ref": baseline_identity_record.receipt.receipt_ref,
-                "preserved_extension": list(baseline_projection.extension),
+                "preserved_extension_digest": digest(list(baseline_projection.extension)),
             },
         )],
         INDEPENDENCE_REFS[0]: [
@@ -684,9 +684,7 @@ def _replace_relation_obligation_witness(args, obligation_kind, subject_ref, mut
     for key in tuple(assignment):
         if key.startswith("environment_obligation_witness_"):
             assignment.pop(key)
-    assignment["__witness__"] = witness
-    mutate(assignment)
-    witness = assignment.pop("__witness__")
+    mutate(witness)
     assignment.update({
         "environment_obligation_witness_" + key: value
         for key, value in witness.items()
@@ -955,10 +953,7 @@ def test_environment_derivation_is_inconclusive_when_non_alienation_witness_is_m
     args = _world()
     _replace_relation_obligation_witness(
         args, "SOURCE_NON_ALIENATION", "object:a",
-        lambda assignment: [
-            assignment.pop(key) for key in tuple(assignment)
-            if key.startswith("environment_obligation_witness_")
-        ],
+        lambda witness: witness.clear(),
     )
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
@@ -968,7 +963,7 @@ def test_environment_derivation_is_inconclusive_when_non_alienation_witness_is_m
 def test_environment_derivation_rejects_r_sn_minimality_witness_for_another_element():
     args = _world()
     def tamper(assignment):
-        assignment["environment_obligation_witness_constraint_element_digest"] = "0" * 64
+        witness["constraint_element_digest"] = "0" * 64
     _replace_relation_obligation_witness(
         args, "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
         "constraint:delegated-agency:boundary", tamper,
@@ -983,7 +978,7 @@ def test_environment_derivation_is_inconclusive_without_r_sn_non_substitutabilit
     _replace_relation_obligation_witness(
         args, "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
         "constraint:delegated-agency:boundary",
-        lambda assignment: assignment.pop("environment_obligation_witness"),
+        lambda witness: witness.clear(),
     )
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
@@ -1006,7 +1001,7 @@ def test_environment_derivation_is_inconclusive_without_target_independence_witn
     args = _world()
     _replace_relation_obligation_witness(
         args, "TARGETS_INDEPENDENT", "object:b",
-        lambda assignment: assignment.pop("environment_obligation_witness"),
+        lambda witness: witness.clear(),
     )
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
