@@ -1234,7 +1234,7 @@ def test_isolated_worker_parses_pinned_hmac_and_ed25519_source_replay_authoritie
     ) is False
 
 
-def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(tmp_path):
+def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(tmp_path, integration_callback=None):
     from lcse_nextgen.open_domain_scope import SemanticBinding
     from test_ps_identity import (
         MemoryIdentityStore, SnapshotPSReductionProjector, make_service,
@@ -2955,3 +2955,12 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert profile.verify_ecological_artifacts(
         bundle_with_attestations(missing_leaf),
     ) is False
+
+    if integration_callback is not None:
+        integration_callback(locals())
+
+
+def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(tmp_path):
+    _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
+        tmp_path,
+    )
