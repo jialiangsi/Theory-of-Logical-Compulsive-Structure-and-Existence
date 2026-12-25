@@ -4274,6 +4274,18 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         assert root_bundle.bundle_digest == root_receipt.input_bundle_digest
         assert root_bundle.proof.proof_ref == context["root_proof"].proof_ref
         assert root_bundle.new_scope_snapshot.scope_digest == context["relation_scope"].scope_digest
+        assert context["profile"].verify_ecological_artifacts(root_bundle) is True
+        root_local_attestations = tuple(
+            item for item in root_bundle.ecological_proof_reference_attestations
+            if item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
+        )
+        assert {
+            item.binding.proof_ref for item in root_local_attestations
+        } == {
+            context["source_a"]["proof"].proof_ref,
+            context["source_b"]["proof"].proof_ref,
+            context["source_c"]["proof"].proof_ref,
+        }
 
         for source in (context["source_c"], context["source_b"], context["source_a"]):
             task_record = proof_runtime.revalidation_store.get_task_record(
