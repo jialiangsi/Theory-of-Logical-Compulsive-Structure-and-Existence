@@ -1,3 +1,5 @@
+> **SUPERSEDED 2026-12-26:** Current P_id/OpenDomain status and remaining gates are recorded in [NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md](NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md) and [NGM_ENGINEERING_UNIT_REGISTRY_V2.md](NGM_ENGINEERING_UNIT_REGISTRY_V2.md). This audit remains historical evidence; do not reuse its SHA/test counts or completion gaps as current.
+
 # NGM P_id / OpenDomain closure audit delta — 2026-12-23
 
 > **Historical audit snapshot (2026-12-23):** This document records the code and CI state at its original date. Its branch/SHA/test counts and any later-described missing features are not the current authority. Use [NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md](NGM_ENGINEERING_FACT_BASELINE_2026-12-25.md) for current implementation status, latest HEAD/CI and remaining gaps.
