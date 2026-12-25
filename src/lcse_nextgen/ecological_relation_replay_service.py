@@ -181,11 +181,14 @@ class EcologicalRelationProofReplayService:
                         getattr(worker_result, "disposition", ""),
                     )
                     if disposition == "RETRYABLE_FAILURE":
-                        error_type = getattr(worker_result, "error_type", "UNKNOWN")
+                        error_code = getattr(
+                            worker_result, "error_code",
+                            getattr(worker_result, "error_type", "UNKNOWN"),
+                        )
                         worker_issues.append(
                             "ECOLOGICAL_REPLAY_WORKER_RETRYABLE_FAILURE:"
                             + str(getattr(worker_result, "task_id", ""))
-                            + ":" + str(error_type).upper()
+                            + ":" + str(error_code).upper()
                         )
         except Exception as exc:
             return EcologicalRelationReplayResult(
