@@ -1,4 +1,4 @@
-**NGM Research Kernel / Engineering Candidate（2026-12-26）：最近全绿代码/测试 HEAD `8480a4cbc4d68e7df1c72319dcc53a5c40af0910ac40fea6f6787bdd74f71879`；CI run [51837749771](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51837749771) 全绿：Python 3.11/3.12/3.13 各 856 passed / 6 skipped，PostgreSQL 16 82 passed，Alpha Compose PostgreSQL acceptance 82 passed，compileall/JSON 检查通过。U21 已有资源受限 POSIX semantic-proposal subprocess adapter；U22 明确区分 provider 执行失败与已持久化的不完整候选批次：前者为 P_id INCONCLUSIVE/SEARCH_INCOMPLETE，OpenDomain 保留 PREPARED journal，可用相同冻结 request/scope 重试；后者为 BOUNDED_ONLY/SEARCH_INCOMPLETE，不自动覆盖既有批次。U21 仍限 EXISTS/EQ/NE 冻结有限语法，不是一般 P(S) 或全局开放域完备性。P_id 续期、三轴 scope reproof、冻结输入 scope、SIR P_ID/P_TASK/P_EXEC、V6 source/root contract separation、A/B/C subprocess、PostgreSQL root readback、EAG-PS batch persistence/replay 均已实现。关系根在环境衍生语义未 FORMALIZED 时保持 INCONCLUSIVE。OpenDomain app→RuleProtocol→readback 与 A/B/C→root readback 两路径分别通过，单一 relation-bearing top-level application request 串联两者仍未完成。Alpha Compose 是 PostgreSQL 验收 harness，不是已部署 API 服务；Production GA 未开始。**
+**NGM Research Kernel / Engineering Candidate（2026-12-26）：最近全绿代码/测试 HEAD `a496eadb2c2e3c490a5d23e2b52bbb64470d95e2e84ac92fcb1a4ac4db799ae3`；CI run [51838746558](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51838746558) 全绿：Python 3.11/3.12/3.13 各 858 passed / 6 skipped，PostgreSQL 16 82 passed，Alpha Compose PostgreSQL acceptance 82 passed，compileall/JSON 检查通过。U21/U22 已实现 bounded EAG-PS 提案桥、资源受限 subprocess adapter、SEARCH_INCOMPLETE 非PASS状态和 transient pre-batch failure 的 PREPARED same-scope retry。U12 新增 PostgreSQL 真实 A/B/C/root replay 在认证 OpenDomainApplicationService 边界内运行，并由 OpenDomainProtocolApplicationService 在候选查找/SIR/RuleProtocol 前拒绝 INCONCLUSIVE relation gate；该测试使用薄 pipeline adapter，真实 OpenDomainPipeline 的完整组合仍待验收。一般 P(S) 仍限 EXISTS/EQ/NE 有限语法，不是全局开放域完备性。关系根在环境衍生语义未 FORMALIZED 时保持 INCONCLUSIVE。Alpha Compose 是 PostgreSQL 验收 harness，不是已部署 API 服务；Production GA 未开始。**
 
 本仓库是 LCSE 理论资料整合、形式化研究与下一代中间件工程的唯一项目仓库。
 
@@ -79,7 +79,7 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 - **历史快照，仅供审计：** 当前分支/HEAD/CI 以顶部 2026-12-26 状态和实时 GitHub API 为准。
 - 当前研究分支代码/测试 HEAD：`ab3ceb1a2aa516d35bc3f899319cd7898ca06bf17f96003bf4f2116b120b3311`。
-- 当前 CI：run 51787396433，success；Python 3.11/3.12/3.13 各 825 passed / 5 skipped；compileall/JSON 检查通过；PostgreSQL 16 tenant-RLS/store integration 75 passed。
+- 历史 CI：run 51787396433，success；Python 3.11/3.12/3.13 各 825 passed / 5 skipped；compileall/JSON 检查通过；PostgreSQL 16 tenant-RLS/store integration 75 passed。该数字已被顶部 2026-12-26 CI 基线取代。
 - 当前 main HEAD：7af0a14e22f110d2ef49800db4b28fdeefcee743a8ecf1e810d51c77d22ff92a；研究分支尚未合并到 main。
 - 迁移 048/049 新增 tenant-scoped immutable V6 replay bundle store、append-only audit chain、RLS/FORCE RLS 和最小权限 runtime grants。
 - 研究分支测试结果只证明相应自动化环境中的有限代码路径；不证明全局开放域完备、真实外部 PKI/KMS、商业 Provider、副作用执行、长期负载/灾备或 Production GA。

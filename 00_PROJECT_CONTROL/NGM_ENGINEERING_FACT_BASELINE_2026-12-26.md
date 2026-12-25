@@ -11,8 +11,8 @@
 - Last green code/test HEAD: `a496eadb2c2e3c490a5d23e2b52bbb64470d95e2e84ac92fcb1a4ac4db799ae3`.
 - Last green CI: [run 51838746558](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51838746558).
   - Python 3.11: 858 passed / 6 skipped.
-  - Python 3.12: 856 passed / 6 skipped.
-  - Python 3.13: 856 passed / 6 skipped.
+  - Python 3.12: 858 passed / 6 skipped.
+  - Python 3.13: 858 passed / 6 skipped.
   - PostgreSQL 16: 82 passed.
   - Alpha Compose acceptance container: 82 passed.
   - compileall and JSON syntax checks passed.
