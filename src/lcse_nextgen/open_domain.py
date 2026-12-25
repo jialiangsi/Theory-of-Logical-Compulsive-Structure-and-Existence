@@ -514,6 +514,8 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
     identity_issues = payload.get("identity_issues", ())
     identity_ps_status = payload.get("identity_ps_status", "")
     identity_checker_status = payload.get("identity_checker_status", "")
+    renewal_request_ref = payload.get("identity_renewal_request_ref", "")
+    renewal_request_digest = payload.get("identity_renewal_request_digest", "")
     raw_contract_renewal_requests = payload.get("identity_contract_renewal_requests", ())
     if not isinstance(raw_contract_renewal_requests, (list, tuple)):
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_CONTRACT_RENEWAL_REQUESTS_INVALID")
@@ -543,13 +545,44 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         "NOT_REQUIRED", "LOCKED_WITHIN_SCOPE", "REVALIDATION_REQUIRED",
         "INCONCLUSIVE", "REJECTED", "BOUNDED_ONLY",
         "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE", "CONTRACT_RENEWAL_REQUIRED",
+        "PENDING_AUTHORITY_APPROVAL",
     }:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_INVALID")
     if identity_lock_status == "NOT_REQUIRED" and identity_bindings:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_BINDING_INVALID")
     if identity_lock_status == "LOCKED_WITHIN_SCOPE" and not identity_bindings:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_STATUS_BINDING_INVALID")
-    if identity_lock_status == "CONTRACT_RENEWAL_REQUIRED":
+    if bool(renewal_request_ref) != bool(renewal_request_digest):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_RENEWAL_BINDING_INVALID")
+    if renewal_request_ref and (
+        not isinstance(renewal_request_ref, str)
+        or not renewal_request_ref.startswith(
+            "ps-identity-contract-approval-request-sha256:"
+        )
+        or renewal_request_ref.split(":")[-1] != renewal_request_digest
+        or not isinstance(renewal_request_digest, str)
+        or len(renewal_request_digest) != 64
+        or any(ch not in "0123456789abcdef" for ch in renewal_request_digest)
+    ):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_RENEWAL_BINDING_INVALID")
+    if identity_lock_status == "PENDING_AUTHORITY_APPROVAL":
+        if (
+            "P_ID_CONTRACT_RENEWAL_REQUIRED" not in identity_issues
+            or not renewal_request_ref or not renewal_request_digest
+            or candidates or identity_revalidation_required
+            or payload.get("overall_status") != "IDENTITY_PENDING_AUTHORITY_APPROVAL"
+            or identity_ps_status != "INCONCLUSIVE"
+            or not all(
+                isinstance(value, str) and len(value) == 64
+                and all(ch in "0123456789abcdef" for ch in value)
+                for value in (
+                    payload.get("input_scope_digest", ""),
+                    payload.get("result_scope_digest", ""),
+                )
+            )
+        ):
+            raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_RENEWAL_PRESENTATION_INVALID")
+    elif identity_lock_status == "CONTRACT_RENEWAL_REQUIRED":
         expected_renewal_issue_refs = tuple(sorted(
             "P_ID_TARGET_CONTRACT_RENEWAL_REQUIRED:" + item.request_ref
             for item in contract_renewal_requests
@@ -578,6 +611,8 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         )
     ):
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_FAILURE_PRESENTATION_INVALID")
+    elif renewal_request_ref and identity_lock_status != "LOCKED_WITHIN_SCOPE":
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_RENEWAL_STATUS_INVALID")
     if identity_lock_status in {
         "NOT_REQUIRED", "LOCKED_WITHIN_SCOPE", "REVALIDATION_REQUIRED",
     } and (identity_issues or identity_ps_status or identity_checker_status):
@@ -638,6 +673,8 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         identity_ps_status=identity_ps_status,
         identity_checker_status=identity_checker_status,
         identity_contract_renewal_requests=contract_renewal_requests,
+        identity_renewal_request_ref=renewal_request_ref,
+        identity_renewal_request_digest=renewal_request_digest,
     )
 
 
