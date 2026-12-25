@@ -1288,6 +1288,11 @@ class EvidenceBackedPSReductionSourceResolver:
                 # A complete attempt is never displaced by a later partial attempt.
                 proposal_batch = complete_attempts[0][0]
             else:
+                if (
+                    self.predicate_proposal_provider is not None
+                    and len(existing_batches) >= 16
+                ):
+                    raise ValueError("PS_SOURCE_PREDICATE_PROPOSAL_BATCH_ATTEMPT_LIMIT")
                 best_partial = max(
                     existing_compilations,
                     key=lambda item: len(item[0].cards),
