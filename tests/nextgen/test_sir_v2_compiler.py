@@ -43,7 +43,8 @@ def binding(cid,kind,source):
 def fragments():
     identity=compile_dsl_constraint(program({"op":"EQ","args":[
         {"field":"name"},{"const":"api","type":"String"}]}),SCHEMA,
-        binding("constraint:id",ConstraintKind.P_ID,"source:identity"))
+        replace(binding("constraint:id",ConstraintKind.P_ID,"source:identity"),
+            owner_ref="account-1"))
     task=compile_dsl_constraint(program({"op":"GE","args":[
         {"field":"cpu"},{"const":2,"type":"Int"}]}),SCHEMA,
         binding("constraint:task",ConstraintKind.P_TASK,"source:task"))
