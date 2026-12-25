@@ -322,15 +322,15 @@ class EcologicalProofReferenceAttestationProvider:
                     isinstance(binding, EcologicalProofReferenceBinding)
                     and binding.source_kind == "P_ID_RECEIPT"
                 ):
-                    receipt = identity_record.receipt if identity_record is not None else None
-                    if identity_contract is not None:
-                        if identity_contract.contract_ref != binding.source_contract_ref:
+                    receipt = attestation.identity_record.receipt if attestation.identity_record is not None else None
+                    if attestation.identity_contract is not None:
+                        if attestation.identity_contract.contract_ref != binding.source_contract_ref:
                             details.append("IDENTITY_CONTRACT_REF_MISMATCH")
-                        if identity_contract.scope_digest != binding.source_scope_digest:
+                        if attestation.identity_contract.scope_digest != binding.source_scope_digest:
                             details.append("IDENTITY_CONTRACT_SCOPE_DIGEST_MISMATCH")
-                        if identity_contract.target_structure_ref != binding.participant_ref:
+                        if attestation.identity_contract.target_structure_ref != binding.participant_ref:
                             details.append("IDENTITY_CONTRACT_TARGET_MISMATCH")
-                    if identity_record is not None and identity_contract is not None:
+                    if attestation.identity_record is not None and attestation.identity_contract is not None:
                         if identity_record.tenant_ref != identity_contract.tenant_ref:
                             details.append("IDENTITY_RECORD_TENANT_MISMATCH")
                     if receipt is None:
