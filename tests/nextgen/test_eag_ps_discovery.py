@@ -88,7 +88,7 @@ def test_semantic_proposal_compiles_to_incomplete_generation_and_never_claims_gl
     )
     assert result.status is PSStatus.MINIMAL_WITHIN_GENERATED_CANDIDATES
     assert result.certificate["property_semantics"]["minimality"]["status"] == (
-        "MINIMUM_CARDINALITY_WITHIN_GENERATED_CANDIDATES"
+        "MINIMUM_CARDINALITY_WITHIN_GENERATED_CANDIDATES_ONLY"
     )
     assert check_ps_certificate(
         result.certificate, generation=compiled.generation,
@@ -165,7 +165,7 @@ def test_proposal_batch_rejects_candidate_ast_substitution_after_rehash():
     forged_body = card.body()
     forged_body["op"] = "NE"
     forged = replace(card, op="NE", card_digest=digest(forged_body))
-    assert "CANDIDATE_ID_INVALID" in forged.validate()
+    assert "PREDICATE_CARD_CANDIDATE_ID_INVALID" in forged.validate()
     with pytest.raises(ValueError, match="PREDICATE_CARD_BINDING_INVALID"):
         compile_predicate_cards(
             anchor(), (forged,), schema=SCHEMA, constants=CONSTANTS,
