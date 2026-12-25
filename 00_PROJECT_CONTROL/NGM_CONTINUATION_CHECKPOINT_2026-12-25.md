@@ -8,12 +8,12 @@ Status: research-kernel engineering candidate; not Alpha deployment, not Product
 
 - Sole authorized repository: jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence.
 - Active branch: research/ngm-handoff-adversarial-2026-12-24.
-- Latest fully green code/test HEAD at refresh: `ec47f97e70fca4200ef356a4cc4a90ae2b47c12ab3e828f0098d75ef7ab02a79`.
-- CI run: 51785644442 — success.
+- Latest fully green code/test HEAD at refresh: `ab3ceb1a2aa516d35bc3f899319cd7898ca06bf17f96003bf4f2116b120b3311`.
+- CI run: 51787396433 — success.
   - Python 3.11: 825 passed / 5 skipped.
   - Python 3.12: 825 passed / 5 skipped.
   - Python 3.13: 825 passed / 5 skipped.
-  - compileall and JSON syntax checks passed; PostgreSQL 16 tenant-RLS/store integration job passed.
+  - compileall and JSON syntax checks passed; PostgreSQL 16 tenant-RLS/store integration: 75 passed.
 - Current main SHA: 7af0a14e22f110d2ef49800db4b28fdeefcee743a8ecf1e810d51c77d22ff92a. This research branch has not been merged.
 - Previous continuation and audit documents dated 2026-12-23 remain historical context. Their branch/SHA/test/migration numbers are superseded wherever they differ from this checkpoint.
 
@@ -122,7 +122,7 @@ This proves the bounded cryptographic source-task closure path; it does not prov
 | V6 dependency ordering | Implemented structurally | Plan DAG, Postgres lease gating and bounded replay batches |
 | PostgreSQL OpenDomain/coordinator composition | Implemented, PostgreSQL CI green | Shared proof runtime, V6 bundle, P_id stores, typed coordinator dependencies and exact worker/gate store identity; full execution E2E remains pending |
 | V6 source attestation provider | Implemented as store-composition adapter | Historical baseline snapshot/revocation callbacks still require real deployment wiring |
-| Complete V6 + real P_id + A→B→C + subprocess E2E | NOT YET ACCEPTED | One integrated test with real keys, receipts, bundles, digest echo and tamper/revocation/omission rejection |
+| PostgreSQL OpenDomain app + V6 + P_id + A/B/C + root readback E2E | NOT YET ACCEPTED | Composition is CI-green; one execution test must cover real keys, receipts, source/root subprocesses, exact root readback, recovery, tenant isolation and tamper/omission rejection |
 | Alpha deployment | NOT DEPLOYED | Package/API/container config, external secrets/trust roots, PostgreSQL runtime wiring, operational smoke tests and deployment docs |
 | Production-grade reference release | NOT STARTED | KMS/HSM, real PKI, external providers, fencing/readback in target systems, load/chaos/DR/security audits, SLOs and operations |
 
