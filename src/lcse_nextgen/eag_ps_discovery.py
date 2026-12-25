@@ -1,0 +1,396 @@
+"""Evidence-anchored semantic proposal boundary for bounded EAG-PS.
+
+Semantic discovery may propose predicates, but only a typed, anchored card can
+enter the finite formal confirmation kernel. A proposal batch is complete only
+when it exactly covers the frozen finite grammar; a subset remains explicitly
+GENERATION_INCOMPLETE and can yield at most a minimum within generated candidates.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from typing import Any, Mapping
+
+from .eag_ps import (
+    CandidateAtom,
+    CandidateGeneration,
+    CandidateManifest,
+    GenerationStatus,
+    GRAMMAR_VERSION,
+    canonical_json,
+    digest,
+    generate_finite_candidates,
+    validate_candidate_generation,
+    _valid_value,
+)
+
+
+def _refs(values: Any) -> bool:
+    return (
+        isinstance(values, tuple)
+        and tuple(sorted(values)) == values
+        and len(values) == len(set(values))
+        and all(isinstance(item, str) and item.strip() and len(item) <= 512 for item in values)
+    )
+
+
+def _sha256(value: Any) -> bool:
+    return (
+        isinstance(value, str) and len(value) == 64
+        and all(ch in "0123456789abcdef" for ch in value)
+    )
+
+
+@dataclass(frozen=True)
+class EAGPSAnchorV1:
+    """Immutable anchor for one local predicate-discovery round."""
+
+    anchor_ref: str
+    scope_ref: str
+    precision_ref: str
+    positive_evidence_refs: tuple[str, ...]
+    negative_evidence_refs: tuple[str, ...]
+    norm_refs: tuple[str, ...]
+    context_digest: str
+    version: str
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "anchor_ref": self.anchor_ref,
+            "scope_ref": self.scope_ref,
+            "precision_ref": self.precision_ref,
+            "positive_evidence_refs": self.positive_evidence_refs,
+            "negative_evidence_refs": self.negative_evidence_refs,
+            "norm_refs": self.norm_refs,
+            "context_digest": self.context_digest,
+            "version": self.version,
+        }
+
+    @property
+    def anchor_digest(self) -> str:
+        return digest(self.body())
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if any(
+            not isinstance(value, str) or not value.strip() or len(value) > 512
+            for value in (self.anchor_ref, self.scope_ref, self.precision_ref, self.version)
+        ):
+            issues.append("EAG_PS_ANCHOR_REQUIRED_BINDING_INVALID")
+        for name, value in (
+            ("positive", self.positive_evidence_refs),
+            ("negative", self.negative_evidence_refs),
+            ("norms", self.norm_refs),
+        ):
+            if not _refs(value):
+                issues.append("EAG_PS_ANCHOR_" + name.upper() + "_REFS_INVALID")
+        if set(self.positive_evidence_refs).intersection(self.negative_evidence_refs):
+            issues.append("EAG_PS_ANCHOR_EVIDENCE_POLARITY_OVERLAP")
+        if not _sha256(self.context_digest):
+            issues.append("EAG_PS_ANCHOR_CONTEXT_DIGEST_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
+class PredicateProposalV1:
+    """Untrusted semantic-layer proposal; never directly accepted by the solver."""
+
+    proposal_ref: str
+    anchor_ref: str
+    scope_ref: str
+    op: str
+    field: str
+    field_type: str
+    value: Any
+    definition: str
+    evidence_refs: tuple[str, ...]
+    counterexample_refs: tuple[str, ...]
+    generator_ref: str
+    generator_version: str
+    semantics_version: str
+
+    def body(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @property
+    def proposal_digest(self) -> str:
+        return digest(self.body())
+
+    def validate_shape(self) -> tuple[str, ...]:
+        issues = []
+        if (
+            not isinstance(self.proposal_ref, str) or not self.proposal_ref.startswith("proposal:")
+            or len(self.proposal_ref) > 512
+        ):
+            issues.append("EAG_PS_PROPOSAL_REF_INVALID")
+        if any(
+            not isinstance(value, str) or not value.strip() or len(value) > 512
+            for value in (
+                self.anchor_ref, self.scope_ref, self.field, self.definition,
+                self.generator_ref, self.generator_version, self.semantics_version,
+            )
+        ):
+            issues.append("EAG_PS_PROPOSAL_REQUIRED_FIELD_INVALID")
+        if self.op not in {"EXISTS", "EQ", "NE"}:
+            issues.append("EAG_PS_PROPOSAL_OPERATOR_UNSUPPORTED")
+        if not _refs(self.evidence_refs) or not self.evidence_refs:
+            issues.append("EAG_PS_PROPOSAL_EVIDENCE_REFS_REQUIRED")
+        if not _refs(self.counterexample_refs):
+            issues.append("EAG_PS_PROPOSAL_COUNTEREXAMPLE_REFS_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
+class PredicateCardV1:
+    """Typed, provenance-bound predicate card admitted to the formal kernel."""
+
+    proposal_ref: str
+    proposal_digest: str
+    anchor_digest: str
+    scope_ref: str
+    candidate_id: str
+    op: str
+    field: str
+    field_type: str
+    value: Any
+    definition: str
+    evidence_refs: tuple[str, ...]
+    counterexample_refs: tuple[str, ...]
+    generator_ref: str
+    generator_version: str
+    semantics_version: str
+    grammar_version: str
+    card_digest: str
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "proposal_ref": self.proposal_ref,
+            "proposal_digest": self.proposal_digest,
+            "anchor_digest": self.anchor_digest,
+            "scope_ref": self.scope_ref,
+            "candidate_id": self.candidate_id,
+            "op": self.op,
+            "field": self.field,
+            "field_type": self.field_type,
+            "value": self.value,
+            "definition": self.definition,
+            "evidence_refs": self.evidence_refs,
+            "counterexample_refs": self.counterexample_refs,
+            "generator_ref": self.generator_ref,
+            "generator_version": self.generator_version,
+            "semantics_version": self.semantics_version,
+            "grammar_version": self.grammar_version,
+        }
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if self.grammar_version != GRAMMAR_VERSION or self.op not in {"EXISTS", "EQ", "NE"}:
+            issues.append("EAG_PS_PREDICATE_CARD_GRAMMAR_INVALID")
+        if not _sha256(self.proposal_digest) or not _sha256(self.anchor_digest):
+            issues.append("EAG_PS_PREDICATE_CARD_SOURCE_DIGEST_INVALID")
+        if not _sha256(self.card_digest) or self.card_digest != digest(self.body()):
+            issues.append("EAG_PS_PREDICATE_CARD_DIGEST_INVALID")
+        if not isinstance(self.candidate_id, str) or not self.candidate_id:
+            issues.append("EAG_PS_PREDICATE_CARD_CANDIDATE_ID_INVALID")
+        if not _refs(self.evidence_refs) or not self.evidence_refs:
+            issues.append("EAG_PS_PREDICATE_CARD_EVIDENCE_REFS_INVALID")
+        if not _refs(self.counterexample_refs):
+            issues.append("EAG_PS_PREDICATE_CARD_COUNTEREXAMPLE_REFS_INVALID")
+        return tuple(sorted(set(issues)))
+
+    def to_atom(self) -> CandidateAtom:
+        if self.validate():
+            raise ValueError("EAG_PS_PREDICATE_CARD_INVALID")
+        return CandidateAtom(
+            self.candidate_id, self.op, self.field, self.field_type, self.value,
+        )
+
+
+@dataclass(frozen=True)
+class PredicateCardBatchV1:
+    anchor_digest: str
+    scope_ref: str
+    cards: tuple[PredicateCardV1, ...]
+    batch_digest: str
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "anchor_digest": self.anchor_digest,
+            "scope_ref": self.scope_ref,
+            "cards": [item.body() | {"card_digest": item.card_digest} for item in self.cards],
+        }
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not _sha256(self.anchor_digest) or not isinstance(self.scope_ref, str) or not self.scope_ref:
+            issues.append("EAG_PS_PREDICATE_BATCH_BINDING_INVALID")
+        if not isinstance(self.cards, tuple) or any(not isinstance(item, PredicateCardV1) for item in self.cards):
+            issues.append("EAG_PS_PREDICATE_BATCH_CARDS_INVALID")
+        elif (
+            tuple(sorted(self.cards, key=lambda item: item.candidate_id)) != self.cards
+            or len({item.candidate_id for item in self.cards}) != len(self.cards)
+            or any(item.validate() for item in self.cards)
+            or any(item.anchor_digest != self.anchor_digest or item.scope_ref != self.scope_ref for item in self.cards)
+        ):
+            issues.append("EAG_PS_PREDICATE_BATCH_CARD_BINDING_INVALID")
+        if not _sha256(self.batch_digest) or self.batch_digest != digest(self.body()):
+            issues.append("EAG_PS_PREDICATE_BATCH_DIGEST_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
+class EAGPSProposalCompilation:
+    batch: PredicateCardBatchV1
+    generation: CandidateGeneration
+
+    def validate(self) -> tuple[str, ...]:
+        issues = list(self.batch.validate())
+        if not validate_candidate_generation(self.generation):
+            issues.append("EAG_PS_PROPOSAL_GENERATION_INVALID")
+        expected = tuple(sorted(item.candidate_id for item in self.batch.cards))
+        actual = tuple(sorted(item.candidate_id for item in self.generation.candidates))
+        if expected != actual:
+            issues.append("EAG_PS_PROPOSAL_GENERATION_CARD_MISMATCH")
+        if self.generation.manifest.generator != "predicate-proposal-batch:" + self.batch.batch_digest:
+            issues.append("EAG_PS_PROPOSAL_GENERATION_PROVENANCE_MISMATCH")
+        return tuple(sorted(set(issues)))
+
+
+def formalize_predicate_proposal(
+    proposal: PredicateProposalV1,
+    anchor: EAGPSAnchorV1,
+    *,
+    schema: Mapping[str, str],
+    constants: Mapping[str, list[Any] | tuple[Any, ...]],
+    universe_refs: tuple[str, ...],
+) -> PredicateCardV1:
+    """Type-check and anchor a proposal; does not assert its truth or necessity."""
+    if not isinstance(anchor, EAGPSAnchorV1) or anchor.validate():
+        raise ValueError("EAG_PS_ANCHOR_INVALID")
+    if not isinstance(proposal, PredicateProposalV1) or proposal.validate_shape():
+        raise ValueError("EAG_PS_PROPOSAL_INVALID")
+    if (
+        proposal.anchor_ref != anchor.anchor_ref
+        or proposal.scope_ref != anchor.scope_ref
+    ):
+        raise ValueError("EAG_PS_PROPOSAL_ANCHOR_SCOPE_MISMATCH")
+    allowed_evidence = set(anchor.positive_evidence_refs) | set(anchor.negative_evidence_refs)
+    if not set(proposal.evidence_refs).issubset(allowed_evidence):
+        raise ValueError("EAG_PS_PROPOSAL_EVIDENCE_OUTSIDE_ANCHOR")
+    if (
+        not isinstance(universe_refs, tuple)
+        or tuple(sorted(universe_refs)) != universe_refs
+        or len(universe_refs) != len(set(universe_refs))
+        or any(not isinstance(item, str) or not item for item in universe_refs)
+        or not set(proposal.counterexample_refs).issubset(set(universe_refs))
+    ):
+        raise ValueError("EAG_PS_PROPOSAL_COUNTEREXAMPLE_OUTSIDE_UNIVERSE")
+    if not isinstance(schema, Mapping) or schema.get(proposal.field) != proposal.field_type:
+        raise ValueError("EAG_PS_PROPOSAL_FIELD_TYPE_MISMATCH")
+    if proposal.op == "EXISTS":
+        if proposal.value is not None:
+            raise ValueError("EAG_PS_PROPOSAL_EXISTS_VALUE_INVALID")
+    else:
+        values = constants.get(proposal.field, ()) if isinstance(constants, Mapping) else ()
+        if (
+            not isinstance(values, (list, tuple))
+            or not _valid_value(proposal.value, proposal.field_type)
+            or canonical_json(proposal.value) not in {canonical_json(item) for item in values}
+        ):
+            raise ValueError("EAG_PS_PROPOSAL_CONSTANT_NOT_DECLARED")
+    atom_body = {
+        "grammar": GRAMMAR_VERSION,
+        "op": proposal.op,
+        "field": proposal.field,
+        "field_type": proposal.field_type,
+        "value": proposal.value,
+    }
+    candidate_id = digest(atom_body)[:20]
+    body = {
+        "proposal_ref": proposal.proposal_ref,
+        "proposal_digest": proposal.proposal_digest,
+        "anchor_digest": anchor.anchor_digest,
+        "scope_ref": proposal.scope_ref,
+        "candidate_id": candidate_id,
+        "op": proposal.op,
+        "field": proposal.field,
+        "field_type": proposal.field_type,
+        "value": proposal.value,
+        "definition": proposal.definition,
+        "evidence_refs": proposal.evidence_refs,
+        "counterexample_refs": proposal.counterexample_refs,
+        "generator_ref": proposal.generator_ref,
+        "generator_version": proposal.generator_version,
+        "semantics_version": proposal.semantics_version,
+        "grammar_version": GRAMMAR_VERSION,
+    }
+    return PredicateCardV1(**body, card_digest=digest(body))
+
+
+def compile_predicate_cards(
+    anchor: EAGPSAnchorV1,
+    cards: tuple[PredicateCardV1, ...],
+    *,
+    schema: Mapping[str, str],
+    constants: Mapping[str, list[Any] | tuple[Any, ...]],
+    max_nodes: int = 10000,
+) -> EAGPSProposalCompilation:
+    """Compile cards to the frozen EAG-PS grammar without overstating completeness."""
+    if not isinstance(anchor, EAGPSAnchorV1) or anchor.validate():
+        raise ValueError("EAG_PS_ANCHOR_INVALID")
+    if not isinstance(cards, tuple) or any(not isinstance(item, PredicateCardV1) for item in cards):
+        raise ValueError("EAG_PS_PREDICATE_CARDS_INVALID")
+    ordered = tuple(sorted(cards, key=lambda item: item.candidate_id))
+    if len({item.candidate_id for item in ordered}) != len(ordered):
+        raise ValueError("EAG_PS_DUPLICATE_PREDICATE_CANDIDATE")
+    if any(
+        item.validate()
+        or item.anchor_digest != anchor.anchor_digest
+        or item.scope_ref != anchor.scope_ref
+        for item in ordered
+    ):
+        raise ValueError("EAG_PS_PREDICATE_CARD_BINDING_INVALID")
+
+    exhaustive = generate_finite_candidates(
+        schema, constants, max_nodes=max_nodes,
+        generator="eag-ps-proposal-compiler",
+        generator_version="1.0.0",
+    )
+    if exhaustive.status is not GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS:
+        raise ValueError("EAG_PS_PROPOSAL_BASE_GRAMMAR_NOT_EXHAUSTIVE")
+    by_id = {item.candidate_id: item for item in exhaustive.candidates}
+    if any(item.candidate_id not in by_id for item in ordered):
+        raise ValueError("EAG_PS_PREDICATE_CARD_OUTSIDE_FROZEN_GRAMMAR")
+    selected_ids = {item.candidate_id for item in ordered}
+    selected_atoms = tuple(
+        atom for atom in exhaustive.candidates if atom.candidate_id in selected_ids
+    )
+    batch_body = {
+        "anchor_digest": anchor.anchor_digest,
+        "scope_ref": anchor.scope_ref,
+        "cards": [item.body() | {"card_digest": item.card_digest} for item in ordered],
+    }
+    batch = PredicateCardBatchV1(
+        anchor.anchor_digest, anchor.scope_ref, ordered, digest(batch_body),
+    )
+    complete = len(selected_atoms) == len(exhaustive.candidates)
+    manifest_body = asdict(exhaustive.manifest)
+    manifest_body.update({
+        "candidate_count": len(selected_atoms),
+        "complete_within_bounds": complete,
+        "generator": "predicate-proposal-batch:" + batch.batch_digest,
+        "generator_version": "1.0.0",
+    })
+    manifest_body.pop("manifest_hash", None)
+    manifest = CandidateManifest(
+        **manifest_body, manifest_hash=digest(manifest_body),
+    )
+    generation = CandidateGeneration(
+        GenerationStatus.GENERATION_COMPLETE_WITHIN_BOUNDS
+        if complete else GenerationStatus.GENERATION_INCOMPLETE,
+        selected_atoms,
+        manifest,
+    )
+    result = EAGPSProposalCompilation(batch, generation)
+    if result.validate():
+        raise ValueError("EAG_PS_PROPOSAL_COMPILATION_INVALID")
+    return result
