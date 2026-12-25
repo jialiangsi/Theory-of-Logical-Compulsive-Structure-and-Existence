@@ -212,7 +212,11 @@ class Ed25519PSIdentityTargetContractVerifier:
 
 class PSIdentityTargetContractStore(Protocol):
     def tenant_context(self) -> str: ...
-    def put(self, contract: PSIdentityTargetContractV1) -> bool: ...
+    def put(
+        self, contract: PSIdentityTargetContractV1, *,
+        now: datetime | None = None,
+        approval_record: Mapping[str, Any] | None = None,
+    ) -> bool: ...
     def get(
         self, tenant_ref: str, scope_id: str, target_ref: str,
         scope_digest: str | None = None,
@@ -226,15 +230,37 @@ class InMemoryPSIdentityTargetContractStore:
     def __init__(self, tenant_ref: str):
         self._tenant_ref = tenant_ref
         self._contracts: dict[tuple[str, str, str, str], PSIdentityTargetContractV1] = {}
+        self._approval_records: dict[str, dict[str, Any]] = {}
 
     def tenant_context(self) -> str:
         return self._tenant_ref
 
-    def put(self, contract: PSIdentityTargetContractV1) -> bool:
+    def put(
+        self, contract: PSIdentityTargetContractV1, *,
+        now: datetime | None = None,
+        approval_record: Mapping[str, Any] | None = None,
+    ) -> bool:
         if not isinstance(contract, PSIdentityTargetContractV1) or contract.validate():
             raise ValueError("PS_IDENTITY_CONTRACT_STORE_RECORD_INVALID")
         if contract.tenant_ref != self._tenant_ref:
             raise ValueError("PS_IDENTITY_CONTRACT_STORE_TENANT_MISMATCH")
+        approval_payload = None
+        if approval_record is not None:
+            if not isinstance(approval_record, Mapping):
+                raise ValueError("PS_IDENTITY_CONTRACT_APPROVAL_RECORD_INVALID")
+            approval_payload = dict(approval_record)
+            approval_body = {
+                key: value for key, value in approval_payload.items()
+                if key not in {"approval_ref", "approval_digest", "signature"}
+            }
+            approval_digest = digest(approval_body)
+            if (
+                approval_payload.get("approval_digest") != approval_digest
+                or approval_payload.get("approval_ref")
+                    != "ps-identity-contract-approval-sha256:" + approval_digest
+                or not isinstance(approval_payload.get("signature"), str)
+            ):
+                raise ValueError("PS_IDENTITY_CONTRACT_APPROVAL_CONTENT_ADDRESS_INVALID")
         key = (
             contract.tenant_ref, contract.scope_id,
             contract.target_structure_ref, contract.scope_digest,
@@ -242,7 +268,18 @@ class InMemoryPSIdentityTargetContractStore:
         existing = self._contracts.get(key)
         if existing is not None and existing != contract:
             raise ValueError("PS_IDENTITY_CONTRACT_STORE_IMMUTABLE_CONFLICT")
+        existing_approval = self._approval_records.get(contract.contract_ref)
+        if (
+            approval_payload is not None
+            and existing_approval is not None
+            and existing_approval != approval_payload
+        ):
+            raise ValueError("PS_IDENTITY_CONTRACT_APPROVAL_AUDIT_IMMUTABLE_CONFLICT")
+        if existing is not None and approval_payload is not None and existing_approval is None:
+            raise ValueError("PS_IDENTITY_CONTRACT_APPROVAL_AUDIT_IMMUTABLE_CONFLICT")
         self._contracts[key] = contract
+        if existing is None and approval_payload is not None:
+            self._approval_records[contract.contract_ref] = approval_payload
         return existing is None
 
     def get(
@@ -262,7 +299,7 @@ class InMemoryPSIdentityTargetContractStore:
         return matches[0] if matches else None
 
     def verify_integrity(self) -> bool:
-        return all(
+        contracts_valid = all(
             contract.validate() == ()
             and key == (
                 contract.tenant_ref, contract.scope_id,
@@ -271,6 +308,22 @@ class InMemoryPSIdentityTargetContractStore:
             and contract.contract_ref == "ps-identity-contract-sha256:" + digest(contract.body())
             for key, contract in self._contracts.items()
         )
+        contracts_by_ref = {
+            contract.contract_ref: contract for contract in self._contracts.values()
+        }
+        approvals_valid = all(
+            contract_ref in contracts_by_ref
+            and digest({
+                key: value for key, value in payload.items()
+                if key not in {"approval_ref", "approval_digest", "signature"}
+            }) == payload.get("approval_digest")
+            and payload.get("approval_ref")
+                == "ps-identity-contract-approval-sha256:" + payload.get("approval_digest", "")
+            and isinstance(payload.get("signature"), str)
+            and bool(payload.get("signature"))
+            for contract_ref, payload in self._approval_records.items()
+        )
+        return contracts_valid and approvals_valid
 
 
 class PSIdentityContractRenewalApprovalVerifier(Protocol):
