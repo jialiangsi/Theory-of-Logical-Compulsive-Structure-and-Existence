@@ -2861,7 +2861,14 @@ def test_postgres_p_id_identity_contract_store_rejects_tenant_and_immutable_subs
         app_factory, tenant_context=lambda: "tenant:contract-b",
         verify_on_startup=False,
     )
-    contract = _make_ps_identity_target_contract("tenant:contract-a", private)
+    # Use a distinct immutable scope-version key: the earlier persistence
+    # test intentionally populated the helper's default tenant/scope/digest.
+    contract = _make_ps_identity_target_contract(
+        "tenant:contract-a", private,
+        scope_id="scope:postgres-identity-contract-immutable",
+        target_ref="object:postgres-identity-contract-immutable",
+        scope_digest="9" * 64,
+    )
     import pytest
     with pytest.raises(ValueError, match="TENANT_BINDING_MISMATCH"):
         tenant_b.put(contract)
