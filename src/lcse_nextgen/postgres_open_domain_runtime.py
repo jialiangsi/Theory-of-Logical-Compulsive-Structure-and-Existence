@@ -127,6 +127,7 @@ def create_postgres_open_domain_runtime(
             "evidence_store", "certificate_store", "open_domain_run_store",
             "revalidation_store", "target_contract_store",
             "ecological_relation_artifact_store", "input_bundle_store",
+            "input_bundle_builder", "worker", "executor",
             "rule_store", "rule_expression_store",
         )
         if any(getattr(proof_revalidation_runtime, name, None) is None
@@ -172,6 +173,18 @@ def create_postgres_open_domain_runtime(
             raise ValueError("POSTGRES_OPEN_DOMAIN_PROOF_REVALIDATION_REVOCATION_VERIFIER_MISMATCH")
         if proof_revalidation_runtime.verify_schema() is not True:
             raise ValueError("POSTGRES_OPEN_DOMAIN_PROOF_REVALIDATION_SCHEMA_NOT_READY")
+        bundle_builder = proof_revalidation_runtime.input_bundle_builder
+        if (
+            getattr(bundle_builder, "bundle_store", None)
+                is not proof_revalidation_runtime.input_bundle_store
+            or getattr(proof_revalidation_runtime.executor, "input_bundle_provider", None)
+                is not bundle_builder
+            or getattr(proof_revalidation_runtime.worker, "store", None)
+                is not proof_revalidation_runtime.revalidation_store
+            or getattr(proof_revalidation_runtime.worker, "executor", None)
+                is not proof_revalidation_runtime.executor
+        ):
+            raise ValueError("POSTGRES_OPEN_DOMAIN_PROOF_REVALIDATION_RUNTIME_CHAIN_MISMATCH")
         evidence_store = proof_revalidation_runtime.evidence_store
         run_store = proof_revalidation_runtime.open_domain_run_store
         proof_certificate_store = proof_revalidation_runtime.certificate_store
@@ -222,6 +235,20 @@ def create_postgres_open_domain_runtime(
             raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_CONTRACT_POSTGRES_STORE_REQUIRED")
         if not identity_record_store.verify_schema() or not identity_contract_store.verify_schema():
             raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_SCHEMA_NOT_READY")
+        for store in (identity_record_store, identity_contract_store):
+            if (
+                getattr(store, "connection_factory", None) is not connection_factory
+                or not (
+                    getattr(store, "tenant_context", None) is tenant_context
+                    or (
+                        getattr(getattr(store, "tenant_context", None), "__self__", None)
+                            is getattr(tenant_context, "__self__", object())
+                        and getattr(getattr(store, "tenant_context", None), "__func__", None)
+                            is getattr(tenant_context, "__func__", None)
+                    )
+                )
+            ):
+                raise ValueError("POSTGRES_OPEN_DOMAIN_P_ID_STORE_CONTEXT_MISMATCH")
     ecological_coordinator = None
     if ecological_relation_admission_coordinator_factory is not None:
         dependencies = PostgresOpenDomainCoordinatorDependencies(
@@ -250,6 +277,13 @@ def create_postgres_open_domain_runtime(
             or getattr(ecological_coordinator, "target_contract_store", None) is not proof_target_contract_store
             or getattr(ecological_coordinator, "artifact_store", None) is not ecological_relation_artifact_store
             or getattr(ecological_coordinator, "proof_replay_bundle_store", None) is not proof_replay_bundle_store
+            or getattr(
+                getattr(ecological_coordinator, "replay_service", None), "worker", None,
+            ) is not proof_revalidation_runtime.worker
+            or getattr(
+                getattr(ecological_coordinator, "replay_service", None),
+                "local_scope_store", None,
+            ) is not local_scope_store
         ):
             raise ValueError("OPEN_DOMAIN_RUNTIME_ECOLOGICAL_COORDINATOR_WIRING_INVALID")
     pipeline = OpenDomainPipeline(
