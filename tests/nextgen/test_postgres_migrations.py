@@ -4062,6 +4062,14 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             check_with_bundle=context["worker"].check_with_bundle,
             check_with_certificate=context["worker"].check_with_certificate,
         )
+        runtime_clock_state = {"ticks": 0}
+
+        def runtime_clock():
+            # The durable worker renews its lease before an external checker call.
+            # A deterministic advancing clock preserves that strict heartbeat rule.
+            runtime_clock_state["ticks"] += 1
+            return now + timedelta(seconds=runtime_clock_state["ticks"])
+
         proof_runtime = create_postgres_proof_revalidation_runtime(
             app_factory,
             tenant_context=tenant_context,
@@ -4077,7 +4085,7 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             checker_profile="finite-rule/2",
             independent_checker=independent_checker,
             trust_profile_ref="checker-trust-profile:two-pid-v6-e2e",
-            clock=lambda: now,
+            clock=runtime_clock,
             lease_seconds=60,
             receipt_ttl_seconds=300,
         )
