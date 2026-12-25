@@ -12,6 +12,7 @@ from .open_domain_application import (
 )
 from .postgres_claim_authorizer import PostgresClaimAuthorizer
 from .postgres_open_domain_runtime import (
+    PostgresOpenDomainCoordinatorDependencies,
     PostgresOpenDomainRuntime, create_postgres_open_domain_runtime,
 )
 from .postgres_tenant_rate_limiter import (
@@ -43,6 +44,18 @@ class PostgresOpenDomainApplication:
             and self.claim_authorizer.verify_schema()
             and self.rate_limiter.verify_schema()
             and self.scope_resolver.verify_schema()
+            and (
+                self.runtime.proof_revalidation_runtime is None
+                or self.runtime.proof_revalidation_runtime.verify_schema()
+            )
+            and (
+                self.runtime.proof_replay_bundle_store is None
+                or self.runtime.proof_replay_bundle_store.verify_schema()
+            )
+            and (
+                self.runtime.ecological_relation_artifact_store is None
+                or self.runtime.ecological_relation_artifact_store.verify_schema()
+            )
         )
 
     def verify_tenant_integrity(self) -> bool:
@@ -60,6 +73,10 @@ class PostgresOpenDomainApplication:
         return (
             all(store.verify_integrity() for store in stores)
             and self.scope_resolver.verify_integrity()
+            and (
+                self.runtime.proof_revalidation_runtime is None
+                or all(self.runtime.proof_revalidation_runtime.verify_integrity().values())
+            )
         )
 
 
@@ -80,6 +97,10 @@ def create_postgres_open_domain_application(
     verify_run_integrity_on_startup: bool = False,
     verify_certificate_integrity_on_startup: bool = False,
     identity_reducer: Any | None = None,
+    proof_revalidation_runtime: Any | None = None,
+    ecological_relation_admission_coordinator_factory: Callable[
+        [PostgresOpenDomainCoordinatorDependencies], Any
+    ] | None = None,
 ) -> PostgresOpenDomainApplication:
     """Compose stores against one authenticated tenant context.
 
@@ -107,6 +128,10 @@ def create_postgres_open_domain_application(
         verify_run_integrity_on_startup=verify_run_integrity_on_startup,
         verify_certificate_integrity_on_startup=verify_certificate_integrity_on_startup,
         identity_reducer=identity_reducer,
+        proof_revalidation_runtime=proof_revalidation_runtime,
+        ecological_relation_admission_coordinator_factory=(
+            ecological_relation_admission_coordinator_factory
+        ),
     )
     claim_authorizer = PostgresClaimAuthorizer(**common)
     rate_limiter = PostgresTenantRateLimiter(**common, policies=policies)
