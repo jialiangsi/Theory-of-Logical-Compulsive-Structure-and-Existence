@@ -233,6 +233,8 @@ def create_postgres_open_domain_runtime(
         predicate_proposal_batch_store, PostgresPSPredicateProposalBatchStore,
     ):
         raise ValueError("POSTGRES_OPEN_DOMAIN_PREDICATE_PROPOSAL_STORE_INVALID")
+    if identity_reducer is None and predicate_proposal_batch_store is not None:
+        raise ValueError("POSTGRES_OPEN_DOMAIN_PREDICATE_PROPOSAL_STORE_REQUIRES_P_ID")
     if identity_reducer is not None:
         identity_record_store = getattr(identity_reducer, "record_store", None)
         if not isinstance(identity_record_store, PostgresPSIdentityRecordStore):
