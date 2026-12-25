@@ -2544,8 +2544,8 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     trust_profile = {
         "schema_version": "lcse-checker-trust-profile-hmac/1",
         "trust_profile_ref": "checker-trust-profile:two-pid-v6-e2e",
-        "checker_ref": "checker:two-pid-v6-subprocess",
-        "checker_version": "checker:two-pid-v6-subprocess:1",
+        "checker_ref": source_checker_ref,
+        "checker_version": source_checker_version,
         # Leave bounded headroom for deterministic durable-worker lease heartbeats.
         "evaluation_time": (NOW + timedelta(seconds=60)).isoformat(),
         "max_total_assignments": 10000,
