@@ -3314,6 +3314,10 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         def __init__(self, dependencies):
             self.local_scope_store = dependencies.local_scope_store
             self.revalidation_store = dependencies.proof_revalidation_store
+            self.replay_service = SimpleNamespace(
+                worker=dependencies.proof_revalidation_runtime.worker,
+                local_scope_store=dependencies.local_scope_store,
+            )
             self.certificate_store = dependencies.proof_certificate_store
             self.target_contract_store = dependencies.proof_target_contract_store
             self.artifact_store = dependencies.ecological_relation_artifact_store
