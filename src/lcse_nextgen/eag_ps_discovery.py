@@ -348,10 +348,8 @@ def formalize_predicate_proposal(
     if not set(proposal.evidence_refs).issubset(allowed_evidence):
         raise ValueError("EAG_PS_PROPOSAL_EVIDENCE_OUTSIDE_ANCHOR")
     if (
-        not isinstance(universe_refs, tuple)
-        or tuple(sorted(universe_refs)) != universe_refs
-        or len(universe_refs) != len(set(universe_refs))
-        or any(not isinstance(item, str) or not item for item in universe_refs)
+        not _refs(universe_refs, max_items=MAX_UNIVERSE_OBJECTS)
+        or not universe_refs
         or not set(proposal.counterexample_refs).issubset(set(universe_refs))
     ):
         raise ValueError("EAG_PS_PROPOSAL_COUNTEREXAMPLE_OUTSIDE_UNIVERSE")
