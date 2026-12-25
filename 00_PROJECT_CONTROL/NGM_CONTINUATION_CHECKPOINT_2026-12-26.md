@@ -1,0 +1,60 @@
+# NGM continuation checkpoint — 2026-12-26
+
+**Checkpoint branch ref:** `research/ngm-handoff-adversarial-2026-12-24`
+**Checkpoint documentation HEAD:** `4a1ab61aebb10a7feb32e805c309a1ab6c0a9d060907e824ddf4f1f094b37f86`
+**Repository API pushed_at at checkpoint:** `2026-12-25T17:28:23Z`
+**Last green code/test HEAD:** `2441c67c68df149c92522d56cf565d74ba4881584136de7b2390bb2a05086b66`
+**Last green CI:** [51821297161](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51821297161) — Python 3.11/3.12/3.13 each 830 passed / 5 skipped; PostgreSQL 16 77 passed; compileall/JSON checks and Alpha Compose config/image build passed.
+**Latest CI after enabling Compose runtime execution:** run 51821956054 was pending at checkpoint creation; run 51821931128 was still in progress. Refresh Actions before making any test-status claim.
+
+## 1. Resume discipline
+
+- Continue only on the active branch above and only in the authorized repository.
+- Resolve current HEAD from the branch API ref and check repository API `pushed_at`; never use README or saved SHA alone.
+- Use [NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md](NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md) for current verified facts and [NGM_ENGINEERING_UNIT_REGISTRY_V2.md](NGM_ENGINEERING_UNIT_REGISTRY_V2.md) for unit status/dependencies.
+- [NGM_CONTINUATION_CHECKPOINT_2026-12-25.md](NGM_CONTINUATION_CHECKPOINT_2026-12-25.md), V1 registry, and 2025-12-25 baseline are superseded historical material.
+- Do not repeat completed work units: migration 001–051 audit map, P_id renewal lifecycle, exact historical contract lookup, V6 local attestation schema v3, source/root contract separation, SIR P_ID/P_TASK/P_EXEC typed owner binding, and three-axis P_id reproof are already implemented and green at the last code/test HEAD.
+
+## 2. Current completed/verified engineering units
+
+1. **P_id bounded identity reduction:** evidence-backed finite candidate language, signed identity records/contracts, approval request/approval and exact historical contract references.
+2. **P_id authority renewal:** resumable `IDENTITY_RENEWAL_PENDING → PREPARED` lifecycle and terminal `IDENTITY_BLOCKED`; migration 050.
+3. **P_id contract versioning:** multiple immutable target contracts for same scope digest; migration 051.
+4. **OpenDomain three-axis scope:** object, semantic and evidence projections with immutable snapshots, ScopeExpansionDelta and reproof for each axis.
+5. **Frozen input scope recovery:** input scope snapshot persisted before replay admission and resolved by exact digest; idempotent begin and fail-closed mismatch/missing checks.
+6. **SIR P_id/P_task/P_exec:** OpenDomain SIR requires all three, binds P_ID to target, P_TASK to claim/goal and P_EXEC to ThinkGraph operation; SIR→RuleProtocol independently verifies P_ID target and P_EXEC operation binding.
+7. **V6 source/root contract separation:** source historical contract and relation-root expanded contract are separate.
+8. **Local-proof attestation schema v3:** exact source-task revalidation scope is carried and verified independently from the historical source scope snapshot; old P_id attestations hydrate compatibly.
+9. **A/B/C source DAG and PostgreSQL root readback:** source-task subprocess closure, V6 bundle store, coordinator, root subprocess and exact root readback tested. Root stays INCONCLUSIVE while environment-derivation semantics are unformalized.
+10. **PostgreSQL OpenDomain application path:** P_id→SIR→RuleProtocol→simulated signed readback/recovery and tenant isolation tested; three scope axes reproofed.
+11. **PostgreSQL migrations 001–051:** structural migration audit, RLS/grant/event-chain review, 77 PostgreSQL integration tests.
+12. **Alpha acceptance harness:** Dockerfile/Compose, non-root read-only test runner, PostgreSQL 16; Compose config and image build passed in CI. Latest workflow revision now executes the full Compose suite; that run is pending.
+
+## 3. Important boundaries that remain
+
+- Environment-derivation relation semantics are **NOT FORMALIZED**. Do not upgrade the public root to SATISFIED or treat internal witness tests as formalization.
+- The A/B/C V6 PostgreSQL root path and the OpenDomain application→RuleProtocol→readback path are verified separately. One relation-bearing top-level OpenDomainProtocolApplicationService request joining both paths remains open.
+- The Alpha Compose unit is a PostgreSQL acceptance harness, not a deployed FastAPI service.
+- Test/simulation providers are not production validation/authorization/execution/readback/compensation providers.
+- HMAC/reference trust profiles are not production KMS/HSM custody.
+- The checker subprocess has resource limits; network namespace/seccomp/filesystem sandboxing remains deployment work.
+- Full source-tree line-by-line audit is not complete; audit coverage and remaining modules are recorded in the baseline/registry.
+- Production API factory, ingress/TLS, secrets, observability/SLOs, load/soak, backup/restore, DR and signed release provenance remain open.
+
+## 4. Exact next work order
+
+1. Refresh and inspect CI run 51821956054 (and any newer run). If the Compose acceptance container fails, fix the deployment harness without weakening tests; run the full PostgreSQL suite inside the container to green.
+2. Add one relation-bearing top-level OpenDomainProtocolApplicationService test that uses the existing A/B/C V6 source tasks, Postgres bundle store, coordinator, root subprocess/readback and final gate. Expected final root remains INCONCLUSIVE until semantics are formalized.
+3. Continue independent formalization/adversarial falsification of environment-derivation semantics. Keep this as a separate theory/semantic unit; do not mix it with infrastructure test fixes.
+4. Complete remaining source audit: RuleProtocol transition/compensation recovery, OIDC/JWKS key lifecycle, plan-level wall-clock deadline enforcement, API graceful lifecycle/error/backpressure, ThinkGraph parallel conflict/termination, packaging/release.
+5. Implement real provider interfaces and production trust roots; only then freeze an API-serving Alpha deployment.
+6. Production GA remains a later separate gate.
+
+## 5. Canonical engineering references
+
+- [Engineering fact baseline](NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md)
+- [Engineering unit registry V2](NGM_ENGINEERING_UNIT_REGISTRY_V2.md)
+- [PostgreSQL migration audit](POSTGRES_MIGRATION_AUDIT_2026-12-26.md)
+- [V6 source/root contract separation and schema-v3 attestation](../02_ARCHITECTURE/NGM_V6_SOURCE_TASK_REPLAY_CONTRACT_SEPARATION_V1.md)
+- [Alpha PostgreSQL acceptance harness](../../deploy/alpha/README.md)
+- [PostgreSQL migration runbook](../../migrations/postgres/README.md)
