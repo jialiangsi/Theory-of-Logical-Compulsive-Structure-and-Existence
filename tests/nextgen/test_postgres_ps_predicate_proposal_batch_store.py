@@ -64,6 +64,9 @@ def postgres_predicate_proposal_store():
         connection.execute(
             (migration_root / "053_ps_predicate_proposal_batch_runtime_grants.sql").read_text()
         )
+        connection.execute(
+            (migration_root / "054_ps_predicate_proposal_batch_attempt_history.sql").read_text()
+        )
 
     tenant = {"value": "tenant:ps-predicate-proposal-test"}
     store = PostgresPSPredicateProposalBatchStore(
@@ -144,7 +147,7 @@ def test_postgres_ps_predicate_proposal_store_is_idempotent_and_content_addresse
     assert store.verify_integrity()
 
 
-def test_postgres_ps_predicate_proposal_store_rejects_second_batch_for_same_anchor(
+def test_postgres_ps_predicate_proposal_store_retains_attempt_history_for_same_anchor(
     postgres_predicate_proposal_store,
 ):
     store, _tenant, _factory = postgres_predicate_proposal_store
@@ -158,14 +161,23 @@ def test_postgres_ps_predicate_proposal_store_rejects_second_batch_for_same_anch
     assert incomplete_batch.anchor_digest == batch.anchor_digest
     assert incomplete_batch.universe_digest == batch.universe_digest
     assert store.put(batch)
-    with pytest.raises(
-        RuntimeError, match="POSTGRES_PS_PREDICATE_PROPOSAL_WRITE_READBACK_MISSING",
-    ):
-        store.put(incomplete_batch)
-    assert store.get_for_anchor(
+    assert store.put(incomplete_batch)
+    attempts = store.list_for_anchor(
         batch.anchor_digest, scope_ref=batch.scope_ref,
-        universe_digest=batch.universe_digest,
-    ) == batch
+        universe_digest=batch.universe_digest, limit=8,
+    )
+    assert {item.batch_digest for item in attempts} == {
+        batch.batch_digest, incomplete_batch.batch_digest,
+    }
+    assert store.get_by_digest(batch.batch_digest) == batch
+    assert store.get_by_digest(incomplete_batch.batch_digest) == incomplete_batch
+    with pytest.raises(
+        ValueError, match="POSTGRES_PS_PREDICATE_PROPOSAL_ANCHOR_AMBIGUOUS",
+    ):
+        store.get_for_anchor(
+            batch.anchor_digest, scope_ref=batch.scope_ref,
+            universe_digest=batch.universe_digest,
+        )
     assert store.verify_integrity()
 
 
