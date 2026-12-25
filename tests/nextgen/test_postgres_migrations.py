@@ -3910,6 +3910,9 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
         candidate_id=app_candidate.candidate_id,
     )
     assert handoff_result.open_domain_result.request_id == "request:postgres:authenticated-handoff"
+    assert handoff_result.open_domain_result.completed_at == (
+        now + timedelta(minutes=5)
+    ).isoformat()
     assert handoff_result.open_domain_result.identity_lock_status == "LOCKED_WITHIN_SCOPE"
     assert handoff_result.handoff.lifecycle_state == "VERIFIED_COMMITTED"
     protocol_id = handoff_result.handoff.protocol_id
@@ -4123,7 +4126,8 @@ def test_postgres_open_domain_executes_three_predicate_deployment_p_id_and_recov
             blocked_request, axis_scope, tenant_ref=tenant,
             now=now + timedelta(minutes=3),
         )
-        assert axis_result.identity_lock_status == "LOCKED_WITHIN_SCOPE", (
+        assert axis_result.completed_at == (now + timedelta(minutes=3)).isoformat()
+    assert axis_result.identity_lock_status == "LOCKED_WITHIN_SCOPE", (
             axis_result.identity_issues,
             axis_result.identity_ps_status,
             axis_result.identity_checker_status,
