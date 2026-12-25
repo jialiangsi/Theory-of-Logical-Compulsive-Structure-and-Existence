@@ -2421,7 +2421,11 @@ class OpenDomainPipeline:
             })
             if existing_journal is None:
                 existing_journal = self.run_store.begin(
-                    request.request_id, request.scope_id, journal_request_digest, now=now,
+                    request.request_id,
+                    request.scope_id,
+                    journal_request_digest,
+                    input_scope_snapshot=scope_snapshot,
+                    now=now,
                 )
             elif existing_journal.request_digest != journal_request_digest:
                 raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_DIGEST_CONFLICT")
