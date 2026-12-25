@@ -109,15 +109,29 @@ class EcologicalProofReferenceAttestationProvider:
             )
 
         def resolve_p_id(binding, parent_proof_ref, plan, artifact):
+            # Relation replay must hydrate the exact immutable contract named by
+            # the historical P_id receipt. Resolving only by scope could select a
+            # later renewal (or a currently valid version) and silently substitute
+            # the source proof's authority basis.
+            identity_record = identity_record_store.get(binding.source_receipt_ref)
+            if identity_record is None:
+                raise ValueError("ECOLOGICAL_ATTESTATION_P_ID_SOURCE_NOT_FOUND")
+            receipt = getattr(identity_record, "receipt", None)
+            if (
+                receipt is None
+                or receipt.receipt_ref != binding.source_receipt_ref
+                or receipt.identity_contract_ref != binding.source_contract_ref
+            ):
+                raise ValueError("ECOLOGICAL_ATTESTATION_P_ID_RECEIPT_CONTRACT_REF_MISMATCH")
             identity_contract = identity_contract_store.get(
                 plan.new_scope.tenant_ref,
                 plan.new_scope.scope_id,
                 binding.participant_ref,
                 binding.source_scope_digest,
+                contract_ref=binding.source_contract_ref,
             )
-            identity_record = identity_record_store.get(binding.source_receipt_ref)
-            if identity_contract is None or identity_record is None:
-                raise ValueError("ECOLOGICAL_ATTESTATION_P_ID_SOURCE_NOT_FOUND")
+            if identity_contract is None:
+                raise ValueError("ECOLOGICAL_ATTESTATION_P_ID_SOURCE_CONTRACT_NOT_FOUND")
             revocation_snapshot = identity_revocation_snapshot_resolver(
                 identity_contract, identity_record,
             )
