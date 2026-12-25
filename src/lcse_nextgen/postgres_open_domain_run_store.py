@@ -211,14 +211,29 @@ class PostgresOpenDomainRunStore:
 
     def begin(
         self, run_id: str, scope_id: str, request_digest: str, *,
+        input_scope_snapshot: Any | None = None,
         now: datetime | None = None,
     ) -> OpenDomainRunRecord:
         if not _valid_ref(run_id) or not _valid_ref(scope_id) or not _valid_digest(request_digest):
             raise ValueError("OPEN_DOMAIN_RUN_BEGIN_INPUT_INVALID")
         tenant_id = self._tenant_id()
         occurred_at = _aware_text(now)
-        empty_payload: dict[str, Any] = {}
-        payload_digest = digest(empty_payload)
+        initial_payload: dict[str, Any] = {}
+        if input_scope_snapshot is not None:
+            from .open_domain import _scope_snapshot_to_payload
+            from .open_domain_scope import OpenDomainScopeSnapshot
+            if (
+                not isinstance(input_scope_snapshot, OpenDomainScopeSnapshot)
+                or input_scope_snapshot.validate()
+                or input_scope_snapshot.tenant_ref != tenant_id
+                or input_scope_snapshot.scope_id != scope_id
+            ):
+                raise ValueError("OPEN_DOMAIN_RUN_INPUT_SCOPE_SNAPSHOT_INVALID")
+            initial_payload = {
+                "input_scope_snapshot": _scope_snapshot_to_payload(input_scope_snapshot),
+                "input_scope_snapshot_digest": input_scope_snapshot.scope_digest,
+            }
+        payload_digest = digest(initial_payload)
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
@@ -228,7 +243,7 @@ class PostgresOpenDomainRunStore:
                     "(tenant_id,run_id,scope_id,request_digest,state,version,payload_json,payload_digest,created_at,updated_at) "
                     "VALUES(%s,%s,%s,%s,'PREPARED',1,%s::jsonb,%s,%s,%s) "
                     "ON CONFLICT(tenant_id,run_id) DO NOTHING",
-                    (tenant_id, run_id, scope_id, request_digest, _canonical(empty_payload),
+                    (tenant_id, run_id, scope_id, request_digest, _canonical(initial_payload),
                      payload_digest, occurred_at, occurred_at),
                 )
                 inserted = cursor.rowcount == 1
@@ -250,7 +265,11 @@ class PostgresOpenDomainRunStore:
                 if row is None:
                     raise RuntimeError("OPEN_DOMAIN_RUN_INSERT_READBACK_MISSING")
                 record = self._record(self._row_dict(cursor, row))
-                if record.scope_id != scope_id or record.request_digest != request_digest:
+                if (
+                    record.scope_id != scope_id
+                    or record.request_digest != request_digest
+                    or record.payload != initial_payload
+                ):
                     raise ValueError("OPEN_DOMAIN_RUN_IDEMPOTENCY_CONFLICT")
             connection.commit()
             return record
@@ -285,7 +304,7 @@ class PostgresOpenDomainRunStore:
             connection.close()
 
     def get_scope_snapshot_by_ref(self, snapshot_ref: str):
-        """Resolve an immutable completed scope snapshot under the active tenant."""
+        """Resolve an immutable input or committed result scope snapshot for this tenant."""
         prefix = "open-domain-scope-sha256:"
         if (
             not isinstance(snapshot_ref, str) or not snapshot_ref.startswith(prefix)
@@ -304,10 +323,12 @@ class PostgresOpenDomainRunStore:
                 cursor.execute(
                     "SELECT tenant_id,run_id,scope_id,request_digest,state,version,payload_json,"
                     "payload_digest,created_at,updated_at FROM lcse_open_domain_run "
-                    "WHERE tenant_id=%s AND state IN ('SCOPE_COMMITTED','COMPLETED') "
-                    "AND payload_json->>'result_scope_digest'=%s "
+                    "WHERE tenant_id=%s AND ("
+                    "(payload_json->>'input_scope_snapshot_digest'=%s) OR "
+                    "(state IN ('SCOPE_COMMITTED','COMPLETED') "
+                    "AND payload_json->>'result_scope_digest'=%s)) "
                     "ORDER BY updated_at DESC,run_id DESC LIMIT 1",
-                    (tenant_id, scope_digest),
+                    (tenant_id, scope_digest, scope_digest),
                 )
                 row = cursor.fetchone()
                 record = self._record(self._row_dict(cursor, row)) if row is not None else None
@@ -320,7 +341,12 @@ class PostgresOpenDomainRunStore:
         if record is None:
             return None
         from .open_domain import _scope_snapshot_from_payload
-        raw_scope = record.payload.get("result_scope")
+        if record.payload.get("result_scope_digest") == scope_digest:
+            raw_scope = record.payload.get("result_scope")
+        elif record.payload.get("input_scope_snapshot_digest") == scope_digest:
+            raw_scope = record.payload.get("input_scope_snapshot")
+        else:
+            raw_scope = None
         if not isinstance(raw_scope, Mapping):
             raise ValueError("OPEN_DOMAIN_SCOPE_SNAPSHOT_PAYLOAD_MISSING")
         scope = _scope_snapshot_from_payload(raw_scope)
