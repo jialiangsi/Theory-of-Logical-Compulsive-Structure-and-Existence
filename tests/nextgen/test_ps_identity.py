@@ -984,7 +984,7 @@ def test_eag_ps_proposal_subset_stays_bounded_and_cannot_issue_p_id_lock():
     service, _ = make_service(projector=SnapshotPSReductionProjector(resolver))
     result = service.reduce(scope, snapshot, now=NOW)
     assert result.status == PSIdentityLockStatus.BOUNDED_ONLY
-    assert result.ps_status == "MINIMAL_WITHIN_GENERATED_CANDIDATES"
+    assert result.ps_status == "SEARCH_INCOMPLETE"
     assert result.receipt is None
     assert provider.calls == 1
     assert len(store._batches) == 1

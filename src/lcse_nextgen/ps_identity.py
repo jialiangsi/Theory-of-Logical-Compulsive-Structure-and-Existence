@@ -1105,7 +1105,14 @@ class PSIdentityReductionService:
                               ps_status=solved.status.value)
             if solved.status is not PSStatus.CERTIFIED_MINIMUM_WITHIN_FROZEN_FINITE_LANGUAGE:
                 issues.append("P_ID_CANDIDATE_LANGUAGE_OR_GENERATION_INCOMPLETE")
-                return result(PSIdentityLockStatus.BOUNDED_ONLY, ps_status=solved.status.value)
+                return result(
+                    PSIdentityLockStatus.BOUNDED_ONLY,
+                    ps_status=(
+                        PSStatus.SEARCH_INCOMPLETE.value
+                        if not projection.candidate_language_complete
+                        else solved.status.value
+                    ),
+                )
             checked = check_ps_certificate_detailed(
                 solved.certificate, generation=generation,
                 universe=projection.universe, target=projection.target_extension,
