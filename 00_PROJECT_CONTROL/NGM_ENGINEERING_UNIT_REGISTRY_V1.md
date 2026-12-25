@@ -1,3 +1,5 @@
+> **SUPERSEDED 2026-12-26:** Use [NGM_ENGINEERING_UNIT_REGISTRY_V2.md](NGM_ENGINEERING_UNIT_REGISTRY_V2.md) for current unit statuses, implementation paths, evidence and final assembly dependencies. This V1 remains historical only.
+
 # NGM Engineering Unit Registry V1
 
 > This registry is the authoritative unit map for engineering continuation and final assembly. It is code-evidence oriented: a unit is not marked complete because a design document says it is complete. Each status requires an implementation path, test evidence, and an explicit acceptance boundary.
