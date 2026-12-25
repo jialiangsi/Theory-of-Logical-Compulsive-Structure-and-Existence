@@ -564,7 +564,6 @@ class EcologicalRelationAdmissionGate:
                     or dependency.scope.scope_digest != binding.source_scope_digest
                     or dependency.certificate_digest != binding.source_certificate_digest
                     or dependency.scope.target_contract_ref != binding.source_contract_ref
-                    or dependency.dependency_refs
                 ):
                     raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_PROOF_BINDING_INVALID")
                 local_dependency_proofs[binding.proof_ref] = dependency
