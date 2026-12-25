@@ -251,7 +251,9 @@ def evaluate_local_application_closure(
     if not issues and _has_cycle(by_ref):
         issues.append("APPLICATION_CLOSURE_DEPENDENCY_CYCLE")
     for item in required.values():
-        if item.status is ObligationStatus.SATISFIED and any(
+        if item.status is ObligationStatus.SATISFIED and all(
+            ref in by_ref for ref in item.depends_on
+        ) and any(
             by_ref[ref].status is not ObligationStatus.SATISFIED for ref in item.depends_on
         ):
             issues.append("SATISFIED_OBLIGATION_HAS_UNSATISFIED_DEPENDENCY:" + item.obligation_ref)
