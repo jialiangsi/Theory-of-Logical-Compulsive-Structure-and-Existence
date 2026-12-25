@@ -6,17 +6,17 @@
 
 - Sole authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`.
 - Active NGM branch: `research/ngm-handoff-adversarial-2026-12-24`.
-- Last green code/test HEAD: `2441c67c68df149c92522d56cf565d74ba4881584136de7b2390bb2a05086b66`.
-- Last green CI: [run 51821297161](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51821297161).
-  - Python 3.11: 830 passed / 5 skipped.
+- Last green code/test HEAD: `76835bec46ec9757e4abb97379f4af1786ecba365ed797d58a3a14e4c5a6af10`.
+- Last green CI: [run 51824930311](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51824930311).
+  - Python 3.11: 835 passed / 5 skipped.
   - Python 3.12: 830 passed / 5 skipped.
   - Python 3.13: 830 passed / 5 skipped.
   - PostgreSQL 16: 77 passed.
   - compileall and JSON syntax checks passed.
   - Alpha Compose configuration and Docker image build passed.
-- A subsequent CI workflow change upgrades the Alpha job from image-build-only to executing the complete Compose PostgreSQL acceptance stack. That run is pending at the time of this baseline; do not claim the in-container test run passed until its conclusion is recorded.
+- Alpha Docker Compose PostgreSQL acceptance container: 77 passed. The five Python-matrix skips are PostgreSQL-specific tests not installed in that matrix; the dedicated PostgreSQL job and Alpha container execute them.
 - Current `main` SHA at last refresh: `7af0a14e22f110d2ef49800db4b28fdeefcee743a8ecf1e810d51c77d22ff92a`. NGM research work remains on the active research branch and is not merged to main.
-- Repository API `pushed_at` at the last green code HEAD was `2026-12-25T17:22:53Z`; subsequent documentation/workflow commits update the repository timestamp. Always refresh the live branch ref and repository metadata before using this snapshot as a current SHA.
+- Repository API `pushed_at` at the last green code HEAD was `2026-12-25T17:52:51Z`; subsequent documentation/workflow commits update the repository timestamp. Always refresh the live branch ref and repository metadata before using this snapshot as a current SHA.
 - The old `LCSE_Middleware_V5.0_GA_BASELINE_CANDIDATE_DEV_0.17.0` is a historical Middleware Engineering V2.0 reference, not the active NGM mainline.
 - Only this authorized repository is used. The two excluded repositories remain untouched.
 
@@ -95,7 +95,7 @@ Primary code: `proof_replay_bundle.py`, `ecological_proof_reference_attestations
 
 The PostgreSQL OpenDomain integration test covers authenticated application execution, P_id reduction/renewal, trusted SIR construction, P_ID/P_TASK/P_EXEC RuleProtocol request persistence, simulated protocol execution/readback, recovery, tenant isolation and three-axis reproof. The separate PostgreSQL ecological V6 test covers A/B/C source DAG and root readback.
 
-The two paths are verified separately. A single relation-bearing top-level OpenDomainProtocolApplicationService request that drives the A/B/C source DAG, root subprocess/readback and final ecological gate decision in one invocation remains open.
+The two paths are verified separately. A single relation-bearing top-level OpenDomainProtocolApplicationService request that drives the A/B/C source DAG, root subprocess/readback and final ecological gate decision in one invocation remains open. A cross-layer fail-open possibility was identified and closed: the application handoff previously checked candidate/evidence/identity status but did not require the separate relation gate to be satisfied. The handoff now permits only relation_value NOT_REQUIRED or TRUE; FALSE, UNKNOWN, CONFLICT, INCONCLUSIVE and invalid values fail before SIR construction. Regression tests cover all four non-PASS outcomes and the satisfied path. See [OPEN_DOMAIN_PROTOCOL_RELATION_GATE_AUDIT_2026-12-26.md](OPEN_DOMAIN_PROTOCOL_RELATION_GATE_AUDIT_2026-12-26.md).
 
 ### 3.6 Alpha acceptance harness
 
@@ -106,7 +106,7 @@ Added:
 - root `.dockerignore`
 - CI Compose configuration and image-build validation; the newest workflow revision executes the complete PostgreSQL test suite inside the Compose acceptance container.
 
-The harness uses PostgreSQL 16 and test/simulation adapters. It is not a deployed FastAPI service and does not provide production external providers, production key custody or customer-data readiness.
+The harness uses PostgreSQL 16 and test/simulation adapters. CI run 51824930311 executed the complete Compose stack and passed all 77 PostgreSQL integration tests inside the container. It is not a deployed FastAPI service and does not provide production external providers, production key custody or customer-data readiness.
 
 ## 4. PostgreSQL migration and security baseline
 
@@ -140,12 +140,12 @@ Still open for production:
 
 The 51 migration files and PostgreSQL runbook have been mapped and their high-risk RLS/grant/immutability/event-chain patterns reviewed. The audit has also read the critical P_id/OpenDomain/V6/SIR/RuleProtocol/PostgreSQL/Auth/JWKS/API/worker/ThinkGraph composition paths and the relevant integration tests.
 
-At the audited code HEAD 2441c67, the recursive repository tree contains 373 paths (354 blobs), including 116 `src/lcse_nextgen` entries, 81 `tests/nextgen` entries and 51 PostgreSQL SQL migrations. This is not a claim that every source file has been reviewed line by line. Remaining source audit work is tracked in the engineering unit registry and must continue without repeating the already verified units.
+At the audited code HEAD 76835bec, the recursive repository tree contains 377 paths (358 blobs), including 115 `src/lcse_nextgen` source files, 81 `tests/nextgen` test files and 51 PostgreSQL SQL migrations. This is not a claim that every source file has been reviewed line by line. Remaining source audit work is tracked in the engineering unit registry and must continue without repeating the already verified units.
 
 ## 7. Next continuation order
 
-1. Verify the latest CI run that executes the full Alpha Compose PostgreSQL acceptance stack; if it fails, repair the container runtime issue without weakening tests.
-2. Add one relation-bearing top-level OpenDomainProtocolApplicationService integration test that exercises the already-tested A/B/C V6 source DAG, PostgreSQL root bundle readback and final gate in one invocation; expected root result remains INCONCLUSIVE until semantics are formalized.
+1. The Alpha Compose PostgreSQL acceptance stack is green at run 51824930311 (77/77 tests inside the container); preserve this as the reproducible acceptance harness.
+2. Add one relation-bearing top-level OpenDomainProtocolApplicationService integration test that exercises the already-tested A/B/C V6 source DAG, PostgreSQL root bundle readback and final gate in one invocation; expected root result remains INCONCLUSIVE until semantics are formalized. The protocol handoff boundary now rejects every non-PASS relation value before SIR construction.
 3. Continue independent formalization and adversarial falsification of environment-derivation semantics; never upgrade public status from INCONCLUSIVE on the basis of internal witness unit tests.
 4. Complete remaining source audit: RuleProtocol transition/compensation recovery, OIDC/JWKS key lifecycle, runtime deadline enforcement, API lifecycle/error/backpressure, ThinkGraph parallel conflict/termination, packaging and release.
 5. Integrate real domain validation/authorization/execution/readback/compensation providers and production KMS/HSM trust roots.
