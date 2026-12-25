@@ -225,6 +225,7 @@ class OpenDomainRunResult:
     identity_contract_renewal_requests: tuple[PSIdentityTargetContractRenewalRequest, ...] = ()
     identity_renewal_request_ref: str = ""
     identity_renewal_request_digest: str = ""
+    identity_renewal_request: PSIdentityTargetContractApprovalRequestV1 | None = None
 
 
 def _to_jsonable(value):
@@ -413,6 +414,10 @@ def _run_result_to_payload(result: OpenDomainRunResult) -> dict:
         "identity_checker_status": result.identity_checker_status,
         "identity_renewal_request_ref": result.identity_renewal_request_ref,
         "identity_renewal_request_digest": result.identity_renewal_request_digest,
+        "identity_renewal_request": (
+            result.identity_renewal_request.to_payload()
+            if result.identity_renewal_request is not None else None
+        ),
         "identity_contract_renewal_requests": [
             asdict(item) for item in result.identity_contract_renewal_requests
         ],
@@ -516,6 +521,13 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
     identity_checker_status = payload.get("identity_checker_status", "")
     renewal_request_ref = payload.get("identity_renewal_request_ref", "")
     renewal_request_digest = payload.get("identity_renewal_request_digest", "")
+    raw_renewal_request = payload.get("identity_renewal_request")
+    if raw_renewal_request is None:
+        renewal_request = None
+    else:
+        renewal_request = PSIdentityTargetContractApprovalRequestV1.from_payload(
+            raw_renewal_request,
+        )
     raw_contract_renewal_requests = payload.get("identity_contract_renewal_requests", ())
     if not isinstance(raw_contract_renewal_requests, (list, tuple)):
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_CONTRACT_RENEWAL_REQUESTS_INVALID")
@@ -563,7 +575,13 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         or not isinstance(renewal_request_digest, str)
         or len(renewal_request_digest) != 64
         or any(ch not in "0123456789abcdef" for ch in renewal_request_digest)
+        or renewal_request is None
+        or renewal_request.request_ref != renewal_request_ref
+        or renewal_request.request_digest != renewal_request_digest
+        or renewal_request.scope_id != payload.get("scope_id")
     ):
+        raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_RENEWAL_BINDING_INVALID")
+    if renewal_request is not None and not renewal_request_ref:
         raise ValueError("OPEN_DOMAIN_RUN_RESULT_P_ID_RENEWAL_BINDING_INVALID")
     if identity_lock_status == "PENDING_AUTHORITY_APPROVAL":
         if (
@@ -675,6 +693,7 @@ def _run_result_from_payload(payload: dict) -> OpenDomainRunResult:
         identity_contract_renewal_requests=contract_renewal_requests,
         identity_renewal_request_ref=renewal_request_ref,
         identity_renewal_request_digest=renewal_request_digest,
+        identity_renewal_request=renewal_request,
     )
 
 
