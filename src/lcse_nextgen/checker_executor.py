@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from collections.abc import Mapping
 from typing import Callable, Protocol
 
 from .eag_ps import digest
@@ -44,6 +45,44 @@ def _canonical_refs(values: object) -> bool:
         and all(_ref(value) for value in values)
         and values == tuple(sorted(set(values)))
     )
+
+
+def _certificate_dependency_refs(certificate: Certificate) -> tuple[str, ...] | None:
+    """Resolve V2 proof dependencies from typed proof-reference DAG outputs.
+
+    V2 certificates intentionally forbid the legacy external dependency_refs
+    field. Their dependency closure is carried by LOCAL_PROOF_CERTIFICATE nodes.
+    """
+    if isinstance(certificate, ProofCertificate):
+        return tuple(sorted(certificate.dependency_refs))
+    if not isinstance(certificate, ProofCertificateV2) or certificate.dependency_refs:
+        return None
+    refs: list[str] = []
+    for node in certificate.nodes:
+        output = node.output_structure
+        if not isinstance(output, Mapping):
+            continue
+        effect = output.get("effect")
+        if not isinstance(effect, str) or not effect.startswith(
+            "ECOLOGICAL_PROOF_REFERENCE:"
+        ):
+            continue
+        assignment = output.get("assignment")
+        if not isinstance(assignment, Mapping):
+            return None
+        source_kind = assignment.get("source_kind")
+        proof_ref = assignment.get("proof_ref")
+        if source_kind == "LOCAL_PROOF_CERTIFICATE":
+            if (
+                not _ref(proof_ref)
+                or effect != "ECOLOGICAL_PROOF_REFERENCE:" + proof_ref + ":PROVEN"
+            ):
+                return None
+            refs.append(proof_ref)
+    result = tuple(sorted(refs))
+    if len(result) != len(set(result)):
+        return None
+    return result
 
 
 @dataclass(frozen=True)
@@ -245,7 +284,8 @@ class ProofRevalidationCheckerExecutor:
                     binding_issues.append("PROOF_REF_MISMATCH")
                 if certificate.scope_digest != proof.scope.scope_digest:
                     binding_issues.append("SCOPE_DIGEST_MISMATCH")
-                if certificate.dependency_refs != tuple(sorted(proof.dependency_refs)):
+                encoded_dependencies = _certificate_dependency_refs(certificate)
+                if encoded_dependencies != tuple(sorted(proof.dependency_refs)):
                     binding_issues.append("DEPENDENCY_REFS_MISMATCH")
                 if certificate.evidence_refs != tuple(sorted(proof.evidence_refs)):
                     binding_issues.append("EVIDENCE_REFS_MISMATCH")
