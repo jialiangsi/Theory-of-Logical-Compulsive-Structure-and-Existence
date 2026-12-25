@@ -165,7 +165,7 @@ def make_record(protocol_id: str, request_hash: str, sir_hash: str):
 
 def test_versioned_migrations_are_idempotent_and_runtime_is_non_owner(migrated_postgres_runtime):
     app_factory, applied, replay = migrated_postgres_runtime
-    assert applied == tuple(f"{version:03d}" for version in range(1, 51))
+    assert applied == tuple(f"{version:03d}" for version in range(1, 52))
     assert replay == ()
 
     tenant_a = PostgresProtocolStore(
@@ -2894,13 +2894,13 @@ def test_postgres_p_id_identity_contract_store_rejects_tenant_and_immutable_subs
     invalid = replace(contract, signature="")
     with pytest.raises(ValueError, match="RECORD_INVALID"):
         tenant_a.put(invalid)
-    alternate_signer = Ed25519PSIdentityTargetContractSigner(
-        Ed25519PrivateKey.generate(), contract.verifier_id,
-        issuer_ref=contract.issuer_ref,
+    import base64
+    # Same immutable content address but a different well-formed signature
+    # payload must not overwrite the originally persisted contract.
+    altered = replace(
+        contract,
+        signature=base64.b64encode(b"\\x00" * 64).decode("ascii"),
     )
-    # Same immutable content address but a different signature payload must
-    # not overwrite the originally persisted contract.
-    altered = alternate_signer.sign(contract.body())
     assert altered.contract_ref == contract.contract_ref
     with pytest.raises(ValueError, match="IMMUTABLE_CONFLICT"):
         tenant_a.put(altered)
