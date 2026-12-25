@@ -17,6 +17,19 @@ from .eag_ps_discovery import (
     formalize_predicate_proposal,
 )
 from .evidence import EvidenceGraph, EvidenceVerification
+
+
+class PredicateProposalProvider(Protocol):
+    """Untrusted, replaceable semantic proposal source; outputs are never proof."""
+
+    def propose(
+        self, anchor: EAGPSAnchorV1, *,
+        schema: Mapping[str, str],
+        constants: Mapping[str, tuple[Any, ...]],
+        universe_refs: tuple[str, ...],
+        rows: tuple[Mapping[str, Any], ...],
+        now: datetime,
+    ) -> tuple[PredicateProposalV1, ...]: ...
 from .model import FourValue
 from .open_domain_scope import OpenDomainScopeSnapshot
 from .ps_identity import (
@@ -952,7 +965,7 @@ class EvidenceBackedPSReductionSourceResolver:
         self, *, contract_store: PSIdentityTargetContractStore,
         contract_verifier: PSIdentityTargetContractVerifier,
         evidence_verifier: Any, revocation_verifier: Any,
-        predicate_proposal_provider: Any | None = None,
+        predicate_proposal_provider: PredicateProposalProvider | None = None,
         proposal_batch_store: Any | None = None,
     ):
         if predicate_proposal_provider is not None and not callable(
