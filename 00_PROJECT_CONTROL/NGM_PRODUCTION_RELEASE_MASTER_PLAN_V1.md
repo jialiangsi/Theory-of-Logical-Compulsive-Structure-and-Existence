@@ -198,3 +198,12 @@ A real partial V6/PostgreSQL ecological path already exists: `test_two_real_part
 - CI [52007819524](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52007819524) SUCCESS across all five jobs (Python 3.11/3.12/3.13; PostgreSQL 16 tenant/RLS/store; Alpha Compose/API/image).
 - Schema/5 artifact validate_against now verifies each typed proof-reference node in the relation certificate and checks that the environment parameter boundary exactly matches the relation constraint and expanded scope/evidence/rule snapshot bindings.
 - R01.2 remains PARTIAL, not accepted; full canonical 12-obligation certificate graph and real V6/PostgreSQL positive integration remain outstanding. R01 public availability remains DECLARED_NOT_FORMALIZED; R02–R11 untouched; ODC-05 OPEN; SCO blocked.
+
+
+## Live program checkpoint — 2026-12-27 (digest-bound R01 witness transport)
+
+- API pushed_at 2026-12-26T21:06:37Z; code HEAD ba7d3399d392e89fc0af94ebdc203a81a0352a5b5fdaa7e84c1b48da6da28688.
+- CI [52008698157](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52008698157) SUCCESS across all five jobs.
+- R01 typed certificate transport no longer requires nested mapping values in proof-node assignments. The relation root binds the environment parameter boundary by digest; counterfactual proof roots bind each denial witness body by digest; canonical schema/5 artifact stores the full typed witness body and semantic replay compares both digests and recomputed facts.
+- Private semantic fixture now runs the schema/5 path, including denial tamper, UNKNOWN/CONFLICT, counterfactual scope drift and out-of-snapshot evidence adversarial cases. R01.2 remains PARTIAL until the fixture is converted to a real ProofCertificateV2 graph with all 12 typed obligations/proof refs and then integrated into positive V6/PostgreSQL readback/admission.
+- R01 public availability remains fail-closed; R02–R11 untouched; ODC-05 OPEN; SCO blocked.

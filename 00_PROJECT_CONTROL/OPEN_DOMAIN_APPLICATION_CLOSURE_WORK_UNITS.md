@@ -365,3 +365,12 @@ The following work extends the existing canonical artifact/replay/store assets; 
 - CI [52007819524](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52007819524) passed all five jobs.
 - Schema/5 validate_against now executes the typed proof-reference-node binding checks (proof ref, source identity, rule, output effect/digest, relation scope/evidence/rule snapshots) rather than skipping them; it also binds the schema/5 environment boundary to the exact EcologicalRelationConstraint boundary and expanded scope/evidence/rule snapshot digests.
 - R01.2 remains PARTIAL. The complete 12-obligation canonical artifact graph still needs to be constructed and accepted in the existing R01 proof fixture, then composed into the existing real V6/PostgreSQL path. No R01 acceptance or public gate enablement.
+
+
+### R01.2 digest-bound certificate transport increment — 2026-12-27
+
+- Code HEAD ba7d3399d392e89fc0af94ebdc203a81a0352a5b5fdaa7e84c1b48da6da28688; API pushed_at 2026-12-26T21:06:37Z.
+- CI [52008698157](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52008698157) passed all five jobs.
+- R01 relation root now carries environment_parameter_boundary_digest instead of a nested env_parameters object. Each counterfactual source-proof root carries environment_denial_witness_digest instead of a nested witness object; the complete body is held in the schema/5 durable binding and checked against the root digest plus the witness's own digest.
+- Updated private R01 fixture and adversarial helpers to exercise schema/5 binding, digest transport, tamper, UNKNOWN/CONFLICT, scope drift and evidence-scope rejection. This makes R01 witness payloads compatible with ProofCertificateNodeV2's scalar-only assignment contract.
+- R01.2 remains PARTIAL: replace the relation test-double certificate with a real ProofCertificateV2 DAG containing all 12 typed obligation nodes and proof-reference nodes, then compose into the existing real V6/PostgreSQL positive flow. No R01 acceptance or public gate enablement.
