@@ -994,6 +994,7 @@ class EcologicalRelationProofArtifact:
             if self.schema_version in {
                 "lcse-ecological-relation-proof/3",
                 "lcse-ecological-relation-proof/4",
+                "lcse-ecological-relation-proof/5",
             }:
                 for proof_binding in self.proof_reference_bindings:
                     node = nodes.get(proof_binding.certificate_node_ref)
