@@ -1161,7 +1161,7 @@ def test_preclassification_evidence_must_be_bound_to_frozen_evidence_axis():
             structure_refs=("object:a",), assessments=assessments,
         )
 
-    base = make_scope()
+    base = make_scope(target_ref="object:a")
     bound_scope = replace(
         base, identity_lock_required=True, identity_target_refs=("object:a",),
         structure_preclassification=make_preclassification("evidence:1"),
