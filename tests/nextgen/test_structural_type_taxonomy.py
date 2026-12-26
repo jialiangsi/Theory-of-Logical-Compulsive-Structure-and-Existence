@@ -151,6 +151,7 @@ def test_local_mapping_contextual_validation_binds_exact_abstract_parent_assignm
     )
     parent_assignment = _assignment(
         StructuralType.SAME_RANK_ABSTRACT, StructuralOntologyLayer.ONTOLOGICAL,
+        structure_ref="structure:abstract", scope_digest="b" * 64,
         information_classification_digest=parent_classification.classification_digest,
     )
     child_classification = _information_classification(
