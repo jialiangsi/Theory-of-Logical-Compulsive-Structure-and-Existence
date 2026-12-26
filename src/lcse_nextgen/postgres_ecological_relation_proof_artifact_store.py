@@ -12,8 +12,6 @@ from .ecological_relation_replay import (
     EcologicalProofObligationBinding,
     EcologicalParticipantIdentityProofBinding,
     EcologicalProofReferenceBinding,
-    EcologicalEnvironmentDenialProofBinding,
-    EcologicalEnvironmentDerivationArtifactBinding,
     EcologicalRelationProofArtifact,
 )
 from .relation_semantics import EcologicalRelationKind
@@ -134,25 +132,6 @@ class PostgresEcologicalRelationProofArtifactStore:
                 item[key] = tuple(item[key])
             bindings.append(EcologicalProofObligationBinding(**item))
         payload["obligation_bindings"] = tuple(bindings)
-        environment_binding = payload.get("environment_derivation_binding")
-        if environment_binding is not None:
-            environment_binding = dict(environment_binding)
-            environment_binding["target_refs"] = tuple(environment_binding["target_refs"])
-            environment_binding["target_projection_digests"] = tuple(
-                (item[0], item[1])
-                for item in environment_binding["target_projection_digests"]
-            )
-            environment_binding["denial_witness_bindings"] = tuple(
-                EcologicalEnvironmentDenialProofBinding(
-                    target_ref=item["target_ref"],
-                    proof_ref=item["proof_ref"],
-                    witness_body=dict(item["witness_body"]),
-                )
-                for item in environment_binding["denial_witness_bindings"]
-            )
-            payload["environment_derivation_binding"] = (
-                EcologicalEnvironmentDerivationArtifactBinding(**environment_binding)
-            )
         return EcologicalRelationProofArtifact(**payload)
 
     def verify_schema(self) -> bool:

@@ -12,6 +12,10 @@ from lcse_nextgen.ecological_relation_semantics import (
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalEnvironmentDenialProofBinding,
     EcologicalEnvironmentDerivationArtifactBinding,
+    EcologicalRelationProofArtifact,
+)
+from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
+    PostgresEcologicalRelationProofArtifactStore,
 )
 from lcse_nextgen.model import FourValue
 from lcse_nextgen.open_domain_scope import SemanticBinding
@@ -1134,3 +1138,71 @@ def test_environment_derivation_artifact_binding_is_canonical_and_target_complet
         participant_refs=constraint.participant_refs,
         required_proof_refs=constraint.required_proof_refs,
     )
+
+
+def test_postgres_artifact_hydration_roundtrips_versioned_r01_binding():
+    args = _world()
+    constraint = args["constraint"]
+    baseline = next(
+        item for item in args["proof_reference_attestations"]
+        if item.binding.source_kind == "P_ID_RECEIPT"
+        and item.parent_proof_ref == SOURCE_CORE_REF
+    )
+    receipt = baseline.identity_record.receipt
+    denial = next(
+        item for item in args["proof_reference_attestations"]
+        if item.binding.proof_ref == TRANSITION_REFS[0]
+    )
+    root = next(
+        node for node in denial.source_certificate.nodes
+        if node.node_ref == denial.source_certificate.root_node_ref
+    )
+    binding = EcologicalEnvironmentDerivationArtifactBinding(
+        source_ref="object:a",
+        target_refs=("object:b",),
+        parameter_boundary_body=constraint.environment_parameter_boundary.body(),
+        baseline_parent_proof_ref=SOURCE_CORE_REF,
+        baseline_source_proof_ref=(
+            "proof:p-id:" + receipt.receipt_ref.removeprefix("p-id-receipt-sha256:")
+        ),
+        baseline_source_receipt_ref=receipt.receipt_ref,
+        baseline_source_contract_ref=receipt.identity_contract_ref,
+        baseline_source_scope_digest=receipt.scope_digest,
+        baseline_source_certificate_digest=receipt.certificate_digest,
+        baseline_candidate_language_digest=receipt.candidate_language_digest,
+        baseline_source_projection_digest="1" * 64,
+        expanded_source_projection_digest="2" * 64,
+        target_projection_digests=(("object:b", "3" * 64),),
+        denial_witness_bindings=(
+            EcologicalEnvironmentDenialProofBinding(
+                target_ref="object:b",
+                proof_ref=TRANSITION_REFS[0],
+                witness_body=root.output_structure["assignment"]["environment_denial_witness"],
+            ),
+        ),
+    )
+    artifact = EcologicalRelationProofArtifact(
+        tenant_ref="tenant:test",
+        scope_id="scope:test",
+        relation_ref=RELATION_REF,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        participant_refs=("object:a", "object:b"),
+        relation_constraint_basis_digest="4" * 64,
+        proof_target_assignment_digest="5" * 64,
+        proof_obligation_kinds=("SOURCE_CORE_PRESERVED",),
+        required_proof_refs=(SOURCE_CORE_REF, TRANSITION_REFS[0]),
+        scope_basis_digest="6" * 64,
+        evidence_snapshot_digest="7" * 64,
+        rule_snapshot_digest="8" * 64,
+        certificate_digest="9" * 64,
+        obligation_bindings=(),
+        participant_identity_bindings=(),
+        proof_reference_bindings=(),
+        schema_version="lcse-ecological-relation-proof/5",
+        artifact_ref="ecological-relation-proof-sha256:" + "a" * 64,
+        environment_derivation_binding=binding,
+    )
+    payload = {**artifact.body(), "artifact_ref": artifact.artifact_ref}
+    hydrated = PostgresEcologicalRelationProofArtifactStore._artifact_from_payload(payload)
+    assert hydrated.environment_derivation_binding == binding
+    assert hydrated.body() == artifact.body()
