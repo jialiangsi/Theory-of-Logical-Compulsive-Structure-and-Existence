@@ -374,3 +374,11 @@ The following work extends the existing canonical artifact/replay/store assets; 
 - R01 relation root now carries environment_parameter_boundary_digest instead of a nested env_parameters object. Each counterfactual source-proof root carries environment_denial_witness_digest instead of a nested witness object; the complete body is held in the schema/5 durable binding and checked against the root digest plus the witness's own digest.
 - Updated private R01 fixture and adversarial helpers to exercise schema/5 binding, digest transport, tamper, UNKNOWN/CONFLICT, scope drift and evidence-scope rejection. This makes R01 witness payloads compatible with ProofCertificateNodeV2's scalar-only assignment contract.
 - R01.2 remains PARTIAL: replace the relation test-double certificate with a real ProofCertificateV2 DAG containing all 12 typed obligation nodes and proof-reference nodes, then compose into the existing real V6/PostgreSQL positive flow. No R01 acceptance or public gate enablement.
+
+
+### R01.2 participant identity reference increment — 2026-12-27
+
+- Code HEAD 27a4c2d9ee0e58fa430ee1f7042e5b1fc7458c7f157791a8f8fc4a02a42e0aea; API pushed_at 2026-12-26T21:15:52Z.
+- CI [52009791932](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52009791932) passed all five jobs.
+- Participant identity proof refs in the R01 fixture are now canonical receipt-derived refs and match the direct P_ID_RECEIPT attestation bindings. They are carried by the participant identity and proof-reference bindings, not conflated with the ecological obligation proof-ref union.
+- R01.2 remains PARTIAL. Next: materialize the 12 typed ecological obligation bindings and all typed proof-reference nodes into a real ProofCertificateV2 DAG, seal schema/5, and validate it against the exact relation constraint/target contract. Then carry it through the existing V6/PostgreSQL E2E; do not create a parallel harness.

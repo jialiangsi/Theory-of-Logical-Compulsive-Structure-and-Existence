@@ -207,3 +207,11 @@ A real partial V6/PostgreSQL ecological path already exists: `test_two_real_part
 - R01 typed certificate transport no longer requires nested mapping values in proof-node assignments. The relation root binds the environment parameter boundary by digest; counterfactual proof roots bind each denial witness body by digest; canonical schema/5 artifact stores the full typed witness body and semantic replay compares both digests and recomputed facts.
 - Private semantic fixture now runs the schema/5 path, including denial tamper, UNKNOWN/CONFLICT, counterfactual scope drift and out-of-snapshot evidence adversarial cases. R01.2 remains PARTIAL until the fixture is converted to a real ProofCertificateV2 graph with all 12 typed obligations/proof refs and then integrated into positive V6/PostgreSQL readback/admission.
 - R01 public availability remains fail-closed; R02–R11 untouched; ODC-05 OPEN; SCO blocked.
+
+
+## Live program checkpoint — 2026-12-27 (P_id reference canonicalization)
+
+- API pushed_at 2026-12-26T21:15:52Z; code HEAD 27a4c2d9ee0e58fa430ee1f7042e5b1fc7458c7f157791a8f8fc4a02a42e0aea.
+- CI [52009791932](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52009791932) SUCCESS across all five jobs.
+- The R01 fixture now uses receipt-derived P_id proof refs consistently between identity bindings and direct P_ID_RECEIPT attestations. They remain separate from ecological obligation refs; the latter exactly cover constraint.required_proof_refs.
+- R01.2 remains PARTIAL: the next increment is to build and validate the full typed ProofCertificateV2 graph (12 obligation nodes + proof-reference nodes + digest-bound root) from the existing fixture, then extend the existing real V6/PostgreSQL path. R01 public gate remains fail-closed.
