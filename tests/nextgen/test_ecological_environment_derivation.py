@@ -9,6 +9,10 @@ from lcse_nextgen.ecological_relation_semantics import (
     _participant_projection,
     _projection_digest,
 )
+from lcse_nextgen.ecological_relation_replay import (
+    EcologicalEnvironmentDenialProofBinding,
+    EcologicalEnvironmentDerivationArtifactBinding,
+)
 from lcse_nextgen.model import FourValue
 from lcse_nextgen.open_domain_scope import SemanticBinding
 from lcse_nextgen.ps_identity import PSIdentityLockStatus, PSIdentityReductionService, SnapshotPSReductionProjector
@@ -1030,3 +1034,103 @@ def test_environment_derivation_is_inconclusive_without_target_independence_witn
     result = _environment_derivation_semantics(**args)
     assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
     assert "TARGET_INDEPENDENCE_WITNESS_INCONCLUSIVE" in result.issues[0]
+
+
+
+def test_environment_derivation_artifact_binding_is_canonical_and_target_complete():
+    args = _world()
+    constraint = args["constraint"]
+    baseline = next(
+        item for item in args["proof_reference_attestations"]
+        if item.binding.source_kind == "P_ID_RECEIPT"
+        and item.parent_proof_ref == SOURCE_CORE_REF
+    )
+    baseline_record = baseline.identity_record
+    baseline_projection = _participant_projection(
+        "object:a",
+        baseline.identity_contract,
+        baseline_record,
+        baseline.source_scope_snapshot,
+        tuple(sorted(item.object_ref for item in baseline.source_scope_snapshot.object_domain.entries)),
+        args["evidence_snapshot_digest"],
+    )
+    expanded_contract, expanded_record = args["participant_identity_evidence"]["object:a"]
+    expanded_projection = _participant_projection(
+        "object:a",
+        expanded_contract,
+        expanded_record,
+        args["scope_snapshot"],
+        tuple(sorted(item.object_ref for item in args["scope_snapshot"].object_domain.entries)),
+        args["evidence_snapshot_digest"],
+    )
+    target_digests = []
+    for target_ref in ("object:b",):
+        contract, record = args["participant_identity_evidence"][target_ref]
+        projection = _participant_projection(
+            target_ref,
+            contract,
+            record,
+            args["scope_snapshot"],
+            tuple(sorted(item.object_ref for item in args["scope_snapshot"].object_domain.entries)),
+            args["evidence_snapshot_digest"],
+        )
+        target_digests.append((target_ref, _projection_digest(projection)))
+    denial = next(
+        item for item in args["proof_reference_attestations"]
+        if item.binding.proof_ref == TRANSITION_REFS[0]
+    )
+    denial_root = next(
+        node for node in denial.source_certificate.nodes
+        if node.node_ref == denial.source_certificate.root_node_ref
+    )
+    witness_body = denial_root.output_structure["assignment"]["environment_denial_witness"]
+    baseline_receipt = baseline_record.receipt
+    binding = EcologicalEnvironmentDerivationArtifactBinding(
+        source_ref="object:a",
+        target_refs=("object:b",),
+        parameter_boundary_body=constraint.environment_parameter_boundary.body(),
+        baseline_parent_proof_ref=SOURCE_CORE_REF,
+        baseline_source_proof_ref=(
+            "proof:p-id:" + baseline_receipt.receipt_ref.removeprefix("p-id-receipt-sha256:")
+        ),
+        baseline_source_receipt_ref=baseline_receipt.receipt_ref,
+        baseline_source_contract_ref=baseline_receipt.identity_contract_ref,
+        baseline_source_scope_digest=baseline_receipt.scope_digest,
+        baseline_source_certificate_digest=baseline_receipt.certificate_digest,
+        baseline_candidate_language_digest=baseline_receipt.candidate_language_digest,
+        baseline_source_projection_digest=_projection_digest(baseline_projection),
+        expanded_source_projection_digest=_projection_digest(expanded_projection),
+        target_projection_digests=tuple(target_digests),
+        denial_witness_bindings=(
+            EcologicalEnvironmentDenialProofBinding(
+                target_ref="object:b",
+                proof_ref=TRANSITION_REFS[0],
+                witness_body=witness_body,
+            ),
+        ),
+    )
+    assert binding.validate(
+        participant_refs=constraint.participant_refs,
+        required_proof_refs=constraint.required_proof_refs,
+    ) == ()
+    body = binding.body()
+    assert body["schema"] == "lcse-ecological-environment-derivation-artifact/1"
+    assert body["parameter_boundary_digest"] == constraint.environment_parameter_boundary.boundary_digest
+    assert body["denial_witness_bindings"][0]["witness_body"] == witness_body
+
+    tampered_witness = dict(witness_body)
+    tampered_witness["boundary_digest"] = "0" * 64
+    tampered = replace(
+        binding,
+        denial_witness_bindings=(
+            EcologicalEnvironmentDenialProofBinding(
+                target_ref="object:b",
+                proof_ref=TRANSITION_REFS[0],
+                witness_body=tampered_witness,
+            ),
+        ),
+    )
+    assert "ECOLOGICAL_ENVIRONMENT_ARTIFACT_DENIAL_COVERAGE_INVALID" in tampered.validate(
+        participant_refs=constraint.participant_refs,
+        required_proof_refs=constraint.required_proof_refs,
+    )

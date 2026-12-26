@@ -280,6 +280,192 @@ def build_ecological_participant_identity_bindings(
     return tuple(bindings)
 
 
+
+@dataclass(frozen=True)
+class EcologicalEnvironmentDenialProofBinding:
+    """Content-addressed counterfactual witness for one independently derived target."""
+
+    target_ref: str
+    proof_ref: str
+    witness_body: Mapping[str, Any]
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "target_ref": self.target_ref,
+            "proof_ref": self.proof_ref,
+            "witness_body": dict(self.witness_body),
+        }
+
+    @property
+    def witness_digest(self) -> str:
+        return str(self.witness_body.get("witness_digest", ""))
+
+    def validate(
+        self, *, source_ref: str, parameter_ref: str, boundary_digest: str,
+    ) -> tuple[str, ...]:
+        issues: list[str] = []
+        if not _ref(self.target_ref) or self.target_ref == source_ref:
+            issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_BINDING_TARGET_INVALID")
+        if not _ref(self.proof_ref) or not self.proof_ref.startswith("proof:"):
+            issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_BINDING_PROOF_REF_INVALID")
+        if not isinstance(self.witness_body, Mapping):
+            return tuple(sorted(set(issues + [
+                "ECOLOGICAL_ENVIRONMENT_DENIAL_BINDING_WITNESS_INVALID",
+            ])))
+        witness = dict(self.witness_body)
+        witness_digest = witness.pop("witness_digest", None)
+        if (
+            witness.get("schema") != "lcse-ecological-environment-denial-witness/1"
+            or witness.get("source_ref") != source_ref
+            or witness.get("target_ref") != self.target_ref
+            or witness.get("parameter_ref") != parameter_ref
+            or witness.get("boundary_digest") != boundary_digest
+            or not _sha(witness_digest)
+            or witness_digest != digest(witness)
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_BINDING_WITNESS_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
+class EcologicalEnvironmentDerivationArtifactBinding:
+    """Canonical R01 payload carried by the durable ecological relation artifact.
+
+    The baseline P_id receipt is nested under the source-core proof edge; each
+    derived target has its own independently replayable counterfactual denial
+    proof. This payload binds those identities without conflating the baseline
+    receipt with the current participant receipt set.
+    """
+
+    source_ref: str
+    target_refs: tuple[str, ...]
+    parameter_boundary_body: Mapping[str, Any]
+    baseline_parent_proof_ref: str
+    baseline_source_proof_ref: str
+    baseline_source_receipt_ref: str
+    baseline_source_contract_ref: str
+    baseline_source_scope_digest: str
+    baseline_source_certificate_digest: str
+    baseline_candidate_language_digest: str
+    baseline_source_projection_digest: str
+    expanded_source_projection_digest: str
+    target_projection_digests: tuple[tuple[str, str], ...]
+    denial_witness_bindings: tuple[EcologicalEnvironmentDenialProofBinding, ...]
+
+    @property
+    def parameter_ref(self) -> str:
+        return str(self.parameter_boundary_body.get("parameter_ref", ""))
+
+    @property
+    def parameter_boundary_digest(self) -> str:
+        return digest(dict(self.parameter_boundary_body))
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "schema": "lcse-ecological-environment-derivation-artifact/1",
+            "source_ref": self.source_ref,
+            "target_refs": list(self.target_refs),
+            "parameter_boundary_body": dict(self.parameter_boundary_body),
+            "parameter_boundary_digest": self.parameter_boundary_digest,
+            "baseline_parent_proof_ref": self.baseline_parent_proof_ref,
+            "baseline_source_proof_ref": self.baseline_source_proof_ref,
+            "baseline_source_receipt_ref": self.baseline_source_receipt_ref,
+            "baseline_source_contract_ref": self.baseline_source_contract_ref,
+            "baseline_source_scope_digest": self.baseline_source_scope_digest,
+            "baseline_source_certificate_digest": self.baseline_source_certificate_digest,
+            "baseline_candidate_language_digest": self.baseline_candidate_language_digest,
+            "baseline_source_projection_digest": self.baseline_source_projection_digest,
+            "expanded_source_projection_digest": self.expanded_source_projection_digest,
+            "target_projection_digests": [
+                [ref, value] for ref, value in self.target_projection_digests
+            ],
+            "denial_witness_bindings": [
+                item.body() for item in self.denial_witness_bindings
+            ],
+        }
+
+    @property
+    def content_digest(self) -> str:
+        return digest(self.body())
+
+    def validate(
+        self, *, participant_refs: tuple[str, ...], required_proof_refs: tuple[str, ...],
+    ) -> tuple[str, ...]:
+        issues: list[str] = []
+        boundary = dict(self.parameter_boundary_body) if isinstance(
+            self.parameter_boundary_body, Mapping
+        ) else {}
+        if boundary.get("schema") != "lcse-ecological-environment-parameter-boundary/1":
+            issues.append("ECOLOGICAL_ENVIRONMENT_ARTIFACT_PARAMETER_BOUNDARY_INVALID")
+        if not _ref(self.source_ref):
+            issues.append("ECOLOGICAL_ENVIRONMENT_ARTIFACT_SOURCE_INVALID")
+        if (
+            not isinstance(self.target_refs, tuple)
+            or not self.target_refs
+            or self.target_refs != tuple(sorted(set(self.target_refs)))
+            or any(not _ref(item) or item == self.source_ref for item in self.target_refs)
+            or tuple(sorted((self.source_ref, *self.target_refs))) != participant_refs
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_ARTIFACT_TARGETS_INVALID")
+        if (
+            not _ref(self.parameter_ref)
+            or not _sha(self.parameter_boundary_digest)
+            or boundary.get("parameter_ref") != self.parameter_ref
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_ARTIFACT_PARAMETER_BOUNDARY_INVALID")
+        if (
+            not _ref(self.baseline_parent_proof_ref)
+            or self.baseline_parent_proof_ref not in required_proof_refs
+            or not isinstance(self.baseline_source_proof_ref, str)
+            or not self.baseline_source_proof_ref.startswith("proof:p-id:")
+            or not isinstance(self.baseline_source_receipt_ref, str)
+            or not self.baseline_source_receipt_ref.startswith("p-id-receipt-sha256:")
+            or self.baseline_source_proof_ref != (
+                "proof:p-id:" + self.baseline_source_receipt_ref.removeprefix("p-id-receipt-sha256:")
+            )
+            or not isinstance(self.baseline_source_contract_ref, str)
+            or not self.baseline_source_contract_ref.startswith("ps-identity-contract-sha256:")
+            or not _sha(self.baseline_source_contract_ref.removeprefix("ps-identity-contract-sha256:"))
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_ARTIFACT_BASELINE_SOURCE_BINDING_INVALID")
+        for name, value in (
+            ("SCOPE", self.baseline_source_scope_digest),
+            ("CERTIFICATE", self.baseline_source_certificate_digest),
+            ("CANDIDATE_LANGUAGE", self.baseline_candidate_language_digest),
+            ("BASELINE_PROJECTION", self.baseline_source_projection_digest),
+            ("EXPANDED_PROJECTION", self.expanded_source_projection_digest),
+        ):
+            if not _sha(value):
+                issues.append("ECOLOGICAL_ENVIRONMENT_ARTIFACT_" + name + "_DIGEST_INVALID")
+        target_projection_refs = tuple(
+            ref for ref, _ in self.target_projection_digests
+        ) if isinstance(self.target_projection_digests, tuple) else ()
+        if (
+            target_projection_refs != self.target_refs
+            or any(not _sha(value) for _, value in self.target_projection_digests)
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_ARTIFACT_TARGET_PROJECTIONS_INVALID")
+        denial_targets = tuple(
+            item.target_ref for item in self.denial_witness_bindings
+            if isinstance(item, EcologicalEnvironmentDenialProofBinding)
+        ) if isinstance(self.denial_witness_bindings, tuple) else ()
+        if (
+            len(denial_targets) != len(self.denial_witness_bindings)
+            or denial_targets != self.target_refs
+            or any(
+                item.proof_ref not in required_proof_refs
+                or item.validate(
+                    source_ref=self.source_ref,
+                    parameter_ref=self.parameter_ref,
+                    boundary_digest=self.parameter_boundary_digest,
+                )
+                for item in self.denial_witness_bindings
+                if isinstance(item, EcologicalEnvironmentDenialProofBinding)
+            )
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_ARTIFACT_DENIAL_COVERAGE_INVALID")
+        return tuple(sorted(set(issues)))
+
 @dataclass(frozen=True)
 class EcologicalRelationProofArtifact:
     tenant_ref: str
