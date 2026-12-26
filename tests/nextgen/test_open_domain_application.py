@@ -730,7 +730,6 @@ def test_task_local_closure_is_domain_agnostic_without_global_object_domain_clos
         dsl_version=domain + ":dsl:v1",
         type_system_ref=domain + ":type-system:v1",
         precision_ref=domain + ":precision:v1",
-        ruleset_ref=domain + ":rules:v1",
         bindings=(
             SemanticBinding(
                 predicate, "PREDICATE", "v1",
