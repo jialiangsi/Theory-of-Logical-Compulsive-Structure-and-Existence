@@ -247,3 +247,12 @@ The previous addendum's “reopen only when a task requires it” disposition is
 New normative draft: `01_THEORY_AND_COMPUTATION/ODC_05_ELEVEN_RELATION_FORMAL_SEMANTICS_V0_1.md`. It supplies distinct truth conditions, nearest-neighbor exclusions and R(S_n) obligations for R01..R11. Status is only SPECIFIED / NOT IMPLEMENTED. None of the eleven is yet ACCEPTED. ODC-05 is OPEN until each relation has an executable semantics implementation, persisted typed witness, independent proof replay, negative/boundary/adversarial tests, scope invalidation and admission gate acceptance. Do not move to SCO before all eleven close.
 
 ODC-00..04 and ODC-06..10 are not reopened; reuse their existing application closure, P(S)/P_id, proof replay, runtime, SIR and persistence foundations. ODC-11 production hardening remains separate.
+
+
+## ODC-05-R01 implementation audit checkpoint — 2026-12-27
+
+Live branch audit at HEAD `f5ffce1ce20e6542948dac6d29d02b5aac4752a77c08129101159d0a7dfe7893` confirmed that R01 already has a substantial implementation path in `ecological_relation_semantics.py`: frozen environment parameter boundary binding; baseline/current P_id projection comparison; source-core preservation/non-alienation; participant and target independence; R(S_n) element obligation witnesses; and per-target denial witness scope/evidence binding. This work is reused, not duplicated.
+
+The R01 verifier is intentionally not enabled: `ecological_relation_availability()` still returns DECLARED_NOT_FORMALIZED for R01, so the public semantic verifier exits INCONCLUSIVE before entering the derivation path. The internal path also requires an end-to-end independently replayed relation-root certificate and source-core counterfactual proof fixture; a component witness alone is insufficient. Do not change availability until those end-to-end gates pass.
+
+Added component tests at `tests/nextgen/test_ecological_environment_denial_witness.py` for witness round-trip/digest binding, tamper rejection, UNKNOWN/CONFLICT closure, and actual source-core falsification. These tests are supporting evidence only; they do not mark R01 IMPLEMENTED/INTEGRATED/ACCEPTED. Next required unit: construct a real R01 relation fixture using existing P_id, proof-reference attestation, relation artifact, compositional certificate and admission/replay stores; prove positive and adversarial counterfactual cases; then enable only R01 in the availability registry after all tests pass.
