@@ -609,3 +609,11 @@ from .structure_information_taxonomy import (
  StructureInformationTaxonomyRegistry, StructureInformationClassification,
 )
 __all__ += ["StructureInformationMetaClass","StructureInformationType","StructureInformationTypeDefinition","StructureInformationTaxonomyRegistry","StructureInformationClassification"]
+
+
+from .application_closure_manifest import (
+    OutsideScopeDisposition, TaskObligationManifest, ManifestBoundClosureResult,
+    evaluate_manifest_bound_closure,
+)
+__all__ += ["OutsideScopeDisposition", "TaskObligationManifest",
+    "ManifestBoundClosureResult", "evaluate_manifest_bound_closure"]

@@ -61,6 +61,7 @@ def test_manifest_bound_closure_accepts_exact_frozen_task_manifest():
     assert result.closure.deterministic_closed
     assert result.manifest_digest
     assert result.obligations_digest
+    assert result.result_digest
     assert result.disposition is OutsideScopeDisposition.NONE
 
 
@@ -142,6 +143,18 @@ def test_manifest_rejects_untrusted_generator_signature():
     result = _evaluate_manifest_bound_closure(
         make_contract(), make_manifest(obligations), obligations,
         manifest_verifier=lambda _: False,
+    )
+    assert not result.closure.application_closed
+    assert "OBLIGATION_MANIFEST_TRUST_VERIFICATION_FAILED" in result.closure.issues
+
+
+def test_manifest_verifier_exception_fails_closed():
+    obligations = make_obligations()
+    def broken_verifier(_):
+        raise RuntimeError("verification backend unavailable")
+    result = _evaluate_manifest_bound_closure(
+        make_contract(), make_manifest(obligations), obligations,
+        manifest_verifier=broken_verifier,
     )
     assert not result.closure.application_closed
     assert "OBLIGATION_MANIFEST_TRUST_VERIFICATION_FAILED" in result.closure.issues

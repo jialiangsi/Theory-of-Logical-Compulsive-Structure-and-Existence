@@ -106,6 +106,24 @@ class ManifestBoundClosureResult:
     disposition: OutsideScopeDisposition
     closure: LocalApplicationClosureResult
 
+    @property
+    def outside_scope_refs(self) -> tuple[str, ...]:
+        return self.closure.out_of_scope_refs
+
+    @property
+    def result_digest(self) -> str:
+        """Bind the manifest, complete obligation set, disposition and closure outcome."""
+        return digest({
+            "manifest_ref": self.manifest_ref,
+            "manifest_digest": self.manifest_digest,
+            "obligations_digest": self.obligations_digest,
+            "disposition": self.disposition.value,
+            "closure_outcome_digest": self.closure.outcome_digest,
+            "closure_status": self.closure.status.value,
+            "application_closed": self.closure.application_closed,
+            "deterministic_closed": self.closure.deterministic_closed,
+        })
+
 
 def _obligation_payload(item: ClosureObligation) -> dict:
     return {
@@ -136,8 +154,13 @@ def evaluate_manifest_bound_closure(
     manifest_issues = list(manifest.validate())
     if not callable(manifest_verifier):
         manifest_issues.append("OBLIGATION_MANIFEST_TRUST_VERIFIER_REQUIRED")
-    elif manifest_verifier(manifest) is not True:
-        manifest_issues.append("OBLIGATION_MANIFEST_TRUST_VERIFICATION_FAILED")
+    else:
+        try:
+            trusted = manifest_verifier(manifest)
+        except Exception:
+            trusted = False
+        if trusted is not True:
+            manifest_issues.append("OBLIGATION_MANIFEST_TRUST_VERIFICATION_FAILED")
     if not isinstance(contract, LocalApplicationClosureContract):
         raise TypeError("APPLICATION_CLOSURE_CONTRACT_TYPE_INVALID")
     if manifest.request_ref != contract.request_ref:
