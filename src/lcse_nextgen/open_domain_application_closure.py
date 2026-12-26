@@ -491,10 +491,7 @@ class OpenDomainApplicationClosureAdapter:
         presentation = present_local_result(
             scope.to_local_scope(), presentation_dependencies,
             computation_state=computation_state, payload=payload,
-            result_kind=(
-                PresentationKind.CANDIDATES if result.candidates
-                else PresentationKind.LOCAL_STRUCTURE
-            ),
+            result_kind=PresentationKind.LOCAL_STRUCTURE,
         )
         expansion_request = None
         if outside_refs and outside_scope_policy is OutsideScopePolicy.REQUEST_SCOPE_EXPANSION:

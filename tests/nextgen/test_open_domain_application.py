@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from lcse_nextgen.evidence import ClaimRecord
-from lcse_nextgen.open_domain import OpenDomainRequest
+from lcse_nextgen.open_domain import OpenDomainRequest, OpenDomainRunResult
 from lcse_nextgen.open_domain_application import (
     AuthenticatedPrincipal, OpenDomainApplicationService, TenantContextProvider,
 )
@@ -337,9 +337,11 @@ def test_open_domain_application_closure_preserves_unknown_required_relation_wit
     )
     semantics = replace(
         base.semantic_domain,
-        bindings=base.semantic_domain.bindings + (
-            SemanticBinding("relation:depends", "RELATION", "v1", digest({"relation": "depends"})),
-        ),
+        bindings=tuple(sorted(
+            base.semantic_domain.bindings + (
+                SemanticBinding("relation:depends", "RELATION", "v1", digest({"relation": "depends"})),
+            ), key=lambda item: item.semantic_ref,
+        )),
     )
     scope = replace(
         base,
@@ -386,7 +388,5 @@ def test_open_domain_application_closure_reports_out_of_scope_and_can_request_ex
     )
     assert closure.application_closed
     assert closure.bound_result.disposition.value == "SCOPE_EXPANSION_REQUESTED"
-    assert closure.bound_result.closure.status is ApplicationClosureStatus.CLOSED_WITH_UNKNOWN or (
-        closure.bound_result.closure.status is ApplicationClosureStatus.CLOSED_OUT_OF_SCOPE
-    )
+    assert closure.bound_result.closure.status is ApplicationClosureStatus.CLOSED_OUT_OF_SCOPE
     assert closure.scope_expansion_request["base_scope_digest"] == scope.scope_digest
