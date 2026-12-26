@@ -5,9 +5,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable, Mapping
 
-from .open_domain import CandidateGenerator, EvidenceProvider, FormalCandidateChecker, OpenDomainRequest
+from .open_domain import CandidateGenerator, EvidenceProvider, FormalCandidateChecker, OpenDomainRequest, OpenDomainRunResult
 from .open_domain_scope import OpenDomainScopeSnapshot
 
+from .open_domain_application_closure import OpenDomainApplicationClosureAdapter
 from .open_domain_application import (
     OpenDomainApplicationService, OpenDomainScopeResolver, PrincipalVerifier,
     TenantContextProvider,
@@ -104,7 +105,10 @@ def create_postgres_open_domain_application(
         [PostgresOpenDomainCoordinatorDependencies], Any
     ] | None = None,
     clock: Callable[[], datetime] | None = None,
+    structure_information_evaluation_resolver: Callable[[OpenDomainRequest, OpenDomainScopeSnapshot, OpenDomainRunResult], Any | None] | None = None,
     structure_preclassification_preflight_resolver: Callable[[OpenDomainRequest, OpenDomainScopeSnapshot], Any] | None = None,
+    manifest_verifier: Callable[[Any], bool] | None = None,
+    manifest_verifier_ref: str = OpenDomainApplicationClosureAdapter.DEFAULT_MANIFEST_VERIFIER_REF,
 ) -> PostgresOpenDomainApplication:
     """Compose stores against one authenticated tenant context.
 
@@ -155,7 +159,10 @@ def create_postgres_open_domain_application(
         claim_authorizer, rate_limiter,
         scope_resolver=scope_resolver,
         clock=clock,
+        structure_information_evaluation_resolver=structure_information_evaluation_resolver,
         structure_preclassification_preflight_resolver=structure_preclassification_preflight_resolver,
+        manifest_verifier=manifest_verifier,
+        manifest_verifier_ref=manifest_verifier_ref,
     )
     return PostgresOpenDomainApplication(
         context, runtime, claim_authorizer, rate_limiter, scope_resolver, service,
