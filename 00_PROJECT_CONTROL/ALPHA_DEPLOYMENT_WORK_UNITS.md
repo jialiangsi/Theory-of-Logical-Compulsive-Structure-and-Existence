@@ -76,3 +76,11 @@ Requires ALPHA-02 and ALPHA-03 acceptance plus cross-domain ODC adversarial acce
 - ALPHA-01 image and Compose configuration were included in successful run `51967159958` for commit `ddda2d1...`.
 - The subsequent SCO-02 independent-verifier-replay hardening is being validated in run `51971377667`; its Alpha/PostgreSQL jobs must pass before this run is treated as a complete green baseline.
 - No operator-specific production issuer, audience, JWKS endpoint, credential-binding verifier, domain provider bundle, KMS/HSM or protocol execution/readback providers are available from repository code alone. Do not deploy using fake values or fabricate secrets.
+
+
+## Operator deployment runbook added
+
+- `deploy/alpha-api/README.md` documents the operator-owned provider bundle contract, required trust/domain dependencies, safe local launch, health checks and the remaining shared-Alpha/Production GA security gates.
+- `.env.example` contains only non-secret compose variables and is explicitly allowlisted by `.gitignore`; `.env` and `secrets/` remain ignored.
+- This prepares a reproducible operator handoff. It does not invent issuer credentials, provider code, signing keys or an actual deployed environment.
+- CI run `51971559972` SUCCESS includes the current Alpha compose validation, PostgreSQL acceptance and API image build.
