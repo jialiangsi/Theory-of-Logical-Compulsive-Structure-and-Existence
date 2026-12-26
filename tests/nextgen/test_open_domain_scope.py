@@ -1223,7 +1223,10 @@ def test_application_closure_requires_verified_preclassification_when_scope_decl
         scope_snapshot_ref="open-domain-scope-sha256:" + scope.scope_digest,
     )
     run = OpenDomainRunResult(
-        "request:accounts", "claim:accounts", "scope:accounts", (),
+        "request:accounts", "claim:accounts", "scope:accounts", (
+            SimpleNamespace(candidate_id="candidate:one", presentation_status="ADMISSIBLE",
+                            evidence_value="TRUE", assessment_digest="e" * 64),
+        ),
         "2026-12-26T00:00:00Z",
         evidence_snapshot_digest="b" * 64,
         input_scope_digest=scope.scope_digest,
