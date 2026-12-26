@@ -193,3 +193,11 @@ This addendum supplements, and does not replace, the live API checks required ab
 - ODC-00..10 code-level acceptance is recorded in OPEN_DOMAIN_APPLICATION_CLOSURE_WORK_UNITS.md and the three-domain closure test passed in CI run 51965938651.
 - The next independent phase is SCO-01..SCO-08, using the existing algorithm architecture document. A source audit found SCO-01, SCO-05 and SCO-06 already have substantial implementations; SCO-02 target stabilization is the first genuinely missing high-priority algorithm; SCO-03/04 and SCO-07 remain partial/not started; SCO-08 final integration remains partial.
 - New source-of-truth ledger: 00_PROJECT_CONTROL/STRUCTURAL_COMPUTATION_WORK_UNITS.md. Do not rebuild existing five-element evaluator, Nmind, StructuralRuntime, Event base model or ThinkGraph DAG planner.
+
+
+## Live continuation after structural-computation work began
+
+- Current source-of-truth status is in `STRUCTURAL_COMPUTATION_WORK_UNITS.md`; SCO-01..08 are a post-ODC phase, not unfinished ODC work.
+- SCO-02 target stabilizer was added after the earlier audit snapshot. Its full-lock verification was hardened to replay independent source/evidence/proof verifiers in commit `de5e970...`.
+- Current branch head at this checkpoint update must be re-queried from GitHub. CI run `51971377667` is the verification gate for `de5e970...`; until green, the hardening is implemented but not yet CI-verified.
+- ODC-00..10 remains task-local application closure for the supported relation/runtime interfaces. It does not claim global-universe reconstruction or universal support for all relation families. ALPHA-01 image build is CI-verified; live operator provider deployment and operational acceptance remain open.

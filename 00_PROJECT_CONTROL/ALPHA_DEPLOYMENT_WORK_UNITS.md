@@ -69,3 +69,10 @@ Requires ALPHA-02 and ALPHA-03 acceptance plus cross-domain ODC adversarial acce
 - Commit 54d9b7d added PostgreSQL application type/schema readiness enforcement in AlphaProviderBundle. Readiness is fail-closed and composes PostgreSQL verify_schema() with the operator provider readiness probe; protocol readiness composes both application and protocol probes.
 - CI run 51964880566 SUCCESS includes all Python versions, PostgreSQL 16 acceptance, Alpha Compose configuration, PostgreSQL Alpha acceptance and Alpha API image build.
 - The latest docs-only HEAD is 6dc9cdf...; its CI run 51965284861 was in progress at checkpoint time.
+
+
+## Live CI after ALPHA-01 and SCO-02 work
+
+- ALPHA-01 image and Compose configuration were included in successful run `51967159958` for commit `ddda2d1...`.
+- The subsequent SCO-02 independent-verifier-replay hardening is being validated in run `51971377667`; its Alpha/PostgreSQL jobs must pass before this run is treated as a complete green baseline.
+- No operator-specific production issuer, audience, JWKS endpoint, credential-binding verifier, domain provider bundle, KMS/HSM or protocol execution/readback providers are available from repository code alone. Do not deploy using fake values or fabricate secrets.
