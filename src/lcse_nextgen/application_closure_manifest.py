@@ -13,6 +13,7 @@ from typing import Callable, Iterable
 from .application_closure import (
     ApplicationClosureStatus,
     ClosureObligation,
+    ClosureDimension,
     LocalApplicationClosureContract,
     LocalApplicationClosureResult,
     ObligationStatus,
@@ -30,13 +31,42 @@ class OutsideScopeDisposition(str, Enum):
 
 
 @dataclass(frozen=True)
+class TaskObligationDefinition:
+    """A planned obligation independent of its eventual execution outcome."""
+    obligation_ref: str
+    dimension: ClosureDimension
+    required: bool
+    depends_on: tuple[str, ...] = ()
+    evidence_refs: tuple[str, ...] = ()
+    reason_code: str = ""
+
+    def validate(self) -> tuple[str, ...]:
+        issues: list[str] = []
+        if not isinstance(self.obligation_ref, str) or not self.obligation_ref.strip():
+            issues.append("OBLIGATION_DEFINITION_REF_REQUIRED")
+        if not isinstance(self.dimension, ClosureDimension):
+            issues.append("OBLIGATION_DEFINITION_DIMENSION_INVALID")
+        if type(self.required) is not bool:
+            issues.append("OBLIGATION_DEFINITION_REQUIRED_FLAG_INVALID")
+        for name, values in (("depends_on", self.depends_on), ("evidence_refs", self.evidence_refs)):
+            if (not isinstance(values, tuple)
+                    or any(not isinstance(item, str) or not item.strip() for item in values)
+                    or len(set(values)) != len(values)
+                    or tuple(sorted(values)) != values):
+                issues.append("OBLIGATION_DEFINITION_" + name.upper() + "_INVALID")
+        if not isinstance(self.reason_code, str):
+            issues.append("OBLIGATION_DEFINITION_REASON_CODE_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
 class TaskObligationManifest:
     manifest_ref: str
     request_ref: str
     scope_id: str
     scope_digest: str
     target_contract_digest: str
-    obligations: tuple[ClosureObligation, ...]
+    obligations: tuple[TaskObligationDefinition, ...]
     generator_ref: str
     source_bindings: tuple[str, ...] = ()
     version: str = "LCSE-TASK-OBLIGATION-MANIFEST/1.0.0"
@@ -64,7 +94,7 @@ class TaskObligationManifest:
         else:
             refs = []
             for item in self.obligations:
-                if not isinstance(item, ClosureObligation):
+                if not isinstance(item, TaskObligationDefinition):
                     issues.append("OBLIGATION_MANIFEST_RECORD_TYPE_INVALID")
                     continue
                 issues.extend("OBLIGATION_MANIFEST_" + issue for issue in item.validate())
@@ -94,7 +124,7 @@ class TaskObligationManifest:
             "target_contract_digest": self.target_contract_digest,
             "generator_ref": self.generator_ref,
             "source_bindings": self.source_bindings,
-            "obligations": [_obligation_payload(x) for x in self.obligations],
+            "obligations": [_definition_payload(x) for x in self.obligations],
         })
 
 
@@ -125,11 +155,10 @@ class ManifestBoundClosureResult:
         })
 
 
-def _obligation_payload(item: ClosureObligation) -> dict:
+def _definition_payload(item: TaskObligationDefinition) -> dict:
     return {
         "obligation_ref": item.obligation_ref,
         "dimension": item.dimension.value,
-        "status": item.status.value,
         "required": item.required,
         "depends_on": item.depends_on,
         "evidence_refs": item.evidence_refs,
@@ -137,8 +166,31 @@ def _obligation_payload(item: ClosureObligation) -> dict:
     }
 
 
+def _runtime_obligation_payload(item: ClosureObligation) -> dict:
+    return {
+        **_definition_payload(TaskObligationDefinition(
+            item.obligation_ref, item.dimension, item.required,
+            item.depends_on, item.evidence_refs, item.reason_code,
+        )),
+        "status": item.status.value,
+    }
+
+
 def _obligations_digest(items: Iterable[ClosureObligation]) -> str:
-    return digest([_obligation_payload(x) for x in sorted(items, key=lambda x: x.obligation_ref)])
+    return digest([
+        _runtime_obligation_payload(x)
+        for x in sorted(items, key=lambda x: x.obligation_ref)
+    ])
+
+
+def _runtime_definitions_digest(items: Iterable[ClosureObligation]) -> str:
+    return digest([
+        _definition_payload(TaskObligationDefinition(
+            x.obligation_ref, x.dimension, x.required,
+            x.depends_on, x.evidence_refs, x.reason_code,
+        ))
+        for x in sorted(items, key=lambda x: x.obligation_ref)
+    ])
 
 
 def evaluate_manifest_bound_closure(
@@ -180,8 +232,10 @@ def evaluate_manifest_bound_closure(
         manifest_issues.append("OBLIGATION_MANIFEST_SUPPLIED_RECORD_TYPE_INVALID")
     if not manifest_issues:
         try:
-            expected_digest = _obligations_digest(manifest.obligations)
-            actual_digest = _obligations_digest(supplied)
+            expected_digest = digest([
+                _definition_payload(x) for x in manifest.obligations
+            ])
+            actual_digest = _runtime_definitions_digest(supplied)
             if expected_digest != actual_digest or len(supplied) != len(manifest.obligations):
                 manifest_issues.append("OBLIGATION_MANIFEST_EXACT_SET_MISMATCH")
         except (AttributeError, TypeError, ValueError):

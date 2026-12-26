@@ -12,6 +12,7 @@ from lcse_nextgen.application_closure import (
 from lcse_nextgen.application_closure_manifest import (
     OutsideScopeDisposition,
     TaskObligationManifest,
+    TaskObligationDefinition,
     evaluate_manifest_bound_closure as _evaluate_manifest_bound_closure,
 )
 
@@ -40,7 +41,10 @@ def make_obligations(status=ObligationStatus.SATISFIED):
 def make_manifest(obligations):
     return TaskObligationManifest(
         "manifest:1", "request:manifest-test", "scope:manifest-test", "a" * 64, "b" * 64,
-        tuple(sorted(obligations, key=lambda item: item.obligation_ref)),
+        tuple(TaskObligationDefinition(
+            item.obligation_ref, item.dimension, item.required,
+            item.depends_on, item.evidence_refs, item.reason_code,
+        ) for item in sorted(obligations, key=lambda item: item.obligation_ref)),
         "planner:trusted-v1", ("source:task-contract",),
     )
 
@@ -158,3 +162,22 @@ def test_manifest_verifier_exception_fails_closed():
     )
     assert not result.closure.application_closed
     assert "OBLIGATION_MANIFEST_TRUST_VERIFICATION_FAILED" in result.closure.issues
+
+
+def test_manifest_plan_is_separate_from_runtime_obligation_outcomes():
+    planned = make_obligations()
+    manifest = make_manifest(planned)
+    outcomes = tuple(
+        replace(item, status=ObligationStatus.UNKNOWN)
+        if item.obligation_ref == "relation" else item
+        for item in planned
+    )
+    result = evaluate_manifest_bound_closure(make_contract(), manifest, outcomes)
+    assert result.closure.application_closed
+    assert not result.closure.deterministic_closed
+    assert result.closure.unknown_refs == ("relation",)
+    assert result.manifest_digest == manifest.manifest_digest
+    successful = _evaluate_manifest_bound_closure(
+        make_contract(), manifest, planned, manifest_verifier=lambda _: True,
+    )
+    assert result.obligations_digest != successful.obligations_digest
