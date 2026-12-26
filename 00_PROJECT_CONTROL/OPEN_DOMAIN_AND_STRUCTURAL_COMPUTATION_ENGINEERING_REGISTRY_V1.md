@@ -83,8 +83,8 @@
 ## G. Live checkpoint 2026-12-26
 
 - Branch: `research/open-domain-application-closure-2026-12-26`
-- Latest branch HEAD at handoff: `23e7c521b36ee9908fb9f445a9f9e38c1e4438a9d9da2b9f9141cff7a9a2c37d` (docs-only after code checkpoint `d8b5632...`).
-- API `pushed_at`: `2026-12-26T00:28:06Z`.
+- Last fully green code checkpoint: `d8b5632...`; documentation-only synchronization commits followed it.
+- Current branch HEAD and repository API `pushed_at` must be re-queried live on every resume.
 - Latest green CI for unchanged code checkpoint: run `51870489234`.
 - ODC-00: FORMALIZED by Formal Model V2.
 - ODC-01: evaluator/manifest slice IMPLEMENTED + TESTED; NOT INTEGRATED / NOT ACCEPTED.

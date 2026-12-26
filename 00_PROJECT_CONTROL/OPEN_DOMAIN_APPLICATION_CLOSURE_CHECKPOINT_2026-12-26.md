@@ -7,9 +7,8 @@ Before every resume, query repository API `pushed_at`, all branches, this branch
 - Repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`
 - Only authorized repository. Do not read, cite, or operate the other two repositories.
 - Working branch: `research/open-domain-application-closure-2026-12-26`
-- Latest branch HEAD: `23e7c521b36ee9908fb9f445a9f9e38c1e4438a9d9da2b9f9141cff7a9a2c37d` (documentation synchronization commit)
-- Repository API `pushed_at`: `2026-12-26T00:28:06Z`
-- Latest fully green code checkpoint: `d8b56321df11a8e0eae0875832fb412c3e96d5101977218e9cd48a99d9b23155`
+- Last fully green code checkpoint: `d8b56321df11a8e0eae0875832fb412c3e96d5101977218e9cd48a99d9b23155`
+- Documentation-only synchronization commits followed that code checkpoint. Current branch HEAD and API `pushed_at` must be re-queried live; do not treat this checkpoint file's commit as current.
 - Latest fully green Actions run: [51870489234](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51870489234), conclusion SUCCESS, HEAD `d8b5632...`; subsequent `23e7c52...` changes documentation/checkpoint files only.
 - main remains separate and has not been merged. Do not perform a blind merge.
 
@@ -68,7 +67,7 @@ ODC-02 has a source-grounded base registry with four meta-classes and SI-01..SI-
 
 ## Documentation synchronization commit
 
-The live ODC status has also been synchronized into README, the ODC work-unit ledger, and the combined ODC/SCO engineering registry in documentation commit `23e7c52...`. This docs-only commit does not change the code tested by run `51870489234`.
+The live ODC status has also been synchronized into README, the ODC work-unit ledger, and the combined ODC/SCO engineering registry in documentation-only commits after code checkpoint `d8b5632...`. These commits do not change the code tested by run `51870489234`.
 
 ## Exact next work — do not re-plan completed units
 
