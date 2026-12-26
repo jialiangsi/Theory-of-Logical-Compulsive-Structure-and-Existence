@@ -1,21 +1,22 @@
-**2026-12-26 live ODC/SCO continuation:** Active branch `research/open-domain-application-closure-2026-12-26`, HEAD `d8b56321df11a8e0eae0875832fb412c3e96d5101977218e9cd48a99d9b23155`, repository API `pushed_at=2026-12-26T00:24:42Z`. Latest CI [run 51870489234](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51870489234) is fully green across Python 3.11/3.12/3.13, PostgreSQL 16 tenant/store integration and Alpha Compose acceptance. Normative open-domain semantics are now in `OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md`; ODC is task-local application closure, never exhaustive unknown-global-universe reconstruction. The manifest-bound closure evaluator and task-only dependency graph are tested, but ODC-01 is not yet integrated/accepted as full application closure. Production GA has not started.**
+**2026-12-26 live ODC/SCO continuation:** Active branch `research/open-domain-application-closure-2026-12-26`; latest branch HEAD `23e7c521b36ee9908fb9f445a9f9e38c1e4438a9d9da2b9f9141cff7a9a2c37d` (documentation synchronization commit); API `pushed_at=2026-12-26T00:28:06Z`. Latest fully green code checkpoint `d8b5632...`, Actions [run 51870489234](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51870489234): Python 3.11/3.12/3.13, PostgreSQL 16 tenant/store integration and Alpha Compose all passed. ODC means task-local application closure, never exhaustive unknown-global-universe reconstruction. ODC-01 evaluator/manifest slice is tested but not yet integrated/accepted as full application closure; Production GA has not started.**
 
 本仓库是 LCSE 理论资料整合、形式化研究与下一代中间件工程的唯一项目仓库。
 
 ## 当前阶段
 
-**2026-12-26 live ODC/SCO continuation:** Active branch `research/open-domain-application-closure-2026-12-26`, HEAD `d8b56321df11a8e0eae0875832fb412c3e96d5101977218e9cd48a99d9b23155`, repository API `pushed_at=2026-12-26T00:24:42Z`. Latest CI [run 51870489234](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51870489234) is fully green across Python 3.11/3.12/3.13, PostgreSQL 16 tenant/store integration and Alpha Compose acceptance. Normative open-domain semantics are now in `OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md`; ODC is task-local application closure, never exhaustive unknown-global-universe reconstruction. The manifest-bound closure evaluator and task-only dependency graph are tested, but ODC-01 is not yet integrated/accepted as full application closure. Production GA has not started.**
+本仓库当前同时保留两条清晰分离的工程层次：
 
-当前工程事实权威基线为 [NGM_ENGINEERING_FACT_BASELINE_2026-12-26](00_PROJECT_CONTROL/NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md)，续接检查点为 [NGM_CONTINUATION_CHECKPOINT_2026-12-26](00_PROJECT_CONTROL/NGM_CONTINUATION_CHECKPOINT_2026-12-26.md)，工程单元清单为 [NGM_ENGINEERING_UNIT_REGISTRY_V2](00_PROJECT_CONTROL/NGM_ENGINEERING_UNIT_REGISTRY_V2.md)，PostgreSQL 迁移审计为 [POSTGRES_MIGRATION_AUDIT_2026-12-26](00_PROJECT_CONTROL/POSTGRES_MIGRATION_AUDIT_2026-12-26.md)，关系门禁审计为 [OPEN_DOMAIN_PROTOCOL_RELATION_GATE_AUDIT_2026-12-26](00_PROJECT_CONTROL/OPEN_DOMAIN_PROTOCOL_RELATION_GATE_AUDIT_2026-12-26.md)，EAG-PS 提案桥审计为 [EAG_PS_DISCOVERY_BRIDGE_AUDIT_2026-12-26](00_PROJECT_CONTROL/EAG_PS_DISCOVERY_BRIDGE_AUDIT_2026-12-26.md)，Alpha 验收环境说明见 [deploy/alpha](deploy/alpha/README.md)。以活动分支 ref、commit parent chain、仓库 API pushed_at、Actions run 和实际代码为准；旧 checkpoint、项目状态和审计文件仅作为历史证据，冲突时不得引用其旧 SHA/测试数字/功能缺口。
+- **既有 NGM Research Kernel**：现有 P(S)/P_id、证据、局域 scope、关系准入、SIR、RuleProtocol、PostgreSQL stores 等代码事实，见下方“既有 NGM Research Kernel 基线”及历史审计文档。
+- **当前 ODC 开放域应用闭合**：以 Formal Model V2 和 ODC work-unit ledger 为规范与进度依据；只闭合当前任务实际依赖的局域结构/关系/运算/证据，不穷尽未知全域。
+- **后续 SCO 结构运算组织算法**：独立阶段，必须在 ODC 集成验收后按 SCO-01..08 推进。
 
-核心原则：统一底层元逻辑贯穿完整结构运算，包括结构指称/身份、关系成立、具体运算、结构变化、目标输出、输入输出对应和结果验证；结构还原只是完整结构运算中的一类机制，不是全部体系。
-
+当前续接权威记录：[ODC live checkpoint](00_PROJECT_CONTROL/OPEN_DOMAIN_APPLICATION_CLOSURE_CHECKPOINT_2026-12-26.md)、[ODC work-unit ledger](00_PROJECT_CONTROL/OPEN_DOMAIN_APPLICATION_CLOSURE_WORK_UNITS.md)、[ODC/SCO engineering registry](00_PROJECT_CONTROL/OPEN_DOMAIN_AND_STRUCTURAL_COMPUTATION_ENGINEERING_REGISTRY_V1.md)。既有 NGM 基线用于理解现有代码，不替代当前 ODC 事实状态。
 
 ## Open-domain application-closure and structural-computation continuation (2026-12-26)
 
 The normative target is **task-local open-domain application closure, not exhaustive reconstruction of the unknown global universe**. Normative semantics: [Formal Model V2](01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md). Historical V1 is retained for traceability. Work units and resume state: [ODC work-unit ledger](00_PROJECT_CONTROL/OPEN_DOMAIN_APPLICATION_CLOSURE_WORK_UNITS.md), [live continuation checkpoint](00_PROJECT_CONTROL/OPEN_DOMAIN_APPLICATION_CLOSURE_CHECKPOINT_2026-12-26.md), and [combined ODC/SCO engineering registry](00_PROJECT_CONTROL/OPEN_DOMAIN_AND_STRUCTURAL_COMPUTATION_ENGINEERING_REGISTRY_V1.md).
 
-The active branch `research/open-domain-application-closure-2026-12-26` currently has a green CI at HEAD `d8b5632...`. ODC-01's manifest-bound evaluator is implemented and tested, including exact plan/outcome separation, trusted manifest verification, required-only dependency closure and explicit out-of-scope dispositions. It is not yet integrated through every application/pipeline exit and is not accepted as complete application closure. ODC-02's base taxonomy registry exists but its full orthogonal rules and five-element necessity mapping remain incomplete. ODC-03..09 are still under implementation; ODC-10/11 are not accepted.
+The active branch `research/open-domain-application-closure-2026-12-26` is at documentation-only HEAD `23e7c52...`; its latest fully green code checkpoint is `d8b5632...` (Actions run `51870489234`). ODC-01's manifest-bound evaluator is implemented and tested, including exact plan/outcome separation, trusted manifest verification, required-only dependency closure and explicit out-of-scope dispositions. It is not yet integrated through every application/pipeline exit and is not accepted as complete application closure. ODC-02's base taxonomy registry exists but its full orthogonal rules and five-element necessity mapping remain incomplete. ODC-03..09 are still under implementation; ODC-10/11 are not accepted.
 
 The separate post-ODC algorithm stage is specified in [Structural Computation Orchestration Algorithms V1](01_THEORY_AND_COMPUTATION/STRUCTURAL_COMPUTATION_ORCHESTRATION_ALGORITHMS_V1.md). It covers five-element necessity, S_target stability, Event, instantaneous/non-instantaneous lifecycle, Nmind, ThinkGraph path planning, and the learning/knowledge/algorithm memory system. It must not be merged into ODC acceptance criteria.
 ## 项目边界
@@ -66,9 +67,9 @@ The separate post-ODC algorithm stage is specified in [Structural Computation Or
 - [证据与结论政策](00_PROJECT_CONTROL/CLAIM_AND_EVIDENCE_POLICY.md)
 - [研发路线图](00_PROJECT_CONTROL/ROADMAP.md)
 
-## 当前参考内核
+## 既有 NGM Research Kernel 基线（ODC 之前）
 
-> **历史模块清单：** 以下长篇模块盘点保留早期工程记录，可能包含旧迁移编号、旧完成度或旧验证结果；不得据此判断当前进度。当前事实以本文件顶部状态、NGM_ENGINEERING_FACT_BASELINE_2026-12-26.md 和 NGM_ENGINEERING_UNIT_REGISTRY_V2.md 为准。
+> **既有内核代码盘点：** 以下内容用于说明 ODC 之前已存在的 NGM 资产，不作为当前 ODC/SCO 完成度判断。ODC/SCO 的规范与状态以本文件顶部、`OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md`、ODC work-unit ledger 和 live checkpoint 为准；NGM baseline 仅用于既有内核审计。
 
 实现位于 `src/lcse_nextgen`，测试位于 `tests/nextgen`。当前已有：
 - 完整结构运算的 Nmind/ThinkGraph/Event 结构模型、双 checker 与 fail-closed StructuralRuntime；
@@ -105,12 +106,17 @@ SQLite 和 HMAC 均是参考实现：不等于分布式数据库、WORM、生产
 
 ## 下一阶段
 
-按用户指定的交付顺序推进：
+严格按 ODC → SCO 两阶段执行，不得混合收尾：
 
-1. 完成 P_id proof typed node/independent replay 的工作已实现并有测试；保留类型边界，转向 PostgreSQL 端到端 composition 和恢复验收。
-2. 增加 PostgreSQL Evidence/P_id/Scope/Run/Revalidation/V6 Bundle + coordinator + subprocess + root readback 的单一路径端到端集成测试，覆盖真实 receipt readback、租户隔离、恢复和失败关闭。
-3. 将三谓词微服务部署 P(S) 例子接入完整 OpenDomain demo，分开验证 P_id、P_task、P_exec 和关系约束。
-4. 实现对象域/语义域/证据域扩张下的 P_id 重新证明、UNKNOWN/CONFLICT/OUT_OF_SCOPE/RESOURCE_LIMIT 呈现和可复现 trace bundle，形成内部 Alpha。
-5. 再推进生态关系逐类语义形式化、SIR/0.2 schema 冻结与 lowering、真实 Provider/授权/独立 readback、生产信任根与部署验收。
+### ODC：开放域应用闭合
+1. 将 resolver-verified `OpenDomainScopeSnapshot`、目标契约、任务义务 manifest、规则/精度/证据快照和资源预算统一绑定成不可歧义的局域计算契约。
+2. 把 manifest-bound closure 接入 `OpenDomainApplicationService` / `OpenDomainPipeline` 每个真实退出路径；使 REPORT / REQUEST_SCOPE_EXPANSION / REJECT 在应用边界真正生效。
+3. 统一既有 `LocalScope`、`present_local_result`、scope snapshot 与 pipeline，不允许双重闭合模型。
+4. 完成四元类/24类型正交兼容规则和五要素任务必要性映射；实现标准七步结构还原及专项分支；按需完成 P(S)/P_id、R(S_n)、结构运算组合。
+5. 完成规范 Presentation、证据/证明绑定、独立 checker、真实 readback、三轴增量重算和 S_target 生命周期。
+6. 完成跨领域对抗验收和 Alpha 运维验收。只有这些门槛全部通过，才可标记 ODC ACCEPTED。
 
-十三类生态关系仍为 DECLARED_NOT_FORMALIZED；不得批量提升为 SATISFIED。Alpha 不等于 Production GA。
+### SCO：开放域闭合之后的完整结构运算组织算法
+按 [Structural Computation Orchestration Algorithms V1](01_THEORY_AND_COMPUTATION/STRUCTURAL_COMPUTATION_ORCHESTRATION_ALGORITHMS_V1.md) 与工程注册表 SCO-01..08 推进：五要素必要性、S_target 全稳定、事态、瞬时/非瞬时、Nmind、ThinkGraph/路径选择、学习与知识/算法记忆库、最终整合。
+
+ODC 的任务局域边界不可被扩大成全域穷尽；SCO 不得被用来替代 ODC 尚未完成的应用闭合验收。Production GA 仍需独立安全、Provider、执行、回读、部署和运维门槛。

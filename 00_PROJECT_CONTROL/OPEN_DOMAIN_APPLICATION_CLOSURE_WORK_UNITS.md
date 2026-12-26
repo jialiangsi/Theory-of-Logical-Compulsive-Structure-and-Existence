@@ -62,6 +62,7 @@ Normal engineering checkpoint before isolated patch: `ad4e4a4d4dda46bad1970aaa4b
 | ODC-01 manifest-bound evaluator | `fcfcd8f...`; CI `51869916992` | Trusted manifest verifier, full result digest, package export. The first run was superseded while further work continued. | Superseded by subsequent commits |
 | Plan/outcome separation | `7f6ef4a...`; CI `51870042391` | Manifest now contains status-independent TaskObligationDefinition records; runtime ClosureObligation statuses are separately digested. CI fully green. | TESTED |
 | Task-only dependency closure | `1561063...` then test correction `d8b5632...`; CI `51870489234` | Iterative cycle detection; only required obligations form the dependency graph; optional NOT_REQUIRED records and their unrelated cycles do not expand or block task closure. A stale test assertion was corrected after CI exposed it. | TESTED; full CI green |
+| Documentation handoff synchronization | `23e7c52...` | Updated README current stage, V1/V2 normative relationship, work-unit ledger and checkpoint; docs-only commit after the green code run. | SYNCHRONIZED |
 
 ## 6. Resume protocol
 

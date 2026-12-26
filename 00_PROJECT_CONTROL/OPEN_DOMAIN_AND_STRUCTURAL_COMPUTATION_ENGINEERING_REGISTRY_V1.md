@@ -83,9 +83,9 @@
 ## G. Live checkpoint 2026-12-26
 
 - Branch: `research/open-domain-application-closure-2026-12-26`
-- HEAD at this registry update: `d8b56321df11a8e0eae0875832fb412c3e96d5101977218e9cd48a99d9b23155`
-- API `pushed_at`: `2026-12-26T00:24:42Z`
-- Latest green CI: run `51870489234`.
+- Latest branch HEAD at handoff: `23e7c521b36ee9908fb9f445a9f9e38c1e4438a9d9da2b9f9141cff7a9a2c37d` (docs-only after code checkpoint `d8b5632...`).
+- API `pushed_at`: `2026-12-26T00:28:06Z`.
+- Latest green CI for unchanged code checkpoint: run `51870489234`.
 - ODC-00: FORMALIZED by Formal Model V2.
 - ODC-01: evaluator/manifest slice IMPLEMENTED + TESTED; NOT INTEGRATED / NOT ACCEPTED.
 - ODC-02: base four-meta-class / 24-ID registry exists; full orthogonal compatibility, five-element mapping and task necessity remain PARTIAL.
