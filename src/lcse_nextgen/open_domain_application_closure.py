@@ -199,6 +199,18 @@ class OpenDomainApplicationClosureAdapter:
     """
 
     VERSION = "LCSE-OPEN-DOMAIN-APPLICATION-CLOSURE-ADAPTER/1.0.0"
+    DEFAULT_MANIFEST_VERIFIER_REF = "checker:lcse.local-deterministic-manifest-integrity/1.0"
+
+    def __init__(
+        self, *, manifest_verifier: Any | None = None,
+        manifest_verifier_ref: str = DEFAULT_MANIFEST_VERIFIER_REF,
+    ) -> None:
+        if manifest_verifier is not None and not callable(manifest_verifier):
+            raise ValueError("OPEN_DOMAIN_CLOSURE_MANIFEST_VERIFIER_INVALID")
+        if not isinstance(manifest_verifier_ref, str) or not manifest_verifier_ref.strip():
+            raise ValueError("OPEN_DOMAIN_CLOSURE_MANIFEST_VERIFIER_REF_INVALID")
+        self.manifest_verifier = manifest_verifier
+        self.manifest_verifier_ref = manifest_verifier_ref
 
     def evaluate(
         self,
@@ -327,6 +339,7 @@ class OpenDomainApplicationClosureAdapter:
         source_bindings = tuple(sorted({
             "scope-snapshot:open-domain-scope-sha256:" + scope_digest,
             "target-contract:" + scope.target_contract_ref,
+            "manifest-verifier:" + self.manifest_verifier_ref,
             "target-contract-required-assumption-digest:" + digest(tuple(getattr(target_contract, "required_assumption_refs", ()))) if target_contract is not None else "target-contract-assumptions:UNRESOLVED",
             "target-contract-required-identity-digest:" + digest(tuple(getattr(target_contract, "required_identity_target_refs", ()))) if target_contract is not None else "target-contract-identity:UNRESOLVED",
             "target-contract-required-proof-digest:" + digest(contract_proof_refs) if target_contract is not None else "target-contract-proofs:UNRESOLVED",

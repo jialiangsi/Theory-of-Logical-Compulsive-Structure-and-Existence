@@ -146,6 +146,8 @@ class OpenDomainApplicationService:
         clock: Callable[[], datetime] | None = None,
         outside_scope_policy: OutsideScopePolicy = OutsideScopePolicy.REPORT_OUT_OF_SCOPE,
         structure_information_evaluation_resolver: Callable[[OpenDomainRequest, OpenDomainScopeSnapshot, OpenDomainRunResult], Any | None] | None = None,
+        manifest_verifier: Callable[[Any], bool] | None = None,
+        manifest_verifier_ref: str = OpenDomainApplicationClosureAdapter.DEFAULT_MANIFEST_VERIFIER_REF,
     ):
         if not callable(getattr(pipeline, "run_scoped", None)):
             raise ValueError("OPEN_DOMAIN_APPLICATION_SCOPED_PIPELINE_REQUIRED")
@@ -177,7 +179,10 @@ class OpenDomainApplicationService:
         if structure_information_evaluation_resolver is not None and not callable(structure_information_evaluation_resolver):
             raise ValueError("OPEN_DOMAIN_STRUCTURE_INFORMATION_EVALUATION_RESOLVER_INVALID")
         self.structure_information_evaluation_resolver = structure_information_evaluation_resolver
-        self.closure_adapter = OpenDomainApplicationClosureAdapter()
+        self.closure_adapter = OpenDomainApplicationClosureAdapter(
+            manifest_verifier=manifest_verifier,
+            manifest_verifier_ref=manifest_verifier_ref,
+        )
 
     def execute(
         self,

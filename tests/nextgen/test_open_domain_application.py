@@ -544,3 +544,24 @@ def test_authenticated_application_service_can_bind_task_relative_structure_info
     assert result.application_closure.structure_information_evaluation == evaluation
     assert not result.application_closure.deterministic_closed
     assert result.application_closure.bound_result.closure.status is ApplicationClosureStatus.CLOSED_WITH_UNKNOWN
+
+
+
+def test_external_manifest_verifier_is_bound_and_rejection_fails_closed():
+    scope = _closure_scope()
+    request_value = request(
+        request_id="idem:closure",
+        scope_snapshot_ref="open-domain-scope-sha256:" + scope.scope_digest,
+    )
+    adapter = OpenDomainApplicationClosureAdapter(
+        manifest_verifier=lambda manifest: False,
+        manifest_verifier_ref="checker:test-manifest-verifier/1.0",
+    )
+    closure = adapter.evaluate(
+        request_value, scope, _closure_run(scope),
+        target_contract=_closure_target_contract(scope),
+    )
+    assert "manifest-verifier:checker:test-manifest-verifier/1.0" in closure.manifest.source_bindings
+    assert closure.bound_result.closure.status is ApplicationClosureStatus.INVALID
+    assert not closure.application_closed
+    assert not closure.deterministic_closed
