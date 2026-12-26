@@ -62,3 +62,10 @@ Requires ALPHA-02 and ALPHA-03 acceptance plus cross-domain ODC adversarial acce
 
 - AlphaProviderBundle now requires a PostgreSQL-backed application exposing verify_schema(). The /health/ready route composes verify_schema() and the operator provider readiness probe; a failed schema check returns not-ready. Protocol readiness also requires application readiness plus the protocol provider readiness probe.
 - Focused Alpha server tests cover PostgreSQL application requirement and schema readiness. CI run 51964880566 SUCCESS includes all language versions, PostgreSQL acceptance and API image build.
+
+
+## ALPHA-01 CI checkpoint — 2026-12-26 15:04 UTC
+
+- Commit 54d9b7d added PostgreSQL application type/schema readiness enforcement in AlphaProviderBundle. Readiness is fail-closed and composes PostgreSQL verify_schema() with the operator provider readiness probe; protocol readiness composes both application and protocol probes.
+- CI run 51964880566 SUCCESS includes all Python versions, PostgreSQL 16 acceptance, Alpha Compose configuration, PostgreSQL Alpha acceptance and Alpha API image build.
+- The latest docs-only HEAD is 6dc9cdf...; its CI run 51965284861 was in progress at checkpoint time.

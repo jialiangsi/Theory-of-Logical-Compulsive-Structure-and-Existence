@@ -169,3 +169,11 @@ This addendum supplements, and does not replace, the live API checks required ab
 - ODC-02D is complete for the implemented application path: (1) preflight rejects non-DETERMINATE states before pipeline execution; (2) PostgreSQL composition injects the trusted evaluator and structure-information/manifest dependencies; (3) the SIR builder receives the canonical plan and rejects assembly unless the target Nmind has the matching branch-binding trace and branch-specific MetaLogicContext. Unsupported paradox and non-decisional-special compositions remain fail-closed.
 - The SIR boundary does not implement a new reducer; it enforces the existing locality/MetaLogicContext/Nmind branch adapter. EAG-PS, P_id, relation semantics and the seven-step workflow remain existing core assets.
 - Alpha API host now requires a PostgreSQL-backed application with verify_schema(); /health/ready combines schema verification and provider readiness. Protocol readiness also combines application readiness and protocol provider readiness. This is still an image/host, not a live provider-backed deployment.
+
+
+## Latest live checkpoint — 2026-12-26 15:04 UTC
+
+- Repository API pushed_at: 2026-12-26T15:03:38Z; branch HEAD: 6dc9cdfbdccf28c03bfa1decb00028d8b96d712f66099e96427f174d90ef64f0.
+- Latest fully green code CI run: 51964880566 SUCCESS on parent code commit 54d9b7d... across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha acceptance/API image build. The current HEAD is a documentation-only checkpoint commit; run 51965284861 was in progress at the time of this note.
+- ODC-02D is complete for OpenDomain -> application closure -> SIR/ThinkGraph assembly. The SIR builder now enforces the verified plan's branch binding and MetaLogicContext before accepting the target Nmind context.
+- Alpha-01 is image-build-verified. AlphaProviderBundle requires a PostgreSQL-backed application with verify_schema(); readiness requires schema verification plus the provider readiness probe. A real operator provider bundle is still required before live deployment.
