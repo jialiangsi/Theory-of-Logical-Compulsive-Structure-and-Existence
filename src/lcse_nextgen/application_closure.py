@@ -175,23 +175,24 @@ class LocalApplicationClosureResult:
 
 
 def _has_cycle(obligations: dict[str, ClosureObligation]) -> bool:
-    visiting: set[str] = set()
-    visited: set[str] = set()
-
-    def visit(ref: str) -> bool:
-        if ref in visiting:
-            return True
-        if ref in visited:
-            return False
-        visiting.add(ref)
-        for dependency_ref in obligations[ref].depends_on:
-            if visit(dependency_ref):
-                return True
-        visiting.remove(ref)
-        visited.add(ref)
-        return False
-
-    return any(visit(ref) for ref in sorted(obligations))
+    """Detect cycles iteratively so adversarially deep graphs cannot exhaust recursion."""
+    indegree = {ref: 0 for ref in obligations}
+    dependents: dict[str, list[str]] = {ref: [] for ref in obligations}
+    for ref, item in obligations.items():
+        for dependency_ref in item.depends_on:
+            if dependency_ref in obligations:
+                indegree[ref] += 1
+                dependents[dependency_ref].append(ref)
+    ready = sorted(ref for ref, degree in indegree.items() if degree == 0)
+    visited = 0
+    while ready:
+        ref = ready.pop()
+        visited += 1
+        for dependent in dependents[ref]:
+            indegree[dependent] -= 1
+            if indegree[dependent] == 0:
+                ready.append(dependent)
+    return visited != len(obligations)
 
 
 def _invalid_result(contract: LocalApplicationClosureContract, issues: tuple[str, ...]) -> LocalApplicationClosureResult:
