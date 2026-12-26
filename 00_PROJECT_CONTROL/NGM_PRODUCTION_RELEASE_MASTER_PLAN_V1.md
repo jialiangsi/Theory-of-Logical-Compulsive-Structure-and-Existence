@@ -166,3 +166,8 @@ Next coding order: R01-R03 (reuse existing derivation artifact/denial witness an
 - Current-head Actions run: 51995704040 — SUCCESS (Python 3.11/3.12/3.13, PostgreSQL 16 tenant/RLS/store integration, Alpha Compose/API image validation).
 - This CI result validates the current research-kernel tree, not R01 acceptance. R01 remains PARTIAL / NOT ACCEPTED; R02–R11 remain SPECIFIED only. The full relation-root V6 independent replay → admission → PostgreSQL readback path is still the next R01 acceptance boundary.
 - The eleven-relation program gate supersedes older conditional wording: all ODC-05-R01..R11 must be accepted before SCO starts. ODC-01..04 and ODC-06..10 infrastructure is reused and not rebuilt.
+
+
+### R01 integration asset audit refinement — 2026-12-27
+
+A real partial V6/PostgreSQL ecological path already exists: `test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding` and `test_postgres_ecological_v6_source_dag_root_readback_end_to_end`. It composes two real P_id receipts, relation artifact/root certificate, V6 bundle, subprocess independent checker, PostgreSQL proof/identity/artifact stores, replay worker, coordinator and admission gate. Its root is intentionally INCONCLUSIVE because R01 remains unavailable and the fixture does not yet provide the full current R01 environment-boundary and per-target counterfactual witness/obligation closure. Future R01 work must extend this fixture and its existing composition, not build a parallel end-to-end harness. The Postgres integration also explicitly verifies that inconclusive relation closure blocks SIR build and protocol handoff.
