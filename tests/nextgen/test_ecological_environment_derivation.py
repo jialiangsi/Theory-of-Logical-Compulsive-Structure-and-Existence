@@ -961,7 +961,10 @@ def _build_typed_r01_artifact(args):
         frontier = tuple(next_frontier)
         group_level += 1
 
-    relation_root = args["relation_certificate"].root
+    relation_root = next(
+        node for node in args["relation_certificate"].nodes
+        if node.node_ref == args["relation_certificate"].root_node_ref
+    )
     root_output = dict(relation_root.output_structure)
     root_assignment = dict(root_output["assignment"])
     root_assignment.update(generic_assignment)
