@@ -151,3 +151,12 @@ This addendum supplements, and does not replace, the live API checks required ab
 - The superseded post-run-only preclassification resolver has been removed. One preflight resolver now owns this function. A DETERMINATE result is accepted only if its plan exactly equals the canonical derived plan, has valid plan/result digests, includes one valid classification digest per participant, and contains every expected verified assessment/evidence/trigger/participant-proof reference. The forged-plan regression proves this fails before pipeline entry.
 - ODC-02D.1/.2 are IMPLEMENTED + TESTED + PostgreSQL-COMPOSED + CI-VERIFIED. ODC-02D.3 remains the explicit branch-plan application into the actual SIR/ThinkGraph/Nmind execution composition; do not mark it complete from preflight alone.
 - Alpha Compose is green but remains a PostgreSQL acceptance harness, not an API-serving Alpha deployment. Real OIDC/JWKS, generator/evidence/formal providers, KMS/HSM, execution/readback/compensation providers and operational hardening remain deployment prerequisites.
+
+
+## Alpha deployment continuation — 2026-12-26 14:42 UTC
+
+- Branch HEAD at this checkpoint: 051a0be1b5c37a84b55121d1cb7d16acd37b027b0957fd7458ec50e109cb2ddc; repository API pushed_at: 2026-12-26T14:40:06Z.
+- Alpha-01 API-serving container and fail-closed provider injection host implemented in commit 051a0be. It uses the existing FastAPI boundary, a typed AlphaProviderBundle, and operator-controlled module:function factory. Missing provider factory prevents startup. No fake trust roots or providers are bundled.
+- CI run 51962578166 SUCCESS includes Python 3.11/3.12/3.13, PostgreSQL 16, the existing Alpha PostgreSQL acceptance Compose run, Alpha API Compose validation and API image build.
+- This verifies the API host image and deployment configuration, not a live provider-backed API deployment. ALPHA-02 real providers/trust root and ALPHA-03 operational hardening remain open; Production GA is not claimed.
+- Detailed unit boundaries are in 00_PROJECT_CONTROL/ALPHA_DEPLOYMENT_WORK_UNITS.md.

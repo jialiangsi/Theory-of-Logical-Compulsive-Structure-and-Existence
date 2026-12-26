@@ -148,3 +148,12 @@ Latest CI run 51960769320 SUCCESS on branch HEAD 88258cb... across Python 3.11/3
 - Latest full CI run 51961987193 SUCCESS on branch HEAD ffbc307... across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose.
 - ODC-02D.1/.2 complete and CI-verified. ODC-02D.3 cross-runtime branch execution/readback composition remains.
 - No Alpha API deployment is claimed; current Compose is PostgreSQL acceptance only.
+
+
+## Q. Alpha deployment host — 2026-12-26 14:42 UTC
+
+- ALPHA-00 PostgreSQL acceptance harness: CI-verified.
+- ALPHA-01 API-serving host, typed provider bundle, fail-closed provider factory, hardened container and Compose config: implemented/tested/image-build-verified by CI run 51962578166.
+- ALPHA-02 real OIDC/JWKS, evidence/formal providers, KMS/HSM, and protocol execution/readback/compensation providers: not supplied; deployment blocked until operator-reviewed real bundle exists.
+- ALPHA-03 TLS, secrets, network isolation, backup/restore, observability, SLO/load/soak/failure-injection: not started.
+- ALPHA-04 Production GA: not started. The API image build is not a live deployment or Production GA.
