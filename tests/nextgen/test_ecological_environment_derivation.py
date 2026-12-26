@@ -1077,7 +1077,7 @@ def test_environment_derivation_schema5_artifact_is_a_complete_typed_certificate
     args["artifact"] = artifact
     args["relation_certificate"] = certificate
     result = _environment_derivation_semantics(**args)
-    assert result.status is EcologicalRelationSemanticStatus.ESTABLISHED
+    assert result.status is EcologicalRelationSemanticStatus.PROVEN
 
 
 def _replace_relation_obligation_witness(args, obligation_kind, subject_ref, mutate):
