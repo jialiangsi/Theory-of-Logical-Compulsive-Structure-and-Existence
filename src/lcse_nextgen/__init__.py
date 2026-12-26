@@ -656,7 +656,7 @@ __all__ += [
 from .structure_preclassification import (
     PreclassificationDimension, PreclassificationStatus, CategoryLogicMode,
     IdentityDynamicsMode, TemporalBindingMode, CriterionMode, EcologicalMode,
-    LogicProtocolMode, ReductionStep, ReductionBranch,
+    LogicProtocolMode, ReductionStep,
     StructurePreclassificationAssessment, StructurePreclassification,
     StructureReductionPlan, StructurePreclassificationEvaluationStatus,
     StructurePreclassificationEvaluationResult, evaluate_structure_preclassification,
@@ -665,7 +665,7 @@ from .structure_preclassification import (
 __all__ += [
     "PreclassificationDimension", "PreclassificationStatus", "CategoryLogicMode",
     "IdentityDynamicsMode", "TemporalBindingMode", "CriterionMode", "EcologicalMode",
-    "LogicProtocolMode", "ReductionStep", "ReductionBranch",
+    "LogicProtocolMode", "ReductionStep",
     "StructurePreclassificationAssessment", "StructurePreclassification",
     "StructureReductionPlan", "StructurePreclassificationEvaluationStatus",
     "StructurePreclassificationEvaluationResult", "evaluate_structure_preclassification",

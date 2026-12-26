@@ -412,6 +412,10 @@ class StructureReductionPlan:
         }
 
     @property
+    @property
+    def m3_decision_enabled(self) -> bool:
+        return self.logic_protocol_mode is LogicProtocolMode.CLASSICAL_BINARY
+
     def plan_digest(self) -> str:
         return digest(self.body())
 
@@ -594,7 +598,7 @@ def evaluate_structure_preclassification(
                 elif axis_status is StructureInformationAxisStatus.CONFLICT:
                     conflicts.add(key)
                 else:
-                    invalid.add(key)
+                    invalid.add(f"type:{structure_ref}:{required_type.name}")
 
     for assessment in preclassification.assessments:
         if assessment.status is PreclassificationStatus.UNKNOWN:
