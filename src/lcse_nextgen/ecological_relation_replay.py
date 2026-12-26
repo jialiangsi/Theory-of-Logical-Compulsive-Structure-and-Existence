@@ -13,6 +13,7 @@ from typing import Any, Mapping
 from .eag_ps import digest
 from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
 from .relation_semantics import (
+    EcologicalEnvironmentParameterBoundaryV1,
     EcologicalRelationConstraint, EcologicalRelationConstraintElementProofInput,
     EcologicalRelationKind,
 )
