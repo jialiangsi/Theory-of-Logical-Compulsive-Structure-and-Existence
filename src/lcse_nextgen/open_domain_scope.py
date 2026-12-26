@@ -729,6 +729,61 @@ class OpenDomainScopeSnapshot:
                     issues.append("OPEN_DOMAIN_EVIDENCE_SCOPE_BINDING_MISMATCH")
         if not isinstance(self.scope_mode, OpenDomainScopeMode):
             issues.append("OPEN_DOMAIN_SCOPE_MODE_INVALID")
+        if self.structure_preclassification is not None:
+            preclassification = self.structure_preclassification
+            if not isinstance(preclassification, StructurePreclassification):
+                issues.append("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_INVALID")
+            else:
+                pre_issues = preclassification.validate()
+                issues.extend(pre_issues)
+                if not pre_issues:
+                    if preclassification.scope_id != self.scope_id or preclassification.claim_ref != self.claim_ref:
+                        issues.append("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_SCOPE_BINDING_MISMATCH")
+                    object_refs = {
+                        getattr(item, "object_ref", "")
+                        for item in getattr(self.object_domain, "entries", ())
+                    }
+                    if not set(preclassification.structure_refs).issubset(object_refs):
+                        issues.append("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_OBJECTS_OUT_OF_SCOPE")
+                    identity_targets = (
+                        self.identity_target_refs
+                        if isinstance(self.identity_target_refs, tuple) and self.identity_target_refs
+                        else (self.target_ref,)
+                    )
+                    if not set(preclassification.structure_refs).issubset(set(identity_targets)):
+                        issues.append("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_IDENTITY_TARGETS_INCOMPLETE")
+                    relation_refs = {
+                        getattr(item, "constraint_ref", "") for item in self.relation_constraints
+                    }
+                    if not set(preclassification.relation_constraint_refs).issubset(relation_refs):
+                        issues.append("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_RELATION_BINDING_MISMATCH")
+                    if preclassification.temporary_local_contract_ref:
+                        if (
+                            self.temporary_local_contract is None
+                            or self.temporary_local_contract.contract_ref != preclassification.temporary_local_contract_ref
+                        ):
+                            issues.append("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_TEMPORARY_CONTRACT_MISMATCH")
+                    classified = {
+                        item.dimension: item.value for item in preclassification.assessments
+                        if item.status is PreclassificationStatus.CLASSIFIED
+                    }
+                    if (
+                        classified.get(PreclassificationDimension.TEMPORAL_BINDING)
+                        == TemporalBindingMode.TEMPORALLY_BOUND.value and not self.time_window_ref
+                    ):
+                        issues.append("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_TIME_WINDOW_REQUIRED")
+                    if (
+                        classified.get(PreclassificationDimension.CRITERION_MODE)
+                        == CriterionMode.EMBEDDED_LOCAL_LIMIT_SCALE.value
+                        and not (self.limiting_standard_ref and self.application_range_ref)
+                    ):
+                        issues.append("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_LIMIT_SCALE_REQUIRED")
+                    if (
+                        classified.get(PreclassificationDimension.ECOLOGICAL_MODE)
+                        == EcologicalMode.MULTI_STRUCTURE_SYNCHRONOUS.value
+                        and not preclassification.relation_constraint_refs
+                    ):
+                        issues.append("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_SYNCHRONOUS_RELATION_REQUIRED")
         if self.scope_mode is OpenDomainScopeMode.TEMPORARY_LOCAL:
             if not isinstance(self.temporary_local_contract, TemporaryLocalOntologyContract):
                 issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_CONTRACT_REQUIRED")
