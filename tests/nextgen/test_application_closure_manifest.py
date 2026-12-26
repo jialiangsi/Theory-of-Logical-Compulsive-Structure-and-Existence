@@ -12,7 +12,7 @@ from lcse_nextgen.application_closure import (
 from lcse_nextgen.application_closure_manifest import (
     OutsideScopeDisposition,
     TaskObligationManifest,
-    evaluate_manifest_bound_closure,
+    evaluate_manifest_bound_closure as _evaluate_manifest_bound_closure,
 )
 
 
@@ -39,9 +39,16 @@ def make_obligations(status=ObligationStatus.SATISFIED):
 
 def make_manifest(obligations):
     return TaskObligationManifest(
-        "manifest:1", "request:manifest-test", "a" * 64, "b" * 64,
+        "manifest:1", "request:manifest-test", "scope:manifest-test", "a" * 64, "b" * 64,
         tuple(sorted(obligations, key=lambda item: item.obligation_ref)),
         "planner:trusted-v1", ("source:task-contract",),
+    )
+
+
+def evaluate_manifest_bound_closure(contract, manifest, obligations, **kwargs):
+    return _evaluate_manifest_bound_closure(
+        contract, manifest, obligations,
+        manifest_verifier=kwargs.get("manifest_verifier", lambda _: True),
     )
 
 
@@ -128,3 +135,13 @@ def test_dependency_cycle_detection_handles_deep_graph_iteratively():
         chain["node:0000"], depends_on=(f"node:{total - 1:04d}",)
     )
     assert _has_cycle(chain) is True
+
+
+def test_manifest_rejects_untrusted_generator_signature():
+    obligations = make_obligations()
+    result = _evaluate_manifest_bound_closure(
+        make_contract(), make_manifest(obligations), obligations,
+        manifest_verifier=lambda _: False,
+    )
+    assert not result.closure.application_closed
+    assert "OBLIGATION_MANIFEST_TRUST_VERIFICATION_FAILED" in result.closure.issues
