@@ -255,6 +255,11 @@ class OpenDomainApplicationService:
             )
             if type(trusted_scope) is not bool or not trusted_scope:
                 raise PermissionError("OPEN_DOMAIN_SCOPE_SNAPSHOT_UNTRUSTED")
+            target_contract_resolver = getattr(self.scope_resolver, "resolve_verified_target_contract", None)
+            target_contract = (
+                target_contract_resolver(scope_snapshot, principal, now=instant)
+                if callable(target_contract_resolver) else None
+            )
             run_result = self.pipeline.run_scoped(
                 normalized_request, scope_snapshot,
                 tenant_ref=principal.tenant_ref,
@@ -266,6 +271,7 @@ class OpenDomainApplicationService:
             closure = self.closure_adapter.evaluate(
                 normalized_request, scope_snapshot, run_result,
                 outside_scope_policy=self.outside_scope_policy,
+                target_contract=target_contract,
             )
             overall_status = run_result.overall_status
             if not closure.application_closed:

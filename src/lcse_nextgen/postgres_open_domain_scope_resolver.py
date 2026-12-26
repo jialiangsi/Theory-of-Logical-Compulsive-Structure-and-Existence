@@ -188,6 +188,19 @@ class PostgresOpenDomainScopeResolver:
             issues.append("OPEN_DOMAIN_SCOPE_UNEXPECTED_RELATION_AUTHORITY")
         return tuple(sorted(set(issues)))
 
+    def resolve_verified_target_contract(
+        self, snapshot: OpenDomainScopeSnapshot,
+        principal: AuthenticatedPrincipal, *, now: datetime,
+    ) -> ProofTargetContract:
+        """Return the exact signed contract only after re-verifying its full scope binding."""
+        issues = self.verification_issues(snapshot, principal, now=now)
+        if issues:
+            raise PermissionError("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_NOT_VERIFIED|" + "|".join(issues))
+        contract = self.target_contract_store.get(snapshot.target_contract_ref)
+        if not isinstance(contract, ProofTargetContract):
+            raise PermissionError("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_MISSING")
+        return contract
+
     def verify(
         self, snapshot: OpenDomainScopeSnapshot,
         principal: AuthenticatedPrincipal, *, now: datetime,

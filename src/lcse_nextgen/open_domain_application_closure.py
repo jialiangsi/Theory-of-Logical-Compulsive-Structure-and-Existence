@@ -203,6 +203,7 @@ class OpenDomainApplicationClosureAdapter:
         result: OpenDomainRunResult,
         *,
         outside_scope_policy: OutsideScopePolicy = OutsideScopePolicy.REPORT_OUT_OF_SCOPE,
+        target_contract: Any | None = None,
     ) -> OpenDomainApplicationClosure:
         if not isinstance(request, OpenDomainRequest) or not isinstance(scope, OpenDomainScopeSnapshot):
             raise ValueError("OPEN_DOMAIN_CLOSURE_INPUT_INVALID")
@@ -237,12 +238,32 @@ class OpenDomainApplicationClosureAdapter:
                reason="SCOPE_BOUND_EVIDENCE_SNAPSHOT")
         define("scope:boundary-disposition", ClosureDimension.SCOPE,
                depends_on=("scope:frozen-frame",), reason="EXPLICIT_OUT_OF_SCOPE_POLICY")
+        contract_proof_refs = tuple(sorted(getattr(target_contract, "required_proof_refs", ()))) if target_contract is not None else ()
+        if target_contract is None:
+            define("proof:target-contract-proof-manifest", ClosureDimension.PROOF,
+                   depends_on=("scope:frozen-frame", "evidence:frozen-snapshot"),
+                   reason="TARGET_CONTRACT_REQUIRED_PROOF_SET_NOT_RESOLVED")
+            proof_refs.append("proof:target-contract-proof-manifest")
+        else:
+            for required_proof_ref in contract_proof_refs:
+                proof_ref = "proof:target-contract:" + required_proof_ref
+                define(proof_ref, ClosureDimension.PROOF,
+                       depends_on=("scope:frozen-frame", "evidence:frozen-snapshot"),
+                       reason="TARGET_CONTRACT_REQUIRED_PROOF_REQUIRES_INDEPENDENT_CHECKER")
+                proof_refs.append(proof_ref)
+
         define("change:incremental-impact", ClosureDimension.CHANGE_POLICY,
                depends_on=("scope:frozen-frame", "evidence:frozen-snapshot"),
                reason="THREE_AXIS_DELTA_AND_PROOF_IMPACT_POLICY")
 
         identity_refs: list[str] = []
         proof_refs: list[str] = []
+        if target_contract is None:
+            statuses["proof:target-contract-proof-manifest"] = ObligationStatus.UNKNOWN
+        else:
+            for required_proof_ref in contract_proof_refs:
+                statuses["proof:target-contract:" + required_proof_ref] = ObligationStatus.UNKNOWN
+
         if scope.identity_lock_required:
             for target_ref in sorted(scope.identity_target_refs or (scope.target_ref,)):
                 proof_ref = "proof:p-id:" + target_ref
@@ -288,6 +309,9 @@ class OpenDomainApplicationClosureAdapter:
         source_bindings = tuple(sorted({
             "scope-snapshot:open-domain-scope-sha256:" + scope_digest,
             "target-contract:" + scope.target_contract_ref,
+            "target-contract-required-assumption-digest:" + digest(tuple(getattr(target_contract, "required_assumption_refs", ()))) if target_contract is not None else "target-contract-assumptions:UNRESOLVED",
+            "target-contract-required-identity-digest:" + digest(tuple(getattr(target_contract, "required_identity_target_refs", ()))) if target_contract is not None else "target-contract-identity:UNRESOLVED",
+            "target-contract-required-proof-digest:" + digest(contract_proof_refs) if target_contract is not None else "target-contract-proofs:UNRESOLVED",
             "object-domain:" + scope.object_domain.snapshot_digest,
             "semantic-domain:" + scope.semantic_domain.snapshot_digest,
             "evidence-domain:" + scope.evidence_domain.snapshot_digest,
@@ -386,7 +410,19 @@ class OpenDomainApplicationClosureAdapter:
             relation = evidence_status
 
         statuses: dict[str, ObligationStatus] = {
-            "target:request-binding": target_status,
+            "target:request-binding": (
+                target_status if target_contract is None or (
+                    getattr(target_contract, "contract_ref", None) == scope.target_contract_ref
+                    and getattr(target_contract, "content_digest", None) == target_digest
+                    and not tuple(getattr(target_contract, "validate", lambda: ( ))())
+                    and tuple(getattr(target_contract, "required_assumption_refs", ())) == tuple(sorted(
+                        set(scope.assumptions).union(*(set(getattr(item, "required_proof_refs", ())) for item in scope.relation_constraints))
+                    ))
+                    and tuple(getattr(target_contract, "required_identity_target_refs", ())) == tuple(sorted(
+                        scope.identity_target_refs or ((scope.target_ref,) if scope.identity_lock_required else ())
+                    ))
+                ) else ObligationStatus.INVALID
+            ),
             "scope:frozen-frame": scope_status,
             "evidence:frozen-snapshot": evidence_status,
             "scope:boundary-disposition": boundary_status,
