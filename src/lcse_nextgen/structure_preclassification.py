@@ -504,6 +504,8 @@ def evaluate_structure_preclassification(
     structure_information_classifications: tuple[StructureInformationClassification, ...],
     preclassification_verifier: Any = None,
     evidence_verifier: Any = None,
+    branch_contract_verifier: Any = None,
+    participant_proof_verifier: Any = None,
     registry: StructureInformationTaxonomyRegistry | None = None,
 ) -> StructurePreclassificationEvaluationResult:
     registry = registry or StructureInformationTaxonomyRegistry()
@@ -715,12 +717,17 @@ def verify_structure_preclassification_evaluation(
     structure_information_classifications: tuple[StructureInformationClassification, ...],
     preclassification_verifier: Any = None,
     evidence_verifier: Any = None,
+    branch_contract_verifier: Any = None,
+    participant_proof_verifier: Any = None,
     registry: StructureInformationTaxonomyRegistry | None = None,
 ) -> bool:
     expected = evaluate_structure_preclassification(
         preclassification, scope_snapshot=scope_snapshot,
         structure_information_classifications=structure_information_classifications,
         preclassification_verifier=preclassification_verifier,
-        evidence_verifier=evidence_verifier, registry=registry,
+        evidence_verifier=evidence_verifier,
+        branch_contract_verifier=branch_contract_verifier,
+        participant_proof_verifier=participant_proof_verifier,
+        registry=registry,
     )
     return expected == result and expected.result_digest == result.result_digest
