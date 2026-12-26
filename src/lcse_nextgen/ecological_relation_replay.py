@@ -781,6 +781,27 @@ class EcologicalRelationProofArtifact:
             or constraint.required_proof_refs != self.required_proof_refs
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_BINDING_MISMATCH")
+        if self.schema_version == "lcse-ecological-relation-proof/5":
+            environment_binding = self.environment_derivation_binding
+            constraint_boundary = getattr(
+                constraint, "environment_parameter_boundary", None,
+            )
+            if (
+                not isinstance(constraint_boundary, EcologicalEnvironmentParameterBoundaryV1)
+                or environment_binding is None
+                or constraint_boundary.body() != dict(environment_binding.parameter_boundary_body)
+                or getattr(constraint, "environment_parameter_ref", None)
+                    != environment_binding.parameter_ref
+                or getattr(constraint, "parameter_boundary_digest", None)
+                    != environment_binding.parameter_boundary_digest
+                or environment_binding.parameter_boundary_body.get("expanded_scope_basis_digest")
+                    != self.scope_basis_digest
+                or environment_binding.parameter_boundary_body.get("expanded_evidence_snapshot_digest")
+                    != self.evidence_snapshot_digest
+                or environment_binding.parameter_boundary_body.get("expanded_rule_snapshot_digest")
+                    != self.rule_snapshot_digest
+            ):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_ENVIRONMENT_BOUNDARY_CONSTRAINT_MISMATCH")
         element_bindings = getattr(constraint, "relation_constraint_element_bindings", ())
         if element_bindings and (
             not isinstance(element_bindings, tuple)
