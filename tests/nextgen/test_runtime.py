@@ -157,3 +157,67 @@ def test_runtime_rejects_postcondition_witness_that_does_not_match_output():
  assert "OPERATION_POSTCONDITION_WITNESS_VALUE_MISMATCH" in result.primary.failed_obligations
  assert not result.accepted_candidate
  assert result.executable is False
+
+
+
+def test_runtime_binds_verified_preclassification_into_nmind_before_independent_checkers():
+ from lcse_nextgen.locality import LogicLayer,ReductionAnchor
+ from lcse_nextgen.model import CheckStatus,StructureDynamics,TemporalBinding
+ from test_structure_preclassification import _preclassification,_scope,_classification,_evaluate
+
+ node=sample()
+ pre=_preclassification(("target:account",),scope_id="tenant-a",claim_ref="claim:account")
+ scope=_scope(("target:account",),scope_id="tenant-a",claim_ref="claim:account")
+ evaluation=_evaluate(pre,scope,(_classification("target:account"),))
+ anchor=ReductionAnchor(
+  target_ref="target:account",semantic_base_ref="semantic:base:v1",
+  scope_id="tenant-a",semantic_version="sem:v1",logic_layer=LogicLayer.ONTOLOGICAL,
+  step1_complete=True,stable_reference=True,m1_status=CheckStatus.PASS,
+  m2_status=CheckStatus.PASS,m3_status=CheckStatus.PASS,
+  dynamics=StructureDynamics.STATIC,temporal_binding=TemporalBinding.NON_TEMPORAL,
+ )
+ request=replace(
+  request_for(node),structure_preclassification=pre,
+  structure_preclassification_evaluation=evaluation,reduction_anchor=anchor,
+ )
+ result=make_runtime(node).evaluate(request)
+ assert result.accepted_candidate
+ assert any(item["stage"]=="STRUCTURE_REDUCTION_BRANCH_BINDING" for item in result.trace)
+ assert result.trace[-1]["stage"]=="CHECKER_COMPARISON"
+ assert len(result.result_digest)==64
+
+
+def test_runtime_blocks_unknown_preclassification_before_domain_proposal():
+ from lcse_nextgen.locality import LogicLayer,ReductionAnchor
+ from lcse_nextgen.model import CheckStatus,StructureDynamics,TemporalBinding
+ from lcse_nextgen.structure_preclassification import StructurePreclassificationEvaluationStatus
+ from test_structure_preclassification import _preclassification
+ from types import SimpleNamespace
+
+ node=sample()
+ pre=_preclassification(("target:account",),scope_id="tenant-a",claim_ref="claim:account")
+ evaluation=SimpleNamespace(
+  status=StructurePreclassificationEvaluationStatus.UNKNOWN,
+  preclassification_digest=pre.preclassification_digest,plan=None,result_digest="a"*64,
+ )
+ anchor=ReductionAnchor(
+  target_ref="target:account",semantic_base_ref="semantic:base:v1",
+  scope_id="tenant-a",semantic_version="sem:v1",logic_layer=LogicLayer.ONTOLOGICAL,
+  step1_complete=True,stable_reference=True,m1_status=CheckStatus.PASS,
+  m2_status=CheckStatus.PASS,m3_status=CheckStatus.PASS,
+  dynamics=StructureDynamics.STATIC,temporal_binding=TemporalBinding.NON_TEMPORAL,
+ )
+ class NeverCalledDomain:
+  def propose(self,request):
+   raise AssertionError("domain proposal must not run before required preclassification is determinate")
+ request=replace(
+  request_for(node),structure_preclassification=pre,
+  structure_preclassification_evaluation=evaluation,reduction_anchor=anchor,
+ )
+ runtime=StructuralRuntime(
+  domain=NeverCalledDomain(),meta_logic=Meta(node.meta_logic),constraints=Constraints(node.constraints),
+  evidence=Evidence(node.evidence_value),operation_registry=operation_registry_for(node),
+ )
+ result=runtime.evaluate(request)
+ assert result.primary.verdict is Verdict.UNRESOLVED
+ assert "RUNTIME_STRUCTURE_REDUCTION_PLAN_NOT_DETERMINATE" in result.errors

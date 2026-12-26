@@ -30,6 +30,9 @@ class OperationRequest:
     evidence_refs: tuple[str, ...]
     semantic_candidate_refs: tuple[str, ...] = ()
     trace: tuple[Mapping[str, Any], ...] = ()
+    structure_preclassification: Any | None = None
+    structure_preclassification_evaluation: Any | None = None
+    reduction_anchor: Any | None = None
 
 
 @dataclass(frozen=True)
@@ -134,6 +137,46 @@ class StructuralRuntime:
             return ("RUNTIME_OPERATION_CONDITION_CONTRACT_INVALID",)
         if any(not isinstance(x,Mapping) for x in request.trace):
             return ("RUNTIME_TRACE_INVALID",)
+        reduction_context = (
+            request.structure_preclassification,
+            request.structure_preclassification_evaluation,
+            request.reduction_anchor,
+        )
+        if any(item is not None for item in reduction_context):
+            if not all(item is not None for item in reduction_context):
+                return ("RUNTIME_STRUCTURE_REDUCTION_CONTEXT_INCOMPLETE",)
+            from .locality import ReductionAnchor
+            from .structure_preclassification import (
+                StructurePreclassification, StructurePreclassificationEvaluationResult,
+                StructurePreclassificationEvaluationStatus,
+            )
+            preclassification, evaluation, anchor = reduction_context
+            if (
+                not isinstance(preclassification, StructurePreclassification)
+                or not isinstance(evaluation, StructurePreclassificationEvaluationResult)
+                or not isinstance(anchor, ReductionAnchor)
+            ):
+                return ("RUNTIME_STRUCTURE_REDUCTION_CONTEXT_TYPE_INVALID",)
+            if preclassification.validate():
+                return ("RUNTIME_STRUCTURE_REDUCTION_PRECLASSIFICATION_INVALID",)
+            if (
+                preclassification.scope_id != op.scope_id
+                or preclassification.scope_id != target.scope_id
+                or anchor.scope_id != op.scope_id
+                or anchor.target_ref != target.target_ref
+                or target.target_ref not in preclassification.structure_refs
+            ):
+                return ("RUNTIME_STRUCTURE_REDUCTION_SCOPE_OR_TARGET_MISMATCH",)
+            if evaluation.status is not StructurePreclassificationEvaluationStatus.DETERMINATE:
+                return ("RUNTIME_STRUCTURE_REDUCTION_PLAN_NOT_DETERMINATE",)
+            if (
+                evaluation.preclassification_digest != preclassification.preclassification_digest
+                or evaluation.plan is None
+                or evaluation.plan.preclassification_digest != preclassification.preclassification_digest
+                or len(evaluation.result_digest) != 64
+                or len(evaluation.plan.plan_digest) != 64
+            ):
+                return ("RUNTIME_STRUCTURE_REDUCTION_PLAN_DIGEST_MISMATCH",)
         if not isinstance(target.required_conditions, tuple) or not target.required_conditions or any(
             not isinstance(x,str) or not x.strip() for x in target.required_conditions
         ):
@@ -183,7 +226,22 @@ class StructuralRuntime:
             return RuntimeResult(validation, None, False, errors=("RUNTIME_CLOCK_INVALID",))
         issues = self._invalid_request(request)
         if issues:
-            validation = self._failed_validation(request, issues[0])
+            issue = issues[0]
+            evaluation = getattr(request, "structure_preclassification_evaluation", None)
+            status_value = getattr(getattr(evaluation, "status", None), "value",
+                                   getattr(evaluation, "status", None))
+            if issue == "RUNTIME_STRUCTURE_REDUCTION_PLAN_NOT_DETERMINATE" and status_value == "CONFLICT":
+                validation = OperationValidation(
+                    Verdict.UNRESOLVED, (), (), (issue,), (),
+                    getattr(getattr(request, "operation", None), "scope_id", ""),
+                    getattr(getattr(request, "operation", None), "semantic_version", ""),
+                )
+            else:
+                unresolved = (
+                    issue == "RUNTIME_STRUCTURE_REDUCTION_PLAN_NOT_DETERMINATE"
+                    and status_value in {"UNKNOWN", "UNSUPPORTED"}
+                )
+                validation = self._failed_validation(request, issue, unresolved=unresolved)
             return RuntimeResult(validation, None, False, errors=issues)
 
         trace: list[Mapping[str, Any]] = []
@@ -272,6 +330,42 @@ class StructuralRuntime:
                 proposal.postcondition_witnesses, proposal.readback_contract,
                 proposal.postcondition_contract_required,
             )
+            structure_reduction_binding_digest = ""
+            if request.structure_preclassification is not None:
+                from .structure_reduction_branch_adapter import (
+                    StructureReductionKernelBindingStatus, apply_reduction_binding_to_nmind,
+                    bind_structure_reduction_plan,
+                )
+                binding = bind_structure_reduction_plan(
+                    request.structure_preclassification,
+                    request.structure_preclassification_evaluation,
+                    request.reduction_anchor,
+                    meta,
+                )
+                trace.append({
+                    "stage": "STRUCTURE_REDUCTION_BRANCH_BINDING",
+                    "status": binding.status.value,
+                    "binding_digest": binding.binding_digest,
+                    "plan_digest": binding.plan_digest,
+                })
+                if binding.status is not StructureReductionKernelBindingStatus.BOUND:
+                    issue = "RUNTIME_STRUCTURE_REDUCTION_BINDING_" + binding.status.value
+                    unresolved = binding.status in {
+                        StructureReductionKernelBindingStatus.UNKNOWN,
+                        StructureReductionKernelBindingStatus.UNSUPPORTED,
+                        StructureReductionKernelBindingStatus.CONFLICT,
+                    }
+                    validation = self._failed_validation(request, issue, unresolved=unresolved)
+                    if binding.status is StructureReductionKernelBindingStatus.CONFLICT:
+                        validation = OperationValidation(
+                            Verdict.UNRESOLVED, (), (), (issue,), (),
+                            request.operation.scope_id, request.operation.semantic_version,
+                        )
+                    return RuntimeResult(
+                        validation, None, False, errors=(issue,), trace=tuple(trace),
+                    )
+                node = apply_reduction_binding_to_nmind(node, binding)
+                structure_reduction_binding_digest = binding.binding_digest
             primary = validate_nmind(node)
             trace.append({"stage": "PRIMARY_STRUCTURAL_CHECK", "verdict": primary.verdict.value})
             independent = self.independent_checker.verify(node)
@@ -313,6 +407,7 @@ class StructuralRuntime:
                 "independent": asdict(independent), "checker_agreement": agreement,
                 "readback_status": readback_status,
                 "readback_contract_ref": readback_contract_ref,
+                "structure_reduction_binding_digest": structure_reduction_binding_digest,
             })
             return RuntimeResult(
                 primary, independent, agreement, False, "NOT_GRANTED",

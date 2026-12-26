@@ -65,19 +65,20 @@ def _preclassification(
     structures=("structure:one",), *, assessments=None,
     category=CategoryLogicMode.ORDINARY_A_NOT_A,
     ecology=EcologicalMode.SINGLE_STRUCTURE,
-    **kwargs,
+    scope_id="scope:one", claim_ref="claim:one", **kwargs,
 ):
     return StructurePreclassification.create(
-        task_ref="task:one", scope_id="scope:one", claim_ref="claim:one",
+        task_ref="task:one", scope_id=scope_id, claim_ref=claim_ref,
         structure_refs=tuple(structures),
         assessments=assessments or _assessments(category=category, ecology=ecology),
         **kwargs,
     )
 
 
-def _scope(structures=("structure:one",), *, relation_constraints=(), temporary_contract=None):
+def _scope(structures=("structure:one",), *, relation_constraints=(), temporary_contract=None,
+           scope_id="scope:one", claim_ref="claim:one"):
     return SimpleNamespace(
-        scope_id="scope:one", claim_ref="claim:one", scope_digest="d" * 64,
+        scope_id=scope_id, claim_ref=claim_ref, scope_digest="d" * 64,
         object_domain=SimpleNamespace(entries=tuple(
             SimpleNamespace(object_ref=ref) for ref in structures
         )),
