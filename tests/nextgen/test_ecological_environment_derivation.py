@@ -1147,6 +1147,44 @@ def test_environment_derivation_schema5_artifact_is_a_complete_typed_certificate
     assert result.status is EcologicalRelationSemanticStatus.PROVEN
 
 
+def test_schema5_artifact_rejects_noncanonical_partial_r01_constraint():
+    args = _world()
+    artifact, certificate, target_contract, evidence_snapshot, rule_snapshot = (
+        _build_typed_r01_artifact(args)
+    )
+    from lcse_nextgen.relation_semantics import ecological_relation_assignment_digest
+
+    partial_obligations = ("PARTICIPANT_P_ID_VALID",)
+    constraint = args["constraint"]
+    forged_constraint = replace(
+        constraint,
+        proof_obligation_kinds=partial_obligations,
+        proof_target_assignment_digest=ecological_relation_assignment_digest(
+            constraint.relation_kind,
+            constraint.relation_constraint_basis_digest,
+            partial_obligations,
+            constraint.required_proof_refs,
+            constraint.relation_constraint_element_bindings,
+            constraint.environment_parameter_ref,
+            constraint.environment_parameter_proof_ref,
+            constraint.parameter_boundary_digest,
+            constraint.environment_parameter_boundary,
+        ),
+    )
+    issues = artifact.validate_against(
+        certificate=certificate,
+        constraint=forged_constraint,
+        scope_snapshot=args["scope_snapshot"],
+        evidence_snapshot=evidence_snapshot,
+        rule_snapshot=rule_snapshot,
+        target_contract=target_contract,
+    )
+    assert (
+        "ECOLOGICAL_PROOF_ARTIFACT_R01_CANONICAL_OBLIGATION_SET_INCOMPLETE"
+        in issues
+    )
+
+
 def _replace_relation_obligation_witness(args, obligation_kind, subject_ref, mutate):
     artifact = args["artifact"]
     certificate = args["relation_certificate"]

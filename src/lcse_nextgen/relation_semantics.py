@@ -55,6 +55,67 @@ class EcologicalRelationKind(str, Enum):
     LOGICAL_ABSOLUTE_DOMAIN = "LOGICAL_ABSOLUTE_DOMAIN"
 
 
+_COMMON_ECOLOGICAL_RELATION_PROOF_OBLIGATIONS = (
+    "PARTICIPANT_P_ID_VALID",
+    "PARTICIPANT_IDENTITY_INDEPENDENCE",
+    "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
+    "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING",
+    "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
+    "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+    "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+)
+
+_RELATION_SPECIFIC_PROOF_OBLIGATIONS = {
+    EcologicalRelationKind.ENVIRONMENT_DERIVATION: (
+        "ENVIRONMENT_PARAMETER_ANCHORED",
+        "SOURCE_CORE_PRESERVED",
+        "SOURCE_NON_ALIENATION",
+        "TARGETS_INDEPENDENT",
+        "TARGET_DENIAL_COLLAPSES_SOURCE_CORE",
+    ),
+    EcologicalRelationKind.ENVIRONMENT_EVOLUTION: (
+        "ENVIRONMENT_PARAMETER_ANCHORED",
+        "SOURCE_CORE_BREAKAGE",
+        "SOURCE_CATEGORICAL_ALIENATION",
+        "TARGET_IDENTITY_NONINHERITANCE",
+        "EVOLUTION_DENIAL_COLLAPSES_SOURCE_AND_TARGET_IDENTITY",
+    ),
+    EcologicalRelationKind.NECESSARY_CAUSAL_POSITION_GENERATION: (
+        "NO_EXTERNAL_ENVIRONMENT",
+        "SOURCE_PRECEDES_TARGET",
+        "TARGET_DEPENDS_ON_SOURCE",
+        "TARGET_CANNOT_PRECEDE_SOURCE",
+        "SOURCE_UNIQUELY_GENERATES_TARGET",
+        "TARGET_EMPIRICAL_FAILURE_DOES_NOT_FALSIFY_SOURCE",
+    ),
+    EcologicalRelationKind.SYMBIOSIS: (
+        "BIDIRECTIONAL_NECESSITY",
+        "SYNCHRONOUS_GENERATION",
+        "SYNCHRONOUS_FAILURE",
+        "SAME_LOGIC_LAYER",
+        "SAME_GOAL",
+        "SAME_BOUNDARY",
+    ),
+}
+
+
+def ecological_relation_proof_obligation_kinds(
+    kind: EcologicalRelationKind,
+) -> tuple[str, ...]:
+    """Return the canonical typed obligation set for supported relation preconditions.
+
+    This is a normative schema helper, not evidence that a relation's semantic
+    checker is complete or that its availability gate may be enabled.
+    """
+    if not isinstance(kind, EcologicalRelationKind):
+        return ()
+    specific = _RELATION_SPECIFIC_PROOF_OBLIGATIONS.get(kind)
+    if specific is None:
+        return ()
+    return _COMMON_ECOLOGICAL_RELATION_PROOF_OBLIGATIONS + specific
+
+
+
 class EcologicalRelationAvailability(str, Enum):
     FORMALIZED = "FORMALIZED"
     DECLARED_NOT_FORMALIZED = "DECLARED_NOT_FORMALIZED"
@@ -620,48 +681,7 @@ def resolve_ecological_relation_preconditions(
             ("ECOLOGICAL_RELATION_SEMANTICS_NOT_FORMALIZED",), inputs.kind, (),
         )
 
-    common_obligations = (
-        "PARTICIPANT_P_ID_VALID",
-        "PARTICIPANT_IDENTITY_INDEPENDENCE",
-        "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
-        "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING",
-        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
-        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
-        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
-    )
-    relation_obligations = {
-        EcologicalRelationKind.ENVIRONMENT_DERIVATION: (
-            "ENVIRONMENT_PARAMETER_ANCHORED",
-            "SOURCE_CORE_PRESERVED",
-            "SOURCE_NON_ALIENATION",
-            "TARGETS_INDEPENDENT",
-            "TARGET_DENIAL_COLLAPSES_SOURCE_CORE",
-        ),
-        EcologicalRelationKind.ENVIRONMENT_EVOLUTION: (
-            "ENVIRONMENT_PARAMETER_ANCHORED",
-            "SOURCE_CORE_BREAKAGE",
-            "SOURCE_CATEGORICAL_ALIENATION",
-            "TARGET_IDENTITY_NONINHERITANCE",
-            "EVOLUTION_DENIAL_COLLAPSES_SOURCE_AND_TARGET_IDENTITY",
-        ),
-        EcologicalRelationKind.NECESSARY_CAUSAL_POSITION_GENERATION: (
-            "NO_EXTERNAL_ENVIRONMENT",
-            "SOURCE_PRECEDES_TARGET",
-            "TARGET_DEPENDS_ON_SOURCE",
-            "TARGET_CANNOT_PRECEDE_SOURCE",
-            "SOURCE_UNIQUELY_GENERATES_TARGET",
-            "TARGET_EMPIRICAL_FAILURE_DOES_NOT_FALSIFY_SOURCE",
-        ),
-        EcologicalRelationKind.SYMBIOSIS: (
-            "BIDIRECTIONAL_NECESSITY",
-            "SYNCHRONOUS_GENERATION",
-            "SYNCHRONOUS_FAILURE",
-            "SAME_LOGIC_LAYER",
-            "SAME_GOAL",
-            "SAME_BOUNDARY",
-        ),
-    }
-    proof_obligation_kinds = common_obligations + relation_obligations[inputs.kind]
+    proof_obligation_kinds = ecological_relation_proof_obligation_kinds(inputs.kind)
     issues: list[str] = []
     participants = inputs.participant_refs if isinstance(inputs.participant_refs, tuple) else ()
     participants_valid = (

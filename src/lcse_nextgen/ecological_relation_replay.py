@@ -16,6 +16,7 @@ from .relation_semantics import (
     EcologicalEnvironmentParameterBoundaryV1,
     EcologicalRelationConstraint, EcologicalRelationConstraintElementProofInput,
     EcologicalRelationKind,
+    ecological_relation_proof_obligation_kinds,
 )
 
 
@@ -783,6 +784,15 @@ class EcologicalRelationProofArtifact:
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_BINDING_MISMATCH")
         if self.schema_version == "lcse-ecological-relation-proof/5":
+            if (
+                constraint.proof_obligation_kinds
+                != ecological_relation_proof_obligation_kinds(
+                    EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+                )
+            ):
+                issues.append(
+                    "ECOLOGICAL_PROOF_ARTIFACT_R01_CANONICAL_OBLIGATION_SET_INCOMPLETE"
+                )
             environment_binding = self.environment_derivation_binding
             constraint_boundary = getattr(
                 constraint, "environment_parameter_boundary", None,
