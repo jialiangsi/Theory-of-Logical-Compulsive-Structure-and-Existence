@@ -93,3 +93,14 @@ See `01_THEORY_AND_COMPUTATION/STRUCTURAL_COMPUTATION_ORCHESTRATION_ALGORITHMS_V
 
 
 - Follow-up CI run `51887273137` for code commit `bd1f377d...` completed successfully across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha PostgreSQL acceptance.
+
+
+## 10. ODC-02A semantic hardening (2026-12-26)
+
+- Preclassification contract schema is now `LCSE-STRUCTURE-PRECLASSIFICATION/1.1.0`.
+- The canonical reduction plan preserves explicit branch-specific contracts: binary-opposition contract; temporary-local contract; protocol and paradox triggers; relation constraints; participant structure-reduction proof bindings; synchronization contract; shared semantic base; synchronous reducer.
+- Verification roles are separated: assessment verifier, evidence verifier, branch-contract verifier, participant-proof verifier. Participant P(S) proof refs are never passed through the branch-contract verifier.
+- NON_DECISIONAL keeps M3 core identity checks enabled while disabling only M3 complement exhaustiveness, aligned with `locality.bind_reduction_branch_meta_logic`.
+- PARADOX_CONFLICT returns `UNSUPPORTED` until the typed paradox protocol exists; the closure adapter maps this to `UNDECIDABLE`, not DETERMINATE.
+- CI run `51888997705`: 948 passed / 6 skipped on Python 3.11, with Python 3.12/3.13 green; PostgreSQL 16 integration green; Alpha Compose acceptance green.
+- Still not end-to-end accepted: the verified plan has not yet been converted into a composite `ReductionAnchor` / `MetaLogicContext` binding consumed by the Nmind/kernel execution path. This is the next distinct subunit; do not rebuild the seven-step reducer, EAG-PS, P_id, or relation semantics.

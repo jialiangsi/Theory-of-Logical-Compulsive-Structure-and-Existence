@@ -167,7 +167,7 @@ class StructurePreclassification:
     evidence_verifier_ref: str = "checker:lcse.structure-preclassification-evidence/1.0"
     branch_contract_verifier_ref: str = "checker:lcse.structure-reduction-branch-contract/1.0"
     participant_proof_verifier_ref: str = "checker:lcse.participant-structure-reduction-proof/1.0"
-    version: str = "LCSE-STRUCTURE-PRECLASSIFICATION/1.0.0"
+    version: str = "LCSE-STRUCTURE-PRECLASSIFICATION/1.1.0"
 
     def body(self) -> dict[str, Any]:
         return {

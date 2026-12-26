@@ -107,7 +107,7 @@
 
 分支计划 `StructureReductionPlan` 是对既有标准七步还原和专项流程的确定性路由选择，至少绑定五维结果、参与结构、所需步骤、分支集合、关系约束引用和触发器引用。它不是 P(S) 证明，不是关系证明，也不等于还原执行成功。每个 assessment、证据、专项分支契约/触发器和参与结构还原证明必须由职责分离的 verifier 验证：preclassification verifier、evidence verifier、branch-contract verifier、participant-proof verifier。参与结构 P(S) 证明不得交给分支契约 verifier 代验；分支执行器/同步契约不得交给 assessment verifier 代验。失败/未知时不签发确定计划。
 
-计划和五维预判摘要必须绑定任务、claim、局域 scope、对象/语义/证据快照及签名目标契约。结构引用必须属于局域对象域和任务身份目标；证据引用必须属于冻结证据快照；关系引用必须对应局域关系约束；临时本体、时态和内嵌标尺分支必须绑定相应边界契约。该机制只决定当前任务所需分支，不扩展全域义务。
+计划和五维预判摘要必须绑定任务、claim、局域 scope、对象/语义/证据快照及签名目标契约。结构引用必须属于局域对象域和任务身份目标；证据引用必须属于冻结证据快照；关系引用必须对应局域关系约束；临时本体、时态和内嵌标尺分支必须绑定相应边界契约。该机制只决定当前任务所需分支，不扩展全域义务。分支计划必须显式保留 opposition/temporary-local/protocol/paradox/relation/synchronization/shared-base/reducer 等契约引用，以及参与结构 P(S) 证明绑定；不能把这些不同语义的引用压成同一种 trigger。验证职责严格分离：assessment、evidence、branch contract、participant P(S) proof 分别由各自 verifier 负责。悖论冲突分支在专用形式协议未实现前返回 UNSUPPORTED（应用闭合映射为 UNDECIDABLE），不得因为触发器引用可验证就生成可执行计划。
 
 `StructureInformationTaxonomyRegistry` 的四元类/24细类和五要素必要性评估继续独立运行：五维预判负责“选择哪一种还原/约束分支”，四元类/24细类负责“当前结构信息属于哪些类型”，五要素负责“当前目标需要哪些结构要件”。三者必须通过 task/scope/structure/evidence digest 绑定，不得互相替代。
 

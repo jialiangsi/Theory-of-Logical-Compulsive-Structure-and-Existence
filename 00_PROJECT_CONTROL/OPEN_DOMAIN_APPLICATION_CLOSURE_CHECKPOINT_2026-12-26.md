@@ -102,3 +102,11 @@ This addendum supplements, and does not replace, the live API checks required ab
 - Python 3.11 / 3.12 / 3.13: SUCCESS
 - PostgreSQL 16 tenant RLS/store integration: SUCCESS
 - Alpha PostgreSQL acceptance Compose harness: SUCCESS
+
+
+## Live recovery addendum — 2026-12-26 03:17 UTC
+
+- Verified code checkpoint: `dcd65bec57b37317d8be9f76dcacf2c282e636f7a2fcd81edbc0a2ba464e144c`.
+- CI run `51888997705` SUCCESS: Python 3.11 = 948 passed / 6 skipped; Python 3.12 and 3.13 green; PostgreSQL 16 tenant RLS/store integration green; Alpha acceptance Compose green.
+- Preclassification schema version advanced to 1.1.0. Branch plans now preserve explicit contracts and participant proof refs; four verifier roles are separated. Paradox branch is UNSUPPORTED; non-decisional M3 semantics align with existing locality binder.
+- Next distinct unit: composite typed branch-plan binding to existing `ReductionAnchor` and `MetaLogicContext`, then handoff into Nmind/kernel. Do not duplicate existing locality branch gate, seven-step reducer, EAG-PS, P_id or relation semantics.

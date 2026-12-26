@@ -101,3 +101,8 @@
 | ODC-02A | `structure_preclassification.py`; five orthogonal dimensions; canonical `StructureReductionPlan`; verifier-gated assessment/evidence/trigger refs; scope and target-contract digest binding | Planner CI run 51885307793 green; scope evidence-axis binding added in commit 471c59f and test fixture correction in 1bc2107; latest run must be checked live | Not the seven-step executor, not P(S)/P_id proof, not R(S_n) proof, not yet closure-adapter/pipeline-integrated; do not mark ODC complete |
 
 CI run 51887273137 confirms the adapter's explicit UNKNOWN-result preservation and canonical unresolved-presentation test pass across the full matrix.
+
+## J. ODC-02A semantic hardening
+
+The five-axis plan now carries explicit branch-specific contracts and participant P(S) proof bindings. Four verifier roles are distinct (assessment/evidence/branch-contract/participant-proof). NON_DECISIONAL preserves M3 identity checks and suppresses only complement exhaustiveness. PARADOX_CONFLICT is explicitly UNSUPPORTED until its typed protocol exists. CI 51888997705 green. Remaining: composite branch-plan → existing `ReductionAnchor` / `MetaLogicContext` / Nmind kernel handoff; this must reuse existing locality/kernel code.
+
