@@ -176,6 +176,12 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
     assert handoff.candidate_id == candidate_id
     assert handoff.p_id_receipt_ref == receipt.receipt_ref
     assert handoff.p_id_receipt_digest == digest(asdict(receipt))
+
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_PROTOCOL_APPLICATION_CLOSURE_NOT_BOUND"):
+        service.handoff(
+            result, candidate_id, replace(sir, application_closure_digest="f" * 64), now=now,
+        )
+    assert len(runtime.calls) == 1
     assert handoff.sir_hash
     assert handoff.protocol_hash
     assert handoff.lifecycle_state == "VALIDATING"

@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from lcse_nextgen.dsl_to_sir_v2 import assemble_sir_v2
 from lcse_nextgen.sir_v2_backend import compile_sir_v2_to_backend
-from lcse_nextgen.sir_v2 import validate_sir_v2
+from lcse_nextgen.sir_v2 import validate_sir_v2, sir_v2_hash, sir_v2_payload
 from lcse_nextgen.sir_v2_protocol import (
     compile_sir_v2_to_protocol, verify_sir_v2_protocol_artifact, derive_sir_v2_external_rule_refs,
 )
@@ -328,3 +328,16 @@ def test_sir_v2_rejects_typed_readback_provider_and_postcondition_digest_tamperi
     assert not verified.valid
     assert any("OUTPUT_CONTRACT" in issue for issue in verified.issues)
 
+
+
+
+def test_application_closure_digest_is_hash_bound_into_sir_without_changing_legacy_empty_hashes():
+    sir, context, _registry, _backend, _receipt, _protocol = prepared_inputs()
+    assert "application_closure_digest" not in sir_v2_payload(sir)
+    bound = replace(sir, application_closure_digest="c" * 64)
+    assert sir_v2_payload(bound)["application_closure_digest"] == "c" * 64
+    assert sir_v2_hash(bound) != sir_v2_hash(sir)
+    assert validate_sir_v2(bound, context=validation_context(context)).valid
+    malformed = replace(sir, application_closure_digest="not-a-digest")
+    validation = validate_sir_v2(malformed, context=validation_context(context))
+    assert "SIR_V2_APPLICATION_CLOSURE_DIGEST_INVALID" in validation.issues
