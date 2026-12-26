@@ -1121,7 +1121,7 @@ def test_environment_derivation_artifact_binding_is_canonical_and_target_complet
         node for node in denial.source_certificate.nodes
         if node.node_ref == denial.source_certificate.root_node_ref
     )
-    witness_body = denial_args["artifact"].environment_derivation_binding.denial_witness_bindings[0].witness_body
+    witness_body = args["artifact"].environment_derivation_binding.denial_witness_bindings[0].witness_body
     baseline_receipt = baseline_record.receipt
     binding = EcologicalEnvironmentDerivationArtifactBinding(
         source_ref="object:a",

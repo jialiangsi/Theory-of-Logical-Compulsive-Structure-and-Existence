@@ -1475,7 +1475,7 @@ def _environment_derivation_semantics(
             or durable.source_ref != source_ref
             or durable.target_refs != targets
             or dict(durable.parameter_boundary_body) != boundary.body()
-            or durable.baseline_parent_proof_ref != source_core_ref
+            or durable.baseline_parent_proof_ref != source_core_refs[0]
             or durable.baseline_source_proof_ref != baseline_proof_ref
             or durable.baseline_source_receipt_ref != getattr(baseline_receipt, "receipt_ref", "")
             or durable.baseline_source_contract_ref != getattr(baseline_receipt, "identity_contract_ref", "")
