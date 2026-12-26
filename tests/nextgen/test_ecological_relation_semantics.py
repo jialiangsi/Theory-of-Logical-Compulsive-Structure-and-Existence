@@ -545,3 +545,51 @@ def test_nested_baseline_p_id_attestation_is_independently_replayed_by_worker():
     assert profile._verify_p_id_attestation(
         bundle, tampered_attestation, NOW,
     ) is False
+
+
+def test_thirteen_relation_taxonomy_keeps_two_formalized_and_eleven_fail_closed():
+    # The taxonomy has thirteen same-rank ecological relations. The separate-rank
+    # LOGICAL_ABSOLUTE_DOMAIN placeholder is deliberately not part of this count.
+    expected_formalized = {
+        EcologicalRelationKind.BOUNDARY_EXCLUSION,
+        EcologicalRelationKind.BINARY_OPPOSITION,
+    }
+    expected_unformalized = {
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        EcologicalRelationKind.NECESSARY_CAUSAL_POSITION_GENERATION,
+        EcologicalRelationKind.SET,
+        EcologicalRelationKind.CORRESPONDENCE_MAPPING,
+        EcologicalRelationKind.ISOMORPHISM,
+        EcologicalRelationKind.INTERACTION,
+        EcologicalRelationKind.SYMBIOSIS,
+        EcologicalRelationKind.FAMILY_STRUCTURE,
+        EcologicalRelationKind.PARASITISM_CONTROL,
+        EcologicalRelationKind.RECURSIVE_SELF_FEEDBACK,
+    }
+    ecological_kinds = set(EcologicalRelationKind) - {
+        EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN,
+    }
+    assert len(ecological_kinds) == 13
+    assert len(expected_formalized) == 2
+    assert len(expected_unformalized) == 11
+    assert expected_formalized.isdisjoint(expected_unformalized)
+    assert expected_formalized | expected_unformalized == ecological_kinds
+
+    for kind in expected_formalized:
+        assert ecological_relation_availability(kind).value == "FORMALIZED"
+    for kind in expected_unformalized:
+        assert ecological_relation_availability(kind).value == "DECLARED_NOT_FORMALIZED"
+        scope, snapshot, constraint, identity_evidence = _relation_fixture(kind)
+        result = verify_ecological_relation_semantics(
+            constraint=constraint,
+            scope_snapshot=scope,
+            evidence_snapshot_digest=snapshot.snapshot_digest,
+            participant_identity_evidence=identity_evidence,
+        )
+        assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+        assert result.issues == ("ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED",)
+
+    assert ecological_relation_availability(
+        EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN
+    ).value == "RESERVED_NON_OPERATIONAL"
