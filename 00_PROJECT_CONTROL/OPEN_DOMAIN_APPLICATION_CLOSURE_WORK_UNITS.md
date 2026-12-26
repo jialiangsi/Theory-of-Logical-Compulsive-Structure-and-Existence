@@ -268,3 +268,16 @@ The user has explicitly required all eleven remaining relations to reach ACCEPTE
 Live HEAD at the latest audit: `adcf4236f6c741a358bba7f753af62890629955c18a5df889014abb719640e38`; repository API `pushed_at`: `2026-12-26T18:43:38Z`; CI run `51991754069` SUCCESS across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose/API image validation.
 
 R01 is PARTIAL: existing semantic verifier and typed counterfactual witness component exist; latest added component tests pass, but public availability remains DECLARED_NOT_FORMALIZED. Relation-root certificate, end-to-end positive/negative counterfactual replay and admission acceptance remain outstanding. R02..R11 are SPECIFIED in V0.1 draft only, not implemented/accepted. Do not mark any of the eleven ACCEPTED based on draft truth conditions or precondition scaffolds.
+
+
+
+## R01 continuation checkpoint — 2026-12-27 recovery
+
+- Live code HEAD: `fa1ad710e9b4060c68d60608729061d186b5aa9e05537e289b0e02c2fc74de78`; repository API `pushed_at=2026-12-26T19:05:46Z`.
+- Parent `bc0d87f...` corrected the R01 semantic contract/implementation mismatch: environment derivation accepts one source and one or more independently identified targets. The plural root binding is canonical; the singular binding remains only for historical one-target certificates. Per-target counterfactual denial coverage remains mandatory.
+- Commit `0f9d30c...` separated four-valued conflict from unknown in participant P_id projection and counterfactual denial-witness validation. Conflict now remains an explicit `EcologicalRelationSemanticStatus.CONFLICT`; unknown remains inconclusive. This is a semantic-state correction inside ODC-05-R01, not a new work unit.
+- The first run for `0f9d30c...` exposed two existing compatibility assertions requiring the legacy `TRUTH_TABLE_NOT_CLOSED` diagnostic for UNKNOWN. Commit `fa1ad71...` retained that diagnostic alongside the more precise UNKNOWN/CONFLICT codes; no tests were weakened.
+- CI run `51994415032` for `fa1ad71...` is **SUCCESS**: Python 3.11/3.12/3.13, PostgreSQL 16 tenant RLS/store integration, and Alpha Compose/API image validation all passed.
+- R01 status remains **PARTIAL — not ACCEPTED**. The public availability registry remains `DECLARED_NOT_FORMALIZED`. This checkpoint does not establish a complete relation-root certificate, full independent V6 replay/admission success, or PostgreSQL persisted end-to-end relation witness.
+- Next acceptance work remains inside existing ODC-05-R01: complete the real root-certificate and typed-obligation witness path; independently replay positive and per-target negative counterfactual proofs through the worker/V6 bundle; verify admission gate, artifact/certificate readback, durable PostgreSQL audit state, source/target/sibling identity independence, tamper/revocation/scope invalidation and failure states. Only then may R01 be marked ACCEPTED and its availability enabled.
+- R02–R11 remain SPECIFIED only. No SCO work has started. ODC-01–ODC-10 are reused and must not be rebuilt; only concrete regressions may reopen their code.

@@ -131,7 +131,16 @@ Next coding order: R01-R03 (reuse existing derivation artifact/denial witness an
 - Taxonomy count is **13 same-rank ecological relation kinds**. Exactly **2** currently have bounded executable formal semantics (boundary mutual exclusion and binary opposition); exactly **11** remain to be completed. `ODC-05-R01..R11` name those eleven work units only; they do not redefine the taxonomy as eleven relations. `LOGICAL_ABSOLUTE_DOMAIN` is separate-rank and outside the thirteen.
 - User has explicitly directed that all eleven be formally implemented and accepted before Stage 1 SCO begins. This is a mandatory program gate, not optional task-driven scope. Per-operation enumeration remains prohibited: the system only evaluates relation kinds selected by the task dependency manifest.
 - Normative semantic draft: `01_THEORY_AND_COMPUTATION/ODC_05_ELEVEN_RELATION_FORMAL_SEMANTICS_V0_1.md` (SPECIFIED only, not implementation acceptance).
-- R01: existing semantic path and typed counterfactual witness are partial; component witness serialization/tamper/UNKNOWN/CONFLICT tests pass in CI. R01 public availability remains DECLARED_NOT_FORMALIZED and relation-level end-to-end root certificate + independent replay/admission fixtures are still missing. Do not enable R01 yet.
+- R01: existing semantic path supports one source and one-or-more independent targets, with plural root binding canonical and per-target denial witness coverage. Four-valued CONFLICT is now distinct from UNKNOWN in P_id projection and denial-witness validation. CI run 51994415032 passed across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose/API image. R01 remains PARTIAL: public availability is DECLARED_NOT_FORMALIZED; complete relation-root certificate + independent V6 replay/admission + durable PostgreSQL end-to-end acceptance are still outstanding. Do not enable R01 yet.
 - R02..R11: semantic contracts are drafted; no relation-specific complete executable checker, persisted witness/replay, adversarial acceptance or enabled admission path is established.
 
 **Mandatory sequence:** finish R01..R11 independently; run cross-kind confusion/exclusion and all-thirteen registry tests; verify the two existing formalized kinds were not regressed; execute proof-certificate/independent replay and PostgreSQL admission integration; then close ODC-05 with an evidence matrix. Only after ODC-05 is ACCEPTED may Stage 1 SCO start. ODC-01..04 and ODC-06..10 stay closed and reused; no reopening their completed infrastructure.
+
+
+
+## R01 continuation checkpoint — 2026-12-27
+
+- Verified code HEAD: `fa1ad710e9b4060c68d60608729061d186b5aa9e05537e289b0e02c2fc74de78`; repository API `pushed_at=2026-12-26T19:05:46Z`.
+- CI run `51994415032`: SUCCESS — Python 3.11/3.12/3.13, PostgreSQL 16 tenant RLS/store integration, Alpha Compose and API image validation.
+- R01 now has explicit multi-target derivation semantics and distinct CONFLICT/UNKNOWN evidence states; compatibility diagnostic for UNKNOWN remains preserved.
+- R01 is still PARTIAL and must remain unavailable for public admission until the real relation-root proof, independent V6 replay, admission and durable PostgreSQL acceptance path passes. R02–R11 are not started beyond their normative draft. Mandatory order remains unchanged.
