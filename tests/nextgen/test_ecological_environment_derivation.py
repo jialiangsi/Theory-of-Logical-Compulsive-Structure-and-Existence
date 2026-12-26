@@ -204,10 +204,10 @@ def _world():
     assert expanded_identity_record_a is not None
     assert expanded_identity_record_b is not None
 
-    participant_p_id_proof_refs = (
+    participant_p_id_proof_refs = tuple(sorted((
         "proof:p-id:" + expanded_identity_record_a.receipt.receipt_ref.removeprefix("p-id-receipt-sha256:"),
         "proof:p-id:" + expanded_identity_record_b.receipt.receipt_ref.removeprefix("p-id-receipt-sha256:"),
-    )
+    )))
     element = EcologicalRelationConstraintElementProofInput(
         constraint_ref="constraint:delegated-agency:boundary",
         constraint_proof_ref="proof:Rsn:established:test",
