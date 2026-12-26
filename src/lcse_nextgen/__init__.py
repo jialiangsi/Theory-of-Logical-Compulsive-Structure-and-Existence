@@ -652,3 +652,22 @@ __all__ += [
     "StructureInformationEvaluationResult", "evaluate_structure_information_task",
     "verify_structure_information_task_evaluation",
 ]
+
+from .structure_preclassification import (
+    PreclassificationDimension, PreclassificationStatus, CategoryLogicMode,
+    IdentityDynamicsMode, TemporalBindingMode, CriterionMode, EcologicalMode,
+    LogicProtocolMode, ReductionStep, ReductionBranch,
+    StructurePreclassificationAssessment, StructurePreclassification,
+    StructureReductionPlan, StructurePreclassificationEvaluationStatus,
+    StructurePreclassificationEvaluationResult, evaluate_structure_preclassification,
+    verify_structure_preclassification_evaluation,
+)
+__all__ += [
+    "PreclassificationDimension", "PreclassificationStatus", "CategoryLogicMode",
+    "IdentityDynamicsMode", "TemporalBindingMode", "CriterionMode", "EcologicalMode",
+    "LogicProtocolMode", "ReductionStep", "ReductionBranch",
+    "StructurePreclassificationAssessment", "StructurePreclassification",
+    "StructureReductionPlan", "StructurePreclassificationEvaluationStatus",
+    "StructurePreclassificationEvaluationResult", "evaluate_structure_preclassification",
+    "verify_structure_preclassification_evaluation",
+]
