@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from enum import Enum
-from typing import Iterable
+from typing import Callable, Iterable
 
 from .application_closure import (
     ApplicationClosureStatus,
@@ -33,6 +33,7 @@ class OutsideScopeDisposition(str, Enum):
 class TaskObligationManifest:
     manifest_ref: str
     request_ref: str
+    scope_id: str
     scope_digest: str
     target_contract_digest: str
     obligations: tuple[ClosureObligation, ...]
@@ -45,6 +46,7 @@ class TaskObligationManifest:
         for field, value in (
             ("manifest_ref", self.manifest_ref),
             ("request_ref", self.request_ref),
+            ("scope_id", self.scope_id),
             ("generator_ref", self.generator_ref),
             ("version", self.version),
         ):
@@ -87,6 +89,7 @@ class TaskObligationManifest:
             "version": self.version,
             "manifest_ref": self.manifest_ref,
             "request_ref": self.request_ref,
+            "scope_id": self.scope_id,
             "scope_digest": self.scope_digest,
             "target_contract_digest": self.target_contract_digest,
             "generator_ref": self.generator_ref,
@@ -124,15 +127,23 @@ def evaluate_manifest_bound_closure(
     contract: LocalApplicationClosureContract,
     manifest: TaskObligationManifest,
     obligations: Iterable[ClosureObligation],
+    *,
+    manifest_verifier: Callable[[TaskObligationManifest], bool],
 ) -> ManifestBoundClosureResult:
     """Evaluate closure only after exact manifest/frame/obligation binding."""
     if not isinstance(manifest, TaskObligationManifest):
         raise TypeError("OBLIGATION_MANIFEST_TYPE_INVALID")
     manifest_issues = list(manifest.validate())
+    if not callable(manifest_verifier):
+        manifest_issues.append("OBLIGATION_MANIFEST_TRUST_VERIFIER_REQUIRED")
+    elif manifest_verifier(manifest) is not True:
+        manifest_issues.append("OBLIGATION_MANIFEST_TRUST_VERIFICATION_FAILED")
     if not isinstance(contract, LocalApplicationClosureContract):
         raise TypeError("APPLICATION_CLOSURE_CONTRACT_TYPE_INVALID")
     if manifest.request_ref != contract.request_ref:
         manifest_issues.append("OBLIGATION_MANIFEST_REQUEST_MISMATCH")
+    if manifest.scope_id != contract.scope_id:
+        manifest_issues.append("OBLIGATION_MANIFEST_SCOPE_ID_MISMATCH")
     if manifest.scope_digest != contract.scope_digest:
         manifest_issues.append("OBLIGATION_MANIFEST_SCOPE_MISMATCH")
     if manifest.target_contract_digest != contract.target_contract_digest:
