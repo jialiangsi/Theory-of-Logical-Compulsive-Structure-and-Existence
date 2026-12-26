@@ -525,7 +525,7 @@ def test_branch_binding_never_overrides_base_meta_logic_failure():
         m1_status=CheckStatus.PASS, m2_status=CheckStatus.PASS, m3_status=CheckStatus.PASS,
         dynamics=StructureDynamics.STATIC, temporal_binding=TemporalBinding.NON_TEMPORAL,
     )
-    base = MetaLogicContext(CheckStatus.FAIL, *([CheckStatus.PASS] * 12))
+    base = MetaLogicContext(*([CheckStatus.PASS] * 13), m1_identity=CheckStatus.FAIL)
     binding = bind_structure_reduction_plan(pre, evaluation, anchor, base)
     assert binding.status is StructureReductionKernelBindingStatus.INVALID
     assert "BASE_META_LOGIC_M1_FAILURE_CANNOT_BE_OVERRIDDEN" in binding.issues
