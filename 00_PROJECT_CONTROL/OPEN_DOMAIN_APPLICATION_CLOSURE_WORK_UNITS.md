@@ -357,3 +357,11 @@ The following work extends the existing canonical artifact/replay/store assets; 
 - CI [52007175472](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52007175472) passed all five jobs.
 - The schema/5 R01 binding now rejects malformed environment-boundary shapes/digests, noncanonical or malformed target-projection tuples, missing/duplicate/non-target denial proof bindings and invalid witness bindings. New adversarial assertions cover malformed target digests and absent denial coverage.
 - ODC-05-R01.2 remains PARTIAL, not accepted. The full 12-obligation artifact still needs to be assembled into the existing real signed P_id/V6/PostgreSQL fixture, independently replayed, persisted/read back, and carried through admission/handoff. Do not create another harness.
+
+
+### R01.2 validate_against binding increment — 2026-12-27
+
+- Code HEAD 35449b55ac3d18f81bff5f2d62935890fb308f21ee990ce5b93139fcc52b275d; API pushed_at 2026-12-26T20:59:21Z.
+- CI [52007819524](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52007819524) passed all five jobs.
+- Schema/5 validate_against now executes the typed proof-reference-node binding checks (proof ref, source identity, rule, output effect/digest, relation scope/evidence/rule snapshots) rather than skipping them; it also binds the schema/5 environment boundary to the exact EcologicalRelationConstraint boundary and expanded scope/evidence/rule snapshot digests.
+- R01.2 remains PARTIAL. The complete 12-obligation canonical artifact graph still needs to be constructed and accepted in the existing R01 proof fixture, then composed into the existing real V6/PostgreSQL path. No R01 acceptance or public gate enablement.

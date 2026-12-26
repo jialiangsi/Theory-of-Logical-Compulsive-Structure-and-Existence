@@ -708,3 +708,12 @@ Tests cover disjoint and overlapping P_id extensions, exhaustive binary partitio
 - R01 schema/5 typed binding validation was hardened for malformed parameter-boundary bodies, digest mismatch, malformed/noncanonical target projection tuples, duplicate or missing denial proof refs, and per-target witness coverage. Added negative assertions for malformed target projection digests and missing denial bindings.
 - This remains ODC-05-R01.2 PARTIAL. The existing real V6/PostgreSQL fixture has not yet been upgraded from the legacy two-obligation artifact; no positive 12-obligation V6 replay, durable PostgreSQL R01 readback, SATISFIED admission or authorized handoff is claimed. Public relation availability remains fail-closed.
 - Continue by extending the existing real two-P_id/V6/PostgreSQL fixture; preserve its negative path and do not create a parallel harness.
+
+
+## Live engineering checkpoint — 2026-12-27 (R01.2 schema/5 verifier binding)
+
+- Repository API pushed_at: 2026-12-26T20:59:21Z; branch research/open-domain-application-closure-2026-12-26; code HEAD 35449b55ac3d18f81bff5f2d62935890fb308f21ee990ce5b93139fcc52b275d.
+- Current-head CI [52007819524](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52007819524) SUCCESS, all five jobs passed: Python 3.11/3.12/3.13, PostgreSQL 16 tenant/RLS/store, Alpha Compose/API deployment and image build.
+- Schema/5 now also runs the existing typed proof-reference-node verification loop during validate_against (previously this loop only covered schemas 3/4), and validate_against cross-binds the R01 environment boundary to the actual EcologicalRelationConstraint, expanded scope basis, evidence snapshot and rule snapshot.
+- R01.2 remains PARTIAL. This closes validation gaps in the artifact contract but does not yet demonstrate the complete 12-obligation schema/5 artifact in the real V6/PostgreSQL fixture. No positive V6 replay, positive durable readback, SATISFIED admission or authorized handoff is claimed. Public relation availability remains fail-closed.
+- Next: construct the canonical schema/5 artifact and 12 obligation-node graph in the existing private R01 semantic fixture, then transplant the same verified contract into the existing signed-P_id/V6/PostgreSQL integration. No parallel harness.

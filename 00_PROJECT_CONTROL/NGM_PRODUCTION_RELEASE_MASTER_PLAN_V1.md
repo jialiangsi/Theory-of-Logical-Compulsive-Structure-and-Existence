@@ -190,3 +190,11 @@ A real partial V6/PostgreSQL ecological path already exists: `test_two_real_part
 - CI [52007175472](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52007175472) SUCCESS, all five jobs passed (Python 3.11/3.12/3.13; PostgreSQL 16 tenant/RLS/store; Alpha Compose/API/image).
 - Hardened schema/5 R01 artifact validation: parameter boundary schema/anchors/digest fields and boundary digest are checked; target projections must be canonical tuple bindings with valid SHA-256 digests; denial bindings must be typed, unique by proof ref, cover every target exactly, and each witness must validate. Added malformed projection and missing-denial adversarial assertions.
 - R01.2 remains PARTIAL. Full real V6 artifact composition, 12-obligation independent replay, positive PostgreSQL readback, SATISFIED admission and authorized handoff remain outstanding. R01 public availability stays fail-closed; R02–R11 remain untouched; ODC-05 OPEN; SCO blocked.
+
+
+## Live program checkpoint — 2026-12-27 (schema/5 validate_against closure)
+
+- API pushed_at 2026-12-26T20:59:21Z; code HEAD 35449b55ac3d18f81bff5f2d62935890fb308f21ee990ce5b93139fcc52b275d on research/open-domain-application-closure-2026-12-26.
+- CI [52007819524](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52007819524) SUCCESS across all five jobs (Python 3.11/3.12/3.13; PostgreSQL 16 tenant/RLS/store; Alpha Compose/API/image).
+- Schema/5 artifact validate_against now verifies each typed proof-reference node in the relation certificate and checks that the environment parameter boundary exactly matches the relation constraint and expanded scope/evidence/rule snapshot bindings.
+- R01.2 remains PARTIAL, not accepted; full canonical 12-obligation certificate graph and real V6/PostgreSQL positive integration remain outstanding. R01 public availability remains DECLARED_NOT_FORMALIZED; R02–R11 untouched; ODC-05 OPEN; SCO blocked.
