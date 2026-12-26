@@ -195,6 +195,8 @@ class OpenDomainSIRBuilder:
             raise ValueError("OPEN_DOMAIN_SIR_P_ID_RECORD_BINDING_INVALID")
         instant = self._result_time(result)
         scope_snapshot = self.scope_resolver.resolve(principal, request, now=instant)
+        if self.scope_resolver.verify(scope_snapshot, principal, now=instant) is not True:
+            raise ValueError("OPEN_DOMAIN_SIR_SCOPE_SNAPSHOT_UNVERIFIED")
         structure_preclassification = getattr(scope_snapshot, "structure_preclassification", None)
         structure_preclassification_evaluation = getattr(
             result.application_closure, "structure_preclassification_evaluation", None,
@@ -221,8 +223,7 @@ class OpenDomainSIRBuilder:
         elif structure_preclassification_evaluation is not None:
             raise ValueError("OPEN_DOMAIN_SIR_UNBOUND_STRUCTURE_PRECLASSIFICATION_EVALUATION")
         if (
-            not self.scope_resolver.verify(scope_snapshot, principal, now=instant)
-            or scope_snapshot.tenant_ref != tenant_ref
+            scope_snapshot.tenant_ref != tenant_ref
             or scope_snapshot.scope_id != result.scope_id
             or scope_snapshot.scope_digest != result.result_scope_digest
             or scope_snapshot.claim_ref != result.claim_id
@@ -314,16 +315,39 @@ class OpenDomainSIRBuilder:
         if not target_nodes:
             raise ValueError("OPEN_DOMAIN_SIR_REDUCTION_PLAN_TARGET_NMIND_MISSING")
         plan_branches = {item.value for item in plan.branches}
-        if "NON_DECISIONAL_M1_M2" in plan_branches:
+        has_non_decisional = "NON_DECISIONAL_M1_M2" in plan_branches
+        has_temporary = "TEMPORARY_LOCAL_ONTOLOGY" in plan_branches
+        has_multi = bool({"MULTI_STRUCTURE_SERIAL", "MULTI_STRUCTURE_SYNCHRONOUS"} & plan_branches)
+        has_binary_opposition = "CLOSED_BINARY_DUAL_CORE" in plan_branches
+        has_paradox = "PARADOX_CONFLICT" in plan_branches
+        protocol_non_decisional = (
+            getattr(getattr(plan, "logic_protocol_mode", None), "value", "") == "NON_DECISIONAL"
+        )
+        if (
+            has_paradox
+            or protocol_non_decisional is not has_non_decisional
+            or (
+                has_non_decisional
+                and (has_temporary or has_multi or has_binary_opposition)
+            )
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_REDUCTION_PLAN_BRANCH_UNSUPPORTED")
+        if has_non_decisional:
             expected_branches = {"NON_DECISIONAL"}
+            expected_primary_branch = "NON_DECISIONAL"
         else:
             expected_branches = set()
-            if "TEMPORARY_LOCAL_ONTOLOGY" in plan_branches:
+            if has_temporary:
                 expected_branches.add("TEMPORARY_LOCAL_ONTOLOGY")
-            if {"MULTI_STRUCTURE_SERIAL", "MULTI_STRUCTURE_SYNCHRONOUS"} & plan_branches:
+            if has_multi:
                 expected_branches.add("MULTI_STRUCTURE")
             if not expected_branches:
                 expected_branches.add("STANDARD")
+            expected_primary_branch = (
+                "TEMPORARY_LOCAL_ONTOLOGY" if has_temporary
+                else "MULTI_STRUCTURE" if has_multi
+                else "STANDARD"
+            )
         for node in target_nodes:
             events = tuple(
                 event for event in node.trace
@@ -339,9 +363,9 @@ class OpenDomainSIRBuilder:
                 event.get("preclassification_digest") != plan.preclassification_digest
                 or event.get("plan_digest") != plan.plan_digest
                 or event.get("scope_id") != build_input.result.scope_id
-                or event.get("primary_branch") not in expected_branches
+                or event.get("primary_branch") != expected_primary_branch
                 or not isinstance(branches, tuple)
-                or not expected_branches.issubset(set(branches))
+                or set(branches) != expected_branches
                 or not isinstance(binding_digest, str) or len(binding_digest) != 64
                 or any(ch not in "0123456789abcdef" for ch in binding_digest)
                 or getattr(node, "meta_logic", None) is None
