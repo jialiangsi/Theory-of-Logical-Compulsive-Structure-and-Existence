@@ -1,6 +1,6 @@
 from dataclasses import replace
 import pytest
-from lcse_nextgen.model import ProtocolMode
+from lcse_nextgen.model import ProtocolMode, StructureDynamics, TemporalBinding
 from lcse_nextgen import (
  CheckStatus,ConstraintContext,Event,EventStatus,FourValue,IdentityChangePolicy,
  MetaLogicContext,Nmind,OperationContract,RelationAssertion,SemanticCandidate,ReductionAnchor,ReductionBranch,LogicLayer,
@@ -233,3 +233,54 @@ def test_typed_postcondition_contract_cannot_be_omitted_for_result_contract_targ
  assert result.verdict is Verdict.REJECTED
  assert "OPERATION_POSTCONDITION_WITNESS_COVERAGE_INVALID" in result.failed_obligations
  assert "OPERATION_READBACK_CONTRACT_REQUIRED" in result.failed_obligations
+
+
+
+def test_verified_reduction_binding_is_applied_to_nmind_and_kernel_validates():
+ from lcse_nextgen.structure_reduction_branch_adapter import (
+  StructureReductionKernelBinding,StructureReductionKernelBindingStatus,
+  apply_reduction_binding_to_nmind,
+ )
+ anchor=ReductionAnchor(
+  target_ref="target:account",semantic_base_ref="semantic:base:v1",scope_id="tenant-a",
+  semantic_version="sem:v1",logic_layer=LogicLayer.ONTOLOGICAL,step1_complete=True,
+  stable_reference=True,m1_status=CheckStatus.PASS,m2_status=CheckStatus.PASS,
+  m3_status=CheckStatus.PASS,dynamics=StructureDynamics.STATIC,
+  temporal_binding=TemporalBinding.NON_TEMPORAL,
+ )
+ decision=select_reduction_branch(anchor)
+ meta_context=bind_reduction_branch_meta_logic(meta(),anchor,decision)
+ binding=StructureReductionKernelBinding(
+  status=StructureReductionKernelBindingStatus.BOUND,
+  preclassification_digest="a"*64,plan_digest="b"*64,scope_id="tenant-a",
+  primary_branch=ReductionBranch.STANDARD,branch_decisions=(decision,),
+  primary_anchor=anchor,meta_logic_context=meta_context,
+ )
+ bound=apply_reduction_binding_to_nmind(sample(),binding)
+ assert bound.meta_logic==meta_context
+ assert bound.trace[-1]["binding_digest"]==binding.binding_digest
+ assert validate_nmind(bound).accepted
+ assert apply_reduction_binding_to_nmind(bound,binding)==bound
+
+
+def test_reduction_binding_cannot_be_applied_to_another_nmind_target():
+ from lcse_nextgen.structure_reduction_branch_adapter import (
+  StructureReductionKernelBinding,StructureReductionKernelBindingStatus,
+  apply_reduction_binding_to_nmind,
+ )
+ anchor=ReductionAnchor(
+  target_ref="different-target",semantic_base_ref="semantic:base:v1",scope_id="tenant-a",
+  semantic_version="sem:v1",logic_layer=LogicLayer.ONTOLOGICAL,step1_complete=True,
+  stable_reference=True,m1_status=CheckStatus.PASS,m2_status=CheckStatus.PASS,
+  m3_status=CheckStatus.PASS,dynamics=StructureDynamics.STATIC,
+  temporal_binding=TemporalBinding.NON_TEMPORAL,
+ )
+ decision=select_reduction_branch(anchor)
+ binding=StructureReductionKernelBinding(
+  status=StructureReductionKernelBindingStatus.BOUND,
+  preclassification_digest="a"*64,plan_digest="b"*64,scope_id="tenant-a",
+  primary_branch=ReductionBranch.STANDARD,branch_decisions=(decision,),
+  primary_anchor=anchor,meta_logic_context=bind_reduction_branch_meta_logic(meta(),anchor,decision),
+ )
+ with pytest.raises(ValueError,match="TARGET_MISMATCH"):
+  apply_reduction_binding_to_nmind(sample(),binding)

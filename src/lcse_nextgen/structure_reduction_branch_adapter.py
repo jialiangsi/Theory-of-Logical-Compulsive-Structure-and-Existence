@@ -18,7 +18,7 @@ from .locality import (
     bind_reduction_branch_meta_logic,
     select_reduction_branch,
 )
-from .model import MetaLogicContext, StructureDynamics, TemporalBinding
+from .model import MetaLogicContext, Nmind, StructureDynamics, TemporalBinding
 from .structure_preclassification import (
     CriterionMode,
     EcologicalMode,
@@ -264,4 +264,57 @@ def bind_structure_reduction_plan(
         StructureReductionKernelBindingStatus.BOUND, plan,
         primary=primary, decisions=tuple(decisions), primary_anchor=primary_anchor,
         meta=meta_logic,
+    )
+
+
+
+def apply_reduction_binding_to_nmind(
+    nmind: Nmind,
+    binding: StructureReductionKernelBinding,
+) -> Nmind:
+    """Apply a verified branch binding to an Nmind and preserve its audit trace."""
+    if not isinstance(nmind, Nmind):
+        raise TypeError("STRUCTURE_REDUCTION_NMIND_TYPE_INVALID")
+    if not isinstance(binding, StructureReductionKernelBinding):
+        raise TypeError("STRUCTURE_REDUCTION_BINDING_TYPE_INVALID")
+    if (
+        binding.status is not StructureReductionKernelBindingStatus.BOUND
+        or binding.meta_logic_context is None
+        or binding.primary_anchor is None
+        or binding.primary_branch is None
+        or not binding.branch_decisions
+        or any(not item.allowed for item in binding.branch_decisions)
+    ):
+        raise ValueError("STRUCTURE_REDUCTION_BINDING_NOT_APPLICABLE")
+    if not (
+        nmind.target_contract.scope_id == binding.scope_id
+        and nmind.target_contract.target_ref == binding.primary_anchor.target_ref
+        and binding.primary_anchor.scope_id == binding.scope_id
+        and any(item.branch is binding.primary_branch for item in binding.branch_decisions)
+    ):
+        raise ValueError("STRUCTURE_REDUCTION_BINDING_NMIND_TARGET_MISMATCH")
+
+    binding_digest = binding.binding_digest
+    if len(binding_digest) != 64 or any(ch not in "0123456789abcdef" for ch in binding_digest):
+        raise ValueError("STRUCTURE_REDUCTION_BINDING_DIGEST_INVALID")
+    for event in nmind.trace:
+        if event.get("event") == "STRUCTURE_REDUCTION_BRANCH_BINDING":
+            if event.get("plan_digest") == binding.plan_digest:
+                if event.get("binding_digest") == binding_digest:
+                    return nmind
+                raise ValueError("STRUCTURE_REDUCTION_BINDING_REPLAY_CONFLICT")
+
+    trace_event = {
+        "event": "STRUCTURE_REDUCTION_BRANCH_BINDING",
+        "preclassification_digest": binding.preclassification_digest,
+        "plan_digest": binding.plan_digest,
+        "binding_digest": binding_digest,
+        "scope_id": binding.scope_id,
+        "primary_branch": binding.primary_branch.value,
+        "branch_decisions": tuple(item.branch.value for item in binding.branch_decisions),
+    }
+    return replace(
+        nmind,
+        meta_logic=binding.meta_logic_context,
+        trace=tuple(nmind.trace) + (trace_event,),
     )

@@ -675,9 +675,9 @@ __all__ += [
 
 from .structure_reduction_branch_adapter import (
     StructureReductionKernelBindingStatus, StructureReductionKernelBinding,
-    bind_structure_reduction_plan,
+    bind_structure_reduction_plan, apply_reduction_binding_to_nmind,
 )
 __all__ += [
     "StructureReductionKernelBindingStatus", "StructureReductionKernelBinding",
-    "bind_structure_reduction_plan",
+    "bind_structure_reduction_plan", "apply_reduction_binding_to_nmind",
 ]
