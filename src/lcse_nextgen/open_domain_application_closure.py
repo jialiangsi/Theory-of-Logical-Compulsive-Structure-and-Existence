@@ -333,6 +333,7 @@ class OpenDomainApplicationClosureAdapter:
             "structure-information-contract:" + (si_contract_digest if _is_digest(si_contract_digest) else "UNVERIFIED") if structure_information_evaluation is not None else "structure-information:NOT_REQUIRED",
             "structure-information-classification:" + (si_classification_digest if _is_digest(si_classification_digest) else "UNVERIFIED") if structure_information_evaluation is not None else "structure-information:NOT_REQUIRED",
             "structure-information-registry:" + (si_registry_digest if _is_digest(si_registry_digest) else "UNVERIFIED") if structure_information_evaluation is not None else "structure-information:NOT_REQUIRED",
+            "structure-information-result:" + (si_result_digest if _is_digest(si_result_digest) else "UNVERIFIED") if structure_information_evaluation is not None else "structure-information:NOT_REQUIRED",
             "object-domain:" + scope.object_domain.snapshot_digest,
             "semantic-domain:" + scope.semantic_domain.snapshot_digest,
             "evidence-domain:" + scope.evidence_domain.snapshot_digest,

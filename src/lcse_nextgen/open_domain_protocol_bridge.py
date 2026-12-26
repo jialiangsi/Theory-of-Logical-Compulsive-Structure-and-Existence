@@ -144,6 +144,15 @@ class OpenDomainProtocolHandoffService:
             or result.relation_value not in {"NOT_REQUIRED", "SATISFIED", "TRUE"}
         ):
             raise ValueError("OPEN_DOMAIN_PROTOCOL_OPEN_DOMAIN_RESULT_NOT_EXECUTABLE")
+        closure = result.application_closure
+        closure_digest = getattr(closure, "result_digest", "")
+        if (
+            closure is None or not getattr(closure, "deterministic_closed", False)
+            or not isinstance(closure_digest, str) or len(closure_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in closure_digest)
+            or sir.application_closure_digest != closure_digest
+        ):
+            raise ValueError("OPEN_DOMAIN_PROTOCOL_APPLICATION_CLOSURE_NOT_BOUND")
         candidate_result = self._candidate_result(result, candidate_id)
         candidate_record = self.candidate_store.get(candidate_id)
         candidate_digest = (
@@ -246,6 +255,7 @@ class OpenDomainProtocolHandoffService:
             "candidate_id": candidate_id,
             "candidate_digest": candidate_digest,
             "sir_hash": sir_v2_hash(sir),
+            "application_closure_digest": closure_digest,
             "p_id_receipt_ref": binding.receipt_ref,
             "scope_digest": binding.scope_digest,
         })

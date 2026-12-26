@@ -8,7 +8,7 @@ and exact scope digest before deterministic assembly and independent replay.
 from __future__ import annotations
 
 from collections import OrderedDict
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from threading import RLock
 from typing import Any, Mapping, Protocol
@@ -40,6 +40,7 @@ class OpenDomainSIRBuildInput:
     evidence_snapshot: Any
     evidence_graph: EvidenceGraph
     now: datetime
+    application_closure_digest: str
 
 
 class OpenDomainSIRAssemblyProvider(Protocol):
@@ -115,8 +116,14 @@ class OpenDomainSIRBuilder:
             or result.claim_id != getattr(getattr(request, "claim", None), "claim_id", None)
             or result.scope_id != getattr(request, "scope_id", None)
             or not result.result_scope_digest or not result.evidence_snapshot_digest
+            or not getattr(getattr(result, "application_closure", None), "deterministic_closed", False)
         ):
             raise ValueError("OPEN_DOMAIN_SIR_OPEN_DOMAIN_RESULT_NOT_ADMITTED")
+        closure_digest = getattr(result.application_closure, "result_digest", "")
+        if not isinstance(closure_digest, str) or len(closure_digest) != 64 or any(
+            ch not in "0123456789abcdef" for ch in closure_digest
+        ):
+            raise ValueError("OPEN_DOMAIN_SIR_APPLICATION_CLOSURE_DIGEST_INVALID")
         matches = [item for item in result.candidates if item.candidate_id == candidate_id]
         if len(matches) != 1 or not matches[0].admissible:
             raise ValueError("OPEN_DOMAIN_SIR_CANDIDATE_RESULT_NOT_ADMISSIBLE")
@@ -256,6 +263,7 @@ class OpenDomainSIRBuilder:
         return OpenDomainSIRBuildInput(
             principal, request, result, candidate_id, candidate_record,
             candidate_digest, scope_snapshot, binding, identity_record, snapshot, graph, instant,
+            closure_digest,
         )
 
     @staticmethod
@@ -278,6 +286,7 @@ class OpenDomainSIRBuilder:
             or context.evidence_snapshot_ref != (
                 "evidence-snapshot-sha256:" + build_input.evidence_snapshot.snapshot_digest
             )
+            or context.application_closure_digest not in ("", build_input.application_closure_digest)
             or context.anchor.scope_id != result.scope_id
             or context.anchor.version != context.target_structure_version
             or context.anchor.precision != context.precision
@@ -299,6 +308,7 @@ class OpenDomainSIRBuilder:
         build_input = self._load_input(principal, request, result, candidate_id)
         context = self.assembly_provider.build_context(build_input)
         self._validate_context(context, build_input)
+        context = replace(context, application_closure_digest=build_input.application_closure_digest)
         fragments = self.assembly_provider.build_fragments(build_input)
         if not isinstance(fragments, tuple) or len(fragments) < 2:
             raise ValueError("OPEN_DOMAIN_SIR_FRAGMENTS_INVALID")
@@ -363,6 +373,7 @@ class OpenDomainSIRBuilder:
             or sir.target_structure_ref != binding.target_structure_ref
             or sir.identity_contract_ref != binding.identity_contract_ref
             or sir.evidence_snapshot_digest != result.evidence_snapshot_digest
+            or sir.application_closure_digest != build_input.application_closure_digest
             or sir.anchor.context_ref != (
                 "open-domain-scope-sha256:" + result.result_scope_digest
             )

@@ -185,6 +185,7 @@ class SIRV2AssemblyContext:
     additional_proof_obligations: tuple[SIRProofObligation, ...] = ()
     operation_registry: Any = None
     plan_context_resolver: Any = None
+    application_closure_digest: str = ""
 
 
 @dataclass(frozen=True)
@@ -430,6 +431,7 @@ def assemble_sir_v2(fragments: tuple[DSLToSIRFragment, ...],
         operation_snapshot_digest,proof_obligations,
         context.backend_requirements,readback_contracts,source_refs,
         postcondition_constraint_refs=postcondition_constraint_refs,
+        application_closure_digest=context.application_closure_digest,
     )
     validation_context={
         "schema_registry":context.schema_registry,

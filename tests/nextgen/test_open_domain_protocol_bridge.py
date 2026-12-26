@@ -65,8 +65,10 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
     backend_registry = signed_backend_registry(profile, now)
     scope_digest = "a" * 64  # P_id identity-local scope digest
     open_domain_scope_digest = "d" * 64  # broader committed OpenDomain scope digest
+    closure_digest = "c" * 64
     sir = replace(
         sir,
+        application_closure_digest=closure_digest,
         anchor=replace(
             sir.anchor,
             context_ref="open-domain-scope-sha256:" + open_domain_scope_digest,
@@ -152,6 +154,7 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
         result_scope_digest=open_domain_scope_digest,
         identity_lock_status="LOCKED_WITHIN_SCOPE",
         identity_bindings=(binding,),
+        application_closure=SimpleNamespace(deterministic_closed=True, result_digest=closure_digest),
     )
     runtime = ProtocolRuntime()
     service = OpenDomainProtocolHandoffService(

@@ -124,6 +124,7 @@ class SIRModuleV2:
     readback_contracts: tuple[SIRReadbackContract, ...]
     source_refs: tuple[str, ...]
     postcondition_constraint_refs: tuple[str, ...] = ()
+    application_closure_digest: str = ""
 
 
 @dataclass(frozen=True)
@@ -139,6 +140,8 @@ class SIRValidationV2:
 
 def sir_v2_payload(sir: SIRModuleV2) -> dict[str, Any]:
     payload = asdict(sir)
+    if not payload.get("application_closure_digest"):
+        payload.pop("application_closure_digest", None)
     # Omit the default EQ operator from canonical payloads so pre-extension
     # SIR/0.2 hashes remain stable; non-EQ semantics are hash-bound explicitly.
     for node in payload.get("think_graph", {}).get("nodes", ()):
@@ -505,7 +508,8 @@ def validate_sir_v2(sir: SIRModuleV2, *, context: Mapping[str, Any]) -> SIRValid
         or any(ch not in "0123456789abcdef" for ch in sir.evidence_snapshot_digest)):
         issues.append("SIR_V2_EVIDENCE_SNAPSHOT_DIGEST_INVALID")
     for name,value in (("execution_plan",sir.execution_plan_digest),
-        ("plan_context",sir.plan_context_digest),("operation_snapshot",sir.operation_snapshot_digest)):
+        ("plan_context",sir.plan_context_digest),("operation_snapshot",sir.operation_snapshot_digest),
+        ("application_closure",sir.application_closure_digest)):
         if value and (not isinstance(value,str) or len(value)!=64 or any(ch not in "0123456789abcdef" for ch in value)):
             issues.append("SIR_V2_"+name.upper()+"_DIGEST_INVALID")
     if not isinstance(sir.abstraction_layer, AbstractionLayer):
