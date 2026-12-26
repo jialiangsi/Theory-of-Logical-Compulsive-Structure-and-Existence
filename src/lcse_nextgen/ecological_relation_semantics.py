@@ -1397,6 +1397,84 @@ def _environment_derivation_semantics(
             "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_TARGET_COVERAGE_INCOMPLETE",
         )
 
+    # Schema/5 durable R01 artifact must be equivalent to the exact semantic
+    # inputs just independently recomputed above. This prevents a valid private
+    # semantic fixture from being paired with a different persisted witness set.
+    if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/5":
+        durable = getattr(artifact, "environment_derivation_binding", None)
+        baseline_receipt = getattr(baseline_record, "receipt", None)
+        baseline_proof_ref = (
+            "proof:p-id:" + getattr(baseline_receipt, "receipt_ref", "").removeprefix(
+                "p-id-receipt-sha256:"
+            )
+        )
+        expected_target_digests = tuple(
+            (target_ref, _projection_digest(target_projections[target_ref]))
+            for target_ref in targets
+        )
+        expected_denials = {
+            item.binding.proof_ref: item
+            for item in proof_reference_attestations
+            if getattr(getattr(item, "binding", None), "source_kind", None)
+                == "LOCAL_PROOF_CERTIFICATE"
+            and getattr(item.binding, "proof_ref", None) in transition_refs
+        }
+        durable_denials = {
+            item.proof_ref: item
+            for item in getattr(durable, "denial_witness_bindings", ())
+        }
+        denial_equivalent = len(durable_denials) == len(transition_refs)
+        for proof_ref in transition_refs:
+            attestation = expected_denials.get(proof_ref)
+            durable_item = durable_denials.get(proof_ref)
+            source_certificate = getattr(attestation, "source_certificate", None)
+            root_ref = getattr(source_certificate, "root_node_ref", "")
+            roots = tuple(
+                node for node in getattr(source_certificate, "nodes", ())
+                if getattr(node, "node_ref", None) == root_ref
+            )
+            assignment = (
+                roots[0].output_structure.get("assignment", {})
+                if len(roots) == 1 and isinstance(roots[0].output_structure, Mapping)
+                else {}
+            )
+            raw_witness = assignment.get("environment_denial_witness") if isinstance(
+                assignment, Mapping
+            ) else None
+            if (
+                durable_item is None
+                or not isinstance(raw_witness, Mapping)
+                or dict(durable_item.witness_body) != dict(raw_witness)
+            ):
+                denial_equivalent = False
+                break
+        if (
+            durable is None
+            or durable.validate(
+                participant_refs=tuple(constraint.participant_refs),
+                required_proof_refs=tuple(constraint.required_proof_refs),
+            )
+            or durable.source_ref != source_ref
+            or durable.target_refs != targets
+            or dict(durable.parameter_boundary_body) != boundary.body()
+            or durable.baseline_parent_proof_ref != source_core_ref
+            or durable.baseline_source_proof_ref != baseline_proof_ref
+            or durable.baseline_source_receipt_ref != getattr(baseline_receipt, "receipt_ref", "")
+            or durable.baseline_source_contract_ref != getattr(baseline_receipt, "identity_contract_ref", "")
+            or durable.baseline_source_scope_digest != getattr(baseline_receipt, "scope_digest", "")
+            or durable.baseline_source_certificate_digest != getattr(baseline_receipt, "certificate_digest", "")
+            or durable.baseline_candidate_language_digest != getattr(baseline_receipt, "candidate_language_digest", "")
+            or durable.baseline_source_projection_digest != _projection_digest(baseline_projection)
+            or durable.expanded_source_projection_digest != _projection_digest(expanded_source_projection)
+            or durable.target_projection_digests != expected_target_digests
+            or not denial_equivalent
+        ):
+            return result(
+                EcologicalRelationSemanticStatus.REJECTED,
+                "ECOLOGICAL_ENVIRONMENT_DURABLE_ARTIFACT_SEMANTIC_BINDING_MISMATCH",
+                extensions=tuple((key, value) for key, value in sorted(extensions.items())),
+            )
+
     # Relation constraints R(Sn) remain typed constraint elements, separate
     # from participant P_id identity extensions.
     if any(
