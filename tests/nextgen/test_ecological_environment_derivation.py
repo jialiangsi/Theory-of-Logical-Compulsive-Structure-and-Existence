@@ -349,15 +349,42 @@ def _world():
         truth_table=denial_truth_table,
         denial_evidence_refs=denial_evidence_refs,
     )
-    denial_root = SimpleNamespace(
-        node_ref="proof-node:environment-denial:B:test",
-        output_structure={"assignment": {
+    denial_rule_ref = "rule:lcse.ecological.environment.denial"
+    denial_rule_version = "1.0.0"
+    denial_rule_digest = digest({
+        "rule_ref": denial_rule_ref, "rule_version": denial_rule_version,
+    })
+    denial_output = {
+        "structure_ref": "structure:environment-denial:B",
+        "assignment": {
             "environment_denial_witness_digest": digest(denial_witness.body()),
-        }},
+        },
+        "effect": "LOCAL_PROOF:PROVEN",
+    }
+    denial_root = ProofCertificateNodeV2(
+        node_ref="proof-node:environment-denial:B:test",
+        rule_ref=denial_rule_ref,
+        rule_version=denial_rule_version,
+        rule_digest=denial_rule_digest,
+        input_node_refs=(),
+        input_slot_refs=(),
+        claim_ref="claim:environment-denial:B:test",
+        evidence_refs=denial_evidence_refs,
+        assumption_refs=(),
+        output_structure=denial_output,
+        output_digest=digest(denial_output),
     )
-    denial_certificate = SimpleNamespace(
-        root_node_ref=denial_root.node_ref, nodes=(denial_root,),
+    denial_certificate = ProofCertificateV2(
+        proof_ref=TRANSITION_REFS[0],
+        scope_digest=denial_scope_digest,
+        root_node_ref=denial_root.node_ref,
+        nodes=(denial_root,),
+        evidence_refs=denial_evidence_refs,
+        assumption_refs=(),
+        created_at=NOW.isoformat(),
+        rule_protocol_digest=rule_protocol_digest_v2((denial_root,)),
     )
+    assert denial_certificate.validate() == ()
 
     baseline_projection = _participant_projection(
         "object:a", baseline_contract, baseline_identity_record,
@@ -1059,6 +1086,16 @@ def test_environment_derivation_schema5_artifact_is_a_complete_typed_certificate
     artifact, certificate, target_contract, evidence_snapshot, rule_snapshot = _build_typed_r01_artifact(args)
     assert len(artifact.obligation_bindings) == 12
     assert artifact.schema_version == "lcse-ecological-relation-proof/5"
+    denial_attestation = next(
+        item for item in args["proof_reference_attestations"]
+        if item.binding.proof_ref == TRANSITION_REFS[0]
+    )
+    denial_binding = next(
+        item for item in artifact.proof_reference_bindings
+        if item.proof_ref == TRANSITION_REFS[0]
+    )
+    assert denial_attestation.source_certificate.validate() == ()
+    assert denial_binding.source_certificate_digest == denial_attestation.source_certificate.certificate_digest
     assert certificate.validate() == ()
     assert artifact.validate() == ()
     assert artifact.validate_against(
