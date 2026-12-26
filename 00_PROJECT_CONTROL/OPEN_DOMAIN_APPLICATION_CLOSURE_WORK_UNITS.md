@@ -164,3 +164,11 @@ The previous PARTIAL labels in the baseline table describe incomplete ODC accept
 | ODC-09 target lifecycle | TargetStructureContract, Event, ThinkGraph planning, protocol lifecycle state machine and durable coordinator | runtime 15; ThinkGraph 13; protocol coordinator 9 | Core target/operation/event lifecycle pieces exist. Remaining work is to bind S_target intent/conditions/path/result and stable-state criteria across the complete OpenDomain-to-protocol execution. |
 
 Test counts are named test functions in the audited current branch, not an aggregate claim of acceptance. The latest full CI run below remains the executable gate evidence.
+
+
+## 16. PostgreSQL composition completion for task-relative evaluators — 2026-12-26 14:37 UTC
+
+- PostgreSQL application composition now exposes and forwards three trusted dependencies: the task-relative four-meta-class/24-type/five-element evaluator, the five-axis preclassification preflight evaluator, and the manifest verifier plus verifier identity.
+- The superseded post-run-only preclassification resolver was removed. There is now one canonical preflight resolver; when a scope contains preclassification, it is mandatory, digest-bound, and must produce a canonical plan equal to StructurePreclassification.derive_plan(). A DETERMINATE result must also carry one valid classification digest per participant and all expected verified assessment/evidence/trigger/participant-proof refs.
+- A forged DETERMINATE result without a plan is explicitly rejected before OpenDomainPipeline execution. UNKNOWN and other non-DETERMINATE results remain explicit non-execution outcomes.
+- Commits: 7ae5a16 (remove obsolete resolver), ffbc307 (PostgreSQL factory evaluator/verifier wiring). Latest CI run 51961987193 SUCCESS across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose.

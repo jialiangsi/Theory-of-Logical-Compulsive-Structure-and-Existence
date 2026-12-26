@@ -139,3 +139,12 @@ Not started. The service currently evaluates the preclassification closure artif
 A direct source/test review confirms the earlier ODC-03..09 PARTIAL labels must not be interpreted as missing implementation. Existing functionality is distributed across: locality.py (scope-bound presentation and reduction-branch gates); eag_ps.py (finite P(S), minimum proof and independent certificate checkers); ps_identity.py (P_id source projection, receipt, contract, durable replay/renewal); relation_semantics.py and ecological_relation_semantics.py (typed relation preconditions and executable semantics); operations.py/runtime.py/thinkgraph.py (signed operation laws, Nmind checking and graph scheduling); proof_revalidation.py and PostgreSQL workers (incremental impact); SIR V2 and protocol coordinator (canonical lowering/readback lifecycle). The work-unit ledger records focused test counts and remaining integration boundaries. Do not rebuild these modules or relabel them as absent.
 
 Latest CI run 51960769320 SUCCESS on branch HEAD 88258cb... across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose. ODC-02D.1/.2 is verified. ODC-02D.3 and full application-level acceptance remain.
+
+
+## P. PostgreSQL application composition and preflight hardening — 2026-12-26 14:37 UTC
+
+- PostgreSQL application factory forwards the four-meta-class/24-type/five-element structure-information evaluation resolver, five-axis preflight evaluator, and manifest verifier/verifier identity.
+- The obsolete post-run preclassification resolver was removed; preflight is the sole evaluation boundary. DETERMINATE requires the exact canonical derived plan, one valid classification digest per participant, and complete verified assessment/evidence/trigger/participant-proof bindings. Forged or incomplete plans block before OpenDomainPipeline.
+- Latest full CI run 51961987193 SUCCESS on branch HEAD ffbc307... across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose.
+- ODC-02D.1/.2 complete and CI-verified. ODC-02D.3 cross-runtime branch execution/readback composition remains.
+- No Alpha API deployment is claimed; current Compose is PostgreSQL acceptance only.

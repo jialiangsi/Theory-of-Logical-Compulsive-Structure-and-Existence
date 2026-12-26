@@ -141,3 +141,13 @@ This addendum supplements, and does not replace, the live API checks required ab
 - ODC-02 taxonomy/evaluator: four meta-classes/24 types, orthogonal axes and task-relative five-element accounting exist with 9 evaluator tests and 9 taxonomy tests. Five-axis preclassification remains a separate branch-selection layer.
 - ODC-02D.1/.2 preflight boundary and PostgreSQL composition wiring are implemented and CI-verified. ODC-02D.3 cross-runtime execution/readback composition remains.
 - Alpha Compose green means PostgreSQL acceptance only; it does not deploy an API-serving Alpha service.
+
+
+## Live continuation addendum — 2026-12-26 14:37 UTC
+
+- Live branch HEAD: ffbc307d4d519e902c0565c733192e35db734137e7be5da4cfba9c06158eb376; repository API pushed_at at last live query: 2026-12-26T14:34:51Z.
+- Latest full Actions run 51961987193 for HEAD ffbc307... completed SUCCESS: Python 3.11/3.12/3.13, PostgreSQL 16 tenant/RLS/store integration, and Alpha Compose acceptance all green.
+- The PostgreSQL application factory now forwards the four-meta-class/24-type/five-element evaluation resolver, the five-axis preflight evaluator, and the manifest verifier/verifier identity. These are injected trusted dependencies; no fake domain provider or trust root is introduced.
+- The superseded post-run-only preclassification resolver has been removed. One preflight resolver now owns this function. A DETERMINATE result is accepted only if its plan exactly equals the canonical derived plan, has valid plan/result digests, includes one valid classification digest per participant, and contains every expected verified assessment/evidence/trigger/participant-proof reference. The forged-plan regression proves this fails before pipeline entry.
+- ODC-02D.1/.2 are IMPLEMENTED + TESTED + PostgreSQL-COMPOSED + CI-VERIFIED. ODC-02D.3 remains the explicit branch-plan application into the actual SIR/ThinkGraph/Nmind execution composition; do not mark it complete from preflight alone.
+- Alpha Compose is green but remains a PostgreSQL acceptance harness, not an API-serving Alpha deployment. Real OIDC/JWKS, generator/evidence/formal providers, KMS/HSM, execution/readback/compensation providers and operational hardening remain deployment prerequisites.
