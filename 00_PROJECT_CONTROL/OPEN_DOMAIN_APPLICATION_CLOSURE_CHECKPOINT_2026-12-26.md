@@ -110,3 +110,12 @@ This addendum supplements, and does not replace, the live API checks required ab
 - CI run `51888997705` SUCCESS: Python 3.11 = 948 passed / 6 skipped; Python 3.12 and 3.13 green; PostgreSQL 16 tenant RLS/store integration green; Alpha acceptance Compose green.
 - Preclassification schema version advanced to 1.1.0. Branch plans now preserve explicit contracts and participant proof refs; four verifier roles are separated. Paradox branch is UNSUPPORTED; non-decisional M3 semantics align with existing locality binder.
 - Next distinct unit: composite typed branch-plan binding to existing `ReductionAnchor` and `MetaLogicContext`, then handoff into Nmind/kernel. Do not duplicate existing locality branch gate, seven-step reducer, EAG-PS, P_id or relation semantics.
+
+
+## Live recovery addendum — 2026-12-26 03:31 UTC
+
+- Code checkpoint: `1f7c31dd05c24533152fae2abbf72e767fe40aadf1d270d85905b47001ae4e99` passed CI run `51890322242`.
+- Python 3.11: 954 passed / 6 skipped; Python 3.12 and 3.13 green; PostgreSQL 16 tenant RLS/store integration green; Alpha PostgreSQL acceptance Compose green.
+- ODC-02B branch-plan → existing locality branch gate → MetaLogicContext adapter is implemented/tested.
+- ODC-02C target/scope-bound Nmind application, trace digest and replay guard are implemented/tested; existing `validate_nmind` accepts the bound Nmind.
+- Next ODC-02D is the live pipeline preflight/runtime handoff. Current application service closure evaluation occurs after pipeline execution; do not misrepresent it as a preflight plan already controlling execution. Build the preflight boundary and connect the runtime-produced P(S)/P_id/relation proofs to the branch binding before claiming end-to-end closure.

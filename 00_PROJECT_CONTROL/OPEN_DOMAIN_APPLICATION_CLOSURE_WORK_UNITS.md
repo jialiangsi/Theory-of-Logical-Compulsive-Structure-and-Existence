@@ -104,3 +104,34 @@ See `01_THEORY_AND_COMPUTATION/STRUCTURAL_COMPUTATION_ORCHESTRATION_ALGORITHMS_V
 - PARADOX_CONFLICT returns `UNSUPPORTED` until the typed paradox protocol exists; the closure adapter maps this to `UNDECIDABLE`, not DETERMINATE.
 - CI run `51888997705`: 948 passed / 6 skipped on Python 3.11, with Python 3.12/3.13 green; PostgreSQL 16 integration green; Alpha Compose acceptance green.
 - Still not end-to-end accepted: the verified plan has not yet been converted into a composite `ReductionAnchor` / `MetaLogicContext` binding consumed by the Nmind/kernel execution path. This is the next distinct subunit; do not rebuild the seven-step reducer, EAG-PS, P_id, or relation semantics.
+
+
+## 11. ODC-02B — verified branch-plan to MetaLogicContext adapter
+
+<badge>IMPLEMENTED + TESTED</badge>
+
+- New module: `src/lcse_nextgen/structure_reduction_branch_adapter.py`.
+- Reuses the existing locality `ReductionAnchor`, `select_reduction_branch`, and `bind_reduction_branch_meta_logic`; it does not replace or fork them.
+- Verifies the evaluation's preclassification/plan digest and the completeness of assessment, evidence, branch-contract and participant-proof verification refs.
+- Builds branch decisions for the primary protocol branch and independently validates orthogonal temporary-local and multi-structure branches.
+- Keeps the composition boundary explicit: NON_DECISIONAL + temporary-local/multi/binary-opposition is UNSUPPORTED pending a composition proof; paradox is UNSUPPORTED.
+- Produces a typed `MetaLogicContext` and a canonical binding digest.
+
+## 12. ODC-02C — apply verified binding to Nmind
+
+<badge>IMPLEMENTED + TESTED</badge>
+
+- `apply_reduction_binding_to_nmind` applies the bound `MetaLogicContext` only when Nmind target and scope match the binding anchor.
+- Appends plan digest, binding digest, primary branch and branch-decision list to Nmind trace.
+- Same-plan/same-binding replay is idempotent; same-plan/different-binding replay is rejected.
+- The kernel acceptance test confirms the bound Nmind passes `validate_nmind`.
+
+## 13. ODC-02D — live application-pipeline handoff (NEXT)
+
+- Move/define the preclassification evaluation at the correct preflight boundary.
+- Pass the verified plan into the existing OpenDomainPipeline/reduction runtime before structural execution; do not evaluate it only after the pipeline has already run.
+- Feed the P(S)/P_id and relation proof results into the branch-binding adapter, apply the resulting MetaLogicContext to the actual Nmind created by the runtime, and preserve trace/readback.
+- Add end-to-end tests proving UNKNOWN/UNSUPPORTED preflight cannot execute a branch and DETERMINATE plan controls the intended branch.
+- This is integration work; do not rebuild the seven-step reducer, EAG-PS, P_id, relation semantics, or Nmind kernel.
+
+CI run `51890322242`: Python 3.11 = 954 passed / 6 skipped; Python 3.12/3.13 green; PostgreSQL 16 and Alpha acceptance Compose green.

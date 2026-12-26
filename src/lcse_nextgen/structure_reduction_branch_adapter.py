@@ -19,6 +19,8 @@ from .locality import (
     select_reduction_branch,
 )
 from .model import MetaLogicContext, Nmind, StructureDynamics, TemporalBinding
+VERSION = "LCSE-STRUCTURE-REDUCTION-KERNEL-BINDING/1.0.0"
+
 from .structure_preclassification import (
     CriterionMode,
     EcologicalMode,
@@ -80,6 +82,7 @@ class StructureReductionKernelBinding:
                 for field in fields(self.primary_anchor)
             }
         return {
+            "version": VERSION,
             "status": self.status.value,
             "preclassification_digest": self.preclassification_digest,
             "plan_digest": self.plan_digest,
@@ -306,6 +309,7 @@ def apply_reduction_binding_to_nmind(
 
     trace_event = {
         "event": "STRUCTURE_REDUCTION_BRANCH_BINDING",
+        "binding_version": VERSION,
         "preclassification_digest": binding.preclassification_digest,
         "plan_digest": binding.plan_digest,
         "binding_digest": binding_digest,

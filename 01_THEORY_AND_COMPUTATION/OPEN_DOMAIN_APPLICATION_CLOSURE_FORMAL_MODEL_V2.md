@@ -260,3 +260,9 @@ SIR 承载结构/运算语义和证明义务；RuleProtocol治理请求规则、
 - 不将SIR与RuleProtocol合并；
 - 不把当前Alpha验收等同生产GA；
 - 不把“输出一个状态”与“成功确定答案”混同。
+
+
+## 3.5. Verified reduction-plan to kernel binding
+
+The verified five-axis plan is translated through the existing `locality.select_reduction_branch` and `bind_reduction_branch_meta_logic` gates into a typed `MetaLogicContext`. The adapter preserves each applicable branch decision; temporary-local and multi-structure branches are independently checked and may compose under the classical protocol. NON_DECISIONAL combined with temporary-local, multi-structure, or binary-opposition branches remains UNSUPPORTED until a formal composition proof exists. PARADOX_CONFLICT remains UNSUPPORTED. The resulting binding is applied to Nmind only when target and scope match, and its plan/binding digests are appended to the Nmind trace. This adapter does not reimplement the seven-step reducer or the Nmind kernel.
+

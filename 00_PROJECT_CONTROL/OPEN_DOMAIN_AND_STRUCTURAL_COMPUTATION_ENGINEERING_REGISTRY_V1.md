@@ -106,3 +106,17 @@ CI run 51887273137 confirms the adapter's explicit UNKNOWN-result preservation a
 
 The five-axis plan now carries explicit branch-specific contracts and participant P(S) proof bindings. Four verifier roles are distinct (assessment/evidence/branch-contract/participant-proof). NON_DECISIONAL preserves M3 identity checks and suppresses only complement exhaustiveness. PARADOX_CONFLICT is explicitly UNSUPPORTED until its typed protocol exists. CI 51888997705 green. Remaining: composite branch-plan → existing `ReductionAnchor` / `MetaLogicContext` / Nmind kernel handoff; this must reuse existing locality/kernel code.
 
+
+
+## K. ODC-02B — branch-plan/meta-logic binding
+
+Implemented and tested in `structure_reduction_branch_adapter.py`. It composes existing locality branch decisions and emits a digest-bound MetaLogicContext. It is not a new reducer. Classical temporary-local + multi-structure branches are checked independently; non-decisional compositions that conflict with complement-exhaustiveness requirements remain unsupported.
+
+## L. ODC-02C — Nmind application
+
+Implemented and tested. Applies the verified MetaLogicContext to a target/scope-matching Nmind, adds replay-safe branch-binding trace, and passes the existing `validate_nmind` acceptance test.
+
+## M. ODC-02D — pipeline preflight/runtime handoff
+
+Not started. The service currently evaluates the preclassification closure artifact after pipeline execution; ODC-02D must establish a preflight plan handoff before structural execution and connect the post-P(S)/P_id proof results to the Nmind branch binding. This must reuse the existing OpenDomainPipeline, EAG-PS, P_id, relation semantics, locality gate and Nmind kernel.
+
