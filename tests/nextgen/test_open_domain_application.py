@@ -562,6 +562,6 @@ def test_external_manifest_verifier_is_bound_and_rejection_fails_closed():
         target_contract=_closure_target_contract(scope),
     )
     assert "manifest-verifier:checker:test-manifest-verifier/1.0" in closure.manifest.source_bindings
-    assert closure.bound_result.closure.status is ApplicationClosureStatus.INVALID
+    assert closure.bound_result.closure.status is ApplicationClosureStatus.INVALID_CONTRACT
     assert not closure.application_closed
     assert not closure.deterministic_closed
