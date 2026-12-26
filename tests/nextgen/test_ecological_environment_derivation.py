@@ -340,7 +340,7 @@ def _world():
     denial_root = SimpleNamespace(
         node_ref="proof-node:environment-denial:B:test",
         output_structure={"assignment": {
-            "environment_denial_witness": denial_witness.body(),
+            "environment_denial_witness_digest": digest(denial_witness.body()),
         }},
     )
     denial_certificate = SimpleNamespace(
@@ -370,6 +370,31 @@ def _world():
         "object:a": _projection_digest(expanded_source_projection),
         "object:b": _projection_digest(expanded_target_projection),
     }
+    baseline_receipt = baseline_identity_record.receipt
+    environment_binding = EcologicalEnvironmentDerivationArtifactBinding(
+        source_ref="object:a",
+        target_refs=("object:b",),
+        parameter_boundary_body=boundary.body(),
+        baseline_parent_proof_ref=SOURCE_CORE_REF,
+        baseline_source_proof_ref=(
+            "proof:p-id:" + baseline_receipt.receipt_ref.removeprefix("p-id-receipt-sha256:")
+        ),
+        baseline_source_receipt_ref=baseline_receipt.receipt_ref,
+        baseline_source_contract_ref=baseline_receipt.identity_contract_ref,
+        baseline_source_scope_digest=baseline_receipt.scope_digest,
+        baseline_source_certificate_digest=baseline_receipt.certificate_digest,
+        baseline_candidate_language_digest=baseline_receipt.candidate_language_digest,
+        baseline_source_projection_digest=_projection_digest(baseline_projection),
+        expanded_source_projection_digest=_projection_digest(expanded_source_projection),
+        target_projection_digests=(("object:b", _projection_digest(expanded_target_projection)),),
+        denial_witness_bindings=(
+            EcologicalEnvironmentDenialProofBinding(
+                target_ref="object:b",
+                proof_ref=TRANSITION_REFS[0],
+                witness_body=denial_witness.body(),
+            ),
+        ),
+    )
     witness_base = {
         "schema": "lcse-ecological-environment-obligation-witness/1",
         "relation_ref": RELATION_REF,
@@ -528,7 +553,7 @@ def _world():
         "relation_type": "env_derivation",
         "original_structure_id": "object:a",
         "derived_structure_id": "object:b",
-        "env_parameters": boundary.body(),
+        "environment_parameter_boundary_digest": boundary.boundary_digest,
         "original_ps_complete": True,
         "derived_independent_ontology": True,
         "negation_derived_trigger_original_ca": True,
@@ -591,6 +616,8 @@ def _world():
         required_proof_refs=constraint.required_proof_refs,
         relation_constraint_element_bindings=constraint.relation_constraint_element_bindings,
         obligation_bindings=tuple(obligation_bindings),
+        schema_version="lcse-ecological-relation-proof/5",
+        environment_derivation_binding=environment_binding,
     )
     relation_root_output = {
         "structure_ref": "structure:environment-derivation",
@@ -762,7 +789,18 @@ def _replace_transition_witness(args, witness, *, source_scope=None):
     attestation = _transition_attestation(args)
     root = attestation.source_certificate.nodes[0]
     assignment = dict(root.output_structure["assignment"])
-    assignment["environment_denial_witness"] = witness.body()
+    assignment["environment_denial_witness_digest"] = digest(witness.body())
+    durable = args["artifact"].environment_derivation_binding
+    args["artifact"].environment_derivation_binding = replace(
+        durable,
+        denial_witness_bindings=(
+            EcologicalEnvironmentDenialProofBinding(
+                target_ref="object:b",
+                proof_ref=TRANSITION_REFS[0],
+                witness_body=witness.body(),
+            ),
+        ),
+    )
     replacement_root = SimpleNamespace(
         node_ref=root.node_ref,
         output_structure={"assignment": assignment},
@@ -800,7 +838,7 @@ def test_environment_derivation_rejects_counterfactual_witness_digest_tampering(
     attestation = _transition_attestation(args)
     root = attestation.source_certificate.nodes[0]
     witness = EcologicalEnvironmentDenialWitnessV1.from_body(
-        root.output_structure["assignment"]["environment_denial_witness"]
+        args["artifact"].environment_derivation_binding.denial_witness_bindings[0].witness_body
     )
     _replace_transition_witness(
         args, replace(witness, witness_digest="0" * 64),
@@ -815,7 +853,7 @@ def test_environment_derivation_keeps_unknown_counterfactual_truth_inconclusive(
     attestation = _transition_attestation(args)
     root = attestation.source_certificate.nodes[0]
     witness = EcologicalEnvironmentDenialWitnessV1.from_body(
-        root.output_structure["assignment"]["environment_denial_witness"]
+        args["artifact"].environment_derivation_binding.denial_witness_bindings[0].witness_body
     )
     rows = []
     for candidate_ref, values in witness.truth_table:
@@ -837,7 +875,7 @@ def test_environment_derivation_reports_conflict_for_counterfactual_truth_confli
     attestation = _transition_attestation(args)
     root = attestation.source_certificate.nodes[0]
     witness = EcologicalEnvironmentDenialWitnessV1.from_body(
-        root.output_structure["assignment"]["environment_denial_witness"]
+        args["artifact"].environment_derivation_binding.denial_witness_bindings[0].witness_body
     )
     rows = []
     for candidate_ref, values in witness.truth_table:
@@ -861,7 +899,7 @@ def test_environment_derivation_rejects_counterfactual_scope_anchor_drift():
     attestation = _transition_attestation(args)
     root = attestation.source_certificate.nodes[0]
     witness = EcologicalEnvironmentDenialWitnessV1.from_body(
-        root.output_structure["assignment"]["environment_denial_witness"]
+        args["artifact"].environment_derivation_binding.denial_witness_bindings[0].witness_body
     )
     drifted_scope = SimpleNamespace(
         **{
@@ -889,7 +927,7 @@ def test_environment_derivation_rejects_counterfactual_denial_evidence_out_of_sn
     attestation = _transition_attestation(args)
     root = attestation.source_certificate.nodes[0]
     witness = EcologicalEnvironmentDenialWitnessV1.from_body(
-        root.output_structure["assignment"]["environment_denial_witness"]
+        args["artifact"].environment_derivation_binding.denial_witness_bindings[0].witness_body
     )
     forged_witness = _rebuild_denial_witness(
         witness, denial_evidence_refs=("evidence:not-in-frozen-snapshot",),
@@ -1083,7 +1121,7 @@ def test_environment_derivation_artifact_binding_is_canonical_and_target_complet
         node for node in denial.source_certificate.nodes
         if node.node_ref == denial.source_certificate.root_node_ref
     )
-    witness_body = denial_root.output_structure["assignment"]["environment_denial_witness"]
+    witness_body = denial_args["artifact"].environment_derivation_binding.denial_witness_bindings[0].witness_body
     baseline_receipt = baseline_record.receipt
     binding = EcologicalEnvironmentDerivationArtifactBinding(
         source_ref="object:a",

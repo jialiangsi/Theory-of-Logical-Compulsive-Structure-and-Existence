@@ -1457,13 +1457,12 @@ def _environment_derivation_semantics(
                 if len(roots) == 1 and isinstance(roots[0].output_structure, Mapping)
                 else {}
             )
-            raw_witness = assignment.get("environment_denial_witness") if isinstance(
+            witness_digest = assignment.get("environment_denial_witness_digest") if isinstance(
                 assignment, Mapping
             ) else None
             if (
                 durable_item is None
-                or not isinstance(raw_witness, Mapping)
-                or dict(durable_item.witness_body) != dict(raw_witness)
+                or witness_digest != digest(dict(durable_item.witness_body))
             ):
                 denial_equivalent = False
                 break
