@@ -267,6 +267,7 @@ def test_non_decisional_protocol_requires_explicit_trigger_and_disables_m3():
     plan = pre.derive_plan()
     assert plan is not None
     assert ReductionBranch.NON_DECISIONAL_M1_M2 in plan.branches
+    assert plan.protocol_trigger_refs == ("trigger:non-decisional",)
     assert plan.m3_identity_checks_enabled
     assert not plan.m3_complement_exhaustiveness_enabled
     assert not plan.m3_decision_enabled

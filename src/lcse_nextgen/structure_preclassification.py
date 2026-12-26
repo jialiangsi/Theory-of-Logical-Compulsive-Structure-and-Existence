@@ -365,6 +365,14 @@ class StructurePreclassification:
             logic_protocol_mode=self.logic_protocol_mode,
             optional_relation_ecology=optional_relation_ecology,
             relation_constraint_refs=self.relation_constraint_refs,
+            opposition_contract_ref=self.opposition_contract_ref,
+            temporary_local_contract_ref=self.temporary_local_contract_ref,
+            protocol_trigger_refs=self.protocol_trigger_refs,
+            paradox_trigger_refs=self.paradox_trigger_refs,
+            participant_reduction_proof_bindings=self.participant_reduction_proof_bindings,
+            synchronization_contract_ref=self.synchronization_contract_ref,
+            shared_semantic_base_ref=self.shared_semantic_base_ref,
+            synchronous_reducer_ref=self.synchronous_reducer_ref,
             trigger_refs=tuple(sorted(set((
                 *self.protocol_trigger_refs, *self.paradox_trigger_refs,
                 *((self.opposition_contract_ref,) if self.opposition_contract_ref else ()),
@@ -392,6 +400,14 @@ class StructureReductionPlan:
     logic_protocol_mode: LogicProtocolMode
     optional_relation_ecology: bool
     relation_constraint_refs: tuple[str, ...]
+    opposition_contract_ref: str
+    temporary_local_contract_ref: str
+    protocol_trigger_refs: tuple[str, ...]
+    paradox_trigger_refs: tuple[str, ...]
+    participant_reduction_proof_bindings: tuple[tuple[str, str], ...]
+    synchronization_contract_ref: str
+    shared_semantic_base_ref: str
+    synchronous_reducer_ref: str
     trigger_refs: tuple[str, ...]
 
     def body(self) -> dict[str, Any]:
@@ -408,6 +424,14 @@ class StructureReductionPlan:
             "logic_protocol_mode": self.logic_protocol_mode.value,
             "optional_relation_ecology": self.optional_relation_ecology,
             "relation_constraint_refs": self.relation_constraint_refs,
+            "opposition_contract_ref": self.opposition_contract_ref,
+            "temporary_local_contract_ref": self.temporary_local_contract_ref,
+            "protocol_trigger_refs": self.protocol_trigger_refs,
+            "paradox_trigger_refs": self.paradox_trigger_refs,
+            "participant_reduction_proof_bindings": self.participant_reduction_proof_bindings,
+            "synchronization_contract_ref": self.synchronization_contract_ref,
+            "shared_semantic_base_ref": self.shared_semantic_base_ref,
+            "synchronous_reducer_ref": self.synchronous_reducer_ref,
             "trigger_refs": self.trigger_refs,
         }
 
