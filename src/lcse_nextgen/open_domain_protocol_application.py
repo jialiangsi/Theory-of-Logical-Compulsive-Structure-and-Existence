@@ -108,8 +108,6 @@ class OpenDomainProtocolApplicationService:
         closure = result.application_closure
         if closure is None or not getattr(closure, "application_closed", False):
             raise ValueError("OPEN_DOMAIN_PROTOCOL_APPLICATION_NOT_CLOSED")
-        if not getattr(closure, "deterministic_closed", False):
-            raise ValueError("OPEN_DOMAIN_PROTOCOL_APPLICATION_NOT_DETERMINISTICALLY_CLOSED")
         if getattr(getattr(closure, "bound_result", None), "disposition", None) is not None and (
             closure.bound_result.disposition.value in {"REJECTED_OUT_OF_SCOPE", "SCOPE_EXPANSION_REQUESTED"}
         ):
@@ -125,6 +123,8 @@ class OpenDomainProtocolApplicationService:
         # failure must remain the relation gate, not a misleading candidate error.
         if result.relation_value not in {"NOT_REQUIRED", "SATISFIED"}:
             raise ValueError("OPEN_DOMAIN_PROTOCOL_RELATION_GATE_NOT_SATISFIED")
+        if not getattr(closure, "deterministic_closed", False):
+            raise ValueError("OPEN_DOMAIN_PROTOCOL_APPLICATION_NOT_DETERMINISTICALLY_CLOSED")
         if result.overall_status != "COMPLETED":
             raise ValueError("OPEN_DOMAIN_PROTOCOL_CANDIDATE_NOT_EXECUTABLE")
         matches = [item for item in result.candidates if item.candidate_id == candidate_id]
