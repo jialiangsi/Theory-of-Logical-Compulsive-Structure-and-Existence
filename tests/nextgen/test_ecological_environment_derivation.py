@@ -828,6 +828,30 @@ def test_environment_derivation_keeps_unknown_counterfactual_truth_inconclusive(
     assert "COUNTERFACTUAL_P_ID_TRUTH_TABLE_NOT_CLOSED" in result.issues[0]
 
 
+def test_environment_derivation_reports_conflict_for_counterfactual_truth_conflict():
+    args = _world()
+    attestation = _transition_attestation(args)
+    root = attestation.source_certificate.nodes[0]
+    witness = EcologicalEnvironmentDenialWitnessV1.from_body(
+        root.output_structure["assignment"]["environment_denial_witness"]
+    )
+    rows = []
+    for candidate_ref, values in witness.truth_table:
+        table = dict(values)
+        if candidate_ref == witness.selected_predicate_refs[0]:
+            table[witness.source_ref] = FourValue.CONFLICT
+        rows.append((candidate_ref, tuple((ref, table[ref]) for ref in witness.universe)))
+    conflict_witness = _rebuild_denial_witness(
+        witness, truth_table=tuple(rows),
+    )
+    _replace_transition_witness(args, conflict_witness)
+
+    result = _environment_derivation_semantics(**args)
+
+    assert result.status is EcologicalRelationSemanticStatus.CONFLICT
+    assert "COUNTERFACTUAL_P_ID_TRUTH_TABLE_CONFLICT" in result.issues[0]
+
+
 def test_environment_derivation_rejects_counterfactual_scope_anchor_drift():
     args = _world()
     attestation = _transition_attestation(args)
