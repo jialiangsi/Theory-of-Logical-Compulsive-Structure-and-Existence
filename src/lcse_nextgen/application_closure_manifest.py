@@ -1,0 +1,177 @@
+"""Manifest-bound local application closure.
+
+The manifest is the trusted task plan. Caller-supplied obligation lists cannot
+prove their own completeness: the exact canonical obligation set must match the
+frozen manifest before the legacy evaluator is allowed to decide closure.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from enum import Enum
+from typing import Iterable
+
+from .application_closure import (
+    ApplicationClosureStatus,
+    ClosureObligation,
+    LocalApplicationClosureContract,
+    LocalApplicationClosureResult,
+    ObligationStatus,
+    OutsideScopePolicy,
+    evaluate_local_application_closure,
+)
+from .eag_ps import digest
+
+
+class OutsideScopeDisposition(str, Enum):
+    NONE = "NONE"
+    REPORTED_OUT_OF_SCOPE = "REPORTED_OUT_OF_SCOPE"
+    SCOPE_EXPANSION_REQUESTED = "SCOPE_EXPANSION_REQUESTED"
+    REJECTED_OUT_OF_SCOPE = "REJECTED_OUT_OF_SCOPE"
+
+
+@dataclass(frozen=True)
+class TaskObligationManifest:
+    manifest_ref: str
+    request_ref: str
+    scope_digest: str
+    target_contract_digest: str
+    obligations: tuple[ClosureObligation, ...]
+    generator_ref: str
+    source_bindings: tuple[str, ...] = ()
+    version: str = "LCSE-TASK-OBLIGATION-MANIFEST/1.0.0"
+
+    def validate(self) -> tuple[str, ...]:
+        issues: list[str] = []
+        for field, value in (
+            ("manifest_ref", self.manifest_ref),
+            ("request_ref", self.request_ref),
+            ("generator_ref", self.generator_ref),
+            ("version", self.version),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                issues.append("OBLIGATION_MANIFEST_" + field.upper() + "_REQUIRED")
+        for field, value in (
+            ("scope_digest", self.scope_digest),
+            ("target_contract_digest", self.target_contract_digest),
+        ):
+            if (not isinstance(value, str) or len(value) != 64
+                    or any(ch not in "0123456789abcdef" for ch in value)):
+                issues.append("OBLIGATION_MANIFEST_" + field.upper() + "_INVALID")
+        if not isinstance(self.obligations, tuple) or not self.obligations:
+            issues.append("OBLIGATION_MANIFEST_OBLIGATIONS_REQUIRED")
+        else:
+            refs = []
+            for item in self.obligations:
+                if not isinstance(item, ClosureObligation):
+                    issues.append("OBLIGATION_MANIFEST_RECORD_TYPE_INVALID")
+                    continue
+                issues.extend("OBLIGATION_MANIFEST_" + issue for issue in item.validate())
+                refs.append(item.obligation_ref)
+            if len(refs) != len(set(refs)):
+                issues.append("OBLIGATION_MANIFEST_DUPLICATE_REF")
+            if refs != sorted(refs):
+                issues.append("OBLIGATION_MANIFEST_ORDER_NOT_CANONICAL")
+        if (not isinstance(self.source_bindings, tuple)
+                or any(not isinstance(x, str) or not x.strip() for x in self.source_bindings)
+                or len(set(self.source_bindings)) != len(self.source_bindings)
+                or tuple(sorted(self.source_bindings)) != self.source_bindings):
+            issues.append("OBLIGATION_MANIFEST_SOURCE_BINDINGS_INVALID")
+        return tuple(sorted(set(issues)))
+
+    @property
+    def manifest_digest(self) -> str:
+        issues = self.validate()
+        if issues:
+            raise ValueError("|".join(issues))
+        return digest({
+            "version": self.version,
+            "manifest_ref": self.manifest_ref,
+            "request_ref": self.request_ref,
+            "scope_digest": self.scope_digest,
+            "target_contract_digest": self.target_contract_digest,
+            "generator_ref": self.generator_ref,
+            "source_bindings": self.source_bindings,
+            "obligations": [_obligation_payload(x) for x in self.obligations],
+        })
+
+
+@dataclass(frozen=True)
+class ManifestBoundClosureResult:
+    manifest_ref: str
+    manifest_digest: str
+    obligations_digest: str
+    disposition: OutsideScopeDisposition
+    closure: LocalApplicationClosureResult
+
+
+def _obligation_payload(item: ClosureObligation) -> dict:
+    return {
+        "obligation_ref": item.obligation_ref,
+        "dimension": item.dimension.value,
+        "status": item.status.value,
+        "required": item.required,
+        "depends_on": item.depends_on,
+        "evidence_refs": item.evidence_refs,
+        "reason_code": item.reason_code,
+    }
+
+
+def _obligations_digest(items: Iterable[ClosureObligation]) -> str:
+    return digest([_obligation_payload(x) for x in sorted(items, key=lambda x: x.obligation_ref)])
+
+
+def evaluate_manifest_bound_closure(
+    contract: LocalApplicationClosureContract,
+    manifest: TaskObligationManifest,
+    obligations: Iterable[ClosureObligation],
+) -> ManifestBoundClosureResult:
+    """Evaluate closure only after exact manifest/frame/obligation binding."""
+    if not isinstance(manifest, TaskObligationManifest):
+        raise TypeError("OBLIGATION_MANIFEST_TYPE_INVALID")
+    manifest_issues = list(manifest.validate())
+    if not isinstance(contract, LocalApplicationClosureContract):
+        raise TypeError("APPLICATION_CLOSURE_CONTRACT_TYPE_INVALID")
+    if manifest.request_ref != contract.request_ref:
+        manifest_issues.append("OBLIGATION_MANIFEST_REQUEST_MISMATCH")
+    if manifest.scope_digest != contract.scope_digest:
+        manifest_issues.append("OBLIGATION_MANIFEST_SCOPE_MISMATCH")
+    if manifest.target_contract_digest != contract.target_contract_digest:
+        manifest_issues.append("OBLIGATION_MANIFEST_TARGET_MISMATCH")
+    try:
+        supplied = tuple(obligations)
+    except TypeError:
+        supplied = ()
+        manifest_issues.append("OBLIGATION_MANIFEST_SUPPLIED_COLLECTION_INVALID")
+    if any(not isinstance(x, ClosureObligation) for x in supplied):
+        manifest_issues.append("OBLIGATION_MANIFEST_SUPPLIED_RECORD_TYPE_INVALID")
+    if not manifest_issues:
+        try:
+            expected_digest = _obligations_digest(manifest.obligations)
+            actual_digest = _obligations_digest(supplied)
+            if expected_digest != actual_digest or len(supplied) != len(manifest.obligations):
+                manifest_issues.append("OBLIGATION_MANIFEST_EXACT_SET_MISMATCH")
+        except (AttributeError, TypeError, ValueError):
+            manifest_issues.append("OBLIGATION_MANIFEST_CANONICALIZATION_FAILED")
+    if manifest_issues:
+        # Reuse the typed invalid result without claiming any task obligations closed.
+        from .application_closure import _invalid_result
+        closure = _invalid_result(contract, tuple(sorted(set(manifest_issues))))
+        return ManifestBoundClosureResult(
+            manifest.manifest_ref if isinstance(manifest.manifest_ref, str) else "",
+            "", "", OutsideScopeDisposition.NONE, closure,
+        )
+
+    closure = evaluate_local_application_closure(contract, supplied)
+    outside = bool(closure.out_of_scope_refs)
+    disposition = OutsideScopeDisposition.NONE
+    if outside:
+        if contract.outside_scope_policy is OutsideScopePolicy.REPORT_OUT_OF_SCOPE:
+            disposition = OutsideScopeDisposition.REPORTED_OUT_OF_SCOPE
+        elif contract.outside_scope_policy is OutsideScopePolicy.REQUEST_SCOPE_EXPANSION:
+            disposition = OutsideScopeDisposition.SCOPE_EXPANSION_REQUESTED
+        elif contract.outside_scope_policy is OutsideScopePolicy.REJECT_OUT_OF_SCOPE:
+            disposition = OutsideScopeDisposition.REJECTED_OUT_OF_SCOPE
+    return ManifestBoundClosureResult(
+        manifest.manifest_ref, manifest.manifest_digest,
+        _obligations_digest(supplied), disposition, closure,
+    )
