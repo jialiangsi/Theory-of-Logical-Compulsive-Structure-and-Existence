@@ -382,7 +382,12 @@ def evaluate_target_stability(
 
 
 def verify_target_stability_result(
-    request: TargetStabilityRequest, result: TargetStabilityResult,
+    request: TargetStabilityRequest,
+    result: TargetStabilityResult,
+    *,
+    source_verifier: Callable[..., Any] | None = None,
+    evidence_verifier: Callable[..., Any] | None = None,
+    proof_verifier: Callable[..., Any] | None = None,
 ) -> tuple[str, ...]:
     issues = list(request.validate())
     if not isinstance(result, TargetStabilityResult):
@@ -421,13 +426,37 @@ def verify_target_stability_result(
         issues.append("TARGET_STABILITY_NONSTABLE_RESULT_MUST_NOT_LOCK")
     if result.result_digest != digest(result.body()):
         issues.append("TARGET_STABILITY_RESULT_DIGEST_MISMATCH")
-    return tuple(issues)
+
+    # A self-consistent digest is not proof that verifier callbacks actually
+    # accepted the claimed source/evidence/proof references. Replay every
+    # verifier decision independently before accepting a full stability lock.
+    if result.status is TargetStabilityStatus.STABLE:
+        if source_verifier is None:
+            issues.append("TARGET_STABILITY_INDEPENDENT_SOURCE_REPLAY_REQUIRED")
+        else:
+            replayed = evaluate_target_stability(
+                request,
+                source_verifier=source_verifier,
+                evidence_verifier=evidence_verifier,
+                proof_verifier=proof_verifier,
+            )
+            if replayed != result:
+                issues.append("TARGET_STABILITY_VERIFIER_REPLAY_MISMATCH")
+    return tuple(sorted(set(issues)))
 
 
 def apply_target_stability_lock(
-    request: TargetStabilityRequest, result: TargetStabilityResult,
+    request: TargetStabilityRequest,
+    result: TargetStabilityResult,
+    *,
+    source_verifier: Callable[..., Any] | None = None,
+    evidence_verifier: Callable[..., Any] | None = None,
+    proof_verifier: Callable[..., Any] | None = None,
 ) -> TargetStructureContract:
-    issues = verify_target_stability_result(request, result)
+    issues = verify_target_stability_result(
+        request, result, source_verifier=source_verifier,
+        evidence_verifier=evidence_verifier, proof_verifier=proof_verifier,
+    )
     if issues:
         raise ValueError("TARGET_STABILITY_CERTIFICATE_INVALID:" + "|".join(issues))
     if not result.fully_stable:

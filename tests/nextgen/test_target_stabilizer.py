@@ -64,8 +64,8 @@ def test_four_stable_elements_issue_si22_and_full_lock():
     assert result.status is TargetStabilityStatus.STABLE
     assert result.fully_stable
     assert result.output_type_ref == StructureInformationType.FULLY_STABLE_TARGET_OUTPUT.value
-    assert verify_target_stability_result(request, result) == ()
-    locked = apply_target_stability_lock(request, result)
+    assert verify_target_stability_result(request, result, source_verifier=_true) == ()
+    locked = apply_target_stability_lock(request, result, source_verifier=_true)
     assert locked.lock_statuses["AGGREGATE"] == "STABLE"
     assert locked.lock_statuses["CERTIFICATE_DIGEST"] == result.stable_lock_digest
     assert all(locked.lock_statuses[element.value] == "STABLE" for element in TargetElement)
@@ -137,3 +137,37 @@ def test_stable_claim_with_wrong_candidate_digest_is_invalid_request():
     result = evaluate_target_stability(request, source_verifier=_true)
     assert result.status is TargetStabilityStatus.INVALID
     assert "TARGET_STABILITY_STABLE_VALUE_DIGEST_MISMATCH" in result.issues
+
+
+
+def test_forged_verified_source_list_cannot_pass_independent_replay():
+    request = _request()
+    result = evaluate_target_stability(request, source_verifier=_true)
+    forged_element = replace(
+        result.elements[0],
+        verified_source_refs=("source:forged",),
+    )
+    forged_elements = (forged_element,) + result.elements[1:]
+    from lcse_nextgen.target_stabilizer import _stable_lock_digest
+    forged = replace(
+        result,
+        elements=forged_elements,
+        stable_lock_digest=_stable_lock_digest(request, forged_elements),
+    )
+    assert "TARGET_STABILITY_VERIFIER_REPLAY_MISMATCH" in verify_target_stability_result(
+        request, forged, source_verifier=_true,
+    )
+
+
+def test_full_stability_lock_requires_independent_source_replay():
+    request = _request()
+    result = evaluate_target_stability(request, source_verifier=_true)
+    assert "TARGET_STABILITY_INDEPENDENT_SOURCE_REPLAY_REQUIRED" in verify_target_stability_result(
+        request, result,
+    )
+    try:
+        apply_target_stability_lock(request, result)
+    except ValueError as exc:
+        assert "TARGET_STABILITY_INDEPENDENT_SOURCE_REPLAY_REQUIRED" in str(exc)
+    else:
+        raise AssertionError("lock must require independent source replay")
