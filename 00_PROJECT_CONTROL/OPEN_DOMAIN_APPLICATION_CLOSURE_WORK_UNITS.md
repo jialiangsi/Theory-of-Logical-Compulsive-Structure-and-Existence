@@ -349,3 +349,11 @@ The following work extends the existing canonical artifact/replay/store assets; 
 - CI [52006551050](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52006551050) passed all five jobs at code HEAD 2fc0d7927b65c62fbd287a518939e1f54543d8e07da8c66224c1f14ca90bdfd2.
 - Acceptance status remains PARTIAL. The existing real V6/PostgreSQL fixture still has the legacy minimal two-obligation artifact and is intentionally INCONCLUSIVE. Schema/5 is not yet assembled from the full 12-obligation certificate in that real fixture; no positive V6 replay, positive durable PostgreSQL readback, SATISFIED admission or authorized SIR/handoff has been demonstrated.
 - Next work is to extend _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding and test_postgres_ecological_v6_source_dag_root_readback_end_to_end in place: construct all twelve real typed obligation nodes and all per-target denial certificates, seal schema/5, verify exact source-reference DAG bindings, then run the existing subprocess checker/replay/coordinator/admission/PostgreSQL readback chain. Preserve the negative fail-closed case and add positive and tamper/revocation/scope invalidation cases. Do not introduce a parallel harness.
+
+
+### R01.2 validation-hardening increment — 2026-12-27
+
+- Code HEAD 8f74ff3d2eb69b0b064b6a2a21d4ccd4af260f1eff8224cd3da963e526916cae; API pushed_at 2026-12-26T20:53:34Z.
+- CI [52007175472](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52007175472) passed all five jobs.
+- The schema/5 R01 binding now rejects malformed environment-boundary shapes/digests, noncanonical or malformed target-projection tuples, missing/duplicate/non-target denial proof bindings and invalid witness bindings. New adversarial assertions cover malformed target digests and absent denial coverage.
+- ODC-05-R01.2 remains PARTIAL, not accepted. The full 12-obligation artifact still needs to be assembled into the existing real signed P_id/V6/PostgreSQL fixture, independently replayed, persisted/read back, and carried through admission/handoff. Do not create another harness.

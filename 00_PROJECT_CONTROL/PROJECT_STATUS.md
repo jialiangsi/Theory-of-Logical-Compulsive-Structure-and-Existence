@@ -699,3 +699,12 @@ Tests cover disjoint and overlapping P_id extensions, exhaustive binary partitio
 - Status boundary: ODC-05-R01.2 remains PARTIAL. This increment proves the typed binding model, schema gate, semantic cross-check and PostgreSQL payload hydration under CI; it does not yet prove a complete canonical R01 artifact built from the real 12-obligation certificate, full V6 independent replay, positive PostgreSQL persistence/readback, admission SATISFIED or authorized SIR/handoff.
 - R01 public availability remains DECLARED_NOT_FORMALIZED; the existing real V6/PostgreSQL integration must remain fail-closed until the complete positive and adversarial acceptance chain passes. R01 remains NOT ACCEPTED; R02–R11 remain SPECIFIED only. Alpha NOT_RELEASED; Production GA NOT_STARTED.
 - Next seam remains the existing two-real-P_id/V6/PostgreSQL fixture: replace its legacy two-obligation artifact with the canonical R01 schema/5 artifact and all twelve typed obligations, then independently replay it and extend the same durable readback/admission path. No parallel harness.
+
+
+## Live engineering checkpoint — 2026-12-27 (R01.2 validation hardening)
+
+- API pushed_at: 2026-12-26T20:53:34Z; research branch code HEAD: 8f74ff3d2eb69b0b064b6a2a21d4ccd4af260f1eff8224cd3da963e526916cae.
+- Current-head CI [52007175472](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52007175472) SUCCESS, all five jobs passed: Python 3.11/3.12/3.13, PostgreSQL 16 tenant/RLS/store, Alpha Compose/API deployment and provider-injection image build.
+- R01 schema/5 typed binding validation was hardened for malformed parameter-boundary bodies, digest mismatch, malformed/noncanonical target projection tuples, duplicate or missing denial proof refs, and per-target witness coverage. Added negative assertions for malformed target projection digests and missing denial bindings.
+- This remains ODC-05-R01.2 PARTIAL. The existing real V6/PostgreSQL fixture has not yet been upgraded from the legacy two-obligation artifact; no positive 12-obligation V6 replay, durable PostgreSQL R01 readback, SATISFIED admission or authorized handoff is claimed. Public relation availability remains fail-closed.
+- Continue by extending the existing real two-P_id/V6/PostgreSQL fixture; preserve its negative path and do not create a parallel harness.

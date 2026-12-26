@@ -182,3 +182,11 @@ A real partial V6/PostgreSQL ecological path already exists: `test_two_real_part
 - R01.2 remains PARTIAL, not ACCEPTED. The increment is typed artifact-schema and hydration coverage; the current real V6/PostgreSQL integration still carries its legacy minimal artifact and intentionally ends INCONCLUSIVE. The complete 12-obligation artifact builder, full positive V6 replay, PostgreSQL positive write/readback, SATISFIED admission and authorized handoff remain outstanding.
 - No relation availability change; no R01 acceptance; R02–R11 remain SPECIFIED only. ODC-05 stays OPEN. SCO remains blocked by the mandatory sequence.
 - Continue from the existing R01 child-unit register and extend the existing real fixture; do not create a parallel artifact/replay/store/orchestration implementation.
+
+
+## Live program checkpoint — 2026-12-27 (R01.2 validation hardening)
+
+- API pushed_at 2026-12-26T20:53:34Z; code HEAD 8f74ff3d2eb69b0b064b6a2a21d4ccd4af260f1eff8224cd3da963e526916cae on research/open-domain-application-closure-2026-12-26.
+- CI [52007175472](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52007175472) SUCCESS, all five jobs passed (Python 3.11/3.12/3.13; PostgreSQL 16 tenant/RLS/store; Alpha Compose/API/image).
+- Hardened schema/5 R01 artifact validation: parameter boundary schema/anchors/digest fields and boundary digest are checked; target projections must be canonical tuple bindings with valid SHA-256 digests; denial bindings must be typed, unique by proof ref, cover every target exactly, and each witness must validate. Added malformed projection and missing-denial adversarial assertions.
+- R01.2 remains PARTIAL. Full real V6 artifact composition, 12-obligation independent replay, positive PostgreSQL readback, SATISFIED admission and authorized handoff remain outstanding. R01 public availability stays fail-closed; R02–R11 remain untouched; ODC-05 OPEN; SCO blocked.
