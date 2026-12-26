@@ -215,3 +215,11 @@ A real partial V6/PostgreSQL ecological path already exists: `test_two_real_part
 - CI [52009791932](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52009791932) SUCCESS across all five jobs.
 - The R01 fixture now uses receipt-derived P_id proof refs consistently between identity bindings and direct P_ID_RECEIPT attestations. They remain separate from ecological obligation refs; the latter exactly cover constraint.required_proof_refs.
 - R01.2 remains PARTIAL: the next increment is to build and validate the full typed ProofCertificateV2 graph (12 obligation nodes + proof-reference nodes + digest-bound root) from the existing fixture, then extend the existing real V6/PostgreSQL path. R01 public gate remains fail-closed.
+
+
+## Live program checkpoint — 2026-12-27 (R01.2 closed)
+
+- API pushed_at 2026-12-26T21:37:20Z; code HEAD 71a40ab41fa399459f864baab8575eefce922fd188ef0eba0e9a9ae046c9b0ec.
+- CI [52012299356](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52012299356) SUCCESS across all five jobs.
+- ODC-05-R01.2 ACCEPTED: a real schema/5 artifact and typed `ProofCertificateV2` DAG with 12 typed obligations, typed proof-reference nodes, scalar/digest-bound root, and typed counterfactual denial certificate now pass `validate`, `validate_against`, private semantic PROVEN, and full artifact-body → PostgreSQL parser → artifact digest/binding round-trip.
+- Scope boundary: this closes canonical typed artifact/witness graph construction and hydration. It does not close signed V6 subprocess replay (R01.3), full PostgreSQL write/readback + admission/handoff (R01.4), or full adversarial/revocation/multi-target acceptance (R01.5). Parent R01 remains PARTIAL; public gate remains fail-closed.
