@@ -17,7 +17,7 @@ The factory must return `lcse_nextgen.alpha_server.AlphaProviderBundle` with:
 - optionally, an OpenDomain-to-RuleProtocol application and its separate readiness probe;
 - an optional shutdown callback.
 
-The provider package is trusted executable code. Pin/review it, mount it read-only, and do not accept provider module names from API requests. Secrets must be supplied by the deployment's secret manager or read-only secret mounts; do not commit them or put them in the image.
+The provider package is trusted executable code. Pin/review it, mount it read-only, and do not accept provider module names from API requests. The Compose file requires LCSE_ALPHA_PROVIDER_FACTORY at configuration time; it will not start with an empty provider setting. Mount secret files read-only at /run/secrets (the secrets/ directory is git-ignored) or use the deployment secret manager; do not commit secrets or put them in the image.
 
 Reusable security components already in the repository include PyJWTPrincipalVerifier, SafeJwksHttpFetcher, CachingJwksKeyResolver and PostgresTokenRevocationChecker. The provider bundle must configure these with the actual issuer, audience, JWKS host, revocation source and a real credential-binding verifier. The candidate and independent proof-checker subprocess adapters have POSIX resource limits, but their own module documentation explicitly requires external filesystem/network/seccomp isolation before production use.
 

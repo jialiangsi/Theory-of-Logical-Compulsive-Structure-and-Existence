@@ -103,8 +103,12 @@ jobs:
           --build --abort-on-container-exit
           --exit-code-from alpha-acceptance alpha-acceptance
       - name: Validate Alpha API deployment configuration
+        env:
+          LCSE_ALPHA_PROVIDER_FACTORY: lcse_ci_placeholder:build
         run: docker compose -f deploy/alpha-api/compose.yaml config --quiet
       - name: Build Alpha API provider-injection image
+        env:
+          LCSE_ALPHA_PROVIDER_FACTORY: lcse_ci_placeholder:build
         run: docker compose -f deploy/alpha-api/compose.yaml build alpha-api
       - name: Remove Alpha acceptance containers and test volume
         if: always()

@@ -4,13 +4,14 @@ services:
       context: ../..
       dockerfile: deploy/alpha-api/Dockerfile
     environment:
-      LCSE_ALPHA_PROVIDER_FACTORY: ${LCSE_ALPHA_PROVIDER_FACTORY:-}
+      LCSE_ALPHA_PROVIDER_FACTORY: ${LCSE_ALPHA_PROVIDER_FACTORY:?Set LCSE_ALPHA_PROVIDER_FACTORY to the reviewed provider module:function}
       LCSE_ALPHA_MAX_BODY_BYTES: ${LCSE_ALPHA_MAX_BODY_BYTES:-1048576}
       LCSE_ALPHA_HOST: 0.0.0.0
       LCSE_ALPHA_PORT: "8000"
       PYTHONPATH: /workspace/src:/opt/lcse-provider
     volumes:
       - ./provider:/opt/lcse-provider:ro
+      - ./secrets:/run/secrets:ro
     ports:
       - "127.0.0.1:${LCSE_ALPHA_PUBLISHED_PORT:-8080}:8000"
     read_only: true
@@ -22,7 +23,8 @@ services:
       - no-new-privileges:true
     mem_limit: 1g
     cpus: 1.0
-    restart: unless-stopped
+    restart: on-failure:5
+    stop_grace_period: 30s
     healthcheck:
       test:
         - CMD
