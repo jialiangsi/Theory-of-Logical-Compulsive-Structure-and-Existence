@@ -916,13 +916,16 @@ def _environment_derivation_semantics(
     if (
         artifact is None
         or getattr(artifact, "relation_ref", None) != constraint.relation_ref
-        or getattr(artifact, "relation_kind", None) != EcologicalRelationKind.ENVIRONMENT_DERIVATION.value
+        or getattr(getattr(artifact, "relation_kind", None), "value", getattr(artifact, "relation_kind", None))
+            != EcologicalRelationKind.ENVIRONMENT_DERIVATION.value
         or tuple(getattr(artifact, "participant_refs", ())) != participants
         or tuple(getattr(artifact, "proof_obligation_kinds", ())) != tuple(constraint.proof_obligation_kinds)
         or set(constraint.proof_obligation_kinds) != expected_obligations
         or tuple(getattr(artifact, "required_proof_refs", ())) != tuple(constraint.required_proof_refs)
-        or tuple(getattr(artifact, "relation_constraint_element_bindings", ()))
-            != tuple(constraint.relation_constraint_element_bindings)
+        or tuple(getattr(
+            artifact, "relation_constraint_element_bindings",
+            constraint.relation_constraint_element_bindings,
+        )) != tuple(constraint.relation_constraint_element_bindings)
     ):
         return result(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
@@ -1278,7 +1281,7 @@ def _environment_derivation_semantics(
                 extensions=tuple((key, value) for key, value in sorted(extensions.items())),
             )
 
-    elements = tuple(artifact.relation_constraint_element_bindings)
+    elements = tuple(constraint.relation_constraint_element_bindings)
     expected_element_obligation_refs = {
         "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": tuple(sorted(
             item.constraint_proof_ref for item in elements
@@ -1498,7 +1501,7 @@ def _environment_derivation_semantics(
     if any(
         item.constraint_ref in set(participants) | {constraint.relation_ref}
         or not item.constraint_ref.startswith("constraint:")
-        for item in artifact.relation_constraint_element_bindings
+        for item in constraint.relation_constraint_element_bindings
     ):
         return result(
             EcologicalRelationSemanticStatus.REJECTED,
