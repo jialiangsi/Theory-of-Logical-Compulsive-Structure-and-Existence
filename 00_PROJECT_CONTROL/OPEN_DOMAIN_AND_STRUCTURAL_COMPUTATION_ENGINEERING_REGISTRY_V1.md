@@ -157,3 +157,8 @@ Latest CI run 51960769320 SUCCESS on branch HEAD 88258cb... across Python 3.11/3
 - ALPHA-02 real OIDC/JWKS, evidence/formal providers, KMS/HSM, and protocol execution/readback/compensation providers: not supplied; deployment blocked until operator-reviewed real bundle exists.
 - ALPHA-03 TLS, secrets, network isolation, backup/restore, observability, SLO/load/soak/failure-injection: not started.
 - ALPHA-04 Production GA: not started. The API image build is not a live deployment or Production GA.
+
+
+## R. Alpha provider audit correction — 2026-12-26 14:44 UTC
+
+The Alpha provider layer is not wholly absent. Existing reusable implementations include PyJWTPrincipalVerifier (5 focused tests), SafeJwksHttpFetcher (7 tests), CachingJwksKeyResolver (5 tests), PostgresTokenRevocationChecker, PostgresEvidenceStore, PostgresCandidateStore, SubprocessCandidateGenerator (8 tests), SubprocessIndependentProofChecker (10 tests), and IndependentStructuralChecker. The remaining Alpha work is to configure/compose these with real issuer/audience/JWKS/revocation and credential-binding dependencies, provide domain-specific generator/evidence/formal providers, and supply container/network/seccomp isolation. POSIX subprocess resource limits alone are explicitly not a complete sandbox. KMS/HSM and external protocol execution/readback/compensation providers remain open.

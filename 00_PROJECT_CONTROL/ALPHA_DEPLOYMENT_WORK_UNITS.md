@@ -24,15 +24,21 @@ This ledger separates the existing PostgreSQL acceptance harness from the API-se
 
 ## ALPHA-02 — Real provider bundle and trust root
 
-**Status: BLOCKED ON REAL DEPLOYMENT PROVIDERS; NOT CLAIMED COMPLETE**
+**Status: PARTIALLY IMPLEMENTED IN REPOSITORY; OPERATOR CONFIGURATION AND SOME PROVIDERS STILL REQUIRED**
 
-The operator-controlled provider package must supply:
-- approved OIDC issuer/JWKS verification and credential-to-principal policy;
-- trusted claim authorization and quota policy;
-- production candidate generator, evidence provider, formal checker and evidence/revocation verifiers;
-- signed target/scope contract resolution and durable PostgreSQL store wiring;
-- production KMS/HSM signing, trust distribution, key rotation and revocation;
-- if protocol handoff is enabled: idempotent execution, reconciliation, independent readback and compensation providers.
+Already implemented and tested; reuse these components rather than rebuilding them:
+- OIDC: PyJWTPrincipalVerifier checks signature, issuer, audience, algorithm allowlist, principal/tenant/capability bindings, expiry/not-before, revocation and a credential-binding verifier. Focused tests: 5.
+- JWKS: SafeJwksHttpFetcher pins HTTPS issuer/host, rejects redirects and unsafe content, and bounds/parses the response; CachingJwksKeyResolver caches by issuer/kid/algorithm and throttles unknown-kid refresh. Focused tests: 7 HTTP + 5 resolver.
+- PostgreSQL token revocation: PostgresTokenRevocationChecker uses a read-only connection against an immutable revocation registry.
+- Durable evidence/candidate stores: PostgresEvidenceStore and PostgresCandidateStore are implemented and covered by the PostgreSQL integration suite.
+- Candidate/checker process adapters: SubprocessCandidateGenerator and SubprocessIndependentProofChecker apply strict JSON protocols, process-group deadlines, resource limits and pinned checker identity. Focused tests: 8 generator + 10 checker. IndependentStructuralChecker is the second structural checking path.
+
+Still required for a real deployment:
+- operator-configured issuer, audience, allowlisted JWKS endpoint, cache/rotation policy, revocation DB and a real credential-binding verifier;
+- domain-specific trusted candidate-generation and evidence-provider composition, plus production formal-checker configuration;
+- container/filesystem/network isolation, seccomp/AppArmor and no-egress policy for subprocess workers. The subprocess adapters explicitly state that POSIX resource limits alone are not a complete sandbox;
+- production KMS/HSM signing, trust distribution, key rotation and revocation for application/protocol receipts;
+- if protocol handoff is enabled: real idempotent execution, reconciliation, independent readback and compensation providers.
 
 No fake providers or fixture signing keys are acceptable for a shared Alpha environment.
 

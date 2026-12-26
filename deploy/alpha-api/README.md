@@ -19,6 +19,8 @@ The factory must return `lcse_nextgen.alpha_server.AlphaProviderBundle` with:
 
 The provider package is trusted executable code. Pin/review it, mount it read-only, and do not accept provider module names from API requests. Secrets must be supplied by the deployment's secret manager or read-only secret mounts; do not commit them or put them in the image.
 
+Reusable security components already in the repository include PyJWTPrincipalVerifier, SafeJwksHttpFetcher, CachingJwksKeyResolver and PostgresTokenRevocationChecker. The provider bundle must configure these with the actual issuer, audience, JWKS host, revocation source and a real credential-binding verifier. The candidate and independent proof-checker subprocess adapters have POSIX resource limits, but their own module documentation explicitly requires external filesystem/network/seccomp isolation before production use.
+
 ## Run
 
 ```sh
