@@ -145,6 +145,7 @@ class OpenDomainApplicationService:
         scope_resolver: OpenDomainScopeResolver,
         clock: Callable[[], datetime] | None = None,
         outside_scope_policy: OutsideScopePolicy = OutsideScopePolicy.REPORT_OUT_OF_SCOPE,
+        structure_information_evaluation_resolver: Callable[[OpenDomainRequest, OpenDomainScopeSnapshot, OpenDomainRunResult], Any | None] | None = None,
     ):
         if not callable(getattr(pipeline, "run_scoped", None)):
             raise ValueError("OPEN_DOMAIN_APPLICATION_SCOPED_PIPELINE_REQUIRED")
@@ -173,6 +174,9 @@ class OpenDomainApplicationService:
         if not isinstance(outside_scope_policy, OutsideScopePolicy):
             raise ValueError("OPEN_DOMAIN_APPLICATION_OUTSIDE_SCOPE_POLICY_INVALID")
         self.outside_scope_policy = outside_scope_policy
+        if structure_information_evaluation_resolver is not None and not callable(structure_information_evaluation_resolver):
+            raise ValueError("OPEN_DOMAIN_STRUCTURE_INFORMATION_EVALUATION_RESOLVER_INVALID")
+        self.structure_information_evaluation_resolver = structure_information_evaluation_resolver
         self.closure_adapter = OpenDomainApplicationClosureAdapter()
 
     def execute(
@@ -268,10 +272,16 @@ class OpenDomainApplicationService:
             )
             if not isinstance(run_result, OpenDomainRunResult):
                 return run_result
+            structure_information_evaluation = (
+                self.structure_information_evaluation_resolver(
+                    normalized_request, scope_snapshot, run_result,
+                ) if self.structure_information_evaluation_resolver is not None else None
+            )
             closure = self.closure_adapter.evaluate(
                 normalized_request, scope_snapshot, run_result,
                 outside_scope_policy=self.outside_scope_policy,
                 target_contract=target_contract,
+                structure_information_evaluation=structure_information_evaluation,
             )
             overall_status = run_result.overall_status
             if not closure.application_closed:

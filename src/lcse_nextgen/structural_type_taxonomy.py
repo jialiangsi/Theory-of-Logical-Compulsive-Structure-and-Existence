@@ -7,6 +7,7 @@ that choice to the independent static/dynamic × temporal/non-temporal axes.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from datetime import datetime
 from enum import Enum
 
@@ -123,6 +124,11 @@ class StructuralTypeAssignment:
     application_anchor_ref: str = ""
     parent_structure_ref: str = ""
     expires_at: str = ""
+    information_classification_digest: str = ""
+    parent_assignment_digest: str = ""
+    objective_observation_limit_ref: str = ""
+    maximum_converged_boundary_ref: str = ""
+    update_policy_ref: str = ""
     falsification_condition_refs: tuple[str, ...] = ()
 
     def body(self) -> dict:
@@ -142,6 +148,11 @@ class StructuralTypeAssignment:
             "application_anchor_ref": self.application_anchor_ref,
             "parent_structure_ref": self.parent_structure_ref,
             "expires_at": self.expires_at,
+            "information_classification_digest": self.information_classification_digest,
+            "parent_assignment_digest": self.parent_assignment_digest,
+            "objective_observation_limit_ref": self.objective_observation_limit_ref,
+            "maximum_converged_boundary_ref": self.maximum_converged_boundary_ref,
+            "update_policy_ref": self.update_policy_ref,
             "falsification_condition_refs": list(self.falsification_condition_refs)
             if isinstance(self.falsification_condition_refs, tuple) else [],
         }
@@ -241,3 +252,101 @@ class StructuralTypeRegistry:
         if not isinstance(assignment, StructuralTypeAssignment):
             return ("STRUCTURAL_TYPE_ASSIGNMENT_INVALID",)
         return assignment.validate(self)
+
+
+    def validate_assignment_contextual(
+        self,
+        assignment: StructuralTypeAssignment,
+        information_classification: Any,
+        *,
+        identity_proof_verifier: Any,
+        parent_assignment: StructuralTypeAssignment | None = None,
+        parent_classification: Any = None,
+        now: datetime | None = None,
+    ) -> tuple[str, ...]:
+        """Validate a type assignment against its task-local SI classification and identity proofs."""
+        from .structure_information_taxonomy import (
+            StructureInformationClassification, StructureInformationType,
+        )
+
+        issues = list(self.validate_assignment(assignment))
+        if not isinstance(information_classification, StructureInformationClassification):
+            issues.append("STRUCTURAL_TYPE_INFORMATION_CLASSIFICATION_REQUIRED")
+        else:
+            issues.extend(information_classification.validate())
+            if information_classification.structure_ref != assignment.structure_ref:
+                issues.append("STRUCTURAL_TYPE_INFORMATION_STRUCTURE_BINDING_MISMATCH")
+            if information_classification.task_ref != assignment.task_ref:
+                issues.append("STRUCTURAL_TYPE_INFORMATION_TASK_BINDING_MISMATCH")
+            if information_classification.scope_digest != assignment.scope_digest:
+                issues.append("STRUCTURAL_TYPE_INFORMATION_SCOPE_BINDING_MISMATCH")
+            if assignment.information_classification_digest != information_classification.classification_digest:
+                issues.append("STRUCTURAL_TYPE_INFORMATION_CLASSIFICATION_DIGEST_MISMATCH")
+            definition = self.resolve(assignment.type_ref)
+            if definition is not None and definition.related_information_type_id:
+                required_info_type = StructureInformationType(definition.related_information_type_id)
+                if required_info_type not in information_classification.type_refs:
+                    issues.append("STRUCTURAL_TYPE_RELATED_INFORMATION_TYPE_REQUIRED")
+
+        def verify_identity(candidate: StructuralTypeAssignment) -> bool:
+            callback = identity_proof_verifier if callable(identity_proof_verifier) else getattr(
+                identity_proof_verifier, "verify", None,
+            )
+            if not callable(callback):
+                return False
+            try:
+                return callback(
+                    candidate.identity_proof_ref, candidate.structure_ref,
+                    candidate.task_ref, candidate.scope_digest,
+                ) is True
+            except Exception:
+                return False
+
+        if not verify_identity(assignment):
+            issues.append("STRUCTURAL_TYPE_IDENTITY_PROOF_NOT_VERIFIED")
+
+        definition = self.resolve(assignment.type_ref)
+        if definition is not None and definition.parent_type is not None:
+            if parent_assignment is None:
+                issues.append("STRUCTURAL_TYPE_PARENT_ASSIGNMENT_REQUIRED")
+            else:
+                if parent_assignment.type_ref is not definition.parent_type:
+                    issues.append("STRUCTURAL_TYPE_PARENT_ASSIGNMENT_TYPE_MISMATCH")
+                if parent_assignment.structure_ref != assignment.parent_structure_ref:
+                    issues.append("STRUCTURAL_TYPE_PARENT_ASSIGNMENT_REF_MISMATCH")
+                if parent_assignment.assignment_digest != assignment.parent_assignment_digest:
+                    issues.append("STRUCTURAL_TYPE_PARENT_ASSIGNMENT_DIGEST_MISMATCH")
+                if parent_assignment.task_ref != assignment.task_ref:
+                    issues.append("STRUCTURAL_TYPE_PARENT_TASK_BINDING_MISMATCH")
+                issues.extend(parent_assignment.validate(self))
+                if not verify_identity(parent_assignment):
+                    issues.append("STRUCTURAL_TYPE_PARENT_IDENTITY_PROOF_NOT_VERIFIED")
+                if not isinstance(parent_classification, StructureInformationClassification):
+                    issues.append("STRUCTURAL_TYPE_PARENT_INFORMATION_CLASSIFICATION_REQUIRED")
+                else:
+                    issues.extend(parent_classification.validate())
+                    if parent_classification.structure_ref != parent_assignment.structure_ref:
+                        issues.append("STRUCTURAL_TYPE_PARENT_INFORMATION_STRUCTURE_MISMATCH")
+                    if parent_classification.task_ref != parent_assignment.task_ref:
+                        issues.append("STRUCTURAL_TYPE_PARENT_INFORMATION_TASK_MISMATCH")
+                    if parent_classification.scope_digest != parent_assignment.scope_digest:
+                        issues.append("STRUCTURAL_TYPE_PARENT_INFORMATION_SCOPE_MISMATCH")
+                    if parent_assignment.information_classification_digest != parent_classification.classification_digest:
+                        issues.append("STRUCTURAL_TYPE_PARENT_INFORMATION_DIGEST_MISMATCH")
+                    parent_definition = self.resolve(parent_assignment.type_ref)
+                    if parent_definition is not None and parent_definition.related_information_type_id:
+                        parent_info_type = StructureInformationType(parent_definition.related_information_type_id)
+                        if parent_info_type not in parent_classification.type_refs:
+                            issues.append("STRUCTURAL_TYPE_PARENT_RELATED_INFORMATION_TYPE_REQUIRED")
+        elif parent_assignment is not None or parent_classification is not None:
+            issues.append("STRUCTURAL_TYPE_PARENT_ASSIGNMENT_NOT_ALLOWED")
+
+        if assignment.type_ref is StructuralType.TEMPORARY_LOCAL_ONTOLOGY:
+            instant = now or datetime.now(timezone.utc)
+            try:
+                expiry = datetime.fromisoformat(assignment.expires_at.replace("Z", "+00:00"))
+                if expiry.tzinfo is None or expiry <= instant:
+                    issues.append("STRUCTURAL_TYPE_TEMPORARY_ASSIGNMENT_EXPIRED_OR_TIME_INVALID")
+            except (TypeError, ValueError):
+                issues.append("STRUCTURAL_TYPE_TEMPORARY_EXPIRY_INVALID")
+        return tuple(sorted(set(issues)))

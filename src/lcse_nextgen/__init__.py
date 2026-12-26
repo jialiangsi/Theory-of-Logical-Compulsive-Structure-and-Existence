@@ -641,3 +641,14 @@ __all__ += [
     "StructuralElement", "StructuralElementStatus", "StructuralElementAssessment",
     "StructureInformationClassification", "StructureInformationTaxonomyRegistry",
 ]
+
+from .structure_information_evaluator import (
+    StructureInformationEvaluationStatus, StructureInformationTaskContract,
+    StructureInformationEvaluationResult, evaluate_structure_information_task,
+    verify_structure_information_task_evaluation,
+)
+__all__ += [
+    "StructureInformationEvaluationStatus", "StructureInformationTaskContract",
+    "StructureInformationEvaluationResult", "evaluate_structure_information_task",
+    "verify_structure_information_task_evaluation",
+]

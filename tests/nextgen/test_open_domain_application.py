@@ -481,3 +481,66 @@ def test_missing_verified_target_contract_proof_manifest_fails_closed():
     )
     assert not closure.deterministic_closed
     assert "proof:target-contract-proof-manifest" in closure.bound_result.closure.unknown_refs
+
+
+from lcse_nextgen.structure_information_evaluator import (
+    StructureInformationEvaluationResult, StructureInformationEvaluationStatus,
+)
+from lcse_nextgen.application_closure import ClosureDimension
+
+
+def _structure_information_evaluation(status):
+    return StructureInformationEvaluationResult(
+        status, "1" * 64, "2" * 64, "3" * 64,
+        unknown_refs=("axis:LOGIC_LEVEL_DIMENSION",)
+        if status is StructureInformationEvaluationStatus.UNKNOWN else (),
+    )
+
+
+def test_task_required_structure_information_evaluation_is_a_first_class_closure_obligation():
+    scope = _closure_scope()
+    request_value = request(
+        request_id="idem:closure",
+        scope_snapshot_ref="open-domain-scope-sha256:" + scope.scope_digest,
+    )
+    closure = OpenDomainApplicationClosureAdapter().evaluate(
+        request_value, scope, _closure_run(scope),
+        target_contract=_closure_target_contract(scope),
+        structure_information_evaluation=_structure_information_evaluation(
+            StructureInformationEvaluationStatus.UNKNOWN,
+        ),
+    )
+    obligation = next(
+        item for item in closure.obligations
+        if item.obligation_ref == "structure-information:task-relative-classification"
+    )
+    assert obligation.dimension is ClosureDimension.STRUCTURAL_INFORMATION
+    assert obligation.status.value == "UNKNOWN"
+    assert closure.application_closed
+    assert not closure.deterministic_closed
+    assert closure.structure_information_evaluation.status is StructureInformationEvaluationStatus.UNKNOWN
+
+
+def test_authenticated_application_service_can_bind_task_relative_structure_information_evaluation():
+    scope = _closure_scope()
+    tenant_context = TenantContextProvider()
+    evaluation = _structure_information_evaluation(StructureInformationEvaluationStatus.UNKNOWN)
+
+    class TypedPipeline:
+        def run_scoped(self, request_value, scope_value, *, tenant_ref, proofs, now):
+            assert tenant_context.current() == tenant_ref
+            return _closure_run(scope_value)
+
+    app = OpenDomainApplicationService(
+        TypedPipeline(), tenant_context, PrincipalVerifier(), ClaimAuthorizer(),
+        RateLimiter(), scope_resolver=ScopeResolver(scope), clock=lambda: NOW,
+        structure_information_evaluation_resolver=lambda request_value, scope_value, run_result: evaluation,
+    )
+    result = app.execute(
+        principal(),
+        request(scope_snapshot_ref="open-domain-scope-sha256:" + scope.scope_digest),
+        idempotency_key="idem:closure",
+    )
+    assert result.application_closure.structure_information_evaluation == evaluation
+    assert not result.application_closure.deterministic_closed
+    assert result.application_closure.bound_result.closure.status is ApplicationClosureStatus.CLOSED_WITH_UNKNOWN

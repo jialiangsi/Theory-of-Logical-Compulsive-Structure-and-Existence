@@ -1,0 +1,345 @@
+"""Task-relative execution of the four-axis / 24-type structure-information taxonomy."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any
+
+from .eag_ps import digest
+from .structure_information_taxonomy import (
+    StructureInformationAxisStatus, StructureInformationClassification,
+    StructureInformationMetaClass, StructureInformationTaxonomyRegistry,
+    StructureInformationType, StructuralElement, StructuralElementStatus,
+)
+
+
+class StructureInformationEvaluationStatus(str, Enum):
+    DETERMINATE = "DETERMINATE"
+    UNKNOWN = "UNKNOWN"
+    CONFLICT = "CONFLICT"
+    INVALID = "INVALID"
+    OUT_OF_SCOPE = "OUT_OF_SCOPE"
+
+
+@dataclass(frozen=True)
+class StructureInformationTaskContract:
+    contract_ref: str
+    task_ref: str
+    structure_ref: str
+    scope_id: str
+    scope_digest: str
+    required_axes: tuple[StructureInformationMetaClass, ...] = ()
+    required_elements: tuple[StructuralElement, ...] = (StructuralElement.BOUNDARY,)
+    required_type_refs: tuple[StructureInformationType, ...] = ()
+    forbidden_type_refs: tuple[StructureInformationType, ...] = ()
+    evidence_required: bool = True
+    proof_obligations_required: bool = True
+    evidence_verifier_ref: str = ""
+    proof_obligation_verifier_ref: str = ""
+    version: str = "LCSE-STRUCTURE-INFORMATION-TASK-CONTRACT/1.0.0"
+
+    def body(self) -> dict[str, Any]:
+        def values(items: Any) -> Any:
+            if not isinstance(items, tuple):
+                return repr(items)
+            return tuple(item.value if isinstance(item, Enum) else repr(item) for item in items)
+        return {
+            "task_ref": self.task_ref, "structure_ref": self.structure_ref,
+            "scope_id": self.scope_id, "scope_digest": self.scope_digest,
+            "required_axes": values(self.required_axes),
+            "required_elements": values(self.required_elements),
+            "required_type_refs": values(self.required_type_refs),
+            "forbidden_type_refs": values(self.forbidden_type_refs),
+            "evidence_required": self.evidence_required,
+            "proof_obligations_required": self.proof_obligations_required,
+            "evidence_verifier_ref": self.evidence_verifier_ref,
+            "proof_obligation_verifier_ref": self.proof_obligation_verifier_ref,
+            "version": self.version,
+        }
+
+    @property
+    def contract_digest(self) -> str:
+        return digest(self.body())
+
+    @classmethod
+    def create(
+        cls, *, task_ref: str, structure_ref: str, scope_id: str, scope_digest: str,
+        required_axes: tuple[StructureInformationMetaClass, ...] = (),
+        required_elements: tuple[StructuralElement, ...] = (StructuralElement.BOUNDARY,),
+        required_type_refs: tuple[StructureInformationType, ...] = (),
+        forbidden_type_refs: tuple[StructureInformationType, ...] = (),
+        evidence_required: bool = True, proof_obligations_required: bool = True,
+        evidence_verifier_ref: str = "checker:structure-information-evidence:v1",
+        proof_obligation_verifier_ref: str = "checker:structure-information-proof:v1",
+    ) -> "StructureInformationTaskContract":
+        required_axes = tuple(sorted(required_axes, key=lambda x: x.value))
+        required_elements = tuple(sorted(required_elements, key=lambda x: x.value))
+        required_type_refs = tuple(sorted(required_type_refs, key=lambda x: x.value))
+        forbidden_type_refs = tuple(sorted(forbidden_type_refs, key=lambda x: x.value))
+        draft = cls(
+            "pending", task_ref, structure_ref, scope_id, scope_digest,
+            required_axes, required_elements, required_type_refs, forbidden_type_refs,
+            evidence_required, proof_obligations_required,
+            evidence_verifier_ref if evidence_required else "",
+            proof_obligation_verifier_ref if proof_obligations_required else "",
+        )
+        return cls(
+            "structure-information-task-contract-sha256:" + draft.contract_digest,
+            task_ref, structure_ref, scope_id, scope_digest,
+            required_axes, required_elements, required_type_refs, forbidden_type_refs,
+            evidence_required, proof_obligations_required,
+            evidence_verifier_ref if evidence_required else "",
+            proof_obligation_verifier_ref if proof_obligations_required else "",
+        )
+
+    def validate(self, registry: StructureInformationTaxonomyRegistry) -> tuple[str, ...]:
+        issues = []
+        valid_ref = lambda value: isinstance(value, str) and bool(value.strip()) and not any(
+            ch.isspace() or ord(ch) < 32 for ch in value
+        )
+        if not all(valid_ref(x) for x in (self.contract_ref, self.task_ref, self.structure_ref, self.scope_id)):
+            issues.append("STRUCTURE_INFORMATION_TASK_BINDING_INVALID")
+        if not isinstance(self.scope_digest, str) or len(self.scope_digest) != 64 or any(
+            ch not in "0123456789abcdef" for ch in self.scope_digest
+        ):
+            issues.append("STRUCTURE_INFORMATION_TASK_SCOPE_DIGEST_INVALID")
+        if self.contract_ref != "structure-information-task-contract-sha256:" + self.contract_digest:
+            issues.append("STRUCTURE_INFORMATION_TASK_CONTRACT_DIGEST_MISMATCH")
+        for name, values, enum_type in (
+            ("AXES", self.required_axes, StructureInformationMetaClass),
+            ("ELEMENTS", self.required_elements, StructuralElement),
+            ("REQUIRED_TYPES", self.required_type_refs, StructureInformationType),
+            ("FORBIDDEN_TYPES", self.forbidden_type_refs, StructureInformationType),
+        ):
+            if not isinstance(values, tuple) or any(not isinstance(x, enum_type) for x in values):
+                issues.append("STRUCTURE_INFORMATION_REQUIRED_" + name + "_INVALID")
+            elif values != tuple(sorted(set(values), key=lambda x: x.value)):
+                issues.append("STRUCTURE_INFORMATION_REQUIRED_" + name + "_NOT_CANONICAL")
+        if isinstance(self.required_elements, tuple) and StructuralElement.BOUNDARY not in self.required_elements:
+            issues.append("STRUCTURE_INFORMATION_REQUIRED_BOUNDARY_MISSING")
+        if isinstance(self.required_type_refs, tuple) and isinstance(self.forbidden_type_refs, tuple):
+            if set(self.required_type_refs).intersection(self.forbidden_type_refs):
+                issues.append("STRUCTURE_INFORMATION_REQUIRED_FORBIDDEN_TYPE_OVERLAP")
+        if isinstance(self.required_type_refs, tuple) and isinstance(self.required_axes, tuple):
+            for type_ref in self.required_type_refs:
+                definition = registry.resolve(type_ref)
+                if definition is None:
+                    issues.append("STRUCTURE_INFORMATION_REQUIRED_TYPE_UNKNOWN")
+                elif definition.meta_class not in self.required_axes:
+                    issues.append("STRUCTURE_INFORMATION_REQUIRED_TYPE_AXIS_NOT_REQUIRED")
+        if not isinstance(self.evidence_required, bool) or not isinstance(self.proof_obligations_required, bool):
+            issues.append("STRUCTURE_INFORMATION_TASK_POLICY_INVALID")
+        if self.evidence_required and not valid_ref(self.evidence_verifier_ref):
+            issues.append("STRUCTURE_INFORMATION_EVIDENCE_VERIFIER_REF_REQUIRED")
+        if self.proof_obligations_required and not valid_ref(self.proof_obligation_verifier_ref):
+            issues.append("STRUCTURE_INFORMATION_PROOF_VERIFIER_REF_REQUIRED")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
+class StructureInformationEvaluationResult:
+    status: StructureInformationEvaluationStatus
+    contract_digest: str
+    classification_digest: str
+    registry_digest: str
+    verified_evidence_refs: tuple[str, ...] = ()
+    verified_proof_obligation_refs: tuple[str, ...] = ()
+    unknown_refs: tuple[str, ...] = ()
+    conflict_refs: tuple[str, ...] = ()
+    invalid_refs: tuple[str, ...] = ()
+    issues: tuple[str, ...] = ()
+
+    @property
+    def application_closed(self) -> bool:
+        return self.status is not StructureInformationEvaluationStatus.INVALID
+
+    @property
+    def deterministic_closed(self) -> bool:
+        return self.status is StructureInformationEvaluationStatus.DETERMINATE
+
+    @property
+    def result_digest(self) -> str:
+        return digest({
+            "status": self.status.value, "contract_digest": self.contract_digest,
+            "classification_digest": self.classification_digest, "registry_digest": self.registry_digest,
+            "verified_evidence_refs": self.verified_evidence_refs,
+            "verified_proof_obligation_refs": self.verified_proof_obligation_refs,
+            "unknown_refs": self.unknown_refs, "conflict_refs": self.conflict_refs,
+            "invalid_refs": self.invalid_refs, "issues": self.issues,
+        })
+
+
+def _verdict(verifier: Any, reference: str, **context: Any) -> str:
+    callback = verifier if callable(verifier) else getattr(verifier, "verify", None)
+    if not callable(callback):
+        return "UNKNOWN"
+    try:
+        value = callback(reference, **context)
+    except Exception:
+        return "UNKNOWN"
+    if value is True:
+        return "TRUE"
+    if value is False:
+        return "FALSE"
+    return "CONFLICT" if value == "CONFLICT" else "UNKNOWN"
+
+
+def evaluate_structure_information_task(
+    contract: StructureInformationTaskContract,
+    classification: StructureInformationClassification,
+    *,
+    evidence_verifier: Any = None,
+    proof_obligation_verifier: Any = None,
+    registry: StructureInformationTaxonomyRegistry | None = None,
+) -> StructureInformationEvaluationResult:
+    registry = registry or StructureInformationTaxonomyRegistry()
+    contract_issues = contract.validate(registry)
+    classification_issues = classification.validate(registry)
+    registry_digest = registry.registry_digest
+    if contract_issues or classification_issues:
+        return StructureInformationEvaluationResult(
+            StructureInformationEvaluationStatus.INVALID, contract.contract_digest, "",
+            registry_digest, invalid_refs=("task-contract" if contract_issues else "classification",),
+            issues=tuple(sorted(set((*contract_issues, *classification_issues)))),
+        )
+    if (
+        classification.task_ref != contract.task_ref
+        or classification.structure_ref != contract.structure_ref
+        or classification.scope_digest != contract.scope_digest
+    ):
+        return StructureInformationEvaluationResult(
+            StructureInformationEvaluationStatus.OUT_OF_SCOPE, contract.contract_digest,
+            classification.classification_digest, registry_digest,
+            unknown_refs=("classification-task-structure-scope-binding",),
+            issues=("STRUCTURE_INFORMATION_CLASSIFICATION_OUTSIDE_TASK_SCOPE",),
+        )
+
+    axes = {item.meta_class: item for item in classification.axis_assessments}
+    elements = {item.element: item for item in classification.element_assessments}
+    unknown: set[str] = set()
+    conflicts: set[str] = set()
+    invalid: set[str] = set()
+    verified_evidence: set[str] = set()
+    verified_proofs: set[str] = set()
+
+    for meta in contract.required_axes:
+        assessment = axes[meta]
+        if assessment.status is StructureInformationAxisStatus.UNKNOWN:
+            unknown.add("axis:" + meta.value)
+        elif assessment.status is StructureInformationAxisStatus.CONFLICT:
+            conflicts.add("axis:" + meta.value)
+        elif assessment.status is StructureInformationAxisStatus.NOT_APPLICABLE:
+            invalid.add("axis:" + meta.value)
+        if contract.evidence_required:
+            if not assessment.evidence_refs:
+                unknown.add("evidence:axis:" + meta.value)
+            for ref in assessment.evidence_refs:
+                verdict = _verdict(
+                    evidence_verifier, ref, task_ref=contract.task_ref,
+                    structure_ref=contract.structure_ref, scope_id=contract.scope_id,
+                    scope_digest=contract.scope_digest, axis=meta.value,
+                    verifier_ref=contract.evidence_verifier_ref,
+                )
+                if verdict == "TRUE":
+                    verified_evidence.add(ref)
+                elif verdict == "FALSE":
+                    invalid.add("evidence:" + ref)
+                elif verdict == "CONFLICT":
+                    conflicts.add("evidence:" + ref)
+                else:
+                    unknown.add("evidence:" + ref)
+
+    for element in contract.required_elements:
+        assessment = elements[element]
+        if assessment.status is StructuralElementStatus.UNKNOWN:
+            unknown.add("element:" + element.value)
+        elif assessment.status is StructuralElementStatus.CONFLICT:
+            conflicts.add("element:" + element.value)
+        elif assessment.status is not StructuralElementStatus.REQUIRED:
+            invalid.add("element:" + element.value)
+        if contract.evidence_required:
+            if not assessment.evidence_refs:
+                unknown.add("evidence:element:" + element.value)
+            for ref in assessment.evidence_refs:
+                verdict = _verdict(
+                    evidence_verifier, ref, task_ref=contract.task_ref,
+                    structure_ref=contract.structure_ref, scope_id=contract.scope_id,
+                    scope_digest=contract.scope_digest, element=element.value,
+                    verifier_ref=contract.evidence_verifier_ref,
+                )
+                if verdict == "TRUE":
+                    verified_evidence.add(ref)
+                elif verdict == "FALSE":
+                    invalid.add("evidence:" + ref)
+                elif verdict == "CONFLICT":
+                    conflicts.add("evidence:" + ref)
+                else:
+                    unknown.add("evidence:" + ref)
+
+    selected = set(classification.type_refs)
+    for type_ref in contract.required_type_refs:
+        if type_ref in selected:
+            continue
+        definition = registry.resolve(type_ref)
+        axis = axes[definition.meta_class]
+        if axis.status is StructureInformationAxisStatus.UNKNOWN:
+            unknown.add("type:" + type_ref.value)
+        elif axis.status is StructureInformationAxisStatus.CONFLICT:
+            conflicts.add("type:" + type_ref.value)
+        else:
+            invalid.add("type:" + type_ref.value)
+    for type_ref in contract.forbidden_type_refs:
+        if type_ref in selected:
+            invalid.add("forbidden-type:" + type_ref.value)
+
+    relevant_axes = set(contract.required_axes)
+    relevant_types = {
+        item for item in classification.type_refs
+        if registry.resolve(item) is not None and registry.resolve(item).meta_class in relevant_axes
+    }.union(contract.required_type_refs)
+    if contract.proof_obligations_required:
+        for type_ref in sorted(relevant_types, key=lambda item: item.value):
+            definition = registry.resolve(type_ref)
+            for proof_ref in definition.proof_obligation_refs:
+                verdict = _verdict(
+                    proof_obligation_verifier, proof_ref, task_ref=contract.task_ref,
+                    structure_ref=contract.structure_ref, scope_id=contract.scope_id,
+                    scope_digest=contract.scope_digest, type_ref=type_ref.value,
+                    verifier_ref=contract.proof_obligation_verifier_ref,
+                )
+                if verdict == "TRUE":
+                    verified_proofs.add(proof_ref)
+                elif verdict == "FALSE":
+                    invalid.add("proof:" + proof_ref)
+                elif verdict == "CONFLICT":
+                    conflicts.add("proof:" + proof_ref)
+                else:
+                    unknown.add("proof:" + proof_ref)
+
+    status = (
+        StructureInformationEvaluationStatus.INVALID if invalid else
+        StructureInformationEvaluationStatus.CONFLICT if conflicts else
+        StructureInformationEvaluationStatus.UNKNOWN if unknown else
+        StructureInformationEvaluationStatus.DETERMINATE
+    )
+    return StructureInformationEvaluationResult(
+        status, contract.contract_digest, classification.classification_digest, registry_digest,
+        tuple(sorted(verified_evidence)), tuple(sorted(verified_proofs)),
+        tuple(sorted(unknown)), tuple(sorted(conflicts)), tuple(sorted(invalid)), (),
+    )
+
+
+def verify_structure_information_task_evaluation(
+    contract: StructureInformationTaskContract,
+    classification: StructureInformationClassification,
+    result: StructureInformationEvaluationResult,
+    *,
+    evidence_verifier: Any = None,
+    proof_obligation_verifier: Any = None,
+    registry: StructureInformationTaxonomyRegistry | None = None,
+) -> bool:
+    expected = evaluate_structure_information_task(
+        contract, classification, evidence_verifier=evidence_verifier,
+        proof_obligation_verifier=proof_obligation_verifier, registry=registry,
+    )
+    return expected == result and expected.result_digest == result.result_digest

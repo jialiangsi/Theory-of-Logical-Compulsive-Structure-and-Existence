@@ -91,6 +91,8 @@ _EXCLUSIVE = {
     StructureInformationType.DYNAMIC_SYSTEM: (StructureInformationType.STATIC_STRUCTURE,),
     StructureInformationType.NON_TEMPORAL: (StructureInformationType.TEMPORALLY_BOUND,),
     StructureInformationType.TEMPORALLY_BOUND: (StructureInformationType.NON_TEMPORAL,),
+    StructureInformationType.STANDARD: (StructureInformationType.EMBEDDED_LOCAL_LIMIT_SCALE,),
+    StructureInformationType.EMBEDDED_LOCAL_LIMIT_SCALE: (StructureInformationType.STANDARD,),
     StructureInformationType.STABLY_LOCKED: (StructureInformationType.NON_STABLY_LOCKED,),
     StructureInformationType.NON_STABLY_LOCKED: (StructureInformationType.STABLY_LOCKED,),
 }
@@ -193,16 +195,21 @@ class StructureInformationTaxonomyRegistry:
         axis_assessments: tuple[StructureInformationAxisAssessment, ...],
     ) -> tuple[str, ...]:
         issues = []
-        by_axis = {item.meta_class: item for item in axis_assessments
-                   if isinstance(item, StructureInformationAxisAssessment)}
-        selected = set(type_refs)
-        for type_ref in selected:
+        valid_types = tuple(
+            item for item in type_refs if isinstance(item, StructureInformationType)
+        ) if isinstance(type_refs, tuple) else ()
+        by_axis = {
+            item.meta_class: item for item in axis_assessments
+            if isinstance(item, StructureInformationAxisAssessment)
+            and isinstance(item.meta_class, StructureInformationMetaClass)
+        } if isinstance(axis_assessments, tuple) else {}
+        for type_ref in set(valid_types):
             definition = self.resolve(type_ref)
             if definition is None:
                 issues.append("STRUCTURE_INFORMATION_TYPE_UNKNOWN")
                 continue
             for other in definition.exclusive_with:
-                if other in selected:
+                if other in valid_types:
                     assessment = by_axis.get(definition.meta_class)
                     if assessment is None or assessment.status is not StructureInformationAxisStatus.CONFLICT:
                         issues.append("STRUCTURE_INFORMATION_MUTUALLY_EXCLUSIVE_TYPES_REQUIRE_CONFLICT")
@@ -267,11 +274,12 @@ class StructureInformationClassification:
             type_refs = ()
         else:
             type_refs = self.type_refs
-            if any(registry.resolve(x) is None for x in type_refs):
+            valid_type_refs = tuple(x for x in type_refs if isinstance(x, StructureInformationType))
+            if len(valid_type_refs) != len(type_refs) or any(registry.resolve(x) is None for x in valid_type_refs):
                 issues.append("STRUCTURE_INFORMATION_TYPE_UNKNOWN")
-            if len(set(type_refs)) != len(type_refs):
+            if len(set(valid_type_refs)) != len(valid_type_refs):
                 issues.append("STRUCTURE_INFORMATION_TYPE_DUPLICATE")
-            if tuple(sorted(type_refs, key=lambda x: x.value if isinstance(x, StructureInformationType) else str(x))) != type_refs:
+            if tuple(sorted(valid_type_refs, key=lambda x: x.value)) != valid_type_refs:
                 issues.append("STRUCTURE_INFORMATION_TYPE_REFS_NOT_CANONICAL")
 
         if not isinstance(self.axis_assessments, tuple):
@@ -281,11 +289,17 @@ class StructureInformationClassification:
             axes = self.axis_assessments
             if any(not isinstance(x, StructureInformationAxisAssessment) for x in axes):
                 issues.append("STRUCTURE_INFORMATION_AXIS_ASSESSMENT_INVALID")
-            axis_refs = [x.meta_class for x in axes if isinstance(x, StructureInformationAxisAssessment)]
+            axis_refs = [
+                x.meta_class for x in axes
+                if isinstance(x, StructureInformationAxisAssessment)
+                and isinstance(x.meta_class, StructureInformationMetaClass)
+            ]
             if len(axis_refs) != len(set(axis_refs)):
                 issues.append("STRUCTURE_INFORMATION_AXIS_DUPLICATE")
             if set(axis_refs) != set(StructureInformationMetaClass):
                 issues.append("STRUCTURE_INFORMATION_ALL_FOUR_AXES_MUST_BE_ACCOUNTED_FOR")
+            if tuple(axis_refs) != tuple(StructureInformationMetaClass):
+                issues.append("STRUCTURE_INFORMATION_AXIS_ORDER_NOT_CANONICAL")
             for item in axes:
                 if not isinstance(item, StructureInformationAxisAssessment):
                     continue
@@ -307,11 +321,16 @@ class StructureInformationClassification:
             elements = ()
         else:
             elements = self.element_assessments
-            element_refs = [x.element for x in elements if isinstance(x, StructuralElementAssessment)]
+            element_refs = [
+                x.element for x in elements
+                if isinstance(x, StructuralElementAssessment) and isinstance(x.element, StructuralElement)
+            ]
             if len(element_refs) != len(set(element_refs)):
                 issues.append("STRUCTURE_INFORMATION_ELEMENT_DUPLICATE")
             if set(element_refs) != set(StructuralElement):
                 issues.append("STRUCTURE_INFORMATION_ALL_FIVE_ELEMENTS_MUST_BE_ACCOUNTED_FOR")
+            if tuple(element_refs) != tuple(StructuralElement):
+                issues.append("STRUCTURE_INFORMATION_ELEMENT_ORDER_NOT_CANONICAL")
             for item in elements:
                 if not isinstance(item, StructuralElementAssessment):
                     issues.append("STRUCTURE_INFORMATION_ELEMENT_ASSESSMENT_INVALID")

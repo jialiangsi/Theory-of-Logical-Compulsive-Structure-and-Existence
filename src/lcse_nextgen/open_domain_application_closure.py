@@ -164,6 +164,7 @@ class OpenDomainApplicationClosure:
     bound_result: ManifestBoundClosureResult
     presentation: LocalPresentation
     scope_expansion_request: dict[str, Any] | None = None
+    structure_information_evaluation: Any | None = None
 
     @property
     def application_closed(self) -> bool:
@@ -182,6 +183,9 @@ class OpenDomainApplicationClosure:
             "presentation_payload_digest": self.presentation.payload_digest,
             "presentation_scope_digest": self.presentation.scope_digest,
             "scope_expansion_request": self.scope_expansion_request,
+            "structure_information_evaluation_digest": getattr(
+                self.structure_information_evaluation, "result_digest", "",
+            ),
         })
 
 
@@ -204,6 +208,7 @@ class OpenDomainApplicationClosureAdapter:
         *,
         outside_scope_policy: OutsideScopePolicy = OutsideScopePolicy.REPORT_OUT_OF_SCOPE,
         target_contract: Any | None = None,
+        structure_information_evaluation: Any | None = None,
     ) -> OpenDomainApplicationClosure:
         if not isinstance(request, OpenDomainRequest) or not isinstance(scope, OpenDomainScopeSnapshot):
             raise ValueError("OPEN_DOMAIN_CLOSURE_INPUT_INVALID")
@@ -216,6 +221,15 @@ class OpenDomainApplicationClosureAdapter:
             raise ValueError("OPEN_DOMAIN_CLOSURE_OUTSIDE_SCOPE_POLICY_INVALID")
         target_digest = _target_contract_digest(scope)
         scope_digest = scope.scope_digest
+        si_contract_digest = getattr(structure_information_evaluation, "contract_digest", "")
+        si_classification_digest = getattr(structure_information_evaluation, "classification_digest", "")
+        si_registry_digest = getattr(structure_information_evaluation, "registry_digest", "")
+        si_result_digest = getattr(structure_information_evaluation, "result_digest", "")
+        si_evaluation_valid = structure_information_evaluation is not None and all(
+            _is_digest(value) for value in (
+                si_contract_digest, si_classification_digest, si_registry_digest, si_result_digest,
+            )
+        )
 
         definitions: list[TaskObligationDefinition] = []
         identity_refs: list[str] = []
@@ -290,12 +304,22 @@ class OpenDomainApplicationClosureAdapter:
                    })), reason="TASK_REQUIRED_R_SN_RELATION")
             relation_refs.append(relation_ref)
 
+        if structure_information_evaluation is not None:
+            define(
+                "structure-information:task-relative-classification",
+                ClosureDimension.STRUCTURAL_INFORMATION,
+                depends_on=("scope:frozen-frame", "evidence:frozen-snapshot"),
+                reason="TASK_RELATIVE_FOUR_AXIS_24_TYPE_FIVE_ELEMENT_EVALUATION",
+            )
+
         define("presentation:canonical-result", ClosureDimension.PRESENTATION,
                depends_on=tuple(sorted({
                    "target:request-binding", "scope:frozen-frame",
                    "evidence:frozen-snapshot", "scope:boundary-disposition",
                    "change:incremental-impact", *identity_refs, *proof_refs,
                    *relation_refs,
+                   *( ("structure-information:task-relative-classification",)
+                      if structure_information_evaluation is not None else () ),
                })), reason="CANONICAL_SCOPED_RESULT_PRESENTATION")
 
         definitions = sorted(definitions, key=lambda item: item.obligation_ref)
@@ -306,6 +330,9 @@ class OpenDomainApplicationClosureAdapter:
             "target-contract-required-assumption-digest:" + digest(tuple(getattr(target_contract, "required_assumption_refs", ()))) if target_contract is not None else "target-contract-assumptions:UNRESOLVED",
             "target-contract-required-identity-digest:" + digest(tuple(getattr(target_contract, "required_identity_target_refs", ()))) if target_contract is not None else "target-contract-identity:UNRESOLVED",
             "target-contract-required-proof-digest:" + digest(contract_proof_refs) if target_contract is not None else "target-contract-proofs:UNRESOLVED",
+            "structure-information-contract:" + (si_contract_digest if _is_digest(si_contract_digest) else "UNVERIFIED") if structure_information_evaluation is not None else "structure-information:NOT_REQUIRED",
+            "structure-information-classification:" + (si_classification_digest if _is_digest(si_classification_digest) else "UNVERIFIED") if structure_information_evaluation is not None else "structure-information:NOT_REQUIRED",
+            "structure-information-registry:" + (si_registry_digest if _is_digest(si_registry_digest) else "UNVERIFIED") if structure_information_evaluation is not None else "structure-information:NOT_REQUIRED",
             "object-domain:" + scope.object_domain.snapshot_digest,
             "semantic-domain:" + scope.semantic_domain.snapshot_digest,
             "evidence-domain:" + scope.evidence_domain.snapshot_digest,
@@ -428,6 +455,24 @@ class OpenDomainApplicationClosureAdapter:
             for required_proof_ref in contract_proof_refs:
                 statuses["proof:target-contract:" + required_proof_ref] = ObligationStatus.UNKNOWN
 
+        if structure_information_evaluation is not None:
+            evaluation_status = getattr(
+                getattr(structure_information_evaluation, "status", None), "value",
+                getattr(structure_information_evaluation, "status", None),
+            )
+            statuses["structure-information:task-relative-classification"] = (
+                {
+                    "DETERMINATE": ObligationStatus.SATISFIED,
+                    "UNKNOWN": ObligationStatus.UNKNOWN,
+                    "CONFLICT": ObligationStatus.CONFLICT,
+                    "INVALID": ObligationStatus.INVALID,
+                    "OUT_OF_SCOPE": ObligationStatus.OUT_OF_SCOPE,
+                    "RESOURCE_LIMIT": ObligationStatus.RESOURCE_LIMIT,
+                    "UNDECIDABLE": ObligationStatus.UNDECIDABLE,
+                }.get(evaluation_status, ObligationStatus.INVALID)
+                if si_evaluation_valid else ObligationStatus.INVALID
+            )
+
         if scope.identity_lock_required:
             for target_ref in sorted(scope.identity_target_refs or (scope.target_ref,)):
                 identity_ref = "identity:p-id:" + target_ref
@@ -531,6 +576,7 @@ class OpenDomainApplicationClosureAdapter:
                 result.proof_revalidation_plan, "plan_digest", "",
             ),
             "application_closure_digest": bound.result_digest,
+            "structure_information_evaluation_digest": si_result_digest if si_evaluation_valid else "",
         }
         presentation = present_local_result(
             scope.to_local_scope(), presentation_dependencies,
@@ -548,4 +594,5 @@ class OpenDomainApplicationClosureAdapter:
             }
         return OpenDomainApplicationClosure(
             manifest, runtime, bound, presentation, expansion_request,
+            structure_information_evaluation,
         )
