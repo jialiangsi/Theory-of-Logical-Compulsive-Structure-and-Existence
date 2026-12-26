@@ -319,9 +319,32 @@ class OpenDomainApplicationClosureAdapter:
             execution_required=False,
         )
 
-        identity = _identity_status(scope, result)
-        relation = _relation_status(scope, result)
+        target_status = (
+            ObligationStatus.SATISFIED
+            if request.claim.scope_id == scope.scope_id
+            and request.claim.claim_id == scope.claim_ref
+            and request.claim.subject_ref == scope.target_ref
+            else ObligationStatus.INVALID
+        )
+        scope_status = (
+            ObligationStatus.SATISFIED
+            if target_status is ObligationStatus.SATISFIED
+            and not scope_issues and result.input_scope_digest == scope_digest
+            else ObligationStatus.INVALID
+        )
+        evidence_status = (
+            ObligationStatus.SATISFIED
+            if scope_status is ObligationStatus.SATISFIED
+            and _is_digest(scope.evidence_domain.snapshot_digest)
+            and _is_digest(result.evidence_snapshot_digest)
+            else (ObligationStatus.INVALID if scope_status is ObligationStatus.INVALID
+                  else ObligationStatus.UNKNOWN)
+        )
         outside_refs = _outside_scope_refs(result)
+        boundary_status = (
+            ObligationStatus.INVALID if scope_status is ObligationStatus.INVALID
+            else (ObligationStatus.OUT_OF_SCOPE if outside_refs else ObligationStatus.SATISFIED)
+        )
         change_status = ObligationStatus.SATISFIED
         delta = result.scope_expansion_delta
         if delta is None:
@@ -338,30 +361,27 @@ class OpenDomainApplicationClosureAdapter:
                     change_status = ObligationStatus.INVALID
             except Exception:
                 change_status = ObligationStatus.INVALID
+        if scope_status is ObligationStatus.INVALID:
+            change_status = ObligationStatus.INVALID
+        elif evidence_status is not ObligationStatus.SATISFIED and change_status is ObligationStatus.SATISFIED:
+            change_status = evidence_status
 
-        evidence_status = (
-            ObligationStatus.SATISFIED
-            if _is_digest(scope.evidence_domain.snapshot_digest)
-            and _is_digest(result.evidence_snapshot_digest)
-            else ObligationStatus.UNKNOWN
-        )
+        identity = _identity_status(scope, result)
+        if scope_status is not ObligationStatus.SATISFIED and identity is ObligationStatus.SATISFIED:
+            identity = scope_status
+        elif evidence_status is not ObligationStatus.SATISFIED and identity is ObligationStatus.SATISFIED:
+            identity = evidence_status
+        relation = _relation_status(scope, result)
+        if scope_status is not ObligationStatus.SATISFIED and relation is ObligationStatus.SATISFIED:
+            relation = scope_status
+        elif evidence_status is not ObligationStatus.SATISFIED and relation is ObligationStatus.SATISFIED:
+            relation = evidence_status
+
         statuses: dict[str, ObligationStatus] = {
-            "target:request-binding": (
-                ObligationStatus.SATISFIED
-                if request.claim.scope_id == scope.scope_id
-                and request.claim.claim_id == scope.claim_ref
-                and request.claim.subject_ref == scope.target_ref
-                else ObligationStatus.INVALID
-            ),
-            "scope:frozen-frame": (
-                ObligationStatus.SATISFIED
-                if not scope_issues and result.input_scope_digest == scope_digest
-                else ObligationStatus.INVALID
-            ),
+            "target:request-binding": target_status,
+            "scope:frozen-frame": scope_status,
             "evidence:frozen-snapshot": evidence_status,
-            "scope:boundary-disposition": (
-                ObligationStatus.OUT_OF_SCOPE if outside_refs else ObligationStatus.SATISFIED
-            ),
+            "scope:boundary-disposition": boundary_status,
             "change:incremental-impact": change_status,
         }
 
@@ -387,12 +407,14 @@ class OpenDomainApplicationClosureAdapter:
             required_proofs = tuple(sorted(getattr(constraint, "required_proof_refs", ())))
             for proof_value in required_proofs:
                 proof_ref = "proof:relation:" + constraint.constraint_ref + ":" + proof_value
-                statuses[proof_ref] = (
+                proof_status = (
                     ObligationStatus.SATISFIED
-                    if result.relation_value == "TRUE"
+                    if relation is ObligationStatus.SATISFIED
+                    and result.relation_value == "TRUE"
                     else (ObligationStatus.CONFLICT if result.relation_value == "CONFLICT"
-                          else ObligationStatus.UNKNOWN)
+                          else relation)
                 )
+                statuses[proof_ref] = proof_status
             statuses[relation_ref] = relation
 
         pre_presentation_statuses = tuple(

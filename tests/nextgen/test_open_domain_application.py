@@ -260,3 +260,133 @@ def test_application_service_rejects_scope_resolver_without_trust_verifier():
             pipeline, tenant_context, PrincipalVerifier(), ClaimAuthorizer(), RateLimiter(),
             scope_resolver=resolver, clock=lambda: NOW,
         )
+
+from types import SimpleNamespace
+
+from lcse_nextgen.open_domain_application_closure import OpenDomainApplicationClosureAdapter
+from lcse_nextgen.application_closure import ApplicationClosureStatus, OutsideScopePolicy
+
+
+def _closure_scope():
+    base = scope_snapshot()
+    return replace(
+        base,
+        target_contract_ref="proof-target-contract:" + "c" * 64,
+    )
+
+
+def _closure_run(scope, *, relation_value="NOT_REQUIRED", outside=False, candidates=True):
+    candidate_items = (
+        (SimpleNamespace(
+            candidate_id="candidate:alpha",
+            presentation_status="ADMISSIBLE",
+            evidence_value="TRUE",
+            assessment_digest="d" * 64,
+        ),)
+        if candidates else ()
+    )
+    return OpenDomainRunResult(
+        request_id="idem:closure",
+        claim_id="claim:alpha",
+        scope_id=scope.scope_id,
+        candidates=candidate_items,
+        completed_at=NOW.isoformat(),
+        evidence_snapshot_digest="e" * 64,
+        input_scope_digest=scope.scope_digest,
+        result_scope_digest=scope.scope_digest,
+        overall_status="COMPLETED",
+        relation_value=relation_value,
+        scope_reduction_required=outside,
+        proposed_scope_digest=("f" * 64 if outside else ""),
+        identity_lock_status="NOT_REQUIRED",
+    )
+
+
+def test_open_domain_application_closure_uses_verified_local_frame_and_existing_runtime_outcomes():
+    from lcse_nextgen.open_domain import OpenDomainRunResult
+
+    scope = _closure_scope()
+    request_value = request(
+        request_id="idem:closure",
+        scope_snapshot_ref="open-domain-scope-sha256:" + scope.scope_digest,
+    )
+    result = _closure_run(scope)
+    closure = OpenDomainApplicationClosureAdapter().evaluate(
+        request_value, scope, result,
+    )
+    assert closure.application_closed
+    assert closure.deterministic_closed
+    assert closure.bound_result.closure.status is ApplicationClosureStatus.CLOSED_SUCCESS
+    assert closure.manifest.scope_digest == scope.scope_digest
+    assert closure.manifest.target_contract_digest == "c" * 64
+    assert closure.presentation.deterministic_closure
+    assert closure.result_digest and len(closure.result_digest) == 64
+
+
+def test_open_domain_application_closure_preserves_unknown_required_relation_without_global_expansion():
+    from lcse_nextgen.open_domain import OpenDomainRunResult
+    from lcse_nextgen.open_domain_scope import SemanticBinding
+    from lcse_nextgen.relation_constraints import RelationConstraint, RelationConstraintKind
+
+    base = _closure_scope()
+    objects = replace(
+        base.object_domain,
+        entries=base.object_domain.entries + (
+            ObjectDomainEntry("subject:beta", "v1", "type:subject", digest({"subject": "beta"})),
+        ),
+    )
+    semantics = replace(
+        base.semantic_domain,
+        bindings=base.semantic_domain.bindings + (
+            SemanticBinding("relation:depends", "RELATION", "v1", digest({"relation": "depends"})),
+        ),
+    )
+    scope = replace(
+        base,
+        object_domain=objects,
+        semantic_domain=semantics,
+        logic_layer_ref="logic:ontological",
+        limiting_standard_ref="standard:local",
+        application_range_ref="range:task",
+        time_window_ref="time:non-temporal",
+        rank_ref="rank:same",
+        relation_constraints=(
+            RelationConstraint(
+                "constraint:depends", "relation:depends",
+                RelationConstraintKind.EDGE_REQUIRED,
+                "subject:alpha", "subject:beta",
+            ),
+        ),
+    )
+    request_value = request(
+        request_id="idem:closure",
+        scope_snapshot_ref="open-domain-scope-sha256:" + scope.scope_digest,
+    )
+    result = _closure_run(scope, relation_value="UNKNOWN", candidates=False)
+    closure = OpenDomainApplicationClosureAdapter().evaluate(
+        request_value, scope, result,
+    )
+    assert closure.application_closed
+    assert not closure.deterministic_closed
+    assert closure.bound_result.closure.status is ApplicationClosureStatus.CLOSED_WITH_UNKNOWN
+    assert closure.bound_result.closure.unknown_refs == ("presentation:canonical-result", "relation:constraint:depends")
+    assert closure.manifest.scope_digest == scope.scope_digest
+
+
+def test_open_domain_application_closure_reports_out_of_scope_and_can_request_expansion():
+    scope = _closure_scope()
+    request_value = request(
+        request_id="idem:closure",
+        scope_snapshot_ref="open-domain-scope-sha256:" + scope.scope_digest,
+    )
+    result = _closure_run(scope, outside=True, candidates=False)
+    closure = OpenDomainApplicationClosureAdapter().evaluate(
+        request_value, scope, result,
+        outside_scope_policy=OutsideScopePolicy.REQUEST_SCOPE_EXPANSION,
+    )
+    assert closure.application_closed
+    assert closure.bound_result.disposition.value == "SCOPE_EXPANSION_REQUESTED"
+    assert closure.bound_result.closure.status is ApplicationClosureStatus.CLOSED_WITH_UNKNOWN or (
+        closure.bound_result.closure.status is ApplicationClosureStatus.CLOSED_OUT_OF_SCOPE
+    )
+    assert closure.scope_expansion_request["base_scope_digest"] == scope.scope_digest
