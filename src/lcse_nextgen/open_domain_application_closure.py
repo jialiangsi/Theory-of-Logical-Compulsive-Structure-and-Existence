@@ -218,6 +218,8 @@ class OpenDomainApplicationClosureAdapter:
         scope_digest = scope.scope_digest
 
         definitions: list[TaskObligationDefinition] = []
+        identity_refs: list[str] = []
+        proof_refs: list[str] = []
 
         def define(
             ref: str, dimension: ClosureDimension, *,
@@ -255,14 +257,6 @@ class OpenDomainApplicationClosureAdapter:
         define("change:incremental-impact", ClosureDimension.CHANGE_POLICY,
                depends_on=("scope:frozen-frame", "evidence:frozen-snapshot"),
                reason="THREE_AXIS_DELTA_AND_PROOF_IMPACT_POLICY")
-
-        identity_refs: list[str] = []
-        proof_refs: list[str] = []
-        if target_contract is None:
-            statuses["proof:target-contract-proof-manifest"] = ObligationStatus.UNKNOWN
-        else:
-            for required_proof_ref in contract_proof_refs:
-                statuses["proof:target-contract:" + required_proof_ref] = ObligationStatus.UNKNOWN
 
         if scope.identity_lock_required:
             for target_ref in sorted(scope.identity_target_refs or (scope.target_ref,)):
@@ -428,6 +422,11 @@ class OpenDomainApplicationClosureAdapter:
             "scope:boundary-disposition": boundary_status,
             "change:incremental-impact": change_status,
         }
+        if target_contract is None:
+            statuses["proof:target-contract-proof-manifest"] = ObligationStatus.UNKNOWN
+        else:
+            for required_proof_ref in contract_proof_refs:
+                statuses["proof:target-contract:" + required_proof_ref] = ObligationStatus.UNKNOWN
 
         if scope.identity_lock_required:
             for target_ref in sorted(scope.identity_target_refs or (scope.target_ref,)):
