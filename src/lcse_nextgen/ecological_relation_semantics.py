@@ -968,7 +968,7 @@ def _environment_derivation_semantics(
         or independence_refs != participant_independence_refs
         or len(transition_refs) != len(targets)
         or baseline_attestation.parent_proof_ref != source_core_refs[0]
-        or not artifact.relation_constraint_element_bindings
+        or not constraint.relation_constraint_element_bindings
     ):
         return result(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
