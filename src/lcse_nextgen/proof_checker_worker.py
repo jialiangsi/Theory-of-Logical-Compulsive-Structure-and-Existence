@@ -855,9 +855,10 @@ class HMACReferenceTrustProfile:
                 "lcse-ecological-relation-proof/5",
             }:
                 return False
-            validate_artifact = getattr(artifact, "validate", None)
-            if not callable(validate_artifact) or validate_artifact():
-                return False
+            if artifact.schema_version == "lcse-ecological-relation-proof/5":
+                validate_artifact = getattr(artifact, "validate", None)
+                if not callable(validate_artifact) or validate_artifact():
+                    return False
             relation_kind = getattr(artifact.relation_kind, "value", artifact.relation_kind)
             profile = self.ecological_rule_profiles.get(relation_kind)
             if profile is None:
@@ -1299,7 +1300,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
         )
         if relation_root_task:
             for artifact in bundle.ecological_relation_artifacts:
-                if artifact.schema_version == "lcse-ecological-relation-proof/5":
+                if getattr(artifact, "schema_version", None) == "lcse-ecological-relation-proof/5":
                     constraints = tuple(
                         item for item in bundle.new_scope_snapshot.relation_constraints
                         if isinstance(item, EcologicalRelationConstraint)
