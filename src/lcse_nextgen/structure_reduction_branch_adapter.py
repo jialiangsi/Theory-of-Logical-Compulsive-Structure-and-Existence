@@ -18,7 +18,7 @@ from .locality import (
     bind_reduction_branch_meta_logic,
     select_reduction_branch,
 )
-from .model import MetaLogicContext, Nmind, StructureDynamics, TemporalBinding
+from .model import CheckStatus, MetaLogicContext, Nmind, StructureDynamics, TemporalBinding
 from .structure_preclassification import (
     CriterionMode,
     EcologicalMode,
@@ -182,6 +182,30 @@ def bind_structure_reduction_plan(
 
     if anchor.scope_id != preclassification.scope_id or anchor.target_ref not in plan.structure_refs:
         return result(StructureReductionKernelBindingStatus.INVALID, plan, issues=("STRUCTURE_REDUCTION_ANCHOR_SCOPE_OR_TARGET_MISMATCH",))
+    base_status_pairs = (
+        ("M1", base_meta_logic.m1_identity, anchor.m1_status),
+        ("M2", base_meta_logic.m2_noncontradiction, anchor.m2_status),
+        ("M3_IDENTITY", base_meta_logic.m3_identity_check, anchor.m3_status),
+    )
+    for label, base_status, anchor_status in base_status_pairs:
+        if base_status in {CheckStatus.FAIL, CheckStatus.CONFLICT}:
+            return result(
+                StructureReductionKernelBindingStatus.INVALID, plan,
+                issues=(f"BASE_META_LOGIC_{label}_FAILURE_CANNOT_BE_OVERRIDDEN",),
+            )
+        if base_status is CheckStatus.PASS and anchor_status is not CheckStatus.PASS:
+            return result(
+                StructureReductionKernelBindingStatus.INVALID, plan,
+                issues=(f"BASE_META_LOGIC_{label}_PASS_ANCHOR_STATUS_MISMATCH",),
+            )
+    if (
+        plan.logic_protocol_mode is LogicProtocolMode.CLASSICAL_BINARY
+        and base_meta_logic.m3_complement_exhaustiveness in {CheckStatus.FAIL, CheckStatus.CONFLICT}
+    ):
+        return result(
+            StructureReductionKernelBindingStatus.INVALID, plan,
+            issues=("BASE_META_LOGIC_M3_COMPLEMENT_FAILURE_CANNOT_BE_OVERRIDDEN",),
+        )
     if anchor.dynamics is not StructureDynamics(plan.identity_dynamics_mode.value):
         return result(StructureReductionKernelBindingStatus.INVALID, plan, issues=("STRUCTURE_REDUCTION_DYNAMICS_AXIS_MISMATCH",))
     if anchor.temporal_binding is not TemporalBinding(plan.temporal_binding_mode.value):
@@ -298,7 +322,8 @@ def apply_reduction_binding_to_nmind(
         raise ValueError("STRUCTURE_REDUCTION_BINDING_NMIND_TARGET_MISMATCH")
 
     binding_digest = binding.binding_digest
-    if len(binding_digest) != 64 or any(ch not in "0123456789abcdef" for ch in binding_digest):
+    digests = (binding.preclassification_digest, binding.plan_digest, binding_digest)
+    if any(len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value) for value in digests):
         raise ValueError("STRUCTURE_REDUCTION_BINDING_DIGEST_INVALID")
     for event in nmind.trace:
         if event.get("event") == "STRUCTURE_REDUCTION_BRANCH_BINDING":

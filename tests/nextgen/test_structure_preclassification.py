@@ -506,3 +506,26 @@ def test_non_decisional_plus_complement_branch_composition_is_not_assumed():
     binding = bind_structure_reduction_plan(pre, evaluation, anchor, MetaLogicContext(*([CheckStatus.UNKNOWN] * 13)))
     assert binding.status is StructureReductionKernelBindingStatus.UNSUPPORTED
     assert "NON_DECISIONAL_SPECIAL_BRANCH_COMPOSITION_NOT_FORMALIZED" in binding.issues
+
+
+
+def test_branch_binding_never_overrides_base_meta_logic_failure():
+    from lcse_nextgen.locality import LogicLayer, ReductionAnchor
+    from lcse_nextgen.model import CheckStatus, MetaLogicContext, StructureDynamics, TemporalBinding
+    from lcse_nextgen.structure_reduction_branch_adapter import (
+        StructureReductionKernelBindingStatus, bind_structure_reduction_plan,
+    )
+
+    pre = _preclassification()
+    evaluation = _evaluate(pre, _scope(), (_classification("structure:one"),))
+    anchor = ReductionAnchor(
+        target_ref="structure:one", semantic_base_ref="semantic:base:v1",
+        scope_id=pre.scope_id, semantic_version="sem:v1", logic_layer=LogicLayer.ONTOLOGICAL,
+        step1_complete=True, stable_reference=True,
+        m1_status=CheckStatus.PASS, m2_status=CheckStatus.PASS, m3_status=CheckStatus.PASS,
+        dynamics=StructureDynamics.STATIC, temporal_binding=TemporalBinding.NON_TEMPORAL,
+    )
+    base = MetaLogicContext(CheckStatus.FAIL, *([CheckStatus.PASS] * 12))
+    binding = bind_structure_reduction_plan(pre, evaluation, anchor, base)
+    assert binding.status is StructureReductionKernelBindingStatus.INVALID
+    assert "BASE_META_LOGIC_M1_FAILURE_CANNOT_BE_OVERRIDDEN" in binding.issues
