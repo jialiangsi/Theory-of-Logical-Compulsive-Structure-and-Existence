@@ -308,6 +308,8 @@ class OpenDomainApplicationService:
                 overall_status = "REJECTED_OUT_OF_SCOPE"
             elif closure.bound_result.disposition.value == "SCOPE_EXPANSION_REQUESTED":
                 overall_status = "SCOPE_EXPANSION_REQUESTED"
+            elif not closure.deterministic_closed:
+                overall_status = closure.bound_result.closure.status.value
             return replace(
                 run_result, application_closure=closure, overall_status=overall_status,
             )
