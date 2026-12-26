@@ -1,0 +1,139 @@
+from dataclasses import replace
+
+from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.model import TargetStructureContract
+from lcse_nextgen.structure_information_taxonomy import StructureInformationType
+from lcse_nextgen.target_stabilizer import (
+    TargetElement, TargetElementAssessment, TargetElementStatus,
+    TargetStabilityRequest, TargetStabilityStatus, apply_target_stability_lock,
+    evaluate_target_stability, verify_target_stability_result,
+)
+
+
+def _request(*, status=TargetElementStatus.STABLE):
+    target = TargetStructureContract(
+        target_ref="target:invoice",
+        intent_ref="intent:reconcile",
+        required_conditions=("condition:authorized", "condition:balanced"),
+        method_path_ref="path:reconcile:v1",
+        completion_contract_ref="completion:invoice:v1",
+        scope_id="scope:finance",
+        result_contract_ref="result:invoice:v1",
+    )
+    assessments = []
+    for element in TargetElement:
+        if element is TargetElement.INTENT:
+            value = digest({"element": element.value, "value_ref": target.intent_ref})
+        elif element is TargetElement.CONDITIONS:
+            value = digest({"element": element.value, "value_refs": target.required_conditions})
+        elif element is TargetElement.PATH:
+            value = digest({"element": element.value, "value_ref": target.method_path_ref})
+        else:
+            value = digest({
+                "element": element.value,
+                "result_contract_ref": target.result_contract_ref,
+                "completion_contract_ref": target.completion_contract_ref,
+            })
+        assessments.append(TargetElementAssessment(
+            element=element,
+            status=status,
+            candidate_value_digests=(value,) if status is TargetElementStatus.STABLE else (),
+            source_refs=("request:finance:target",) if status is TargetElementStatus.STABLE else (),
+            reason_code="" if status is TargetElementStatus.STABLE else "NEEDS_CLARIFICATION",
+            clarification_refs=() if status is TargetElementStatus.STABLE else ("clarification:finance:target",),
+        ))
+    return TargetStabilityRequest(
+        target_contract=target,
+        task_ref="task:finance:reconcile",
+        scope_digest="a" * 64,
+        semantic_version="semantic:finance:v1",
+        rule_version="rules:finance:v1",
+        precision_ref="precision:ledger:v1",
+        evidence_snapshot_digest="b" * 64,
+        assessments=tuple(assessments),
+    )
+
+
+def _true(ref, **context):
+    return True
+
+
+def test_four_stable_elements_issue_si22_and_full_lock():
+    request = _request()
+    result = evaluate_target_stability(request, source_verifier=_true)
+    assert result.status is TargetStabilityStatus.STABLE
+    assert result.fully_stable
+    assert result.output_type_ref == StructureInformationType.FULLY_STABLE_TARGET_OUTPUT.value
+    assert verify_target_stability_result(request, result) == ()
+    locked = apply_target_stability_lock(request, result)
+    assert locked.lock_statuses["AGGREGATE"] == "STABLE"
+    assert locked.lock_statuses["CERTIFICATE_DIGEST"] == result.stable_lock_digest
+    assert all(locked.lock_statuses[element.value] == "STABLE" for element in TargetElement)
+
+
+def test_unknown_source_prevents_full_stability_lock():
+    request = _request()
+    result = evaluate_target_stability(
+        request,
+        source_verifier=lambda ref, **context: "UNKNOWN",
+    )
+    assert result.status is TargetStabilityStatus.PARTIALLY_STABLE
+    assert not result.fully_stable
+    assert result.output_type_ref == ""
+    assert verify_target_stability_result(request, result) == ()
+
+
+def test_ambiguous_element_is_not_misreported_as_stable():
+    request = _request()
+    assessments = list(request.assessments)
+    first = assessments[0]
+    assessments[0] = replace(
+        first,
+        status=TargetElementStatus.PARTIALLY_STABLE,
+        candidate_value_digests=tuple(sorted((first.candidate_value_digests[0], "c" * 64))),
+        reason_code="INTENT_HAS_TWO_INTERPRETATIONS",
+        clarification_refs=("clarification:intent:choose",),
+    )
+    request = replace(request, assessments=tuple(assessments))
+    result = evaluate_target_stability(request, source_verifier=_true)
+    assert result.status is TargetStabilityStatus.AMBIGUOUS
+    assert not result.fully_stable
+
+
+def test_conflict_propagates_to_conflicted_aggregate():
+    request = _request()
+    assessments = list(request.assessments)
+    first = assessments[0]
+    assessments[0] = replace(
+        first,
+        status=TargetElementStatus.CONFLICT,
+        candidate_value_digests=("c" * 64, "d" * 64),
+        source_refs=("source:intent:a", "source:intent:b"),
+        reason_code="INTENT_SOURCE_CONFLICT",
+    )
+    request = replace(request, assessments=tuple(assessments))
+    result = evaluate_target_stability(request, source_verifier=_true)
+    assert result.status is TargetStabilityStatus.CONFLICTED
+    assert not result.stable_lock_digest
+
+
+def test_false_source_verification_invalidates_target_element():
+    request = _request()
+    result = evaluate_target_stability(
+        request,
+        source_verifier=lambda ref, **context: "FALSE",
+    )
+    assert result.status is TargetStabilityStatus.INVALID
+    assert result.elements[0].invalid_refs == ("request:finance:target",)
+
+
+def test_stable_claim_with_wrong_candidate_digest_is_invalid_request():
+    request = _request()
+    assessments = list(request.assessments)
+    assessments[0] = replace(
+        assessments[0], candidate_value_digests=("f" * 64,),
+    )
+    request = replace(request, assessments=tuple(assessments))
+    result = evaluate_target_stability(request, source_verifier=_true)
+    assert result.status is TargetStabilityStatus.INVALID
+    assert "TARGET_STABILITY_STABLE_VALUE_DIGEST_MISMATCH" in result.issues
