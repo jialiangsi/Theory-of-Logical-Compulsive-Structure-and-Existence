@@ -102,6 +102,10 @@ jobs:
           docker compose -f deploy/alpha/compose.yaml up
           --build --abort-on-container-exit
           --exit-code-from alpha-acceptance alpha-acceptance
+      - name: Validate Alpha API deployment configuration
+        run: docker compose -f deploy/alpha-api/compose.yaml config --quiet
+      - name: Build Alpha API provider-injection image
+        run: docker compose -f deploy/alpha-api/compose.yaml build alpha-api
       - name: Remove Alpha acceptance containers and test volume
         if: always()
         run: docker compose -f deploy/alpha/compose.yaml down -v
