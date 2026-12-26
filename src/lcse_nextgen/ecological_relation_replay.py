@@ -872,8 +872,9 @@ class EcologicalRelationProofArtifact:
                         "environment_parameter_boundary_digest": self.environment_derivation_binding.parameter_boundary_digest,
                     })
                 if self.schema_version == "lcse-ecological-relation-proof/3":
+                    required_root_assignment["scope_snapshot_digest"] = self.scope_snapshot_digest
                 if (
-                    self.schema_version == "lcse-ecological-relation-proof/4"
+                    self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5"}
                     and isinstance(root_assignment, Mapping)
                     and "scope_snapshot_digest" in root_assignment
                 ):
@@ -929,7 +930,7 @@ class EcologicalRelationProofArtifact:
                             "required_proof_refs_digest": digest(list(binding.required_proof_refs)),
                         })
                     if (
-                        self.schema_version == "lcse-ecological-relation-proof/4"
+                        self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5"}
                         and isinstance(assignment, Mapping)
                         and "scope_snapshot_digest" in assignment
                     ):
@@ -981,7 +982,7 @@ class EcologicalRelationProofArtifact:
                     if self.schema_version == "lcse-ecological-relation-proof/3":
                         expected_assignment["relation_scope_snapshot_digest"] = self.scope_snapshot_digest
                     if (
-                        self.schema_version == "lcse-ecological-relation-proof/4"
+                        self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5"}
                         and isinstance(assignment, Mapping)
                         and "relation_scope_snapshot_digest" in assignment
                     ):
