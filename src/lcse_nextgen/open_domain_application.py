@@ -308,6 +308,10 @@ class OpenDomainApplicationService:
                     )
                 if structure_preclassification_evaluation.status is StructurePreclassificationEvaluationStatus.DETERMINATE:
                     plan = structure_preclassification_evaluation.plan
+                    expected_plan = scope_snapshot.structure_preclassification.derive_plan()
+                    classification_digests = tuple(
+                        structure_preclassification_evaluation.classification_digests
+                    )
                     expected_assessments = {
                         "preclassification:" + item.dimension.value + ":" + item.value
                         for item in scope_snapshot.structure_preclassification.assessments
@@ -327,6 +331,14 @@ class OpenDomainApplicationService:
                     if (
                         not structure_preclassification_evaluation.deterministic_closed
                         or plan is None
+                        or expected_plan is None
+                        or plan != expected_plan
+                        or len(classification_digests) != len(scope_snapshot.structure_preclassification.structure_refs)
+                        or any(
+                            not isinstance(value, str) or len(value) != 64
+                            or any(ch not in "0123456789abcdef" for ch in value)
+                            for value in classification_digests
+                        )
                         or getattr(plan, "preclassification_digest", "")
                             != scope_snapshot.structure_preclassification.preclassification_digest
                         or getattr(plan, "structure_refs", ())
