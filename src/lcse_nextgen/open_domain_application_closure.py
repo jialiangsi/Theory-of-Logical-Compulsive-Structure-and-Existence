@@ -534,9 +534,20 @@ class OpenDomainApplicationClosureAdapter:
             )
             for item in definitions
         )
+        def verify_manifest(candidate: TaskObligationManifest) -> bool:
+            if self.manifest_verifier is not None:
+                try:
+                    return self.manifest_verifier(candidate) is True
+                except Exception:
+                    return False
+            try:
+                return candidate == manifest and candidate.manifest_digest == manifest.manifest_digest
+            except Exception:
+                return False
+
         bound = evaluate_manifest_bound_closure(
             contract, manifest, runtime,
-            manifest_verifier=lambda candidate: candidate == manifest,
+            manifest_verifier=verify_manifest,
         )
 
         dependency_state = {
