@@ -204,6 +204,10 @@ def _world():
     assert expanded_identity_record_a is not None
     assert expanded_identity_record_b is not None
 
+    participant_p_id_proof_refs = (
+        "proof:p-id:" + expanded_identity_record_a.receipt.receipt_ref.removeprefix("p-id-receipt-sha256:"),
+        "proof:p-id:" + expanded_identity_record_b.receipt.receipt_ref.removeprefix("p-id-receipt-sha256:"),
+    )
     element = EcologicalRelationConstraintElementProofInput(
         constraint_ref="constraint:delegated-agency:boundary",
         constraint_proof_ref="proof:Rsn:established:test",
@@ -213,9 +217,7 @@ def _world():
     relation_inputs = {
         "kind": EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         "participant_refs": ("object:a", "object:b"),
-        "participant_p_id_proof_refs": (
-            "proof:P-id:A:test", "proof:P-id:B:test",
-        ),
+        "participant_p_id_proof_refs": participant_p_id_proof_refs,
         "participant_independence_proof_refs": INDEPENDENCE_REFS,
         "relation_constraint_proof_refs": (element.constraint_proof_ref,),
         "relation_constraint_element_bindings": (element,),
@@ -245,7 +247,7 @@ def _world():
     expanded_scope = replace(expanded_scope, relation_constraints=(constraint,))
 
     obligation_refs = {
-        "PARTICIPANT_P_ID_VALID": (),
+        "PARTICIPANT_P_ID_VALID": participant_p_id_proof_refs,
         "PARTICIPANT_IDENTITY_INDEPENDENCE": INDEPENDENCE_REFS,
         "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": (element.constraint_proof_ref,),
         "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING": (),
@@ -534,10 +536,7 @@ def _world():
             source_evidence_snapshot=source_evidence,
         )
 
-    direct_participant_p_id_refs = {
-        "proof:P-id:object:a:test",
-        "proof:P-id:object:b:test",
-    }
+    direct_participant_p_id_refs = set(participant_p_id_proof_refs)
     local_proofs = tuple(
         local_attestation(
             proof_ref,
@@ -642,7 +641,9 @@ def _world():
             binding=SimpleNamespace(
                 source_kind="P_ID_RECEIPT",
                 participant_ref=participant_ref,
-                proof_ref="proof:P-id:" + participant_ref + ":test",
+                proof_ref=(
+                    "proof:p-id:" + record.receipt.receipt_ref.removeprefix("p-id-receipt-sha256:")
+                ),
             ),
             parent_proof_ref=parent_proof_ref,
             identity_contract=contract,
