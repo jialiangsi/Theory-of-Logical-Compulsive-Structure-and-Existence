@@ -1246,7 +1246,7 @@ def test_application_closure_requires_verified_preclassification_when_scope_decl
     assert unresolved.application_closed
     assert not unresolved.deterministic_closed
     assert unresolved.bound_result.closure.status.value == "CLOSED_WITH_UNKNOWN"
-    assert unresolved.presentation.status == "UNKNOWN"
+    assert unresolved.presentation.status == "UNKNOWN_DEPENDENCIES_REMAIN"
 
     expected_refs = {
         "preclassification:" + item.dimension.value + ":" + item.value
