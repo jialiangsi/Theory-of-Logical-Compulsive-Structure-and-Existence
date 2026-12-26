@@ -1,0 +1,130 @@
+from dataclasses import replace
+
+import pytest
+
+from lcse_nextgen.application_closure import (
+    ClosureDimension,
+    ClosureObligation,
+    LocalApplicationClosureContract,
+    ObligationStatus,
+    OutsideScopePolicy,
+)
+from lcse_nextgen.application_closure_manifest import (
+    OutsideScopeDisposition,
+    TaskObligationManifest,
+    evaluate_manifest_bound_closure,
+)
+
+
+def make_contract(policy=OutsideScopePolicy.REPORT_OUT_OF_SCOPE):
+    return LocalApplicationClosureContract(
+        "closure:manifest-test", "request:manifest-test", "scope:manifest-test",
+        "a" * 64, "b" * 64,
+        (ClosureDimension.TARGET, ClosureDimension.SCOPE, ClosureDimension.PRESENTATION,
+         ClosureDimension.RELATION),
+        outside_scope_policy=policy,
+    )
+
+
+def make_obligations(status=ObligationStatus.SATISFIED):
+    return (
+        ClosureObligation("presentation", ClosureDimension.PRESENTATION,
+                          ObligationStatus.SATISFIED, depends_on=("scope", "target")),
+        ClosureObligation("relation", ClosureDimension.RELATION, status,
+                          evidence_refs=("evidence:1",), reason_code="RELATION_CHECK"),
+        ClosureObligation("scope", ClosureDimension.SCOPE, ObligationStatus.SATISFIED),
+        ClosureObligation("target", ClosureDimension.TARGET, ObligationStatus.SATISFIED),
+    )
+
+
+def make_manifest(obligations):
+    return TaskObligationManifest(
+        "manifest:1", "request:manifest-test", "a" * 64, "b" * 64,
+        tuple(sorted(obligations, key=lambda item: item.obligation_ref)),
+        "planner:trusted-v1", ("source:task-contract",),
+    )
+
+
+def test_manifest_bound_closure_accepts_exact_frozen_task_manifest():
+    obligations = make_obligations()
+    result = evaluate_manifest_bound_closure(
+        make_contract(), make_manifest(obligations), obligations,
+    )
+    assert result.closure.application_closed
+    assert result.closure.deterministic_closed
+    assert result.manifest_digest
+    assert result.obligations_digest
+    assert result.disposition is OutsideScopeDisposition.NONE
+
+
+@pytest.mark.parametrize("changed", [
+    lambda items: tuple(replace(x, reason_code="changed") if x.obligation_ref == "relation" else x for x in items),
+    lambda items: tuple(replace(x, evidence_refs=("evidence:other",)) if x.obligation_ref == "relation" else x for x in items),
+    lambda items: tuple(replace(x, depends_on=("target",)) if x.obligation_ref == "presentation" else x for x in items),
+])
+def test_manifest_rejects_same_refs_with_changed_obligation_semantics(changed):
+    expected = make_obligations()
+    supplied = changed(expected)
+    result = evaluate_manifest_bound_closure(
+        make_contract(), make_manifest(expected), supplied,
+    )
+    assert not result.closure.application_closed
+    assert "OBLIGATION_MANIFEST_EXACT_SET_MISMATCH" in result.closure.issues
+
+
+def test_manifest_rejects_missing_or_extra_obligations():
+    expected = make_obligations()
+    manifest = make_manifest(expected)
+    missing = evaluate_manifest_bound_closure(make_contract(), manifest, expected[:-1])
+    extra = evaluate_manifest_bound_closure(
+        make_contract(), manifest,
+        expected + (ClosureObligation("extra", ClosureDimension.EVIDENCE,
+                                      ObligationStatus.NOT_REQUIRED, required=False),),
+    )
+    assert "OBLIGATION_MANIFEST_EXACT_SET_MISMATCH" in missing.closure.issues
+    assert "OBLIGATION_MANIFEST_EXACT_SET_MISMATCH" in extra.closure.issues
+
+
+@pytest.mark.parametrize(
+    ("policy", "expected"),
+    [
+        (OutsideScopePolicy.REPORT_OUT_OF_SCOPE, OutsideScopeDisposition.REPORTED_OUT_OF_SCOPE),
+        (OutsideScopePolicy.REQUEST_SCOPE_EXPANSION, OutsideScopeDisposition.SCOPE_EXPANSION_REQUESTED),
+        (OutsideScopePolicy.REJECT_OUT_OF_SCOPE, OutsideScopeDisposition.REJECTED_OUT_OF_SCOPE),
+    ],
+)
+def test_outside_scope_policy_has_distinct_runtime_disposition(policy, expected):
+    obligations = make_obligations(ObligationStatus.OUT_OF_SCOPE)
+    result = evaluate_manifest_bound_closure(
+        make_contract(policy), make_manifest(obligations), obligations,
+    )
+    assert result.closure.application_closed
+    assert result.disposition is expected
+    assert not result.closure.deterministic_closed
+
+
+def test_manifest_must_match_frozen_scope_and_target():
+    obligations = make_obligations()
+    manifest = replace(make_manifest(obligations), scope_digest="c" * 64)
+    result = evaluate_manifest_bound_closure(make_contract(), manifest, obligations)
+    assert not result.closure.application_closed
+    assert "OBLIGATION_MANIFEST_SCOPE_MISMATCH" in result.closure.issues
+
+
+def test_dependency_cycle_detection_handles_deep_graph_iteratively():
+    from lcse_nextgen.application_closure import _has_cycle
+
+    chain = {}
+    total = 2500
+    for index in range(total):
+        ref = f"node:{index:04d}"
+        dependency = (f"node:{index - 1:04d}",) if index else ()
+        chain[ref] = ClosureObligation(
+            ref, ClosureDimension.RELATION, ObligationStatus.SATISFIED,
+            depends_on=dependency,
+        )
+    assert _has_cycle(chain) is False
+    chain["node:0000"] = replace(
+        chain["node:0000"], depends_on=(f"node:{total - 1:04d}",)
+    )
+    assert _has_cycle(chain) is True
