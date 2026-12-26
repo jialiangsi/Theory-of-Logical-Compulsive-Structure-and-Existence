@@ -1140,7 +1140,7 @@ def test_environment_derivation_schema5_artifact_is_a_complete_typed_certificate
             for source_kind in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}
         },
     }
-    worker_profile.now = lambda: datetime(2026, 12, 23, tzinfo=timezone.utc)
+    worker_profile.now = lambda: NOW
     worker_profile._verify_p_id_attestation = lambda *_args: True
     worker_profile._verify_local_proof_attestation = lambda *_args: True
     worker_bundle = SimpleNamespace(
