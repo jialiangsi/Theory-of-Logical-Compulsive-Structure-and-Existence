@@ -108,6 +108,8 @@ class OpenDomainProtocolApplicationService:
         closure = result.application_closure
         if closure is None or not getattr(closure, "application_closed", False):
             raise ValueError("OPEN_DOMAIN_PROTOCOL_APPLICATION_NOT_CLOSED")
+        if not getattr(closure, "deterministic_closed", False):
+            raise ValueError("OPEN_DOMAIN_PROTOCOL_APPLICATION_NOT_DETERMINISTICALLY_CLOSED")
         if getattr(getattr(closure, "bound_result", None), "disposition", None) is not None and (
             closure.bound_result.disposition.value in {"REJECTED_OUT_OF_SCOPE", "SCOPE_EXPANSION_REQUESTED"}
         ):

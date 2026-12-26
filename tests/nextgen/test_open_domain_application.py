@@ -390,3 +390,29 @@ def test_open_domain_application_closure_reports_out_of_scope_and_can_request_ex
     assert closure.bound_result.disposition.value == "SCOPE_EXPANSION_REQUESTED"
     assert closure.bound_result.closure.status is ApplicationClosureStatus.CLOSED_OUT_OF_SCOPE
     assert closure.scope_expansion_request["base_scope_digest"] == scope.scope_digest
+
+
+def test_authenticated_application_service_attaches_manifest_bound_local_closure():
+    scope = _closure_scope()
+    tenant_context = TenantContextProvider()
+
+    class TypedPipeline:
+        def run_scoped(self, request_value, scope_value, *, tenant_ref, proofs, now):
+            assert tenant_context.current() == tenant_ref
+            return _closure_run(scope_value)
+
+    resolver = ScopeResolver(scope)
+    app = OpenDomainApplicationService(
+        TypedPipeline(), tenant_context, PrincipalVerifier(), ClaimAuthorizer(),
+        RateLimiter(), scope_resolver=resolver, clock=lambda: NOW,
+    )
+    request_value = request(
+        scope_snapshot_ref="open-domain-scope-sha256:" + scope.scope_digest,
+    )
+    result = app.execute(
+        principal(), request_value, idempotency_key="idem:closure",
+    )
+    assert result.application_closure is not None
+    assert result.application_closure.application_closed
+    assert result.application_closure.deterministic_closed
+    assert result.overall_status == "COMPLETED"

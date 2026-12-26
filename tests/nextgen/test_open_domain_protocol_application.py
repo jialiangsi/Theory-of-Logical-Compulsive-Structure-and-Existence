@@ -69,6 +69,7 @@ def run_result(*, admissible=True):
         overall_status="COMPLETED",
         application_closure=SimpleNamespace(
             application_closed=True,
+            deterministic_closed=True,
             bound_result=SimpleNamespace(disposition=SimpleNamespace(value="NONE")),
         ),
     )
@@ -299,6 +300,31 @@ def test_protocol_application_rejects_run_without_application_closure():
     with pytest.raises(ValueError, match="OPEN_DOMAIN_PROTOCOL_APPLICATION_NOT_CLOSED"):
         service.execute_and_handoff(
             principal(), request(), idempotency_key="idem:no-closure",
+            candidate_id="candidate:alpha",
+        )
+    assert builder.build_calls == []
+    assert handoff.calls == []
+
+
+def test_protocol_application_rejects_nondeterministically_closed_run_before_sir():
+    context = TenantContextProvider()
+    result = replace(
+        run_result(),
+        application_closure=SimpleNamespace(
+            application_closed=True,
+            deterministic_closed=False,
+            bound_result=SimpleNamespace(disposition=SimpleNamespace(value="NONE")),
+        ),
+    )
+    application = FakeApplication(context, result)
+    builder = TrustedBuilder(context)
+    handoff = FakeHandoff(context)
+    service = OpenDomainProtocolApplicationService(
+        application, handoff, builder, clock=lambda: NOW,
+    )
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_PROTOCOL_APPLICATION_NOT_DETERMINISTICALLY_CLOSED"):
+        service.execute_and_handoff(
+            principal(), request(), idempotency_key="idem:unknown-closure",
             candidate_id="candidate:alpha",
         )
     assert builder.build_calls == []

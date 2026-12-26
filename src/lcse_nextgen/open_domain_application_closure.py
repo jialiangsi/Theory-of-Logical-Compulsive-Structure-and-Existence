@@ -69,10 +69,11 @@ def _identity_status(
         return ObligationStatus.UNKNOWN
     if result.identity_lock_status == "LOCKED_WITHIN_SCOPE":
         expected = tuple(sorted(scope.identity_target_refs or (scope.target_ref,)))
-        bindings = tuple(sorted(
-            item.target_structure_ref for item in result.identity_bindings
-            if isinstance(result.identity_bindings, tuple)
-        ))
+        if not isinstance(result.identity_bindings, tuple) or any(
+            not callable(getattr(item, "validate", None)) for item in result.identity_bindings
+        ):
+            return ObligationStatus.INVALID
+        bindings = tuple(sorted(item.target_structure_ref for item in result.identity_bindings))
         if bindings != expected or any(item.validate() for item in result.identity_bindings):
             return ObligationStatus.INVALID
         return ObligationStatus.SATISFIED
@@ -122,7 +123,8 @@ def _outside_scope_refs(result: OpenDomainRunResult) -> tuple[str, ...]:
         refs.add("scope-reduction-required")
     for candidate in result.candidates:
         if getattr(candidate, "presentation_status", "") == "OUT_OF_SCOPE":
-            refs.add("candidate:" + candidate.candidate_id)
+            candidate_id = getattr(candidate, "candidate_id", "")
+            refs.add("candidate:" + candidate_id if isinstance(candidate_id, str) else "candidate:invalid-ref")
     return tuple(sorted(refs))
 
 
@@ -291,6 +293,7 @@ class OpenDomainApplicationClosureAdapter:
             "evidence-domain:" + scope.evidence_domain.snapshot_digest,
             "rule-snapshot:" + scope.rule_snapshot_ref,
             "resource-budget:" + scope.resource_budget_ref,
+            *("parameter-digest:" + key + ":" + value for key, value in scope.parameter_digests),
         }))
         manifest_seed = digest({
             "adapter": self.VERSION, "request_ref": request.request_id,
@@ -324,6 +327,11 @@ class OpenDomainApplicationClosureAdapter:
             if request.claim.scope_id == scope.scope_id
             and request.claim.claim_id == scope.claim_ref
             and request.claim.subject_ref == scope.target_ref
+            and request.scope_id == scope.scope_id
+            and request.scope_snapshot_ref == "open-domain-scope-sha256:" + scope_digest
+            and result.request_id == request.request_id
+            and result.claim_id == request.claim.claim_id
+            and result.scope_id == scope.scope_id
             else ObligationStatus.INVALID
         )
         scope_status = (
