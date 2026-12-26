@@ -690,3 +690,106 @@ def test_forged_determinate_preclassification_without_plan_cannot_enter_pipeline
     ):
         app.execute(principal(), request_value, idempotency_key="run:preflight-forged")
     assert pipeline.calls == []
+
+
+
+@pytest.mark.parametrize(
+    "domain,target_type,predicate",
+    (
+        ("finance", "type:account", "account-owner"),
+        ("logistics", "type:inventory-item", "stored-at"),
+        ("workflow", "type:work-item", "depends-on"),
+    ),
+)
+def test_task_local_closure_is_domain_agnostic_without_global_object_domain_closure(
+    domain, target_type, predicate,
+):
+    from lcse_nextgen.open_domain_scope import SemanticBinding
+
+    base = _closure_scope()
+    tenant_ref = "tenant:" + domain
+    scope_id = "scope:" + domain
+    claim_id = "claim:" + domain
+    target_ref = domain + ":object:1"
+    target_contract_digest = digest({"domain": domain, "target": target_ref})
+    object_domain = replace(
+        base.object_domain,
+        snapshot_ref="object-domain:" + domain,
+        source_scope_id=scope_id,
+        entries=(
+            ObjectDomainEntry(
+                target_ref, "v1", target_type,
+                digest({"domain": domain, "target": target_ref, "type": target_type}),
+            ),
+        ),
+    )
+    semantic_domain = replace(
+        base.semantic_domain,
+        snapshot_ref="semantic-domain:" + domain,
+        semantic_version=domain + ":semantic:v1",
+        dsl_version=domain + ":dsl:v1",
+        type_system_ref=domain + ":type-system:v1",
+        precision_ref=domain + ":precision:v1",
+        ruleset_ref=domain + ":rules:v1",
+        bindings=(
+            SemanticBinding(
+                predicate, "PREDICATE", "v1",
+                digest({"domain": domain, "predicate": predicate}),
+            ),
+        ),
+    )
+    refs = {
+        "anchor": base.anchor_ref,
+        "target": target_ref,
+        "target_contract": "proof-target-contract:" + target_contract_digest,
+        "rule_snapshot": base.rule_snapshot_ref,
+        "precision": semantic_domain.precision_ref,
+        "observation_limit": base.observation_limit_ref,
+        "maximum_converged_boundary": base.maximum_converged_boundary_ref,
+        "resource_budget": base.resource_budget_ref,
+    }
+    parameter_digests = tuple(sorted(
+        (key, digest({"parameter": key, "ref": value}))
+        for key, value in refs.items()
+    ))
+    scope = replace(
+        base,
+        tenant_ref=tenant_ref,
+        scope_id=scope_id,
+        claim_ref=claim_id,
+        target_ref=target_ref,
+        target_contract_ref="proof-target-contract:" + target_contract_digest,
+        object_domain=object_domain,
+        semantic_domain=semantic_domain,
+        evidence_domain=replace(
+            base.evidence_domain, snapshot_ref="evidence-domain:" + domain,
+        ),
+        parameter_digests=parameter_digests,
+    )
+    request_value = replace(
+        request(
+            request_id="idem:" + domain,
+            scope_snapshot_ref="open-domain-scope-sha256:" + scope.scope_digest,
+        ),
+        scope_id=scope_id,
+        claim=ClaimRecord(
+            claim_id, target_ref, predicate, domain + ":value",
+            scope_id, semantic_domain.semantic_version,
+        ),
+    )
+    result = replace(
+        _closure_run(scope),
+        request_id=request_value.request_id,
+        claim_id=claim_id,
+        scope_id=scope_id,
+    )
+    closure = OpenDomainApplicationClosureAdapter().evaluate(
+        request_value, scope, result,
+        target_contract=_closure_target_contract(scope),
+    )
+    assert closure.application_closed
+    assert closure.deterministic_closed
+    assert closure.manifest.scope_id == scope_id
+    assert closure.manifest.scope_digest == scope.scope_digest
+    assert closure.presentation.deterministic_closure
+    assert not scope.object_domain.is_closed_proven
