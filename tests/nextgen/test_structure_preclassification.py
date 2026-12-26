@@ -433,7 +433,10 @@ def test_temporary_local_and_multi_structure_branches_are_independently_checked(
         relation_kind=SimpleNamespace(value="INTERACTION"),
         participant_refs=("structure:one", "structure:two"),
     )
-    scope = _scope(("structure:one", "structure:two"), relation_constraints=(relation,))
+    scope = _scope(
+        ("structure:one", "structure:two"), relation_constraints=(relation,),
+        temporary_contract=SimpleNamespace(contract_ref="temporary-contract:one"),
+    )
     evaluation = _evaluate(
         pre, scope,
         (_classification("structure:one"), _classification("structure:two")),
