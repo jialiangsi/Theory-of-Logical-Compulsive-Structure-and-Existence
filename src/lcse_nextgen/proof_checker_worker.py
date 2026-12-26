@@ -855,10 +855,14 @@ class HMACReferenceTrustProfile:
                 "lcse-ecological-relation-proof/5",
             }:
                 return False
-            if artifact.schema_version == "lcse-ecological-relation-proof/5":
-                validate_artifact = getattr(artifact, "validate", None)
-                if not callable(validate_artifact) or validate_artifact():
+            validate_artifact = getattr(artifact, "validate", None)
+            if callable(validate_artifact):
+                if validate_artifact():
                     return False
+            elif artifact.schema_version == "lcse-ecological-relation-proof/5":
+                # Schema/5 is the first version whose durable R01 witness graph
+                # is mandatory; an untyped object cannot enter independent replay.
+                return False
             relation_kind = getattr(artifact.relation_kind, "value", artifact.relation_kind)
             profile = self.ecological_rule_profiles.get(relation_kind)
             if profile is None:

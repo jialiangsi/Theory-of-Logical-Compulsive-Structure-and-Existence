@@ -976,3 +976,16 @@ def test_independent_worker_recursively_verifies_nested_proof_source_attestation
         ecological_proof_reference_attestations=(parent_attestation,),
     )
     assert profile.verify_ecological_artifacts(incomplete) is False
+    # A typed legacy artifact that exposes validation must still have it
+    # enforced. Schema/5 makes the validator mandatory; earlier typed schemas
+    # must not silently bypass it merely for compatibility with old fixtures.
+    rejected_legacy = SimpleNamespace(
+        **{key: value for key, value in artifact.__dict__.items()},
+        validate=lambda: ("LEGACY_ARTIFACT_TAMPERED",),
+    )
+    rejected_bundle = SimpleNamespace(
+        ecological_relation_artifacts=(rejected_legacy,),
+        ecological_proof_reference_attestations=(),
+    )
+    assert profile.verify_ecological_artifacts(rejected_bundle) is False
+
