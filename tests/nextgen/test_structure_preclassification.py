@@ -341,3 +341,18 @@ def test_serial_participant_reduction_proofs_use_their_own_verifier():
     assert result.plan.participant_proof_refs == ("proof:one", "proof:two")
     assert not set(result.plan.participant_proof_refs).intersection(result.plan.trigger_refs)
     assert result.verified_participant_proof_refs == ("proof:one", "proof:two")
+
+
+
+def test_paradox_branch_remains_unsupported_until_typed_protocol_exists():
+    pre = _preclassification(
+        criterion=CriterionMode.PARADOX_CONFLICT,
+        paradox_trigger_refs=("trigger:paradox:one",),
+    )
+    result = _evaluate(
+        pre, _scope(),
+        (_classification("structure:one", criterion=CriterionMode.PARADOX_CONFLICT),),
+    )
+    assert result.status is StructurePreclassificationEvaluationStatus.UNSUPPORTED
+    assert result.plan is None
+    assert result.unsupported_refs == ("branch:PARADOX_PROTOCOL_NOT_IMPLEMENTED",)

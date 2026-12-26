@@ -472,6 +472,7 @@ class StructurePreclassificationEvaluationStatus(str, Enum):
     UNKNOWN = "UNKNOWN"
     CONFLICT = "CONFLICT"
     INVALID = "INVALID"
+    UNSUPPORTED = "UNSUPPORTED"
 
 
 @dataclass(frozen=True)
@@ -487,6 +488,7 @@ class StructurePreclassificationEvaluationResult:
     unknown_refs: tuple[str, ...] = ()
     conflict_refs: tuple[str, ...] = ()
     invalid_refs: tuple[str, ...] = ()
+    unsupported_refs: tuple[str, ...] = ()
     issues: tuple[str, ...] = ()
 
     @property
@@ -504,7 +506,8 @@ class StructurePreclassificationEvaluationResult:
             "verified_participant_proof_refs": self.verified_participant_proof_refs,
             "classification_digests": self.classification_digests,
             "unknown_refs": self.unknown_refs, "conflict_refs": self.conflict_refs,
-            "invalid_refs": self.invalid_refs, "issues": self.issues,
+            "invalid_refs": self.invalid_refs, "unsupported_refs": self.unsupported_refs,
+            "issues": self.issues,
         })
 
 
@@ -590,6 +593,7 @@ def evaluate_structure_preclassification(
     verified_evidence: set[str] = set()
     verified_triggers: set[str] = set()
     classification_digests: set[str] = set()
+    unsupported: set[str] = set()
 
     def verdict(callback: Any, ref: str, **context: Any) -> str:
         fn = callback if callable(callback) else getattr(callback, "verify", None)
@@ -688,6 +692,8 @@ def evaluate_structure_preclassification(
 
     candidate_plan = preclassification.derive_plan()
     if candidate_plan is not None:
+        if ReductionBranch.PARADOX_CONFLICT in candidate_plan.branches:
+            unsupported.add("branch:PARADOX_PROTOCOL_NOT_IMPLEMENTED")
         for trigger_ref in candidate_plan.trigger_refs:
             value = verdict(
                 branch_contract_verifier, trigger_ref,
@@ -726,6 +732,7 @@ def evaluate_structure_preclassification(
         StructurePreclassificationEvaluationStatus.INVALID if invalid else
         StructurePreclassificationEvaluationStatus.CONFLICT if conflicts else
         StructurePreclassificationEvaluationStatus.UNKNOWN if unknown else
+        StructurePreclassificationEvaluationStatus.UNSUPPORTED if unsupported else
         StructurePreclassificationEvaluationStatus.DETERMINATE
     )
     plan = candidate_plan if status is StructurePreclassificationEvaluationStatus.DETERMINATE else None
@@ -734,7 +741,7 @@ def evaluate_structure_preclassification(
         tuple(sorted(verified_assessments)), tuple(sorted(verified_evidence)),
         tuple(sorted(verified_triggers)), tuple(sorted(verified_participant_proofs)),
         tuple(sorted(classification_digests)), tuple(sorted(unknown)),
-        tuple(sorted(conflicts)), tuple(sorted(invalid)), (),
+        tuple(sorted(conflicts)), tuple(sorted(invalid)), tuple(sorted(unsupported)), (),
     )
 
 

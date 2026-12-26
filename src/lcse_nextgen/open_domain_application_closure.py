@@ -552,6 +552,7 @@ class OpenDomainApplicationClosureAdapter:
                     "UNKNOWN": ObligationStatus.UNKNOWN,
                     "CONFLICT": ObligationStatus.CONFLICT,
                     "INVALID": ObligationStatus.INVALID,
+                    "UNSUPPORTED": ObligationStatus.UNDECIDABLE,
                 }.get(pre_status, ObligationStatus.INVALID)
                 if evaluation_valid else (
                     ObligationStatus.UNKNOWN if evaluation is None else ObligationStatus.INVALID
