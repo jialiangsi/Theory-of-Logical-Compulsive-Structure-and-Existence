@@ -108,7 +108,7 @@ See `01_THEORY_AND_COMPUTATION/STRUCTURAL_COMPUTATION_ORCHESTRATION_ALGORITHMS_V
 
 ## 11. ODC-02B — verified branch-plan to MetaLogicContext adapter
 
-<badge>IMPLEMENTED + TESTED</badge>
+**Status: IMPLEMENTED + TESTED**
 
 - New module: `src/lcse_nextgen/structure_reduction_branch_adapter.py`.
 - Reuses the existing locality `ReductionAnchor`, `select_reduction_branch`, and `bind_reduction_branch_meta_logic`; it does not replace or fork them.
@@ -119,7 +119,7 @@ See `01_THEORY_AND_COMPUTATION/STRUCTURAL_COMPUTATION_ORCHESTRATION_ALGORITHMS_V
 
 ## 12. ODC-02C — apply verified binding to Nmind
 
-<badge>IMPLEMENTED + TESTED</badge>
+**Status: IMPLEMENTED + TESTED**
 
 - `apply_reduction_binding_to_nmind` applies the bound `MetaLogicContext` only when Nmind target and scope match the binding anchor.
 - Appends plan digest, binding digest, primary branch and branch-decision list to Nmind trace.

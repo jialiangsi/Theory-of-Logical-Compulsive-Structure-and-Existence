@@ -19,8 +19,6 @@ from .locality import (
     select_reduction_branch,
 )
 from .model import MetaLogicContext, Nmind, StructureDynamics, TemporalBinding
-VERSION = "LCSE-STRUCTURE-REDUCTION-KERNEL-BINDING/1.0.0"
-
 from .structure_preclassification import (
     CriterionMode,
     EcologicalMode,
@@ -31,6 +29,8 @@ from .structure_preclassification import (
     StructurePreclassificationEvaluationStatus,
     StructureReductionPlan,
 )
+
+VERSION = "LCSE-STRUCTURE-REDUCTION-KERNEL-BINDING/1.0.0"
 
 
 class StructureReductionKernelBindingStatus(str, Enum):
