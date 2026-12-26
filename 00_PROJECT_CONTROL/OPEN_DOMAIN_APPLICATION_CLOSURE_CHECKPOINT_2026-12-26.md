@@ -93,3 +93,12 @@ This addendum supplements, and does not replace, the live API checks required ab
 - Target contract signers (HMAC and Ed25519) bind the preclassification digest; the PostgreSQL scope resolver rejects a missing or mismatched digest.
 - The legacy package-level `ReductionBranch` export remains the `locality.py` enum; the new planner enum is imported from its own module and no longer shadows the public API.
 - Do not repeat U12/U21/U22/U23 or the existing locality branch gate. Next audit: map the existing reduction and proof pipeline to ODC-03/04/05 using code/tests, then integrate the preclassification result into the application closure obligation graph before Alpha/production work.
+
+
+## Latest verified code CI
+
+- Commit: `bd1f377d284081936d557c307450ecbe1a16fe6ab79e5ddfcc8082a4d5b9799e`
+- Run: `51887273137` — SUCCESS
+- Python 3.11 / 3.12 / 3.13: SUCCESS
+- PostgreSQL 16 tenant RLS/store integration: SUCCESS
+- Alpha PostgreSQL acceptance Compose harness: SUCCESS

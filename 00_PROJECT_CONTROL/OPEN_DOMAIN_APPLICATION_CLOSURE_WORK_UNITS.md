@@ -90,3 +90,6 @@ See `01_THEORY_AND_COMPUTATION/STRUCTURAL_COMPUTATION_ORCHESTRATION_ALGORITHMS_V
 - Package export collision was corrected: the preclassification module's `ReductionBranch` no longer shadows the existing `locality.ReductionBranch` public API.
 - The new planner test matrix covers static/dynamic × temporal independence, binary opposition, serial/synchronous multi-structure, temporary local ontology, non-decisional M1/M2, UNKNOWN/CONFLICT, type mismatch and independently verified branch triggers.
 - Scope evidence-snapshot binding was added with an adversarial out-of-snapshot reference test. CI evidence for this last scope-binding change is the run triggered by commit `1bc2107...`; do not mark ACCEPTED until that run is green.
+
+
+- Follow-up CI run `51887273137` for code commit `bd1f377d...` completed successfully across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha PostgreSQL acceptance.

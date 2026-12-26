@@ -100,3 +100,4 @@
 |---|---|---|---|
 | ODC-02A | `structure_preclassification.py`; five orthogonal dimensions; canonical `StructureReductionPlan`; verifier-gated assessment/evidence/trigger refs; scope and target-contract digest binding | Planner CI run 51885307793 green; scope evidence-axis binding added in commit 471c59f and test fixture correction in 1bc2107; latest run must be checked live | Not the seven-step executor, not P(S)/P_id proof, not R(S_n) proof, not yet closure-adapter/pipeline-integrated; do not mark ODC complete |
 
+CI run 51887273137 confirms the adapter's explicit UNKNOWN-result preservation and canonical unresolved-presentation test pass across the full matrix.
