@@ -275,6 +275,21 @@ def _closure_scope():
     )
 
 
+def _closure_target_contract(scope, required_proof_refs=()):
+    return SimpleNamespace(
+        contract_ref=scope.target_contract_ref,
+        content_digest=scope.target_contract_ref.split(":", 1)[-1],
+        required_proof_refs=tuple(sorted(required_proof_refs)),
+        required_identity_target_refs=tuple(sorted(
+            scope.identity_target_refs or ((scope.target_ref,) if scope.identity_lock_required else ())
+        )),
+        required_assumption_refs=tuple(sorted(set(scope.assumptions).union(*(
+            set(getattr(item, "required_proof_refs", ())) for item in scope.relation_constraints
+        )))),
+        validate=lambda: (),
+    )
+
+
 def _closure_run(scope, *, relation_value="NOT_REQUIRED", outside=False, candidates=True):
     candidate_items = (
         (SimpleNamespace(
@@ -312,7 +327,7 @@ def test_open_domain_application_closure_uses_verified_local_frame_and_existing_
     )
     result = _closure_run(scope)
     closure = OpenDomainApplicationClosureAdapter().evaluate(
-        request_value, scope, result,
+        request_value, scope, result, target_contract=_closure_target_contract(scope),
     )
     assert closure.application_closed
     assert closure.deterministic_closed
@@ -366,7 +381,7 @@ def test_open_domain_application_closure_preserves_unknown_required_relation_wit
     )
     result = _closure_run(scope, relation_value="UNKNOWN", candidates=False)
     closure = OpenDomainApplicationClosureAdapter().evaluate(
-        request_value, scope, result,
+        request_value, scope, result, target_contract=_closure_target_contract(scope),
     )
     assert closure.application_closed
     assert not closure.deterministic_closed
@@ -385,6 +400,7 @@ def test_open_domain_application_closure_reports_out_of_scope_and_can_request_ex
     closure = OpenDomainApplicationClosureAdapter().evaluate(
         request_value, scope, result,
         outside_scope_policy=OutsideScopePolicy.REQUEST_SCOPE_EXPANSION,
+        target_contract=_closure_target_contract(scope),
     )
     assert closure.application_closed
     assert closure.bound_result.disposition.value == "SCOPE_EXPANSION_REQUESTED"
@@ -416,3 +432,37 @@ def test_authenticated_application_service_attaches_manifest_bound_local_closure
     assert result.application_closure.application_closed
     assert result.application_closure.deterministic_closed
     assert result.overall_status == "COMPLETED"
+
+
+def test_required_target_contract_proof_is_not_silently_dropped_from_manifest():
+    scope = _closure_scope()
+    request_value = request(
+        request_id="idem:closure",
+        scope_snapshot_ref="open-domain-scope-sha256:" + scope.scope_digest,
+    )
+    result = _closure_run(scope)
+    closure = OpenDomainApplicationClosureAdapter().evaluate(
+        request_value, scope, result,
+        target_contract=_closure_target_contract(scope, ("proof:required:alpha",)),
+    )
+    required = next(
+        item for item in closure.obligations
+        if item.obligation_ref == "proof:target-contract:proof:required:alpha"
+    )
+    assert required.status.value == "UNKNOWN"
+    assert closure.application_closed
+    assert not closure.deterministic_closed
+
+
+def test_missing_verified_target_contract_proof_manifest_fails_closed():
+    scope = _closure_scope()
+    request_value = request(
+        request_id="idem:closure",
+        scope_snapshot_ref="open-domain-scope-sha256:" + scope.scope_digest,
+    )
+    result = _closure_run(scope)
+    closure = OpenDomainApplicationClosureAdapter().evaluate(
+        request_value, scope, result, target_contract=None,
+    )
+    assert not closure.deterministic_closed
+    assert "proof:target-contract-proof-manifest" in closure.bound_result.closure.unknown_refs
