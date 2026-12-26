@@ -14,6 +14,11 @@ from datetime import datetime
 from enum import Enum
 from typing import Any
 
+from .structure_preclassification import (
+    StructurePreclassification, PreclassificationDimension, PreclassificationStatus,
+    EcologicalMode, CriterionMode, TemporalBindingMode,
+)
+
 
 def _valid_timestamp(value: Any) -> bool:
     if not isinstance(value, str) or not value:
@@ -573,6 +578,7 @@ class OpenDomainScopeSnapshot:
     identity_target_refs: tuple[str, ...] = ()
     scope_mode: OpenDomainScopeMode = OpenDomainScopeMode.UNCLASSIFIED
     temporary_local_contract: TemporaryLocalOntologyContract | None = None
+    structure_preclassification: StructurePreclassification | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.scope_mode, str) and not isinstance(self.scope_mode, OpenDomainScopeMode):
@@ -825,6 +831,12 @@ class OpenDomainScopeSnapshot:
                     for item in self.relation_constraints
                 ]
             } if self.relation_constraints else {}),
+            **({
+                "structure_preclassification": {
+                    "preclassification_ref": self.structure_preclassification.preclassification_ref,
+                    **self.structure_preclassification.body(),
+                }
+            } if self.structure_preclassification is not None else {}),
         }
 
     @property
