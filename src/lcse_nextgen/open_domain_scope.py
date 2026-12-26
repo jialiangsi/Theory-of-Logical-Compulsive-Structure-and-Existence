@@ -745,6 +745,17 @@ class OpenDomainScopeSnapshot:
                     }
                     if not set(preclassification.structure_refs).issubset(object_refs):
                         issues.append("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_OBJECTS_OUT_OF_SCOPE")
+                    evidence_refs = {
+                        getattr(item, "evidence_ref", "")
+                        for item in getattr(self.evidence_domain, "entries", ())
+                    }
+                    required_preclassification_evidence = {
+                        evidence_ref
+                        for assessment in preclassification.assessments
+                        for evidence_ref in assessment.evidence_refs
+                    }
+                    if not required_preclassification_evidence.issubset(evidence_refs):
+                        issues.append("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_EVIDENCE_OUTSIDE_SNAPSHOT")
                     identity_targets = (
                         self.identity_target_refs
                         if isinstance(self.identity_target_refs, tuple) and self.identity_target_refs

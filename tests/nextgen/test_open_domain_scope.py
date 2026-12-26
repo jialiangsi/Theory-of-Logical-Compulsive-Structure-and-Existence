@@ -1130,3 +1130,46 @@ def test_relation_basis_and_p_id_scope_exclude_the_consuming_target_contract_dig
         expanded_target.to_local_scope().scope_digest
         != base.to_local_scope().scope_digest
     )
+
+
+
+def test_preclassification_evidence_must_be_bound_to_frozen_evidence_axis():
+    from lcse_nextgen.structure_preclassification import (
+        CategoryLogicMode, CriterionMode, EcologicalMode, IdentityDynamicsMode,
+        PreclassificationDimension, PreclassificationStatus, StructurePreclassification,
+        StructurePreclassificationAssessment, TemporalBindingMode,
+    )
+
+    dimensions = (
+        (PreclassificationDimension.CATEGORY_LOGIC, CategoryLogicMode.ORDINARY_A_NOT_A.value),
+        (PreclassificationDimension.IDENTITY_DYNAMICS, IdentityDynamicsMode.STATIC.value),
+        (PreclassificationDimension.TEMPORAL_BINDING, TemporalBindingMode.NON_TEMPORAL.value),
+        (PreclassificationDimension.CRITERION_MODE, CriterionMode.CONVENTIONAL_STANDARD.value),
+        (PreclassificationDimension.ECOLOGICAL_MODE, EcologicalMode.SINGLE_STRUCTURE.value),
+    )
+
+    def make_preclassification(evidence_ref):
+        assessments = tuple(
+            StructurePreclassificationAssessment(
+                dimension, PreclassificationStatus.CLASSIFIED, value,
+                reason_code="test-classification", evidence_refs=(evidence_ref,),
+            )
+            for dimension, value in dimensions
+        )
+        return StructurePreclassification.create(
+            task_ref="task:accounts", scope_id="scope:accounts", claim_ref="claim:accounts",
+            structure_refs=("object:a",), assessments=assessments,
+        )
+
+    base = make_scope()
+    bound_scope = replace(
+        base, identity_lock_required=True, identity_target_refs=("object:a",),
+        structure_preclassification=make_preclassification("evidence:1"),
+    )
+    assert bound_scope.validate() == ()
+
+    unbound_scope = replace(
+        base, identity_lock_required=True, identity_target_refs=("object:a",),
+        structure_preclassification=make_preclassification("evidence:outside"),
+    )
+    assert "OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_EVIDENCE_OUTSIDE_SNAPSHOT" in unbound_scope.validate()
