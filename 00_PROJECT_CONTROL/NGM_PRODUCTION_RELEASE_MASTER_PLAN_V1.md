@@ -171,3 +171,14 @@ Next coding order: R01-R03 (reuse existing derivation artifact/denial witness an
 ### R01 integration asset audit refinement — 2026-12-27
 
 A real partial V6/PostgreSQL ecological path already exists: `test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding` and `test_postgres_ecological_v6_source_dag_root_readback_end_to_end`. It composes two real P_id receipts, relation artifact/root certificate, V6 bundle, subprocess independent checker, PostgreSQL proof/identity/artifact stores, replay worker, coordinator and admission gate. Its root is intentionally INCONCLUSIVE because R01 remains unavailable and the fixture does not yet provide the full current R01 environment-boundary and per-target counterfactual witness/obligation closure. Future R01 work must extend this fixture and its existing composition, not build a parallel end-to-end harness. The Postgres integration also explicitly verifies that inconclusive relation closure blocks SIR build and protocol handoff.
+
+
+## Live program checkpoint — 2026-12-27 (R01.2 typed artifact binding)
+
+- Code checkpoint: branch research/open-domain-application-closure-2026-12-26, HEAD 2fc0d7927b65c62fbd287a518939e1f54543d8e07da8c66224c1f14ca90bdfd2; repository API pushed_at=2026-12-26T20:48:07Z.
+- CI [52006551050](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52006551050) SUCCESS, all five jobs passed: Python 3.11/3.12/3.13, PostgreSQL 16 tenant/RLS/store integration, Alpha Compose/API deployment and image build.
+- ODC-05-R01.2 implementation increment: typed EcologicalEnvironmentDerivationArtifactBinding and per-target EcologicalEnvironmentDenialProofBinding; ecological artifact schema/5; root-certificate binding to the R01 payload digest, source, target set and environment parameter boundary; semantic verifier checks persisted binding against recomputed baseline/current P_id projections and exact denial-attestation witnesses; PostgreSQL artifact store hydrates the nested schema/5 binding.
+- Added focused tests for canonical target-complete binding/tamper rejection and PostgreSQL schema/5 payload hydration. Existing v2/v3/v4 artifact paths remain compatible.
+- R01.2 remains PARTIAL, not ACCEPTED. The increment is typed artifact-schema and hydration coverage; the current real V6/PostgreSQL integration still carries its legacy minimal artifact and intentionally ends INCONCLUSIVE. The complete 12-obligation artifact builder, full positive V6 replay, PostgreSQL positive write/readback, SATISFIED admission and authorized handoff remain outstanding.
+- No relation availability change; no R01 acceptance; R02–R11 remain SPECIFIED only. ODC-05 stays OPEN. SCO remains blocked by the mandatory sequence.
+- Continue from the existing R01 child-unit register and extend the existing real fixture; do not create a parallel artifact/replay/store/orchestration implementation.
