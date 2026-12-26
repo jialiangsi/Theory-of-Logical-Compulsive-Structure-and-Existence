@@ -165,6 +165,8 @@ class StructurePreclassification:
     relation_constraint_refs: tuple[str, ...] = ()
     preclassification_verifier_ref: str = "checker:lcse.structure-preclassification/1.0"
     evidence_verifier_ref: str = "checker:lcse.structure-preclassification-evidence/1.0"
+    branch_contract_verifier_ref: str = "checker:lcse.structure-reduction-branch-contract/1.0"
+    participant_proof_verifier_ref: str = "checker:lcse.participant-structure-reduction-proof/1.0"
     version: str = "LCSE-STRUCTURE-PRECLASSIFICATION/1.0.0"
 
     def body(self) -> dict[str, Any]:
@@ -191,6 +193,8 @@ class StructurePreclassification:
             "relation_constraint_refs": self.relation_constraint_refs,
             "preclassification_verifier_ref": self.preclassification_verifier_ref,
             "evidence_verifier_ref": self.evidence_verifier_ref,
+            "branch_contract_verifier_ref": self.branch_contract_verifier_ref,
+            "participant_proof_verifier_ref": self.participant_proof_verifier_ref,
             "version": self.version,
         }
 
@@ -212,6 +216,8 @@ class StructurePreclassification:
         relation_constraint_refs: tuple[str, ...] = (),
         preclassification_verifier_ref: str = "checker:lcse.structure-preclassification/1.0",
         evidence_verifier_ref: str = "checker:lcse.structure-preclassification-evidence/1.0",
+        branch_contract_verifier_ref: str = "checker:lcse.structure-reduction-branch-contract/1.0",
+        participant_proof_verifier_ref: str = "checker:lcse.participant-structure-reduction-proof/1.0",
     ) -> "StructurePreclassification":
         draft = cls(
             "pending", task_ref, scope_id, claim_ref,
@@ -221,7 +227,7 @@ class StructurePreclassification:
             synchronization_contract_ref, shared_semantic_base_ref, synchronous_reducer_ref,
             tuple(sorted(participant_reduction_proof_bindings)),
             tuple(sorted(relation_constraint_refs)), preclassification_verifier_ref,
-            evidence_verifier_ref,
+            evidence_verifier_ref, branch_contract_verifier_ref, participant_proof_verifier_ref,
         )
         return cls(
             "structure-preclassification-sha256:" + draft.preclassification_digest,
@@ -231,7 +237,8 @@ class StructurePreclassification:
             draft.paradox_trigger_refs, draft.synchronization_contract_ref,
             draft.shared_semantic_base_ref, draft.synchronous_reducer_ref,
             draft.participant_reduction_proof_bindings, draft.relation_constraint_refs,
-            draft.preclassification_verifier_ref, draft.evidence_verifier_ref, draft.version,
+            draft.preclassification_verifier_ref, draft.evidence_verifier_ref,
+            draft.branch_contract_verifier_ref, draft.participant_proof_verifier_ref, draft.version,
         )
 
     def validate(self) -> tuple[str, ...]:
@@ -270,7 +277,10 @@ class StructurePreclassification:
                 or refs != tuple(sorted(set(refs)))
             ):
                 issues.append("STRUCTURE_PRECLASSIFICATION_" + name + "_REFS_INVALID")
-        if not valid_ref(self.preclassification_verifier_ref) or not valid_ref(self.evidence_verifier_ref):
+        if not all(valid_ref(x) for x in (
+            self.preclassification_verifier_ref, self.evidence_verifier_ref,
+            self.branch_contract_verifier_ref, self.participant_proof_verifier_ref,
+        )):
             issues.append("STRUCTURE_PRECLASSIFICATION_VERIFIER_REFS_INVALID")
         values = {
             item.dimension: item.value for item in self.assessments
@@ -592,6 +602,7 @@ def evaluate_structure_preclassification(
     verified_assessments: set[str] = set()
     verified_evidence: set[str] = set()
     verified_triggers: set[str] = set()
+    verified_participant_proofs: set[str] = set()
     classification_digests: set[str] = set()
     unsupported: set[str] = set()
 

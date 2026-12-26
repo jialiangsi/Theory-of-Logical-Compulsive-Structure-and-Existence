@@ -346,7 +346,7 @@ def test_serial_participant_reduction_proofs_use_their_own_verifier():
 
 def test_paradox_branch_remains_unsupported_until_typed_protocol_exists():
     pre = _preclassification(
-        criterion=CriterionMode.PARADOX_CONFLICT,
+        assessments=_assessments(criterion=CriterionMode.PARADOX_CONFLICT),
         paradox_trigger_refs=("trigger:paradox:one",),
     )
     result = _evaluate(
