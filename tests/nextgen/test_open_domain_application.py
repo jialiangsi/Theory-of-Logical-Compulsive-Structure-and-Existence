@@ -696,9 +696,9 @@ def test_forged_determinate_preclassification_without_plan_cannot_enter_pipeline
 @pytest.mark.parametrize(
     "domain,target_type,predicate",
     (
-        ("finance", "type:account", "account-owner"),
-        ("logistics", "type:inventory-item", "stored-at"),
-        ("workflow", "type:work-item", "depends-on"),
+        ("finance", "type:account", "predicate:account-owner"),
+        ("logistics", "type:inventory-item", "predicate:stored-at"),
+        ("workflow", "type:work-item", "predicate:depends-on"),
     ),
 )
 def test_task_local_closure_is_domain_agnostic_without_global_object_domain_closure(
