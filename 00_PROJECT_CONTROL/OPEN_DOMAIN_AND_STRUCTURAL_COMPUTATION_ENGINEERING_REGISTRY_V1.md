@@ -162,3 +162,12 @@ Latest CI run 51960769320 SUCCESS on branch HEAD 88258cb... across Python 3.11/3
 ## R. Alpha provider audit correction — 2026-12-26 14:44 UTC
 
 The Alpha provider layer is not wholly absent. Existing reusable implementations include PyJWTPrincipalVerifier (5 focused tests), SafeJwksHttpFetcher (7 tests), CachingJwksKeyResolver (5 tests), PostgresTokenRevocationChecker, PostgresEvidenceStore, PostgresCandidateStore, SubprocessCandidateGenerator (8 tests), SubprocessIndependentProofChecker (10 tests), and IndependentStructuralChecker. The remaining Alpha work is to configure/compose these with real issuer/audience/JWKS/revocation and credential-binding dependencies, provide domain-specific generator/evidence/formal providers, and supply container/network/seccomp isolation. POSIX subprocess resource limits alone are explicitly not a complete sandbox. KMS/HSM and external protocol execution/readback/compensation providers remain open.
+
+
+## S. ODC-02D SIR branch-binding closure — 2026-12-26 15:03 UTC
+
+- OpenDomainSIRBuildInput carries the task-scope preclassification, evaluation and canonical StructureReductionPlan to the trusted assembly provider.
+- OpenDomainSIRBuilder verifies the scope before using it, requires the deterministic evaluation to match the canonical derived plan, then validates target Nmind branch-binding trace, exact plan/preclassification/scope digests, branch decision mapping, binding digest format, and the branch-specific MetaLogicContext state.
+- Five-axis plan branches map explicitly to existing locality branches. Paradox and unsupported non-decisional compositions are rejected; temporary-local plus multi-structure remains orthogonal and requires both decisions.
+- Focused tests cover standard, non-decisional, orthogonal temporary+multi, missing/mismatched trace and unsupported paradox. CI run 51964880566 SUCCESS.
+- ODC-02D is COMPLETE for OpenDomain -> closure -> SIR/ThinkGraph assembly. No duplicate reduction/runtime engine was introduced.

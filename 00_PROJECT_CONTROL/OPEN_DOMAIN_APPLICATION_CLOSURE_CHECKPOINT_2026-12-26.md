@@ -160,3 +160,12 @@ This addendum supplements, and does not replace, the live API checks required ab
 - CI run 51962578166 SUCCESS includes Python 3.11/3.12/3.13, PostgreSQL 16, the existing Alpha PostgreSQL acceptance Compose run, Alpha API Compose validation and API image build.
 - This verifies the API host image and deployment configuration, not a live provider-backed API deployment. ALPHA-02 real providers/trust root and ALPHA-03 operational hardening remain open; Production GA is not claimed.
 - Detailed unit boundaries are in 00_PROJECT_CONTROL/ALPHA_DEPLOYMENT_WORK_UNITS.md.
+
+
+## Live continuation addendum — 2026-12-26 15:03 UTC
+
+- Branch HEAD: 54d9b7d3d0ee6564104a97c31f1df7c5ef33351ca2a581151e4ce78353ccc21d; repository API pushed_at: 2026-12-26T15:00:20Z.
+- Latest full CI run 51964880566 SUCCESS across Python 3.11/3.12/3.13, PostgreSQL 16, Alpha PostgreSQL acceptance, Alpha API Compose validation and API image build.
+- ODC-02D is complete for the implemented application path: (1) preflight rejects non-DETERMINATE states before pipeline execution; (2) PostgreSQL composition injects the trusted evaluator and structure-information/manifest dependencies; (3) the SIR builder receives the canonical plan and rejects assembly unless the target Nmind has the matching branch-binding trace and branch-specific MetaLogicContext. Unsupported paradox and non-decisional-special compositions remain fail-closed.
+- The SIR boundary does not implement a new reducer; it enforces the existing locality/MetaLogicContext/Nmind branch adapter. EAG-PS, P_id, relation semantics and the seven-step workflow remain existing core assets.
+- Alpha API host now requires a PostgreSQL-backed application with verify_schema(); /health/ready combines schema verification and provider readiness. Protocol readiness also combines application readiness and protocol provider readiness. This is still an image/host, not a live provider-backed deployment.

@@ -15,10 +15,10 @@ This ledger separates the existing PostgreSQL acceptance harness from the API-se
 **Status: IMPLEMENTED + TESTED + IMAGE-BUILD-VERIFIED**
 
 - src/lcse_nextgen/alpha_server.py is the Uvicorn entrypoint.
-- AlphaProviderBundle is a typed deployment composition contract for the PostgreSQL OpenDomain application, readiness probes, optional protocol application, and shutdown callback.
+- AlphaProviderBundle is a typed deployment composition contract for the PostgreSQL OpenDomain application, readiness probes, optional protocol application, and shutdown callback. It rejects non-PostgreSQL applications; /health/ready requires verify_schema() and provider readiness to both return literal True, and protocol readiness composes both application and protocol probes.
 - LCSE_ALPHA_PROVIDER_FACTORY=module:function loads only operator-supplied trusted provider code. Missing or invalid factory prevents startup; there are no default test providers or fabricated trust roots.
 - deploy/alpha-api/Dockerfile builds the non-root API image with FastAPI, PyJWT and PostgreSQL dependencies.
-- deploy/alpha-api/compose.yaml binds to loopback by default and applies read-only root FS, read-only provider mount, dropped capabilities, no-new-privileges, CPU/memory limits and healthcheck.
+- deploy/alpha-api/compose.yaml requires LCSE_ALPHA_PROVIDER_FACTORY at configuration time, binds to loopback by default, mounts provider code and secrets read-only, ignores local secrets in git, applies read-only root FS, dropped capabilities, no-new-privileges, CPU/memory limits and bounded failure restart.
 - tests/nextgen/test_alpha_server.py covers fail-closed factory behavior, routes, protocol readiness and typed provider bundle loading.
 - CI run 51962578166 SUCCESS includes Python 3.11/3.12/3.13, PostgreSQL 16, Alpha PostgreSQL acceptance, Alpha API Compose validation and API image build.
 
@@ -57,3 +57,8 @@ No fake providers or fixture signing keys are acceptable for a shared Alpha envi
 **Status: NOT STARTED**
 
 Requires ALPHA-02 and ALPHA-03 acceptance plus cross-domain ODC adversarial acceptance and end-to-end closure/readback evidence. Do not label the API host or acceptance harness Production GA.
+
+## ALPHA-01 readiness hardening — 2026-12-26 15:03 UTC
+
+- AlphaProviderBundle now requires a PostgreSQL-backed application exposing verify_schema(). The /health/ready route composes verify_schema() and the operator provider readiness probe; a failed schema check returns not-ready. Protocol readiness also requires application readiness plus the protocol provider readiness probe.
+- Focused Alpha server tests cover PostgreSQL application requirement and schema readiness. CI run 51964880566 SUCCESS includes all language versions, PostgreSQL acceptance and API image build.

@@ -128,14 +128,16 @@ See `01_THEORY_AND_COMPUTATION/STRUCTURAL_COMPUTATION_ORCHESTRATION_ALGORITHMS_V
 
 ## 13. ODC-02D — live application-pipeline handoff
 
-**Substatus: ODC-02D.1 IMPLEMENTED + TESTED; ODC-02D.2 IMPLEMENTED, CI PENDING; ODC-02D.3 NOT STARTED.**
+**Status: ODC-02D.1/.2/.3 IMPLEMENTED + TESTED + POSTGRES-COMPOSED + SIR-INTEGRATED + CI-VERIFIED.**
 
 - ODC-02B and ODC-02C are already implemented: the verified plan binds through the existing locality gate to MetaLogicContext, and apply_reduction_binding_to_nmind applies it with target/scope and replay guards. StructuralRuntime now consumes that binding before primary and independent kernel checking; tests cover UNKNOWN/UNSUPPORTED blocking and branch-binding failures.
 - ODC-02D.1 adds an application-service preflight boundary. If a frozen scope carries structure_preclassification, a typed preflight evaluator is mandatory and must return an evaluation bound to the exact preclassification digest. UNKNOWN/CONFLICT/INVALID/UNSUPPORTED returns a typed non-execution result and the OpenDomainPipeline is not called. DETERMINATE is carried into the closure artifact.
 - The new adversarial test verifies UNKNOWN preclassification prevents pipeline execution. Commit 31af89f...; CI run 51960266029 SUCCESS across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose.
 - ODC-02D.2 exposes the preflight evaluator through create_postgres_open_domain_application, so the durable PostgreSQL composition root can supply the same trusted evaluator. Commit c2271d1...; CI run 51960591754 was pending at this document synchronization and must be rechecked live.
-- ODC-02D.3 remains: connect the determinate plan and runtime-produced P(S)/P_id/R(S_n) proof results to the actual Nmind/operation path used by the composed OpenDomain application, preserving one trace and real readback. The standalone StructuralRuntime handoff is not proof that the PostgreSQL OpenDomain application has completed this cross-runtime composition.
-- Do not rebuild the existing seven-step reduction workflow, EAG-PS, P_id, relation semantics, locality branch gate, or Nmind kernel. Complete the composition boundary only.
+- ODC-02D.3 now binds the determinate plan into OpenDomain SIR assembly. OpenDomainSIRBuildInput carries the scope-bound preclassification, evaluation and canonical plan to the trusted assembly provider. OpenDomainSIRBuilder re-verifies the scope first, requires a DETERMINATE evaluation whose plan exactly equals derive_plan(), and rejects a SIR context unless the target Nmind carries one matching STRUCTURE_REDUCTION_BRANCH_BINDING trace with exact plan/preclassification/scope digests, complete mapped branch decisions and branch-specific MetaLogicContext flags/statuses.
+- The SIR boundary explicitly rejects unsupported paradox and unsupported non-decisional/special-branch combinations. The mapping from five-axis PlanBranch values to locality ReductionBranch decisions is explicit; orthogonal temporary-local + multi-structure paths are checked as two branch decisions.
+- Focused tests cover standard, non-decisional, orthogonal temporary+multi, missing/mismatched binding and paradox rejection. Commits 5a59747 and 1663a15; CI run 51964580616 SUCCESS. Latest run 51964880566 also SUCCESS across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose/image build.
+- Do not rebuild the existing seven-step reduction workflow, EAG-PS, P_id, relation semantics, locality branch gate, or Nmind kernel. The SIR assembly boundary now enforces their existing branch-binding result.
 
 ## 14. Live recovery and exact continuation — 2026-12-26 14:24 UTC
 
@@ -172,3 +174,12 @@ Test counts are named test functions in the audited current branch, not an aggre
 - The superseded post-run-only preclassification resolver was removed. There is now one canonical preflight resolver; when a scope contains preclassification, it is mandatory, digest-bound, and must produce a canonical plan equal to StructurePreclassification.derive_plan(). A DETERMINATE result must also carry one valid classification digest per participant and all expected verified assessment/evidence/trigger/participant-proof refs.
 - A forged DETERMINATE result without a plan is explicitly rejected before OpenDomainPipeline execution. UNKNOWN and other non-DETERMINATE results remain explicit non-execution outcomes.
 - Commits: 7ae5a16 (remove obsolete resolver), ffbc307 (PostgreSQL factory evaluator/verifier wiring). Latest CI run 51961987193 SUCCESS across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose.
+
+
+## 17. ODC-02D closure — 2026-12-26 15:03 UTC
+
+- ODC-02D.1: verified task preflight blocks non-DETERMINATE classifications before OpenDomainPipeline.
+- ODC-02D.2: PostgreSQL application factory forwards the preflight evaluator, task-relative structure-information evaluator, and manifest verifier.
+- ODC-02D.3: SIR build input carries the canonical plan; the SIR builder requires a matching Nmind branch-binding trace and checks branch-specific MetaLogicContext, including non-decisional and orthogonal temporary/multi paths. Unsupported paradox/special compositions are rejected.
+- Focused SIR branch-binding tests: 6. OpenDomain application preflight tests: 2. Latest full CI run 51964880566 SUCCESS.
+- ODC-02D is now COMPLETE for the implemented OpenDomain -> closure -> SIR/ThinkGraph assembly path. This does not claim every relation family is implemented or that Alpha providers/Production GA are complete.
