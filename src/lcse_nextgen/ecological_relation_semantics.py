@@ -468,6 +468,7 @@ def _verify_environment_denial_witness(
     expanded_scope: Any,
     expanded_universe: tuple[str, ...],
     expanded_projection: _ParticipantProjection,
+    witness_body: Mapping[str, Any] | None = None,
 ) -> tuple[bool | None, str]:
     source_scope = getattr(attestation, "source_scope_snapshot", None)
     source_evidence = getattr(attestation, "source_evidence_snapshot", None)
@@ -481,7 +482,16 @@ def _verify_environment_denial_witness(
         return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_CERTIFICATE_ROOT_MISSING"
     output = getattr(roots[0], "output_structure", None)
     assignment = output.get("assignment") if isinstance(output, Mapping) else None
-    raw_witness = assignment.get("environment_denial_witness") if isinstance(assignment, Mapping) else None
+    if witness_body is not None:
+        expected_witness_digest = (
+            assignment.get("environment_denial_witness_digest")
+            if isinstance(assignment, Mapping) else None
+        )
+        if expected_witness_digest != digest(dict(witness_body)):
+            return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_DIGEST_MISMATCH"
+        raw_witness = dict(witness_body)
+    else:
+        raw_witness = assignment.get("environment_denial_witness") if isinstance(assignment, Mapping) else None
     if raw_witness is None:
         return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_NOT_FORMALIZED"
     witness = EcologicalEnvironmentDenialWitnessV1.from_body(raw_witness)
@@ -1355,7 +1365,15 @@ def _environment_derivation_semantics(
             )
         output = getattr(root_nodes[0], "output_structure", None)
         assignment = output.get("assignment") if isinstance(output, Mapping) else None
-        raw_witness = assignment.get("environment_denial_witness") if isinstance(assignment, Mapping) else None
+        if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/5":
+            durable_binding = getattr(artifact, "environment_derivation_binding", None)
+            denial_binding = next((
+                item for item in getattr(durable_binding, "denial_witness_bindings", ())
+                if getattr(item, "proof_ref", None) == proof_ref
+            ), None)
+            raw_witness = getattr(denial_binding, "witness_body", None)
+        else:
+            raw_witness = assignment.get("environment_denial_witness") if isinstance(assignment, Mapping) else None
         if raw_witness is None:
             return result(
                 EcologicalRelationSemanticStatus.INCONCLUSIVE,
@@ -1380,6 +1398,7 @@ def _environment_derivation_semantics(
             expanded_scope=scope_snapshot,
             expanded_universe=expanded_universe,
             expanded_projection=expanded_source_projection,
+            witness_body=raw_witness if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/5" else None,
         )
         if verified is None:
             status = (
@@ -1524,7 +1543,7 @@ def _environment_derivation_semantics(
         root_assignment.get("relation_type") != "env_derivation"
         or root_assignment.get("original_structure_id") != source_ref
         or not _environment_derivation_root_targets_match(root_assignment, targets)
-        or root_assignment.get("env_parameters") != boundary.body()
+        or root_assignment.get("environment_parameter_boundary_digest") != boundary.boundary_digest
         or root_assignment.get("original_ps_complete") is not True
         or root_assignment.get("derived_independent_ontology") is not True
         or root_assignment.get("negation_derived_trigger_original_ca") is not True
