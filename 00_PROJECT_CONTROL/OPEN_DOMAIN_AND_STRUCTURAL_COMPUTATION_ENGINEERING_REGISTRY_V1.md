@@ -171,3 +171,11 @@ The Alpha provider layer is not wholly absent. Existing reusable implementations
 - Five-axis plan branches map explicitly to existing locality branches. Paradox and unsupported non-decisional compositions are rejected; temporary-local plus multi-structure remains orthogonal and requires both decisions.
 - Focused tests cover standard, non-decisional, orthogonal temporary+multi, missing/mismatched trace and unsupported paradox. CI run 51964880566 SUCCESS.
 - ODC-02D is COMPLETE for OpenDomain -> closure -> SIR/ThinkGraph assembly. No duplicate reduction/runtime engine was introduced.
+
+
+## T. ODC-10 three-domain application closure acceptance — 2026-12-26 15:12 UTC
+
+- Three distinct task structures (finance/account, logistics/inventory-item, workflow/work-item) pass the same local closure adapter with distinct semantic predicates and frozen task scopes.
+- Each result is deterministic and application-closed while its object domain remains not globally closed, directly enforcing the open-domain non-goal.
+- Existing tests cover required unknown relations, out-of-scope dispositions, conflict/resource states, scope expansion and proof replay.
+- CI run 51965938651 SUCCESS across Python versions, PostgreSQL 16 and Alpha Compose/API image build. ODC-00..10 code-level acceptance complete for supported task-required interfaces; unsupported required relations remain explicit UNKNOWN/INCONCLUSIVE.

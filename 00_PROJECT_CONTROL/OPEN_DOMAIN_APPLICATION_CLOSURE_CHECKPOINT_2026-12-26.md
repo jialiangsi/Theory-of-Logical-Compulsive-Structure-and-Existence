@@ -177,3 +177,12 @@ This addendum supplements, and does not replace, the live API checks required ab
 - Latest fully green code CI run: 51964880566 SUCCESS on parent code commit 54d9b7d... across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha acceptance/API image build. The current HEAD is a documentation-only checkpoint commit; run 51965284861 was in progress at the time of this note.
 - ODC-02D is complete for OpenDomain -> application closure -> SIR/ThinkGraph assembly. The SIR builder now enforces the verified plan's branch binding and MetaLogicContext before accepting the target Nmind context.
 - Alpha-01 is image-build-verified. AlphaProviderBundle requires a PostgreSQL-backed application with verify_schema(); readiness requires schema verification plus the provider readiness probe. A real operator provider bundle is still required before live deployment.
+
+
+## Live ODC-10 acceptance checkpoint — 2026-12-26 15:12 UTC
+
+- Branch HEAD at this checkpoint: 0a32bb2192f916e4cb84799274f750e9b3168aa92b2b72dc00beb9b7eb7a7306; repository API pushed_at: 2026-12-26T15:09:07Z.
+- Latest full CI run 51965938651 SUCCESS: Python 3.11/3.12/3.13, PostgreSQL 16 tenant/RLS/store integration, Alpha PostgreSQL acceptance, Alpha API Compose validation and API image build.
+- ODC-10 now includes a three-domain local-closure matrix (finance, logistics, workflow), proving task-local deterministic closure without global object-domain closure. Existing regressions cover required unknown relation, out-of-scope policy, conflicts, resources, expansion and replay.
+- ODC-00..10 are code-level accepted for currently implemented relation/runtime/provider interfaces. This does not mean all 13 ecological relations or every domain-specific algorithm are implemented; unsupported required relations remain UNKNOWN/INCONCLUSIVE. Alpha live provider deployment remains open.
+- ODC work-unit table has been corrected against current source/test assets; previous PARTIAL labels that merely reflected missing end-to-end acceptance no longer imply those existing engines are absent.
