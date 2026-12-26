@@ -412,7 +412,6 @@ class StructureReductionPlan:
         }
 
     @property
-    @property
     def m3_decision_enabled(self) -> bool:
         return self.logic_protocol_mode is LogicProtocolMode.CLASSICAL_BINARY
 
