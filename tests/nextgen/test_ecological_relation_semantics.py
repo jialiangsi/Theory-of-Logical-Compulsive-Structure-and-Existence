@@ -594,3 +594,11 @@ def test_thirteen_relation_taxonomy_keeps_two_formalized_and_eleven_fail_closed(
     assert ecological_relation_availability(
         EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN
     ).value == "RESERVED_NON_OPERATIONAL"
+
+
+def test_relation_semantic_judgment_preserves_conflict_as_distinct_from_refutation():
+    assert EcologicalRelationSemanticStatus.PROVEN.value == "PROVEN"
+    assert EcologicalRelationSemanticStatus.REJECTED.value == "REJECTED"
+    assert EcologicalRelationSemanticStatus.CONFLICT.value == "CONFLICT"
+    assert EcologicalRelationSemanticStatus.INCONCLUSIVE.value == "INCONCLUSIVE"
+    assert EcologicalRelationSemanticStatus.CONFLICT is not EcologicalRelationSemanticStatus.REJECTED

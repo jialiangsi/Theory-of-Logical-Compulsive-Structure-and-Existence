@@ -27,8 +27,11 @@ BINARY_RULE_REF = "rule:lcse.ecological.binary-opposition.closed-complement/0.1.
 
 
 class EcologicalRelationSemanticStatus(str, Enum):
+    """Four-way relation judgment; REJECTED is a checked refutation, not missing evidence."""
+
     PROVEN = "PROVEN"
     REJECTED = "REJECTED"
+    CONFLICT = "CONFLICT"
     INCONCLUSIVE = "INCONCLUSIVE"
 
 
