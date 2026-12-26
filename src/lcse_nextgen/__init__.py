@@ -612,8 +612,8 @@ __all__ += ["StructureInformationMetaClass","StructureInformationType","Structur
 
 
 from .application_closure_manifest import (
-    OutsideScopeDisposition, TaskObligationManifest, ManifestBoundClosureResult,
+    OutsideScopeDisposition, TaskObligationDefinition, TaskObligationManifest, ManifestBoundClosureResult,
     evaluate_manifest_bound_closure,
 )
-__all__ += ["OutsideScopeDisposition", "TaskObligationManifest",
+__all__ += ["OutsideScopeDisposition", "TaskObligationDefinition", "TaskObligationManifest",
     "ManifestBoundClosureResult", "evaluate_manifest_bound_closure"]

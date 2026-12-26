@@ -241,15 +241,17 @@ def evaluate_local_application_closure(
     present_dimensions = {item.dimension for item in required.values()}
     missing_dimensions = tuple(sorted(item.value for item in required_dimensions - present_dimensions))
 
-    for item in by_ref.values():
+    # Only required obligations form the task dependency closure. Optional
+    # NOT_REQUIRED records are metadata, not hidden global work to be closed.
+    for item in required.values():
         for dependency_ref in item.depends_on:
             if dependency_ref not in by_ref:
                 issues.append("APPLICATION_CLOSURE_DEPENDENCY_MISSING:" + item.obligation_ref + ":" + dependency_ref)
-            elif item.required and not by_ref[dependency_ref].required:
+            elif not by_ref[dependency_ref].required:
                 issues.append("APPLICATION_CLOSURE_REQUIRED_OBLIGATION_DEPENDS_ON_OPTIONAL:" + item.obligation_ref)
-            elif item.required and by_ref[dependency_ref].status is ObligationStatus.NOT_REQUIRED:
+            elif by_ref[dependency_ref].status is ObligationStatus.NOT_REQUIRED:
                 issues.append("APPLICATION_CLOSURE_DEPENDENCY_NOT_REQUIRED:" + dependency_ref)
-    if not issues and _has_cycle(by_ref):
+    if not issues and _has_cycle(required):
         issues.append("APPLICATION_CLOSURE_DEPENDENCY_CYCLE")
     for item in required.values():
         if item.status is ObligationStatus.SATISFIED and all(

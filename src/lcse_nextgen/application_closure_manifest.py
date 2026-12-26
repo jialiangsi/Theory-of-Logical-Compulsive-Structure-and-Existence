@@ -167,20 +167,28 @@ def _definition_payload(item: TaskObligationDefinition) -> dict:
 
 
 def _runtime_obligation_payload(item: ClosureObligation) -> dict:
+    def enum_value(value):
+        return value.value if isinstance(value, Enum) else repr(value)
+
+    def tuple_value(value):
+        return value if isinstance(value, tuple) and all(
+            isinstance(part, str) for part in value
+        ) else repr(value)
+
     return {
-        **_definition_payload(TaskObligationDefinition(
-            item.obligation_ref, item.dimension, item.required,
-            item.depends_on, item.evidence_refs, item.reason_code,
-        )),
-        "status": item.status.value,
+        "obligation_ref": item.obligation_ref if isinstance(item.obligation_ref, str) else repr(item.obligation_ref),
+        "dimension": enum_value(item.dimension),
+        "required": item.required if type(item.required) is bool else repr(item.required),
+        "depends_on": tuple_value(item.depends_on),
+        "evidence_refs": tuple_value(item.evidence_refs),
+        "reason_code": item.reason_code if isinstance(item.reason_code, str) else repr(item.reason_code),
+        "status": enum_value(item.status),
     }
 
 
 def _obligations_digest(items: Iterable[ClosureObligation]) -> str:
-    return digest([
-        _runtime_obligation_payload(x)
-        for x in sorted(items, key=lambda x: x.obligation_ref)
-    ])
+    ordered = sorted(items, key=lambda x: repr(getattr(x, "obligation_ref", None)))
+    return digest([_runtime_obligation_payload(x) for x in ordered])
 
 
 def _runtime_definitions_digest(items: Iterable[ClosureObligation]) -> str:

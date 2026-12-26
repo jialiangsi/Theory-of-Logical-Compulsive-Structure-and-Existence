@@ -181,3 +181,17 @@ def test_manifest_plan_is_separate_from_runtime_obligation_outcomes():
         make_contract(), manifest, planned, manifest_verifier=lambda _: True,
     )
     assert result.obligations_digest != successful.obligations_digest
+
+
+def test_invalid_runtime_status_returns_typed_invalid_result_without_digest_crash():
+    planned = make_obligations()
+    manifest = make_manifest(planned)
+    invalid = tuple(
+        replace(item, status="NOT_A_STATUS")
+        if item.obligation_ref == "relation" else item
+        for item in planned
+    )
+    result = evaluate_manifest_bound_closure(make_contract(), manifest, invalid)
+    assert not result.closure.application_closed
+    assert "APPLICATION_CLOSURE_OBLIGATION_STATUS_INVALID" in result.closure.issues
+    assert result.result_digest
