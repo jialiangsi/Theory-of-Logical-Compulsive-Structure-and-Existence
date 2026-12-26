@@ -143,6 +143,8 @@ def _evaluate(preclassification, scope, classifications):
         structure_information_classifications=classifications,
         preclassification_verifier=lambda ref, **context: True,
         evidence_verifier=lambda ref, **context: True,
+        branch_contract_verifier=lambda ref, **context: True,
+        participant_proof_verifier=lambda ref, **context: True,
     )
 
 
@@ -308,8 +310,9 @@ def test_branch_executor_and_trigger_refs_must_be_independently_verified():
         structure_information_classifications=(
             _classification("structure:one"), _classification("structure:two"),
         ),
-        preclassification_verifier=lambda ref, **context: ref != "executor:sync-reducer:v1",
+        preclassification_verifier=lambda ref, **context: True,
         evidence_verifier=lambda ref, **context: True,
+        branch_contract_verifier=lambda ref, **context: ref != "executor:sync-reducer:v1",
     )
     assert result.status is StructurePreclassificationEvaluationStatus.INVALID
     assert "trigger:executor:sync-reducer:v1" in result.invalid_refs

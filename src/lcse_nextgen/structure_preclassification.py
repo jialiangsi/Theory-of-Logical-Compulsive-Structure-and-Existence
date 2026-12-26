@@ -380,7 +380,6 @@ class StructurePreclassification:
                 *((self.synchronization_contract_ref,) if self.synchronization_contract_ref else ()),
                 *((self.shared_semantic_base_ref,) if self.shared_semantic_base_ref else ()),
                 *((self.synchronous_reducer_ref,) if self.synchronous_reducer_ref else ()),
-                *(proof_ref for _, proof_ref in self.participant_reduction_proof_bindings),
             )))),
         )
 

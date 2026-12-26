@@ -540,6 +540,9 @@ class OpenDomainApplicationClosureAdapter:
                     and expected_assessment_refs.issubset(set(getattr(evaluation, "verified_assessment_refs", ())))
                     and expected_evidence_refs.issubset(set(getattr(evaluation, "verified_evidence_refs", ())))
                     and expected_trigger_refs.issubset(set(getattr(evaluation, "verified_trigger_refs", ())))
+                and set(getattr(plan, "participant_proof_refs", ())).issubset(
+                    set(getattr(evaluation, "verified_participant_proof_refs", ()))
+                )
                 )
             else:
                 evaluation_valid = evaluation_digest_valid and plan is None
