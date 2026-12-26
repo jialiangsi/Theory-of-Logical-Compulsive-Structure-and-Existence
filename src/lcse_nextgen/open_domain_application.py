@@ -9,6 +9,8 @@ from typing import Any, Callable, Iterator, Protocol
 
 from .open_domain import OpenDomainRequest, OpenDomainRunResult
 from .open_domain_scope import OpenDomainScopeSnapshot
+from .application_closure import OutsideScopePolicy
+from .open_domain_application_closure import OpenDomainApplicationClosureAdapter
 from .evidence import ClaimRecord
 
 
@@ -142,6 +144,7 @@ class OpenDomainApplicationService:
         *,
         scope_resolver: OpenDomainScopeResolver,
         clock: Callable[[], datetime] | None = None,
+        outside_scope_policy: OutsideScopePolicy = OutsideScopePolicy.REPORT_OUT_OF_SCOPE,
     ):
         if not callable(getattr(pipeline, "run_scoped", None)):
             raise ValueError("OPEN_DOMAIN_APPLICATION_SCOPED_PIPELINE_REQUIRED")
@@ -167,6 +170,10 @@ class OpenDomainApplicationService:
         if clock is not None and not callable(clock):
             raise ValueError("OPEN_DOMAIN_APPLICATION_CLOCK_INVALID")
         self.clock = clock or (lambda: datetime.now(timezone.utc))
+        if not isinstance(outside_scope_policy, OutsideScopePolicy):
+            raise ValueError("OPEN_DOMAIN_APPLICATION_OUTSIDE_SCOPE_POLICY_INVALID")
+        self.outside_scope_policy = outside_scope_policy
+        self.closure_adapter = OpenDomainApplicationClosureAdapter()
 
     def execute(
         self,
@@ -248,9 +255,25 @@ class OpenDomainApplicationService:
             )
             if type(trusted_scope) is not bool or not trusted_scope:
                 raise PermissionError("OPEN_DOMAIN_SCOPE_SNAPSHOT_UNTRUSTED")
-            return self.pipeline.run_scoped(
+            run_result = self.pipeline.run_scoped(
                 normalized_request, scope_snapshot,
                 tenant_ref=principal.tenant_ref,
                 proofs=(),
                 now=instant,
+            )
+            if not isinstance(run_result, OpenDomainRunResult):
+                return run_result
+            closure = self.closure_adapter.evaluate(
+                normalized_request, scope_snapshot, run_result,
+                outside_scope_policy=self.outside_scope_policy,
+            )
+            overall_status = run_result.overall_status
+            if not closure.application_closed:
+                overall_status = "APPLICATION_NOT_CLOSED"
+            elif closure.bound_result.disposition.value == "REJECTED_OUT_OF_SCOPE":
+                overall_status = "REJECTED_OUT_OF_SCOPE"
+            elif closure.bound_result.disposition.value == "SCOPE_EXPANSION_REQUESTED":
+                overall_status = "SCOPE_EXPANSION_REQUESTED"
+            return replace(
+                run_result, application_closure=closure, overall_status=overall_status,
             )

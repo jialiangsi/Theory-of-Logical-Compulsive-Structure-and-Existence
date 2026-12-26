@@ -105,6 +105,13 @@ class OpenDomainProtocolApplicationService:
             or result.scope_id != request.scope_id
         ):
             raise ValueError("OPEN_DOMAIN_PROTOCOL_RUN_BINDING_MISMATCH")
+        closure = result.application_closure
+        if closure is None or not getattr(closure, "application_closed", False):
+            raise ValueError("OPEN_DOMAIN_PROTOCOL_APPLICATION_NOT_CLOSED")
+        if getattr(getattr(closure, "bound_result", None), "disposition", None) is not None and (
+            closure.bound_result.disposition.value in {"REJECTED_OUT_OF_SCOPE", "SCOPE_EXPANSION_REQUESTED"}
+        ):
+            raise ValueError("OPEN_DOMAIN_PROTOCOL_SCOPE_DISPOSITION_BLOCKED")
         # Non-terminal P_id search exhaustion is retryable under the same
         # frozen request/scope; it is not a candidate-selection failure.
         if result.overall_status == "IDENTITY_SEARCH_INCOMPLETE_RETRYABLE":

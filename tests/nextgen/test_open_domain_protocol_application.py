@@ -1,5 +1,6 @@
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 
@@ -66,6 +67,10 @@ def run_result(*, admissible=True):
         input_scope_digest="d" * 64,
         result_scope_digest="e" * 64,
         overall_status="COMPLETED",
+        application_closure=SimpleNamespace(
+            application_closed=True,
+            bound_result=SimpleNamespace(disposition=SimpleNamespace(value="NONE")),
+        ),
     )
 
 
@@ -280,3 +285,21 @@ def test_candidate_selection_must_be_explicit_and_unique():
     assert bridge.calls == []
     with pytest.raises(RuntimeError, match="AUTHENTICATED_TENANT_CONTEXT_NOT_BOUND"):
         context.current()
+
+
+def test_protocol_application_rejects_run_without_application_closure():
+    context = TenantContextProvider()
+    result = replace(run_result(), application_closure=None)
+    application = FakeApplication(context, result)
+    builder = TrustedBuilder(context)
+    handoff = FakeHandoff(context)
+    service = OpenDomainProtocolApplicationService(
+        application, handoff, builder, clock=lambda: NOW,
+    )
+    with pytest.raises(ValueError, match="OPEN_DOMAIN_PROTOCOL_APPLICATION_NOT_CLOSED"):
+        service.execute_and_handoff(
+            principal(), request(), idempotency_key="idem:no-closure",
+            candidate_id="candidate:alpha",
+        )
+    assert builder.build_calls == []
+    assert handoff.calls == []

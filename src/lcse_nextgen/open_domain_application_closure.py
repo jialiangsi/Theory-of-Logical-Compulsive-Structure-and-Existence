@@ -1,0 +1,488 @@
+"""Task-local application-closure projection over the existing OpenDomain runtime.
+
+This module composes the already implemented scope, P_id, relation, evidence,
+proof-impact, incremental-update and candidate-result mechanisms. It does not
+create a parallel structural reducer or relation engine.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from .application_closure import (
+    ClosureDimension, ClosureObligation, LocalApplicationClosureContract,
+    ObligationStatus, OutsideScopePolicy,
+)
+from .application_closure_manifest import (
+    ManifestBoundClosureResult, TaskObligationDefinition, TaskObligationManifest,
+    evaluate_manifest_bound_closure,
+)
+from .eag_ps import digest
+from .locality import (
+    ComputationState, Dependency, DependencyState, LocalPresentation,
+    PresentationKind, present_local_result,
+)
+from .open_domain import OpenDomainRequest, OpenDomainRunResult
+from .open_domain_scope import OpenDomainScopeSnapshot
+
+
+_TARGET_CONTRACT_PREFIX = "proof-target-contract:"
+_PLANNER_REF = "lcse:open-domain-task-obligation-planner/1.0.0"
+
+
+def _is_digest(value: object) -> bool:
+    return (
+        isinstance(value, str) and len(value) == 64
+        and all(char in "0123456789abcdef" for char in value)
+    )
+
+
+def _target_contract_digest(snapshot: OpenDomainScopeSnapshot) -> str:
+    ref = snapshot.target_contract_ref
+    if not isinstance(ref, str) or not ref.startswith(_TARGET_CONTRACT_PREFIX):
+        raise ValueError("OPEN_DOMAIN_CLOSURE_TARGET_CONTRACT_REF_INVALID")
+    value = ref[len(_TARGET_CONTRACT_PREFIX):]
+    if not _is_digest(value):
+        raise ValueError("OPEN_DOMAIN_CLOSURE_TARGET_CONTRACT_DIGEST_INVALID")
+    return value
+
+
+def _candidate_status(candidate: Any) -> ObligationStatus:
+    status = getattr(candidate, "presentation_status", "UNKNOWN")
+    return {
+        "ADMISSIBLE": ObligationStatus.SATISFIED,
+        "FALSE": ObligationStatus.SATISFIED,
+        "UNKNOWN": ObligationStatus.UNKNOWN,
+        "CONFLICT": ObligationStatus.CONFLICT,
+        "INVALID": ObligationStatus.INVALID,
+        "OUT_OF_SCOPE": ObligationStatus.OUT_OF_SCOPE,
+        "RESOURCE_LIMIT": ObligationStatus.RESOURCE_LIMIT,
+    }.get(status, ObligationStatus.INVALID)
+
+
+def _identity_status(
+    scope: OpenDomainScopeSnapshot, result: OpenDomainRunResult,
+) -> ObligationStatus:
+    if not scope.identity_lock_required:
+        return ObligationStatus.NOT_REQUIRED
+    if result.identity_revalidation_required or result.identity_lock_status == "REVALIDATION_REQUIRED":
+        return ObligationStatus.UNKNOWN
+    if result.identity_lock_status == "LOCKED_WITHIN_SCOPE":
+        expected = tuple(sorted(scope.identity_target_refs or (scope.target_ref,)))
+        bindings = tuple(sorted(
+            item.target_structure_ref for item in result.identity_bindings
+            if isinstance(result.identity_bindings, tuple)
+        ))
+        if bindings != expected or any(item.validate() for item in result.identity_bindings):
+            return ObligationStatus.INVALID
+        return ObligationStatus.SATISFIED
+    if (
+        result.identity_ps_status in {"SEARCH_BUDGET_EXCEEDED", "SEARCH_INCOMPLETE"}
+        or any("SEARCH_INCOMPLETE" in item or "RESOURCE_LIMIT" in item
+               for item in result.identity_issues)
+    ):
+        return ObligationStatus.RESOURCE_LIMIT
+    if result.identity_lock_status == "NOT_REPRESENTABLE_IN_DECLARED_LANGUAGE":
+        return ObligationStatus.UNDECIDABLE
+    if result.identity_lock_status == "REJECTED":
+        return ObligationStatus.INVALID
+    if result.identity_lock_status == "CONFLICT":
+        return ObligationStatus.CONFLICT
+    return ObligationStatus.UNKNOWN
+
+
+def _relation_status(scope: OpenDomainScopeSnapshot, result: OpenDomainRunResult) -> ObligationStatus:
+    if not scope.relation_constraints:
+        return ObligationStatus.NOT_REQUIRED
+    requires_positive_proof = any(
+        bool(getattr(item, "required_proof_refs", ()))
+        for item in scope.relation_constraints
+    )
+    if result.relation_value == "TRUE":
+        return ObligationStatus.SATISFIED
+    if result.relation_value == "FALSE":
+        # A negative graph evaluation is a complete result unless the task
+        # explicitly requires positive R(S_n) proof artifacts.
+        return ObligationStatus.UNKNOWN if requires_positive_proof else ObligationStatus.SATISFIED
+    if result.relation_value == "CONFLICT":
+        return ObligationStatus.CONFLICT
+    return ObligationStatus.UNKNOWN
+
+
+def _outside_scope_refs(result: OpenDomainRunResult) -> tuple[str, ...]:
+    refs = set()
+    for field in (
+        "local_ontology_outside_object_refs", "local_ontology_outside_semantic_refs",
+        "local_ontology_unbound_claim_refs", "local_ontology_unbound_evidence_refs",
+    ):
+        values = getattr(result, field, ())
+        if isinstance(values, tuple):
+            refs.update(value for value in values if isinstance(value, str) and value)
+    if result.scope_reduction_required:
+        refs.add("scope-reduction-required")
+    for candidate in result.candidates:
+        if getattr(candidate, "presentation_status", "") == "OUT_OF_SCOPE":
+            refs.add("candidate:" + candidate.candidate_id)
+    return tuple(sorted(refs))
+
+
+def _presentation_status(
+    result: OpenDomainRunResult,
+    obligation_statuses: tuple[ObligationStatus, ...],
+) -> ObligationStatus:
+    overall = result.overall_status
+    if isinstance(overall, str):
+        if "SEARCH_INCOMPLETE" in overall or "RESOURCE_LIMIT" in overall:
+            return ObligationStatus.RESOURCE_LIMIT
+        if "CONFLICT" in overall:
+            return ObligationStatus.CONFLICT
+        if "UNDECIDABLE" in overall:
+            return ObligationStatus.UNDECIDABLE
+        if "OUT_OF_SCOPE" in overall:
+            return ObligationStatus.OUT_OF_SCOPE
+        if "INVALID" in overall or "REJECTED" in overall:
+            return ObligationStatus.INVALID
+    statuses = (*obligation_statuses, *tuple(_candidate_status(x) for x in result.candidates))
+    for terminal in (
+        ObligationStatus.INVALID, ObligationStatus.CONFLICT,
+        ObligationStatus.OUT_OF_SCOPE, ObligationStatus.RESOURCE_LIMIT,
+        ObligationStatus.UNDECIDABLE, ObligationStatus.UNKNOWN,
+    ):
+        if terminal in statuses:
+            return terminal
+    if not result.candidates and result.relation_value != "FALSE":
+        return ObligationStatus.UNKNOWN
+    return ObligationStatus.SATISFIED
+
+
+@dataclass(frozen=True)
+class OpenDomainApplicationClosure:
+    manifest: TaskObligationManifest
+    obligations: tuple[ClosureObligation, ...]
+    bound_result: ManifestBoundClosureResult
+    presentation: LocalPresentation
+    scope_expansion_request: dict[str, Any] | None = None
+
+    @property
+    def application_closed(self) -> bool:
+        return self.bound_result.closure.application_closed
+
+    @property
+    def deterministic_closed(self) -> bool:
+        return self.bound_result.closure.deterministic_closed
+
+    @property
+    def result_digest(self) -> str:
+        return digest({
+            "manifest_digest": self.bound_result.manifest_digest,
+            "obligations_digest": self.bound_result.obligations_digest,
+            "closure_result_digest": self.bound_result.result_digest,
+            "presentation_payload_digest": self.presentation.payload_digest,
+            "presentation_scope_digest": self.presentation.scope_digest,
+            "scope_expansion_request": self.scope_expansion_request,
+        })
+
+
+class OpenDomainApplicationClosureAdapter:
+    """Derive/evaluate a manifest only after the application resolver trusts scope.
+
+    The configured scope resolver has already verified the committed immutable
+    scope snapshot and its signed target contract. The manifest verifier checks
+    exact deterministic derivation from those trusted inputs; it is not a
+    substitute signature, KMS/HSM or independent PKI.
+    """
+
+    VERSION = "LCSE-OPEN-DOMAIN-APPLICATION-CLOSURE-ADAPTER/1.0.0"
+
+    def evaluate(
+        self,
+        request: OpenDomainRequest,
+        scope: OpenDomainScopeSnapshot,
+        result: OpenDomainRunResult,
+        *,
+        outside_scope_policy: OutsideScopePolicy = OutsideScopePolicy.REPORT_OUT_OF_SCOPE,
+    ) -> OpenDomainApplicationClosure:
+        if not isinstance(request, OpenDomainRequest) or not isinstance(scope, OpenDomainScopeSnapshot):
+            raise ValueError("OPEN_DOMAIN_CLOSURE_INPUT_INVALID")
+        if not isinstance(result, OpenDomainRunResult):
+            raise ValueError("OPEN_DOMAIN_CLOSURE_RUN_RESULT_INVALID")
+        scope_issues = scope.validate()
+        if scope_issues:
+            raise ValueError("OPEN_DOMAIN_CLOSURE_SCOPE_INVALID|" + "|".join(scope_issues))
+        if not isinstance(outside_scope_policy, OutsideScopePolicy):
+            raise ValueError("OPEN_DOMAIN_CLOSURE_OUTSIDE_SCOPE_POLICY_INVALID")
+        target_digest = _target_contract_digest(scope)
+        scope_digest = scope.scope_digest
+
+        definitions: list[TaskObligationDefinition] = []
+
+        def define(
+            ref: str, dimension: ClosureDimension, *,
+            depends_on: tuple[str, ...] = (), evidence_refs: tuple[str, ...] = (),
+            reason: str,
+        ) -> None:
+            definitions.append(TaskObligationDefinition(
+                ref, dimension, True, tuple(sorted(set(depends_on))),
+                tuple(sorted(set(evidence_refs))), reason,
+            ))
+
+        define("target:request-binding", ClosureDimension.TARGET, reason="AUTHENTICATED_TARGET_CONTRACT")
+        define("scope:frozen-frame", ClosureDimension.SCOPE,
+               depends_on=("target:request-binding",), reason="VERIFIED_THREE_AXIS_SCOPE_SNAPSHOT")
+        scope_evidence_refs = tuple(sorted(entry.evidence_ref for entry in scope.evidence_domain.entries))
+        define("evidence:frozen-snapshot", ClosureDimension.EVIDENCE,
+               depends_on=("scope:frozen-frame",), evidence_refs=scope_evidence_refs,
+               reason="SCOPE_BOUND_EVIDENCE_SNAPSHOT")
+        define("scope:boundary-disposition", ClosureDimension.SCOPE,
+               depends_on=("scope:frozen-frame",), reason="EXPLICIT_OUT_OF_SCOPE_POLICY")
+        define("change:incremental-impact", ClosureDimension.CHANGE_POLICY,
+               depends_on=("scope:frozen-frame", "evidence:frozen-snapshot"),
+               reason="THREE_AXIS_DELTA_AND_PROOF_IMPACT_POLICY")
+
+        identity_refs: list[str] = []
+        proof_refs: list[str] = []
+        if scope.identity_lock_required:
+            for target_ref in sorted(scope.identity_target_refs or (scope.target_ref,)):
+                proof_ref = "proof:p-id:" + target_ref
+                identity_ref = "identity:p-id:" + target_ref
+                define(proof_ref, ClosureDimension.PROOF,
+                       depends_on=("scope:frozen-frame", "evidence:frozen-snapshot"),
+                       reason="P_ID_CERTIFICATE_AND_RECEIPT")
+                define(identity_ref, ClosureDimension.STRUCTURE_IDENTITY,
+                       depends_on=(proof_ref,), reason="TASK_REQUIRED_P_ID_LOCK")
+                proof_refs.append(proof_ref)
+                identity_refs.append(identity_ref)
+
+        relation_refs: list[str] = []
+        for constraint in scope.relation_constraints:
+            required_proofs = tuple(sorted(getattr(constraint, "required_proof_refs", ())))
+            relation_proof_refs = []
+            for proof_value in required_proofs:
+                proof_ref = "proof:relation:" + constraint.constraint_ref + ":" + proof_value
+                define(proof_ref, ClosureDimension.PROOF,
+                       depends_on=tuple(sorted({
+                           "scope:frozen-frame", "evidence:frozen-snapshot", *identity_refs,
+                       })), reason="TASK_REQUIRED_RELATION_PROOF")
+                proof_refs.append(proof_ref)
+                relation_proof_refs.append(proof_ref)
+            relation_ref = "relation:" + constraint.constraint_ref
+            define(relation_ref, ClosureDimension.RELATION,
+                   depends_on=tuple(sorted({
+                       "scope:frozen-frame", "evidence:frozen-snapshot",
+                       *identity_refs, *relation_proof_refs,
+                   })), reason="TASK_REQUIRED_R_SN_RELATION")
+            relation_refs.append(relation_ref)
+
+        define("presentation:canonical-result", ClosureDimension.PRESENTATION,
+               depends_on=tuple(sorted({
+                   "target:request-binding", "scope:frozen-frame",
+                   "evidence:frozen-snapshot", "scope:boundary-disposition",
+                   "change:incremental-impact", *identity_refs, *proof_refs,
+                   *relation_refs,
+               })), reason="CANONICAL_SCOPED_RESULT_PRESENTATION")
+
+        definitions = sorted(definitions, key=lambda item: item.obligation_ref)
+        dimensions = tuple(sorted({item.dimension for item in definitions}, key=lambda item: item.value))
+        source_bindings = tuple(sorted({
+            "scope-snapshot:open-domain-scope-sha256:" + scope_digest,
+            "target-contract:" + scope.target_contract_ref,
+            "object-domain:" + scope.object_domain.snapshot_digest,
+            "semantic-domain:" + scope.semantic_domain.snapshot_digest,
+            "evidence-domain:" + scope.evidence_domain.snapshot_digest,
+            "rule-snapshot:" + scope.rule_snapshot_ref,
+            "resource-budget:" + scope.resource_budget_ref,
+        }))
+        manifest_seed = digest({
+            "adapter": self.VERSION, "request_ref": request.request_id,
+            "scope_digest": scope_digest, "target_contract_digest": target_digest,
+            "obligations": [
+                (item.obligation_ref, item.dimension.value, item.required,
+                 item.depends_on, item.evidence_refs, item.reason_code)
+                for item in definitions
+            ],
+        })
+        manifest = TaskObligationManifest(
+            manifest_ref="task-obligation-manifest-sha256:" + manifest_seed,
+            request_ref=request.request_id, scope_id=scope.scope_id,
+            scope_digest=scope_digest, target_contract_digest=target_digest,
+            obligations=tuple(definitions), generator_ref=_PLANNER_REF,
+            source_bindings=source_bindings,
+        )
+        contract = LocalApplicationClosureContract(
+            contract_ref="local-application-closure-sha256:" + digest({
+                "manifest_ref": manifest.manifest_ref,
+                "manifest_digest": manifest.manifest_digest,
+            }),
+            request_ref=request.request_id, scope_id=scope.scope_id,
+            scope_digest=scope_digest, target_contract_digest=target_digest,
+            required_dimensions=dimensions, outside_scope_policy=outside_scope_policy,
+            execution_required=False,
+        )
+
+        identity = _identity_status(scope, result)
+        relation = _relation_status(scope, result)
+        outside_refs = _outside_scope_refs(result)
+        change_status = ObligationStatus.SATISFIED
+        delta = result.scope_expansion_delta
+        if delta is None:
+            if result.result_scope_digest and result.result_scope_digest != scope_digest:
+                change_status = ObligationStatus.INVALID
+        else:
+            try:
+                delta_issues = delta.validate_against(scope)
+                if (
+                    delta_issues
+                    or delta.new_scope.scope_digest != result.result_scope_digest
+                    or not _is_digest(getattr(result.proof_revalidation_plan, "plan_digest", ""))
+                ):
+                    change_status = ObligationStatus.INVALID
+            except Exception:
+                change_status = ObligationStatus.INVALID
+
+        evidence_status = (
+            ObligationStatus.SATISFIED
+            if _is_digest(scope.evidence_domain.snapshot_digest)
+            and _is_digest(result.evidence_snapshot_digest)
+            else ObligationStatus.UNKNOWN
+        )
+        statuses: dict[str, ObligationStatus] = {
+            "target:request-binding": (
+                ObligationStatus.SATISFIED
+                if request.claim.scope_id == scope.scope_id
+                and request.claim.claim_id == scope.claim_ref
+                and request.claim.subject_ref == scope.target_ref
+                else ObligationStatus.INVALID
+            ),
+            "scope:frozen-frame": (
+                ObligationStatus.SATISFIED
+                if not scope_issues and result.input_scope_digest == scope_digest
+                else ObligationStatus.INVALID
+            ),
+            "evidence:frozen-snapshot": evidence_status,
+            "scope:boundary-disposition": (
+                ObligationStatus.OUT_OF_SCOPE if outside_refs else ObligationStatus.SATISFIED
+            ),
+            "change:incremental-impact": change_status,
+        }
+
+        if scope.identity_lock_required:
+            for target_ref in sorted(scope.identity_target_refs or (scope.target_ref,)):
+                identity_ref = "identity:p-id:" + target_ref
+                proof_ref = "proof:p-id:" + target_ref
+                binding = next((
+                    item for item in result.identity_bindings
+                    if item.target_structure_ref == target_ref
+                ), None)
+                proof_status = (
+                    ObligationStatus.SATISFIED
+                    if identity is ObligationStatus.SATISFIED
+                    and binding is not None and not binding.validate()
+                    else identity
+                )
+                statuses[proof_ref] = proof_status
+                statuses[identity_ref] = identity
+
+        for constraint in scope.relation_constraints:
+            relation_ref = "relation:" + constraint.constraint_ref
+            required_proofs = tuple(sorted(getattr(constraint, "required_proof_refs", ())))
+            for proof_value in required_proofs:
+                proof_ref = "proof:relation:" + constraint.constraint_ref + ":" + proof_value
+                statuses[proof_ref] = (
+                    ObligationStatus.SATISFIED
+                    if result.relation_value == "TRUE"
+                    else (ObligationStatus.CONFLICT if result.relation_value == "CONFLICT"
+                          else ObligationStatus.UNKNOWN)
+                )
+            statuses[relation_ref] = relation
+
+        pre_presentation_statuses = tuple(
+            statuses[item.obligation_ref] for item in definitions
+            if item.obligation_ref != "presentation:canonical-result"
+        )
+        statuses["presentation:canonical-result"] = _presentation_status(
+            result, pre_presentation_statuses,
+        )
+
+        runtime = tuple(
+            ClosureObligation(
+                item.obligation_ref, item.dimension, statuses[item.obligation_ref],
+                item.required, item.depends_on, item.evidence_refs, item.reason_code,
+            )
+            for item in definitions
+        )
+        bound = evaluate_manifest_bound_closure(
+            contract, manifest, runtime,
+            manifest_verifier=lambda candidate: candidate == manifest,
+        )
+
+        dependency_state = {
+            ObligationStatus.SATISFIED: DependencyState.CONFIRMED,
+            ObligationStatus.UNKNOWN: DependencyState.UNKNOWN,
+            ObligationStatus.CONFLICT: DependencyState.CONFLICT,
+            ObligationStatus.INVALID: DependencyState.INVALID,
+            ObligationStatus.OUT_OF_SCOPE: DependencyState.UNKNOWN,
+            ObligationStatus.RESOURCE_LIMIT: DependencyState.UNKNOWN,
+            ObligationStatus.UNDECIDABLE: DependencyState.UNKNOWN,
+            ObligationStatus.NOT_REQUIRED: DependencyState.IRRELEVANT,
+        }
+        presentation_dependencies = tuple(
+            Dependency(item.obligation_ref, dependency_state[item.status], True, item.evidence_refs)
+            for item in runtime
+        )
+        if ObligationStatus.INVALID in statuses.values():
+            computation_state = ComputationState.INVALID
+        elif ObligationStatus.RESOURCE_LIMIT in statuses.values():
+            computation_state = ComputationState.RESOURCE_LIMIT
+        elif ObligationStatus.UNDECIDABLE in statuses.values():
+            computation_state = ComputationState.UNDECIDABLE
+        elif ObligationStatus.OUT_OF_SCOPE in statuses.values():
+            computation_state = ComputationState.OUT_OF_SCOPE
+        else:
+            computation_state = ComputationState.COMPLETE
+        payload = {
+            "request_id": result.request_id,
+            "overall_status": result.overall_status,
+            "relation_value": result.relation_value,
+            "identity_lock_status": result.identity_lock_status,
+            "candidate_results": [
+                {
+                    "candidate_id": item.candidate_id,
+                    "presentation_status": item.presentation_status,
+                    "evidence_value": item.evidence_value,
+                    "assessment_digest": item.assessment_digest,
+                }
+                for item in result.candidates
+            ],
+            "input_scope_digest": result.input_scope_digest,
+            "result_scope_digest": result.result_scope_digest,
+            "scope_expansion_delta_digest": (
+                digest({
+                    "base_scope_digest": delta.previous_scope_digest,
+                    "new_scope_digest": delta.new_scope.scope_digest,
+                }) if delta is not None else ""
+            ),
+            "proof_revalidation_plan_digest": getattr(
+                result.proof_revalidation_plan, "plan_digest", "",
+            ),
+            "application_closure_digest": bound.result_digest,
+        }
+        presentation = present_local_result(
+            scope.to_local_scope(), presentation_dependencies,
+            computation_state=computation_state, payload=payload,
+            result_kind=(
+                PresentationKind.CANDIDATES if result.candidates
+                else PresentationKind.LOCAL_STRUCTURE
+            ),
+        )
+        expansion_request = None
+        if outside_refs and outside_scope_policy is OutsideScopePolicy.REQUEST_SCOPE_EXPANSION:
+            expansion_request = {
+                "base_scope_digest": scope_digest,
+                "proposed_scope_digest": result.proposed_scope_digest or result.result_scope_digest,
+                "outside_refs": outside_refs,
+                "policy": outside_scope_policy.value,
+                "reason": "TASK_REQUIRED_DEPENDENCY_OUTSIDE_FROZEN_LOCAL_FRAME",
+            }
+        return OpenDomainApplicationClosure(
+            manifest, runtime, bound, presentation, expansion_request,
+        )

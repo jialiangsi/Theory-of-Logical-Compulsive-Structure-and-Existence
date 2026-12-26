@@ -226,6 +226,8 @@ class OpenDomainRunResult:
     identity_renewal_request_ref: str = ""
     identity_renewal_request_digest: str = ""
     identity_renewal_request: PSIdentityTargetContractApprovalRequestV1 | None = None
+    # Derived by the authenticated application boundary from the verified scope and run result.
+    application_closure: Any | None = None
 
 
 def _to_jsonable(value):
