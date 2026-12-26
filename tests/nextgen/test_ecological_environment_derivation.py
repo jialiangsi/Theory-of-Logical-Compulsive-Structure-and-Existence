@@ -18,6 +18,9 @@ from lcse_nextgen.ecological_relation_replay import (
     EcologicalRelationProofArtifact,
     seal_ecological_relation_proof_artifact,
 )
+from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
+    PostgresEcologicalRelationProofArtifactStore,
+)
 from lcse_nextgen.proof_certificate_v2 import (
     ProofCertificateNodeV2,
     ProofCertificateV2,
@@ -1098,6 +1101,14 @@ def test_environment_derivation_schema5_artifact_is_a_complete_typed_certificate
     assert denial_binding.source_certificate_digest == denial_attestation.source_certificate.certificate_digest
     assert certificate.validate() == ()
     assert artifact.validate() == ()
+    payload = {**artifact.body(), "artifact_ref": artifact.artifact_ref}
+    hydrated = PostgresEcologicalRelationProofArtifactStore._artifact_from_payload(payload)
+    assert hydrated.validate() == ()
+    assert hydrated.content_digest == artifact.content_digest
+    assert hydrated.artifact_ref == artifact.artifact_ref
+    assert hydrated.environment_derivation_binding.body() == (
+        artifact.environment_derivation_binding.body()
+    )
     assert artifact.validate_against(
         certificate=certificate,
         constraint=args["constraint"],
