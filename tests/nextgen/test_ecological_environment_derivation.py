@@ -1,4 +1,4 @@
-from dataclasses import replace
+from dataclasses import asdict, replace
 from types import SimpleNamespace
 
 from lcse_nextgen.eag_ps import digest
@@ -12,6 +12,16 @@ from lcse_nextgen.ecological_relation_semantics import (
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalEnvironmentDenialProofBinding,
     EcologicalEnvironmentDerivationArtifactBinding,
+    EcologicalParticipantIdentityProofBinding,
+    EcologicalProofObligationBinding,
+    EcologicalProofReferenceBinding,
+    EcologicalRelationProofArtifact,
+    seal_ecological_relation_proof_artifact,
+)
+from lcse_nextgen.proof_certificate_v2 import (
+    ProofCertificateNodeV2,
+    ProofCertificateV2,
+    rule_protocol_digest_v2,
 )
 from lcse_nextgen.model import FourValue
 from lcse_nextgen.open_domain_scope import SemanticBinding
@@ -686,6 +696,385 @@ def _world():
         "relation_certificate": relation_certificate,
     }
 
+
+
+def _build_typed_r01_artifact(args):
+    constraint = args["constraint"]
+    scope = args["scope_snapshot"]
+    evidence_digest = args["evidence_snapshot_digest"]
+    rule_snapshot_digest = dict(scope.parameter_digests)["rule_snapshot"]
+    participant_refs = tuple(constraint.participant_refs)
+
+    participant_identity_bindings = []
+    for participant_ref in participant_refs:
+        _, identity_record = args["participant_identity_evidence"][participant_ref]
+        receipt = identity_record.receipt
+        participant_identity_bindings.append(
+            EcologicalParticipantIdentityProofBinding(
+                participant_ref=participant_ref,
+                proof_ref="proof:p-id:" + receipt.receipt_ref.removeprefix("p-id-receipt-sha256:"),
+                receipt_ref=receipt.receipt_ref,
+                identity_contract_ref=receipt.identity_contract_ref,
+                identity_scope_digest=receipt.scope_digest,
+                certificate_digest=receipt.certificate_digest,
+                candidate_language_digest=receipt.candidate_language_digest,
+                checker_version=receipt.checker_version,
+                candidate_language_complete=str(receipt.candidate_language_complete).lower(),
+            )
+        )
+    participant_identity_bindings = tuple(sorted(
+        participant_identity_bindings, key=lambda item: item.participant_ref,
+    ))
+    participant_identity_digest = digest([item.body() for item in participant_identity_bindings])
+
+    attestation_by_ref = {
+        item.binding.proof_ref: item for item in args["proof_reference_attestations"]
+    }
+    expected_proof_refs = tuple(sorted(
+        set(constraint.required_proof_refs)
+        | {item.proof_ref for item in participant_identity_bindings}
+    ))
+    proof_reference_bindings = []
+    proof_reference_nodes = []
+    proof_reference_node_by_ref = {}
+    for proof_ref in expected_proof_refs:
+        attestation = attestation_by_ref.get(proof_ref)
+        if attestation is None:
+            raise AssertionError("missing proof-reference attestation: " + proof_ref)
+        source_kind = attestation.binding.source_kind
+        if source_kind == "P_ID_RECEIPT":
+            receipt = attestation.identity_record.receipt
+            participant_ref = attestation.binding.participant_ref
+            source_scope_digest = receipt.scope_digest
+            source_certificate_digest = receipt.certificate_digest
+            source_contract_ref = receipt.identity_contract_ref
+            source_receipt_ref = receipt.receipt_ref
+        else:
+            source_kind = "LOCAL_PROOF_CERTIFICATE"
+            participant_ref = ""
+            source_scope = getattr(attestation, "source_scope_snapshot", None)
+            source_scope_digest = getattr(source_scope, "scope_digest", scope.scope_digest)
+            source_certificate = attestation.source_certificate
+            source_nodes = tuple(getattr(source_certificate, "nodes", ()))
+            source_certificate_digest = getattr(source_certificate, "certificate_digest", None) or digest({
+                "proof_ref": proof_ref,
+                "root_node_ref": getattr(source_certificate, "root_node_ref", ""),
+                "nodes": [
+                    {"node_ref": node.node_ref, "output_structure": node.output_structure}
+                    for node in source_nodes
+                ],
+            })
+            source_contract_ref = "proof-target-contract:" + digest({
+                "proof_ref": proof_ref,
+                "source_scope_digest": source_scope_digest,
+                "source_certificate_digest": source_certificate_digest,
+            })
+            source_receipt_ref = ""
+
+        rule_ref = (
+            "rule:lcse.ecological.proof-reference.p-id"
+            if source_kind == "P_ID_RECEIPT"
+            else "rule:lcse.ecological.proof-reference.local"
+        )
+        rule_version = "1.0.0"
+        rule_digest = digest({"rule_ref": rule_ref, "rule_version": rule_version})
+        node_ref = "proof-node:ecological-proof-reference:" + digest(proof_ref)
+        assignment = {
+            "proof_ref": proof_ref,
+            "source_kind": source_kind,
+            "participant_ref": participant_ref,
+            "source_scope_digest": source_scope_digest,
+            "source_certificate_digest": source_certificate_digest,
+            "source_contract_ref": source_contract_ref,
+            "source_receipt_ref": source_receipt_ref,
+            "relation_scope_basis_digest": scope.relation_basis_digest,
+            "relation_evidence_snapshot_digest": evidence_digest,
+            "relation_rule_snapshot_digest": rule_snapshot_digest,
+        }
+        output = {
+            "structure_ref": "structure:ecological-proof-reference:" + digest(proof_ref),
+            "assignment": assignment,
+            "effect": "ECOLOGICAL_PROOF_REFERENCE:" + proof_ref + ":PROVEN",
+        }
+        output_digest = digest(output)
+        binding = EcologicalProofReferenceBinding(
+            proof_ref=proof_ref,
+            source_kind=source_kind,
+            participant_ref=participant_ref,
+            source_scope_digest=source_scope_digest,
+            source_certificate_digest=source_certificate_digest,
+            source_contract_ref=source_contract_ref,
+            source_receipt_ref=source_receipt_ref,
+            certificate_node_ref=node_ref,
+            rule_ref=rule_ref,
+            rule_version=rule_version,
+            rule_digest=rule_digest,
+            expected_output_digest=output_digest,
+        )
+        proof_reference_bindings.append(binding)
+        proof_reference_node_by_ref[proof_ref] = node_ref
+        proof_reference_nodes.append(ProofCertificateNodeV2(
+            node_ref=node_ref,
+            rule_ref=rule_ref,
+            rule_version=rule_version,
+            rule_digest=rule_digest,
+            input_node_refs=(),
+            input_slot_refs=(),
+            claim_ref="claim:ecological-proof-reference:" + digest(proof_ref),
+            evidence_refs=(),
+            assumption_refs=(),
+            output_structure=output,
+            output_digest=output_digest,
+        ))
+    proof_reference_bindings = tuple(sorted(
+        proof_reference_bindings, key=lambda item: item.proof_ref,
+    ))
+    proof_reference_nodes = tuple(sorted(
+        proof_reference_nodes, key=lambda item: item.node_ref,
+    ))
+
+    relation_nodes_by_ref = {
+        node.node_ref: node for node in args["relation_certificate"].nodes
+    }
+    element_bindings = tuple(constraint.relation_constraint_element_bindings)
+    element_refs = tuple(sorted(item.constraint_ref for item in element_bindings))
+    element_bindings_digest = digest([asdict(item) for item in element_bindings])
+    generic_assignment = {
+        "relation_ref": constraint.relation_ref,
+        "relation_constraint_basis_digest": constraint.relation_constraint_basis_digest,
+        "proof_target_assignment_digest": constraint.proof_target_assignment_digest,
+        "scope_basis_digest": scope.relation_basis_digest,
+        "evidence_snapshot_digest": evidence_digest,
+        "rule_snapshot_digest": rule_snapshot_digest,
+        "participant_refs_digest": digest(list(participant_refs)),
+        "participant_identity_bindings_digest": participant_identity_digest,
+    }
+
+    obligation_bindings = []
+    obligation_nodes = []
+    element_obligation_kinds = {
+        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
+        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+    }
+    for template in args["artifact"].obligation_bindings:
+        kind = template.obligation_kind
+        node_refs = tuple(template.certificate_node_refs)
+        rule_refs, rule_versions, rule_digests, output_digests = [], [], [], []
+        for node_ref in node_refs:
+            source_node = relation_nodes_by_ref[node_ref]
+            output = dict(source_node.output_structure)
+            assignment = dict(output["assignment"])
+            assignment.update(generic_assignment)
+            if kind in element_obligation_kinds:
+                assignment.update({
+                    "obligation_kind": kind,
+                    "relation_constraint_element_refs_digest": digest(list(element_refs)),
+                    "relation_constraint_element_bindings_digest": element_bindings_digest,
+                    "required_proof_refs_digest": digest(list(template.required_proof_refs)),
+                })
+            output["assignment"] = assignment
+            required_node_refs = tuple(sorted(
+                proof_reference_node_by_ref[proof_ref]
+                for proof_ref in template.required_proof_refs
+            ))
+            input_slots = tuple(
+                "slot:ecological-obligation:" + digest({
+                    "kind": kind, "node_ref": node_ref, "input_index": index,
+                })
+                for index, _ in enumerate(required_node_refs)
+            )
+            rule_ref = "rule:lcse.ecological.obligation:" + digest({
+                "kind": kind, "node_ref": node_ref,
+            })[:20]
+            rule_version = "1.0.0"
+            rule_digest = digest({"rule_ref": rule_ref, "rule_version": rule_version})
+            output_digest = digest(output)
+            obligation_nodes.append(ProofCertificateNodeV2(
+                node_ref=node_ref,
+                rule_ref=rule_ref,
+                rule_version=rule_version,
+                rule_digest=rule_digest,
+                input_node_refs=required_node_refs,
+                input_slot_refs=input_slots,
+                claim_ref="claim:ecological-obligation:" + digest(node_ref),
+                evidence_refs=(),
+                assumption_refs=(),
+                output_structure=output,
+                output_digest=output_digest,
+            ))
+            rule_refs.append(rule_ref)
+            rule_versions.append(rule_version)
+            rule_digests.append(rule_digest)
+            output_digests.append(output_digest)
+        obligation_bindings.append(EcologicalProofObligationBinding(
+            obligation_kind=kind,
+            certificate_node_refs=node_refs,
+            rule_refs=tuple(rule_refs),
+            rule_versions=tuple(rule_versions),
+            rule_digests=tuple(rule_digests),
+            required_proof_refs=tuple(template.required_proof_refs),
+            expected_effect=template.expected_effect,
+            expected_output_digests=tuple(output_digests),
+        ))
+
+    bound_nodes = tuple(proof_reference_nodes) + tuple(obligation_nodes)
+    frontier = bound_nodes
+    group_nodes = []
+    group_level = 0
+    group_rule_ref = "rule:lcse.ecological.relation.group"
+    group_rule_version = "1.0.0"
+    group_rule_digest = digest({"rule_ref": group_rule_ref, "rule_version": group_rule_version})
+    while len(frontier) > 16:
+        next_frontier = []
+        for group_index, offset in enumerate(range(0, len(frontier), 16)):
+            members = frontier[offset:offset + 16]
+            member_refs = tuple(item.node_ref for item in members)
+            node_ref = "proof-node:ecological-relation-group:" + str(group_level) + ":" + str(group_index)
+            output = {
+                "structure_ref": "structure:ecological-relation-group:" + str(group_level) + ":" + str(group_index),
+                "assignment": {
+                    "group_level": str(group_level),
+                    "group_index": str(group_index),
+                    "member_node_refs_digest": digest(list(member_refs)),
+                },
+                "effect": "ECOLOGICAL_RELATION_ARTIFACT_GROUP:PROVEN",
+            }
+            group_node = ProofCertificateNodeV2(
+                node_ref=node_ref,
+                rule_ref=group_rule_ref,
+                rule_version=group_rule_version,
+                rule_digest=group_rule_digest,
+                input_node_refs=member_refs,
+                input_slot_refs=tuple(
+                    "slot:ecological-relation-group:" + str(group_level) + ":" + str(group_index) + ":" + str(i)
+                    for i, _ in enumerate(member_refs)
+                ),
+                claim_ref="claim:ecological-relation-group:" + str(group_level) + ":" + str(group_index),
+                evidence_refs=(),
+                assumption_refs=(),
+                output_structure=output,
+                output_digest=digest(output),
+            )
+            group_nodes.append(group_node)
+            next_frontier.append(group_node)
+        frontier = tuple(next_frontier)
+        group_level += 1
+
+    relation_root = args["relation_certificate"].root
+    root_output = dict(relation_root.output_structure)
+    root_assignment = dict(root_output["assignment"])
+    root_assignment.update(generic_assignment)
+    environment_binding = args["artifact"].environment_derivation_binding
+    root_assignment.update({
+        "environment_derivation_binding_digest": environment_binding.content_digest,
+        "environment_source_ref": environment_binding.source_ref,
+        "environment_target_refs_digest": digest(list(environment_binding.target_refs)),
+        "environment_parameter_boundary_digest": environment_binding.parameter_boundary_digest,
+    })
+    root_output["assignment"] = root_assignment
+    root_rule_ref = "rule:lcse.ecological.relation.root"
+    root_rule_version = "1.0.0"
+    root_rule_digest = digest({"rule_ref": root_rule_ref, "rule_version": root_rule_version})
+    root_node = ProofCertificateNodeV2(
+        node_ref=relation_root.node_ref,
+        rule_ref=root_rule_ref,
+        rule_version=root_rule_version,
+        rule_digest=root_rule_digest,
+        input_node_refs=tuple(item.node_ref for item in frontier),
+        input_slot_refs=tuple("slot:ecological-relation-root:" + str(i) for i, _ in enumerate(frontier)),
+        claim_ref="claim:ecological-relation-root:" + digest(constraint.relation_ref),
+        evidence_refs=(),
+        assumption_refs=(),
+        output_structure=root_output,
+        output_digest=digest(root_output),
+    )
+    certificate_nodes = tuple(proof_reference_nodes) + tuple(obligation_nodes) + tuple(group_nodes) + (root_node,)
+    certificate = ProofCertificateV2(
+        proof_ref="proof:ecological-relation:" + digest(constraint.relation_ref),
+        scope_digest=scope.scope_digest,
+        root_node_ref=root_node.node_ref,
+        nodes=certificate_nodes,
+        evidence_refs=(),
+        assumption_refs=(),
+        created_at=NOW.isoformat(),
+        rule_protocol_digest=rule_protocol_digest_v2(certificate_nodes),
+    )
+    assert certificate.validate() == ()
+
+    artifact = EcologicalRelationProofArtifact(
+        tenant_ref=scope.tenant_ref,
+        scope_id=scope.scope_id,
+        relation_ref=constraint.relation_ref,
+        relation_kind=constraint.relation_kind,
+        participant_refs=participant_refs,
+        relation_constraint_basis_digest=constraint.relation_constraint_basis_digest,
+        proof_target_assignment_digest=constraint.proof_target_assignment_digest,
+        proof_obligation_kinds=tuple(constraint.proof_obligation_kinds),
+        required_proof_refs=tuple(constraint.required_proof_refs),
+        scope_basis_digest=scope.relation_basis_digest,
+        evidence_snapshot_digest=evidence_digest,
+        rule_snapshot_digest=rule_snapshot_digest,
+        certificate_digest=certificate.certificate_digest,
+        obligation_bindings=tuple(obligation_bindings),
+        participant_identity_bindings=participant_identity_bindings,
+        proof_reference_bindings=proof_reference_bindings,
+        schema_version="lcse-ecological-relation-proof/5",
+        environment_derivation_binding=environment_binding,
+    )
+    artifact = seal_ecological_relation_proof_artifact(artifact)
+    target_contract = SimpleNamespace(
+        tenant_ref=scope.tenant_ref,
+        scope_id=scope.scope_id,
+        relation_ref=constraint.relation_ref,
+        participant_refs=participant_refs,
+        ecological_relation_artifact_digest=artifact.content_digest,
+        relation_constraint_assignment_digest=constraint.proof_target_assignment_digest,
+        expected_effect="ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+        required_proof_refs=tuple(constraint.required_proof_refs),
+        scope_basis_digest=scope.relation_basis_digest,
+        evidence_snapshot_digest=evidence_digest,
+        rule_snapshot_digest=rule_snapshot_digest,
+    )
+    evidence_snapshot = SimpleNamespace(tenant_ref=scope.tenant_ref, snapshot_digest=evidence_digest)
+    rule_snapshot = SimpleNamespace(tenant_ref=scope.tenant_ref, snapshot_digest=rule_snapshot_digest)
+    issues = artifact.validate_against(
+        certificate=certificate,
+        constraint=constraint,
+        scope_snapshot=scope,
+        evidence_snapshot=evidence_snapshot,
+        rule_snapshot=rule_snapshot,
+        target_contract=target_contract,
+    )
+    if issues:
+        raise AssertionError("|".join(issues))
+    return artifact, certificate, target_contract, evidence_snapshot, rule_snapshot
+
+
+def test_environment_derivation_schema5_artifact_is_a_complete_typed_certificate_graph():
+    args = _world()
+    artifact, certificate, target_contract, evidence_snapshot, rule_snapshot = _build_typed_r01_artifact(args)
+    assert len(artifact.obligation_bindings) == 12
+    assert artifact.schema_version == "lcse-ecological-relation-proof/5"
+    assert certificate.validate() == ()
+    assert artifact.validate() == ()
+    assert artifact.validate_against(
+        certificate=certificate,
+        constraint=args["constraint"],
+        scope_snapshot=args["scope_snapshot"],
+        evidence_snapshot=evidence_snapshot,
+        rule_snapshot=rule_snapshot,
+        target_contract=target_contract,
+    ) == ()
+    assert all(
+        isinstance(value, (str, bool, int, float))
+        for node in certificate.nodes
+        for value in node.output_structure["assignment"].values()
+    )
+    args["artifact"] = artifact
+    args["relation_certificate"] = certificate
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.ESTABLISHED
 
 
 def _replace_relation_obligation_witness(args, obligation_kind, subject_ref, mutate):
