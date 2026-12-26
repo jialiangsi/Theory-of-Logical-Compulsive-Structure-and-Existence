@@ -66,3 +66,24 @@ Every unit must have a unique ID, owner module, input/output contract, dependenc
 - CI run `51971559972` SUCCESS: Python 3.11, 3.12 and 3.13; PostgreSQL 16; Alpha Compose validation, PostgreSQL acceptance and API image build.
 - Ten focused target-stabilizer tests now cover four-element lock, unknown/false source handling, ambiguity, conflict, wrong digest, forged verified refs, mandatory independent source replay, independent evidence replay and proof conflict.
 - The pure result digest is not treated as proof of verifier acceptance. A full SI-22 lock requires replaying verifier decisions and equality with the canonical evaluation result.
+
+
+
+## Authoritative continuation addendum — 2026-12-27 (supersedes earlier SCO-02 status)
+
+**Audited branch HEAD:** `3f8dadbd42f5f8888cc210546c700b28c7b57d89f348ca712c7136136b854361`; repository API pushed_at 2026-12-26T15:59:58Z. Latest CI run 51971910503 SUCCESS.
+
+The previous 15:15 audit is stale. Do not follow its statement that SCO-02 is missing. Current source/test audit:
+
+| Unit | Current verified status | Remaining non-duplicate work |
+|---|---|---|
+| SCO-01 | Existing five-element taxonomy/evaluator is IMPLEMENTED + TESTED; StructuralInformation model already carries the five fields. The typed task-relative ElementProfile projection into StructureSnapshot/Nmind and runtime precondition binding is not yet accepted as complete. | Add only the projection/consumption seam; do not rebuild taxonomy/evaluator or create another five-element engine. |
+| SCO-02 | `target_stabilizer.py` and 10 focused tests exist. Four S_target elements are separately assessed; SI-22 lock requires independent source/evidence/proof verifier replay. Latest CI after replay adversarial tests is green. | Cross-runtime binding into Nmind/ThinkGraph remains the next distinct integration seam. Do not recreate TargetStructureContract or target stabilizer. |
+| SCO-03 | Event base entity and protocol lifecycle exist. | Versioned EventState semantics and independently checked transition contract. |
+| SCO-04 | Retry, checkpoint, idempotency, protocol readback/compensation components exist. | Compose one lifecycle across Event/Nmind/ThinkGraph/protocol; do not rebuild U22 or protocol coordinator. |
+| SCO-05 | Nmind, StructureSnapshot, MetaLogicContext, ConstraintContext, operation contracts, primary/independent checkers and no-direct-execution boundary exist. | Integrate SCO-01/02 verified outputs into existing runtime; no replacement Nmind/runtime. |
+| SCO-06 | ThinkGraph DAG planner, budgets, termination, parallel-safety and conflict checks exist. | Explicit alternative path candidate generation, non-dominated comparison and re-planning only. |
+| SCO-07 | Dedicated governed learning/algorithm memory not found. | New unit only after source/ACL/tenant/version/proof lifecycle contract is specified. |
+| SCO-08 | ODC, SIR, RuleProtocol, runtime, ThinkGraph and proof/replay paths exist separately. | One final integrated task-local flow and cross-domain acceptance, not a rewrite of those subsystems. |
+
+Dependency sequence for Stage 1: SCO-01 projection + SCO-02 runtime binding (parallel only if interfaces remain independent), then SCO-03, SCO-04, SCO-05 composition, SCO-06, SCO-07, SCO-08. Existing code is reused; each seam gets a uniquely numbered subunit and explicit acceptance evidence.

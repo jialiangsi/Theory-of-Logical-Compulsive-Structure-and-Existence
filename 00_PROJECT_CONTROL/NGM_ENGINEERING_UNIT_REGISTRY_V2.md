@@ -102,3 +102,9 @@ Every engineering change records:
 - Documentation and dependency registry updates.
 
 Cross-unit changes list all affected units. Never port an entire research branch when only one unit is required; resolve migration numbering against the active branch and preserve unrelated current-line behavior.
+
+
+
+## Authoritative continuation addendum — 2026-12-27
+
+This V2 registry is retained for history. Its active-branch/HEAD snapshot and several unit statuses are stale. The authoritative plan and fact baseline from the 2026-12-27 continuation are in `NGM_PRODUCTION_RELEASE_MASTER_PLAN_V1.md`. Re-query live GitHub API on every resume; never use the snapshot below as current branch truth.

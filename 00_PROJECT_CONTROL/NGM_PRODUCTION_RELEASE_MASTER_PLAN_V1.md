@@ -1,0 +1,111 @@
+# LCSE Middleware — Production-Grade Reference Release Master Plan
+
+Version: 1.0.0  
+Authority date: 2026-12-27 (UTC+8)  
+Repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`  
+Active branch at audit: `research/open-domain-application-closure-2026-12-26`  
+Audited parent HEAD: `3f8dadbd42f5f8888cc210546c700b28c7b57d89f348ca712c7136136b854361`  
+Repository API `pushed_at`: `2026-12-26T15:59:58Z`  
+Latest CI at audited HEAD: run `51971910503`, SUCCESS.
+
+## 1. Final product target
+
+Deliver **LCSE Middleware — Production-Grade Reference Release**: a reproducible, documented, secure-by-default reference implementation on general-purpose computing infrastructure, PostgreSQL, Docker/Compose and configured provider interfaces. The reference release must contain the complete bounded structural-computation path, explicit proof/trust boundaries, durable execution lifecycle, independently checkable SIR/RuleProtocol/Proof Bundle contracts, deployment and operational evidence. Real business data, production identity tenant, external provider credentials and customer-specific semantics remain deployment configuration; they are not fabricated by this project.
+
+The release is not declared Production GA merely because unit tests/Compose pass. It requires production security, operational, provider-backed and performance gates.
+
+## 2. Non-negotiable architectural boundaries
+
+1. Theory, reduction meta-logic, structural-computation system and middleware implementation are distinct layers.
+2. P(S), P_id, P_task, P_exec and R(S_n) are distinct typed proof/constraint roles.
+3. SIR expresses structural and operation semantics; RuleProtocol governs authorization, request lifecycle and external execution. Neither substitutes for the other.
+4. A relation is not discovered or evaluated on every operation. Resolve only relation dependencies required by the task. A selected relation is admissible only if its own versioned semantics and independent proof/checker are formalized.
+5. UNKNOWN, CONFLICT, INCONCLUSIVE, OUT_OF_SCOPE, SEARCH_INCOMPLETE and RESOURCE_LIMIT are not PASS.
+6. Finite proof and completeness claims are always bound to object/semantic/evidence scope, language, rule version, time/rank/precision and resource budget.
+7. Existing modules and migrations are reused. No parallel evaluator, reducer, Nmind engine, ThinkGraph planner, event lifecycle or protocol state machine may be created without an explicit architecture decision and deprecation plan.
+
+## 3. Five delivery stages
+
+### Stage 1 — SCO structural-computation organization algorithms
+
+**Purpose:** integrate the already existing structural thinking primitives into one deterministic task-local computation flow.
+
+| Unit | Existing work to reuse | Remaining acceptance work |
+|---|---|---|
+| SCO-01 | Five-element taxonomy/evaluator, StructuralInformation model | Typed ElementProfile/StructureSnapshot projection into Nmind and operation preconditions; verify task-relative REQUIRED/OPTIONAL/IRRELEVANT/UNKNOWN/CONFLICT semantics. |
+| SCO-02 | `target_stabilizer.py`, four-element assessments, SI-22 and independent verifier replay | Bind verified stability result into existing Nmind/ThinkGraph flow; preserve partial/ambiguous/conflict states and invalidate only dependent nodes on target delta. |
+| SCO-03 | Event base entity and protocol lifecycle | Versioned EventState, fact/description and state/transition separation, temporal binding, pre/post state and goal-impact proofs. |
+| SCO-04 | U22 retry/recovery, checkpoints, idempotency, protocol readback/compensation | Unified instantaneous/non-instantaneous lifecycle composition, cancellation, deadline, fencing, recovery, readback and compensation. |
+| SCO-05 | Existing Nmind/StructureSnapshot/MetaLogicContext/StructuralRuntime/checkers | Consume SCO-01/02/03/04 outputs in the existing runtime without duplicating its kernel. |
+| SCO-06 | Existing ThinkGraph DAG planner, budget/termination/parallel safety | Alternative path generation, explicit cost/priority contract, non-dominated candidate set and local re-planning. |
+| SCO-07 | No dedicated governed algorithm memory found | Domain knowledge/algorithm/skill/application memory with tenant isolation, source/proof/test/version binding, approval, revoke and audit. |
+| SCO-08 | Existing ODC, SIR, RuleProtocol, runtime, proof and readback paths | Final end-to-end orchestration, cross-domain adversarial acceptance and complete dependency trace. |
+
+**Current state:** SCO-01 core evaluator exists; profile projection remains. SCO-02 is implemented and focused-test accepted; cross-runtime binding remains. SCO-03/04 partial; SCO-05 core exists but integration remains; SCO-06 DAG planner exists but alternative-path selection remains; SCO-07 absent; SCO-08 partial. See `STRUCTURAL_COMPUTATION_WORK_UNITS.md` for unit-level gates. No SCO unit is to be restarted from scratch.
+
+### Stage 2 — Proof and SIR / RuleProtocol version-system convergence
+
+Reuse the existing SIR V2 compiler and projection, typed P_ID/P_TASK/P_EXEC, RuleProtocol lifecycle, Proof Bundle V6 transitive replay, Evidence Snapshot and independent checker infrastructure. Do not create a second proof bundle or protocol stack.
+
+Remaining work is specification convergence and proof: freeze versioned schemas and compatibility rules; define canonicalization and semantic-version policy; map each proof ref to checked certificate node/output digest and transitive dependency closure; checker identity/version and trust-root policy; evidence expiry/revocation and proof invalidation; SIR lowering/backend semantic preservation for each declared profile; RuleProtocol authorization/execution lifecycle conformance; compatibility and migration tests. Distinguish implemented data shapes from production trust roots and proven semantics preservation.
+
+### Stage 3 — Server and persistence productionization
+
+Reuse FastAPI components, PostgreSQL runtime, existing migrations/RLS, durable journals, outbox/event chains, worker lease/fencing, protocol state/readback/compensation and Alpha composition. Audit current 054 migration state before any new migration.
+
+Remaining work: production composition root and lifecycle; tenant/role policy and RLS adversarial audit; transaction boundaries across stores; outbox/durable queue and Saga semantics; idempotent provider calls; concurrency/fencing and ambiguous-commit recovery; retention/archival; migration upgrade/rollback; backup/restore and disaster-recovery drills; multi-instance deployment; graceful shutdown and backpressure; production provider registry and credential binding. Existing Postgres integration tests are reference evidence, not production DBA/DR sign-off.
+
+### Stage 4 — Security, deployment and operations hardening
+
+Reuse current OIDC/JWKS validation, token revocation, tenant authorization, request limits, resource-bounded subprocess adapters, non-root/read-only Compose patterns and image-build checks.
+
+Remaining work: production KMS/HSM/PKI, signing trust roots and rotation/revocation; real OIDC issuer/JWKS governance; secret/credential binding; OS sandbox (seccomp/AppArmor/namespaces/cgroups/filesystem/network egress); TLS ingress and network policy; SBOM/dependency/image provenance and vulnerability scans; OpenTelemetry logs/metrics/traces; SLO/alerts/runbooks; load/concurrency/soak/fault-injection/security testing; backup/restore/DR; release signing and rollback drills. POSIX resource limits are not an OS sandbox.
+
+### Stage 5 — Production-Grade Reference Release
+
+A single release manifest must map every accepted engineering unit to code paths, schemas/migrations, tests, CI runs, deployment assets, docs, version compatibility, trust/checker profile and known limitation. Build a reproducible Docker/Compose deployment with PostgreSQL, API, worker/checker and local simulation providers; run end-to-end acceptance; publish architecture/API/operator docs, migration/upgrade/rollback instructions, threat model, test evidence, SBOM and signed release artifacts. Release gate requires no unresolved correctness/security-critical item hidden as PASS; external provider integration limitations must be explicit.
+
+## 4. ODC closeout and relation formalization policy
+
+ODC-00..ODC-10 are closed/accepted for declared task-local application-closure boundaries. ODC-11 remains the deployment/operations unit and is not production accepted.
+
+ODC-05's thirteen relation kinds are exactly those listed in `01_THEORY_AND_COMPUTATION/STRUCTURAL_RELATION_TAXONOMY_AND_PROOF_OBLIGATIONS.md`. Only boundary mutual exclusion and binary opposition currently have executable formal semantics, and only within their frozen finite closed-universe profiles. Environment derivation has a substantial but incomplete proof path and remains DECLARED_NOT_FORMALIZED; environment evolution, necessary causal-position generation, set relation, corresponding mapping, isomorphism, interaction, symbiosis, family structure, parasitic constraint and recursive self-feedback remain unformalized. `LOGICAL_ABSOLUTE_DOMAIN` is a separate-rank reserved placeholder, not a fourteenth same-rank relation.
+
+ODC-05-R01..R11 are tracking identifiers for the eleven already existing unformalized relation kinds, not new relation categories. Formalize only the selected kind when a declared task requires it, or when a deliberate program decision is made to complete the entire taxonomy. Do not make every structural operation enumerate all thirteen. A relation schema/precondition or `READY_FOR_PROOF_CHECK` does not count as formalized. Each completed relation requires relation-specific semantics, R(S_n) derivation, independent checker, positive/negative/boundary tests, replay, scope invalidation and documented acceptance.
+
+## 5. Existing completed infrastructure — do not duplicate
+
+- ODC-00..10 task-local closure model, evaluator/manifest, preclassification, seven-step distributed reduction workflow, bounded P_id, relation gates, runtime, SIR projection, three-axis expansion, target/event base lifecycle and cross-domain acceptance.
+- ODC-02D pipeline preflight/MetaLogicContext/Nmind/SIR branch binding.
+- U12 actual PostgreSQL OpenDomainPipeline + P_id + ecological V6 root/readback + fail-closed protocol handoff.
+- U21 EAG-PS proposal batch compiler/store/replay and PostgreSQL integration; U22 SEARCH_INCOMPLETE retry; U23 authenticated protocol-handoff API.
+- SCO-01 five-element evaluator core; SCO-02 four-element target stabilizer and independent verifier replay; Nmind and ThinkGraph cores.
+- SIR V2, RuleProtocol projection/lifecycle, Proof Bundle V6, PostgreSQL 001–054 migration family (verify exact active branch count before changing), RLS/least-privilege stores, Alpha acceptance Compose and API image build.
+
+The above items may be regression-tested when a dependency changes; they must not be reimplemented as new units.
+
+## 6. Unit identity and release traceability rules
+
+Every new unit/subunit must be checked against this plan, ODC ledger, SCO ledger and code tree before creation. Use the existing IDs; add a child ID only for a real independent acceptance boundary. No duplicate or near-duplicate unit may be opened. Each unit record must contain: unique ID, objective, in/out scope, dependencies, owner paths, schema/migration, positive/negative/adversarial tests, CI evidence, status, limitations, closure commit and next dependency. Status transitions are DEFINED → FORMALIZED → IMPLEMENTED → TESTED → INTEGRATED → ACCEPTED; BLOCKED and NOT_REQUIRED_FOR_TASK are explicit side states.
+
+Final assembly uses a dependency manifest, not folder merging. Each module/schema/migration/test/provider/checker/doc is mapped to one or more unit IDs and one release component; shared assets are referenced once and not copied into duplicate workstreams. Every required unit must be either ACCEPTED or explicitly documented as external/configuration dependency; no unit may disappear during integration.
+
+## 7. Resume protocol
+
+1. Query repository API metadata and `pushed_at`; enumerate the authorized research branch; resolve branch HEAD from live refs/commits; query latest Actions runs/jobs.
+2. Compare live HEAD against this document's checkpoint; inspect every intervening commit and changed path.
+3. Read this plan, ODC ledger, SCO ledger and exact code/tests for the next unmet acceptance item. Project status/checkpoint docs are historical until reconciled with code and CI.
+4. Never use the main branch as merge base without a deliberate reviewed integration plan; the active branch is diverged (at this audit it was ahead 3941 / behind 7).
+5. Reopen only the affected unit with a concrete failing or missing acceptance criterion; do not redo ODC-01..10 or existing SCO primitives.
+6. Each meaningful unit transition updates its ledger and this plan's live checkpoint. One commit per independently verifiable work unit where practical.
+7. Continue only in this repository. Other repositories are outside the authorized scope.
+
+## 8. Audited checkpoint (pre-documentation commit)
+
+- Branch: `research/open-domain-application-closure-2026-12-26`
+- HEAD: `3f8dadbd42f5f8888cc210546c700b28c7b57d89f348ca712c7136136b854361`
+- Parent: `68b69af1b555770b6f2255a6b156670c2fab35f2db79dc4ce47837e2af1a4157`
+- Last pushed: `2026-12-26T15:59:58Z`
+- CI: `51971910503` SUCCESS (3 Python matrix jobs, PostgreSQL 16 integration, Alpha Compose/API image job).
+- Last commit message: `docs: add Alpha operator runbook and accept SCO-02 replay tests`.
+- No source-code changes are made by this planning synchronization.

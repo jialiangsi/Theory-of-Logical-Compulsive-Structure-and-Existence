@@ -158,3 +158,9 @@ At the audited code HEAD 39666b9, the recursive repository tree contains 387 pat
 5. Complete remaining source audit: RuleProtocol transition/compensation recovery, OIDC/JWKS key lifecycle, runtime deadline enforcement, API lifecycle/error/backpressure, ThinkGraph parallel conflict/termination, packaging and release.
 6. Integrate real domain validation/authorization/execution/readback/compensation providers and production KMS/HSM trust roots.
 7. Freeze Alpha API deployment only after provider wiring, deployment factory and operational safeguards are accepted; Production GA remains a separate later gate.
+
+
+
+## Authoritative continuation addendum — 2026-12-27
+
+This 2026-12-26 baseline is retained as historical evidence only. The live branch HEAD is `3f8dadbd42f5f8888cc210546c700b28c7b57d89f348ca712c7136136b854361`, repository API pushed_at is 2026-12-26T15:59:58Z, and latest CI is run 51971910503 SUCCESS. The 2026-12-27 master plan supersedes this document's unit statuses and roadmap. In particular, SCO-02 is now implemented and focused-test accepted; ODC-00..10 are accepted for task-local scope; ODC-05 still has eleven explicitly unformalized taxonomy entries; ODC-11/production remains open.

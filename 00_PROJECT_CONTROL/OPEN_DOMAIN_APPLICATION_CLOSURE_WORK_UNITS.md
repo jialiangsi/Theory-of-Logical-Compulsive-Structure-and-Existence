@@ -191,3 +191,50 @@ Test counts are named test functions in the audited current branch, not an aggre
 - Existing acceptance cases in the same application test module continue to verify required-unknown relation handling, out-of-scope reporting/expansion policy and explicit non-deterministic status. Existing conflict, resource-budget, incremental proof-impact and replay tests remain part of the CI suite.
 - CI run 51965938651 SUCCESS across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose/API image build.
 - ODC-00..10 code-level application closure acceptance is complete for the currently implemented relation/runtime/provider interfaces. This is not a claim that every possible relation family or every domain algorithm has been implemented; unsupported task-required relations remain UNKNOWN/INCONCLUSIVE. ODC-11 live provider deployment remains separate.
+
+
+
+## Authoritative continuation addendum — 2026-12-27 (supersedes stale rows above)
+
+**Live branch:** `research/open-domain-application-closure-2026-12-26`  
+**Audited HEAD before this documentation update:** `3f8dadbd42f5f8888cc210546c700b28c7b57d89f348ca712c7136136b854361`  
+**Repository API pushed_at:** 2026-12-26T15:59:58Z.  
+**Latest CI at audited HEAD:** run 51971910503 SUCCESS; Python 3.11/3.12/3.13, PostgreSQL 16, Alpha Compose acceptance and Alpha API image build all green.
+
+### ODC closure decision
+
+ODC-00 through ODC-10 are **CLOSED / ACCEPTED for task-local application-closure scope** at this branch baseline. This is not a claim of global ontology closure, all-domain provider completeness, or that every ecological relation family is formalized. ODC-11 remains **PARTIAL / NOT ACCEPTED FOR PRODUCTION**: Alpha PostgreSQL acceptance and API image build are verified, but real provider deployment and production operations are not.
+
+ODC-05 is closed as a bounded relation-kernel unit with an explicit per-kind status matrix, not as a claim that all thirteen source relations are formalized. The system MUST NOT scan or evaluate the thirteen relations on every structural operation. It resolves a relation only when the task's declared dependency requires one. Before admitting that relation to recognition/proof/execution, the selected kind must have a versioned formal semantic contract and independent checker. A listed enum, schema, cardinality signature, precondition-ready status, proof-ref string or caller boolean is not a formal semantics proof.
+
+### ODC-05 — exact thirteen-relation formalization status
+
+The source taxonomy contains thirteen same-rank ecological relation forms. The special `LOGICAL_ABSOLUTE_DOMAIN` is a separate-rank placeholder and is excluded from the thirteen; it is not an ordinary graph edge.
+
+| # | Relation | Audited status at HEAD | Engineering disposition |
+|---:|---|---|---|
+| 1 | LOGICAL_ENVIRONMENT_DERIVATION | DECLARED_NOT_FORMALIZED; substantial proof scaffold exists but counterfactual CA witness/root closure is explicitly unresolved | Keep fail-closed; complete only as ODC-05-R01 with formal denial semantics, independent proof and adversarial tests |
+| 2 | LOGICAL_ENVIRONMENT_EVOLUTION | DECLARED_NOT_FORMALIZED; first-wave precondition scaffold only | ODC-05-R02; no inference from derivation semantics |
+| 3 | LOGICAL_NECESSARY_CAUSAL_POSITION_GENERATION | DECLARED_NOT_FORMALIZED; first-wave obligation scaffold only | ODC-05-R03; prove order, irreversibility, uniqueness and no external environment |
+| 4 | LOGICAL_SET_RELATION | DECLARED_NOT_FORMALIZED | ODC-05-R04; prove set/child identity and asymmetric CA rules |
+| 5 | LOGICAL_BOUNDARY_MUTUAL_EXCLUSION | FORMALIZED in bounded finite extensional semantics | ACCEPTED only for frozen CLOSED_PROVEN object universe, independently verified participant P_id and declared scope |
+| 6 | LOGICAL_BINARY_OPPOSITION | FORMALIZED in bounded closed-complement semantics | ACCEPTED only for exactly two participants and exhaustive closed-universe partition |
+| 7 | LOGICAL_CORRESPONDING_MAPPING | DECLARED_NOT_FORMALIZED | ODC-05-R05 |
+| 8 | LOGICAL_ISOMORPHISM | DECLARED_NOT_FORMALIZED | ODC-05-R06; do not conflate isomorphism with identity |
+| 9 | LOGICAL_INTERACTION | DECLARED_NOT_FORMALIZED | ODC-05-R07 |
+| 10 | LOGICAL_SYMBIOSIS | DECLARED_NOT_FORMALIZED; first-wave obligation scaffold only | ODC-05-R08; synchronous mutual necessity, not causal sequencing |
+| 11 | LOGICAL_FAMILY_STRUCTURE | DECLARED_NOT_FORMALIZED | ODC-05-R09 |
+| 12 | LOGICAL_PARASITIC_CONSTRAINT | DECLARED_NOT_FORMALIZED | ODC-05-R10 |
+| 13 | LOGICAL_RECURSION_SELF_REFERENCE_FEEDBACK | DECLARED_NOT_FORMALIZED | ODC-05-R11; feedback must preserve local self-consistency and termination/balance contract |
+
+**Implementation audit correction:** `ecological_relation_semantics.py` declares its executable semantics to cover only boundary exclusion and binary opposition; `ecological_relation_availability()` returns FORMALIZED only for those two kinds. `resolve_ecological_relation_preconditions()` has first-wave obligation shapes for environment derivation, environment evolution, necessary causal-position generation and symbiosis, but READY_FOR_PROOF_CHECK is not formalization or proof. The environment-derivation verifier contains a substantial partial path but explicitly returns inconclusive when counterfactual CA witness semantics/root closure are missing. The other seven kinds have no relation-specific complete verifier. Generic `RelationKind` vocabulary is a separate graph vocabulary and cannot substitute for these thirteen.
+
+### ODC-05 proof gate contract
+
+For a task-required relation kind, the gate requires: (1) participant structures have independently verified P(S)/P_id within the frozen scope; (2) relation identity and participants are separately bound; (3) R(S_n) is derived from participant exclusive boundaries, not circularly from the relation label; (4) scope/rank/time/precision/parameter and evidence snapshot are bound; (5) relation-specific positive and denial/counterfactual proof obligations are independently checked; (6) minimality/non-substitutability and collapse/CA consequences are checked where required by the source definition; (7) proof references resolve to checked certificate nodes and their transitive source closure; (8) unsupported, stale, contradictory or incomplete cases remain UNKNOWN/INCONCLUSIVE and cannot reach SIR/RuleProtocol as satisfied relations.
+
+No new relation kinds may be added under ODC-05. ODC-05-R01..R11 are tracking IDs for the eleven existing unformalized taxonomy entries only; they are not additional relation types. Each subunit must have one semantic contract, one independent verifier/checker profile, positive/negative/boundary tests, proof replay, scope invalidation tests, and a recorded acceptance decision. No generic predicate may be reused to falsely certify different relation semantics.
+
+### Closeout rule
+
+ODC-00..10 remain closed for their declared task-local boundaries. ODC-05 relation backlog is explicitly tracked and is not a reason to reopen completed ODC-01..10 infrastructure. Reopen only the affected ODC-05-Rxx when its formalization is actually needed by a declared task or when the user explicitly authorizes completion of the entire thirteen-kind taxonomy. ODC-11 production deployment remains separate.
