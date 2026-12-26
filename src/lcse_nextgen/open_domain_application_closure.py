@@ -202,7 +202,7 @@ class OpenDomainApplicationClosureAdapter:
     substitute signature, KMS/HSM or independent PKI.
     """
 
-    VERSION = "LCSE-OPEN-DOMAIN-APPLICATION-CLOSURE-ADAPTER/1.0.0"
+    VERSION = "LCSE-OPEN-DOMAIN-APPLICATION-CLOSURE-ADAPTER/1.1.0"
     DEFAULT_MANIFEST_VERIFIER_REF = "checker:lcse.local-deterministic-manifest-integrity/1.0"
 
     def __init__(

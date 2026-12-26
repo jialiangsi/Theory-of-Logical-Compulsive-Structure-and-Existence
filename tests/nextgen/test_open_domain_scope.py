@@ -1248,6 +1248,26 @@ def test_application_closure_requires_verified_preclassification_when_scope_decl
     assert unresolved.bound_result.closure.status.value == "CLOSED_WITH_UNKNOWN"
     assert unresolved.presentation.status == "UNKNOWN_DEPENDENCIES_REMAIN"
 
+    unknown_evaluation = SimpleNamespace(
+        status=StructurePreclassificationEvaluationStatus.UNKNOWN,
+        preclassification_digest=pre.preclassification_digest,
+        result_digest="f" * 64,
+        plan=None,
+        verified_assessment_refs=(),
+        verified_evidence_refs=(),
+        verified_trigger_refs=(),
+    )
+    explicit_unknown = adapter.evaluate(
+        request, scope, run, target_contract=contract,
+        structure_preclassification_evaluation=unknown_evaluation,
+    )
+    explicit_unknown_by_ref = {
+        item.obligation_ref: item for item in explicit_unknown.obligations
+    }
+    assert explicit_unknown_by_ref[
+        "structure-preclassification:verified-branch-plan"
+    ].status.value == "UNKNOWN"
+
     expected_refs = {
         "preclassification:" + item.dimension.value + ":" + item.value
         for item in pre.assessments
