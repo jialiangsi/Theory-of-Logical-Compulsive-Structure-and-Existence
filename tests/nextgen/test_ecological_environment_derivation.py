@@ -247,7 +247,7 @@ def _world():
     expanded_scope = replace(expanded_scope, relation_constraints=(constraint,))
 
     obligation_refs = {
-        "PARTICIPANT_P_ID_VALID": participant_p_id_proof_refs,
+        "PARTICIPANT_P_ID_VALID": (),
         "PARTICIPANT_IDENTITY_INDEPENDENCE": INDEPENDENCE_REFS,
         "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": (element.constraint_proof_ref,),
         "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING": (),
