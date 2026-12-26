@@ -1,0 +1,59 @@
+from types import SimpleNamespace
+
+import pytest
+
+from lcse_nextgen.open_domain_sir_builder import OpenDomainSIRBuilder
+
+
+def _binding_context(*, with_trace=True):
+    event = {
+        "event": "STRUCTURE_REDUCTION_BRANCH_BINDING",
+        "preclassification_digest": "a" * 64,
+        "plan_digest": "b" * 64,
+        "binding_digest": "c" * 64,
+        "scope_id": "scope:alpha",
+        "primary_branch": "STANDARD",
+        "branch_decisions": ("STANDARD",),
+    }
+    node = SimpleNamespace(
+        target_contract=SimpleNamespace(target_ref="structure:alpha"),
+        trace=(event,) if with_trace else (),
+        meta_logic=object(),
+    )
+    context = SimpleNamespace(think_graph=SimpleNamespace(nodes=(node,)))
+    plan = SimpleNamespace(
+        preclassification_digest="a" * 64,
+        plan_digest="b" * 64,
+        structure_refs=("structure:alpha",),
+        branches=(SimpleNamespace(value="STANDARD"),),
+    )
+    build_input = SimpleNamespace(
+        scope_snapshot=SimpleNamespace(target_ref="structure:alpha"),
+        result=SimpleNamespace(scope_id="scope:alpha"),
+        structure_reduction_plan=plan,
+    )
+    return context, build_input
+
+
+def test_sir_builder_requires_plan_bound_to_target_nmind_trace():
+    context, build_input = _binding_context()
+    OpenDomainSIRBuilder._validate_reduction_plan_binding(context, build_input)
+
+
+def test_sir_builder_rejects_unbound_or_missing_nmind_branch_trace():
+    context, build_input = _binding_context(with_trace=False)
+    with pytest.raises(
+        ValueError,
+        match="OPEN_DOMAIN_SIR_REDUCTION_PLAN_BINDING_TRACE_MISSING_OR_DUPLICATE",
+    ):
+        OpenDomainSIRBuilder._validate_reduction_plan_binding(context, build_input)
+
+
+def test_sir_builder_rejects_branch_binding_for_another_target():
+    context, build_input = _binding_context()
+    build_input.scope_snapshot.target_ref = "structure:other"
+    with pytest.raises(
+        ValueError,
+        match="OPEN_DOMAIN_SIR_REDUCTION_PLAN_TARGET_NOT_PARTICIPANT",
+    ):
+        OpenDomainSIRBuilder._validate_reduction_plan_binding(context, build_input)

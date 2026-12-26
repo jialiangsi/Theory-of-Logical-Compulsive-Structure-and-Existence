@@ -41,9 +41,14 @@ class OpenDomainSIRBuildInput:
     evidence_graph: EvidenceGraph
     now: datetime
     application_closure_digest: str
+    structure_preclassification: Any | None
+    structure_preclassification_evaluation: Any | None
+    structure_reduction_plan: Any | None
 
 
 class OpenDomainSIRAssemblyProvider(Protocol):
+    """Trusted assembler; must apply any task-bound reduction plan to target Nmind nodes."""
+
     def build_context(self, build_input: OpenDomainSIRBuildInput) -> SIRV2AssemblyContext: ...
     def build_fragments(
         self, build_input: OpenDomainSIRBuildInput,
@@ -190,6 +195,31 @@ class OpenDomainSIRBuilder:
             raise ValueError("OPEN_DOMAIN_SIR_P_ID_RECORD_BINDING_INVALID")
         instant = self._result_time(result)
         scope_snapshot = self.scope_resolver.resolve(principal, request, now=instant)
+        structure_preclassification = getattr(scope_snapshot, "structure_preclassification", None)
+        structure_preclassification_evaluation = getattr(
+            result.application_closure, "structure_preclassification_evaluation", None,
+        )
+        structure_reduction_plan = None
+        if structure_preclassification is not None:
+            from .structure_preclassification import (
+                StructurePreclassificationEvaluationResult,
+                StructurePreclassificationEvaluationStatus,
+            )
+            expected_plan = structure_preclassification.derive_plan()
+            if (
+                not isinstance(structure_preclassification_evaluation, StructurePreclassificationEvaluationResult)
+                or structure_preclassification_evaluation.status
+                    is not StructurePreclassificationEvaluationStatus.DETERMINATE
+                or not structure_preclassification_evaluation.deterministic_closed
+                or structure_preclassification_evaluation.preclassification_digest
+                    != structure_preclassification.preclassification_digest
+                or expected_plan is None
+                or structure_preclassification_evaluation.plan != expected_plan
+            ):
+                raise ValueError("OPEN_DOMAIN_SIR_STRUCTURE_REDUCTION_PLAN_NOT_DETERMINATE")
+            structure_reduction_plan = expected_plan
+        elif structure_preclassification_evaluation is not None:
+            raise ValueError("OPEN_DOMAIN_SIR_UNBOUND_STRUCTURE_PRECLASSIFICATION_EVALUATION")
         if (
             not self.scope_resolver.verify(scope_snapshot, principal, now=instant)
             or scope_snapshot.tenant_ref != tenant_ref
@@ -263,8 +293,50 @@ class OpenDomainSIRBuilder:
         return OpenDomainSIRBuildInput(
             principal, request, result, candidate_id, candidate_record,
             candidate_digest, scope_snapshot, binding, identity_record, snapshot, graph, instant,
-            closure_digest,
+            closure_digest, structure_preclassification,
+            structure_preclassification_evaluation, structure_reduction_plan,
         )
+
+    @staticmethod
+    def _validate_reduction_plan_binding(
+        context: SIRV2AssemblyContext, build_input: OpenDomainSIRBuildInput,
+    ) -> None:
+        plan = build_input.structure_reduction_plan
+        if plan is None:
+            return
+        target_ref = build_input.scope_snapshot.target_ref
+        if target_ref not in plan.structure_refs:
+            raise ValueError("OPEN_DOMAIN_SIR_REDUCTION_PLAN_TARGET_NOT_PARTICIPANT")
+        target_nodes = tuple(
+            node for node in context.think_graph.nodes
+            if getattr(getattr(node, "target_contract", None), "target_ref", None) == target_ref
+        )
+        if not target_nodes:
+            raise ValueError("OPEN_DOMAIN_SIR_REDUCTION_PLAN_TARGET_NMIND_MISSING")
+        expected_branches = {item.value for item in plan.branches}
+        for node in target_nodes:
+            events = tuple(
+                event for event in node.trace
+                if isinstance(event, Mapping)
+                and event.get("event") == "STRUCTURE_REDUCTION_BRANCH_BINDING"
+            )
+            if len(events) != 1:
+                raise ValueError("OPEN_DOMAIN_SIR_REDUCTION_PLAN_BINDING_TRACE_MISSING_OR_DUPLICATE")
+            event = events[0]
+            binding_digest = event.get("binding_digest")
+            branches = event.get("branch_decisions")
+            if (
+                event.get("preclassification_digest") != plan.preclassification_digest
+                or event.get("plan_digest") != plan.plan_digest
+                or event.get("scope_id") != build_input.result.scope_id
+                or event.get("primary_branch") not in expected_branches
+                or not isinstance(branches, tuple)
+                or not expected_branches.issubset(set(branches))
+                or not isinstance(binding_digest, str) or len(binding_digest) != 64
+                or any(ch not in "0123456789abcdef" for ch in binding_digest)
+                or getattr(node, "meta_logic", None) is None
+            ):
+                raise ValueError("OPEN_DOMAIN_SIR_REDUCTION_PLAN_BINDING_TRACE_INVALID")
 
     @staticmethod
     def _validate_context(
@@ -300,6 +372,7 @@ class OpenDomainSIRBuilder:
             or context.now != build_input.now
         ):
             raise ValueError("OPEN_DOMAIN_SIR_ASSEMBLY_CONTEXT_BINDING_INVALID")
+        OpenDomainSIRBuilder._validate_reduction_plan_binding(context, build_input)
 
     def _assemble(
         self, principal: Any, request: Any, result: OpenDomainRunResult,
