@@ -130,3 +130,14 @@ This addendum supplements, and does not replace, the live API checks required ab
 - structure_information_taxonomy.py and structure_information_evaluator.py implement and test the four meta-classes/24 types, orthogonal axes and task-relative five-element accounting. Do not repeat them; integrate them into the durable composition and closure proof chain.
 - application_closure.py, application_closure_manifest.py, and open_domain_application_closure.py are layered evaluator, manifest-binding, and runtime-projection responsibilities, not three competing closure engines. Keep one canonical obligation manifest and one present_local_result path.
 - Alpha Compose remains a PostgreSQL acceptance harness only, not an API-serving Alpha deployment. Do not claim Production GA.
+
+
+## Live continuation addendum — 2026-12-26 14:27 UTC
+
+- Current branch HEAD: 88258cb884455d33159e537e76b46cd41d116bbed3d44965105ed3a5b0e006b1; repository API pushed_at at last live query: 2026-12-26T14:24:14Z.
+- Latest full Actions run 51960769320 for HEAD 88258cb... completed SUCCESS: Python 3.11/3.12/3.13, PostgreSQL 16 tenant/RLS/store integration and Alpha Compose acceptance all green. This run includes the c2271d1 PostgreSQL preflight-factory wiring and the synchronized ODC documents.
+- The c2271d1 code path is therefore CI-verified; the earlier run 51960591754 was cancelled by the subsequent checkpoint run and is not used as success evidence.
+- Source/test audit correction: ODC-03 through ODC-09 are not blank units. Existing assets are distributed across locality, EAG-PS, P_id, relation semantics, operation registry/runtime, ThinkGraph, SIR V2, protocol coordinator, proof impact/revalidation and PostgreSQL stores. The work ledger now lists the audited source paths and focused test counts. These existing engines must be reused; only integration gaps remain.
+- ODC-02 taxonomy/evaluator: four meta-classes/24 types, orthogonal axes and task-relative five-element accounting exist with 9 evaluator tests and 9 taxonomy tests. Five-axis preclassification remains a separate branch-selection layer.
+- ODC-02D.1/.2 preflight boundary and PostgreSQL composition wiring are implemented and CI-verified. ODC-02D.3 cross-runtime execution/readback composition remains.
+- Alpha Compose green means PostgreSQL acceptance only; it does not deploy an API-serving Alpha service.

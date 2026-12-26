@@ -132,3 +132,10 @@ Not started. The service currently evaluates the preclassification closure artif
 - ODC-02 taxonomy/evaluator are implemented/tested (four meta-classes, 24 type definitions, orthogonal axis assessment, task-relative five-element accounting). They are not the same as the five-axis preclassification planner.
 - No duplicate engines: generic closure evaluator -> manifest binder -> OpenDomain runtime adapter; taxonomy/evaluator -> five-axis preclassification planner -> existing locality branch adapter -> Nmind kernel. Preserve these boundaries.
 - Alpha Compose is still a PostgreSQL acceptance harness, not an API deployment. Production GA gates remain open.
+
+
+## O. Source/test audit correction — 2026-12-26 14:27 UTC
+
+A direct source/test review confirms the earlier ODC-03..09 PARTIAL labels must not be interpreted as missing implementation. Existing functionality is distributed across: locality.py (scope-bound presentation and reduction-branch gates); eag_ps.py (finite P(S), minimum proof and independent certificate checkers); ps_identity.py (P_id source projection, receipt, contract, durable replay/renewal); relation_semantics.py and ecological_relation_semantics.py (typed relation preconditions and executable semantics); operations.py/runtime.py/thinkgraph.py (signed operation laws, Nmind checking and graph scheduling); proof_revalidation.py and PostgreSQL workers (incremental impact); SIR V2 and protocol coordinator (canonical lowering/readback lifecycle). The work-unit ledger records focused test counts and remaining integration boundaries. Do not rebuild these modules or relabel them as absent.
+
+Latest CI run 51960769320 SUCCESS on branch HEAD 88258cb... across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose. ODC-02D.1/.2 is verified. ODC-02D.3 and full application-level acceptance remain.
