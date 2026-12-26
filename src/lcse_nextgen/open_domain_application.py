@@ -306,6 +306,51 @@ class OpenDomainApplicationService:
                     raise PermissionError(
                         "OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_PREFLIGHT_BINDING_MISMATCH"
                     )
+                if structure_preclassification_evaluation.status is StructurePreclassificationEvaluationStatus.DETERMINATE:
+                    plan = structure_preclassification_evaluation.plan
+                    expected_assessments = {
+                        "preclassification:" + item.dimension.value + ":" + item.value
+                        for item in scope_snapshot.structure_preclassification.assessments
+                        if item.status.value == "CLASSIFIED"
+                    }
+                    expected_evidence = {
+                        evidence_ref
+                        for item in scope_snapshot.structure_preclassification.assessments
+                        for evidence_ref in item.evidence_refs
+                    }
+                    expected_triggers = set(getattr(plan, "trigger_refs", ())) if plan is not None else set()
+                    expected_participant_proofs = (
+                        set(getattr(plan, "participant_proof_refs", ())) if plan is not None else set()
+                    )
+                    plan_digest = getattr(plan, "plan_digest", "")
+                    result_digest = getattr(structure_preclassification_evaluation, "result_digest", "")
+                    if (
+                        not structure_preclassification_evaluation.deterministic_closed
+                        or plan is None
+                        or getattr(plan, "preclassification_digest", "")
+                            != scope_snapshot.structure_preclassification.preclassification_digest
+                        or getattr(plan, "structure_refs", ())
+                            != scope_snapshot.structure_preclassification.structure_refs
+                        or not isinstance(plan_digest, str) or len(plan_digest) != 64
+                        or any(ch not in "0123456789abcdef" for ch in plan_digest)
+                        or not isinstance(result_digest, str) or len(result_digest) != 64
+                        or any(ch not in "0123456789abcdef" for ch in result_digest)
+                        or not expected_assessments.issubset(set(
+                            structure_preclassification_evaluation.verified_assessment_refs
+                        ))
+                        or not expected_evidence.issubset(set(
+                            structure_preclassification_evaluation.verified_evidence_refs
+                        ))
+                        or not expected_triggers.issubset(set(
+                            structure_preclassification_evaluation.verified_trigger_refs
+                        ))
+                        or not expected_participant_proofs.issubset(set(
+                            structure_preclassification_evaluation.verified_participant_proof_refs
+                        ))
+                    ):
+                        raise PermissionError(
+                            "OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_PREFLIGHT_NOT_VERIFIED"
+                        )
                 if structure_preclassification_evaluation.status is not StructurePreclassificationEvaluationStatus.DETERMINATE:
                     blocked_status = structure_preclassification_evaluation.status.value
                     blocked_result = OpenDomainRunResult(

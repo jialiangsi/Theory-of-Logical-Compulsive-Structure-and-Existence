@@ -632,3 +632,61 @@ def test_unknown_structure_preclassification_blocks_pipeline_before_execution():
     assert result.overall_status == "PRECLASSIFICATION_UNKNOWN"
     assert result.application_closure is not None
     assert result.application_closure.structure_preclassification_evaluation == blocked_evaluation
+
+
+
+def test_forged_determinate_preclassification_without_plan_cannot_enter_pipeline():
+    dimensions = (
+        (PreclassificationDimension.CATEGORY_LOGIC, CategoryLogicMode.ORDINARY_A_NOT_A.value),
+        (PreclassificationDimension.IDENTITY_DYNAMICS, IdentityDynamicsMode.STATIC.value),
+        (PreclassificationDimension.TEMPORAL_BINDING, TemporalBindingMode.NON_TEMPORAL.value),
+        (PreclassificationDimension.CRITERION_MODE, CriterionMode.CONVENTIONAL_STANDARD.value),
+        (PreclassificationDimension.ECOLOGICAL_MODE, EcologicalMode.SINGLE_STRUCTURE.value),
+    )
+    assessments = tuple(
+        StructurePreclassificationAssessment(
+            dimension, PreclassificationStatus.CLASSIFIED, value,
+            reason_code="task-preflight-classification",
+            evidence_refs=(f"evidence:{dimension.value.lower()}",),
+        )
+        for dimension, value in dimensions
+    )
+    preclassification = StructurePreclassification.create(
+        task_ref="task:alpha", scope_id="scope:alpha", claim_ref="claim:alpha",
+        structure_refs=("subject:alpha",), assessments=assessments,
+    )
+    evidence_entries = tuple(sorted((
+        EvidenceDomainEntry(
+            f"evidence:{dimension.value.lower()}", "source:alpha",
+            digest({"evidence": dimension.value}), "ACTIVE",
+            (NOW - timedelta(minutes=1)).isoformat(),
+            claim_ref="claim:alpha", scope_ref="scope:alpha",
+        )
+        for dimension, _ in dimensions
+    ), key=lambda item: item.evidence_ref))
+    snapshot = replace(
+        scope_snapshot(),
+        target_contract_ref="proof-target-contract:" + "c" * 64,
+        evidence_domain=EvidenceDomainSnapshot(
+            "evidence-snapshot:alpha", NOW.isoformat(), evidence_entries,
+        ),
+        structure_preclassification=preclassification,
+    )
+    forged = StructurePreclassificationEvaluationResult(
+        StructurePreclassificationEvaluationStatus.DETERMINATE,
+        preclassification.preclassification_digest,
+    )
+    app, _, pipeline, _, _, _ = service(
+        scope=snapshot,
+        preflight_resolver=lambda request_value, scope_value: forged,
+    )
+    request_value = replace(
+        request(),
+        scope_snapshot_ref="open-domain-scope-sha256:" + snapshot.scope_digest,
+    )
+    with pytest.raises(
+        PermissionError,
+        match="OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_PREFLIGHT_NOT_VERIFIED",
+    ):
+        app.execute(principal(), request_value, idempotency_key="run:preflight-forged")
+    assert pipeline.calls == []
