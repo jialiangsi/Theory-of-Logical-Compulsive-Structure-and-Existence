@@ -1134,3 +1134,15 @@ def test_environment_derivation_artifact_binding_is_canonical_and_target_complet
         participant_refs=constraint.participant_refs,
         required_proof_refs=constraint.required_proof_refs,
     )
+    assert "ECOLOGICAL_ENVIRONMENT_ARTIFACT_TARGET_PROJECTIONS_INVALID" in replace(
+        binding, target_projection_digests=(("object:b", "not-a-digest"),),
+    ).validate(
+        participant_refs=constraint.participant_refs,
+        required_proof_refs=constraint.required_proof_refs,
+    )
+    assert "ECOLOGICAL_ENVIRONMENT_ARTIFACT_DENIAL_COVERAGE_INVALID" in replace(
+        binding, denial_witness_bindings=(),
+    ).validate(
+        participant_refs=constraint.participant_refs,
+        required_proof_refs=constraint.required_proof_refs,
+    )
