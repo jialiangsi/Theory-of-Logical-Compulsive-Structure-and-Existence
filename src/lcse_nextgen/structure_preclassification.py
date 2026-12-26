@@ -482,6 +482,7 @@ class StructurePreclassificationEvaluationResult:
     verified_assessment_refs: tuple[str, ...] = ()
     verified_evidence_refs: tuple[str, ...] = ()
     verified_trigger_refs: tuple[str, ...] = ()
+    verified_participant_proof_refs: tuple[str, ...] = ()
     classification_digests: tuple[str, ...] = ()
     unknown_refs: tuple[str, ...] = ()
     conflict_refs: tuple[str, ...] = ()
@@ -500,6 +501,7 @@ class StructurePreclassificationEvaluationResult:
             "verified_assessment_refs": self.verified_assessment_refs,
             "verified_evidence_refs": self.verified_evidence_refs,
             "verified_trigger_refs": self.verified_trigger_refs,
+            "verified_participant_proof_refs": self.verified_participant_proof_refs,
             "classification_digests": self.classification_digests,
             "unknown_refs": self.unknown_refs, "conflict_refs": self.conflict_refs,
             "invalid_refs": self.invalid_refs, "issues": self.issues,
