@@ -190,15 +190,21 @@ def test_runtime_binds_verified_preclassification_into_nmind_before_independent_
 def test_runtime_blocks_unknown_preclassification_before_domain_proposal():
  from lcse_nextgen.locality import LogicLayer,ReductionAnchor
  from lcse_nextgen.model import CheckStatus,StructureDynamics,TemporalBinding
- from lcse_nextgen.structure_preclassification import StructurePreclassificationEvaluationStatus
- from test_structure_preclassification import _preclassification
- from types import SimpleNamespace
+ from lcse_nextgen.structure_preclassification import (
+  evaluate_structure_preclassification,PreclassificationDimension,
+  PreclassificationStatus,StructurePreclassificationAssessment,
+ )
+ from test_structure_preclassification import _preclassification,_scope,_classification
 
  node=sample()
  pre=_preclassification(("target:account",),scope_id="tenant-a",claim_ref="claim:account")
- evaluation=SimpleNamespace(
-  status=StructurePreclassificationEvaluationStatus.UNKNOWN,
-  preclassification_digest=pre.preclassification_digest,plan=None,result_digest="a"*64,
+ evaluation=evaluate_structure_preclassification(
+  pre,scope_snapshot=_scope(("target:account",),scope_id="tenant-a",claim_ref="claim:account"),
+  structure_information_classifications=(_classification("target:account"),),
+  preclassification_verifier=lambda ref,**context: "UNKNOWN" if ref.endswith(":STATIC") else True,
+  evidence_verifier=lambda ref,**context: True,
+  branch_contract_verifier=lambda ref,**context: True,
+  participant_proof_verifier=lambda ref,**context: True,
  )
  anchor=ReductionAnchor(
   target_ref="target:account",semantic_base_ref="semantic:base:v1",
