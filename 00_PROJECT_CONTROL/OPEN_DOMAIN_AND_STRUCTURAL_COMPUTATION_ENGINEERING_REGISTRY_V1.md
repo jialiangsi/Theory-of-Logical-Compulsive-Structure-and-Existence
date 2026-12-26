@@ -92,3 +92,11 @@
 - ODC-03..09: PARTIAL; ODC-10: NOT_ACCEPTED; ODC-11: NOT_STARTED.
 - SCO-01..08: defined in the separate orchestration-algorithm plan; do not start these as a substitute for ODC integration.
 - Recovery order and exact next task are in `OPEN_DOMAIN_APPLICATION_CLOSURE_CHECKPOINT_2026-12-26.md`.
+
+
+## H. Five-axis preclassification subunit
+
+| Unit | Code and contract | Current evidence | Boundary |
+|---|---|---|---|
+| ODC-02A | `structure_preclassification.py`; five orthogonal dimensions; canonical `StructureReductionPlan`; verifier-gated assessment/evidence/trigger refs; scope and target-contract digest binding | Planner CI run 51885307793 green; scope evidence-axis binding added in commit 471c59f and test fixture correction in 1bc2107; latest run must be checked live | Not the seven-step executor, not P(S)/P_id proof, not R(S_n) proof, not yet closure-adapter/pipeline-integrated; do not mark ODC complete |
+

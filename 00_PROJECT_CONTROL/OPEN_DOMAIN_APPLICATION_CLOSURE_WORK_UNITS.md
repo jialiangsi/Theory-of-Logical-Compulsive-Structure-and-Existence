@@ -1,6 +1,6 @@
 # Open-Domain Application Closure — Engineering Work-Unit Ledger
 
-Version: 1.1.0
+Version: 1.2.0
 Normative specification: `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md` (V1 is retained as historical baseline)
 Repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`
 Working branch: `research/open-domain-application-closure-2026-12-26`
@@ -34,6 +34,7 @@ Normal engineering checkpoint before isolated patch: `ad4e4a4d4dda46bad1970aaa4b
 | ODC-00 | Source synthesis and normative application-closure specification | SRC-001 Parts V/VII, reduction tool, computation-thinking taxonomy | V1 historical baseline; `OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md` | Freeze normative definition, local-frame and obligation-manifest semantics, non-goals, result-state model, three-axis change model | FORMALIZED V2 |
 | ODC-01 | Local application closure contract/evaluator and manifest binding | ODC-00 | `application_closure.py`, `application_closure_manifest.py`, `locality.py`, `open_domain_scope.py` | Manifest definitions separated from runtime outcomes; exact task/scope/target binding; trusted verifier; full obligation/result digests; task-only dependency graph; still requires verified-scope adapter and real pipeline integration, evidence checker, canonical presentation/readback | IMPLEMENTED + TESTED (CI 51870489234); NOT INTEGRATED / NOT ACCEPTED |
 | ODC-02 | Four-meta-class / 24-type structure information registry | ODC-00 | `structure_information_taxonomy.py`, model.py StructureRef/StructuralInformation | Base four-meta-class/24-ID registry exists; still needs orthogonal sub-axis compatibility, applicability/trigger rules, five-element mapping and task-relative necessity proofs | PARTIAL; base registry implemented, semantic completion not accepted |
+| ODC-02A | Five-axis preclassification and reduction-branch planner | ODC-00/02 | `structure_preclassification.py`; `open_domain_scope.py`; `proof_target_contract.py`; PostgreSQL scope resolver | Five orthogonal assessments; canonical branch plan; independent assessment/evidence/trigger verification; scope/object/identity/relation/evidence binding; signed target-contract digest; then closure-adapter and reducer integration | IMPLEMENTED + TESTED + SCOPE/CONTRACT-BOUND (CI run 51885307793 for planner; evidence-snapshot binding run pending); NOT APPLICATION-INTEGRATED / NOT ACCEPTED |
 | ODC-03 | Executable seven-step structural reducer and branch orchestration | ODC-00, ODC-02 | locality.py ReductionAnchor/branch guards; EAG-PS finite P_id | Orchestrator with typed stage outputs, candidate-vs-proof boundary, falsification/alternative checks, audit trace; tests | PARTIAL |
 | ODC-04 | Local P(S)/P_id reduction language and proof contract | ODC-03 | eag_ps.py, ps_identity.py, finite DSL, signed receipts | Extend language/adapter contracts by task-required types; retain bounded-language completeness labels and independent replay | PARTIAL |
 | ODC-05 | Typed relation semantic contracts and R(S_n) proof kernel | ODC-02, ODC-03, ODC-04 | relation_semantics.py, ecological_relation_semantics.py, relation_constraints.py, V6 proof replay | Contract registry, participant P(S) binding, R(S_n) derivation, relation-specific double-negation/non-substitutability/CA checks; implement per relation with negative tests | PARTIAL |
@@ -79,3 +80,13 @@ On interruption, resume in this order:
 ## 7. Separate post-ODC structural-computation stage
 
 See `01_THEORY_AND_COMPUTATION/STRUCTURAL_COMPUTATION_ORCHESTRATION_ALGORITHMS_V1.md` and `00_PROJECT_CONTROL/OPEN_DOMAIN_AND_STRUCTURAL_COMPUTATION_ENGINEERING_REGISTRY_V1.md`. SCO-01..08 are separate from ODC-00..11. Do not mix full Nmind/ThinkGraph/Event, five-element necessity, S_target stabilization, instantaneous/non-instantaneous lifecycle, path planning or learning-memory implementation into ODC acceptance.
+
+## 8. Five-axis preclassification integration subunit (2026-12-26)
+
+- Added `structure_preclassification.py` as a task-relative five-axis assessment and branch-plan selector. It reuses the existing seven-step sequence identifier; it does not duplicate the reduction executor.
+- The plan is not a proof. Each assessment, evidence reference and branch trigger requires independent verification. UNKNOWN/CONFLICT/INVALID suppresses the deterministic plan.
+- `OpenDomainScopeSnapshot` binds the preclassification digest, object/identity/relation/temporary-local/time/limiting-scale boundaries. The scope resolver requires the signed target contract to carry the same preclassification digest.
+- HMAC and Ed25519 target-contract signers both expose the digest field.
+- Package export collision was corrected: the preclassification module's `ReductionBranch` no longer shadows the existing `locality.ReductionBranch` public API.
+- The new planner test matrix covers static/dynamic × temporal independence, binary opposition, serial/synchronous multi-structure, temporary local ontology, non-decisional M1/M2, UNKNOWN/CONFLICT, type mismatch and independently verified branch triggers.
+- Scope evidence-snapshot binding was added with an adversarial out-of-snapshot reference test. CI evidence for this last scope-binding change is the run triggered by commit `1bc2107...`; do not mark ACCEPTED until that run is green.

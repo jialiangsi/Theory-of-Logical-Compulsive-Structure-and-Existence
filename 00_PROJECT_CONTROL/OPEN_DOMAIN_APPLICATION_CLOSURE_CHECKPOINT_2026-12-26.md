@@ -78,3 +78,18 @@ The live ODC status has also been synchronized into README, the ODC work-unit le
 5. Only after ODC acceptance start SCO-01..08 per `STRUCTURAL_COMPUTATION_ORCHESTRATION_ALGORITHMS_V1.md`.
 
 Do not repeat U12/U21/U22/U23. Do not require every relation kind to be formalized; formalize and prove only relations actually required by the task. Do not claim Production GA from Alpha Compose success.
+
+
+## Live recovery addendum — 2026-12-26 02:46 UTC
+
+This addendum supplements, and does not replace, the live API checks required above.
+
+- Current code checkpoint before this documentation synchronization: `1bc2107e393e44da2a082829cb118dadce3b81fe8ef87534729e6982bfb65897`.
+- CI run `51885787021` completed successfully: Python 3.11/3.12/3.13, PostgreSQL 16 tenant RLS/store integration, and Alpha acceptance Compose deployment all succeeded.
+- Preclassification planner baseline `771427d...`; current scope/evidence binding is in `471c59f...` plus fixture correction `1bc2107...`.
+- Five-axis preclassification is a separate task-relative routing contract; it does not replace the four-meta-class/24-type registry or five-element evaluation, and it does not reimplement the seven-step reducer.
+- The planner and scope binding are implemented and tested. They are not yet application-closure-adapter/pipeline integrated, and therefore ODC-02A is not ACCEPTED.
+- Evidence refs from each preclassification assessment must be members of the frozen evidence-domain snapshot. This is enforced by `OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_EVIDENCE_OUTSIDE_SNAPSHOT`.
+- Target contract signers (HMAC and Ed25519) bind the preclassification digest; the PostgreSQL scope resolver rejects a missing or mismatched digest.
+- The legacy package-level `ReductionBranch` export remains the `locality.py` enum; the new planner enum is imported from its own module and no longer shadows the public API.
+- Do not repeat U12/U21/U22/U23 or the existing locality branch gate. Next audit: map the existing reduction and proof pipeline to ODC-03/04/05 using code/tests, then integrate the preclassification result into the application closure obligation graph before Alpha/production work.
