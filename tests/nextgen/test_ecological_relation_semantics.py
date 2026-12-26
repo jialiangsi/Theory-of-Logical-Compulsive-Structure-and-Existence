@@ -602,3 +602,32 @@ def test_relation_semantic_judgment_preserves_conflict_as_distinct_from_refutati
     assert EcologicalRelationSemanticStatus.CONFLICT.value == "CONFLICT"
     assert EcologicalRelationSemanticStatus.INCONCLUSIVE.value == "INCONCLUSIVE"
     assert EcologicalRelationSemanticStatus.CONFLICT is not EcologicalRelationSemanticStatus.REJECTED
+
+
+def test_environment_derivation_root_target_binding_supports_multiple_independent_targets():
+    from lcse_nextgen.ecological_relation_semantics import (
+        _environment_derivation_root_targets_match,
+    )
+
+    targets = ("structure:derived-a", "structure:derived-b")
+    assert _environment_derivation_root_targets_match(
+        {"derived_structure_ids": list(targets)}, targets,
+    )
+    assert not _environment_derivation_root_targets_match(
+        {"derived_structure_id": targets[0]}, targets,
+    )
+    assert not _environment_derivation_root_targets_match(
+        {"derived_structure_ids": list(reversed(targets))}, targets,
+    )
+    assert not _environment_derivation_root_targets_match(
+        {"derived_structure_ids": list(targets), "derived_structure_id": targets[0]},
+        targets,
+    )
+    assert _environment_derivation_root_targets_match(
+        {"derived_structure_id": "structure:derived-a"},
+        ("structure:derived-a",),
+    )
+    assert not _environment_derivation_root_targets_match(
+        {"derived_structure_id": "structure:derived-a"},
+        targets,
+    )

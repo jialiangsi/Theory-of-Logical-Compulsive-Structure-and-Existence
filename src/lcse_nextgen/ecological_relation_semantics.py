@@ -631,6 +631,27 @@ def _verify_environment_obligation_witness(
         return False
     return dict(matches[0]) == dict(expected_payload)
 
+def _environment_derivation_root_targets_match(
+    assignment: Mapping[str, Any], targets: tuple[str, ...],
+) -> bool:
+    """Validate the relation-root target binding without collapsing target identities.
+
+    The plural field is canonical for new certificates. The singular field is
+    retained only for the historical one-target certificate shape.
+    """
+    if not isinstance(assignment, Mapping) or not targets:
+        return False
+    plural = assignment.get("derived_structure_ids")
+    singular_present = "derived_structure_id" in assignment
+    if plural is not None:
+        return (
+            isinstance(plural, (tuple, list))
+            and tuple(plural) == targets
+            and not singular_present
+        )
+    return len(targets) == 1 and assignment.get("derived_structure_id") == targets[0]
+
+
 def _environment_derivation_semantics(
     *,
     constraint: EcologicalRelationConstraint,
@@ -709,11 +730,15 @@ def _environment_derivation_semantics(
             EcologicalRelationSemanticStatus.REJECTED,
             "ECOLOGICAL_ENVIRONMENT_BASELINE_SOURCE_NOT_A_RELATION_PARTICIPANT",
         )
+    # R01 permits one or more independently identified derived targets.
+    # The source remains a single baseline identity; every target is checked
+    # against that same frozen environment transition and receives its own
+    # counterfactual denial witness.
     targets = tuple(item for item in participants if item != source_ref)
-    if len(targets) != 1:
+    if not targets:
         return result(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
-            "ECOLOGICAL_ENVIRONMENT_DERIVATION_V1_REQUIRES_ONE_DERIVED_TARGET",
+            "ECOLOGICAL_ENVIRONMENT_DERIVATION_TARGET_SET_EMPTY",
         )
     baseline_scope = getattr(baseline_attestation, "source_scope_snapshot", None)
     baseline_evidence = getattr(baseline_attestation, "source_evidence_snapshot", None)
@@ -1181,16 +1206,35 @@ def _environment_derivation_semantics(
                 extensions=tuple((key, value) for key, value in sorted(extensions.items())),
             )
 
+    target_projection_facts = [
+        [target_ref, projection_digests[target_ref]]
+        for target_ref in targets
+    ]
+    target_intersection_refs = sorted({
+        object_ref
+        for target_ref in targets
+        for object_ref in set(extensions[source_ref]).intersection(extensions[target_ref])
+    })
     for participant_ref in participants:
         role = "SOURCE_SIDE" if participant_ref == source_ref else "TARGET_SIDE"
-        target_ref = targets[0]
+        if len(targets) == 1:
+            target_ref = targets[0]
+            target_facts = {
+                "target_projection_digest": projection_digests[target_ref],
+                "intersection_refs_digest": digest(sorted(
+                    set(extensions[source_ref]).intersection(extensions[target_ref])
+                )),
+            }
+        else:
+            target_facts = {
+                "target_refs_digest": digest(list(targets)),
+                "target_projection_digests_digest": digest(target_projection_facts),
+                "intersection_refs_digest": digest(target_intersection_refs),
+            }
         facts = {
             "role": role,
             "source_projection_digest": projection_digests[source_ref],
-            "target_projection_digest": projection_digests[target_ref],
-            "intersection_refs_digest": digest(sorted(
-                set(extensions[source_ref]).intersection(extensions[target_ref])
-            )),
+            **target_facts,
         }
         status = verify_obligation_witness(
             "TARGETS_INDEPENDENT", participant_ref, facts,
@@ -1374,7 +1418,7 @@ def _environment_derivation_semantics(
     if (
         root_assignment.get("relation_type") != "env_derivation"
         or root_assignment.get("original_structure_id") != source_ref
-        or root_assignment.get("derived_structure_id") != targets[0]
+        or not _environment_derivation_root_targets_match(root_assignment, targets)
         or root_assignment.get("env_parameters") != boundary.body()
         or root_assignment.get("original_ps_complete") is not True
         or root_assignment.get("derived_independent_ontology") is not True
