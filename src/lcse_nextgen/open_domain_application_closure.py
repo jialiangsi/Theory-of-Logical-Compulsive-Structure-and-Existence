@@ -527,16 +527,22 @@ class OpenDomainApplicationClosureAdapter:
                 evidence_ref for item in pre.assessments for evidence_ref in item.evidence_refs
             }
             expected_trigger_refs = set(getattr(plan, "trigger_refs", ())) if plan is not None else set()
-            evaluation_valid = (
+            evaluation_digest_valid = (
                 _is_digest(getattr(evaluation, "result_digest", ""))
                 and getattr(evaluation, "preclassification_digest", "") == pre.preclassification_digest
-                and plan is not None
-                and getattr(plan, "preclassification_digest", "") == pre.preclassification_digest
-                and _is_digest(getattr(plan, "plan_digest", ""))
-                and expected_assessment_refs.issubset(set(getattr(evaluation, "verified_assessment_refs", ())))
-                and expected_evidence_refs.issubset(set(getattr(evaluation, "verified_evidence_refs", ())))
-                and expected_trigger_refs.issubset(set(getattr(evaluation, "verified_trigger_refs", ())))
             )
+            if pre_status == "DETERMINATE":
+                evaluation_valid = (
+                    evaluation_digest_valid
+                    and plan is not None
+                    and getattr(plan, "preclassification_digest", "") == pre.preclassification_digest
+                    and _is_digest(getattr(plan, "plan_digest", ""))
+                    and expected_assessment_refs.issubset(set(getattr(evaluation, "verified_assessment_refs", ())))
+                    and expected_evidence_refs.issubset(set(getattr(evaluation, "verified_evidence_refs", ())))
+                    and expected_trigger_refs.issubset(set(getattr(evaluation, "verified_trigger_refs", ())))
+                )
+            else:
+                evaluation_valid = evaluation_digest_valid and plan is None
             statuses["structure-preclassification:verified-branch-plan"] = (
                 {
                     "DETERMINATE": ObligationStatus.SATISFIED,
