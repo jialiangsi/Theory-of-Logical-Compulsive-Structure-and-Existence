@@ -138,6 +138,8 @@ def test_structural_type_assignment_binds_task_local_information_classification_
     assert registry.validate_assignment_contextual(
         assignment, classification,
         identity_proof_verifier=lambda proof_ref, structure_ref, task_ref, scope_digest: True,
+        selection_rule_verifier=lambda ref, **context: True,
+        proof_obligation_verifier=lambda ref, **context: True,
     ) == ()
 
 
@@ -166,6 +168,8 @@ def test_local_mapping_contextual_validation_binds_exact_abstract_parent_assignm
     assert registry.validate_assignment_contextual(
         child_assignment, child_classification,
         identity_proof_verifier=verifier,
+        selection_rule_verifier=lambda ref, **context: True,
+        proof_obligation_verifier=lambda ref, **context: True,
         parent_assignment=parent_assignment,
         parent_classification=parent_classification,
     ) == ()

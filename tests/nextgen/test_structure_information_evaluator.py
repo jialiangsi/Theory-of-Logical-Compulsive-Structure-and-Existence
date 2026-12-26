@@ -75,13 +75,19 @@ def test_four_axes_and_task_required_elements_have_deterministic_checker():
     evidence = lambda ref, **context: True
     proof = lambda ref, **context: True
     result = evaluate_structure_information_task(
-        contract, classification, evidence_verifier=evidence, proof_obligation_verifier=proof,
+        contract, classification, evidence_verifier=evidence,
+        element_necessity_verifier=lambda ref, **context: True,
+        type_selection_verifier=lambda ref, **context: True,
+        proof_obligation_verifier=proof,
     )
     assert result.status is StructureInformationEvaluationStatus.DETERMINATE
     assert result.deterministic_closed and result.application_closed
     assert len(result.verified_proof_obligation_refs) == len(types)
     assert verify_structure_information_task_evaluation(
-        contract, classification, result, evidence_verifier=evidence, proof_obligation_verifier=proof,
+        contract, classification, result, evidence_verifier=evidence,
+        element_necessity_verifier=lambda ref, **context: True,
+        type_selection_verifier=lambda ref, **context: True,
+        proof_obligation_verifier=proof,
     )
 
 

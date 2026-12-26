@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from datetime import datetime
 from enum import Enum
 
 from .eag_ps import digest
@@ -129,6 +128,8 @@ class StructuralTypeAssignment:
     objective_observation_limit_ref: str = ""
     maximum_converged_boundary_ref: str = ""
     update_policy_ref: str = ""
+    selection_rule_verifier_ref: str = "checker:structural-type-selection:v1"
+    proof_obligation_verifier_ref: str = "checker:structural-type-proof:v1"
     falsification_condition_refs: tuple[str, ...] = ()
 
     def body(self) -> dict:
@@ -153,6 +154,8 @@ class StructuralTypeAssignment:
             "objective_observation_limit_ref": self.objective_observation_limit_ref,
             "maximum_converged_boundary_ref": self.maximum_converged_boundary_ref,
             "update_policy_ref": self.update_policy_ref,
+            "selection_rule_verifier_ref": self.selection_rule_verifier_ref,
+            "proof_obligation_verifier_ref": self.proof_obligation_verifier_ref,
             "falsification_condition_refs": list(self.falsification_condition_refs)
             if isinstance(self.falsification_condition_refs, tuple) else [],
         }
@@ -183,6 +186,12 @@ class StructuralTypeAssignment:
             issues.extend(self.orthogonal_classification.validate())
         if self.layer is not definition.layer:
             issues.append("STRUCTURAL_TYPE_LAYER_MISMATCH")
+        if self.information_classification_digest and not _valid_digest(self.information_classification_digest):
+            issues.append("STRUCTURAL_TYPE_INFORMATION_CLASSIFICATION_DIGEST_INVALID")
+        if self.parent_assignment_digest and not _valid_digest(self.parent_assignment_digest):
+            issues.append("STRUCTURAL_TYPE_PARENT_ASSIGNMENT_DIGEST_INVALID")
+        if not _valid_ref(self.selection_rule_verifier_ref) or not _valid_ref(self.proof_obligation_verifier_ref):
+            issues.append("STRUCTURAL_TYPE_VERIFIER_REFERENCE_INVALID")
         if not definition.assignable:
             issues.append("STRUCTURAL_TYPE_CATEGORY_NOT_ASSIGNABLE")
         if not definition.operational:
@@ -190,9 +199,11 @@ class StructuralTypeAssignment:
         if definition.type is StructuralType.LOCAL_MAPPING:
             if not _valid_ref(self.parent_structure_ref):
                 issues.append("STRUCTURAL_TYPE_LOCAL_MAPPING_PARENT_REQUIRED")
+            if not _valid_digest(self.parent_assignment_digest):
+                issues.append("STRUCTURAL_TYPE_LOCAL_MAPPING_PARENT_ASSIGNMENT_DIGEST_REQUIRED")
             if not _valid_ref(self.application_anchor_ref):
                 issues.append("STRUCTURAL_TYPE_LOCAL_MAPPING_APPLICATION_ANCHOR_REQUIRED")
-        elif self.parent_structure_ref:
+        elif self.parent_structure_ref or self.parent_assignment_digest:
             issues.append("STRUCTURAL_TYPE_UNEXPECTED_PARENT")
         if definition.type in {
             StructuralType.LOCAL_MAPPING,
@@ -205,13 +216,24 @@ class StructuralTypeAssignment:
                 not _valid_ref(x) for x in self.falsification_condition_refs
             ):
                 issues.append("STRUCTURAL_TYPE_TEMPORARY_FALSIFICATION_CONDITIONS_REQUIRED")
+            for field_name, value in (
+                ("OBJECTIVE_OBSERVATION_LIMIT", self.objective_observation_limit_ref),
+                ("MAXIMUM_CONVERGED_BOUNDARY", self.maximum_converged_boundary_ref),
+                ("UPDATE_POLICY", self.update_policy_ref),
+            ):
+                if not _valid_ref(value):
+                    issues.append("STRUCTURAL_TYPE_TEMPORARY_" + field_name + "_REQUIRED")
             try:
                 expiry = datetime.fromisoformat(self.expires_at.replace("Z", "+00:00"))
                 if expiry.tzinfo is None:
                     issues.append("STRUCTURAL_TYPE_TEMPORARY_EXPIRY_MUST_BE_AWARE")
             except (AttributeError, TypeError, ValueError):
                 issues.append("STRUCTURAL_TYPE_TEMPORARY_EXPIRY_REQUIRED")
-        elif self.expires_at or self.falsification_condition_refs:
+        elif (
+            self.expires_at or self.falsification_condition_refs
+            or self.objective_observation_limit_ref or self.maximum_converged_boundary_ref
+            or self.update_policy_ref
+        ):
             issues.append("STRUCTURAL_TYPE_UNEXPECTED_TEMPORARY_BOUNDARY")
         if definition.type is StructuralType.SAME_RANK_ABSTRACT and self.application_anchor_ref:
             issues.append("STRUCTURAL_TYPE_ABSTRACT_MUST_NOT_BE_APPLICATION_MAPPING")
@@ -260,6 +282,8 @@ class StructuralTypeRegistry:
         information_classification: Any,
         *,
         identity_proof_verifier: Any,
+        selection_rule_verifier: Any = None,
+        proof_obligation_verifier: Any = None,
         parent_assignment: StructuralTypeAssignment | None = None,
         parent_classification: Any = None,
         now: datetime | None = None,
@@ -305,8 +329,48 @@ class StructuralTypeRegistry:
         if not verify_identity(assignment):
             issues.append("STRUCTURAL_TYPE_IDENTITY_PROOF_NOT_VERIFIED")
 
+        def verify_semantics(candidate: StructuralTypeAssignment) -> None:
+            candidate_definition = self.resolve(candidate.type_ref)
+            if candidate_definition is None:
+                return
+            selection_callback = selection_rule_verifier if callable(selection_rule_verifier) else getattr(
+                selection_rule_verifier, "verify", None,
+            )
+            if not callable(selection_callback):
+                issues.append("STRUCTURAL_TYPE_SELECTION_RULE_NOT_VERIFIED")
+            else:
+                try:
+                    selection_ok = selection_callback(
+                        candidate_definition.selection_rule_ref,
+                        task_ref=candidate.task_ref, structure_ref=candidate.structure_ref,
+                        scope_digest=candidate.scope_digest, type_ref=candidate.type_ref.value,
+                        verifier_ref=candidate.selection_rule_verifier_ref,
+                    ) is True
+                except Exception:
+                    selection_ok = False
+                if not selection_ok:
+                    issues.append("STRUCTURAL_TYPE_SELECTION_RULE_NOT_VERIFIED")
+            proof_callback = proof_obligation_verifier if callable(proof_obligation_verifier) else getattr(
+                proof_obligation_verifier, "verify", None,
+            )
+            for proof_ref in candidate_definition.proof_obligation_refs:
+                if not callable(proof_callback):
+                    issues.append("STRUCTURAL_TYPE_PROOF_OBLIGATION_NOT_VERIFIED")
+                    continue
+                try:
+                    proof_ok = proof_callback(
+                        proof_ref, task_ref=candidate.task_ref, structure_ref=candidate.structure_ref,
+                        scope_digest=candidate.scope_digest, type_ref=candidate.type_ref.value,
+                        verifier_ref=candidate.proof_obligation_verifier_ref,
+                    ) is True
+                except Exception:
+                    proof_ok = False
+                if not proof_ok:
+                    issues.append("STRUCTURAL_TYPE_PROOF_OBLIGATION_NOT_VERIFIED")
+
+        verify_semantics(assignment)
         definition = self.resolve(assignment.type_ref)
-        if definition is not None and definition.parent_type is not None:
+        if assignment.type_ref is StructuralType.LOCAL_MAPPING:
             if parent_assignment is None:
                 issues.append("STRUCTURAL_TYPE_PARENT_ASSIGNMENT_REQUIRED")
             else:
@@ -321,6 +385,7 @@ class StructuralTypeRegistry:
                 issues.extend(parent_assignment.validate(self))
                 if not verify_identity(parent_assignment):
                     issues.append("STRUCTURAL_TYPE_PARENT_IDENTITY_PROOF_NOT_VERIFIED")
+                verify_semantics(parent_assignment)
                 if not isinstance(parent_classification, StructureInformationClassification):
                     issues.append("STRUCTURAL_TYPE_PARENT_INFORMATION_CLASSIFICATION_REQUIRED")
                 else:

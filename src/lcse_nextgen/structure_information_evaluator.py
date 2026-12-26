@@ -1,4 +1,4 @@
-"""Task-relative execution of the four-axis / 24-type structure-information taxonomy."""
+"""Task-relative execution and verification of structure-information classifications."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -33,9 +33,13 @@ class StructureInformationTaskContract:
     required_type_refs: tuple[StructureInformationType, ...] = ()
     forbidden_type_refs: tuple[StructureInformationType, ...] = ()
     evidence_required: bool = True
+    element_necessity_required: bool = True
+    type_selection_required: bool = True
     proof_obligations_required: bool = True
-    evidence_verifier_ref: str = ""
-    proof_obligation_verifier_ref: str = ""
+    evidence_verifier_ref: str = "checker:structure-information-evidence:v1"
+    element_necessity_verifier_ref: str = "checker:structure-information-element-necessity:v1"
+    type_selection_verifier_ref: str = "checker:structure-information-selection:v1"
+    proof_obligation_verifier_ref: str = "checker:structure-information-proof:v1"
     version: str = "LCSE-STRUCTURE-INFORMATION-TASK-CONTRACT/1.0.0"
 
     def body(self) -> dict[str, Any]:
@@ -51,8 +55,12 @@ class StructureInformationTaskContract:
             "required_type_refs": values(self.required_type_refs),
             "forbidden_type_refs": values(self.forbidden_type_refs),
             "evidence_required": self.evidence_required,
+            "element_necessity_required": self.element_necessity_required,
+            "type_selection_required": self.type_selection_required,
             "proof_obligations_required": self.proof_obligations_required,
             "evidence_verifier_ref": self.evidence_verifier_ref,
+            "element_necessity_verifier_ref": self.element_necessity_verifier_ref,
+            "type_selection_verifier_ref": self.type_selection_verifier_ref,
             "proof_obligation_verifier_ref": self.proof_obligation_verifier_ref,
             "version": self.version,
         }
@@ -68,28 +76,35 @@ class StructureInformationTaskContract:
         required_elements: tuple[StructuralElement, ...] = (StructuralElement.BOUNDARY,),
         required_type_refs: tuple[StructureInformationType, ...] = (),
         forbidden_type_refs: tuple[StructureInformationType, ...] = (),
-        evidence_required: bool = True, proof_obligations_required: bool = True,
+        evidence_required: bool = True, element_necessity_required: bool = True,
+        type_selection_required: bool = True, proof_obligations_required: bool = True,
         evidence_verifier_ref: str = "checker:structure-information-evidence:v1",
+        element_necessity_verifier_ref: str = "checker:structure-information-element-necessity:v1",
+        type_selection_verifier_ref: str = "checker:structure-information-selection:v1",
         proof_obligation_verifier_ref: str = "checker:structure-information-proof:v1",
     ) -> "StructureInformationTaskContract":
-        required_axes = tuple(sorted(required_axes, key=lambda x: x.value))
-        required_elements = tuple(sorted(required_elements, key=lambda x: x.value))
-        required_type_refs = tuple(sorted(required_type_refs, key=lambda x: x.value))
-        forbidden_type_refs = tuple(sorted(forbidden_type_refs, key=lambda x: x.value))
+        axes = tuple(sorted(required_axes, key=lambda x: x.value))
+        elements = tuple(sorted(required_elements, key=lambda x: x.value))
+        required_types = tuple(sorted(required_type_refs, key=lambda x: x.value))
+        forbidden_types = tuple(sorted(forbidden_type_refs, key=lambda x: x.value))
+        refs = (
+            evidence_verifier_ref if evidence_required else "",
+            element_necessity_verifier_ref if element_necessity_required else "",
+            type_selection_verifier_ref if type_selection_required else "",
+            proof_obligation_verifier_ref if proof_obligations_required else "",
+        )
         draft = cls(
             "pending", task_ref, structure_ref, scope_id, scope_digest,
-            required_axes, required_elements, required_type_refs, forbidden_type_refs,
-            evidence_required, proof_obligations_required,
-            evidence_verifier_ref if evidence_required else "",
-            proof_obligation_verifier_ref if proof_obligations_required else "",
+            axes, elements, required_types, forbidden_types,
+            evidence_required, element_necessity_required, type_selection_required,
+            proof_obligations_required, *refs,
         )
         return cls(
             "structure-information-task-contract-sha256:" + draft.contract_digest,
             task_ref, structure_ref, scope_id, scope_digest,
-            required_axes, required_elements, required_type_refs, forbidden_type_refs,
-            evidence_required, proof_obligations_required,
-            evidence_verifier_ref if evidence_required else "",
-            proof_obligation_verifier_ref if proof_obligations_required else "",
+            axes, elements, required_types, forbidden_types,
+            evidence_required, element_necessity_required, type_selection_required,
+            proof_obligations_required, *refs,
         )
 
     def validate(self, registry: StructureInformationTaxonomyRegistry) -> tuple[str, ...]:
@@ -127,12 +142,20 @@ class StructureInformationTaskContract:
                     issues.append("STRUCTURE_INFORMATION_REQUIRED_TYPE_UNKNOWN")
                 elif definition.meta_class not in self.required_axes:
                     issues.append("STRUCTURE_INFORMATION_REQUIRED_TYPE_AXIS_NOT_REQUIRED")
-        if not isinstance(self.evidence_required, bool) or not isinstance(self.proof_obligations_required, bool):
-            issues.append("STRUCTURE_INFORMATION_TASK_POLICY_INVALID")
-        if self.evidence_required and not valid_ref(self.evidence_verifier_ref):
-            issues.append("STRUCTURE_INFORMATION_EVIDENCE_VERIFIER_REF_REQUIRED")
-        if self.proof_obligations_required and not valid_ref(self.proof_obligation_verifier_ref):
-            issues.append("STRUCTURE_INFORMATION_PROOF_VERIFIER_REF_REQUIRED")
+        for flag in (
+            self.evidence_required, self.element_necessity_required,
+            self.type_selection_required, self.proof_obligations_required,
+        ):
+            if not isinstance(flag, bool):
+                issues.append("STRUCTURE_INFORMATION_TASK_POLICY_INVALID")
+        for required, ref, code in (
+            (self.evidence_required, self.evidence_verifier_ref, "EVIDENCE"),
+            (self.element_necessity_required, self.element_necessity_verifier_ref, "ELEMENT_NECESSITY"),
+            (self.type_selection_required, self.type_selection_verifier_ref, "TYPE_SELECTION"),
+            (self.proof_obligations_required, self.proof_obligation_verifier_ref, "PROOF"),
+        ):
+            if required and not valid_ref(ref):
+                issues.append("STRUCTURE_INFORMATION_" + code + "_VERIFIER_REF_REQUIRED")
         return tuple(sorted(set(issues)))
 
 
@@ -143,6 +166,8 @@ class StructureInformationEvaluationResult:
     classification_digest: str
     registry_digest: str
     verified_evidence_refs: tuple[str, ...] = ()
+    verified_element_necessity_refs: tuple[str, ...] = ()
+    verified_type_selection_refs: tuple[str, ...] = ()
     verified_proof_obligation_refs: tuple[str, ...] = ()
     unknown_refs: tuple[str, ...] = ()
     conflict_refs: tuple[str, ...] = ()
@@ -163,6 +188,8 @@ class StructureInformationEvaluationResult:
             "status": self.status.value, "contract_digest": self.contract_digest,
             "classification_digest": self.classification_digest, "registry_digest": self.registry_digest,
             "verified_evidence_refs": self.verified_evidence_refs,
+            "verified_element_necessity_refs": self.verified_element_necessity_refs,
+            "verified_type_selection_refs": self.verified_type_selection_refs,
             "verified_proof_obligation_refs": self.verified_proof_obligation_refs,
             "unknown_refs": self.unknown_refs, "conflict_refs": self.conflict_refs,
             "invalid_refs": self.invalid_refs, "issues": self.issues,
@@ -189,6 +216,8 @@ def evaluate_structure_information_task(
     classification: StructureInformationClassification,
     *,
     evidence_verifier: Any = None,
+    element_necessity_verifier: Any = None,
+    type_selection_verifier: Any = None,
     proof_obligation_verifier: Any = None,
     registry: StructureInformationTaxonomyRegistry | None = None,
 ) -> StructureInformationEvaluationResult:
@@ -220,7 +249,19 @@ def evaluate_structure_information_task(
     conflicts: set[str] = set()
     invalid: set[str] = set()
     verified_evidence: set[str] = set()
+    verified_necessity: set[str] = set()
+    verified_selection: set[str] = set()
     verified_proofs: set[str] = set()
+
+    def record(verdict: str, ref: str, bucket: str, verified: set[str]) -> None:
+        if verdict == "TRUE":
+            verified.add(ref)
+        elif verdict == "FALSE":
+            invalid.add(bucket + ref)
+        elif verdict == "CONFLICT":
+            conflicts.add(bucket + ref)
+        else:
+            unknown.add(bucket + ref)
 
     for meta in contract.required_axes:
         assessment = axes[meta]
@@ -240,14 +281,7 @@ def evaluate_structure_information_task(
                     scope_digest=contract.scope_digest, axis=meta.value,
                     verifier_ref=contract.evidence_verifier_ref,
                 )
-                if verdict == "TRUE":
-                    verified_evidence.add(ref)
-                elif verdict == "FALSE":
-                    invalid.add("evidence:" + ref)
-                elif verdict == "CONFLICT":
-                    conflicts.add("evidence:" + ref)
-                else:
-                    unknown.add("evidence:" + ref)
+                record(verdict, ref, "evidence:", verified_evidence)
 
     for element in contract.required_elements:
         assessment = elements[element]
@@ -267,14 +301,17 @@ def evaluate_structure_information_task(
                     scope_digest=contract.scope_digest, element=element.value,
                     verifier_ref=contract.evidence_verifier_ref,
                 )
-                if verdict == "TRUE":
-                    verified_evidence.add(ref)
-                elif verdict == "FALSE":
-                    invalid.add("evidence:" + ref)
-                elif verdict == "CONFLICT":
-                    conflicts.add("evidence:" + ref)
-                else:
-                    unknown.add("evidence:" + ref)
+                record(verdict, ref, "evidence:", verified_evidence)
+        if contract.element_necessity_required:
+            necessity_ref = "element-necessity:" + element.value
+            verdict = _verdict(
+                element_necessity_verifier, necessity_ref,
+                task_ref=contract.task_ref, structure_ref=contract.structure_ref,
+                scope_id=contract.scope_id, scope_digest=contract.scope_digest,
+                element=element.value, reason_code=assessment.reason_code,
+                verifier_ref=contract.element_necessity_verifier_ref,
+            )
+            record(verdict, necessity_ref, "necessity:", verified_necessity)
 
     selected = set(classification.type_refs)
     for type_ref in contract.required_type_refs:
@@ -297,9 +334,18 @@ def evaluate_structure_information_task(
         item for item in classification.type_refs
         if registry.resolve(item) is not None and registry.resolve(item).meta_class in relevant_axes
     }.union(contract.required_type_refs)
-    if contract.proof_obligations_required:
-        for type_ref in sorted(relevant_types, key=lambda item: item.value):
-            definition = registry.resolve(type_ref)
+    for type_ref in sorted(relevant_types, key=lambda item: item.value):
+        definition = registry.resolve(type_ref)
+        if contract.type_selection_required:
+            verdict = _verdict(
+                type_selection_verifier, definition.selection_rule_ref,
+                task_ref=contract.task_ref, structure_ref=contract.structure_ref,
+                scope_id=contract.scope_id, scope_digest=contract.scope_digest,
+                type_ref=type_ref.value, applicability_boundary=definition.boundary,
+                verifier_ref=contract.type_selection_verifier_ref,
+            )
+            record(verdict, definition.selection_rule_ref, "selection:", verified_selection)
+        if contract.proof_obligations_required:
             for proof_ref in definition.proof_obligation_refs:
                 verdict = _verdict(
                     proof_obligation_verifier, proof_ref, task_ref=contract.task_ref,
@@ -307,14 +353,7 @@ def evaluate_structure_information_task(
                     scope_digest=contract.scope_digest, type_ref=type_ref.value,
                     verifier_ref=contract.proof_obligation_verifier_ref,
                 )
-                if verdict == "TRUE":
-                    verified_proofs.add(proof_ref)
-                elif verdict == "FALSE":
-                    invalid.add("proof:" + proof_ref)
-                elif verdict == "CONFLICT":
-                    conflicts.add("proof:" + proof_ref)
-                else:
-                    unknown.add("proof:" + proof_ref)
+                record(verdict, proof_ref, "proof:", verified_proofs)
 
     status = (
         StructureInformationEvaluationStatus.INVALID if invalid else
@@ -324,7 +363,8 @@ def evaluate_structure_information_task(
     )
     return StructureInformationEvaluationResult(
         status, contract.contract_digest, classification.classification_digest, registry_digest,
-        tuple(sorted(verified_evidence)), tuple(sorted(verified_proofs)),
+        tuple(sorted(verified_evidence)), tuple(sorted(verified_necessity)),
+        tuple(sorted(verified_selection)), tuple(sorted(verified_proofs)),
         tuple(sorted(unknown)), tuple(sorted(conflicts)), tuple(sorted(invalid)), (),
     )
 
@@ -335,11 +375,15 @@ def verify_structure_information_task_evaluation(
     result: StructureInformationEvaluationResult,
     *,
     evidence_verifier: Any = None,
+    element_necessity_verifier: Any = None,
+    type_selection_verifier: Any = None,
     proof_obligation_verifier: Any = None,
     registry: StructureInformationTaxonomyRegistry | None = None,
 ) -> bool:
     expected = evaluate_structure_information_task(
         contract, classification, evidence_verifier=evidence_verifier,
+        element_necessity_verifier=element_necessity_verifier,
+        type_selection_verifier=type_selection_verifier,
         proof_obligation_verifier=proof_obligation_verifier, registry=registry,
     )
     return expected == result and expected.result_digest == result.result_digest
