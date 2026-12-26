@@ -156,3 +156,13 @@ Next coding order: R01-R03 (reuse existing derivation artifact/denial witness an
 - **R01 remains PARTIAL — NOT ACCEPTED.** No claim is made that the relation-root certificate has passed a real V6 independent checker round-trip, that the coordinator has completed a non-mocked replay-to-admission pass, or that the complete R01 artifact/witness trail has passed durable PostgreSQL write/readback and tamper/revocation/scope-invalidation acceptance.
 - R02–R11 remain SPECIFIED only. No SCO work is authorized or started. The mandatory sequence remains R01 E2E closure → R02–R11 independent implementation/acceptance → all-thirteen relation acceptance → ODC-05 formal close → SCO.
 - Next implementation task remains inside ODC-05-R01: compose and exercise a real typed relation-root certificate + V6 bundle using the existing artifact, source-attestation, checker, replay and admission components; remove mocks at the integration boundary; then add durable PostgreSQL readback and adversarial cases. Do not create a parallel replay engine or duplicate ODC-08 infrastructure.
+
+
+## Live repository verification — 2026-12-27
+
+- Branch: research/open-domain-application-closure-2026-12-26
+- API-reported repository pushed_at: 2026-12-26T19:16:27Z
+- Live HEAD: f669e4cf91cd24477a1ca11cb0ef331977c9b476f4938e8a1ec673525c14f54c
+- Current-head Actions run: 51995704040 — SUCCESS (Python 3.11/3.12/3.13, PostgreSQL 16 tenant/RLS/store integration, Alpha Compose/API image validation).
+- This CI result validates the current research-kernel tree, not R01 acceptance. R01 remains PARTIAL / NOT ACCEPTED; R02–R11 remain SPECIFIED only. The full relation-root V6 independent replay → admission → PostgreSQL readback path is still the next R01 acceptance boundary.
+- The eleven-relation program gate supersedes older conditional wording: all ODC-05-R01..R11 must be accepted before SCO starts. ODC-01..04 and ODC-06..10 infrastructure is reused and not rebuilt.
