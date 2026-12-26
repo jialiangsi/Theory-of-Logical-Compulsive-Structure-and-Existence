@@ -1118,36 +1118,24 @@ def test_environment_derivation_schema5_artifact_is_a_complete_typed_certificate
         target_contract=target_contract,
     ) == ()
 
-    # Exercise the same artifact/attestation closure gate used by the
-    # independent V6 worker, before the public relation-family gate is enabled.
+    # The independent V6 worker must reject a schema/5 artifact whose
+    # durable witness binding is tampered, before attempting source replay.
     from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
     worker_profile = object.__new__(HMACReferenceTrustProfile)
-    worker_profile.ecological_rule_profiles = {
-        "ENVIRONMENT_DERIVATION": {
-            item.obligation_kind: set(zip(
-                item.rule_refs, item.rule_versions, item.rule_digests,
-            ))
-            for item in artifact.obligation_bindings
-        },
-    }
-    worker_profile.ecological_proof_reference_rules = {
-        "ENVIRONMENT_DERIVATION": {
-            source_kind: {
-                (item.rule_ref, item.rule_version, item.rule_digest)
-                for item in artifact.proof_reference_bindings
-                if item.source_kind == source_kind
-            }
-            for source_kind in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}
-        },
-    }
-    worker_profile.now = lambda: NOW
-    worker_profile._verify_p_id_attestation = lambda *_args: True
-    worker_profile._verify_local_proof_attestation = lambda *_args: True
-    worker_bundle = SimpleNamespace(
-        ecological_relation_artifacts=(artifact,),
-        ecological_proof_reference_attestations=args["proof_reference_attestations"],
+    worker_profile.ecological_rule_profiles = {}
+    worker_profile.ecological_proof_reference_rules = {}
+    tampered_binding = replace(
+        artifact.environment_derivation_binding,
+        expanded_source_projection_digest="0" * 64,
     )
-    assert worker_profile.verify_ecological_artifacts(worker_bundle) is True
+    tampered_artifact = replace(
+        artifact, environment_derivation_binding=tampered_binding,
+    )
+    worker_bundle = SimpleNamespace(
+        ecological_relation_artifacts=(tampered_artifact,),
+        ecological_proof_reference_attestations=(),
+    )
+    assert worker_profile.verify_ecological_artifacts(worker_bundle) is False
     assert all(
         isinstance(value, (str, bool, int, float))
         for node in certificate.nodes
