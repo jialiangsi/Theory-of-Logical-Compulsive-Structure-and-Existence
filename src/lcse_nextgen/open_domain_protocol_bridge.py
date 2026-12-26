@@ -141,7 +141,7 @@ class OpenDomainProtocolHandoffService:
             or not result.evidence_snapshot_digest
             or result.identity_revalidation_required
             or result.scope_reduction_required
-            or result.relation_value not in {"NOT_REQUIRED", "SATISFIED"}
+            or result.relation_value not in {"NOT_REQUIRED", "SATISFIED", "TRUE"}
         ):
             raise ValueError("OPEN_DOMAIN_PROTOCOL_OPEN_DOMAIN_RESULT_NOT_EXECUTABLE")
         candidate_result = self._candidate_result(result, candidate_id)

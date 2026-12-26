@@ -177,6 +177,11 @@ def test_open_domain_admission_hands_off_only_with_matching_ed25519_p_id_scope()
     assert handoff.protocol_hash
     assert handoff.lifecycle_state == "VALIDATING"
     assert len(runtime.calls) == 1
+    true_handoff = service.handoff(
+        replace(result, relation_value="TRUE"), candidate_id, sir, now=now,
+    )
+    assert true_handoff.candidate_id == candidate_id
+    assert len(runtime.calls) == 2
     protocol, persisted_sir = runtime.calls[0]
     assert protocol.p_id_trust_receipt_ref == receipt.receipt_ref
     assert protocol.p_id_certificate_ref == receipt.certificate_ref

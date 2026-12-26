@@ -121,7 +121,7 @@ class OpenDomainProtocolApplicationService:
         # Evaluate the relation gate before candidate lookup. A correctly
         # blocked relation-bearing run may have no candidates at all, and its
         # failure must remain the relation gate, not a misleading candidate error.
-        if result.relation_value not in {"NOT_REQUIRED", "SATISFIED"}:
+        if result.relation_value not in {"NOT_REQUIRED", "SATISFIED", "TRUE"}:
             raise ValueError("OPEN_DOMAIN_PROTOCOL_RELATION_GATE_NOT_SATISFIED")
         if not getattr(closure, "deterministic_closed", False):
             raise ValueError("OPEN_DOMAIN_PROTOCOL_APPLICATION_NOT_DETERMINISTICALLY_CLOSED")
