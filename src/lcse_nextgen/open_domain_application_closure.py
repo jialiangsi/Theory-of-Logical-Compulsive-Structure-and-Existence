@@ -493,6 +493,7 @@ class OpenDomainApplicationClosureAdapter:
         presentation_dependencies = tuple(
             Dependency(item.obligation_ref, dependency_state[item.status], True, item.evidence_refs)
             for item in runtime
+            if item.obligation_ref != "presentation:canonical-result"
         )
         if ObligationStatus.INVALID in statuses.values():
             computation_state = ComputationState.INVALID
