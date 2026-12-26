@@ -412,8 +412,18 @@ class StructureReductionPlan:
         }
 
     @property
-    def m3_decision_enabled(self) -> bool:
+    def m3_identity_checks_enabled(self) -> bool:
+        # NON_DECISIONAL suppresses complement exhaustiveness, not core identity checks.
+        return True
+
+    @property
+    def m3_complement_exhaustiveness_enabled(self) -> bool:
         return self.logic_protocol_mode is LogicProtocolMode.CLASSICAL_BINARY
+
+    @property
+    def m3_decision_enabled(self) -> bool:
+        # Compatibility alias: this denotes complement-exhaustiveness decision only.
+        return self.m3_complement_exhaustiveness_enabled
 
     @property
     def plan_digest(self) -> str:

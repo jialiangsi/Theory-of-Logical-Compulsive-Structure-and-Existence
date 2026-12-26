@@ -111,6 +111,9 @@
 
 `StructureInformationTaxonomyRegistry` 的四元类/24细类和五要素必要性评估继续独立运行：五维预判负责“选择哪一种还原/约束分支”，四元类/24细类负责“当前结构信息属于哪些类型”，五要素负责“当前目标需要哪些结构要件”。三者必须通过 task/scope/structure/evidence digest 绑定，不得互相替代。
 
+
+
+非判定性分支必须区分 M3 的两个职责：仍保留核心身份检查（`m3_identity_checks_enabled=true`），只关闭 M3 补集穷尽性（`m3_complement_exhaustiveness_enabled=false`）。不得把“非判定性”解释成完全取消 M3 身份核验。该语义与既有 `locality.bind_reduction_branch_meta_logic` 保持一致。
 ## 4. 结构信息分类和五要素
 
 四个元类、24种细分类是正交结构信息维度，不是互斥单枚举，也不是五维预判的替代品。分类结果应绑定结构、任务、局域 scope、来源版本和证据。
