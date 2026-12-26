@@ -11,10 +11,17 @@ from lcse_nextgen.open_domain_application import (
     AuthenticatedPrincipal, OpenDomainApplicationService, TenantContextProvider,
 )
 from lcse_nextgen.open_domain_scope import (
-    EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot,
+    EvidenceDomainEntry, EvidenceDomainSnapshot, ObjectDomainEntry, ObjectDomainSnapshot,
     OpenDomainScopeSnapshot, SemanticBinding, SemanticDomainSnapshot,
 )
 from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.structure_preclassification import (
+    CategoryLogicMode, CriterionMode, EcologicalMode, IdentityDynamicsMode,
+    PreclassificationDimension, PreclassificationStatus,
+    StructurePreclassification, StructurePreclassificationAssessment,
+    StructurePreclassificationEvaluationResult, StructurePreclassificationEvaluationStatus,
+    TemporalBindingMode,
+)
 
 
 NOW = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
@@ -148,7 +155,7 @@ class Pipeline:
         return SimpleNamespace(request_id=request.request_id)
 
 
-def service(*, principal_valid=True, claim_allowed=True, quota_allowed=True, scope=None):
+def service(*, principal_valid=True, claim_allowed=True, quota_allowed=True, scope=None, preflight_resolver=None):
     tenant_context = TenantContextProvider()
     pipeline = Pipeline(tenant_context)
     authorizer = ClaimAuthorizer(claim_allowed)
@@ -157,6 +164,7 @@ def service(*, principal_valid=True, claim_allowed=True, quota_allowed=True, sco
     app = OpenDomainApplicationService(
         pipeline, tenant_context, PrincipalVerifier(principal_valid),
         authorizer, limiter, scope_resolver=resolver, clock=lambda: NOW,
+        structure_preclassification_preflight_resolver=preflight_resolver,
     )
     return app, tenant_context, pipeline, authorizer, limiter, resolver
 
@@ -565,3 +573,62 @@ def test_external_manifest_verifier_is_bound_and_rejection_fails_closed():
     assert closure.bound_result.closure.status is ApplicationClosureStatus.INVALID_CONTRACT
     assert not closure.application_closed
     assert not closure.deterministic_closed
+
+
+
+def test_unknown_structure_preclassification_blocks_pipeline_before_execution():
+    dimensions = (
+        (PreclassificationDimension.CATEGORY_LOGIC, CategoryLogicMode.ORDINARY_A_NOT_A.value),
+        (PreclassificationDimension.IDENTITY_DYNAMICS, IdentityDynamicsMode.STATIC.value),
+        (PreclassificationDimension.TEMPORAL_BINDING, TemporalBindingMode.NON_TEMPORAL.value),
+        (PreclassificationDimension.CRITERION_MODE, CriterionMode.CONVENTIONAL_STANDARD.value),
+        (PreclassificationDimension.ECOLOGICAL_MODE, EcologicalMode.SINGLE_STRUCTURE.value),
+    )
+    assessments = tuple(
+        StructurePreclassificationAssessment(
+            dimension, PreclassificationStatus.CLASSIFIED, value,
+            reason_code="task-preflight-classification",
+            evidence_refs=(f"evidence:{dimension.value.lower()}",),
+        )
+        for dimension, value in dimensions
+    )
+    preclassification = StructurePreclassification.create(
+        task_ref="task:alpha", scope_id="scope:alpha", claim_ref="claim:alpha",
+        structure_refs=("subject:alpha",), assessments=assessments,
+    )
+    evidence_entries = tuple(sorted((
+        EvidenceDomainEntry(
+            f"evidence:{dimension.value.lower()}", "source:alpha",
+            digest({"evidence": dimension.value}), "ACTIVE",
+            (NOW - timedelta(minutes=1)).isoformat(),
+            claim_ref="claim:alpha", scope_ref="scope:alpha",
+        )
+        for dimension, _ in dimensions
+    ), key=lambda item: item.evidence_ref))
+    base = scope_snapshot()
+    snapshot = replace(
+        base,
+        target_contract_ref="proof-target-contract:" + "c" * 64,
+        evidence_domain=EvidenceDomainSnapshot(
+            "evidence-snapshot:alpha", NOW.isoformat(), evidence_entries,
+        ),
+        structure_preclassification=preclassification,
+    )
+    blocked_evaluation = StructurePreclassificationEvaluationResult(
+        StructurePreclassificationEvaluationStatus.UNKNOWN,
+        preclassification.preclassification_digest,
+        unknown_refs=("preclassification:category",),
+    )
+    app, _, pipeline, _, _, _ = service(
+        scope=snapshot,
+        preflight_resolver=lambda request_value, scope_value: blocked_evaluation,
+    )
+    request_value = replace(
+        request(),
+        scope_snapshot_ref="open-domain-scope-sha256:" + snapshot.scope_digest,
+    )
+    result = app.execute(principal(), request_value, idempotency_key="run:preflight-unknown")
+    assert pipeline.calls == []
+    assert result.overall_status == "PRECLASSIFICATION_UNKNOWN"
+    assert result.application_closure is not None
+    assert result.application_closure.structure_preclassification_evaluation == blocked_evaluation

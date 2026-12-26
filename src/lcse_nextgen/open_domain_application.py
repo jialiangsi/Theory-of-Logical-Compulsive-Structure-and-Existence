@@ -147,6 +147,7 @@ class OpenDomainApplicationService:
         outside_scope_policy: OutsideScopePolicy = OutsideScopePolicy.REPORT_OUT_OF_SCOPE,
         structure_information_evaluation_resolver: Callable[[OpenDomainRequest, OpenDomainScopeSnapshot, OpenDomainRunResult], Any | None] | None = None,
         structure_preclassification_evaluation_resolver: Callable[[OpenDomainRequest, OpenDomainScopeSnapshot, OpenDomainRunResult], Any | None] | None = None,
+        structure_preclassification_preflight_resolver: Callable[[OpenDomainRequest, OpenDomainScopeSnapshot], Any] | None = None,
         manifest_verifier: Callable[[Any], bool] | None = None,
         manifest_verifier_ref: str = OpenDomainApplicationClosureAdapter.DEFAULT_MANIFEST_VERIFIER_REF,
     ):
@@ -183,6 +184,9 @@ class OpenDomainApplicationService:
         if structure_preclassification_evaluation_resolver is not None and not callable(structure_preclassification_evaluation_resolver):
             raise ValueError("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_EVALUATION_RESOLVER_INVALID")
         self.structure_preclassification_evaluation_resolver = structure_preclassification_evaluation_resolver
+        if structure_preclassification_preflight_resolver is not None and not callable(structure_preclassification_preflight_resolver):
+            raise ValueError("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_PREFLIGHT_RESOLVER_INVALID")
+        self.structure_preclassification_preflight_resolver = structure_preclassification_preflight_resolver
         self.closure_adapter = OpenDomainApplicationClosureAdapter(
             manifest_verifier=manifest_verifier,
             manifest_verifier_ref=manifest_verifier_ref,
@@ -273,6 +277,61 @@ class OpenDomainApplicationService:
                 target_contract_resolver(scope_snapshot, principal, now=instant)
                 if callable(target_contract_resolver) else None
             )
+            structure_preclassification_evaluation = None
+            if scope_snapshot.structure_preclassification is not None:
+                if self.structure_preclassification_preflight_resolver is None:
+                    raise PermissionError(
+                        "OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_PREFLIGHT_REQUIRED"
+                    )
+                from .structure_preclassification import (
+                    StructurePreclassificationEvaluationResult,
+                    StructurePreclassificationEvaluationStatus,
+                )
+                structure_preclassification_evaluation = (
+                    self.structure_preclassification_preflight_resolver(
+                        normalized_request, scope_snapshot,
+                    )
+                )
+                if not isinstance(
+                    structure_preclassification_evaluation,
+                    StructurePreclassificationEvaluationResult,
+                ):
+                    raise ValueError(
+                        "OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_PREFLIGHT_RESULT_INVALID"
+                    )
+                if (
+                    structure_preclassification_evaluation.preclassification_digest
+                    != scope_snapshot.structure_preclassification.preclassification_digest
+                ):
+                    raise PermissionError(
+                        "OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_PREFLIGHT_BINDING_MISMATCH"
+                    )
+                if structure_preclassification_evaluation.status is not StructurePreclassificationEvaluationStatus.DETERMINATE:
+                    blocked_status = structure_preclassification_evaluation.status.value
+                    blocked_result = OpenDomainRunResult(
+                        request_id=normalized_request.request_id,
+                        claim_id=normalized_request.claim.claim_id,
+                        scope_id=normalized_request.scope_id,
+                        candidates=(),
+                        completed_at=instant.isoformat(),
+                        input_scope_digest=scope_snapshot.scope_digest,
+                        result_scope_digest=scope_snapshot.scope_digest,
+                        overall_status="PRECLASSIFICATION_" + blocked_status,
+                    )
+                    closure = self.closure_adapter.evaluate(
+                        normalized_request, scope_snapshot, blocked_result,
+                        outside_scope_policy=self.outside_scope_policy,
+                        target_contract=target_contract,
+                        structure_preclassification_evaluation=structure_preclassification_evaluation,
+                    )
+                    return replace(
+                        blocked_result,
+                        application_closure=closure,
+                        overall_status=(
+                            "APPLICATION_NOT_CLOSED" if not closure.application_closed
+                            else "PRECLASSIFICATION_" + blocked_status
+                        ),
+                    )
             run_result = self.pipeline.run_scoped(
                 normalized_request, scope_snapshot,
                 tenant_ref=principal.tenant_ref,
@@ -286,14 +345,16 @@ class OpenDomainApplicationService:
                     normalized_request, scope_snapshot, run_result,
                 ) if self.structure_information_evaluation_resolver is not None else None
             )
-            structure_preclassification_evaluation = (
-                self.structure_preclassification_evaluation_resolver(
-                    normalized_request, scope_snapshot, run_result,
-                ) if (
-                    scope_snapshot.structure_preclassification is not None
-                    and self.structure_preclassification_evaluation_resolver is not None
-                ) else None
-            )
+            if (
+                scope_snapshot.structure_preclassification is not None
+                and structure_preclassification_evaluation is None
+                and self.structure_preclassification_evaluation_resolver is not None
+            ):
+                structure_preclassification_evaluation = (
+                    self.structure_preclassification_evaluation_resolver(
+                        normalized_request, scope_snapshot, run_result,
+                    )
+                )
             closure = self.closure_adapter.evaluate(
                 normalized_request, scope_snapshot, run_result,
                 outside_scope_policy=self.outside_scope_policy,
