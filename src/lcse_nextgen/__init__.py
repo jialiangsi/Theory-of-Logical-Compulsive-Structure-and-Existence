@@ -617,3 +617,24 @@ from .application_closure_manifest import (
 )
 __all__ += ["OutsideScopeDisposition", "TaskObligationDefinition", "TaskObligationManifest",
     "ManifestBoundClosureResult", "evaluate_manifest_bound_closure"]
+
+from .structural_type_taxonomy import (
+    StructuralType, StructuralOntologyLayer, StructuralTypeDefinition,
+    StructuralTypeAssignment, StructuralTypeRegistry, StructureOrthogonalClassification,
+)
+__all__ += [
+    "StructuralType", "StructuralOntologyLayer", "StructuralTypeDefinition",
+    "StructuralTypeAssignment", "StructuralTypeRegistry", "StructureOrthogonalClassification",
+]
+from .structure_information_taxonomy import (
+    StructureInformationMetaClass, StructureInformationType, StructureInformationTypeDefinition,
+    StructureInformationAxisStatus, StructureInformationAxisAssessment,
+    StructuralElement, StructuralElementStatus, StructuralElementAssessment,
+    StructureInformationClassification, StructureInformationTaxonomyRegistry,
+)
+__all__ += [
+    "StructureInformationMetaClass", "StructureInformationType", "StructureInformationTypeDefinition",
+    "StructureInformationAxisStatus", "StructureInformationAxisAssessment",
+    "StructuralElement", "StructuralElementStatus", "StructuralElementAssessment",
+    "StructureInformationClassification", "StructureInformationTaxonomyRegistry",
+]
