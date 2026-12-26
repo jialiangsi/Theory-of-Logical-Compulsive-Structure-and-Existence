@@ -23,6 +23,8 @@ class AlphaProviderBundle:
         issues = []
         if not callable(getattr(getattr(self.application, "service", None), "execute", None)):
             issues.append("ALPHA_PROVIDER_APPLICATION_INVALID")
+        if not callable(getattr(self.application, "verify_schema", None)):
+            issues.append("ALPHA_PROVIDER_POSTGRES_APPLICATION_REQUIRED")
         if not callable(self.readiness_probe):
             issues.append("ALPHA_PROVIDER_READINESS_PROBE_REQUIRED")
         if self.protocol_application is not None:
@@ -78,12 +80,33 @@ def create_alpha_app(bundle: AlphaProviderBundle, *, max_body_bytes: int = 1_048
     issues = bundle.validate()
     if issues:
         raise ValueError("|".join(issues))
+    def readiness_probe() -> bool:
+        try:
+            return (
+                bundle.application.verify_schema() is True
+                and bundle.readiness_probe() is True
+            )
+        except Exception:
+            return False
+
+    def protocol_readiness_probe() -> bool:
+        try:
+            return (
+                readiness_probe()
+                and bundle.protocol_readiness_probe is not None
+                and bundle.protocol_readiness_probe() is True
+            )
+        except Exception:
+            return False
+
     app = create_fastapi_app(
         bundle.application,
-        readiness_probe=bundle.readiness_probe,
+        readiness_probe=readiness_probe,
         max_body_bytes=max_body_bytes,
         protocol_application=bundle.protocol_application,
-        protocol_readiness_probe=bundle.protocol_readiness_probe,
+        protocol_readiness_probe=(
+            protocol_readiness_probe if bundle.protocol_application is not None else None
+        ),
     )
     if bundle.shutdown is not None:
         app.add_event_handler("shutdown", bundle.shutdown)

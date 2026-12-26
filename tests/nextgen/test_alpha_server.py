@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
 
 from lcse_nextgen.alpha_server import (
     AlphaProviderBundle, create_alpha_app, load_alpha_provider_bundle,
@@ -12,10 +13,13 @@ class _Service:
         raise AssertionError("test endpoint must not execute the application")
 
 
-def _bundle(**kwargs):
+def _bundle(*, schema_ok=True, provider_ready=True, **kwargs):
     return AlphaProviderBundle(
-        application=SimpleNamespace(service=_Service()),
-        readiness_probe=lambda: True,
+        application=SimpleNamespace(
+            service=_Service(),
+            verify_schema=lambda: schema_ok,
+        ),
+        readiness_probe=lambda: provider_ready,
         **kwargs,
     )
 
@@ -52,3 +56,22 @@ def test_alpha_provider_factory_loads_only_a_typed_bundle(monkeypatch):
     module.build = lambda: _bundle()
     monkeypatch.setitem(sys.modules, module.__name__, module)
     assert isinstance(load_alpha_provider_bundle("lcse_test_alpha_provider:build"), AlphaProviderBundle)
+
+
+
+def test_alpha_readiness_requires_postgres_schema_and_provider_readiness():
+    app = create_alpha_app(_bundle(schema_ok=False, provider_ready=True))
+    response = TestClient(app).get("/health/ready")
+    assert response.status_code == 503
+
+    ready_app = create_alpha_app(_bundle(schema_ok=True, provider_ready=True))
+    assert TestClient(ready_app).get("/health/ready").status_code == 200
+
+
+def test_alpha_bundle_rejects_non_postgres_application():
+    bundle = AlphaProviderBundle(
+        application=SimpleNamespace(service=_Service()),
+        readiness_probe=lambda: True,
+    )
+    with pytest.raises(ValueError, match="ALPHA_PROVIDER_POSTGRES_APPLICATION_REQUIRED"):
+        create_alpha_app(bundle)
