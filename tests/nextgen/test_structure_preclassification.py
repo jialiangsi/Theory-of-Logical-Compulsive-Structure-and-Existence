@@ -198,6 +198,8 @@ def test_closed_binary_opposition_requires_two_structures_and_opposition_relatio
     result = _evaluate(pre, scope, classifications)
     assert result.status is StructurePreclassificationEvaluationStatus.DETERMINATE
     assert ReductionBranch.CLOSED_BINARY_DUAL_CORE in result.plan.branches
+    assert result.plan.opposition_contract_ref == "opposition-contract:one"
+    assert result.plan.participant_reduction_proof_bindings == (("structure:one", "proof:one"), ("structure:two", "proof:two"))
     assert ReductionBranch.MULTI_STRUCTURE_SERIAL in result.plan.branches
     assert result.plan.optional_relation_ecology
 
@@ -221,6 +223,9 @@ def test_multi_structure_synchronous_branch_requires_joint_contract_and_reducer(
     result = _evaluate(pre, scope, classifications)
     assert result.status is StructurePreclassificationEvaluationStatus.DETERMINATE
     assert ReductionBranch.MULTI_STRUCTURE_SYNCHRONOUS in result.plan.branches
+    assert result.plan.synchronization_contract_ref == "sync-contract:one"
+    assert result.plan.shared_semantic_base_ref == "semantic-base:one"
+    assert result.plan.synchronous_reducer_ref == "executor:sync-reducer:v1"
     assert result.plan.optional_relation_ecology
 
 
@@ -275,7 +280,9 @@ def test_non_decisional_protocol_requires_explicit_trigger_and_disables_m3():
 
 def test_temporary_local_ontology_branch_is_explicitly_bound_to_contract():
     pre = _preclassification(temporary_local_contract_ref="temporary-contract:one")
-    assert ReductionBranch.TEMPORARY_LOCAL_ONTOLOGY in pre.derive_plan().branches
+    plan = pre.derive_plan()
+    assert ReductionBranch.TEMPORARY_LOCAL_ONTOLOGY in plan.branches
+    assert plan.temporary_local_contract_ref == "temporary-contract:one"
     scope = _scope(temporary_contract=SimpleNamespace(contract_ref="temporary-contract:one"))
     result = _evaluate(pre, scope, (_classification("structure:one"),))
     assert result.status is StructurePreclassificationEvaluationStatus.DETERMINATE
