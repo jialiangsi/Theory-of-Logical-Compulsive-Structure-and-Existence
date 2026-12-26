@@ -12,9 +12,12 @@ def _orthogonal(static, temporal):
     )
 
 
-def _assignment(type_ref, layer, **kwargs):
+def _assignment(
+    type_ref, layer, *, structure_ref="structure:one", task_ref="task:one",
+    scope_digest="a" * 64, **kwargs,
+):
     return StructuralTypeAssignment(
-        structure_ref="structure:one", task_ref="task:one", scope_digest="a" * 64,
+        structure_ref=structure_ref, task_ref=task_ref, scope_digest=scope_digest,
         type_ref=type_ref,
         orthogonal_classification=_orthogonal("STATIC", "NON_TEMPORAL"),
         rank_ref="rank:logic:3", semantic_version="sem:v1",
