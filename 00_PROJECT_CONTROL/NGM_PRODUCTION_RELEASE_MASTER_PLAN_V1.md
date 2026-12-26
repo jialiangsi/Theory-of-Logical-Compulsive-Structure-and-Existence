@@ -109,3 +109,12 @@ Final assembly uses a dependency manifest, not folder merging. Each module/schem
 - CI: `51971910503` SUCCESS (3 Python matrix jobs, PostgreSQL 16 integration, Alpha Compose/API image job).
 - Last commit message: `docs: add Alpha operator runbook and accept SCO-02 replay tests`.
 - No source-code changes are made by this planning synchronization.
+
+
+## Authoritative ODC-05 execution sequence correction — 2026-12-27
+
+The user has explicitly authorized completion of all eleven existing unformalized relations before proceeding to Stage 1 SCO integration. Therefore the earlier conditional wording (“only when a task requires it”) is superseded for this program: ODC-05-R01..R11 are now REQUIRED program work, not optional task dependencies. No relation enumeration is required at runtime; the full taxonomy is formalized once in the relation kernel and a task selects only its declared relation dependencies.
+
+Formal semantics draft: `01_THEORY_AND_COMPUTATION/ODC_05_ELEVEN_RELATION_FORMAL_SEMANTICS_V0_1.md`. This draft defines bounded truth conditions, exclusions and R(S_n) proof obligations for all eleven, but does NOT mark any of the eleven implemented or accepted. They remain SPECIFIED / NOT IMPLEMENTED until durable witness schema, relation-specific executable verifier, independent checker replay, positive/negative/adversarial tests, scope invalidation and admission/SIR integration pass. ODC-05 as a whole is OPEN; ODC-00..04 and ODC-06..10 infrastructure remains closed/accepted within its declared scope and must be reused.
+
+Next coding order: R01-R03 (reuse existing derivation artifact/denial witness and obligation machinery); R04 set relation; R05-R06 mapping/isomorphism; R07-R08 interaction/symbiosis; R09-R10 family/parasitic constraint; R11 recursion; then cross-kind confusion and full admission replay. Do not start SCO until all R01-R11 are ACCEPTED and ODC-05 closeout evidence is recorded.

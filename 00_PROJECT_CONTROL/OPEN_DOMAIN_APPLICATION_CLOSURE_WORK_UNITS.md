@@ -238,3 +238,12 @@ No new relation kinds may be added under ODC-05. ODC-05-R01..R11 are tracking ID
 ### Closeout rule
 
 ODC-00..10 remain closed for their declared task-local boundaries. ODC-05 relation backlog is explicitly tracked and is not a reason to reopen completed ODC-01..10 infrastructure. Reopen only the affected ODC-05-Rxx when its formalization is actually needed by a declared task or when the user explicitly authorizes completion of the entire thirteen-kind taxonomy. ODC-11 production deployment remains separate.
+
+
+## Authoritative ODC-05 program completion correction — 2026-12-27
+
+The previous addendum's “reopen only when a task requires it” disposition is superseded by the user's explicit instruction to complete the entire eleven-kind backlog before SCO. The eleven are program-required, while per-operation relation scanning remains prohibited.
+
+New normative draft: `01_THEORY_AND_COMPUTATION/ODC_05_ELEVEN_RELATION_FORMAL_SEMANTICS_V0_1.md`. It supplies distinct truth conditions, nearest-neighbor exclusions and R(S_n) obligations for R01..R11. Status is only SPECIFIED / NOT IMPLEMENTED. None of the eleven is yet ACCEPTED. ODC-05 is OPEN until each relation has an executable semantics implementation, persisted typed witness, independent proof replay, negative/boundary/adversarial tests, scope invalidation and admission gate acceptance. Do not move to SCO before all eleven close.
+
+ODC-00..04 and ODC-06..10 are not reopened; reuse their existing application closure, P(S)/P_id, proof replay, runtime, SIR and persistence foundations. ODC-11 production hardening remains separate.

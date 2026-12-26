@@ -1,0 +1,278 @@
+# ODC-05 — Formal Semantics Specification for the Eleven Unformalized Ecological Relations
+
+Version: 0.1.0 (formalization work baseline; NOT implementation acceptance)  
+Date: 2026-12-27  
+Parent taxonomy: `01_THEORY_AND_COMPUTATION/STRUCTURAL_RELATION_TAXONOMY_AND_PROOF_OBLIGATIONS.md`  
+Parent gate: `02_ARCHITECTURE/NGM_ECOLOGICAL_RELATION_ADMISSION_GATE_V1.md`
+
+## 0. Status and scope
+
+This document is a normative engineering formalization draft for exactly the eleven existing taxonomy entries currently declared not formalized. It adds no relation kinds. It does not change `ecological_relation_availability()`, does not enable admission, and does not authorize SIR/RuleProtocol execution. All eleven remain fail-closed until executable relation-specific checkers, durable witness serialization, independent replay, adversarial tests and integration are accepted.
+
+The existing two bounded formalized relations (boundary mutual exclusion and binary opposition) are out of scope and must not be reimplemented. `LOGICAL_ABSOLUTE_DOMAIN` remains a reserved independent-rank placeholder, not an ecological relation.
+
+## 1. Shared mathematical universe and notation
+
+A relation judgment is never context-free. Define its anchor:
+
+\[
+\Gamma=(L,\rho,\tau,\pi,\lambda,U_O,U_S,U_E,\Theta,V_R,B)
+\]
+
+where L is logic layer, rho rank, tau time/temporal frame, pi precision, lambda limitation standard, U_O object domain, U_S semantic domain, U_E evidence domain, Theta parameter assignment, V_R relation-semantics version, and B resource/decision budget. A proof is valid only for this exact anchor and the participant identity certificates it names.
+
+For each participant structure S_i:
+- P_i is its independently established P(S) identity core;
+- id_i is its P_id certificate/receipt;
+- Ext_Γ(S_i) is the extension recomputed by the pinned P_id checker over the frozen object domain and evidence snapshot;
+- CA_i means the independently verified collapse/identity-loss condition, not an API boolean;
+- R is the separately identified relation object;
+- R(S_n) is derived from participants' exclusive P(S) boundaries and the anchored boundary between them, never from the relation label or prose definition.
+
+A fact used by a relation checker must be a typed proof-node output in the compositional certificate graph, with a verified rule/version/digest, exact input-node references, exact scope/evidence/rule snapshot and independently replayed output digest. An opaque proof reference or caller-provided boolean is not a fact.
+
+## 2. Shared relation judgment
+
+For relation kind k, participants X and anchor Gamma, define:
+
+\[
+\Gamma\vdash R_k(X) : \{\textsf{PROVEN},\textsf{REFUTED},\textsf{INCONCLUSIVE},\textsf{CONFLICT}\}.
+\]
+
+- PROVEN requires every positive and exclusion obligation for k to be independently replayed.
+- REFUTED requires a checked counterexample to a necessary condition under the same closed scope; absence of evidence is not refutation.
+- INCONCLUSIVE covers missing/unknown/unclosed scope, proof, trust, budget or checker state.
+- CONFLICT requires independently supported incompatible positive and negative evidence under the same evidence policy.
+
+No other state is silently coerced to false or true. Only PROVEN may be admitted.
+
+## 3. Relation-specific contracts
+
+### ODC-05-R01 — LOGICAL_ENVIRONMENT_DERIVATION
+
+**Arity:** one source A and one or more generated independent structures B_i. **Direction:** A → B_i, but not an identity transformation of A.
+
+Positive truth condition:
+1. A has a valid, unchanged P_A/id_A under baseline anchor Gamma_0.
+2. A frozen environment-parameter delta DeltaTheta is independently established and belongs to the anchored environment boundary.
+3. Under Gamma_1 = Gamma_0 + DeltaTheta, one or more B_i have independently proven P(B_i)/P_id.
+4. The source-core preservation projection proves P_A(Gamma_0)=P_A(Gamma_1); no source CA or category transition occurs.
+5. Each B_i is identity-independent from A and from sibling B_j under the relevant exclusive-boundary test.
+6. The generation dependency is necessary under the declared finite candidate language and budget, rather than a mere observed correlation.
+
+Exclusions: source transformation/category change is evolution (R02), not derivation; an externally caused B without a necessary environment dependency is not derivation; B cannot be inserted into P(A).
+
+R(S_n) obligations: environment boundary identity; parameter delta and admissible range; source-core preservation; generated-structure identity; generation necessity; source/target independence; non-substitutability; two-way denial/collapse witness; proof dependency closure.
+
+### ODC-05-R02 — LOGICAL_ENVIRONMENT_EVOLUTION
+
+**Arity:** source A and one or more successor independent structures B_i. **Direction:** anchored environment transition A → B_i.
+
+Positive truth condition:
+1. A is proven at Gamma_0 with P_A/id_A.
+2. A specific environment delta is proven and bound to Gamma_1.
+3. A's former P(S) organization is independently shown to reorganize, collapse or break under Gamma_1, and its category/identity state changes (CA_A or a separately typed identity-transition result).
+4. B_i independently satisfy their own P(S)/P_id after the transition.
+5. B_i do not inherit A's P(S) or P_id; no identity-continuity shortcut is allowed.
+6. The transition is necessary under the declared model and evidence scope.
+
+Exclusions: if A's core remains unchanged, classify candidate as derivation R01; if B is merely a state update of the same identity, this relation is not proven.
+
+R(S_n): environment transition boundary; before/after P(S) certificates; source collapse/category-change proof; successor identity proof; no-inheritance proof; necessity; non-substitutability; temporal/scope order; counterfactual denial and dependency closure.
+
+### ODC-05-R03 — LOGICAL_NECESSARY_CAUSAL_POSITION_GENERATION
+
+**Arity:** exactly one cause-position A and one or more effect-position B_i. **Direction:** strict one-way causal-position order.
+
+Positive truth condition:
+1. A's P(S) and causal-position establishment are proven first.
+2. The complete exclusive logical boundary of A entails generation of B_i under the declared rule profile.
+3. No external environment input is a necessary premise for this generation.
+4. The order A ≺ B_i is strict; B_i cannot precede A or independently satisfy the same causal-position identity.
+5. The generation is irreversible within the declared temporal model.
+6. B_i's empirical execution/observation failure does not retroactively negate A's ontological/logical establishment.
+7. The generated effect-position is unique within the declared candidate universe, or all equivalent realizations are explicitly quotient-bound.
+
+Exclusions: synchronous mutual necessity without causal order is symbiosis R08; ordinary empirical causation with external necessary conditions is not this relation.
+
+R(S_n): cause identity; precedence; entailment; no-external-environment; irreversibility; effect dependency; non-reverse precedence; uniqueness; empirical-failure non-falsification; denial/collapse; closure.
+
+### ODC-05-R04 — LOGICAL_SET_RELATION
+
+**Arity:** one set-structure A and one or more independently complete child structures A_i.
+
+Positive truth condition:
+1. A's P(S) contains a proven set-membership/coverage boundary over the selected child identities.
+2. Each A_i has independent P(S)/P_id and is not merely a data fragment or label.
+3. The set relation proves the declared coverage and that the relevant set operation necessarily carries the selected children.
+4. CA(A_i) entails the corresponding loss/collapse of A's set relation under the declared set semantics.
+5. CA(A) does not, without an additional theorem, entail CA(A_i).
+6. Child identity and external set relation are distinct typed objects.
+
+Exclusions: simple aggregation without complete child structures; membership labels without coverage; assuming parent-to-child collapse symmetry.
+
+R(S_n): parent coverage boundary; child identity and membership; carry/operation semantics; asymmetric CA implication; non-substitutability; denial/collapse; duplicate/overlap policy; closure.
+
+### ODC-05-R05 — LOGICAL_CORRESPONDING_MAPPING
+
+**Arity:** one abstract/source A and one or more local target structures B_i.
+
+Positive truth condition:
+1. A has independently proven P(A)/P_id and remains unchanged.
+2. A mapping function is typed and versioned under a fixed application anchor, parameter assignment, precision and limitation standard.
+3. Mapping output B_i has independent local P(S)/P_id and is bound to the exact mapping result digest.
+4. Mapping is total over its declared source subdomain and has an explicit partial/undefined result outside it; no implicit totality over the open world.
+5. Mapping preserves only the declared invariants; it must not silently transfer source identity to B_i.
+6. Re-evaluation under changed parameters yields a new scoped mapping result, not mutation of A.
+
+Exclusions: isomorphism requires stronger bidirectional structure preservation (R06); mapping output is not A's identity; unbounded extrapolation is forbidden.
+
+R(S_n): source domain; target local domain; function/parameter semantics; precision and limit contract; invariant preservation; identity independence; coverage/undefined handling; non-substitutability; proof closure.
+
+### ODC-05-R06 — LOGICAL_ISOMORPHISM
+
+**Arity:** at least two independently identified structures. **Symmetry:** yes; the relation is transitive only where the same semantic signature and compatible anchor are maintained.
+
+Positive truth condition:
+1. Every participant has independent P(S)/P_id and independent ontology/application boundary.
+2. A bijection exists between the declared structural carriers.
+3. The bijection preserves and reflects every declared logical form, constraint rule and topology edge (both directions).
+4. The semantic basis, ontology boundary and application range remain independent; identity is not merged.
+5. Composition of accepted isomorphisms is checked only when anchors, signatures and carrier definitions are compatible.
+
+Exclusions: one-way mapping is insufficient; similarity, equal labels, equal outputs or partial homomorphism is insufficient; isomorphism is not identity.
+
+R(S_n): carrier closure; bijection/inverse; relation preservation and reflection; constraint/topology preservation; anchor compatibility; participant independence; composition/transitivity conditions; counterexample witness; proof closure.
+
+### ODC-05-R07 — LOGICAL_INTERACTION
+
+**Arity:** two or more participants. **Direction:** directed; one-way or two-way.
+
+Positive truth condition:
+1. Each participant has independent P(S)/P_id before interaction.
+2. A's parameter/state delta is proven and is an admissible input under B's declared input contract.
+3. B's transition function consumes that input within B's local self-consistency boundary.
+4. B's parameter/output changes and the changed output is independently recomputed.
+5. B retains P(S); if the input breaks B's core, interaction is not proven and the boundary-exclusion route must be evaluated separately.
+6. For two-way interaction, both directions are separately proven; reciprocity is never inferred from one direction.
+
+Exclusions: co-occurrence without input/output dependency; unauthorized external side effect; core-breaking input; inferred reverse edge.
+
+R(S_n): input/output contract; direction; transition rule; local consistency; before/after identity; state delta; evidence lineage; optional reverse-direction proof; denial/collapse and closure.
+
+### ODC-05-R08 — LOGICAL_SYMBIOSIS
+
+**Arity:** at least two participants. **Temporal form:** synchronous within one anchored logic layer, target and boundary; no causal ordering.
+
+Positive truth condition:
+1. Each participant has independently proven identity.
+2. Under the same anchor, each participant is necessary for the other's continued existence/valid operation, and the declared sufficiency conditions hold in both directions.
+3. Establishment and failure are synchronous under the declared temporal granularity.
+4. Neither participant is ordered as cause-position before the other.
+5. Outside the anchored scope, each participant may independently exist; this does not contradict scoped symbiosis.
+
+Exclusions: A→B irreversible sequence is R03; mere mutual benefit or interaction is insufficient; differing time anchors cannot establish synchrony.
+
+R(S_n): same-layer/target/boundary; mutual necessity; mutual sufficiency; synchronous generation; synchronous failure; absence of causal order; outside-scope independence; denial/collapse; closure.
+
+### ODC-05-R09 — LOGICAL_FAMILY_STRUCTURE
+
+**Arity:** one shared semantic basis/core and at least two independent family members.
+
+Positive truth condition:
+1. A shared semantic basis or lower-level core is independently established.
+2. Each member's derivation from the shared basis is proven.
+3. Distinct application layers, parameter assignments or endorsement mechanisms explain the necessary differentiation.
+4. Each member has independent P(S)/P_id after differentiation.
+5. Shared ancestry does not imply identity, equivalence or substitutability.
+6. Family membership is scoped to the shared basis/version; changed basis requires revalidation.
+
+Exclusions: similarity without shared proven basis; one structure duplicated under aliases; family label without member independence.
+
+R(S_n): shared basis identity; derivation lineage; differentiation rule; member identity; application/parameter distinctions; non-identity; non-substitutability; scope/version closure.
+
+### ODC-05-R10 — LOGICAL_PARASITIC_CONSTRAINT
+
+**Arity:** controller/source A and constrained participant B. **Direction:** strictly A → B.
+
+Positive truth condition:
+1. A and B are independently established structures.
+2. B's operating efficacy/stability/real-world effect is constrained by A's core boundary under the declared anchor.
+3. A's CA disables B's function/effect under the declared constraint rule.
+4. A's CA does not establish B's ontological CA; B may remain an independent existent structure while functionally disabled.
+5. B's parameter/function changes do not reciprocally CA A.
+6. Direction and non-reciprocity are independently verified.
+
+Exclusions: mutual dependence is symbiosis; ordinary interaction does not imply parasitic constraint; functional disablement must not be mislabeled ontological nonexistence.
+
+R(S_n): independent identities; controlling boundary; function/effect projection; A-CA → B-function-disabled; no A-CA → B-CA inference; no reciprocal B→A collapse; direction; counterfactual and closure.
+
+### ODC-05-R11 — LOGICAL_RECURSION_SELF_REFERENCE_FEEDBACK
+
+**Arity:** one dynamic structure A with an explicitly closed feedback loop.
+
+Positive truth condition:
+1. A has independently established P(S)/P_id and a versioned local self-consistency boundary.
+2. A's output is bound to a specific feedback input slot of the same A; no alias or external structure substitution is allowed.
+3. The feedback input is legal under A's own core constraints and the declared transition semantics.
+4. The transition is classified as positive acceleration, negative divergence or dynamic balance using a declared measurable state/order function; the classification cannot be a free-text label.
+5. Every transition preserves P(S), or an explicit, separately proved identity transition is emitted; silent identity drift is rejected.
+6. M1/M2 invariants, termination/resource bounds and oscillation/divergence policy remain binding.
+7. Self-reference is anchored and well-founded under the declared operational semantics; unanchored paradoxical self-reference is not admitted.
+
+Exclusions: arbitrary cyclic graph edges; recursion without state/termination semantics; output-as-input without identity-preserving legal slot; self-reference is not automatically a logical contradiction.
+
+R(S_n): self identity; feedback slot; output/input binding; transition function; local consistency; state/order measure; feedback classification; P(S) preservation; M1/M2; termination/resource bound; cycle/oscillation policy; proof closure.
+
+## 4. Shared R(S_n) derivation protocol (non-circular)
+
+For every relation kind, the relation-specific checker must:
+1. Freeze and validate Gamma and independently verified participant P(S)/P_id receipts.
+2. Derive participant exclusive boundaries from the P(S) certificates; do not use relation label or relation prose as a premise.
+3. Generate candidate relation constraints from the intersection/ordering/parameter boundary of participants.
+4. For each candidate c, independently check: denying R collapses the relation and affects the required participant identity/category; denying c collapses R and affects the required participant identity/category; c is non-substitutable; c is not redundant under complete exclusive-boundary coverage.
+5. Admit only the minimal complete candidate set as R(S_n) under the declared finite candidate language and budget. If the candidate language is incomplete or the budget is exhausted, return INCONCLUSIVE/SEARCH_INCOMPLETE, never MINIMAL.
+6. Bind every obligation to a typed certificate node and transitive dependency closure. Verify exact node output digest, rule identity/version/digest, scope/evidence/rule snapshots and tenant.
+7. Independently replay both positive obligations and relation-specific exclusions/counterfactuals.
+8. Persist the relation result, R(S_n), checker profile and scope digest immutably; changed participant identity, evidence, rule or anchor invalidates dependent proofs.
+
+## 5. Admission and runtime rules
+
+- No per-operation enumeration of all thirteen relation kinds. The task dependency manifest selects zero or more kinds.
+- If no relation dependency is declared, relation evaluation is skipped; this is not an error.
+- If a relation kind is selected but its checker/profile is absent or untrusted, result is INCONCLUSIVE and admission is denied.
+- A relation kind is marked FORMALIZED only after semantic spec, executable verifier, independent checker, persisted witness schema, proof replay, positive/negative/boundary/adversarial tests and scope invalidation tests all pass.
+- The generic `RelationKind` graph vocabulary is not a substitute for any LCSE ecological relation kind.
+
+## 6. Acceptance matrix and subunit state
+
+| Unit | Relation | Formal truth conditions specified | Executable checker | Independent replay | Status |
+|---|---|---:|---:|---:|---|
+| ODC-05-R01 | Environment derivation | Yes, draft | No | No | SPECIFIED / NOT IMPLEMENTED |
+| ODC-05-R02 | Environment evolution | Yes, draft | No | No | SPECIFIED / NOT IMPLEMENTED |
+| ODC-05-R03 | Necessary causal-position generation | Yes, draft | No | No | SPECIFIED / NOT IMPLEMENTED |
+| ODC-05-R04 | Set relation | Yes, draft | No | No | SPECIFIED / NOT IMPLEMENTED |
+| ODC-05-R05 | Corresponding mapping | Yes, draft | No | No | SPECIFIED / NOT IMPLEMENTED |
+| ODC-05-R06 | Isomorphism | Yes, draft | No | No | SPECIFIED / NOT IMPLEMENTED |
+| ODC-05-R07 | Interaction | Yes, draft | No | No | SPECIFIED / NOT IMPLEMENTED |
+| ODC-05-R08 | Symbiosis | Yes, draft | No | No | SPECIFIED / NOT IMPLEMENTED |
+| ODC-05-R09 | Family structure | Yes, draft | No | No | SPECIFIED / NOT IMPLEMENTED |
+| ODC-05-R10 | Parasitic constraint | Yes, draft | No | No | SPECIFIED / NOT IMPLEMENTED |
+| ODC-05-R11 | Recursion/self-reference feedback | Yes, draft | No | No | SPECIFIED / NOT IMPLEMENTED |
+
+This specification is not an acceptance record. The ODC-05 workstream remains OPEN until all eleven rows reach ACCEPTED or a separately documented NOT_REQUIRED_FOR_TASK disposition is explicitly authorized. The requested sequence is to finish all eleven before Stage 1 SCO integration begins.
+
+## 7. Required tests per relation
+
+Each Rxx must have at least: canonical positive witness; one counterexample per necessary condition; missing participant P_id; wrong tenant; stale scope; changed evidence digest; changed rule digest; incomplete candidate language; resource exhaustion; forged proof ref; incorrect R(S_n); redundant constraint; substituted participant; invalid rank/time/precision; replay determinism; serialization roundtrip; proof invalidation after each relevant delta. Relation-specific tests must distinguish it from its nearest taxonomy neighbor (R01/R02, R03/R08, R05/R06, R07/R10, R04/set-vs-composition).
+
+## 8. Engineering sequence
+
+1. R01–R03: environment derivation/evolution and causal-position semantics (reuse the existing first-wave witness/artifact/checker pipeline; do not create a second pipeline).
+2. R04: set relation with asymmetric CA law.
+3. R05–R06: mapping and isomorphism with explicit partial/bijection semantics.
+4. R07–R08: interaction and symbiosis with direction/time disambiguation.
+5. R09–R10: family and parasitic constraint with identity/function separation.
+6. R11: recursion/self-feedback with explicit state measure, M1/M2, and resource/termination policy.
+7. Cross-kind confusion suite and one admission-gate end-to-end test for each accepted kind.
+8. Close ODC-05 and only then begin remaining SCO integration work.
