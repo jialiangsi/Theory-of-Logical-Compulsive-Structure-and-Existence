@@ -1,32 +1,76 @@
 # Open-domain application-closure continuation checkpoint — 2026-12-26
 
-## Live recovery rule
-Before every resume, re-query repository API `pushed_at`, this branch HEAD, parent chain, changed files and latest Actions. This file is a handoff aid, not a substitute for live GitHub facts.
+## Mandatory live recovery
+
+Before every resume, query repository API `pushed_at`, all branches, this branch HEAD, parent chain, changed files and latest Actions. This file is a handoff aid, not a substitute for live GitHub facts.
 
 - Repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`
+- Only authorized repository. Do not read, cite, or operate the other two repositories.
 - Working branch: `research/open-domain-application-closure-2026-12-26`
-- Baseline parent: `fedbb2a9e4d22919b5aa46349f81d97add42c6b241370fbdc1964c4d1a0bbff2`
-- Normal continuous engineering checkpoint: `ad4e4a4d4dda46bad1970aaa4b68bc984d6ec54cde44f6be849b0b15dc03c3f0`
-- Later isolated patch retained separately: `fedbb2a9...` exact EAG-PS batch replay + migration 054 test expectation.
-- ODC-00/ODC-01 initial implementation: `8ca7a8a...`
-- ODC-01 correction: `85bfe9c...`
-- First run `51859771749` exposed 13 failures in the new test file: contract validation incorrectly required enum-value tuple ordering. This was corrected by canonicalizing the digest without requiring caller tuple order. The corrected commit's run `51859874974` was pending at checkpoint creation. Recheck; never claim green without results.
+- Current checkpoint at this update: `d8b56321df11a8e0eae0875832fb412c3e96d5101977218e9cd48a99d9b23155`
+- Repository API `pushed_at`: `2026-12-26T00:24:42Z`
+- Latest fully green Actions run: [51870489234](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/51870489234), conclusion SUCCESS, HEAD `d8b5632...`
+- main remains separate and has not been merged. Do not perform a blind merge.
 
-## Open-domain target
-Use `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_APPLICATION_CLOSURE_SPEC_V1.md` as the normative specification. Open-domain closure means the application closes its task-required local structure, relation, operation, proof, presentation and change-handling obligations while correctly preserving unknowns beyond its boundary. It is **not** exhaustive reconstruction of the unknown global universe. A task does not wait for all relation kinds; only task-required relations are dependencies.
+## Non-negotiable open-domain definition
 
-## Resume immediately at
-1. Verify run `51859874974`; inspect job logs if any failure.
-2. If green, update ODC-01 status and record exact test counts/run SHA in the work-unit ledger.
-3. Continue ODC-02: source-faithful registry for the four meta-classes and 24 structure-information types; preserve orthogonality and avoid collapsing the taxonomy into one mutually exclusive enum.
-4. Then ODC-03 seven-step executable structural reducer; ODC-04 P(S)/P_id local proof contract; ODC-05 typed relation/R(S_n) proof kernel; ODC-06 unified operation composition; ODC-07 presentation/readback; ODC-08 incremental expansion; ODC-09 S_target lifecycle; ODC-10 cross-domain adversarial acceptance; ODC-11 Alpha packaging/deployment.
-5. Do not repeat U12/U21/U22/U23.
+**Open-domain application closure is task-local application closure, not exhaustive reconstruction of an unknown global universe.**
 
-## Current files introduced
-- `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_APPLICATION_CLOSURE_SPEC_V1.md`
-- `00_PROJECT_CONTROL/OPEN_DOMAIN_APPLICATION_CLOSURE_WORK_UNITS.md`
-- `src/lcse_nextgen/application_closure.py`
-- `tests/nextgen/test_application_closure.py`
+An application reconstructs and computes only the structures, relations, operations, evidence and proof obligations actually required by the current task. It must return a complete, scoped, verifiable result and correctly preserve out-of-scope unknowns, unsupported semantics, evidence insufficiency, conflicts, resource limits and future changes. Unrelated unknown global data and optional non-required records do not create dependencies and do not block a task. A required unknown or conflict is explicitly handled, not relabelled as success.
 
-## No unsupported claims
-The first implementation is a typed obligation-closure evaluator; it is not yet wired into every OpenDomainPipeline exit. It must not be described as complete application closure until integration, proof binding, scope expansion and acceptance suites pass.
+The normative definition and equations are in:
+- `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md`
+- `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_LOCALITY_AND_REDUCTION_BRANCHES.md`
+- `01_THEORY_AND_COMPUTATION/STRUCTURAL_RELATION_TAXONOMY_AND_PROOF_OBLIGATIONS.md`
+
+V1 `OPEN_DOMAIN_APPLICATION_CLOSURE_SPEC_V1.md` is retained as historical baseline; V2 is normative.
+
+## Theory/architecture synchronization completed
+
+- Formal model V2: local task frame, S_target four elements, P(S)/P_id/P_task/P_exec/R(S_n), seven-step reduction, five preclassification dimensions, four meta-classes/24 type IDs, five structural elements, task-required relation semantics, manifest-bound closure, explicit out-of-scope dispositions, canonical presentation, three-axis incremental closure, resource and proof boundaries.
+- Structural computation orchestration V1: separate post-ODC stage for five-element necessity, S_target stabilization/full stability, Event/affair state, instantaneous/non-instantaneous lifecycle, Nmind, ThinkGraph multidimensional integration/path choice, and learning/knowledge/algorithm memory with approval and private-asset isolation.
+- Combined engineering registry: ODC-00..11 and SCO-01..08 have separate IDs, dependencies and acceptance evidence.
+
+## Current code and CI facts
+
+### Implemented and tested in current checkpoint
+
+- `application_closure.py`: typed local closure contract/result; explicit terminal states; iterative (non-recursive) dependency cycle detection.
+- Required obligations alone form the task dependency graph. Optional `NOT_REQUIRED` records do not introduce missing dependencies or cycles into the task's dependency closure. A required obligation cannot depend on an optional one.
+- `application_closure_manifest.py`: status-independent `TaskObligationDefinition` manifest is separated from runtime `ClosureObligation` outcomes; exact definition-set comparison binds obligation refs, dimensions, required flags, dependencies, evidence refs and reason codes.
+- Manifest binds request, scope ID/digest, target contract digest, generator identity and source bindings; a caller-supplied trusted verifier is mandatory and fails closed.
+- Runtime outcome digest separately binds statuses; the final result digest binds manifest, complete runtime obligation digest, out-of-scope disposition and closure result.
+- REPORT / REQUEST_SCOPE_EXPANSION / REJECT out-of-scope policies produce distinct typed dispositions.
+- Tests cover manifest mismatch, status-independent plan binding, trusted verifier rejection/exception, deep dependency graphs, optional unrelated records/cycles and terminal states.
+- Package exports expose the manifest-bound API.
+
+### Latest CI
+
+Run `51870489234` is fully green:
+- Python 3.11 / 3.12 / 3.13 research-kernel tests, compileall and JSON validation: success.
+- PostgreSQL 16 tenant RLS/store integration: success.
+- Alpha Compose PostgreSQL acceptance deployment: success.
+
+A preceding run exposed a stale test asserting that an optional record's dangling dependency must block closure. That assertion contradicted task-local semantics; it was corrected, and the latest run above passed. Do not resurrect the old assertion.
+
+### Still NOT complete / not to be misreported
+
+ODC-01 is implemented/tested at the contract-evaluator slice, but is **not integrated or accepted as complete application closure**:
+- No verified-`OpenDomainScopeSnapshot` to unified closure-contract adapter yet.
+- Not yet wired through every `OpenDomainApplicationService` / `OpenDomainPipeline` exit.
+- Trusted manifest verifier is an injected interface; production signing/key management is not integrated.
+- Evidence refs are bound, but source trust, existence, validity/expiry/revocation and proof/checker replay are not yet fully integrated into this closure envelope.
+- Full `Presentation=(Kind,Payload,Scope,Preconditions,Evidence,Status,Trace,Certificate)`, independent checker and real readback are still ODC-07 work.
+- Scope-expansion disposition exists; persistence, approval and actual new-frame/recompute workflow remain to be integrated with ODC-08.
+
+ODC-02 has a source-grounded base registry with four meta-classes and SI-01..SI-24 IDs, but full orthogonal sub-axis compatibility, task applicability/trigger conditions, five-element necessity mapping and proof obligations are not accepted. ODC-03..09 remain PARTIAL; ODC-10 is not accepted; ODC-11 deployment/operations not started.
+
+## Exact next work — do not re-plan completed units
+
+1. ODC-01 integration: build a contract adapter from a resolver-verified `OpenDomainScopeSnapshot` (scope digest binds object/semantic/evidence axes, rule, precision, observation and resource bounds); bind target contract digest; inject trusted manifest planner/verifier; map actual pipeline result into runtime obligation outcomes; enforce REPORT/REQUEST_EXPANSION/REJECT at the application boundary.
+2. Unify closure with existing `LocalScope`, `present_local_result`, `OpenDomainScopeSnapshot` and `OpenDomainPipeline`; no parallel closure definitions.
+3. Complete ODC-02 type/element mapping and ODC-03 seven-step reducer; then ODC-04 P(S)/P_id, ODC-05 R(S_n), ODC-06 operations, ODC-07 presentation/checker/readback, ODC-08 three-axis delta/revalidation, ODC-09 S_target lifecycle.
+4. ODC-10 cross-domain adversarial acceptance; ODC-11 Alpha operational packaging.
+5. Only after ODC acceptance start SCO-01..08 per `STRUCTURAL_COMPUTATION_ORCHESTRATION_ALGORITHMS_V1.md`.
+
+Do not repeat U12/U21/U22/U23. Do not require every relation kind to be formalized; formalize and prove only relations actually required by the task. Do not claim Production GA from Alpha Compose success.

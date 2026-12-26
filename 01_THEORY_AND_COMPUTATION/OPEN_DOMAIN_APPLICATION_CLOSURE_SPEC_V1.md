@@ -1,7 +1,8 @@
 # Open-Domain Application Closure Specification
 
 Version: 1.0.0
-Status: normative engineering specification for NGM open-domain application closure
+Status: historical V1 engineering baseline; normative closure semantics are superseded by `OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md`
+Normative successor: `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md`.
 Source basis: SRC-001, *爱与存在——逻辑迫使性结构存在论* V1.0, Part V (open-domain computation, PDF pp. 551–591), Part VII (uniqueness/completeness/determinism/minimality, pp. 592–623), structural-reduction tool chapters (approximately pp. 627–756), and computational-thinking structure taxonomy / target-output contracts (pp. 979–994).
 Supersedes: any interpretation of “open-domain closure” as exhaustive reconstruction of the unknown global universe.
 

@@ -78,3 +78,17 @@
 6. 只推进第一个未完成且依赖满足的工程单元；不得重新实现已验收单元。
 7. 每次提交更新本注册表、ODC/SCO单元状态、测试证据、当前HEAD和下一项。
 8. 只操作唯一授权仓库；禁止触及其他两个仓库。
+
+
+## G. Live checkpoint 2026-12-26
+
+- Branch: `research/open-domain-application-closure-2026-12-26`
+- HEAD at this registry update: `d8b56321df11a8e0eae0875832fb412c3e96d5101977218e9cd48a99d9b23155`
+- API `pushed_at`: `2026-12-26T00:24:42Z`
+- Latest green CI: run `51870489234`.
+- ODC-00: FORMALIZED by Formal Model V2.
+- ODC-01: evaluator/manifest slice IMPLEMENTED + TESTED; NOT INTEGRATED / NOT ACCEPTED.
+- ODC-02: base four-meta-class / 24-ID registry exists; full orthogonal compatibility, five-element mapping and task necessity remain PARTIAL.
+- ODC-03..09: PARTIAL; ODC-10: NOT_ACCEPTED; ODC-11: NOT_STARTED.
+- SCO-01..08: defined in the separate orchestration-algorithm plan; do not start these as a substitute for ODC integration.
+- Recovery order and exact next task are in `OPEN_DOMAIN_APPLICATION_CLOSURE_CHECKPOINT_2026-12-26.md`.

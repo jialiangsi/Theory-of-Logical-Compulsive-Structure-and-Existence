@@ -1,14 +1,14 @@
 # 开放域局域结构计算与还原分支治理（NGM）
 
 版本：0.2.0
-状态：由 `OPEN_DOMAIN_APPLICATION_CLOSURE_SPEC_V1.md` 统摄的专项实施说明。
+状态：由 `OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md` 统摄的专项实施说明。
 规范定义：开放域应用闭合，不是未知全域结构穷尽还原。应用只还原当前任务所需的局域结构，但必须明确处理局域外未知、证据不足、语义未支持和范围变化。
 
 ## 1. 理论边界与工程解释
 
 开放域有三个独立变化维度：对象域、语义域、证据域。局域计算单元为 L=(U_L,C_L,E_L,G_L)，并绑定规则、资源、版本和目标契约。开放域应用闭合要求当前任务的结构、关系、约束、运算、证明、结果呈现和增量变更处理形成闭环；不要求还原未知全域。
 
-**规范定义和完整验收口径以** `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_APPLICATION_CLOSURE_SPEC_V1.md` **为准。** 本文保留局域结构和专项分支的工程映射。
+**规范定义和完整验收口径以** `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md` **为准；V1 保留为历史基线。** 本文保留局域结构和专项分支的工程映射。
 
 ## 2. 统一元逻辑贯穿完整结构运算
 

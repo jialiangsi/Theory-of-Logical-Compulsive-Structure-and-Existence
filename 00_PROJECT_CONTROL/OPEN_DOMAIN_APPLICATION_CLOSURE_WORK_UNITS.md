@@ -1,7 +1,7 @@
 # Open-Domain Application Closure — Engineering Work-Unit Ledger
 
-Version: 1.0.0
-Normative specification: `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_APPLICATION_CLOSURE_SPEC_V1.md`
+Version: 1.1.0
+Normative specification: `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md` (V1 is retained as historical baseline)
 Repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`
 Working branch: `research/open-domain-application-closure-2026-12-26`
 Baseline parent: `fedbb2a9e4d22919b5aa46349f81d97add42c6b241370fbdc1964c4d1a0bbff2`
@@ -31,9 +31,9 @@ Normal engineering checkpoint before isolated patch: `ad4e4a4d4dda46bad1970aaa4b
 
 | ID | Work unit | Dependencies | Existing assets | Remaining work / acceptance evidence | Status at baseline |
 |---|---|---|---|---|---|
-| ODC-00 | Source synthesis and normative application-closure specification | SRC-001 Parts V/VII, reduction tool, computation-thinking taxonomy | Existing locality/runtime/relation documents and source PDF | Freeze normative definition, formulas, taxonomy crosswalk, non-goals and work-unit ledger | FORMALIZED (this branch) |
-| ODC-01 | Local application closure contract/evaluator | ODC-00 | `locality.py` LocalScope, Dependency, LocalPresentation, present_local_result | Typed obligation graph, terminal states, required-vs-optional dependencies, cycle/missing-dependency rejection, canonical digest, tests | IMPLEMENTED; first CI exposed ordering-test defect; corrected in `85bfe9c...`; rerun pending |
-| ODC-02 | Four-meta-class / 24-type structure information registry | ODC-00 | model.py StructureRef/StructuralInformation; five-element model | Versioned source-preserving registry, orthogonal multi-classification, task-scoped relevance and tests | IMPLEMENTED; CI pending |
+| ODC-00 | Source synthesis and normative application-closure specification | SRC-001 Parts V/VII, reduction tool, computation-thinking taxonomy | V1 historical baseline; `OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md` | Freeze normative definition, local-frame and obligation-manifest semantics, non-goals, result-state model, three-axis change model | FORMALIZED V2 |
+| ODC-01 | Local application closure contract/evaluator and manifest binding | ODC-00 | `application_closure.py`, `application_closure_manifest.py`, `locality.py`, `open_domain_scope.py` | Manifest definitions separated from runtime outcomes; exact task/scope/target binding; trusted verifier; full obligation/result digests; task-only dependency graph; still requires verified-scope adapter and real pipeline integration, evidence checker, canonical presentation/readback | IMPLEMENTED + TESTED (CI 51870489234); NOT INTEGRATED / NOT ACCEPTED |
+| ODC-02 | Four-meta-class / 24-type structure information registry | ODC-00 | `structure_information_taxonomy.py`, model.py StructureRef/StructuralInformation | Base four-meta-class/24-ID registry exists; still needs orthogonal sub-axis compatibility, applicability/trigger rules, five-element mapping and task-relative necessity proofs | PARTIAL; base registry implemented, semantic completion not accepted |
 | ODC-03 | Executable seven-step structural reducer and branch orchestration | ODC-00, ODC-02 | locality.py ReductionAnchor/branch guards; EAG-PS finite P_id | Orchestrator with typed stage outputs, candidate-vs-proof boundary, falsification/alternative checks, audit trace; tests | PARTIAL |
 | ODC-04 | Local P(S)/P_id reduction language and proof contract | ODC-03 | eag_ps.py, ps_identity.py, finite DSL, signed receipts | Extend language/adapter contracts by task-required types; retain bounded-language completeness labels and independent replay | PARTIAL |
 | ODC-05 | Typed relation semantic contracts and R(S_n) proof kernel | ODC-02, ODC-03, ODC-04 | relation_semantics.py, ecological_relation_semantics.py, relation_constraints.py, V6 proof replay | Contract registry, participant P(S) binding, R(S_n) derivation, relation-specific double-negation/non-substitutability/CA checks; implement per relation with negative tests | PARTIAL |
@@ -57,10 +57,14 @@ Normal engineering checkpoint before isolated patch: `ad4e4a4d4dda46bad1970aaa4b
 
 | Checkpoint | Commit / evidence | Changes | Status |
 |---|---|---|---|
-| Baseline | `fedbb2a9...` | Latest API HEAD; includes isolated exact EAG-PS batch replay and migration 054 test fix | Existing baseline |
-| ODC-00/01 implementation | `8ca7a8a...` then fix `85bfe9c...`; first CI run `51859771749` failed 13 new tests because the contract incorrectly required enum-value ordering; fixed by canonicalizing only the digest. New commit push run `51859874974` pending. | Spec, ledger, locality/runtime crosswalk, evaluator, package exports, tests | Await corrected CI; do not mark ACCEPTED until green |
+| Live resume baseline | `aa63e59...` | Re-verified remote branch HEAD and repository pushed_at before this continuation; no later remote commit was present at that moment. | Historical resume point |
+| ODC specification and architecture plan | commits through `04e352f...` | Added normative formal model V2, structural-computation orchestration algorithms V1, and combined ODC/SCO engineering registry. | Documentation synchronized |
+| ODC-01 manifest-bound evaluator | `fcfcd8f...`; CI `51869916992` | Trusted manifest verifier, full result digest, package export. The first run was superseded while further work continued. | Superseded by subsequent commits |
+| Plan/outcome separation | `7f6ef4a...`; CI `51870042391` | Manifest now contains status-independent TaskObligationDefinition records; runtime ClosureObligation statuses are separately digested. CI fully green. | TESTED |
+| Task-only dependency closure | `1561063...` then test correction `d8b5632...`; CI `51870489234` | Iterative cycle detection; only required obligations form the dependency graph; optional NOT_REQUIRED records and their unrelated cycles do not expand or block task closure. A stale test assertion was corrected after CI exposed it. | TESTED; full CI green |
 
 ## 6. Resume protocol
+
 
 On interruption, resume in this order:
 1. Re-query live API state and identify the latest commit actually pushed.
@@ -69,3 +73,8 @@ On interruption, resume in this order:
 4. Read the implementation and tests for the current unit; run only missing or failing checks, not already accepted work.
 5. Continue at the first unmet acceptance criterion in the earliest non-accepted unit.
 6. Update the ledger in the same commit as every meaningful unit transition.
+
+
+## 7. Separate post-ODC structural-computation stage
+
+See `01_THEORY_AND_COMPUTATION/STRUCTURAL_COMPUTATION_ORCHESTRATION_ALGORITHMS_V1.md` and `00_PROJECT_CONTROL/OPEN_DOMAIN_AND_STRUCTURAL_COMPUTATION_ENGINEERING_REGISTRY_V1.md`. SCO-01..08 are separate from ODC-00..11. Do not mix full Nmind/ThinkGraph/Event, five-element necessity, S_target stabilization, instantaneous/non-instantaneous lifecycle, path planning or learning-memory implementation into ODC acceptance.

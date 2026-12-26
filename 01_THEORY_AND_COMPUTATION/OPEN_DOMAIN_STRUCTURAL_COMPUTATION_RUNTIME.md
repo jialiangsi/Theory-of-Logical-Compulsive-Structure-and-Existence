@@ -1,5 +1,7 @@
 # NGM 开放域局域结构运算运行规范（设计基线）
 
+规范性开放域应用闭合定义以 `OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md` 为准；本文作为运行架构和既有实现映射。
+
 状态：设计基线 + NGM Research Kernel 部分实现并通过自动化验证；不是已完成的开放世界通用推理能力。当前实现状态见第 10 节。
 理论依据：SRC-001 V1.0 第五部分（511–550）、第六部分（551–591）、第七部分（592–623）及逻辑迫使性结构还原体系。
 代码基线：src/lcse_nextgen/open_domain.py、open_domain_scope.py、locality.py、proof_revalidation.py、eag_ps.py、evidence.py、candidates.py、sir_v2.py、protocol.py。
