@@ -123,6 +123,20 @@ class ScopeResolver:
             and snapshot.scope_id == "scope:alpha"
             and snapshot.claim_ref == "claim:alpha"
         )
+    def resolve_verified_target_contract(self, snapshot, principal, *, now):
+        ref = snapshot.target_contract_ref
+        return SimpleNamespace(
+            contract_ref=ref,
+            content_digest=ref.split(":", 1)[-1],
+            required_proof_refs=(),
+            required_identity_target_refs=tuple(sorted(
+                snapshot.identity_target_refs or ((snapshot.target_ref,) if snapshot.identity_lock_required else ())
+            )),
+            required_assumption_refs=tuple(sorted(set(snapshot.assumptions).union(*(
+                set(getattr(item, "required_proof_refs", ())) for item in snapshot.relation_constraints
+            )))),
+            validate=lambda: (),
+        )
 
 
 class Pipeline:
@@ -331,6 +345,7 @@ def test_open_domain_application_closure_uses_verified_local_frame_and_existing_
     )
     assert closure.application_closed
     assert closure.deterministic_closed
+    assert not scope.object_domain.is_closed_proven
     assert closure.bound_result.closure.status is ApplicationClosureStatus.CLOSED_SUCCESS
     assert closure.manifest.scope_digest == scope.scope_digest
     assert closure.manifest.target_contract_digest == "c" * 64
