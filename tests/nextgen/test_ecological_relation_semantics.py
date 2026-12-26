@@ -664,9 +664,7 @@ def test_environment_denial_witness_distinguishes_conflict_from_unknown():
         ),),
     )
 
-    assert conflict.validate() == (
-        "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_CONFLICT",
-    )
-    assert unknown.validate() == (
-        "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_UNKNOWN",
-    )
+    assert "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_CONFLICT" in conflict.validate()
+    assert "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_UNKNOWN" in unknown.validate()
+    assert "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_NOT_CLOSED" in conflict.validate()
+    assert "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_NOT_CLOSED" in unknown.validate()

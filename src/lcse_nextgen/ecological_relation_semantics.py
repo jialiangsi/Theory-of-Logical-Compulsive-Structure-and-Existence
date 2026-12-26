@@ -172,9 +172,15 @@ class EcologicalEnvironmentDenialWitnessV1:
                     break
                 source_values.append(dict(rows)[self.source_ref])
             if not issues and any(value is FourValue.CONFLICT for value in source_values):
-                issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_CONFLICT")
+                issues.extend((
+                    "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_NOT_CLOSED",
+                    "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_CONFLICT",
+                ))
             elif not issues and any(value is FourValue.UNKNOWN for value in source_values):
-                issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_UNKNOWN")
+                issues.extend((
+                    "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_NOT_CLOSED",
+                    "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_UNKNOWN",
+                ))
             if not issues and not any(value is FourValue.FALSE for value in source_values):
                 issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_DOES_NOT_BREAK_SOURCE_P_ID")
         if (
@@ -485,7 +491,7 @@ def _verify_environment_denial_witness(
     if "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_CONFLICT" in witness_issues:
         return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_P_ID_TRUTH_TABLE_CONFLICT"
     if "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_UNKNOWN" in witness_issues:
-        return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_P_ID_TRUTH_TABLE_UNKNOWN"
+        return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_P_ID_TRUTH_TABLE_NOT_CLOSED_UNKNOWN"
     if witness_issues:
         return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_INVALID"
     if (
@@ -1378,7 +1384,7 @@ def _environment_derivation_semantics(
         if verified is None:
             status = (
                 EcologicalRelationSemanticStatus.CONFLICT
-                if issue.endswith("_CONFLICT")
+                if "_CONFLICT" in issue
                 else EcologicalRelationSemanticStatus.INCONCLUSIVE
             )
             return result(status, issue)
