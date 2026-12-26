@@ -375,7 +375,7 @@ def test_verified_standard_plan_binds_to_existing_meta_logic_kernel():
         m1_status=CheckStatus.PASS, m2_status=CheckStatus.PASS, m3_status=CheckStatus.PASS,
         dynamics=StructureDynamics.STATIC, temporal_binding=TemporalBinding.NON_TEMPORAL,
     )
-    binding = bind_structure_reduction_plan(pre, evaluation, anchor, MetaLogicContext())
+    binding = bind_structure_reduction_plan(pre, evaluation, anchor, MetaLogicContext(*([CheckStatus.UNKNOWN] * 13)))
     assert binding.status is StructureReductionKernelBindingStatus.BOUND
     assert binding.primary_branch is ReductionBranch.STANDARD
     assert binding.meta_logic_context.protocol_mode is ProtocolMode.CLASSICAL_BIVALENT
@@ -403,7 +403,7 @@ def test_non_decisional_plan_preserves_m3_identity_but_disables_complement_exhau
         m1_status=CheckStatus.PASS, m2_status=CheckStatus.PASS, m3_status=CheckStatus.PASS,
         dynamics=StructureDynamics.STATIC, temporal_binding=TemporalBinding.NON_TEMPORAL,
     )
-    binding = bind_structure_reduction_plan(pre, evaluation, anchor, MetaLogicContext())
+    binding = bind_structure_reduction_plan(pre, evaluation, anchor, MetaLogicContext(*([CheckStatus.UNKNOWN] * 13)))
     assert binding.status is StructureReductionKernelBindingStatus.BOUND
     assert binding.primary_branch is ReductionBranch.NON_DECISIONAL
     assert binding.meta_logic_context.protocol_mode is ProtocolMode.NON_JUDGMENTAL_SINGLE_STRUCTURE
@@ -452,7 +452,7 @@ def test_temporary_local_and_multi_structure_branches_are_independently_checked(
         necessary_relation_evidence_refs=("relation-evidence:one",),
         dynamics=StructureDynamics.STATIC, temporal_binding=TemporalBinding.NON_TEMPORAL,
     )
-    binding = bind_structure_reduction_plan(pre, evaluation, anchor, MetaLogicContext())
+    binding = bind_structure_reduction_plan(pre, evaluation, anchor, MetaLogicContext(*([CheckStatus.UNKNOWN] * 13)))
     assert binding.status is StructureReductionKernelBindingStatus.BOUND
     assert len(binding.branch_decisions) == 2
     assert {item.branch.value for item in binding.branch_decisions} == {
@@ -499,6 +499,6 @@ def test_non_decisional_plus_complement_branch_composition_is_not_assumed():
         necessary_relation_evidence_refs=("relation-evidence:one",),
         dynamics=StructureDynamics.STATIC, temporal_binding=TemporalBinding.NON_TEMPORAL,
     )
-    binding = bind_structure_reduction_plan(pre, evaluation, anchor, MetaLogicContext())
+    binding = bind_structure_reduction_plan(pre, evaluation, anchor, MetaLogicContext(*([CheckStatus.UNKNOWN] * 13)))
     assert binding.status is StructureReductionKernelBindingStatus.UNSUPPORTED
     assert "NON_DECISIONAL_SPECIAL_BRANCH_COMPOSITION_NOT_FORMALIZED" in binding.issues
