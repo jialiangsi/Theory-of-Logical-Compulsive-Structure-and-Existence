@@ -370,6 +370,9 @@ class StructurePreclassification:
             protocol_trigger_refs=self.protocol_trigger_refs,
             paradox_trigger_refs=self.paradox_trigger_refs,
             participant_reduction_proof_bindings=self.participant_reduction_proof_bindings,
+            participant_proof_refs=tuple(proof_ref for _, proof_ref in self.participant_reduction_proof_bindings),
+            branch_contract_verifier_ref=self.branch_contract_verifier_ref,
+            participant_proof_verifier_ref=self.participant_proof_verifier_ref,
             synchronization_contract_ref=self.synchronization_contract_ref,
             shared_semantic_base_ref=self.shared_semantic_base_ref,
             synchronous_reducer_ref=self.synchronous_reducer_ref,
@@ -404,6 +407,9 @@ class StructureReductionPlan:
     protocol_trigger_refs: tuple[str, ...]
     paradox_trigger_refs: tuple[str, ...]
     participant_reduction_proof_bindings: tuple[tuple[str, str], ...]
+    participant_proof_refs: tuple[str, ...]
+    branch_contract_verifier_ref: str
+    participant_proof_verifier_ref: str
     synchronization_contract_ref: str
     shared_semantic_base_ref: str
     synchronous_reducer_ref: str
@@ -428,6 +434,9 @@ class StructureReductionPlan:
             "protocol_trigger_refs": self.protocol_trigger_refs,
             "paradox_trigger_refs": self.paradox_trigger_refs,
             "participant_reduction_proof_bindings": self.participant_reduction_proof_bindings,
+            "participant_proof_refs": self.participant_proof_refs,
+            "branch_contract_verifier_ref": self.branch_contract_verifier_ref,
+            "participant_proof_verifier_ref": self.participant_proof_verifier_ref,
             "synchronization_contract_ref": self.synchronization_contract_ref,
             "shared_semantic_base_ref": self.shared_semantic_base_ref,
             "synchronous_reducer_ref": self.synchronous_reducer_ref,
@@ -679,11 +688,11 @@ def evaluate_structure_preclassification(
     if candidate_plan is not None:
         for trigger_ref in candidate_plan.trigger_refs:
             value = verdict(
-                preclassification_verifier, trigger_ref,
+                branch_contract_verifier, trigger_ref,
                 task_ref=preclassification.task_ref, scope_id=preclassification.scope_id,
                 claim_ref=preclassification.claim_ref, structure_refs=preclassification.structure_refs,
                 role="REDUCTION_BRANCH_PRECONDITION",
-                verifier_ref=preclassification.preclassification_verifier_ref,
+                verifier_ref=preclassification.branch_contract_verifier_ref,
             )
             if value == "TRUE":
                 verified_triggers.add(trigger_ref)
@@ -693,6 +702,23 @@ def evaluate_structure_preclassification(
                 conflicts.add("trigger:" + trigger_ref)
             else:
                 unknown.add("trigger:" + trigger_ref)
+
+    for structure_ref, proof_ref in preclassification.participant_reduction_proof_bindings:
+        value = verdict(
+            participant_proof_verifier, proof_ref,
+            task_ref=preclassification.task_ref, scope_id=preclassification.scope_id,
+            claim_ref=preclassification.claim_ref, structure_ref=structure_ref,
+            proof_ref=proof_ref, role="PARTICIPANT_STRUCTURE_REDUCTION_PROOF",
+            verifier_ref=preclassification.participant_proof_verifier_ref,
+        )
+        if value == "TRUE":
+            verified_participant_proofs.add(proof_ref)
+        elif value == "FALSE":
+            invalid.add("participant-proof:" + proof_ref)
+        elif value == "CONFLICT":
+            conflicts.add("participant-proof:" + proof_ref)
+        else:
+            unknown.add("participant-proof:" + proof_ref)
 
     status = (
         StructurePreclassificationEvaluationStatus.INVALID if invalid else
@@ -704,7 +730,8 @@ def evaluate_structure_preclassification(
     return StructurePreclassificationEvaluationResult(
         status, preclassification.preclassification_digest, plan,
         tuple(sorted(verified_assessments)), tuple(sorted(verified_evidence)),
-        tuple(sorted(verified_triggers)), tuple(sorted(classification_digests)), tuple(sorted(unknown)),
+        tuple(sorted(verified_triggers)), tuple(sorted(verified_participant_proofs)),
+        tuple(sorted(classification_digests)), tuple(sorted(unknown)),
         tuple(sorted(conflicts)), tuple(sorted(invalid)), (),
     )
 
