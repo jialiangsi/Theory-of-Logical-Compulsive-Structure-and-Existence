@@ -158,3 +158,10 @@ SCO-07 领域算法记忆库：隔离、来源、验证、版本、审批、撤�
 SCO-08 最终整合：与ODC、SIR、RuleProtocol、执行和回读整合；跨领域验收。
 
 每个单元必须单独编号、依赖、代码路径、schema/migration、测试、CI、验收证据和checkpoint。不得把设计文档状态标为实现完成。
+
+
+## 10. Current code audit and implementation status (2026-12-26)
+
+The SCO-01..SCO-08 design above is not a statement that every unit is absent. A direct source/test audit finds: SCO-01's five-element status model and task-relative necessity/evidence/proof evaluator already exist; SCO-02 has TargetStructureContract fields and SI-22 taxonomy but no independent four-element stability engine; SCO-03 has only a base Event entity and partial protocol lifecycle; SCO-04 has retry/checkpoint/protocol components but no unified lifecycle; SCO-05 has a typed Nmind and proposal/checker runtime; SCO-06 has a validated DAG planner with resource/termination/parallel batching but not alternative-path search; SCO-07 has no dedicated learning/algorithm memory; SCO-08 has separate ODC/SIR/RuleProtocol/runtime paths but not one final combined SCO execution flow.
+
+Use 00_PROJECT_CONTROL/STRUCTURAL_COMPUTATION_WORK_UNITS.md as the source-of-truth unit ledger. Reuse the existing modules listed there; the first new implementation unit is SCO-02, not a replacement for the existing Nmind/ThinkGraph engines.

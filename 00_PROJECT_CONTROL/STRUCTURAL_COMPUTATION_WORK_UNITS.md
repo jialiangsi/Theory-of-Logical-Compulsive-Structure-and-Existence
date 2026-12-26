@@ -1,0 +1,45 @@
+# Structural computation orchestration work units (SCO-01..SCO-08)
+
+Version: 1.0.0  
+Scope: post-ODC architecture-level algorithms for the final LCSE middleware runtime.  
+Rule: this registry records existing implementation before adding code. Do not rebuild existing Nmind, ThinkGraph, five-element taxonomy/evaluator, Event, or runtime modules under new names.
+
+## Audited current source baseline
+
+Repository: jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence  
+Branch: research/open-domain-application-closure-2026-12-26  
+Audit base HEAD: aa6aed400c3de0b448115b4e93896488047fc0a597218826d3ef3152487b2bcd  
+Repository API pushed_at: 2026-12-26T15:13:01Z
+
+| Unit | Existing implementation (reuse) | Focused test evidence | Current status | Exact remaining boundary |
+|---|---|---:|---|---|
+| SCO-01 Five-element necessity engine | structure_information_taxonomy.py already defines all five StructuralElement values, REQUIRED/OPTIONAL/IRRELEVANT/UNKNOWN/CONFLICT statuses, and requires all five to be accounted for. StructureInformationTaskContract + StructureInformationClassification + evaluate_structure_information_task verify type selection, element necessity, evidence and proof obligations. StructuralInformation in model.py carries boundary/internal_rules/intrinsic_properties/position/facts_and_situations. | structure-information evaluator 9; taxonomy 9 | CORE IMPLEMENTED + TESTED; RUNTIME PROFILE INTEGRATION PARTIAL | Reuse evaluator. Add a typed ElementProfile projection from the existing classification/evaluation into StructureSnapshot/Nmind and ensure task-required statuses/proofs are bound to operation preconditions. Do not create a second five-element evaluator. |
+| SCO-02 S_target four-element stabilizer | TargetStructureContract in model.py already contains intent_ref, required_conditions, method_path_ref, completion_contract_ref, optional result_contract_ref and lock_statuses. SI-22 already names the fully stable output-target structure type. | runtime 15; target-contract tests are shared with runtime/protocol | CONTRACT MODEL PRESENT; STABILITY ENGINE NOT IMPLEMENTED | Implement independent four-element assessment and state machine STABLE/PARTIALLY_STABLE/AMBIGUOUS/CONFLICTED/INVALID; bind component evidence, clarification, target digest and SI-22 issuance. Define exact mapping S_intent=intent_ref, S_cond=required_conditions, S_path=method_path_ref, S_result=result_contract_ref; completion_contract_ref remains acceptance contract. |
+| SCO-03 Event/state model | Event and EventStatus exist in model.py; protocol coordinator has lifecycle state and durable history. | protocol coordinator 9; runtime 15 | BASE EVENT ENTITY + PROTOCOL LIFECYCLE PRESENT; GENERAL EVENT SEMANTICS PARTIAL | Extend through a versioned EventState contract: subject structures, predicate, time mode, preconditions, state-before/transition/state-after, relations, evidence, goal impact and validity. Keep fact vs description and state vs transition separate. |
+| SCO-04 Instantaneous/non-instantaneous lifecycle | EventStatus, protocol coordinator, idempotency, bounded retry, checkpoint/history and readback/compensation contracts exist. | protocol coordinator 9; pipeline 39; PostgreSQL retry/replay suites | COMPONENTS IMPLEMENTED; UNIFIED LIFECYCLE PARTIAL | Compose one lifecycle contract across Nmind/Event/ThinkGraph/protocol: resume snapshot, completed nodes, idempotency, budget, cancellation, irreversible side-effect gate, readback and compensation. Do not rebuild U22 retry/recovery or protocol coordinator. |
+| SCO-05 Nmind typed operation runtime | Nmind, StructureSnapshot, MetaLogicContext, ConstraintContext, OperationContract, PostconditionWitness and ReadbackContract exist in model.py. StructuralRuntime builds proposals, applies the existing reduction-branch adapter, runs primary + independent checkers, and never grants execution capability. | runtime 15; operations 13 | CORE MODEL/RUNTIME IMPLEMENTED + TESTED | Extend composition to consume SCO-01 profiles and SCO-02 stable target certificate. Keep P(S), P_id, P_task, P_exec and R(S_n) separate; do not create a second Nmind/runtime. External effects remain behind explicit authorized providers. |
+| SCO-06 ThinkGraph planner/path selection | ThinkGraphPlanner validates DAG, operation trust, independent checker agreement, context, merge policy, resource budgets, termination, parallel-safe batches and read/write footprint conflicts. | ThinkGraph 13 | DAG PLANNER IMPLEMENTED + TESTED; ALTERNATIVE PATH SELECTION PARTIAL | Add explicit candidate-path generation/comparison and non-dominated candidate presentation using task-declared priorities/cost dimensions. If no task priority can select a unique path, return candidates; never invent hidden weights. |
+| SCO-07 Learning/knowledge/algorithm memory | No dedicated domain-algorithm memory, skill package, application template or private-algorithm workspace module/migration found in current source tree. | none | NOT IMPLEMENTED | Build isolated records and lifecycle PROPOSED->VALIDATING->VERIFIED->APPROVED->ACTIVE/DEPRECATED/REVOKED; source/proof/test/version binding, tenant/owner ACL, encryption, audit, export/revoke and candidate-only self-improvement. |
+| SCO-08 Final structural-computation integration | ODC closure, SIR V2, RuleProtocol, StructuralRuntime, ThinkGraphPlanner, proof/revalidation and protocol readback exist as separate working paths. | ODC/Protocol/Runtime/ThinkGraph suites; deployment identity protocol demo | INTEGRATION PARTIAL | Compose SCO-01..07 into one deterministic task-local execution flow with a single S_target certificate, Event lifecycle, ThinkGraph plan, Nmind proofs, evidence, result presentation and readback; then cross-domain adversarial acceptance. |
+
+## Dependency order and non-duplication
+
+1. SCO-02 target stabilizer (highest immediate priority; consumes the existing TargetStructureContract and SI-22).
+2. SCO-01 ElementProfile-to-Nmind projection (reuse the existing taxonomy/evaluator; no second classifier).
+3. SCO-03 EventState contract and transition checker.
+4. SCO-04 lifecycle composition, reusing current retry/checkpoint/protocol machinery.
+5. SCO-05 bind the above into the existing Nmind runtime.
+6. SCO-06 extend the existing ThinkGraph DAG planner with explicit alternative path selection.
+7. SCO-07 isolated knowledge/algorithm memory.
+8. SCO-08 final assembly and acceptance.
+
+Every unit must have a unique ID, owner module, input/output contract, dependency list, schema/migration list, negative tests, CI evidence, and closure record. A unit is not complete merely because its design document exists.
+
+## SCO-02 acceptance contract
+
+- All four S_target elements are separately represented, independently assessed and bound to one target contract + scope digest.
+- Each element state is one of STABLE, PARTIALLY_STABLE, UNKNOWN, CONFLICT, INVALID; the aggregate state is derived, never model-selected.
+- STABLE requires all four elements STABLE, verified evidence/proofs, no critical conflict, and a frozen target-contract digest.
+- SI-22 / FULLY_STABLE_LOCKED_OUTPUT_TARGET is emitted only for aggregate STABLE.
+- Partial/ambiguous/conflicted/invalid states preserve unresolved refs and permitted clarification actions; no silent auto-completion that changes user intent.
+- A target delta creates a new contract version and invalidates only dependent proofs/nodes; old results remain bound to the old digest.

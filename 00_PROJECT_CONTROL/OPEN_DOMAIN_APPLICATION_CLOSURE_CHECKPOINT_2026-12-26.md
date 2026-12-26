@@ -186,3 +186,10 @@ This addendum supplements, and does not replace, the live API checks required ab
 - ODC-10 now includes a three-domain local-closure matrix (finance, logistics, workflow), proving task-local deterministic closure without global object-domain closure. Existing regressions cover required unknown relation, out-of-scope policy, conflicts, resources, expansion and replay.
 - ODC-00..10 are code-level accepted for currently implemented relation/runtime/provider interfaces. This does not mean all 13 ecological relations or every domain-specific algorithm are implemented; unsupported required relations remain UNKNOWN/INCONCLUSIVE. Alpha live provider deployment remains open.
 - ODC work-unit table has been corrected against current source/test assets; previous PARTIAL labels that merely reflected missing end-to-end acceptance no longer imply those existing engines are absent.
+
+
+## Structural-computation stage handoff — 2026-12-26 15:15 UTC
+
+- ODC-00..10 code-level acceptance is recorded in OPEN_DOMAIN_APPLICATION_CLOSURE_WORK_UNITS.md and the three-domain closure test passed in CI run 51965938651.
+- The next independent phase is SCO-01..SCO-08, using the existing algorithm architecture document. A source audit found SCO-01, SCO-05 and SCO-06 already have substantial implementations; SCO-02 target stabilization is the first genuinely missing high-priority algorithm; SCO-03/04 and SCO-07 remain partial/not started; SCO-08 final integration remains partial.
+- New source-of-truth ledger: 00_PROJECT_CONTROL/STRUCTURAL_COMPUTATION_WORK_UNITS.md. Do not rebuild existing five-element evaluator, Nmind, StructuralRuntime, Event base model or ThinkGraph DAG planner.

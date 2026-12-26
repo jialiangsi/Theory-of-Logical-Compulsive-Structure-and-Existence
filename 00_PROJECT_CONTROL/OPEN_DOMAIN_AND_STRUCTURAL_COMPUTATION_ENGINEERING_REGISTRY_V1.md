@@ -179,3 +179,8 @@ The Alpha provider layer is not wholly absent. Existing reusable implementations
 - Each result is deterministic and application-closed while its object domain remains not globally closed, directly enforcing the open-domain non-goal.
 - Existing tests cover required unknown relations, out-of-scope dispositions, conflict/resource states, scope expansion and proof replay.
 - CI run 51965938651 SUCCESS across Python versions, PostgreSQL 16 and Alpha Compose/API image build. ODC-00..10 code-level acceptance complete for supported task-required interfaces; unsupported required relations remain explicit UNKNOWN/INCONCLUSIVE.
+
+
+## U. Structural-computation orchestration units — 2026-12-26 15:15 UTC
+
+SCO-01..SCO-08 are tracked in 00_PROJECT_CONTROL/STRUCTURAL_COMPUTATION_WORK_UNITS.md. Current audit: SCO-01 five-element evaluator exists; SCO-02 four-element S_target stabilizer is missing; SCO-03/04 are partial; SCO-05 Nmind runtime exists; SCO-06 ThinkGraph DAG planner exists but alternative path selection is partial; SCO-07 learning/algorithm memory is not implemented; SCO-08 final integration is partial. SCO-02 is the next new implementation unit. No duplicate Nmind/ThinkGraph/element evaluator is to be created.
