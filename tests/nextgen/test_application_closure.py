@@ -163,12 +163,29 @@ def test_outside_scope_policy_is_bound_into_contract_digest():
     assert report.contract_digest != expand.contract_digest
 
 
-def test_optional_obligation_cannot_hide_dangling_dependency():
+def test_optional_obligation_does_not_expand_task_dependency_closure():
     optional = obligation("optional", ClosureDimension.RELATION,
                           ObligationStatus.NOT_REQUIRED, required=False,
                           depends=("missing",))
     result = evaluate_local_application_closure(contract(), minimum_obligations() + (optional,))
-    assert "APPLICATION_CLOSURE_DEPENDENCY_MISSING:optional:missing" in result.issues
+    assert result.application_closed
+    assert result.deterministic_closed
+    assert result.issues == ()
+
+
+def test_optional_dependency_cycle_does_not_block_required_local_task():
+    left = obligation("optional-left", ClosureDimension.RELATION,
+                      ObligationStatus.NOT_REQUIRED, required=False,
+                      depends=("optional-right",))
+    right = obligation("optional-right", ClosureDimension.RELATION,
+                       ObligationStatus.NOT_REQUIRED, required=False,
+                       depends=("optional-left",))
+    result = evaluate_local_application_closure(
+        contract(), minimum_obligations() + (left, right)
+    )
+    assert result.application_closed
+    assert result.deterministic_closed
+    assert result.issues == ()
 
 
 def test_dimension_order_does_not_change_contract_digest():
