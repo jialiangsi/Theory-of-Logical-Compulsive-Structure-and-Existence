@@ -356,3 +356,149 @@ def test_paradox_branch_remains_unsupported_until_typed_protocol_exists():
     assert result.status is StructurePreclassificationEvaluationStatus.UNSUPPORTED
     assert result.plan is None
     assert result.unsupported_refs == ("branch:PARADOX_PROTOCOL_NOT_IMPLEMENTED",)
+
+
+
+def test_verified_standard_plan_binds_to_existing_meta_logic_kernel():
+    from lcse_nextgen.locality import LogicLayer, ReductionAnchor, ReductionBranch
+    from lcse_nextgen.model import CheckStatus, MetaLogicContext, ProtocolMode, StructureDynamics, TemporalBinding
+    from lcse_nextgen.structure_reduction_branch_adapter import (
+        StructureReductionKernelBindingStatus, bind_structure_reduction_plan,
+    )
+
+    pre = _preclassification()
+    evaluation = _evaluate(pre, _scope(), (_classification("structure:one"),))
+    anchor = ReductionAnchor(
+        target_ref="structure:one", semantic_base_ref="semantic:base:v1",
+        scope_id=pre.scope_id, semantic_version="sem:v1", logic_layer=LogicLayer.ONTOLOGICAL,
+        step1_complete=True, stable_reference=True,
+        m1_status=CheckStatus.PASS, m2_status=CheckStatus.PASS, m3_status=CheckStatus.PASS,
+        dynamics=StructureDynamics.STATIC, temporal_binding=TemporalBinding.NON_TEMPORAL,
+    )
+    binding = bind_structure_reduction_plan(pre, evaluation, anchor, MetaLogicContext())
+    assert binding.status is StructureReductionKernelBindingStatus.BOUND
+    assert binding.primary_branch is ReductionBranch.STANDARD
+    assert binding.meta_logic_context.protocol_mode is ProtocolMode.CLASSICAL_BIVALENT
+    assert len(binding.binding_digest) == 64
+
+
+def test_non_decisional_plan_preserves_m3_identity_but_disables_complement_exhaustiveness():
+    from lcse_nextgen.locality import LogicLayer, ReductionAnchor, ReductionBranch
+    from lcse_nextgen.model import CheckStatus, MetaLogicContext, ProtocolMode, StructureDynamics, TemporalBinding
+    from lcse_nextgen.structure_preclassification import LogicProtocolMode
+    from lcse_nextgen.structure_reduction_branch_adapter import (
+        StructureReductionKernelBindingStatus, bind_structure_reduction_plan,
+    )
+
+    pre = _preclassification(
+        logic_protocol_mode=LogicProtocolMode.NON_DECISIONAL,
+        protocol_trigger_refs=("trigger:non-decisional",),
+    )
+    evaluation = _evaluate(pre, _scope(), (_classification("structure:one"),))
+    anchor = ReductionAnchor(
+        target_ref="structure:one", semantic_base_ref="semantic:base:v1",
+        scope_id=pre.scope_id, semantic_version="sem:v1", logic_layer=LogicLayer.ONTOLOGICAL,
+        step1_complete=True, stable_reference=True, target_identity_only=True,
+        requires_complement_exhaustiveness=False,
+        m1_status=CheckStatus.PASS, m2_status=CheckStatus.PASS, m3_status=CheckStatus.PASS,
+        dynamics=StructureDynamics.STATIC, temporal_binding=TemporalBinding.NON_TEMPORAL,
+    )
+    binding = bind_structure_reduction_plan(pre, evaluation, anchor, MetaLogicContext())
+    assert binding.status is StructureReductionKernelBindingStatus.BOUND
+    assert binding.primary_branch is ReductionBranch.NON_DECISIONAL
+    assert binding.meta_logic_context.protocol_mode is ProtocolMode.NON_JUDGMENTAL_SINGLE_STRUCTURE
+    assert binding.meta_logic_context.m3_identity_check is CheckStatus.PASS
+    assert binding.meta_logic_context.m3_complement_exhaustiveness is CheckStatus.UNKNOWN
+
+
+def test_temporary_local_and_multi_structure_branches_are_independently_checked():
+    from lcse_nextgen.locality import LogicLayer, ReductionAnchor
+    from lcse_nextgen.model import CheckStatus, MetaLogicContext, StructureDynamics, TemporalBinding
+    from lcse_nextgen.structure_preclassification import EcologicalMode
+    from lcse_nextgen.structure_reduction_branch_adapter import (
+        StructureReductionKernelBindingStatus, bind_structure_reduction_plan,
+    )
+
+    pre = _preclassification(
+        ("structure:one", "structure:two"),
+        ecology=EcologicalMode.MULTI_STRUCTURE_SERIAL,
+        temporary_local_contract_ref="temporary-contract:one",
+        participant_reduction_proof_bindings=(
+            ("structure:one", "proof:one"), ("structure:two", "proof:two"),
+        ),
+        relation_constraint_refs=("relation:one",),
+    )
+    relation = SimpleNamespace(
+        constraint_ref="relation:one",
+        relation_kind=SimpleNamespace(value="INTERACTION"),
+        participant_refs=("structure:one", "structure:two"),
+    )
+    scope = _scope(("structure:one", "structure:two"), relation_constraints=(relation,))
+    evaluation = _evaluate(
+        pre, scope,
+        (_classification("structure:one"), _classification("structure:two")),
+    )
+    anchor = ReductionAnchor(
+        target_ref="structure:one", semantic_base_ref="semantic:base:v1",
+        scope_id=pre.scope_id, semantic_version="sem:v1", logic_layer=LogicLayer.LOCAL_ONTOLOGY,
+        step1_complete=True, steps1_to3_complete=True, stable_reference=True,
+        m1_status=CheckStatus.PASS, m2_status=CheckStatus.PASS, m3_status=CheckStatus.PASS,
+        objective_observation_limit_ref="limit:one",
+        maximum_converged_boundary_ref="boundary:one",
+        falsifiability_refs=("falsifiability:one",),
+        update_policy_ref="update-policy:one",
+        participant_structure_refs=("structure:one", "structure:two"),
+        participants_independently_locked=True,
+        necessary_relation_evidence_refs=("relation-evidence:one",),
+        dynamics=StructureDynamics.STATIC, temporal_binding=TemporalBinding.NON_TEMPORAL,
+    )
+    binding = bind_structure_reduction_plan(pre, evaluation, anchor, MetaLogicContext())
+    assert binding.status is StructureReductionKernelBindingStatus.BOUND
+    assert len(binding.branch_decisions) == 2
+    assert {item.branch.value for item in binding.branch_decisions} == {
+        "TEMPORARY_LOCAL_ONTOLOGY", "MULTI_STRUCTURE",
+    }
+
+
+def test_non_decisional_plus_complement_branch_composition_is_not_assumed():
+    from lcse_nextgen.locality import LogicLayer, ReductionAnchor
+    from lcse_nextgen.model import CheckStatus, MetaLogicContext, StructureDynamics, TemporalBinding
+    from lcse_nextgen.structure_preclassification import EcologicalMode, LogicProtocolMode
+    from lcse_nextgen.structure_reduction_branch_adapter import (
+        StructureReductionKernelBindingStatus, bind_structure_reduction_plan,
+    )
+
+    pre = _preclassification(
+        ("structure:one", "structure:two"),
+        ecology=EcologicalMode.MULTI_STRUCTURE_SERIAL,
+        logic_protocol_mode=LogicProtocolMode.NON_DECISIONAL,
+        protocol_trigger_refs=("trigger:non-decisional",),
+        participant_reduction_proof_bindings=(
+            ("structure:one", "proof:one"), ("structure:two", "proof:two"),
+        ),
+        relation_constraint_refs=("relation:one",),
+    )
+    relation = SimpleNamespace(
+        constraint_ref="relation:one",
+        relation_kind=SimpleNamespace(value="INTERACTION"),
+        participant_refs=("structure:one", "structure:two"),
+    )
+    scope = _scope(("structure:one", "structure:two"), relation_constraints=(relation,))
+    evaluation = _evaluate(
+        pre, scope,
+        (_classification("structure:one"), _classification("structure:two")),
+    )
+    anchor = ReductionAnchor(
+        target_ref="structure:one", semantic_base_ref="semantic:base:v1",
+        scope_id=pre.scope_id, semantic_version="sem:v1", logic_layer=LogicLayer.ONTOLOGICAL,
+        step1_complete=True, stable_reference=True, target_identity_only=True,
+        requires_complement_exhaustiveness=False,
+        m1_status=CheckStatus.PASS, m2_status=CheckStatus.PASS, m3_status=CheckStatus.PASS,
+        participant_structure_refs=("structure:one", "structure:two"),
+        participants_independently_locked=True,
+        necessary_relation_evidence_refs=("relation-evidence:one",),
+        dynamics=StructureDynamics.STATIC, temporal_binding=TemporalBinding.NON_TEMPORAL,
+    )
+    binding = bind_structure_reduction_plan(pre, evaluation, anchor, MetaLogicContext())
+    assert binding.status is StructureReductionKernelBindingStatus.UNSUPPORTED
+    assert "NON_DECISIONAL_SPECIAL_BRANCH_COMPOSITION_NOT_FORMALIZED" in binding.issues

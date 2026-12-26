@@ -671,3 +671,13 @@ __all__ += [
     "StructurePreclassificationEvaluationResult", "evaluate_structure_preclassification",
     "verify_structure_preclassification_evaluation",
 ]
+
+
+from .structure_reduction_branch_adapter import (
+    StructureReductionKernelBindingStatus, StructureReductionKernelBinding,
+    bind_structure_reduction_plan,
+)
+__all__ += [
+    "StructureReductionKernelBindingStatus", "StructureReductionKernelBinding",
+    "bind_structure_reduction_plan",
+]
