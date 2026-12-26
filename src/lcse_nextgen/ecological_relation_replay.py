@@ -487,6 +487,7 @@ class EcologicalRelationProofArtifact:
     scope_snapshot_digest: str = ""
     schema_version: str = "lcse-ecological-relation-proof/3"
     artifact_ref: str = ""
+    environment_derivation_binding: EcologicalEnvironmentDerivationArtifactBinding | None = None
 
     def body(self) -> dict[str, Any]:
         return {
@@ -510,7 +511,11 @@ class EcologicalRelationProofArtifact:
             } if self.schema_version in {
                 "lcse-ecological-relation-proof/3",
                 "lcse-ecological-relation-proof/4",
+                "lcse-ecological-relation-proof/5",
             } else {}),
+            **({
+                "environment_derivation_binding": self.environment_derivation_binding.body(),
+            } if self.schema_version == "lcse-ecological-relation-proof/5" and self.environment_derivation_binding is not None else {}),
             **({
                 "scope_snapshot_digest": self.scope_snapshot_digest,
             } if self.schema_version == "lcse-ecological-relation-proof/3" else {}),
@@ -547,6 +552,7 @@ class EcologicalRelationProofArtifact:
             "lcse-ecological-relation-proof/2",
             "lcse-ecological-relation-proof/3",
             "lcse-ecological-relation-proof/4",
+            "lcse-ecological-relation-proof/5",
         }:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA_UNSUPPORTED")
         if not all(_ref(value) for value in (self.tenant_ref, self.scope_id, self.relation_ref)):
@@ -571,8 +577,18 @@ class EcologicalRelationProofArtifact:
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_" + name + "_DIGEST_INVALID")
         if self.schema_version == "lcse-ecological-relation-proof/3" and not _sha(self.scope_snapshot_digest):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCOPE_SNAPSHOT_DIGEST_INVALID")
-        if self.schema_version == "lcse-ecological-relation-proof/4" and self.scope_snapshot_digest:
+        if self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5"} and self.scope_snapshot_digest:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_V4_MUST_NOT_BIND_CIRCULAR_SCOPE_SNAPSHOT_DIGEST")
+        if self.schema_version == "lcse-ecological-relation-proof/5":
+            if self.relation_kind is not EcologicalRelationKind.ENVIRONMENT_DERIVATION or not isinstance(self.environment_derivation_binding, EcologicalEnvironmentDerivationArtifactBinding):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_R01_BINDING_REQUIRED")
+            else:
+                issues.extend(self.environment_derivation_binding.validate(
+                    participant_refs=self.participant_refs,
+                    required_proof_refs=self.required_proof_refs,
+                ))
+        elif self.environment_derivation_binding is not None:
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_R01_BINDING_SCHEMA_MISMATCH")
         if (
             not isinstance(self.proof_obligation_kinds, tuple)
             or not self.proof_obligation_kinds
@@ -603,6 +619,7 @@ class EcologicalRelationProofArtifact:
         elif self.schema_version in {
             "lcse-ecological-relation-proof/3",
             "lcse-ecological-relation-proof/4",
+            "lcse-ecological-relation-proof/5",
         }:
             if any(not isinstance(item, EcologicalProofReferenceBinding)
                    for item in self.proof_reference_bindings):
@@ -814,6 +831,7 @@ class EcologicalRelationProofArtifact:
                 if self.schema_version in {
                     "lcse-ecological-relation-proof/3",
                     "lcse-ecological-relation-proof/4",
+                    "lcse-ecological-relation-proof/5",
                 }
                 else getattr(target_contract, "required_assumption_refs", None) != self.required_proof_refs
             )
@@ -846,8 +864,14 @@ class EcologicalRelationProofArtifact:
                     "participant_refs_digest": digest(list(self.participant_refs)),
                     "participant_identity_bindings_digest": self.participant_identity_bindings_digest,
                 }
+                if self.schema_version == "lcse-ecological-relation-proof/5" and self.environment_derivation_binding is not None:
+                    required_root_assignment.update({
+                        "environment_derivation_binding_digest": self.environment_derivation_binding.content_digest,
+                        "environment_source_ref": self.environment_derivation_binding.source_ref,
+                        "environment_target_refs_digest": digest(list(self.environment_derivation_binding.target_refs)),
+                        "environment_parameter_boundary_digest": self.environment_derivation_binding.parameter_boundary_digest,
+                    })
                 if self.schema_version == "lcse-ecological-relation-proof/3":
-                    required_root_assignment["scope_snapshot_digest"] = self.scope_snapshot_digest
                 if (
                     self.schema_version == "lcse-ecological-relation-proof/4"
                     and isinstance(root_assignment, Mapping)
@@ -1014,6 +1038,7 @@ def build_ecological_relation_proof_artifact(
     proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...] = (),
     scope_snapshot_digest: str = "",
     schema_version: str = "lcse-ecological-relation-proof/4",
+    environment_derivation_binding: EcologicalEnvironmentDerivationArtifactBinding | None = None,
 ) -> EcologicalRelationProofArtifact:
     """Bind preconditions to certificate nodes before signing the target contract.
 
@@ -1055,6 +1080,7 @@ def build_ecological_relation_proof_artifact(
         proof_reference_bindings=proof_reference_bindings,
         scope_snapshot_digest=scope_snapshot_digest,
         schema_version=schema_version,
+        environment_derivation_binding=environment_derivation_binding,
     )
     return seal_ecological_relation_proof_artifact(artifact)
 
