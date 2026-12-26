@@ -276,3 +276,30 @@ def test_temporary_local_ontology_branch_is_explicitly_bound_to_contract():
     scope = _scope(temporary_contract=SimpleNamespace(contract_ref="temporary-contract:one"))
     result = _evaluate(pre, scope, (_classification("structure:one"),))
     assert result.status is StructurePreclassificationEvaluationStatus.DETERMINATE
+
+
+
+def test_branch_executor_and_trigger_refs_must_be_independently_verified():
+    relation = SimpleNamespace(
+        constraint_ref="relation:sync",
+        relation_kind=SimpleNamespace(value="INTERACTION"),
+        participant_refs=("structure:one", "structure:two"),
+    )
+    pre = _preclassification(
+        ("structure:one", "structure:two"),
+        ecology=EcologicalMode.MULTI_STRUCTURE_SYNCHRONOUS,
+        synchronization_contract_ref="sync-contract:one",
+        shared_semantic_base_ref="semantic-base:one",
+        synchronous_reducer_ref="executor:sync-reducer:v1",
+        relation_constraint_refs=("relation:sync",),
+    )
+    result = evaluate_structure_preclassification(
+        pre, scope_snapshot=_scope(("structure:one", "structure:two"), relation_constraints=(relation,)),
+        structure_information_classifications=(
+            _classification("structure:one"), _classification("structure:two"),
+        ),
+        preclassification_verifier=lambda ref, **context: ref != "executor:sync-reducer:v1",
+        evidence_verifier=lambda ref, **context: True,
+    )
+    assert result.status is StructurePreclassificationEvaluationStatus.INVALID
+    assert "trigger:executor:sync-reducer:v1" in result.invalid_refs

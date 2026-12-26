@@ -310,6 +310,8 @@ class StructurePreclassification:
         elif self.participant_reduction_proof_bindings:
             issues.append("STRUCTURE_PRECLASSIFICATION_UNEXPECTED_SERIAL_PROOFS")
         if ecology == EcologicalMode.MULTI_STRUCTURE_SYNCHRONOUS.value:
+            if not self.relation_constraint_refs:
+                issues.append("STRUCTURE_PRECLASSIFICATION_SYNCHRONOUS_RELATION_CONSTRAINT_REQUIRED")
             if not all(valid_ref(x) for x in (
                 self.synchronization_contract_ref, self.shared_semantic_base_ref,
                 self.synchronous_reducer_ref,
@@ -369,6 +371,8 @@ class StructurePreclassification:
                 *((self.temporary_local_contract_ref,) if self.temporary_local_contract_ref else ()),
                 *((self.synchronization_contract_ref,) if self.synchronization_contract_ref else ()),
                 *((self.shared_semantic_base_ref,) if self.shared_semantic_base_ref else ()),
+                *((self.synchronous_reducer_ref,) if self.synchronous_reducer_ref else ()),
+                *(proof_ref for _, proof_ref in self.participant_reduction_proof_bindings),
             )))),
         )
 
@@ -431,6 +435,7 @@ class StructurePreclassificationEvaluationResult:
     plan: StructureReductionPlan | None = None
     verified_assessment_refs: tuple[str, ...] = ()
     verified_evidence_refs: tuple[str, ...] = ()
+    verified_trigger_refs: tuple[str, ...] = ()
     classification_digests: tuple[str, ...] = ()
     unknown_refs: tuple[str, ...] = ()
     conflict_refs: tuple[str, ...] = ()
@@ -448,6 +453,7 @@ class StructurePreclassificationEvaluationResult:
             "plan_digest": self.plan.plan_digest if self.plan is not None else "",
             "verified_assessment_refs": self.verified_assessment_refs,
             "verified_evidence_refs": self.verified_evidence_refs,
+            "verified_trigger_refs": self.verified_trigger_refs,
             "classification_digests": self.classification_digests,
             "unknown_refs": self.unknown_refs, "conflict_refs": self.conflict_refs,
             "invalid_refs": self.invalid_refs, "issues": self.issues,
@@ -532,6 +538,7 @@ def evaluate_structure_preclassification(
     invalid: set[str] = set()
     verified_assessments: set[str] = set()
     verified_evidence: set[str] = set()
+    verified_triggers: set[str] = set()
     classification_digests: set[str] = set()
 
     def verdict(callback: Any, ref: str, **context: Any) -> str:
@@ -629,17 +636,36 @@ def evaluate_structure_preclassification(
             else:
                 unknown.add("evidence:" + evidence_ref)
 
+    candidate_plan = preclassification.derive_plan()
+    if candidate_plan is not None:
+        for trigger_ref in candidate_plan.trigger_refs:
+            value = verdict(
+                preclassification_verifier, trigger_ref,
+                task_ref=preclassification.task_ref, scope_id=preclassification.scope_id,
+                claim_ref=preclassification.claim_ref, structure_refs=preclassification.structure_refs,
+                role="REDUCTION_BRANCH_PRECONDITION",
+                verifier_ref=preclassification.preclassification_verifier_ref,
+            )
+            if value == "TRUE":
+                verified_triggers.add(trigger_ref)
+            elif value == "FALSE":
+                invalid.add("trigger:" + trigger_ref)
+            elif value == "CONFLICT":
+                conflicts.add("trigger:" + trigger_ref)
+            else:
+                unknown.add("trigger:" + trigger_ref)
+
     status = (
         StructurePreclassificationEvaluationStatus.INVALID if invalid else
         StructurePreclassificationEvaluationStatus.CONFLICT if conflicts else
         StructurePreclassificationEvaluationStatus.UNKNOWN if unknown else
         StructurePreclassificationEvaluationStatus.DETERMINATE
     )
-    plan = preclassification.derive_plan() if status is StructurePreclassificationEvaluationStatus.DETERMINATE else None
+    plan = candidate_plan if status is StructurePreclassificationEvaluationStatus.DETERMINATE else None
     return StructurePreclassificationEvaluationResult(
         status, preclassification.preclassification_digest, plan,
         tuple(sorted(verified_assessments)), tuple(sorted(verified_evidence)),
-        tuple(sorted(classification_digests)), tuple(sorted(unknown)),
+        tuple(sorted(verified_triggers)), tuple(sorted(classification_digests)), tuple(sorted(unknown)),
         tuple(sorted(conflicts)), tuple(sorted(invalid)), (),
     )
 
