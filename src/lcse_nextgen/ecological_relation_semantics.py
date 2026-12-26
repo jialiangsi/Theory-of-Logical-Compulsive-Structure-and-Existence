@@ -171,11 +171,10 @@ class EcologicalEnvironmentDenialWitnessV1:
                     issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_INVALID")
                     break
                 source_values.append(dict(rows)[self.source_ref])
-            if not issues and any(
-                value in {FourValue.UNKNOWN, FourValue.CONFLICT}
-                for value in source_values
-            ):
-                issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_NOT_CLOSED")
+            if not issues and any(value is FourValue.CONFLICT for value in source_values):
+                issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_CONFLICT")
+            elif not issues and any(value is FourValue.UNKNOWN for value in source_values):
+                issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_UNKNOWN")
             if not issues and not any(value is FourValue.FALSE for value in source_values):
                 issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_DOES_NOT_BREAK_SOURCE_P_ID")
         if (
@@ -392,8 +391,10 @@ def _participant_projection(
     extension: set[str] = set()
     for object_ref in universe:
         values = tuple(table[candidate][object_ref] for candidate in selected)
-        if any(value in {FourValue.UNKNOWN, FourValue.CONFLICT} for value in values):
-            raise ValueError("ECOLOGICAL_RELATION_P_ID_TRUTH_TABLE_NOT_CLOSED")
+        if any(value is FourValue.CONFLICT for value in values):
+            raise ValueError("ECOLOGICAL_RELATION_P_ID_TRUTH_TABLE_CONFLICT")
+        if any(value is FourValue.UNKNOWN for value in values):
+            raise ValueError("ECOLOGICAL_RELATION_P_ID_TRUTH_TABLE_UNKNOWN")
         if all(value is FourValue.TRUE for value in values):
             extension.add(object_ref)
     if extension != set(contract.target_extension):
@@ -481,8 +482,10 @@ def _verify_environment_denial_witness(
     if witness is None:
         return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_INVALID"
     witness_issues = witness.validate()
-    if "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_NOT_CLOSED" in witness_issues:
-        return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_P_ID_TRUTH_TABLE_NOT_CLOSED"
+    if "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_CONFLICT" in witness_issues:
+        return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_P_ID_TRUTH_TABLE_CONFLICT"
+    if "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_UNKNOWN" in witness_issues:
+        return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_P_ID_TRUTH_TABLE_UNKNOWN"
     if witness_issues:
         return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_INVALID"
     if (
@@ -1051,22 +1054,35 @@ def _environment_derivation_semantics(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_ENVIRONMENT_BASELINE_P_ID_RECEIPT_NOT_REPLAYED",
         )
-    baseline_projection = _participant_projection(
-        source_ref, baseline_contract, baseline_record, baseline_scope,
-        baseline_universe, baseline_evidence_digest,
-    )
-    current_source_contract, current_source_record = participant_identity_evidence[source_ref]
-    expanded_source_projection = _participant_projection(
-        source_ref, current_source_contract, current_source_record, scope_snapshot,
-        expanded_universe, evidence_snapshot_digest,
-    )
-    target_projections = {}
-    for target_ref in targets:
-        contract, record = participant_identity_evidence[target_ref]
-        target_projections[target_ref] = _participant_projection(
-            target_ref, contract, record, scope_snapshot,
+    try:
+        baseline_projection = _participant_projection(
+            source_ref, baseline_contract, baseline_record, baseline_scope,
+            baseline_universe, baseline_evidence_digest,
+        )
+        current_source_contract, current_source_record = participant_identity_evidence[source_ref]
+        expanded_source_projection = _participant_projection(
+            source_ref, current_source_contract, current_source_record, scope_snapshot,
             expanded_universe, evidence_snapshot_digest,
         )
+        target_projections = {}
+        for target_ref in targets:
+            contract, record = participant_identity_evidence[target_ref]
+            target_projections[target_ref] = _participant_projection(
+                target_ref, contract, record, scope_snapshot,
+                expanded_universe, evidence_snapshot_digest,
+            )
+    except ValueError as exc:
+        if str(exc) == "ECOLOGICAL_RELATION_P_ID_TRUTH_TABLE_CONFLICT":
+            return result(
+                EcologicalRelationSemanticStatus.CONFLICT,
+                "ECOLOGICAL_ENVIRONMENT_P_ID_TRUTH_TABLE_CONFLICT",
+            )
+        if str(exc) == "ECOLOGICAL_RELATION_P_ID_TRUTH_TABLE_UNKNOWN":
+            return result(
+                EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                "ECOLOGICAL_ENVIRONMENT_P_ID_TRUTH_TABLE_UNKNOWN",
+            )
+        raise
     if baseline_projection is None or expanded_source_projection is None or any(
         value is None for value in target_projections.values()
     ):
@@ -1360,7 +1376,12 @@ def _environment_derivation_semantics(
             expanded_projection=expanded_source_projection,
         )
         if verified is None:
-            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE, issue)
+            status = (
+                EcologicalRelationSemanticStatus.CONFLICT
+                if issue.endswith("_CONFLICT")
+                else EcologicalRelationSemanticStatus.INCONCLUSIVE
+            )
+            return result(status, issue)
         if not verified:
             return result(EcologicalRelationSemanticStatus.REJECTED, issue)
         verified_denial_targets.append(witness.target_ref)
@@ -1573,12 +1594,22 @@ def verify_ecological_relation_semantics(
                 universe, evidence_snapshot_digest,
             )
         except ValueError as exc:
-            if str(exc) == "ECOLOGICAL_RELATION_P_ID_TRUTH_TABLE_NOT_CLOSED":
+            if str(exc) in {
+                "ECOLOGICAL_RELATION_P_ID_TRUTH_TABLE_NOT_CLOSED",
+                "ECOLOGICAL_RELATION_P_ID_TRUTH_TABLE_UNKNOWN",
+            }:
                 return _make_result(
                     EcologicalRelationSemanticStatus.INCONCLUSIVE, rule_ref,
                     constraint, scope_snapshot, evidence_snapshot_digest,
                     extensions=tuple(extensions),
-                    issues=("ECOLOGICAL_RELATION_P_ID_TRUTH_TABLE_NOT_CLOSED",),
+                    issues=("ECOLOGICAL_RELATION_P_ID_TRUTH_TABLE_UNKNOWN",),
+                )
+            if str(exc) == "ECOLOGICAL_RELATION_P_ID_TRUTH_TABLE_CONFLICT":
+                return _make_result(
+                    EcologicalRelationSemanticStatus.CONFLICT, rule_ref,
+                    constraint, scope_snapshot, evidence_snapshot_digest,
+                    extensions=tuple(extensions),
+                    issues=("ECOLOGICAL_RELATION_P_ID_TRUTH_TABLE_CONFLICT",),
                 )
             raise
         if extension is None:

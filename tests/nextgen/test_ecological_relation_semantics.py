@@ -3,9 +3,11 @@ from types import SimpleNamespace
 
 from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.ecological_relation_semantics import (
+    EcologicalEnvironmentDenialWitnessV1,
     EcologicalRelationSemanticStatus,
     verify_ecological_relation_semantics,
 )
+from lcse_nextgen.model import FourValue
 from lcse_nextgen.open_domain_scope import SemanticBinding
 from lcse_nextgen.relation_semantics import (
     EcologicalRelationConstraint,
@@ -630,4 +632,41 @@ def test_environment_derivation_root_target_binding_supports_multiple_independen
     assert not _environment_derivation_root_targets_match(
         {"derived_structure_id": "structure:derived-a"},
         targets,
+    )
+
+
+
+def test_environment_denial_witness_distinguishes_conflict_from_unknown():
+    common = {
+        "source_ref": "object:source",
+        "target_ref": "object:derived",
+        "parameter_ref": "parameter:environment",
+        "boundary_digest": "a" * 64,
+        "counterfactual_scope_digest": "b" * 64,
+        "counterfactual_evidence_snapshot_digest": "c" * 64,
+        "candidate_language_digest": "d" * 64,
+        "selected_predicate_refs": ("predicate:source-core",),
+        "universe": ("object:source",),
+        "denial_evidence_refs": ("evidence:denial",),
+    }
+    conflict = EcologicalEnvironmentDenialWitnessV1.create(
+        **common,
+        truth_table=((
+            "predicate:source-core",
+            (("object:source", FourValue.CONFLICT),),
+        ),),
+    )
+    unknown = EcologicalEnvironmentDenialWitnessV1.create(
+        **common,
+        truth_table=((
+            "predicate:source-core",
+            (("object:source", FourValue.UNKNOWN),),
+        ),),
+    )
+
+    assert conflict.validate() == (
+        "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_CONFLICT",
+    )
+    assert unknown.validate() == (
+        "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_UNKNOWN",
     )
