@@ -11,6 +11,7 @@ from lcse_nextgen.relation_semantics import (
     EcologicalRelationConstraint,
     EcologicalRelationKind,
     ecological_relation_assignment_digest,
+    ecological_relation_availability,
 )
 from test_ps_identity import (
     NOW, MemoryIdentityStore, SnapshotPSReductionProjector,
