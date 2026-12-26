@@ -256,3 +256,15 @@ Live branch audit at HEAD `f5ffce1ce20e6542948dac6d29d02b5aac4752a77c08129101159
 The R01 verifier is intentionally not enabled: `ecological_relation_availability()` still returns DECLARED_NOT_FORMALIZED for R01, so the public semantic verifier exits INCONCLUSIVE before entering the derivation path. The internal path also requires an end-to-end independently replayed relation-root certificate and source-core counterfactual proof fixture; a component witness alone is insufficient. Do not change availability until those end-to-end gates pass.
 
 Added component tests at `tests/nextgen/test_ecological_environment_denial_witness.py` for witness round-trip/digest binding, tamper rejection, UNKNOWN/CONFLICT closure, and actual source-core falsification. These tests are supporting evidence only; they do not mark R01 IMPLEMENTED/INTEGRATED/ACCEPTED. Next required unit: construct a real R01 relation fixture using existing P_id, proof-reference attestation, relation artifact, compositional certificate and admission/replay stores; prove positive and adversarial counterfactual cases; then enable only R01 in the availability registry after all tests pass.
+
+
+
+## Live program gate correction — 2026-12-27 (supersedes prior optional wording)
+
+Taxonomy count is **13**, not 11: two bounded relations are already formalized and eleven are not. ODC-05-R01..R11 are identifiers for the eleven unfinished members of the thirteen-kind taxonomy. The separate-rank `LOGICAL_ABSOLUTE_DOMAIN` is not part of the thirteen.
+
+The user has explicitly required all eleven remaining relations to reach ACCEPTED before SCO begins. This is now the mandatory project sequence. The runtime must still skip relation evaluation when a task declares no relation dependency, and must evaluate only selected relation kinds; completing the kernel does not mean scanning all thirteen per operation.
+
+Live HEAD at the latest audit: `adcf4236f6c741a358bba7f753af62890629955c18a5df889014abb719640e38`; repository API `pushed_at`: `2026-12-26T18:43:38Z`; CI run `51991754069` SUCCESS across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose/API image validation.
+
+R01 is PARTIAL: existing semantic verifier and typed counterfactual witness component exist; latest added component tests pass, but public availability remains DECLARED_NOT_FORMALIZED. Relation-root certificate, end-to-end positive/negative counterfactual replay and admission acceptance remain outstanding. R02..R11 are SPECIFIED in V0.1 draft only, not implemented/accepted. Do not mark any of the eleven ACCEPTED based on draft truth conditions or precondition scaffolds.

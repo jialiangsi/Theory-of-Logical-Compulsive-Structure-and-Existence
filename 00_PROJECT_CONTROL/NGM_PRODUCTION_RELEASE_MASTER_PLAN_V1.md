@@ -118,3 +118,20 @@ The user has explicitly authorized completion of all eleven existing unformalize
 Formal semantics draft: `01_THEORY_AND_COMPUTATION/ODC_05_ELEVEN_RELATION_FORMAL_SEMANTICS_V0_1.md`. This draft defines bounded truth conditions, exclusions and R(S_n) proof obligations for all eleven, but does NOT mark any of the eleven implemented or accepted. They remain SPECIFIED / NOT IMPLEMENTED until durable witness schema, relation-specific executable verifier, independent checker replay, positive/negative/adversarial tests, scope invalidation and admission/SIR integration pass. ODC-05 as a whole is OPEN; ODC-00..04 and ODC-06..10 infrastructure remains closed/accepted within its declared scope and must be reused.
 
 Next coding order: R01-R03 (reuse existing derivation artifact/denial witness and obligation machinery); R04 set relation; R05-R06 mapping/isomorphism; R07-R08 interaction/symbiosis; R09-R10 family/parasitic constraint; R11 recursion; then cross-kind confusion and full admission replay. Do not start SCO until all R01-R11 are ACCEPTED and ODC-05 closeout evidence is recorded.
+
+
+
+## Live ODC-05 execution checkpoint — 2026-12-27
+
+**This section supersedes earlier ODC-05 optional/conditional wording and the historical HEAD snapshot above.**
+
+- Live branch HEAD at this audit: `adcf4236f6c741a358bba7f753af62890629955c18a5df889014abb719640e38`.
+- Repository API `pushed_at`: `2026-12-26T18:43:38Z`.
+- Latest run for this HEAD: `51991754069`, SUCCESS (Python 3.11/3.12/3.13, PostgreSQL 16 tenant/RLS/store integration, Alpha Compose/API image validation).
+- Taxonomy count is **13 same-rank ecological relation kinds**. Exactly **2** currently have bounded executable formal semantics (boundary mutual exclusion and binary opposition); exactly **11** remain to be completed. `ODC-05-R01..R11` name those eleven work units only; they do not redefine the taxonomy as eleven relations. `LOGICAL_ABSOLUTE_DOMAIN` is separate-rank and outside the thirteen.
+- User has explicitly directed that all eleven be formally implemented and accepted before Stage 1 SCO begins. This is a mandatory program gate, not optional task-driven scope. Per-operation enumeration remains prohibited: the system only evaluates relation kinds selected by the task dependency manifest.
+- Normative semantic draft: `01_THEORY_AND_COMPUTATION/ODC_05_ELEVEN_RELATION_FORMAL_SEMANTICS_V0_1.md` (SPECIFIED only, not implementation acceptance).
+- R01: existing semantic path and typed counterfactual witness are partial; component witness serialization/tamper/UNKNOWN/CONFLICT tests pass in CI. R01 public availability remains DECLARED_NOT_FORMALIZED and relation-level end-to-end root certificate + independent replay/admission fixtures are still missing. Do not enable R01 yet.
+- R02..R11: semantic contracts are drafted; no relation-specific complete executable checker, persisted witness/replay, adversarial acceptance or enabled admission path is established.
+
+**Mandatory sequence:** finish R01..R11 independently; run cross-kind confusion/exclusion and all-thirteen registry tests; verify the two existing formalized kinds were not regressed; execute proof-certificate/independent replay and PostgreSQL admission integration; then close ODC-05 with an evidence matrix. Only after ODC-05 is ACCEPTED may Stage 1 SCO start. ODC-01..04 and ODC-06..10 stay closed and reused; no reopening their completed infrastructure.
