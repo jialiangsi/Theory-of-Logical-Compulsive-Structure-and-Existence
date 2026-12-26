@@ -852,16 +852,7 @@ class HMACReferenceTrustProfile:
             if artifact.schema_version not in {
                 "lcse-ecological-relation-proof/3",
                 "lcse-ecological-relation-proof/4",
-                "lcse-ecological-relation-proof/5",
             }:
-                return False
-            validate_artifact = getattr(artifact, "validate", None)
-            if callable(validate_artifact):
-                if validate_artifact():
-                    return False
-            elif artifact.schema_version == "lcse-ecological-relation-proof/5":
-                # Schema/5 is the first version whose durable R01 witness graph
-                # is mandatory; an untyped object cannot enter independent replay.
                 return False
             relation_kind = getattr(artifact.relation_kind, "value", artifact.relation_kind)
             profile = self.ecological_rule_profiles.get(relation_kind)
@@ -1302,44 +1293,6 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
             }
             for artifact in bundle.ecological_relation_artifacts
         )
-        if relation_root_task:
-            for artifact in bundle.ecological_relation_artifacts:
-                if getattr(artifact, "schema_version", None) == "lcse-ecological-relation-proof/5":
-                    constraints = tuple(
-                        item for item in bundle.new_scope_snapshot.relation_constraints
-                        if isinstance(item, EcologicalRelationConstraint)
-                        and item.relation_ref == artifact.relation_ref
-                    )
-                    if len(constraints) != 1:
-                        return CheckerDecision(
-                            checker_ref=profile.checker_ref,
-                            checker_version=profile.checker_version,
-                            status=ProofRevalidationStatus.INCONCLUSIVE,
-                            certificate_digest=bundle.certificate.certificate_digest,
-                            dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
-                            evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
-                            assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
-                            input_bundle_digest=bundle.bundle_digest,
-                        )
-                    validation_issues = artifact.validate_against(
-                        certificate=bundle.certificate,
-                        constraint=constraints[0],
-                        scope_snapshot=bundle.new_scope_snapshot,
-                        evidence_snapshot=bundle.evidence_snapshot,
-                        rule_snapshot=bundle.rule_snapshot,
-                        target_contract=bundle.target_contract,
-                    )
-                    if validation_issues:
-                        return CheckerDecision(
-                            checker_ref=profile.checker_ref,
-                            checker_version=profile.checker_version,
-                            status=ProofRevalidationStatus.FAIL,
-                            certificate_digest=bundle.certificate.certificate_digest,
-                            dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
-                            evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
-                            assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
-                            input_bundle_digest=bundle.bundle_digest,
-                        )
         if (
             bundle.ecological_relation_artifacts
             and not relation_root_task

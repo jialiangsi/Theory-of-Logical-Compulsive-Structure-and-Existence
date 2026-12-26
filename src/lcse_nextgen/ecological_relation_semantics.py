@@ -468,7 +468,6 @@ def _verify_environment_denial_witness(
     expanded_scope: Any,
     expanded_universe: tuple[str, ...],
     expanded_projection: _ParticipantProjection,
-    witness_body: Mapping[str, Any] | None = None,
 ) -> tuple[bool | None, str]:
     source_scope = getattr(attestation, "source_scope_snapshot", None)
     source_evidence = getattr(attestation, "source_evidence_snapshot", None)
@@ -482,16 +481,7 @@ def _verify_environment_denial_witness(
         return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_CERTIFICATE_ROOT_MISSING"
     output = getattr(roots[0], "output_structure", None)
     assignment = output.get("assignment") if isinstance(output, Mapping) else None
-    if witness_body is not None:
-        expected_witness_digest = (
-            assignment.get("environment_denial_witness_digest")
-            if isinstance(assignment, Mapping) else None
-        )
-        if expected_witness_digest != digest(dict(witness_body)):
-            return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_DIGEST_MISMATCH"
-        raw_witness = dict(witness_body)
-    else:
-        raw_witness = assignment.get("environment_denial_witness") if isinstance(assignment, Mapping) else None
+    raw_witness = assignment.get("environment_denial_witness") if isinstance(assignment, Mapping) else None
     if raw_witness is None:
         return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_NOT_FORMALIZED"
     witness = EcologicalEnvironmentDenialWitnessV1.from_body(raw_witness)
@@ -916,16 +906,13 @@ def _environment_derivation_semantics(
     if (
         artifact is None
         or getattr(artifact, "relation_ref", None) != constraint.relation_ref
-        or getattr(getattr(artifact, "relation_kind", None), "value", getattr(artifact, "relation_kind", None))
-            != EcologicalRelationKind.ENVIRONMENT_DERIVATION.value
+        or getattr(artifact, "relation_kind", None) != EcologicalRelationKind.ENVIRONMENT_DERIVATION.value
         or tuple(getattr(artifact, "participant_refs", ())) != participants
         or tuple(getattr(artifact, "proof_obligation_kinds", ())) != tuple(constraint.proof_obligation_kinds)
         or set(constraint.proof_obligation_kinds) != expected_obligations
         or tuple(getattr(artifact, "required_proof_refs", ())) != tuple(constraint.required_proof_refs)
-        or tuple(getattr(
-            artifact, "relation_constraint_element_bindings",
-            constraint.relation_constraint_element_bindings,
-        )) != tuple(constraint.relation_constraint_element_bindings)
+        or tuple(getattr(artifact, "relation_constraint_element_bindings", ()))
+            != tuple(constraint.relation_constraint_element_bindings)
     ):
         return result(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
@@ -968,7 +955,7 @@ def _environment_derivation_semantics(
         or independence_refs != participant_independence_refs
         or len(transition_refs) != len(targets)
         or baseline_attestation.parent_proof_ref != source_core_refs[0]
-        or not constraint.relation_constraint_element_bindings
+        or not artifact.relation_constraint_element_bindings
     ):
         return result(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
@@ -1281,7 +1268,7 @@ def _environment_derivation_semantics(
                 extensions=tuple((key, value) for key, value in sorted(extensions.items())),
             )
 
-    elements = tuple(constraint.relation_constraint_element_bindings)
+    elements = tuple(artifact.relation_constraint_element_bindings)
     expected_element_obligation_refs = {
         "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": tuple(sorted(
             item.constraint_proof_ref for item in elements
@@ -1368,15 +1355,7 @@ def _environment_derivation_semantics(
             )
         output = getattr(root_nodes[0], "output_structure", None)
         assignment = output.get("assignment") if isinstance(output, Mapping) else None
-        if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/5":
-            durable_binding = getattr(artifact, "environment_derivation_binding", None)
-            denial_binding = next((
-                item for item in getattr(durable_binding, "denial_witness_bindings", ())
-                if getattr(item, "proof_ref", None) == proof_ref
-            ), None)
-            raw_witness = getattr(denial_binding, "witness_body", None)
-        else:
-            raw_witness = assignment.get("environment_denial_witness") if isinstance(assignment, Mapping) else None
+        raw_witness = assignment.get("environment_denial_witness") if isinstance(assignment, Mapping) else None
         if raw_witness is None:
             return result(
                 EcologicalRelationSemanticStatus.INCONCLUSIVE,
@@ -1401,7 +1380,6 @@ def _environment_derivation_semantics(
             expanded_scope=scope_snapshot,
             expanded_universe=expanded_universe,
             expanded_projection=expanded_source_projection,
-            witness_body=raw_witness if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/5" else None,
         )
         if verified is None:
             status = (
@@ -1460,12 +1438,13 @@ def _environment_derivation_semantics(
                 if len(roots) == 1 and isinstance(roots[0].output_structure, Mapping)
                 else {}
             )
-            witness_digest = assignment.get("environment_denial_witness_digest") if isinstance(
+            raw_witness = assignment.get("environment_denial_witness") if isinstance(
                 assignment, Mapping
             ) else None
             if (
                 durable_item is None
-                or witness_digest != digest(dict(durable_item.witness_body))
+                or not isinstance(raw_witness, Mapping)
+                or dict(durable_item.witness_body) != dict(raw_witness)
             ):
                 denial_equivalent = False
                 break
@@ -1478,7 +1457,7 @@ def _environment_derivation_semantics(
             or durable.source_ref != source_ref
             or durable.target_refs != targets
             or dict(durable.parameter_boundary_body) != boundary.body()
-            or durable.baseline_parent_proof_ref != source_core_refs[0]
+            or durable.baseline_parent_proof_ref != source_core_ref
             or durable.baseline_source_proof_ref != baseline_proof_ref
             or durable.baseline_source_receipt_ref != getattr(baseline_receipt, "receipt_ref", "")
             or durable.baseline_source_contract_ref != getattr(baseline_receipt, "identity_contract_ref", "")
@@ -1501,7 +1480,7 @@ def _environment_derivation_semantics(
     if any(
         item.constraint_ref in set(participants) | {constraint.relation_ref}
         or not item.constraint_ref.startswith("constraint:")
-        for item in constraint.relation_constraint_element_bindings
+        for item in artifact.relation_constraint_element_bindings
     ):
         return result(
             EcologicalRelationSemanticStatus.REJECTED,
@@ -1545,7 +1524,7 @@ def _environment_derivation_semantics(
         root_assignment.get("relation_type") != "env_derivation"
         or root_assignment.get("original_structure_id") != source_ref
         or not _environment_derivation_root_targets_match(root_assignment, targets)
-        or root_assignment.get("environment_parameter_boundary_digest") != boundary.boundary_digest
+        or root_assignment.get("env_parameters") != boundary.body()
         or root_assignment.get("original_ps_complete") is not True
         or root_assignment.get("derived_independent_ontology") is not True
         or root_assignment.get("negation_derived_trigger_original_ca") is not True

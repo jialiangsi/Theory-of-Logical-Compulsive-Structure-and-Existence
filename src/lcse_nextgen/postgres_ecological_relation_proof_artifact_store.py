@@ -9,8 +9,6 @@ from typing import Any, Callable, Mapping
 from .eag_ps import digest
 from .postgres_schema import verify_tenant_rls_schema, verify_named_check_constraints
 from .ecological_relation_replay import (
-    EcologicalEnvironmentDenialProofBinding,
-    EcologicalEnvironmentDerivationArtifactBinding,
     EcologicalProofObligationBinding,
     EcologicalParticipantIdentityProofBinding,
     EcologicalProofReferenceBinding,
@@ -125,36 +123,6 @@ class PostgresEcologicalRelationProofArtifactStore:
             EcologicalProofReferenceBinding(**dict(item))
             for item in payload.get("proof_reference_bindings", ())
         )
-        environment_binding_payload = payload.get("environment_derivation_binding")
-        if environment_binding_payload is not None:
-            environment_binding_payload = dict(environment_binding_payload)
-            binding_schema = environment_binding_payload.pop("schema", None)
-            parameter_boundary_digest = environment_binding_payload.pop(
-                "parameter_boundary_digest", None,
-            )
-            if (
-                binding_schema != "lcse-ecological-environment-derivation-artifact/1"
-                or parameter_boundary_digest
-                != digest(dict(environment_binding_payload.get("parameter_boundary_body", {})))
-            ):
-                raise ValueError("POSTGRES_ECOLOGICAL_PROOF_ARTIFACT_R01_BINDING_DIGEST_MISMATCH")
-            environment_binding_payload["target_refs"] = tuple(
-                environment_binding_payload["target_refs"]
-            )
-            environment_binding_payload["target_projection_digests"] = tuple(
-                tuple(item) for item in environment_binding_payload["target_projection_digests"]
-            )
-            environment_binding_payload["denial_witness_bindings"] = tuple(
-                EcologicalEnvironmentDenialProofBinding(
-                    target_ref=item["target_ref"],
-                    proof_ref=item["proof_ref"],
-                    witness_body=dict(item["witness_body"]),
-                )
-                for item in environment_binding_payload["denial_witness_bindings"]
-            )
-            payload["environment_derivation_binding"] = (
-                EcologicalEnvironmentDerivationArtifactBinding(**environment_binding_payload)
-            )
         for item in payload["obligation_bindings"]:
             item = dict(item)
             for key in (

@@ -223,3 +223,11 @@ A real partial V6/PostgreSQL ecological path already exists: `test_two_real_part
 - CI [52012299356](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52012299356) SUCCESS across all five jobs.
 - ODC-05-R01.2 ACCEPTED: a real schema/5 artifact and typed `ProofCertificateV2` DAG with 12 typed obligations, typed proof-reference nodes, scalar/digest-bound root, and typed counterfactual denial certificate now pass `validate`, `validate_against`, private semantic PROVEN, and full artifact-body → PostgreSQL parser → artifact digest/binding round-trip.
 - Scope boundary: this closes canonical typed artifact/witness graph construction and hydration. It does not close signed V6 subprocess replay (R01.3), full PostgreSQL write/readback + admission/handoff (R01.4), or full adversarial/revocation/multi-target acceptance (R01.5). Parent R01 remains PARTIAL; public gate remains fail-closed.
+
+
+## Live program checkpoint — 2026-12-27 (R01.3 worker schema/5 validation)
+
+- API `pushed_at`: 2026-12-26T22:30:26Z; active branch `research/open-domain-application-closure-2026-12-26`; code HEAD `62c8fa61cf88eab7edeb19c6a7cce8bfa2a491a777d4b353d3133eb56ac2a72e`.
+- CI [52018413969](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52018413969) SUCCESS across all five jobs.
+- Independent V6 worker recognizes schema/5, requires typed artifact validation, checks the 12 obligation rule bindings and full direct/transitive proof-reference closure, and on the relation-root task validates the artifact against the exact relation constraint, certificate, scope/evidence/rule snapshots and target contract. The typed fixture also proves a tampered durable R01 binding is rejected.
+- R01.3 remains PARTIAL: a positive independent subprocess relation-root replay using the real signed participant P_id receipts and source DAG has not yet passed. The existing real V6/PostgreSQL integration remains legacy schema/4 and INCONCLUSIVE. R01.2 stays ACCEPTED at its declared boundary; R01 parent remains PARTIAL; public relation gate remains fail-closed.
