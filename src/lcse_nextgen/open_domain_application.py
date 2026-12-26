@@ -146,6 +146,7 @@ class OpenDomainApplicationService:
         clock: Callable[[], datetime] | None = None,
         outside_scope_policy: OutsideScopePolicy = OutsideScopePolicy.REPORT_OUT_OF_SCOPE,
         structure_information_evaluation_resolver: Callable[[OpenDomainRequest, OpenDomainScopeSnapshot, OpenDomainRunResult], Any | None] | None = None,
+        structure_preclassification_evaluation_resolver: Callable[[OpenDomainRequest, OpenDomainScopeSnapshot, OpenDomainRunResult], Any | None] | None = None,
         manifest_verifier: Callable[[Any], bool] | None = None,
         manifest_verifier_ref: str = OpenDomainApplicationClosureAdapter.DEFAULT_MANIFEST_VERIFIER_REF,
     ):
@@ -179,6 +180,9 @@ class OpenDomainApplicationService:
         if structure_information_evaluation_resolver is not None and not callable(structure_information_evaluation_resolver):
             raise ValueError("OPEN_DOMAIN_STRUCTURE_INFORMATION_EVALUATION_RESOLVER_INVALID")
         self.structure_information_evaluation_resolver = structure_information_evaluation_resolver
+        if structure_preclassification_evaluation_resolver is not None and not callable(structure_preclassification_evaluation_resolver):
+            raise ValueError("OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_EVALUATION_RESOLVER_INVALID")
+        self.structure_preclassification_evaluation_resolver = structure_preclassification_evaluation_resolver
         self.closure_adapter = OpenDomainApplicationClosureAdapter(
             manifest_verifier=manifest_verifier,
             manifest_verifier_ref=manifest_verifier_ref,
@@ -282,11 +286,20 @@ class OpenDomainApplicationService:
                     normalized_request, scope_snapshot, run_result,
                 ) if self.structure_information_evaluation_resolver is not None else None
             )
+            structure_preclassification_evaluation = (
+                self.structure_preclassification_evaluation_resolver(
+                    normalized_request, scope_snapshot, run_result,
+                ) if (
+                    scope_snapshot.structure_preclassification is not None
+                    and self.structure_preclassification_evaluation_resolver is not None
+                ) else None
+            )
             closure = self.closure_adapter.evaluate(
                 normalized_request, scope_snapshot, run_result,
                 outside_scope_policy=self.outside_scope_policy,
                 target_contract=target_contract,
                 structure_information_evaluation=structure_information_evaluation,
+                structure_preclassification_evaluation=structure_preclassification_evaluation,
             )
             overall_status = run_result.overall_status
             if not closure.application_closed:

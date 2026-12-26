@@ -1173,3 +1173,97 @@ def test_preclassification_evidence_must_be_bound_to_frozen_evidence_axis():
         structure_preclassification=make_preclassification("evidence:outside"),
     )
     assert "OPEN_DOMAIN_STRUCTURE_PRECLASSIFICATION_EVIDENCE_OUTSIDE_SNAPSHOT" in unbound_scope.validate()
+
+
+
+def test_application_closure_requires_verified_preclassification_when_scope_declares_it():
+    from types import SimpleNamespace
+
+    from lcse_nextgen.evidence import ClaimRecord
+    from lcse_nextgen.open_domain import OpenDomainRequest, OpenDomainRunResult
+    from lcse_nextgen.open_domain_application_closure import OpenDomainApplicationClosureAdapter
+    from lcse_nextgen.structure_preclassification import (
+        CategoryLogicMode, CriterionMode, EcologicalMode, IdentityDynamicsMode,
+        PreclassificationDimension, PreclassificationStatus, StructurePreclassification,
+        StructurePreclassificationAssessment, StructurePreclassificationEvaluationStatus,
+        TemporalBindingMode,
+    )
+
+    dimensions = (
+        (PreclassificationDimension.CATEGORY_LOGIC, CategoryLogicMode.ORDINARY_A_NOT_A.value),
+        (PreclassificationDimension.IDENTITY_DYNAMICS, IdentityDynamicsMode.STATIC.value),
+        (PreclassificationDimension.TEMPORAL_BINDING, TemporalBindingMode.NON_TEMPORAL.value),
+        (PreclassificationDimension.CRITERION_MODE, CriterionMode.CONVENTIONAL_STANDARD.value),
+        (PreclassificationDimension.ECOLOGICAL_MODE, EcologicalMode.SINGLE_STRUCTURE.value),
+    )
+    pre = StructurePreclassification.create(
+        task_ref="task:accounts", scope_id="scope:accounts", claim_ref="claim:accounts",
+        structure_refs=("object:a",),
+        assessments=tuple(
+            StructurePreclassificationAssessment(
+                dimension, PreclassificationStatus.CLASSIFIED, value,
+                reason_code="classified", evidence_refs=("evidence:1",),
+            )
+            for dimension, value in dimensions
+        ),
+    )
+    scope = replace(
+        make_scope(
+            target_ref="object:a",
+            target_contract_ref="proof-target-contract:" + "a" * 64,
+        ),
+        structure_preclassification=pre,
+    )
+    claim = ClaimRecord(
+        "claim:accounts", "object:a", "predicate:active", "object:result",
+        "scope:accounts", "sem:v1",
+    )
+    request = OpenDomainRequest(
+        "request:accounts", claim, "scope:accounts", "resolve",
+        scope_snapshot_ref="open-domain-scope-sha256:" + scope.scope_digest,
+    )
+    run = OpenDomainRunResult(
+        "request:accounts", "claim:accounts", "scope:accounts", (),
+        "2026-12-26T00:00:00Z",
+        evidence_snapshot_digest="b" * 64,
+        input_scope_digest=scope.scope_digest,
+    )
+    contract = SimpleNamespace(
+        contract_ref=scope.target_contract_ref,
+        content_digest="a" * 64,
+        required_proof_refs=(),
+        required_identity_target_refs=(),
+        required_assumption_refs=tuple(sorted(scope.assumptions)),
+        validate=lambda: (),
+    )
+    adapter = OpenDomainApplicationClosureAdapter()
+    unresolved = adapter.evaluate(request, scope, run, target_contract=contract)
+    unresolved_by_ref = {item.obligation_ref: item for item in unresolved.obligations}
+    assert unresolved_by_ref["structure-preclassification:verified-branch-plan"].status.value == "UNKNOWN"
+    assert unresolved.application_closed
+    assert not unresolved.deterministic_closed
+
+    expected_refs = {
+        "preclassification:" + item.dimension.value + ":" + item.value
+        for item in pre.assessments
+    }
+    evaluation = SimpleNamespace(
+        status=StructurePreclassificationEvaluationStatus.DETERMINATE,
+        preclassification_digest=pre.preclassification_digest,
+        result_digest="c" * 64,
+        plan=SimpleNamespace(
+            preclassification_digest=pre.preclassification_digest,
+            plan_digest="d" * 64,
+            trigger_refs=(),
+        ),
+        verified_assessment_refs=tuple(sorted(expected_refs)),
+        verified_evidence_refs=("evidence:1",),
+        verified_trigger_refs=(),
+    )
+    resolved = adapter.evaluate(
+        request, scope, run, target_contract=contract,
+        structure_preclassification_evaluation=evaluation,
+    )
+    resolved_by_ref = {item.obligation_ref: item for item in resolved.obligations}
+    assert resolved_by_ref["structure-preclassification:verified-branch-plan"].status.value == "SATISFIED"
+    assert resolved.deterministic_closed

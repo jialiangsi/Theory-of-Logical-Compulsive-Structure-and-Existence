@@ -165,6 +165,7 @@ class OpenDomainApplicationClosure:
     presentation: LocalPresentation
     scope_expansion_request: dict[str, Any] | None = None
     structure_information_evaluation: Any | None = None
+    structure_preclassification_evaluation: Any | None = None
 
     @property
     def application_closed(self) -> bool:
@@ -185,6 +186,9 @@ class OpenDomainApplicationClosure:
             "scope_expansion_request": self.scope_expansion_request,
             "structure_information_evaluation_digest": getattr(
                 self.structure_information_evaluation, "result_digest", "",
+            ),
+            "structure_preclassification_evaluation_digest": getattr(
+                self.structure_preclassification_evaluation, "result_digest", "",
             ),
         })
 
@@ -221,6 +225,7 @@ class OpenDomainApplicationClosureAdapter:
         outside_scope_policy: OutsideScopePolicy = OutsideScopePolicy.REPORT_OUT_OF_SCOPE,
         target_contract: Any | None = None,
         structure_information_evaluation: Any | None = None,
+        structure_preclassification_evaluation: Any | None = None,
     ) -> OpenDomainApplicationClosure:
         if not isinstance(request, OpenDomainRequest) or not isinstance(scope, OpenDomainScopeSnapshot):
             raise ValueError("OPEN_DOMAIN_CLOSURE_INPUT_INVALID")
@@ -323,6 +328,21 @@ class OpenDomainApplicationClosureAdapter:
                 depends_on=("scope:frozen-frame", "evidence:frozen-snapshot"),
                 reason="TASK_RELATIVE_FOUR_AXIS_24_TYPE_FIVE_ELEMENT_EVALUATION",
             )
+        if scope.structure_preclassification is not None:
+            preclassification_evidence_refs = tuple(sorted({
+                evidence_ref
+                for assessment in scope.structure_preclassification.assessments
+                for evidence_ref in assessment.evidence_refs
+            }))
+            define(
+                "structure-preclassification:verified-branch-plan",
+                ClosureDimension.STRUCTURAL_INFORMATION,
+                depends_on=("scope:frozen-frame", "evidence:frozen-snapshot"),
+                evidence_refs=preclassification_evidence_refs,
+                reason="TASK_RELATIVE_FIVE_AXIS_PRECLASSIFICATION_AND_VERIFIED_REDUCTION_BRANCH_PLAN",
+            )
+        elif structure_preclassification_evaluation is not None:
+            raise ValueError("OPEN_DOMAIN_CLOSURE_UNBOUND_STRUCTURE_PRECLASSIFICATION_EVALUATION")
 
         define("presentation:canonical-result", ClosureDimension.PRESENTATION,
                depends_on=tuple(sorted({
@@ -332,6 +352,8 @@ class OpenDomainApplicationClosureAdapter:
                    *relation_refs,
                    *( ("structure-information:task-relative-classification",)
                       if structure_information_evaluation is not None else () ),
+                   *( ("structure-preclassification:verified-branch-plan",)
+                      if scope.structure_preclassification is not None else () ),
                })), reason="CANONICAL_SCOPED_RESULT_PRESENTATION")
 
         definitions = sorted(definitions, key=lambda item: item.obligation_ref)
@@ -347,6 +369,11 @@ class OpenDomainApplicationClosureAdapter:
             "structure-information-classification:" + (si_classification_digest if _is_digest(si_classification_digest) else "UNVERIFIED") if structure_information_evaluation is not None else "structure-information:NOT_REQUIRED",
             "structure-information-registry:" + (si_registry_digest if _is_digest(si_registry_digest) else "UNVERIFIED") if structure_information_evaluation is not None else "structure-information:NOT_REQUIRED",
             "structure-information-result:" + (si_result_digest if _is_digest(si_result_digest) else "UNVERIFIED") if structure_information_evaluation is not None else "structure-information:NOT_REQUIRED",
+            "structure-preclassification:" + scope.structure_preclassification.preclassification_digest if scope.structure_preclassification is not None else "structure-preclassification:NOT_REQUIRED",
+            "structure-preclassification-result:" + (
+                getattr(structure_preclassification_evaluation, "result_digest", "")
+                if _is_digest(getattr(structure_preclassification_evaluation, "result_digest", "")) else "UNVERIFIED"
+            ) if structure_preclassification_evaluation is not None else "structure-preclassification:NOT_EVALUATED",
             "object-domain:" + scope.object_domain.snapshot_digest,
             "semantic-domain:" + scope.semantic_domain.snapshot_digest,
             "evidence-domain:" + scope.evidence_domain.snapshot_digest,
@@ -486,6 +513,41 @@ class OpenDomainApplicationClosureAdapter:
                 }.get(evaluation_status, ObligationStatus.INVALID)
                 if si_evaluation_valid else ObligationStatus.INVALID
             )
+        if scope.structure_preclassification is not None:
+            pre = scope.structure_preclassification
+            evaluation = structure_preclassification_evaluation
+            pre_status = getattr(getattr(evaluation, "status", None), "value",
+                                 getattr(evaluation, "status", None))
+            plan = getattr(evaluation, "plan", None)
+            expected_assessment_refs = {
+                "preclassification:" + item.dimension.value + ":" + item.value
+                for item in pre.assessments if item.status.value == "CLASSIFIED"
+            }
+            expected_evidence_refs = {
+                evidence_ref for item in pre.assessments for evidence_ref in item.evidence_refs
+            }
+            expected_trigger_refs = set(getattr(plan, "trigger_refs", ())) if plan is not None else set()
+            evaluation_valid = (
+                _is_digest(getattr(evaluation, "result_digest", ""))
+                and getattr(evaluation, "preclassification_digest", "") == pre.preclassification_digest
+                and plan is not None
+                and getattr(plan, "preclassification_digest", "") == pre.preclassification_digest
+                and _is_digest(getattr(plan, "plan_digest", ""))
+                and expected_assessment_refs.issubset(set(getattr(evaluation, "verified_assessment_refs", ())))
+                and expected_evidence_refs.issubset(set(getattr(evaluation, "verified_evidence_refs", ())))
+                and expected_trigger_refs.issubset(set(getattr(evaluation, "verified_trigger_refs", ())))
+            )
+            statuses["structure-preclassification:verified-branch-plan"] = (
+                {
+                    "DETERMINATE": ObligationStatus.SATISFIED,
+                    "UNKNOWN": ObligationStatus.UNKNOWN,
+                    "CONFLICT": ObligationStatus.CONFLICT,
+                    "INVALID": ObligationStatus.INVALID,
+                }.get(pre_status, ObligationStatus.INVALID)
+                if evaluation_valid else (
+                    ObligationStatus.UNKNOWN if evaluation is None else ObligationStatus.INVALID
+                )
+            )
 
         if scope.identity_lock_required:
             for target_ref in sorted(scope.identity_target_refs or (scope.target_ref,)):
@@ -602,6 +664,14 @@ class OpenDomainApplicationClosureAdapter:
             ),
             "application_closure_digest": bound.result_digest,
             "structure_information_evaluation_digest": si_result_digest if si_evaluation_valid else "",
+            "structure_preclassification_digest": (
+                scope.structure_preclassification.preclassification_digest
+                if scope.structure_preclassification is not None else ""
+            ),
+            "structure_preclassification_evaluation_digest": (
+                getattr(structure_preclassification_evaluation, "result_digest", "")
+                if structure_preclassification_evaluation is not None else ""
+            ),
         }
         presentation = present_local_result(
             scope.to_local_scope(), presentation_dependencies,
@@ -619,5 +689,5 @@ class OpenDomainApplicationClosureAdapter:
             }
         return OpenDomainApplicationClosure(
             manifest, runtime, bound, presentation, expansion_request,
-            structure_information_evaluation,
+            structure_information_evaluation, structure_preclassification_evaluation,
         )
