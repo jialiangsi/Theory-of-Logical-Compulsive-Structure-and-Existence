@@ -60,6 +60,21 @@ class StructuralTypeDefinition:
     operational: bool
     related_information_type_id: str
     source_page: str
+    selection_rule_ref: str = ""
+    proof_obligation_refs: tuple[str, ...] = ()
+    applicability_boundary_ref: str = ""
+
+    def __post_init__(self) -> None:
+        slug = self.type.value.lower()
+        if not self.selection_rule_ref:
+            object.__setattr__(self, "selection_rule_ref", "rule:lcse.structural-type." + slug)
+        if not self.applicability_boundary_ref:
+            object.__setattr__(self, "applicability_boundary_ref", "boundary:lcse.structural-type." + slug)
+        if self.assignable and self.operational and not self.proof_obligation_refs:
+            object.__setattr__(
+                self, "proof_obligation_refs",
+                ("proof-obligation:lcse.structural-type." + slug,),
+            )
 
 
 _DEFINITIONS = (
@@ -265,7 +280,8 @@ class StructuralTypeRegistry:
                 (item.type.value, item.layer.value, item.name, item.definition,
                  item.parent_type.value if item.parent_type else None,
                  item.assignable, item.operational, item.related_information_type_id,
-                 item.source_page)
+                 item.source_page, item.selection_rule_ref, item.proof_obligation_refs,
+                 item.applicability_boundary_ref)
                 for item in self._items
             ],
         })
