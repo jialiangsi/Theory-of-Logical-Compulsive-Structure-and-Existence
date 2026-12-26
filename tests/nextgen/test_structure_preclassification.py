@@ -316,3 +316,28 @@ def test_branch_executor_and_trigger_refs_must_be_independently_verified():
     )
     assert result.status is StructurePreclassificationEvaluationStatus.INVALID
     assert "trigger:executor:sync-reducer:v1" in result.invalid_refs
+
+
+
+def test_serial_participant_reduction_proofs_use_their_own_verifier():
+    pre = _preclassification(
+        ("structure:one", "structure:two"),
+        ecology=EcologicalMode.MULTI_STRUCTURE_SERIAL,
+        participant_reduction_proof_bindings=(
+            ("structure:one", "proof:one"), ("structure:two", "proof:two"),
+        ),
+    )
+    result = evaluate_structure_preclassification(
+        pre, scope_snapshot=_scope(("structure:one", "structure:two")),
+        structure_information_classifications=(
+            _classification("structure:one"), _classification("structure:two"),
+        ),
+        preclassification_verifier=lambda ref, **context: True,
+        evidence_verifier=lambda ref, **context: True,
+        branch_contract_verifier=lambda ref, **context: True,
+        participant_proof_verifier=lambda ref, **context: ref in {"proof:one", "proof:two"},
+    )
+    assert result.status is StructurePreclassificationEvaluationStatus.DETERMINATE
+    assert result.plan.participant_proof_refs == ("proof:one", "proof:two")
+    assert not set(result.plan.participant_proof_refs).intersection(result.plan.trigger_refs)
+    assert result.verified_participant_proof_refs == ("proof:one", "proof:two")

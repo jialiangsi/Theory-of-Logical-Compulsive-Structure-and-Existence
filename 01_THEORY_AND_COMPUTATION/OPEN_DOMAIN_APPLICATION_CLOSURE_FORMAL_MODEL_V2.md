@@ -105,7 +105,7 @@
 
 `Assessments` 必须按固定顺序覆盖五个正交维度：范畴逻辑、静态/动态、非时态/时态绑定、常规标准/内嵌局限标尺/悖论冲突、单结构/多结构串行/多结构同步。每项记录 CLASSIFIED/UNKNOWN/CONFLICT、候选值、理由和证据引用；UNKNOWN/CONFLICT 不得被默认值覆盖，也不得生成可执行的确定分支计划。
 
-分支计划 `StructureReductionPlan` 是对既有标准七步还原和专项流程的确定性路由选择，至少绑定五维结果、参与结构、所需步骤、分支集合、关系约束引用和触发器引用。它不是 P(S) 证明，不是关系证明，也不等于还原执行成功。每个 assessment、证据和专项分支触发器都必须由独立 verifier 验证；失败/未知时不签发确定计划。
+分支计划 `StructureReductionPlan` 是对既有标准七步还原和专项流程的确定性路由选择，至少绑定五维结果、参与结构、所需步骤、分支集合、关系约束引用和触发器引用。它不是 P(S) 证明，不是关系证明，也不等于还原执行成功。每个 assessment、证据、专项分支契约/触发器和参与结构还原证明必须由职责分离的 verifier 验证：preclassification verifier、evidence verifier、branch-contract verifier、participant-proof verifier。参与结构 P(S) 证明不得交给分支契约 verifier 代验；分支执行器/同步契约不得交给 assessment verifier 代验。失败/未知时不签发确定计划。
 
 计划和五维预判摘要必须绑定任务、claim、局域 scope、对象/语义/证据快照及签名目标契约。结构引用必须属于局域对象域和任务身份目标；证据引用必须属于冻结证据快照；关系引用必须对应局域关系约束；临时本体、时态和内嵌标尺分支必须绑定相应边界契约。该机制只决定当前任务所需分支，不扩展全域义务。
 
