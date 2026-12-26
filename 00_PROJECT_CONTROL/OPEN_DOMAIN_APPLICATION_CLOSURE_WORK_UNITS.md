@@ -126,12 +126,24 @@ See `01_THEORY_AND_COMPUTATION/STRUCTURAL_COMPUTATION_ORCHESTRATION_ALGORITHMS_V
 - Same-plan/same-binding replay is idempotent; same-plan/different-binding replay is rejected.
 - The kernel acceptance test confirms the bound Nmind passes `validate_nmind`.
 
-## 13. ODC-02D — live application-pipeline handoff (NEXT)
+## 13. ODC-02D — live application-pipeline handoff
 
-- Move/define the preclassification evaluation at the correct preflight boundary.
-- Pass the verified plan into the existing OpenDomainPipeline/reduction runtime before structural execution; do not evaluate it only after the pipeline has already run.
-- Feed the P(S)/P_id and relation proof results into the branch-binding adapter, apply the resulting MetaLogicContext to the actual Nmind created by the runtime, and preserve trace/readback.
-- Add end-to-end tests proving UNKNOWN/UNSUPPORTED preflight cannot execute a branch and DETERMINATE plan controls the intended branch.
-- This is integration work; do not rebuild the seven-step reducer, EAG-PS, P_id, relation semantics, or Nmind kernel.
+**Substatus: ODC-02D.1 IMPLEMENTED + TESTED; ODC-02D.2 IMPLEMENTED, CI PENDING; ODC-02D.3 NOT STARTED.**
 
-CI run `51890322242`: Python 3.11 = 954 passed / 6 skipped; Python 3.12/3.13 green; PostgreSQL 16 and Alpha acceptance Compose green.
+- ODC-02B and ODC-02C are already implemented: the verified plan binds through the existing locality gate to MetaLogicContext, and apply_reduction_binding_to_nmind applies it with target/scope and replay guards. StructuralRuntime now consumes that binding before primary and independent kernel checking; tests cover UNKNOWN/UNSUPPORTED blocking and branch-binding failures.
+- ODC-02D.1 adds an application-service preflight boundary. If a frozen scope carries structure_preclassification, a typed preflight evaluator is mandatory and must return an evaluation bound to the exact preclassification digest. UNKNOWN/CONFLICT/INVALID/UNSUPPORTED returns a typed non-execution result and the OpenDomainPipeline is not called. DETERMINATE is carried into the closure artifact.
+- The new adversarial test verifies UNKNOWN preclassification prevents pipeline execution. Commit 31af89f...; CI run 51960266029 SUCCESS across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose.
+- ODC-02D.2 exposes the preflight evaluator through create_postgres_open_domain_application, so the durable PostgreSQL composition root can supply the same trusted evaluator. Commit c2271d1...; CI run 51960591754 was pending at this document synchronization and must be rechecked live.
+- ODC-02D.3 remains: connect the determinate plan and runtime-produced P(S)/P_id/R(S_n) proof results to the actual Nmind/operation path used by the composed OpenDomain application, preserving one trace and real readback. The standalone StructuralRuntime handoff is not proof that the PostgreSQL OpenDomain application has completed this cross-runtime composition.
+- Do not rebuild the existing seven-step reduction workflow, EAG-PS, P_id, relation semantics, locality branch gate, or Nmind kernel. Complete the composition boundary only.
+
+## 14. Live recovery and exact continuation — 2026-12-26 14:24 UTC
+
+- Repository API pushed_at: 2026-12-26T14:22:41Z.
+- Branch HEAD at this checkpoint: c2271d159f6256799fe2d43b164c862db4602fd82aa7f70c157861a2f25e4bdb.
+- Last fully green code commit: 31af89f9a21ad152b9c0374c07e06997e09b4d53167c33a805448ac0f34f4b12, Actions run 51960266029 SUCCESS (Python 3.11/3.12/3.13, PostgreSQL 16, Alpha Compose).
+- Current latest commit c2271d1... adds PostgreSQL application factory wiring for the preflight evaluator; run 51960591754 was pending at checkpoint creation.
+- Code audit confirms these are distinct layers, not duplicate engines: (1) application_closure.py generic typed task-local obligation evaluator; (2) application_closure_manifest.py trusted task-plan manifest and exact obligation-set binding; (3) open_domain_application_closure.py adapter projecting existing OpenDomain run/scope/evidence/proof state into manifest-bound closure and canonical local presentation; (4) structure_information_taxonomy.py + structure_information_evaluator.py four meta-classes, 24 types, orthogonal axes and task-relative five-element accounting; (5) structure_preclassification.py five-axis branch selection only, not taxonomy/evaluator or seven-step reducer; (6) structure_reduction_branch_adapter.py composes verified branch plan with existing locality/meta-logic and Nmind contracts, not a reducer.
+- ODC-02 taxonomy/evaluator code and tests are present (9 evaluator tests, 9 taxonomy tests) and are IMPLEMENTED + TESTED; production application composition and complete task-specific proof acceptance remain separate gates.
+- Existing core assets independently inspected: locality.py branch selection and local presentation; eag_ps.py finite P(S) generation/certification; ps_identity.py P_id reduction/receipt/contract lifecycle; relation_semantics.py relation preconditions/contracts; ecological_relation_semantics.py typed ecological verification; operations.py operation registry/law receipts; thinkgraph.py graph scheduling/budget planning. Reuse these; do not create competing implementations.
+- The repository currently has a PostgreSQL/Compose acceptance harness, not an API-serving Alpha deployment. Alpha production composition, real identity/provider integration and operational controls remain future deployment work.

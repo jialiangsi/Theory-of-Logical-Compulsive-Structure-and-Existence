@@ -119,3 +119,14 @@ This addendum supplements, and does not replace, the live API checks required ab
 - ODC-02B branch-plan → existing locality branch gate → MetaLogicContext adapter is implemented/tested.
 - ODC-02C target/scope-bound Nmind application, trace digest and replay guard are implemented/tested; existing `validate_nmind` accepts the bound Nmind.
 - Next ODC-02D is the live pipeline preflight/runtime handoff. Current application service closure evaluation occurs after pipeline execution; do not misrepresent it as a preflight plan already controlling execution. Build the preflight boundary and connect the runtime-produced P(S)/P_id/relation proofs to the branch binding before claiming end-to-end closure.
+
+
+## Live continuation addendum — 2026-12-26 14:24 UTC
+
+- Repository API pushed_at: 2026-12-26T14:22:41Z; working branch HEAD: c2271d159f6256799fe2d43b164c862db4602fd82aa7f70c157861a2f25e4bdb.
+- Commit 31af89f9... added a verified-preclassification preflight gate to OpenDomainApplicationService. The service now requires a typed, digest-bound evaluator whenever the frozen scope carries a preclassification. Non-DETERMINATE outcomes return a scoped blocked result before pipeline.run_scoped; a regression test asserts the pipeline call list remains empty. CI 51960266029 SUCCESS across Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose.
+- Commit c2271d1... wires the same evaluator dependency through create_postgres_open_domain_application; Actions run 51960591754 was pending at this checkpoint.
+- ODC-02B/C are implemented/tested and StructuralRuntime consumes the binding before kernel checks. ODC-02D is split: D.1 application preflight gate implemented/tested; D.2 PostgreSQL composition wiring committed/pending CI; D.3 actual cross-runtime handoff from determinate OpenDomain plan plus P(S)/P_id/R(S_n) proofs into the composed Nmind/operation execution and readback remains.
+- structure_information_taxonomy.py and structure_information_evaluator.py implement and test the four meta-classes/24 types, orthogonal axes and task-relative five-element accounting. Do not repeat them; integrate them into the durable composition and closure proof chain.
+- application_closure.py, application_closure_manifest.py, and open_domain_application_closure.py are layered evaluator, manifest-binding, and runtime-projection responsibilities, not three competing closure engines. Keep one canonical obligation manifest and one present_local_result path.
+- Alpha Compose remains a PostgreSQL acceptance harness only, not an API-serving Alpha deployment. Do not claim Production GA.

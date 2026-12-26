@@ -120,3 +120,15 @@ Implemented and tested. Applies the verified MetaLogicContext to a target/scope-
 
 Not started. The service currently evaluates the preclassification closure artifact after pipeline execution; ODC-02D must establish a preflight plan handoff before structural execution and connect the post-P(S)/P_id proof results to the Nmind branch binding. This must reuse the existing OpenDomainPipeline, EAG-PS, P_id, relation semantics, locality gate and Nmind kernel.
 
+
+
+## N. Live engineering continuation — 2026-12-26 14:24 UTC
+
+- Live branch HEAD: c2271d159f6256799fe2d43b164c862db4602fd82aa7f70c157861a2f25e4bdb; repository API pushed_at=2026-12-26T14:22:41Z.
+- ODC-02B/C: branch-plan/locality/MetaLogicContext binding and target/scope/replay-safe Nmind application are implemented/tested; StructuralRuntime now applies the binding before primary and independent kernel checking.
+- ODC-02D.1: application preflight blocks non-DETERMINATE preclassification before pipeline execution; CI 51960266029 green.
+- ODC-02D.2: PostgreSQL application factory now accepts and forwards the preflight evaluator; CI 51960591754 pending at this checkpoint.
+- ODC-02D.3: cross-runtime composition into the actual Nmind/operation path and readback remains.
+- ODC-02 taxonomy/evaluator are implemented/tested (four meta-classes, 24 type definitions, orthogonal axis assessment, task-relative five-element accounting). They are not the same as the five-axis preclassification planner.
+- No duplicate engines: generic closure evaluator -> manifest binder -> OpenDomain runtime adapter; taxonomy/evaluator -> five-axis preclassification planner -> existing locality branch adapter -> Nmind kernel. Preserve these boundaries.
+- Alpha Compose is still a PostgreSQL acceptance harness, not an API deployment. Production GA gates remain open.
