@@ -296,6 +296,7 @@ class Ed25519ProofTargetContractSigner:
         required_assumption_refs: tuple[str, ...] = (),
         required_proof_refs: tuple[str, ...] = (),
         required_identity_target_refs: tuple[str, ...] = (),
+        structure_preclassification_digest: str = "",
         issued_at: str,
         expires_at: str,
     ) -> ProofTargetContract:
@@ -313,6 +314,7 @@ class Ed25519ProofTargetContractSigner:
             required_assumption_refs=tuple(required_assumption_refs),
             required_proof_refs=tuple(required_proof_refs),
             required_identity_target_refs=tuple(required_identity_target_refs),
+            structure_preclassification_digest=structure_preclassification_digest,
             issuer_ref=self.issuer_ref,
             issued_at=issued_at,
             expires_at=expires_at,
