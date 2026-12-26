@@ -34,6 +34,7 @@ class TaskObligationManifest:
     manifest_ref: str
     request_ref: str
     scope_id: str
+    scope_id: str
     scope_digest: str
     target_contract_digest: str
     obligations: tuple[ClosureObligation, ...]
@@ -142,6 +143,8 @@ def evaluate_manifest_bound_closure(
         raise TypeError("APPLICATION_CLOSURE_CONTRACT_TYPE_INVALID")
     if manifest.request_ref != contract.request_ref:
         manifest_issues.append("OBLIGATION_MANIFEST_REQUEST_MISMATCH")
+    if manifest.scope_id != contract.scope_id:
+        manifest_issues.append("OBLIGATION_MANIFEST_SCOPE_ID_MISMATCH")
     if manifest.scope_id != contract.scope_id:
         manifest_issues.append("OBLIGATION_MANIFEST_SCOPE_ID_MISMATCH")
     if manifest.scope_digest != contract.scope_digest:
