@@ -152,6 +152,12 @@ class PostgresOpenDomainScopeResolver:
                 issues.append("OPEN_DOMAIN_SCOPE_P_ID_TARGET_COVERAGE_MISMATCH")
         elif snapshot.identity_lock_required or snapshot.identity_target_refs:
             issues.append("OPEN_DOMAIN_SCOPE_P_ID_AUTHORITY_MISSING_FROM_TARGET_CONTRACT")
+        preclassification = snapshot.structure_preclassification
+        if preclassification is not None:
+            if contract.structure_preclassification_digest != preclassification.preclassification_digest:
+                issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_STRUCTURE_PRECLASSIFICATION_BINDING_MISMATCH")
+        elif contract.structure_preclassification_digest:
+            issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_UNEXPECTED_STRUCTURE_PRECLASSIFICATION")
         if self.target_contract_verifier.verify(contract, now=now) is not True:
             issues.append("OPEN_DOMAIN_SCOPE_TARGET_CONTRACT_SIGNATURE_OR_VALIDITY_FAILED")
         expected_assumptions = set(snapshot.assumptions)

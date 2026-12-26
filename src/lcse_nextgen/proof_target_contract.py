@@ -52,6 +52,7 @@ class ProofTargetContract:
     ecological_relation_artifact_digest: str = ""
     required_proof_refs: tuple[str, ...] = ()
     required_identity_target_refs: tuple[str, ...] = ()
+    structure_preclassification_digest: str = ""
 
     def body(self) -> dict:
         body = {
@@ -75,6 +76,8 @@ class ProofTargetContract:
             body["required_proof_refs"] = list(self.required_proof_refs)
         if self.required_identity_target_refs:
             body["required_identity_target_refs"] = list(self.required_identity_target_refs)
+        if self.structure_preclassification_digest:
+            body["structure_preclassification_digest"] = self.structure_preclassification_digest
         if self.signature_algorithm != "hmac-sha256":
             body["signature_algorithm"] = self.signature_algorithm
         return body
@@ -106,6 +109,8 @@ class ProofTargetContract:
             self.ecological_relation_artifact_digest
         ):
             issues.append("PROOF_TARGET_CONTRACT_ECOLOGICAL_ARTIFACT_DIGEST_INVALID")
+        if self.structure_preclassification_digest and not _sha256(self.structure_preclassification_digest):
+            issues.append("PROOF_TARGET_CONTRACT_STRUCTURE_PRECLASSIFICATION_DIGEST_INVALID")
         if (
             not isinstance(self.required_assumption_refs, tuple)
             or any(not _ref(x) for x in self.required_assumption_refs)
@@ -179,6 +184,7 @@ class HMACProofTargetContractAuthority:
         required_assumption_refs: tuple[str, ...] = (),
         required_proof_refs: tuple[str, ...] = (),
         required_identity_target_refs: tuple[str, ...] = (),
+        structure_preclassification_digest: str = "",
         issued_at: str,
         expires_at: str,
     ) -> ProofTargetContract:
@@ -196,6 +202,7 @@ class HMACProofTargetContractAuthority:
             required_assumption_refs=tuple(required_assumption_refs),
             required_proof_refs=tuple(required_proof_refs),
             required_identity_target_refs=tuple(required_identity_target_refs),
+            structure_preclassification_digest=structure_preclassification_digest,
             issuer_ref=self.issuer_ref,
             issued_at=issued_at,
             expires_at=expires_at,

@@ -723,7 +723,7 @@ class OpenDomainScopeSnapshot:
                     issues.append("OPEN_DOMAIN_EVIDENCE_SCOPE_BINDING_MISMATCH")
         if not isinstance(self.scope_mode, OpenDomainScopeMode):
             issues.append("OPEN_DOMAIN_SCOPE_MODE_INVALID")
-        elif self.scope_mode is OpenDomainScopeMode.TEMPORARY_LOCAL:
+        if self.scope_mode is OpenDomainScopeMode.TEMPORARY_LOCAL:
             if not isinstance(self.temporary_local_contract, TemporaryLocalOntologyContract):
                 issues.append("OPEN_DOMAIN_TEMPORARY_LOCAL_CONTRACT_REQUIRED")
             else:

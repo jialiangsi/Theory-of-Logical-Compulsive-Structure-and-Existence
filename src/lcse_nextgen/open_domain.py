@@ -757,6 +757,35 @@ def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
         EcologicalRelationConstraint, EcologicalRelationConstraintElementProofInput,
         EcologicalRelationKind,
     )
+    from .structure_preclassification import (
+        StructurePreclassification, StructurePreclassificationAssessment,
+        PreclassificationDimension, PreclassificationStatus, LogicProtocolMode,
+    )
+    preclassification_payload = payload.get("structure_preclassification")
+    structure_preclassification = None
+    if isinstance(preclassification_payload, Mapping):
+        pre = dict(preclassification_payload)
+        pre["structure_refs"] = tuple(pre.get("structure_refs", ()))
+        pre["assessments"] = tuple(
+            StructurePreclassificationAssessment(
+                PreclassificationDimension(item["dimension"]),
+                PreclassificationStatus(item["status"]),
+                item.get("value", ""),
+                tuple(item.get("candidate_values", ())),
+                item.get("reason_code", ""),
+                tuple(item.get("evidence_refs", ())),
+            )
+            for item in pre.get("assessments", ())
+        )
+        pre["logic_protocol_mode"] = LogicProtocolMode(pre.get("logic_protocol_mode", "CLASSICAL_BINARY"))
+        for field_name in (
+            "protocol_trigger_refs", "paradox_trigger_refs", "relation_constraint_refs",
+        ):
+            pre[field_name] = tuple(pre.get(field_name, ()))
+        pre["participant_reduction_proof_bindings"] = tuple(
+            tuple(item) for item in pre.get("participant_reduction_proof_bindings", ())
+        )
+        structure_preclassification = StructurePreclassification(**pre)
     relation_constraints = tuple(
         (
             EcologicalRelationConstraint(
@@ -800,6 +829,7 @@ def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
             "relation_constraints": relation_constraints,
             "identity_target_refs": tuple(payload.get("identity_target_refs", ())),
             "scope_mode": OpenDomainScopeMode(payload.get("scope_mode", "UNCLASSIFIED")),
+            "structure_preclassification": structure_preclassification,
             "temporary_local_contract": (
                 TemporaryLocalOntologyContract(**{
                     **payload["temporary_local_contract"],
