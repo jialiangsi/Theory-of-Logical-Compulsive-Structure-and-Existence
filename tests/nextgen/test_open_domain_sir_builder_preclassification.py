@@ -18,14 +18,26 @@ def _binding_context(*, with_trace=True):
     node = SimpleNamespace(
         target_contract=SimpleNamespace(target_ref="structure:alpha"),
         trace=(event,) if with_trace else (),
-        meta_logic=object(),
+        meta_logic=SimpleNamespace(
+            protocol_mode=SimpleNamespace(value="CLASSICAL_BIVALENT"),
+            special_branch_ref="",
+            target_identity_only=False,
+            requires_complement_exhaustiveness=True,
+            protocol_switch_anchored=False,
+            protocol_switch_scope_ref="",
+            m1_identity=SimpleNamespace(value="PASS"),
+            m2_noncontradiction=SimpleNamespace(value="PASS"),
+            m3_identity_check=SimpleNamespace(value="PASS"),
+            m3_complement_exhaustiveness=SimpleNamespace(value="PASS"),
+        ),
     )
     context = SimpleNamespace(think_graph=SimpleNamespace(nodes=(node,)))
     plan = SimpleNamespace(
         preclassification_digest="a" * 64,
         plan_digest="b" * 64,
         structure_refs=("structure:alpha",),
-        branches=(SimpleNamespace(value="STANDARD"),),
+        branches=(SimpleNamespace(value="STANDARD_SEVEN_STEP"),),
+        logic_protocol_mode=SimpleNamespace(value="CLASSICAL_BINARY"),
     )
     build_input = SimpleNamespace(
         scope_snapshot=SimpleNamespace(target_ref="structure:alpha"),

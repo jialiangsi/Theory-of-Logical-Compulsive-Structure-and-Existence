@@ -313,7 +313,17 @@ class OpenDomainSIRBuilder:
         )
         if not target_nodes:
             raise ValueError("OPEN_DOMAIN_SIR_REDUCTION_PLAN_TARGET_NMIND_MISSING")
-        expected_branches = {item.value for item in plan.branches}
+        plan_branches = {item.value for item in plan.branches}
+        if "NON_DECISIONAL_M1_M2" in plan_branches:
+            expected_branches = {"NON_DECISIONAL"}
+        else:
+            expected_branches = set()
+            if "TEMPORARY_LOCAL_ONTOLOGY" in plan_branches:
+                expected_branches.add("TEMPORARY_LOCAL_ONTOLOGY")
+            if {"MULTI_STRUCTURE_SERIAL", "MULTI_STRUCTURE_SYNCHRONOUS"} & plan_branches:
+                expected_branches.add("MULTI_STRUCTURE")
+            if not expected_branches:
+                expected_branches.add("STANDARD")
         for node in target_nodes:
             events = tuple(
                 event for event in node.trace
@@ -337,6 +347,35 @@ class OpenDomainSIRBuilder:
                 or getattr(node, "meta_logic", None) is None
             ):
                 raise ValueError("OPEN_DOMAIN_SIR_REDUCTION_PLAN_BINDING_TRACE_INVALID")
+            meta = node.meta_logic
+            protocol_mode = getattr(getattr(meta, "protocol_mode", None), "value", "")
+            non_decisional = getattr(getattr(plan, "logic_protocol_mode", None), "value", "") == "NON_DECISIONAL"
+            expected_protocol = (
+                "NON_JUDGMENTAL_SINGLE_STRUCTURE" if non_decisional else "CLASSICAL_BIVALENT"
+            )
+            expected_special_ref = (
+                "NON_DECISIONAL_SINGLE_STRUCTURE_ADAPTATION:" + build_input.result.scope_id
+                if non_decisional else ""
+            )
+            if (
+                protocol_mode != expected_protocol
+                or meta.special_branch_ref != expected_special_ref
+                or meta.target_identity_only is not non_decisional
+                or meta.requires_complement_exhaustiveness is non_decisional
+                or meta.protocol_switch_anchored is not non_decisional
+                or meta.protocol_switch_scope_ref != (
+                    build_input.result.scope_id if non_decisional else ""
+                )
+                or getattr(getattr(meta, "m1_identity", None), "value", "")
+                    != "PASS"
+                or getattr(getattr(meta, "m2_noncontradiction", None), "value", "")
+                    != "PASS"
+                or getattr(getattr(meta, "m3_identity_check", None), "value", "")
+                    != "PASS"
+                or getattr(getattr(meta, "m3_complement_exhaustiveness", None), "value", "")
+                    != ("UNKNOWN" if non_decisional else "PASS")
+            ):
+                raise ValueError("OPEN_DOMAIN_SIR_REDUCTION_PLAN_META_LOGIC_BINDING_INVALID")
 
     @staticmethod
     def _validate_context(
