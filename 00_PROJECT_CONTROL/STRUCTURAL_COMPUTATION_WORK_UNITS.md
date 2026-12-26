@@ -54,3 +54,6 @@ Every unit must have a unique ID, owner module, input/output contract, dependenc
 - Hardening in commit `de5e970...`: a self-consistent result digest is not accepted as proof of source verification. Full lock now requires independent replay of the same source/evidence/proof verifier decisions; forged verified-reference lists fail replay.
 - CI for `de5e970...` is queued at Actions run `51971377667`; do not mark TESTED/ACCEPTED until all matrix jobs pass.
 - Next non-duplicate unit: SCO-01 ElementProfile projection into existing StructureSnapshot/Nmind, reusing the existing five-element evaluator. Then SCO-02 certificate binding into the runtime; these are separate subunits and must not duplicate the evaluator or Nmind engine.
+
+
+- Follow-up validation: the first CI run for `de5e970...` (`51971377667`) was cancelled by the immediately following documentation push; it is not evidence of pass or fail. Additional tests now cover independent evidence/proof verifier replay and explicit conflict propagation. The next combined code+ledger commit is the CI gate; do not mark SCO-02 TESTED until its run succeeds.

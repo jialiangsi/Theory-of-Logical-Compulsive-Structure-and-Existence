@@ -171,3 +171,42 @@ def test_full_stability_lock_requires_independent_source_replay():
         assert "TARGET_STABILITY_INDEPENDENT_SOURCE_REPLAY_REQUIRED" in str(exc)
     else:
         raise AssertionError("lock must require independent source replay")
+
+
+
+def test_evidence_and_proof_references_are_replayed_by_their_own_verifiers():
+    request = _request()
+    assessments = list(request.assessments)
+    assessments[0] = replace(
+        assessments[0],
+        evidence_refs=("evidence:intent:1",),
+        proof_refs=("proof:intent:1",),
+    )
+    request = replace(request, assessments=tuple(assessments))
+    result = evaluate_target_stability(
+        request,
+        source_verifier=_true,
+        evidence_verifier=lambda ref, **context: "UNKNOWN",
+        proof_verifier=lambda ref, **context: "TRUE",
+    )
+    assert result.status is TargetStabilityStatus.PARTIALLY_STABLE
+    assert "evidence:intent:1" in result.elements[0].unknown_refs
+    assert not result.fully_stable
+
+
+def test_conflicting_component_proof_prevents_si22():
+    request = _request()
+    assessments = list(request.assessments)
+    assessments[0] = replace(
+        assessments[0],
+        proof_refs=("proof:intent:conflict",),
+    )
+    request = replace(request, assessments=tuple(assessments))
+    result = evaluate_target_stability(
+        request,
+        source_verifier=_true,
+        proof_verifier=lambda ref, **context: "CONFLICT",
+    )
+    assert result.status is TargetStabilityStatus.CONFLICTED
+    assert result.elements[0].conflict_refs == ("proof:intent:conflict",)
+    assert not result.stable_lock_digest
