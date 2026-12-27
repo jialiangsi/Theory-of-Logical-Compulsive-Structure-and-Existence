@@ -35,7 +35,10 @@ from lcse_nextgen.evidence import (
 from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
 from lcse_nextgen.open_domain_scope import EvidenceDomainEntry, EvidenceDomainSnapshot
 from lcse_nextgen.open_domain_scope import SemanticBinding
-from lcse_nextgen.ps_identity import PSIdentityLockStatus, PSIdentityReductionService, SnapshotPSReductionProjector
+from lcse_nextgen.ps_identity import (
+    PIdIdentityProofNodeVerifier, PSIdentityLockStatus,
+    PSIdentityReductionService, SnapshotPSReductionProjector,
+)
 from lcse_nextgen.ps_identity_sources import (
     EvidenceBackedPSReductionSourceResolver,
     InMemoryPSIdentityTargetContractStore,
@@ -480,7 +483,8 @@ def _world(*, with_test_support=False):
         dict(rows)["object:a"] is FourValue.FALSE
         for _, rows in denial_truth_table
     )
-    denial_evidence_refs = tuple(sorted((
+    denial_evidence_refs = (denial_record.evidence_id,)
+    denial_source_evidence_refs = tuple(sorted((
         original_a_record.evidence_id, denial_record.evidence_id, "evidence:b",
     )))
     denial_witness = EcologicalEnvironmentDenialWitnessV1.create(
@@ -534,7 +538,7 @@ def _world(*, with_test_support=False):
         scope_digest=denial_scope_digest,
         root_node_ref=denial_root.node_ref,
         nodes=(denial_root,),
-        evidence_refs=denial_evidence_refs,
+        evidence_refs=denial_source_evidence_refs,
         assumption_refs=(),
         created_at=NOW.isoformat(),
         rule_protocol_digest=rule_protocol_digest_v2((denial_root,)),
@@ -915,6 +919,14 @@ def _world(*, with_test_support=False):
             )),
             "expanded_projection": expanded_source_projection,
             "witness_body": denial_witness.body(),
+            "denial_service": make_service(projector=denial_projector)[0],
+            "denial_evidence_refs": denial_evidence_refs,
+            "denial_source_evidence_refs": denial_source_evidence_refs,
+            "denial_scope": denial_scope,
+            "counterfactual_snapshot": counterfactual_snapshot,
+            "denial_projection": denial_projection,
+            "denial_contract": denial_contract,
+            "selected_predicate_refs": selected_predicates,
         }
     return result
 
@@ -1451,6 +1463,48 @@ def _replace_relation_obligation_witness(args, obligation_kind, subject_ref, mut
         nodes=tuple(nodes),
         validate=certificate.validate,
     )
+
+def test_counterfactual_denial_recomputes_with_existing_p_id_projector():
+    args, support = _world(with_test_support=True)
+    verifier = PIdIdentityProofNodeVerifier(support["denial_service"])
+    witness = args["artifact"].environment_derivation_binding.denial_witness_bindings[0]
+    result = verifier.verify_counterfactual_denial(
+        scope_snapshot=support["denial_scope"],
+        evidence_snapshot=support["counterfactual_snapshot"],
+        source_ref="object:a",
+        denied_target_ref="object:b",
+        denial_evidence_refs=support["denial_evidence_refs"],
+        selected_predicate_refs=support["selected_predicate_refs"],
+        expected_candidate_language_digest=support["expanded_projection"].candidate_language_digest,
+        expected_projection_digest=support["denial_projection"].projection_digest,
+        expected_truth_table_digest=digest(witness.witness_body["truth_table"]),
+        expected_contract_ref=support["denial_contract"].contract_ref,
+        now=NOW,
+    )
+    assert result.status == "PROVEN", result
+    assert result.false_predicate_refs
+    assert result.projection_digest == support["denial_projection"].projection_digest
+
+
+def test_counterfactual_denial_rejects_wrong_target_provenance():
+    _args, support = _world(with_test_support=True)
+    verifier = PIdIdentityProofNodeVerifier(support["denial_service"])
+    result = verifier.verify_counterfactual_denial(
+        scope_snapshot=support["denial_scope"],
+        evidence_snapshot=support["counterfactual_snapshot"],
+        source_ref="object:a",
+        denied_target_ref="object:other",
+        denial_evidence_refs=support["denial_evidence_refs"],
+        selected_predicate_refs=support["selected_predicate_refs"],
+        expected_candidate_language_digest=support["expanded_projection"].candidate_language_digest,
+        expected_projection_digest=support["denial_projection"].projection_digest,
+        expected_truth_table_digest=digest(support["witness_body"]["truth_table"]),
+        expected_contract_ref=support["denial_contract"].contract_ref,
+        now=NOW,
+    )
+    assert result.status == "REJECTED"
+    assert result.issues == ("P_ID_COUNTERFACTUAL_DENIAL_PROVENANCE_MISMATCH",)
+
 
 def test_environment_denial_witness_uses_v6_source_receipt_without_embedded_snapshot():
     args, support = _world(with_test_support=True)

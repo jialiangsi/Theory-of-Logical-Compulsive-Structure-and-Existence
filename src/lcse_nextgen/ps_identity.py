@@ -1456,6 +1456,16 @@ class PIdIdentityNodeVerification:
     issues: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class PIdCounterfactualDenialVerification:
+    status: str
+    issues: tuple[str, ...] = ()
+    projection_digest: str = ""
+    candidate_language_digest: str = ""
+    truth_table_digest: str = ""
+    false_predicate_refs: tuple[str, ...] = ()
+
+
 class PIdIdentityProofNodeVerifier:
     """Independent verifier for typed P_ID_IDENTITY leaves in ProofCertificateV2."""
 
@@ -1559,3 +1569,256 @@ class PIdIdentityProofNodeVerifier:
         }):
             return PIdIdentityNodeVerification("INCONCLUSIVE", issues)
         return PIdIdentityNodeVerification("FAIL", issues)
+
+    def verify_counterfactual_denial(
+        self, *,
+        scope_snapshot: OpenDomainScopeSnapshot,
+        evidence_snapshot: Any,
+        source_ref: str,
+        denied_target_ref: str,
+        denial_evidence_refs: tuple[str, ...],
+        selected_predicate_refs: tuple[str, ...],
+        expected_candidate_language_digest: str,
+        expected_projection_digest: str,
+        expected_truth_table_digest: str,
+        expected_contract_ref: str = "",
+        now: datetime | None = None,
+    ) -> PIdCounterfactualDenialVerification:
+        """Recompute A's P_id projection in the target-denial counterfactual frame.
+
+        This reuses the configured P_id projector and its existing signed
+        contract/evidence/revocation authorities. It is not a second reducer.
+        """
+        instant = now or datetime.now(timezone.utc)
+
+        def result(status: str, issue: str = "", *, projection: Any = None,
+                   language_digest: str = "", table_digest: str = "",
+                   false_refs: tuple[str, ...] = ()) -> PIdCounterfactualDenialVerification:
+            return PIdCounterfactualDenialVerification(
+                status,
+                (issue,) if issue else (),
+                getattr(projection, "projection_digest", ""),
+                language_digest,
+                table_digest,
+                false_refs,
+            )
+
+        if not isinstance(instant, datetime) or instant.tzinfo is None:
+            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_NOW_INVALID")
+        if not isinstance(scope_snapshot, OpenDomainScopeSnapshot):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_SCOPE_INVALID")
+        scope_issues = scope_snapshot.validate()
+        if scope_issues:
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_SCOPE_INVALID")
+        snapshot_validator = getattr(evidence_snapshot, "validate", None)
+        if not callable(snapshot_validator):
+            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_EVIDENCE_SNAPSHOT_UNAVAILABLE")
+        snapshot_issues = snapshot_validator()
+        if snapshot_issues:
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_EVIDENCE_SNAPSHOT_INVALID")
+        if getattr(evidence_snapshot, "tenant_ref", None) != scope_snapshot.tenant_ref:
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_EVIDENCE_TENANT_MISMATCH")
+        object_refs = tuple(sorted(
+            item.object_ref for item in scope_snapshot.object_domain.entries
+        ))
+        if (
+            not isinstance(source_ref, str) or not source_ref
+            or source_ref not in object_refs
+            or not isinstance(denied_target_ref, str) or not denied_target_ref
+            or denied_target_ref in object_refs
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_OR_TARGET_DOMAIN_MISMATCH")
+        if not scope_snapshot.object_domain.is_closed_proven:
+            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_OBJECT_DOMAIN_NOT_CLOSED")
+        if scope_snapshot.identity_lock_required and source_ref not in (
+            scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,)
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_NOT_IDENTITY_TARGET")
+        if (
+            not isinstance(denial_evidence_refs, tuple) or not denial_evidence_refs
+            or denial_evidence_refs != tuple(sorted(set(denial_evidence_refs)))
+            or any(not isinstance(ref, str) or not ref for ref in denial_evidence_refs)
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_DENIAL_EVIDENCE_REFS_INVALID")
+        if (
+            not isinstance(selected_predicate_refs, tuple) or not selected_predicate_refs
+            or selected_predicate_refs != tuple(sorted(set(selected_predicate_refs)))
+            or any(not isinstance(ref, str) or not ref for ref in selected_predicate_refs)
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_SELECTED_PREDICATES_INVALID")
+        if any(
+            not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)
+            for value in (
+                expected_candidate_language_digest,
+                expected_projection_digest,
+                expected_truth_table_digest,
+            )
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_EXPECTED_DIGEST_INVALID")
+
+        scope_evidence_refs = {
+            item.evidence_ref for item in scope_snapshot.evidence_domain.entries
+        }
+        records = {
+            item.evidence_id: item for item in evidence_snapshot.records
+        }
+        if (
+            not set(denial_evidence_refs).issubset(scope_evidence_refs)
+            or not set(denial_evidence_refs).issubset(records)
+        ):
+            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_DENIAL_EVIDENCE_OUT_OF_SCOPE")
+        claims = {item.claim_id: item for item in evidence_snapshot.claims}
+        target_evidence_refs = {
+            record.evidence_id
+            for record in evidence_snapshot.records
+            if getattr(claims.get(record.claim_id), "subject_ref", None) == denied_target_ref
+        }
+        if not target_evidence_refs:
+            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_TARGET_PROVENANCE_UNAVAILABLE")
+        denial_records = tuple(records[ref] for ref in denial_evidence_refs)
+        if any(
+            getattr(claims.get(record.claim_id), "subject_ref", None) != source_ref
+            or getattr(record, "polarity", None) != "SUPPORTS"
+            or not isinstance(getattr(record, "payload", None), Mapping)
+            or record.payload.get("denied_target_ref") != denied_target_ref
+            or not set(getattr(record, "provenance_refs", ())).intersection(target_evidence_refs)
+            for record in denial_records
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_DENIAL_PROVENANCE_MISMATCH")
+
+        source_evidence_refs = {
+            record.evidence_id
+            for record in evidence_snapshot.records
+            if getattr(claims.get(record.claim_id), "subject_ref", None) == source_ref
+        }
+        revocation_receipts = tuple(
+            receipt for receipt in getattr(evidence_snapshot, "revocation_receipts", ())
+            if receipt.evidence_id in source_evidence_refs
+            and receipt.reason_code == "COUNTERFACTUAL_TARGET_DENIAL"
+        )
+        if not revocation_receipts:
+            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_SOURCE_EVIDENCE_NOT_REVOKED")
+
+        projector = self.identity_service.projector
+        source_resolver = getattr(projector, "source_resolver", None)
+        if (
+            source_resolver is None
+            or projector.verify_integrity() is not True
+            or source_resolver.verify_integrity() is not True
+            or projector.tenant_context() != scope_snapshot.tenant_ref
+        ):
+            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_PROJECTOR_UNAVAILABLE")
+        try:
+            source = source_resolver.resolve(
+                scope_snapshot, evidence_snapshot,
+                target_structure_ref=source_ref, now=instant,
+            )
+            if (
+                getattr(source, "target_structure_ref", None) != source_ref
+                or getattr(source, "source_evidence_snapshot_digest", None)
+                    != evidence_snapshot.snapshot_digest
+                or getattr(source, "scope_evidence_snapshot_digest", None)
+                    != scope_snapshot.evidence_domain.snapshot_digest
+                or (
+                    expected_contract_ref
+                    and getattr(source, "identity_contract_ref", None) != expected_contract_ref
+                )
+                or not set(denial_evidence_refs).issubset(set(source.evidence_refs))
+            ):
+                return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_BINDING_MISMATCH")
+            projection = projector.project(
+                scope_snapshot, evidence_snapshot,
+                target_structure_ref=source_ref, generation=None, now=instant,
+            )
+            projection_issues = projection.validate()
+            if projection_issues:
+                return result("REJECTED", "P_ID_COUNTERFACTUAL_PROJECTION_INVALID")
+            generation = projector.generation_for_projection(projection)
+        except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as exc:
+            code = str(exc)[:160]
+            if re.fullmatch(r"(?:PS|P_ID)_[A-Z0-9_]+", code):
+                return result("INCONCLUSIVE", code)
+            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_RECOMPUTATION_UNAVAILABLE")
+
+        language_digest = digest({
+            "language_ref": projection.candidate_language_ref,
+            "language_version": projection.candidate_language_version,
+            "manifest_digest": projection.generation_manifest_digest,
+            "grammar_version": generation.manifest.grammar_version,
+            "generator_ref": projection.candidate_generator_ref,
+            "generator_version": projection.candidate_generator_version,
+            "complete": projection.candidate_language_complete,
+        })
+        if not projection.candidate_language_complete:
+            return result(
+                "INCONCLUSIVE", "P_ID_COUNTERFACTUAL_CANDIDATE_LANGUAGE_INCOMPLETE",
+                projection=projection, language_digest=language_digest,
+            )
+        if (
+            language_digest != expected_candidate_language_digest
+            or projection.projection_digest != expected_projection_digest
+        ):
+            return result(
+                "REJECTED", "P_ID_COUNTERFACTUAL_PROJECTION_BINDING_MISMATCH",
+                projection=projection, language_digest=language_digest,
+            )
+        table = {
+            candidate_ref: dict(values)
+            for candidate_ref, values in projection.truth_table
+        }
+        if any(
+            predicate_ref not in table
+            or any(object_ref not in table[predicate_ref] for object_ref in projection.universe)
+            for predicate_ref in selected_predicate_refs
+        ):
+            return result(
+                "INCONCLUSIVE", "P_ID_COUNTERFACTUAL_SELECTED_PREDICATE_NOT_RECOMPUTED",
+                projection=projection, language_digest=language_digest,
+            )
+        selected_table = tuple(
+            (
+                predicate_ref,
+                tuple(
+                    (object_ref, table[predicate_ref][object_ref].value)
+                    for object_ref in projection.universe
+                ),
+            )
+            for predicate_ref in selected_predicate_refs
+        )
+        table_digest = digest(selected_table)
+        if table_digest != expected_truth_table_digest:
+            return result(
+                "REJECTED", "P_ID_COUNTERFACTUAL_TRUTH_TABLE_BINDING_MISMATCH",
+                projection=projection, language_digest=language_digest,
+                table_digest=table_digest,
+            )
+        source_values = tuple(
+            table[predicate_ref][source_ref]
+            for predicate_ref in selected_predicate_refs
+        )
+        if FourValue.CONFLICT in source_values:
+            return result(
+                "CONFLICT", "P_ID_COUNTERFACTUAL_SOURCE_PREDICATE_CONFLICT",
+                projection=projection, language_digest=language_digest,
+                table_digest=table_digest,
+            )
+        if FourValue.UNKNOWN in source_values:
+            return result(
+                "INCONCLUSIVE", "P_ID_COUNTERFACTUAL_SOURCE_PREDICATE_UNKNOWN",
+                projection=projection, language_digest=language_digest,
+                table_digest=table_digest,
+            )
+        false_refs = tuple(
+            predicate_ref for predicate_ref in selected_predicate_refs
+            if table[predicate_ref][source_ref] is FourValue.FALSE
+        )
+        if not false_refs:
+            return result(
+                "REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_CORE_SURVIVES_DENIAL",
+                projection=projection, language_digest=language_digest,
+                table_digest=table_digest,
+            )
+        return result(
+            "PROVEN", projection=projection, language_digest=language_digest,
+            table_digest=table_digest, false_refs=false_refs,
+        )
