@@ -889,6 +889,7 @@ class HMACReferenceTrustProfile:
                 "lcse-ecological-relation-proof/4",
                 "lcse-ecological-relation-proof/5",
                 "lcse-ecological-relation-proof/6",
+                "lcse-ecological-relation-proof/7",
             }:
                 return False
             validate_artifact = getattr(artifact, "validate", None)
@@ -898,6 +899,7 @@ class HMACReferenceTrustProfile:
             elif artifact.schema_version in {
                 "lcse-ecological-relation-proof/5",
                 "lcse-ecological-relation-proof/6",
+                "lcse-ecological-relation-proof/7",
             }:
                 # Schema/5 is the first version whose durable R01 witness graph
                 # is mandatory; an untyped object cannot enter independent replay.
@@ -1366,6 +1368,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                 if getattr(artifact, "schema_version", None) in {
                     "lcse-ecological-relation-proof/5",
                     "lcse-ecological-relation-proof/6",
+                "lcse-ecological-relation-proof/7",
                 }:
                     constraints = tuple(
                         item for item in bundle.new_scope_snapshot.relation_constraints
