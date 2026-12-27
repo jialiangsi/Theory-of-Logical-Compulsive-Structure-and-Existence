@@ -3201,6 +3201,10 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         if len(relation_constraints) != 1:
             raise AssertionError("expected one anchored R01 constraint for the denied target")
         relation_constraint = relation_constraints[0]
+        # This is a source-task P_id denial proof, not the ecological relation
+        # root. Keep the relation assignment as an explicit contract binding,
+        # but do not attach the unrelated root artifact to this source scope.
+        base_scope_template = replace(base_scope_template, relation_constraints=())
         proof_ref = "proof:counterfactual-denial:v6-source-task"
 
         preliminary_certificate = build_p_id_counterfactual_denial_certificate_v2(
