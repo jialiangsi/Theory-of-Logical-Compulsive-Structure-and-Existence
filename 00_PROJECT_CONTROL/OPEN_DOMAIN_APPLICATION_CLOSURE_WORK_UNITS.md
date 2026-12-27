@@ -944,3 +944,49 @@ R01 remains PARTIAL; public R01 availability remains `DECLARED_NOT_FORMALIZED`. 
 3. Verify every role binding against its actual source `EcologicalProofReferenceAttestation`, source certificate root, signed target contract, source scope/evidence/rule snapshots and successful revalidation receipt. A generic proof ref or PASS receipt without role/subject equality is insufficient.
 4. Replace the shared-predicate and synthetic proof-ref fixture placeholders with independently attested participant-exclusive boundary and element-role proofs before claiming semantic acceptance.
 5. Only after R01.3.2d closes, implement the canonical production relation-root graph builder in the existing replay/artifact modules, then require an isolated V6 relation-root PASS. Preserve the strict R01.1–R11 → thirteen-relation total acceptance → ODC-05 close → SCO order.
+
+
+## 23. R01.3.2d1 — local source-proof root output must match its signed target contract (2026-12-28 JST)
+
+### Tested checkpoint
+
+- Repository API `pushed_at=2026-12-27T19:50:34Z`.
+- Active branch: `research/r01-proof-certificate-v2-recovery-2026-12-27`.
+- Exact code HEAD: `7df0e97b49968a65cb437a4d782af0966f89904b4e6bc81aa8db71e69a4dbd91`.
+- CI [52162434401](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52162434401) SUCCESS, all five jobs:
+  - Python 3.11/3.12/3.13: 1012 passed, 7 skipped each.
+  - PostgreSQL 16: 83 passed.
+  - Alpha Compose: 83 passed.
+
+### Implemented
+
+- Strengthened the existing `EcologicalProofReferenceAttestation.validate` local-proof branch.
+- The source certificate's exact root node must now match the signed `ProofTargetContract` on `structure_ref`, `effect`, and `digest(assignment)`.
+- The root check is performed independently of other source-issue aggregation, so a forged/stale target contract cannot conceal a root-output mismatch.
+- Added three adversarial cases mutating the target contract's expected effect, expected structure and expected assignment digest. Each produces `ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_ROOT_TARGET_CONTRACT_MISMATCH`.
+- Existing V6 worker, attestation schema, ProofCertificateV2 and proof-reference closure graph are reused; no parallel attestation/checker was introduced.
+
+### Acceptance boundary
+
+**R01.3.2d1 is ACCEPTED.** This is generic source-certificate-root ↔ signed-target-contract integrity only. It does not yet establish that a source proof is the correct semantic role or subject for an R(S_n) element. A correctly signed generic `LOCAL_PROOF:PROVEN` contract is still insufficient for an element role.
+
+### Updated work-unit register
+
+| Unit | State | Boundary |
+|---|---|---|
+| R01.3.2d1 | ACCEPTED | Generic local source root output matches signed target contract |
+| R01.3.2d2 | OPEN | Explicit element proof role/subject binding against V2 element, participant P_id, counterfactual frame and source attestation |
+| R01.3.2d | OPEN | Composite role/subject source-proof validation; closes only after d2 |
+| R01.3.3 | OPEN | Canonical production relation-root graph builder and trusted RuleStore/RuleProtocol artifacts |
+| R01.3.4 | OPEN | Positive schema/6-or-later relation-root V6 PASS on exact bundle digest |
+| R01.3.5 | OPEN | Admission/PostgreSQL/SIR adversarial matrix and R01 closeout |
+
+### Next canonical task — R01.3.2d2
+
+Extend the existing `EcologicalProofReferenceBinding` / `EcologicalRelationProofArtifact` path with a versioned role/subject contract for the element-specific proof refs:
+- constraint establishment;
+- element minimality/counterfactual collapse;
+- non-substitutability;
+- P_id counterfactual denial for a named CA participant.
+
+For each role, bind the exact relation/constraint/participant subject, expected source effect, expected structure and assignment digest to the actual `EcologicalProofReferenceAttestation`, source certificate root and signed target contract. Cross-check P_id denial against the exact frame, denied target, both basis digests and denial evidence. Audit the existing artifact PostgreSQL schema/version constraints before selecting the next schema version/migration. Do not create a parallel proof-reference or attestation subsystem.
