@@ -27,9 +27,12 @@ from .proof_certificate_v2 import (
     ProofCertificateV2, P_ID_IDENTITY_NODE_KIND,
     P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
 )
-from .ecological_relation_replay import EcologicalRelationProofArtifact
+from .ecological_relation_replay import (
+    EcologicalRelationProofArtifact, EcologicalProofReferenceBinding,
+)
 from .ecological_proof_reference_attestations import (
     EcologicalProofReferenceAttestation, validate_proof_source_closure_graph,
+    validate_nested_proof_source_edge,
 )
 from .proof_revalidation import ProofRevalidationPlan, ProofRevalidationTask
 from .proof_target_contract import ProofTargetContract
@@ -718,6 +721,16 @@ class ProofReplayInputBundle:
                 and self.certificate.certificate_digest
                     == self.ecological_relation_artifacts[0].certificate_digest
             )
+            denial_nodes = tuple(
+                node for node in self.certificate.nodes
+                if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+            ) if isinstance(self.certificate, ProofCertificateV2) else ()
+            counterfactual_source_bundle = (
+                not self.ecological_relation_artifacts
+                and bool(denial_nodes)
+                and isinstance(self.source_proof_target_contract, ProofTargetContract)
+                and bool(self.ecological_counterfactual_frames)
+            )
             if root_relation_bundle:
                 artifact = self.ecological_relation_artifacts[0]
                 expected_direct_bindings = {
@@ -733,11 +746,78 @@ class ProofReplayInputBundle:
                     max_nodes=MAX_ECOLOGICAL_PROOF_REFERENCE_ATTESTATIONS,
                     max_depth=MAX_PROOF_SOURCE_CLOSURE_DEPTH,
                 ))
+            elif counterfactual_source_bundle:
+                expected_bindings = {}
+                for denial_node in denial_nodes:
+                    parent_ref = denial_node.input_node_refs[0] if len(denial_node.input_node_refs) == 1 else ""
+                    parent_node = next((
+                        node for node in self.certificate.nodes
+                        if node.node_ref == parent_ref
+                    ), None)
+                    assignment = (
+                        parent_node.output_structure.get("assignment", {})
+                        if isinstance(parent_node, ProofCertificateNodeV2)
+                            and isinstance(parent_node.output_structure, Mapping)
+                        else {}
+                    )
+                    if not isinstance(assignment, Mapping) or assignment.get("source_kind") != "P_ID_RECEIPT":
+                        issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_REFERENCE_INVALID")
+                        continue
+                    try:
+                        binding = EcologicalProofReferenceBinding(
+                            proof_ref=assignment["proof_ref"],
+                            source_kind=assignment["source_kind"],
+                            participant_ref=assignment["participant_ref"],
+                            source_scope_digest=assignment["source_scope_digest"],
+                            source_certificate_digest=assignment["source_certificate_digest"],
+                            source_contract_ref=assignment["source_contract_ref"],
+                            source_receipt_ref=assignment["source_receipt_ref"],
+                            certificate_node_ref=parent_node.node_ref,
+                            rule_ref=parent_node.rule_ref,
+                            rule_version=parent_node.rule_version,
+                            rule_digest=parent_node.rule_digest,
+                            expected_output_digest=parent_node.output_digest,
+                        )
+                    except (KeyError, TypeError, ValueError):
+                        issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_BINDING_INVALID")
+                        continue
+                    if binding.validate():
+                        issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_BINDING_INVALID")
+                    previous = expected_bindings.setdefault(binding.proof_ref, binding)
+                    if previous != binding:
+                        issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_BINDING_CONFLICT")
+                expected_relation_refs = {
+                    node.output_structure.get("assignment", {}).get("relation_ref", "")
+                    for node in denial_nodes
+                }
+                source_attestations = tuple(
+                    item for item in self.ecological_proof_reference_attestations
+                    if item.binding.source_kind == "P_ID_RECEIPT"
+                    and item.parent_proof_ref == self.proof.proof_ref
+                )
+                actual_source_bindings = {
+                    item.binding.proof_ref: item.binding for item in source_attestations
+                }
+                if (
+                    len(source_attestations) != len(actual_source_bindings)
+                    or actual_source_bindings != expected_bindings
+                    or any(item.relation_ref not in expected_relation_refs for item in source_attestations)
+                    or any(item.parent_proof_ref != self.proof.proof_ref
+                           for item in self.ecological_proof_reference_attestations)
+                    or any(item.binding.source_kind != "P_ID_RECEIPT"
+                           for item in self.ecological_proof_reference_attestations)
+                ):
+                    issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_ATTESTATION_MISMATCH")
+                for item in source_attestations:
+                    issues.extend(validate_nested_proof_source_edge(
+                        self.certificate, item.binding,
+                    ))
             elif self.ecological_proof_reference_attestations:
                 issues.append("PROOF_REPLAY_BUNDLE_NONROOT_ATTESTATIONS_FORBIDDEN")
 
             for attestation in (
-                self.ecological_proof_reference_attestations if root_relation_bundle else ()
+                self.ecological_proof_reference_attestations
+                if root_relation_bundle or counterfactual_source_bundle else ()
             ):
                 if attestation.binding.source_kind == "P_ID_RECEIPT":
                     if not isinstance(self.plan, ProofRevalidationPlan):
@@ -788,7 +868,19 @@ class ProofReplayInputBundle:
                 if isinstance(item, EcologicalRelationConstraint)
             )
             if constraints:
-                if len(constraints) != 1 or len(self.ecological_relation_artifacts) != 1:
+                if counterfactual_source_bundle:
+                    if (
+                        len(constraints) != 1
+                        or any(
+                            item.relation_ref not in {
+                                node.output_structure.get("assignment", {}).get("relation_ref", "")
+                                for node in denial_nodes
+                            }
+                            for item in constraints
+                        )
+                    ):
+                        issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_RELATION_BINDING_MISMATCH")
+                elif len(constraints) != 1 or len(self.ecological_relation_artifacts) != 1:
                     issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ARTIFACT_SET_INCOMPLETE")
                 else:
                     artifact_issues = self.ecological_relation_artifacts[0].validate_against(
@@ -810,7 +902,7 @@ class ProofReplayInputBundle:
                     issues.extend(artifact_issues)
             elif self.ecological_relation_artifacts:
                 issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ARTIFACT_ORPHANED")
-            elif self.ecological_proof_reference_attestations:
+            elif self.ecological_proof_reference_attestations and not counterfactual_source_bundle:
                 issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ATTESTATIONS_ORPHANED")
             if (
                 not constraints
@@ -1117,9 +1209,20 @@ class ProofReplayInputBundleBuilder:
                     raise ValueError("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ATTESTATIONS_MISMATCH")
                 ecological_proof_reference_attestations = resolved
             elif not is_relation_root_task:
-                if ecological_proof_reference_attestations:
+                has_denial_nodes = any(
+                    node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+                    for node in certificate.nodes
+                )
+                if ecological_proof_reference_attestations and not has_denial_nodes:
                     raise ValueError("PROOF_REPLAY_BUNDLE_NONROOT_ATTESTATIONS_FORBIDDEN")
-                ecological_proof_reference_attestations = ()
+                if not has_denial_nodes:
+                    ecological_proof_reference_attestations = ()
+                elif any(
+                    item.binding.source_kind != "P_ID_RECEIPT"
+                    or item.parent_proof_ref != proof.proof_ref
+                    for item in ecological_proof_reference_attestations
+                ):
+                    raise ValueError("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_ATTESTATIONS_INVALID")
                 source_proof_target_contract = self.target_contract_store.get(
                     proof.scope.target_contract_ref,
                 )
@@ -1133,7 +1236,29 @@ class ProofReplayInputBundleBuilder:
                         "PROOF_REPLAY_BUNDLE_SOURCE_PROOF_TARGET_CONTRACT_UNAVAILABLE"
                     )
         elif ecological_proof_reference_attestations:
-            raise ValueError("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ARTIFACT_REQUIRED")
+            has_denial_nodes = any(
+                node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+                for node in certificate.nodes
+            )
+            if not has_denial_nodes:
+                raise ValueError("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ARTIFACT_REQUIRED")
+            source_proof_target_contract = self.target_contract_store.get(
+                proof.scope.target_contract_ref,
+            )
+            if (
+                not isinstance(source_proof_target_contract, ProofTargetContract)
+                or source_proof_target_contract.validate()
+                or source_proof_target_contract.contract_ref != proof.scope.target_contract_ref
+            ):
+                raise ValueError(
+                    "PROOF_REPLAY_BUNDLE_SOURCE_PROOF_TARGET_CONTRACT_UNAVAILABLE"
+                )
+            if any(
+                item.binding.source_kind != "P_ID_RECEIPT"
+                or item.parent_proof_ref != proof.proof_ref
+                for item in ecological_proof_reference_attestations
+            ):
+                raise ValueError("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_ATTESTATIONS_INVALID")
 
         artifacts = []
         seen = set()
