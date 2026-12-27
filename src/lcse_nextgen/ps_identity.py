@@ -1593,6 +1593,7 @@ class PIdIdentityProofNodeVerifier:
         expected_projection_digest: str,
         expected_truth_table_digest: str,
         expected_contract_ref: str = "",
+        expected_relation_ref: str = "",
         now: datetime | None = None,
     ) -> PIdCounterfactualDenialVerification:
         """Recompute A's P_id projection in the target-denial counterfactual frame.
@@ -1692,6 +1693,14 @@ class PIdIdentityProofNodeVerifier:
             or getattr(record, "polarity", None) != "SUPPORTS"
             or not isinstance(getattr(record, "payload", None), Mapping)
             or record.payload.get("denied_target_ref") != denied_target_ref
+            or (
+                expected_relation_ref
+                and record.payload.get("relation_ref") != expected_relation_ref
+            )
+            or record.payload.get("counterfactual_scope_digest")
+                != scope_snapshot.scope_digest
+            or record.payload.get("counterfactual_evidence_snapshot_digest")
+                != evidence_snapshot.snapshot_digest
             or not set(getattr(record, "provenance_refs", ())).intersection(target_evidence_refs)
             for record in denial_records
         ):
@@ -1702,6 +1711,9 @@ class PIdIdentityProofNodeVerifier:
             for record in evidence_snapshot.records
             if getattr(claims.get(record.claim_id), "subject_ref", None) == source_ref
         }
+        evidence_domain_by_ref = {
+            item.evidence_ref: item for item in scope_snapshot.evidence_domain.entries
+        }
         revocation_receipts = tuple(
             receipt for receipt in getattr(evidence_snapshot, "revocation_receipts", ())
             if receipt.evidence_id in source_evidence_refs
@@ -1709,6 +1721,18 @@ class PIdIdentityProofNodeVerifier:
         )
         if not revocation_receipts:
             return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_SOURCE_EVIDENCE_NOT_REVOKED")
+        revoked_source_refs = {item.evidence_id for item in revocation_receipts}
+        if not any(
+            record.evidence_id in revoked_source_refs
+            and record.polarity == "SUPPORTS"
+            and evidence_domain_by_ref.get(record.evidence_id) is not None
+            and evidence_domain_by_ref[record.evidence_id].status == "REVOKED"
+            for record in evidence_snapshot.records
+            if getattr(claims.get(record.claim_id), "subject_ref", None) == source_ref
+        ):
+            return result(
+                "INCONCLUSIVE", "P_ID_COUNTERFACTUAL_SOURCE_SUPPORT_REVOCATION_UNPROVEN",
+            )
 
         projector = self.identity_service.projector
         source_resolver = getattr(projector, "resolver", None)
@@ -1727,9 +1751,6 @@ class PIdIdentityProofNodeVerifier:
         }
         if not provenance_target_refs:
             return result("REJECTED", "P_ID_COUNTERFACTUAL_TARGET_EVIDENCE_PROVENANCE_MISSING")
-        evidence_domain_by_ref = {
-            item.evidence_ref: item for item in scope_snapshot.evidence_domain.entries
-        }
         receipt_by_ref = {
             item.evidence_id: item for item in evidence_snapshot.verification_receipts
         }

@@ -1520,6 +1520,7 @@ def test_environment_denial_certificate_replays_signed_identity_and_counterfactu
         expected_projection_digest=support["denial_projection"].projection_digest,
         expected_truth_table_digest=digest(witness.body()["truth_table"]),
         expected_contract_ref=support["denial_contract"].contract_ref,
+        expected_relation_ref=RELATION_REF,
         now=NOW,
     )
     assert denial_result.status == "PROVEN", denial_result
