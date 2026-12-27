@@ -558,9 +558,9 @@ class ProofReplayInputBundle:
             frame_keys = tuple((item.relation_ref, item.denied_target_ref) for item in frames)
             if frame_keys != tuple(sorted(set(frame_keys))):
                 issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAMES_NOT_CANONICAL")
-            if not isinstance(self.new_scope_snapshot, OpenDomainScopeSnapshot):
+            if frames and not isinstance(self.new_scope_snapshot, OpenDomainScopeSnapshot):
                 issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_BASE_SCOPE_REQUIRED")
-            else:
+            elif frames:
                 base = self.new_scope_snapshot
                 base_objects = {
                     item.object_ref for item in base.object_domain.entries
@@ -580,6 +580,7 @@ class ProofReplayInputBundle:
                         or frame_scope.semantic_domain != base.semantic_domain
                         or frame_scope.parameter_digests != base.parameter_digests
                         or frame.denied_target_ref not in base_objects
+                        or frame.denied_target_ref in frame_scope.identity_target_refs
                         or {
                             item.object_ref for item in frame_scope.object_domain.entries
                         } != base_objects - {frame.denied_target_ref}
