@@ -276,3 +276,29 @@ Each Rxx must have at least: canonical positive witness; one counterexample per 
 6. R11: recursion/self-feedback with explicit state measure, M1/M2, and resource/termination policy.
 7. Cross-kind confusion suite and one admission-gate end-to-end test for each accepted kind.
 8. Close ODC-05 and only then begin remaining SCO integration work.
+
+
+
+## Authoritative implementation-state correction — 2026-12-27 (HEAD 614cfa8)
+
+The acceptance matrix above records the original specification baseline, not the current implementation state. The live branch has since implemented a substantial R01 artifact and verifier path. The current state is:
+
+| Work unit | Current state | Precisely accepted boundary |
+|---|---|---|
+| ODC-05-R01 | PARTIAL | R01.2 ACCEPTED for typed schema/5 artifact + 12 canonical obligation nodes + proof-reference/witness graph; R01.3 PARTIAL for worker schema/5 validation/canonical-set enforcement; no positive real V6 relation-root replay yet; R01.4/.5 open. |
+| ODC-05-R02 | SPECIFIED / NOT IMPLEMENTED | Semantic draft only; no independent relation checker/replay acceptance. |
+| ODC-05-R03 | SPECIFIED / NOT IMPLEMENTED | Semantic draft and first-wave obligation shape only; no independent relation checker/replay acceptance. |
+| ODC-05-R04 | SPECIFIED / NOT IMPLEMENTED | Semantic draft only. |
+| ODC-05-R05 | SPECIFIED / NOT IMPLEMENTED | Corresponding mapping; this is global taxonomy #7, not global #5. |
+| ODC-05-R06 | SPECIFIED / NOT IMPLEMENTED | Isomorphism; this is global taxonomy #8, not global #6. |
+| ODC-05-R07 | SPECIFIED / NOT IMPLEMENTED | Semantic draft only. |
+| ODC-05-R08 | SPECIFIED / NOT IMPLEMENTED | Semantic draft and first-wave obligation shape only; no independent relation checker/replay acceptance. |
+| ODC-05-R09 | SPECIFIED / NOT IMPLEMENTED | Semantic draft only. |
+| ODC-05-R10 | SPECIFIED / NOT IMPLEMENTED | Semantic draft only. |
+| ODC-05-R11 | SPECIFIED / NOT IMPLEMENTED | Semantic draft only. |
+
+Global same-rank relation IDs remain 1–13 as defined in `STRUCTURAL_RELATION_TAXONOMY_AND_PROOF_OBLIGATIONS.md`. Global #5 boundary mutual exclusion and #6 binary opposition are already FORMALIZED only within their declared finite-domain semantics; they are not ODC-05-R05/R06. `LOGICAL_ABSOLUTE_DOMAIN` is a separate independent-rank reserved item.
+
+At HEAD `614cfa8facb3730f0ca2cea8532e0b1ae1d40364e08ccd644696ca73ea47d3ec`, schema/5 R01 `validate_against` enforces the canonical twelve-obligation set. The current V6 integration fixture still uses a legacy schema/4 two-obligation artifact and remains INCONCLUSIVE/fail-closed. Do not infer R01 semantic acceptance from artifact validity, worker schema recognition, CI green, or a trust-profile allowlist. The relation-root gate must continue to require the semantic verifier to return PROVEN for the exact typed artifact and frozen contract, followed by independent certificate replay and admission.
+
+The requested program order remains R01→R11 individually implemented and independently accepted, then all-thirteen global taxonomy/cross-kind acceptance, then formal ODC-05 closeout, then SCO. This addendum is the current status authority over the older baseline matrix above.

@@ -404,3 +404,32 @@ The following work extends the existing canonical artifact/replay/store assets; 
 - **Status remains PARTIAL, not accepted:** current test only proves worker rejection of a tampered schema/5 artifact; it does not yet prove positive independent V6 replay with the real signed P_id receipts + local source DAG + all 12 relation obligations. The existing `_run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding` and `test_postgres_ecological_v6_source_dag_root_readback_end_to_end` still use a legacy schema/4, two-obligation relation artifact and deliberately fail closed to INCONCLUSIVE. No positive PostgreSQL `put/get_by_digest`, SATISFIED admission, or authorized SIR/handoff.
 - Next exact seam: upgrade the existing signed fixture's relation constraint, proof-reference attestation closure, source proof certificates, target contract, and V6 bundle to carry the schema/5 typed 12-obligation artifact; keep the negative legacy case as a regression. Then prove independent subprocess relation-root replay before beginning R01.4. Do not create a second fixture/harness.
 - Unit ownership remains disjoint: R01.2 ACCEPTED; R01.3 PARTIAL; R01.4 and R01.5 not yet accepted. R01 parent and ODC-05 remain OPEN.
+
+
+
+## Authoritative live checkpoint — 2026-12-27, HEAD 614cfa8
+
+This addendum supersedes older live checkpoints above where they disagree. The branch was revalidated from the GitHub repository API immediately before this update: `pushed_at=2026-12-26T23:31:14Z`, active branch `research/open-domain-application-closure-2026-12-26`, HEAD `614cfa8facb3730f0ca2cea8532e0b1ae1d40364e08ccd644696ca73ea47d3ec`.
+
+### R01.3 latest implementation increment
+
+- Latest commit `614cfa8facb3730f0ca2cea8532e0b1ae1d40364e08ccd644696ca73ea47d3ec` extracts/reuses the canonical ecological proof-obligation set and makes schema/5 R01 validation reject partial or substituted obligation sets even if their assignment digest is recomputed.
+- CI run [52025288999](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52025288999) is green: Python 3.11/3.12/3.13 each 996 passed, 6 skipped; PostgreSQL 16 82 passed; Alpha Compose 82 passed; Alpha API image build/acceptance succeeded.
+- R01.2 remains ACCEPTED at typed schema/5 artifact/witness graph boundary only. R01.3 remains PARTIAL: worker-side schema/5 validation and canonical obligation-set enforcement are implemented, but the real two-participant signed P_id + source DAG + V6 relation-root fixture still uses schema/4 and two obligations and is INCONCLUSIVE. No positive schema/5 V6 root replay has been accepted.
+- R01.4 and R01.5 remain open: no full positive PostgreSQL artifact `put/get_by_digest`, SATISFIED admission, authorized SIR handoff, or complete tamper/revocation/scope-invalidation/multi-target matrix.
+
+### Numbering and semantic boundary correction
+
+Global same-rank taxonomy numbering is: 1 environment derivation; 2 environment evolution; 3 necessary causal-position generation; 4 set relation; 5 boundary mutual exclusion; 6 binary opposition; 7 corresponding mapping; 8 isomorphism; 9 interaction; 10 symbiosis; 11 family structure; 12 parasitic constraint; 13 recursion/self-reference feedback. The separate `LOGICAL_ABSOLUTE_DOMAIN` reserved item is not a same-rank relation.
+
+ODC-05-R01..R11 are work-unit IDs for the eleven unformalized forms, not global taxonomy indices. In particular ODC-05-R05 = corresponding mapping (global #7), and ODC-05-R06 = isomorphism (global #8); global #5/#6 are the already-formalized finite-domain boundary exclusion and binary opposition. Use canonical relation kind IDs in code, persistence and tests; keep the ODC work-unit mapping explicit.
+
+### Continuation order
+
+1. Upgrade the existing real signed-participant V6 fixture to carry the exact schema/5 canonical 12-obligation artifact and all typed proof-reference/denial witness edges; preserve the schema/4 case as a negative regression.
+2. Resolve the formal-semantics/availability gate without allowing a trust-profile allowlist or generic certificate to self-assert semantic validity. Only a semantic verifier result PROVEN under the exact constraint/scope/evidence/rule/target contract can support the relation-root decision.
+3. Complete R01.3 independent V6 positive replay; then R01.4 durable PostgreSQL write/readback, coordinator/admission SATISFIED and authorized SIR handoff; then R01.5 adversarial invalidation.
+4. Implement and independently accept R02 through R11 sequentially, reusing the existing proof/replay/admission pipeline.
+5. Run thirteen-kind global taxonomy acceptance and cross-kind confusion tests; ensure the two already-formalized finite-domain relations do not regress; formally close ODC-05; only then proceed to SCO.
+
+Do not reimplement ODC-00..04 or ODC-06..10 foundations, and do not introduce a parallel R01 proof engine or parallel E2E fixture.

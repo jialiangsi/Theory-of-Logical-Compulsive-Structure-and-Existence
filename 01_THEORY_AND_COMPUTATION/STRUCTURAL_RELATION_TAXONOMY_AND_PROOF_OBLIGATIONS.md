@@ -100,3 +100,25 @@ The current NGM code has not implemented all fourteen RuleProtocol atoms. It has
 ### 8.1 Generic graph relations are a different vocabulary
 
 The NGM module also defines a generic `RelationKind` vocabulary (composition, subordination, dependency, constraint, mutual exclusion, equivalence, substitution, mapping, cooperation, competition, causality, temporal and spatial). This is a general graph/relationship vocabulary and is not the same taxonomy as the thirteen LCSE ecological relation forms. For example, generic `MUTUAL_EXCLUSION` is not automatically a proven `LOGICAL_BOUNDARY_MUTUAL_EXCLUSION`, and generic `CAUSALITY` is not automatically `LOGICAL_NECESSARY_CAUSAL_POSITION_GENERATION`. Mapping between them requires an explicit, scope-bound proof contract.
+
+
+
+## ODC-05 work-unit mapping (do not confuse with global taxonomy numbering)
+
+The global taxonomy IDs above are stable and include all thirteen same-rank relations. The ODC-05 engineering register deliberately uses a compact R01–R11 sequence only for the eleven forms that remain to be formalized:
+
+| ODC-05 work unit | Canonical global taxonomy ID | Canonical relation |
+|---|---:|---|
+| R01 | 1 | Environment derivation |
+| R02 | 2 | Environment evolution |
+| R03 | 3 | Necessary causal-position generation |
+| R04 | 4 | Set relation |
+| R05 | 7 | Corresponding mapping |
+| R06 | 8 | Isomorphism |
+| R07 | 9 | Interaction |
+| R08 | 10 | Symbiosis |
+| R09 | 11 | Family structure |
+| R10 | 12 | Parasitic constraint |
+| R11 | 13 | Recursion/self-reference feedback |
+
+Global taxonomy #5 (boundary mutual exclusion) and #6 (binary opposition) are not omitted: they are the two finite-domain relations already carrying executable formal semantics. `LOGICAL_ABSOLUTE_DOMAIN` / RuleProtocol REL-14 is a distinct independent-rank reserved boundary, not a fourteenth same-rank edge. Persist and serialize canonical relation IDs/names; ODC work-unit labels are planning identifiers only.

@@ -93,3 +93,15 @@ The root relation test intentionally expects INCONCLUSIVE while environment-deri
 ## 6. Continuation rule
 
 Any migration change must update this audit, `migrations/postgres/README.md`, the engineering unit registry, and the Alpha acceptance suite in the same unit change. Migration numbers must be allocated against the active branch only; do not copy a migration number from an older or side branch.
+
+
+
+## 7. Live active-branch migration correction — 2026-12-27 (HEAD 614cfa8)
+
+The prior inventory and migration run evidence above are historical and stop at 053. Rechecking the active research branch tree shows migration files 001–054. The additional file is:
+
+- `054_ps_predicate_proposal_batch_attempt_history.sql`: adjusts the anchor lookup index to permit multiple immutable EAG-PS proposal attempts for one exact anchor while preserving content-addressed batch history. The store resolves a unique anchor by bounded attempt history, prefers the latest complete batch, otherwise retains the best partial, and keeps exact digest lookup deterministic. Ambiguous `get_for_anchor` remains fail-closed.
+
+The current PostgreSQL 16 CI job at run [52025288999](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52025288999) reports 82 passed; Alpha Compose independently reports 82 passed. The active migration runner discovers numbered SQL files, and the integration test applies 052/053/054. This addendum supersedes the older 001–053 inventory for the active branch.
+
+No production migration rollback, backup/restore rehearsal, external WORM audit anchoring, KMS/HSM custody, production TLS or DR sign-off is implied by this test evidence.

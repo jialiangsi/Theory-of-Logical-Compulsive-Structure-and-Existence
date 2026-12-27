@@ -250,3 +250,15 @@ Adds a generated `scope_digest` column to `lcse_ps_identity_target_contract` and
 ## Current migration audit
 
 The complete numbered chain 001–053 is mapped in [POSTGRES_MIGRATION_AUDIT_2026-12-26.md](../../00_PROJECT_CONTROL/POSTGRES_MIGRATION_AUDIT_2026-12-26.md). The current green evidence is CI run 51830942600: PostgreSQL 16 integration 82 passed and the Alpha Compose container independently passed the same 82 tests. This is integration evidence, not a substitute for production DBA sign-off, forward-upgrade rehearsal, backup/restore, external audit anchoring or KMS/HSM validation.
+
+
+
+## 054 — EAG-PS predicate proposal batch attempt history
+
+`054_ps_predicate_proposal_batch_attempt_history.sql` adjusts the anchor lookup index to support multiple immutable proposal attempts for the same tenant/scope/precision/evidence/rule/generator anchor. The store retains each batch by its exact content digest; anchor resolution can select the newest complete attempt, otherwise the best partial attempt under the bounded retry policy. Exact digest lookup remains deterministic, while ambiguous generic anchor lookup remains fail-closed. The PostgreSQL 16 integration suite executes migrations 052, 053 and 054 and covers same-anchor multi-attempt history.
+
+The migration runner discovers numbered SQL migrations from the active branch. Migration 054 is present and included in the current test chain; the older 001–053 audit reference below is superseded by the live audit addendum.
+
+## Current migration audit — live branch correction
+
+The current active-branch inventory is 001–054. See the 2026-12-27 live audit addendum in `00_PROJECT_CONTROL/POSTGRES_MIGRATION_AUDIT_2026-12-26.md`. Current CI evidence: [52025288999](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52025288999), PostgreSQL 16 integration 82 passed and Alpha Compose 82 passed. This is CI integration evidence, not production DBA sign-off or proof of backup/restore and DR readiness.
