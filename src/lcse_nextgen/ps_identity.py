@@ -1697,8 +1697,6 @@ class PIdIdentityProofNodeVerifier:
                 expected_relation_ref
                 and record.payload.get("relation_ref") != expected_relation_ref
             )
-            or record.payload.get("counterfactual_scope_digest")
-                != scope_snapshot.scope_digest
             or not set(getattr(record, "provenance_refs", ())).intersection(target_evidence_refs)
             for record in denial_records
         ):
