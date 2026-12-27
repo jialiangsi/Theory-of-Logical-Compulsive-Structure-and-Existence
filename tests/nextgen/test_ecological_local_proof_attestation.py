@@ -226,17 +226,21 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
 
 
 def _proof_reference_output(binding):
+    assignment = {
+        "proof_ref": binding.proof_ref,
+        "source_kind": binding.source_kind,
+        "participant_ref": binding.participant_ref,
+        "source_scope_digest": binding.source_scope_digest,
+        "source_certificate_digest": binding.source_certificate_digest,
+        "source_contract_ref": binding.source_contract_ref,
+        "source_receipt_ref": binding.source_receipt_ref,
+    }
+    if binding.semantic_role:
+        assignment["semantic_role"] = binding.semantic_role
+        assignment["subject_ref"] = binding.subject_ref
     return {
         "structure_ref": "structure:proof-reference",
-        "assignment": {
-            "proof_ref": binding.proof_ref,
-            "source_kind": binding.source_kind,
-            "participant_ref": binding.participant_ref,
-            "source_scope_digest": binding.source_scope_digest,
-            "source_certificate_digest": binding.source_certificate_digest,
-            "source_contract_ref": binding.source_contract_ref,
-            "source_receipt_ref": binding.source_receipt_ref,
-        },
+        "assignment": assignment,
         "effect": binding.expected_effect,
     }
 
@@ -244,6 +248,7 @@ def _proof_reference_output(binding):
 def _local_source_binding(
     source, node_ref, rule_digest="4" * 64,
     rule_ref="rule:lcse.ecological.proof_reference.local",
+    semantic_role="", subject_ref="",
 ):
     provisional = EcologicalProofReferenceBinding(
         proof_ref=source["proof"].proof_ref,
@@ -258,6 +263,8 @@ def _local_source_binding(
         rule_version="1.0.0",
         rule_digest=rule_digest,
         expected_output_digest="0" * 64,
+        semantic_role=semantic_role,
+        subject_ref=subject_ref,
     )
     return replace(
         provisional,
@@ -270,11 +277,15 @@ def _build_local_source(
     rule_digests=None, claim_ref=None, evidence_refs=(),
     certificate_evidence_refs=None,
     root_rule_ref="rule:source-proof:root", extra_nodes=(),
+    semantic_role="", subject_ref="",
 ):
     assignment = {
         "proof_ref": proof_ref,
         "dependency_refs_digest": digest(list(dependencies)),
     }
+    if semantic_role:
+        assignment["semantic_role"] = semantic_role
+        assignment["subject_ref"] = subject_ref
     output = {
         "structure_ref": "structure:" + proof_ref.removeprefix("proof:").replace(":", "-"),
         "assignment": assignment,
@@ -469,23 +480,29 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     )
     source_c = _build_local_source(
         scope, "proof:source:C", (), (), local_authority, NOW,
+        semantic_role="R01_SOURCE_CORE_PRESERVATION", subject_ref="object:a",
     )
     binding_c = _local_source_binding(
         source_c, "proof-node:source-B:child-C",
+        semantic_role="R01_SOURCE_CORE_PRESERVATION", subject_ref="object:a",
     )
     source_b = _build_local_source(
         scope, "proof:source:B", (source_c["proof"].proof_ref,),
         (binding_c,), local_authority, NOW,
+        semantic_role="R01_SOURCE_CORE_PRESERVATION", subject_ref="object:a",
     )
     binding_b = _local_source_binding(
         source_b, "proof-node:source-A:child-B",
+        semantic_role="R01_SOURCE_CORE_PRESERVATION", subject_ref="object:a",
     )
     source_a = _build_local_source(
         scope, "proof:source:A", (source_b["proof"].proof_ref,),
         (binding_b,), local_authority, NOW,
+        semantic_role="R01_SOURCE_CORE_PRESERVATION", subject_ref="object:a",
     )
     binding_a = _local_source_binding(
         source_a, "proof-node:relation:child-A",
+        semantic_role="R01_SOURCE_CORE_PRESERVATION", subject_ref="object:a",
     )
 
     new_relation_scope = scope.to_local_scope()
@@ -596,6 +613,8 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
             rule_version="1.0.0",
             rule_digest="6" * 64,
             expected_output_digest="0" * 64,
+            semantic_role="PARTICIPANT_P_ID_IDENTITY",
+            subject_ref=participant,
         )
         binding = replace(
             provisional,
@@ -688,6 +707,43 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     )
 
     assert profile.verify_ecological_artifacts(bundle) is True
+
+    # A source certificate may not be relabelled as a different semantic role
+    # after its signed target contract and revalidation receipt were issued.
+    source_b_root = next(
+        node for node in source_b["certificate"].nodes
+        if node.node_ref == source_b["certificate"].root_node_ref
+    )
+    forged_b_root = replace(
+        source_b_root,
+        output_structure={
+            **source_b_root.output_structure,
+            "assignment": {
+                **source_b_root.output_structure["assignment"],
+                "semantic_role": "R01_RSN_ELEMENT_NON_SUBSTITUTION",
+            },
+        },
+    )
+    forged_b_certificate = replace(
+        source_b["certificate"],
+        nodes=tuple(
+            forged_b_root if node.node_ref == forged_b_root.node_ref else node
+            for node in source_b["certificate"].nodes
+        ),
+        rule_protocol_digest=rule_protocol_digest_v2(tuple(
+            forged_b_root if node.node_ref == forged_b_root.node_ref else node
+            for node in source_b["certificate"].nodes
+        )),
+    )
+    forged_b_attestation = replace(
+        attestation_b, source_certificate=forged_b_certificate,
+    )
+    assert profile.verify_ecological_artifacts(SimpleNamespace(
+        **{**vars(bundle), "ecological_proof_reference_attestations": tuple(
+            forged_b_attestation if item is attestation_b else item
+            for item in attestations
+        )},
+    )) is False
 
     # Re-sign a syntactically well-formed receipt over a deliberately invalid
     # P(S) certificate payload. Receipt signature + digest binding alone must
