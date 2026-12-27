@@ -1021,3 +1021,29 @@ Role-bound local source attestations require attestation schema/4. The source ce
 ### Remaining boundary
 
 The schema/7 helper currently uses a generic relation-obligation role fallback for relation-level refs not covered by the explicit element/target maps. R01.3.3 must replace that fallback with obligation-specific role/subject bindings for the remaining R01 obligations and then build/replay the complete canonical relation-root graph. No relation-root V6 PASS, complete R01 acceptance or ODC-05 closure exists yet.
+
+
+## R01.3.3 — obligation role/subject closure and production relation-root construction
+
+| Subunit | State | Boundary |
+|---|---|---|
+| R01.3.3a | IMPLEMENTED / CI GREEN | The existing schema/7 validator maps all twelve canonical R01 obligation kinds to allowed semantic roles and exact subjects; generic fallback is rejected. |
+| R01.3.3b | OPEN | Build the canonical relation-root DAG from existing ProofCertificateV2 proof-reference leaves, obligation nodes and root node; compute canonical output digests and RuleProtocol digest; bind artifact and signed target contract. |
+| R01.3.4 | OPEN | Independently replay the exact relation-root bundle through the existing isolated V6 worker and obtain PASS. |
+| R01.3.5 | OPEN | PostgreSQL persistence, admission and SIR handoff plus adversarial/invalidation acceptance matrix. |
+
+### R01.3.3a role/subject mapping
+
+The schema/7 role validator uses the existing obligation_bindings and required_proof_refs. It requires exact proof-ref coverage and rejects generic relation-obligation roles. It validates:
+
+- PARTICIPANT_IDENTITY_INDEPENDENCE → exact participant_ref.
+- R_SN_DERIVED_FROM_PARTICIPANT_P_ID → either a typed R_SN element-establishment proof with its exact constraint_ref, or a relation-level R_SN derivation proof with relation_ref.
+- SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING → exact scope_id.
+- RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED / MINIMAL / NON_SUBSTITUTABLE → exact constraint_ref or participant_ref from the schema/3 element map.
+- ENVIRONMENT_PARAMETER_ANCHORED → exact parameter_ref.
+- SOURCE_CORE_PRESERVED / SOURCE_NON_ALIENATION → exact source_ref.
+- TARGETS_INDEPENDENT → exact target_ref per target or a single relation-level subject.
+- TARGET_DENIAL_COLLAPSES_SOURCE_CORE → exact target_ref per target or a relation-level subject; a typed target P_id denial witness may be used only when its subject equals the target.
+- PARTICIPANT_P_ID_VALID → identity receipt refs are separately checked against exact participant identity bindings.
+
+The validator does not create source proofs or the root certificate. R01.3.3b remains a separate, explicitly open builder task.

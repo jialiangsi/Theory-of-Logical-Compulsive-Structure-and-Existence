@@ -367,3 +367,37 @@ The mandatory program order remains R01–R11 individually → thirteen-relation
 ### Exact next task
 
 Continue at R01.3.3 without repeating R01.3.2a/b/c/d2. Complete the remaining obligation-specific role/subject contracts for participant identity independence, R(S_n) derivation, scope/evidence/domain/rule/parameter snapshot binding, environment parameter anchoring, source-core preservation/non-alienation, target independence and target-denial collapse. Bind each proof ref to its exact subject and actual source attestation, certificate root, signed target contract, scope/evidence/rule snapshots and successful revalidation receipt. Then construct the canonical schema/7 relation-root graph with the existing artifact builder and require the existing isolated V6 worker to PASS the exact root bundle. Preserve the global sequence R01–R11 → thirteen-relation total acceptance → formal ODC-05 closeout → SCO.
+
+
+## 2026-12-28 JST continuation — R01.3.3a obligation-specific role/subject validator
+
+### Live state
+
+- Repository pushed_at: 2026-12-27T20:47:35Z.
+- Active branch: research/r01-proof-certificate-v2-recovery-2026-12-27.
+- Tested code HEAD: 3e4e1b02abe7a08637352e9e67ed250ea1663595624ac4ef21726219bb5487f8.
+- CI [52169257495](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52169257495) SUCCESS:
+  - Python 3.11/3.12/3.13: 1014 passed, 7 skipped each.
+  - PostgreSQL 16: 83 passed.
+  - Alpha Compose: 83 passed, including API provider-injection image build.
+
+### R01.3.3a implemented
+
+The schema/7 R01 role-subject validator now uses the existing obligation_bindings as the authoritative mapping between proof refs and the twelve canonical R01 obligation kinds. It rejects generic role fallbacks, requires the union of obligation proof refs to equal required_proof_refs, and validates each proof ref's semantic role and subject against the relevant typed source, participant, scope, parameter, target or R_SN element.
+
+Covered obligation roles include participant identity independence; R(S_n) derivation; scope/evidence/domain/rule/parameter snapshot binding; R_SN element establishment, minimality and non-substitution; environment parameter anchoring; source-core preservation and non-alienation; target independence; and target-denial/source-core collapse. Element proof refs are cross-checked against schema/3 explicit proof-ref-to-participant mappings. Target P_id denial witnesses may discharge the target-denial obligation only when their subject exactly matches the target in the environment binding.
+
+The role validator is still a validator, not a relation-root builder. It does not create missing source attestations or certificates and does not itself produce a V6 PASS.
+
+### Work-unit state
+
+- R01.3.2d2: IMPLEMENTED / CI GREEN; versioned source attestation schema/4, artifact schema/7, schema/3 explicit participant mapping and backwards-compatible hydration.
+- R01.3.3a: IMPLEMENTED / CI GREEN; obligation-specific role/subject validation for the canonical R01 obligation vocabulary.
+- R01.3.3b: OPEN; canonical production relation-root certificate graph builder using the existing ProofCertificateV2, artifact builder, RuleStore, signed target contracts and source attestations.
+- R01.3.4: OPEN; positive relation-root replay through the existing isolated V6 worker on the exact canonical bundle digest.
+- R01.3.5: OPEN; admission/PostgreSQL/SIR handoff and adversarial/invalidation matrix.
+- R01 remains PARTIAL; public gate remains DECLARED_NOT_FORMALIZED; ODC-05 remains OPEN.
+
+### Exact next task
+
+Proceed to R01.3.3b. Audit and reuse the existing ProofCertificateV2 node model, RuleStore snapshot, EcologicalRelationProofArtifact builder, ProofTargetContract signer, proof-reference attestations and ProofReplayInputBundle. Build one canonical DAG with proof-reference leaves, obligation nodes and one relation root; compute every output digest and rule protocol digest from canonical node content; bind the root to the exact scope/evidence/rule/parameter snapshots and relation artifact. Do not introduce a second certificate engine, artifact store or worker. The resulting bundle must be independently replayable in R01.3.4.

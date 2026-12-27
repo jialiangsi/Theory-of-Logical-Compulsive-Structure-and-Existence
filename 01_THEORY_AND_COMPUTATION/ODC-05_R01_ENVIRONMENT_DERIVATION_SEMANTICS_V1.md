@@ -309,3 +309,14 @@ The existing open-domain scope and proof-replay bundle hydration paths now resto
 Verification: CI [52167797352](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52167797352) SUCCESS: Python 3.11/3.12/3.13 each 1014 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
 
 Acceptance boundary: R01.3.2d2 is IMPLEMENTED and CI-GREEN but is not a complete R01 role-closure acceptance. Remaining relation-level obligations still use a generic role fallback. R01.3.3 must bind every remaining obligation to an explicit semantic role and exact subject, then construct and replay the canonical schema/7 relation-root graph through the existing isolated V6 worker. The public semantic gate remains INCONCLUSIVE; R01 and ODC-05 remain open.
+
+
+## R01.3.3a — canonical obligation role/subject validation
+
+The existing schema/7 role validator now cross-checks proof-reference bindings against the canonical R01 obligation bindings and their required proof refs. It enforces exact subject anchors for participant independence, R(S_n) derivation, scope/evidence/rule/parameter snapshot binding, R_SN element establishment/minimality/non-substitution, environment parameter anchoring, source-core preservation/non-alienation, target independence and target-denial/source-core collapse. It rejects generic relation-obligation role fallback and requires exact coverage between obligation proof refs and the artifact's required_proof_refs.
+
+R_SN element denial subjects remain anchored by the explicit schema/3 proof-ref-to-participant map; target denial witnesses are anchored to the target_ref in the environment derivation binding. The existing source attestation schema/4 and independent V6 worker continue to verify the source certificate root's signed role/subject assignment.
+
+Verification: CI [52169257495](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52169257495) SUCCESS — Python 3.11/3.12/3.13 each 1014 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
+
+Acceptance boundary: R01.3.3a is implemented and CI-green, but the canonical relation-root DAG is not yet built. R01.3.3b must assemble the proof-reference leaves, obligation nodes and root node using the existing ProofCertificateV2 and RuleStore; R01.3.4 must independently replay that bundle through the existing V6 worker. R01 and ODC-05 remain open.

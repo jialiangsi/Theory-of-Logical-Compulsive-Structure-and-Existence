@@ -151,3 +151,12 @@ The reference `FiniteRuleCertificateChecker` consumes the certificate store arti
 - No new SQL migration was needed: the existing artifact/scope payload stores use JSONB and the inspected constraints do not hard-code schema/6. Existing PostgreSQL stores, RLS and integration tests were reused.
 - R01.3.2d2 IMPLEMENTED / CI GREEN / NOT ACCEPTED as complete relation-root role closure. Element-specific proof roles, participant P_id-denial subjects, P_id identity roles and target-denial subjects are now bound. Remaining relation-level obligations still need obligation-specific role/subject assignment and a positive canonical relation-root V6 replay.
 - Continue with R01.3.3; do not recreate the source-task denial frame, basis recomputation, subprocess worker, artifact store or V2/V3 hydration work.
+
+
+## 2026-12-28 JST execution event — R01.3.3a obligation-specific role/subject validation
+
+- Tested HEAD: 3e4e1b02abe7a08637352e9e67ed250ea1663595624ac4ef21726219bb5487f8; repository pushed_at: 2026-12-27T20:47:35Z.
+- CI [52169257495](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52169257495) SUCCESS: Python 3.11/3.12/3.13 each 1014 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
+- R01.3.3a now validates all twelve canonical R01 obligation kinds against explicit proof-reference semantic roles and exact subjects. It rejects generic role fallback and requires obligation proof-ref coverage to equal the canonical required-proof-ref set. Element denial subjects remain sourced from the explicit schema/3 mapping; target denial subjects are checked against the environment binding.
+- This is a validation subunit only. No production relation-root graph or positive V6 relation-root replay is claimed.
+- Next: R01.3.3b canonical DAG builder, reusing ProofCertificateV2, RuleStore, existing artifact builder, ProofTargetContract and source attestation infrastructure.
