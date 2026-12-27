@@ -30,6 +30,7 @@ from .proof_certificate_v2 import (
 from .ecological_relation_replay import (
     EcologicalRelationProofArtifact, EcologicalProofReferenceBinding,
 )
+from .relation_semantics import ecological_relation_precondition_basis_digest
 from .ecological_proof_reference_attestations import (
     EcologicalProofReferenceAttestation, validate_proof_source_closure_graph,
     validate_nested_proof_source_edge,
@@ -612,6 +613,10 @@ class ProofReplayInputBundle:
                             or denial_node.claim_ref not in {
                                 item.claim_id for item in frame.evidence_snapshot.claims
                             }
+                            or assignment.get("counterfactual_relation_constraint_basis_digest", "")
+                                != getattr(frame, "counterfactual_relation_constraint_basis_digest", "")
+                            or assignment.get("counterfactual_relation_basis_digest", "")
+                                != getattr(frame, "counterfactual_relation_basis_digest", "")
                         ):
                             issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_NODE_EVIDENCE_MISSING")
 
@@ -826,6 +831,49 @@ class ProofReplayInputBundle:
                                 != frame.remaining_element_refs
                         ):
                             issues.append("PROOF_REPLAY_BUNDLE_ELEMENT_FRAME_BINDING_MISMATCH")
+                        else:
+                            relation_artifact = next((
+                                item for item in self.ecological_relation_artifacts
+                                if item.relation_ref == frame.relation_ref
+                            ), None)
+                            if relation_artifact is None:
+                                issues.append(
+                                    "PROOF_REPLAY_BUNDLE_ELEMENT_FRAME_PARTICIPANT_ARTIFACT_MISSING"
+                                )
+                            else:
+                                participant_bindings = tuple(
+                                    relation_artifact.participant_identity_bindings
+                                )
+                                participant_refs = tuple(base_constraint.participant_refs)
+                                participant_binding_refs = tuple(sorted(
+                                    item.participant_ref for item in participant_bindings
+                                ))
+                                participant_p_id_proof_refs = tuple(sorted(
+                                    item.proof_ref for item in participant_bindings
+                                ))
+                                rule_snapshot_digest = dict(
+                                    frame_scope.parameter_digests
+                                ).get("rule_snapshot", "")
+                                expected_constraint_basis_digest = (
+                                    ecological_relation_precondition_basis_digest(
+                                        participant_refs=participant_refs,
+                                        participant_p_id_proof_refs=participant_p_id_proof_refs,
+                                        scope_digest=frame_scope.relation_basis_digest,
+                                        evidence_snapshot_digest=frame.evidence_snapshot.snapshot_digest,
+                                        domain_rule_snapshot_digest=rule_snapshot_digest,
+                                        parameter_boundary_digest=base_constraint.parameter_boundary_digest,
+                                    )
+                                )
+                                if (
+                                    tuple(relation_artifact.participant_refs) != participant_refs
+                                    or participant_binding_refs != participant_refs
+                                    or len(participant_p_id_proof_refs) != len(participant_refs)
+                                    or expected_constraint_basis_digest
+                                        != frame.counterfactual_relation_constraint_basis_digest
+                                ):
+                                    issues.append(
+                                        "PROOF_REPLAY_BUNDLE_ELEMENT_FRAME_COUNTERFACTUAL_RELATION_CONSTRAINT_BASIS_MISMATCH"
+                                    )
             denial_nodes = tuple(
                 node for node in self.certificate.nodes
                 if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND

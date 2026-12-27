@@ -1041,6 +1041,26 @@ class EcologicalRelationPreconditionResult:
         )
 
 
+def ecological_relation_precondition_basis_digest(
+    *,
+    participant_refs: tuple[str, ...],
+    participant_p_id_proof_refs: tuple[str, ...],
+    scope_digest: str,
+    evidence_snapshot_digest: str,
+    domain_rule_snapshot_digest: str,
+    parameter_boundary_digest: str,
+) -> str:
+    """Canonical digest shared by relation precondition resolution and replay."""
+    return digest({
+        "participant_refs": list(participant_refs),
+        "participant_p_id_proof_refs": list(participant_p_id_proof_refs),
+        "scope_digest": scope_digest,
+        "evidence_snapshot_digest": evidence_snapshot_digest,
+        "domain_rule_snapshot_digest": domain_rule_snapshot_digest,
+        "parameter_boundary_digest": parameter_boundary_digest,
+    })
+
+
 def resolve_ecological_relation_preconditions(
     inputs: EcologicalRelationProofInputs,
 ) -> EcologicalRelationPreconditionResult:
@@ -1294,14 +1314,14 @@ def resolve_ecological_relation_preconditions(
     if participants_valid and p_id_valid and not any(
         issue.endswith("_INVALID") for issue in issues
     ):
-        basis_digest = digest({
-            "participant_refs": list(participants),
-            "participant_p_id_proof_refs": list(p_id_refs),
-            "scope_digest": inputs.scope_digest,
-            "evidence_snapshot_digest": inputs.evidence_snapshot_digest,
-            "domain_rule_snapshot_digest": inputs.domain_rule_snapshot_digest,
-            "parameter_boundary_digest": inputs.parameter_boundary_digest,
-        })
+        basis_digest = ecological_relation_precondition_basis_digest(
+            participant_refs=participants,
+            participant_p_id_proof_refs=p_id_refs,
+            scope_digest=inputs.scope_digest,
+            evidence_snapshot_digest=inputs.evidence_snapshot_digest,
+            domain_rule_snapshot_digest=inputs.domain_rule_snapshot_digest,
+            parameter_boundary_digest=inputs.parameter_boundary_digest,
+        )
     required_refs: set[str] = set()
     # Participant P_id proofs are a separate typed identity-proof class:
     # they are carried by participant_identity_bindings and P_ID_RECEIPT

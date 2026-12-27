@@ -17,6 +17,7 @@ from lcse_nextgen.relation_semantics import (
     EcologicalRelationKind,
     EcologicalRelationProofInputs,
     ecological_relation_assignment_digest,
+    ecological_relation_precondition_basis_digest,
     ecological_relation_availability,
     resolve_ecological_relation_preconditions,
 )
@@ -914,14 +915,16 @@ def test_r01_element_counterfactual_frame_binds_one_element_and_collapsed_relati
         for participant in participants
     ))
     parameter_boundary_digest = digest({"r01": "counterfactual-parameter-boundary"})
-    counterfactual_relation_constraint_basis_digest = digest({
-        "participant_refs": list(participants),
-        "participant_p_id_proof_refs": list(participant_p_id_proof_refs),
-        "scope_digest": frame_scope.relation_basis_digest,
-        "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
-        "domain_rule_snapshot_digest": dict(frame_scope.parameter_digests)["rule_snapshot"],
-        "parameter_boundary_digest": parameter_boundary_digest,
-    })
+    counterfactual_relation_constraint_basis_digest = (
+        ecological_relation_precondition_basis_digest(
+            participant_refs=participants,
+            participant_p_id_proof_refs=participant_p_id_proof_refs,
+            scope_digest=frame_scope.relation_basis_digest,
+            evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+            domain_rule_snapshot_digest=dict(frame_scope.parameter_digests)["rule_snapshot"],
+            parameter_boundary_digest=parameter_boundary_digest,
+        )
+    )
     element = EcologicalRelationConstraintElementProofInputV2.create(
         relation_ref=constraint.relation_ref,
         constraint_ref="constraint:r01:element:alpha",
