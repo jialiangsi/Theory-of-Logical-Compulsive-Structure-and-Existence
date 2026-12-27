@@ -3303,7 +3303,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         ] = new_scope_snapshot
         state["builder"].evidence_store.scoped_snapshots[
             (new_scope_snapshot.scope_id, new_scope_snapshot.claim_refs)
-        ] = args["evidence_snapshot"]
+        ] = support["evidence_snapshot"]
 
         frame = EcologicalCounterfactualFrameV1(
             relation_ref=relation_constraint.relation_ref,
