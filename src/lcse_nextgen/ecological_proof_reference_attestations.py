@@ -287,6 +287,15 @@ class EcologicalProofReferenceAttestation:
                     or root_output.get("effect") != contract.expected_effect
                     or digest(root_output.get("assignment", {}))
                         != contract.expected_assignment_digest
+                    or (
+                        bool(self.binding.semantic_role)
+                        and (
+                            root_output.get("assignment", {}).get("semantic_role")
+                                != self.binding.semantic_role
+                            or root_output.get("assignment", {}).get("subject_ref")
+                                != self.binding.subject_ref
+                        )
+                    )
                 ):
                     issues.append(
                         "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_ROOT_TARGET_CONTRACT_MISMATCH"
@@ -325,6 +334,9 @@ def validate_nested_proof_source_edge(
         "source_contract_ref": child_binding.source_contract_ref,
         "source_receipt_ref": child_binding.source_receipt_ref,
     }
+    if child_binding.semantic_role:
+        expected_assignment["semantic_role"] = child_binding.semantic_role
+        expected_assignment["subject_ref"] = child_binding.subject_ref
     issues = []
     if (
         node.output_digest != child_binding.expected_output_digest
