@@ -625,9 +625,9 @@ class EcologicalRelationProofArtifact:
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_" + name + "_DIGEST_INVALID")
         if self.schema_version == "lcse-ecological-relation-proof/3" and not _sha(self.scope_snapshot_digest):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCOPE_SNAPSHOT_DIGEST_INVALID")
-        if self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5"} and self.scope_snapshot_digest:
+        if self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6"} and self.scope_snapshot_digest:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_V4_MUST_NOT_BIND_CIRCULAR_SCOPE_SNAPSHOT_DIGEST")
-        if self.schema_version == "lcse-ecological-relation-proof/5":
+        if self.schema_version in {"lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6"}:
             if self.relation_kind is not EcologicalRelationKind.ENVIRONMENT_DERIVATION or not isinstance(self.environment_derivation_binding, EcologicalEnvironmentDerivationArtifactBinding):
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_R01_BINDING_REQUIRED")
             else:
@@ -637,6 +637,11 @@ class EcologicalRelationProofArtifact:
                 ))
         elif self.environment_derivation_binding is not None:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_R01_BINDING_SCHEMA_MISMATCH")
+        if self.schema_version == "lcse-ecological-relation-proof/6":
+            if not _sha(self.relation_constraint_element_bindings_digest):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_BINDINGS_DIGEST_INVALID")
+        elif self.relation_constraint_element_bindings_digest:
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_BINDINGS_SCHEMA_MISMATCH")
         if (
             not isinstance(self.proof_obligation_kinds, tuple)
             or not self.proof_obligation_kinds
@@ -668,6 +673,7 @@ class EcologicalRelationProofArtifact:
             "lcse-ecological-relation-proof/3",
             "lcse-ecological-relation-proof/4",
             "lcse-ecological-relation-proof/5",
+            "lcse-ecological-relation-proof/6",
         }:
             if any(not isinstance(item, EcologicalProofReferenceBinding)
                    for item in self.proof_reference_bindings):
