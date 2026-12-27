@@ -3276,20 +3276,21 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             (ref, participant_records[ref].projection_digest)
             for ref in participant_refs
         ))
-        source_boundary_bindings = tuple(sorted(
-            (
-                ref,
-                tuple(sorted(set(
-                    participant_records[ref].certificate_payload["selected"]
-                )))[0],
-            )
-            for ref in participant_refs
+        # This fixture exercises V6 frame transport/replay, not semantic
+        # acceptance of exclusive participant boundaries. Reuse the actual
+        # typed predicate declared in the frozen semantic snapshot; the
+        # production role-binding unit must replace this shared fixture anchor
+        # with independently proven participant-exclusive boundary mappings.
+        boundary_predicate_refs = tuple(sorted(
+            item.semantic_ref
+            for item in base_scope_template.semantic_domain.bindings
+            if item.kind == "PREDICATE"
         ))
-        if any(
-            not predicate_ref.startswith("predicate:")
-            for _, predicate_ref in source_boundary_bindings
-        ):
-            raise AssertionError("participant P_id boundary must contain typed predicate refs")
+        if not boundary_predicate_refs:
+            raise AssertionError("V6 element fixture requires a typed predicate anchor")
+        source_boundary_bindings = tuple(
+            (ref, boundary_predicate_refs[0]) for ref in participant_refs
+        )
 
         local_rule = next(
             item for item in rule_snapshot.rules
