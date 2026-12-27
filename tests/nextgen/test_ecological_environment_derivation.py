@@ -27,6 +27,11 @@ from lcse_nextgen.proof_certificate_v2 import (
     rule_protocol_digest_v2,
 )
 from lcse_nextgen.model import FourValue
+from lcse_nextgen.evidence import (
+    EvidenceRecord, EvidenceVerification, HMACEvidenceRevocationVerifier,
+)
+from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
+from lcse_nextgen.open_domain_scope import EvidenceDomainEntry, EvidenceDomainSnapshot
 from lcse_nextgen.open_domain_scope import SemanticBinding
 from lcse_nextgen.ps_identity import PSIdentityLockStatus, PSIdentityReductionService, SnapshotPSReductionProjector
 from lcse_nextgen.ps_identity_sources import (
@@ -287,6 +292,82 @@ def _world():
         root_node_ref=root.node_ref, nodes=(root,),
     )
 
+    # Construct a real counterfactual evidence frame: the original source
+    # evidence is explicitly revoked and a signed DENIES record ties the
+    # changed source predicate to denial of object:b. The counterfactual
+    # P_id projection is recomputed by the existing evidence-backed projector;
+    # the witness table is never hand-authored.
+    original_a_record = next(
+        item for item in evidence_snapshot.records
+        if item.evidence_id == "evidence:a"
+    )
+    evidence_verifier = original_resolver.evidence_verifier
+    denial_revocation_verifier = HMACEvidenceRevocationVerifier(
+        b"environment-denial-revocation-key-32-bytes",
+        "revocation-verifier:environment-denial:test",
+    )
+    denial_payload = {
+        "claim_id": original_a_record.claim_id,
+        "tenant_ref": expanded_scope.tenant_ref,
+        "scope_id": expanded_scope.scope_id,
+        "semantics_version": next(
+            item.semantics_version for item in evidence_snapshot.claims
+            if item.claim_id == original_a_record.claim_id
+        ),
+        "subject_ref": "object:a",
+        "predicate_ref": "active",
+        "object_ref": "true",
+        "denied_target_ref": "object:b",
+        "counterfactual_relation_ref": RELATION_REF,
+    }
+    denial_record = EvidenceRecord(
+        evidence_id="evidence:a-denied-by-b",
+        claim_id=original_a_record.claim_id,
+        polarity="DENIES",
+        source_ref="source:environment-denial:object-b",
+        source_family="family:environment-denial",
+        scope_id=expanded_scope.scope_id,
+        observed_at=(NOW - timedelta(seconds=30)).isoformat(),
+        payload=denial_payload,
+        payload_digest=digest(denial_payload),
+        verification=EvidenceVerification.VERIFIED,
+        valid_until=(NOW + timedelta(hours=1)).isoformat(),
+        provenance_refs=("evidence:b",),
+    )
+    denial_receipt = evidence_verifier.sign(
+        denial_record,
+        verified_at=(NOW - timedelta(seconds=20)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    revocation_receipt = denial_revocation_verifier.sign(
+        original_a_record.evidence_id,
+        "COUNTERFACTUAL_TARGET_DENIAL",
+        "authority:environment-denial:test",
+        NOW.isoformat(),
+    )
+    counterfactual_records = tuple(sorted(
+        (*evidence_snapshot.records, denial_record),
+        key=lambda item: item.evidence_id,
+    ))
+    counterfactual_receipts = tuple(sorted(
+        (*evidence_snapshot.verification_receipts, denial_receipt),
+        key=lambda item: item.evidence_id,
+    ))
+    counterfactual_snapshot = EvidenceStoreSnapshot(
+        claims=tuple(evidence_snapshot.claims),
+        records=counterfactual_records,
+        verification_receipts=counterfactual_receipts,
+        snapshot_digest="",
+        created_at=NOW.isoformat(),
+        tenant_ref=expanded_scope.tenant_ref,
+        revocation_receipts=(revocation_receipt,),
+    )
+    counterfactual_snapshot = replace(
+        counterfactual_snapshot,
+        snapshot_digest=counterfactual_snapshot.computed_digest(),
+    )
+    assert counterfactual_snapshot.validate() == ()
+
     denial_domain = replace(
         expanded_scope.object_domain,
         snapshot_ref="object-domain:environment-denial:test",
@@ -296,62 +377,111 @@ def _world():
         ),
         closure_certificate_ref="object-domain-closure:environment-denial:test",
     )
-    denial_scope_digest = digest({
-        "expanded_scope_digest": expanded_scope.scope_digest,
-        "denied_target_ref": "object:b",
-        "object_domain_digest": denial_domain.snapshot_digest,
-    })
-    denial_scope = SimpleNamespace(
-        tenant_ref=expanded_scope.tenant_ref,
-        scope_id=expanded_scope.scope_id,
-        anchor_ref=expanded_scope.anchor_ref,
-        target_ref=expanded_scope.target_ref,
-        scope_digest=denial_scope_digest,
-        object_domain=denial_domain,
-        semantic_domain=expanded_scope.semantic_domain,
-        evidence_domain=expanded_scope.evidence_domain,
-        identity_target_refs=("object:a",),
-        logic_layer_ref=expanded_scope.logic_layer_ref,
-        limiting_standard_ref=expanded_scope.limiting_standard_ref,
-        application_range_ref=expanded_scope.application_range_ref,
-        time_window_ref=expanded_scope.time_window_ref,
-        rank_ref=expanded_scope.rank_ref,
-        rule_snapshot_ref=expanded_scope.rule_snapshot_ref,
-        rule_version=expanded_scope.rule_version,
+    evidence_entries = []
+    for item in expanded_scope.evidence_domain.entries:
+        evidence_entries.append(
+            replace(item, status="REVOKED")
+            if item.evidence_ref == original_a_record.evidence_id else item
+        )
+    evidence_entries.append(EvidenceDomainEntry(
+        denial_record.evidence_id,
+        denial_record.source_family,
+        denial_record.payload_digest,
+        "ACTIVE",
+        denial_record.observed_at,
+        denial_record.valid_until,
+        claim_ref=denial_record.claim_id,
+        scope_ref=expanded_scope.scope_id,
+    ))
+    denial_evidence_domain = EvidenceDomainSnapshot(
+        "evidence-domain:environment-denial:test",
+        NOW.isoformat(),
+        tuple(sorted(evidence_entries, key=lambda item: item.evidence_ref)),
     )
-    selected_predicates = tuple(expanded_identity_record_a.certificate_payload["selected"])
-    denial_universe = tuple(sorted(item.object_ref for item in denial_domain.entries))
+    assert denial_evidence_domain.validate() == ()
+    denial_scope = replace(
+        expanded_scope,
+        object_domain=denial_domain,
+        evidence_domain=denial_evidence_domain,
+        identity_target_refs=("object:a",),
+        relation_constraints=(),
+    )
+    assert denial_scope.validate() == ()
+    denial_scope_digest = denial_scope.scope_digest
+
+    denial_contract = _contract_for(
+        denial_scope, counterfactual_snapshot, template, contract_signer, "object:a",
+    )
+    denial_resolver = _resolver(
+        denial_scope, (denial_contract,), contract_verifier,
+        evidence_verifier, denial_revocation_verifier,
+    )
+    denial_projector = SnapshotPSReductionProjector(denial_resolver)
+    denial_projection = denial_projector.project(
+        denial_scope, counterfactual_snapshot,
+        target_structure_ref="object:a", generation=None, now=NOW,
+    )
+    assert denial_projection.validate() == ()
+    denial_generation = denial_projector.generation_for_projection(
+        denial_projection,
+    )
+    denial_language_digest = digest({
+        "language_ref": denial_projection.candidate_language_ref,
+        "language_version": denial_projection.candidate_language_version,
+        "manifest_digest": denial_generation.manifest.manifest_hash,
+        "grammar_version": denial_generation.manifest.grammar_version,
+        "generator_ref": denial_projection.candidate_generator_ref,
+        "generator_version": denial_projection.candidate_generator_version,
+        "complete": denial_projection.candidate_language_complete,
+    })
+    selected_predicates = tuple(
+        expanded_identity_record_a.certificate_payload["selected"]
+    )
+    assert denial_language_digest == expanded_identity_record_a.receipt.candidate_language_digest
+    denial_universe = tuple(sorted(
+        item.object_ref for item in denial_scope.object_domain.entries
+    ))
+    denial_table = {
+        candidate_ref: dict(values)
+        for candidate_ref, values in denial_projection.truth_table
+    }
     denial_truth_table = tuple(
         (
             candidate_ref,
             tuple(
-                (
-                    object_ref,
-                    FourValue.FALSE
-                    if candidate_index == 0 and object_ref == "object:a"
-                    else FourValue.TRUE,
-                )
+                (object_ref, denial_table[candidate_ref][object_ref])
                 for object_ref in denial_universe
             ),
         )
-        for candidate_index, candidate_ref in enumerate(selected_predicates)
+        for candidate_ref in selected_predicates
     )
-    denial_evidence_refs = tuple(sorted(
-        item.evidence_ref for item in expanded_scope.evidence_domain.entries
-    ))[:1]
+    assert denial_truth_table
+    assert all(
+        value in {FourValue.TRUE, FourValue.FALSE}
+        for _, rows in denial_truth_table for _, value in rows
+    )
+    assert any(
+        dict(rows)["object:a"] is FourValue.FALSE
+        for _, rows in denial_truth_table
+    )
+    denial_evidence_refs = tuple(sorted((
+        original_a_record.evidence_id, denial_record.evidence_id,
+    )))
     denial_witness = EcologicalEnvironmentDenialWitnessV1.create(
         source_ref="object:a",
         target_ref="object:b",
         parameter_ref=PARAMETER_REF,
         boundary_digest=boundary.boundary_digest,
         counterfactual_scope_digest=denial_scope_digest,
-        counterfactual_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
-        candidate_language_digest=expanded_identity_record_a.receipt.candidate_language_digest,
+        counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+        candidate_language_digest=denial_language_digest,
         selected_predicate_refs=selected_predicates,
         universe=denial_universe,
         truth_table=denial_truth_table,
         denial_evidence_refs=denial_evidence_refs,
     )
+    assert denial_witness.validate() == ()
+
     denial_rule_ref = "rule:lcse.ecological.environment.denial"
     denial_rule_version = "1.0.0"
     denial_rule_digest = digest({
