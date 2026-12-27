@@ -513,7 +513,13 @@ class FiniteRuleCompositionalCertificateChecker:
             }
             or (
                 proof.proof_kind is ProofKind.STRUCTURAL_IDENTITY
-                and any(node.node_kind != P_ID_IDENTITY_NODE_KIND for node in certificate.nodes)
+                and any(
+                    node.node_kind not in {
+                        P_ID_IDENTITY_NODE_KIND,
+                        P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+                    }
+                    for node in certificate.nodes
+                )
             )
         ):
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
