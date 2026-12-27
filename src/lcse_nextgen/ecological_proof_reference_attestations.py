@@ -102,6 +102,7 @@ class EcologicalProofReferenceAttestation:
             "lcse-ecological-proof-reference-attestation/1",
             "lcse-ecological-proof-reference-attestation/2",
             "lcse-ecological-proof-reference-attestation/3",
+            "lcse-ecological-proof-reference-attestation/4",
         }:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_ATTESTATION_SCHEMA_UNSUPPORTED")
         if not isinstance(self.relation_ref, str) or not self.relation_ref.startswith("relation:"):
@@ -115,7 +116,15 @@ class EcologicalProofReferenceAttestation:
 
         if isinstance(self.binding, EcologicalProofReferenceBinding) and self.binding.source_kind == "P_ID_RECEIPT":
             nested_baseline = bool(self.parent_proof_ref)
-            if (
+            role_bound = bool(self.binding.semantic_role or self.binding.subject_ref)
+            if role_bound:
+                if (
+                    self.schema_version != "lcse-ecological-proof-reference-attestation/4"
+                    or self.binding.semantic_role != "PARTICIPANT_P_ID_IDENTITY"
+                    or self.binding.subject_ref != self.binding.participant_ref
+                ):
+                    issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_ROLE_SCHEMA_MISMATCH")
+            elif (
                 nested_baseline
                 and self.schema_version != "lcse-ecological-proof-reference-attestation/2"
             ) or (
@@ -200,7 +209,12 @@ class EcologicalProofReferenceAttestation:
                 elif not record_issues and receipt is None:
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_ATTESTATION_BINDING_MISMATCH")
         elif isinstance(self.binding, EcologicalProofReferenceBinding) and self.binding.source_kind == "LOCAL_PROOF_CERTIFICATE":
-            if self.schema_version != "lcse-ecological-proof-reference-attestation/3" or self.source_evidence_snapshot is not None:
+            role_bound = bool(self.binding.semantic_role or self.binding.subject_ref)
+            expected_schema = (
+                "lcse-ecological-proof-reference-attestation/4"
+                if role_bound else "lcse-ecological-proof-reference-attestation/3"
+            )
+            if self.schema_version != expected_schema or self.source_evidence_snapshot is not None:
                 issues.append("ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_SCHEMA_MISMATCH")
             required = (
                 self.source_proof, self.source_certificate, self.source_scope_snapshot,
