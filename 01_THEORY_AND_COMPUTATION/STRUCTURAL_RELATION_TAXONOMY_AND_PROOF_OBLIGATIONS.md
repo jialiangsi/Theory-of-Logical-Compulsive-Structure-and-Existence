@@ -50,10 +50,10 @@ The source also lists `LOGICAL_ABSOLUTE_DOMAIN`, bringing the displayed catalogu
 ## 5. Source taxonomy versus current NGM implementation
 
 - Source taxonomy: thirteen ecological relation forms plus the special logical-absolute-domain boundary item.
-- Current NGM code recognizes all thirteen ecological kinds in the `EcologicalRelationKind` enum and also reserves `LOGICAL_ABSOLUTE_DOMAIN`. However, `resolve_ecological_relation_preconditions` constructs relation-specific obligation sets only for environment derivation, environment evolution, necessary causal-position generation and symbiosis. Boundary exclusion and binary opposition have separate shape/precondition gates, not full R(Sn) proof semantics. Set relation, corresponding mapping, isomorphism, interaction, family structure, parasitism/constraint and recursive self-feedback remain unresolved.
-- Current relation semantic contracts report `DECLARED_NOT_FORMALIZED`. A precondition resolver result such as `READY_FOR_PROOF_CHECK` is not a formal relation proof.
-- The new admission gate requires `FORMALIZED`, so it intentionally blocks all current ecological relation kinds. This is correct until each kind has a published semantic contract and a complete R(Sn) proof/checker profile.
-- The current proof bundle v3 and ProofCertificateV2 do not yet provide a sound complete mapping from required proof refs to independently checked proof nodes. Bundle v4 must map each proof ref to a compositional certificate node/output digest or provide a separately verified dependency closure. Opaque assumption refs are insufficient.
+- Current NGM code recognizes all thirteen ecological kinds in the `EcologicalRelationKind` enum and reserves `LOGICAL_ABSOLUTE_DOMAIN`. Global #5 boundary mutual exclusion and #6 binary opposition have executable formal semantics only within their declared bounded finite-domain contracts. They are not ODC-05-R05/R06. The remaining eleven same-rank kinds map to ODC-05-R01–R11 and remain individually gated.
+- Current relation semantic availability remains `DECLARED_NOT_FORMALIZED` for the eleven ODC-05 kinds. A precondition resolver result such as `READY_FOR_PROOF_CHECK` is not a formal relation proof.
+- The admission gate requires `FORMALIZED`; it correctly blocks R01–R11 until each has a published semantic contract, complete R(S_n) proof/checker profile, independent replay, durable evidence and adversarial acceptance.
+- The current V6 ProofReplayInputBundle and schema/5 EcologicalRelationProofArtifact map relation proof refs to compositional certificate nodes and output digests. Schema/5 obligation nodes now require exact declared proof-reference-node inputs, rejecting unrelated extra inputs. However schema/5 still lacks source-proof role/subject binding and the per-element A10-3 counterfactual denial proof for every (p_i \\in R(S_n)). A proof-ref string, generic PASS receipt or `MINIMAL` label is not sufficient. No positive schema/5 relation-root V6 replay has been accepted; R01 remains PARTIAL and public availability remains fail-closed.
 
 ## 6. Recommended implementation order
 
@@ -138,3 +138,16 @@ This taxonomy is subordinate to the shared `R_meta` contract in `UNIFIED_META_LO
 The thirteen global IDs map to ODC-05 units as follows: global #1→R01, #2→R02, #3→R03, #4→R04, #7→R05, #8→R06, #9→R07, #10→R08, #11→R09, #12→R10, #13→R11. Global #5 (boundary mutual exclusion) and #6 (binary opposition) retain their existing separately formalized semantics and are included in the global thirteen-kind acceptance matrix; they are not additional R01–R11 units. `LOGICAL_ABSOLUTE_DOMAIN` remains the reserved independent-rank item outside the thirteen.
 
 The canonical distinction tests are in Section 11 of the unified meta-logic document. They are necessary semantic discriminators, not proof acceptance by themselves. Each relation also requires the shared relation-level/constraint-level proof gates and its own canonical `R(S_n)` graph. Current availability is unchanged: only #5/#6 are FORMALIZED; all other ecological kinds remain DECLARED_NOT_FORMALIZED until their individual ODC unit is accepted. READY_FOR_PROOF_CHECK is not PROVEN and must not open admission.
+
+
+## 10. Live engineering correction — 2026-12-28 JST
+
+The status correction in Section 5 above is based on the live recovery branch, not the historical implementation snapshot:
+
+- Latest fully tested code HEAD: `a3548140cc622f2c31822a46f709a781bb752d3105489aedb8ad2da73af117da`; code CI [52137762099](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52137762099) passed all five jobs (Python 3.11/3.12/3.13 each 1008 passed, 7 skipped; PostgreSQL 16 and Alpha Compose passed).
+- R01.1 is accepted only for the bounded source-task P_id target-denial replay through the isolated V6 worker.
+- R01.2 is accepted only for the schema/5 typed artifact and twelve-obligation graph shape/coverage.
+- R01.3.1a is accepted for exact schema/5 obligation input closure. It does not bind source proofs to semantic roles/subjects or prove per-element A10-3 denial.
+- R01.3 remains open for role/subject binding, each relation-element counterfactual denial, production rule/artifact construction and a positive schema-root V6 replay.
+- R01.4 remains partial; R01.5 remains open. R02–R11 remain gated. ODC-05 is not closed and SCO has not formally started.
+- The authoritative current subunit ledger is `00_PROJECT_CONTROL/OPEN_DOMAIN_APPLICATION_CLOSURE_WORK_UNITS.md` sections 15–18; the current continuation checkpoint is `00_PROJECT_CONTROL/LCSE_ENGINEERING_CONTINUATION_CHECKPOINT_2026-12-27.md`.
