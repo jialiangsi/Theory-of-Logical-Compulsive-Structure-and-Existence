@@ -303,6 +303,107 @@ class EcologicalRelationConstraintElementProofInputV2:
     non_substitution_witness_digest: str
     schema_version: str = "lcse-rsn-element-proof-input/2"
 
+    @classmethod
+    def create(
+        cls,
+        *,
+        relation_ref: str,
+        constraint_ref: str,
+        constraint_rule_ref: str,
+        constraint_rule_version: str,
+        constraint_rule_digest: str,
+        participant_projection_digests: tuple[tuple[str, str], ...],
+        source_boundary_bindings: tuple[tuple[str, str], ...],
+        constraint_proof_ref: str,
+        minimality_proof_ref: str,
+        non_substitution_proof_ref: str,
+        candidate_language_digest: str,
+        counterfactual_scope_digest: str,
+        counterfactual_evidence_snapshot_digest: str,
+        counterfactual_object_domain_digest: str,
+        counterfactual_relation_basis_digest: str,
+        ca_participant_refs: tuple[str, ...],
+        p_id_denial_proof_refs: tuple[str, ...],
+        substitute_candidate_refs: tuple[str, ...],
+    ) -> "EcologicalRelationConstraintElementProofInputV2":
+        projections = tuple(sorted(participant_projection_digests))
+        boundaries = tuple(sorted(source_boundary_bindings))
+        ca_refs = tuple(sorted(set(ca_participant_refs)))
+        denial_refs = tuple(sorted(set(p_id_denial_proof_refs)))
+        substitute_refs = tuple(sorted(set(substitute_candidate_refs)))
+        source_boundary_digest = digest({
+            "schema": "lcse-rsn-source-boundary/1",
+            "relation_ref": relation_ref,
+            "participant_projection_digests": projections,
+            "source_boundary_bindings": boundaries,
+        })
+        inter_structure_boundary_digest = digest({
+            "schema": "lcse-rsn-inter-structure-boundary/1",
+            "relation_ref": relation_ref,
+            "participant_projection_digests": projections,
+            "source_boundary_digest": source_boundary_digest,
+        })
+        constraint_body_digest = digest({
+            "schema": "lcse-rsn-element-body/1",
+            "constraint_ref": constraint_ref,
+            "constraint_rule_ref": constraint_rule_ref,
+            "constraint_rule_version": constraint_rule_version,
+            "constraint_rule_digest": constraint_rule_digest,
+            "source_boundary_digest": source_boundary_digest,
+            "inter_structure_boundary_digest": inter_structure_boundary_digest,
+        })
+        denial_witness_digest = digest({
+            "schema": "lcse-rsn-element-denial-witness/1",
+            "relation_ref": relation_ref,
+            "constraint_ref": constraint_ref,
+            "counterfactual_scope_digest": counterfactual_scope_digest,
+            "counterfactual_evidence_snapshot_digest": counterfactual_evidence_snapshot_digest,
+            "counterfactual_object_domain_digest": counterfactual_object_domain_digest,
+            "counterfactual_relation_basis_digest": counterfactual_relation_basis_digest,
+            "ca_participant_refs": ca_refs,
+            "p_id_denial_proof_refs": denial_refs,
+        })
+        candidate_coverage_digest = digest({
+            "schema": "lcse-rsn-candidate-coverage/1",
+            "candidate_language_digest": candidate_language_digest,
+            "source_boundary_digest": source_boundary_digest,
+            "inter_structure_boundary_digest": inter_structure_boundary_digest,
+            "candidate_refs": tuple(sorted({constraint_ref, *substitute_refs})),
+        })
+        non_substitution_witness_digest = digest({
+            "schema": "lcse-rsn-non-substitution-witness/1",
+            "constraint_ref": constraint_ref,
+            "candidate_coverage_digest": candidate_coverage_digest,
+            "substitute_candidate_refs": substitute_refs,
+            "source_boundary_digest": source_boundary_digest,
+        })
+        return cls(
+            relation_ref=relation_ref,
+            constraint_ref=constraint_ref,
+            constraint_rule_ref=constraint_rule_ref,
+            constraint_rule_version=constraint_rule_version,
+            constraint_rule_digest=constraint_rule_digest,
+            participant_projection_digests=projections,
+            source_boundary_bindings=boundaries,
+            source_boundary_digest=source_boundary_digest,
+            inter_structure_boundary_digest=inter_structure_boundary_digest,
+            constraint_body_digest=constraint_body_digest,
+            constraint_proof_ref=constraint_proof_ref,
+            minimality_proof_ref=minimality_proof_ref,
+            non_substitution_proof_ref=non_substitution_proof_ref,
+            candidate_language_digest=candidate_language_digest,
+            counterfactual_scope_digest=counterfactual_scope_digest,
+            counterfactual_evidence_snapshot_digest=counterfactual_evidence_snapshot_digest,
+            counterfactual_object_domain_digest=counterfactual_object_domain_digest,
+            counterfactual_relation_basis_digest=counterfactual_relation_basis_digest,
+            ca_participant_refs=ca_refs,
+            p_id_denial_proof_refs=denial_refs,
+            denial_witness_digest=denial_witness_digest,
+            substitute_candidate_refs=substitute_refs,
+            candidate_coverage_digest=candidate_coverage_digest,
+            non_substitution_witness_digest=non_substitution_witness_digest,
+        )
+
     @staticmethod
     def _digest_valid(value: object) -> bool:
         return (
