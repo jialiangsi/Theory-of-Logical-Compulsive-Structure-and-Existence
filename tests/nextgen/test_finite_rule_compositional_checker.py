@@ -1110,10 +1110,12 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
             counterfactual_relation_constraint_basis_digest="",
             counterfactual_relation_basis_digest="", now,
         ):
-            assert denied_constraint_ref == ""
-            assert counterfactual_relation_constraint_basis_digest == ""
-            assert counterfactual_relation_basis_digest == ""
-            self.calls.append((node.node_kind, source_reference_node.node_kind, claim.subject_ref))
+            self.calls.append((
+                node.node_kind, source_reference_node.node_kind, claim.subject_ref,
+                denied_constraint_ref,
+                counterfactual_relation_constraint_basis_digest,
+                counterfactual_relation_basis_digest,
+            ))
             assert node.node_kind == "P_ID_COUNTERFACTUAL_DENIAL"
             assert source_reference_node.output_structure["assignment"]["source_kind"] == "P_ID_RECEIPT"
             assert scope_snapshot.scope_id == SCOPE
@@ -1185,8 +1187,93 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
         ecological_counterfactual_frames=(counterfactual_frame,),
     )
     assert checker.p_id_identity_node_verifier.calls == [
-        ("P_ID_COUNTERFACTUAL_DENIAL", "FINITE_RULE", STRUCTURE),
+        ("P_ID_COUNTERFACTUAL_DENIAL", "FINITE_RULE", STRUCTURE, "", "", ""),
     ]
     assert decision.status is ProofRevalidationStatus.PASS
+
+    from lcse_nextgen.proof_replay_bundle import EcologicalRelationElementCounterfactualFrameV1
+
+    denied_constraint_ref = "constraint:r01:element:alpha"
+    constraint_basis_digest = "8" * 64
+    relation_basis_digest = "9" * 64
+    element_witness_payload = {
+        key: value for key, value in witness_body.items()
+        if key != "witness_digest"
+    }
+    element_witness_payload.update({
+        "denied_constraint_ref": denied_constraint_ref,
+        "counterfactual_relation_constraint_basis_digest": constraint_basis_digest,
+        "counterfactual_relation_basis_digest": relation_basis_digest,
+    })
+    element_witness_body = {
+        **element_witness_payload,
+        "witness_digest": digest(element_witness_payload),
+    }
+    element_denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
+        proof_ref="proof:counterfactual-denial:element:" + "a" * 64,
+        scope_digest=scope.scope_digest,
+        source_identity_certificate=source_identity_certificate,
+        relation_ref=witness_body["relation_ref"],
+        denied_target_ref=witness_body["denied_target_ref"],
+        counterfactual_contract_ref=counterfactual_contract_ref,
+        counterfactual_contract_payload={
+            "contract_ref": counterfactual_contract_ref,
+            "signature": "test-signature",
+        },
+        counterfactual_scope_digest=scope.scope_digest,
+        counterfactual_evidence_snapshot_digest=counterfactual_evidence_digest,
+        counterfactual_projection_digest="6" * 64,
+        candidate_language_digest="5" * 64,
+        selected_predicate_refs=selected,
+        truth_table_digest=digest(element_witness_body["truth_table"]),
+        denial_evidence_refs=base_proof.evidence_refs,
+        evidence_refs=base_proof.evidence_refs,
+        witness_body=element_witness_body,
+        checker_version="eag-ps-checker:0.2.0",
+        p_id_reference_rule_digest="a" * 64,
+        created_at=NOW.isoformat(),
+        denied_constraint_ref=denied_constraint_ref,
+        counterfactual_relation_constraint_basis_digest=constraint_basis_digest,
+        counterfactual_relation_basis_digest=relation_basis_digest,
+    )
+    assert element_denial_certificate.validate() == ()
+    element_proof = replace(
+        proof,
+        proof_ref=element_denial_certificate.proof_ref,
+        evidence_refs=element_denial_certificate.evidence_refs,
+        certificate_digest=element_denial_certificate.certificate_digest,
+    )
+    element_task = replace(
+        task,
+        task_id="proof-revalidation-task:p-id-counterfactual-denial:element",
+        proof_ref=element_proof.proof_ref,
+    )
+    element_plan = replace(
+        plan,
+        plan_id="proof-revalidation-plan:p-id-counterfactual-denial:element",
+        tasks=(element_task,),
+    )
+    element_frame = EcologicalRelationElementCounterfactualFrameV1(
+        relation_ref=witness_body["relation_ref"],
+        denied_target_ref=witness_body["denied_target_ref"],
+        base_scope_digest=committed_snapshot.scope_digest,
+        scope_snapshot_ref=snapshot_ref,
+        scope_snapshot=committed_snapshot,
+        evidence_snapshot=base_checker.evidence_store.snapshot(),
+        denied_constraint_ref=denied_constraint_ref,
+        remaining_element_refs=(),
+        counterfactual_relation_constraint_basis_digest=constraint_basis_digest,
+        counterfactual_relation_basis_digest=relation_basis_digest,
+    )
+    element_decision = checker.check_with_certificate(
+        element_plan, element_task, element_proof, element_denial_certificate,
+        idempotency_key=element_task.task_id, heartbeat=lambda: None,
+        ecological_counterfactual_frames=(element_frame,),
+    )
+    assert element_decision.status is ProofRevalidationStatus.PASS
+    assert checker.p_id_identity_node_verifier.calls[-1] == (
+        "P_ID_COUNTERFACTUAL_DENIAL", "FINITE_RULE", STRUCTURE,
+        denied_constraint_ref, constraint_basis_digest, relation_basis_digest,
+    )
     assert decision.instance_ref == STRUCTURE
 
