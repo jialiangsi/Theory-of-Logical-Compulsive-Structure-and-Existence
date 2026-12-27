@@ -1173,10 +1173,13 @@ class EcologicalRelationProofArtifact:
             if self.schema_version == "lcse-ecological-relation-proof/7":
                 issues.extend(validate_r01_role_subject_bindings(
                     proof_reference_bindings=self.proof_reference_bindings,
+                    obligation_bindings=self.obligation_bindings,
                     element_bindings=element_bindings,
                     environment_derivation_binding=self.environment_derivation_binding,
                     required_proof_refs=self.required_proof_refs,
                     relation_ref=self.relation_ref,
+                    scope_id=self.scope_id,
+                    participant_refs=self.participant_refs,
                 ))
         else:
             element_bindings_digest = ""
