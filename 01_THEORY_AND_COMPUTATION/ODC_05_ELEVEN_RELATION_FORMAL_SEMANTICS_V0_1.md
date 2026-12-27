@@ -312,3 +312,20 @@ This is an accepted persistence child gate only. It is not V6 semantic replay, n
 
 
 The PostgreSQL durability child gate has additionally verified that direct mutation attempts against both the artifact row and append-only event row are rejected by database triggers, and that cross-tenant reads and writes are denied. Current CI [52031774154](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52031774154) is green (PostgreSQL 16: 83 passed; Alpha Compose: 83 passed; each Python matrix: 996 passed, 7 skipped). This strengthens only the durable-storage boundary; it does not constitute independent V6 relation semantics or R01 parent acceptance.
+
+
+## Live implementation correction — 2026-12-28 JST
+
+This addendum supersedes earlier status snapshots in this specification where they conflict:
+
+- R01.1: ACCEPTED only for bounded source-task P_id counterfactual target denial replay through the isolated V6 worker.
+- R01.2: ACCEPTED only for schema/5 typed artifact and twelve-obligation graph shape/coverage.
+- R01.3.1a: ACCEPTED for exact schema/5 obligation input closure (each obligation node consumes exactly its declared proof-reference nodes).
+- R01.3 remains OPEN: source-proof semantic role/subject binding, A10-3 per-element counterfactual denial, canonical production schema builder/trusted RuleStore graph, positive relation-root V6 replay and root-level adversarial coverage remain outstanding.
+- R01.4 PARTIAL: durable PostgreSQL artifact transport exists; coordinator→admission SATISFIED→authorized SIR handoff is not accepted.
+- R01.5 OPEN: full worker/admission/persistence adversarial matrix is not accepted.
+- R02–R11 remain individually unimplemented/unaccepted. Global #5 boundary mutual exclusion and #6 binary opposition remain the only two already-formalized same-rank relation kinds, bounded to their declared finite-domain semantics.
+
+**A10-3 clarification:** for every (p_i \in R(S_n)), denial of that exact relation constraint element must independently collapse R and cause at least one participant CA/category-boundary failure. This is distinct from the R01 target-denial proof that denying B_i collapses source A. The current schema/5 `EcologicalRelationConstraintElementProofInput` has only proof-reference fields and does not yet bind a typed element body, participant exclusive-boundary derivation, exact source-proof role/subject, or a per-element counterfactual frame. A generic local-proof PASS receipt or `minimality_proof_ref` label is insufficient.
+
+The next R01 implementation must use a new versioned relation-element proof contract (do not alter schema/5 digest semantics silently), bind each derivation/denial/non-substitution source certificate to its exact element and role, and replay the denial using the existing ProofCertificateV2/V6/P_id infrastructure. Public R01 availability remains `DECLARED_NOT_FORMALIZED`; no admission or SIR handoff may be enabled.
