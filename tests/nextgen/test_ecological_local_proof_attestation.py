@@ -3868,6 +3868,71 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ecological_counterfactual_frames=(frame,),
         )
         assert bundle.validate() == ()
+
+        def _bundle_with_frame(frame_value):
+            candidate = replace(
+                bundle,
+                ecological_counterfactual_frames=(frame_value,),
+                bundle_digest="",
+            )
+            return replace(candidate, bundle_digest=digest(candidate.body()))
+
+        tampered_constraint_ref = "constraint:r01:element:tampered"
+        tampered_constraint_basis = digest({
+            "schema": "lcse-rsn-counterfactual-relation-basis/1",
+            "relation_ref": frame.relation_ref,
+            "denied_constraint_ref": tampered_constraint_ref,
+            "remaining_element_refs": frame.remaining_element_refs,
+            "counterfactual_relation_constraint_basis_digest":
+                frame.counterfactual_relation_constraint_basis_digest,
+            "counterfactual_scope_digest": frame.scope_snapshot.scope_digest,
+            "counterfactual_evidence_snapshot_digest":
+                frame.evidence_snapshot.snapshot_digest,
+        })
+        tampered_constraint_frame = replace(
+            frame,
+            denied_constraint_ref=tampered_constraint_ref,
+            counterfactual_relation_basis_digest=tampered_constraint_basis,
+        )
+        assert tampered_constraint_frame.validate() == ()
+        assert "PROOF_REPLAY_BUNDLE_ELEMENT_FRAME_BINDING_MISMATCH" in (
+            _bundle_with_frame(tampered_constraint_frame).validate()
+        )
+
+        tampered_constraint_basis_digest = "0" * 64
+        tampered_relation_basis_digest = digest({
+            "schema": "lcse-rsn-counterfactual-relation-basis/1",
+            "relation_ref": frame.relation_ref,
+            "denied_constraint_ref": frame.denied_constraint_ref,
+            "remaining_element_refs": frame.remaining_element_refs,
+            "counterfactual_relation_constraint_basis_digest":
+                tampered_constraint_basis_digest,
+            "counterfactual_scope_digest": frame.scope_snapshot.scope_digest,
+            "counterfactual_evidence_snapshot_digest":
+                frame.evidence_snapshot.snapshot_digest,
+        })
+        tampered_basis_frame = replace(
+            frame,
+            counterfactual_relation_constraint_basis_digest=(
+                tampered_constraint_basis_digest
+            ),
+            counterfactual_relation_basis_digest=tampered_relation_basis_digest,
+        )
+        assert tampered_basis_frame.validate() == ()
+        assert "PROOF_REPLAY_BUNDLE_ELEMENT_FRAME_BINDING_MISMATCH" in (
+            _bundle_with_frame(tampered_basis_frame).validate()
+        )
+
+        tampered_evidence_snapshot = replace(
+            frame.evidence_snapshot,
+            snapshot_digest="0" * 64,
+        )
+        tampered_evidence_frame = replace(
+            frame, evidence_snapshot=tampered_evidence_snapshot,
+        )
+        evidence_issues = _bundle_with_frame(tampered_evidence_frame).validate()
+        assert any("EVIDENCE_SNAPSHOT_INVALID" in issue for issue in evidence_issues)
+
         roundtripped_bundle = ProofReplayInputBundle.from_payload(bundle.to_payload())
         assert isinstance(
             roundtripped_bundle.ecological_counterfactual_frames[0],
