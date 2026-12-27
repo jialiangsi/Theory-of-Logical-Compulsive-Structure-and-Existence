@@ -390,7 +390,15 @@ def validate_r01_role_subject_bindings(
             subjects = []
             for proof_ref in refs:
                 role, subject = role_by_proof_ref.get(proof_ref, ("", ""))
-                if role != "R01_TARGET_DENIAL_COLLAPSES_SOURCE_CORE" or subject not in (*target_refs, relation_ref):
+                target_denial_role = (
+                    role == "R01_DERIVED_TARGET_P_ID_DENIAL"
+                    and target_denial_by_ref.get(proof_ref) == subject
+                )
+                relation_collapse_role = (
+                    role == "R01_TARGET_DENIAL_COLLAPSES_SOURCE_CORE"
+                    and subject in (*target_refs, relation_ref)
+                )
+                if not (target_denial_role or relation_collapse_role):
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_TARGET_COLLAPSE_ROLE_SUBJECT_MISMATCH")
                 subjects.append(subject)
             if refs and not (
