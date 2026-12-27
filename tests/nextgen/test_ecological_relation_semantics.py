@@ -251,6 +251,75 @@ def test_isolated_worker_fails_when_formalized_relation_semantics_refutes(monkey
     assert decision.input_bundle_digest == bundle.bundle_digest
 
 
+def test_relation_root_worker_does_not_trust_artifact_declared_proof_refs(monkeypatch):
+    from lcse_nextgen import proof_checker_worker
+    from lcse_nextgen.proof_revalidation import ProofRevalidationStatus
+    from lcse_nextgen.relation_semantics import EcologicalRelationAvailability
+
+    scope, snapshot, constraint, _identity_evidence = _relation_fixture(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+    )
+    artifact = SimpleNamespace(
+        relation_ref=constraint.relation_ref,
+        relation_kind=constraint.relation_kind,
+        schema_version="lcse-ecological-relation-proof/4",
+        certificate_digest="c" * 64,
+        required_proof_refs=("proof:declared-but-not-attested",),
+    )
+    attestation = SimpleNamespace(
+        relation_ref=constraint.relation_ref,
+        parent_proof_ref="",
+        binding=SimpleNamespace(
+            source_kind="LOCAL_PROOF_CERTIFICATE",
+            proof_ref="proof:actually-attested",
+            participant_ref="",
+        ),
+    )
+    profile = SimpleNamespace(
+        trust_profile_ref="trust-profile:verified-ref-set",
+        allow_legacy_scope_snapshots=False,
+        checker_ref="checker:verified-ref-set",
+        checker_version="1.0.0",
+        now=lambda: NOW,
+        target_contract_verifier=SimpleNamespace(verify=lambda *_a, **_k: True),
+        rule_authority_verifier=SimpleNamespace(verify=lambda *_a, **_k: True),
+        verify_ecological_artifacts=lambda _bundle: True,
+    )
+    bundle = SimpleNamespace(
+        trust_profile_ref=profile.trust_profile_ref,
+        committed_scope_snapshots_required=True,
+        validate=lambda: (),
+        target_contract=SimpleNamespace(),
+        rule_snapshot=SimpleNamespace(rules=(), publication_receipts=()),
+        certificate=SimpleNamespace(certificate_digest="c" * 64),
+        proof=SimpleNamespace(
+            dependency_refs=(), evidence_refs=(), assumption_refs=(),
+        ),
+        bundle_digest="b" * 64,
+        ecological_relation_artifacts=(artifact,),
+        new_scope_snapshot=scope,
+        evidence_snapshot=SimpleNamespace(snapshot_digest=snapshot.snapshot_digest),
+        ecological_proof_reference_attestations=(attestation,),
+        plan=SimpleNamespace(),
+        task=SimpleNamespace(),
+    )
+    monkeypatch.setattr(
+        proof_checker_worker,
+        "ecological_relation_availability",
+        lambda _kind: EcologicalRelationAvailability.FORMALIZED,
+    )
+    monkeypatch.setattr(
+        proof_checker_worker,
+        "verify_ecological_relation_semantics",
+        lambda **_kwargs: (_ for _ in ()).throw(
+            AssertionError("semantic kernel must not receive an unverified proof-ref set")
+        ),
+    )
+    decision = proof_checker_worker.evaluate_bundle(bundle, profile)
+    assert decision.status is ProofRevalidationStatus.INCONCLUSIVE
+    assert decision.input_bundle_digest == bundle.bundle_digest
+
+
 def test_nested_baseline_p_id_attestation_roundtrips_its_own_scope_and_evidence_snapshot():
     from datetime import timedelta
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
