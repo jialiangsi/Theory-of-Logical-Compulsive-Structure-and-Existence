@@ -294,6 +294,7 @@ class EcologicalRelationConstraintElementProofInputV2:
     counterfactual_scope_digest: str
     counterfactual_evidence_snapshot_digest: str
     counterfactual_object_domain_digest: str
+    counterfactual_relation_basis_digest: str
     ca_participant_refs: tuple[str, ...]
     p_id_denial_proof_refs: tuple[str, ...]
     denial_witness_digest: str
@@ -334,6 +335,7 @@ class EcologicalRelationConstraintElementProofInputV2:
             "counterfactual_scope_digest": self.counterfactual_scope_digest,
             "counterfactual_evidence_snapshot_digest": self.counterfactual_evidence_snapshot_digest,
             "counterfactual_object_domain_digest": self.counterfactual_object_domain_digest,
+            "counterfactual_relation_basis_digest": self.counterfactual_relation_basis_digest,
             "ca_participant_refs": list(self.ca_participant_refs),
             "p_id_denial_proof_refs": list(self.p_id_denial_proof_refs),
             "denial_witness_digest": self.denial_witness_digest,
@@ -367,6 +369,7 @@ class EcologicalRelationConstraintElementProofInputV2:
             self.counterfactual_scope_digest,
             self.counterfactual_evidence_snapshot_digest,
             self.counterfactual_object_domain_digest,
+            self.counterfactual_relation_basis_digest,
             self.denial_witness_digest,
             self.candidate_coverage_digest,
             self.non_substitution_witness_digest,
@@ -476,6 +479,7 @@ class EcologicalRelationConstraintElementProofInputV2:
                 "counterfactual_scope_digest": self.counterfactual_scope_digest,
                 "counterfactual_evidence_snapshot_digest": self.counterfactual_evidence_snapshot_digest,
                 "counterfactual_object_domain_digest": self.counterfactual_object_domain_digest,
+                "counterfactual_relation_basis_digest": self.counterfactual_relation_basis_digest,
                 "ca_participant_refs": self.ca_participant_refs,
                 "p_id_denial_proof_refs": self.p_id_denial_proof_refs,
             })
