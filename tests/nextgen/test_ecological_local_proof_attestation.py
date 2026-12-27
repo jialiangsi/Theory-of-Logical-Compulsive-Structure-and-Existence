@@ -3155,7 +3155,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             scope_id=base_scope_template.scope_id,
             target_ref=base_scope_template.target_ref,
             semantic_version=base_scope_template.semantic_domain.semantic_version,
-            expected_structure_ref=base_scope_template.target_ref,
+            expected_structure_ref="structure:" + base_scope_template.target_ref,
             expected_effect="ECOLOGICAL_RELATION_CONTEXT_BOUND",
             expected_assignment_digest=relation_constraint.proof_target_assignment_digest,
             required_assumption_refs=(),
