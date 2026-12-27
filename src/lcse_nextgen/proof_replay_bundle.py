@@ -173,6 +173,15 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             # Local-proof attestations bind the exact source replay scope in
             # schema v3. Older P_id attestations omit this optional field.
             value.setdefault("source_revalidation_scope", None)
+        if annotation.__name__ == "EcologicalProofReferenceBinding":
+            # Role/subject fields are additive; schema/1–3 source attestations
+            # and relation artifacts predate their explicit binding.
+            value.setdefault("semantic_role", "")
+            value.setdefault("subject_ref", "")
+        if annotation.__name__ == "EcologicalRelationConstraintElementProofInputV2":
+            # Schema/2 element contracts predate the explicit participant
+            # subject map introduced in schema/3.
+            value.setdefault("p_id_denial_subject_bindings", [])
         if annotation.__name__ == "EcologicalRelationProofArtifact":
             # Relation artifact bodies are schema-versioned projections of
             # the dataclass. Restore omitted optional/derived fields from their
