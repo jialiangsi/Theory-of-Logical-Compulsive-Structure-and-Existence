@@ -35,6 +35,8 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
         "proof_ref": proof_ref,
         "source_kind": "LOCAL_PROOF_CERTIFICATE",
         "dependency_refs_digest": digest([]),
+        "semantic_role": "R01_SOURCE_CORE_PRESERVATION",
+        "subject_ref": "object:source-A",
     }
     output = {
         "structure_ref": "structure:source-core-preserved",
@@ -150,6 +152,8 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
         rule_version="1.0.0",
         rule_digest="2" * 64,
         expected_output_digest="3" * 64,
+        semantic_role="R01_SOURCE_CORE_PRESERVATION",
+        subject_ref="object:source-A",
     )
     attestation = EcologicalProofReferenceAttestation(
         relation_ref="relation:source-core-preservation:test",
@@ -178,6 +182,25 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
             "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_ROOT_TARGET_CONTRACT_MISMATCH"
             in forged_root_contract.validate()
         )
+    forged_role_root = replace(
+        root,
+        output_structure={
+            **output,
+            "assignment": {**assignment, "semantic_role": "R01_RSN_ELEMENT_NON_SUBSTITUTION"},
+        },
+    )
+    forged_role_certificate = replace(
+        certificate,
+        nodes=(forged_role_root,),
+        rule_protocol_digest=rule_protocol_digest_v2((forged_role_root,)),
+    )
+    forged_role_attestation = replace(
+        attestation, source_certificate=forged_role_certificate,
+    )
+    assert (
+        "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_ROOT_TARGET_CONTRACT_MISMATCH"
+        in forged_role_attestation.validate()
+    )
     from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
     profile = object.__new__(HMACReferenceTrustProfile)
     profile.proof_revalidation_verifier = verifier
