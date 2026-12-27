@@ -1375,6 +1375,70 @@ def test_environment_derivation_schema5_artifact_is_a_complete_typed_certificate
 
 
 
+def test_schema5_obligation_node_rejects_extra_unbound_proof_reference_input():
+    from types import SimpleNamespace
+    from lcse_nextgen.ecological_relation_replay import seal_ecological_relation_proof_artifact
+
+    args = _world()
+    artifact, certificate, target_contract, evidence_snapshot, rule_snapshot = (
+        _build_typed_r01_artifact(args)
+    )
+    obligation = next(
+        item for item in artifact.obligation_bindings
+        if item.required_proof_refs
+    )
+    proof_node_by_ref = {
+        item.proof_ref: item.certificate_node_ref
+        for item in artifact.proof_reference_bindings
+    }
+    extra_proof_ref = next(
+        ref for ref in artifact.required_proof_refs
+        if ref not in obligation.required_proof_refs
+    )
+    extra_node_ref = proof_node_by_ref[extra_proof_ref]
+    target_node_ref = obligation.certificate_node_refs[0]
+    target_node = next(
+        item for item in certificate.nodes if item.node_ref == target_node_ref
+    )
+    tampered_node = replace(
+        target_node,
+        input_node_refs=tuple(sorted((*target_node.input_node_refs, extra_node_ref))),
+        input_slot_refs=tuple(
+            "slot:tampered-obligation-input:" + str(index)
+            for index in range(len(target_node.input_node_refs) + 1)
+        ),
+    )
+    tampered_nodes = tuple(
+        tampered_node if item.node_ref == target_node_ref else item
+        for item in certificate.nodes
+    )
+    tampered_certificate = replace(
+        certificate,
+        nodes=tampered_nodes,
+        rule_protocol_digest=rule_protocol_digest_v2(tampered_nodes),
+    )
+    tampered_artifact = seal_ecological_relation_proof_artifact(replace(
+        artifact,
+        certificate_digest=tampered_certificate.certificate_digest,
+        artifact_ref="",
+    ))
+    tampered_target_contract = SimpleNamespace(
+        **{
+            **vars(target_contract),
+            "ecological_relation_artifact_digest": tampered_artifact.content_digest,
+        }
+    )
+    issues = tampered_artifact.validate_against(
+        certificate=tampered_certificate,
+        constraint=args["constraint"],
+        scope_snapshot=args["scope_snapshot"],
+        evidence_snapshot=evidence_snapshot,
+        rule_snapshot=rule_snapshot,
+        target_contract=tampered_target_contract,
+    )
+    assert "ECOLOGICAL_PROOF_ARTIFACT_CERTIFICATE_NODE_BINDING_MISMATCH" in issues
+
+
 def test_public_r01_gate_stays_inconclusive_for_private_schema5_proof():
     """A valid private proof/artifact cannot bypass the public formalization gate."""
     from lcse_nextgen.ecological_relation_semantics import (
