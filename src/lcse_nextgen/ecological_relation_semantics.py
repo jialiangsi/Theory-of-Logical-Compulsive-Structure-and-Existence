@@ -835,8 +835,10 @@ def _environment_derivation_semantics(
             proof_context=proof_context,
         )
 
-    if getattr(artifact, "schema_version", "") in {"lcse-ecological-relation-proof/6",
-            "lcse-ecological-relation-proof/7", "lcse-ecological-relation-proof/7"}:
+    if getattr(artifact, "schema_version", "") in {
+        "lcse-ecological-relation-proof/6",
+        "lcse-ecological-relation-proof/7",
+    }:
         return result(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_RSN_ELEMENT_V2_COUNTERFACTUAL_SEMANTICS_NOT_FORMALIZED",
