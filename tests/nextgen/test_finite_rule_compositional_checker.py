@@ -1161,6 +1161,19 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
         scope_snapshot_provider=ScopeSnapshotProvider(),
         p_id_identity_node_verifier=PIdDenialVerifier(),
     )
+    missing_frame_decision = checker.check_with_certificate(
+        plan, task, proof, denial_certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert missing_frame_decision.status is ProofRevalidationStatus.INCONCLUSIVE
+
+    duplicate_frame_decision = checker.check_with_certificate(
+        plan, task, proof, denial_certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+        ecological_counterfactual_frames=(counterfactual_frame, counterfactual_frame),
+    )
+    assert duplicate_frame_decision.status is ProofRevalidationStatus.INCONCLUSIVE
+
     decision = checker.check_with_certificate(
         plan, task, proof, denial_certificate,
         idempotency_key=task.task_id, heartbeat=lambda: None,
