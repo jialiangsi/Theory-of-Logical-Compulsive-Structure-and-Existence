@@ -3533,9 +3533,9 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             target_contract_ref=source_target_contract.contract_ref,
             parameter_digests=tuple(sorted(source_parameters.items())),
         )
-        new_scope_snapshot = base_scope_template
+        new_scope_snapshot = None
         source_scope = source_scope_snapshot.to_local_scope()
-        new_scope = new_scope_snapshot.to_local_scope()
+        new_scope = None
         denial_certificate = replace(
             preliminary_certificate,
             scope_digest=source_scope.scope_digest,
@@ -3745,6 +3745,14 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
                 element_artifact if value == element_artifact.content_digest else None
             )},
         )()
+        new_parameters = dict(base_scope_template.parameter_digests)
+        new_parameters["target_contract"] = digest(relation_target_contract.contract_ref)
+        new_scope_snapshot = replace(
+            base_scope_template,
+            target_contract_ref=relation_target_contract.contract_ref,
+            parameter_digests=tuple(sorted(new_parameters.items())),
+        )
+        new_scope = new_scope_snapshot.to_local_scope()
 
         assert state["builder"].rule_store.snapshot().snapshot_digest == (
             dict(base_scope_template.parameter_digests)["rule_snapshot"]
