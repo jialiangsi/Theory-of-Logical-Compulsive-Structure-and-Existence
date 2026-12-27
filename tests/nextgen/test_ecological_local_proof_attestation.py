@@ -3374,7 +3374,8 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         )
         assert bundle.validate() == ()
         roundtripped_bundle = ProofReplayInputBundle.from_payload(bundle.to_payload())
-        assert roundtripped_bundle == bundle
+        assert roundtripped_bundle.to_payload() == bundle.to_payload()
+        assert roundtripped_bundle.validate() == ()
         decision = state["worker"].check_with_bundle(
             plan,
             task,
