@@ -1067,6 +1067,7 @@ def test_ecological_proof_reference_role_subject_binding_is_typed_and_fail_close
 
 def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
     from lcse_nextgen.ecological_relation_replay import (
+        EcologicalProofObligationBinding,
         EcologicalProofReferenceBinding,
         validate_r01_role_subject_bindings,
     )
@@ -1129,12 +1130,41 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
         for proof_ref, role, subject in role_subjects
     )
     proof_refs = tuple(sorted(item.proof_ref for item in bindings))
+    def obligation(kind, refs):
+        return EcologicalProofObligationBinding(
+            obligation_kind=kind,
+            certificate_node_refs=("proof-node:r01-role-subject:" + kind.lower(),),
+            rule_refs=("rule:lcse.r01.obligation." + kind.lower(),),
+            rule_versions=("1.0.0",),
+            rule_digests=("d" * 64,),
+            required_proof_refs=tuple(sorted(refs)),
+            expected_effect="ECOLOGICAL_OBLIGATION:" + kind + ":PROVEN",
+            expected_output_digests=("e" * 64,),
+        )
+    obligations = (
+        obligation("R_SN_DERIVED_FROM_PARTICIPANT_P_ID", (
+            "proof:r01:element:established",
+        )),
+        obligation("RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED", (
+            "proof:r01:element:established",
+        )),
+        obligation("RELATION_CONSTRAINT_ELEMENTS_MINIMAL", (
+            "proof:r01:element:denial-collapse",
+            "proof:r01:element:p-id-denial:a",
+        )),
+        obligation("RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE", (
+            "proof:r01:element:non-substitution",
+        )),
+    )
     assert validate_r01_role_subject_bindings(
         proof_reference_bindings=bindings,
+        obligation_bindings=obligations,
         element_bindings=(element,),
         environment_derivation_binding=None,
         required_proof_refs=proof_refs,
         relation_ref=element.relation_ref,
+        scope_id="scope:r01:role-subject",
+        participant_refs=("object:a", "object:b"),
     ) == ()
     forged = tuple(
         replace(item, subject_ref="constraint:r01:wrong")
@@ -1144,10 +1174,13 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
     assert "ECOLOGICAL_PROOF_ARTIFACT_ROLE_SUBJECT_SEMANTIC_MISMATCH" in (
         validate_r01_role_subject_bindings(
             proof_reference_bindings=forged,
+            obligation_bindings=obligations,
             element_bindings=(element,),
             environment_derivation_binding=None,
             required_proof_refs=proof_refs,
             relation_ref=element.relation_ref,
+            scope_id="scope:r01:role-subject",
+            participant_refs=("object:a", "object:b"),
         )
     )
     forged_element = replace(
