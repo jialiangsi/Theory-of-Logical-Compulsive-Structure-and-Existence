@@ -3541,6 +3541,211 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             scope_digest=source_scope.scope_digest,
         )
         assert denial_certificate.validate() == ()
+
+        from lcse_nextgen.ecological_relation_replay import (
+            EcologicalEnvironmentDenialProofBinding,
+            EcologicalEnvironmentDerivationArtifactBinding,
+            EcologicalProofObligationBinding,
+            EcologicalProofReferenceBinding,
+            EcologicalRelationProofArtifact,
+            seal_ecological_relation_proof_artifact,
+        )
+        environment_witness = EcologicalEnvironmentDenialWitnessV1.create(
+            source_ref=participant_ref,
+            target_ref=denied_target_ref,
+            parameter_ref=parameter_boundary.parameter_ref,
+            boundary_digest=parameter_boundary.boundary_digest,
+            counterfactual_scope_digest=counterfactual_scope.scope_digest,
+            counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+            counterfactual_contract_ref=denial_contract.contract_ref,
+            counterfactual_projection_digest=denial_projection.projection_digest,
+            candidate_language_digest=denial_language_digest,
+            selected_predicate_refs=selected_predicate_refs,
+            universe=denial_universe,
+            truth_table=denial_truth_table,
+            denial_evidence_refs=denial_evidence_refs,
+        )
+        assert environment_witness.validate() == ()
+        environment_binding = EcologicalEnvironmentDerivationArtifactBinding(
+            source_ref=participant_ref,
+            target_refs=(denied_target_ref,),
+            parameter_boundary_body=parameter_boundary.body(),
+            baseline_parent_proof_ref=baseline_parent_proof_ref,
+            baseline_source_proof_ref=baseline_attestation.binding.proof_ref,
+            baseline_source_receipt_ref=baseline_attestation.binding.source_receipt_ref,
+            baseline_source_contract_ref=baseline_attestation.binding.source_contract_ref,
+            baseline_source_scope_digest=baseline_attestation.binding.source_scope_digest,
+            baseline_source_certificate_digest=baseline_attestation.binding.source_certificate_digest,
+            baseline_candidate_language_digest=baseline_attestation.identity_record.receipt.candidate_language_digest,
+            baseline_source_projection_digest=baseline_attestation.identity_record.projection_digest,
+            expanded_source_projection_digest=participant_records[participant_ref].projection_digest,
+            target_projection_digests=(
+                (denied_target_ref, participant_records[denied_target_ref].projection_digest),
+            ),
+            denial_witness_bindings=(
+                EcologicalEnvironmentDenialProofBinding(
+                    target_ref=denied_target_ref,
+                    proof_ref=environment_target_denial_proof_ref,
+                    witness_body=environment_witness.body(),
+                ),
+            ),
+        )
+
+        proof_reference_bindings = list(
+            state["p_id_artifact"].proof_reference_bindings
+        )
+        existing_proof_refs = {
+            item.proof_ref for item in proof_reference_bindings
+        }
+        for required_ref in required_proof_refs:
+            if required_ref in existing_proof_refs:
+                continue
+            source_certificate_digest = (
+                denial_certificate.certificate_digest
+                if required_ref == element_denial_proof_ref
+                else digest({
+                    "proof_ref": required_ref,
+                    "scope": base_scope_template.scope_digest,
+                })
+            )
+            source_contract_ref = "proof-target-contract:" + digest({
+                "proof_ref": required_ref,
+                "scope": base_scope_template.scope_digest,
+            })
+            node_ref = "proof-node:ecological-proof-reference:" + digest(required_ref)
+            output = {
+                "structure_ref": "structure:ecological-proof-reference:" + digest(required_ref),
+                "assignment": {
+                    "proof_ref": required_ref,
+                    "source_kind": "LOCAL_PROOF_CERTIFICATE",
+                    "participant_ref": "",
+                    "source_scope_digest": base_scope_template.scope_digest,
+                    "source_certificate_digest": source_certificate_digest,
+                    "source_contract_ref": source_contract_ref,
+                    "source_receipt_ref": "",
+                },
+                "effect": "ECOLOGICAL_PROOF_REFERENCE:" + required_ref + ":PROVEN",
+            }
+            proof_reference_bindings.append(EcologicalProofReferenceBinding(
+                proof_ref=required_ref,
+                source_kind="LOCAL_PROOF_CERTIFICATE",
+                participant_ref="",
+                source_scope_digest=base_scope_template.scope_digest,
+                source_certificate_digest=source_certificate_digest,
+                source_contract_ref=source_contract_ref,
+                source_receipt_ref="",
+                certificate_node_ref=node_ref,
+                rule_ref=local_rule_ref,
+                rule_version=local_rule.version,
+                rule_digest=local_rule_digest,
+                expected_output_digest=digest(output),
+            ))
+        proof_reference_bindings = tuple(sorted(
+            proof_reference_bindings, key=lambda item: item.proof_ref,
+        ))
+
+        element_obligation_refs = {
+            "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": (element_constraint_proof_ref,),
+            "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": (element_constraint_proof_ref,),
+            "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": tuple(sorted((
+                element_minimality_proof_ref, element_denial_proof_ref,
+            ))),
+            "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": (
+                element_non_substitution_proof_ref,
+            ),
+        }
+        element_refs = set().union(*(
+            set(refs) for refs in element_obligation_refs.values()
+        ))
+        other_refs = tuple(sorted(set(required_proof_refs) - element_refs))
+        other_obligation_kinds = tuple(
+            kind for kind in obligation_kinds
+            if kind not in element_obligation_refs
+        )
+        obligation_bindings = []
+        for kind in obligation_kinds:
+            refs = element_obligation_refs.get(
+                kind,
+                other_refs if other_obligation_kinds and kind == other_obligation_kinds[0] else (),
+            )
+            rule_ref = "rule:lcse.ecological.obligation:" + digest(kind)[:20]
+            obligation_bindings.append(EcologicalProofObligationBinding(
+                obligation_kind=kind,
+                certificate_node_refs=(
+                    "proof-node:r01-element-replay-obligation:" + kind.lower(),
+                ),
+                rule_refs=(rule_ref,),
+                rule_versions=("1.0.0",),
+                rule_digests=(digest({
+                    "rule_ref": rule_ref, "rule_version": "1.0.0",
+                }),),
+                required_proof_refs=tuple(sorted(refs)),
+                expected_effect="ECOLOGICAL_OBLIGATION:" + kind + ":PROVEN",
+                expected_output_digests=(digest({
+                    "obligation_kind": kind,
+                    "required_proof_refs": tuple(sorted(refs)),
+                }),),
+            ))
+
+        element_artifact = EcologicalRelationProofArtifact(
+            tenant_ref=base_scope_template.tenant_ref,
+            scope_id=base_scope_template.scope_id,
+            relation_ref=relation_constraint.relation_ref,
+            relation_kind=relation_constraint.relation_kind,
+            participant_refs=participant_refs,
+            relation_constraint_basis_digest=relation_constraint.relation_constraint_basis_digest,
+            proof_target_assignment_digest=relation_constraint.proof_target_assignment_digest,
+            proof_obligation_kinds=obligation_kinds,
+            required_proof_refs=required_proof_refs,
+            scope_basis_digest=base_scope_template.relation_basis_digest,
+            evidence_snapshot_digest=state["bundle_evidence_snapshot"].snapshot_digest,
+            rule_snapshot_digest=rule_snapshot.snapshot_digest,
+            certificate_digest=digest({
+                "schema": "r01-element-denial-source-task-artifact/1",
+                "relation_ref": relation_constraint.relation_ref,
+            }),
+            obligation_bindings=tuple(obligation_bindings),
+            participant_identity_bindings=tuple(
+                state["p_id_artifact"].participant_identity_bindings
+            ),
+            proof_reference_bindings=proof_reference_bindings,
+            scope_snapshot_digest="",
+            schema_version="lcse-ecological-relation-proof/6",
+            environment_derivation_binding=environment_binding,
+            relation_constraint_element_bindings_digest=digest([
+                element_binding.body()
+            ]),
+        )
+        element_artifact = seal_ecological_relation_proof_artifact(element_artifact)
+        assert element_artifact.validate() == ()
+
+        relation_target_contract = state["local_authority"].sign(
+            tenant_ref=base_scope_template.tenant_ref,
+            scope_id=base_scope_template.scope_id,
+            target_ref=base_scope_template.target_ref,
+            semantic_version=base_scope_template.semantic_domain.semantic_version,
+            expected_structure_ref=state["target_contract"].expected_structure_ref,
+            expected_effect="ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+            expected_assignment_digest=state["target_contract"].expected_assignment_digest,
+            required_assumption_refs=(),
+            required_proof_refs=required_proof_refs,
+            required_identity_target_refs=participant_refs,
+            relation_constraint_assignment_digest=relation_constraint.proof_target_assignment_digest,
+            ecological_relation_artifact_digest=element_artifact.content_digest,
+            issued_at=(now - timedelta(minutes=1)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+        state["builder"].target_contract_store.contracts[
+            relation_target_contract.contract_ref
+        ] = relation_target_contract
+        state["builder"].ecological_relation_artifact_store = type(
+            "ElementArtifactStore",
+            (),
+            {"get_by_digest": lambda self, value: (
+                element_artifact if value == element_artifact.content_digest else None
+            )},
+        )()
+
         assert state["builder"].rule_store.snapshot().snapshot_digest == (
             dict(base_scope_template.parameter_digests)["rule_snapshot"]
         )
