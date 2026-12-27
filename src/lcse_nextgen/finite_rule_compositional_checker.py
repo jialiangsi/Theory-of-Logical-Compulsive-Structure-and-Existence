@@ -153,8 +153,12 @@ class FiniteRuleCompositionalCertificateChecker:
             raise ValueError("COMPOSITIONAL_CHECKER_ECOLOGICAL_PROFILE_VERIFIER_INVALID")
         self.trust_profile_ref = trust_profile_ref
         self.ecological_relation_profile_verifier = ecological_relation_profile_verifier
-        if p_id_identity_node_verifier is not None and not callable(
-            getattr(p_id_identity_node_verifier, "verify_node", None)
+        if p_id_identity_node_verifier is not None and not any(
+            callable(getattr(p_id_identity_node_verifier, method, None))
+            for method in (
+                "verify_node",
+                "verify_counterfactual_denial_node",
+            )
         ):
             raise ValueError("COMPOSITIONAL_CHECKER_P_ID_NODE_VERIFIER_INVALID")
         self.p_id_identity_node_verifier = p_id_identity_node_verifier

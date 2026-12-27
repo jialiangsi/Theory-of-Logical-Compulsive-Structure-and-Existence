@@ -2055,8 +2055,10 @@ class PIdIdentityProofNodeVerifier:
 
         try:
             denial_resolver = EvidenceBackedPSReductionSourceResolver(
-                _CounterfactualContractStore(), contract_verifier,
-                evidence_verifier, revocation_verifier,
+                contract_store=_CounterfactualContractStore(),
+                contract_verifier=contract_verifier,
+                evidence_verifier=evidence_verifier,
+                revocation_verifier=revocation_verifier,
                 predicate_proposal_provider=getattr(
                     source_resolver, "predicate_proposal_provider", None,
                 ),
