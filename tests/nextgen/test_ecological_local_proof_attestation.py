@@ -3189,7 +3189,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         )
         assert denial_certificate.validate() == ()
         assert state["builder"].rule_store.snapshot().snapshot_digest == (
-            base_scope_template.rule_snapshot_digest
+            dict(base_scope_template.parameter_digests)["rule_snapshot"]
         )
 
         state["builder"].target_contract_store.contracts[
