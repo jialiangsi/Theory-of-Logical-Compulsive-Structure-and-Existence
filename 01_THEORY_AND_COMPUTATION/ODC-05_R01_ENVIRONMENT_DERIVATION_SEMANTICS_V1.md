@@ -184,3 +184,51 @@ The current private fixture now exercises both paths: direct counterfactual snap
 The denial evidence record is itself a member of the counterfactual evidence snapshot and usually of the scope's evidence-domain projection. Embedding that same snapshot's digest or the final scope digest inside the record payload would create a self-referential content-addressing cycle: record payload → record digest → evidence snapshot/evidence-domain digest → scope digest → record payload. This is not constructible without changing the digest it claims to contain.
 
 The signed denial record therefore binds its relation identity and target-denial provenance. The counterfactual evidence snapshot digest is bound by the denial witness and typed ProofCertificateV2 assignment; the counterfactual scope digest is bound by the local source proof's frozen scope and typed certificate assignment. The independent checker compares those outer bindings against the actual trusted snapshot and scope it reads. It must not demand that a snapshot or scope digest be embedded in a record that contributes to that digest. This preserves exact binding at a non-circular layer.
+
+
+## 14. 2026-12-28 live implementation audit — per-element R(S_n) double-negation is still open
+
+This section is a normative implementation correction derived from the source's A10-1/A10-2/A10-3 relation axioms (main text pp. 692–694), the relation taxonomy's shared R(S_n) protocol, and the unified R_meta contract. It does not promote R01.
+
+### 14.1 Non-negotiable element-level condition
+
+For every candidate relation constraint element (p_i in R(S_n)), the proof must independently establish:
+
+1. The element is derived from the participants' exclusive P(S) boundaries and the inter-structure boundary, not from a decomposition of the relation's verbal definition.
+2. The element is a necessary part of the relation's complete constraint set.
+3. Denying this exact element under the same frozen anchor causes the ecological relation itself to collapse and causes at least one participant's identity/category boundary to fail (CA or a formally equivalent typed result).
+4. No other relation element or single-structure P(S) element fully substitutes for the same exclusive boundary.
+5. The retained set is complete and minimal within the declared candidate language and search/resource bound.
+
+The denial of a target B_i in R01 is the relation-level derivation necessity witness. It is **not** a substitute for the separate denial of every (p_i in R(S_n)). Relation-level denial and constraint-element-level denial are distinct proof obligations.
+
+### 14.2 Current code gap
+
+The current `EcologicalRelationConstraintElementProofInput` carries only `constraint_ref`, `constraint_proof_ref`, `minimality_proof_ref` and `non_substitution_proof_ref`. The current R01 semantic kernel checks the element reference set and binds witness digests, but it does not yet bind each source proof certificate's actual semantic role/subject to the exact element, nor does it require a typed per-element counterfactual frame showing relation collapse plus participant CA.
+
+Consequently, a trusted PASS receipt for a generic local proof is not sufficient evidence that the referenced proof establishes this exact element's derivation, element denial/minimality or non-substitutability. The source certificate's root claim/effect must be bound to the element and role, then independently replayed by the existing V6 worker.
+
+The schema/5 artifact's twelve canonical obligation kinds remain a useful typed graph baseline, but the existence of the three element-related obligation names does not by itself satisfy A10-3. Their source proof references must be semantically role-bound and their per-element counterfactual proof must be checked.
+
+### 14.3 Required next schema/proof contract
+
+R01.3 must add a versioned typed relation-element proof contract (use a new schema version rather than silently changing old schema/5 digest semantics) that binds at least:
+
+- canonical relation and constraint-element references;
+- the element's typed semantic body/digest and its source participant P_id boundary references;
+- the inter-structure exclusive-boundary digest from which it is derived;
+- the exact proof role and subject for each source proof;
+- the per-element counterfactual frame/scope/evidence/rule snapshot digests;
+- the exact denied element and counterfactual relation-constraint-set digest;
+- the participant(s) whose P_id/category boundary collapses and the independently checked P_id denial proof refs;
+- the non-substitution witness and candidate-coverage digest;
+- the finite candidate language, completeness status and resource bound.
+
+The source task for element denial must use the existing ProofCertificateV2 and isolated V6 worker. It may reuse the existing P_id projector/checker and typed counterfactual-denial infrastructure where the frame semantics are equivalent; it must not create a second proof engine. The V6 task must prove both the relation-element denial consequence and the participant CA consequence under the exact same anchored frame.
+
+### 14.4 Acceptance boundary
+
+- The schema/5 twelve-obligation graph remains accepted only as an artifact-shape/coverage baseline.
+- R01.1 source-task target-denial replay remains accepted within its bounded scope.
+- R01.3 is not accepted until a production-built typed relation-element graph and real schema/6 (or later) V6 relation-root replay bind and verify every element-level proof role and counterfactual.
+- R01 public availability remains `DECLARED_NOT_FORMALIZED`; admission remains fail-closed.
