@@ -3249,7 +3249,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         assert decision.input_bundle_digest == bundle.bundle_digest
         observed["decision"] = decision
 
-    _run_two_real_participant_p_id_relation(
+    _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
         tmp_path,
         integration_callback=replay_counterfactual_source_task,
     )

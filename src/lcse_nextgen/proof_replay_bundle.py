@@ -248,7 +248,7 @@ class EcologicalCounterfactualFrameV1:
                         entry.payload_digest,
                         entry.status,
                         entry.valid_from,
-                        "" if entry.status == "REVOKED" else entry.valid_to,
+                        "",
                         entry.claim_ref,
                         entry.scope_ref,
                     )
