@@ -835,7 +835,8 @@ def _environment_derivation_semantics(
             proof_context=proof_context,
         )
 
-    if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/6":
+    if getattr(artifact, "schema_version", "") in {"lcse-ecological-relation-proof/6",
+            "lcse-ecological-relation-proof/7", "lcse-ecological-relation-proof/7"}:
         return result(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_RSN_ELEMENT_V2_COUNTERFACTUAL_SEMANTICS_NOT_FORMALIZED",
@@ -1518,6 +1519,7 @@ def _environment_derivation_semantics(
         if getattr(artifact, "schema_version", "") in {
             "lcse-ecological-relation-proof/5",
             "lcse-ecological-relation-proof/6",
+            "lcse-ecological-relation-proof/7",
         }:
             durable_binding = getattr(artifact, "environment_derivation_binding", None)
             denial_binding = next((
@@ -1554,6 +1556,7 @@ def _environment_derivation_semantics(
             witness_body=raw_witness if getattr(artifact, "schema_version", "") in {
             "lcse-ecological-relation-proof/5",
             "lcse-ecological-relation-proof/6",
+            "lcse-ecological-relation-proof/7",
         } else None,
         )
         if verified is None:
@@ -1578,6 +1581,7 @@ def _environment_derivation_semantics(
     if getattr(artifact, "schema_version", "") in {
             "lcse-ecological-relation-proof/5",
             "lcse-ecological-relation-proof/6",
+            "lcse-ecological-relation-proof/7",
         }:
         durable = getattr(artifact, "environment_derivation_binding", None)
         baseline_receipt = getattr(baseline_record, "receipt", None)
