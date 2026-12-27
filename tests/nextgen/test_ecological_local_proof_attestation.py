@@ -3173,9 +3173,9 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             ("semantic_domain", frame_scope.semantic_domain, base_scope.semantic_domain),
             ("parameter_digests", tuple((k,v) for k,v in frame_scope.parameter_digests if k != "target_contract"),
              tuple((k,v) for k,v in base_scope.parameter_digests if k != "target_contract")),
-            ("object_domain", tuple(item.object_ref for item in frame_scope.object_domain.entries),
+            ("object_domain", tuple(sorted(item.object_ref for item in frame_scope.object_domain.entries)),
              tuple(sorted(set(item.object_ref for item in base_scope.object_domain.entries) - {denied_target_ref})),
-        ) if left != right)
+        )) if left != right)
         assert not frame_mismatches, frame_mismatches
         frame = EcologicalCounterfactualFrameV1(
             relation_ref=state["relation_artifact_ref"],
