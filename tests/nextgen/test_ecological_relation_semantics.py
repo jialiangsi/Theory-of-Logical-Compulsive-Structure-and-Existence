@@ -900,7 +900,7 @@ def test_r01_element_counterfactual_frame_binds_one_element_and_collapsed_relati
     counterfactual_relation_constraint_basis_digest = digest({
         "participant_refs": list(participants),
         "participant_p_id_proof_refs": list(participant_p_id_proof_refs),
-        "scope_digest": frame_scope.to_local_scope().relation_basis_digest,
+        "scope_digest": frame_scope.relation_basis_digest,
         "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
         "domain_rule_snapshot_digest": dict(frame_scope.parameter_digests)["rule_snapshot"],
         "parameter_boundary_digest": parameter_boundary_digest,
