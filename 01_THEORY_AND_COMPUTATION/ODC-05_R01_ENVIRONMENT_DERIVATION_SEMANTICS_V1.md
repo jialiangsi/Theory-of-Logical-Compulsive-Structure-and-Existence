@@ -232,3 +232,40 @@ The source task for element denial must use the existing ProofCertificateV2 and 
 - R01.1 source-task target-denial replay remains accepted within its bounded scope.
 - R01.3 is not accepted until a production-built typed relation-element graph and real schema/6 (or later) V6 relation-root replay bind and verify every element-level proof role and counterfactual.
 - R01 public availability remains `DECLARED_NOT_FORMALIZED`; admission remains fail-closed.
+
+
+## 15. 2026-12-28 JST live implementation delta — schema/6 element-contract prototype (not formalized)
+
+### 15.1 Current code evidence
+
+The recovery branch now contains a schema/6 prototype for the A10-3 relation-constraint-element proof contract:
+
+- `EcologicalRelationConstraintElementProofInputV2` carries relation/element/rule identity; participant projection and source-boundary bindings; derived boundary/body digests; derivation/minimality/non-substitution proof refs; counterfactual scope/evidence/object-domain and remaining-element basis digests; CA participant refs; P_id denial proof refs; substitute candidates; and candidate-coverage/non-substitution digests.
+- The schema/6 `EcologicalRelationProofArtifact` commits to the typed element-binding digest and validates the referenced element rule against the trusted RuleStore snapshot's rule version and digest.
+- Relation precondition/constraint construction accepts the V2 element contract and now binds an explicit `relation_ref`; the relation ref is not folded into the participant-derived relation basis.
+- The existing V6 replay bundle hydration path restores omitted optional fields from older schema projections, preserves exact field-shape validation, and rederives the relation artifact's content-addressed ref from its canonical body.
+- Exact tested code HEAD `02c29ec3fa69a798c76c11c80b4134f152388e6114030de016509d1885479ed1`; CI [52143676045](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52143676045) passed all five jobs (Python 3.11/3.12/3.13: 1010 passed, 7 skipped each; PostgreSQL 16: 83 passed; Alpha Compose: 83 passed).
+
+### 15.2 What the schema/6 prototype does not prove
+
+The schema/6 prototype is an envelope/digest/rule-binding step, not A10-3 acceptance. Its current typed fields and hashes do not independently establish:
+
+1. That the derivation/minimality/non-substitution source certificate roots actually prove their named semantic roles for this exact element and subject.
+2. That each p_i has a real counterfactual frame removing exactly that element from the same relation's R(S_n), with the same scope/evidence/rule/parameter anchors and all other elements preserved.
+3. That the counterfactual relation itself collapses under the exact element denial.
+4. That at least one participant's P_id/category boundary independently fails under the same frame, with its P_id denial proof replayed by the existing isolated V6 worker.
+5. That candidate enumeration is complete within an explicit finite language and resource/search bound. A candidate-language digest or candidate-coverage digest alone is not completeness evidence.
+6. That a canonical production builder emits the complete graph using trusted published RuleStore/RuleProtocol artifacts and that a real schema/6 relation-root bundle receives PASS from the existing isolated V6 worker.
+
+The current `_environment_derivation_semantics` gate intentionally returns INCONCLUSIVE for schema/6 with `ECOLOGICAL_RSN_ELEMENT_V2_COUNTERFACTUAL_SEMANTICS_NOT_FORMALIZED`. Preserve this gate. A green general CI and a valid schema/6 artifact do not promote R01.
+
+### 15.3 Updated R01.3 sequence
+
+- **R01.3.1a — ACCEPTED:** exact schema/5 obligation-node proof-reference input closure.
+- **R01.3.1b — IMPLEMENTED PROTOTYPE / NOT ACCEPTED:** schema/6 V2 typed element envelope, element digest, trusted rule binding and fail-closed tests.
+- **R01.3.2 — OPEN:** extend the existing V6 replay frame with exact relation-element denial; bind relation collapse and participant CA to the same counterfactual frame; replay the P_id denial through the existing typed ProofCertificateV2/V6 path.
+- **R01.3.3 — OPEN:** canonical production graph builder and trusted published RuleStore/RuleProtocol rule artifacts.
+- **R01.3.4 — OPEN:** real schema/6 relation-root V6 replay, PASS on the exact bundle digest.
+- **R01.3.5 — OPEN:** worker/admission/PostgreSQL/SIR adversarial matrix and R01 closeout.
+
+No parallel proof engine, worker, or integration-test harness is permitted. R01.1 remains accepted only for bounded source-task target denial; R01.2 remains accepted only for schema/5 artifact shape/coverage; R01.4 remains partial; R01.5 remains open. R01 public availability remains `DECLARED_NOT_FORMALIZED`.
