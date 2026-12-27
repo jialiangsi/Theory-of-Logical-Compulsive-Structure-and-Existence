@@ -26,6 +26,8 @@ from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
 from lcse_nextgen.proof_certificate_v2 import (
     ProofCertificateNodeV2,
     ProofCertificateV2,
+    build_p_id_identity_certificate_v2,
+    build_p_id_counterfactual_denial_certificate_v2,
     rule_protocol_digest_v2,
 )
 from lcse_nextgen.model import FourValue
@@ -504,47 +506,56 @@ def _world(*, with_test_support=False):
     )
     assert denial_witness.validate() == ()
 
-    denial_rule_ref = "rule:lcse.ecological.environment.denial"
-    denial_rule_version = "1.0.0"
-    denial_rule_digest = digest({
-        "rule_ref": denial_rule_ref, "rule_version": denial_rule_version,
-    })
-    denial_output = {
-        "structure_ref": "structure:environment-denial:B",
-        "assignment": {
-            "environment_denial_witness_digest": digest(denial_witness.body()),
-            "counterfactual_scope_digest": denial_scope_digest,
-            "counterfactual_evidence_snapshot_digest": counterfactual_snapshot.snapshot_digest,
-            "counterfactual_projection_digest": denial_projection.projection_digest,
-            "counterfactual_candidate_language_digest": denial_language_digest,
-            "counterfactual_selected_predicate_refs_digest": digest(selected_predicates),
-            "counterfactual_truth_table_digest": digest(denial_witness.body()["truth_table"]),
-        "counterfactual_contract_ref": denial_contract.contract_ref,
-        },
-        "effect": "LOCAL_PROOF:PROVEN",
-    }
-    denial_root = ProofCertificateNodeV2(
-        node_ref="proof-node:environment-denial:B:test",
-        rule_ref=denial_rule_ref,
-        rule_version=denial_rule_version,
-        rule_digest=denial_rule_digest,
-        input_node_refs=(),
-        input_slot_refs=(),
-        claim_ref="claim:environment-denial:B:test",
-        evidence_refs=denial_source_evidence_refs,
-        assumption_refs=(),
-        output_structure=denial_output,
-        output_digest=digest(denial_output),
+    source_claim_ref = next(
+        item.claim_id for item in evidence_snapshot.claims
+        if item.subject_ref == "object:a"
     )
-    denial_certificate = ProofCertificateV2(
-        proof_ref=TRANSITION_REFS[0],
-        scope_digest=denial_scope_digest,
-        root_node_ref=denial_root.node_ref,
-        nodes=(denial_root,),
-        evidence_refs=denial_source_evidence_refs,
-        assumption_refs=(),
+    source_identity_receipt = expanded_identity_record_a.receipt
+    source_identity_proof_ref = expanded_a_result.proof_record.proof_ref
+    source_identity_certificate = build_p_id_identity_certificate_v2(
+        proof_ref="proof:p-id-certificate:" + digest(source_identity_receipt.body()),
+        identity_proof_ref=source_identity_proof_ref,
+        scope_digest=source_identity_receipt.scope_digest,
+        claim_ref=source_claim_ref,
+        evidence_refs=tuple(sorted(
+            set(expanded_identity_record_a.certificate_payload["evidence_refs"])
+        )),
+        target_structure_ref="object:a",
+        identity_contract_ref=source_identity_receipt.identity_contract_ref,
+        receipt_ref=source_identity_receipt.receipt_ref,
+        certificate_ref=source_identity_receipt.certificate_ref,
+        certificate_digest=source_identity_receipt.certificate_digest,
+        projection_digest=expanded_identity_record_a.projection_digest,
+        source_evidence_snapshot_digest=source_identity_receipt.source_evidence_snapshot_digest,
+        scope_evidence_snapshot_digest=source_identity_receipt.scope_evidence_snapshot_digest,
+        rule_snapshot_ref=source_identity_receipt.rule_snapshot_ref,
+        rule_snapshot_digest=source_identity_receipt.rule_snapshot_digest,
+        candidate_language_digest=source_identity_receipt.candidate_language_digest,
+        checker_version=source_identity_receipt.checker_version,
         created_at=NOW.isoformat(),
-        rule_protocol_digest=rule_protocol_digest_v2((denial_root,)),
+        selected_predicate_refs=tuple(sorted(
+            set(expanded_identity_record_a.certificate_payload["selected"])
+        )),
+    )
+    assert source_identity_certificate.validate() == ()
+    denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
+        proof_ref=TRANSITION_REFS[0],
+        scope_digest=denial_scope.to_local_scope().scope_digest,
+        source_identity_certificate=source_identity_certificate,
+        relation_ref=RELATION_REF,
+        denied_target_ref="object:b",
+        counterfactual_contract_ref=denial_contract.contract_ref,
+        counterfactual_scope_digest=denial_scope_digest,
+        counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+        counterfactual_projection_digest=denial_projection.projection_digest,
+        candidate_language_digest=denial_language_digest,
+        selected_predicate_refs=selected_predicates,
+        truth_table_digest=digest(denial_witness.body()["truth_table"]),
+        denial_evidence_refs=denial_evidence_refs,
+        evidence_refs=denial_source_evidence_refs,
+        witness_body=denial_witness.body(),
+        checker_version=source_identity_receipt.checker_version,
+        created_at=NOW.isoformat(),
     )
     assert denial_certificate.validate() == ()
 
@@ -923,6 +934,12 @@ def _world(*, with_test_support=False):
             "expanded_projection": expanded_source_projection,
             "witness_body": denial_witness.body(),
             "denial_service": make_service(projector=denial_projector)[0],
+            "expanded_service": expanded_service,
+            "expanded_identity_record_a": expanded_identity_record_a,
+            "expanded_a_result": expanded_a_result,
+            "evidence_snapshot": evidence_snapshot,
+            "denial_certificate": denial_certificate,
+            "denial_witness": denial_witness,
             "denial_evidence_refs": denial_evidence_refs,
             "denial_source_evidence_refs": denial_source_evidence_refs,
             "denial_scope": denial_scope,
@@ -1466,6 +1483,43 @@ def _replace_relation_obligation_witness(args, obligation_kind, subject_ref, mut
         nodes=tuple(nodes),
         validate=certificate.validate,
     )
+
+
+def test_environment_denial_certificate_replays_signed_identity_and_counterfactual_nodes():
+    args, support = _world(with_test_support=True)
+    certificate = support["denial_certificate"]
+    assert certificate.validate() == ()
+    identity_node, denial_node = certificate.nodes
+    assert denial_node.node_kind == "P_ID_COUNTERFACTUAL_DENIAL"
+
+    identity_verifier = PIdIdentityProofNodeVerifier(support["expanded_service"])
+    identity_result = identity_verifier.verify_node(
+        identity_node,
+        scope_snapshot=args["scope_snapshot"],
+        evidence_snapshot=support["evidence_snapshot"],
+        now=NOW,
+    )
+    assert identity_result.status == "PASS", identity_result
+
+    denial_verifier = PIdIdentityProofNodeVerifier(support["denial_service"])
+    witness = support["denial_witness"]
+    denial_result = denial_verifier.verify_counterfactual_denial(
+        scope_snapshot=support["denial_scope"],
+        evidence_snapshot=support["counterfactual_snapshot"],
+        source_ref="object:a",
+        denied_target_ref="object:b",
+        denial_evidence_refs=support["denial_evidence_refs"],
+        selected_predicate_refs=support["selected_predicate_refs"],
+        expected_candidate_language_digest=(
+            support["expanded_identity_record_a"].receipt.candidate_language_digest
+        ),
+        expected_projection_digest=support["denial_projection"].projection_digest,
+        expected_truth_table_digest=digest(witness.body()["truth_table"]),
+        expected_contract_ref=support["denial_contract"].contract_ref,
+        now=NOW,
+    )
+    assert denial_result.status == "PROVEN", denial_result
+
 
 def test_counterfactual_denial_recomputes_with_existing_p_id_projector():
     args, support = _world(with_test_support=True)
