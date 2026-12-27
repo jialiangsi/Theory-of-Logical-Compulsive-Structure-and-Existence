@@ -990,6 +990,12 @@ class FiniteRuleCompositionalCertificateChecker:
                         evidence_snapshot=trusted_frame_evidence,
                         claim=frame_claim,
                         denied_constraint_ref=getattr(frame, "denied_constraint_ref", ""),
+                        counterfactual_relation_constraint_basis_digest=getattr(
+                            frame, "counterfactual_relation_constraint_basis_digest", ""
+                        ),
+                        counterfactual_relation_basis_digest=getattr(
+                            frame, "counterfactual_relation_basis_digest", ""
+                        ),
                         now=now,
                     )
                 except Exception:

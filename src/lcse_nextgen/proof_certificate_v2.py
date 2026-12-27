@@ -459,6 +459,8 @@ def build_p_id_counterfactual_denial_certificate_v2(
     p_id_reference_rule_digest: str,
     created_at: str,
     denied_constraint_ref: str = "",
+    counterfactual_relation_constraint_basis_digest: str = "",
+    counterfactual_relation_basis_digest: str = "",
 ) -> ProofCertificateV2:
     """Build a counterfactual-denial root over an independently referenced P_id receipt."""
     source_issues = source_identity_certificate.validate()
@@ -495,6 +497,10 @@ def build_p_id_counterfactual_denial_certificate_v2(
         or witness_body.get("source_ref") != identity_assignment["target_structure_ref"]
         or witness_body.get("target_ref") != denied_target_ref
         or witness_body.get("denied_constraint_ref", "") != denied_constraint_ref
+        or witness_body.get("counterfactual_relation_constraint_basis_digest", "")
+            != counterfactual_relation_constraint_basis_digest
+        or witness_body.get("counterfactual_relation_basis_digest", "")
+            != counterfactual_relation_basis_digest
         or witness_body.get("counterfactual_contract_ref") != counterfactual_contract_ref
         or witness_body.get("counterfactual_scope_digest") != counterfactual_scope_digest
         or witness_body.get("counterfactual_evidence_snapshot_digest")
@@ -511,6 +517,15 @@ def build_p_id_counterfactual_denial_certificate_v2(
     selected_digest = identity_assignment["selected_predicate_refs_digest"]
     if denied_constraint_ref and not _ref(denied_constraint_ref, "constraint:"):
         raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_DENIED_CONSTRAINT_REF_INVALID")
+    if denied_constraint_ref and (
+        not _sha256(counterfactual_relation_constraint_basis_digest)
+        or not _sha256(counterfactual_relation_basis_digest)
+    ):
+        raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_RELATION_BASIS_DIGEST_INVALID")
+    if not denied_constraint_ref and (
+        counterfactual_relation_constraint_basis_digest or counterfactual_relation_basis_digest
+    ):
+        raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_RELATION_BASIS_WITHOUT_ELEMENT_REF")
     if not _sha256(p_id_reference_rule_digest):
         raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_P_ID_REFERENCE_RULE_DIGEST_INVALID")
     if not _ref(identity_assignment.get("identity_contract_ref"), "ps-identity-contract-sha256:"):
@@ -599,6 +614,12 @@ def build_p_id_counterfactual_denial_certificate_v2(
     }
     if denied_constraint_ref:
         assignment["denied_constraint_ref"] = denied_constraint_ref
+        assignment["counterfactual_relation_constraint_basis_digest"] = (
+            counterfactual_relation_constraint_basis_digest
+        )
+        assignment["counterfactual_relation_basis_digest"] = (
+            counterfactual_relation_basis_digest
+        )
     output = {
         "structure_ref": "structure:" + source_ref,
         "assignment": assignment,

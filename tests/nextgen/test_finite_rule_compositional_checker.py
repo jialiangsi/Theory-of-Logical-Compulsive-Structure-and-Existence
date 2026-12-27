@@ -1106,9 +1106,13 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
             self.calls = []
         def verify_counterfactual_denial_node(
             self, node, source_reference_node, *,
-            scope_snapshot, evidence_snapshot, claim, denied_constraint_ref="", now,
+            scope_snapshot, evidence_snapshot, claim, denied_constraint_ref="",
+            counterfactual_relation_constraint_basis_digest="",
+            counterfactual_relation_basis_digest="", now,
         ):
             assert denied_constraint_ref == ""
+            assert counterfactual_relation_constraint_basis_digest == ""
+            assert counterfactual_relation_basis_digest == ""
             self.calls.append((node.node_kind, source_reference_node.node_kind, claim.subject_ref))
             assert node.node_kind == "P_ID_COUNTERFACTUAL_DENIAL"
             assert source_reference_node.output_structure["assignment"]["source_kind"] == "P_ID_RECEIPT"

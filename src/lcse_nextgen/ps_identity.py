@@ -1901,6 +1901,8 @@ class PIdIdentityProofNodeVerifier:
         evidence_snapshot: Any,
         claim: Any,
         denied_constraint_ref: str = "",
+        counterfactual_relation_constraint_basis_digest: str = "",
+        counterfactual_relation_basis_digest: str = "",
         now: datetime | None = None,
     ) -> PIdCounterfactualDenialVerification:
         """Replay a typed denial node from an authenticated P_ID receipt premise."""
@@ -1941,6 +1943,12 @@ class PIdIdentityProofNodeVerifier:
         target_ref = assignment.get("denied_target_ref")
         relation_ref = assignment.get("relation_ref")
         assignment_denied_constraint_ref = assignment.get("denied_constraint_ref", "")
+        assignment_relation_constraint_basis_digest = assignment.get(
+            "counterfactual_relation_constraint_basis_digest", ""
+        )
+        assignment_relation_basis_digest = assignment.get(
+            "counterfactual_relation_basis_digest", ""
+        )
         receipt_ref = assignment.get("source_identity_receipt_ref")
         proof_ref = assignment.get("source_identity_proof_ref")
         if (
@@ -1961,11 +1969,16 @@ class PIdIdentityProofNodeVerifier:
             or evidence_snapshot.snapshot_digest
                 != assignment.get("counterfactual_evidence_snapshot_digest")
             or assignment_denied_constraint_ref != denied_constraint_ref
+            or assignment_relation_constraint_basis_digest
+                != counterfactual_relation_constraint_basis_digest
+            or assignment_relation_basis_digest != counterfactual_relation_basis_digest
             or (
                 denied_constraint_ref
                 and (
                     not isinstance(denied_constraint_ref, str)
                     or not denied_constraint_ref.startswith("constraint:")
+                    or not re.fullmatch(r"[0-9a-f]{64}", counterfactual_relation_constraint_basis_digest)
+                    or not re.fullmatch(r"[0-9a-f]{64}", counterfactual_relation_basis_digest)
                 )
             )
         ):
@@ -2104,6 +2117,10 @@ class PIdIdentityProofNodeVerifier:
                 and payload.get("relation_ref") == relation_ref
                 and payload.get("denied_target_ref") == target_ref
                 and payload.get("denied_constraint_ref", "") == denied_constraint_ref
+                and payload.get("counterfactual_relation_constraint_basis_digest", "")
+                    == counterfactual_relation_constraint_basis_digest
+                and payload.get("counterfactual_relation_basis_digest", "")
+                    == counterfactual_relation_basis_digest
             ):
                 denial_refs.append(evidence_ref)
         denial_refs = tuple(sorted(set(denial_refs)))
