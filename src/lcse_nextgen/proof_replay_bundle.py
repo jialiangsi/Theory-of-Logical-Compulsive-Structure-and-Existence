@@ -1307,7 +1307,10 @@ class ProofReplayInputBundleBuilder:
                     or existing.ecological_counterfactual_frames
                         != tuple(sorted(
                             ecological_counterfactual_frames,
-                            key=lambda item: (item.relation_ref, item.denied_target_ref),
+                            key=lambda item: (
+                                item.relation_ref, item.denied_target_ref,
+                                getattr(item, "denied_constraint_ref", ""),
+                            ),
                         ))
                 ):
                     raise ValueError("PROOF_REPLAY_BUNDLE_STORE_TASK_BINDING_MISMATCH")
