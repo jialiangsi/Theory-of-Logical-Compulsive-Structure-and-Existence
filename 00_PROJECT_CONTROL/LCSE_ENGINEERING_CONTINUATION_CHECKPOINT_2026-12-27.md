@@ -159,3 +159,47 @@ The unified meta-logic document is still a 0.1.0-draft crosswalk, not a complete
 - The updated R01 spec and ledger define the next R01.3 schema extension: versioned typed relation-element contract, source P_id boundary mapping, exact proof roles/subjects, same-anchor per-element counterfactual relation basis/evidence/scope, explicit relation collapse, independently replayed participant CA, non-substitution and finite candidate coverage. Use a new schema version; do not silently mutate schema/5 digest semantics.
 - Latest documentation-only branch tip CI [52138646527] was pending at checkpoint creation and must be checked. The earlier documentation CI [52138538246] was in progress. Re-query live API before further changes.
 - Do not promote R01 availability, do not start R02, and do not treat the 1008-pass general CI as ODC-05 closure.
+
+
+## 2026-12-28 JST authoritative resume delta — schema/6 R(S_n) element-contract prototype
+
+This delta supersedes the previous live SHA/pushed_at/CI facts above. It does not promote R01 or close ODC-05.
+
+### Live repository and exact CI
+
+- Repository API `pushed_at=2026-12-27T17:16:39Z`.
+- Sole authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`.
+- Active engineering branch: `research/r01-proof-certificate-v2-recovery-2026-12-27`.
+- Exact branch HEAD: `02c29ec3fa69a798c76c11c80b4134f152388e6114030de016509d1885479ed1`.
+- The repository currently has 22 branches. `main` remains non-authoritative; do not switch away from the recovery branch.
+- Exact HEAD CI [52143676045](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52143676045) completed SUCCESS across all five jobs.
+- Python 3.11/3.12/3.13: each 1010 passed, 7 skipped. PostgreSQL 16 tenant-RLS/store integration: 83 passed. Alpha Compose: 83 passed.
+
+### Verified engineering changes since the prior checkpoint
+
+- `proof_certificate_v2.py` remains the restored single canonical 866-line module. Each of `ProofCertificateNodeV2`, `ProofCertificateV2`, `rule_protocol_digest_v2`, `build_p_id_identity_certificate_v2` and `build_p_id_counterfactual_denial_certificate_v2` has exactly one definition.
+- R01 source-task V6 replay fixture now reuses the exact `EcologicalRelationConstraint` object committed by the two-participant relation fixture. The fixture still passes through the existing isolated `SubprocessIndependentProofChecker`; no duplicate worker or test harness was introduced.
+- V6 bundle hydration now restores omitted optional fields for versioned `EcologicalRelationProofArtifact` projections, including schema-specific proof-reference, scope-snapshot, environment-boundary and element-binding fields. The content-addressed `artifact_ref` is recomputed from the hydrated canonical body rather than trusted from transport.
+- Hydration mismatch diagnostics now report exact missing/unexpected dataclass fields. This was used to identify the schema-version projection gap rather than weakening the exact-shape check.
+- `EcologicalRelationProofInputs` now carries an explicit `relation_ref` for V2 element contracts. V2 element preconditions reject a relation-ref mismatch; the relation identity is deliberately excluded from the participant-derived relation basis to avoid circular derivation.
+- The schema/6 prototype adds `EcologicalRelationConstraintElementProofInputV2`, a typed per-element envelope containing participant projection and source-boundary digests, element/rule identity, counterfactual scope/evidence/object-domain and remaining-element basis digests, CA participant refs, P_id denial proof refs, substitute candidates and candidate-coverage/non-substitution digests. The schema/6 artifact binds the element-contract digest and trusted RuleStore rule version/digest.
+- The V2 element-contract unit tests and the explicit fail-closed semantic test pass in the exact green CI.
+
+### Acceptance boundary — do not overstate schema/6
+
+- R01.1 remains ACCEPTED only for the bounded source-task P_id target-denial replay through the existing isolated V6 worker.
+- R01.2 remains ACCEPTED only for schema/5 typed artifact and twelve-obligation graph shape/coverage.
+- R01.3.1a remains ACCEPTED only for exact schema/5 obligation-node input closure.
+- Track the new schema/6 element-contract envelope as **R01.3.1b — IMPLEMENTED PROTOTYPE / NOT ACCEPTED**. The envelope and digest/rule bindings exist, but they do not yet establish semantic source-proof role/subject, per-element counterfactual relation collapse, independently recomputed participant CA, or finite candidate-language completeness/resource bounds.
+- `_environment_derivation_semantics` deliberately returns INCONCLUSIVE for schema/6 with `ECOLOGICAL_RSN_ELEMENT_V2_COUNTERFACTUAL_SEMANTICS_NOT_FORMALIZED`. Preserve this fail-closed gate.
+- No positive schema/6 relation-root V6 PASS has been accepted. R01.3 remains OPEN; R01.4 remains PARTIAL; R01.5 remains OPEN; parent R01 remains PARTIAL and public availability remains `DECLARED_NOT_FORMALIZED`.
+
+### Next canonical task — R01.3.2 element-denial frame and role-bound source replay
+
+1. Extend the existing V6 replay bundle/frame path with a typed relation-element counterfactual frame. It must preserve tenant, scope anchor, semantic/rank/time/precision, rule, parameter and evidence boundaries; remove exactly one element from the same relation's R(S_n); bind the remaining element set and recomputed counterfactual relation-constraint basis; and bind the exact derived-target denial frame used to recompute participant P_id.
+2. For every element, require source proof certificates with exact roles and subjects: element derivation from participant-exclusive P(S) boundaries/inter-structure boundary; denial of this exact element causing relation collapse; non-substitutability; and P_id/CA denial for at least one named participant. Validate the source certificate root output/effect/assignment against its signed target contract and direct trusted attestation; a proof-ref or generic PASS receipt is insufficient.
+3. Reuse the existing `ProofCertificateV2`, typed `P_ID_COUNTERFACTUAL_DENIAL` node, P_id projector/verifier and isolated V6 worker. Extend their existing frame semantics as needed; do not add a parallel proof engine, worker or integration harness.
+4. Bind finite candidate-language identity, complete enumeration status and resource/search bounds to the proof. A candidate digest alone is not a completeness proof.
+5. Keep schema/6 semantics fail-closed until the independent element-denial and role/subject checks are implemented and replayed. Only then build the canonical production R01 root graph, require a real isolated V6 root PASS on the exact bundle digest, and continue R01.4/R01.5.
+
+The strict program order remains R01.1–R01.5 → R02–R11 individually → global thirteen-relation acceptance → formal ODC-05 closeout → formal SCO → production release/security/operations acceptance.
