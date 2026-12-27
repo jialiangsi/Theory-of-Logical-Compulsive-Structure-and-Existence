@@ -200,6 +200,60 @@ class ProofReplayRuleArtifact:
 
 
 @dataclass(frozen=True)
+class EcologicalCounterfactualFrameV1:
+    """A separately frozen per-target denial frame carried inside a V6 replay bundle."""
+
+    relation_ref: str
+    denied_target_ref: str
+    base_scope_digest: str
+    scope_snapshot_ref: str
+    scope_snapshot: OpenDomainScopeSnapshot
+    evidence_snapshot: EvidenceStoreSnapshot
+
+    def validate(self) -> tuple[str, ...]:
+        issues: list[str] = []
+        if not isinstance(self.relation_ref, str) or not self.relation_ref.startswith("relation:"):
+            issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_RELATION_REF_INVALID")
+        if not isinstance(self.denied_target_ref, str) or not self.denied_target_ref.strip():
+            issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_TARGET_REF_INVALID")
+        if not _valid_digest(self.base_scope_digest):
+            issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_BASE_SCOPE_DIGEST_INVALID")
+        if not isinstance(self.scope_snapshot, OpenDomainScopeSnapshot) or self.scope_snapshot.validate():
+            issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_SCOPE_SNAPSHOT_INVALID")
+        elif (
+            self.scope_snapshot_ref
+            != "open-domain-scope-sha256:" + self.scope_snapshot.scope_digest
+        ):
+            issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_SCOPE_REF_MISMATCH")
+        if not isinstance(self.evidence_snapshot, EvidenceStoreSnapshot) or self.evidence_snapshot.validate():
+            issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_EVIDENCE_SNAPSHOT_INVALID")
+        elif isinstance(self.scope_snapshot, OpenDomainScopeSnapshot) and not self.scope_snapshot.validate():
+            scope = self.scope_snapshot
+            if self.evidence_snapshot.tenant_ref != scope.tenant_ref:
+                issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_EVIDENCE_TENANT_MISMATCH")
+            try:
+                projection = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+                    self.evidence_snapshot,
+                    claim_ids=scope.claim_refs,
+                    scope_id=scope.scope_id,
+                )
+                if (
+                    projection.validate()
+                    or projection.snapshot_digest != scope.evidence_domain.snapshot_digest
+                    or projection.snapshot_digest != scope.evidence_snapshot_digest
+                ):
+                    issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_EVIDENCE_SCOPE_MISMATCH")
+            except (TypeError, ValueError, AttributeError):
+                issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_EVIDENCE_PROJECTION_INVALID")
+        if isinstance(self.scope_snapshot, OpenDomainScopeSnapshot) and not self.scope_snapshot.validate():
+            if self.denied_target_ref in {
+                item.object_ref for item in self.scope_snapshot.object_domain.entries
+            }:
+                issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_DENIED_TARGET_REMAINS")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
 class ProofReplayInputBundle:
     trust_profile_ref: str
     created_at: str
@@ -218,6 +272,7 @@ class ProofReplayInputBundle:
     committed_scope_snapshots_required: bool = True
     schema_version: str = "lcse-proof-replay-input/6"
     source_proof_target_contract: ProofTargetContract | None = None
+    ecological_counterfactual_frames: tuple[EcologicalCounterfactualFrameV1, ...] = ()
     bundle_digest: str = ""
 
     def body(self) -> dict[str, Any]:
@@ -245,6 +300,10 @@ class ProofReplayInputBundle:
             body["source_proof_target_contract"] = _jsonable(
                 self.source_proof_target_contract,
             )
+        if self.ecological_counterfactual_frames:
+            body["ecological_counterfactual_frames"] = _jsonable(
+                self.ecological_counterfactual_frames,
+            )
         return body
 
     def to_payload(self) -> dict[str, Any]:
@@ -262,10 +321,12 @@ class ProofReplayInputBundle:
             "committed_scope_snapshots_required", "bundle_digest",
         }
         extended = expected | {"source_proof_target_contract"}
-        if set(payload) not in (expected, extended):
+        extended_frames = extended | {"ecological_counterfactual_frames"}
+        if set(payload) not in (expected, extended, extended_frames):
             raise ValueError("PROOF_REPLAY_BUNDLE_PAYLOAD_FIELDS_INVALID")
         hydration_payload = dict(payload)
         hydration_payload.setdefault("source_proof_target_contract", None)
+        hydration_payload.setdefault("ecological_counterfactual_frames", [])
         bundle = _hydrate(cls, hydration_payload)
         if not isinstance(bundle, cls) or bundle.validate():
             raise ValueError("PROOF_REPLAY_BUNDLE_PAYLOAD_INVALID")
@@ -481,6 +542,65 @@ class ProofReplayInputBundle:
                     != scope.relation_constraints_digest
             ):
                 issues.append("PROOF_REPLAY_BUNDLE_RELATION_CONSTRAINT_TARGET_BINDING_MISMATCH")
+
+        if (
+            not isinstance(self.ecological_counterfactual_frames, tuple)
+            or len(self.ecological_counterfactual_frames) > 32
+            or any(
+                not isinstance(item, EcologicalCounterfactualFrameV1) or item.validate()
+                for item in self.ecological_counterfactual_frames
+            )
+        ):
+            issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAMES_INVALID")
+        elif self.ecological_counterfactual_frames:
+            frames = self.ecological_counterfactual_frames
+            frame_keys = tuple((item.relation_ref, item.denied_target_ref) for item in frames)
+            if frame_keys != tuple(sorted(set(frame_keys))):
+                issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAMES_NOT_CANONICAL")
+            if not isinstance(self.new_scope_snapshot, OpenDomainScopeSnapshot):
+                issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_BASE_SCOPE_REQUIRED")
+            else:
+                base = self.new_scope_snapshot
+                base_objects = {
+                    item.object_ref for item in base.object_domain.entries
+                }
+                for frame in frames:
+                    frame_scope = frame.scope_snapshot
+                    if (
+                        frame.base_scope_digest != base.scope_digest
+                        or frame_scope.tenant_ref != base.tenant_ref
+                        or frame_scope.scope_id != base.scope_id
+                        or frame_scope.anchor_ref != base.anchor_ref
+                        or frame_scope.logic_layer_ref != base.logic_layer_ref
+                        or frame_scope.limiting_standard_ref != base.limiting_standard_ref
+                        or frame_scope.application_range_ref != base.application_range_ref
+                        or frame_scope.time_window_ref != base.time_window_ref
+                        or frame_scope.rank_ref != base.rank_ref
+                        or frame_scope.semantic_domain != base.semantic_domain
+                        or frame_scope.parameter_digests != base.parameter_digests
+                        or frame.denied_target_ref not in base_objects
+                        or {
+                            item.object_ref for item in frame_scope.object_domain.entries
+                        } != base_objects - {frame.denied_target_ref}
+                    ):
+                        issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAME_BASE_MISMATCH")
+            denial_nodes = tuple(
+                node for node in self.certificate.nodes
+                if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+            ) if isinstance(self.certificate, ProofCertificateV2) else ()
+            expected_keys = tuple(sorted(
+                (
+                    node.output_structure.get("assignment", {}).get("relation_ref", ""),
+                    node.output_structure.get("assignment", {}).get("denied_target_ref", ""),
+                )
+                for node in denial_nodes
+            ))
+            if (
+                not denial_nodes
+                or expected_keys != tuple(sorted(frame_keys))
+                or len(expected_keys) != len(set(expected_keys))
+            ):
+                issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAME_NODE_BINDING_MISMATCH")
 
         if self.source_proof_target_contract is not None:
             source_contract = self.source_proof_target_contract
@@ -829,6 +949,7 @@ class ProofReplayInputBundleBuilder:
         self, plan: ProofRevalidationPlan, task: ProofRevalidationTask,
         proof: LocalProofRecord, certificate: ProofCertificateV2, *,
         ecological_proof_reference_attestations: tuple[EcologicalProofReferenceAttestation, ...] = (),
+        ecological_counterfactual_frames: tuple[EcologicalCounterfactualFrameV1, ...] = (),
     ) -> ProofReplayInputBundle:
         if (
             not isinstance(plan, ProofRevalidationPlan) or plan.validate()
@@ -995,6 +1116,31 @@ class ProofReplayInputBundleBuilder:
                 if artifact.validate():
                     raise ValueError("PROOF_REPLAY_BUNDLE_RULE_ARTIFACT_INVALID")
                 artifacts.append(artifact)
+        trusted_counterfactual_frames = []
+        for frame in ecological_counterfactual_frames:
+            if not isinstance(frame, EcologicalCounterfactualFrameV1) or frame.validate():
+                raise ValueError("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAME_INPUT_INVALID")
+            try:
+                trusted_scope = self.scope_snapshot_provider.get_scope_snapshot_by_ref(
+                    frame.scope_snapshot_ref,
+                )
+                trusted_evidence = self.evidence_store.snapshot_for_claims(
+                    frame.scope_snapshot.claim_refs,
+                    frame.scope_snapshot.scope_id,
+                )
+            except Exception:
+                raise ValueError("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAME_SOURCE_UNAVAILABLE") from None
+            if (
+                _jsonable(trusted_scope) != _jsonable(frame.scope_snapshot)
+                or _snapshot_payload(trusted_evidence) != _snapshot_payload(frame.evidence_snapshot)
+            ):
+                raise ValueError("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAME_SOURCE_MISMATCH")
+            trusted_counterfactual_frames.append(frame)
+        trusted_counterfactual_frames = tuple(sorted(
+            trusted_counterfactual_frames,
+            key=lambda item: (item.relation_ref, item.denied_target_ref),
+        ))
+
         bundle = ProofReplayInputBundle(
             trust_profile_ref=self.trust_profile_ref,
             created_at=now.isoformat(),
@@ -1015,6 +1161,7 @@ class ProofReplayInputBundleBuilder:
             ecological_proof_reference_attestations=ecological_proof_reference_attestations,
             committed_scope_snapshots_required=self.require_committed_scope_snapshots,
             source_proof_target_contract=source_proof_target_contract,
+            ecological_counterfactual_frames=trusted_counterfactual_frames,
         )
         bundle = replace(bundle, bundle_digest=digest(bundle.body()))
         issues = bundle.validate()
