@@ -100,7 +100,10 @@ def _hydrate(annotation: Any, value: Any) -> Any:
                 return _hydrate(candidate, value)
             except (TypeError, ValueError, KeyError) as exc:
                 last_error = exc
-        raise ValueError("PROOF_REPLAY_BUNDLE_UNION_FIELD_INVALID") from last_error
+        raise ValueError(
+            "PROOF_REPLAY_BUNDLE_UNION_FIELD_INVALID:"
+            + (str(last_error) if last_error is not None else "NO_UNION_CANDIDATE")
+        ) from last_error
     if origin is tuple:
         if not isinstance(value, list):
             raise ValueError("PROOF_REPLAY_BUNDLE_TUPLE_FIELD_INVALID")
