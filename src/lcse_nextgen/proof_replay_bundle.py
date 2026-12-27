@@ -121,7 +121,13 @@ def _hydrate(annotation: Any, value: Any) -> Any:
         item_type = args[0] if args else Any
         return origin(_hydrate(item_type, item) for item in value)
     if isinstance(annotation, type) and issubclass(annotation, Enum):
-        return annotation(value)
+        try:
+            return annotation(value)
+        except ValueError as exc:
+            raise ValueError(
+                "PROOF_REPLAY_BUNDLE_ENUM_HYDRATION_FAILED:"
+                + annotation.__name__ + ":" + str(value)
+            ) from exc
     if isinstance(annotation, type) and is_dataclass(annotation):
         if not isinstance(value, Mapping):
             raise ValueError("PROOF_REPLAY_BUNDLE_DATACLASS_FIELD_INVALID")
