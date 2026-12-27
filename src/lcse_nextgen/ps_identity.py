@@ -1722,16 +1722,27 @@ class PIdIdentityProofNodeVerifier:
         receipt_by_ref = {
             item.evidence_id: item for item in evidence_snapshot.verification_receipts
         }
+        from .evidence import EvidenceGraph
+        try:
+            evidence_graph = EvidenceGraph(
+                evidence_snapshot.claims,
+                evidence_snapshot.records,
+                verification_receipts=evidence_snapshot.verification_receipts,
+                revocation_receipts=evidence_snapshot.revocation_receipts,
+                verifier=source_resolver.evidence_verifier,
+                revocation_verifier=source_resolver.revocation_verifier,
+                source_snapshot_digest=evidence_snapshot.snapshot_digest,
+                source_tenant_ref=scope_snapshot.tenant_ref,
+            )
+        except (TypeError, ValueError):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_EVIDENCE_GRAPH_INVALID")
         for evidence_ref in provenance_target_refs:
-            target_record = records[evidence_ref]
-            target_receipt = receipt_by_ref.get(evidence_ref)
             if (
                 evidence_domain_by_ref.get(evidence_ref) is None
                 or evidence_domain_by_ref[evidence_ref].status != "ACTIVE"
-                or target_receipt is None
-                or source_resolver.evidence_verifier.verify(
-                    target_record, target_receipt, now=instant,
-                ) is not True
+                or not evidence_graph.verify_record(
+                    evidence_ref, scope_snapshot.scope_id, now=instant,
+                )
             ):
                 return result("REJECTED", "P_ID_COUNTERFACTUAL_TARGET_EVIDENCE_NOT_VERIFIED")
         try:

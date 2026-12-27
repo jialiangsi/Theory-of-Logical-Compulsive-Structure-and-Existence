@@ -1502,7 +1502,7 @@ def test_counterfactual_denial_rejects_wrong_target_provenance():
         expected_contract_ref=support["denial_contract"].contract_ref,
         now=NOW,
     )
-    assert result.status == "REJECTED"
+    assert result.status == "REJECTED", result
     assert result.issues == ("P_ID_COUNTERFACTUAL_DENIAL_PROVENANCE_MISMATCH",)
 
 
