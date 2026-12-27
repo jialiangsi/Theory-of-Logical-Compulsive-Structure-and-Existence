@@ -3086,38 +3086,9 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
 
         proof_ref = "proof:counterfactual-denial:v6-source-task"
         source_scope_template = state["source_a"]["scope_snapshot"]
-        source_target_contract = state["local_authority"].sign(
-            tenant_ref=source_scope_template.tenant_ref,
-            scope_id=source_scope_template.scope_id,
-            target_ref=source_scope_template.target_ref,
-            semantic_version=source_scope_template.semantic_domain.semantic_version,
-            expected_structure_ref="structure:" + participant_ref,
-            expected_effect="P_ID_COUNTERFACTUAL_DENIAL_PROVEN",
-            expected_assignment_digest=digest({
-                "proof_ref": proof_ref,
-                "counterfactual_scope_digest": counterfactual_scope.scope_digest,
-                "counterfactual_evidence_snapshot_digest": counterfactual_snapshot.snapshot_digest,
-            }),
-            required_assumption_refs=(),
-            required_proof_refs=(),
-            required_identity_target_refs=(participant_ref,),
-            relation_constraint_assignment_digest=None,
-            ecological_relation_artifact_digest=None,
-            issued_at=(now - timedelta(minutes=1)).isoformat(),
-            expires_at=(now + timedelta(hours=1)).isoformat(),
-        )
-        source_parameters = dict(source_scope_template.parameter_digests)
-        source_parameters["target_contract"] = digest(source_target_contract.contract_ref)
-        source_scope_snapshot = replace(
-            source_scope_template,
-            target_contract_ref=source_target_contract.contract_ref,
-            parameter_digests=tuple(sorted(source_parameters.items())),
-        )
-        source_scope = source_scope_snapshot.to_local_scope()
-
-        denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
+        preliminary_certificate = build_p_id_counterfactual_denial_certificate_v2(
             proof_ref=proof_ref,
-            scope_digest=source_scope.scope_digest,
+            scope_digest=source_scope_template.to_local_scope().scope_digest,
             source_identity_certificate=source_identity_certificate,
             relation_ref=state["relation_artifact_ref"],
             denied_target_ref=denied_target_ref,
@@ -3140,6 +3111,38 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             checker_version=identity_receipt.checker_version,
             p_id_reference_rule_digest=p_id_binding.rule_digest,
             created_at=now.isoformat(),
+        )
+        root_node = next(
+            item for item in preliminary_certificate.nodes
+            if item.node_ref == preliminary_certificate.root_node_ref
+        )
+        source_target_contract = state["local_authority"].sign(
+            tenant_ref=source_scope_template.tenant_ref,
+            scope_id=source_scope_template.scope_id,
+            target_ref=source_scope_template.target_ref,
+            semantic_version=source_scope_template.semantic_domain.semantic_version,
+            expected_structure_ref=root_node.output_structure["structure_ref"],
+            expected_effect=root_node.output_structure["effect"],
+            expected_assignment_digest=digest(root_node.output_structure["assignment"]),
+            required_assumption_refs=preliminary_certificate.assumption_refs,
+            required_proof_refs=(),
+            required_identity_target_refs=(participant_ref,),
+            relation_constraint_assignment_digest=None,
+            ecological_relation_artifact_digest=None,
+            issued_at=(now - timedelta(minutes=1)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+        source_parameters = dict(source_scope_template.parameter_digests)
+        source_parameters["target_contract"] = digest(source_target_contract.contract_ref)
+        source_scope_snapshot = replace(
+            source_scope_template,
+            target_contract_ref=source_target_contract.contract_ref,
+            parameter_digests=tuple(sorted(source_parameters.items())),
+        )
+        source_scope = source_scope_snapshot.to_local_scope()
+        denial_certificate = replace(
+            preliminary_certificate,
+            scope_digest=source_scope.scope_digest,
         )
         assert denial_certificate.validate() == ()
 
