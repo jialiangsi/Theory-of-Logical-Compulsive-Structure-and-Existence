@@ -156,7 +156,14 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             value.setdefault("relation_constraint_element_bindings_digest", "")
             value.setdefault("artifact_ref", "")
         if set(value) != declared:
-            raise ValueError("PROOF_REPLAY_BUNDLE_DATACLASS_FIELDS_INVALID")
+            missing = sorted(declared - set(value))
+            unexpected = sorted(set(value) - declared)
+            raise ValueError(
+                "PROOF_REPLAY_BUNDLE_DATACLASS_FIELDS_INVALID:"
+                + annotation.__name__
+                + "|missing=" + ",".join(missing)
+                + "|unexpected=" + ",".join(unexpected)
+            )
         hydrated_fields = {}
         for field in fields(annotation):
             if not field.init:
