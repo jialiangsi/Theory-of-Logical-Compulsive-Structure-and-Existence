@@ -1461,6 +1461,31 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                     and getattr(item, "identity_record", None) is not None
                     and getattr(item.identity_record, "receipt", None) is not None
                 }))
+                # profile.verify_ecological_artifacts() has just independently
+                # authenticated every direct and transitive source attestation.
+                # Pass the actual verified direct local-proof refs into the
+                # semantic kernel; never manufacture a "verified" set by
+                # copying the artifact's own required_proof_refs declaration.
+                verified_proof_refs = tuple(sorted({
+                    item.binding.proof_ref
+                    for item in relation_attestations
+                    if item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
+                    and not getattr(item, "parent_proof_ref", "")
+                }))
+                declared_required_proof_refs = tuple(sorted(
+                    getattr(artifact, "required_proof_refs", ())
+                ))
+                if verified_proof_refs != declared_required_proof_refs:
+                    return CheckerDecision(
+                        checker_ref=profile.checker_ref,
+                        checker_version=profile.checker_version,
+                        status=ProofRevalidationStatus.INCONCLUSIVE,
+                        certificate_digest=bundle.certificate.certificate_digest,
+                        dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                        evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                        assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                        input_bundle_digest=bundle.bundle_digest,
+                    )
                 semantic_result = verify_ecological_relation_semantics(
                     constraint=constraints[0],
                     scope_snapshot=bundle.new_scope_snapshot,
@@ -1468,7 +1493,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                     participant_identity_evidence=participant_identity_evidence,
                     artifact=artifact,
                     proof_reference_attestations=relation_attestations,
-                    verified_proof_refs=tuple(getattr(artifact, "required_proof_refs", ())),
+                    verified_proof_refs=verified_proof_refs,
                     verified_p_id_receipt_refs=verified_p_id_receipt_refs,
                     relation_certificate=bundle.certificate,
                 )
