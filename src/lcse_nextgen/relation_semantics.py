@@ -639,7 +639,7 @@ class EcologicalRelationProofInputs:
     same_logic_layer_ref: str = ""
     same_goal_ref: str = ""
     same_boundary_ref: str = ""
-    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = ()
+    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput | EcologicalRelationConstraintElementProofInputV2, ...] = ()
 
 
 def ecological_relation_assignment_digest(
@@ -647,7 +647,7 @@ def ecological_relation_assignment_digest(
     relation_constraint_basis_digest: str,
     proof_obligation_kinds: tuple[str, ...],
     required_proof_refs: tuple[str, ...],
-    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = (),
+    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput | EcologicalRelationConstraintElementProofInputV2, ...] = (),
     environment_parameter_ref: str = "",
     environment_parameter_proof_ref: str = "",
     parameter_boundary_digest: str = "",
@@ -684,7 +684,7 @@ class EcologicalRelationConstraint:
     proof_target_contract_ref: str
     proof_obligation_kinds: tuple[str, ...]
     required_proof_refs: tuple[str, ...]
-    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = ()
+    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput | EcologicalRelationConstraintElementProofInputV2, ...] = ()
     environment_parameter_ref: str = ""
     environment_parameter_proof_ref: str = ""
     parameter_boundary_digest: str = ""
@@ -748,7 +748,10 @@ class EcologicalRelationConstraint:
             if obligations_valid and element_obligations.intersection(self.proof_obligation_kinds):
                 issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDINGS_REQUIRED")
         elif any(
-            not isinstance(item, EcologicalRelationConstraintElementProofInput)
+            not isinstance(
+                item,
+                (EcologicalRelationConstraintElementProofInput, EcologicalRelationConstraintElementProofInputV2),
+            )
             or item.validate()
             for item in bindings
         ):
@@ -759,6 +762,7 @@ class EcologicalRelationConstraint:
                 ref for item in bindings for ref in (
                     item.constraint_proof_ref, item.minimality_proof_ref,
                     item.non_substitution_proof_ref,
+                    *getattr(item, "p_id_denial_proof_refs", ()),
                 )
             )
             if (
@@ -773,6 +777,16 @@ class EcologicalRelationConstraint:
                 or not proof_refs_valid
                 or not obligations_valid
                 or not set(binding_proofs).issubset(set(self.required_proof_refs))
+                or any(
+                    isinstance(item, EcologicalRelationConstraintElementProofInputV2)
+                    and (
+                        item.relation_ref != self.relation_ref
+                        or {ref for ref, _ in item.participant_projection_digests}
+                            != set(self.participant_refs)
+                        or not set(item.ca_participant_refs).issubset(set(self.participant_refs))
+                    )
+                    for item in bindings
+                )
                 or not element_obligations.issubset(set(self.proof_obligation_kinds))
             ):
                 issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDING_COVERAGE_INVALID")
@@ -864,7 +878,7 @@ class EcologicalRelationPreconditionResult:
     issues: tuple[str, ...]
     relation_kind: EcologicalRelationKind | None = None
     proof_obligation_kinds: tuple[str, ...] = ()
-    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput, ...] = ()
+    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput | EcologicalRelationConstraintElementProofInputV2, ...] = ()
     environment_parameter_ref: str = ""
     environment_parameter_proof_ref: str = ""
     parameter_boundary_digest: str = ""
