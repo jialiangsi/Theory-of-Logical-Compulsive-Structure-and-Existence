@@ -996,7 +996,7 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
     contract = authority.sign(
         tenant_ref=TENANT, scope_id=SCOPE, target_ref=TARGET,
         semantic_version=SEMANTICS,
-        expected_structure_ref="structure:object:root",
+        expected_structure_ref="structure:" + STRUCTURE,
         expected_effect="P_ID_COUNTERFACTUAL_DENIAL_PROVEN",
         required_identity_target_refs=(),
         issued_at=(NOW - timedelta(hours=1)).isoformat(),
@@ -1014,7 +1014,7 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
         scope_digest=scope.scope_digest,
         claim_ref=ROOT_CLAIM,
         evidence_refs=base_proof.evidence_refs,
-        target_structure_ref="object:root",
+        target_structure_ref=STRUCTURE,
         identity_contract_ref=contract_ref,
         receipt_ref="p-id-receipt-sha256:" + "d" * 64,
         certificate_ref="ps-certificate-sha256:" + "e" * 64,
@@ -1032,7 +1032,7 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
     counterfactual_contract_ref = "ps-identity-contract-sha256:" + "f" * 64
     counterfactual_evidence_digest = base_checker.evidence_store.snapshot().snapshot_digest
     witness_body = {
-        "source_ref": "object:root",
+        "source_ref": STRUCTURE,
         "target_ref": "object:denied",
         "denied_target_ref": "object:denied",
         "relation_ref": "relation:counterfactual-checker",
@@ -1155,8 +1155,8 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
         idempotency_key=task.task_id, heartbeat=lambda: None,
     )
     assert checker.p_id_identity_node_verifier.calls == [
-        ("P_ID_COUNTERFACTUAL_DENIAL", "FINITE_RULE", "object:root"),
+        ("P_ID_COUNTERFACTUAL_DENIAL", "FINITE_RULE", STRUCTURE),
     ]
     assert decision.status is ProofRevalidationStatus.PASS
-    assert decision.instance_ref == "object:root"
+    assert decision.instance_ref == STRUCTURE
 
