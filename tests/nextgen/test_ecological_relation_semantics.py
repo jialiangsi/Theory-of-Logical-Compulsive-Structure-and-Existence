@@ -1019,4 +1019,6 @@ def test_r01_element_counterfactual_frame_binds_one_element_and_collapsed_relati
     assert frame.validate() == ()
 
     invalid = replace(frame, remaining_element_refs=("constraint:r01:element:beta",))
-    assert "ECOLOGICAL_ELEMENT_COUNTERFACTUAL_REMAINING_ELEMENTS_INVALID" in invalid.validate()
+    assert "ECOLOGICAL_ELEMENT_COUNTERFACTUAL_RELATION_BASIS_DIGEST_MISMATCH" in invalid.validate()
+    invalid_shape = replace(frame, remaining_element_refs=("not-a-constraint-ref",))
+    assert "ECOLOGICAL_ELEMENT_COUNTERFACTUAL_REMAINING_ELEMENTS_INVALID" in invalid_shape.validate()
