@@ -83,3 +83,51 @@ Do not merge these evidence domains into one undifferentiated node-level list. D
 A unit is ACCEPTED only when its normative contract, canonical implementation, independent verifier, positive/negative/adversarial tests, persistence/integration evidence where applicable, and immutable CI/checkpoint references agree. Code presence, a schema, a private helper, or a passing focused test alone is not acceptance.
 
 One canonical owner per engineering responsibility. Cross-cutting utilities must be shared; do not fork duplicate implementations under similar names. Every completed unit must receive a closeout record and tests must not be endlessly re-run as a substitute for advancing to the next open unit.
+
+
+## 2026-12-28 JST authoritative resume checkpoint — supersedes earlier live facts above
+
+**This is the latest verified engineering checkpoint.** Earlier SHA, pushed_at, CI and R01.1 status statements in this file are historical unless repeated here.
+
+### Live source of truth
+
+- Repository API `pushed_at`: `2026-12-27T15:35:43Z`.
+- Only authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`.
+- Latest pushed engineering branch: `research/r01-proof-certificate-v2-recovery-2026-12-27`.
+- Exact HEAD: `163499d51bb1b0e1a968f8d755d046921559642c52359d9ca146e6ad235513fd`.
+- The default `main` branch is not the engineering baseline. The older `research/open-domain-application-closure-2026-12-26` branch remains at `e14235f...`, whose ProofCertificateV2 module was corrupted by a duplicate append. The recovery branch restores the canonical module while retaining the other development changes.
+- The work-unit ledger was synchronized immediately after this HEAD in commit `4aa541f74cd5b6fd3a6b9f4ebb762fa176e97ce1e3f8b2c854800e4482dd4365`. That documentation commit is now the branch tip; re-query the live branch ref before any further work.
+
+### Repair and CI
+
+- `src/lcse_nextgen/proof_certificate_v2.py`: one canonical 867-line implementation; no duplicate top-level classes/builders; malformed concatenated function token removed.
+- Identity certificate builder now uses its declared `evidence_refs`.
+- Counterfactual denial node and source-task certificate carry only denial-frame evidence refs; source P_id evidence remains on the separately attested identity leaf.
+- Exact code HEAD `163499d...` CI run [52131180190](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52131180190) passed all five jobs: Python 3.11/3.12/3.13, PostgreSQL 16 tenant-RLS/store integration and Alpha Compose.
+- Python 3.11/3.12/3.13: each 1006 passed, 7 skipped (the seven PostgreSQL tests skip in Python-only jobs because psycopg is absent there; PostgreSQL has its own passing job). Alpha Compose: 83 passed.
+
+### Closed child units and exact boundary
+
+- `ODC-05-R01.1-CF-01A`: accepted evidence-backed counterfactual fixture construction and projector recomputation.
+- `ODC-05-R01.1-CF-01B`: accepted typed ProofCertificateV2 denial node and existing finite-checker dispatch.
+- `ODC-05-R01.1-CF-01C`: accepted positive source-task V6 replay through the actual isolated `SubprocessIndependentProofChecker`, using the signed participant P_id attestation and exact counterfactual scope/evidence frame; PASS is bound to the bundle digest and the task is attached to the existing two-participant A/B/C relation fixture.
+- The verifier-level failure suite covers wrong target, UNKNOWN, CONFLICT, witness tampering, scope-anchor drift and denial evidence out of snapshot. The complete worker/root/admission/PostgreSQL adversarial matrix is not thereby closed.
+- R01.1 is ACCEPTED for this bounded source-task denial replay. R01.2 is ACCEPTED for schema/5 typed artifact plus twelve canonical obligations, not for complete root semantics.
+- R01.3 remains OPEN: schema/5 relation-root V6 replay has not achieved an independently accepted positive PASS. The worker's INCONCLUSIVE result while public R01 availability remains `DECLARED_NOT_FORMALIZED` is intentional fail-closed behavior.
+- R01.4 remains PARTIAL: PostgreSQL artifact transport/readback exists; durable coordinator → admission SATISFIED → authorized SIR handoff is not accepted.
+- R01.5 remains OPEN. Parent R01 remains PARTIAL. R02–R11 remain gated. Global #5/#6 are the only already-formalized same-rank relations. ODC-05 is not closed; formal SCO has not begun.
+
+### Exact next task — R01.3 semantic-to-worker closure
+
+1. Audit `_environment_derivation_semantics` in `ecological_relation_semantics.py` against the source definition of global relation #1 and the full R_meta contract.
+2. Inspect whether each of the twelve obligation witnesses is backed by a semantically meaningful, independently replayed source proof and a trusted, versioned RuleProtocol rule—not merely a proof-ref string or a model-authored witness-shaped assignment.
+3. Verify the root worker receives the exact verified proof-ref set; do not infer verification merely by copying `artifact.required_proof_refs` into a parameter named `verified_proof_refs`.
+4. Integrate a schema/5 artifact into the existing isolated V6 worker using actual signed P_id and local-proof attestations, frozen scope/evidence/rule snapshots and the existing ProofCertificateV2 DAG. Do not create a parallel proof checker or synthetic second harness.
+5. Only after the independent root replay and adversarial tests pass may R01 public availability be promoted to FORMALIZED. A private fixture returning PROVEN is not sufficient.
+6. Then complete R01.4 and R01.5; only after all R01 subunits are accepted begin R02–R11.
+
+### Theory boundary to preserve
+
+The source taxonomy separates participant P(S), relation R and relation-identity requirements R(S_n). R(S_n) must be derived from participant-exclusive P(S) boundaries and the inter-structure boundary, never by splitting the relation's verbal definition or inserting R(S_n) into P(S). Relation-level and each candidate relation requirement must pass double-negation, non-substitutability and exclusive-boundary checks. Source #1 environment derivation requires the source's P(S) to remain complete and unchanged under anchored extra environment parameters, while independently identified target structures necessarily emerge; each target's counterfactual denial must collapse a source core requirement. This differs from environment evolution (source core reorganizes/collapses and category changes), necessary causal-position generation (no external environment and one-way irreversibility), and symbiosis (mutual necessity and synchronous emergence/failure).
+
+The unified meta-logic document is still a 0.1.0-draft crosswalk, not a completed generic executable kernel. Its 13 R_meta dimensions remain applicable across all stages, not only preflight identity reduction. Keep T/F/U/C distinct; formal proof does not establish external factual truth; bounded-domain completeness must not be described as arbitrary open-domain completeness.
