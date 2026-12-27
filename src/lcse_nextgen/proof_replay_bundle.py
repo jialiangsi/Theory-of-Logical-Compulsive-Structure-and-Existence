@@ -312,6 +312,66 @@ class EcologicalCounterfactualFrameV1:
 
 
 @dataclass(frozen=True)
+class EcologicalRelationElementCounterfactualFrameV1(EcologicalCounterfactualFrameV1):
+    """V6 frame for denying one exact R(S_n) element while preserving the other elements."""
+
+    denied_constraint_ref: str
+    remaining_element_refs: tuple[str, ...]
+    counterfactual_relation_constraint_basis_digest: str
+    counterfactual_relation_basis_digest: str
+
+    def validate(self) -> tuple[str, ...]:
+        issues = list(super().validate())
+        if (
+            not isinstance(self.denied_constraint_ref, str)
+            or not self.denied_constraint_ref.startswith("constraint:")
+            or not self.denied_constraint_ref.strip()
+        ):
+            issues.append("ECOLOGICAL_ELEMENT_COUNTERFACTUAL_DENIED_CONSTRAINT_REF_INVALID")
+        if (
+            not isinstance(self.remaining_element_refs, tuple)
+            or self.remaining_element_refs != tuple(sorted(set(self.remaining_element_refs)))
+            or any(
+                not isinstance(ref, str) or not ref.startswith("constraint:")
+                or not ref.strip() for ref in self.remaining_element_refs
+            )
+            or self.denied_constraint_ref in self.remaining_element_refs
+        ):
+            issues.append("ECOLOGICAL_ELEMENT_COUNTERFACTUAL_REMAINING_ELEMENTS_INVALID")
+        if (
+            not _valid_digest(self.counterfactual_relation_constraint_basis_digest)
+            or not _valid_digest(self.counterfactual_relation_basis_digest)
+        ):
+            issues.append("ECOLOGICAL_ELEMENT_COUNTERFACTUAL_RELATION_BASIS_DIGEST_INVALID")
+        if isinstance(self.scope_snapshot, OpenDomainScopeSnapshot) and not self.scope_snapshot.validate():
+            relation_refs = {
+                item.semantic_ref for item in self.scope_snapshot.semantic_domain.bindings
+                if item.kind == "RELATION"
+            }
+            if self.relation_ref not in relation_refs:
+                issues.append("ECOLOGICAL_ELEMENT_COUNTERFACTUAL_RELATION_IDENTITY_MISSING")
+            if any(
+                getattr(item, "relation_ref", None) == self.relation_ref
+                for item in self.scope_snapshot.relation_constraints
+            ):
+                issues.append("ECOLOGICAL_ELEMENT_COUNTERFACTUAL_RELATION_NOT_COLLAPSED")
+            expected_basis_digest = digest({
+                "schema": "lcse-rsn-counterfactual-relation-basis/1",
+                "relation_ref": self.relation_ref,
+                "denied_constraint_ref": self.denied_constraint_ref,
+                "remaining_element_refs": self.remaining_element_refs,
+                "counterfactual_relation_constraint_basis_digest":
+                    self.counterfactual_relation_constraint_basis_digest,
+                "counterfactual_scope_digest": self.scope_snapshot.scope_digest,
+                "counterfactual_evidence_snapshot_digest":
+                    self.evidence_snapshot.snapshot_digest,
+            })
+            if self.counterfactual_relation_basis_digest != expected_basis_digest:
+                issues.append("ECOLOGICAL_ELEMENT_COUNTERFACTUAL_RELATION_BASIS_DIGEST_MISMATCH")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
 class ProofReplayInputBundle:
     trust_profile_ref: str
     created_at: str
@@ -650,7 +710,10 @@ class ProofReplayInputBundle:
             issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAMES_INVALID")
         else:
             frames = self.ecological_counterfactual_frames
-            frame_keys = tuple((item.relation_ref, item.denied_target_ref) for item in frames)
+            frame_keys = tuple((
+                item.relation_ref, item.denied_target_ref,
+                getattr(item, "denied_constraint_ref", ""),
+            ) for item in frames)
             if frame_keys != tuple(sorted(set(frame_keys))):
                 issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAMES_NOT_CANONICAL")
             if frames and not isinstance(self.new_scope_snapshot, OpenDomainScopeSnapshot):
@@ -694,6 +757,50 @@ class ProofReplayInputBundle:
                         } != base_objects - {frame.denied_target_ref}
                     ):
                         issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAME_BASE_MISMATCH")
+                    if isinstance(frame, EcologicalRelationElementCounterfactualFrameV1):
+                        relation_constraints = tuple(
+                            item for item in base.relation_constraints
+                            if getattr(item, "relation_ref", None) == frame.relation_ref
+                        )
+                        if len(relation_constraints) != 1:
+                            issues.append("PROOF_REPLAY_BUNDLE_ELEMENT_FRAME_BASE_RELATION_MISSING")
+                            continue
+                        base_constraint = relation_constraints[0]
+                        base_elements = tuple(
+                            getattr(base_constraint, "relation_constraint_element_bindings", ())
+                        )
+                        denied_elements = tuple(
+                            item for item in base_elements
+                            if getattr(item, "constraint_ref", None) == frame.denied_constraint_ref
+                        )
+                        remaining_refs = tuple(sorted(
+                            getattr(item, "constraint_ref", "")
+                            for item in base_elements
+                            if getattr(item, "constraint_ref", None) != frame.denied_constraint_ref
+                        ))
+                        if (
+                            len(denied_elements) != 1
+                            or getattr(denied_elements[0], "schema_version", "")
+                                != "lcse-rsn-element-proof-input/2"
+                            or remaining_refs != frame.remaining_element_refs
+                            or frame.denied_target_ref not in tuple(base_constraint.participant_refs)
+                            or not set(denied_elements[0].ca_participant_refs).issubset(
+                                set(frame_scope.identity_target_refs)
+                            )
+                            or getattr(denied_elements[0], "counterfactual_scope_digest", None)
+                                != frame_scope.scope_digest
+                            or getattr(denied_elements[0], "counterfactual_evidence_snapshot_digest", None)
+                                != frame.evidence_snapshot.snapshot_digest
+                            or getattr(denied_elements[0], "counterfactual_object_domain_digest", None)
+                                != frame_scope.object_domain.snapshot_digest
+                            or getattr(denied_elements[0], "counterfactual_relation_constraint_basis_digest", None)
+                                != frame.counterfactual_relation_constraint_basis_digest
+                            or getattr(denied_elements[0], "counterfactual_relation_basis_digest", None)
+                                != frame.counterfactual_relation_basis_digest
+                            or getattr(denied_elements[0], "remaining_element_refs", None)
+                                != frame.remaining_element_refs
+                        ):
+                            issues.append("PROOF_REPLAY_BUNDLE_ELEMENT_FRAME_BINDING_MISMATCH")
             denial_nodes = tuple(
                 node for node in self.certificate.nodes
                 if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
@@ -702,6 +809,7 @@ class ProofReplayInputBundle:
                 (
                     node.output_structure.get("assignment", {}).get("relation_ref", ""),
                     node.output_structure.get("assignment", {}).get("denied_target_ref", ""),
+                    node.output_structure.get("assignment", {}).get("denied_constraint_ref", ""),
                 )
                 for node in denial_nodes
             ))
@@ -1160,7 +1268,7 @@ class ProofReplayInputBundleBuilder:
         self, plan: ProofRevalidationPlan, task: ProofRevalidationTask,
         proof: LocalProofRecord, certificate: ProofCertificateV2, *,
         ecological_proof_reference_attestations: tuple[EcologicalProofReferenceAttestation, ...] = (),
-        ecological_counterfactual_frames: tuple[EcologicalCounterfactualFrameV1, ...] = (),
+        ecological_counterfactual_frames: tuple[EcologicalCounterfactualFrameV1 | EcologicalRelationElementCounterfactualFrameV1, ...] = (),
     ) -> ProofReplayInputBundle:
         if (
             not isinstance(plan, ProofRevalidationPlan) or plan.validate()
