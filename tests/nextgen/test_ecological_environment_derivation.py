@@ -494,6 +494,8 @@ def _world(*, with_test_support=False):
         boundary_digest=boundary.boundary_digest,
         counterfactual_scope_digest=denial_scope_digest,
         counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+        counterfactual_contract_ref=denial_contract.contract_ref,
+        counterfactual_projection_digest=denial_projection.projection_digest,
         candidate_language_digest=denial_language_digest,
         selected_predicate_refs=selected_predicates,
         universe=denial_universe,
@@ -517,6 +519,7 @@ def _world(*, with_test_support=False):
             "counterfactual_candidate_language_digest": denial_language_digest,
             "counterfactual_selected_predicate_refs_digest": digest(selected_predicates),
             "counterfactual_truth_table_digest": digest(denial_witness.body()["truth_table"]),
+        "counterfactual_contract_ref": denial_contract.contract_ref,
         },
         "effect": "LOCAL_PROOF:PROVEN",
     }

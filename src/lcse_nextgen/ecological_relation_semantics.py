@@ -62,9 +62,11 @@ class EcologicalEnvironmentDenialWitnessV1:
     truth_table: tuple[tuple[str, tuple[tuple[str, FourValue], ...]], ...]
     denial_evidence_refs: tuple[str, ...]
     witness_digest: str
+    counterfactual_contract_ref: str = ""
+    counterfactual_projection_digest: str = ""
 
     def payload(self) -> dict[str, Any]:
-        return {
+        payload = {
             "schema": "lcse-ecological-environment-denial-witness/1",
             "source_ref": self.source_ref,
             "target_ref": self.target_ref,
@@ -81,6 +83,12 @@ class EcologicalEnvironmentDenialWitnessV1:
             ],
             "denial_evidence_refs": list(self.denial_evidence_refs),
         }
+        # Optional extension preserves the digest of previously issued /1 bodies.
+        if self.counterfactual_contract_ref:
+            payload["counterfactual_contract_ref"] = self.counterfactual_contract_ref
+        if self.counterfactual_projection_digest:
+            payload["counterfactual_projection_digest"] = self.counterfactual_projection_digest
+        return payload
 
     def body(self) -> dict[str, Any]:
         return {**self.payload(), "witness_digest": self.witness_digest}
@@ -120,6 +128,8 @@ class EcologicalEnvironmentDenialWitnessV1:
                 truth_table=truth_table,
                 denial_evidence_refs=tuple(value["denial_evidence_refs"]),
                 witness_digest=value["witness_digest"],
+                counterfactual_contract_ref=value.get("counterfactual_contract_ref", ""),
+                counterfactual_projection_digest=value.get("counterfactual_projection_digest", ""),
             )
         except (KeyError, TypeError, ValueError, IndexError, AttributeError):
             return None
@@ -141,6 +151,26 @@ class EcologicalEnvironmentDenialWitnessV1:
         ):
             if not isinstance(value, str) or len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
                 issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_" + name + "_DIGEST_INVALID")
+        if (
+            bool(self.counterfactual_contract_ref) != bool(self.counterfactual_projection_digest)
+            or (
+                self.counterfactual_contract_ref
+                and (
+                    not isinstance(self.counterfactual_contract_ref, str)
+                    or not self.counterfactual_contract_ref.strip()
+                    or any(ch.isspace() or ord(ch) < 32 for ch in self.counterfactual_contract_ref)
+                )
+            )
+            or (
+                self.counterfactual_projection_digest
+                and (
+                    not isinstance(self.counterfactual_projection_digest, str)
+                    or len(self.counterfactual_projection_digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in self.counterfactual_projection_digest)
+                )
+            )
+        ):
+            issues.append("ECOLOGICAL_ENVIRONMENT_DENIAL_COUNTERFACTUAL_PROJECTION_BINDING_INVALID")
         if (
             not isinstance(self.selected_predicate_refs, tuple)
             or not self.selected_predicate_refs
@@ -682,7 +712,13 @@ def _verify_environment_denial_witness(
             assignment.get("counterfactual_scope_digest") != witness.counterfactual_scope_digest
             or assignment.get("counterfactual_evidence_snapshot_digest")
                 != witness.counterfactual_evidence_snapshot_digest
-            or assignment.get("counterfactual_projection_digest") is None
+            or assignment.get("counterfactual_projection_digest")
+                != witness.counterfactual_projection_digest
+            or (
+                witness.counterfactual_contract_ref
+                and assignment.get("counterfactual_contract_ref")
+                    != witness.counterfactual_contract_ref
+            )
             or assignment.get("counterfactual_candidate_language_digest")
                 != witness.candidate_language_digest
             or assignment.get("counterfactual_selected_predicate_refs_digest")
