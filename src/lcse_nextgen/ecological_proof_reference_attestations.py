@@ -281,19 +281,21 @@ class EcologicalProofReferenceAttestation:
                     and isinstance(root_node.output_structure, Mapping)
                     else None
                 )
+                root_assignment = (
+                    root_output.get("assignment", {})
+                    if isinstance(root_output, Mapping) else None
+                )
                 if (
                     root_output is None
+                    or not isinstance(root_assignment, Mapping)
                     or root_output.get("structure_ref") != contract.expected_structure_ref
                     or root_output.get("effect") != contract.expected_effect
-                    or digest(root_output.get("assignment", {}))
-                        != contract.expected_assignment_digest
+                    or digest(root_assignment) != contract.expected_assignment_digest
                     or (
                         bool(self.binding.semantic_role)
                         and (
-                            root_output.get("assignment", {}).get("semantic_role")
-                                != self.binding.semantic_role
-                            or root_output.get("assignment", {}).get("subject_ref")
-                                != self.binding.subject_ref
+                            root_assignment.get("semantic_role") != self.binding.semantic_role
+                            or root_assignment.get("subject_ref") != self.binding.subject_ref
                         )
                     )
                 ):
