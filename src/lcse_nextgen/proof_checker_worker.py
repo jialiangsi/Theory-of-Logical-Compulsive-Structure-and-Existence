@@ -1714,6 +1714,14 @@ def main(argv=None) -> int:
         code = detail if detail and all(
             char.isupper() or char.isdigit() or char == "_" for char in detail
         ) else "UNCLASSIFIED"
+        if isinstance(exc, NameError):
+            parts = str(exc).split("'")
+            if len(parts) >= 3 and parts[1]:
+                missing = "".join(
+                    char.upper() if char.isalnum() else "_"
+                    for char in parts[1]
+                )
+                code = "WORKER_NAME_ERROR_" + missing[:64]
         sys.stderr.write(type(exc).__name__ + ":" + code + "\n")
         return 2
 
