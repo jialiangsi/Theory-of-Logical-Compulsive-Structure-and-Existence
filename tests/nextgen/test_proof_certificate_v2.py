@@ -227,7 +227,6 @@ def make_p_id_identity_certificate_v2(selected_predicate_refs=None):
         rule_snapshot_digest="4" * 64,
         candidate_language_digest="5" * 64,
         checker_version="eag-ps-checker:0.2.0",
-        p_id_reference_rule_digest="a" * 64,
         created_at="2026-12-23T12:00:00+00:00",
         selected_predicate_refs=selected_predicate_refs,
     )

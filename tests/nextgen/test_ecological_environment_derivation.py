@@ -533,7 +533,6 @@ def _world(*, with_test_support=False):
         rule_snapshot_digest=source_identity_receipt.rule_snapshot_digest,
         candidate_language_digest=source_identity_receipt.candidate_language_digest,
         checker_version=source_identity_receipt.checker_version,
-        p_id_reference_rule_digest="a" * 64,
         created_at=NOW.isoformat(),
         selected_predicate_refs=tuple(sorted(
             set(expanded_identity_record_a.certificate_payload["selected"])
@@ -557,6 +556,7 @@ def _world(*, with_test_support=False):
         evidence_refs=denial_source_evidence_refs,
         witness_body=denial_witness.body(),
         checker_version=source_identity_receipt.checker_version,
+        p_id_reference_rule_digest="a" * 64,
         created_at=NOW.isoformat(),
     )
     assert denial_certificate.validate() == ()
