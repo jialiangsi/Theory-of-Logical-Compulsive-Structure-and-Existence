@@ -3018,7 +3018,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
     )
     from lcse_nextgen.locality import LocalProofRecord, ProofKind, ScopeExpansionDelta
     from lcse_nextgen.proof_replay_bundle import (
-        EcologicalCounterfactualFrameV1,
+        EcologicalCounterfactualFrameV1, ProofReplayInputBundle,
     )
     from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
     from lcse_nextgen.proof_certificate_v2 import P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
@@ -3373,6 +3373,8 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             ecological_counterfactual_frames=(frame,),
         )
         assert bundle.validate() == ()
+        roundtripped_bundle = ProofReplayInputBundle.from_payload(bundle.to_payload())
+        assert roundtripped_bundle == bundle
         decision = state["worker"].check_with_bundle(
             plan,
             task,
