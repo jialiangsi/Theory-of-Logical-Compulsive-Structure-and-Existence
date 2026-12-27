@@ -667,3 +667,34 @@ Continue with R01.3 only. Audit the existing private `_environment_derivation_se
 ### Unified meta-logic boundary reminder
 
 The current `UNIFIED_META_LOGIC_AND_STRUCTURAL_OPERATION.md` is version 0.1.0-draft. Its `R_meta` dimensions—Reference, Scope, WellFormedness, Identity, CoreRequirements, CategoryBoundary, RelationValidity, OperationValidity, ChangeValidity, TargetRequirements, Correspondence, EvidenceStatus and Verification—are cross-cutting constraints across input, relation, operation, change, target formation and readback. They are not yet a complete generic executable kernel. For R01, keep participant P(S)/P_id independent from relation R and R(S_n); derive R(S_n) only from independently established participant core boundaries and their inter-structure boundary; require relation-level and each relation-constraint-element double-negation, minimality, non-substitutability and exclusive-boundary evidence. Preserve UNKNOWN/CONFLICT/OUT-OF-SCOPE as distinct fail-closed outcomes. A private helper or witness-shaped payload is not independent semantic proof.
+
+
+## 16. R01.3 semantic-to-worker provenance hardening (2026-12-28 JST)
+
+### Verified code change
+
+- Current code/test HEAD at the start of this unit: `a6e9aa540c76ce094b2c38477fbea2cf8989bf8c4bf91912417c04391b54fe6f`.
+- `proof_checker_worker.evaluate_bundle` previously passed `artifact.required_proof_refs` directly to `verify_ecological_relation_semantics` as `verified_proof_refs`. That parameter name overstated the source of the values.
+- After `profile.verify_ecological_artifacts(bundle)` returns True, the worker now derives the verified direct local-proof ref set from the actual relation-bound `LOCAL_PROOF_CERTIFICATE` attestations with no parent edge, canonicalizes it, and requires exact equality with the artifact's declared `required_proof_refs`. A mismatch returns INCONCLUSIVE before invoking the semantic kernel. The semantic kernel receives only this independently attested set.
+- P_id receipt refs continue to be collected from the relation-bound attestation closure; the trust profile has already verified the direct and nested P_id records and their signatures.
+- Added `test_relation_root_worker_does_not_trust_artifact_declared_proof_refs`, which forces the R01 formalization gate open in a controlled test and proves that a mismatched attestation set is rejected before the semantic kernel can run.
+- CI run [52137181807](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52137181807) passed all five jobs. Python 3.11/3.12/3.13 each report 1007 passed, 7 skipped; PostgreSQL 16 and Alpha Compose passed.
+
+### R01.3 audit findings — not yet root acceptance
+
+The following distinction is mandatory:
+
+1. `_environment_derivation_semantics` is a substantial private bounded semantic evaluator. It recomputes source and target P_id projections, verifies source-core preservation/non-alienation, participant/target independence, environment parameter boundary and snapshot binding, R(S_n) element witness coverage, per-target denial witnesses, durable schema/5 equivalence and relation-root conclusion fields.
+2. `test_environment_derivation_schema5_artifact_is_a_complete_typed_certificate_graph` constructs a typed schema/5 graph and checks twelve obligations; it also exercises PostgreSQL artifact payload round-trip. But its source proof references are assembled by a test-only `_world()` fixture using `SimpleNamespace` proof attestations, and its relation rules are not a complete production RuleStore/RuleProtocol publication snapshot. Its direct call to the private semantic helper returning PROVEN is not a V6 root replay.
+3. `test_public_r01_gate_stays_inconclusive_for_private_schema5_proof` correctly asserts that this private fixture cannot promote public R01 availability. Keep this gate.
+4. `test_v6_worker_replays_counterfactual_denial_from_bound_frame` is the real isolated V6 positive source-task replay, but its attached relation-root artifact is the older bounded schema/4 integration fixture and the relation-root result is intentionally INCONCLUSIVE. It is not the schema/5 relation-root acceptance required by R01.3.
+5. `EcologicalRelationProofArtifact.validate_against` checks schema/5 obligation nodes consume the proof-reference nodes declared by each obligation; `HMACReferenceTrustProfile.verify_ecological_artifacts` verifies the exact direct proof-reference set, recursively validates the bounded source closure and applies the trusted ecological rule profile. R01.3 must exercise these together with the V6 root checker, not bypass them.
+6. The schema/5 test builder currently lives in `tests/nextgen/test_ecological_environment_derivation.py` as `_build_typed_r01_artifact`. It is not yet a production canonical certificate-graph builder. Its dynamically constructed rule refs/digests and test-only source attestations must not be mistaken for an independently replayable production graph.
+
+### Remaining R01.3 work, ordered
+
+- R01.3.1: establish a canonical production builder for the schema/5 relation certificate/artifact graph using existing `ProofCertificateV2`, `RuleStoreSnapshot`, finite-rule/2 expressions, signed rule publication receipts and existing proof-reference bindings. Replace—not duplicate—the test-only graph construction once the production builder is accepted.
+- R01.3.2: make every obligation's proof role and semantic target explicit in the source proof binding and verify the source certificate/target contract/revalidation receipt actually corresponds to that role. A proof-ref string or generic PASS proof unrelated to the obligation is insufficient.
+- R01.3.3: build the schema/5 root bundle with the existing actual signed participant P_id receipts, direct local-proof attestations and any required nested baseline P_id attestation. Replay it through the existing isolated V6 worker and require PASS on the exact bundle digest.
+- R01.3.4: add fail-closed worker tests for source-proof substitution, omitted/duplicated obligation refs, wrong element/role, rule-profile drift, scope/evidence/parameter drift and tampered schema/5 durable witness bindings.
+- Only after R01.3.1–R01.3.4 and R01.4/R01.5 are independently accepted may the public R01 availability gate be promoted. Do not change it to FORMALIZED now.
