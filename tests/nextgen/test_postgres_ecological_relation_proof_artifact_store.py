@@ -97,6 +97,41 @@ def test_postgres_schema5_r01_artifact_put_get_by_digest_roundtrip(
     assert loaded.proof_reference_bindings == artifact.proof_reference_bindings
     assert store.verify_integrity() is True
 
+    original_tenant = tenant["value"]
+    with store.connection_factory() as connection:
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)",
+            (original_tenant,),
+        )
+        with pytest.raises(
+            psycopg.errors.CheckViolation,
+            match="LCSE_ECOLOGICAL_RELATION_PROOF_ARTIFACT_IMMUTABLE",
+        ):
+            connection.execute(
+                "UPDATE lcse_ecological_relation_proof_artifact "
+                "SET artifact_json='{}'::jsonb WHERE tenant_id=%s AND content_digest=%s",
+                (original_tenant, artifact.content_digest),
+            )
+    with store.connection_factory() as connection:
+        connection.execute(
+            "SELECT set_config('lcse.tenant_id', %s, true)",
+            (original_tenant,),
+        )
+        with pytest.raises(
+            psycopg.errors.CheckViolation,
+            match="LCSE_ECOLOGICAL_RELATION_PROOF_ARTIFACT_EVENT_IMMUTABLE",
+        ):
+            connection.execute(
+                "UPDATE lcse_ecological_relation_proof_artifact_event "
+                "SET payload_json='{}'::jsonb WHERE tenant_id=%s",
+                (original_tenant,),
+            )
+    assert store.verify_integrity() is True
+
     tenant["value"] = "tenant:r01-postgres-artifact-other"
     assert store.get_by_digest(artifact.content_digest) is None
+    with pytest.raises(
+        ValueError, match="POSTGRES_ECOLOGICAL_PROOF_ARTIFACT_TENANT_BINDING_MISMATCH",
+    ):
+        store.put(artifact)
     assert store.verify_integrity() is True
