@@ -1101,10 +1101,13 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
     )
 
     class PIdDenialVerifier:
+        def __init__(self):
+            self.calls = []
         def verify_counterfactual_denial_node(
             self, node, source_reference_node, *,
             scope_snapshot, evidence_snapshot, claim, now,
         ):
+            self.calls.append((node.node_kind, source_reference_node.node_kind, claim.subject_ref))
             assert node.node_kind == "P_ID_COUNTERFACTUAL_DENIAL"
             assert source_reference_node.output_structure["assignment"]["source_kind"] == "P_ID_RECEIPT"
             assert scope_snapshot.scope_id == SCOPE
@@ -1151,6 +1154,9 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
         plan, task, proof, denial_certificate,
         idempotency_key=task.task_id, heartbeat=lambda: None,
     )
+    assert checker.p_id_identity_node_verifier.calls == [
+        ("P_ID_COUNTERFACTUAL_DENIAL", "FINITE_RULE", "object:root"),
+    ]
     assert decision.status is ProofRevalidationStatus.PASS
     assert decision.instance_ref == "object:root"
 
