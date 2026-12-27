@@ -876,8 +876,24 @@ def test_r01_element_counterfactual_frame_binds_one_element_and_collapsed_relati
         item.object_ref for item in scope.object_domain.entries
     }
 
+    semantic_bindings = {
+        item.semantic_ref: item for item in scope.semantic_domain.bindings
+    }
+    semantic_bindings[constraint.relation_ref] = SemanticBinding(
+        semantic_ref=constraint.relation_ref,
+        kind="RELATION",
+        version="v1",
+        signature_digest=digest({"relation": constraint.relation_ref}),
+    )
+    semantic_domain = replace(
+        scope.semantic_domain,
+        bindings=tuple(sorted(
+            semantic_bindings.values(), key=lambda item: item.semantic_ref,
+        )),
+    )
     frame_scope = replace(
         scope,
+        semantic_domain=semantic_domain,
         object_domain=replace(
             scope.object_domain,
             snapshot_ref="object-domain:r01-element-counterfactual",
@@ -969,7 +985,10 @@ def test_r01_element_counterfactual_frame_binds_one_element_and_collapsed_relati
         relation_constraint_element_bindings=(element,),
         parameter_boundary_digest=parameter_boundary_digest,
     )
-    base_scope = replace(scope, relation_constraints=(base_constraint,))
+    base_scope = replace(
+        scope, semantic_domain=semantic_domain,
+        relation_constraints=(base_constraint,),
+    )
     assert base_scope.validate() == ()
 
     evidence_snapshot = EvidenceStoreSnapshot(

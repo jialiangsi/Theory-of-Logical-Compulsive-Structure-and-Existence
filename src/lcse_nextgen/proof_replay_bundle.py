@@ -358,8 +358,8 @@ class EcologicalRelationElementCounterfactualFrameV1(EcologicalCounterfactualFra
             expected_basis_digest = digest({
                 "schema": "lcse-rsn-counterfactual-relation-basis/1",
                 "relation_ref": self.relation_ref,
-                "constraint_ref": self.denied_constraint_ref,
-                "remaining_element_refs": list(self.remaining_element_refs),
+                "denied_constraint_ref": self.denied_constraint_ref,
+                "remaining_element_refs": self.remaining_element_refs,
                 "counterfactual_relation_constraint_basis_digest":
                     self.counterfactual_relation_constraint_basis_digest,
                 "counterfactual_scope_digest": self.scope_snapshot.scope_digest,
@@ -1523,7 +1523,10 @@ class ProofReplayInputBundleBuilder:
             trusted_counterfactual_frames.append(frame)
         trusted_counterfactual_frames = tuple(sorted(
             trusted_counterfactual_frames,
-            key=lambda item: (item.relation_ref, item.denied_target_ref),
+            key=lambda item: (
+                item.relation_ref, item.denied_target_ref,
+                getattr(item, "denied_constraint_ref", ""),
+            ),
         ))
 
         bundle = ProofReplayInputBundle(
