@@ -589,3 +589,33 @@ This checkpoint supersedes prior live branch SHA/pushed_at/CI snapshots above wh
 The repository's `UNIFIED_META_LOGIC_AND_STRUCTURAL_OPERATION.md`, `STRUCTURAL_RELATION_TAXONOMY_AND_PROOF_OBLIGATIONS.md`, and `OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md` were re-read together. The shared `R_meta` is a cross-cutting contract, not a front-end filter: Reference, Scope, WellFormedness, Identity, CoreRequirements, CategoryBoundary, RelationValidity, OperationValidity, ChangeValidity, TargetRequirements, Correspondence, EvidenceStatus and Verification apply across input, relation, operation, change, target formation and readback. Relation reasoning must first establish each participant's unchanged independent P(S), distinguish relation ontology R from its minimal complete R(S_n), derive R(S_n) only from participant-exclusive core boundaries and the inter-structure boundary (never from the relation's verbal definition), apply relation-level then each constraint-level double-negation, and establish participant CA/category-boundary impact, non-substitutability and exclusive boundary. Redundancy requires complete exclusive-boundary coverage, not causal linkage. Every result is frozen-scope local and must be revalidated on rank/time/parameter/scope/evidence/semantic changes.
 
 Global taxonomy #1–#13 remains distinct from ODC work-unit numbering: R01–R04 map to global #1–#4; R05–R11 map to global #7–#13. Global #5 boundary mutual exclusion and #6 binary opposition remain separately formalized and must be included in global acceptance; `LOGICAL_ABSOLUTE_DOMAIN` is an independent-rank reserved boundary, not a fourteenth same-rank edge. Only #5/#6 are FORMALIZED; R01–R11 remain gated individually. Generic graph `RelationKind` vocabulary must never be conflated with the thirteen LCSE ecological relations. The taxonomy/unified-meta documents remain research-normative drafts and must be mapped into versioned contracts, code, proof obligations and adversarial tests; do not claim the shared meta-kernel is already implemented merely because the crosswalk exists.
+
+
+## 2026-12-27 continuation addendum — ProofCertificateV2 recovery
+
+This addendum supersedes the earlier R01.1 next-step statements where they say that the typed counterfactual denial node or V6 worker dispatch still needs to be implemented. Those components already exist in `proof_certificate_v2.py` (typed node/builder), `proof_replay_bundle.py` (V6 counterfactual frame), `proof_checker_worker.py` (isolated worker dispatch), and `ps_identity.py` (counterfactual P_id recomputation). Do not recreate them.
+
+### Live recovery facts
+
+- Latest pre-repair engineering HEAD: `e14235f85e0f6597d56597d7bb8e9f3752124fc4bcd93c9036f67ed77054b787`; its immediate parent: `c57b8e5b67fa3a0cc41ffe2a0a08fff139f0cec62666377a3e9de80bd78156a7`.
+- The e142 commit appended a duplicate copy of the proof certificate module to the end of the file, creating invalid token concatenations and duplicate class/function definitions. Restore the single canonical module from c57's tree while retaining all other e142 changes.
+- The original identity builder referenced undefined `denial_evidence_refs` despite accepting `evidence_refs`. The original denial builder also attached the combined source+denial evidence list to the denial node/certificate. These are two distinct defects and require separate assertions.
+- Recovery branch: `research/r01-proof-certificate-v2-recovery-2026-12-27`.
+- Canonical source module restoration and evidence-boundary repair were committed before this addendum. A focused test change asserts identity evidence remains on the P_id identity leaf while the denial node and source-task certificate carry only denial-frame evidence. Resolve exact commit SHAs from branch ancestry on resume; do not assume this file's commit is the current code HEAD.
+
+### R01.1 evidence boundary
+
+The source P_id identity certificate carries its own evidence references and is independently attested through the existing proof-reference closure. The counterfactual denial node and its source-task certificate carry only `denial_evidence_refs`. The builder checks that the combined evidence context includes both source identity evidence and denial evidence, and that the witness's denial refs exactly match the requested denial refs. The V6 bundle frame separately binds the counterfactual scope/evidence snapshots. No second proof engine or worker is permitted.
+
+### Current R01 acceptance state
+
+- R01.1: implementation exists and certificate source has been restored; regression tests added. Acceptance remains pending full CI and the V6 isolated replay test on the recovery branch.
+- R01.2: schema/5 and 12 canonical obligations already exist; prior acceptance evidence must be re-run on the repaired branch.
+- R01.3: relation-root V6 replay remains partial/open.
+- R01.4: PostgreSQL → coordinator → admission → SIR durable handoff remains partial/open.
+- R01.5: full adversarial failure matrix remains partial/open.
+- R01 overall remains `DECLARED_NOT_FORMALIZED` until all five subunits meet their acceptance criteria.
+
+### Mandatory resume sequence
+
+Re-query repository API `pushed_at`, all branch heads, recovery branch ancestry, latest Actions jobs/logs, and current file blobs. Run focused proof-certificate and V6 worker tests, then the full Python/PostgreSQL/Alpha Compose matrix. Only after green CI proceed to R01.3, R01.4 and R01.5. Then R02–R11 individually, global thirteen-relation acceptance, formal ODC-05 closure, and only then formal SCO.
