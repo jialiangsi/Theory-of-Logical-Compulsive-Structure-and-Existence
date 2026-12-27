@@ -915,7 +915,6 @@ def test_proof_replay_bundle_v6_builder_rejects_unattested_v4_ecological_artifac
         EcologicalParticipantIdentityProofBinding, EcologicalProofObligationBinding,
         EcologicalProofReferenceBinding, EcologicalRelationProofArtifact,
     )
-    from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
     from lcse_nextgen.locality import ProofKind, ScopeExpansionDelta
     from lcse_nextgen.proof_certificate_v2 import build_p_id_identity_certificate_v2
     from lcse_nextgen.proof_replay_bundle import (
@@ -3258,23 +3257,6 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             issued_at=(now - timedelta(minutes=1)).isoformat(),
             expires_at=(now + timedelta(hours=1)).isoformat(),
         )
-        root_scope_contract = state["local_authority"].sign(
-            tenant_ref=base_scope_template.tenant_ref,
-            scope_id=base_scope_template.scope_id,
-            target_ref=base_scope_template.target_ref,
-            semantic_version=base_scope_template.semantic_domain.semantic_version,
-            expected_structure_ref="structure:" + base_scope_template.target_ref,
-            expected_effect="ECOLOGICAL_RELATION_CONTEXT_BOUND",
-            expected_assignment_digest=relation_constraint.proof_target_assignment_digest,
-            required_assumption_refs=(),
-            required_proof_refs=(),
-            required_identity_target_refs=(),
-            relation_constraint_assignment_digest=relation_constraint.proof_target_assignment_digest,
-            ecological_relation_artifact_digest=None,
-            issued_at=(now - timedelta(minutes=1)).isoformat(),
-            expires_at=(now + timedelta(hours=1)).isoformat(),
-        )
-
         source_parameters = dict(base_scope_template.parameter_digests)
         source_parameters["target_contract"] = digest(source_target_contract.contract_ref)
         source_scope_snapshot = replace(
@@ -3282,13 +3264,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             target_contract_ref=source_target_contract.contract_ref,
             parameter_digests=tuple(sorted(source_parameters.items())),
         )
-        root_parameters = dict(base_scope_template.parameter_digests)
-        root_parameters["target_contract"] = digest(root_scope_contract.contract_ref)
-        new_scope_snapshot = replace(
-            base_scope_template,
-            target_contract_ref=root_scope_contract.contract_ref,
-            parameter_digests=tuple(sorted(root_parameters.items())),
-        )
+        new_scope_snapshot = base_scope_template
         source_scope = source_scope_snapshot.to_local_scope()
         new_scope = new_scope_snapshot.to_local_scope()
         denial_certificate = replace(
@@ -3303,31 +3279,15 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         state["builder"].target_contract_store.contracts[
             source_target_contract.contract_ref
         ] = source_target_contract
-        state["builder"].target_contract_store.contracts[
-            root_scope_contract.contract_ref
-        ] = root_scope_contract
         state["builder"].scope_snapshot_provider.snapshots[
             "open-domain-scope-sha256:" + source_scope_snapshot.scope_digest
         ] = source_scope_snapshot
         state["builder"].scope_snapshot_provider.snapshots[
             "open-domain-scope-sha256:" + new_scope_snapshot.scope_digest
         ] = new_scope_snapshot
-        root_evidence_source = support["evidence_snapshot"]
-        root_evidence_snapshot = EvidenceStoreSnapshot(
-            claims=tuple(root_evidence_source.claims),
-            records=tuple(root_evidence_source.records),
-            verification_receipts=tuple(root_evidence_source.verification_receipts),
-            snapshot_digest=root_evidence_source.snapshot_digest,
-            created_at=now.isoformat(),
-            tenant_ref=root_evidence_source.tenant_ref,
-            revocation_receipts=tuple(
-                getattr(root_evidence_source, "revocation_receipts", ())
-            ),
-        )
-        assert root_evidence_snapshot.validate() == ()
         state["builder"].evidence_store.scoped_snapshots[
             (new_scope_snapshot.scope_id, new_scope_snapshot.claim_refs)
-        ] = root_evidence_snapshot
+        ] = state["bundle_evidence_snapshot"]
 
         frame = EcologicalCounterfactualFrameV1(
             relation_ref=relation_constraint.relation_ref,
