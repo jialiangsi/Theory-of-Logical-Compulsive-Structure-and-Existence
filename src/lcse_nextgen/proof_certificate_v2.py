@@ -249,9 +249,10 @@ class ProofCertificateNodeV2:
                     "source_identity_proof_ref", "source_ref", "denied_target_ref",
                     "relation_ref", "counterfactual_contract_ref",
                     "counterfactual_scope_digest", "counterfactual_evidence_snapshot_digest",
-                    "counterfactual_projection_digest", "candidate_language_digest",
-                    "selected_predicate_refs_digest", "truth_table_digest",
-                    "denial_evidence_refs_digest", "witness_digest", "checker_version",
+                    "counterfactual_projection_digest", "counterfactual_candidate_language_digest",
+                    "counterfactual_selected_predicate_refs_digest",
+                    "counterfactual_truth_table_digest", "denial_evidence_refs_digest",
+                    "environment_denial_witness_digest", "witness_digest", "checker_version",
                 }
                 if (
                     not isinstance(assignment, Mapping)
@@ -268,10 +269,11 @@ class ProofCertificateNodeV2:
                     or not _sha256(assignment.get("counterfactual_scope_digest"))
                     or not _sha256(assignment.get("counterfactual_evidence_snapshot_digest"))
                     or not _sha256(assignment.get("counterfactual_projection_digest"))
-                    or not _sha256(assignment.get("candidate_language_digest"))
-                    or not _sha256(assignment.get("selected_predicate_refs_digest"))
-                    or not _sha256(assignment.get("truth_table_digest"))
+                    or not _sha256(assignment.get("counterfactual_candidate_language_digest"))
+                    or not _sha256(assignment.get("counterfactual_selected_predicate_refs_digest"))
+                    or not _sha256(assignment.get("counterfactual_truth_table_digest"))
                     or not _sha256(assignment.get("denial_evidence_refs_digest"))
+                    or not _sha256(assignment.get("environment_denial_witness_digest"))
                     or not _sha256(assignment.get("witness_digest"))
                     or not _ref(assignment.get("checker_version"))
                 ):
@@ -483,10 +485,11 @@ def build_p_id_counterfactual_denial_certificate_v2(
         "counterfactual_scope_digest": counterfactual_scope_digest,
         "counterfactual_evidence_snapshot_digest": counterfactual_evidence_snapshot_digest,
         "counterfactual_projection_digest": counterfactual_projection_digest,
-        "candidate_language_digest": candidate_language_digest,
-        "selected_predicate_refs_digest": selected_digest,
-        "truth_table_digest": truth_table_digest,
+        "counterfactual_candidate_language_digest": candidate_language_digest,
+        "counterfactual_selected_predicate_refs_digest": selected_digest,
+        "counterfactual_truth_table_digest": truth_table_digest,
         "denial_evidence_refs_digest": digest(denial_evidence_refs),
+        "environment_denial_witness_digest": digest(dict(witness_body)),
         "witness_digest": witness_body["witness_digest"],
         "checker_version": checker_version,
     }
@@ -638,9 +641,9 @@ class ProofCertificateV2:
                 or parent_assignment.get("target_structure_ref")
                     != assignment.get("source_ref")
                 or parent_assignment.get("candidate_language_digest")
-                    != assignment.get("candidate_language_digest")
+                    != assignment.get("counterfactual_candidate_language_digest")
                 or parent_assignment.get("selected_predicate_refs_digest")
-                    != assignment.get("selected_predicate_refs_digest")
+                    != assignment.get("counterfactual_selected_predicate_refs_digest")
             ):
                 issues.append("PROOF_CERTIFICATE_V2_P_ID_COUNTERFACTUAL_SOURCE_IDENTITY_INPUT_INVALID")
         if _sha256(self.rule_protocol_digest) and nodes and all(
