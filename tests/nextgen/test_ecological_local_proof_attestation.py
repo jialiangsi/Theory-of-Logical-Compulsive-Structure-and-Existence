@@ -3388,7 +3388,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         source_attestation_status = profile._verify_p_id_attestation(
             roundtripped_bundle, nested_attestation, now,
         )
-        assert source_attestation_status is True, source_attestation_status
+        assert source_attestation_status is True, profile._last_p_id_attestation_error
         denial_node = denial_certificate.nodes[-1]
         source_reference_node = denial_certificate.nodes[0]
         source_proof_ref = denial_node.output_structure["assignment"][
