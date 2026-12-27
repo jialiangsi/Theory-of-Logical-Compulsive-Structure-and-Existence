@@ -15,7 +15,7 @@ from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
 from .relation_semantics import (
     EcologicalEnvironmentParameterBoundaryV1,
     EcologicalRelationConstraint, EcologicalRelationConstraintElementProofInput,
-    EcologicalRelationKind,
+    EcologicalRelationConstraintElementProofInputV2, EcologicalRelationKind,
     ecological_relation_proof_obligation_kinds,
 )
 
@@ -527,6 +527,7 @@ class EcologicalRelationProofArtifact:
     schema_version: str = "lcse-ecological-relation-proof/3"
     artifact_ref: str = ""
     environment_derivation_binding: EcologicalEnvironmentDerivationArtifactBinding | None = None
+    relation_constraint_element_bindings_digest: str = ""
 
     def body(self) -> dict[str, Any]:
         return {
@@ -551,10 +552,17 @@ class EcologicalRelationProofArtifact:
                 "lcse-ecological-relation-proof/3",
                 "lcse-ecological-relation-proof/4",
                 "lcse-ecological-relation-proof/5",
+                "lcse-ecological-relation-proof/6",
             } else {}),
             **({
                 "environment_derivation_binding": self.environment_derivation_binding.body(),
-            } if self.schema_version == "lcse-ecological-relation-proof/5" and self.environment_derivation_binding is not None else {}),
+            } if self.schema_version in {
+                "lcse-ecological-relation-proof/5",
+                "lcse-ecological-relation-proof/6",
+            } and self.environment_derivation_binding is not None else {}),
+            **({
+                "relation_constraint_element_bindings_digest": self.relation_constraint_element_bindings_digest,
+            } if self.schema_version == "lcse-ecological-relation-proof/6" else {}),
             **({
                 "scope_snapshot_digest": self.scope_snapshot_digest,
             } if self.schema_version == "lcse-ecological-relation-proof/3" else {}),
@@ -592,6 +600,7 @@ class EcologicalRelationProofArtifact:
             "lcse-ecological-relation-proof/3",
             "lcse-ecological-relation-proof/4",
             "lcse-ecological-relation-proof/5",
+            "lcse-ecological-relation-proof/6",
         }:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA_UNSUPPORTED")
         if not all(_ref(value) for value in (self.tenant_ref, self.scope_id, self.relation_ref)):
