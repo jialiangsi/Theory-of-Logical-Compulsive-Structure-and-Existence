@@ -25,7 +25,7 @@ from .model import CheckStatus
 from .open_domain_scope import EvidenceDomainSnapshot
 from .proof_certificate_v2 import (
     ProofCertificateV2, P_ID_IDENTITY_NODE_KIND,
-    P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+    P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND, FINITE_RULE_NODE_KIND,
 )
 from .proof_revalidation import ProofRevalidationStatus
 from .proof_target_contract import (
@@ -518,6 +518,18 @@ class FiniteRuleCompositionalCertificateChecker:
                         P_ID_IDENTITY_NODE_KIND,
                         P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
                     }
+                    and not (
+                        node.node_kind == FINITE_RULE_NODE_KIND
+                        and any(
+                            denial.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+                            and node.node_ref in denial.input_node_refs
+                            for denial in certificate.nodes
+                        )
+                        and isinstance(node.output_structure, Mapping)
+                        and str(node.output_structure.get("effect", "")).startswith(
+                            "ECOLOGICAL_PROOF_REFERENCE:"
+                        )
+                    )
                     for node in certificate.nodes
                 )
             )
