@@ -3114,7 +3114,11 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             parameter_ref="parameter:r01:element-replay",
             baseline_value_digest=digest({"environment": "baseline"}),
             expanded_value_digest=digest({"environment": "expanded"}),
-            baseline_scope_basis_digest=state["scope"].relation_basis_digest,
+            baseline_scope_basis_digest=digest({
+                "synthetic_pre_expansion_scope_basis":
+                    state["scope"].relation_basis_digest,
+                "fixture": "r01-element-source-task-only",
+            }),
             expanded_scope_basis_digest=base_scope_template.relation_basis_digest,
             baseline_object_domain_digest=state["scope"].object_domain.snapshot_digest,
             expanded_object_domain_digest=base_scope_template.object_domain.snapshot_digest,
