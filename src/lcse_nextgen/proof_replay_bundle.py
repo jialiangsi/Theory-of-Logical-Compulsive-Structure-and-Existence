@@ -726,7 +726,7 @@ class ProofReplayInputBundle:
                 if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
             ) if isinstance(self.certificate, ProofCertificateV2) else ()
             counterfactual_source_bundle = (
-                not self.ecological_relation_artifacts
+                not root_relation_bundle
                 and bool(denial_nodes)
                 and isinstance(self.source_proof_target_contract, ProofTargetContract)
                 and bool(self.ecological_counterfactual_frames)
@@ -880,6 +880,18 @@ class ProofReplayInputBundle:
                         )
                     ):
                         issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_RELATION_BINDING_MISMATCH")
+                    elif self.ecological_relation_artifacts:
+                        if len(self.ecological_relation_artifacts) != 1:
+                            issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_ARTIFACT_SET_INVALID")
+                        else:
+                            issues.extend(self.ecological_relation_artifacts[0].validate_against(
+                                constraint=constraints[0],
+                                scope_snapshot=self.new_scope_snapshot,
+                                evidence_snapshot=self.evidence_snapshot,
+                                rule_snapshot=self.rule_snapshot,
+                                certificate=None,
+                                target_contract=self.target_contract,
+                            ))
                 elif len(constraints) != 1 or len(self.ecological_relation_artifacts) != 1:
                     issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ARTIFACT_SET_INCOMPLETE")
                 else:
