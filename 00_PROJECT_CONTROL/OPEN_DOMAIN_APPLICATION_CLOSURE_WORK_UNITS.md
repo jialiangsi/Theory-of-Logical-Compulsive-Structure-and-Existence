@@ -698,3 +698,40 @@ The following distinction is mandatory:
 - R01.3.3: build the schema/5 root bundle with the existing actual signed participant P_id receipts, direct local-proof attestations and any required nested baseline P_id attestation. Replay it through the existing isolated V6 worker and require PASS on the exact bundle digest.
 - R01.3.4: add fail-closed worker tests for source-proof substitution, omitted/duplicated obligation refs, wrong element/role, rule-profile drift, scope/evidence/parameter drift and tampered schema/5 durable witness bindings.
 - Only after R01.3.1–R01.3.4 and R01.4/R01.5 are independently accepted may the public R01 availability gate be promoted. Do not change it to FORMALIZED now.
+
+
+## 17. R01 A10-3 correction — every R(S_n) element requires its own denial proof
+
+The source A10-1/A10-2/A10-3 axioms (main text pp. 692–694) and the R01 semantic contract require more than a target-denial witness. For every retained relation constraint element (p_i in R(S_n)), denying that exact element must independently collapse the relation and cause at least one participant CA/category-boundary failure. This is distinct from denying each derived target B_i.
+
+### Exact audit finding
+
+- Current `EcologicalRelationConstraintElementProofInput` contains only four references: `constraint_ref`, `constraint_proof_ref`, `minimality_proof_ref`, `non_substitution_proof_ref`.
+- The R01 private semantic evaluator verifies that these refs exist, are covered by obligation bindings and appear in the witness element digest. It does not yet require a typed per-element counterfactual frame, identify the exact participant exclusive-boundary source for the element, or check that the source certificate's root assignment/effect actually proves this element's derivation, denial/minimality or non-substitutability role.
+- The trusted source-task receipt verifies that a source proof passed under a trusted V6 profile. It does not, by itself, prove that the source proof is semantically about the exact R(S_n) element unless the source proof's target contract/root output is role- and subject-bound to that element.
+- The private schema/5 fixture's generic source proof refs and witness-shaped assignments therefore do not establish A10-3. The twelve-obligation graph remains an accepted schema/shape baseline, not complete R01 semantics.
+- The recent schema/5 exact-input fix closes one graph ambiguity: each schema/5 obligation node must consume exactly its declared proof-reference nodes, not a superset. It does not solve proof-role or element-denial semantics.
+
+### Required R01.3 schema extension
+
+Use a new versioned relation-proof artifact schema for the new typed relation-element contract; do not silently alter schema/5 digest semantics. It must bind:
+1. exact relation/element identity and typed constraint body;
+2. participant P_id exclusive-boundary references and the inter-structure boundary from which the element is derived;
+3. exact proof role and subject for each source certificate;
+4. a counterfactual frame that denies this element while preserving all unrelated scope/semantic/evidence/rule/parameter anchors;
+5. the counterfactual relation-constraint-set digest and explicit relation-collapse result;
+6. at least one participant's independently recomputed P_id/CA failure, with typed P_id denial proof refs;
+7. a non-substitution witness and complete candidate-coverage digest;
+8. finite-language completeness and resource/search bounds.
+
+The element-denial source task must reuse ProofCertificateV2, the existing P_id projector/checker and the existing isolated V6 worker. It must not create a parallel proof engine. A generic PASS proof, a proof-ref string, a `MINIMAL` label or a self-authored boolean is not sufficient.
+
+### Updated R01.3 child order
+
+- R01.3.1 — versioned typed relation-element/proof-role contract, per-node proof-ref/subject mapping and exact graph validation.
+- R01.3.2 — independent per-element counterfactual denial: relation collapse plus participant CA, with same-frame scope/evidence/rule/parameter binding.
+- R01.3.3 — canonical production schema builder and trusted RuleStore/RuleProtocol rule publication for the complete R01 root graph.
+- R01.3.4 — full schema-root V6 replay with signed participant P_id and local-proof closure; PASS on exact bundle digest.
+- R01.3.5 — worker/admission/PostgreSQL/SIR adversarial matrix and R01.3 acceptance.
+  
+The earlier R01.3.1–R01.3.4 labels in section 16 are superseded by this finer-grained sequence. R01 remains PARTIAL and the public gate remains DECLARED_NOT_FORMALIZED.
