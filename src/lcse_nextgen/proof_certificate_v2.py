@@ -246,7 +246,9 @@ class ProofCertificateNodeV2:
             if self.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND:
                 assignment = self.output_structure.get("assignment", {})
                 required = {
-                    "source_identity_proof_ref", "source_ref", "denied_target_ref",
+                    "source_identity_proof_ref", "source_identity_scope_digest",
+                    "source_identity_certificate_digest", "source_identity_contract_ref",
+                    "source_identity_receipt_ref", "source_ref", "denied_target_ref",
                     "relation_ref", "counterfactual_contract_ref",
                     "counterfactual_scope_digest", "counterfactual_evidence_snapshot_digest",
                     "counterfactual_projection_digest", "counterfactual_candidate_language_digest",
@@ -262,6 +264,10 @@ class ProofCertificateNodeV2:
                     or self.output_structure.get("structure_ref")
                         != "structure:" + str(assignment.get("source_ref", ""))
                     or not _ref(assignment.get("source_identity_proof_ref"), "proof:p-id:")
+                    or not _sha256(assignment.get("source_identity_scope_digest"))
+                    or not _sha256(assignment.get("source_identity_certificate_digest"))
+                    or not _ref(assignment.get("source_identity_contract_ref"), "ps-identity-contract-sha256:")
+                    or not _ref(assignment.get("source_identity_receipt_ref"), "p-id-receipt-sha256:")
                     or not _ref(assignment.get("source_ref"))
                     or not _ref(assignment.get("denied_target_ref"))
                     or not _ref(assignment.get("relation_ref"), "relation:")
