@@ -294,6 +294,8 @@ class EcologicalRelationConstraintElementProofInputV2:
     counterfactual_scope_digest: str
     counterfactual_evidence_snapshot_digest: str
     counterfactual_object_domain_digest: str
+    counterfactual_relation_constraint_basis_digest: str
+    remaining_element_refs: tuple[str, ...]
     counterfactual_relation_basis_digest: str
     ca_participant_refs: tuple[str, ...]
     p_id_denial_proof_refs: tuple[str, ...]
@@ -321,7 +323,8 @@ class EcologicalRelationConstraintElementProofInputV2:
         counterfactual_scope_digest: str,
         counterfactual_evidence_snapshot_digest: str,
         counterfactual_object_domain_digest: str,
-        counterfactual_relation_basis_digest: str,
+        counterfactual_relation_constraint_basis_digest: str,
+        remaining_element_refs: tuple[str, ...],
         ca_participant_refs: tuple[str, ...],
         p_id_denial_proof_refs: tuple[str, ...],
         substitute_candidate_refs: tuple[str, ...],
@@ -331,6 +334,16 @@ class EcologicalRelationConstraintElementProofInputV2:
         ca_refs = tuple(sorted(set(ca_participant_refs)))
         denial_refs = tuple(sorted(set(p_id_denial_proof_refs)))
         substitute_refs = tuple(sorted(set(substitute_candidate_refs)))
+        remaining_refs = tuple(sorted(set(remaining_element_refs)))
+        counterfactual_relation_basis_digest = digest({
+            "schema": "lcse-rsn-counterfactual-relation-basis/1",
+            "relation_ref": relation_ref,
+            "denied_constraint_ref": constraint_ref,
+            "remaining_element_refs": remaining_refs,
+            "counterfactual_relation_constraint_basis_digest": counterfactual_relation_constraint_basis_digest,
+            "counterfactual_scope_digest": counterfactual_scope_digest,
+            "counterfactual_evidence_snapshot_digest": counterfactual_evidence_snapshot_digest,
+        })
         source_boundary_digest = digest({
             "schema": "lcse-rsn-source-boundary/1",
             "relation_ref": relation_ref,
@@ -395,6 +408,8 @@ class EcologicalRelationConstraintElementProofInputV2:
             counterfactual_scope_digest=counterfactual_scope_digest,
             counterfactual_evidence_snapshot_digest=counterfactual_evidence_snapshot_digest,
             counterfactual_object_domain_digest=counterfactual_object_domain_digest,
+            counterfactual_relation_constraint_basis_digest=counterfactual_relation_constraint_basis_digest,
+            remaining_element_refs=remaining_refs,
             counterfactual_relation_basis_digest=counterfactual_relation_basis_digest,
             ca_participant_refs=ca_refs,
             p_id_denial_proof_refs=denial_refs,
@@ -436,6 +451,8 @@ class EcologicalRelationConstraintElementProofInputV2:
             "counterfactual_scope_digest": self.counterfactual_scope_digest,
             "counterfactual_evidence_snapshot_digest": self.counterfactual_evidence_snapshot_digest,
             "counterfactual_object_domain_digest": self.counterfactual_object_domain_digest,
+            "counterfactual_relation_constraint_basis_digest": self.counterfactual_relation_constraint_basis_digest,
+            "remaining_element_refs": list(self.remaining_element_refs),
             "counterfactual_relation_basis_digest": self.counterfactual_relation_basis_digest,
             "ca_participant_refs": list(self.ca_participant_refs),
             "p_id_denial_proof_refs": list(self.p_id_denial_proof_refs),
@@ -470,6 +487,7 @@ class EcologicalRelationConstraintElementProofInputV2:
             self.counterfactual_scope_digest,
             self.counterfactual_evidence_snapshot_digest,
             self.counterfactual_object_domain_digest,
+            self.counterfactual_relation_constraint_basis_digest,
             self.counterfactual_relation_basis_digest,
             self.denial_witness_digest,
             self.candidate_coverage_digest,
@@ -510,6 +528,13 @@ class EcologicalRelationConstraintElementProofInputV2:
         ):
             issues.append("ECOLOGICAL_RSN_ELEMENT_BOUNDARY_PARTICIPANT_COVERAGE_INVALID")
 
+        if (
+            not isinstance(self.remaining_element_refs, tuple)
+            or self.remaining_element_refs != tuple(sorted(set(self.remaining_element_refs)))
+            or any(not isinstance(ref, str) or not ref.startswith("constraint:") for ref in self.remaining_element_refs)
+            or self.constraint_ref in self.remaining_element_refs
+        ):
+            issues.append("ECOLOGICAL_RSN_ELEMENT_COUNTERFACTUAL_REMAINING_SET_INVALID")
         proof_refs = (
             self.constraint_proof_ref,
             self.minimality_proof_ref,
@@ -573,6 +598,15 @@ class EcologicalRelationConstraintElementProofInputV2:
                 "source_boundary_digest": expected_source_boundary_digest,
                 "inter_structure_boundary_digest": expected_inter_structure_digest,
             })
+            expected_counterfactual_relation_basis_digest = digest({
+                "schema": "lcse-rsn-counterfactual-relation-basis/1",
+                "relation_ref": self.relation_ref,
+                "denied_constraint_ref": self.constraint_ref,
+                "remaining_element_refs": self.remaining_element_refs,
+                "counterfactual_relation_constraint_basis_digest": self.counterfactual_relation_constraint_basis_digest,
+                "counterfactual_scope_digest": self.counterfactual_scope_digest,
+                "counterfactual_evidence_snapshot_digest": self.counterfactual_evidence_snapshot_digest,
+            })
             expected_denial_digest = digest({
                 "schema": "lcse-rsn-element-denial-witness/1",
                 "relation_ref": self.relation_ref,
@@ -604,6 +638,7 @@ class EcologicalRelationConstraintElementProofInputV2:
                 self.source_boundary_digest != expected_source_boundary_digest
                 or self.inter_structure_boundary_digest != expected_inter_structure_digest
                 or self.constraint_body_digest != expected_constraint_body_digest
+                or self.counterfactual_relation_basis_digest != expected_counterfactual_relation_basis_digest
                 or self.denial_witness_digest != expected_denial_digest
                 or self.candidate_coverage_digest != expected_coverage_digest
                 or self.non_substitution_witness_digest != expected_non_substitution_digest
