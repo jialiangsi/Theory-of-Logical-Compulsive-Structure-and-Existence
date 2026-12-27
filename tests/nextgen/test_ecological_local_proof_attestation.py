@@ -3011,9 +3011,15 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         build_p_id_identity_certificate_v2,
         build_p_id_counterfactual_denial_certificate_v2,
     )
-    from lcse_nextgen.proof_revalidation import build_proof_revalidation_plan
-    from lcse_nextgen.locality import LocalProofRecord, ProofKind
-    from lcse_nextgen.proof_replay_bundle import EcologicalCounterfactualFrameV1
+    from lcse_nextgen.proof_revalidation import (
+        build_proof_revalidation_plan, ProofRevalidationStatus,
+    )
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind, ScopeExpansionDelta
+    from lcse_nextgen.proof_replay_bundle import (
+        EcologicalCounterfactualFrameV1,
+    )
+    from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
+    from lcse_nextgen.proof_certificate_v2 import P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
 
     from test_ecological_environment_derivation import _world, _contract_for
 
@@ -3171,9 +3177,32 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             (frame.scope_snapshot.scope_id, frame.scope_snapshot.claim_refs)
         ] = frame.evidence_snapshot
 
+        denial_node = next(
+            item for item in denial_certificate.nodes
+            if item.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+        )
+        parent_node = next(
+            item for item in denial_certificate.nodes
+            if item.node_ref in denial_node.input_node_refs
+        )
+        nested_binding = EcologicalProofReferenceBinding(
+            proof_ref=direct_attestation.binding.proof_ref,
+            source_kind="P_ID_RECEIPT",
+            participant_ref=direct_attestation.binding.participant_ref,
+            source_scope_digest=direct_attestation.binding.source_scope_digest,
+            source_certificate_digest=direct_attestation.binding.source_certificate_digest,
+            source_contract_ref=direct_attestation.binding.source_contract_ref,
+            source_receipt_ref=direct_attestation.binding.source_receipt_ref,
+            certificate_node_ref=parent_node.node_ref,
+            rule_ref=parent_node.rule_ref,
+            rule_version=parent_node.rule_version,
+            rule_digest=parent_node.rule_digest,
+            expected_output_digest=parent_node.output_digest,
+        )
         nested_attestation = replace(
             direct_attestation,
             schema_version="lcse-ecological-proof-reference-attestation/2",
+            binding=nested_binding,
             parent_proof_ref=proof_ref,
             source_scope_snapshot=state["scope"],
             source_evidence_snapshot=state["evidence_snapshot"],
