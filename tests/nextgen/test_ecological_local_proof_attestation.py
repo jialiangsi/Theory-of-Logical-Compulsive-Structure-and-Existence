@@ -3027,6 +3027,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         EvidenceBackedPSReductionSourceResolver,
         InMemoryPSIdentityTargetContractStore,
     )
+    from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
 
     from test_ecological_environment_derivation import (
         EcologicalEnvironmentDenialWitnessV1, _world, _contract_for,
@@ -3305,9 +3306,22 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         state["builder"].scope_snapshot_provider.snapshots[
             "open-domain-scope-sha256:" + new_scope_snapshot.scope_digest
         ] = new_scope_snapshot
+        root_evidence_source = support["evidence_snapshot"]
+        root_evidence_snapshot = EvidenceStoreSnapshot(
+            claims=tuple(root_evidence_source.claims),
+            records=tuple(root_evidence_source.records),
+            verification_receipts=tuple(root_evidence_source.verification_receipts),
+            snapshot_digest=root_evidence_source.snapshot_digest,
+            created_at=now.isoformat(),
+            tenant_ref=root_evidence_source.tenant_ref,
+            revocation_receipts=tuple(
+                getattr(root_evidence_source, "revocation_receipts", ())
+            ),
+        )
+        assert root_evidence_snapshot.validate() == ()
         state["builder"].evidence_store.scoped_snapshots[
             (new_scope_snapshot.scope_id, new_scope_snapshot.claim_refs)
-        ] = support["evidence_snapshot"]
+        ] = root_evidence_snapshot
 
         frame = EcologicalCounterfactualFrameV1(
             relation_ref=relation_constraint.relation_ref,
