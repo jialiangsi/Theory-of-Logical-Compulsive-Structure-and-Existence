@@ -3110,6 +3110,12 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             scope_id=base_scope_template.scope_id,
             anchor_ref=base_scope_template.anchor_ref,
             target_ref=base_scope_template.target_ref,
+            target_contract_ref=base_scope_template.target_contract_ref,
+            claim_ref=base_scope_template.claim_ref,
+            related_claim_refs=tuple(sorted(set(
+                base_scope_template.related_claim_refs
+                + counterfactual_scope.related_claim_refs
+            ))),
             semantic_domain=base_scope_template.semantic_domain,
             rule_snapshot_ref=base_scope_template.rule_snapshot_ref,
             rule_version=base_scope_template.rule_version,
