@@ -3,7 +3,7 @@
 Version: 1.2.0
 Normative specification: `01_THEORY_AND_COMPUTATION/OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md` (V1 is retained as historical baseline)
 Repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`
-Working branch: `research/open-domain-application-closure-2026-12-26`
+Working branch: `research/r01-proof-certificate-v2-recovery-2026-12-27` (latest verified pushed engineering branch; re-query API on every resume)
 Baseline parent: `fedbb2a9e4d22919b5aa46349f81d97add42c6b241370fbdc1964c4d1a0bbff2`
 Normal engineering checkpoint before isolated patch: `ad4e4a4d4dda46bad1970aaa4b68bc984d6ec54cde44f6be849b0b15dc03c3f0`
 
@@ -36,7 +36,7 @@ Normal engineering checkpoint before isolated patch: `ad4e4a4d4dda46bad1970aaa4b
 | ODC-02 | Four-meta-class / 24-type structure information registry and five-axis preclassification | ODC-00 | structure_information_taxonomy.py, structure_information_evaluator.py, structure_preclassification.py, open_domain_scope.py, proof_target_contract.py, SIR builder | Add or formalize further types/branches only when a real task requires them; unsupported combinations remain UNKNOWN/UNSUPPORTED | IMPLEMENTED + TESTED + APPLICATION/SIR-INTEGRATED |
 | ODC-03 | Seven-step structural reduction workflow and branch orchestration | ODC-00, ODC-02 | locality.py ReductionAnchor/branch gates; EAG-PS; P_id; structure_reduction_branch_adapter.py; OpenDomainSIRBuilder | Preserve typed stage handoffs and proofs. Do not create another monolithic seven-step reducer: the existing workflow is distributed across these modules and SIR now enforces its selected branch binding | EXISTING WORKFLOW IMPLEMENTED + TESTED; SIR BRANCH HANDOFF ENFORCED |
 | ODC-04 | Local P(S)/P_id reduction language and proof contract | ODC-03 | eag_ps.py, ps_identity.py, finite DSL, signed receipts, independent certificate checkers | Extend finite language only for task-required structures; retain explicit bounded-language completeness labels and replay | IMPLEMENTED + TESTED; bounded language scope explicit |
-| ODC-05 | Typed relation semantics and R(S_n) proof kernel | ODC-02, ODC-03, ODC-04 | Existing relation contracts, ecological semantics, artifact store, V6 replay worker/bundle, admission coordinator/gate and PostgreSQL stores | Complete ODC-05-R01..R11 sequentially; preserve the two already-formalized relations; do not duplicate ODC-08 replay infrastructure or scan all relations per operation | OPEN — R01 PARTIAL; R02..R11 SPECIFIED ONLY; no SCO until all eleven ACCEPTED |
+| ODC-05 | Typed relation semantics and R(S_n) proof kernel | ODC-02, ODC-03, ODC-04 | Existing relation contracts, ecological semantics, artifact store, V6 replay worker/bundle, admission coordinator/gate and PostgreSQL stores | Complete ODC-05-R01..R11 sequentially; preserve the two already-formalized relations; do not duplicate ODC-08 replay infrastructure or scan all relations per operation | OPEN — R01.1 bounded source-task denial replay ACCEPTED; R01.2 schema/5 twelve-obligation artifact graph ACCEPTED; R01.3 relation-root V6 replay OPEN; R01.4 durable PostgreSQL→admission→SIR handoff PARTIAL; R01.5 full adversarial matrix OPEN; R02..R11 not accepted; no SCO until all eleven ACCEPTED |
 | ODC-06 | Unified structural operation/meta-logic execution | ODC-03, ODC-04, ODC-05 | operations.py, OperationRegistry, runtime.py, ThinkGraph, MetaLogicContext | Continue composing P(S)/P_id + R(S_n) + P_task + P_exec + operation laws where task execution requires them; no duplicate runtime/graph engine | CORE RUNTIME + THINKGRAPH IMPLEMENTED + TESTED |
 | ODC-07 | Canonical local result presentation and independent proof/readback closure | ODC-01, ODC-04, ODC-05, ODC-06 | locality.present_local_result; OpenDomainApplicationClosureAdapter; SIR V2 builder/compiler; protocol coordinator/readback contracts | Keep closure digest, scope/evidence/proof trace and readback bound. Protocol readback applies when protocol execution is requested; unsupported exits remain explicit | IMPLEMENTED + TESTED across local presentation and SIR/RuleProtocol path |
 | ODC-08 | Three-axis incremental expansion and proof impact | ODC-01, ODC-07 | open_domain_scope.py, locality.py ScopeExpansionDelta, proof_revalidation.py, PostgreSQL revalidation stores/worker | Extend only for newly supported change axes or task dependency kinds; retain prior scope/proof history and selective revalidation | IMPLEMENTED + TESTED; durable PostgreSQL replay path exists |
@@ -619,3 +619,51 @@ The source P_id identity certificate carries its own evidence references and is 
 ### Mandatory resume sequence
 
 Re-query repository API `pushed_at`, all branch heads, recovery branch ancestry, latest Actions jobs/logs, and current file blobs. Run focused proof-certificate and V6 worker tests, then the full Python/PostgreSQL/Alpha Compose matrix. Only after green CI proceed to R01.3, R01.4 and R01.5. Then R02–R11 individually, global thirteen-relation acceptance, formal ODC-05 closure, and only then formal SCO.
+
+
+## 15. Authoritative live recovery — ProofCertificateV2 repair and R01.1 closeout (2026-12-28 JST)
+
+This section supersedes all earlier branch/SHA/status snapshots in this ledger where they conflict. It is based on a fresh GitHub repository API read, all 22 branch heads, the current recovery-branch commit chain, source/test inspection and the exact Actions run.
+
+### Live repository and CI facts
+
+- Sole authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`.
+- Repository API `pushed_at=2026-12-27T15:35:43Z`; default branch remains `main`, which is not the engineering baseline.
+- Latest pushed engineering branch: `research/r01-proof-certificate-v2-recovery-2026-12-27`.
+- Verified HEAD: `163499d51bb1b0e1a968f8d755d046921559642c52359d9ca146e6ad235513fd`.
+- The old `research/open-domain-application-closure-2026-12-26` branch remains at the damaged pre-recovery `e14235f...` head; do not switch back to it or use main as the baseline.
+- The repaired `proof_certificate_v2.py` is the single canonical 867-line implementation. Top-level `ProofCertificateNodeV2`, `ProofCertificateV2`, `rule_protocol_digest_v2`, `build_p_id_identity_certificate_v2`, and `build_p_id_counterfactual_denial_certificate_v2` each have one definition. The appended duplicate implementation and malformed token concatenation are gone.
+- The identity builder uses its declared `evidence_refs`; the counterfactual denial node and source-task certificate contain only `denial_evidence_refs`. Source identity evidence remains on the independently attested P_id identity leaf.
+- Exact CI run [52131180190](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52131180190), HEAD `163499d...`, completed SUCCESS across all five jobs: Python 3.11, Python 3.12, Python 3.13, PostgreSQL 16 tenant-RLS/store integration, Alpha Compose.
+- Python 3.11/3.12/3.13 each report 1006 passed, 7 skipped. The seven Python skips are PostgreSQL tests skipped because psycopg is absent in those Python jobs; the separate PostgreSQL 16 job passed. Alpha Compose reports 83 passed.
+
+### R01.1 bounded source-task denial replay — ACCEPTED
+
+The acceptance boundary is the source-task P_id counterfactual denial replay, not the ecological relation-root conclusion.
+
+- CF-01A: existing counterfactual evidence-frame construction and real P_id projector recomputation are reused; no new projector or evidence engine was created.
+- CF-01B: the existing typed `P_ID_COUNTERFACTUAL_DENIAL` ProofCertificateV2 node and finite compositional checker dispatch are reused.
+- CF-01C: `test_v6_worker_replays_counterfactual_denial_from_bound_frame` constructs the source-task V6 bundle with the real signed participant P_id attestation, exact counterfactual scope/evidence snapshot, typed denial certificate and witness; it invokes the existing `SubprocessIndependentProofChecker` and requires PASS for the exact bundle digest. It also attaches this independently replayed source task to the existing signed two-participant A/B/C relation fixture.
+- Existing verifier-level negative coverage includes wrong-target provenance, UNKNOWN, CONFLICT, witness-digest tampering, scope-anchor drift and denial evidence outside the frozen snapshot. These are direct verifier/witness tests; broader worker/bundle/admission/persistence adversarial coverage remains under R01.5.
+- Latest full CI is green on the exact HEAD. No duplicate V6 worker, proof engine or parallel fixture family was introduced.
+- Do not reopen or reimplement CF-01A/B/C absent a regression or a new requirement.
+
+### R01.2 schema/5 artifact graph — ACCEPTED, bounded scope
+
+The existing typed schema/5 artifact and its twelve canonical R01 proof-obligation bindings are present and revalidated by the latest green CI. This acceptance covers the canonical typed artifact/witness graph and obligation coverage only. It does not by itself establish the relation-root semantics, actual V6 root replay, or public R01 availability.
+
+### Remaining R01 gates
+
+- R01.3 — OPEN: a positive schema/5 ecological relation-root replay through the isolated V6 worker using the full signed participant P_id and local-proof source closure is not yet accepted. Current worker behavior intentionally remains INCONCLUSIVE while R01 public availability is `DECLARED_NOT_FORMALIZED`. The existing private semantic fixture is not equivalent to an independent root replay.
+- R01.4 — PARTIAL: PostgreSQL schema/5 artifact transport/readback exists; complete durable artifact → replay coordinator → admission SATISFIED → authorized SIR handoff remains unaccepted.
+- R01.5 — OPEN: complete adversarial matrix across V6 frame mutation, source proof closure, relation-root replay, admission, persistence, scope/evidence/rule/parameter drift, revocation, UNKNOWN/CONFLICT and authorization boundaries remains unaccepted.
+- Parent R01 remains PARTIAL and public `ecological_relation_availability(ENVIRONMENT_DERIVATION)` remains `DECLARED_NOT_FORMALIZED`.
+- R02–R11 remain individually gated. Global #5 boundary mutual exclusion and #6 binary opposition remain the only already-formalized same-rank relation kinds. No global thirteen-relation acceptance and no ODC-05 closure have occurred.
+
+### Next canonical engineering unit
+
+Continue with R01.3 only. Audit the existing private `_environment_derivation_semantics` implementation, its 12 obligation witness checks, the schema/5 durable artifact, the trusted rule profile and the exact V6 relation-root path. Identify and close the semantic-to-independent-checker gaps before changing public availability. Do not simply flip the R01 availability enum or remove the fail-closed gate to make the existing fixture pass. Reuse the existing artifact, certificate, source attestation, V6 worker, PostgreSQL store and coordinator infrastructure. R01.4/R01.5 remain separate units; R02–R11 must not begin before R01 is fully accepted.
+
+### Unified meta-logic boundary reminder
+
+The current `UNIFIED_META_LOGIC_AND_STRUCTURAL_OPERATION.md` is version 0.1.0-draft. Its `R_meta` dimensions—Reference, Scope, WellFormedness, Identity, CoreRequirements, CategoryBoundary, RelationValidity, OperationValidity, ChangeValidity, TargetRequirements, Correspondence, EvidenceStatus and Verification—are cross-cutting constraints across input, relation, operation, change, target formation and readback. They are not yet a complete generic executable kernel. For R01, keep participant P(S)/P_id independent from relation R and R(S_n); derive R(S_n) only from independently established participant core boundaries and their inter-structure boundary; require relation-level and each relation-constraint-element double-negation, minimality, non-substitutability and exclusive-boundary evidence. Preserve UNKNOWN/CONFLICT/OUT-OF-SCOPE as distinct fail-closed outcomes. A private helper or witness-shaped payload is not independent semantic proof.
