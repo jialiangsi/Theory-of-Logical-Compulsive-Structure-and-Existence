@@ -13,8 +13,10 @@ from lcse_nextgen.relation_semantics import (
     EcologicalRelationConstraint,
     EcologicalRelationConstraintElementProofInputV2,
     EcologicalRelationKind,
+    EcologicalRelationProofInputs,
     ecological_relation_assignment_digest,
     ecological_relation_availability,
+    resolve_ecological_relation_preconditions,
 )
 from test_ps_identity import (
     NOW, MemoryIdentityStore, SnapshotPSReductionProjector,
@@ -188,6 +190,28 @@ def test_rsn_element_proof_v2_binds_boundaries_counterfactual_denial_and_non_sub
         relation_refs=frozenset((relation_ref,)),
     )
     assert constraint.validate(graph_domain) == ()
+
+    common_inputs = dict(
+        kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        participant_refs=participants,
+        participant_p_id_proof_refs=("proof:p-id:a", "proof:p-id:b"),
+        relation_constraint_proof_refs=(element.constraint_proof_ref,),
+        scope_digest="1" * 64,
+        evidence_snapshot_digest="2" * 64,
+        domain_rule_snapshot_digest="3" * 64,
+        parameter_boundary_digest="4" * 64,
+        relation_constraint_element_bindings=(element,),
+    )
+    matching = resolve_ecological_relation_preconditions(
+        EcologicalRelationProofInputs(**common_inputs, relation_ref=relation_ref),
+    )
+    assert "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_RELATION_MISMATCH" not in matching.issues
+    mismatched = resolve_ecological_relation_preconditions(
+        EcologicalRelationProofInputs(
+            **common_inputs, relation_ref="relation:r01:other",
+        ),
+    )
+    assert "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_RELATION_MISMATCH" in mismatched.issues
 
 
 def test_schema6_rsn_element_semantics_remains_fail_closed_until_counterfactual_replay():
