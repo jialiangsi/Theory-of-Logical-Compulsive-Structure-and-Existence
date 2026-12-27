@@ -723,7 +723,11 @@ class HMACReferenceTrustProfile:
             )
             if replay_issues:
                 return fail("IDENTITY_RECORD_REPLAY:" + ",".join(str(item) for item in replay_issues))
-            self._verified_p_id_identity_services[binding.proof_ref] = identity_service
+            verified_services = getattr(self, "_verified_p_id_identity_services", None)
+            if not isinstance(verified_services, dict):
+                verified_services = {}
+                self._verified_p_id_identity_services = verified_services
+            verified_services[binding.proof_ref] = identity_service
             if nested_baseline and p_id_node is not None:
                 claims = tuple(
                     item for item in evidence_snapshot.claims

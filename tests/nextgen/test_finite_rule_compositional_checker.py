@@ -1029,12 +1029,22 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
         created_at=NOW.isoformat(),
         selected_predicate_refs=selected,
     )
+    counterfactual_contract_ref = "ps-identity-contract-sha256:" + "f" * 64
+    counterfactual_evidence_digest = base_checker.evidence_store.snapshot().snapshot_digest
     witness_body = {
+        "source_ref": STRUCTURE,
+        "target_ref": "object:denied",
         "relation_ref": "relation:counterfactual-checker",
-        "denied_target_ref": "object:denied",
+        "counterfactual_contract_ref": counterfactual_contract_ref,
+        "counterfactual_scope_digest": scope.scope_digest,
+        "counterfactual_evidence_snapshot_digest": counterfactual_evidence_digest,
+        "counterfactual_projection_digest": "6" * 64,
+        "candidate_language_digest": "5" * 64,
+        "selected_predicate_refs": selected,
+        "denial_evidence_refs": base_proof.evidence_refs,
         "truth_table": {"predicate:deployment:coverage": False},
     }
-    counterfactual_contract_ref = "ps-identity-contract-sha256:" + "f" * 64
+    witness_body["witness_digest"] = digest(witness_body)
     denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
         proof_ref="proof:counterfactual-denial:" + "9" * 64,
         scope_digest=scope.scope_digest,
@@ -1047,7 +1057,7 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
             "signature": "test-signature",
         },
         counterfactual_scope_digest=scope.scope_digest,
-        counterfactual_evidence_snapshot_digest=base_checker.evidence_store.snapshot().snapshot_digest,
+        counterfactual_evidence_snapshot_digest=counterfactual_evidence_digest,
         counterfactual_projection_digest="6" * 64,
         candidate_language_digest="5" * 64,
         selected_predicate_refs=selected,

@@ -2025,9 +2025,13 @@ class PIdIdentityProofNodeVerifier:
         contract_verifier = getattr(source_resolver, "contract_verifier", None)
         evidence_verifier = getattr(source_resolver, "evidence_verifier", None)
         revocation_verifier = getattr(source_resolver, "revocation_verifier", None)
-        if not all(callable(getattr(item, "verify", None)) for item in (
-            contract_verifier, evidence_verifier, revocation_verifier,
-        )):
+        if (
+            source_resolver is None
+            or not callable(getattr(contract_verifier, "verify", None))
+            or evidence_verifier is None
+            or revocation_verifier is None
+            or source_resolver.verify_integrity() is not True
+        ):
             return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_TRUST_VERIFIERS_UNAVAILABLE")
         if contract_verifier.verify(contract, contract.body(), now=instant) is not True:
             return result("REJECTED", "P_ID_COUNTERFACTUAL_CONTRACT_SIGNATURE_INVALID")
