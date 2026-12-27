@@ -1147,6 +1147,35 @@ def test_environment_derivation_schema5_artifact_is_a_complete_typed_certificate
     assert result.status is EcologicalRelationSemanticStatus.PROVEN
 
 
+
+def test_public_r01_gate_stays_inconclusive_for_private_schema5_proof():
+    """A valid private proof/artifact cannot bypass the public formalization gate."""
+    from lcse_nextgen.ecological_relation_semantics import (
+        verify_ecological_relation_semantics,
+    )
+
+    args = _world()
+    artifact, certificate, _target_contract, _evidence_snapshot, _rule_snapshot = (
+        _build_typed_r01_artifact(args)
+    )
+    args["artifact"] = artifact
+    args["relation_certificate"] = certificate
+
+    # The same typed artifact is sufficient for the private semantic kernel
+    # to establish its bounded fixture result; this is deliberately not a
+    # public availability decision.
+    private_result = _environment_derivation_semantics(**args)
+    assert private_result.status is EcologicalRelationSemanticStatus.PROVEN
+
+    # R01 remains DECLARED_NOT_FORMALIZED at the public boundary. Artifact
+    # validity, a complete certificate DAG and private-fixture PROVEN must
+    # never promote availability or authorize a relation-root PASS.
+    public_result = verify_ecological_relation_semantics(**args)
+    assert public_result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+    assert "ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED" in public_result.issues
+
+
+
 def test_schema5_artifact_rejects_noncanonical_partial_r01_constraint():
     args = _world()
     artifact, certificate, target_contract, evidence_snapshot, rule_snapshot = (
