@@ -237,11 +237,19 @@ def validate_r01_role_subject_bindings(
         expected_roles[element.non_substitution_proof_ref] = (
             "R01_RSN_ELEMENT_NON_SUBSTITUTION", element.constraint_ref,
         )
-        denial_refs = tuple(element.p_id_denial_proof_refs)
-        ca_refs = tuple(element.ca_participant_refs)
-        if len(denial_refs) != len(ca_refs):
+        if element.schema_version != "lcse-rsn-element-proof-input/3":
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_DENIAL_SUBJECT_SCHEMA_REQUIRED")
+            continue
+        subject_bindings = tuple(element.p_id_denial_subject_bindings)
+        if (
+            len(subject_bindings) != len(element.p_id_denial_proof_refs)
+            or tuple(sorted(proof_ref for proof_ref, _ in subject_bindings))
+                != tuple(element.p_id_denial_proof_refs)
+            or tuple(sorted(participant_ref for _, participant_ref in subject_bindings))
+                != tuple(element.ca_participant_refs)
+        ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_DENIAL_SUBJECT_COVERAGE_MISMATCH")
-        for proof_ref, participant_ref in zip(denial_refs, ca_refs):
+        for proof_ref, participant_ref in subject_bindings:
             expected_roles[proof_ref] = (
                 "R01_PARTICIPANT_P_ID_DENIAL", participant_ref,
             )
