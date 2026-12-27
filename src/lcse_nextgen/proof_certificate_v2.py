@@ -522,6 +522,10 @@ def build_p_id_counterfactual_denial_certificate_v2(
     )
     assignment = {
         "source_identity_proof_ref": identity_assignment["identity_proof_ref"],
+        "source_identity_scope_digest": identity_assignment["scope_digest"],
+        "source_identity_certificate_digest": identity_assignment["certificate_digest"],
+        "source_identity_contract_ref": identity_assignment["identity_contract_ref"],
+        "source_identity_receipt_ref": identity_assignment["receipt_ref"],
         "source_ref": source_ref,
         "denied_target_ref": denied_target_ref,
         "relation_ref": relation_ref,
@@ -689,7 +693,14 @@ class ProofCertificateV2:
                 or parent_assignment.get("participant_ref") != assignment.get("source_ref")
                 or parent_assignment.get("source_contract_ref") == ""
                 or parent_assignment.get("source_receipt_ref") == ""
-                or parent_assignment.get("source_certificate_digest") == ""
+                or parent_assignment.get("source_scope_digest")
+                    != assignment.get("source_identity_scope_digest")
+                or parent_assignment.get("source_certificate_digest")
+                    != assignment.get("source_identity_certificate_digest")
+                or parent_assignment.get("source_contract_ref")
+                    != assignment.get("source_identity_contract_ref")
+                or parent_assignment.get("source_receipt_ref")
+                    != assignment.get("source_identity_receipt_ref")
             ):
                 issues.append("PROOF_CERTIFICATE_V2_P_ID_COUNTERFACTUAL_SOURCE_IDENTITY_INPUT_INVALID")
         if _sha256(self.rule_protocol_digest) and nodes and all(

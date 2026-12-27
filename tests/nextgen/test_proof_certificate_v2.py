@@ -292,6 +292,7 @@ def test_v2_certificate_supports_typed_p_id_counterfactual_denial_root():
         evidence_refs=evidence_refs,
         witness_body=witness_body,
         checker_version="eag-ps-checker:0.2.0",
+        p_id_reference_rule_digest="a" * 64,
         created_at="2026-12-23T12:00:00+00:00",
     )
     assert certificate.validate() == ()
