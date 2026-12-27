@@ -3092,10 +3092,16 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         witness = support["denial_witness"]
         witness_body = witness.body()
         assert witness_body["counterfactual_contract_ref"] == denial_contract.contract_ref
-        relation_constraint = next(
+        relation_constraints = tuple(
             item for item in base_scope_template.relation_constraints
-            if item.relation_ref == witness_body["relation_ref"]
+            if getattr(item.relation_kind, "value", item.relation_kind)
+                == "ENVIRONMENT_DERIVATION"
+            and participant_ref in item.participant_refs
+            and denied_target_ref in item.participant_refs
         )
+        if len(relation_constraints) != 1:
+            raise AssertionError("expected one anchored R01 constraint for the denied target")
+        relation_constraint = relation_constraints[0]
         proof_ref = "proof:counterfactual-denial:v6-source-task"
 
         preliminary_certificate = build_p_id_counterfactual_denial_certificate_v2(
