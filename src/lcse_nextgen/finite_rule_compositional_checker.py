@@ -217,6 +217,21 @@ class FiniteRuleCompositionalCertificateChecker:
                 trusted_scope = resolver(scope.open_domain_scope_snapshot_ref)
                 if _jsonable(trusted_scope) != _jsonable(supplied):
                     return inconclusive()
+            for frame in bundle.ecological_counterfactual_frames:
+                resolver = getattr(self.scope_snapshot_provider, "get_scope_snapshot_by_ref", None)
+                if not callable(resolver):
+                    return inconclusive()
+                trusted_frame_scope = resolver(frame.scope_snapshot_ref)
+                trusted_frame_evidence = snapshot_for_claims(
+                    frame.scope_snapshot.claim_refs,
+                    frame.scope_snapshot.scope_id,
+                )
+                if (
+                    _jsonable(trusted_frame_scope) != _jsonable(frame.scope_snapshot)
+                    or _snapshot_payload(trusted_frame_evidence)
+                        != _snapshot_payload(frame.evidence_snapshot)
+                ):
+                    return inconclusive()
 
             artifact_map = {}
             for artifact in bundle.rule_artifacts:
@@ -271,6 +286,7 @@ class FiniteRuleCompositionalCertificateChecker:
             decision = self.check_with_certificate(
                 plan, task, proof, certificate,
                 idempotency_key=idempotency_key, heartbeat=heartbeat,
+                ecological_counterfactual_frames=bundle.ecological_counterfactual_frames,
             )
             return replace(decision, input_bundle_digest=bundle.bundle_digest)
         except Exception:
@@ -485,6 +501,7 @@ class FiniteRuleCompositionalCertificateChecker:
         self, plan, task, proof, certificate: ProofCertificateV2, *,
         idempotency_key: str, heartbeat: Callable[[], object],
         source_proof_target_contract: ProofTargetContract | None = None,
+        ecological_counterfactual_frames: tuple = (),
     ) -> CheckerDecision:
         if (
             not isinstance(certificate, ProofCertificateV2)
@@ -713,6 +730,10 @@ class FiniteRuleCompositionalCertificateChecker:
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
 
         outputs: dict[str, Mapping[str, Any]] = {}
+        counterfactual_frame_map = {
+            (frame.relation_ref, frame.denied_target_ref): frame
+            for frame in ecological_counterfactual_frames
+        }
         local_reference_proof_refs: list[str] = []
         total_assignments = 0
         trusted_open_domain_scope = None
@@ -746,9 +767,9 @@ class FiniteRuleCompositionalCertificateChecker:
                 try:
                     verification = self.p_id_identity_node_verifier.verify_node(
                         node,
-                        scope_snapshot=trusted_open_domain_scope,
-                        evidence_snapshot=source_snapshot,
-                        claim=claim,
+                        scope_snapshot=trusted_frame_scope,
+                        evidence_snapshot=trusted_frame_evidence,
+                        claim=frame_claim,
                         now=now,
                     )
                 except Exception:
@@ -857,10 +878,47 @@ class FiniteRuleCompositionalCertificateChecker:
                 continue
 
             if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND:
+                assignment = node.output_structure.get("assignment", {})
+                frame_key = (
+                    assignment.get("relation_ref"),
+                    assignment.get("denied_target_ref"),
+                ) if isinstance(assignment, Mapping) else ("", "")
+                frame = counterfactual_frame_map.get(frame_key)
                 if (
                     self.p_id_identity_node_verifier is None
-                    or trusted_open_domain_scope is None
+                    or frame is None
                     or len(node.input_node_refs) != 1
+                ):
+                    return self._decision(
+                        proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                    )
+                resolver = getattr(
+                    self.scope_snapshot_provider, "get_scope_snapshot_by_ref", None,
+                )
+                snapshot_for_frame = getattr(self.evidence_store, "snapshot_for_claims", None)
+                if not callable(resolver) or not callable(snapshot_for_frame):
+                    return self._decision(
+                        proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                    )
+                try:
+                    trusted_frame_scope = resolver(frame.scope_snapshot_ref)
+                    trusted_frame_evidence = snapshot_for_frame(
+                        frame.scope_snapshot.claim_refs,
+                        frame.scope_snapshot.scope_id,
+                    )
+                    frame_claims = {
+                        item.claim_id: item for item in frame.evidence_snapshot.claims
+                    }
+                    frame_claim = frame_claims.get(node.claim_ref)
+                except Exception:
+                    return self._decision(
+                        proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                    )
+                if (
+                    _jsonable(trusted_frame_scope) != _jsonable(frame.scope_snapshot)
+                    or _snapshot_payload(trusted_frame_evidence)
+                        != _snapshot_payload(frame.evidence_snapshot)
+                    or frame_claim is None
                 ):
                     return self._decision(
                         proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,

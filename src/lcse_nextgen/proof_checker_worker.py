@@ -1602,6 +1602,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
         bundle.plan, bundle.task, bundle.proof, bundle.certificate,
         idempotency_key=bundle.task.task_id, heartbeat=lambda: None,
         source_proof_target_contract=bundle.source_proof_target_contract,
+        ecological_counterfactual_frames=bundle.ecological_counterfactual_frames,
     )
     decision = replace(decision, input_bundle_digest=bundle.bundle_digest)
     issues = decision.validate(bundle.task)
