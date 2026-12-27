@@ -1063,3 +1063,85 @@ def test_ecological_proof_reference_role_subject_binding_is_typed_and_fail_close
         "ECOLOGICAL_PROOF_REFERENCE_ROLE_SUBJECT_INVALID"
         in replace(binding, semantic_role="R01_UNTRUSTED_ROLE").validate()
     )
+
+
+def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalProofReferenceBinding,
+        validate_r01_role_subject_bindings,
+    )
+
+    element = EcologicalRelationConstraintElementProofInputV2.create(
+        relation_ref="relation:r01:role-subject",
+        constraint_ref="constraint:r01:role-subject:alpha",
+        constraint_rule_ref="rule:lcse.r01.element.alpha",
+        constraint_rule_version="1.0.0",
+        constraint_rule_digest="1" * 64,
+        participant_projection_digests=(
+            ("object:a", "2" * 64),
+            ("object:b", "3" * 64),
+        ),
+        source_boundary_bindings=(
+            ("object:a", "predicate:exclusive:a"),
+            ("object:b", "predicate:exclusive:b"),
+        ),
+        constraint_proof_ref="proof:r01:element:established",
+        minimality_proof_ref="proof:r01:element:denial-collapse",
+        non_substitution_proof_ref="proof:r01:element:non-substitution",
+        candidate_language_digest="4" * 64,
+        counterfactual_scope_digest="5" * 64,
+        counterfactual_evidence_snapshot_digest="6" * 64,
+        counterfactual_object_domain_digest="7" * 64,
+        counterfactual_relation_constraint_basis_digest="8" * 64,
+        remaining_element_refs=(),
+        ca_participant_refs=("object:a",),
+        p_id_denial_proof_refs=("proof:r01:element:p-id-denial:a",),
+        substitute_candidate_refs=(),
+    )
+    role_subjects = (
+        ("proof:r01:element:established", "R01_RSN_ELEMENT_ESTABLISHMENT", element.constraint_ref),
+        ("proof:r01:element:denial-collapse", "R01_RSN_ELEMENT_DENIAL_COLLAPSE", element.constraint_ref),
+        ("proof:r01:element:non-substitution", "R01_RSN_ELEMENT_NON_SUBSTITUTION", element.constraint_ref),
+        ("proof:r01:element:p-id-denial:a", "R01_PARTICIPANT_P_ID_DENIAL", "object:a"),
+    )
+    bindings = tuple(
+        EcologicalProofReferenceBinding(
+            proof_ref=proof_ref,
+            source_kind="LOCAL_PROOF_CERTIFICATE",
+            participant_ref="",
+            source_scope_digest="9" * 64,
+            source_certificate_digest="a" * 64,
+            source_contract_ref="proof-target-contract:" + proof_ref,
+            source_receipt_ref="",
+            certificate_node_ref="proof-node:" + proof_ref,
+            rule_ref="rule:lcse.ecological.proof_reference.local",
+            rule_version="1.0.0",
+            rule_digest="b" * 64,
+            expected_output_digest="c" * 64,
+            semantic_role=role,
+            subject_ref=subject,
+        )
+        for proof_ref, role, subject in role_subjects
+    )
+    proof_refs = tuple(sorted(item.proof_ref for item in bindings))
+    assert validate_r01_role_subject_bindings(
+        proof_reference_bindings=bindings,
+        element_bindings=(element,),
+        environment_derivation_binding=None,
+        required_proof_refs=proof_refs,
+        relation_ref=element.relation_ref,
+    ) == ()
+    forged = tuple(
+        replace(item, subject_ref="constraint:r01:wrong")
+        if item.semantic_role == "R01_RSN_ELEMENT_DENIAL_COLLAPSE" else item
+        for item in bindings
+    )
+    assert "ECOLOGICAL_PROOF_ARTIFACT_ROLE_SUBJECT_SEMANTIC_MISMATCH" in (
+        validate_r01_role_subject_bindings(
+            proof_reference_bindings=forged,
+            element_bindings=(element,),
+            environment_derivation_binding=None,
+            required_proof_refs=proof_refs,
+            relation_ref=element.relation_ref,
+        )
+    )
