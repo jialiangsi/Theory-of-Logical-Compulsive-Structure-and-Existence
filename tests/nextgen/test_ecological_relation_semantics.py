@@ -1101,6 +1101,8 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
             ("proof:r01:element:p-id-denial:a", "object:a"),
         ),
     )
+    assert element.schema_version == "lcse-rsn-element-proof-input/3"
+    assert element.validate() == ()
     role_subjects = (
         ("proof:r01:element:established", "R01_RSN_ELEMENT_ESTABLISHMENT", element.constraint_ref),
         ("proof:r01:element:denial-collapse", "R01_RSN_ELEMENT_DENIAL_COLLAPSE", element.constraint_ref),
