@@ -1,4 +1,5 @@
 from dataclasses import asdict, replace
+from datetime import timedelta
 from types import SimpleNamespace
 
 from lcse_nextgen.eag_ps import digest
@@ -28,7 +29,7 @@ from lcse_nextgen.proof_certificate_v2 import (
 )
 from lcse_nextgen.model import FourValue
 from lcse_nextgen.evidence import (
-    EvidenceRecord, EvidenceVerification, HMACEvidenceRevocationVerifier,
+    ClaimRecord, EvidenceRecord, EvidenceVerification, HMACEvidenceRevocationVerifier,
 )
 from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
 from lcse_nextgen.open_domain_scope import EvidenceDomainEntry, EvidenceDomainSnapshot
@@ -293,7 +294,7 @@ def _world():
     )
 
     # Construct a real counterfactual evidence frame: the original source
-    # evidence is explicitly revoked and a signed DENIES record ties the
+    # evidence is explicitly revoked and a signed false-state claim ties the
     # changed source predicate to denial of object:b. The counterfactual
     # P_id projection is recomputed by the existing evidence-backed projector;
     # the witness table is never hand-authored.
@@ -306,24 +307,32 @@ def _world():
         b"environment-denial-revocation-key-32-bytes",
         "revocation-verifier:environment-denial:test",
     )
-    denial_payload = {
-        "claim_id": original_a_record.claim_id,
-        "tenant_ref": expanded_scope.tenant_ref,
-        "scope_id": expanded_scope.scope_id,
-        "semantics_version": next(
+    counterfactual_claim = ClaimRecord(
+        "claim:active:a-denied-by-b",
+        "object:a",
+        "active",
+        "false",
+        expanded_scope.scope_id,
+        next(
             item.semantics_version for item in evidence_snapshot.claims
             if item.claim_id == original_a_record.claim_id
         ),
-        "subject_ref": "object:a",
-        "predicate_ref": "active",
-        "object_ref": "true",
+    )
+    denial_payload = {
+        "claim_id": counterfactual_claim.claim_id,
+        "tenant_ref": expanded_scope.tenant_ref,
+        "scope_id": expanded_scope.scope_id,
+        "semantics_version": counterfactual_claim.semantics_version,
+        "subject_ref": counterfactual_claim.subject_ref,
+        "predicate_ref": counterfactual_claim.predicate_ref,
+        "object_ref": counterfactual_claim.object_ref,
         "denied_target_ref": "object:b",
         "counterfactual_relation_ref": RELATION_REF,
     }
     denial_record = EvidenceRecord(
         evidence_id="evidence:a-denied-by-b",
-        claim_id=original_a_record.claim_id,
-        polarity="DENIES",
+        claim_id=counterfactual_claim.claim_id,
+        polarity="SUPPORTS",
         source_ref="source:environment-denial:object-b",
         source_family="family:environment-denial",
         scope_id=expanded_scope.scope_id,
@@ -354,7 +363,10 @@ def _world():
         key=lambda item: item.evidence_id,
     ))
     counterfactual_snapshot = EvidenceStoreSnapshot(
-        claims=tuple(evidence_snapshot.claims),
+        claims=tuple(sorted(
+            (*evidence_snapshot.claims, counterfactual_claim),
+            key=lambda item: item.claim_id,
+        )),
         records=counterfactual_records,
         verification_receipts=counterfactual_receipts,
         snapshot_digest="",
@@ -404,6 +416,9 @@ def _world():
         object_domain=denial_domain,
         evidence_domain=denial_evidence_domain,
         identity_target_refs=("object:a",),
+        related_claim_refs=tuple(sorted(
+            (*expanded_scope.related_claim_refs, counterfactual_claim.claim_id),
+        )),
         relation_constraints=(),
     )
     assert denial_scope.validate() == ()
@@ -465,7 +480,7 @@ def _world():
         for _, rows in denial_truth_table
     )
     denial_evidence_refs = tuple(sorted((
-        original_a_record.evidence_id, denial_record.evidence_id,
+        original_a_record.evidence_id, denial_record.evidence_id, "evidence:b",
     )))
     denial_witness = EcologicalEnvironmentDenialWitnessV1.create(
         source_ref="object:a",
