@@ -114,3 +114,19 @@ The reference `FiniteRuleCertificateChecker` consumes the certificate store arti
 - Repository `pushed_at`: `2026-12-27T02:18:00Z`.
 - Work completed: evidence-backed counterfactual projection in existing private fixture; signed revocation + false-state claim; counterfactual scope/evidence/projection digests bound into denial certificate; schema/3 local-proof receipt path test without embedded evidence snapshot.
 - Status: component implementation only; no real V6 typed counterfactual denial replay, no R01 acceptance. Next: existing P_id verifier + typed proof node + V6 dispatch; then existing real V6/PostgreSQL fixture.
+
+
+## 2026-12-28 JST — R01.3.2c isolated V6 element-denial source-task acceptance
+
+- Repository API at tested code HEAD: `pushed_at=2026-12-27T19:44:52Z`.
+- Active branch: `research/r01-proof-certificate-v2-recovery-2026-12-27`; exact code HEAD `071a90152bf629cab55369f4ac8650d9b2e6d3c710ef16dbe8fcd736ad285ecb`.
+- CI run [52161757387](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52161757387): SUCCESS, five jobs.
+  - Python 3.11/3.12/3.13: 1012 passed, 7 skipped each.
+  - PostgreSQL 16: 83 passed.
+  - Alpha Compose: 83 passed.
+- Code changes: actual V6 source-task test now exercises a non-empty R01 denied_constraint_ref and both recomputed basis digests; the denial evidence payload/revocation binds the exact element; existing subprocess worker returns PASS for the exact bundle digest.
+- Fixed existing V6 bundle hydration for the typed element frame subclass and for the derived `schema`/`parameter_boundary_digest` projection in `EcologicalEnvironmentDerivationArtifactBinding`; round-trip preserves concrete frame type and rejects a tampered derived digest.
+- Added bundle tamper cases for denied-constraint/frame binding, counterfactual basis binding and evidence snapshot integrity. Existing V6, ProofCertificateV2, PostgreSQL, admission and SIR infrastructure was reused; no parallel engine or worker created.
+- Acceptance is deliberately bounded: the fixture still uses a shared typed predicate anchor and synthetic local proof-reference entries/baseline boundary. It does not establish participant-exclusive source boundaries, source proof roles/subjects, or a relation-root proof.
+- Work-unit state: R01.3.2a/b/c ACCEPTED within their bounded contracts; R01.3.2d OPEN (source proof role/subject and signed target-contract/root-output verification); R01.3.3 production root graph builder OPEN; R01.3.4 positive relation-root V6 PASS OPEN; R01.3.5 admission/PostgreSQL/SIR adversarial matrix OPEN. R01 remains PARTIAL and public availability remains `DECLARED_NOT_FORMALIZED`.
+- Next: implement R01.3.2d in the existing `EcologicalProofReferenceAttestation` / `EcologicalRelationProofArtifact` path; do not repeat the accepted V6 frame, basis, worker or hydration work.
