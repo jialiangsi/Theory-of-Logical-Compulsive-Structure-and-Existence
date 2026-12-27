@@ -1182,6 +1182,16 @@ def build_ecological_relation_proof_artifact(
     )
 
     element_bindings_digest = ""
+    if (
+        not isinstance(preconditions, EcologicalRelationPreconditionResult)
+        or preconditions.status is not EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
+        or preconditions.relation_kind is None
+        or not isinstance(certificate, ProofCertificateV2)
+        or certificate.validate()
+        or not isinstance(participant_refs, tuple)
+        or any(not isinstance(ref, str) or not ref.strip() for ref in participant_refs)
+    ):
+        raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_PRECONDITIONS_INVALID")
     if schema_version == "lcse-ecological-relation-proof/6":
         element_bindings = preconditions.relation_constraint_element_bindings
         if (
@@ -1195,16 +1205,6 @@ def build_ecological_relation_proof_artifact(
         ):
             raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_BINDINGS_INVALID")
         element_bindings_digest = digest([item.body() for item in element_bindings])
-    if (
-        not isinstance(preconditions, EcologicalRelationPreconditionResult)
-        or preconditions.status is not EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
-        or preconditions.relation_kind is None
-        or not isinstance(certificate, ProofCertificateV2)
-        or certificate.validate()
-        or not isinstance(participant_refs, tuple)
-        or any(not isinstance(ref, str) or not ref.strip() for ref in participant_refs)
-    ):
-        raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_PRECONDITIONS_INVALID")
     artifact = EcologicalRelationProofArtifact(
         tenant_ref=tenant_ref,
         scope_id=scope_id,
