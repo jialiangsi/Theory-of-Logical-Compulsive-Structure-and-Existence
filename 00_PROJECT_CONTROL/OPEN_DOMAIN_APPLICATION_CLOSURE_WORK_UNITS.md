@@ -518,3 +518,11 @@ A targeted source/test audit refined the previously recorded R01 counterfactual 
 - Repository API `pushed_at=2026-12-27T01:54:40Z`; active branch `research/open-domain-application-closure-2026-12-26`; exact HEAD before this documentation-only audit synchronization: `9d3d1e29d43c4e99783d0e06496477ce6c05c3a3d1c15065ee0611cc08c94a72`.
 - CI [52040872306](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52040872306) for the preceding checkpoint documentation commit completed SUCCESS across all five jobs. Latest implementation/test commit remains `f156c2093af593e408da93320e611c939feb8a24972afa5d8ec40ff6dca818f3`, with CI [52040610267](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52040610267) SUCCESS.
 - Continue from `ODC-05-R01.1-CF-01` as an explicit proof-independence gap, without rebuilding accepted schema/5 artifact structures or existing V6/PostgreSQL harnesses.
+
+
+## New bounded R01 semantic-contract artifact — 2026-12-27
+
+- Added `01_THEORY_AND_COMPUTATION/ODC-05_R01_ENVIRONMENT_DERIVATION_SEMANTICS_V1.md` as the normative R01-specific engineering contract draft, grounded in SRC-001 pp. 657–660/692–694/718–726 and RuleProtocol REL-01/LFRE-CORE-016, while retaining Formal Model V2 as the ODC-wide normative model.
+- The contract makes the source/target distinction explicit: A's P(S) is preserved, B_i has independent P(S), R(S_n) remains separate, and each target needs a distinct counterfactual CA-impact proof. It explicitly forbids promoting a digest-bound/manual truth table as independently established evidence.
+- This is a design artifact for `ODC-05-R01.1-CF-01`, not code acceptance and not public relation formalization. Its status is DRAFT until the existing P_id/V6 worker independently recomputes counterfactual semantics and the integrated R01 gates pass.
+- No duplicate proof engine, fixture, or store is introduced. The exact implementation path and adversarial matrix are specified in the new file.

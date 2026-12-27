@@ -1,0 +1,169 @@
+# ODC-05 R01 — Environment Derivation Semantic Contract
+
+- Contract ID: `ODC-05-R01.1-CF-01`
+- Global relation ID: `1 / LOGICAL_ENVIRONMENT_DERIVATION`
+- Version: 1.0.0-draft
+- Status: **DRAFT — design/verification contract only; not a formalized public relation**
+- Normative foundations: `OPEN_DOMAIN_APPLICATION_CLOSURE_FORMAL_MODEL_V2.md`; `STRUCTURAL_RELATION_TAXONOMY_AND_PROOF_OBLIGATIONS.md`; SRC-001, *爱与存在——逻辑迫使性结构存在论* V1.0, pp. 657–660, 692–694, 718–726, and RuleProtocol REL-01 / LFRE-CORE-016, pp. 1833–1834.
+- Implementation boundary: reuse the existing P_id projector/checker, EcologicalRelationProofArtifact schema/5, ProofCertificateV2, proof-reference attestation DAG, isolated V6 worker, PostgreSQL artifact/replay stores, admission coordinator and SIR gate. This contract authorizes no parallel engine.
+
+## 1. Relation identity
+
+Environment derivation is the scoped relation:
+
+`A + p_{env} = A + B_1 + \dots + B_n`
+
+where:
+- A is an already independently established structure;
+- `p_env` is an explicitly anchored extra environment parameter / multi-value scenario / application boundary;
+- each `B_i` is a newly derived structure with its own independent ontology, P(S) and identity;
+- A's own minimum complete core `P(S_A)` remains complete and unchanged in its ontology layer;
+- none of the `B_i` is inserted into `P(S_A)`;
+- denying the existence of any required `B_i` under the same anchored expanded environment must collapse A's core identity (CA), not merely reduce convenience or empirical performance.
+
+This is not environment evolution. If A's core is reorganized, broken or causes category alienation, the relation is R02 / global taxonomy #2, not R01. It is not necessary causal-position generation (which is endogenous to A and has no extra environment input), nor symbiosis (which is synchronous and has no causal ordering).
+
+## 2. Frozen frame and participant preconditions
+
+A proof attempt binds immutable baseline and expanded frames:
+
+- `S_0=(U_0, Sem_0, E_0, V_0, B_0)`
+- `S_1=(U_1, Sem_1, E_1, V_1, B_1)`
+
+Required conditions:
+
+1. A has an independently verified baseline `P_id(A,S_0)` lock.
+2. A and every `B_i` have independently verified current `P_id` identity evidence in `S_1`.
+3. The object domains are closed-proven within their declared finite scope and `U_0 \subseteq U_1`; no claim of global-universe closure is made.
+4. Tenant, scope identity, anchor, target, logic layer, precision, limiting standard, application range, time window and rank are explicitly bound. The environment parameter boundary binds baseline/expanded parameter value digests, scope-basis digests, object-domain digests, evidence snapshot digests and rule snapshot digests.
+5. Apart from the explicitly bound environment parameter and relation binding, unrelated semantic bindings and structural anchors remain unchanged. Any unapproved semantic or anchor drift makes the result INCONCLUSIVE or REJECTED according to whether it is missing/unknown or demonstrably mismatched.
+6. The candidate language, generation manifest, rule versions, checker versions, evidence provenance and resource bounds are frozen and digest-bound for each proof attempt.
+
+A digest establishes content binding only. It does not establish evidence authenticity, P_id correctness or relation truth.
+
+## 3. Source-core preservation
+
+Let `\Pi_A(S)` be the independently recomputed P_id projection for A, including candidate-language digest, selected predicate references, finite universe and four-valued truth table.
+
+R01 requires:
+
+- the baseline and expanded candidate-language digests are identical;
+- the selected P_id predicate references are identical;
+- the source extension is identical;
+- for every object in `U_0` and every selected source predicate, the baseline and expanded truth values are identical;
+- every relevant value is decisive (TRUE or FALSE); UNKNOWN remains INCONCLUSIVE and CONFLICT remains CONFLICT;
+- the source's preserved extension and exact projection digests are bound into typed SOURCE_CORE_PRESERVED and SOURCE_NON_ALIENATION witnesses.
+
+This proves preservation only within the declared candidate language, finite universe and frozen frame. It must not be described as unrestricted/global minimality.
+
+## 4. Derived-target independence
+
+For every derived target `B_i`, independently verify its own P_id receipt/projection under `S_1`.
+
+- Its identity contract, receipt, candidate language, source evidence, scope evidence, rule snapshot, precision and target extension must bind to the same expanded frame.
+- The source and derived-target identity extensions must be pairwise disjoint where required by the relation's exclusive identity boundaries.
+- For multiple targets, every target is checked separately and all source/target and target/target intersections are recomputed; no sibling target may substitute for another.
+- The target is not part of A's P(S), and A's P(S) is not used as a substitute for the target's independent P(S).
+
+## 5. R(S_n): relation constraints are a separate proof object
+
+The relation's minimum complete constraint set `R(S_n)` is not P(S) of A or any B_i, and the relation R itself is not included in its own R(S_n).
+
+Each candidate relation element must be derived from the participants' exclusive core boundaries and the boundary between participants—not by splitting the verbal definition of “environment derivation”. For every retained element:
+
+1. establish the exact constraint and participant-boundary mapping;
+2. prove that negating the element independently collapses the relation and causes at least one participant's CA / category alienation / boundary failure;
+3. prove non-substitutability: no other relation element or single-structure P(S) element completely covers its exclusive constraint boundary;
+4. prove minimal complete coverage of the declared R(S_n) within the frozen language, scope and cost/search bound;
+5. keep causal linkage or mutual dependence distinct from logical redundancy.
+
+The relation root must bind the exact R(S_n) basis, element proof references, participant P_id receipt references, scope and target contract.
+
+## 6. Per-target counterfactual denial (the critical CA-impact obligation)
+
+For each target `B_i`, construct a separate counterfactual frame `S_i^-` that represents denial of that target while retaining the same anchored expanded environment.
+
+Minimum binding:
+
+- exact base expanded-scope digest and denied target ref;
+- counterfactual object-domain digest for `U_1 \setminus \{B_i\}`;
+- explicit immutable delta describing the denied target and any evidence that is necessarily dependent on that target;
+- unchanged tenant, scope identity, anchor, logic layer, precision, rank, limiting standard, application range, time window and unrelated semantic bindings;
+- counterfactual evidence snapshot and its provenance/verification/revocation state;
+- the same source candidate-language digest and selected P_id predicate references as the expanded source proof.
+
+The checker must **independently recompute** A's counterfactual P_id predicate evaluation from the counterfactual frame and evidence. A self-authored truth table, a witness digest, a boolean flag, or an assertion that one predicate is FALSE is not sufficient.
+
+The counterfactual result must establish that:
+- all selected predicates are decisively evaluated; UNKNOWN or CONFLICT cannot be converted into FALSE;
+- at least one predicate required by A's P(S) is FALSE for A under `S_i^-`;
+- A therefore no longer satisfies its previously locked P_id core in that counterfactual frame;
+- the observed failure is attributable to denial of `B_i` and the explicitly bound dependent evidence delta, not unrelated scope, rule, precision, semantic or evidence drift;
+- the proof is bound to a typed ProofCertificateV2 node and independently replayed by the existing V6 worker.
+
+One independently checked denial proof is required for each target. A single generic denial witness cannot cover multiple targets unless it contains distinct, complete, target-bound counterfactual frames and proofs.
+
+## 7. Status semantics
+
+- **PROVEN**: all participant identities, source preservation, target independence, R(S_n), parameter boundary and every per-target independently replayed denial proof are complete and valid.
+- **REJECTED**: a definite identity/scope/parameter mismatch, source-core mutation, target overlap violating the exclusive boundary, malformed proof, forged witness or failed required predicate is established.
+- **CONFLICT**: authenticated contradictory evidence produces a four-valued CONFLICT. Never normalize it to FALSE or TRUE.
+- **INCONCLUSIVE**: required evidence/proof is missing, stale, revoked without a decisive replacement, out of scope, UNKNOWN, resource-limited, unsupported or not independently replayed.
+
+Public availability remains `DECLARED_NOT_FORMALIZED` until the complete R01.1–R01.5 evidence chain is accepted. A private semantic function returning PROVEN, a valid schema/5 artifact, a passing component test or green general CI is not sufficient to promote availability.
+
+## 8. Canonical proof graph and existing infrastructure
+
+The single canonical graph must use:
+
+- participant P_id receipt leaves and independently replayed identity contracts;
+- typed R(S_n) obligation nodes and their exact proof-reference bindings;
+- environment parameter boundary proof;
+- source-core preservation and non-alienation witnesses;
+- one independently replayed counterfactual denial proof node per target;
+- a relation-root ProofCertificateV2 DAG with bounded topological order, exact input-node/slot refs and output digests;
+- schema/5 EcologicalRelationProofArtifact and `validate_against` binding to constraint, scope, evidence, rules and target contract;
+- existing V6 bundle construction, isolated subprocess checker and source-closure validator;
+- existing PostgreSQL put/get-by-digest readback, coordinator, admission and SIR/handoff gate.
+
+No alternate proof engine, source DAG, E2E fixture, PostgreSQL store or replay worker is permitted.
+
+## 9. Required adversarial matrix
+
+At minimum, independently test:
+
+- missing/duplicate target, target-set reordering and sibling substitution;
+- missing, duplicate, orphaned or wrong-parent proof references;
+- forged or altered counterfactual truth table with recomputed outer digest;
+- changed target-denial delta, unrelated object mutation, unrelated semantic binding drift;
+- changed environment parameter, precision, rule snapshot, candidate language or evidence snapshot;
+- evidence provenance failure, expiry, revocation, UNKNOWN and CONFLICT;
+- counterfactual scope not closed-proven, target not actually removed, or remaining object mutation;
+- source P_id projection changes in the baseline universe;
+- target/source identity overlap;
+- each R(S_n) element removed, substituted or shown redundant by a complete exclusive-boundary equivalence proof;
+- multi-target positive case and per-target negative/UNKNOWN/CONFLICT cases;
+- relation root readback mismatch, admission non-SATISFIED, and attempted SIR/handoff before authorization.
+
+All non-PROVEN outcomes must remain fail-closed at admission and protocol handoff.
+
+## 10. Current implementation audit and unresolved work
+
+Existing assets:
+- `ecological_relation_semantics.py` implements the private R01 semantic checks, source projections, boundary checks, typed obligation witnesses and per-target denial-witness shape/scope binding.
+- `ecological_relation_replay.py` and schema/5 provide the canonical typed R01 artifact/witness graph.
+- `proof_checker_worker.py`, V6 bundle/source-attestation graph and PostgreSQL integration provide the intended independent replay and persistence infrastructure.
+
+Observed gap:
+- The current private `_world()` fixture manually constructs the counterfactual truth table and a one-node certificate that commits its digest. `_verify_environment_denial_witness` validates witness structure, digest, counterfactual scope/evidence bindings and decisive FALSE presence, but does not independently recompute the counterfactual truth table from the evidence semantics.
+- The existing real signed-participant V6/PostgreSQL integration fixture remains schema/4 with the minimal obligation set and relation root INCONCLUSIVE. It does not yet carry the complete schema/5 R01 graph or a real independently replayed counterfactual denial task.
+- Therefore the private fixture is component evidence only. R01 is PARTIAL; public availability must remain fail-closed.
+
+## 11. Acceptance order
+
+1. Freeze this semantic contract against the theory source and review every R01 code predicate against it.
+2. Close `ODC-05-R01.1-CF-01`: implement the independently recomputed counterfactual P_id/CA proof using the existing P_id projector/checker and V6 ProofCertificateV2 source DAG; add the positive and adversarial tests.
+3. Carry the complete schema/5 twelve-obligation graph and all target-specific denial proofs into the existing real signed-participant V6 fixture; accept R01.3 only after positive independent relation-root replay and all negative cases.
+4. Extend the existing PostgreSQL integration in place; accept R01.4 only after durable schema/5 readback, coordinator SATISFIED, admission and authorized SIR/handoff.
+5. Complete R01.5 multi-target, revocation, tamper, scope/evidence/rule invalidation and full adversarial acceptance.
+6. Only after R01.1–R01.5 are separately accepted may R01 availability be changed to FORMALIZED. Then continue sequentially R02–R11, global thirteen-relation acceptance, formal ODC-05 closure and only then SCO.
