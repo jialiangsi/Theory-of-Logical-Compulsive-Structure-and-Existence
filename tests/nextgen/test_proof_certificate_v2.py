@@ -238,6 +238,11 @@ def test_v2_certificate_supports_typed_p_id_identity_leaf_and_round_trips():
     node = certificate.nodes[0]
     assert node.node_kind == P_ID_IDENTITY_NODE_KIND
     assert node.rule_digest == P_ID_IDENTITY_RULE_DIGEST
+    assert node.evidence_refs == (
+        "evidence:deployment:coverage",
+        "evidence:deployment:unique",
+    )
+    assert certificate.evidence_refs == node.evidence_refs
     payload = certificate.to_payload()
     assert payload["nodes"][0]["node_kind"] == P_ID_IDENTITY_NODE_KIND
     restored = ProofCertificateV2.from_payload(payload)
@@ -304,6 +309,11 @@ def test_v2_certificate_supports_typed_p_id_counterfactual_denial_root():
     assert certificate.nodes[-1].rule_digest == P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST
     assert certificate.nodes[0].output_structure["assignment"]["source_kind"] == "P_ID_RECEIPT"
     assert certificate.nodes[-1].input_node_refs == (certificate.nodes[0].node_ref,)
+    # The referenced P_id identity proof keeps its own evidence on the source
+    # attestation; the counterfactual denial node carries only denial-frame evidence.
+    assert certificate.nodes[-1].evidence_refs == ("evidence:denial",)
+    assert certificate.evidence_refs == ("evidence:denial",)
+    assert certificate.nodes[0].evidence_refs == ()
     assert ProofCertificateV2.from_payload(certificate.to_payload()) == certificate
 
     parent = certificate.nodes[0]
