@@ -1066,6 +1066,7 @@ def test_ecological_proof_reference_role_subject_binding_is_typed_and_fail_close
 
 
 def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
+    from types import SimpleNamespace
     from lcse_nextgen.ecological_relation_replay import (
         EcologicalProofObligationBinding,
         EcologicalProofReferenceBinding,
