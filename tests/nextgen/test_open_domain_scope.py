@@ -913,7 +913,7 @@ def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload(
         relation_constraint_element_bindings=(
             EcologicalRelationConstraintElementProofInputV2.create(
                 relation_ref="relation:owns",
-                constraint_ref="constraint-element:a-b",
+                constraint_ref="constraint:element:a-b",
                 constraint_rule_ref="rule:lcse.r01.element.alpha",
                 constraint_rule_version="1.0.0",
                 constraint_rule_digest="1" * 64,
