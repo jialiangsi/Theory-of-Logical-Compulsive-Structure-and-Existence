@@ -606,7 +606,6 @@ class ProofReplayInputBundle:
                 base_objects = {
                     item.object_ref for item in base.object_domain.entries
                 }
-                base_identity_targets = set(base.identity_target_refs)
                 relation_refs = {
                     item.relation_ref for item in self.ecological_relation_artifacts
                 }
@@ -634,7 +633,7 @@ class ProofReplayInputBundle:
                         or frame.denied_target_ref not in base_objects
                         or frame.denied_target_ref in frame_scope.identity_target_refs
                         or not set(frame_scope.identity_target_refs).issubset(
-                            base_identity_targets - {frame.denied_target_ref}
+                            base_objects - {frame.denied_target_ref}
                         )
                         or {
                             item.object_ref for item in frame_scope.object_domain.entries
