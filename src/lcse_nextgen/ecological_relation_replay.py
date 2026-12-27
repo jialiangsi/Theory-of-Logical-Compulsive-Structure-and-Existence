@@ -170,7 +170,9 @@ class EcologicalProofReferenceBinding:
             "R01_RELATION_PROOF_OBLIGATION",
             "R01_GENERIC_REQUIRED_PROOF",
         }
-        if bool(self.semantic_role) != bool(self.subject_ref):
+        if not isinstance(self.semantic_role, str) or not isinstance(self.subject_ref, str):
+            issues.append("ECOLOGICAL_PROOF_REFERENCE_ROLE_SUBJECT_INVALID")
+        elif bool(self.semantic_role) != bool(self.subject_ref):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_ROLE_SUBJECT_INCOMPLETE")
         elif self.semantic_role and (
             self.semantic_role not in allowed_roles or not _ref(self.subject_ref)
