@@ -1437,11 +1437,10 @@ def test_counterfactual_frame_binds_exact_denied_target_and_evidence_projection(
         target_not_removed.validate()
     )
 
-    wrong_relation_frame = replace(frame, relation_ref="relation:other")
-    assert "ECOLOGICAL_COUNTERFACTUAL_FRAME_RELATION_REF_INVALID" not in (
+    wrong_relation_frame = replace(frame, relation_ref="not-a-relation")
+    assert "ECOLOGICAL_COUNTERFACTUAL_FRAME_RELATION_REF_INVALID" in (
         wrong_relation_frame.validate()
     )
-    assert wrong_relation_frame.validate() == ()
 
 
 
