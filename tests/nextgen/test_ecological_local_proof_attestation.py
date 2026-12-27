@@ -3875,6 +3875,16 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         assert roundtripped_bundle.ecological_counterfactual_frames[0] == frame
         assert roundtripped_bundle.to_payload() == bundle.to_payload()
         assert roundtripped_bundle.validate() == ()
+        import copy
+        tampered_environment_binding = copy.deepcopy(bundle.to_payload())
+        tampered_environment_binding["ecological_relation_artifacts"][0][
+            "environment_derivation_binding"
+        ]["parameter_boundary_digest"] = "0" * 64
+        with pytest.raises(
+            ValueError,
+            match="PROOF_REPLAY_BUNDLE_ENVIRONMENT_BINDING_DERIVED_FIELD_MISMATCH",
+        ):
+            ProofReplayInputBundle.from_payload(tampered_environment_binding)
         profile = state["pinned_profile"]
         source_attestation_status = profile._verify_p_id_attestation(
             roundtripped_bundle, nested_attestation, now,
