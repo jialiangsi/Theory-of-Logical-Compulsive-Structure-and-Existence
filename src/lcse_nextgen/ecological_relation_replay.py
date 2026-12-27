@@ -798,7 +798,10 @@ class EcologicalRelationProofArtifact:
             or constraint.required_proof_refs != self.required_proof_refs
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_BINDING_MISMATCH")
-        if self.schema_version == "lcse-ecological-relation-proof/5":
+        if self.schema_version in {
+            "lcse-ecological-relation-proof/5",
+            "lcse-ecological-relation-proof/6",
+        }:
             if (
                 constraint.proof_obligation_kinds
                 != ecological_relation_proof_obligation_kinds(
@@ -829,37 +832,66 @@ class EcologicalRelationProofArtifact:
             ):
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_ENVIRONMENT_BOUNDARY_CONSTRAINT_MISMATCH")
         element_bindings = getattr(constraint, "relation_constraint_element_bindings", ())
+        if self.schema_version == "lcse-ecological-relation-proof/6":
+            expected_element_types = (EcologicalRelationConstraintElementProofInputV2,)
+            element_obligation_kinds = {
+                "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
+                "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
+                "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+                "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+            }
+        else:
+            expected_element_types = (EcologicalRelationConstraintElementProofInput,)
+            element_obligation_kinds = {
+                "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
+                "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+                "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+            }
         if element_bindings and (
             not isinstance(element_bindings, tuple)
             or any(
-                not isinstance(item, EcologicalRelationConstraintElementProofInput)
-                or item.validate()
+                not isinstance(item, expected_element_types) or item.validate()
                 for item in element_bindings
             )
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_ELEMENT_BINDINGS_INVALID")
             element_bindings = ()
-        element_obligation_kinds = {
-            "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
-            "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
-            "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
-        }
         if not element_bindings and element_obligation_kinds.intersection(self.proof_obligation_kinds):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_ELEMENT_BINDINGS_REQUIRED")
         if element_bindings:
             element_refs = tuple(item.constraint_ref for item in element_bindings)
-            element_bindings_digest = digest([asdict(item) for item in element_bindings])
-            expected_element_proofs = {
-                "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": tuple(sorted(
-                    item.constraint_proof_ref for item in element_bindings
-                )),
-                "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": tuple(sorted(
-                    item.minimality_proof_ref for item in element_bindings
-                )),
-                "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": tuple(sorted(
-                    item.non_substitution_proof_ref for item in element_bindings
-                )),
-            }
+            if self.schema_version == "lcse-ecological-relation-proof/6":
+                element_bindings_digest = digest([item.body() for item in element_bindings])
+                if self.relation_constraint_element_bindings_digest != element_bindings_digest:
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_BINDINGS_DIGEST_MISMATCH")
+                expected_element_proofs = {
+                    "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": tuple(sorted(
+                        item.constraint_proof_ref for item in element_bindings
+                    )),
+                    "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": tuple(sorted(
+                        item.constraint_proof_ref for item in element_bindings
+                    )),
+                    "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": tuple(sorted(
+                        ref for item in element_bindings
+                        for ref in (item.minimality_proof_ref, *item.p_id_denial_proof_refs)
+                    )),
+                    "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": tuple(sorted(
+                        item.non_substitution_proof_ref for item in element_bindings
+                    )),
+                }
+            else:
+                element_bindings_digest = digest([asdict(item) for item in element_bindings])
+                expected_element_proofs = {
+                    "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": tuple(sorted(
+                        item.constraint_proof_ref for item in element_bindings
+                    )),
+                    "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": tuple(sorted(
+                        item.minimality_proof_ref for item in element_bindings
+                    )),
+                    "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": tuple(sorted(
+                        item.non_substitution_proof_ref for item in element_bindings
+                    )),
+                }
             actual_obligation_proofs = {}
             for obligation_binding in self.obligation_bindings:
                 if (
@@ -875,6 +907,8 @@ class EcologicalRelationProofArtifact:
                     issues.append(
                         "ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_ELEMENT_OBLIGATION_BINDING_MISMATCH"
                     )
+        else:
+            element_bindings_digest = ""
         if (
             getattr(scope_snapshot, "tenant_ref", None) != self.tenant_ref
             or getattr(scope_snapshot, "scope_id", None) != self.scope_id
