@@ -1486,25 +1486,30 @@ def _replace_relation_obligation_witness(args, obligation_kind, subject_ref, mut
     )
 
 
-def test_environment_denial_certificate_replays_signed_identity_and_counterfactual_nodes():
+def test_environment_denial_certificate_references_signed_identity_and_replays_counterfactual():
     args, support = _world(with_test_support=True)
     certificate = support["denial_certificate"]
     assert certificate.validate() == ()
-    identity_node, denial_node = certificate.nodes
+    identity_reference_node, denial_node = certificate.nodes
+    assert identity_reference_node.output_structure["assignment"]["source_kind"] == "P_ID_RECEIPT"
+    assert identity_reference_node.output_structure["assignment"]["proof_ref"] == (
+        "proof:p-id:" + support["expanded_identity_record_a"].receipt.receipt_ref.removeprefix(
+            "p-id-receipt-sha256:"
+        )
+    )
     assert denial_node.node_kind == "P_ID_COUNTERFACTUAL_DENIAL"
+    assert denial_node.input_node_refs == (identity_reference_node.node_ref,)
 
-    identity_verifier = PIdIdentityProofNodeVerifier(support["expanded_service"])
-    identity_result = identity_verifier.verify_node(
-        identity_node,
-        scope_snapshot=args["scope_snapshot"],
+    # The original identity is independently replayed in its own frozen frame;
+    # the denial certificate carries a typed receipt reference, not an identity
+    # leaf that would be incorrectly re-run under the counterfactual scope.
+    identity_issues = support["expanded_service"].verify_record(
+        scope=args["scope_snapshot"],
         evidence_snapshot=support["evidence_snapshot"],
-        claim=next(
-            item for item in support["evidence_snapshot"].claims
-            if item.claim_id == identity_node.claim_ref
-        ),
+        receipt_ref=support["expanded_identity_record_a"].receipt.receipt_ref,
         now=NOW,
     )
-    assert identity_result.status == "PASS", identity_result
+    assert identity_issues == ()
 
     denial_verifier = PIdIdentityProofNodeVerifier(support["denial_service"])
     witness = support["denial_witness"]
@@ -1525,6 +1530,7 @@ def test_environment_denial_certificate_replays_signed_identity_and_counterfactu
         now=NOW,
     )
     assert denial_result.status == "PROVEN", denial_result
+
 
 
 def test_counterfactual_denial_recomputes_with_existing_p_id_projector():

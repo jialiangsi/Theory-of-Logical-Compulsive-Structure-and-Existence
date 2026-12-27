@@ -426,9 +426,10 @@ def build_p_id_counterfactual_denial_certificate_v2(
     evidence_refs: tuple[str, ...],
     witness_body: Mapping[str, Any],
     checker_version: str,
+    p_id_reference_rule_digest: str,
     created_at: str,
 ) -> ProofCertificateV2:
-    """Build a typed counterfactual-denial root over a separately certified P_id leaf."""
+    """Build a counterfactual-denial root over an independently referenced P_id receipt."""
     source_issues = source_identity_certificate.validate()
     if source_issues:
         raise ValueError(
@@ -476,6 +477,49 @@ def build_p_id_counterfactual_denial_certificate_v2(
         raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_WITNESS_BINDING_INVALID")
     source_ref = identity_assignment["target_structure_ref"]
     selected_digest = identity_assignment["selected_predicate_refs_digest"]
+    if not _sha256(p_id_reference_rule_digest):
+        raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_P_ID_REFERENCE_RULE_DIGEST_INVALID")
+    reference_assignment = {
+        "proof_ref": identity_assignment["identity_proof_ref"],
+        "source_kind": "P_ID_RECEIPT",
+        "participant_ref": source_ref,
+        "source_scope_digest": identity_assignment["scope_digest"],
+        "source_certificate_digest": identity_assignment["certificate_digest"],
+        "source_contract_ref": identity_assignment["identity_contract_ref"],
+        "source_receipt_ref": identity_assignment["receipt_ref"],
+    }
+    reference_output = {
+        "structure_ref": "structure:proof-reference",
+        "assignment": reference_assignment,
+        "effect": "ECOLOGICAL_PROOF_REFERENCE:" + identity_assignment["identity_proof_ref"] + ":PROVEN",
+    }
+    reference_material = {
+        "rule_ref": "rule:lcse.ecological.proof_reference.p_id",
+        "rule_version": "1.0.0",
+        "rule_digest": p_id_reference_rule_digest,
+        "input_node_refs": [],
+        "input_slot_refs": [],
+        "claim_ref": identity_node.claim_ref,
+        "evidence_refs": [],
+        "assumption_refs": [],
+        "output_structure": _json_value(reference_output),
+        "node_kind": FINITE_RULE_NODE_KIND,
+    }
+    reference_node_ref = "proof-node:p-id-reference:" + digest(reference_material)
+    reference_node = ProofCertificateNodeV2(
+        node_ref=reference_node_ref,
+        rule_ref="rule:lcse.ecological.proof_reference.p_id",
+        rule_version="1.0.0",
+        rule_digest=p_id_reference_rule_digest,
+        input_node_refs=(),
+        input_slot_refs=(),
+        claim_ref=identity_node.claim_ref,
+        evidence_refs=(),
+        assumption_refs=(),
+        output_structure=reference_output,
+        output_digest=digest(reference_output),
+        node_kind=FINITE_RULE_NODE_KIND,
+    )
     assignment = {
         "source_identity_proof_ref": identity_assignment["identity_proof_ref"],
         "source_ref": source_ref,
@@ -503,7 +547,7 @@ def build_p_id_counterfactual_denial_certificate_v2(
         "rule_ref": P_ID_COUNTERFACTUAL_DENIAL_RULE_REF,
         "rule_version": P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION,
         "rule_digest": P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST,
-        "input_node_refs": [identity_node.node_ref],
+        "input_node_refs": [reference_node.node_ref],
         "input_slot_refs": ["slot:p-id-counterfactual-denial:source-identity"],
         "claim_ref": identity_node.claim_ref,
         "evidence_refs": list(evidence_refs),
@@ -515,7 +559,7 @@ def build_p_id_counterfactual_denial_certificate_v2(
         rule_ref=P_ID_COUNTERFACTUAL_DENIAL_RULE_REF,
         rule_version=P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION,
         rule_digest=P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST,
-        input_node_refs=(identity_node.node_ref,),
+        input_node_refs=(reference_node.node_ref,),
         input_slot_refs=("slot:p-id-counterfactual-denial:source-identity",),
         claim_ref=identity_node.claim_ref,
         evidence_refs=evidence_refs,
@@ -524,7 +568,7 @@ def build_p_id_counterfactual_denial_certificate_v2(
         output_digest=digest(output),
         node_kind=P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
     )
-    nodes = (identity_node, node)
+    nodes = (reference_node, node)
     certificate = ProofCertificateV2(
         proof_ref=proof_ref,
         scope_digest=scope_digest,
@@ -635,15 +679,17 @@ class ProofCertificateV2:
             assignment = node.output_structure.get("assignment", {})
             if (
                 parent is None
-                or parent.node_kind != P_ID_IDENTITY_NODE_KIND
-                or parent_assignment.get("identity_proof_ref")
-                    != assignment.get("source_identity_proof_ref")
-                or parent_assignment.get("target_structure_ref")
-                    != assignment.get("source_ref")
-                or parent_assignment.get("candidate_language_digest")
-                    != assignment.get("counterfactual_candidate_language_digest")
-                or parent_assignment.get("selected_predicate_refs_digest")
-                    != assignment.get("counterfactual_selected_predicate_refs_digest")
+                or parent.node_kind != FINITE_RULE_NODE_KIND
+                or parent.rule_ref != "rule:lcse.ecological.proof_reference.p_id"
+                or parent.output_structure.get("structure_ref") != "structure:proof-reference"
+                or parent.output_structure.get("effect")
+                    != "ECOLOGICAL_PROOF_REFERENCE:" + assignment.get("source_identity_proof_ref", "") + ":PROVEN"
+                or parent_assignment.get("source_kind") != "P_ID_RECEIPT"
+                or parent_assignment.get("proof_ref") != assignment.get("source_identity_proof_ref")
+                or parent_assignment.get("participant_ref") != assignment.get("source_ref")
+                or parent_assignment.get("source_contract_ref") == ""
+                or parent_assignment.get("source_receipt_ref") == ""
+                or parent_assignment.get("source_certificate_digest") == ""
             ):
                 issues.append("PROOF_CERTIFICATE_V2_P_ID_COUNTERFACTUAL_SOURCE_IDENTITY_INPUT_INVALID")
         if _sha256(self.rule_protocol_digest) and nodes and all(

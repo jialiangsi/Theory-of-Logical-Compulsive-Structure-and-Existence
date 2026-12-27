@@ -227,6 +227,7 @@ def make_p_id_identity_certificate_v2(selected_predicate_refs=None):
         rule_snapshot_digest="4" * 64,
         candidate_language_digest="5" * 64,
         checker_version="eag-ps-checker:0.2.0",
+        p_id_reference_rule_digest="a" * 64,
         created_at="2026-12-23T12:00:00+00:00",
         selected_predicate_refs=selected_predicate_refs,
     )
@@ -296,13 +297,15 @@ def test_v2_certificate_supports_typed_p_id_counterfactual_denial_root():
     assert certificate.validate() == ()
     assert certificate.nodes[-1].node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
     assert certificate.nodes[-1].rule_digest == P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST
+    assert certificate.nodes[0].output_structure["assignment"]["source_kind"] == "P_ID_RECEIPT"
     assert certificate.nodes[-1].input_node_refs == (certificate.nodes[0].node_ref,)
     assert ProofCertificateV2.from_payload(certificate.to_payload()) == certificate
 
     parent = certificate.nodes[0]
     output = dict(parent.output_structure)
     assignment = dict(output["assignment"])
-    assignment["selected_predicate_refs_digest"] = "0" * 64
+    assignment["proof_ref"] = "proof:p-id:" + "0" * 64
+    output["effect"] = "ECOLOGICAL_PROOF_REFERENCE:" + assignment["proof_ref"] + ":PROVEN"
     output["assignment"] = assignment
     tampered_parent = replace(parent, output_structure=output, output_digest=digest(output))
     tampered_nodes = (tampered_parent, certificate.nodes[-1])
