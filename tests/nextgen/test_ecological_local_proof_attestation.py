@@ -195,12 +195,14 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
             "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_ROOT_TARGET_CONTRACT_MISMATCH"
             in forged_root_contract.validate()
         )
+    forged_role_output = {
+        **output,
+        "assignment": {**assignment, "semantic_role": "R01_RSN_ELEMENT_NON_SUBSTITUTION"},
+    }
     forged_role_root = replace(
         root,
-        output_structure={
-            **output,
-            "assignment": {**assignment, "semantic_role": "R01_RSN_ELEMENT_NON_SUBSTITUTION"},
-        },
+        output_structure=forged_role_output,
+        output_digest=digest(forged_role_output),
     )
     forged_role_certificate = replace(
         certificate,
@@ -722,15 +724,17 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
         node for node in source_b["certificate"].nodes
         if node.node_ref == source_b["certificate"].root_node_ref
     )
+    forged_b_output = {
+        **source_b_root.output_structure,
+        "assignment": {
+            **source_b_root.output_structure["assignment"],
+            "semantic_role": "R01_RSN_ELEMENT_NON_SUBSTITUTION",
+        },
+    }
     forged_b_root = replace(
         source_b_root,
-        output_structure={
-            **source_b_root.output_structure,
-            "assignment": {
-                **source_b_root.output_structure["assignment"],
-                "semantic_role": "R01_RSN_ELEMENT_NON_SUBSTITUTION",
-            },
-        },
+        output_structure=forged_b_output,
+        output_digest=digest(forged_b_output),
     )
     forged_b_certificate = replace(
         source_b["certificate"],
