@@ -14,7 +14,7 @@ from pathlib import Path
 import stat
 import sys
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Mapping
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
