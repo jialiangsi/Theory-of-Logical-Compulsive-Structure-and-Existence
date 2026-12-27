@@ -57,6 +57,11 @@ def _jsonable(value: Any) -> Any:
         return value
     if isinstance(value, Enum):
         return value.value
+    if isinstance(value, EcologicalRelationProofArtifact):
+        return {
+            **_jsonable(value.body()),
+            "artifact_ref": value.artifact_ref,
+        }
     if is_dataclass(value):
         return {field.name: _jsonable(getattr(value, field.name)) for field in fields(value)}
     if isinstance(value, Mapping):
