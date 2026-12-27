@@ -1097,6 +1097,9 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
         ca_participant_refs=("object:a",),
         p_id_denial_proof_refs=("proof:r01:element:p-id-denial:a",),
         substitute_candidate_refs=(),
+        p_id_denial_subject_bindings=(
+            ("proof:r01:element:p-id-denial:a", "object:a"),
+        ),
     )
     role_subjects = (
         ("proof:r01:element:established", "R01_RSN_ELEMENT_ESTABLISHMENT", element.constraint_ref),
@@ -1144,4 +1147,13 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
             required_proof_refs=proof_refs,
             relation_ref=element.relation_ref,
         )
+    )
+    forged_element = replace(
+        element,
+        p_id_denial_subject_bindings=(
+            ("proof:r01:element:p-id-denial:a", "object:b"),
+        ),
+    )
+    assert "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SUBJECT_BINDINGS_INVALID" in (
+        forged_element.validate()
     )
