@@ -579,12 +579,14 @@ class EcologicalRelationProofArtifact:
                 "lcse-ecological-relation-proof/4",
                 "lcse-ecological-relation-proof/5",
                 "lcse-ecological-relation-proof/6",
+                "lcse-ecological-relation-proof/7",
             } else {}),
             **({
                 "environment_derivation_binding": self.environment_derivation_binding.body(),
             } if self.schema_version in {
                 "lcse-ecological-relation-proof/5",
                 "lcse-ecological-relation-proof/6",
+                "lcse-ecological-relation-proof/7",
             } and self.environment_derivation_binding is not None else {}),
             **({
                 "relation_constraint_element_bindings_digest": self.relation_constraint_element_bindings_digest,
@@ -628,7 +630,6 @@ class EcologicalRelationProofArtifact:
             "lcse-ecological-relation-proof/5",
             "lcse-ecological-relation-proof/6",
             "lcse-ecological-relation-proof/7",
-            "lcse-ecological-relation-proof/7",
         }:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA_UNSUPPORTED")
         if not all(_ref(value) for value in (self.tenant_ref, self.scope_id, self.relation_ref)):
@@ -655,7 +656,7 @@ class EcologicalRelationProofArtifact:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCOPE_SNAPSHOT_DIGEST_INVALID")
         if self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6", "lcse-ecological-relation-proof/7"} and self.scope_snapshot_digest:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_V4_MUST_NOT_BIND_CIRCULAR_SCOPE_SNAPSHOT_DIGEST")
-        if self.schema_version in {"lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6"}:
+        if self.schema_version in {"lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6", "lcse-ecological-relation-proof/7"}:
             if self.relation_kind is not EcologicalRelationKind.ENVIRONMENT_DERIVATION or not isinstance(self.environment_derivation_binding, EcologicalEnvironmentDerivationArtifactBinding):
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_R01_BINDING_REQUIRED")
             else:
@@ -702,7 +703,6 @@ class EcologicalRelationProofArtifact:
             "lcse-ecological-relation-proof/4",
             "lcse-ecological-relation-proof/5",
             "lcse-ecological-relation-proof/6",
-            "lcse-ecological-relation-proof/7",
             "lcse-ecological-relation-proof/7",
         }:
             if any(not isinstance(item, EcologicalProofReferenceBinding)
@@ -960,6 +960,46 @@ class EcologicalRelationProofArtifact:
                     issues.append(
                         "ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_ELEMENT_OBLIGATION_BINDING_MISMATCH"
                     )
+            if self.schema_version == "lcse-ecological-relation-proof/7":
+                role_by_proof_ref = {
+                    item.proof_ref: (item.semantic_role, item.subject_ref)
+                    for item in self.proof_reference_bindings
+                }
+                expected_roles = {}
+                for element in element_bindings:
+                    expected_roles[element.constraint_proof_ref] = (
+                        "R01_RSN_ELEMENT_ESTABLISHMENT", element.constraint_ref,
+                    )
+                    expected_roles[element.minimality_proof_ref] = (
+                        "R01_RSN_ELEMENT_DENIAL_COLLAPSE", element.constraint_ref,
+                    )
+                    expected_roles[element.non_substitution_proof_ref] = (
+                        "R01_RSN_ELEMENT_NON_SUBSTITUTION", element.constraint_ref,
+                    )
+                    denial_refs = tuple(element.p_id_denial_proof_refs)
+                    ca_refs = tuple(element.ca_participant_refs)
+                    if len(denial_refs) != len(ca_refs):
+                        issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_DENIAL_SUBJECT_COVERAGE_MISMATCH")
+                    for proof_ref, participant_ref in zip(denial_refs, ca_refs):
+                        expected_roles[proof_ref] = (
+                            "R01_PARTICIPANT_P_ID_DENIAL", participant_ref,
+                        )
+                environment_binding = self.environment_derivation_binding
+                if environment_binding is not None:
+                    for denial in environment_binding.denial_witness_bindings:
+                        expected_roles[denial.proof_ref] = (
+                            "R01_DERIVED_TARGET_P_ID_DENIAL", denial.target_ref,
+                        )
+                for proof_ref in self.required_proof_refs:
+                    if proof_ref not in expected_roles:
+                        expected_roles[proof_ref] = (
+                            "R01_RELATION_PROOF_OBLIGATION", self.relation_ref,
+                        )
+                for proof_ref, expected_role in expected_roles.items():
+                    if role_by_proof_ref.get(proof_ref) != expected_role:
+                        issues.append(
+                            "ECOLOGICAL_PROOF_ARTIFACT_ROLE_SUBJECT_SEMANTIC_MISMATCH"
+                        )
         else:
             element_bindings_digest = ""
         if (
@@ -1004,6 +1044,7 @@ class EcologicalRelationProofArtifact:
                     "lcse-ecological-relation-proof/4",
                     "lcse-ecological-relation-proof/5",
                     "lcse-ecological-relation-proof/6",
+                    "lcse-ecological-relation-proof/7",
                 }
                 else getattr(target_contract, "required_assumption_refs", None) != self.required_proof_refs
             )
