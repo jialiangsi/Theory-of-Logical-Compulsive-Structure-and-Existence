@@ -2395,8 +2395,14 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     )
 
     class BundleEvidenceStore:
-        def snapshot_for_claims(self, *_args, **_kwargs):
-            return bundle_evidence_snapshot
+        def __init__(self):
+            self.counterfactual_snapshots = {}
+
+        def snapshot_for_claims(self, claim_ids, scope_id, **_kwargs):
+            return self.counterfactual_snapshots.get(
+                (scope_id, tuple(claim_ids)),
+                bundle_evidence_snapshot,
+            )
 
     class BundleRuleStore:
         def __init__(self):
@@ -2455,12 +2461,15 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         def get_by_digest(self, artifact_digest):
             return p_id_artifact if artifact_digest == p_id_artifact.content_digest else None
 
+    bundle_evidence_store = BundleEvidenceStore()
+    bundle_target_contract_store = BundleTargetContractStore()
+    bundle_scope_snapshot_provider = BundleScopeSnapshotProvider()
     builder = ProofReplayInputBundleBuilder(
-        evidence_store=BundleEvidenceStore(),
+        evidence_store=bundle_evidence_store,
         rule_store=BundleRuleStore(),
         rule_expression_provider=BundleExpressionProvider(),
-        target_contract_store=BundleTargetContractStore(),
-        scope_snapshot_provider=BundleScopeSnapshotProvider(),
+        target_contract_store=bundle_target_contract_store,
+        scope_snapshot_provider=bundle_scope_snapshot_provider,
         ecological_relation_artifact_store=BundleEcologicalArtifactStore(),
         trust_profile_ref="checker-trust-profile:two-pid-v6-e2e",
         clock=lambda: NOW,

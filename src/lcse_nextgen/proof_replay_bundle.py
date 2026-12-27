@@ -624,7 +624,13 @@ class ProofReplayInputBundle:
                         or frame_scope.time_window_ref != base.time_window_ref
                         or frame_scope.rank_ref != base.rank_ref
                         or frame_scope.semantic_domain != base.semantic_domain
-                        or frame_scope.parameter_digests != base.parameter_digests
+                        or {
+                            key: value for key, value in frame_scope.parameter_digests
+                            if key != "target_contract"
+                        } != {
+                            key: value for key, value in base.parameter_digests
+                            if key != "target_contract"
+                        }
                         or frame.denied_target_ref not in base_objects
                         or frame.denied_target_ref in frame_scope.identity_target_refs
                         or not set(frame_scope.identity_target_refs).issubset(
