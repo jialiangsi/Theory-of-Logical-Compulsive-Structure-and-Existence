@@ -3004,7 +3004,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         integration_callback({**locals(), "NOW": NOW})
 
 
-def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
+def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_path):
     from dataclasses import replace
 
     from lcse_nextgen.eag_ps import digest
@@ -3888,6 +3888,13 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             claim=next(
                 item for item in frame.evidence_snapshot.claims
                 if item.claim_id == denial_node.claim_ref
+            ),
+            denied_constraint_ref=frame.denied_constraint_ref,
+            counterfactual_relation_constraint_basis_digest=(
+                frame.counterfactual_relation_constraint_basis_digest
+            ),
+            counterfactual_relation_basis_digest=(
+                frame.counterfactual_relation_basis_digest
             ),
             now=now,
         )
