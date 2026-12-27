@@ -906,6 +906,7 @@ def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload(
     )
     inputs=EcologicalRelationProofInputs(
         kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        relation_ref="relation:owns",
         participant_refs=("object:a","object:b"),
         participant_p_id_proof_refs=("proof:P-id-a","proof:P-id-b"),
         participant_independence_proof_refs=("proof:ind-a","proof:ind-b"),
