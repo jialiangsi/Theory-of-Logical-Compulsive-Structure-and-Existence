@@ -90,3 +90,11 @@ SIR 是结构语义和运算语义的机器可表达中间表示，不是元逻�
 ## 9. 规范状态
 
 本文是从现有资料提炼的统一工作规范，不声称已经形成完整数学公理系统。后续必须逐条映射至原文、DSL、SIR、RuleProtocol、代码、测试和证明义务；发生冲突时登记冲突，不静默抹平。
+
+
+
+## 13. Counterfactual snapshot binding rule (R01 implementation clarification)
+
+The denial evidence record is itself a member of the counterfactual evidence snapshot and usually of the scope's evidence-domain projection. Therefore, embedding that same snapshot's digest or the final scope digest inside the record payload would create a self-referential content-addressing cycle: record payload → record digest → evidence snapshot digest / evidence-domain digest → scope digest → record payload. Such a binding is impossible to construct without changing the digest it claims to contain.
+
+Accordingly, the signed denial record binds its relation identity and target-denial provenance. The counterfactual evidence snapshot digest is bound by the denial witness and typed ProofCertificateV2 assignment; the counterfactual scope digest is bound by the local source proof's frozen scope and the typed certificate assignment. The independent checker must compare those outer bindings against the actual trusted snapshot and scope it reads. It must not demand that a snapshot or scope digest be embedded in a record that contributes to that digest. This does not weaken snapshot/scope binding; it places each binding at the non-circular layer that can independently verify it.

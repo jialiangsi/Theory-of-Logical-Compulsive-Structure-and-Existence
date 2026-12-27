@@ -176,3 +176,11 @@ The existing local proof attestation schema/3 deliberately does not embed a seco
 The relation-root semantic gate may use this receipt path only after the V6 trust profile has verified the receipt signature and local attestation. It must not require `source_evidence_snapshot` to be embedded in a schema/3 local attestation. This preserves one authoritative bundle/snapshot path and avoids duplicate evidence payloads.
 
 The current private fixture now exercises both paths: direct counterfactual snapshot validation and the schema/3-compatible receipt/bundle binding path. The receipt used in the private fixture is synthetic; this does **not** establish real V6 independent replay. The source task must still execute a registered typed P_id counterfactual-denial check against its actual bundle before its PASS receipt can support R01 acceptance.
+
+
+
+## 13. Non-circular counterfactual snapshot and scope binding
+
+The denial evidence record is itself a member of the counterfactual evidence snapshot and usually of the scope's evidence-domain projection. Embedding that same snapshot's digest or the final scope digest inside the record payload would create a self-referential content-addressing cycle: record payload → record digest → evidence snapshot/evidence-domain digest → scope digest → record payload. This is not constructible without changing the digest it claims to contain.
+
+The signed denial record therefore binds its relation identity and target-denial provenance. The counterfactual evidence snapshot digest is bound by the denial witness and typed ProofCertificateV2 assignment; the counterfactual scope digest is bound by the local source proof's frozen scope and typed certificate assignment. The independent checker compares those outer bindings against the actual trusted snapshot and scope it reads. It must not demand that a snapshot or scope digest be embedded in a record that contributes to that digest. This preserves exact binding at a non-circular layer.

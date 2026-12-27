@@ -122,3 +122,19 @@ The global taxonomy IDs above are stable and include all thirteen same-rank rela
 | R11 | 13 | Recursion/self-reference feedback |
 
 Global taxonomy #5 (boundary mutual exclusion) and #6 (binary opposition) are not omitted: they are the two finite-domain relations already carrying executable formal semantics. `LOGICAL_ABSOLUTE_DOMAIN` / RuleProtocol REL-14 is a distinct independent-rank reserved boundary, not a fourteenth same-rank edge. Persist and serialize canonical relation IDs/names; ODC work-unit labels are planning identifiers only.
+
+
+
+## 9. Unified meta-logic relation-calculation standard
+
+This taxonomy is subordinate to the shared `R_meta` contract in `UNIFIED_META_LOGIC_AND_STRUCTURAL_OPERATION.md`. SRC-001 Criteria 10 (pp. 722–726) makes relation classification a rigid category decision, not a fuzzy similarity score:
+
+- First establish each participant independently with complete, unchanged `P(S)` and no CA; then bind rank, logic layer, semantic basis, target, precision, limiting standard, application range, time and parameter-adjustment range.
+- Distinguish relation ontology `R`, relation constraints `R(S_n)`, and participant identity `P(S)`. Element content may overlap across layers, but logical role, proof target and validity boundary never merge.
+- Derive `R(S_n)` only from participant-exclusive core boundaries and the inter-structure boundary. Deriving it from the relation's own verbal definition is circular and invalid.
+- Perform relation-level double-negation, then constraint-level double-negation for every candidate; require relation collapse and participant CA/category-boundary failure. Next prove non-substitutability and exclusive boundary. Do not mark mutually causal/chain-linked elements redundant without complete exclusive-boundary coverage proof.
+- A relation result is local to its frozen frame. Parameter/rank/time/scope/evidence/semantic changes require a new frame and dependency-directed revalidation.
+
+The thirteen global IDs map to ODC-05 units as follows: global #1→R01, #2→R02, #3→R03, #4→R04, #7→R05, #8→R06, #9→R07, #10→R08, #11→R09, #12→R10, #13→R11. Global #5 (boundary mutual exclusion) and #6 (binary opposition) retain their existing separately formalized semantics and are included in the global thirteen-kind acceptance matrix; they are not additional R01–R11 units. `LOGICAL_ABSOLUTE_DOMAIN` remains the reserved independent-rank item outside the thirteen.
+
+The canonical distinction tests are in Section 11 of the unified meta-logic document. They are necessary semantic discriminators, not proof acceptance by themselves. Each relation also requires the shared relation-level/constraint-level proof gates and its own canonical `R(S_n)` graph. Current availability is unchanged: only #5/#6 are FORMALIZED; all other ecological kinds remain DECLARED_NOT_FORMALIZED until their individual ODC unit is accepted. READY_FOR_PROOF_CHECK is not PROVEN and must not open admission.

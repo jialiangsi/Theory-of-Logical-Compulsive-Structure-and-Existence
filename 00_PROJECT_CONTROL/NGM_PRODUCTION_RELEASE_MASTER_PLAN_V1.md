@@ -309,3 +309,12 @@ A targeted source/test audit refined the previously recorded R01 counterfactual 
 ## R01 live continuation checkpoint — 2026-12-27
 
 R01.1-CF-01A has an evidence-backed private counterfactual fixture and schema/3-compatible V6 receipt-binding test. CI 52043361419 is green at `5de239d035db4be04525c723a52790e4fa671116ea0aee11218927bc6c01ea70` (repository pushed_at `2026-12-27T02:18:00Z`). This is not independent V6 acceptance. The next implementation boundary is the typed counterfactual P_id denial verifier/node in the existing P_id verifier and V6 worker, followed by extension of the existing real V6/PostgreSQL integration fixture. R01 availability remains fail-closed and R01.1/.3/.4/.5 remain partial/open as previously specified.
+
+
+## Live recovery and next implementation seam — 2026-12-27 03:22 UTC
+
+- Sole active line: `research/open-domain-application-closure-2026-12-26`, repository API `pushed_at=2026-12-27T03:19:22Z`, exact HEAD `189a3d020f60db98f36e37b9c456d81894a86b36bee0ab11f51571dc0a22ab27`.
+- CI [52049754735](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52049754735) SUCCESS, all five jobs green.
+- R01.1-CF-01 has the evidence-backed counterfactual fixture, existing-projector recomputation, typed P_ID_COUNTERFACTUAL_DENIAL certificate node and non-circular outer scope/snapshot bindings. It is not accepted: the current V6 compositional checker still lacks independent dispatch for this node in a real counterfactual source-task replay.
+- Next: wire the typed denial node into the existing finite compositional checker and V6 worker, validating a trusted source-identity premise and exact counterfactual scope/evidence/target proof inputs; then extend the existing signed two-participant V6/PostgreSQL fixture. No parallel checker, P_id engine, fixture or store.
+- R01.2 and the bounded public-gate regression remain accepted within their recorded scopes. R01.1-CF-01, R01.3, R01.4 and R01.5 remain open/partial. Public environment-derivation availability remains DECLARED_NOT_FORMALIZED. R02–R11, global thirteen-kind acceptance and ODC-05 closure precede SCO.
