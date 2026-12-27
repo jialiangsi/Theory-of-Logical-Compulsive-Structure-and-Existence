@@ -216,7 +216,7 @@ def make_p_id_identity_certificate_v2(selected_predicate_refs=None):
             "evidence:deployment:unique",
         ),
         target_structure_ref="deployment:valid",
-        identity_contract_ref="ps-identity-target-contract-sha256:" + "d" * 64,
+        identity_contract_ref="ps-identity-contract-sha256:" + "d" * 64,
         receipt_ref="p-id-receipt-sha256:" + "e" * 64,
         certificate_ref="ps-certificate-sha256:" + "f" * 64,
         certificate_digest="f" * 64,
@@ -262,7 +262,7 @@ def test_v2_certificate_supports_typed_p_id_counterfactual_denial_root():
         "universe": ["deployment:valid"],
         "truth_table": [["predicate:source-core", [["deployment:valid", "FALSE"]]]],
         "denial_evidence_refs": ["evidence:denial"],
-        "counterfactual_contract_ref": "ps-identity-target-contract-sha256:" + "d" * 64,
+        "counterfactual_contract_ref": "ps-identity-contract-sha256:" + "d" * 64,
         "counterfactual_projection_digest": "e" * 64,
     }
     witness_body = {**witness_payload, "witness_digest": digest(witness_payload)}

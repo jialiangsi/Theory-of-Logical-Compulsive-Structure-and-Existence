@@ -271,7 +271,7 @@ class ProofCertificateNodeV2:
                     or not _ref(assignment.get("source_ref"))
                     or not _ref(assignment.get("denied_target_ref"))
                     or not _ref(assignment.get("relation_ref"), "relation:")
-                    or not _ref(assignment.get("counterfactual_contract_ref"))
+                    or not _ref(assignment.get("counterfactual_contract_ref"), "ps-identity-contract-sha256:")
                     or not _sha256(assignment.get("counterfactual_scope_digest"))
                     or not _sha256(assignment.get("counterfactual_evidence_snapshot_digest"))
                     or not _sha256(assignment.get("counterfactual_projection_digest"))
@@ -485,6 +485,10 @@ def build_p_id_counterfactual_denial_certificate_v2(
     selected_digest = identity_assignment["selected_predicate_refs_digest"]
     if not _sha256(p_id_reference_rule_digest):
         raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_P_ID_REFERENCE_RULE_DIGEST_INVALID")
+    if not _ref(identity_assignment.get("identity_contract_ref"), "ps-identity-contract-sha256:"):
+        raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_SOURCE_CONTRACT_REF_INVALID")
+    if not _ref(counterfactual_contract_ref, "ps-identity-contract-sha256:"):
+        raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_CONTRACT_REF_INVALID")
     reference_assignment = {
         "proof_ref": identity_assignment["identity_proof_ref"],
         "source_kind": "P_ID_RECEIPT",
