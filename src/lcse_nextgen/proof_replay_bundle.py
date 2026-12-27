@@ -162,8 +162,8 @@ def _hydrate(annotation: Any, value: Any) -> Any:
                     hydrated_fields[field.name] = _hydrate(field_type, field_value)
                 except (TypeError, ValueError, KeyError) as exc:
                     raise ValueError(
-                        "PROOF_REPLAY_BUNDLE_FIELD_HYDRATION_FAILED|"
-                        + annotation.__name__ + "." + field.name + "|" + str(exc)
+                        "PROOF_REPLAY_BUNDLE_FIELD_HYDRATION_FAILED:"
+                        + annotation.__name__ + "." + field.name + ":" + str(exc)
                     ) from exc
         return annotation(**hydrated_fields)
     return value
