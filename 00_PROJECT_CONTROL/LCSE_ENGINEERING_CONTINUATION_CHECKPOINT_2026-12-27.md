@@ -326,3 +326,44 @@ The mandatory program order remains R01–R11 individually → thirteen-relation
 - The existing `EcologicalProofReferenceAttestation.validate` now requires a local source certificate root's structure_ref, effect and assignment digest to match the signed `ProofTargetContract`. Three adversarial target-contract field mutations are rejected with the dedicated root/contract mismatch issue.
 - **R01.3.2d1 ACCEPTED**, generic source root integrity only. This does not prove semantic role/subject correctness for R(S_n).
 - **Continue at R01.3.2d2**: add versioned role/subject bindings to the existing `EcologicalProofReferenceBinding` / `EcologicalRelationProofArtifact` path; validate constraint establishment, minimality/collapse, non-substitution and participant P_id-denial roles against actual source attestations, certificate roots, signed contracts, counterfactual frames and evidence. Before choosing schema/7, inspect the existing PostgreSQL artifact schema and migrations for allowed schema versions. Do not build a parallel proof reference engine.
+
+
+## 2026-12-28 JST authoritative continuation — R01.3.2d2 role/subject binding implementation
+
+### Live GitHub facts
+
+- Repository API pushed_at: 2026-12-27T20:35:17Z.
+- Active branch: research/r01-proof-certificate-v2-recovery-2026-12-27.
+- Exact tested code HEAD: dc8392758dc61389c8464f5eed58a87ba30bd2a1599e17ffc2b24c77c3aaf848; parent 075d58723301779a0d8690c12fee69c80d4f975e110fa89a1862c6ece5f7855b.
+- The branch fix/r01-proof-certificate-v2-recovery-2026-12-27 is an ancestor of this active branch (research branch ahead by 164 commits, behind by 0); it is not a competing divergent implementation line.
+- Current branch CI [52167797352](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52167797352) completed SUCCESS across all five jobs:
+  - Python 3.11/3.12/3.13: 1014 passed, 7 skipped each.
+  - PostgreSQL 16 tenant RLS/store integration: 83 passed.
+  - Alpha Compose acceptance: 83 passed, including PostgreSQL deployment, API configuration validation and provider-injection image build.
+- Recursive tree: 429 entries, 128 nextgen Python source files, 95 nextgen Python test files, 54 SQL migrations.
+- main remains behind and is not the engineering baseline.
+
+### Implementation completed in R01.3.2d2
+
+1. EcologicalProofReferenceBinding now carries optional typed semantic_role and subject_ref; both participate in canonical binding content when present. Invalid/partial role-subject pairs fail closed.
+2. Role-bound EcologicalProofReferenceAttestation uses schema/4. Its local-proof branch requires the certificate root assignment's role and subject to match the signed ProofTargetContract; the existing independent worker repeats this check. Nested source-proof edges carry the same role/subject assignment.
+3. The existing ecological relation artifact supports schema/7. Its validator requires role/subject fields on proof references, validates P_id identity role/subject, and cross-checks the element-specific proof roles against the typed R01 element contract. The existing canonical artifact builder can emit schema/7. No parallel artifact or proof-reference subsystem was created.
+4. EcologicalRelationConstraintElementProofInputV2 now supports schema/3 with an explicit p_id_denial_subject_bindings map from denial proof ref to CA participant. This removes the unsafe assumption that separately sorted proof-ref and participant tuples can be paired by position. Schema/2 remains backward compatible.
+5. resolve_ecological_relation_preconditions now includes each element's participant P_id-denial proof refs in the exact required_proof_refs set. Omitting them had made the persisted relation constraint incomplete.
+6. The existing open-domain scope hydrator now reconstructs V2 schema/2 and schema/3 element contracts, including nested subject maps. The existing proof-replay bundle hydrator supplies defaults for additive role fields and V2 schema/2 payloads, preserving old canonical payloads.
+7. The existing public R01 semantic gate deliberately remains INCONCLUSIVE for schema/7. Role-bound source attestations and a valid artifact schema are not by themselves a positive relation-root proof.
+8. Existing PostgreSQL artifact/scope payloads are JSONB and the inspected schema constraints do not impose a schema/6-only payload restriction; these additive fields require no new SQL migration. Existing stores and tenant/RLS paths are reused.
+
+### Verification and acceptance boundary
+
+- Added/extended tests for signed source-root role/subject equality, schema-version fail-closed behavior, worker rejection of role substitution, signed multi-hop source-proof role bindings, exact V2 element subject coverage, rejection of forged subject mappings, and V2/V3 persisted scope hydration.
+- R01.3.2d2 — IMPLEMENTED / FULL CI GREEN / NOT ACCEPTED as complete R01 source-role closure. The element-specific establishment, minimality/collapse, non-substitution and participant P_id-denial roles are typed and bound; P_id identity and environment target-denial bindings are also explicit. Remaining relation-level obligation refs still use a generic relation-obligation role fallback and require obligation-specific subject contracts before the production relation-root graph can be accepted.
+- R01.3.2d1 remains ACCEPTED for generic source-root ↔ signed-target-contract integrity. R01.3.2a/b/c retain their bounded acceptances.
+- R01.3.3 remains OPEN: canonical production relation-root builder, complete obligation-specific role/subject assignments and trusted RuleStore/RuleProtocol source artifacts.
+- R01.3.4 remains OPEN: positive relation-root replay through the existing isolated V6 worker, PASS on the exact canonical bundle digest.
+- R01.3.5 remains OPEN: admission/PostgreSQL/SIR adversarial and invalidation matrix.
+- R01 remains PARTIAL; public availability remains DECLARED_NOT_FORMALIZED; ODC-05 remains OPEN.
+
+### Exact next task
+
+Continue at R01.3.3 without repeating R01.3.2a/b/c/d2. Complete the remaining obligation-specific role/subject contracts for participant identity independence, R(S_n) derivation, scope/evidence/domain/rule/parameter snapshot binding, environment parameter anchoring, source-core preservation/non-alienation, target independence and target-denial collapse. Bind each proof ref to its exact subject and actual source attestation, certificate root, signed target contract, scope/evidence/rule snapshots and successful revalidation receipt. Then construct the canonical schema/7 relation-root graph with the existing artifact builder and require the existing isolated V6 worker to PASS the exact root bundle. Preserve the global sequence R01–R11 → thirteen-relation total acceptance → formal ODC-05 closeout → SCO.

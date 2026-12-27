@@ -140,3 +140,14 @@ The reference `FiniteRuleCertificateChecker` consumes the certificate store arti
 - Added adversarial mutations for each of those three target-contract fields; root mismatch is detected even when the forged contract also fails signature validation.
 - **R01.3.2d1 ACCEPTED** for generic root-target-contract integrity only. Explicit element proof role/subject validation remains open; generic `LOCAL_PROOF:PROVEN` is not accepted as an R(S_n) role.
 - Next: R01.3.2d2, versioned role/subject bindings in the existing ecological proof-reference/artifact path; audit PostgreSQL schema constraints before schema-version/migration decisions.
+
+
+## 2026-12-28 JST execution event — R01.3.2d2 role/subject binding
+
+- Live repository API pushed_at: 2026-12-27T20:35:17Z; active branch research/r01-proof-certificate-v2-recovery-2026-12-27; tested HEAD dc8392758dc61389c8464f5eed58a87ba30bd2a1599e17ffc2b24c77c3aaf848.
+- CI [52167797352](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52167797352) SUCCESS: Python 3.11/3.12/3.13 each 1014 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed, including API provider-injection image build.
+- Implemented optional typed semantic role/subject fields in the existing proof-reference binding; role-bound source attestation schema/4; signed source-root/target-contract role and subject equality; independent worker check; artifact schema/7; schema/3 R_SN element input with explicit P_id denial proof-ref → CA participant mapping; precondition required-proof-ref closure for denial refs; V2/V3 scope hydration and backwards-compatible replay-bundle hydration.
+- The explicit subject map replaces positional pairing of sorted proof refs and sorted participants. This prevents an order-dependent false subject assignment.
+- No new SQL migration was needed: the existing artifact/scope payload stores use JSONB and the inspected constraints do not hard-code schema/6. Existing PostgreSQL stores, RLS and integration tests were reused.
+- R01.3.2d2 IMPLEMENTED / CI GREEN / NOT ACCEPTED as complete relation-root role closure. Element-specific proof roles, participant P_id-denial subjects, P_id identity roles and target-denial subjects are now bound. Remaining relation-level obligations still need obligation-specific role/subject assignment and a positive canonical relation-root V6 replay.
+- Continue with R01.3.3; do not recreate the source-task denial frame, basis recomputation, subprocess worker, artifact store or V2/V3 hydration work.

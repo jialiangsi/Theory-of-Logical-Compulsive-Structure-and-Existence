@@ -990,3 +990,34 @@ Extend the existing `EcologicalProofReferenceBinding` / `EcologicalRelationProof
 - P_id counterfactual denial for a named CA participant.
 
 For each role, bind the exact relation/constraint/participant subject, expected source effect, expected structure and assignment digest to the actual `EcologicalProofReferenceAttestation`, source certificate root and signed target contract. Cross-check P_id denial against the exact frame, denied target, both basis digests and denial evidence. Audit the existing artifact PostgreSQL schema/version constraints before selecting the next schema version/migration. Do not create a parallel proof-reference or attestation subsystem.
+
+
+## R01.3.2d2 — versioned element role/subject contract (2026-12-28 JST)
+
+State: IMPLEMENTED / CI GREEN / NOT ACCEPTED as complete R01 source-role closure.
+
+### Canonical owners and changes
+
+- ecological_relation_replay.py: canonical EcologicalProofReferenceBinding role/subject fields, artifact schema/7, builder support and R01 element role-subject cross-check. This remains the single artifact owner.
+- ecological_proof_reference_attestations.py: schema/4 role-bound source attestations; the source certificate root assignment must match the signed ProofTargetContract role and subject. This remains the single attestation owner.
+- proof_checker_worker.py: the existing independent worker enforces the same role/subject equality; no new worker.
+- relation_semantics.py: V2 element input schema/3 carries explicit denial-proof-to-CA-participant subject pairs; the precondition resolver includes these denial refs in the exact required-proof-ref set.
+- open_domain.py and proof_replay_bundle.py: existing hydration paths restore schema/2 and schema/3 payloads with additive-field backward compatibility.
+- Existing PostgreSQL artifact/scope stores remain the persistence owners. JSONB payload compatibility means no DDL migration was required for these additive fields.
+
+### Element role contract
+
+| Role | Required subject |
+|---|---|
+| R01_RSN_ELEMENT_ESTABLISHMENT | Exact constraint_ref |
+| R01_RSN_ELEMENT_DENIAL_COLLAPSE | Exact constraint_ref |
+| R01_RSN_ELEMENT_NON_SUBSTITUTION | Exact constraint_ref |
+| R01_PARTICIPANT_P_ID_DENIAL | Exact CA participant_ref, from schema/3 explicit proof-ref/participant mapping |
+| R01_DERIVED_TARGET_P_ID_DENIAL | Exact derived target_ref |
+| PARTICIPANT_P_ID_IDENTITY | Exact identity participant_ref |
+
+Role-bound local source attestations require attestation schema/4. The source certificate root's signed target contract, structure, effect, assignment digest, semantic role and subject must all agree. The existing V6 worker checks this independently. Schema/7 artifact validation checks the typed element role/subject coverage and P_id identity role/subject. Schema/7 still passes through the existing fail-closed public semantic gate; no R01 availability promotion is implied.
+
+### Remaining boundary
+
+The schema/7 helper currently uses a generic relation-obligation role fallback for relation-level refs not covered by the explicit element/target maps. R01.3.3 must replace that fallback with obligation-specific role/subject bindings for the remaining R01 obligations and then build/replay the complete canonical relation-root graph. No relation-root V6 PASS, complete R01 acceptance or ODC-05 closure exists yet.

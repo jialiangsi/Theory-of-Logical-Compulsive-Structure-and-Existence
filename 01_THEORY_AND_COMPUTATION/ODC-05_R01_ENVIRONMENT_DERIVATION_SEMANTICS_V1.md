@@ -287,3 +287,25 @@ The relation-precondition basis formula is now centralized in `ecological_relati
 Exact tested HEAD `25017b3914a4e1dc725782b59a61311fe737a4c1500c7bccb2632796278d32a0`; CI [52148919686](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52148919686) passed all five jobs (Python 3.11/3.12/3.13 each 1012 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed).
 
 This is **R01.3.2b IMPLEMENTED / UNIT TESTS GREEN / V6 ELEMENT REPLAY NOT ACCEPTED**. The new bundle recomputation branch has not yet been exercised by a schema/6 element-frame bundle, and the element-specific P_id denial evidence/revocation path has not yet passed an isolated V6 subprocess replay with non-empty denied_constraint_ref. Source proof roles/subjects and schema/6 relation-root semantics remain open. Proceed with R01.3.2c using the existing V6 worker, ProofCertificateV2, bundle and attestation infrastructure; do not create parallel components.
+
+
+## R01.3.2d2 — role/subject provenance contract and persistence (2026-12-28 JST)
+
+The existing proof-reference path now distinguishes a proof's semantic role from the subject it proves. For role-bound local proofs, attestation schema/4 requires the source certificate root assignment to carry the exact role and subject; the signed ProofTargetContract must bind that root assignment, and the existing independent worker verifies the equality. The ecological relation artifact uses schema/7 to require role/subject bindings and cross-checks the R01 element-specific proof roles.
+
+The V2 element input has an additive schema/3 form with explicit p_id_denial_subject_bindings: each denial proof ref is paired with its exact CA participant. The relation precondition resolver includes those denial refs in the exact required-proof-ref set. Positional pairing of independently sorted proof-ref and participant tuples is prohibited.
+
+| Typed role | Exact subject |
+|---|---|
+| R01_RSN_ELEMENT_ESTABLISHMENT | constraint_ref |
+| R01_RSN_ELEMENT_DENIAL_COLLAPSE | constraint_ref |
+| R01_RSN_ELEMENT_NON_SUBSTITUTION | constraint_ref |
+| R01_PARTICIPANT_P_ID_DENIAL | CA participant_ref, via schema/3 explicit mapping |
+| R01_DERIVED_TARGET_P_ID_DENIAL | derived target_ref |
+| PARTICIPANT_P_ID_IDENTITY | identity participant_ref |
+
+The existing open-domain scope and proof-replay bundle hydration paths now restore schema/2 and schema/3 element contracts and additive role fields. Existing PostgreSQL stores persist the payload through JSONB; the inspected schema constraints do not require a schema/6-only migration.
+
+Verification: CI [52167797352](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52167797352) SUCCESS: Python 3.11/3.12/3.13 each 1014 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
+
+Acceptance boundary: R01.3.2d2 is IMPLEMENTED and CI-GREEN but is not a complete R01 role-closure acceptance. Remaining relation-level obligations still use a generic role fallback. R01.3.3 must bind every remaining obligation to an explicit semantic role and exact subject, then construct and replay the canonical schema/7 relation-root graph through the existing isolated V6 worker. The public semantic gate remains INCONCLUSIVE; R01 and ODC-05 remain open.
