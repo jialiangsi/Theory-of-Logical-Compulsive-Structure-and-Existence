@@ -3260,7 +3260,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             required_proof_refs=(),
             required_identity_target_refs=(participant_ref,),
             relation_constraint_assignment_digest=relation_constraint.proof_target_assignment_digest,
-            ecological_relation_artifact_digest=None,
+            ecological_relation_artifact_digest="",
             issued_at=(now - timedelta(minutes=1)).isoformat(),
             expires_at=(now + timedelta(hours=1)).isoformat(),
         )
