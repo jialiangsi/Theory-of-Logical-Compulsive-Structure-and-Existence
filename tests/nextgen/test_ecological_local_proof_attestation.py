@@ -3086,27 +3086,47 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             ))),
         )
 
-        base_scope_template = args["scope_snapshot"]
+        base_scope_template = state["relation_scope"]
         counterfactual_scope = support["denial_scope"]
         counterfactual_snapshot = support["counterfactual_snapshot"]
 
-        # The V6 bundle and its counterfactual frame must use the same frozen
-        # rule snapshot. Re-anchor the counterfactual fixture to the real
-        # worker's rule store, re-sign its identity contract, and recompute
-        # the P_id projection rather than reusing a digest from another frame.
-        frozen_rule_digest = state["builder"].rule_store.snapshot().snapshot_digest
-        base_parameters = dict(base_scope_template.parameter_digests)
-        base_parameters["rule_snapshot"] = frozen_rule_digest
-        base_scope_template = replace(
-            base_scope_template,
-            parameter_digests=tuple(sorted(base_parameters.items())),
+        relation_constraints = tuple(
+            item for item in base_scope_template.relation_constraints
+            if getattr(item.relation_kind, "value", item.relation_kind)
+                == "ENVIRONMENT_DERIVATION"
+            and participant_ref in item.participant_refs
+            and denied_target_ref in item.participant_refs
         )
-        counterfactual_parameters = dict(counterfactual_scope.parameter_digests)
-        counterfactual_parameters["rule_snapshot"] = frozen_rule_digest
+        if len(relation_constraints) != 1:
+            raise AssertionError("expected one anchored R01 constraint for the denied target")
+        relation_constraint = relation_constraints[0]
+
+        # Preserve the real relation scope and its artifact as the bundle base.
+        # Only the counterfactual object/evidence domain is replaced; all
+        # structural anchors and frozen rule/parameter snapshots are inherited
+        # exactly from the real base scope.
         counterfactual_scope = replace(
             counterfactual_scope,
-            parameter_digests=tuple(sorted(counterfactual_parameters.items())),
+            tenant_ref=base_scope_template.tenant_ref,
+            scope_id=base_scope_template.scope_id,
+            anchor_ref=base_scope_template.anchor_ref,
+            target_ref=base_scope_template.target_ref,
+            semantic_domain=base_scope_template.semantic_domain,
+            rule_snapshot_ref=base_scope_template.rule_snapshot_ref,
+            rule_version=base_scope_template.rule_version,
+            assumptions=base_scope_template.assumptions,
+            observation_limit_ref=base_scope_template.observation_limit_ref,
+            maximum_converged_boundary_ref=base_scope_template.maximum_converged_boundary_ref,
+            resource_budget_ref=base_scope_template.resource_budget_ref,
+            parameter_digests=base_scope_template.parameter_digests,
+            logic_layer_ref=base_scope_template.logic_layer_ref,
+            limiting_standard_ref=base_scope_template.limiting_standard_ref,
+            application_range_ref=base_scope_template.application_range_ref,
+            time_window_ref=base_scope_template.time_window_ref,
+            rank_ref=base_scope_template.rank_ref,
+            scope_mode=base_scope_template.scope_mode,
         )
+        assert counterfactual_scope.validate() == ()
         denial_contract = _contract_for(
             counterfactual_scope,
             counterfactual_snapshot,
@@ -3192,20 +3212,6 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         assert witness.validate() == ()
         witness_body = witness.body()
         assert witness_body["counterfactual_contract_ref"] == denial_contract.contract_ref
-        relation_constraints = tuple(
-            item for item in base_scope_template.relation_constraints
-            if getattr(item.relation_kind, "value", item.relation_kind)
-                == "ENVIRONMENT_DERIVATION"
-            and participant_ref in item.participant_refs
-            and denied_target_ref in item.participant_refs
-        )
-        if len(relation_constraints) != 1:
-            raise AssertionError("expected one anchored R01 constraint for the denied target")
-        relation_constraint = relation_constraints[0]
-        # This is a source-task P_id denial proof, not the ecological relation
-        # root. Keep the relation assignment as an explicit contract binding,
-        # but do not attach the unrelated root artifact to this source scope.
-        base_scope_template = replace(base_scope_template, relation_constraints=())
         proof_ref = "proof:counterfactual-denial:v6-source-task"
 
         preliminary_certificate = build_p_id_counterfactual_denial_certificate_v2(
