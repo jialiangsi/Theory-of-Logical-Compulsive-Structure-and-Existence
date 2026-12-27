@@ -304,6 +304,7 @@ class EcologicalRelationConstraintElementProofInputV2:
     candidate_coverage_digest: str
     non_substitution_witness_digest: str
     schema_version: str = "lcse-rsn-element-proof-input/2"
+    p_id_denial_subject_bindings: tuple[tuple[str, str], ...] = ()
 
     @classmethod
     def create(
@@ -328,13 +329,19 @@ class EcologicalRelationConstraintElementProofInputV2:
         ca_participant_refs: tuple[str, ...],
         p_id_denial_proof_refs: tuple[str, ...],
         substitute_candidate_refs: tuple[str, ...],
+        p_id_denial_subject_bindings: tuple[tuple[str, str], ...] = (),
     ) -> "EcologicalRelationConstraintElementProofInputV2":
         projections = tuple(sorted(participant_projection_digests))
         boundaries = tuple(sorted(source_boundary_bindings))
         ca_refs = tuple(sorted(set(ca_participant_refs)))
         denial_refs = tuple(sorted(set(p_id_denial_proof_refs)))
+        subject_bindings = tuple(sorted(p_id_denial_subject_bindings))
         substitute_refs = tuple(sorted(set(substitute_candidate_refs)))
         remaining_refs = tuple(sorted(set(remaining_element_refs)))
+        schema_version = (
+            "lcse-rsn-element-proof-input/3"
+            if subject_bindings else "lcse-rsn-element-proof-input/2"
+        )
         counterfactual_relation_basis_digest = digest({
             "schema": "lcse-rsn-counterfactual-relation-basis/1",
             "relation_ref": relation_ref,
@@ -375,6 +382,9 @@ class EcologicalRelationConstraintElementProofInputV2:
             "counterfactual_relation_basis_digest": counterfactual_relation_basis_digest,
             "ca_participant_refs": ca_refs,
             "p_id_denial_proof_refs": denial_refs,
+            **({
+                "p_id_denial_subject_bindings": subject_bindings,
+            } if schema_version == "lcse-rsn-element-proof-input/3" else {}),
         })
         candidate_coverage_digest = digest({
             "schema": "lcse-rsn-candidate-coverage/1",
@@ -417,6 +427,8 @@ class EcologicalRelationConstraintElementProofInputV2:
             substitute_candidate_refs=substitute_refs,
             candidate_coverage_digest=candidate_coverage_digest,
             non_substitution_witness_digest=non_substitution_witness_digest,
+            schema_version=schema_version,
+            p_id_denial_subject_bindings=subject_bindings,
         )
 
     @staticmethod
@@ -456,6 +468,12 @@ class EcologicalRelationConstraintElementProofInputV2:
             "counterfactual_relation_basis_digest": self.counterfactual_relation_basis_digest,
             "ca_participant_refs": list(self.ca_participant_refs),
             "p_id_denial_proof_refs": list(self.p_id_denial_proof_refs),
+            **({
+                "p_id_denial_subject_bindings": [
+                    [proof_ref, participant_ref]
+                    for proof_ref, participant_ref in self.p_id_denial_subject_bindings
+                ],
+            } if self.schema_version == "lcse-rsn-element-proof-input/3" else {}),
             "denial_witness_digest": self.denial_witness_digest,
             "substitute_candidate_refs": list(self.substitute_candidate_refs),
             "candidate_coverage_digest": self.candidate_coverage_digest,
@@ -464,7 +482,10 @@ class EcologicalRelationConstraintElementProofInputV2:
 
     def validate(self) -> tuple[str, ...]:
         issues: list[str] = []
-        if self.schema_version != "lcse-rsn-element-proof-input/2":
+        if self.schema_version not in {
+            "lcse-rsn-element-proof-input/2",
+            "lcse-rsn-element-proof-input/3",
+        }:
             issues.append("ECOLOGICAL_RSN_ELEMENT_SCHEMA_VERSION_INVALID")
         for name, value, prefix in (
             ("RELATION_REF", self.relation_ref, "relation:"),
@@ -567,6 +588,26 @@ class EcologicalRelationConstraintElementProofInputV2:
             or self.constraint_ref in self.substitute_candidate_refs
         ):
             issues.append("ECOLOGICAL_RSN_ELEMENT_SUBSTITUTE_CANDIDATES_INVALID")
+        if self.schema_version == "lcse-rsn-element-proof-input/3":
+            bindings = self.p_id_denial_subject_bindings
+            if (
+                not isinstance(bindings, tuple)
+                or not bindings
+                or any(
+                    not isinstance(item, tuple) or len(item) != 2
+                    or not isinstance(item[0], str) or not item[0].startswith("proof:")
+                    or not isinstance(item[1], str) or not item[1].startswith("object:")
+                    for item in bindings
+                )
+                or bindings != tuple(sorted(set(bindings)))
+                or tuple(sorted(item[0] for item in bindings)) != self.p_id_denial_proof_refs
+                or tuple(sorted(item[1] for item in bindings)) != self.ca_participant_refs
+                or len({item[0] for item in bindings}) != len(bindings)
+                or len({item[1] for item in bindings}) != len(bindings)
+            ):
+                issues.append("ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SUBJECT_BINDINGS_INVALID")
+        elif self.p_id_denial_subject_bindings:
+            issues.append("ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SUBJECT_SCHEMA_MISMATCH")
 
         if (
             not issues
@@ -617,6 +658,9 @@ class EcologicalRelationConstraintElementProofInputV2:
                 "counterfactual_relation_basis_digest": self.counterfactual_relation_basis_digest,
                 "ca_participant_refs": self.ca_participant_refs,
                 "p_id_denial_proof_refs": self.p_id_denial_proof_refs,
+                **({
+                    "p_id_denial_subject_bindings": self.p_id_denial_subject_bindings,
+                } if self.schema_version == "lcse-rsn-element-proof-input/3" else {}),
             })
             expected_coverage_digest = digest({
                 "schema": "lcse-rsn-candidate-coverage/1",
