@@ -137,6 +137,14 @@ def _hydrate(annotation: Any, value: Any) -> Any:
     if isinstance(annotation, type) and is_dataclass(annotation):
         if not isinstance(value, Mapping):
             raise ValueError("PROOF_REPLAY_BUNDLE_DATACLASS_FIELD_INVALID")
+        # Counterfactual frame collections retain the base-class annotation
+        # for V6 backward compatibility. Dispatch the additive R(S_n)
+        # extension by its exact typed fields before enforcing dataclass shape.
+        if (
+            annotation.__name__ == "EcologicalCounterfactualFrameV1"
+            and "denied_constraint_ref" in value
+        ):
+            annotation = EcologicalRelationElementCounterfactualFrameV1
         hints = get_type_hints(annotation)
         declared = {field.name for field in fields(annotation) if field.init}
         value = dict(value)
