@@ -258,9 +258,16 @@ class ProofCertificateNodeV2:
                     "counterfactual_truth_table_digest", "denial_evidence_refs_digest",
                     "environment_denial_witness_digest", "witness_digest", "checker_version",
                 }
+                element_frame_fields = {
+                    "denied_constraint_ref",
+                    "counterfactual_relation_constraint_basis_digest",
+                    "counterfactual_relation_basis_digest",
+                }
                 if (
                     not isinstance(assignment, Mapping)
-                    or frozenset(assignment) != frozenset(required)
+                    or frozenset(assignment) not in {
+                        frozenset(required), frozenset(required | element_frame_fields)
+                    }
                     or self.output_structure.get("effect") != "P_ID_COUNTERFACTUAL_DENIAL_PROVEN"
                     or assignment.get("source_ref") == assignment.get("denied_target_ref")
                     or self.output_structure.get("structure_ref")
@@ -287,6 +294,14 @@ class ProofCertificateNodeV2:
                     or not _sha256(assignment.get("environment_denial_witness_digest"))
                     or not _sha256(assignment.get("witness_digest"))
                     or not _ref(assignment.get("checker_version"))
+                    or (
+                        frozenset(assignment) == frozenset(required | element_frame_fields)
+                        and (
+                            not _ref(assignment.get("denied_constraint_ref"), "constraint:")
+                            or not _sha256(assignment.get("counterfactual_relation_constraint_basis_digest"))
+                            or not _sha256(assignment.get("counterfactual_relation_basis_digest"))
+                        )
+                    )
                 ):
                     issues.append("PROOF_CERTIFICATE_V2_P_ID_COUNTERFACTUAL_DENIAL_BINDING_INVALID")
                 else:
