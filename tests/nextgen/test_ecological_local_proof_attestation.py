@@ -3239,6 +3239,140 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             evidence_domain=counterfactual_evidence_domain,
         )
         assert counterfactual_scope.validate() == ()
+
+        from lcse_nextgen.relation_semantics import (
+            EcologicalRelationConstraintElementProofInputV2,
+            ecological_relation_assignment_digest,
+            ecological_relation_precondition_basis_digest,
+            ecological_relation_proof_obligation_kinds,
+        )
+        from lcse_nextgen.rules import rule_record_digest, rule_ref_for_record
+
+        element_denial_proof_ref = "proof:counterfactual-denial:v6-element"
+        element_constraint_proof_ref = "proof:rsn:element:derived:delegated-agency"
+        element_minimality_proof_ref = "proof:rsn:element:minimal:delegated-agency"
+        element_non_substitution_proof_ref = "proof:rsn:element:non-substitutable:delegated-agency"
+        environment_parameter_proof_ref = "proof:environment-parameter:v6-element-replay"
+        environment_target_denial_proof_ref = "proof:environment-target-denial:v6-element-replay"
+        baseline_attestation = next(
+            item for item in state["attestations"]
+            if item.binding.source_kind == "P_ID_RECEIPT" and item.parent_proof_ref
+        )
+        baseline_parent_proof_ref = baseline_attestation.parent_proof_ref
+
+        participant_refs = tuple(relation_constraint.participant_refs)
+        participant_records = state["participant_records"]
+        participant_identity_bindings = tuple(
+            state["p_id_artifact"].participant_identity_bindings
+        )
+        participant_p_id_proof_refs = tuple(
+            item.proof_ref for item in participant_identity_bindings
+        )
+        participant_projection_digests = tuple(sorted(
+            (ref, participant_records[ref].projection_digest)
+            for ref in participant_refs
+        ))
+        source_boundary_bindings = tuple(sorted(
+            (
+                ref,
+                tuple(sorted(set(
+                    participant_records[ref].certificate_payload["selected"]
+                )))[0],
+            )
+            for ref in participant_refs
+        ))
+        if any(
+            not predicate_ref.startswith("predicate:")
+            for _, predicate_ref in source_boundary_bindings
+        ):
+            raise AssertionError("participant P_id boundary must contain typed predicate refs")
+
+        local_rule = next(
+            item for item in rule_snapshot.rules
+            if rule_ref_for_record(item) == "rule:lcse.ecological.proof_reference.local"
+        )
+        local_rule_ref = rule_ref_for_record(local_rule)
+        local_rule_digest = rule_record_digest(local_rule)
+        counterfactual_relation_constraint_basis_digest = (
+            ecological_relation_precondition_basis_digest(
+                participant_refs=participant_refs,
+                participant_p_id_proof_refs=participant_p_id_proof_refs,
+                scope_digest=counterfactual_scope.relation_basis_digest,
+                evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+                domain_rule_snapshot_digest=rule_snapshot.snapshot_digest,
+                parameter_boundary_digest=parameter_boundary.boundary_digest,
+            )
+        )
+        element_binding = EcologicalRelationConstraintElementProofInputV2.create(
+            relation_ref=relation_constraint.relation_ref,
+            constraint_ref=denied_constraint_ref,
+            constraint_rule_ref=local_rule_ref,
+            constraint_rule_version=local_rule.version,
+            constraint_rule_digest=local_rule_digest,
+            participant_projection_digests=participant_projection_digests,
+            source_boundary_bindings=source_boundary_bindings,
+            constraint_proof_ref=element_constraint_proof_ref,
+            minimality_proof_ref=element_minimality_proof_ref,
+            non_substitution_proof_ref=element_non_substitution_proof_ref,
+            candidate_language_digest=identity_receipt.candidate_language_digest,
+            counterfactual_scope_digest=counterfactual_scope.scope_digest,
+            counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+            counterfactual_object_domain_digest=counterfactual_scope.object_domain.snapshot_digest,
+            counterfactual_relation_constraint_basis_digest=counterfactual_relation_constraint_basis_digest,
+            remaining_element_refs=(),
+            ca_participant_refs=(participant_ref,),
+            p_id_denial_proof_refs=(element_denial_proof_ref,),
+            substitute_candidate_refs=(),
+        )
+        assert element_binding.validate() == ()
+
+        obligation_kinds = ecological_relation_proof_obligation_kinds(
+            relation_constraint.relation_kind,
+        )
+        required_proof_refs = tuple(sorted(set(
+            relation_constraint.required_proof_refs
+            + (
+                baseline_parent_proof_ref,
+                environment_parameter_proof_ref,
+                environment_target_denial_proof_ref,
+                element_constraint_proof_ref,
+                element_minimality_proof_ref,
+                element_non_substitution_proof_ref,
+                element_denial_proof_ref,
+            )
+        )))
+        new_constraint = replace(
+            relation_constraint,
+            proof_obligation_kinds=obligation_kinds,
+            required_proof_refs=required_proof_refs,
+            relation_constraint_element_bindings=(element_binding,),
+            environment_parameter_ref=parameter_boundary.parameter_ref,
+            environment_parameter_proof_ref=environment_parameter_proof_ref,
+            parameter_boundary_digest=parameter_boundary.boundary_digest,
+            environment_parameter_boundary=parameter_boundary,
+            proof_target_assignment_digest="0" * 64,
+        )
+        new_constraint = replace(
+            new_constraint,
+            proof_target_assignment_digest=ecological_relation_assignment_digest(
+                new_constraint.relation_kind,
+                new_constraint.relation_constraint_basis_digest,
+                new_constraint.proof_obligation_kinds,
+                new_constraint.required_proof_refs,
+                new_constraint.relation_constraint_element_bindings,
+                new_constraint.environment_parameter_ref,
+                new_constraint.environment_parameter_proof_ref,
+                new_constraint.parameter_boundary_digest,
+                new_constraint.environment_parameter_boundary,
+            ),
+        )
+        base_scope_template = replace(
+            base_scope_template,
+            relation_constraints=(new_constraint,),
+        )
+        relation_constraint = new_constraint
+        assert base_scope_template.validate() == ()
+
         denial_contract = _contract_for(
             counterfactual_scope,
             counterfactual_snapshot,
