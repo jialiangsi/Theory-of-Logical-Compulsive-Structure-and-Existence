@@ -402,7 +402,7 @@ def build_p_id_identity_certificate_v2(
         "rule_version": P_ID_IDENTITY_RULE_VERSION,
         "rule_digest": P_ID_IDENTITY_RULE_DIGEST,
         "claim_ref": claim_ref,
-        "evidence_refs": list(evidence_refs),
+        "evidence_refs": list(denial_evidence_refs),
         "output_structure": _json_value(output),
     }
     node_ref = "proof-node:p-id:" + digest(node_material)
@@ -414,7 +414,7 @@ def build_p_id_identity_certificate_v2(
         input_node_refs=(),
         input_slot_refs=(),
         claim_ref=claim_ref,
-        evidence_refs=evidence_refs,
+        evidence_refs=denial_evidence_refs,
         assumption_refs=(),
         output_structure=output,
         output_digest=digest(output),

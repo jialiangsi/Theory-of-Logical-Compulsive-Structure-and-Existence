@@ -3159,6 +3159,24 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             "open-domain-scope-sha256:" + source_scope_snapshot.scope_digest
         ] = source_scope_snapshot
 
+        base_scope = state["relation_scope"]
+        frame_scope = counterfactual_scope
+        frame_mismatches = tuple(name for name, left, right in (
+            ("tenant_ref", frame_scope.tenant_ref, base_scope.tenant_ref),
+            ("scope_id", frame_scope.scope_id, base_scope.scope_id),
+            ("anchor_ref", frame_scope.anchor_ref, base_scope.anchor_ref),
+            ("logic_layer_ref", frame_scope.logic_layer_ref, base_scope.logic_layer_ref),
+            ("limiting_standard_ref", frame_scope.limiting_standard_ref, base_scope.limiting_standard_ref),
+            ("application_range_ref", frame_scope.application_range_ref, base_scope.application_range_ref),
+            ("time_window_ref", frame_scope.time_window_ref, base_scope.time_window_ref),
+            ("rank_ref", frame_scope.rank_ref, base_scope.rank_ref),
+            ("semantic_domain", frame_scope.semantic_domain, base_scope.semantic_domain),
+            ("parameter_digests", tuple((k,v) for k,v in frame_scope.parameter_digests if k != "target_contract"),
+             tuple((k,v) for k,v in base_scope.parameter_digests if k != "target_contract")),
+            ("object_domain", tuple(item.object_ref for item in frame_scope.object_domain.entries),
+             tuple(sorted(set(item.object_ref for item in base_scope.object_domain.entries) - {denied_target_ref})),
+        ) if left != right)
+        assert not frame_mismatches, frame_mismatches
         frame = EcologicalCounterfactualFrameV1(
             relation_ref=state["relation_artifact_ref"],
             denied_target_ref=denied_target_ref,
