@@ -236,3 +236,34 @@ The strict program order remains R01.1–R01.5 → R02–R11 individually → gl
 ### Next task
 
 Proceed with **R01.3.2b**: centralize the existing relation-precondition basis-digest formula and independently recompute the counterfactual relation-constraint basis from the actual artifact participant P_id proof refs, frame scope relation-basis digest, evidence snapshot, frozen rule snapshot and parameter boundary; bind both relation-basis digests into the P_id denial certificate assignment, witness and evidence payload; then build and independently replay a real V6 element-denial source task using the non-empty denied_constraint_ref. Preserve the existing worker and fail-closed schema/6 relation-root gate until source roles/subjects and relation-collapse semantics are independently checked.
+
+
+## 2026-12-28 JST authoritative delta — R01.3.2b counterfactual basis recomputation and P_id denial binding
+
+### Live repository and tested checkpoint
+
+- Repository API `pushed_at=2026-12-27T17:59:49Z`.
+- Active branch: `research/r01-proof-certificate-v2-recovery-2026-12-27`; 22 branches.
+- Exact code HEAD: `25017b3914a4e1dc725782b59a61311fe737a4c1500c7bccb2632796278d32a0`.
+- CI [52148919686](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52148919686) SUCCESS, all five jobs: Python 3.11/3.12/3.13 each 1012 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
+
+### R01.3.2b implementation now present
+
+- Centralized the relation-precondition basis formula as `ecological_relation_precondition_basis_digest`; `resolve_ecological_relation_preconditions` and replay validation now use the same canonical function.
+- The V6 bundle validator independently recomputes the counterfactual relation-constraint basis from the ordered base participant refs, their actual artifact P_id proof refs, the counterfactual frame's relation-basis scope digest, frozen evidence snapshot digest, frozen rule snapshot digest and the base relation parameter-boundary digest. It rejects participant-binding order/coverage mismatch and a supplied basis digest that does not recompute.
+- The P_id counterfactual-denial builder now requires both basis digests whenever `denied_constraint_ref` is present; both are bound into the witness body/digest and ProofCertificateV2 assignment. Target-only denial remains backward compatible with the original assignment shape.
+- `ProofCertificateNodeV2.validate` accepts exactly two denial assignment schemas: the legacy target-denial form, or the extended element-denial form containing the denied constraint ref and both basis digests. Partial/mixed field sets fail closed.
+- The existing V6 checker forwards the frame's denied element and both basis digests to the P_id verifier. The verifier checks assignment and denial-evidence payload equality and uses the relation-element denial reason code.
+- A focused builder test constructs a canonical source P_id identity certificate and verifies the extended denial certificate assignment and ProofCertificateV2 validation. The full repository Python, PostgreSQL and Alpha Compose CI is green.
+
+### Acceptance boundary
+
+- **R01.3.2b — IMPLEMENTED / UNIT TESTS GREEN / V6 ELEMENT REPLAY NOT ACCEPTED.** The canonical digest formula, independent bundle recomputation path, extended certificate schema and builder assignment binding are implemented. The new builder test is green.
+- The bundle recomputation branch has not yet been exercised by a real bundle containing an element frame and schema/6 artifact.
+- The P_id verifier's non-empty element-denial evidence-payload branch has not yet been exercised by an independent V6 subprocess worker.
+- No source-role/subject verification or schema/6 relation-root PASS has been accepted.
+- Keep schema/6 relation semantics fail-closed/INCONCLUSIVE until R01.3.2c and subsequent root-gate work are complete.
+
+### Next task
+
+Proceed with **R01.3.2c**: create a genuine V6 source-task bundle containing the schema/6 V2 relation artifact, one `EcologicalRelationElementCounterfactualFrameV1`, a P_id denial certificate with non-empty denied_constraint_ref and both basis digests, matching signed denial evidence/revocation reason, and all required source attestations. Round-trip the bundle, execute it through the existing isolated subprocess checker, require PASS for the exact bundle digest, and add tamper cases for each frame/basis/evidence/assignment binding. Do not rebuild the existing worker, bundle, P_id or PostgreSQL infrastructure.

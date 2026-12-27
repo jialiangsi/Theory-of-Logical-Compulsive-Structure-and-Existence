@@ -841,3 +841,42 @@ The schema/6 semantic kernel remains fail-closed/INCONCLUSIVE. R01.3 is OPEN, R0
 | R01.3.5 | OPEN | Admission/PostgreSQL/SIR adversarial matrix and R01 closeout |
 
 Proceed with R01.3.2b; do not repeat the schema/6 envelope or frame contract already present. Do not create a parallel proof engine or checker.
+
+
+## 21. R01.3.2b counterfactual basis recomputation and P_id denial binding — IMPLEMENTED / UNIT TESTS GREEN / V6 ELEMENT REPLAY OPEN (2026-12-28 JST)
+
+### Exact tested checkpoint
+
+- Repository API `pushed_at=2026-12-27T17:59:49Z`.
+- Active branch `research/r01-proof-certificate-v2-recovery-2026-12-27`, 22 branches.
+- Tested code HEAD `25017b3914a4e1dc725782b59a61311fe737a4c1500c7bccb2632796278d32a0`.
+- CI [52148919686](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52148919686) SUCCESS: Python 3.11/3.12/3.13 each 1012 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
+
+### Implemented
+
+1. Added canonical `ecological_relation_precondition_basis_digest`; the existing relation precondition resolver and V6 bundle validation share the exact formula.
+2. Bundle validation recomputes the counterfactual relation-constraint basis using participant refs and the actual ordered artifact participant P_id proof refs, counterfactual relation-basis scope digest, evidence snapshot digest, frozen rule snapshot digest and parameter boundary digest. It rejects mismatched participant order/coverage and mismatched supplied basis.
+3. P_id counterfactual-denial certificate builder requires the denied element ref and both counterfactual basis digests as an atomic field group. It binds these into witness content/digest and certificate assignment.
+4. ProofCertificateV2 node validation accepts only the legacy target-denial assignment shape or the complete extended element-denial assignment shape; partial extended shapes are rejected.
+5. The existing V6 compositional checker forwards both basis digests and denied_constraint_ref to the P_id verifier. The verifier checks certificate assignment and evidence payload, and requires the element-denial revocation reason when the denied element is present.
+6. Added a builder-level test using a canonical P_id identity certificate; full Python, PostgreSQL and Alpha Compose CI passed.
+
+### Explicit non-acceptance boundary
+
+- R01.3.2b has green unit/build validation, but the bundle recomputation branch is not yet accepted through an actual schema/6 element-frame bundle.
+- No independent subprocess V6 replay with non-empty denied_constraint_ref has passed.
+- The P_id verifier's element-specific evidence payload/revocation path is not yet exercised end-to-end.
+- No source proof role/subject validation or schema/6 relation-root V6 PASS exists.
+
+### Work-unit register
+
+| Unit | State | Scope |
+|---|---|---|
+| R01.3.2a | IMPLEMENTED CONTRACT / NOT ACCEPTED | Typed element frame, collapse checks and triple-key dispatch |
+| R01.3.2b | IMPLEMENTED / UNIT TESTS GREEN / INTEGRATION OPEN | Canonical basis recomputation and P_id denial assignment/witness/evidence binding |
+| R01.3.2c | OPEN | Real schema/6 V6 source-task bundle, round-trip, isolated worker PASS and tamper matrix |
+| R01.3.3 | OPEN | Canonical production graph builder and trusted RuleStore/RuleProtocol artifacts |
+| R01.3.4 | OPEN | Positive schema/6 relation-root V6 PASS |
+| R01.3.5 | OPEN | Admission/PostgreSQL/SIR adversarial matrix and R01 closeout |
+
+Proceed with R01.3.2c. Reuse the existing worker and bundle; do not repeat or fork the completed basis/frame implementation.
