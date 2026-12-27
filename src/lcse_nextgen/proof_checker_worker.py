@@ -477,7 +477,10 @@ class HMACReferenceTrustProfile:
                 parent_scope = getattr(parent, "source_scope_snapshot", None)
                 parent_certificate = getattr(parent, "source_certificate", None)
             elif not parents and source_task_parent:
-                parent_scope = bundle.new_scope_snapshot
+                # The current proof is the parent being attested. Its
+                # certificate is bound to the source/old scope carried by the
+                # revalidation bundle, not the expanded target/new scope.
+                parent_scope = bundle.old_scope_snapshot
                 parent_certificate = bundle.certificate
             else:
                 return fail("BASELINE_PARENT_COUNT")
