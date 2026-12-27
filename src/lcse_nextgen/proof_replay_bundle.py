@@ -24,7 +24,7 @@ from .finite_rule_v2 import (
 from .locality import LocalProofRecord, LocalScope
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
 from .proof_certificate_v2 import (
-    ProofCertificateV2, P_ID_IDENTITY_NODE_KIND,
+    ProofCertificateV2, ProofCertificateNodeV2, P_ID_IDENTITY_NODE_KIND,
     P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
 )
 from .ecological_relation_replay import (
