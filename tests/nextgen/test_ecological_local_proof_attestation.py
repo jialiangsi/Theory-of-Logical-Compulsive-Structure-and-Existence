@@ -3103,6 +3103,56 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             raise AssertionError("expected one anchored R01 constraint for the denied target")
         relation_constraint = relation_constraints[0]
 
+        # Bind the denial fact to the exact relation ref in the real helper.
+        # The support fixture's original relation ref belongs to another
+        # relation instance and must not be reused in this V6 frame.
+        denial_evidence_ref = support["denial_evidence_refs"][0]
+        evidence_records = {
+            item.evidence_id: item for item in counterfactual_snapshot.records
+        }
+        original_denial_record = evidence_records[denial_evidence_ref]
+        denial_payload = dict(original_denial_record.payload)
+        denial_payload["relation_ref"] = relation_constraint.relation_ref
+        rebound_denial_record = replace(
+            original_denial_record,
+            payload=denial_payload,
+            payload_digest=digest(denial_payload),
+        )
+        original_receipt = next(
+            item for item in counterfactual_snapshot.verification_receipts
+            if item.evidence_id == denial_evidence_ref
+        )
+        rebound_receipt = state["source_resolver"].evidence_verifier.sign(
+            rebound_denial_record,
+            verified_at=original_receipt.verified_at,
+            expires_at=original_receipt.expires_at,
+        )
+        counterfactual_records = tuple(sorted(
+            (
+                rebound_denial_record if item.evidence_id == denial_evidence_ref else item
+                for item in counterfactual_snapshot.records
+            ),
+            key=lambda item: item.evidence_id,
+        ))
+        counterfactual_receipts = tuple(sorted(
+            (
+                rebound_receipt if item.evidence_id == denial_evidence_ref else item
+                for item in counterfactual_snapshot.verification_receipts
+            ),
+            key=lambda item: item.evidence_id,
+        ))
+        counterfactual_snapshot = replace(
+            counterfactual_snapshot,
+            records=counterfactual_records,
+            verification_receipts=counterfactual_receipts,
+            snapshot_digest="",
+        )
+        counterfactual_snapshot = replace(
+            counterfactual_snapshot,
+            snapshot_digest=counterfactual_snapshot.computed_digest(),
+        )
+        assert counterfactual_snapshot.validate() == ()
+
         # Preserve the real relation scope and its artifact as the bundle base.
         # Only the counterfactual object/evidence domain is replaced; all
         # structural anchors and frozen rule/parameter snapshots are inherited
@@ -3134,6 +3184,17 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             rank_ref=base_scope_template.rank_ref,
             scope_mode=base_scope_template.scope_mode,
         )
+        counterfactual_evidence_domain = type(
+            counterfactual_scope.evidence_domain
+        ).from_evidence_store_snapshot(
+            counterfactual_snapshot,
+            claim_ids=counterfactual_scope.claim_refs,
+            scope_id=counterfactual_scope.scope_id,
+        )
+        counterfactual_scope = replace(
+            counterfactual_scope,
+            evidence_domain=counterfactual_evidence_domain,
+        )
         assert counterfactual_scope.validate() == ()
         denial_contract = _contract_for(
             counterfactual_scope,
@@ -3150,7 +3211,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         denial_resolver = EvidenceBackedPSReductionSourceResolver(
             contract_store=denial_contract_store,
             contract_verifier=source_resolver.contract_verifier,
-            evidence_verifier=support["denial_service"].projector.resolver.evidence_verifier,
+            evidence_verifier=source_resolver.evidence_verifier,
             revocation_verifier=support["denial_service"].projector.resolver.revocation_verifier,
             predicate_proposal_provider=getattr(
                 source_resolver, "predicate_proposal_provider", None,
