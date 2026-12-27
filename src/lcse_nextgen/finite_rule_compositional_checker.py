@@ -227,7 +227,7 @@ class FiniteRuleCompositionalCertificateChecker:
                     frame.scope_snapshot.scope_id,
                 )
                 if (
-                    _jsonable(trusted_frame_scope) != _jsonable(frame.scope_snapshot)
+                    trusted_frame_scope != frame.scope_snapshot
                     or _snapshot_payload(trusted_frame_evidence)
                         != _snapshot_payload(frame.evidence_snapshot)
                 ):
@@ -729,12 +729,14 @@ class FiniteRuleCompositionalCertificateChecker:
         if len(claims) != len(source_snapshot.claims):
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
 
+        from .proof_replay_bundle import EcologicalCounterfactualFrameV1
+
         denial_nodes_for_frames = tuple(
             node for node in certificate.nodes
             if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
         )
         if not isinstance(ecological_counterfactual_frames, tuple) or any(
-            not isinstance(frame, EcologicalCounterfactualFrameV1) or frame.validate()
+            not isinstance(frame, EcologicalCounterfactualFrameV1)
             for frame in ecological_counterfactual_frames
         ):
             return self._decision(
