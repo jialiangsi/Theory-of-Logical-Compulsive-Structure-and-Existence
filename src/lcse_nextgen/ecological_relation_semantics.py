@@ -835,6 +835,11 @@ def _environment_derivation_semantics(
             proof_context=proof_context,
         )
 
+    if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/6":
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_RSN_ELEMENT_V2_COUNTERFACTUAL_SEMANTICS_NOT_FORMALIZED",
+        )
     if not isinstance(boundary, EcologicalEnvironmentParameterBoundaryV1):
         return result(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
