@@ -3528,14 +3528,21 @@ def test_p_id_counterfactual_denial_certificate_binds_exact_rsn_frame_digests():
         "selected_predicate_refs_digest": digest(selected_predicates),
         "candidate_language_digest": "3" * 64,
         "scope_digest": "2" * 64,
+        "certificate_ref": "ps-certificate-sha256:" + "4" * 64,
         "certificate_digest": "4" * 64,
-        "identity_contract_ref": "ps-identity-contract-sha256:" + "5" * 64,
-        "receipt_ref": "p-id-receipt-sha256:" + "6" * 64,
+        "projection_digest": "5" * 64,
+        "identity_contract_ref": "ps-identity-contract-sha256:" + "6" * 64,
+        "receipt_ref": "p-id-receipt-sha256:" + "7" * 64,
+        "source_evidence_snapshot_digest": "8" * 64,
+        "scope_evidence_snapshot_digest": "9" * 64,
+        "rule_snapshot_ref": "rule-snapshot:source-a",
+        "rule_snapshot_digest": "a" * 64,
+        "checker_version": "checker:p-id:1",
     }
     source_output = {
         "structure_ref": "structure:object:a",
         "assignment": source_assignment,
-        "effect": "P_ID_IDENTITY_PROVEN",
+        "effect": "P_ID_LOCKED_WITHIN_SCOPE",
     }
     source_node = ProofCertificateNodeV2(
         node_ref="proof-node:p-id:source-a",
