@@ -269,3 +269,12 @@ The current `_environment_derivation_semantics` gate intentionally returns INCON
 - **R01.3.5 — OPEN:** worker/admission/PostgreSQL/SIR adversarial matrix and R01 closeout.
 
 No parallel proof engine, worker, or integration-test harness is permitted. R01.1 remains accepted only for bounded source-task target denial; R01.2 remains accepted only for schema/5 artifact shape/coverage; R01.4 remains partial; R01.5 remains open. R01 public availability remains `DECLARED_NOT_FORMALIZED`.
+
+
+## 16. 2026-12-28 JST R01.3.2a frame implementation addendum (not formalized)
+
+The current recovery branch adds `EcologicalRelationElementCounterfactualFrameV1` as an extension of the existing `EcologicalCounterfactualFrameV1` in the existing V6 replay bundle. It binds the exact relation, denied derived target, denied R(S_n) element, remaining element refs and counterfactual relation-basis digests. The frame preserves the relation's semantic identity but removes the relation constraint from the counterfactual scope, while the base frame verifies target exclusion and evidence/scope projection. Bundle validation cross-checks the frame against the schema/6 V2 element contract; the V6 checker keys frames and P_id denial nodes by relation/target/denied-element triple. The P_id denial builder/verifier can bind the denied element and requires the explicit relation-element-denial revocation reason.
+
+Exact tested code HEAD `006d5c38fd7606f103751c7f4576bd5ab1aab5f0ad41a13fc9465e389f494dbe`; CI [52146618880](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52146618880) passed all five jobs (Python 3.11/3.12/3.13 each 1011 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed).
+
+This is **R01.3.2a IMPLEMENTED CONTRACT / NOT ACCEPTED**. It is not yet an independently replayed A10-3 element-denial proof. The counterfactual relation-constraint basis digest is not yet independently recomputed from participant P_id proof refs, frame scope relation-basis digest, evidence snapshot, frozen rule snapshot and parameter boundary. The P_id denial certificate does not yet bind both relation-basis digests in its witness/assignment/evidence payload, and no end-to-end V6 source-task replay with non-empty `denied_constraint_ref` has been accepted. Source proof role/subject, relation-collapse proof, participant CA, candidate-language completeness and explicit resource bounds remain open. Preserve the schema/6 semantic gate as INCONCLUSIVE until those checks are implemented and independently replayed.

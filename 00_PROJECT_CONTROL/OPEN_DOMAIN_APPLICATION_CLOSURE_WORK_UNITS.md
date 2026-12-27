@@ -795,3 +795,49 @@ The following are still absent and must not be inferred from the new digests:
 ### Next action
 
 Continue only with R01.3.2. Extend the existing V6 bundle/frame and typed P_id denial verifier path; do not create a parallel checker or a second test harness. Keep schema/6 fail-closed until role/subject binding, same-frame element denial, relation collapse and participant CA are independently verified. R01–R11 ordering and the global thirteen-relation → ODC-05 → SCO gates remain unchanged.
+
+
+## 20. R01.3.2a typed relation-element counterfactual frame — IMPLEMENTED CONTRACT / NOT ACCEPTED (2026-12-28 JST)
+
+### Exact tested checkpoint
+
+- Tested code HEAD: `006d5c38fd7606f103751c7f4576bd5ab1aab5f0ad41a13fc9465e389f494dbe`.
+- Repository API `pushed_at=2026-12-27T17:40:30Z`; 22 branches.
+- CI [52146618880](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52146618880) SUCCESS: Python 3.11/3.12/3.13 each 1011 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
+
+### Implemented scope
+
+- Added `EcologicalRelationElementCounterfactualFrameV1` as a typed extension of the existing V6 `EcologicalCounterfactualFrameV1`; it reuses the existing bundle field and the existing isolated worker.
+- The frame binds `relation_ref`, `denied_target_ref`, `denied_constraint_ref`, `remaining_element_refs`, `counterfactual_relation_constraint_basis_digest` and `counterfactual_relation_basis_digest`.
+- It requires the relation identity to remain in the semantic domain while the corresponding relation constraint is absent from the counterfactual scope; the base frame independently validates target removal, scope/evidence consistency and evidence-domain projection.
+- The bundle validates the frame against the base schema/6 V2 element: exactly one element denied, all base element bindings are V2, remaining refs are exact, the denied target belongs to the relation participants but is not itself a CA participant, CA participants remain in the identity target set, the frame's relation constraints preserve all unrelated constraints, and V2 scope/evidence/object-domain/basis digests match the frame.
+- Frame and denial-node keys now use `(relation_ref, denied_target_ref, denied_constraint_ref)`; the existing `FiniteRuleCompositionalCertificateChecker` dispatches by this key.
+- The existing P_id denial certificate builder/verifier accepts optional `denied_constraint_ref`; the verifier checks the evidence payload's exact element ref and uses `COUNTERFACTUAL_RELATION_ELEMENT_DENIAL` for this denial mode.
+- Focused tests cover the frame shape, semantic relation binding, collapsed scope and digest consistency. Python and infrastructure CI all pass at the exact code HEAD.
+
+### Not yet accepted
+
+This unit does not yet constitute an A10-3 element-denial proof. The following are still open:
+
+1. Independently recompute `counterfactual_relation_constraint_basis_digest` from the actual participant P_id proof refs, frame scope relation-basis digest, evidence snapshot, rule snapshot and parameter boundary; it is currently a supplied digest checked for consistency, not independently reconstructed.
+2. Bind `counterfactual_relation_constraint_basis_digest` and `counterfactual_relation_basis_digest` into the P_id denial certificate assignment, witness digest and denial evidence payload.
+3. Execute a real source-task V6 replay using an element frame with non-empty `denied_constraint_ref`; current tests cover the frame contract but not this end-to-end dispatch.
+4. Verify the source certificate root's exact semantic role and subject for each derivation, element-denial/collapse, non-substitution and participant-CA proof.
+5. Verify finite candidate-language completeness and explicit resource/search bounds.
+6. Integrate the verified element frames into schema/6 relation-root semantics, then obtain an isolated V6 root PASS on the exact bundle digest.
+
+The schema/6 semantic kernel remains fail-closed/INCONCLUSIVE. R01.3 is OPEN, R01 remains PARTIAL, and public R01 availability remains `DECLARED_NOT_FORMALIZED`.
+
+### Work-unit register delta
+
+| Unit | State | Boundary |
+|---|---|---|
+| R01.3.1a | ACCEPTED | Exact schema/5 obligation-node proof-reference closure |
+| R01.3.1b | IMPLEMENTED PROTOTYPE / NOT ACCEPTED | Schema/6 V2 element envelope and digest/rule binding |
+| R01.3.2a | IMPLEMENTED CONTRACT / NOT ACCEPTED | V6 element-denial frame shape, bundle cross-check and triple-key dispatch |
+| R01.3.2b | OPEN | Independently recompute and bind counterfactual relation basis digests; real V6 source replay |
+| R01.3.3 | OPEN | Canonical production graph builder and trusted RuleStore/RuleProtocol rule artifacts |
+| R01.3.4 | OPEN | Positive schema/6 relation-root V6 PASS |
+| R01.3.5 | OPEN | Admission/PostgreSQL/SIR adversarial matrix and R01 closeout |
+
+Proceed with R01.3.2b; do not repeat the schema/6 envelope or frame contract already present. Do not create a parallel proof engine or checker.

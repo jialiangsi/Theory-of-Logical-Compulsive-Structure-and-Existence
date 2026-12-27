@@ -203,3 +203,36 @@ This delta supersedes the previous live SHA/pushed_at/CI facts above. It does no
 5. Keep schema/6 semantics fail-closed until the independent element-denial and role/subject checks are implemented and replayed. Only then build the canonical production R01 root graph, require a real isolated V6 root PASS on the exact bundle digest, and continue R01.4/R01.5.
 
 The strict program order remains R01.1–R01.5 → R02–R11 individually → global thirteen-relation acceptance → formal ODC-05 closeout → formal SCO → production release/security/operations acceptance.
+
+
+## 2026-12-28 JST authoritative delta — R01.3.2a typed element-denial frame
+
+### Live repository and exact green code checkpoint
+
+- Repository API `pushed_at=2026-12-27T17:40:30Z`.
+- Active branch `research/r01-proof-certificate-v2-recovery-2026-12-27`, 22 repository branches.
+- Exact tested code HEAD: `006d5c38fd7606f103751c7f4576bd5ab1aab5f0ad41a13fc9465e389f494dbe`.
+- Exact CI [52146618880](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52146618880) SUCCESS, all five jobs: Python 3.11/3.12/3.13 each 1011 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
+
+### R01.3.2a implementation now present
+
+- `EcologicalRelationElementCounterfactualFrameV1` extends the existing `EcologicalCounterfactualFrameV1`; it is carried in the existing `ProofReplayInputBundle.ecological_counterfactual_frames` field. No parallel bundle, checker or worker was introduced.
+- The element frame binds relation_ref, denied_target_ref, denied_constraint_ref, exact remaining_element_refs, counterfactual relation-constraint basis digest and counterfactual relation-basis digest. It preserves the relation identity in the semantic domain while requiring the relation constraint itself to be absent from the collapsed counterfactual scope.
+- Bundle validation cross-checks the element frame against the base scope's schema/6 V2 element set: exactly one denied element, all source elements schema/2, exact remaining-element projection, denied target among the relation participants but not a CA participant, CA participants retained in the frame identity targets, and frame scope/evidence/object-domain digests equal the V2 contract.
+- The base frame checks still enforce tenant/scope/anchor/rule/parameter/semantic preservation, exact object-domain target removal, evidence snapshot projection and counterfactual target exclusion. Counterfactual claim expansion is allowed only as a superset of the base related claims.
+- Frame identity is now keyed by the triple `(relation_ref, denied_target_ref, denied_constraint_ref)` in bundle validation and the existing `FiniteRuleCompositionalCertificateChecker`, allowing multiple relation-element denials for one relation/target without key collision.
+- The existing P_id denial builder/verifier accepts an optional denied_constraint_ref. The verifier requires the denial evidence payload to bind that exact element and switches to the explicit `COUNTERFACTUAL_RELATION_ELEMENT_DENIAL` revocation reason when the element ref is present.
+- A focused frame contract test exercises the V2 element, semantic relation identity, exact collapsed scope and basis digest consistency. The exact code HEAD CI is green.
+
+### Current acceptance limit
+
+- **R01.3.2a — IMPLEMENTED CONTRACT / NOT ACCEPTED.** The frame data shape and bundle cross-check are implemented, but no end-to-end V6 worker replay with a non-empty denied_constraint_ref has yet been accepted.
+- The frame's `counterfactual_relation_constraint_basis_digest` is still supplied by the V2 contract; the bundle does not yet independently recompute it from participant P_id proof refs, frame relation-basis scope, evidence snapshot, rule snapshot and parameter boundary.
+- The P_id denial node currently binds denied_constraint_ref but does not yet bind both counterfactual relation basis digests in its witness/assignment/evidence payload.
+- No source proof role/subject verification has yet been accepted for derivation, element-denial collapse, non-substitution and participant CA proofs.
+- No finite candidate-language completeness/resource-bound proof has been accepted.
+- Schema/6 semantic verification remains deliberately INCONCLUSIVE with `ECOLOGICAL_RSN_ELEMENT_V2_COUNTERFACTUAL_SEMANTICS_NOT_FORMALIZED`; no positive schema/6 relation-root V6 PASS exists. R01.3 remains OPEN.
+
+### Next task
+
+Proceed with **R01.3.2b**: centralize the existing relation-precondition basis-digest formula and independently recompute the counterfactual relation-constraint basis from the actual artifact participant P_id proof refs, frame scope relation-basis digest, evidence snapshot, frozen rule snapshot and parameter boundary; bind both relation-basis digests into the P_id denial certificate assignment, witness and evidence payload; then build and independently replay a real V6 element-denial source task using the non-empty denied_constraint_ref. Preserve the existing worker and fail-closed schema/6 relation-root gate until source roles/subjects and relation-collapse semantics are independently checked.
