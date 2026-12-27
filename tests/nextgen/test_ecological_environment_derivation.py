@@ -1533,6 +1533,21 @@ def test_environment_denial_certificate_references_signed_identity_and_replays_c
     )
     assert denial_result.status == "PROVEN", denial_result
 
+    source_identity_verifier = PIdIdentityProofNodeVerifier(support["expanded_service"])
+    source_claim = next(
+        item for item in support["counterfactual_snapshot"].claims
+        if item.claim_id == denial_node.claim_ref
+    )
+    typed_node_result = source_identity_verifier.verify_counterfactual_denial_node(
+        denial_node,
+        identity_reference_node,
+        scope_snapshot=support["denial_scope"],
+        evidence_snapshot=support["counterfactual_snapshot"],
+        claim=source_claim,
+        now=NOW,
+    )
+    assert typed_node_result.status == "PROVEN", typed_node_result
+
 
 
 def test_counterfactual_denial_recomputes_with_existing_p_id_projector():

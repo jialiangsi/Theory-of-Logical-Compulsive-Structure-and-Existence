@@ -22,7 +22,8 @@ from lcse_nextgen.locality import LocalProofRecord, LocalScope, ProofImpactKind,
 from lcse_nextgen.model import CheckStatus
 from lcse_nextgen.proof_certificate_v2 import (
     ProofCertificateNodeV2, ProofCertificateV2,
-    build_p_id_identity_certificate_v2, rule_protocol_digest_v2,
+    build_p_id_identity_certificate_v2,
+    build_p_id_counterfactual_denial_certificate_v2, rule_protocol_digest_v2,
 )
 from lcse_nextgen.proof_revalidation import (
     ProofRevalidationAction, ProofRevalidationPlan, ProofRevalidationStatus,
@@ -981,3 +982,164 @@ def test_compositional_checker_dispatches_typed_p_id_identity_leaf():
     )
     assert decision.status is ProofRevalidationStatus.PASS
     assert decision.instance_ref == STRUCTURE
+
+
+
+def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
+    base_checker, base_plan, _base_task, base_proof, _base_certificate = make_case()
+    authority = HMACProofTargetContractAuthority(
+        b"p-id-denial-proof-target-contract-key-at-least-32-bytes",
+        "authority:p-id-denial-proof-target",
+    )
+    snapshot_ref = "open-domain-scope-sha256:" + "9" * 64
+    contract_ref = "ps-identity-contract-sha256:" + "c" * 64
+    contract = authority.sign(
+        tenant_ref=TENANT, scope_id=SCOPE, target_ref=TARGET,
+        semantic_version=SEMANTICS,
+        expected_structure_ref="structure:" + STRUCTURE,
+        expected_effect="P_ID_COUNTERFACTUAL_DENIAL_PROVEN",
+        required_identity_target_refs=(),
+        issued_at=(NOW - timedelta(hours=1)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    scope = replace(
+        base_plan.new_scope,
+        target_contract_ref=contract.contract_ref,
+        open_domain_scope_snapshot_ref=snapshot_ref,
+    )
+    selected = ("predicate:deployment:coverage",)
+    source_identity_certificate = build_p_id_identity_certificate_v2(
+        proof_ref="proof:p-id-composed-denial:" + "a" * 64,
+        identity_proof_ref="proof:p-id:" + "b" * 64,
+        scope_digest=scope.scope_digest,
+        claim_ref=ROOT_CLAIM,
+        evidence_refs=base_proof.evidence_refs,
+        target_structure_ref=STRUCTURE,
+        identity_contract_ref=contract_ref,
+        receipt_ref="p-id-receipt-sha256:" + "d" * 64,
+        certificate_ref="ps-certificate-sha256:" + "e" * 64,
+        certificate_digest="e" * 64,
+        projection_digest="1" * 64,
+        source_evidence_snapshot_digest="2" * 64,
+        scope_evidence_snapshot_digest="3" * 64,
+        rule_snapshot_ref="rule-snapshot:p-id",
+        rule_snapshot_digest="4" * 64,
+        candidate_language_digest="5" * 64,
+        checker_version="eag-ps-checker:0.2.0",
+        created_at=NOW.isoformat(),
+        selected_predicate_refs=selected,
+    )
+    witness_body = {
+        "relation_ref": "relation:counterfactual-checker",
+        "denied_target_ref": "object:denied",
+        "truth_table": {"predicate:deployment:coverage": False},
+    }
+    counterfactual_contract_ref = "ps-identity-contract-sha256:" + "f" * 64
+    denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
+        proof_ref="proof:counterfactual-denial:" + "9" * 64,
+        scope_digest=scope.scope_digest,
+        source_identity_certificate=source_identity_certificate,
+        relation_ref=witness_body["relation_ref"],
+        denied_target_ref=witness_body["denied_target_ref"],
+        counterfactual_contract_ref=counterfactual_contract_ref,
+        counterfactual_contract_payload={
+            "contract_ref": counterfactual_contract_ref,
+            "signature": "test-signature",
+        },
+        counterfactual_scope_digest=scope.scope_digest,
+        counterfactual_evidence_snapshot_digest=base_checker.evidence_store.snapshot().snapshot_digest,
+        counterfactual_projection_digest="6" * 64,
+        candidate_language_digest="5" * 64,
+        selected_predicate_refs=selected,
+        truth_table_digest=digest(witness_body["truth_table"]),
+        denial_evidence_refs=base_proof.evidence_refs,
+        evidence_refs=base_proof.evidence_refs,
+        witness_body=witness_body,
+        checker_version="eag-ps-checker:0.2.0",
+        p_id_reference_rule_digest="a" * 64,
+        created_at=NOW.isoformat(),
+    )
+    assert denial_certificate.validate() == ()
+    proof = LocalProofRecord(
+        proof_ref=denial_certificate.proof_ref,
+        scope=scope,
+        proof_kind=ProofKind.STRUCTURAL_IDENTITY,
+        dependency_refs=(),
+        evidence_refs=denial_certificate.evidence_refs,
+        assumption_refs=(),
+        certificate_digest=denial_certificate.certificate_digest,
+        checker_version="p-id-counterfactual-denial-checker:1",
+        instance_ref=STRUCTURE,
+    )
+    task = ProofRevalidationTask(
+        task_id="proof-revalidation-task:p-id-counterfactual-denial",
+        proof_ref=proof.proof_ref,
+        old_scope_digest=scope.scope_digest,
+        new_scope_digest=scope.scope_digest,
+        impact=ProofImpactKind.PARAMETERIZED_REUSE_REQUIRES_INSTANCE_CHECK,
+        action=ProofRevalidationAction.INSTANCE_CHECK,
+        invalidation_reasons=(),
+        requires_instance_validation=True,
+    )
+    plan = ProofRevalidationPlan(
+        plan_id="proof-revalidation-plan:p-id-counterfactual-denial",
+        new_scope=scope,
+        tasks=(task,),
+        retained_old_scope_proof_refs=(),
+        created_at=NOW.isoformat(),
+    )
+
+    class PIdDenialVerifier:
+        def verify_counterfactual_denial_node(
+            self, node, source_reference_node, *,
+            scope_snapshot, evidence_snapshot, claim, now,
+        ):
+            assert node.node_kind == "P_ID_COUNTERFACTUAL_DENIAL"
+            assert source_reference_node.output_structure["assignment"]["source_kind"] == "P_ID_RECEIPT"
+            assert scope_snapshot.scope_id == SCOPE
+            assert evidence_snapshot == base_checker.evidence_store.snapshot()
+            assert claim.claim_id == ROOT_CLAIM
+            return SimpleNamespace(status="PROVEN", issues=())
+
+    committed_snapshot = SimpleNamespace(
+        validate=lambda: (),
+        to_local_scope=lambda: scope,
+        to_identity_local_scope=lambda target_ref: scope,
+        identity_target_refs=(),
+        scope_id=SCOPE,
+        tenant_ref=TENANT,
+    )
+
+    class ScopeSnapshotProvider:
+        def get_scope_snapshot_by_ref(self, ref):
+            assert ref == snapshot_ref
+            return committed_snapshot
+
+    target_store = InMemoryProofTargetContractStore()
+    target_store.put(contract)
+    checker = FiniteRuleCompositionalCertificateChecker(
+        rule_store=FakeRuleStore(()),
+        rule_expression_provider=FakeExpressionProvider({}),
+        evidence_store=base_checker.evidence_store,
+        evidence_verifier=HMACEvidenceVerifier(
+            b"evidence-key-at-least-32-bytes-long", "evidence-authority",
+        ),
+        revocation_verifier=HMACEvidenceRevocationVerifier(
+            b"evidence-revocation-key-at-least-32-bytes",
+            "evidence-revocation-authority",
+        ),
+        target_contract_store=target_store,
+        target_contract_verifier=authority,
+        checker_ref="checker:p-id-counterfactual-denial",
+        checker_version="p-id-counterfactual-denial-checker:1",
+        clock=lambda: NOW,
+        scope_snapshot_provider=ScopeSnapshotProvider(),
+        p_id_identity_node_verifier=PIdDenialVerifier(),
+    )
+    decision = checker.check_with_certificate(
+        plan, task, proof, denial_certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.PASS
+    assert decision.instance_ref == STRUCTURE
+

@@ -40,6 +40,7 @@ from .proof_replay_bundle import (
     ProofReplayInputBundle, MAX_PROOF_REPLAY_BUNDLE_BYTES,
     MAX_PROOF_SOURCE_CLOSURE_DEPTH,
 )
+from .proof_certificate_v2 import P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
 from .ecological_proof_reference_attestations import validate_nested_proof_source_edge
 from .proof_target_contract import HMACProofTargetContractAuthority
 from .rules import (
@@ -160,6 +161,7 @@ class HMACReferenceTrustProfile:
         self.proof_revalidation_verifier = self._parse_proof_revalidation_verifier(
             raw.get("proof_revalidation_verifier"),
         )
+        self._verified_p_id_identity_services = {}
 
         def verifier_config(name: str, expected_keys: set[str]):
             value = raw[name]
@@ -441,6 +443,11 @@ class HMACReferenceTrustProfile:
         receipt = record.receipt
         binding = attestation.binding
         nested_baseline = bool(attestation.parent_proof_ref)
+        source_task_parent = (
+            nested_baseline
+            and getattr(getattr(bundle, "proof", None), "proof_ref", "")
+                == attestation.parent_proof_ref
+        )
         scope = (
             attestation.source_scope_snapshot
             if nested_baseline else bundle.new_scope_snapshot
@@ -454,7 +461,7 @@ class HMACReferenceTrustProfile:
             item for item in getattr(bundle, "ecological_relation_artifacts", ())
             if getattr(item, "relation_ref", None) == attestation.relation_ref
         )
-        if len(artifacts) != 1:
+        if len(artifacts) != 1 and not (source_task_parent and len(artifacts) == 0):
             return fail("RELATION_ARTIFACT_COUNT")
 
         p_id_node = None
@@ -465,11 +472,15 @@ class HMACReferenceTrustProfile:
                 and item.binding.proof_ref == attestation.parent_proof_ref
                 and item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
             )
-            if len(parents) != 1:
+            if len(parents) == 1:
+                parent = parents[0]
+                parent_scope = getattr(parent, "source_scope_snapshot", None)
+                parent_certificate = getattr(parent, "source_certificate", None)
+            elif not parents and source_task_parent:
+                parent_scope = bundle.new_scope_snapshot
+                parent_certificate = bundle.certificate
+            else:
                 return fail("BASELINE_PARENT_COUNT")
-            parent = parents[0]
-            parent_scope = getattr(parent, "source_scope_snapshot", None)
-            parent_certificate = getattr(parent, "source_certificate", None)
             try:
                 parent_local_scope = (
                     parent_scope.to_local_scope()
@@ -487,7 +498,7 @@ class HMACReferenceTrustProfile:
             ):
                 return fail("BASELINE_PARENT_SCOPE_BINDING")
             p_id_nodes = tuple(
-                node for node in parent.source_certificate.nodes
+                node for node in parent_certificate.nodes
                 if node.node_kind == "P_ID_IDENTITY"
                 and isinstance(node.output_structure, dict)
                 and isinstance(node.output_structure.get("assignment"), dict)
@@ -500,7 +511,7 @@ class HMACReferenceTrustProfile:
                 p_id_node = p_id_nodes[0]
                 if not any(
                     p_id_node.node_ref in node.input_node_refs
-                    for node in parent.source_certificate.nodes
+                    for node in parent_certificate.nodes
                     if node.node_ref != p_id_node.node_ref
                 ):
                     return fail("BASELINE_P_ID_NODE_NOT_CONSUMED")
@@ -508,7 +519,7 @@ class HMACReferenceTrustProfile:
                 # A typed P_id reference may instead be the only node in the
                 # parent DAG; its signed identity record is verified below.
                 if validate_nested_proof_source_edge(
-                    parent.source_certificate, binding,
+                    parent_certificate, binding,
                 ):
                     return fail("BASELINE_TYPED_REFERENCE_EDGE")
             else:
@@ -712,6 +723,7 @@ class HMACReferenceTrustProfile:
             )
             if replay_issues:
                 return fail("IDENTITY_RECORD_REPLAY:" + ",".join(str(item) for item in replay_issues))
+            self._verified_p_id_identity_services[binding.proof_ref] = identity_service
             if nested_baseline and p_id_node is not None:
                 claims = tuple(
                     item for item in evidence_snapshot.claims
@@ -844,10 +856,13 @@ class HMACReferenceTrustProfile:
                 and bundle_certificate_digest is not None
                 and bundle_certificate_digest != artifact_certificate_digest
             ):
-                if bundle.ecological_proof_reference_attestations:
+                if (
+                    bundle.ecological_proof_reference_attestations
+                    and bundle.source_proof_target_contract is None
+                ):
                     return False
-                # Source-proof tasks carry the same target-bound relation artifact,
-                # but only the relation-root task evaluates its full source closure.
+                # Source-proof tasks replay their own typed source certificate;
+                # their parent relation artifact is not evaluated as a root here.
                 continue
             if artifact.schema_version not in {
                 "lcse-ecological-relation-proof/3",
@@ -1447,6 +1462,114 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                         input_bundle_digest=bundle.bundle_digest,
                     )
     
+    p_id_identity_node_verifier = None
+    counterfactual_denial_nodes = tuple(
+        node for node in bundle.certificate.nodes
+        if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+    )
+    if counterfactual_denial_nodes:
+        if len(counterfactual_denial_nodes) != 1:
+            return CheckerDecision(
+                checker_ref=profile.checker_ref,
+                checker_version=profile.checker_version,
+                status=ProofRevalidationStatus.INCONCLUSIVE,
+                certificate_digest=bundle.certificate.certificate_digest,
+                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                input_bundle_digest=bundle.bundle_digest,
+            )
+        denial_node = counterfactual_denial_nodes[0]
+        denial_assignment = denial_node.output_structure.get("assignment", {})
+        parent_node = next(
+            (item for item in bundle.certificate.nodes
+             if item.node_ref == denial_node.input_node_refs[0]),
+            None,
+        )
+        relation_constraints = tuple(
+            item for item in bundle.new_scope_snapshot.relation_constraints
+            if isinstance(item, EcologicalRelationConstraint)
+            and item.relation_ref == denial_assignment.get("relation_ref")
+        )
+        if parent_node is None or len(relation_constraints) != 1:
+            return CheckerDecision(
+                checker_ref=profile.checker_ref,
+                checker_version=profile.checker_version,
+                status=ProofRevalidationStatus.INCONCLUSIVE,
+                certificate_digest=bundle.certificate.certificate_digest,
+                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                input_bundle_digest=bundle.bundle_digest,
+            )
+        relation_kind = getattr(
+            relation_constraints[0].relation_kind, "value",
+            relation_constraints[0].relation_kind,
+        )
+        allowed_rules = profile.ecological_proof_reference_rules.get(
+            relation_kind, {},
+        ).get("P_ID_RECEIPT", frozenset())
+        if (parent_node.rule_ref, parent_node.rule_version, parent_node.rule_digest) not in allowed_rules:
+            return CheckerDecision(
+                checker_ref=profile.checker_ref,
+                checker_version=profile.checker_version,
+                status=ProofRevalidationStatus.FAIL,
+                certificate_digest=bundle.certificate.certificate_digest,
+                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                input_bundle_digest=bundle.bundle_digest,
+            )
+        source_proof_ref = denial_assignment.get("source_identity_proof_ref")
+        source_attestations = tuple(
+            item for item in bundle.ecological_proof_reference_attestations
+            if item.relation_ref == denial_assignment.get("relation_ref")
+            and item.binding.source_kind == "P_ID_RECEIPT"
+            and item.binding.proof_ref == source_proof_ref
+            and item.parent_proof_ref == bundle.proof.proof_ref
+        )
+        if len(source_attestations) != 1:
+            return CheckerDecision(
+                checker_ref=profile.checker_ref,
+                checker_version=profile.checker_version,
+                status=ProofRevalidationStatus.INCONCLUSIVE,
+                certificate_digest=bundle.certificate.certificate_digest,
+                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                input_bundle_digest=bundle.bundle_digest,
+            )
+        source_status = profile._verify_p_id_attestation(
+            bundle, source_attestations[0], profile.now(),
+        )
+        if source_status is not True:
+            return CheckerDecision(
+                checker_ref=profile.checker_ref,
+                checker_version=profile.checker_version,
+                status=(
+                    ProofRevalidationStatus.FAIL if source_status is False
+                    else ProofRevalidationStatus.INCONCLUSIVE
+                ),
+                certificate_digest=bundle.certificate.certificate_digest,
+                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                input_bundle_digest=bundle.bundle_digest,
+            )
+        source_identity_service = profile._verified_p_id_identity_services.get(source_proof_ref)
+        if source_identity_service is None:
+            return CheckerDecision(
+                checker_ref=profile.checker_ref,
+                checker_version=profile.checker_version,
+                status=ProofRevalidationStatus.INCONCLUSIVE,
+                certificate_digest=bundle.certificate.certificate_digest,
+                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                input_bundle_digest=bundle.bundle_digest,
+            )
+        p_id_identity_node_verifier = PIdIdentityProofNodeVerifier(source_identity_service)
+
     evidence_store = _BundleEvidenceStore(bundle)
     rule_store = _BundleRuleStore(bundle, profile.rule_authority_verifier)
     expression_provider = _BundleExpressionProvider(bundle)
@@ -1463,6 +1586,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
         scope_snapshot_provider=scope_provider,
         max_total_assignments=profile.max_total_assignments,
         clock=profile.now,
+        p_id_identity_node_verifier=p_id_identity_node_verifier,
     )
     decision = checker.check_with_certificate(
         bundle.plan, bundle.task, bundle.proof, bundle.certificate,

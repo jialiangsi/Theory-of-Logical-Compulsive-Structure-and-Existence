@@ -694,7 +694,12 @@ class FiniteRuleCompositionalCertificateChecker:
         local_reference_proof_refs: list[str] = []
         total_assignments = 0
         trusted_open_domain_scope = None
-        if any(node.node_kind == P_ID_IDENTITY_NODE_KIND for node in certificate.nodes):
+        if any(
+            node.node_kind in {
+                P_ID_IDENTITY_NODE_KIND, P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+            }
+            for node in certificate.nodes
+        ):
             resolver = getattr(self.scope_snapshot_provider, "get_scope_snapshot_by_ref", None)
             snapshot_ref = plan.new_scope.open_domain_scope_snapshot_ref
             if not callable(resolver) or not snapshot_ref or self.p_id_identity_node_verifier is None:
@@ -828,6 +833,44 @@ class FiniteRuleCompositionalCertificateChecker:
                     local_reference_proof_refs.append(assignment["proof_ref"])
                 outputs[node.node_ref] = node_output
                 continue
+
+            if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND:
+                if (
+                    self.p_id_identity_node_verifier is None
+                    or trusted_open_domain_scope is None
+                    or len(node.input_node_refs) != 1
+                ):
+                    return self._decision(
+                        proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                    )
+                parent_ref = node.input_node_refs[0]
+                parent_node = next(
+                    (item for item in certificate.nodes if item.node_ref == parent_ref),
+                    None,
+                )
+                if parent_node is None or parent_ref not in outputs:
+                    return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+                try:
+                    verification = self.p_id_identity_node_verifier.verify_counterfactual_denial_node(
+                        node, parent_node,
+                        scope_snapshot=trusted_open_domain_scope,
+                        evidence_snapshot=source_snapshot,
+                        claim=claim,
+                        now=now,
+                    )
+                except Exception:
+                    return self._decision(
+                        proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                    )
+                status = getattr(verification, "status", "")
+                if status == "PROVEN":
+                    outputs[node.node_ref] = node.output_structure
+                    continue
+                if status in {"INCONCLUSIVE", "CONFLICT"}:
+                    return self._decision(
+                        proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                    )
+                return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
 
             rule, document, load_status = self._load_rule_and_expression(
                 node, plan.new_scope, now,

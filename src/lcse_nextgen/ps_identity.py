@@ -1887,3 +1887,220 @@ class PIdIdentityProofNodeVerifier:
             "PROVEN", projection=projection, language_digest=language_digest,
             table_digest=table_digest, false_refs=false_refs,
         )
+
+
+    def verify_counterfactual_denial_node(
+        self, node, source_reference_node, *,
+        scope_snapshot: OpenDomainScopeSnapshot,
+        evidence_snapshot: Any,
+        claim: Any,
+        now: datetime | None = None,
+    ) -> PIdCounterfactualDenialVerification:
+        """Replay a typed denial node from an authenticated P_ID receipt premise."""
+        from .proof_certificate_v2 import (
+            FINITE_RULE_NODE_KIND, P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+            ProofCertificateNodeV2,
+        )
+        from .ps_identity_sources import (
+            EvidenceBackedPSReductionSourceResolver, PSIdentityTargetContractV1,
+        )
+        from .evidence import ClaimRecord
+        import json
+        from copy import copy
+
+        def result(status: str, issue: str = ""):
+            return PIdCounterfactualDenialVerification(
+                status=status, issues=(issue,) if issue else (),
+                projection_digest="", candidate_language_digest="",
+                truth_table_digest="", false_predicate_refs=(),
+            )
+
+        instant = now or datetime.now(timezone.utc)
+        if (
+            not isinstance(node, ProofCertificateNodeV2)
+            or node.node_kind != P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+            or not isinstance(source_reference_node, ProofCertificateNodeV2)
+            or source_reference_node.node_kind != FINITE_RULE_NODE_KIND
+            or source_reference_node.rule_ref != "rule:lcse.ecological.proof_reference.p_id"
+            or not isinstance(scope_snapshot, OpenDomainScopeSnapshot)
+            or scope_snapshot.validate()
+            or not isinstance(getattr(evidence_snapshot, "snapshot_digest", None), str)
+            or not isinstance(claim, ClaimRecord)
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_TYPED_INPUT_INVALID")
+        assignment = node.output_structure.get("assignment", {})
+        source_assignment = source_reference_node.output_structure.get("assignment", {})
+        source_ref = assignment.get("source_ref")
+        target_ref = assignment.get("denied_target_ref")
+        relation_ref = assignment.get("relation_ref")
+        receipt_ref = assignment.get("source_identity_receipt_ref")
+        proof_ref = assignment.get("source_identity_proof_ref")
+        if (
+            source_assignment.get("source_kind") != "P_ID_RECEIPT"
+            or source_assignment.get("proof_ref") != proof_ref
+            or source_assignment.get("participant_ref") != source_ref
+            or source_assignment.get("source_scope_digest")
+                != assignment.get("source_identity_scope_digest")
+            or source_assignment.get("source_certificate_digest")
+                != assignment.get("source_identity_certificate_digest")
+            or source_assignment.get("source_contract_ref")
+                != assignment.get("source_identity_contract_ref")
+            or source_assignment.get("source_receipt_ref") != receipt_ref
+            or claim.claim_id != node.claim_ref
+            or claim.subject_ref != source_ref
+            or claim.scope_id != scope_snapshot.scope_id
+            or scope_snapshot.scope_digest != assignment.get("counterfactual_scope_digest")
+            or evidence_snapshot.snapshot_digest
+                != assignment.get("counterfactual_evidence_snapshot_digest")
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_REFERENCE_BINDING_MISMATCH")
+
+        identity_service = self.identity_service
+        record_store = identity_service.record_store
+        try:
+            if (
+                record_store.verify_integrity() is not True
+                or record_store.tenant_context() != scope_snapshot.tenant_ref
+                or identity_service.projector.verify_integrity() is not True
+            ):
+                return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_SOURCE_IDENTITY_STORE_UNAVAILABLE")
+            source_record = record_store.get(receipt_ref)
+        except Exception:
+            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_SOURCE_IDENTITY_READBACK_UNAVAILABLE")
+        if source_record is None:
+            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_SOURCE_IDENTITY_RECORD_MISSING")
+        if source_record.validate():
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_IDENTITY_RECORD_INVALID")
+        receipt = source_record.receipt
+        if (
+            receipt.receipt_ref != receipt_ref
+            or "proof:p-id:" + receipt_ref.removeprefix("p-id-receipt-sha256:") != proof_ref
+            or receipt.target_structure_ref != source_ref
+            or receipt.identity_contract_ref != assignment.get("source_identity_contract_ref")
+            or receipt.scope_digest != assignment.get("source_identity_scope_digest")
+            or receipt.certificate_digest != assignment.get("source_identity_certificate_digest")
+            or receipt.candidate_language_digest
+                != assignment.get("counterfactual_candidate_language_digest")
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_IDENTITY_RECEIPT_BINDING_MISMATCH")
+        try:
+            if identity_service.receipt_verifier.verify(
+                receipt, receipt.body(), now=instant,
+            ) is not True:
+                return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_IDENTITY_RECEIPT_SIGNATURE_INVALID")
+        except Exception:
+            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_SOURCE_IDENTITY_RECEIPT_VERIFICATION_UNAVAILABLE")
+
+        selected = source_record.certificate_payload.get("selected", ())
+        if (
+            not isinstance(selected, (tuple, list))
+            or not selected
+            or any(not isinstance(item, str) or not item for item in selected)
+            or tuple(selected) != tuple(sorted(set(selected)))
+            or digest(tuple(selected))
+                != assignment.get("counterfactual_selected_predicate_refs_digest")
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_SELECTED_PREDICATE_BINDING_MISMATCH")
+
+        try:
+            contract_payload = json.loads(assignment["counterfactual_contract_payload"])
+            contract = PSIdentityTargetContractV1.from_payload(contract_payload)
+        except (KeyError, TypeError, ValueError):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_CONTRACT_PAYLOAD_INVALID")
+        if (
+            contract.contract_ref != assignment.get("counterfactual_contract_ref")
+            or contract.tenant_ref != scope_snapshot.tenant_ref
+            or contract.scope_id != scope_snapshot.scope_id
+            or contract.target_structure_ref != source_ref
+            or contract.scope_digest
+                != scope_snapshot.to_identity_local_scope(source_ref).scope_digest
+            or contract.object_domain_digest != scope_snapshot.object_domain.snapshot_digest
+            or contract.source_evidence_snapshot_digest != evidence_snapshot.snapshot_digest
+            or contract.scope_evidence_snapshot_digest
+                != scope_snapshot.evidence_domain.snapshot_digest
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_CONTRACT_SCOPE_BINDING_MISMATCH")
+
+        source_resolver = getattr(identity_service.projector, "resolver", None)
+        contract_verifier = getattr(source_resolver, "contract_verifier", None)
+        evidence_verifier = getattr(source_resolver, "evidence_verifier", None)
+        revocation_verifier = getattr(source_resolver, "revocation_verifier", None)
+        if not all(callable(getattr(item, "verify", None)) for item in (
+            contract_verifier, evidence_verifier, revocation_verifier,
+        )):
+            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_TRUST_VERIFIERS_UNAVAILABLE")
+        if contract_verifier.verify(contract, contract.body(), now=instant) is not True:
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_CONTRACT_SIGNATURE_INVALID")
+
+        class _CounterfactualContractStore:
+            def tenant_context(self):
+                return contract.tenant_ref
+
+            def verify_integrity(self):
+                return not contract.validate()
+
+            def get(self, tenant_ref, scope_id, target_structure_ref, scope_digest, *, now):
+                if (
+                    tenant_ref == contract.tenant_ref
+                    and scope_id == contract.scope_id
+                    and target_structure_ref == contract.target_structure_ref
+                    and scope_digest == contract.scope_digest
+                ):
+                    return contract
+                return None
+
+        try:
+            denial_resolver = EvidenceBackedPSReductionSourceResolver(
+                _CounterfactualContractStore(), contract_verifier,
+                evidence_verifier, revocation_verifier,
+                predicate_proposal_provider=getattr(
+                    source_resolver, "predicate_proposal_provider", None,
+                ),
+                proposal_batch_store=getattr(source_resolver, "proposal_batch_store", None),
+            )
+            denial_service = copy(identity_service)
+            denial_service.projector = SnapshotPSReductionProjector(
+                denial_resolver,
+                max_candidate_nodes=identity_service.projector.max_candidate_nodes,
+            )
+        except (TypeError, ValueError):
+            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_PROJECTOR_CONTEXT_UNAVAILABLE")
+
+        claims = {item.claim_id: item for item in getattr(evidence_snapshot, "claims", ())}
+        records = {item.evidence_id: item for item in getattr(evidence_snapshot, "records", ())}
+        denial_refs = []
+        for evidence_ref in node.evidence_refs:
+            evidence_record = records.get(evidence_ref)
+            if evidence_record is None:
+                continue
+            evidence_claim = claims.get(evidence_record.claim_id)
+            payload = evidence_record.payload
+            if (
+                evidence_claim is not None
+                and evidence_claim.subject_ref == source_ref
+                and isinstance(payload, Mapping)
+                and payload.get("relation_ref") == relation_ref
+                and payload.get("denied_target_ref") == target_ref
+            ):
+                denial_refs.append(evidence_ref)
+        denial_refs = tuple(sorted(set(denial_refs)))
+        if (
+            not denial_refs
+            or digest(denial_refs) != assignment.get("denial_evidence_refs_digest")
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_DENIAL_EVIDENCE_REFERENCE_SET_INVALID")
+
+        return PIdIdentityProofNodeVerifier(denial_service).verify_counterfactual_denial(
+            scope_snapshot=scope_snapshot,
+            evidence_snapshot=evidence_snapshot,
+            source_ref=source_ref,
+            denied_target_ref=target_ref,
+            denial_evidence_refs=denial_refs,
+            selected_predicate_refs=tuple(selected),
+            expected_candidate_language_digest=assignment["counterfactual_candidate_language_digest"],
+            expected_projection_digest=assignment["counterfactual_projection_digest"],
+            expected_truth_table_digest=assignment["counterfactual_truth_table_digest"],
+            expected_contract_ref=contract.contract_ref,
+            expected_relation_ref=relation_ref,
+            now=instant,
+        )
