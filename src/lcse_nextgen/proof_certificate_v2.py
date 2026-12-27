@@ -579,6 +579,14 @@ def build_p_id_counterfactual_denial_certificate_v2(
         node_kind=P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
     )
     nodes = (reference_node, node)
+    node_issues = tuple(
+        f"{item.node_ref}:{','.join(item.validate())}"
+        for item in nodes if item.validate()
+    )
+    if node_issues:
+        raise ValueError(
+            "PROOF_CERTIFICATE_V2_COUNTERFACTUAL_NODE_INVALID|" + "|".join(node_issues)
+        )
     certificate = ProofCertificateV2(
         proof_ref=proof_ref,
         scope_digest=scope_digest,
