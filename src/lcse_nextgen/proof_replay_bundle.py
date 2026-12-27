@@ -358,8 +358,8 @@ class EcologicalRelationElementCounterfactualFrameV1(EcologicalCounterfactualFra
             expected_basis_digest = digest({
                 "schema": "lcse-rsn-counterfactual-relation-basis/1",
                 "relation_ref": self.relation_ref,
-                "denied_constraint_ref": self.denied_constraint_ref,
-                "remaining_element_refs": self.remaining_element_refs,
+                "constraint_ref": self.denied_constraint_ref,
+                "remaining_element_refs": list(self.remaining_element_refs),
                 "counterfactual_relation_constraint_basis_digest":
                     self.counterfactual_relation_constraint_basis_digest,
                 "counterfactual_scope_digest": self.scope_snapshot.scope_digest,
