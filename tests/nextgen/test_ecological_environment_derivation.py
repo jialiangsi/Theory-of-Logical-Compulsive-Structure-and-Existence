@@ -728,7 +728,7 @@ def _world():
             parameter_certificate if proof_ref == ENV_PARAMETER_PROOF_REF
             else denial_certificate if proof_ref in TRANSITION_REFS else None,
             denial_scope if proof_ref in TRANSITION_REFS else None,
-            evidence_snapshot if proof_ref in TRANSITION_REFS else None,
+            counterfactual_snapshot if proof_ref in TRANSITION_REFS else None,
         )
         for proof_ref in constraint.required_proof_refs
         if proof_ref not in direct_participant_p_id_refs
