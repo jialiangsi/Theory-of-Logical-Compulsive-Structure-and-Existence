@@ -333,7 +333,9 @@ def _world(*, with_test_support=False):
         "predicate_ref": counterfactual_claim.predicate_ref,
         "object_ref": counterfactual_claim.object_ref,
         "denied_target_ref": "object:b",
+        "relation_ref": RELATION_REF,
         "counterfactual_relation_ref": RELATION_REF,
+        "counterfactual_scope_digest": denial_scope.scope_digest,
     }
     denial_record = EvidenceRecord(
         evidence_id="evidence:a-denied-by-b",
