@@ -950,6 +950,7 @@ class EcologicalRelationProofArtifact:
                     "lcse-ecological-relation-proof/3",
                     "lcse-ecological-relation-proof/4",
                     "lcse-ecological-relation-proof/5",
+                    "lcse-ecological-relation-proof/6",
                 }
                 else getattr(target_contract, "required_assumption_refs", None) != self.required_proof_refs
             )
@@ -982,17 +983,19 @@ class EcologicalRelationProofArtifact:
                     "participant_refs_digest": digest(list(self.participant_refs)),
                     "participant_identity_bindings_digest": self.participant_identity_bindings_digest,
                 }
-                if self.schema_version == "lcse-ecological-relation-proof/5" and self.environment_derivation_binding is not None:
+                if self.schema_version in {"lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6"} and self.environment_derivation_binding is not None:
                     required_root_assignment.update({
                         "environment_derivation_binding_digest": self.environment_derivation_binding.content_digest,
                         "environment_source_ref": self.environment_derivation_binding.source_ref,
                         "environment_target_refs_digest": digest(list(self.environment_derivation_binding.target_refs)),
                         "environment_parameter_boundary_digest": self.environment_derivation_binding.parameter_boundary_digest,
                     })
+                if self.schema_version == "lcse-ecological-relation-proof/6":
+                    required_root_assignment["relation_constraint_element_bindings_digest"] = self.relation_constraint_element_bindings_digest
                 if self.schema_version == "lcse-ecological-relation-proof/3":
                     required_root_assignment["scope_snapshot_digest"] = self.scope_snapshot_digest
                 if (
-                    self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5"}
+                    self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6"}
                     and isinstance(root_assignment, Mapping)
                     and "scope_snapshot_digest" in root_assignment
                 ):
@@ -1036,19 +1039,17 @@ class EcologicalRelationProofArtifact:
                     }
                     if self.schema_version == "lcse-ecological-relation-proof/3":
                         required_assignment["scope_snapshot_digest"] = self.scope_snapshot_digest
-                    if binding.obligation_kind in {
-                        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
-                        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
-                        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
-                    } and element_bindings:
+                    if binding.obligation_kind in element_obligation_kinds and element_bindings:
                         required_assignment.update({
                             "obligation_kind": binding.obligation_kind,
                             "relation_constraint_element_refs_digest": digest(list(element_refs)),
                             "relation_constraint_element_bindings_digest": element_bindings_digest,
                             "required_proof_refs_digest": digest(list(binding.required_proof_refs)),
                         })
+                        if self.schema_version == "lcse-ecological-relation-proof/6":
+                            required_assignment["relation_constraint_element_bindings_digest"] = self.relation_constraint_element_bindings_digest
                     if (
-                        self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5"}
+                        self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6"}
                         and isinstance(assignment, Mapping)
                         and "scope_snapshot_digest" in assignment
                     ):
@@ -1071,7 +1072,7 @@ class EcologicalRelationProofArtifact:
                                     for ref in binding.required_proof_refs
                                     if ref in proof_node_by_ref
                                 ))
-                                if self.schema_version == "lcse-ecological-relation-proof/5"
+                                if self.schema_version in {"lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6"}
                                 else not set(
                                     proof_node_by_ref[ref] for ref in binding.required_proof_refs
                                     if ref in proof_node_by_ref
@@ -1084,6 +1085,7 @@ class EcologicalRelationProofArtifact:
                 "lcse-ecological-relation-proof/3",
                 "lcse-ecological-relation-proof/4",
                 "lcse-ecological-relation-proof/5",
+                "lcse-ecological-relation-proof/6",
             }:
                 for proof_binding in self.proof_reference_bindings:
                     node = nodes.get(proof_binding.certificate_node_ref)
@@ -1109,7 +1111,7 @@ class EcologicalRelationProofArtifact:
                     if self.schema_version == "lcse-ecological-relation-proof/3":
                         expected_assignment["relation_scope_snapshot_digest"] = self.scope_snapshot_digest
                     if (
-                        self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5"}
+                        self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6"}
                         and isinstance(assignment, Mapping)
                         and "relation_scope_snapshot_digest" in assignment
                     ):
