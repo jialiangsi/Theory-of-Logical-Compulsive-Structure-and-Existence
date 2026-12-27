@@ -3078,7 +3078,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             ))),
         )
 
-        base_scope_template = support["scope_snapshot"]
+        base_scope_template = args["scope_snapshot"]
         counterfactual_scope = support["denial_scope"]
         counterfactual_snapshot = support["counterfactual_snapshot"]
         denial_contract = _contract_for(
