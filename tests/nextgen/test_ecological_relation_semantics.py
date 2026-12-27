@@ -137,13 +137,15 @@ def test_rsn_element_proof_v2_binds_boundaries_counterfactual_denial_and_non_sub
         counterfactual_scope_digest="d" * 64,
         counterfactual_evidence_snapshot_digest="e" * 64,
         counterfactual_object_domain_digest="1" * 64,
-        counterfactual_relation_basis_digest="2" * 64,
+        counterfactual_relation_constraint_basis_digest="2" * 64,
+        remaining_element_refs=("constraint:r01:element:beta",),
         ca_participant_refs=("object:a",),
         p_id_denial_proof_refs=("proof:p-id:element-alpha-denial",),
         substitute_candidate_refs=("constraint:r01:element:beta",),
     )
     assert element.validate() == ()
-    assert element.body()["counterfactual_relation_basis_digest"] == "2" * 64
+    assert element.body()["remaining_element_refs"] == ["constraint:r01:element:beta"]
+    assert len(element.body()["counterfactual_relation_basis_digest"]) == 64
     assert "ECOLOGICAL_RSN_ELEMENT_DERIVED_DIGEST_MISMATCH" in replace(
         element,
         counterfactual_relation_basis_digest="3" * 64,
