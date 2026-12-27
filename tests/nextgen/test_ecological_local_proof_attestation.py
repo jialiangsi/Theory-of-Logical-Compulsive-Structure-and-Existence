@@ -3092,16 +3092,17 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         counterfactual_scope = support["denial_scope"]
         counterfactual_snapshot = support["counterfactual_snapshot"]
 
-        relation_constraints = tuple(
-            item for item in base_scope_template.relation_constraints
-            if getattr(item.relation_kind, "value", item.relation_kind)
-                == "ENVIRONMENT_DERIVATION"
-            and participant_ref in item.participant_refs
-            and denied_target_ref in item.participant_refs
-        )
-        if len(relation_constraints) != 1:
-            raise AssertionError("expected one anchored R01 constraint for the denied target")
-        relation_constraint = relation_constraints[0]
+        relation_constraint = state["constraint"]
+        if (
+            relation_constraint not in base_scope_template.relation_constraints
+            or relation_constraint.relation_kind.value != "ENVIRONMENT_DERIVATION"
+            or participant_ref not in relation_constraint.participant_refs
+            or denied_target_ref not in relation_constraint.participant_refs
+        ):
+            raise AssertionError(
+                "R01 source denial must reuse the exact relation constraint "
+                "committed by the fixture scope"
+            )
 
         # Bind the denial fact to the exact relation ref in the real helper.
         # The support fixture's original relation ref belongs to another
