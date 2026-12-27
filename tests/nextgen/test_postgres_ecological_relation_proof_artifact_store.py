@@ -65,6 +65,7 @@ def test_postgres_schema5_r01_artifact_put_get_by_digest_roundtrip(
 ):
     store, tenant = postgres_ecological_artifact_store
     args = _world()
+    tenant["value"] = args["scope_snapshot"].tenant_ref
     artifact, certificate, target_contract, evidence_snapshot, rule_snapshot = (
         _build_typed_r01_artifact(args)
     )
