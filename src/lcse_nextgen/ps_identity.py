@@ -1708,6 +1708,32 @@ class PIdIdentityProofNodeVerifier:
             or projector.tenant_context() != scope_snapshot.tenant_ref
         ):
             return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_PROJECTOR_UNAVAILABLE")
+        provenance_target_refs = {
+            evidence_ref
+            for record in denial_records
+            for evidence_ref in getattr(record, "provenance_refs", ())
+            if evidence_ref in target_evidence_refs
+        }
+        if not provenance_target_refs:
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_TARGET_EVIDENCE_PROVENANCE_MISSING")
+        evidence_domain_by_ref = {
+            item.evidence_ref: item for item in scope_snapshot.evidence_domain.entries
+        }
+        receipt_by_ref = {
+            item.evidence_id: item for item in evidence_snapshot.verification_receipts
+        }
+        for evidence_ref in provenance_target_refs:
+            target_record = records[evidence_ref]
+            target_receipt = receipt_by_ref.get(evidence_ref)
+            if (
+                evidence_domain_by_ref.get(evidence_ref) is None
+                or evidence_domain_by_ref[evidence_ref].status != "ACTIVE"
+                or target_receipt is None
+                or source_resolver.evidence_verifier.verify(
+                    target_record, target_receipt, now=instant,
+                ) is not True
+            ):
+                return result("REJECTED", "P_ID_COUNTERFACTUAL_TARGET_EVIDENCE_NOT_VERIFIED")
         try:
             source = source_resolver.resolve(
                 scope_snapshot, evidence_snapshot,
