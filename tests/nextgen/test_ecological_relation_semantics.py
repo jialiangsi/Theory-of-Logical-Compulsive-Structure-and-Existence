@@ -1025,3 +1025,37 @@ def test_r01_element_counterfactual_frame_binds_one_element_and_collapsed_relati
     assert "ECOLOGICAL_ELEMENT_COUNTERFACTUAL_RELATION_BASIS_DIGEST_MISMATCH" in invalid.validate()
     invalid_shape = replace(frame, remaining_element_refs=("not-a-constraint-ref",))
     assert "ECOLOGICAL_ELEMENT_COUNTERFACTUAL_REMAINING_ELEMENTS_INVALID" in invalid_shape.validate()
+
+
+
+def test_ecological_proof_reference_role_subject_binding_is_typed_and_fail_closed():
+    from dataclasses import replace
+    from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
+
+    binding = EcologicalProofReferenceBinding(
+        proof_ref="proof:r01:element:established",
+        source_kind="LOCAL_PROOF_CERTIFICATE",
+        participant_ref="",
+        source_scope_digest="1" * 64,
+        source_certificate_digest="2" * 64,
+        source_contract_ref="proof-target-contract:r01:element",
+        source_receipt_ref="",
+        certificate_node_ref="proof-node:r01:element:established",
+        rule_ref="rule:lcse.ecological.proof_reference.local",
+        rule_version="1.0.0",
+        rule_digest="3" * 64,
+        expected_output_digest="4" * 64,
+        semantic_role="R01_RSN_ELEMENT_ESTABLISHMENT",
+        subject_ref="constraint:r01:element:alpha",
+    )
+    assert binding.validate() == ()
+    assert binding.body()["semantic_role"] == "R01_RSN_ELEMENT_ESTABLISHMENT"
+    assert binding.body()["subject_ref"] == "constraint:r01:element:alpha"
+    assert (
+        "ECOLOGICAL_PROOF_REFERENCE_ROLE_SUBJECT_INCOMPLETE"
+        in replace(binding, subject_ref="").validate()
+    )
+    assert (
+        "ECOLOGICAL_PROOF_REFERENCE_ROLE_SUBJECT_INVALID"
+        in replace(binding, semantic_role="R01_UNTRUSTED_ROLE").validate()
+    )
