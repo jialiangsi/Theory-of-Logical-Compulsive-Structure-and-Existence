@@ -755,7 +755,7 @@ def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
     from .relation_semantics import (
         EcologicalEnvironmentParameterBoundaryV1,
         EcologicalRelationConstraint, EcologicalRelationConstraintElementProofInput,
-        EcologicalRelationKind,
+        EcologicalRelationConstraintElementProofInputV2, EcologicalRelationKind,
     )
     from .structure_preclassification import (
         StructurePreclassification, StructurePreclassificationAssessment,
@@ -786,6 +786,30 @@ def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
             tuple(item) for item in pre.get("participant_reduction_proof_bindings", ())
         )
         structure_preclassification = StructurePreclassification(**pre)
+    def relation_element_binding_from_payload(binding_payload):
+        if not isinstance(binding_payload, Mapping):
+            raise ValueError("OPEN_DOMAIN_RELATION_ELEMENT_BINDING_PAYLOAD_INVALID")
+        values = dict(binding_payload)
+        if values.get("schema_version") in {
+            "lcse-rsn-element-proof-input/2",
+            "lcse-rsn-element-proof-input/3",
+        }:
+            for name in (
+                "participant_projection_digests",
+                "source_boundary_bindings",
+                "p_id_denial_subject_bindings",
+            ):
+                if name in values:
+                    values[name] = tuple(tuple(item) for item in values.get(name, ()))
+            for name in (
+                "remaining_element_refs", "ca_participant_refs",
+                "p_id_denial_proof_refs", "substitute_candidate_refs",
+            ):
+                if name in values:
+                    values[name] = tuple(values.get(name, ()))
+            return EcologicalRelationConstraintElementProofInputV2(**values)
+        return EcologicalRelationConstraintElementProofInput(**values)
+
     relation_constraints = tuple(
         (
             EcologicalRelationConstraint(
@@ -799,7 +823,7 @@ def _scope_snapshot_from_payload(payload: dict) -> OpenDomainScopeSnapshot:
                 proof_obligation_kinds=tuple(item.get("proof_obligation_kinds", ())),
                 required_proof_refs=tuple(item.get("required_proof_refs", ())),
                 relation_constraint_element_bindings=tuple(
-                    EcologicalRelationConstraintElementProofInput(**binding)
+                    relation_element_binding_from_payload(binding)
                     for binding in item.get("relation_constraint_element_bindings", ())
                 ),
                 environment_parameter_ref=item.get("environment_parameter_ref", ""),
