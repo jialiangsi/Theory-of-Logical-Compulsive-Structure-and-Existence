@@ -767,9 +767,9 @@ class FiniteRuleCompositionalCertificateChecker:
                 try:
                     verification = self.p_id_identity_node_verifier.verify_node(
                         node,
-                        scope_snapshot=trusted_frame_scope,
-                        evidence_snapshot=trusted_frame_evidence,
-                        claim=frame_claim,
+                        scope_snapshot=trusted_open_domain_scope,
+                        evidence_snapshot=source_snapshot,
+                        claim=claim,
                         now=now,
                     )
                 except Exception:
@@ -933,9 +933,9 @@ class FiniteRuleCompositionalCertificateChecker:
                 try:
                     verification = self.p_id_identity_node_verifier.verify_counterfactual_denial_node(
                         node, parent_node,
-                        scope_snapshot=trusted_open_domain_scope,
-                        evidence_snapshot=source_snapshot,
-                        claim=claim,
+                        scope_snapshot=trusted_frame_scope,
+                        evidence_snapshot=trusted_frame_evidence,
+                        claim=frame_claim,
                         now=now,
                     )
                 except Exception:
