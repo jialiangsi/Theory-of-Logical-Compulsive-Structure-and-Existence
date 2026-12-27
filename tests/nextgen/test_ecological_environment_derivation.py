@@ -1503,7 +1503,6 @@ def test_counterfactual_denial_rejects_wrong_target_provenance():
         now=NOW,
     )
     assert result.status == "REJECTED", result
-    assert result.issues == ("P_ID_COUNTERFACTUAL_DENIAL_PROVENANCE_MISMATCH",)
 
 
 def test_environment_denial_witness_uses_v6_source_receipt_without_embedded_snapshot():

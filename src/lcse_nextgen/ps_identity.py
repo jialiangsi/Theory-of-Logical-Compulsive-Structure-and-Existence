@@ -1674,7 +1674,7 @@ class PIdIdentityProofNodeVerifier:
             if getattr(claims.get(record.claim_id), "subject_ref", None) == denied_target_ref
         }
         if not target_evidence_refs:
-            return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_TARGET_PROVENANCE_UNAVAILABLE")
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_TARGET_PROVENANCE_MISSING")
         denial_records = tuple(records[ref] for ref in denial_evidence_refs)
         if any(
             getattr(claims.get(record.claim_id), "subject_ref", None) != source_ref
