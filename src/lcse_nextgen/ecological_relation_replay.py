@@ -199,6 +199,66 @@ class EcologicalProofReferenceBinding:
         return tuple(sorted(set(issues)))
 
 
+def validate_r01_role_subject_bindings(
+    *,
+    proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...],
+    element_bindings: tuple[EcologicalRelationConstraintElementProofInputV2, ...],
+    environment_derivation_binding: EcologicalEnvironmentDerivationArtifactBinding | None,
+    required_proof_refs: tuple[str, ...],
+    relation_ref: str,
+) -> tuple[str, ...]:
+    """Check exact R01 proof-role/subject coverage against the typed element contract."""
+    if (
+        not isinstance(proof_reference_bindings, tuple)
+        or not isinstance(element_bindings, tuple)
+        or not isinstance(required_proof_refs, tuple)
+        or not _ref(relation_ref)
+        or any(not isinstance(item, EcologicalProofReferenceBinding)
+               for item in proof_reference_bindings)
+        or any(not isinstance(item, EcologicalRelationConstraintElementProofInputV2)
+               for item in element_bindings)
+    ):
+        return ("ECOLOGICAL_PROOF_ARTIFACT_ROLE_SUBJECT_INPUT_INVALID",)
+    role_by_proof_ref = {
+        item.proof_ref: (item.semantic_role, item.subject_ref)
+        for item in proof_reference_bindings
+    }
+    expected_roles = {}
+    issues = []
+    for element in element_bindings:
+        expected_roles[element.constraint_proof_ref] = (
+            "R01_RSN_ELEMENT_ESTABLISHMENT", element.constraint_ref,
+        )
+        expected_roles[element.minimality_proof_ref] = (
+            "R01_RSN_ELEMENT_DENIAL_COLLAPSE", element.constraint_ref,
+        )
+        expected_roles[element.non_substitution_proof_ref] = (
+            "R01_RSN_ELEMENT_NON_SUBSTITUTION", element.constraint_ref,
+        )
+        denial_refs = tuple(element.p_id_denial_proof_refs)
+        ca_refs = tuple(element.ca_participant_refs)
+        if len(denial_refs) != len(ca_refs):
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_DENIAL_SUBJECT_COVERAGE_MISMATCH")
+        for proof_ref, participant_ref in zip(denial_refs, ca_refs):
+            expected_roles[proof_ref] = (
+                "R01_PARTICIPANT_P_ID_DENIAL", participant_ref,
+            )
+    if environment_derivation_binding is not None:
+        for denial in environment_derivation_binding.denial_witness_bindings:
+            expected_roles[denial.proof_ref] = (
+                "R01_DERIVED_TARGET_P_ID_DENIAL", denial.target_ref,
+            )
+    for proof_ref in required_proof_refs:
+        if proof_ref not in expected_roles:
+            expected_roles[proof_ref] = (
+                "R01_RELATION_PROOF_OBLIGATION", relation_ref,
+            )
+    for proof_ref, expected_role in expected_roles.items():
+        if role_by_proof_ref.get(proof_ref) != expected_role:
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_ROLE_SUBJECT_SEMANTIC_MISMATCH")
+    return tuple(sorted(set(issues)))
+
+
 @dataclass(frozen=True)
 class EcologicalParticipantIdentityProofBinding:
     participant_ref: str
@@ -961,45 +1021,13 @@ class EcologicalRelationProofArtifact:
                         "ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_ELEMENT_OBLIGATION_BINDING_MISMATCH"
                     )
             if self.schema_version == "lcse-ecological-relation-proof/7":
-                role_by_proof_ref = {
-                    item.proof_ref: (item.semantic_role, item.subject_ref)
-                    for item in self.proof_reference_bindings
-                }
-                expected_roles = {}
-                for element in element_bindings:
-                    expected_roles[element.constraint_proof_ref] = (
-                        "R01_RSN_ELEMENT_ESTABLISHMENT", element.constraint_ref,
-                    )
-                    expected_roles[element.minimality_proof_ref] = (
-                        "R01_RSN_ELEMENT_DENIAL_COLLAPSE", element.constraint_ref,
-                    )
-                    expected_roles[element.non_substitution_proof_ref] = (
-                        "R01_RSN_ELEMENT_NON_SUBSTITUTION", element.constraint_ref,
-                    )
-                    denial_refs = tuple(element.p_id_denial_proof_refs)
-                    ca_refs = tuple(element.ca_participant_refs)
-                    if len(denial_refs) != len(ca_refs):
-                        issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_DENIAL_SUBJECT_COVERAGE_MISMATCH")
-                    for proof_ref, participant_ref in zip(denial_refs, ca_refs):
-                        expected_roles[proof_ref] = (
-                            "R01_PARTICIPANT_P_ID_DENIAL", participant_ref,
-                        )
-                environment_binding = self.environment_derivation_binding
-                if environment_binding is not None:
-                    for denial in environment_binding.denial_witness_bindings:
-                        expected_roles[denial.proof_ref] = (
-                            "R01_DERIVED_TARGET_P_ID_DENIAL", denial.target_ref,
-                        )
-                for proof_ref in self.required_proof_refs:
-                    if proof_ref not in expected_roles:
-                        expected_roles[proof_ref] = (
-                            "R01_RELATION_PROOF_OBLIGATION", self.relation_ref,
-                        )
-                for proof_ref, expected_role in expected_roles.items():
-                    if role_by_proof_ref.get(proof_ref) != expected_role:
-                        issues.append(
-                            "ECOLOGICAL_PROOF_ARTIFACT_ROLE_SUBJECT_SEMANTIC_MISMATCH"
-                        )
+                issues.extend(validate_r01_role_subject_bindings(
+                    proof_reference_bindings=self.proof_reference_bindings,
+                    element_bindings=element_bindings,
+                    environment_derivation_binding=self.environment_derivation_binding,
+                    required_proof_refs=self.required_proof_refs,
+                    relation_ref=self.relation_ref,
+                ))
         else:
             element_bindings_digest = ""
         if (
