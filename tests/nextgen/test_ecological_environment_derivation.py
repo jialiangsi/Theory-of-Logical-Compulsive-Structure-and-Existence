@@ -1497,6 +1497,10 @@ def test_environment_denial_certificate_replays_signed_identity_and_counterfactu
         identity_node,
         scope_snapshot=args["scope_snapshot"],
         evidence_snapshot=support["evidence_snapshot"],
+        claim=next(
+            item for item in support["evidence_snapshot"].claims
+            if item.claim_id == identity_node.claim_ref
+        ),
         now=NOW,
     )
     assert identity_result.status == "PASS", identity_result
