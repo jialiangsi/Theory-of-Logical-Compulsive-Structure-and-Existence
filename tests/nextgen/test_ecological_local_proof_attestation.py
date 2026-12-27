@@ -3598,7 +3598,6 @@ def test_p_id_counterfactual_denial_certificate_binds_exact_rsn_frame_digests():
     certificate = build_p_id_counterfactual_denial_certificate_v2(
         proof_ref="proof:p-id:element-denial:alpha",
         scope_digest="e" * 64,
-        source_ref="object:a",
         denied_target_ref="object:b",
         relation_ref="relation:r01",
         source_identity_certificate=source_certificate,
