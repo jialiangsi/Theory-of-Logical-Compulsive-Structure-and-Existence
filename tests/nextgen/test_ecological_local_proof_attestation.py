@@ -3336,13 +3336,19 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             rule_digest=parent_node.rule_digest,
             expected_output_digest=parent_node.output_digest,
         )
+        assert state["scope"].to_identity_local_scope(
+            participant_ref
+        ).scope_digest == identity_receipt.scope_digest
+        assert state["bundle_evidence_snapshot"].snapshot_digest == (
+            identity_receipt.source_evidence_snapshot_digest
+        )
         nested_attestation = replace(
             direct_attestation,
             schema_version="lcse-ecological-proof-reference-attestation/2",
             binding=nested_binding,
             parent_proof_ref=proof_ref,
-            source_scope_snapshot=state["baseline_attestation"].source_scope_snapshot,
-            source_evidence_snapshot=state["baseline_attestation"].source_evidence_snapshot,
+            source_scope_snapshot=state["scope"],
+            source_evidence_snapshot=state["bundle_evidence_snapshot"],
         )
         assert nested_attestation.validate() == ()
 
