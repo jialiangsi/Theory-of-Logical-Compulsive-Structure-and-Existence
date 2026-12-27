@@ -1497,107 +1497,137 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
         if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
     )
     if counterfactual_denial_nodes:
-        if len(counterfactual_denial_nodes) != 1:
-            return CheckerDecision(
-                checker_ref=profile.checker_ref,
-                checker_version=profile.checker_version,
-                status=ProofRevalidationStatus.INCONCLUSIVE,
-                certificate_digest=bundle.certificate.certificate_digest,
-                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
-                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
-                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
-                input_bundle_digest=bundle.bundle_digest,
+        source_services = {}
+        for denial_node in counterfactual_denial_nodes:
+            denial_assignment = denial_node.output_structure.get("assignment", {})
+            if not isinstance(denial_assignment, Mapping) or len(denial_node.input_node_refs) != 1:
+                return CheckerDecision(
+                    checker_ref=profile.checker_ref,
+                    checker_version=profile.checker_version,
+                    status=ProofRevalidationStatus.INCONCLUSIVE,
+                    certificate_digest=bundle.certificate.certificate_digest,
+                    dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                    evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                    assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                    input_bundle_digest=bundle.bundle_digest,
+                )
+            parent_node = next(
+                (item for item in bundle.certificate.nodes
+                 if item.node_ref == denial_node.input_node_refs[0]),
+                None,
             )
-        denial_node = counterfactual_denial_nodes[0]
-        denial_assignment = denial_node.output_structure.get("assignment", {})
-        parent_node = next(
-            (item for item in bundle.certificate.nodes
-             if item.node_ref == denial_node.input_node_refs[0]),
-            None,
-        )
-        relation_constraints = tuple(
-            item for item in bundle.new_scope_snapshot.relation_constraints
-            if isinstance(item, EcologicalRelationConstraint)
-            and item.relation_ref == denial_assignment.get("relation_ref")
-        )
-        if parent_node is None or len(relation_constraints) != 1:
-            return CheckerDecision(
-                checker_ref=profile.checker_ref,
-                checker_version=profile.checker_version,
-                status=ProofRevalidationStatus.INCONCLUSIVE,
-                certificate_digest=bundle.certificate.certificate_digest,
-                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
-                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
-                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
-                input_bundle_digest=bundle.bundle_digest,
+            relation_constraints = tuple(
+                item for item in bundle.new_scope_snapshot.relation_constraints
+                if isinstance(item, EcologicalRelationConstraint)
+                and item.relation_ref == denial_assignment.get("relation_ref")
             )
-        relation_kind = getattr(
-            relation_constraints[0].relation_kind, "value",
-            relation_constraints[0].relation_kind,
-        )
-        allowed_rules = profile.ecological_proof_reference_rules.get(
-            relation_kind, {},
-        ).get("P_ID_RECEIPT", frozenset())
-        if (parent_node.rule_ref, parent_node.rule_version, parent_node.rule_digest) not in allowed_rules:
-            return CheckerDecision(
-                checker_ref=profile.checker_ref,
-                checker_version=profile.checker_version,
-                status=ProofRevalidationStatus.FAIL,
-                certificate_digest=bundle.certificate.certificate_digest,
-                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
-                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
-                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
-                input_bundle_digest=bundle.bundle_digest,
+            if parent_node is None or len(relation_constraints) != 1:
+                return CheckerDecision(
+                    checker_ref=profile.checker_ref,
+                    checker_version=profile.checker_version,
+                    status=ProofRevalidationStatus.INCONCLUSIVE,
+                    certificate_digest=bundle.certificate.certificate_digest,
+                    dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                    evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                    assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                    input_bundle_digest=bundle.bundle_digest,
+                )
+            relation_kind = getattr(
+                relation_constraints[0].relation_kind, "value",
+                relation_constraints[0].relation_kind,
             )
-        source_proof_ref = denial_assignment.get("source_identity_proof_ref")
-        source_attestations = tuple(
-            item for item in bundle.ecological_proof_reference_attestations
-            if item.relation_ref == denial_assignment.get("relation_ref")
-            and item.binding.source_kind == "P_ID_RECEIPT"
-            and item.binding.proof_ref == source_proof_ref
-            and item.parent_proof_ref == bundle.proof.proof_ref
-        )
-        if len(source_attestations) != 1:
-            return CheckerDecision(
-                checker_ref=profile.checker_ref,
-                checker_version=profile.checker_version,
-                status=ProofRevalidationStatus.INCONCLUSIVE,
-                certificate_digest=bundle.certificate.certificate_digest,
-                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
-                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
-                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
-                input_bundle_digest=bundle.bundle_digest,
+            allowed_rules = profile.ecological_proof_reference_rules.get(
+                relation_kind, {},
+            ).get("P_ID_RECEIPT", frozenset())
+            if (parent_node.rule_ref, parent_node.rule_version, parent_node.rule_digest) not in allowed_rules:
+                return CheckerDecision(
+                    checker_ref=profile.checker_ref,
+                    checker_version=profile.checker_version,
+                    status=ProofRevalidationStatus.FAIL,
+                    certificate_digest=bundle.certificate.certificate_digest,
+                    dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                    evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                    assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                    input_bundle_digest=bundle.bundle_digest,
+                )
+            source_proof_ref = denial_assignment.get("source_identity_proof_ref")
+            source_attestations = tuple(
+                item for item in bundle.ecological_proof_reference_attestations
+                if item.relation_ref == denial_assignment.get("relation_ref")
+                and item.binding.source_kind == "P_ID_RECEIPT"
+                and item.binding.proof_ref == source_proof_ref
+                and item.parent_proof_ref == bundle.proof.proof_ref
             )
-        source_status = profile._verify_p_id_attestation(
-            bundle, source_attestations[0], profile.now(),
-        )
-        if source_status is not True:
-            return CheckerDecision(
-                checker_ref=profile.checker_ref,
-                checker_version=profile.checker_version,
-                status=(
-                    ProofRevalidationStatus.FAIL if source_status is False
-                    else ProofRevalidationStatus.INCONCLUSIVE
-                ),
-                certificate_digest=bundle.certificate.certificate_digest,
-                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
-                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
-                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
-                input_bundle_digest=bundle.bundle_digest,
+            if len(source_attestations) != 1:
+                return CheckerDecision(
+                    checker_ref=profile.checker_ref,
+                    checker_version=profile.checker_version,
+                    status=ProofRevalidationStatus.INCONCLUSIVE,
+                    certificate_digest=bundle.certificate.certificate_digest,
+                    dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                    evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                    assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                    input_bundle_digest=bundle.bundle_digest,
+                )
+            source_status = profile._verify_p_id_attestation(
+                bundle, source_attestations[0], profile.now(),
             )
-        source_identity_service = profile._verified_p_id_identity_services.get(source_proof_ref)
-        if source_identity_service is None:
-            return CheckerDecision(
-                checker_ref=profile.checker_ref,
-                checker_version=profile.checker_version,
-                status=ProofRevalidationStatus.INCONCLUSIVE,
-                certificate_digest=bundle.certificate.certificate_digest,
-                dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
-                evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
-                assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
-                input_bundle_digest=bundle.bundle_digest,
+            if source_status is not True:
+                return CheckerDecision(
+                    checker_ref=profile.checker_ref,
+                    checker_version=profile.checker_version,
+                    status=(
+                        ProofRevalidationStatus.FAIL if source_status is False
+                        else ProofRevalidationStatus.INCONCLUSIVE
+                    ),
+                    certificate_digest=bundle.certificate.certificate_digest,
+                    dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                    evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                    assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                    input_bundle_digest=bundle.bundle_digest,
+                )
+            source_identity_service = profile._verified_p_id_identity_services.get(source_proof_ref)
+            if source_identity_service is None:
+                return CheckerDecision(
+                    checker_ref=profile.checker_ref,
+                    checker_version=profile.checker_version,
+                    status=ProofRevalidationStatus.INCONCLUSIVE,
+                    certificate_digest=bundle.certificate.certificate_digest,
+                    dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                    evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                    assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                    input_bundle_digest=bundle.bundle_digest,
+                )
+            source_services[source_proof_ref] = PIdIdentityProofNodeVerifier(
+                source_identity_service,
             )
-        p_id_identity_node_verifier = PIdIdentityProofNodeVerifier(source_identity_service)
+
+        class _PIdIdentityVerifierSet:
+            def __init__(self, services):
+                self.services = dict(services)
+
+            def _for_node(self, node, field):
+                assignment = node.output_structure.get("assignment", {})
+                proof_ref = assignment.get(field) if isinstance(assignment, Mapping) else None
+                return self.services.get(proof_ref)
+
+            def verify_node(self, node, **kwargs):
+                verifier = self._for_node(node, "identity_proof_ref")
+                if verifier is None:
+                    return SimpleNamespace(status="INCONCLUSIVE", issues=())
+                return verifier.verify_node(node, **kwargs)
+
+            def verify_counterfactual_denial_node(
+                self, node, source_reference_node, **kwargs,
+            ):
+                verifier = self._for_node(node, "source_identity_proof_ref")
+                if verifier is None:
+                    return SimpleNamespace(status="INCONCLUSIVE", issues=())
+                return verifier.verify_counterfactual_denial_node(
+                    node, source_reference_node, **kwargs,
+                )
+
+        p_id_identity_node_verifier = _PIdIdentityVerifierSet(source_services)
 
     evidence_store = _BundleEvidenceStore(bundle)
     rule_store = _BundleRuleStore(bundle, profile.rule_authority_verifier)
