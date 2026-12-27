@@ -1205,7 +1205,7 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
         if item.semantic_role == "R01_RSN_ELEMENT_DENIAL_COLLAPSE" else item
         for item in bindings
     )
-    assert "ECOLOGICAL_PROOF_ARTIFACT_ROLE_SUBJECT_SEMANTIC_MISMATCH" in (
+    assert "ECOLOGICAL_PROOF_ARTIFACT_RSN_MINIMALITY_ROLE_SUBJECT_MISMATCH" in (
         validate_r01_role_subject_bindings(
             proof_reference_bindings=forged,
             obligation_bindings=obligations,
