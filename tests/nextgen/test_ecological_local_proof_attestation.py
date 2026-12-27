@@ -166,6 +166,18 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
     )
 
     assert attestation.validate() == ()
+    for forged_contract in (
+        replace(target_contract, expected_effect="ECOLOGICAL_PROOF_REFERENCE:WRONG:PROVEN"),
+        replace(target_contract, expected_structure_ref="structure:wrong-source-role"),
+        replace(target_contract, expected_assignment_digest="0" * 64),
+    ):
+        forged_root_contract = replace(
+            attestation, source_target_contract=forged_contract,
+        )
+        assert (
+            "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_ROOT_TARGET_CONTRACT_MISMATCH"
+            in forged_root_contract.validate()
+        )
     from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
     profile = object.__new__(HMACReferenceTrustProfile)
     profile.proof_revalidation_verifier = verifier
