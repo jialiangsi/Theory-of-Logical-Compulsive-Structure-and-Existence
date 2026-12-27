@@ -3022,7 +3022,9 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
     )
     from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
     from lcse_nextgen.proof_certificate_v2 import P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
-    from lcse_nextgen.ps_identity import SnapshotPSReductionProjector
+    from lcse_nextgen.ps_identity import (
+        PIdIdentityProofNodeVerifier, SnapshotPSReductionProjector,
+    )
     from lcse_nextgen.ps_identity_sources import (
         EvidenceBackedPSReductionSourceResolver,
         InMemoryPSIdentityTargetContractStore,
@@ -3382,6 +3384,33 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         roundtripped_bundle = ProofReplayInputBundle.from_payload(bundle.to_payload())
         assert roundtripped_bundle.to_payload() == bundle.to_payload()
         assert roundtripped_bundle.validate() == ()
+        profile = state["profile"]
+        source_attestation_status = profile._verify_p_id_attestation(
+            roundtripped_bundle, nested_attestation, now,
+        )
+        assert source_attestation_status is True, source_attestation_status
+        denial_node = denial_certificate.nodes[-1]
+        source_reference_node = denial_certificate.nodes[0]
+        source_proof_ref = denial_node.output_structure["assignment"][
+            "source_identity_proof_ref"
+        ]
+        source_identity_service = profile._verified_p_id_identity_services[
+            source_proof_ref
+        ]
+        direct_denial_result = PIdIdentityProofNodeVerifier(
+            source_identity_service,
+        ).verify_counterfactual_denial_node(
+            denial_node,
+            source_reference_node,
+            scope_snapshot=frame.scope_snapshot,
+            evidence_snapshot=frame.evidence_snapshot,
+            claim=next(
+                item for item in frame.evidence_snapshot.claims
+                if item.claim_id == denial_node.claim_ref
+            ),
+            now=now,
+        )
+        assert direct_denial_result.status == "PROVEN", direct_denial_result.issues
         decision = state["worker"].check_with_bundle(
             plan,
             task,
