@@ -4907,7 +4907,7 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         assert not source_verification_failures, source_verification_failures
         assert context["profile"].verify_ecological_artifacts(root_bundle) is True
         assert (
-            "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED" in decision.issues
+            "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN" in decision.issues
         ), decision
         root_local_attestations = tuple(
             item for item in root_bundle.ecological_proof_reference_attestations
