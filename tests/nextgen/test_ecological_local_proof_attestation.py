@@ -3176,7 +3176,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                     item.evidence_id,
                     (
                         "COUNTERFACTUAL_RELATION_ELEMENT_DENIAL"
-                        if item.evidence_id == original_a_record.evidence_id
+                        if item.reason_code == "COUNTERFACTUAL_TARGET_DENIAL"
                         else item.reason_code
                     ),
                     item.revoker_ref,
