@@ -103,7 +103,7 @@ def _resolver(scope, contracts, contract_verifier, evidence_verifier, revocation
     )
 
 
-def _world():
+def _world(*, with_test_support=False):
     original_scope, evidence_snapshot, original_resolver, template, contract_verifier, contract_signer = (
         _evidence_backed_fixture()
     )
@@ -896,7 +896,7 @@ def _world():
         expanded_identity_record_a.receipt.receipt_ref,
         expanded_identity_record_b.receipt.receipt_ref,
     }))
-    return {
+    result = {
         "constraint": constraint,
         "scope_snapshot": expanded_scope,
         "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
@@ -906,15 +906,17 @@ def _world():
         "verified_proof_refs": constraint.required_proof_refs,
         "verified_p_id_receipt_refs": verified_receipts,
         "relation_certificate": relation_certificate,
-        "environment_parameter_boundary": boundary,
-        "expanded_universe": tuple(sorted(
-            item.object_ref for item in expanded_scope.object_domain.entries
-        )),
-        "expanded_source_projection": expanded_source_projection,
-        "counterfactual_scope": denial_scope,
-        "counterfactual_evidence_snapshot": counterfactual_snapshot,
-        "counterfactual_projection": denial_projection,
     }
+    if with_test_support:
+        return result, {
+            "boundary": boundary,
+            "expanded_universe": tuple(sorted(
+                item.object_ref for item in expanded_scope.object_domain.entries
+            )),
+            "expanded_projection": expanded_source_projection,
+            "witness_body": denial_witness.body(),
+        }
+    return result
 
 
 
@@ -1451,7 +1453,7 @@ def _replace_relation_obligation_witness(args, obligation_kind, subject_ref, mut
     )
 
 def test_environment_denial_witness_uses_v6_source_receipt_without_embedded_snapshot():
-    args = _world()
+    args, support = _world(with_test_support=True)
     attestation = _transition_attestation(args)
     typed_fields = dict(vars(attestation))
     # Schema/3 local proof attestations intentionally do not duplicate the
@@ -1466,10 +1468,10 @@ def test_environment_denial_witness_uses_v6_source_receipt_without_embedded_snap
         typed_attestation,
         source_ref="object:a",
         target_ref="object:b",
-        boundary=args["environment_parameter_boundary"],
+        boundary=support["boundary"],
         expanded_scope=args["scope_snapshot"],
-        expanded_universe=args["expanded_universe"],
-        expanded_projection=args["expanded_source_projection"],
+        expanded_universe=support["expanded_universe"],
+        expanded_projection=support["expanded_projection"],
         witness_body=witness_body,
     )
     assert (verified, issue) == (True, "")

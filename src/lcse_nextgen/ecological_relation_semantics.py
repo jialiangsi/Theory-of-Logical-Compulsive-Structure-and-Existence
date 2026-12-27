@@ -516,7 +516,11 @@ def _verify_environment_denial_witness(
         or witness.parameter_ref != boundary.parameter_ref
         or witness.boundary_digest != boundary.boundary_digest
         or witness.counterfactual_scope_digest != getattr(source_scope, "scope_digest", None)
-        or witness.counterfactual_evidence_snapshot_digest != getattr(source_evidence, "snapshot_digest", None)
+        or (
+            source_evidence is not None
+            and witness.counterfactual_evidence_snapshot_digest
+                != getattr(source_evidence, "snapshot_digest", None)
+        )
         or witness.candidate_language_digest != expanded_projection.candidate_language_digest
         or witness.selected_predicate_refs != expanded_projection.selected
     ):
