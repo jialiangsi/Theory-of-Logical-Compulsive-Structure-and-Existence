@@ -546,6 +546,7 @@ def _world(*, with_test_support=False):
         relation_ref=RELATION_REF,
         denied_target_ref="object:b",
         counterfactual_contract_ref=denial_contract.contract_ref,
+        counterfactual_contract_payload=denial_contract.to_payload(),
         counterfactual_scope_digest=denial_scope_digest,
         counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
         counterfactual_projection_digest=denial_projection.projection_digest,

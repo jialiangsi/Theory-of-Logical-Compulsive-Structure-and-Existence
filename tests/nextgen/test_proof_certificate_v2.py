@@ -263,6 +263,10 @@ def test_v2_certificate_supports_typed_p_id_counterfactual_denial_root():
         "truth_table": [["predicate:source-core", [["deployment:valid", "FALSE"]]]],
         "denial_evidence_refs": ["evidence:denial"],
         "counterfactual_contract_ref": "ps-identity-contract-sha256:" + "d" * 64,
+        "counterfactual_contract_payload": {
+            "contract_ref": "ps-identity-contract-sha256:" + "d" * 64,
+            "signature": "test-signature",
+        },
         "counterfactual_projection_digest": "e" * 64,
     }
     witness_body = {**witness_payload, "witness_digest": digest(witness_payload)}
@@ -279,6 +283,7 @@ def test_v2_certificate_supports_typed_p_id_counterfactual_denial_root():
         relation_ref="relation:environment-derivation",
         denied_target_ref="deployment:derived",
         counterfactual_contract_ref=witness_payload["counterfactual_contract_ref"],
+        counterfactual_contract_payload=witness_payload["counterfactual_contract_payload"],
         counterfactual_scope_digest=witness_payload["counterfactual_scope_digest"],
         counterfactual_evidence_snapshot_digest=witness_payload[
             "counterfactual_evidence_snapshot_digest"

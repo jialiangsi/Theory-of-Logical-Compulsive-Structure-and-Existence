@@ -80,6 +80,32 @@ class PSIdentityTargetContractV1:
     def body(self) -> dict[str, Any]:
         return {key: value for key, value in asdict(self).items() if key != "signature"}
 
+    def to_payload(self) -> dict[str, Any]:
+        payload = self.body()
+        payload["signature"] = self.signature
+        payload["contract_ref"] = self.contract_ref
+        return payload
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> "PSIdentityTargetContractV1":
+        if not isinstance(payload, Mapping):
+            raise ValueError("PS_IDENTITY_CONTRACT_PAYLOAD_INVALID")
+        values = dict(payload)
+        contract_ref = values.pop("contract_ref", None)
+        if set(values) != set(cls.__dataclass_fields__):
+            raise ValueError("PS_IDENTITY_CONTRACT_PAYLOAD_FIELDS_INVALID")
+        try:
+            values["target_extension"] = tuple(values["target_extension"])
+            values["schema"] = tuple(tuple(item) for item in values["schema"])
+            values["constants"] = tuple((item[0], tuple(item[1])) for item in values["constants"])
+            contract = cls(**values)
+        except (TypeError, ValueError, KeyError):
+            raise ValueError("PS_IDENTITY_CONTRACT_PAYLOAD_INVALID") from None
+        if contract.validate() or contract.contract_ref != contract_ref:
+            raise ValueError("PS_IDENTITY_CONTRACT_PAYLOAD_BINDING_INVALID")
+        return contract
+
+
     @property
     def content_digest(self) -> str:
         return digest(self.body())

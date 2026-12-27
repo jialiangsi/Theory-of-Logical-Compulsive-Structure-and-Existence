@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+import json
 from typing import Any
 
 from .eag_ps import digest
@@ -51,7 +52,7 @@ def _json_value(value: Any) -> Any:
     if value is None or isinstance(value, bool):
         return value
     if isinstance(value, str):
-        if len(value) > 4096:
+        if len(value) > 16384:
             raise ValueError("PROOF_CERTIFICATE_V2_STRING_TOO_LARGE")
         return value
     if type(value) is int:
@@ -187,7 +188,7 @@ class ProofCertificateNodeV2:
                 or any(
                     not _ref(field) or not (
                         value is None or isinstance(value, bool)
-                        or (isinstance(value, str) and len(value) <= 4096)
+                        or (isinstance(value, str) and len(value) <= (16384 if field == 'counterfactual_contract_payload' else 4096))
                         or (type(value) is int and value.bit_length() <= 4096)
                         or (isinstance(value, float) and value == value
                             and value not in (float("inf"), float("-inf")))
@@ -250,6 +251,7 @@ class ProofCertificateNodeV2:
                     "source_identity_certificate_digest", "source_identity_contract_ref",
                     "source_identity_receipt_ref", "source_ref", "denied_target_ref",
                     "relation_ref", "counterfactual_contract_ref",
+                    "counterfactual_contract_payload", "counterfactual_contract_payload_digest",
                     "counterfactual_scope_digest", "counterfactual_evidence_snapshot_digest",
                     "counterfactual_projection_digest", "counterfactual_candidate_language_digest",
                     "counterfactual_selected_predicate_refs_digest",
@@ -272,6 +274,9 @@ class ProofCertificateNodeV2:
                     or not _ref(assignment.get("denied_target_ref"))
                     or not _ref(assignment.get("relation_ref"), "relation:")
                     or not _ref(assignment.get("counterfactual_contract_ref"), "ps-identity-contract-sha256:")
+                    or not _sha256(assignment.get("counterfactual_contract_payload_digest"))
+                    or digest(assignment.get("counterfactual_contract_payload", ""))
+                        != assignment.get("counterfactual_contract_payload_digest")
                     or not _sha256(assignment.get("counterfactual_scope_digest"))
                     or not _sha256(assignment.get("counterfactual_evidence_snapshot_digest"))
                     or not _sha256(assignment.get("counterfactual_projection_digest"))
@@ -284,6 +289,24 @@ class ProofCertificateNodeV2:
                     or not _ref(assignment.get("checker_version"))
                 ):
                     issues.append("PROOF_CERTIFICATE_V2_P_ID_COUNTERFACTUAL_DENIAL_BINDING_INVALID")
+                else:
+                    try:
+                        contract_payload = json.loads(assignment.get("counterfactual_contract_payload", ""))
+                        canonical_payload = json.dumps(
+                            contract_payload, sort_keys=True, separators=(",", ":"),
+                            ensure_ascii=False, allow_nan=False,
+                        )
+                    except (TypeError, ValueError):
+                        contract_payload = None
+                        canonical_payload = ""
+                    if (
+                        not isinstance(contract_payload, Mapping)
+                        or canonical_payload != assignment.get("counterfactual_contract_payload")
+                        or contract_payload.get("contract_ref") != assignment.get("counterfactual_contract_ref")
+                        or not isinstance(contract_payload.get("signature"), str)
+                        or not contract_payload.get("signature")
+                    ):
+                        issues.append("PROOF_CERTIFICATE_V2_P_ID_COUNTERFACTUAL_CONTRACT_PAYLOAD_INVALID")
         return tuple(sorted(set(issues)))
 
 
@@ -422,6 +445,7 @@ def build_p_id_counterfactual_denial_certificate_v2(
     relation_ref: str,
     denied_target_ref: str,
     counterfactual_contract_ref: str,
+    counterfactual_contract_payload: Mapping[str, Any],
     counterfactual_scope_digest: str,
     counterfactual_evidence_snapshot_digest: str,
     counterfactual_projection_digest: str,
@@ -489,6 +513,22 @@ def build_p_id_counterfactual_denial_certificate_v2(
         raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_SOURCE_CONTRACT_REF_INVALID")
     if not _ref(counterfactual_contract_ref, "ps-identity-contract-sha256:"):
         raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_CONTRACT_REF_INVALID")
+    if (
+        not isinstance(counterfactual_contract_payload, Mapping)
+        or counterfactual_contract_payload.get("contract_ref") != counterfactual_contract_ref
+        or not isinstance(counterfactual_contract_payload.get("signature"), str)
+        or not counterfactual_contract_payload.get("signature")
+    ):
+        raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_CONTRACT_PAYLOAD_INVALID")
+    try:
+        counterfactual_contract_payload_json = json.dumps(
+            dict(counterfactual_contract_payload), sort_keys=True,
+            separators=(",", ":"), ensure_ascii=False, allow_nan=False,
+        )
+    except (TypeError, ValueError):
+        raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_CONTRACT_PAYLOAD_INVALID") from None
+    if len(counterfactual_contract_payload_json) > 16384:
+        raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_CONTRACT_PAYLOAD_TOO_LARGE")
     reference_assignment = {
         "proof_ref": identity_assignment["identity_proof_ref"],
         "source_kind": "P_ID_RECEIPT",
@@ -540,6 +580,8 @@ def build_p_id_counterfactual_denial_certificate_v2(
         "denied_target_ref": denied_target_ref,
         "relation_ref": relation_ref,
         "counterfactual_contract_ref": counterfactual_contract_ref,
+        "counterfactual_contract_payload": counterfactual_contract_payload_json,
+        "counterfactual_contract_payload_digest": digest(counterfactual_contract_payload_json),
         "counterfactual_scope_digest": counterfactual_scope_digest,
         "counterfactual_evidence_snapshot_digest": counterfactual_evidence_snapshot_digest,
         "counterfactual_projection_digest": counterfactual_projection_digest,
