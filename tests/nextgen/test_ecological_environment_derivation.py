@@ -1411,6 +1411,16 @@ def test_counterfactual_frame_binds_exact_denied_target_and_evidence_projection(
     base_scope = args["scope_snapshot"]
     counterfactual_scope = support["denial_scope"]
     evidence_snapshot = support["counterfactual_snapshot"]
+    projection = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+        evidence_snapshot,
+        claim_ids=counterfactual_scope.claim_refs,
+        scope_id=counterfactual_scope.scope_id,
+    )
+    counterfactual_scope = replace(
+        counterfactual_scope,
+        evidence_domain=projection,
+        evidence_snapshot_digest=projection.snapshot_digest,
+    )
     frame = EcologicalCounterfactualFrameV1(
         relation_ref=RELATION_REF,
         denied_target_ref="object:b",
