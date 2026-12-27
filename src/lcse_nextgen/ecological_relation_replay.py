@@ -1318,7 +1318,10 @@ def build_ecological_relation_proof_artifact(
         or any(not isinstance(ref, str) or not ref.strip() for ref in participant_refs)
     ):
         raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_PRECONDITIONS_INVALID")
-    if schema_version == "lcse-ecological-relation-proof/6":
+    if schema_version in {
+        "lcse-ecological-relation-proof/6",
+        "lcse-ecological-relation-proof/7",
+    }:
         element_bindings = preconditions.relation_constraint_element_bindings
         if (
             not isinstance(element_bindings, tuple)
