@@ -3205,7 +3205,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             binding=nested_binding,
             parent_proof_ref=proof_ref,
             source_scope_snapshot=state["scope"],
-            source_evidence_snapshot=state["evidence_snapshot"],
+            source_evidence_snapshot=state["bundle_evidence_snapshot"],
         )
         assert nested_attestation.validate() == ()
 
