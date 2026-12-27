@@ -3385,7 +3385,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             idempotency_key=task.task_id,
             heartbeat=lambda: None,
         )
-        assert decision.status is ProofRevalidationStatus.PASS, decision.issues
+        assert decision.status is ProofRevalidationStatus.PASS, decision
         assert decision.input_bundle_digest == bundle.bundle_digest
         observed["decision"] = decision
 
