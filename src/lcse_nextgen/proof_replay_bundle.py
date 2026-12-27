@@ -149,6 +149,18 @@ def _hydrate(annotation: Any, value: Any) -> Any:
         hints = get_type_hints(annotation)
         declared = {field.name for field in fields(annotation) if field.init}
         value = dict(value)
+        derived_payload = {}
+        if annotation.__name__ == "EcologicalEnvironmentDerivationArtifactBinding":
+            # body() includes a schema tag and a computed boundary digest that
+            # are deliberately not constructor fields. Validate them against
+            # the hydrated dataclass rather than dropping or trusting them.
+            for derived_name in ("schema", "parameter_boundary_digest"):
+                if derived_name not in value:
+                    raise ValueError(
+                        "PROOF_REPLAY_BUNDLE_ENVIRONMENT_BINDING_DERIVED_FIELD_MISSING:"
+                        + derived_name
+                    )
+                derived_payload[derived_name] = value.pop(derived_name)
         # V6 adds an optional contract role without invalidating already
         # persisted canonical payloads. Keep every other dataclass exact-shape.
         if annotation.__name__ == "ProofReplayInputBundle":
@@ -206,6 +218,14 @@ def _hydrate(annotation: Any, value: Any) -> Any:
                         + annotation.__name__ + "." + field.name + ":" + str(exc)
                     ) from exc
         instance = annotation(**hydrated_fields)
+        if annotation.__name__ == "EcologicalEnvironmentDerivationArtifactBinding":
+            if (
+                derived_payload.get("schema")
+                    != "lcse-ecological-environment-derivation-artifact/1"
+                or derived_payload.get("parameter_boundary_digest")
+                    != instance.parameter_boundary_digest
+            ):
+                raise ValueError("PROOF_REPLAY_BUNDLE_ENVIRONMENT_BINDING_DERIVED_FIELD_MISMATCH")
         if annotation.__name__ == "EcologicalRelationProofArtifact":
             # Reconstruct the omitted content address from the canonical
             # hydrated body; never trust an independently supplied ref.
