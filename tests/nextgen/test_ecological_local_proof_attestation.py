@@ -3511,6 +3511,9 @@ def test_p_id_counterfactual_denial_certificate_binds_exact_rsn_frame_digests():
     from test_ps_identity import NOW
     from lcse_nextgen.proof_certificate_v2 import (
         P_ID_IDENTITY_NODE_KIND,
+        P_ID_IDENTITY_RULE_REF,
+        P_ID_IDENTITY_RULE_VERSION,
+        P_ID_IDENTITY_RULE_DIGEST,
         ProofCertificateNodeV2,
         ProofCertificateV2,
         build_p_id_counterfactual_denial_certificate_v2,
@@ -3536,9 +3539,9 @@ def test_p_id_counterfactual_denial_certificate_binds_exact_rsn_frame_digests():
     }
     source_node = ProofCertificateNodeV2(
         node_ref="proof-node:p-id:source-a",
-        rule_ref="rule:lcse.p_id.identity_lock",
-        rule_version="1",
-        rule_digest="7" * 64,
+        rule_ref=P_ID_IDENTITY_RULE_REF,
+        rule_version=P_ID_IDENTITY_RULE_VERSION,
+        rule_digest=P_ID_IDENTITY_RULE_DIGEST,
         input_node_refs=(),
         input_slot_refs=(),
         claim_ref="claim:object:a",
