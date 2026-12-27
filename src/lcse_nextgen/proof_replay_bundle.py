@@ -447,16 +447,53 @@ class ProofReplayInputBundle:
             if isinstance(self.certificate, ProofCertificateV2):
                 available_evidence = {item.evidence_id for item in self.evidence_snapshot.records}
                 available_claims = {item.claim_id for item in self.evidence_snapshot.claims}
+                frame_evidence = {
+                    item.evidence_id
+                    for frame in self.ecological_counterfactual_frames
+                    for item in frame.evidence_snapshot.records
+                }
+                frame_claims = {
+                    item.claim_id
+                    for frame in self.ecological_counterfactual_frames
+                    for item in frame.evidence_snapshot.claims
+                }
                 certificates = [self.certificate]
                 certificates.extend(
                     item.source_certificate for item in self.ecological_proof_reference_attestations
                     if item.source_certificate is not None
                 )
                 for source_certificate in certificates:
-                    if not set(source_certificate.evidence_refs).issubset(available_evidence):
+                    if not set(source_certificate.evidence_refs).issubset(
+                        available_evidence | frame_evidence
+                    ):
                         issues.append("PROOF_REPLAY_BUNDLE_CERTIFICATE_EVIDENCE_MISSING")
-                    if not set(node.claim_ref for node in source_certificate.nodes).issubset(available_claims):
+                    if not set(node.claim_ref for node in source_certificate.nodes).issubset(
+                        available_claims | frame_claims
+                    ):
                         issues.append("PROOF_REPLAY_BUNDLE_CERTIFICATE_CLAIM_MISSING")
+                if isinstance(self.certificate, ProofCertificateV2):
+                    for denial_node in (
+                        node for node in self.certificate.nodes
+                        if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+                    ):
+                        assignment = denial_node.output_structure.get("assignment", {})
+                        frame = next((
+                            item for item in self.ecological_counterfactual_frames
+                            if item.relation_ref == assignment.get("relation_ref")
+                            and item.denied_target_ref == assignment.get("denied_target_ref")
+                        ), None)
+                        if frame is None:
+                            issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_NODE_FRAME_MISSING")
+                            continue
+                        if (
+                            not set(denial_node.evidence_refs).issubset({
+                                item.evidence_id for item in frame.evidence_snapshot.records
+                            })
+                            or denial_node.claim_ref not in {
+                                item.claim_id for item in frame.evidence_snapshot.claims
+                            }
+                        ):
+                            issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_NODE_EVIDENCE_MISSING")
 
         if (
             not isinstance(self.rule_snapshot, RuleStoreSnapshot)
