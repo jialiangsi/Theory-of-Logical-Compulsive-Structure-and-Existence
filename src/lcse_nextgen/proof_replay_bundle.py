@@ -150,8 +150,11 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             value.setdefault("source_revalidation_scope", None)
         if annotation.__name__ == "EcologicalRelationProofArtifact":
             # Schema/6 adds the typed R(S_n) element-contract digest; older
-            # persisted relation artifacts remain byte-compatible.
+            # persisted relation artifacts remain byte-compatible. The
+            # content-addressed artifact_ref is derived from body() and is
+            # intentionally not serialized into that body.
             value.setdefault("relation_constraint_element_bindings_digest", "")
+            value.setdefault("artifact_ref", "")
         if set(value) != declared:
             raise ValueError("PROOF_REPLAY_BUNDLE_DATACLASS_FIELDS_INVALID")
         hydrated_fields = {}
@@ -180,7 +183,12 @@ def _hydrate(annotation: Any, value: Any) -> Any:
                         "PROOF_REPLAY_BUNDLE_FIELD_HYDRATION_FAILED:"
                         + annotation.__name__ + "." + field.name + ":" + str(exc)
                     ) from exc
-        return annotation(**hydrated_fields)
+        instance = annotation(**hydrated_fields)
+        if annotation.__name__ == "EcologicalRelationProofArtifact":
+            # Reconstruct the omitted content address from the canonical
+            # hydrated body; never trust an independently supplied ref.
+            instance = replace(instance, artifact_ref=instance.expected_artifact_ref)
+        return instance
     return value
 
 
