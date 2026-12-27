@@ -12,6 +12,7 @@ from typing import Any, Mapping
 
 from .eag_ps import digest
 from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
+from .rules import rule_record_digest, rule_ref_for_record
 from .relation_semantics import (
     EcologicalEnvironmentParameterBoundaryV1,
     EcologicalRelationConstraint, EcologicalRelationConstraintElementProofInput,
@@ -864,6 +865,18 @@ class EcologicalRelationProofArtifact:
                 element_bindings_digest = digest([item.body() for item in element_bindings])
                 if self.relation_constraint_element_bindings_digest != element_bindings_digest:
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_BINDINGS_DIGEST_MISMATCH")
+                rule_records = {
+                    rule_ref_for_record(rule): rule
+                    for rule in getattr(rule_snapshot, "rules", ())
+                }
+                for element in element_bindings:
+                    rule = rule_records.get(element.constraint_rule_ref)
+                    if (
+                        rule is None
+                        or getattr(rule, "version", None) != element.constraint_rule_version
+                        or rule_record_digest(rule) != element.constraint_rule_digest
+                    ):
+                        issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_RULE_BINDING_MISMATCH")
                 expected_element_proofs = {
                     "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": tuple(sorted(
                         item.constraint_proof_ref for item in element_bindings
