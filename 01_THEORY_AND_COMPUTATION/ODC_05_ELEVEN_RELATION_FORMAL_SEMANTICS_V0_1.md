@@ -302,3 +302,10 @@ Global same-rank relation IDs remain 1–13 as defined in `STRUCTURAL_RELATION_T
 At HEAD `614cfa8facb3730f0ca2cea8532e0b1ae1d40364e08ccd644696ca73ea47d3ec`, schema/5 R01 `validate_against` enforces the canonical twelve-obligation set. The current V6 integration fixture still uses a legacy schema/4 two-obligation artifact and remains INCONCLUSIVE/fail-closed. Do not infer R01 semantic acceptance from artifact validity, worker schema recognition, CI green, or a trust-profile allowlist. The relation-root gate must continue to require the semantic verifier to return PROVEN for the exact typed artifact and frozen contract, followed by independent certificate replay and admission.
 
 The requested program order remains R01→R11 individually implemented and independently accepted, then all-thirteen global taxonomy/cross-kind acceptance, then formal ODC-05 closeout, then SCO. This addendum is the current status authority over the older baseline matrix above.
+
+
+## R01 durable-store transport evidence — 2026-12-27
+
+A PostgreSQL integration child gate now covers the typed schema/5 artifact's durable store transport: isolated schema/runtime role, migrations 036–044, put/idempotent duplicate, get-by-content-digest, nested R01 environment-binding hydration, content digest/artifact ref parity, audit-chain integrity, and cross-tenant invisibility. Current CI run [52031260491](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52031260491) passes PostgreSQL 16 (83) and Alpha Compose (83), with all three Python matrices green (996 passed, 7 skipped each).
+
+This is an accepted persistence child gate only. It is not V6 semantic replay, not SATISFIED admission, not SIR handoff, and not R01 parent acceptance. R01.3 remains PARTIAL; R01.4 remains PARTIAL despite its durable-store subgate; R01.5 remains open. Do not change the global relation availability gate on this evidence.

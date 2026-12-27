@@ -433,3 +433,13 @@ ODC-05-R01..R11 are work-unit IDs for the eleven unformalized forms, not global 
 5. Run thirteen-kind global taxonomy acceptance and cross-kind confusion tests; ensure the two already-formalized finite-domain relations do not regress; formally close ODC-05; only then proceed to SCO.
 
 Do not reimplement ODC-00..04 or ODC-06..10 foundations, and do not introduce a parallel R01 proof engine or parallel E2E fixture.
+
+
+## R01.4 durable artifact-store child gate — 2026-12-27 (HEAD 4df646a)
+
+- Added `test_postgres_schema5_r01_artifact_put_get_by_digest_roundtrip` in `tests/nextgen/test_postgres_ecological_relation_proof_artifact_store.py`.
+- Isolated PostgreSQL runtime-role fixture applies migrations 036–044 and exercises typed schema/5 R01 artifact put, idempotent duplicate put, exact digest readback, nested environment-binding hydration, artifact/content digest parity, append-only audit integrity, and cross-tenant invisibility.
+- Current-head CI [52031260491](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52031260491) SUCCESS: Python 3.11/3.12/3.13 each 996 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed; Alpha API image build/acceptance succeeded.
+- Child gate: ACCEPTED for PostgreSQL durable schema/5 artifact transport/readback only.
+- Parent R01.4 remains PARTIAL: coordinator/admission SATISFIED and authorized SIR handoff are not established by this store test. R01.3 remains PARTIAL because the existing real signed two-participant source-DAG/V6 relation-root fixture is still schema/4 and INCONCLUSIVE/fail-closed. R01.5 remains open.
+- The store test deliberately does not promote R01 availability or semantic status. The relation semantic verifier and exact 12-obligation artifact still require independent worker acceptance in the real source-DAG path.
