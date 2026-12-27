@@ -443,3 +443,10 @@ Do not reimplement ODC-00..04 or ODC-06..10 foundations, and do not introduce a 
 - Child gate: ACCEPTED for PostgreSQL durable schema/5 artifact transport/readback only.
 - Parent R01.4 remains PARTIAL: coordinator/admission SATISFIED and authorized SIR handoff are not established by this store test. R01.3 remains PARTIAL because the existing real signed two-participant source-DAG/V6 relation-root fixture is still schema/4 and INCONCLUSIVE/fail-closed. R01.5 remains open.
 - The store test deliberately does not promote R01 availability or semantic status. The relation semantic verifier and exact 12-obligation artifact still require independent worker acceptance in the real source-DAG path.
+
+
+## R01.4 PostgreSQL immutable-store hardening — 2026-12-27
+
+- The schema/5 artifact persistence test now exercises direct UPDATE attempts against the stored artifact row and append-only event row; both are rejected by the PostgreSQL immutability triggers. It also checks cross-tenant read invisibility and write rejection.
+- Current-head CI [52031774154](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52031774154) SUCCESS: Python 3.11/3.12/3.13 each 996 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed; Alpha API image build/acceptance succeeded.
+- Durable schema/5 store child gate remains ACCEPTED with the expanded immutability/RLS evidence. R01.4 parent remains PARTIAL until coordinator/admission SATISFIED and authorized SIR handoff are tested. R01.3 real V6 positive replay and R01.5 adversarial invalidation remain open.
