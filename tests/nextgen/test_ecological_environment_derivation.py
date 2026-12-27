@@ -9,6 +9,7 @@ from lcse_nextgen.ecological_relation_semantics import (
     _environment_derivation_semantics,
     _participant_projection,
     _projection_digest,
+    _verify_environment_denial_witness,
 )
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalEnvironmentDenialProofBinding,
@@ -1448,6 +1449,31 @@ def _replace_relation_obligation_witness(args, obligation_kind, subject_ref, mut
         nodes=tuple(nodes),
         validate=certificate.validate,
     )
+
+def test_environment_denial_witness_uses_v6_source_receipt_without_embedded_snapshot():
+    args = _world()
+    attestation = _transition_attestation(args)
+    typed_fields = dict(vars(attestation))
+    # Schema/3 local proof attestations intentionally do not duplicate the
+    # source EvidenceStoreSnapshot; the V6 PASS receipt and certificate bind it.
+    typed_fields["source_evidence_snapshot"] = None
+    typed_attestation = SimpleNamespace(**typed_fields)
+    witness_body = (
+        args["artifact"].environment_derivation_binding
+        .denial_witness_bindings[0].witness_body
+    )
+    verified, issue = _verify_environment_denial_witness(
+        typed_attestation,
+        source_ref="object:a",
+        target_ref="object:b",
+        boundary=args["environment_parameter_boundary"],
+        expanded_scope=args["scope_snapshot"],
+        expanded_universe=args["expanded_universe"],
+        expanded_projection=args["expanded_source_projection"],
+        witness_body=witness_body,
+    )
+    assert (verified, issue) == (True, "")
+
 
 def test_environment_derivation_recomputes_source_p_id_preservation_and_target_independence():
     args = _world()
