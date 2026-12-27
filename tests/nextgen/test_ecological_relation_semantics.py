@@ -2,6 +2,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 from lcse_nextgen.eag_ps import digest
+from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
 from lcse_nextgen.ecological_relation_semantics import (
     EcologicalEnvironmentDenialWitnessV1,
     EcologicalRelationSemanticStatus,
@@ -970,6 +971,17 @@ def test_r01_element_counterfactual_frame_binds_one_element_and_collapsed_relati
     )
     base_scope = replace(scope, relation_constraints=(base_constraint,))
     assert base_scope.validate() == ()
+
+    evidence_snapshot = EvidenceStoreSnapshot(
+        claims=tuple(evidence_snapshot.claims),
+        records=tuple(evidence_snapshot.records),
+        verification_receipts=tuple(evidence_snapshot.verification_receipts),
+        snapshot_digest=evidence_snapshot.snapshot_digest,
+        created_at=NOW.isoformat(),
+        tenant_ref=evidence_snapshot.tenant_ref,
+        revocation_receipts=tuple(getattr(evidence_snapshot, "revocation_receipts", ())),
+    )
+    assert evidence_snapshot.validate() == ()
 
     frame = EcologicalRelationElementCounterfactualFrameV1(
         relation_ref=constraint.relation_ref,
