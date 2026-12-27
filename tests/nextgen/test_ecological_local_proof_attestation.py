@@ -166,7 +166,7 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
         source_revalidation_receipt=receipt,
         source_revalidation_scope=new_scope,
         source_replay_bundle_digest=replay_bundle_digest,
-        schema_version="lcse-ecological-proof-reference-attestation/3",
+        schema_version="lcse-ecological-proof-reference-attestation/4",
     )
 
     assert binding.validate() == ()
@@ -568,7 +568,7 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
             source_revalidation_receipt=receipt,
             source_revalidation_scope=plan.new_scope,
             source_replay_bundle_digest=replay_digest,
-            schema_version="lcse-ecological-proof-reference-attestation/3",
+            schema_version="lcse-ecological-proof-reference-attestation/4",
         )
 
     attestation_a = local_attestation(source_a, binding_a)
@@ -627,6 +627,7 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
             identity_contract=contract,
             identity_record=record,
             identity_revocation_snapshot=active_revocation_snapshot,
+            schema_version="lcse-ecological-proof-reference-attestation/4",
         ))
     participant_identity_bindings = tuple(sorted(
         participant_identity_bindings, key=lambda item: item.participant_ref,
