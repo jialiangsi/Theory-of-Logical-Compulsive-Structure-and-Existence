@@ -1181,6 +1181,20 @@ def build_ecological_relation_proof_artifact(
         EcologicalRelationPreconditionStatus,
     )
 
+    element_bindings_digest = ""
+    if schema_version == "lcse-ecological-relation-proof/6":
+        element_bindings = preconditions.relation_constraint_element_bindings
+        if (
+            not isinstance(element_bindings, tuple)
+            or not element_bindings
+            or any(
+                not isinstance(item, EcologicalRelationConstraintElementProofInputV2)
+                or item.validate()
+                for item in element_bindings
+            )
+        ):
+            raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_BINDINGS_INVALID")
+        element_bindings_digest = digest([item.body() for item in element_bindings])
     if (
         not isinstance(preconditions, EcologicalRelationPreconditionResult)
         or preconditions.status is not EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
@@ -1211,6 +1225,7 @@ def build_ecological_relation_proof_artifact(
         scope_snapshot_digest=scope_snapshot_digest,
         schema_version=schema_version,
         environment_derivation_binding=environment_derivation_binding,
+        relation_constraint_element_bindings_digest=element_bindings_digest,
     )
     return seal_ecological_relation_proof_artifact(artifact)
 
