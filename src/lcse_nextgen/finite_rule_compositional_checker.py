@@ -968,9 +968,13 @@ class FiniteRuleCompositionalCertificateChecker:
             root_output["assignment"]["target_structure_ref"]
             if root_node.node_kind == P_ID_IDENTITY_NODE_KIND
             else (
-                target.target_ref
-                if source_proof_target_contract is not None
-                else root_output["structure_ref"]
+                root_output["assignment"]["source_ref"]
+                if root_node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+                else (
+                    target.target_ref
+                    if source_proof_target_contract is not None
+                    else root_output["structure_ref"]
+                )
             )
         )
         if (
@@ -983,7 +987,11 @@ class FiniteRuleCompositionalCertificateChecker:
         instance_ref = (
             root_output["assignment"]["target_structure_ref"]
             if root_node.node_kind == P_ID_IDENTITY_NODE_KIND
-            else root_output["structure_ref"]
+            else (
+                root_output["assignment"]["source_ref"]
+                if root_node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+                else root_output["structure_ref"]
+            )
         )
         return self._decision(
             proof, certificate, ProofRevalidationStatus.PASS,
