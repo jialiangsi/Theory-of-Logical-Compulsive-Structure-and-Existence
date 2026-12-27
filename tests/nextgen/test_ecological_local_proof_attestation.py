@@ -3018,7 +3018,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
     )
     from lcse_nextgen.locality import LocalProofRecord, ProofKind, ScopeExpansionDelta
     from lcse_nextgen.proof_replay_bundle import (
-        EcologicalCounterfactualFrameV1, ProofReplayInputBundle,
+        EcologicalRelationElementCounterfactualFrameV1, ProofReplayInputBundle,
     )
     from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
     from lcse_nextgen.proof_certificate_v2 import P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
@@ -3771,7 +3771,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             (new_scope_snapshot.scope_id, new_scope_snapshot.claim_refs)
         ] = state["bundle_evidence_snapshot"]
 
-        frame = EcologicalCounterfactualFrameV1(
+        frame = EcologicalRelationElementCounterfactualFrameV1(
             relation_ref=relation_constraint.relation_ref,
             denied_target_ref=denied_target_ref,
             base_scope_digest=new_scope_snapshot.scope_digest,
@@ -3780,6 +3780,14 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             ),
             scope_snapshot=counterfactual_scope,
             evidence_snapshot=counterfactual_snapshot,
+            denied_constraint_ref=denied_constraint_ref,
+            remaining_element_refs=element_binding.remaining_element_refs,
+            counterfactual_relation_constraint_basis_digest=(
+                element_binding.counterfactual_relation_constraint_basis_digest
+            ),
+            counterfactual_relation_basis_digest=(
+                element_binding.counterfactual_relation_basis_digest
+            ),
         )
         assert frame.validate() == ()
         state["builder"].scope_snapshot_provider.snapshots[
