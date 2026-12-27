@@ -1510,7 +1510,10 @@ def _environment_derivation_semantics(
             )
         output = getattr(root_nodes[0], "output_structure", None)
         assignment = output.get("assignment") if isinstance(output, Mapping) else None
-        if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/5":
+        if getattr(artifact, "schema_version", "") in {
+            "lcse-ecological-relation-proof/5",
+            "lcse-ecological-relation-proof/6",
+        }:
             durable_binding = getattr(artifact, "environment_derivation_binding", None)
             denial_binding = next((
                 item for item in getattr(durable_binding, "denial_witness_bindings", ())
@@ -1543,7 +1546,10 @@ def _environment_derivation_semantics(
             expanded_scope=scope_snapshot,
             expanded_universe=expanded_universe,
             expanded_projection=expanded_source_projection,
-            witness_body=raw_witness if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/5" else None,
+            witness_body=raw_witness if getattr(artifact, "schema_version", "") in {
+            "lcse-ecological-relation-proof/5",
+            "lcse-ecological-relation-proof/6",
+        } else None,
         )
         if verified is None:
             status = (
@@ -1561,10 +1567,13 @@ def _environment_derivation_semantics(
             "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_TARGET_COVERAGE_INCOMPLETE",
         )
 
-    # Schema/5 durable R01 artifact must be equivalent to the exact semantic
+    # Schema/5 or schema/6 durable R01 artifact must be equivalent to the exact semantic
     # inputs just independently recomputed above. This prevents a valid private
     # semantic fixture from being paired with a different persisted witness set.
-    if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/5":
+    if getattr(artifact, "schema_version", "") in {
+            "lcse-ecological-relation-proof/5",
+            "lcse-ecological-relation-proof/6",
+        }:
         durable = getattr(artifact, "environment_derivation_binding", None)
         baseline_receipt = getattr(baseline_record, "receipt", None)
         baseline_proof_ref = (
