@@ -23,7 +23,10 @@ from .finite_rule_v2 import (
 )
 from .locality import LocalProofRecord, LocalScope
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
-from .proof_certificate_v2 import ProofCertificateV2, P_ID_IDENTITY_NODE_KIND
+from .proof_certificate_v2 import (
+    ProofCertificateV2, P_ID_IDENTITY_NODE_KIND,
+    P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+)
 from .ecological_relation_replay import EcologicalRelationProofArtifact
 from .ecological_proof_reference_attestations import (
     EcologicalProofReferenceAttestation, validate_proof_source_closure_graph,
@@ -967,7 +970,7 @@ class ProofReplayInputBundleBuilder:
         )
         for source_certificate in certificates_for_rules:
             for node in source_certificate.nodes:
-                if node.node_kind == P_ID_IDENTITY_NODE_KIND:
+                if node.node_kind in {P_ID_IDENTITY_NODE_KIND, P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND}:
                     continue
                 key = (node.rule_ref, node.rule_version)
                 if key in seen:

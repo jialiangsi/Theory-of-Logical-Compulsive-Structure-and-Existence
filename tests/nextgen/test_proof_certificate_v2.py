@@ -10,7 +10,10 @@ from lcse_nextgen.proof_certificate_v2 import (
     ProofCertificateV2,
     P_ID_IDENTITY_NODE_KIND,
     P_ID_IDENTITY_RULE_DIGEST,
+    P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+    P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST,
     build_p_id_identity_certificate_v2,
+    build_p_id_counterfactual_denial_certificate_v2,
     rule_protocol_digest_v2,
 )
 
@@ -202,7 +205,7 @@ def test_v2_certificate_rejects_oversized_output_scalars():
     assert "PROOF_CERTIFICATE_V2_OUTPUT_ASSIGNMENT_INVALID" in bad.validate()
 
 
-def make_p_id_identity_certificate_v2():
+def make_p_id_identity_certificate_v2(selected_predicate_refs=None):
     return build_p_id_identity_certificate_v2(
         proof_ref="proof:p-id-composed:" + "a" * 64,
         identity_proof_ref="proof:p-id:" + "b" * 64,
@@ -225,6 +228,7 @@ def make_p_id_identity_certificate_v2():
         candidate_language_digest="5" * 64,
         checker_version="eag-ps-checker:0.2.0",
         created_at="2026-12-23T12:00:00+00:00",
+        selected_predicate_refs=selected_predicate_refs,
     )
 
 
@@ -239,6 +243,77 @@ def test_v2_certificate_supports_typed_p_id_identity_leaf_and_round_trips():
     restored = ProofCertificateV2.from_payload(payload)
     assert restored == certificate
     assert restored.certificate_digest == certificate.certificate_digest
+
+
+
+def test_v2_certificate_supports_typed_p_id_counterfactual_denial_root():
+    selected = ("predicate:source-core",)
+    source_certificate = make_p_id_identity_certificate_v2(selected)
+    witness_payload = {
+        "schema": "lcse-ecological-environment-denial-witness/1",
+        "source_ref": "deployment:valid",
+        "target_ref": "deployment:derived",
+        "parameter_ref": "parameter:environment",
+        "boundary_digest": "a" * 64,
+        "counterfactual_scope_digest": "b" * 64,
+        "counterfactual_evidence_snapshot_digest": "c" * 64,
+        "candidate_language_digest": "5" * 64,
+        "selected_predicate_refs": list(selected),
+        "universe": ["deployment:valid"],
+        "truth_table": [["predicate:source-core", [["deployment:valid", "FALSE"]]]],
+        "denial_evidence_refs": ["evidence:denial"],
+        "counterfactual_contract_ref": "ps-identity-target-contract-sha256:" + "d" * 64,
+        "counterfactual_projection_digest": "e" * 64,
+    }
+    witness_body = {**witness_payload, "witness_digest": digest(witness_payload)}
+    evidence_refs = (
+        "evidence:denial",
+        "evidence:deployment:coverage",
+        "evidence:deployment:unique",
+        "evidence:target:provenance",
+    )
+    certificate = build_p_id_counterfactual_denial_certificate_v2(
+        proof_ref="proof:environment-denial:" + "f" * 64,
+        scope_digest="9" * 64,
+        source_identity_certificate=source_certificate,
+        relation_ref="relation:environment-derivation",
+        denied_target_ref="deployment:derived",
+        counterfactual_contract_ref=witness_payload["counterfactual_contract_ref"],
+        counterfactual_scope_digest=witness_payload["counterfactual_scope_digest"],
+        counterfactual_evidence_snapshot_digest=witness_payload[
+            "counterfactual_evidence_snapshot_digest"
+        ],
+        counterfactual_projection_digest=witness_payload["counterfactual_projection_digest"],
+        candidate_language_digest=witness_payload["candidate_language_digest"],
+        selected_predicate_refs=selected,
+        truth_table_digest=digest(witness_payload["truth_table"]),
+        denial_evidence_refs=("evidence:denial",),
+        evidence_refs=evidence_refs,
+        witness_body=witness_body,
+        checker_version="eag-ps-checker:0.2.0",
+        created_at="2026-12-23T12:00:00+00:00",
+    )
+    assert certificate.validate() == ()
+    assert certificate.nodes[-1].node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+    assert certificate.nodes[-1].rule_digest == P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST
+    assert certificate.nodes[-1].input_node_refs == (certificate.nodes[0].node_ref,)
+    assert ProofCertificateV2.from_payload(certificate.to_payload()) == certificate
+
+    parent = certificate.nodes[0]
+    output = dict(parent.output_structure)
+    assignment = dict(output["assignment"])
+    assignment["selected_predicate_refs_digest"] = "0" * 64
+    output["assignment"] = assignment
+    tampered_parent = replace(parent, output_structure=output, output_digest=digest(output))
+    tampered_nodes = (tampered_parent, certificate.nodes[-1])
+    tampered = replace(
+        certificate, nodes=tampered_nodes,
+        rule_protocol_digest=rule_protocol_digest_v2(tampered_nodes),
+    )
+    assert (
+        "PROOF_CERTIFICATE_V2_P_ID_COUNTERFACTUAL_SOURCE_IDENTITY_INPUT_INVALID"
+        in tampered.validate()
+    )
 
 
 def test_v2_certificate_rejects_p_id_node_type_rule_and_identity_binding_tampering():

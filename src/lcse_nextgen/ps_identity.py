@@ -1560,6 +1560,17 @@ class PIdIdentityProofNodeVerifier:
             receipt_ref=receipt_ref, now=now,
         )
         if not issues:
+            if "selected_predicate_refs_digest" in assignment:
+                selected = record.certificate_payload.get("selected")
+                if (
+                    not isinstance(selected, (tuple, list))
+                    or not selected
+                    or tuple(selected) != tuple(sorted(set(selected)))
+                    or digest(tuple(selected)) != assignment["selected_predicate_refs_digest"]
+                ):
+                    return PIdIdentityNodeVerification(
+                        "FAIL", ("P_ID_NODE_SELECTED_PREDICATES_BINDING_MISMATCH",),
+                    )
             return PIdIdentityNodeVerification("PASS")
         if set(issues).issubset({
             "P_ID_REPLAY_RECORD_NOT_FOUND",
