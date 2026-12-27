@@ -952,6 +952,7 @@ def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload(
         transition_necessity_proof_refs=("proof:denial-collapses-source",),
     )
     preconditions=resolve_ecological_relation_preconditions(inputs)
+    assert preconditions.status.value == "READY_FOR_PROOF_CHECK", preconditions.issues
     constraint=build_ecological_relation_constraint(
         preconditions,constraint_ref="constraint:ecological:1",
         relation_ref="relation:owns",participant_refs=("object:a","object:b"),
