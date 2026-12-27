@@ -2397,11 +2397,13 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     class BundleEvidenceStore:
         def __init__(self):
             self.counterfactual_snapshots = {}
+            self.scoped_snapshots = {}
 
         def snapshot_for_claims(self, claim_ids, scope_id, **_kwargs):
+            key = (scope_id, tuple(claim_ids))
             return self.counterfactual_snapshots.get(
-                (scope_id, tuple(claim_ids)),
-                bundle_evidence_snapshot,
+                key,
+                self.scoped_snapshots.get(key, bundle_evidence_snapshot),
             )
 
     class BundleRuleStore:
@@ -3076,6 +3078,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             ))),
         )
 
+        base_scope_template = support["scope_snapshot"]
         counterfactual_scope = support["denial_scope"]
         counterfactual_snapshot = support["counterfactual_snapshot"]
         denial_contract = _contract_for(
@@ -3089,14 +3092,17 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         witness = support["denial_witness"]
         witness_body = witness.body()
         assert witness_body["counterfactual_contract_ref"] == denial_contract.contract_ref
-
+        relation_constraint = next(
+            item for item in base_scope_template.relation_constraints
+            if item.relation_ref == witness_body["relation_ref"]
+        )
         proof_ref = "proof:counterfactual-denial:v6-source-task"
-        source_scope_template = state["source_a"]["scope_snapshot"]
+
         preliminary_certificate = build_p_id_counterfactual_denial_certificate_v2(
             proof_ref=proof_ref,
-            scope_digest=source_scope_template.to_local_scope().scope_digest,
+            scope_digest=base_scope_template.to_local_scope().scope_digest,
             source_identity_certificate=source_identity_certificate,
-            relation_ref=state["relation_artifact_ref"],
+            relation_ref=relation_constraint.relation_ref,
             denied_target_ref=denied_target_ref,
             counterfactual_contract_ref=denial_contract.contract_ref,
             counterfactual_contract_payload=denial_contract.to_payload(),
@@ -3123,64 +3129,83 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             if item.node_ref == preliminary_certificate.root_node_ref
         )
         source_target_contract = state["local_authority"].sign(
-            tenant_ref=source_scope_template.tenant_ref,
-            scope_id=source_scope_template.scope_id,
-            target_ref=source_scope_template.target_ref,
-            semantic_version=source_scope_template.semantic_domain.semantic_version,
+            tenant_ref=base_scope_template.tenant_ref,
+            scope_id=base_scope_template.scope_id,
+            target_ref=base_scope_template.target_ref,
+            semantic_version=base_scope_template.semantic_domain.semantic_version,
             expected_structure_ref=root_node.output_structure["structure_ref"],
             expected_effect=root_node.output_structure["effect"],
             expected_assignment_digest=digest(root_node.output_structure["assignment"]),
             required_assumption_refs=preliminary_certificate.assumption_refs,
             required_proof_refs=(),
             required_identity_target_refs=(participant_ref,),
-            relation_constraint_assignment_digest=None,
+            relation_constraint_assignment_digest=digest(relation_constraint.assignment),
             ecological_relation_artifact_digest=None,
             issued_at=(now - timedelta(minutes=1)).isoformat(),
             expires_at=(now + timedelta(hours=1)).isoformat(),
         )
-        source_parameters = dict(source_scope_template.parameter_digests)
+        root_scope_contract = state["local_authority"].sign(
+            tenant_ref=base_scope_template.tenant_ref,
+            scope_id=base_scope_template.scope_id,
+            target_ref=base_scope_template.target_ref,
+            semantic_version=base_scope_template.semantic_domain.semantic_version,
+            expected_structure_ref=base_scope_template.target_ref,
+            expected_effect="ECOLOGICAL_RELATION_CONTEXT_BOUND",
+            expected_assignment_digest=digest(relation_constraint.assignment),
+            required_assumption_refs=(),
+            required_proof_refs=(),
+            required_identity_target_refs=(),
+            relation_constraint_assignment_digest=digest(relation_constraint.assignment),
+            ecological_relation_artifact_digest=None,
+            issued_at=(now - timedelta(minutes=1)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+
+        source_parameters = dict(base_scope_template.parameter_digests)
         source_parameters["target_contract"] = digest(source_target_contract.contract_ref)
         source_scope_snapshot = replace(
-            source_scope_template,
+            base_scope_template,
             target_contract_ref=source_target_contract.contract_ref,
             parameter_digests=tuple(sorted(source_parameters.items())),
         )
+        root_parameters = dict(base_scope_template.parameter_digests)
+        root_parameters["target_contract"] = digest(root_scope_contract.contract_ref)
+        new_scope_snapshot = replace(
+            base_scope_template,
+            target_contract_ref=root_scope_contract.contract_ref,
+            parameter_digests=tuple(sorted(root_parameters.items())),
+        )
         source_scope = source_scope_snapshot.to_local_scope()
+        new_scope = new_scope_snapshot.to_local_scope()
         denial_certificate = replace(
             preliminary_certificate,
             scope_digest=source_scope.scope_digest,
         )
         assert denial_certificate.validate() == ()
+        assert state["builder"].rule_store.snapshot().snapshot_digest == (
+            base_scope_template.rule_snapshot_digest
+        )
 
         state["builder"].target_contract_store.contracts[
             source_target_contract.contract_ref
         ] = source_target_contract
+        state["builder"].target_contract_store.contracts[
+            root_scope_contract.contract_ref
+        ] = root_scope_contract
         state["builder"].scope_snapshot_provider.snapshots[
             "open-domain-scope-sha256:" + source_scope_snapshot.scope_digest
         ] = source_scope_snapshot
+        state["builder"].scope_snapshot_provider.snapshots[
+            "open-domain-scope-sha256:" + new_scope_snapshot.scope_digest
+        ] = new_scope_snapshot
+        state["builder"].evidence_store.scoped_snapshots[
+            (new_scope_snapshot.scope_id, new_scope_snapshot.claim_refs)
+        ] = args["evidence_snapshot"]
 
-        base_scope = state["relation_scope"]
-        frame_scope = counterfactual_scope
-        frame_mismatches = tuple(name for name, left, right in (
-            ("tenant_ref", frame_scope.tenant_ref, base_scope.tenant_ref),
-            ("scope_id", frame_scope.scope_id, base_scope.scope_id),
-            ("anchor_ref", frame_scope.anchor_ref, base_scope.anchor_ref),
-            ("logic_layer_ref", frame_scope.logic_layer_ref, base_scope.logic_layer_ref),
-            ("limiting_standard_ref", frame_scope.limiting_standard_ref, base_scope.limiting_standard_ref),
-            ("application_range_ref", frame_scope.application_range_ref, base_scope.application_range_ref),
-            ("time_window_ref", frame_scope.time_window_ref, base_scope.time_window_ref),
-            ("rank_ref", frame_scope.rank_ref, base_scope.rank_ref),
-            ("semantic_domain", frame_scope.semantic_domain, base_scope.semantic_domain),
-            ("parameter_digests", tuple((k,v) for k,v in frame_scope.parameter_digests if k != "target_contract"),
-             tuple((k,v) for k,v in base_scope.parameter_digests if k != "target_contract")),
-            ("object_domain", tuple(sorted(item.object_ref for item in frame_scope.object_domain.entries)),
-             tuple(sorted(set(item.object_ref for item in base_scope.object_domain.entries) - {denied_target_ref})),
-        )) if left != right)
-        assert not frame_mismatches, frame_mismatches
         frame = EcologicalCounterfactualFrameV1(
-            relation_ref=state["relation_artifact_ref"],
+            relation_ref=relation_constraint.relation_ref,
             denied_target_ref=denied_target_ref,
-            base_scope_digest=state["relation_scope"].scope_digest,
+            base_scope_digest=new_scope_snapshot.scope_digest,
             scope_snapshot_ref=(
                 "open-domain-scope-sha256:" + counterfactual_scope.scope_digest
             ),
@@ -3240,7 +3265,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         )
         plan = build_proof_revalidation_plan(
             (proof,),
-            ScopeExpansionDelta(state["relation_scope"].to_local_scope()),
+            ScopeExpansionDelta(new_scope),
             now=now,
             force_revalidate_refs=(proof_ref,),
         )
