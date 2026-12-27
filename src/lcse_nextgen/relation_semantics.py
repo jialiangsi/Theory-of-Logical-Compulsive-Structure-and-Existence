@@ -1081,7 +1081,10 @@ def resolve_ecological_relation_preconditions(
         issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDINGS_INVALID")
     valid_constraint_bindings = tuple(
         item for item in raw_constraint_bindings
-        if isinstance(item, EcologicalRelationConstraintElementProofInput)
+        if isinstance(
+            item,
+            (EcologicalRelationConstraintElementProofInput, EcologicalRelationConstraintElementProofInputV2),
+        )
         and not item.validate()
     )
     if (
@@ -1100,10 +1103,17 @@ def resolve_ecological_relation_preconditions(
             ref for item in valid_constraint_bindings for ref in (
                 item.constraint_proof_ref, item.minimality_proof_ref,
                 item.non_substitution_proof_ref,
+                *getattr(item, "p_id_denial_proof_refs", ()),
             )
         )
         if constraint_refs != tuple(sorted(set(constraint_refs))):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDING_ORDER_INVALID")
+        if any(
+            isinstance(item, EcologicalRelationConstraintElementProofInputV2)
+            and item.relation_ref != inputs.relation_ref
+            for item in valid_constraint_bindings
+        ):
+            issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_RELATION_MISMATCH")
         if (
             participants_valid
             and set(constraint_refs).intersection(set(inputs.participant_refs))
