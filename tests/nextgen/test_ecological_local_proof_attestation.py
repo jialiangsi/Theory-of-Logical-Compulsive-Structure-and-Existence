@@ -169,7 +169,13 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
         schema_version="lcse-ecological-proof-reference-attestation/3",
     )
 
+    assert binding.validate() == ()
     assert attestation.validate() == ()
+    wrong_subject_binding = replace(binding, subject_ref="object:wrong-subject")
+    assert (
+        "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_ROOT_TARGET_CONTRACT_MISMATCH"
+        in replace(attestation, binding=wrong_subject_binding).validate()
+    )
     for forged_contract in (
         replace(target_contract, expected_effect="ECOLOGICAL_PROOF_REFERENCE:WRONG:PROVEN"),
         replace(target_contract, expected_structure_ref="structure:wrong-source-role"),
@@ -208,6 +214,9 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
     profile.target_contract_verifier = local_authority
     bundle = SimpleNamespace(plan=SimpleNamespace(new_scope=new_scope))
     assert profile._verify_local_proof_attestation(bundle, attestation, NOW) is True
+    assert profile._verify_local_proof_attestation(
+        bundle, forged_role_attestation, NOW,
+    ) is False
 
     forged_receipt = replace(receipt, signature="0" * len(receipt.signature))
     forged = replace(attestation, source_revalidation_receipt=forged_receipt)
