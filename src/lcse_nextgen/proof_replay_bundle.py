@@ -1142,7 +1142,7 @@ class ProofReplayInputBundleBuilder:
                 raise ValueError("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAME_SOURCE_UNAVAILABLE") from None
             if (
                 _jsonable(trusted_scope) != _jsonable(frame.scope_snapshot)
-                or _snapshot_payload(trusted_evidence) != _snapshot_payload(frame.evidence_snapshot)
+                or _jsonable(trusted_evidence) != _jsonable(frame.evidence_snapshot)
             ):
                 raise ValueError("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAME_SOURCE_MISMATCH")
             trusted_counterfactual_frames.append(frame)
