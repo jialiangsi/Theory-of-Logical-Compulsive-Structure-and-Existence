@@ -908,12 +908,12 @@ def test_r01_element_counterfactual_frame_binds_one_element_and_collapsed_relati
     )
     assert frame_scope.validate() == ()
 
-    participant_p_id_proof_refs = tuple(sorted(
+    participant_p_id_proof_refs = tuple(
         "proof:p-id:" + identity_evidence[participant][1].receipt.receipt_ref.removeprefix(
             "p-id-receipt-sha256:"
         )
         for participant in participants
-    ))
+    )
     parameter_boundary_digest = digest({"r01": "counterfactual-parameter-boundary"})
     counterfactual_relation_constraint_basis_digest = (
         ecological_relation_precondition_basis_digest(

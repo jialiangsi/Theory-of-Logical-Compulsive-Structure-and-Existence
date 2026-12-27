@@ -845,12 +845,12 @@ class ProofReplayInputBundle:
                                     relation_artifact.participant_identity_bindings
                                 )
                                 participant_refs = tuple(base_constraint.participant_refs)
-                                participant_binding_refs = tuple(sorted(
+                                participant_binding_refs = tuple(
                                     item.participant_ref for item in participant_bindings
-                                ))
-                                participant_p_id_proof_refs = tuple(sorted(
+                                )
+                                participant_p_id_proof_refs = tuple(
                                     item.proof_ref for item in participant_bindings
-                                ))
+                                )
                                 rule_snapshot_digest = dict(
                                     frame_scope.parameter_digests
                                 ).get("rule_snapshot", "")
