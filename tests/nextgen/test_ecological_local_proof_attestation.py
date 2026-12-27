@@ -3505,3 +3505,121 @@ def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
         tmp_path,
     )
+
+
+def test_p_id_counterfactual_denial_certificate_binds_exact_rsn_frame_digests():
+    from test_ps_identity import NOW
+    from lcse_nextgen.proof_certificate_v2 import (
+        P_ID_IDENTITY_NODE_KIND,
+        ProofCertificateNodeV2,
+        ProofCertificateV2,
+        build_p_id_counterfactual_denial_certificate_v2,
+        rule_protocol_digest_v2,
+    )
+    from lcse_nextgen.eag_ps import digest
+
+    selected_predicates = ("predicate:a-core",)
+    source_assignment = {
+        "identity_proof_ref": "proof:p-id:source-a",
+        "target_structure_ref": "object:a",
+        "selected_predicate_refs_digest": digest(selected_predicates),
+        "candidate_language_digest": "3" * 64,
+        "scope_digest": "2" * 64,
+        "certificate_digest": "4" * 64,
+        "identity_contract_ref": "ps-identity-contract-sha256:" + "5" * 64,
+        "receipt_ref": "p-id-receipt-sha256:" + "6" * 64,
+    }
+    source_output = {
+        "structure_ref": "structure:object:a",
+        "assignment": source_assignment,
+        "effect": "P_ID_IDENTITY_PROVEN",
+    }
+    source_node = ProofCertificateNodeV2(
+        node_ref="proof-node:p-id:source-a",
+        rule_ref="rule:lcse.p_id.identity_lock",
+        rule_version="1",
+        rule_digest="7" * 64,
+        input_node_refs=(),
+        input_slot_refs=(),
+        claim_ref="claim:object:a",
+        evidence_refs=("evidence:identity",),
+        assumption_refs=(),
+        output_structure=source_output,
+        output_digest=digest(source_output),
+        node_kind=P_ID_IDENTITY_NODE_KIND,
+    )
+    source_certificate = ProofCertificateV2(
+        proof_ref="proof:p-id:source-a",
+        scope_digest="2" * 64,
+        root_node_ref=source_node.node_ref,
+        nodes=(source_node,),
+        evidence_refs=("evidence:identity",),
+        assumption_refs=(),
+        created_at=NOW.isoformat(),
+        rule_protocol_digest=rule_protocol_digest_v2((source_node,)),
+    )
+    assert source_certificate.validate() == ()
+
+    denied_constraint_ref = "constraint:r01:element:alpha"
+    constraint_basis_digest = "8" * 64
+    relation_basis_digest = "9" * 64
+    contract_ref = "ps-identity-contract-sha256:" + "a" * 64
+    denial_refs = ("evidence:denial:element-alpha",)
+    truth_table = (("predicate:a-core", "FALSE"),)
+    witness_payload = {
+        "source_ref": "object:a",
+        "target_ref": "object:b",
+        "denied_constraint_ref": denied_constraint_ref,
+        "counterfactual_contract_ref": contract_ref,
+        "counterfactual_scope_digest": "b" * 64,
+        "counterfactual_evidence_snapshot_digest": "c" * 64,
+        "counterfactual_projection_digest": "d" * 64,
+        "candidate_language_digest": source_assignment["candidate_language_digest"],
+        "selected_predicate_refs": selected_predicates,
+        "denial_evidence_refs": denial_refs,
+        "truth_table": truth_table,
+        "counterfactual_relation_constraint_basis_digest": constraint_basis_digest,
+        "counterfactual_relation_basis_digest": relation_basis_digest,
+    }
+    witness_body = {
+        **witness_payload,
+        "witness_digest": digest(witness_payload),
+    }
+    certificate = build_p_id_counterfactual_denial_certificate_v2(
+        proof_ref="proof:p-id:element-denial:alpha",
+        scope_digest="e" * 64,
+        source_ref="object:a",
+        denied_target_ref="object:b",
+        relation_ref="relation:r01",
+        source_identity_certificate=source_certificate,
+        counterfactual_contract_ref=contract_ref,
+        counterfactual_contract_payload={
+            "contract_ref": contract_ref,
+            "signature": "test-signature",
+        },
+        counterfactual_scope_digest="b" * 64,
+        counterfactual_evidence_snapshot_digest="c" * 64,
+        counterfactual_projection_digest="d" * 64,
+        candidate_language_digest=source_assignment["candidate_language_digest"],
+        selected_predicate_refs=selected_predicates,
+        truth_table_digest=digest(truth_table),
+        denial_evidence_refs=denial_refs,
+        denial_evidence_refs_digest=digest(denial_refs),
+        evidence_refs=("evidence:denial:element-alpha", "evidence:identity"),
+        witness_body=witness_body,
+        checker_version="v6",
+        p_id_reference_rule_digest="f" * 64,
+        created_at=NOW.isoformat(),
+        denied_constraint_ref=denied_constraint_ref,
+        counterfactual_relation_constraint_basis_digest=constraint_basis_digest,
+        counterfactual_relation_basis_digest=relation_basis_digest,
+    )
+    assert certificate.validate() == ()
+    denial_node = next(
+        node for node in certificate.nodes
+        if node.node_kind == "P_ID_COUNTERFACTUAL_DENIAL"
+    )
+    assignment = denial_node.output_structure["assignment"]
+    assert assignment["denied_constraint_ref"] == denied_constraint_ref
+    assert assignment["counterfactual_relation_constraint_basis_digest"] == constraint_basis_digest
+    assert assignment["counterfactual_relation_basis_digest"] == relation_basis_digest
