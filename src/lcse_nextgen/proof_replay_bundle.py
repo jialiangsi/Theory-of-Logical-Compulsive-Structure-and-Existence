@@ -92,14 +92,15 @@ def _hydrate(annotation: Any, value: Any) -> Any:
     origin = get_origin(annotation)
     args = get_args(annotation)
     if origin in (types.UnionType, getattr(__import__("typing"), "Union")):
+        last_error = None
         for candidate in args:
             if candidate is type(None):
                 continue
             try:
                 return _hydrate(candidate, value)
-            except (TypeError, ValueError, KeyError):
-                continue
-        raise ValueError("PROOF_REPLAY_BUNDLE_UNION_FIELD_INVALID")
+            except (TypeError, ValueError, KeyError) as exc:
+                last_error = exc
+        raise ValueError("PROOF_REPLAY_BUNDLE_UNION_FIELD_INVALID") from last_error
     if origin is tuple:
         if not isinstance(value, list):
             raise ValueError("PROOF_REPLAY_BUNDLE_TUPLE_FIELD_INVALID")
