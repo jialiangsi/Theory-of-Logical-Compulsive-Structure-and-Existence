@@ -729,6 +729,36 @@ class FiniteRuleCompositionalCertificateChecker:
         if len(claims) != len(source_snapshot.claims):
             return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
 
+        denial_nodes_for_frames = tuple(
+            node for node in certificate.nodes
+            if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+        )
+        if not isinstance(ecological_counterfactual_frames, tuple) or any(
+            not isinstance(frame, EcologicalCounterfactualFrameV1) or frame.validate()
+            for frame in ecological_counterfactual_frames
+        ):
+            return self._decision(
+                proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+            )
+        frame_keys = tuple(
+            (frame.relation_ref, frame.denied_target_ref)
+            for frame in ecological_counterfactual_frames
+        )
+        denial_keys = tuple(sorted(
+            (
+                node.output_structure.get("assignment", {}).get("relation_ref", ""),
+                node.output_structure.get("assignment", {}).get("denied_target_ref", ""),
+            )
+            for node in denial_nodes_for_frames
+        ))
+        if (
+            len(frame_keys) != len(set(frame_keys))
+            or bool(denial_nodes_for_frames) != bool(ecological_counterfactual_frames)
+            or tuple(sorted(frame_keys)) != denial_keys
+        ):
+            return self._decision(
+                proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+            )
         outputs: dict[str, Mapping[str, Any]] = {}
         counterfactual_frame_map = {
             (frame.relation_ref, frame.denied_target_ref): frame
