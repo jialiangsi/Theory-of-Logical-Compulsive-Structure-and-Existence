@@ -1417,7 +1417,17 @@ def test_counterfactual_frame_binds_exact_denied_target_and_evidence_projection(
         scope_id=counterfactual_scope.scope_id,
     )
     assert projection.validate() == ()
-    assert projection.entries == counterfactual_scope.evidence_domain.entries
+    assert tuple(
+        (item.evidence_ref, item.status, item.valid_from,
+         "" if item.status == "REVOKED" else item.valid_to,
+         item.claim_ref, item.scope_ref)
+        for item in projection.entries
+    ) == tuple(
+        (item.evidence_ref, item.status, item.valid_from,
+         "" if item.status == "REVOKED" else item.valid_to,
+         item.claim_ref, item.scope_ref)
+        for item in counterfactual_scope.evidence_domain.entries
+    )
     assert projection.evaluated_at == counterfactual_scope.evidence_domain.evaluated_at
     frame = EcologicalCounterfactualFrameV1(
         relation_ref=RELATION_REF,

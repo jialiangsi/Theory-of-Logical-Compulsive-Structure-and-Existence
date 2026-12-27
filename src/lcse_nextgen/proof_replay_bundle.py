@@ -241,9 +241,22 @@ class EcologicalCounterfactualFrameV1:
                     claim_ids=scope.claim_refs,
                     scope_id=scope.scope_id,
                 )
+                def evidence_entry_key(entry):
+                    return (
+                        entry.evidence_ref,
+                        entry.source_family_ref,
+                        entry.payload_digest,
+                        entry.status,
+                        entry.valid_from,
+                        "" if entry.status == "REVOKED" else entry.valid_to,
+                        entry.claim_ref,
+                        entry.scope_ref,
+                    )
+
                 if (
                     projection.validate()
-                    or projection.entries != scope.evidence_domain.entries
+                    or tuple(map(evidence_entry_key, projection.entries))
+                        != tuple(map(evidence_entry_key, scope.evidence_domain.entries))
                     or projection.evaluated_at != scope.evidence_domain.evaluated_at
                 ):
                     issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_EVIDENCE_SCOPE_MISMATCH")

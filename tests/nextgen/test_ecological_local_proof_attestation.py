@@ -3005,7 +3005,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
 def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
     from dataclasses import replace
 
-    from lcse_nextgen.canonical import digest
+    from lcse_nextgen.eag_ps import digest
     from lcse_nextgen.proof_certificate_v2 import (
         ProofCertificateV2,
         build_p_id_identity_certificate_v2,
