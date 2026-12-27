@@ -891,7 +891,7 @@ def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment(
 
 def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload():
     from lcse_nextgen.relation_semantics import (
-        EcologicalRelationKind,EcologicalRelationConstraintElementProofInput,
+        EcologicalRelationKind,EcologicalRelationConstraintElementProofInputV2,
         EcologicalRelationProofInputs,
         build_ecological_relation_constraint,resolve_ecological_relation_preconditions,
     )
@@ -911,9 +911,33 @@ def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload(
         participant_independence_proof_refs=("proof:ind-a","proof:ind-b"),
         relation_constraint_proof_refs=("proof:Rsn-a-b",),
         relation_constraint_element_bindings=(
-            EcologicalRelationConstraintElementProofInput(
-                "constraint-element:a-b", "proof:Rsn-a-b",
-                "proof:Rsn-minimal-a-b", "proof:Rsn-nonsubstitute-a-b",
+            EcologicalRelationConstraintElementProofInputV2.create(
+                relation_ref="relation:owns",
+                constraint_ref="constraint-element:a-b",
+                constraint_rule_ref="rule:lcse.r01.element.alpha",
+                constraint_rule_version="1.0.0",
+                constraint_rule_digest="1" * 64,
+                participant_projection_digests=(
+                    ("object:a", "2" * 64),
+                    ("object:b", "3" * 64),
+                ),
+                source_boundary_bindings=(
+                    ("object:a", "predicate:boundary:a"),
+                    ("object:b", "predicate:boundary:b"),
+                ),
+                constraint_proof_ref="proof:Rsn-a-b",
+                minimality_proof_ref="proof:Rsn-minimal-a-b",
+                non_substitution_proof_ref="proof:Rsn-nonsubstitute-a-b",
+                candidate_language_digest="4" * 64,
+                counterfactual_scope_digest="5" * 64,
+                counterfactual_evidence_snapshot_digest="6" * 64,
+                counterfactual_object_domain_digest="7" * 64,
+                counterfactual_relation_constraint_basis_digest="8" * 64,
+                remaining_element_refs=(),
+                ca_participant_refs=("object:a",),
+                p_id_denial_proof_refs=("proof:denial:a",),
+                substitute_candidate_refs=(),
+                p_id_denial_subject_bindings=(("proof:denial:a", "object:a"),),
             ),
         ),
         scope_digest=base_scope.relation_basis_digest,
