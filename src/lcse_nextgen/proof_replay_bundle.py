@@ -553,7 +553,7 @@ class ProofReplayInputBundle:
             )
         ):
             issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAMES_INVALID")
-        elif True:
+        else:
             frames = self.ecological_counterfactual_frames
             frame_keys = tuple((item.relation_ref, item.denied_target_ref) for item in frames)
             if frame_keys != tuple(sorted(set(frame_keys))):

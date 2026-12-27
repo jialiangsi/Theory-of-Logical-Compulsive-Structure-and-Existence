@@ -1119,6 +1119,21 @@ class _BundleEvidenceStore:
     def snapshot(self):
         return self.snapshot_value
 
+    def snapshot_for_claims(self, claim_ids, scope_id, *, now=None):
+        requested = tuple(claim_ids)
+        for frame in self.bundle.ecological_counterfactual_frames:
+            if (
+                scope_id == frame.scope_snapshot.scope_id
+                and requested == frame.scope_snapshot.claim_refs
+            ):
+                return frame.evidence_snapshot
+        if (
+            scope_id != self.scope_id
+            or requested != self.bundle.plan.new_scope.claim_refs
+        ):
+            raise ValueError("BUNDLE_EVIDENCE_SCOPE_MISMATCH")
+        return self.snapshot_value
+
 
 class _BundleRuleStore:
     def __init__(self, bundle: ProofReplayInputBundle, verifier: HMACRuleAuthorityVerifier):
@@ -1224,7 +1239,11 @@ class _BundleScopeSnapshotProvider:
         self.bundle = bundle
         self.tenant_ref = bundle.plan.new_scope.tenant_ref
         self.snapshots = {}
-        for snapshot in (bundle.old_scope_snapshot, bundle.new_scope_snapshot):
+        snapshots = [bundle.old_scope_snapshot, bundle.new_scope_snapshot]
+        snapshots.extend(
+            frame.scope_snapshot for frame in bundle.ecological_counterfactual_frames
+        )
+        for snapshot in snapshots:
             if snapshot is not None:
                 self.snapshots["open-domain-scope-sha256:" + snapshot.scope_digest] = snapshot
 
