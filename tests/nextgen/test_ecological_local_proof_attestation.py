@@ -3863,6 +3863,11 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         )
         assert bundle.validate() == ()
         roundtripped_bundle = ProofReplayInputBundle.from_payload(bundle.to_payload())
+        assert isinstance(
+            roundtripped_bundle.ecological_counterfactual_frames[0],
+            EcologicalRelationElementCounterfactualFrameV1,
+        )
+        assert roundtripped_bundle.ecological_counterfactual_frames[0] == frame
         assert roundtripped_bundle.to_payload() == bundle.to_payload()
         assert roundtripped_bundle.validate() == ()
         profile = state["pinned_profile"]
