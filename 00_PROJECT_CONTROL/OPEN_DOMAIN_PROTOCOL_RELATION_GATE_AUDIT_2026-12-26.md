@@ -55,3 +55,12 @@ The route reuses authenticated bearer principal construction and the same bounde
 U12's bounded relation-bearing OpenDomain application → P_id → A/B/C V6 source DAG → root readback → final handoff-gate integration is CI verified. This does **not** formalize environment derivation, so the relation root must remain INCONCLUSIVE/UNKNOWN and must not reach SIR/RuleProtocol. It also does not expand the EAG-PS candidate grammar or complete generalized P(S).
 
 The U23 API surface is not a deployment. A production composition root, real OIDC/JWKS configuration, provider registry, TLS ingress, operational observability/SLOs, KMS/HSM, OS sandbox and rollback remain separate Alpha/production units.
+
+
+## Addendum — live R01 counterfactual audit, 2026-12-27
+
+Live repository check at the end of this increment: branch `research/open-domain-application-closure-2026-12-26`, code HEAD `5de239d035db4be04525c723a52790e4fa671116ea0aee11218927bc6c01ea70`, repository `pushed_at=2026-12-27T02:18:00Z`; CI 52043361419 passed Python 3.11/3.12/3.13, PostgreSQL 16 tenant RLS/store integration, and Alpha Compose/image acceptance.
+
+The private R01 fixture no longer fabricates the target-denial truth table: it recomputes it from a signed counterfactual evidence frame with an explicit false-state source claim and target-bound provenance. The relation semantic helper also handles the real local-proof schema/3 receipt path without requiring a duplicated evidence snapshot in the attestation.
+
+This remains component-level evidence only. The private receipt is synthetic; no actual V6 source task has yet independently replayed a typed counterfactual P_id denial node against the counterfactual evidence bundle. The denial rule is not yet a registered/typed V6 checker operation. Accordingly R01.1-CF-01 remains OPEN/BLOCKING, R01.3 remains PARTIAL, R01 remains PARTIAL and public availability remains DECLARED_NOT_FORMALIZED. Do not promote status based on this increment or repeat the already-accepted R01.2 artifact work.

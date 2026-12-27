@@ -304,3 +304,8 @@ A targeted source/test audit refined the previously recorded R01 counterfactual 
 - The contract makes the source/target distinction explicit: A's P(S) is preserved, B_i has independent P(S), R(S_n) remains separate, and each target needs a distinct counterfactual CA-impact proof. It explicitly forbids promoting a digest-bound/manual truth table as independently established evidence.
 - This is a design artifact for `ODC-05-R01.1-CF-01`, not code acceptance and not public relation formalization. Its status is DRAFT until the existing P_id/V6 worker independently recomputes counterfactual semantics and the integrated R01 gates pass.
 - No duplicate proof engine, fixture, or store is introduced. The exact implementation path and adversarial matrix are specified in the new file.
+
+
+## R01 live continuation checkpoint — 2026-12-27
+
+R01.1-CF-01A has an evidence-backed private counterfactual fixture and schema/3-compatible V6 receipt-binding test. CI 52043361419 is green at `5de239d035db4be04525c723a52790e4fa671116ea0aee11218927bc6c01ea70` (repository pushed_at `2026-12-27T02:18:00Z`). This is not independent V6 acceptance. The next implementation boundary is the typed counterfactual P_id denial verifier/node in the existing P_id verifier and V6 worker, followed by extension of the existing real V6/PostgreSQL integration fixture. R01 availability remains fail-closed and R01.1/.3/.4/.5 remain partial/open as previously specified.

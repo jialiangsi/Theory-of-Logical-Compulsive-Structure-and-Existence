@@ -201,3 +201,8 @@ This addendum supplements, and does not replace, the live API checks required ab
 - SCO-02 target stabilizer was added after the earlier audit snapshot. Its full-lock verification was hardened to replay independent source/evidence/proof verifiers in commit `de5e970...`.
 - Current branch head at this checkpoint update must be re-queried from GitHub. CI run `51971377667` is the verification gate for `de5e970...`; until green, the hardening is implemented but not yet CI-verified.
 - ODC-00..10 remains task-local application closure for the supported relation/runtime interfaces. It does not claim global-universe reconstruction or universal support for all relation families. ALPHA-01 image build is CI-verified; live operator provider deployment and operational acceptance remain open.
+
+
+## Live continuation addendum — 2026-12-27T02:18Z
+
+This addendum supersedes older checkpoint statements where code/CI evidence is newer. Live branch `research/open-domain-application-closure-2026-12-26`; HEAD `5de239d035db4be04525c723a52790e4fa671116ea0aee11218927bc6c01ea70`; repository API `pushed_at=2026-12-27T02:18:00Z`; CI `52043361419` passed all five jobs. R01.2 remains accepted only at its canonical artifact/witness boundary. R01.1-CF-01A is implemented/private-fixture-tested, but real V6 counterfactual P_id replay is still absent; R01.1, R01.3, R01.4, R01.5 and parent R01 remain partial/open. Public relation availability remains `DECLARED_NOT_FORMALIZED`. Continue at the typed counterfactual P_id denial verifier in the existing P_id/V6 path; do not rebuild R01.2 or create a parallel E2E harness.

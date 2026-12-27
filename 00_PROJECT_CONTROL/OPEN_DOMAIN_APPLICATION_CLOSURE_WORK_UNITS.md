@@ -526,3 +526,16 @@ A targeted source/test audit refined the previously recorded R01 counterfactual 
 - The contract makes the source/target distinction explicit: A's P(S) is preserved, B_i has independent P(S), R(S_n) remains separate, and each target needs a distinct counterfactual CA-impact proof. It explicitly forbids promoting a digest-bound/manual truth table as independently established evidence.
 - This is a design artifact for `ODC-05-R01.1-CF-01`, not code acceptance and not public relation formalization. Its status is DRAFT until the existing P_id/V6 worker independently recomputes counterfactual semantics and the integrated R01 gates pass.
 - No duplicate proof engine, fixture, or store is introduced. The exact implementation path and adversarial matrix are specified in the new file.
+
+
+## R01.1-CF-01A — evidence-backed counterfactual fixture increment (2026-12-27)
+
+- Implemented the private counterfactual evidence fixture in the existing `test_ecological_environment_derivation.py::_world`; no second harness or proof engine was created.
+- The counterfactual frame now revokes A's original positive evidence with a signed revocation receipt, adds a signed explicit false-state claim for A with target-B provenance, removes B from the counterfactual closed object domain, and preserves the expanded-frame evidence references with the revoked status represented in the evidence domain.
+- The existing `EvidenceBackedPSReductionSourceResolver` and `SnapshotPSReductionProjector` recompute the counterfactual P_id truth table. The witness is constructed from the computed selected-predicate rows; it is no longer manually populated with a FALSE value.
+- The denial proof certificate binds the counterfactual scope digest, evidence snapshot digest, projection digest, candidate-language digest, selected-predicate-set digest and truth-table digest.
+- `_verify_environment_denial_witness` now supports the schema/3 local-proof-attestation path without embedding a duplicate EvidenceStoreSnapshot: it checks the source proof/certificate, PASS revalidation receipt, input-bundle digest, evidence/dependency/assumption references and certificate output bindings. A dedicated test covers this shape.
+- Focused test: `test_environment_denial_witness_uses_v6_source_receipt_without_embedded_snapshot`.
+- CI run [52043361419](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52043361419) passed all five jobs at code HEAD `5de239d035db4be04525c723a52790e4fa671116ea0aee11218927bc6c01ea70`. Repository API `pushed_at=2026-12-27T02:18:00Z`.
+- Status: **IMPLEMENTED / PRIVATE-FIXTURE-TESTED; NOT INDEPENDENTLY ACCEPTED**. The private source receipt is synthetic, and the current fixture still lacks a registered signed denial rule / typed P_id counterfactual-denial node executed by the real V6 worker. R01.1-CF-01 remains OPEN/BLOCKING; R01.1, R01.3 and parent R01 remain PARTIAL. Public availability stays `DECLARED_NOT_FORMALIZED`.
+- Next exact seam: add a counterfactual-denial verification method to the existing P_id identity verifier, represent it as a typed ProofCertificateV2 node, dispatch it in the existing V6 worker using the source task's actual counterfactual scope/evidence bundle and signed counterfactual identity contract, then extend the existing real signed-participant V6/PostgreSQL fixture in place.

@@ -105,3 +105,12 @@ PostgreSQL migration 025/026 provides immutable tenant-scoped certificate rows, 
 ## Finite-rule checker integration
 
 The reference `FiniteRuleCertificateChecker` consumes the certificate store artifact, exact rule lookup and tenant/claim/scope evidence slice. It only supports one-node, dependency-free ProofKind.INSTANCE proofs and requires every cited evidence payload to attest the exact `lcse_fact`. This is an explicit finite subset; unsupported proof forms remain INCONCLUSIVE.
+
+
+## 2026-12-27 execution event — R01.1-CF-01A
+
+- Code checkpoint: `5de239d035db4be04525c723a52790e4fa671116ea0aee11218927bc6c01ea70`.
+- CI: run `52043361419`, all five jobs passed.
+- Repository `pushed_at`: `2026-12-27T02:18:00Z`.
+- Work completed: evidence-backed counterfactual projection in existing private fixture; signed revocation + false-state claim; counterfactual scope/evidence/projection digests bound into denial certificate; schema/3 local-proof receipt path test without embedded evidence snapshot.
+- Status: component implementation only; no real V6 typed counterfactual denial replay, no R01 acceptance. Next: existing P_id verifier + typed proof node + V6 dispatch; then existing real V6/PostgreSQL fixture.

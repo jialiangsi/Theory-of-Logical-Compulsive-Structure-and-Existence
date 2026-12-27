@@ -167,3 +167,12 @@ Observed gap:
 4. Extend the existing PostgreSQL integration in place; accept R01.4 only after durable schema/5 readback, coordinator SATISFIED, admission and authorized SIR/handoff.
 5. Complete R01.5 multi-target, revocation, tamper, scope/evidence/rule invalidation and full adversarial acceptance.
 6. Only after R01.1–R01.5 are separately accepted may R01 availability be changed to FORMALIZED. Then continue sequentially R02–R11, global thirteen-relation acceptance, formal ODC-05 closure and only then SCO.
+
+
+## 12. Source-bundle binding for local proof attestations
+
+The existing local proof attestation schema/3 deliberately does not embed a second `EvidenceStoreSnapshot`. The counterfactual evidence snapshot belongs to the local denial proof's V6 input bundle. Its source certificate must bind the counterfactual scope digest, evidence snapshot digest, recomputed P_id projection digest, candidate-language digest, selected-predicate set digest and counterfactual truth-table digest. The local proof's signed `ProofRevalidationReceipt` binds the source certificate, evidence/dependency/assumption references and input-bundle digest.
+
+The relation-root semantic gate may use this receipt path only after the V6 trust profile has verified the receipt signature and local attestation. It must not require `source_evidence_snapshot` to be embedded in a schema/3 local attestation. This preserves one authoritative bundle/snapshot path and avoids duplicate evidence payloads.
+
+The current private fixture now exercises both paths: direct counterfactual snapshot validation and the schema/3-compatible receipt/bundle binding path. The receipt used in the private fixture is synthetic; this does **not** establish real V6 independent replay. The source task must still execute a registered typed P_id counterfactual-denial check against its actual bundle before its PASS receipt can support R01 acceptance.
