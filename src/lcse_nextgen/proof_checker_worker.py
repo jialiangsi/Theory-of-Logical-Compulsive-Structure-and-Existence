@@ -1099,6 +1099,7 @@ class HMACReferenceTrustProfile:
 
 class _BundleEvidenceStore:
     def __init__(self, bundle: ProofReplayInputBundle):
+        self.bundle = bundle
         self.snapshot_value = bundle.evidence_snapshot
         self.scope_id = bundle.plan.new_scope.scope_id
         self.tenant_ref = bundle.plan.new_scope.tenant_ref
@@ -1121,18 +1122,18 @@ class _BundleEvidenceStore:
 
     def snapshot_for_claims(self, claim_ids, scope_id, *, now=None):
         requested = tuple(claim_ids)
+        if (
+            scope_id == self.scope_id
+            and requested == self.bundle.plan.new_scope.claim_refs
+        ):
+            return self.snapshot_value
         for frame in self.bundle.ecological_counterfactual_frames:
             if (
                 scope_id == frame.scope_snapshot.scope_id
                 and requested == frame.scope_snapshot.claim_refs
             ):
                 return frame.evidence_snapshot
-        if (
-            scope_id != self.scope_id
-            or requested != self.bundle.plan.new_scope.claim_refs
-        ):
-            raise ValueError("BUNDLE_EVIDENCE_SCOPE_MISMATCH")
-        return self.snapshot_value
+        raise ValueError("BUNDLE_EVIDENCE_SCOPE_MISMATCH")
 
 
 class _BundleRuleStore:
