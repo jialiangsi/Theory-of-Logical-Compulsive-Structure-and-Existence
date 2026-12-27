@@ -599,6 +599,8 @@ class ProofReplayInputBundle:
                             item for item in self.ecological_counterfactual_frames
                             if item.relation_ref == assignment.get("relation_ref")
                             and item.denied_target_ref == assignment.get("denied_target_ref")
+                            and getattr(item, "denied_constraint_ref", "")
+                                == assignment.get("denied_constraint_ref", "")
                         ), None)
                         if frame is None:
                             issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_NODE_FRAME_MISSING")
@@ -740,6 +742,18 @@ class ProofReplayInputBundle:
                         or frame_scope.time_window_ref != base.time_window_ref
                         or frame_scope.rank_ref != base.rank_ref
                         or frame_scope.semantic_domain != base.semantic_domain
+                        or frame_scope.target_ref != base.target_ref
+                        or frame_scope.claim_ref != base.claim_ref
+                        or frame_scope.related_claim_refs != base.related_claim_refs
+                        or frame_scope.rule_snapshot_ref != base.rule_snapshot_ref
+                        or frame_scope.rule_version != base.rule_version
+                        or frame_scope.assumptions != base.assumptions
+                        or frame_scope.observation_limit_ref != base.observation_limit_ref
+                        or frame_scope.maximum_converged_boundary_ref
+                            != base.maximum_converged_boundary_ref
+                        or frame_scope.resource_budget_ref != base.resource_budget_ref
+                        or frame_scope.identity_lock_required != base.identity_lock_required
+                        or frame_scope.scope_mode != base.scope_mode
                         or {
                             key: value for key, value in frame_scope.parameter_digests
                             if key != "target_contract"
@@ -748,9 +762,9 @@ class ProofReplayInputBundle:
                             if key != "target_contract"
                         }
                         or frame.denied_target_ref not in base_objects
-                        or frame.denied_target_ref in frame_scope.identity_target_refs
-                        or not set(frame_scope.identity_target_refs).issubset(
-                            base_objects - {frame.denied_target_ref}
+                        or frame_scope.identity_target_refs != tuple(
+                            ref for ref in base.identity_target_refs
+                            if ref != frame.denied_target_ref
                         )
                         or {
                             item.object_ref for item in frame_scope.object_domain.entries
@@ -778,12 +792,21 @@ class ProofReplayInputBundle:
                             for item in base_elements
                             if getattr(item, "constraint_ref", None) != frame.denied_constraint_ref
                         ))
+                        unrelated_constraints = tuple(
+                            item for item in base.relation_constraints
+                            if getattr(item, "relation_ref", None) != frame.relation_ref
+                        )
                         if (
-                            len(denied_elements) != 1
-                            or getattr(denied_elements[0], "schema_version", "")
+                            any(
+                                getattr(item, "schema_version", "")
                                 != "lcse-rsn-element-proof-input/2"
+                                for item in base_elements
+                            )
+                            or len(denied_elements) != 1
                             or remaining_refs != frame.remaining_element_refs
+                            or frame_scope.relation_constraints != unrelated_constraints
                             or frame.denied_target_ref not in tuple(base_constraint.participant_refs)
+                            or frame.denied_target_ref in tuple(denied_elements[0].ca_participant_refs)
                             or not set(denied_elements[0].ca_participant_refs).issubset(
                                 set(frame_scope.identity_target_refs)
                             )

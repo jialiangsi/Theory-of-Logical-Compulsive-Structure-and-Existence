@@ -8,6 +8,7 @@ from lcse_nextgen.ecological_relation_semantics import (
     verify_ecological_relation_semantics,
 )
 from lcse_nextgen.model import FourValue
+from lcse_nextgen.proof_replay_bundle import EcologicalRelationElementCounterfactualFrameV1
 from lcse_nextgen.open_domain_scope import SemanticBinding
 from lcse_nextgen.relation_semantics import (
     EcologicalRelationConstraint,
@@ -861,3 +862,130 @@ def test_environment_denial_witness_distinguishes_conflict_from_unknown():
     assert "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_UNKNOWN" in unknown.validate()
     assert "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_NOT_CLOSED" in conflict.validate()
     assert "ECOLOGICAL_ENVIRONMENT_DENIAL_TRUTH_TABLE_NOT_CLOSED" in unknown.validate()
+
+
+
+def test_r01_element_counterfactual_frame_binds_one_element_and_collapsed_relation_scope():
+    scope, evidence_snapshot, constraint, identity_evidence = _relation_fixture(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+    )
+    participants = tuple(constraint.participant_refs)
+    assert participants == ("object:a", "object:b")
+    assert "object:b" in {
+        item.object_ref for item in scope.object_domain.entries
+    }
+
+    frame_scope = replace(
+        scope,
+        object_domain=replace(
+            scope.object_domain,
+            snapshot_ref="object-domain:r01-element-counterfactual",
+            entries=tuple(
+                item for item in scope.object_domain.entries
+                if item.object_ref != "object:b"
+            ),
+        ),
+        identity_target_refs=("object:a",),
+        relation_constraints=(),
+    )
+    assert frame_scope.validate() == ()
+
+    participant_p_id_proof_refs = tuple(sorted(
+        "proof:p-id:" + identity_evidence[participant][1].receipt.receipt_ref.removeprefix(
+            "p-id-receipt-sha256:"
+        )
+        for participant in participants
+    ))
+    parameter_boundary_digest = digest({"r01": "counterfactual-parameter-boundary"})
+    counterfactual_relation_constraint_basis_digest = digest({
+        "participant_refs": list(participants),
+        "participant_p_id_proof_refs": list(participant_p_id_proof_refs),
+        "scope_digest": frame_scope.to_local_scope().relation_basis_digest,
+        "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
+        "domain_rule_snapshot_digest": dict(frame_scope.parameter_digests)["rule_snapshot"],
+        "parameter_boundary_digest": parameter_boundary_digest,
+    })
+    element = EcologicalRelationConstraintElementProofInputV2.create(
+        relation_ref=constraint.relation_ref,
+        constraint_ref="constraint:r01:element:alpha",
+        constraint_rule_ref="rule:lcse.r01.element.alpha",
+        constraint_rule_version="1.0.0",
+        constraint_rule_digest="f" * 64,
+        participant_projection_digests=(
+            ("object:a", "a" * 64),
+            ("object:b", "b" * 64),
+        ),
+        source_boundary_bindings=(
+            ("object:a", "predicate:a-core"),
+            ("object:b", "predicate:b-core"),
+        ),
+        constraint_proof_ref="proof:r01:element:alpha:derived",
+        minimality_proof_ref="proof:r01:element:alpha:denial",
+        non_substitution_proof_ref="proof:r01:element:alpha:non-substitution",
+        candidate_language_digest="c" * 64,
+        counterfactual_scope_digest=frame_scope.scope_digest,
+        counterfactual_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        counterfactual_object_domain_digest=frame_scope.object_domain.snapshot_digest,
+        counterfactual_relation_constraint_basis_digest=counterfactual_relation_constraint_basis_digest,
+        remaining_element_refs=(),
+        ca_participant_refs=("object:a",),
+        p_id_denial_proof_refs=("proof:p-id:r01-element-alpha-denial",),
+        substitute_candidate_refs=("constraint:r01:element:beta",),
+    )
+    assert element.validate() == ()
+
+    proof_obligations = tuple(sorted((
+        *constraint.proof_obligation_kinds,
+        "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
+        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
+        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+    )))
+    required_proof_refs = tuple(sorted((
+        element.constraint_proof_ref,
+        element.minimality_proof_ref,
+        element.non_substitution_proof_ref,
+        *element.p_id_denial_proof_refs,
+    )))
+    relation_basis = digest({"r01": "base-relation-basis"})
+    assignment_digest = ecological_relation_assignment_digest(
+        constraint.relation_kind,
+        relation_basis,
+        proof_obligations,
+        required_proof_refs,
+        (element,),
+        constraint.environment_parameter_ref,
+        constraint.environment_parameter_proof_ref,
+        parameter_boundary_digest,
+        constraint.environment_parameter_boundary,
+    )
+    base_constraint = replace(
+        constraint,
+        relation_constraint_basis_digest=relation_basis,
+        proof_target_assignment_digest=assignment_digest,
+        proof_obligation_kinds=proof_obligations,
+        required_proof_refs=required_proof_refs,
+        relation_constraint_element_bindings=(element,),
+        parameter_boundary_digest=parameter_boundary_digest,
+    )
+    base_scope = replace(scope, relation_constraints=(base_constraint,))
+    assert base_scope.validate() == ()
+
+    frame = EcologicalRelationElementCounterfactualFrameV1(
+        relation_ref=constraint.relation_ref,
+        denied_target_ref="object:b",
+        base_scope_digest=base_scope.scope_digest,
+        scope_snapshot_ref="open-domain-scope-sha256:" + frame_scope.scope_digest,
+        scope_snapshot=frame_scope,
+        evidence_snapshot=evidence_snapshot,
+        denied_constraint_ref=element.constraint_ref,
+        remaining_element_refs=element.remaining_element_refs,
+        counterfactual_relation_constraint_basis_digest=(
+            element.counterfactual_relation_constraint_basis_digest
+        ),
+        counterfactual_relation_basis_digest=element.counterfactual_relation_basis_digest,
+    )
+    assert frame.validate() == ()
+
+    invalid = replace(frame, remaining_element_refs=("constraint:r01:element:beta",))
+    assert "ECOLOGICAL_ELEMENT_COUNTERFACTUAL_REMAINING_ELEMENTS_INVALID" in invalid.validate()
