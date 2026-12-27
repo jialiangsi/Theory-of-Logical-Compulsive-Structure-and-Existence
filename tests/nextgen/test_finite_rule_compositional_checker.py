@@ -25,6 +25,7 @@ from lcse_nextgen.proof_certificate_v2 import (
     build_p_id_identity_certificate_v2,
     build_p_id_counterfactual_denial_certificate_v2, rule_protocol_digest_v2,
 )
+from lcse_nextgen.proof_replay_bundle import EcologicalCounterfactualFrameV1
 from lcse_nextgen.proof_revalidation import (
     ProofRevalidationAction, ProofRevalidationPlan, ProofRevalidationStatus,
     ProofRevalidationTask,
@@ -1122,6 +1123,16 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
         identity_target_refs=(),
         scope_id=SCOPE,
         tenant_ref=TENANT,
+        scope_digest="9" * 64,
+        claim_refs=scope.claim_refs,
+    )
+    counterfactual_frame = EcologicalCounterfactualFrameV1(
+        relation_ref=witness_body["relation_ref"],
+        denied_target_ref=witness_body["denied_target_ref"],
+        base_scope_digest=scope.scope_digest,
+        scope_snapshot_ref=snapshot_ref,
+        scope_snapshot=committed_snapshot,
+        evidence_snapshot=base_checker.evidence_store.snapshot(),
     )
 
     class ScopeSnapshotProvider:
@@ -1153,6 +1164,7 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
     decision = checker.check_with_certificate(
         plan, task, proof, denial_certificate,
         idempotency_key=task.task_id, heartbeat=lambda: None,
+        ecological_counterfactual_frames=(counterfactual_frame,),
     )
     assert checker.p_id_identity_node_verifier.calls == [
         ("P_ID_COUNTERFACTUAL_DENIAL", "FINITE_RULE", STRUCTURE),

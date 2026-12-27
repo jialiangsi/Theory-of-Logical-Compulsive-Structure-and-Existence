@@ -1403,6 +1403,48 @@ def test_public_r01_gate_stays_inconclusive_for_private_schema5_proof():
 
 
 
+
+def test_counterfactual_frame_binds_exact_denied_target_and_evidence_projection():
+    from lcse_nextgen.proof_replay_bundle import EcologicalCounterfactualFrameV1
+
+    args, support = _world(with_test_support=True)
+    base_scope = args["scope_snapshot"]
+    counterfactual_scope = support["denial_scope"]
+    evidence_snapshot = support["counterfactual_snapshot"]
+    frame = EcologicalCounterfactualFrameV1(
+        relation_ref=RELATION_REF,
+        denied_target_ref="object:b",
+        base_scope_digest=base_scope.scope_digest,
+        scope_snapshot_ref="open-domain-scope-sha256:" + counterfactual_scope.scope_digest,
+        scope_snapshot=counterfactual_scope,
+        evidence_snapshot=evidence_snapshot,
+    )
+
+    assert frame.validate() == ()
+    assert "object:b" in {
+        item.object_ref for item in base_scope.object_domain.entries
+    }
+    assert "object:b" not in {
+        item.object_ref for item in counterfactual_scope.object_domain.entries
+    }
+
+    target_not_removed = replace(
+        frame,
+        scope_snapshot=base_scope,
+        scope_snapshot_ref="open-domain-scope-sha256:" + base_scope.scope_digest,
+    )
+    assert "ECOLOGICAL_COUNTERFACTUAL_FRAME_DENIED_TARGET_REMAINS" in (
+        target_not_removed.validate()
+    )
+
+    wrong_relation_frame = replace(frame, relation_ref="relation:other")
+    assert "ECOLOGICAL_COUNTERFACTUAL_FRAME_RELATION_REF_INVALID" not in (
+        wrong_relation_frame.validate()
+    )
+    assert wrong_relation_frame.validate() == ()
+
+
+
 def test_schema5_artifact_rejects_noncanonical_partial_r01_constraint():
     args = _world()
     artifact, certificate, target_contract, evidence_snapshot, rule_snapshot = (
