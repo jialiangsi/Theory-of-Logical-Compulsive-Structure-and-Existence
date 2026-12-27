@@ -264,6 +264,33 @@ class EcologicalProofReferenceAttestation:
                     or receipt.assumption_refs != certificate.assumption_refs
                 ):
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_BINDING_MISMATCH")
+                # A signed target contract must describe the exact source
+                # certificate root, not merely share its tenant/scope/target.
+                # This check is deliberately independent of source_issues so
+                # a forged or stale contract cannot hide a root mismatch.
+                root_node = next(
+                    (
+                        item for item in certificate.nodes
+                        if item.node_ref == certificate.root_node_ref
+                    ),
+                    None,
+                )
+                root_output = (
+                    root_node.output_structure
+                    if isinstance(root_node, ProofCertificateNodeV2)
+                    and isinstance(root_node.output_structure, Mapping)
+                    else None
+                )
+                if (
+                    root_output is None
+                    or root_output.get("structure_ref") != contract.expected_structure_ref
+                    or root_output.get("effect") != contract.expected_effect
+                    or digest(root_output.get("assignment", {}))
+                        != contract.expected_assignment_digest
+                ):
+                    issues.append(
+                        "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_ROOT_TARGET_CONTRACT_MISMATCH"
+                    )
         else:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_ATTESTATION_SOURCE_KIND_INVALID")
         return tuple(sorted(set(issues)))
