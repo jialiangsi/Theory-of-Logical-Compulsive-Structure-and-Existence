@@ -1077,7 +1077,7 @@ class EcologicalRelationProofArtifact:
                     "participant_refs_digest": digest(list(self.participant_refs)),
                     "participant_identity_bindings_digest": self.participant_identity_bindings_digest,
                 }
-                if self.schema_version in {"lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6"} and self.environment_derivation_binding is not None:
+                if self.schema_version in {"lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6", "lcse-ecological-relation-proof/7"} and self.environment_derivation_binding is not None:
                     required_root_assignment.update({
                         "environment_derivation_binding_digest": self.environment_derivation_binding.content_digest,
                         "environment_source_ref": self.environment_derivation_binding.source_ref,
@@ -1166,7 +1166,7 @@ class EcologicalRelationProofArtifact:
                                     for ref in binding.required_proof_refs
                                     if ref in proof_node_by_ref
                                 ))
-                                if self.schema_version in {"lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6"}
+                                if self.schema_version in {"lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6", "lcse-ecological-relation-proof/7"}
                                 else not set(
                                     proof_node_by_ref[ref] for ref in binding.required_proof_refs
                                     if ref in proof_node_by_ref
@@ -1180,6 +1180,7 @@ class EcologicalRelationProofArtifact:
                 "lcse-ecological-relation-proof/4",
                 "lcse-ecological-relation-proof/5",
                 "lcse-ecological-relation-proof/6",
+                "lcse-ecological-relation-proof/7",
             }:
                 for proof_binding in self.proof_reference_bindings:
                     node = nodes.get(proof_binding.certificate_node_ref)
@@ -1202,6 +1203,9 @@ class EcologicalRelationProofArtifact:
                         "relation_evidence_snapshot_digest": self.evidence_snapshot_digest,
                         "relation_rule_snapshot_digest": self.rule_snapshot_digest,
                     }
+                    if proof_binding.semantic_role:
+                        expected_assignment["semantic_role"] = proof_binding.semantic_role
+                        expected_assignment["subject_ref"] = proof_binding.subject_ref
                     if self.schema_version == "lcse-ecological-relation-proof/3":
                         expected_assignment["relation_scope_snapshot_digest"] = self.scope_snapshot_digest
                     if (
