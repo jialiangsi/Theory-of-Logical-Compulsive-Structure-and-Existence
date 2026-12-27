@@ -3002,6 +3002,228 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         integration_callback({**locals(), "NOW": NOW})
 
 
+def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
+    from dataclasses import replace
+
+    from lcse_nextgen.canonical import digest
+    from lcse_nextgen.proof_certificate_v2 import (
+        ProofCertificateV2,
+        build_p_id_identity_certificate_v2,
+        build_p_id_counterfactual_denial_certificate_v2,
+    )
+    from lcse_nextgen.proof_revalidation import build_proof_revalidation_plan
+    from lcse_nextgen.locality import LocalProofRecord, ProofKind
+    from lcse_nextgen.proof_replay_bundle import EcologicalCounterfactualFrameV1
+
+    from test_ecological_environment_derivation import _world, _contract_for
+
+    observed = {}
+
+    def replay_counterfactual_source_task(**state):
+        args, support = _world(with_test_support=True)
+        now = state["NOW"]
+        participant_ref = "object:a"
+        denied_target_ref = "object:b"
+        identity_record = state["participant_records"][participant_ref]
+        identity_receipt = identity_record.receipt
+        p_id_binding = next(
+            item for item in state["participant_reference_bindings"]
+            if item.source_kind == "P_ID_RECEIPT"
+            and item.participant_ref == participant_ref
+        )
+        direct_attestation = next(
+            item for item in state["p_id_attestations"]
+            if item.binding.source_kind == "P_ID_RECEIPT"
+            and item.binding.participant_ref == participant_ref
+        )
+        assert direct_attestation.binding.proof_ref == p_id_binding.proof_ref
+        assert identity_receipt.receipt_ref == direct_attestation.binding.source_receipt_ref
+        assert support["denial_witness"].candidate_language_digest == (
+            identity_receipt.candidate_language_digest
+        )
+
+        source_claim_ref = next(
+            item.claim_id for item in state["evidence_snapshot"].claims
+            if item.subject_ref == participant_ref
+        )
+        source_identity_certificate = build_p_id_identity_certificate_v2(
+            proof_ref="proof:p-id-certificate:" + digest(identity_receipt.body()),
+            identity_proof_ref=p_id_binding.proof_ref,
+            scope_digest=identity_receipt.scope_digest,
+            claim_ref=source_claim_ref,
+            evidence_refs=tuple(sorted(set(identity_record.certificate_payload["evidence_refs"]))),
+            target_structure_ref=participant_ref,
+            identity_contract_ref=identity_receipt.identity_contract_ref,
+            receipt_ref=identity_receipt.receipt_ref,
+            certificate_ref=identity_receipt.certificate_ref,
+            certificate_digest=identity_receipt.certificate_digest,
+            projection_digest=identity_record.projection_digest,
+            source_evidence_snapshot_digest=identity_receipt.source_evidence_snapshot_digest,
+            scope_evidence_snapshot_digest=identity_receipt.scope_evidence_snapshot_digest,
+            rule_snapshot_ref=identity_receipt.rule_snapshot_ref,
+            rule_snapshot_digest=identity_receipt.rule_snapshot_digest,
+            candidate_language_digest=identity_receipt.candidate_language_digest,
+            checker_version=identity_receipt.checker_version,
+            created_at=now.isoformat(),
+            selected_predicate_refs=tuple(sorted(set(
+                identity_record.certificate_payload["selected"]
+            ))),
+        )
+
+        counterfactual_scope = support["denial_scope"]
+        counterfactual_snapshot = support["counterfactual_snapshot"]
+        denial_contract = _contract_for(
+            counterfactual_scope,
+            counterfactual_snapshot,
+            state["participant_contracts"][participant_ref],
+            state["contract_signer"],
+            participant_ref,
+        )
+        assert denial_contract.contract_ref == support["denial_contract"].contract_ref
+        witness = support["denial_witness"]
+        witness_body = witness.body()
+        assert witness_body["counterfactual_contract_ref"] == denial_contract.contract_ref
+
+        proof_ref = "proof:counterfactual-denial:v6-source-task"
+        source_scope_template = state["source_a"]["scope_snapshot"]
+        source_target_contract = state["local_authority"].sign(
+            tenant_ref=source_scope_template.tenant_ref,
+            scope_id=source_scope_template.scope_id,
+            target_ref=source_scope_template.target_ref,
+            semantic_version=source_scope_template.semantic_domain.semantic_version,
+            expected_structure_ref="structure:" + participant_ref,
+            expected_effect="P_ID_COUNTERFACTUAL_DENIAL_PROVEN",
+            expected_assignment_digest=digest({
+                "proof_ref": proof_ref,
+                "counterfactual_scope_digest": counterfactual_scope.scope_digest,
+                "counterfactual_evidence_snapshot_digest": counterfactual_snapshot.snapshot_digest,
+            }),
+            required_assumption_refs=(),
+            required_proof_refs=(),
+            required_identity_target_refs=(participant_ref,),
+            relation_constraint_assignment_digest=None,
+            ecological_relation_artifact_digest=None,
+            issued_at=(now - timedelta(minutes=1)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+        source_parameters = dict(source_scope_template.parameter_digests)
+        source_parameters["target_contract"] = digest(source_target_contract.contract_ref)
+        source_scope_snapshot = replace(
+            source_scope_template,
+            target_contract_ref=source_target_contract.contract_ref,
+            parameter_digests=tuple(sorted(source_parameters.items())),
+        )
+        source_scope = source_scope_snapshot.to_local_scope()
+
+        denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
+            proof_ref=proof_ref,
+            scope_digest=source_scope.scope_digest,
+            source_identity_certificate=source_identity_certificate,
+            relation_ref=state["relation_artifact_ref"],
+            denied_target_ref=denied_target_ref,
+            counterfactual_contract_ref=denial_contract.contract_ref,
+            counterfactual_contract_payload=denial_contract.to_payload(),
+            counterfactual_scope_digest=counterfactual_scope.scope_digest,
+            counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+            counterfactual_projection_digest=support["denial_projection"].projection_digest,
+            candidate_language_digest=identity_receipt.candidate_language_digest,
+            selected_predicate_refs=tuple(sorted(set(
+                identity_record.certificate_payload["selected"]
+            ))),
+            truth_table_digest=digest(witness_body["truth_table"]),
+            denial_evidence_refs=tuple(sorted(set(witness.denial_evidence_refs))),
+            evidence_refs=tuple(sorted(
+                set(source_identity_certificate.evidence_refs)
+                | set(witness.denial_evidence_refs)
+            )),
+            witness_body=witness_body,
+            checker_version=identity_receipt.checker_version,
+            p_id_reference_rule_digest=p_id_binding.rule_digest,
+            created_at=now.isoformat(),
+        )
+        assert denial_certificate.validate() == ()
+
+        state["builder"].target_contract_store.contracts[
+            source_target_contract.contract_ref
+        ] = source_target_contract
+        state["builder"].scope_snapshot_provider.snapshots[
+            "open-domain-scope-sha256:" + source_scope_snapshot.scope_digest
+        ] = source_scope_snapshot
+
+        frame = EcologicalCounterfactualFrameV1(
+            relation_ref=state["relation_artifact_ref"],
+            denied_target_ref=denied_target_ref,
+            base_scope_digest=state["relation_scope"].scope_digest,
+            scope_snapshot_ref=(
+                "open-domain-scope-sha256:" + counterfactual_scope.scope_digest
+            ),
+            scope_snapshot=counterfactual_scope,
+            evidence_snapshot=counterfactual_snapshot,
+        )
+        assert frame.validate() == ()
+        state["builder"].scope_snapshot_provider.snapshots[
+            frame.scope_snapshot_ref
+        ] = frame.scope_snapshot
+        state["builder"].evidence_store.counterfactual_snapshots[
+            (frame.scope_snapshot.scope_id, frame.scope_snapshot.claim_refs)
+        ] = frame.evidence_snapshot
+
+        nested_attestation = replace(
+            direct_attestation,
+            schema_version="lcse-ecological-proof-reference-attestation/2",
+            parent_proof_ref=proof_ref,
+            source_scope_snapshot=state["scope"],
+            source_evidence_snapshot=state["evidence_snapshot"],
+        )
+        assert nested_attestation.validate() == ()
+
+        proof = LocalProofRecord(
+            proof_ref=proof_ref,
+            scope=source_scope,
+            proof_kind=ProofKind.STRUCTURAL_IDENTITY,
+            dependency_refs=(),
+            evidence_refs=denial_certificate.evidence_refs,
+            assumption_refs=denial_certificate.assumption_refs,
+            certificate_digest=denial_certificate.certificate_digest,
+            checker_version=state["source_checker_version"],
+            instance_ref=participant_ref,
+        )
+        plan = build_proof_revalidation_plan(
+            (proof,),
+            ScopeExpansionDelta(state["relation_scope"].to_local_scope()),
+            now=now,
+            force_revalidate_refs=(proof_ref,),
+        )
+        task = plan.tasks[0]
+        bundle = state["builder"].build(
+            plan,
+            task,
+            proof,
+            denial_certificate,
+            ecological_proof_reference_attestations=(nested_attestation,),
+            ecological_counterfactual_frames=(frame,),
+        )
+        assert bundle.validate() == ()
+        decision = state["worker"].check_with_bundle(
+            plan,
+            task,
+            proof,
+            denial_certificate,
+            bundle,
+            idempotency_key=task.task_id,
+            heartbeat=lambda: None,
+        )
+        assert decision.status is ProofRevalidationStatus.PASS, decision.issues
+        assert decision.input_bundle_digest == bundle.bundle_digest
+        observed["decision"] = decision
+
+    _run_two_real_participant_p_id_relation(
+        tmp_path,
+        integration_callback=replay_counterfactual_source_task,
+    )
+    assert observed["decision"].status is ProofRevalidationStatus.PASS
+
+
 def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(tmp_path):
     _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
         tmp_path,
