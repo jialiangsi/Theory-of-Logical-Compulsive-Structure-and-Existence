@@ -23,7 +23,10 @@ from .finite_rule_v2 import (
 from .locality import LocalProofRecord, ProofKind
 from .model import CheckStatus
 from .open_domain_scope import EvidenceDomainSnapshot
-from .proof_certificate_v2 import ProofCertificateV2, P_ID_IDENTITY_NODE_KIND
+from .proof_certificate_v2 import (
+    ProofCertificateV2, P_ID_IDENTITY_NODE_KIND,
+    P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+)
 from .proof_revalidation import ProofRevalidationStatus
 from .proof_target_contract import (
     ProofTargetContract, ProofTargetContractProvider, ProofTargetContractVerifier,
@@ -229,7 +232,9 @@ class FiniteRuleCompositionalCertificateChecker:
                 if source_certificate.validate():
                     return inconclusive()
                 for node in source_certificate.nodes:
-                    if node.node_kind == P_ID_IDENTITY_NODE_KIND:
+                    if node.node_kind in {
+                        P_ID_IDENTITY_NODE_KIND, P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+                    }:
                         continue
                     artifact = artifact_map.get((node.rule_ref, node.rule_version))
                     if (

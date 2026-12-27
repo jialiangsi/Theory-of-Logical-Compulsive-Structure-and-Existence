@@ -438,7 +438,9 @@ class ProofReplayInputBundle:
                 (node.rule_ref, node.rule_version, node.rule_digest)
                 for source_certificate in certificates_for_rules
                 for node in source_certificate.nodes
-                if node.node_kind != P_ID_IDENTITY_NODE_KIND
+                if node.node_kind not in {
+                    P_ID_IDENTITY_NODE_KIND, P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+                }
             }
             actual = set()
             for artifact in self.rule_artifacts:
