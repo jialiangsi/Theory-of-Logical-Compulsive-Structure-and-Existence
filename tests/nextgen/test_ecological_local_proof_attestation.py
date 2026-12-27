@@ -3104,6 +3104,33 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
                 "committed by the fixture scope"
             )
 
+        # Bind the element-denial test to the same live rule/evidence/scope
+        # anchors as the existing V6 fixture. This remains a source-task
+        # integration test, not a relation-root acceptance.
+        from lcse_nextgen.relation_semantics import EcologicalEnvironmentParameterBoundaryV1
+        denied_constraint_ref = "constraint:r01:element:delegated-agency"
+        rule_snapshot = state["builder"].rule_store.snapshot()
+        parameter_boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+            parameter_ref="parameter:r01:element-replay",
+            baseline_value_digest=digest({"environment": "baseline"}),
+            expanded_value_digest=digest({"environment": "expanded"}),
+            baseline_scope_basis_digest=state["scope"].relation_basis_digest,
+            expanded_scope_basis_digest=base_scope_template.relation_basis_digest,
+            baseline_object_domain_digest=state["scope"].object_domain.snapshot_digest,
+            expanded_object_domain_digest=base_scope_template.object_domain.snapshot_digest,
+            baseline_evidence_snapshot_digest=state["bundle_evidence_snapshot"].snapshot_digest,
+            expanded_evidence_snapshot_digest=state["bundle_evidence_snapshot"].snapshot_digest,
+            baseline_rule_snapshot_digest=rule_snapshot.snapshot_digest,
+            expanded_rule_snapshot_digest=rule_snapshot.snapshot_digest,
+            logic_layer_ref=base_scope_template.logic_layer_ref,
+            precision_ref=base_scope_template.semantic_domain.precision_ref,
+            limiting_standard_ref=base_scope_template.limiting_standard_ref,
+            application_range_ref=base_scope_template.application_range_ref,
+            time_window_ref=base_scope_template.time_window_ref,
+            rank_ref=base_scope_template.rank_ref,
+        )
+        assert parameter_boundary.validate() == ()
+
         # Bind the denial fact to the exact relation ref in the real helper.
         # The support fixture's original relation ref belongs to another
         # relation instance and must not be reused in this V6 frame.
@@ -3114,6 +3141,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         original_denial_record = evidence_records[denial_evidence_ref]
         denial_payload = dict(original_denial_record.payload)
         denial_payload["relation_ref"] = relation_constraint.relation_ref
+        denial_payload["denied_constraint_ref"] = denied_constraint_ref
         rebound_denial_record = replace(
             original_denial_record,
             payload=denial_payload,
@@ -3145,7 +3173,13 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         counterfactual_revocations = tuple(sorted(
             (
                 state["pinned_profile"].revocation_verifier.sign(
-                    item.evidence_id, item.reason_code, item.revoker_ref,
+                    item.evidence_id,
+                    (
+                        "COUNTERFACTUAL_RELATION_ELEMENT_DENIAL"
+                        if item.evidence_id == original_a_record.evidence_id
+                        else item.reason_code
+                    ),
+                    item.revoker_ref,
                     item.revoked_at,
                 )
                 for item in counterfactual_snapshot.revocation_receipts
