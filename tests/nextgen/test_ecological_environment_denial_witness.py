@@ -4,6 +4,7 @@ These tests deliberately do not claim ODC-05-R01 acceptance: the relation-level
 proof graph, source-core CA replay and admission path still need end-to-end
 positive/negative fixtures before the availability gate can be opened.
 """
+from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.ecological_relation_semantics import (
     EcologicalEnvironmentDenialWitnessV1,
 )
@@ -37,6 +38,24 @@ def test_environment_denial_witness_roundtrips_and_validates():
     hydrated = EcologicalEnvironmentDenialWitnessV1.from_body(witness.body())
     assert hydrated == witness
     assert hydrated.validate() == ()
+
+
+
+def test_environment_denial_witness_optional_extensions_preserve_legacy_v1_digest():
+    witness = _witness()
+    legacy_payload = witness.payload()
+    legacy_payload.pop("counterfactual_contract_ref", None)
+    legacy_payload.pop("counterfactual_projection_digest", None)
+    legacy_body = {
+        **legacy_payload,
+        "witness_digest": digest(legacy_payload),
+    }
+    hydrated = EcologicalEnvironmentDenialWitnessV1.from_body(legacy_body)
+    assert hydrated is not None
+    assert hydrated.validate() == ()
+    assert hydrated.counterfactual_contract_ref == ""
+    assert hydrated.counterfactual_projection_digest == ""
+    assert hydrated.body() == legacy_body
 
 
 def test_environment_denial_witness_rejects_digest_tampering():
