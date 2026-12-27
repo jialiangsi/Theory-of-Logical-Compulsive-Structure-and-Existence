@@ -3931,7 +3931,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             frame, evidence_snapshot=tampered_evidence_snapshot,
         )
         evidence_issues = _bundle_with_frame(tampered_evidence_frame).validate()
-        assert any("EVIDENCE_SNAPSHOT_INVALID" in issue for issue in evidence_issues)
+        assert "PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_FRAMES_INVALID" in evidence_issues
 
         roundtripped_bundle = ProofReplayInputBundle.from_payload(bundle.to_payload())
         assert isinstance(
