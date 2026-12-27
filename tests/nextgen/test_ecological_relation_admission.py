@@ -467,7 +467,7 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
 
     decision = gate.evaluate(scope, SimpleNamespace(plan_id="proof-revalidation-plan:pending"), now=now)
     assert decision.status == "INCONCLUSIVE"
-    assert decision.issues == ("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED",)
+    assert decision.issues == ("ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_REQUIRED",)
 
     from lcse_nextgen import ecological_relation_admission as admission_module
     from lcse_nextgen.ecological_relation_semantics import EcologicalRelationSemanticStatus

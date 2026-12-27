@@ -997,6 +997,7 @@ def ecological_relation_availability(
     if kind is EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN:
         return EcologicalRelationAvailability.RESERVED_NON_OPERATIONAL
     if kind in {
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         EcologicalRelationKind.BOUNDARY_EXCLUSION,
         EcologicalRelationKind.BINARY_OPPOSITION,
     }:
