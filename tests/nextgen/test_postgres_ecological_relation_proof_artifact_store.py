@@ -12,6 +12,7 @@ from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
 from test_ecological_environment_derivation import (
     _build_typed_r01_artifact,
     _world,
+    NOW,
 )
 
 
@@ -81,9 +82,7 @@ def test_postgres_schema5_r01_artifact_put_get_by_digest_roundtrip(
         target_contract=target_contract,
     ) == ()
 
-    assert store.put(artifact, now=__import__("datetime").datetime.fromisoformat(
-        args["scope_snapshot"].created_at
-    )) is True
+    assert store.put(artifact, now=NOW) is True
     assert store.put(artifact) is False
 
     loaded = store.get_by_digest(artifact.content_digest)
