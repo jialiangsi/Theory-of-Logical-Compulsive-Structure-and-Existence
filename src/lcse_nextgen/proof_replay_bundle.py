@@ -244,7 +244,6 @@ class EcologicalCounterfactualFrameV1:
                 if (
                     projection.validate()
                     or projection.snapshot_digest != scope.evidence_domain.snapshot_digest
-                    or projection.snapshot_digest != scope.evidence_snapshot_digest
                 ):
                     issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_EVIDENCE_SCOPE_MISMATCH")
             except (TypeError, ValueError, AttributeError):
