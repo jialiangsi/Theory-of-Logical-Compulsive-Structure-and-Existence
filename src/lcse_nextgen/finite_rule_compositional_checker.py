@@ -939,7 +939,7 @@ class FiniteRuleCompositionalCertificateChecker:
                         frame.scope_snapshot.scope_id,
                     )
                     frame_claims = {
-                        item.claim_id: item for item in frame.evidence_snapshot.claims
+                        item.claim_id: item for item in trusted_frame_evidence.claims
                     }
                     frame_claim = frame_claims.get(node.claim_ref)
                 except Exception:
@@ -947,7 +947,18 @@ class FiniteRuleCompositionalCertificateChecker:
                         proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                     )
                 if (
-                    _jsonable(trusted_frame_scope) != _jsonable(frame.scope_snapshot)
+                    trusted_frame_scope != frame.scope_snapshot
+                    or getattr(frame, "base_scope_digest", None)
+                        != getattr(trusted_open_domain_scope, "scope_digest", None)
+                    or getattr(frame.scope_snapshot, "tenant_ref", None)
+                        != plan.new_scope.tenant_ref
+                    or getattr(frame.scope_snapshot, "scope_id", None)
+                        != plan.new_scope.scope_id
+                    or (
+                        getattr(frame.scope_snapshot, "scope_digest", None)
+                        and frame.scope_snapshot_ref
+                            != "open-domain-scope-sha256:" + frame.scope_snapshot.scope_digest
+                    )
                     or _snapshot_payload(trusted_frame_evidence)
                         != _snapshot_payload(frame.evidence_snapshot)
                     or frame_claim is None

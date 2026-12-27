@@ -1129,7 +1129,7 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
     counterfactual_frame = EcologicalCounterfactualFrameV1(
         relation_ref=witness_body["relation_ref"],
         denied_target_ref=witness_body["denied_target_ref"],
-        base_scope_digest=scope.scope_digest,
+        base_scope_digest=committed_snapshot.scope_digest,
         scope_snapshot_ref=snapshot_ref,
         scope_snapshot=committed_snapshot,
         evidence_snapshot=base_checker.evidence_store.snapshot(),
