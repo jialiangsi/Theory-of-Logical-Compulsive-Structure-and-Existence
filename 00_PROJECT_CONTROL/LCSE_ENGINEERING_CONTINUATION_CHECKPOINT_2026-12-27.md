@@ -267,3 +267,52 @@ Proceed with **R01.3.2b**: centralize the existing relation-precondition basis-d
 ### Next task
 
 Proceed with **R01.3.2c**: create a genuine V6 source-task bundle containing the schema/6 V2 relation artifact, one `EcologicalRelationElementCounterfactualFrameV1`, a P_id denial certificate with non-empty denied_constraint_ref and both basis digests, matching signed denial evidence/revocation reason, and all required source attestations. Round-trip the bundle, execute it through the existing isolated subprocess checker, require PASS for the exact bundle digest, and add tamper cases for each frame/basis/evidence/assignment binding. Do not rebuild the existing worker, bundle, P_id or PostgreSQL infrastructure.
+
+
+## 2026-12-28 JST authoritative continuation — R01.3.2c accepted at bounded source-task scope
+
+### Live GitHub recovery
+
+- Authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence` only.
+- Repository API `pushed_at=2026-12-27T19:44:52Z`.
+- Active branch: `research/r01-proof-certificate-v2-recovery-2026-12-27`.
+- Exact tested code HEAD: `071a90152bf629cab55369f4ac8650d9b2e6d3c710ef16dbe8fcd736ad285ecb`.
+- 22 repository branches enumerated; `main` remains behind. Do not treat it as the active engineering line.
+- Latest CI [52161757387](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52161757387) SUCCESS:
+  - Python 3.11/3.12/3.13 each 1012 passed, 7 skipped.
+  - PostgreSQL 16: 83 passed.
+  - Alpha Compose: 83 passed.
+- Recursive tree at the tested code HEAD: 429 entries, 128 nextgen Python source files, 95 nextgen Python test files, 54 SQL migrations.
+
+### Exact continuation point
+
+The most recent accepted work is **R01.3.2c**, implemented in the existing `tests/nextgen/test_ecological_local_proof_attestation.py` and `src/lcse_nextgen/proof_replay_bundle.py`.
+
+- The existing V6 source-task integration now carries a non-empty `denied_constraint_ref`, both counterfactual relation basis digests, signed denial evidence and the element-specific revocation reason through the actual `SubprocessIndependentProofChecker`.
+- The direct P_id verifier and isolated subprocess worker pass; the worker's accepted result is bound to the exact replay bundle digest.
+- `EcologicalRelationElementCounterfactualFrameV1` survives canonical `ProofReplayInputBundle` round-trip as its concrete subtype.
+- The existing bundle hydrator validates the environment-derivation binding's serialized schema and derived parameter-boundary digest. A tampered derived digest is rejected.
+- The existing bundle validation rejects tampered denied-constraint/frame, counterfactual-basis and evidence-snapshot bindings.
+- CI is green across all five jobs.
+
+### Do not overstate the accepted fixture
+
+R01.3.2c is accepted only for the bounded V6 source-task/frame/transport/round-trip/tamper scope. The test fixture still uses one shared typed predicate anchor for both participants, a synthetic pre-expansion baseline scope-basis digest, and synthetic local proof-reference entries for several relation obligations. These values test schema/digest/frame/worker mechanics; they are not semantic source-proof attestations. No participant-exclusive P(S) boundary proof, element-role/subject source proof, or positive relation-root V6 PASS has been accepted. The schema/6 public semantic gate remains fail-closed/INCONCLUSIVE; R01 remains PARTIAL and public availability remains `DECLARED_NOT_FORMALIZED`.
+
+### Work-unit state and next task
+
+| Unit | State |
+|---|---|
+| R01.3.1a | ACCEPTED |
+| R01.3.1b | IMPLEMENTED PROTOTYPE / NOT ACCEPTED |
+| R01.3.2a | ACCEPTED, BOUNDED |
+| R01.3.2b | ACCEPTED, BOUNDED |
+| R01.3.2c | ACCEPTED, BOUNDED |
+| R01.3.2d | OPEN — source proof role/subject and signed target-contract/root-output verification |
+| R01.3.3 | OPEN — canonical production relation-root graph builder and trusted RuleStore/RuleProtocol artifacts |
+| R01.3.4 | OPEN — positive schema/6 relation-root V6 PASS |
+| R01.3.5 | OPEN — admission/PostgreSQL/SIR adversarial matrix and R01 closeout |
+
+**Continue directly with R01.3.2d.** First strengthen the existing `EcologicalProofReferenceAttestation` local-proof validation so the source certificate root output exactly matches its signed target contract's expected structure, effect and assignment digest. Then add one versioned role/subject binding to the existing ecological relation artifact path, verify each role against its actual source attestation/certificate/contract/revalidation receipt, and only then build the production relation-root graph. Do not recreate the V6 worker, bundle, P_id verifier, schema/6 frame, basis formula or PostgreSQL infrastructure already accepted above.
+
+The mandatory program order remains R01–R11 individually → thirteen-relation total acceptance → formal ODC-05 closeout → SCO → production release/security/operations acceptance.
