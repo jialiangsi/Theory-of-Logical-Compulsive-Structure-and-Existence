@@ -1416,12 +1416,9 @@ def test_counterfactual_frame_binds_exact_denied_target_and_evidence_projection(
         claim_ids=counterfactual_scope.claim_refs,
         scope_id=counterfactual_scope.scope_id,
     )
-    counterfactual_scope = replace(
-        counterfactual_scope,
-        evidence_domain=projection,
-    )
     assert projection.validate() == ()
-    assert projection.snapshot_digest == counterfactual_scope.evidence_domain.snapshot_digest
+    assert projection.entries == counterfactual_scope.evidence_domain.entries
+    assert projection.evaluated_at == counterfactual_scope.evidence_domain.evaluated_at
     frame = EcologicalCounterfactualFrameV1(
         relation_ref=RELATION_REF,
         denied_target_ref="object:b",
