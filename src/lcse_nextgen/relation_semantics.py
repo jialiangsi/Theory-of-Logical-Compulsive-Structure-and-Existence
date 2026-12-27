@@ -780,6 +780,10 @@ class EcologicalRelationProofInputs:
     same_goal_ref: str = ""
     same_boundary_ref: str = ""
     relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInput | EcologicalRelationConstraintElementProofInputV2, ...] = ()
+    # Required only for V2 element contracts, whose element-level denial frame
+    # must be bound to the exact relation identity. It is deliberately not
+    # part of the relation basis digest, avoiding circular derivation.
+    relation_ref: str = ""
 
 
 def ecological_relation_assignment_digest(
@@ -1143,10 +1147,14 @@ def resolve_ecological_relation_preconditions(
         )
         if constraint_refs != tuple(sorted(set(constraint_refs))):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_BINDING_ORDER_INVALID")
-        if any(
-            isinstance(item, EcologicalRelationConstraintElementProofInputV2)
-            and item.relation_ref != inputs.relation_ref
-            for item in valid_constraint_bindings
+        v2_bindings = tuple(
+            item for item in valid_constraint_bindings
+            if isinstance(item, EcologicalRelationConstraintElementProofInputV2)
+        )
+        if v2_bindings and (
+            not isinstance(inputs.relation_ref, str)
+            or not inputs.relation_ref.startswith("relation:")
+            or any(item.relation_ref != inputs.relation_ref for item in v2_bindings)
         ):
             issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_RELATION_MISMATCH")
         if (
