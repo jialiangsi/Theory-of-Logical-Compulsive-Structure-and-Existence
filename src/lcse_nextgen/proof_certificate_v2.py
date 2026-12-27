@@ -10,8 +10,20 @@ from .eag_ps import digest
 
 
 P_ID_IDENTITY_NODE_KIND = "P_ID_IDENTITY"
+P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND = "P_ID_COUNTERFACTUAL_DENIAL"
 FINITE_RULE_NODE_KIND = "FINITE_RULE"
 P_ID_IDENTITY_RULE_REF = "rule:lcse.p_id.identity_lock"
+P_ID_COUNTERFACTUAL_DENIAL_RULE_REF = "rule:lcse.p_id.counterfactual_denial"
+P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION = "1"
+P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST = digest({
+    "rule_ref": P_ID_COUNTERFACTUAL_DENIAL_RULE_REF,
+    "rule_version": P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION,
+    "semantics": (
+        "recompute target-specific counterfactual P_id projection, verify signed "
+        "denial evidence and source revocation, and require a decisive FALSE "
+        "source-core predicate using the existing P_id projector"
+    ),
+})
 P_ID_IDENTITY_RULE_VERSION = "1"
 P_ID_IDENTITY_RULE_DIGEST = digest({
     "rule_ref": P_ID_IDENTITY_RULE_REF,
@@ -110,7 +122,10 @@ class ProofCertificateNodeV2:
             issues.append("PROOF_CERTIFICATE_V2_RULE_DIGEST_INVALID")
         if (
             not isinstance(self.node_kind, str)
-            or self.node_kind not in {FINITE_RULE_NODE_KIND, P_ID_IDENTITY_NODE_KIND}
+            or self.node_kind not in {
+                FINITE_RULE_NODE_KIND, P_ID_IDENTITY_NODE_KIND,
+                P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+            }
         ):
             issues.append("PROOF_CERTIFICATE_V2_NODE_KIND_UNSUPPORTED")
         if self.node_kind == P_ID_IDENTITY_NODE_KIND:
@@ -122,6 +137,15 @@ class ProofCertificateNodeV2:
                 or self.assumption_refs
             ):
                 issues.append("PROOF_CERTIFICATE_V2_P_ID_NODE_RULE_BINDING_INVALID")
+        if self.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND:
+            if (
+                self.rule_ref != P_ID_COUNTERFACTUAL_DENIAL_RULE_REF
+                or self.rule_version != P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION
+                or self.rule_digest != P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST
+                or len(self.input_node_refs) != 1 or len(self.input_slot_refs) != 1
+                or self.assumption_refs or not self.evidence_refs
+            ):
+                issues.append("PROOF_CERTIFICATE_V2_P_ID_COUNTERFACTUAL_DENIAL_RULE_BINDING_INVALID")
         if not _ref(self.claim_ref, "claim:"):
             issues.append("PROOF_CERTIFICATE_V2_CLAIM_REF_INVALID")
         if (
@@ -189,9 +213,14 @@ class ProofCertificateNodeV2:
                     "rule_snapshot_digest", "candidate_language_digest",
                     "checker_version",
                 }
+                extended = required | {"selected_predicate_refs_digest"}
                 if (
                     not isinstance(assignment, Mapping)
-                    or set(assignment) != required
+                    or frozenset(assignment) not in {frozenset(required), frozenset(extended)}
+                    or (
+                        "selected_predicate_refs_digest" in assignment
+                        and not _sha256(assignment.get("selected_predicate_refs_digest"))
+                    )
                     or self.output_structure.get("effect") != "P_ID_LOCKED_WITHIN_SCOPE"
                     or self.output_structure.get("structure_ref")
                         != "structure:" + str(assignment.get("target_structure_ref", ""))
@@ -214,6 +243,39 @@ class ProofCertificateNodeV2:
                     or not self.evidence_refs
                 ):
                     issues.append("PROOF_CERTIFICATE_V2_P_ID_NODE_BINDING_INVALID")
+            if self.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND:
+                assignment = self.output_structure.get("assignment", {})
+                required = {
+                    "source_identity_proof_ref", "source_ref", "denied_target_ref",
+                    "relation_ref", "counterfactual_contract_ref",
+                    "counterfactual_scope_digest", "counterfactual_evidence_snapshot_digest",
+                    "counterfactual_projection_digest", "candidate_language_digest",
+                    "selected_predicate_refs_digest", "truth_table_digest",
+                    "denial_evidence_refs_digest", "witness_digest", "checker_version",
+                }
+                if (
+                    not isinstance(assignment, Mapping)
+                    or frozenset(assignment) != frozenset(required)
+                    or self.output_structure.get("effect") != "P_ID_COUNTERFACTUAL_DENIAL_PROVEN"
+                    or assignment.get("source_ref") == assignment.get("denied_target_ref")
+                    or self.output_structure.get("structure_ref")
+                        != "structure:" + str(assignment.get("source_ref", ""))
+                    or not _ref(assignment.get("source_identity_proof_ref"), "proof:p-id:")
+                    or not _ref(assignment.get("source_ref"))
+                    or not _ref(assignment.get("denied_target_ref"))
+                    or not _ref(assignment.get("relation_ref"), "relation:")
+                    or not _ref(assignment.get("counterfactual_contract_ref"))
+                    or not _sha256(assignment.get("counterfactual_scope_digest"))
+                    or not _sha256(assignment.get("counterfactual_evidence_snapshot_digest"))
+                    or not _sha256(assignment.get("counterfactual_projection_digest"))
+                    or not _sha256(assignment.get("candidate_language_digest"))
+                    or not _sha256(assignment.get("selected_predicate_refs_digest"))
+                    or not _sha256(assignment.get("truth_table_digest"))
+                    or not _sha256(assignment.get("denial_evidence_refs_digest"))
+                    or not _sha256(assignment.get("witness_digest"))
+                    or not _ref(assignment.get("checker_version"))
+                ):
+                    issues.append("PROOF_CERTIFICATE_V2_P_ID_COUNTERFACTUAL_DENIAL_BINDING_INVALID")
         return tuple(sorted(set(issues)))
 
 
@@ -269,6 +331,7 @@ def build_p_id_identity_certificate_v2(
     candidate_language_digest: str,
     checker_version: str,
     created_at: str,
+    selected_predicate_refs: tuple[str, ...] | None = None,
 ) -> ProofCertificateV2:
     """Wrap a separately certified P_id proof as a typed compositional DAG leaf.
 
@@ -293,6 +356,10 @@ def build_p_id_identity_certificate_v2(
         "candidate_language_digest": candidate_language_digest,
         "checker_version": checker_version,
     }
+    if selected_predicate_refs is not None:
+        if not _canonical_refs(selected_predicate_refs) or not selected_predicate_refs:
+            raise ValueError("PROOF_CERTIFICATE_V2_P_ID_SELECTED_PREDICATES_INVALID")
+        assignment["selected_predicate_refs_digest"] = digest(selected_predicate_refs)
     output = {
         "structure_ref": "structure:" + target_structure_ref,
         "assignment": assignment,
@@ -336,6 +403,141 @@ def build_p_id_identity_certificate_v2(
     issues = certificate.validate()
     if issues:
         raise ValueError("PROOF_CERTIFICATE_V2_P_ID_BUILD_INVALID|" + "|".join(issues))
+    return certificate
+
+
+def build_p_id_counterfactual_denial_certificate_v2(
+    *,
+    proof_ref: str,
+    scope_digest: str,
+    source_identity_certificate: ProofCertificateV2,
+    relation_ref: str,
+    denied_target_ref: str,
+    counterfactual_contract_ref: str,
+    counterfactual_scope_digest: str,
+    counterfactual_evidence_snapshot_digest: str,
+    counterfactual_projection_digest: str,
+    candidate_language_digest: str,
+    selected_predicate_refs: tuple[str, ...],
+    truth_table_digest: str,
+    denial_evidence_refs: tuple[str, ...],
+    evidence_refs: tuple[str, ...],
+    witness_body: Mapping[str, Any],
+    checker_version: str,
+    created_at: str,
+) -> ProofCertificateV2:
+    """Build a typed counterfactual-denial root over a separately certified P_id leaf."""
+    source_issues = source_identity_certificate.validate()
+    if source_issues:
+        raise ValueError(
+            "PROOF_CERTIFICATE_V2_COUNTERFACTUAL_SOURCE_CERTIFICATE_INVALID|"
+            + "|".join(source_issues)
+        )
+    if (
+        len(source_identity_certificate.nodes) != 1
+        or source_identity_certificate.nodes[0].node_kind != P_ID_IDENTITY_NODE_KIND
+    ):
+        raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_SOURCE_IDENTITY_NODE_REQUIRED")
+    identity_node = source_identity_certificate.nodes[0]
+    identity_assignment = identity_node.output_structure["assignment"]
+    if "selected_predicate_refs_digest" not in identity_assignment:
+        raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_SOURCE_SELECTION_DIGEST_REQUIRED")
+    if (
+        not _canonical_refs(selected_predicate_refs) or not selected_predicate_refs
+        or digest(selected_predicate_refs) != identity_assignment["selected_predicate_refs_digest"]
+        or candidate_language_digest != identity_assignment["candidate_language_digest"]
+        or not _canonical_refs(denial_evidence_refs) or not denial_evidence_refs
+        or not _canonical_refs(evidence_refs) or not evidence_refs
+        or not set(identity_node.evidence_refs).issubset(evidence_refs)
+        or not set(denial_evidence_refs).issubset(evidence_refs)
+        or not isinstance(witness_body, Mapping)
+    ):
+        raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_SOURCE_BINDING_INVALID")
+    witness_payload = {
+        key: value for key, value in witness_body.items() if key != "witness_digest"
+    }
+    if (
+        digest(witness_payload) != witness_body.get("witness_digest")
+        or witness_body.get("source_ref") != identity_assignment["target_structure_ref"]
+        or witness_body.get("target_ref") != denied_target_ref
+        or witness_body.get("counterfactual_contract_ref") != counterfactual_contract_ref
+        or witness_body.get("counterfactual_scope_digest") != counterfactual_scope_digest
+        or witness_body.get("counterfactual_evidence_snapshot_digest")
+            != counterfactual_evidence_snapshot_digest
+        or witness_body.get("counterfactual_projection_digest")
+            != counterfactual_projection_digest
+        or witness_body.get("candidate_language_digest") != candidate_language_digest
+        or tuple(witness_body.get("selected_predicate_refs", ())) != selected_predicate_refs
+        or tuple(witness_body.get("denial_evidence_refs", ())) != denial_evidence_refs
+        or digest(witness_body.get("truth_table", ())) != truth_table_digest
+    ):
+        raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_WITNESS_BINDING_INVALID")
+    source_ref = identity_assignment["target_structure_ref"]
+    selected_digest = identity_assignment["selected_predicate_refs_digest"]
+    assignment = {
+        "source_identity_proof_ref": identity_assignment["identity_proof_ref"],
+        "source_ref": source_ref,
+        "denied_target_ref": denied_target_ref,
+        "relation_ref": relation_ref,
+        "counterfactual_contract_ref": counterfactual_contract_ref,
+        "counterfactual_scope_digest": counterfactual_scope_digest,
+        "counterfactual_evidence_snapshot_digest": counterfactual_evidence_snapshot_digest,
+        "counterfactual_projection_digest": counterfactual_projection_digest,
+        "candidate_language_digest": candidate_language_digest,
+        "selected_predicate_refs_digest": selected_digest,
+        "truth_table_digest": truth_table_digest,
+        "denial_evidence_refs_digest": digest(denial_evidence_refs),
+        "witness_digest": witness_body["witness_digest"],
+        "checker_version": checker_version,
+    }
+    output = {
+        "structure_ref": "structure:" + source_ref,
+        "assignment": assignment,
+        "effect": "P_ID_COUNTERFACTUAL_DENIAL_PROVEN",
+    }
+    node_material = {
+        "node_kind": P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+        "rule_ref": P_ID_COUNTERFACTUAL_DENIAL_RULE_REF,
+        "rule_version": P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION,
+        "rule_digest": P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST,
+        "input_node_refs": [identity_node.node_ref],
+        "input_slot_refs": ["slot:p-id-counterfactual-denial:source-identity"],
+        "claim_ref": identity_node.claim_ref,
+        "evidence_refs": list(evidence_refs),
+        "output_structure": _json_value(output),
+    }
+    node_ref = "proof-node:p-id-counterfactual-denial:" + digest(node_material)
+    node = ProofCertificateNodeV2(
+        node_ref=node_ref,
+        rule_ref=P_ID_COUNTERFACTUAL_DENIAL_RULE_REF,
+        rule_version=P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION,
+        rule_digest=P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST,
+        input_node_refs=(identity_node.node_ref,),
+        input_slot_refs=("slot:p-id-counterfactual-denial:source-identity",),
+        claim_ref=identity_node.claim_ref,
+        evidence_refs=evidence_refs,
+        assumption_refs=(),
+        output_structure=output,
+        output_digest=digest(output),
+        node_kind=P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+    )
+    nodes = (identity_node, node)
+    certificate = ProofCertificateV2(
+        proof_ref=proof_ref,
+        scope_digest=scope_digest,
+        root_node_ref=node_ref,
+        nodes=nodes,
+        evidence_refs=evidence_refs,
+        assumption_refs=(),
+        created_at=created_at,
+        rule_protocol_digest=rule_protocol_digest_v2(nodes),
+    )
+    issues = certificate.validate()
+    if issues:
+        raise ValueError(
+            "PROOF_CERTIFICATE_V2_COUNTERFACTUAL_DENIAL_BUILD_INVALID|"
+            + "|".join(issues)
+        )
     return certificate
 
 
@@ -419,6 +621,28 @@ class ProofCertificateV2:
             by_ref[node.node_ref] = node
             evidence.update(node.evidence_refs)
             assumptions.update(node.assumption_refs)
+        for node in nodes:
+            if not isinstance(node, ProofCertificateNodeV2) or node.node_kind != P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND:
+                continue
+            parent = by_ref.get(node.input_node_refs[0]) if node.input_node_refs else None
+            parent_assignment = (
+                parent.output_structure.get("assignment", {})
+                if parent is not None else {}
+            )
+            assignment = node.output_structure.get("assignment", {})
+            if (
+                parent is None
+                or parent.node_kind != P_ID_IDENTITY_NODE_KIND
+                or parent_assignment.get("identity_proof_ref")
+                    != assignment.get("source_identity_proof_ref")
+                or parent_assignment.get("target_structure_ref")
+                    != assignment.get("source_ref")
+                or parent_assignment.get("candidate_language_digest")
+                    != assignment.get("candidate_language_digest")
+                or parent_assignment.get("selected_predicate_refs_digest")
+                    != assignment.get("selected_predicate_refs_digest")
+            ):
+                issues.append("PROOF_CERTIFICATE_V2_P_ID_COUNTERFACTUAL_SOURCE_IDENTITY_INPUT_INVALID")
         if _sha256(self.rule_protocol_digest) and nodes and all(
             isinstance(node, ProofCertificateNodeV2) and not node.validate()
             for node in nodes
