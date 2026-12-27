@@ -107,11 +107,12 @@ def test_postgres_schema5_r01_artifact_put_get_by_digest_roundtrip(
             psycopg.errors.CheckViolation,
             match="LCSE_ECOLOGICAL_RELATION_PROOF_ARTIFACT_IMMUTABLE",
         ):
-            connection.execute(
-                "UPDATE lcse_ecological_relation_proof_artifact "
-                "SET artifact_json='{}'::jsonb WHERE tenant_id=%s AND content_digest=%s",
-                (original_tenant, artifact.content_digest),
-            )
+            with connection.transaction():
+                connection.execute(
+                    "UPDATE lcse_ecological_relation_proof_artifact "
+                    "SET artifact_json='{}'::jsonb WHERE tenant_id=%s AND content_digest=%s",
+                    (original_tenant, artifact.content_digest),
+                )
     with store.connection_factory() as connection:
         connection.execute(
             "SELECT set_config('lcse.tenant_id', %s, true)",
@@ -121,11 +122,12 @@ def test_postgres_schema5_r01_artifact_put_get_by_digest_roundtrip(
             psycopg.errors.CheckViolation,
             match="LCSE_ECOLOGICAL_RELATION_PROOF_ARTIFACT_EVENT_IMMUTABLE",
         ):
-            connection.execute(
-                "UPDATE lcse_ecological_relation_proof_artifact_event "
-                "SET payload_json='{}'::jsonb WHERE tenant_id=%s",
-                (original_tenant,),
-            )
+            with connection.transaction():
+                connection.execute(
+                    "UPDATE lcse_ecological_relation_proof_artifact_event "
+                    "SET payload_json='{}'::jsonb WHERE tenant_id=%s",
+                    (original_tenant,),
+                )
     assert store.verify_integrity() is True
 
     tenant["value"] = "tenant:r01-postgres-artifact-other"
