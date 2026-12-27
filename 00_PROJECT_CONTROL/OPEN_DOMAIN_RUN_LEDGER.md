@@ -130,3 +130,13 @@ The reference `FiniteRuleCertificateChecker` consumes the certificate store arti
 - Acceptance is deliberately bounded: the fixture still uses a shared typed predicate anchor and synthetic local proof-reference entries/baseline boundary. It does not establish participant-exclusive source boundaries, source proof roles/subjects, or a relation-root proof.
 - Work-unit state: R01.3.2a/b/c ACCEPTED within their bounded contracts; R01.3.2d OPEN (source proof role/subject and signed target-contract/root-output verification); R01.3.3 production root graph builder OPEN; R01.3.4 positive relation-root V6 PASS OPEN; R01.3.5 admission/PostgreSQL/SIR adversarial matrix OPEN. R01 remains PARTIAL and public availability remains `DECLARED_NOT_FORMALIZED`.
 - Next: implement R01.3.2d in the existing `EcologicalProofReferenceAttestation` / `EcologicalRelationProofArtifact` path; do not repeat the accepted V6 frame, basis, worker or hydration work.
+
+
+## 2026-12-28 JST — R01.3.2d1 source root/target-contract binding accepted
+
+- Repository API `pushed_at=2026-12-27T19:50:34Z`; active branch `research/r01-proof-certificate-v2-recovery-2026-12-27`; tested HEAD `7df0e97b49968a65cb437a4d782af0966f89904b4e6bc81aa8db71e69a4dbd91`.
+- CI [52162434401](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52162434401) SUCCESS, all five jobs: Python 3.11/3.12/3.13 each 1012 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
+- Added a generic local source-attestation root contract check: source certificate root structure/effect/assignment digest must equal the signed ProofTargetContract expected structure/effect/assignment digest.
+- Added adversarial mutations for each of those three target-contract fields; root mismatch is detected even when the forged contract also fails signature validation.
+- **R01.3.2d1 ACCEPTED** for generic root-target-contract integrity only. Explicit element proof role/subject validation remains open; generic `LOCAL_PROOF:PROVEN` is not accepted as an R(S_n) role.
+- Next: R01.3.2d2, versioned role/subject bindings in the existing ecological proof-reference/artifact path; audit PostgreSQL schema constraints before schema-version/migration decisions.
