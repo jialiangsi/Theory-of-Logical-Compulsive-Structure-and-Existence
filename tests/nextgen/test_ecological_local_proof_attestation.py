@@ -3025,7 +3025,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
 
     observed = {}
 
-    def replay_counterfactual_source_task(**state):
+    def replay_counterfactual_source_task(state):
         args, support = _world(with_test_support=True)
         now = state["NOW"]
         participant_ref = "object:a"

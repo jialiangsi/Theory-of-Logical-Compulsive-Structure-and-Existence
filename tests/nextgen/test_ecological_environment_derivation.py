@@ -1424,7 +1424,7 @@ def test_counterfactual_frame_binds_exact_denied_target_and_evidence_projection(
         for item in projection.entries
     ) == tuple(
         (item.evidence_ref, item.status, item.valid_from,
-         "" if item.status == "REVOKED" else item.valid_to,
+         "",
          item.claim_ref, item.scope_ref)
         for item in counterfactual_scope.evidence_domain.entries
     )
