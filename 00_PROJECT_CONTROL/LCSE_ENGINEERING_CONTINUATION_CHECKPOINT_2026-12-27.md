@@ -316,3 +316,13 @@ R01.3.2c is accepted only for the bounded V6 source-task/frame/transport/round-t
 **Continue directly with R01.3.2d.** First strengthen the existing `EcologicalProofReferenceAttestation` local-proof validation so the source certificate root output exactly matches its signed target contract's expected structure, effect and assignment digest. Then add one versioned role/subject binding to the existing ecological relation artifact path, verify each role against its actual source attestation/certificate/contract/revalidation receipt, and only then build the production relation-root graph. Do not recreate the V6 worker, bundle, P_id verifier, schema/6 frame, basis formula or PostgreSQL infrastructure already accepted above.
 
 The mandatory program order remains R01–R11 individually → thirteen-relation total acceptance → formal ODC-05 closeout → SCO → production release/security/operations acceptance.
+
+
+## 2026-12-28 JST authoritative delta — R01.3.2d1 source-root/target-contract integrity
+
+- Live repository API `pushed_at=2026-12-27T19:50:34Z`.
+- Active branch `research/r01-proof-certificate-v2-recovery-2026-12-27`; exact tested HEAD `7df0e97b49968a65cb437a4d782af0966f89904b4e6bc81aa8db71e69a4dbd91`.
+- CI [52162434401](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52162434401) SUCCESS: Python 3.11/3.12/3.13 each 1012 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
+- The existing `EcologicalProofReferenceAttestation.validate` now requires a local source certificate root's structure_ref, effect and assignment digest to match the signed `ProofTargetContract`. Three adversarial target-contract field mutations are rejected with the dedicated root/contract mismatch issue.
+- **R01.3.2d1 ACCEPTED**, generic source root integrity only. This does not prove semantic role/subject correctness for R(S_n).
+- **Continue at R01.3.2d2**: add versioned role/subject bindings to the existing `EcologicalProofReferenceBinding` / `EcologicalRelationProofArtifact` path; validate constraint establishment, minimality/collapse, non-substitution and participant P_id-denial roles against actual source attestations, certificate roots, signed contracts, counterfactual frames and evidence. Before choosing schema/7, inspect the existing PostgreSQL artifact schema and migrations for allowed schema versions. Do not build a parallel proof reference engine.
