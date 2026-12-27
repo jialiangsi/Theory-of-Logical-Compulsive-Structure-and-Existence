@@ -609,32 +609,69 @@ def _verify_environment_denial_witness(
         proof_scope = getattr(source_proof, "scope", None)
         proof_evidence_refs = tuple(getattr(source_proof, "evidence_refs", ()))
         certificate_evidence_refs = tuple(getattr(source_certificate, "evidence_refs", ()))
-        if (
-            source_proof is None or source_receipt is None
-            or receipt_status != "PASS"
-            or not isinstance(source_replay_bundle_digest, str)
-            or len(source_replay_bundle_digest) != 64
-            or any(ch not in "0123456789abcdef" for ch in source_replay_bundle_digest)
-            or getattr(source_proof, "proof_ref", None)
-                != getattr(source_certificate, "proof_ref", None)
-            or getattr(source_proof, "certificate_digest", None)
-                != getattr(source_certificate, "certificate_digest", None)
-            or getattr(proof_scope, "scope_digest", None)
-                != getattr(source_scope.to_local_scope(), "scope_digest", None)
-            or tuple(sorted(set(proof_evidence_refs))) != proof_evidence_refs
-            or proof_evidence_refs != certificate_evidence_refs
-            or not set(witness.denial_evidence_refs).issubset(proof_evidence_refs)
-            or getattr(source_receipt, "certificate_digest", None)
-                != getattr(source_certificate, "certificate_digest", None)
-            or getattr(source_receipt, "input_bundle_digest", None)
-                != source_replay_bundle_digest
-            or tuple(getattr(source_receipt, "evidence_refs", ())) != certificate_evidence_refs
-            or tuple(getattr(source_receipt, "dependency_refs", ()))
-                != tuple(getattr(source_proof, "dependency_refs", ()))
-            or tuple(getattr(source_receipt, "assumption_refs", ()))
-                != tuple(getattr(source_certificate, "assumption_refs", ()))
-        ):
-            return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_V6_SOURCE_RECEIPT_NOT_VERIFIED"
+        try:
+            expected_local_scope_digest = source_scope.to_local_scope().scope_digest
+        except (AttributeError, TypeError, ValueError):
+            expected_local_scope_digest = None
+        receipt_checks = {
+            "source_proof_missing": source_proof is not None,
+            "source_receipt_missing": source_receipt is not None,
+            "receipt_not_pass": receipt_status == "PASS",
+            "bundle_digest_malformed": (
+                isinstance(source_replay_bundle_digest, str)
+                and len(source_replay_bundle_digest) == 64
+                and all(ch in "0123456789abcdef" for ch in source_replay_bundle_digest)
+            ),
+            "proof_ref_mismatch": (
+                getattr(source_proof, "proof_ref", None)
+                == getattr(source_certificate, "proof_ref", None)
+            ),
+            "proof_certificate_digest_mismatch": (
+                getattr(source_proof, "certificate_digest", None)
+                == getattr(source_certificate, "certificate_digest", None)
+            ),
+            "proof_scope_mismatch": (
+                expected_local_scope_digest is not None
+                and getattr(proof_scope, "scope_digest", None) == expected_local_scope_digest
+            ),
+            "proof_evidence_refs_not_canonical": (
+                tuple(sorted(set(proof_evidence_refs))) == proof_evidence_refs
+            ),
+            "proof_certificate_evidence_refs_mismatch": (
+                proof_evidence_refs == certificate_evidence_refs
+            ),
+            "denial_evidence_not_in_source_proof": (
+                set(witness.denial_evidence_refs).issubset(proof_evidence_refs)
+            ),
+            "receipt_certificate_digest_mismatch": (
+                getattr(source_receipt, "certificate_digest", None)
+                == getattr(source_certificate, "certificate_digest", None)
+            ),
+            "receipt_bundle_digest_mismatch": (
+                getattr(source_receipt, "input_bundle_digest", None)
+                == source_replay_bundle_digest
+            ),
+            "receipt_evidence_refs_mismatch": (
+                tuple(getattr(source_receipt, "evidence_refs", ()))
+                == certificate_evidence_refs
+            ),
+            "receipt_dependency_refs_mismatch": (
+                tuple(getattr(source_receipt, "dependency_refs", ()))
+                == tuple(getattr(source_proof, "dependency_refs", ()))
+            ),
+            "receipt_assumption_refs_mismatch": (
+                tuple(getattr(source_receipt, "assumption_refs", ()))
+                == tuple(getattr(source_certificate, "assumption_refs", ()))
+            ),
+        }
+        failed_receipt_checks = tuple(
+            name for name, passed in receipt_checks.items() if not passed
+        )
+        if failed_receipt_checks:
+            return None, (
+                "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_V6_SOURCE_RECEIPT_NOT_VERIFIED:"
+                + ",".join(failed_receipt_checks)
+            )
         assignment = output.get("assignment") if isinstance(output, Mapping) else None
         raw_truth_table = raw_witness.get("truth_table") if isinstance(raw_witness, Mapping) else None
         if not isinstance(assignment, Mapping) or (
