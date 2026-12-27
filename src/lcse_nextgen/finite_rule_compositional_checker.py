@@ -743,13 +743,18 @@ class FiniteRuleCompositionalCertificateChecker:
                 proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
             )
         frame_keys = tuple(
-            (frame.relation_ref, frame.denied_target_ref)
+            (
+                frame.relation_ref,
+                frame.denied_target_ref,
+                getattr(frame, "denied_constraint_ref", ""),
+            )
             for frame in ecological_counterfactual_frames
         )
         denial_keys = tuple(sorted(
             (
                 node.output_structure.get("assignment", {}).get("relation_ref", ""),
                 node.output_structure.get("assignment", {}).get("denied_target_ref", ""),
+                node.output_structure.get("assignment", {}).get("denied_constraint_ref", ""),
             )
             for node in denial_nodes_for_frames
         ))
@@ -763,7 +768,11 @@ class FiniteRuleCompositionalCertificateChecker:
             )
         outputs: dict[str, Mapping[str, Any]] = {}
         counterfactual_frame_map = {
-            (frame.relation_ref, frame.denied_target_ref): frame
+            (
+                frame.relation_ref,
+                frame.denied_target_ref,
+                getattr(frame, "denied_constraint_ref", ""),
+            ): frame
             for frame in ecological_counterfactual_frames
         }
         local_reference_proof_refs: list[str] = []
@@ -914,7 +923,8 @@ class FiniteRuleCompositionalCertificateChecker:
                 frame_key = (
                     assignment.get("relation_ref"),
                     assignment.get("denied_target_ref"),
-                ) if isinstance(assignment, Mapping) else ("", "")
+                    assignment.get("denied_constraint_ref", ""),
+                ) if isinstance(assignment, Mapping) else ("", "", "")
                 frame = counterfactual_frame_map.get(frame_key)
                 if (
                     self.p_id_identity_node_verifier is None
@@ -979,6 +989,7 @@ class FiniteRuleCompositionalCertificateChecker:
                         scope_snapshot=trusted_frame_scope,
                         evidence_snapshot=trusted_frame_evidence,
                         claim=frame_claim,
+                        denied_constraint_ref=getattr(frame, "denied_constraint_ref", ""),
                         now=now,
                     )
                 except Exception:
