@@ -3022,8 +3022,15 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
     )
     from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
     from lcse_nextgen.proof_certificate_v2 import P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+    from lcse_nextgen.ps_identity import SnapshotPSReductionProjector
+    from lcse_nextgen.ps_identity_sources import (
+        EvidenceBackedPSReductionSourceResolver,
+        InMemoryPSIdentityTargetContractStore,
+    )
 
-    from test_ecological_environment_derivation import _world, _contract_for
+    from test_ecological_environment_derivation import (
+        EcologicalEnvironmentDenialWitnessV1, _world, _contract_for,
+    )
 
     observed = {}
 
@@ -3081,6 +3088,24 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         base_scope_template = args["scope_snapshot"]
         counterfactual_scope = support["denial_scope"]
         counterfactual_snapshot = support["counterfactual_snapshot"]
+
+        # The V6 bundle and its counterfactual frame must use the same frozen
+        # rule snapshot. Re-anchor the counterfactual fixture to the real
+        # worker's rule store, re-sign its identity contract, and recompute
+        # the P_id projection rather than reusing a digest from another frame.
+        frozen_rule_digest = state["builder"].rule_store.snapshot().snapshot_digest
+        base_parameters = dict(base_scope_template.parameter_digests)
+        base_parameters["rule_snapshot"] = frozen_rule_digest
+        base_scope_template = replace(
+            base_scope_template,
+            parameter_digests=tuple(sorted(base_parameters.items())),
+        )
+        counterfactual_parameters = dict(counterfactual_scope.parameter_digests)
+        counterfactual_parameters["rule_snapshot"] = frozen_rule_digest
+        counterfactual_scope = replace(
+            counterfactual_scope,
+            parameter_digests=tuple(sorted(counterfactual_parameters.items())),
+        )
         denial_contract = _contract_for(
             counterfactual_scope,
             counterfactual_snapshot,
@@ -3088,8 +3113,82 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             state["contract_signer"],
             participant_ref,
         )
-        assert denial_contract.contract_ref == support["denial_contract"].contract_ref
-        witness = support["denial_witness"]
+        denial_contract_store = InMemoryPSIdentityTargetContractStore(
+            counterfactual_scope.tenant_ref,
+        )
+        assert denial_contract_store.put(denial_contract) is True
+        source_resolver = state["source_resolver"]
+        denial_resolver = EvidenceBackedPSReductionSourceResolver(
+            contract_store=denial_contract_store,
+            contract_verifier=source_resolver.contract_verifier,
+            evidence_verifier=source_resolver.evidence_verifier,
+            revocation_verifier=support["denial_service"].projector.resolver.revocation_verifier,
+            predicate_proposal_provider=getattr(
+                source_resolver, "predicate_proposal_provider", None,
+            ),
+            proposal_batch_store=getattr(source_resolver, "proposal_batch_store", None),
+        )
+        denial_projector = SnapshotPSReductionProjector(denial_resolver)
+        denial_projection = denial_projector.project(
+            counterfactual_scope,
+            counterfactual_snapshot,
+            target_structure_ref=participant_ref,
+            generation=None,
+            now=now,
+        )
+        assert denial_projection.validate() == ()
+        denial_generation = denial_projector.generation_for_projection(
+            denial_projection,
+        )
+        denial_language_digest = digest({
+            "language_ref": denial_projection.candidate_language_ref,
+            "language_version": denial_projection.candidate_language_version,
+            "manifest_digest": denial_generation.manifest.manifest_hash,
+            "grammar_version": denial_generation.manifest.grammar_version,
+            "generator_ref": denial_projection.candidate_generator_ref,
+            "generator_version": denial_projection.candidate_generator_version,
+            "complete": denial_projection.candidate_language_complete,
+        })
+        selected_predicate_refs = tuple(sorted(set(
+            identity_record.certificate_payload["selected"]
+        )))
+        assert denial_language_digest == identity_receipt.candidate_language_digest
+        denial_universe = tuple(sorted(
+            item.object_ref for item in counterfactual_scope.object_domain.entries
+        ))
+        denial_table = {
+            candidate_ref: dict(values)
+            for candidate_ref, values in denial_projection.truth_table
+        }
+        denial_truth_table = tuple(
+            (
+                candidate_ref,
+                tuple(
+                    (object_ref, denial_table[candidate_ref][object_ref])
+                    for object_ref in denial_universe
+                ),
+            )
+            for candidate_ref in selected_predicate_refs
+        )
+        denial_evidence_refs = tuple(sorted(set(
+            support["denial_witness"].denial_evidence_refs
+        )))
+        witness = EcologicalEnvironmentDenialWitnessV1.create(
+            source_ref=participant_ref,
+            target_ref=denied_target_ref,
+            parameter_ref=support["denial_witness"].parameter_ref,
+            boundary_digest=support["denial_witness"].boundary_digest,
+            counterfactual_scope_digest=counterfactual_scope.scope_digest,
+            counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+            counterfactual_contract_ref=denial_contract.contract_ref,
+            counterfactual_projection_digest=denial_projection.projection_digest,
+            candidate_language_digest=denial_language_digest,
+            selected_predicate_refs=selected_predicate_refs,
+            universe=denial_universe,
+            truth_table=denial_truth_table,
+            denial_evidence_refs=denial_evidence_refs,
+        )
+        assert witness.validate() == ()
         witness_body = witness.body()
         assert witness_body["counterfactual_contract_ref"] == denial_contract.contract_ref
         relation_constraints = tuple(
@@ -3114,13 +3213,11 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             counterfactual_contract_payload=denial_contract.to_payload(),
             counterfactual_scope_digest=counterfactual_scope.scope_digest,
             counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
-            counterfactual_projection_digest=support["denial_projection"].projection_digest,
+            counterfactual_projection_digest=denial_projection.projection_digest,
             candidate_language_digest=identity_receipt.candidate_language_digest,
-            selected_predicate_refs=tuple(sorted(set(
-                identity_record.certificate_payload["selected"]
-            ))),
+            selected_predicate_refs=selected_predicate_refs,
             truth_table_digest=digest(witness_body["truth_table"]),
-            denial_evidence_refs=tuple(sorted(set(witness.denial_evidence_refs))),
+            denial_evidence_refs=denial_evidence_refs,
             evidence_refs=tuple(sorted(
                 set(source_identity_certificate.evidence_refs)
                 | set(witness.denial_evidence_refs)
