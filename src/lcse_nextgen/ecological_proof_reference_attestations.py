@@ -44,6 +44,8 @@ class EcologicalProofReferenceAttestation:
 
     def body(self) -> dict[str, Any]:
         def jsonable(value):
+            if isinstance(value, EcologicalProofReferenceBinding):
+                return value.body()
             if isinstance(value, Enum):
                 return value.value
             if isinstance(value, datetime):
