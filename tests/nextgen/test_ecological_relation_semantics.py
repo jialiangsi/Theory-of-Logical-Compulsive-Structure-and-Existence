@@ -11,6 +11,7 @@ from lcse_nextgen.model import FourValue
 from lcse_nextgen.open_domain_scope import SemanticBinding
 from lcse_nextgen.relation_semantics import (
     EcologicalRelationConstraint,
+    EcologicalRelationConstraintElementProofInputV2,
     EcologicalRelationKind,
     ecological_relation_assignment_digest,
     ecological_relation_availability,
@@ -110,6 +111,81 @@ def _relation_fixture(kind, *, target_extensions=None):
         for participant in participants
     }
     return scope, evidence_snapshot, constraint, identity_evidence
+
+
+def test_rsn_element_proof_v2_binds_boundaries_counterfactual_denial_and_non_substitution():
+    relation_ref = "relation:r01:element-contract-test"
+    participants = ("object:a", "object:b")
+    element = EcologicalRelationConstraintElementProofInputV2.create(
+        relation_ref=relation_ref,
+        constraint_ref="constraint:r01:element:alpha",
+        constraint_rule_ref="rule:lcse.r01.element.alpha",
+        constraint_rule_version="1.0.0",
+        constraint_rule_digest="f" * 64,
+        participant_projection_digests=(
+            ("object:a", "a" * 64),
+            ("object:b", "b" * 64),
+        ),
+        source_boundary_bindings=(
+            ("object:a", "predicate:a-core"),
+            ("object:b", "predicate:b-core"),
+        ),
+        constraint_proof_ref="proof:r01:element:alpha:derived",
+        minimality_proof_ref="proof:r01:element:alpha:denial",
+        non_substitution_proof_ref="proof:r01:element:alpha:non-substitution",
+        candidate_language_digest="c" * 64,
+        counterfactual_scope_digest="d" * 64,
+        counterfactual_evidence_snapshot_digest="e" * 64,
+        counterfactual_object_domain_digest="1" * 64,
+        counterfactual_relation_basis_digest="2" * 64,
+        ca_participant_refs=("object:a",),
+        p_id_denial_proof_refs=("proof:p-id:element-alpha-denial",),
+        substitute_candidate_refs=("constraint:r01:element:beta",),
+    )
+    assert element.validate() == ()
+    assert element.body()["counterfactual_relation_basis_digest"] == "2" * 64
+    assert "ECOLOGICAL_RSN_ELEMENT_DERIVED_DIGEST_MISMATCH" in replace(
+        element,
+        counterfactual_relation_basis_digest="3" * 64,
+    ).validate()
+
+    obligations = tuple(sorted((
+        "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
+        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
+        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+    )))
+    proof_refs = tuple(sorted((
+        element.constraint_proof_ref,
+        element.minimality_proof_ref,
+        element.non_substitution_proof_ref,
+        *element.p_id_denial_proof_refs,
+    )))
+    basis = "4" * 64
+    assignment = ecological_relation_assignment_digest(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        basis,
+        obligations,
+        proof_refs,
+        (element,),
+    )
+    constraint = EcologicalRelationConstraint(
+        constraint_ref="constraint:r01:root",
+        relation_ref=relation_ref,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        participant_refs=participants,
+        relation_constraint_basis_digest=basis,
+        proof_target_assignment_digest=assignment,
+        proof_target_contract_ref="proof-target-contract:r01:root",
+        proof_obligation_kinds=obligations,
+        required_proof_refs=proof_refs,
+        relation_constraint_element_bindings=(element,),
+    )
+    graph_domain = SimpleNamespace(
+        object_refs=frozenset(participants),
+        relation_refs=frozenset((relation_ref,)),
+    )
+    assert constraint.validate(graph_domain) == ()
 
 
 def test_boundary_exclusion_semantics_recomputes_disjoint_p_id_extensions():
