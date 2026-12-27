@@ -1389,6 +1389,7 @@ def resolve_ecological_relation_preconditions(
             binding.constraint_proof_ref,
             binding.minimality_proof_ref,
             binding.non_substitution_proof_ref,
+            *getattr(binding, "p_id_denial_proof_refs", ()),
         ))
     for value in (
         inputs.environment_parameter_proof_ref, inputs.source_core_preservation_proof_ref,
