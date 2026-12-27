@@ -171,6 +171,13 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
 
     assert binding.validate() == ()
     assert attestation.validate() == ()
+    assert (
+        "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_SCHEMA_MISMATCH"
+        in replace(
+            attestation,
+            schema_version="lcse-ecological-proof-reference-attestation/3",
+        ).validate()
+    )
     wrong_subject_binding = replace(binding, subject_ref="object:wrong-subject")
     assert (
         "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_ROOT_TARGET_CONTRACT_MISMATCH"
