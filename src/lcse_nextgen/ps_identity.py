@@ -2117,10 +2117,6 @@ class PIdIdentityProofNodeVerifier:
                 and payload.get("relation_ref") == relation_ref
                 and payload.get("denied_target_ref") == target_ref
                 and payload.get("denied_constraint_ref", "") == denied_constraint_ref
-                and payload.get("counterfactual_relation_constraint_basis_digest", "")
-                    == counterfactual_relation_constraint_basis_digest
-                and payload.get("counterfactual_relation_basis_digest", "")
-                    == counterfactual_relation_basis_digest
             ):
                 denial_refs.append(evidence_ref)
         denial_refs = tuple(sorted(set(denial_refs)))
