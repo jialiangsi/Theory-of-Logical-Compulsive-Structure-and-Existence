@@ -3141,10 +3141,21 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             ),
             key=lambda item: item.evidence_id,
         ))
+        counterfactual_revocations = tuple(sorted(
+            (
+                state["pinned_profile"].revocation_verifier.sign(
+                    item.evidence_id, item.reason_code, item.revoker_ref,
+                    item.revoked_at,
+                )
+                for item in counterfactual_snapshot.revocation_receipts
+            ),
+            key=lambda item: item.evidence_id,
+        ))
         counterfactual_snapshot = replace(
             counterfactual_snapshot,
             records=counterfactual_records,
             verification_receipts=counterfactual_receipts,
+            revocation_receipts=counterfactual_revocations,
             snapshot_digest="",
         )
         counterfactual_snapshot = replace(
@@ -3209,7 +3220,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             contract_store=denial_contract_store,
             contract_verifier=source_resolver.contract_verifier,
             evidence_verifier=source_resolver.evidence_verifier,
-            revocation_verifier=support["denial_service"].projector.resolver.revocation_verifier,
+            revocation_verifier=state["pinned_profile"].revocation_verifier,
             predicate_proposal_provider=getattr(
                 source_resolver, "predicate_proposal_provider", None,
             ),
@@ -3442,7 +3453,7 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         roundtripped_bundle = ProofReplayInputBundle.from_payload(bundle.to_payload())
         assert roundtripped_bundle.to_payload() == bundle.to_payload()
         assert roundtripped_bundle.validate() == ()
-        profile = state["profile"]
+        profile = state["pinned_profile"]
         source_attestation_status = profile._verify_p_id_attestation(
             roundtripped_bundle, nested_attestation, now,
         )
