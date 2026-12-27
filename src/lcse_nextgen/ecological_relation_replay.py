@@ -160,6 +160,13 @@ class EcologicalProofReferenceBinding:
         allowed_roles = {
             "PARTICIPANT_P_ID_IDENTITY",
             "R01_SOURCE_CORE_PRESERVATION",
+            "R01_SOURCE_NON_ALIENATION",
+            "R01_PARTICIPANT_IDENTITY_INDEPENDENCE",
+            "R01_RELATION_RSN_DERIVATION",
+            "R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING",
+            "R01_ENVIRONMENT_PARAMETER_ANCHOR",
+            "R01_TARGET_IDENTITY_INDEPENDENCE",
+            "R01_TARGET_DENIAL_COLLAPSES_SOURCE_CORE",
             "R01_DERIVED_TARGET_P_ID_DENIAL",
             "R01_RSN_ELEMENT_ESTABLISHMENT",
             "R01_RSN_ELEMENT_DENIAL_COLLAPSE",
@@ -204,19 +211,27 @@ class EcologicalProofReferenceBinding:
 def validate_r01_role_subject_bindings(
     *,
     proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...],
+    obligation_bindings: tuple[EcologicalProofObligationBinding, ...],
     element_bindings: tuple[EcologicalRelationConstraintElementProofInputV2, ...],
     environment_derivation_binding: EcologicalEnvironmentDerivationArtifactBinding | None,
     required_proof_refs: tuple[str, ...],
     relation_ref: str,
+    scope_id: str,
+    participant_refs: tuple[str, ...],
 ) -> tuple[str, ...]:
-    """Check exact R01 proof-role/subject coverage against the typed element contract."""
+    """Check each R01 proof role/subject against its canonical obligation and typed relation frame."""
     if (
         not isinstance(proof_reference_bindings, tuple)
+        or not isinstance(obligation_bindings, tuple)
         or not isinstance(element_bindings, tuple)
         or not isinstance(required_proof_refs, tuple)
+        or not isinstance(participant_refs, tuple)
         or not _ref(relation_ref)
+        or not _ref(scope_id)
         or any(not isinstance(item, EcologicalProofReferenceBinding)
                for item in proof_reference_bindings)
+        or any(not isinstance(item, EcologicalProofObligationBinding)
+               for item in obligation_bindings)
         or any(not isinstance(item, EcologicalRelationConstraintElementProofInputV2)
                for item in element_bindings)
     ):
@@ -225,16 +240,16 @@ def validate_r01_role_subject_bindings(
         item.proof_ref: (item.semantic_role, item.subject_ref)
         for item in proof_reference_bindings
     }
-    expected_roles = {}
+    element_role_by_ref = {}
     issues = []
     for element in element_bindings:
-        expected_roles[element.constraint_proof_ref] = (
+        element_role_by_ref[element.constraint_proof_ref] = (
             "R01_RSN_ELEMENT_ESTABLISHMENT", element.constraint_ref,
         )
-        expected_roles[element.minimality_proof_ref] = (
+        element_role_by_ref[element.minimality_proof_ref] = (
             "R01_RSN_ELEMENT_DENIAL_COLLAPSE", element.constraint_ref,
         )
-        expected_roles[element.non_substitution_proof_ref] = (
+        element_role_by_ref[element.non_substitution_proof_ref] = (
             "R01_RSN_ELEMENT_NON_SUBSTITUTION", element.constraint_ref,
         )
         if element.schema_version != "lcse-rsn-element-proof-input/3":
@@ -250,24 +265,149 @@ def validate_r01_role_subject_bindings(
         ):
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_DENIAL_SUBJECT_COVERAGE_MISMATCH")
         for proof_ref, participant_ref in subject_bindings:
-            expected_roles[proof_ref] = (
+            element_role_by_ref[proof_ref] = (
                 "R01_PARTICIPANT_P_ID_DENIAL", participant_ref,
             )
-    if environment_derivation_binding is not None:
-        for denial in environment_derivation_binding.denial_witness_bindings:
-            expected_roles[denial.proof_ref] = (
-                "R01_DERIVED_TARGET_P_ID_DENIAL", denial.target_ref,
-            )
-    for proof_ref in required_proof_refs:
-        if proof_ref not in expected_roles:
-            expected_roles[proof_ref] = (
-                "R01_RELATION_PROOF_OBLIGATION", relation_ref,
-            )
-    for proof_ref, expected_role in expected_roles.items():
-        if role_by_proof_ref.get(proof_ref) != expected_role:
-            issues.append("ECOLOGICAL_PROOF_ARTIFACT_ROLE_SUBJECT_SEMANTIC_MISMATCH")
-    return tuple(sorted(set(issues)))
 
+    environment = environment_derivation_binding
+    source_ref = getattr(environment, "source_ref", "")
+    target_refs = tuple(getattr(environment, "target_refs", ()))
+    parameter_ref = getattr(environment, "parameter_ref", "")
+    target_denial_by_ref = {
+        item.proof_ref: item.target_ref
+        for item in getattr(environment, "denial_witness_bindings", ())
+    }
+    for proof_ref, target_ref in target_denial_by_ref.items():
+        if role_by_proof_ref.get(proof_ref) != (
+            "R01_DERIVED_TARGET_P_ID_DENIAL", target_ref,
+        ):
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_TARGET_DENIAL_ROLE_SUBJECT_MISMATCH")
+
+    mapped_refs = tuple(sorted({
+        proof_ref for item in obligation_bindings
+        for proof_ref in item.required_proof_refs
+    }))
+    if mapped_refs != required_proof_refs:
+        issues.append("ECOLOGICAL_PROOF_ARTIFACT_OBLIGATION_ROLE_REF_COVERAGE_MISMATCH")
+
+    for obligation in obligation_bindings:
+        kind = obligation.obligation_kind
+        refs = tuple(obligation.required_proof_refs)
+        if kind == "PARTICIPANT_P_ID_VALID":
+            for proof_ref in refs:
+                role, subject = role_by_proof_ref.get(proof_ref, ("", ""))
+                if role != "PARTICIPANT_P_ID_IDENTITY" or subject not in participant_refs:
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_PARTICIPANT_IDENTITY_ROLE_SUBJECT_MISMATCH")
+        elif kind == "PARTICIPANT_IDENTITY_INDEPENDENCE":
+            subjects = []
+            for proof_ref in refs:
+                role, subject = role_by_proof_ref.get(proof_ref, ("", ""))
+                if role != "R01_PARTICIPANT_IDENTITY_INDEPENDENCE" or subject not in participant_refs:
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_PARTICIPANT_INDEPENDENCE_ROLE_SUBJECT_MISMATCH")
+                subjects.append(subject)
+            if refs and (
+                len(refs) != len(participant_refs)
+                or tuple(sorted(subjects)) != tuple(sorted(participant_refs))
+            ):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_PARTICIPANT_INDEPENDENCE_SUBJECT_COVERAGE_MISMATCH")
+        elif kind == "R_SN_DERIVED_FROM_PARTICIPANT_P_ID":
+            for proof_ref in refs:
+                actual = role_by_proof_ref.get(proof_ref, ("", ""))
+                if actual != element_role_by_ref.get(proof_ref) and actual != (
+                    "R01_RELATION_RSN_DERIVATION", relation_ref,
+                ):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_DERIVATION_ROLE_SUBJECT_MISMATCH")
+        elif kind == "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING":
+            for proof_ref in refs:
+                if role_by_proof_ref.get(proof_ref) != (
+                    "R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING", scope_id,
+                ):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCOPE_BINDING_ROLE_SUBJECT_MISMATCH")
+        elif kind == "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED":
+            expected = {
+                proof_ref: pair for proof_ref, pair in element_role_by_ref.items()
+                if pair[0] == "R01_RSN_ELEMENT_ESTABLISHMENT"
+            }
+            if set(refs) != set(expected) or any(
+                role_by_proof_ref.get(proof_ref) != expected[proof_ref]
+                for proof_ref in refs if proof_ref in expected
+            ):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_ESTABLISHMENT_ROLE_SUBJECT_MISMATCH")
+        elif kind == "RELATION_CONSTRAINT_ELEMENTS_MINIMAL":
+            expected = {
+                proof_ref: pair for proof_ref, pair in element_role_by_ref.items()
+                if pair[0] in {
+                    "R01_RSN_ELEMENT_DENIAL_COLLAPSE",
+                    "R01_PARTICIPANT_P_ID_DENIAL",
+                }
+            }
+            if set(refs) != set(expected) or any(
+                role_by_proof_ref.get(proof_ref) != expected[proof_ref]
+                for proof_ref in refs if proof_ref in expected
+            ):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_MINIMALITY_ROLE_SUBJECT_MISMATCH")
+        elif kind == "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE":
+            expected = {
+                proof_ref: pair for proof_ref, pair in element_role_by_ref.items()
+                if pair[0] == "R01_RSN_ELEMENT_NON_SUBSTITUTION"
+            }
+            if set(refs) != set(expected) or any(
+                role_by_proof_ref.get(proof_ref) != expected[proof_ref]
+                for proof_ref in refs if proof_ref in expected
+            ):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_NON_SUBSTITUTION_ROLE_SUBJECT_MISMATCH")
+        elif kind == "ENVIRONMENT_PARAMETER_ANCHORED":
+            for proof_ref in refs:
+                if role_by_proof_ref.get(proof_ref) != (
+                    "R01_ENVIRONMENT_PARAMETER_ANCHOR", parameter_ref,
+                ):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_PARAMETER_ROLE_SUBJECT_MISMATCH")
+        elif kind == "SOURCE_CORE_PRESERVED":
+            for proof_ref in refs:
+                if role_by_proof_ref.get(proof_ref) != (
+                    "R01_SOURCE_CORE_PRESERVATION", source_ref,
+                ):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_SOURCE_CORE_ROLE_SUBJECT_MISMATCH")
+        elif kind == "SOURCE_NON_ALIENATION":
+            for proof_ref in refs:
+                if role_by_proof_ref.get(proof_ref) != (
+                    "R01_SOURCE_NON_ALIENATION", source_ref,
+                ):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_SOURCE_NON_ALIENATION_ROLE_SUBJECT_MISMATCH")
+        elif kind == "TARGETS_INDEPENDENT":
+            subjects = []
+            for proof_ref in refs:
+                role, subject = role_by_proof_ref.get(proof_ref, ("", ""))
+                if role != "R01_TARGET_IDENTITY_INDEPENDENCE" or subject not in (*target_refs, relation_ref):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_TARGET_INDEPENDENCE_ROLE_SUBJECT_MISMATCH")
+                subjects.append(subject)
+            if refs and not (
+                (len(refs) == len(target_refs) and tuple(sorted(subjects)) == tuple(sorted(target_refs)))
+                or (len(refs) == 1 and subjects == [relation_ref])
+            ):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_TARGET_INDEPENDENCE_SUBJECT_COVERAGE_MISMATCH")
+        elif kind == "TARGET_DENIAL_COLLAPSES_SOURCE_CORE":
+            subjects = []
+            for proof_ref in refs:
+                role, subject = role_by_proof_ref.get(proof_ref, ("", ""))
+                if role != "R01_TARGET_DENIAL_COLLAPSES_SOURCE_CORE" or subject not in (*target_refs, relation_ref):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_TARGET_COLLAPSE_ROLE_SUBJECT_MISMATCH")
+                subjects.append(subject)
+            if refs and not (
+                (len(refs) == len(target_refs) and tuple(sorted(subjects)) == tuple(sorted(target_refs)))
+                or (len(refs) == 1 and subjects == [relation_ref])
+            ):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_TARGET_COLLAPSE_SUBJECT_COVERAGE_MISMATCH")
+        else:
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_OBLIGATION_ROLE_UNSUPPORTED")
+
+    for proof_ref in required_proof_refs:
+        role, subject = role_by_proof_ref.get(proof_ref, ("", ""))
+        if not role or not subject or role in {
+            "R01_RELATION_PROOF_OBLIGATION", "R01_GENERIC_REQUIRED_PROOF",
+        }:
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_ROLE_SUBJECT_REQUIRED")
+    return tuple(sorted(set(issues)))
 
 @dataclass(frozen=True)
 class EcologicalParticipantIdentityProofBinding:
