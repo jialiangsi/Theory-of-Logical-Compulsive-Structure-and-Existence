@@ -1700,7 +1700,7 @@ class PIdIdentityProofNodeVerifier:
             return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_SOURCE_EVIDENCE_NOT_REVOKED")
 
         projector = self.identity_service.projector
-        source_resolver = getattr(projector, "source_resolver", None)
+        source_resolver = getattr(projector, "resolver", None)
         if (
             source_resolver is None
             or projector.verify_integrity() is not True
