@@ -744,7 +744,9 @@ class ProofReplayInputBundle:
                         or frame_scope.semantic_domain != base.semantic_domain
                         or frame_scope.target_ref != base.target_ref
                         or frame_scope.claim_ref != base.claim_ref
-                        or frame_scope.related_claim_refs != base.related_claim_refs
+                        or not set(base.related_claim_refs).issubset(
+                            set(frame_scope.related_claim_refs)
+                        )
                         or frame_scope.rule_snapshot_ref != base.rule_snapshot_ref
                         or frame_scope.rule_version != base.rule_version
                         or frame_scope.assumptions != base.assumptions
