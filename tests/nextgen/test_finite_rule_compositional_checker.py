@@ -1034,6 +1034,7 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
     witness_body = {
         "source_ref": STRUCTURE,
         "target_ref": "object:denied",
+        "denied_target_ref": "object:denied",
         "relation_ref": "relation:counterfactual-checker",
         "counterfactual_contract_ref": counterfactual_contract_ref,
         "counterfactual_scope_digest": scope.scope_digest,

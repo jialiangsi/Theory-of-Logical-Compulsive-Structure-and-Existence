@@ -862,7 +862,13 @@ class HMACReferenceTrustProfile:
             ):
                 if (
                     bundle.ecological_proof_reference_attestations
-                    and bundle.source_proof_target_contract is None
+                    and not (
+                        bundle.source_proof_target_contract is not None
+                        and any(
+                            node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+                            for node in bundle.certificate.nodes
+                        )
+                    )
                 ):
                     return False
                 # Source-proof tasks replay their own typed source certificate;

@@ -1533,7 +1533,10 @@ def test_environment_denial_certificate_references_signed_identity_and_replays_c
     )
     assert denial_result.status == "PROVEN", denial_result
 
-    source_identity_verifier = PIdIdentityProofNodeVerifier(support["expanded_service"])
+    from copy import copy
+    node_identity_service = copy(support["expanded_service"])
+    node_identity_service.projector = support["denial_service"].projector
+    source_identity_verifier = PIdIdentityProofNodeVerifier(node_identity_service)
     source_claim = next(
         item for item in support["counterfactual_snapshot"].claims
         if item.claim_id == denial_node.claim_ref
