@@ -473,8 +473,14 @@ def _verify_environment_denial_witness(
     source_scope = getattr(attestation, "source_scope_snapshot", None)
     source_evidence = getattr(attestation, "source_evidence_snapshot", None)
     source_certificate = getattr(attestation, "source_certificate", None)
-    if source_scope is None or source_evidence is None or source_certificate is None:
+    source_proof = getattr(attestation, "source_proof", None)
+    source_receipt = getattr(attestation, "source_revalidation_receipt", None)
+    source_replay_bundle_digest = getattr(attestation, "source_replay_bundle_digest", None)
+    if source_scope is None or source_certificate is None:
         return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_NOT_FORMALIZED"
+    certificate_validator = getattr(source_certificate, "validate", None)
+    if callable(certificate_validator) and certificate_validator():
+        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_CERTIFICATE_INVALID"
     root_node_ref = getattr(source_certificate, "root_node_ref", "")
     nodes = tuple(getattr(source_certificate, "nodes", ()))
     roots = tuple(node for node in nodes if getattr(node, "node_ref", None) == root_node_ref)
@@ -576,14 +582,73 @@ def _verify_environment_denial_witness(
     evidence_refs = {
         item.evidence_ref for item in getattr(source_scope.evidence_domain, "entries", ())
     }
-    snapshot_refs = {
-        getattr(item, "evidence_id", "") for item in getattr(source_evidence, "records", ())
-    }
-    if (
-        not set(witness.denial_evidence_refs).issubset(evidence_refs)
-        or not set(witness.denial_evidence_refs).issubset(snapshot_refs)
-    ):
+    if not set(witness.denial_evidence_refs).issubset(evidence_refs):
         return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_DENIAL_EVIDENCE_OUT_OF_SCOPE"
+
+    if source_evidence is not None:
+        snapshot_validator = getattr(source_evidence, "validate", None)
+        if callable(snapshot_validator) and snapshot_validator():
+            return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_EVIDENCE_SNAPSHOT_INVALID"
+        snapshot_refs = {
+            getattr(item, "evidence_id", "") for item in getattr(source_evidence, "records", ())
+        }
+        if (
+            getattr(source_evidence, "snapshot_digest", None)
+                != witness.counterfactual_evidence_snapshot_digest
+            or not set(witness.denial_evidence_refs).issubset(snapshot_refs)
+        ):
+            return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_DENIAL_EVIDENCE_OUT_OF_SCOPE"
+    else:
+        # Typed local-proof attestations deliberately do not embed a second
+        # EvidenceStoreSnapshot. The independently replayed source task binds
+        # its evidence through the signed V6 receipt and the source certificate.
+        receipt_status = getattr(
+            getattr(source_receipt, "status", None), "value",
+            getattr(source_receipt, "status", None),
+        )
+        proof_scope = getattr(source_proof, "scope", None)
+        proof_evidence_refs = tuple(getattr(source_proof, "evidence_refs", ()))
+        certificate_evidence_refs = tuple(getattr(source_certificate, "evidence_refs", ()))
+        if (
+            source_proof is None or source_receipt is None
+            or receipt_status != "PASS"
+            or not isinstance(source_replay_bundle_digest, str)
+            or len(source_replay_bundle_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in source_replay_bundle_digest)
+            or getattr(source_proof, "proof_ref", None)
+                != getattr(source_certificate, "proof_ref", None)
+            or getattr(source_proof, "certificate_digest", None)
+                != getattr(source_certificate, "certificate_digest", None)
+            or getattr(proof_scope, "scope_digest", None)
+                != getattr(source_scope.to_local_scope(), "scope_digest", None)
+            or tuple(sorted(set(proof_evidence_refs))) != proof_evidence_refs
+            or proof_evidence_refs != certificate_evidence_refs
+            or not set(witness.denial_evidence_refs).issubset(proof_evidence_refs)
+            or getattr(source_receipt, "certificate_digest", None)
+                != getattr(source_certificate, "certificate_digest", None)
+            or getattr(source_receipt, "input_bundle_digest", None)
+                != source_replay_bundle_digest
+            or tuple(getattr(source_receipt, "evidence_refs", ())) != certificate_evidence_refs
+            or tuple(getattr(source_receipt, "dependency_refs", ()))
+                != tuple(getattr(source_proof, "dependency_refs", ()))
+            or tuple(getattr(source_receipt, "assumption_refs", ()))
+                != tuple(getattr(source_certificate, "assumption_refs", ()))
+        ):
+            return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_V6_SOURCE_RECEIPT_NOT_VERIFIED"
+        assignment = output.get("assignment") if isinstance(output, Mapping) else None
+        raw_truth_table = raw_witness.get("truth_table") if isinstance(raw_witness, Mapping) else None
+        if not isinstance(assignment, Mapping) or (
+            assignment.get("counterfactual_scope_digest") != witness.counterfactual_scope_digest
+            or assignment.get("counterfactual_evidence_snapshot_digest")
+                != witness.counterfactual_evidence_snapshot_digest
+            or assignment.get("counterfactual_projection_digest") is None
+            or assignment.get("counterfactual_candidate_language_digest")
+                != witness.candidate_language_digest
+            or tuple(assignment.get("counterfactual_selected_predicate_refs", ()))
+                != witness.selected_predicate_refs
+            or assignment.get("counterfactual_truth_table_digest") != digest(raw_truth_table)
+        ):
+            return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_V6_SOURCE_OUTPUT_BINDING_MISMATCH"
     return True, ""
 
 

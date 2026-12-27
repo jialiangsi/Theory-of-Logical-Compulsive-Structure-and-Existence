@@ -506,6 +506,12 @@ def _world():
         "structure_ref": "structure:environment-denial:B",
         "assignment": {
             "environment_denial_witness_digest": digest(denial_witness.body()),
+            "counterfactual_scope_digest": denial_scope_digest,
+            "counterfactual_evidence_snapshot_digest": counterfactual_snapshot.snapshot_digest,
+            "counterfactual_projection_digest": denial_projection.projection_digest,
+            "counterfactual_candidate_language_digest": denial_language_digest,
+            "counterfactual_selected_predicate_refs": selected_predicates,
+            "counterfactual_truth_table_digest": digest(denial_witness.body()["truth_table"]),
         },
         "effect": "LOCAL_PROOF:PROVEN",
     }
@@ -710,15 +716,45 @@ def _world():
             source_certificate = SimpleNamespace(
                 root_node_ref=generic_root.node_ref, nodes=(generic_root,),
             )
+        source_proof = None
+        source_revalidation_receipt = None
+        source_replay_bundle_digest = ""
+        if source_scope is not None:
+            local_scope = source_scope.to_local_scope()
+            source_replay_bundle_digest = digest({
+                "proof_ref": proof_ref,
+                "certificate_digest": source_certificate.certificate_digest,
+                "scope_digest": local_scope.scope_digest,
+                "evidence_snapshot_digest": source_evidence.snapshot_digest,
+            })
+            source_proof = SimpleNamespace(
+                proof_ref=proof_ref,
+                scope=local_scope,
+                certificate_digest=source_certificate.certificate_digest,
+                evidence_refs=source_certificate.evidence_refs,
+                assumption_refs=source_certificate.assumption_refs,
+                dependency_refs=(),
+            )
+            source_revalidation_receipt = SimpleNamespace(
+                status="PASS",
+                certificate_digest=source_certificate.certificate_digest,
+                input_bundle_digest=source_replay_bundle_digest,
+                evidence_refs=source_certificate.evidence_refs,
+                assumption_refs=source_certificate.assumption_refs,
+                dependency_refs=(),
+            )
         return SimpleNamespace(
             relation_ref=RELATION_REF,
             binding=SimpleNamespace(
                 source_kind="LOCAL_PROOF_CERTIFICATE", proof_ref=proof_ref,
             ),
             parent_proof_ref="",
+            source_proof=source_proof,
             source_certificate=source_certificate,
             source_scope_snapshot=source_scope,
             source_evidence_snapshot=source_evidence,
+            source_revalidation_receipt=source_revalidation_receipt,
+            source_replay_bundle_digest=source_replay_bundle_digest,
         )
 
     direct_participant_p_id_refs = set(participant_p_id_proof_refs)
@@ -869,6 +905,14 @@ def _world():
         "verified_proof_refs": constraint.required_proof_refs,
         "verified_p_id_receipt_refs": verified_receipts,
         "relation_certificate": relation_certificate,
+        "environment_parameter_boundary": boundary,
+        "expanded_universe": tuple(sorted(
+            item.object_ref for item in expanded_scope.object_domain.entries
+        )),
+        "expanded_source_projection": expanded_source_projection,
+        "counterfactual_scope": denial_scope,
+        "counterfactual_evidence_snapshot": counterfactual_snapshot,
+        "counterfactual_projection": denial_projection,
     }
 
 
