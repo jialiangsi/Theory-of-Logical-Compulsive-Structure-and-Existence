@@ -738,6 +738,10 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     forged_b_attestation = replace(
         attestation_b, source_certificate=forged_b_certificate,
     )
+    assert (
+        "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_ROOT_TARGET_CONTRACT_MISMATCH"
+        in forged_b_attestation.validate()
+    )
     assert profile.verify_ecological_artifacts(SimpleNamespace(
         **{**vars(bundle), "ecological_proof_reference_attestations": tuple(
             forged_b_attestation if item is attestation_b else item
