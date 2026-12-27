@@ -987,19 +987,16 @@ def build_ecological_relation_proof_target_contract(
 def ecological_relation_availability(
     kind: EcologicalRelationKind,
 ) -> EcologicalRelationAvailability:
-    """Expose which ecological relation kinds have executable semantics.
+    """Expose the source taxonomy without pretending its derivation engine exists.
 
-    Formalized means that a versioned semantic verifier exists; it does not
-    imply positive V6 replay, durable admission, SIR handoff or production
-    availability. LOGICAL_ABSOLUTE_DOMAIN remains a reserved independent-rank
-    placeholder and must not be instantiated as a same-rank ecological edge.
+    LOGICAL_ABSOLUTE_DOMAIN is a reserved independent-rank placeholder in the
+    tool text. It must not be instantiated as a same-rank ecological edge.
     """
     if not isinstance(kind, EcologicalRelationKind):
         raise TypeError("ECOLOGICAL_RELATION_KIND_INVALID")
     if kind is EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN:
         return EcologicalRelationAvailability.RESERVED_NON_OPERATIONAL
     if kind in {
-        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         EcologicalRelationKind.BOUNDARY_EXCLUSION,
         EcologicalRelationKind.BINARY_OPPOSITION,
     }:

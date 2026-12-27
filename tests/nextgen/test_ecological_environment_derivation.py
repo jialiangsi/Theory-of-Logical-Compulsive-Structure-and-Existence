@@ -5,7 +5,6 @@ from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.ecological_relation_semantics import (
     EcologicalEnvironmentDenialWitnessV1,
     EcologicalRelationSemanticStatus,
-    verify_ecological_relation_semantics,
     _environment_derivation_semantics,
     _participant_projection,
     _projection_digest,
@@ -1234,32 +1233,13 @@ def _replace_relation_obligation_witness(args, obligation_kind, subject_ref, mut
 
 def test_environment_derivation_recomputes_source_p_id_preservation_and_target_independence():
     args = _world()
-    private_result = _environment_derivation_semantics(**args)
-    assert private_result.status is EcologicalRelationSemanticStatus.PROVEN, private_result.issues
-    assert dict(private_result.participant_extensions) == {
+    result = _environment_derivation_semantics(**args)
+    assert result.status is EcologicalRelationSemanticStatus.PROVEN, result.issues
+    assert dict(result.participant_extensions) == {
         "object:a": ("object:a",),
         "object:b": ("object:b",),
     }
-    assert len(private_result.proof_digest) == 64
-
-    # Rebuild the same twelve-obligation proof inputs as the canonical typed
-    # schema/5 artifact and ProofCertificateV2, then exercise the public
-    # semantic verifier rather than only its private kernel.
-    artifact, certificate, _target_contract, _evidence_snapshot, _rule_snapshot = (
-        _build_typed_r01_artifact(args)
-    )
-    public_result = verify_ecological_relation_semantics(
-        **{
-            **args,
-            "artifact": artifact,
-            "relation_certificate": certificate,
-        },
-    )
-    assert public_result.status is EcologicalRelationSemanticStatus.PROVEN, public_result.issues
-    assert public_result.proof_digest == private_result.proof_digest
-    assert dict(public_result.participant_extensions) == dict(
-        private_result.participant_extensions,
-    )
+    assert len(result.proof_digest) == 64
 
 
 def test_environment_derivation_is_inconclusive_without_baseline_attestation():

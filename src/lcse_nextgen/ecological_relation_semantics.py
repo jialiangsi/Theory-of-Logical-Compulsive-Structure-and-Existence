@@ -1,10 +1,8 @@
-"""Versioned semantics for the currently formalized ecological relation kinds.
+"""Bounded finite semantics for selected ecological relation kinds.
 
-Environment derivation is recomputed from its typed schema/5 artifact,
-baseline/current P_id evidence, source-proof closure and per-target denial
-witnesses. Boundary exclusion and binary opposition remain bounded to a
-closed, frozen OpenDomain object universe. Other relation kinds are
-explicitly inconclusive.
+Only boundary exclusion and binary opposition are formalized here. Their
+claims are limited to a closed, frozen OpenDomain object universe. All other
+ecological relation kinds remain explicitly inconclusive.
 """
 from __future__ import annotations
 
@@ -17,8 +15,10 @@ from .eag_ps import digest
 from .model import FourValue
 from .relation_semantics import (
     EcologicalEnvironmentParameterBoundaryV1,
+    EcologicalRelationAvailability,
     EcologicalRelationKind,
     EcologicalRelationConstraint,
+    ecological_relation_availability,
 )
 
 SEMANTICS_VERSION = "LCSE-ECOLOGICAL-RELATION-SEM/0.1.0"
@@ -1605,6 +1605,15 @@ def verify_ecological_relation_semantics(
     """
     kind = getattr(constraint.relation_kind, "value", constraint.relation_kind)
     if kind == EcologicalRelationKind.ENVIRONMENT_DERIVATION.value:
+        if ecological_relation_availability(
+            EcologicalRelationKind.ENVIRONMENT_DERIVATION
+        ) is not EcologicalRelationAvailability.FORMALIZED:
+            return _make_result(
+                EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                "rule:lcse.ecological.unformalized",
+                constraint, scope_snapshot, evidence_snapshot_digest,
+                issues=("ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED",),
+            )
         return _environment_derivation_semantics(
             constraint=constraint,
             scope_snapshot=scope_snapshot,
