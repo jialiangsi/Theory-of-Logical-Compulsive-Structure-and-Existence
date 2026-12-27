@@ -840,6 +840,13 @@ class HMACReferenceTrustProfile:
             or contract.expected_structure_ref != root.output_structure.get("structure_ref")
             or contract.expected_effect != root.output_structure.get("effect")
             or contract.expected_assignment_digest != digest(assignment)
+            or (
+                bool(attestation.binding.semantic_role)
+                and (
+                    assignment.get("semantic_role") != attestation.binding.semantic_role
+                    or assignment.get("subject_ref") != attestation.binding.subject_ref
+                )
+            )
             or tuple(contract.required_assumption_refs) != tuple(certificate.assumption_refs)
             or not self.target_contract_verifier.verify(contract, now=now)
         ):
