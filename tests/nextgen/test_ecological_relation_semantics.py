@@ -1109,6 +1109,14 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
         ("proof:r01:element:denial-collapse", "R01_RSN_ELEMENT_DENIAL_COLLAPSE", element.constraint_ref),
         ("proof:r01:element:non-substitution", "R01_RSN_ELEMENT_NON_SUBSTITUTION", element.constraint_ref),
         ("proof:r01:element:p-id-denial:a", "R01_PARTICIPANT_P_ID_DENIAL", "object:a"),
+        ("proof:r01:participant-independence:a", "R01_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:a"),
+        ("proof:r01:participant-independence:b", "R01_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:b"),
+        ("proof:r01:scope-binding", "R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING", "scope:r01:role-subject"),
+        ("proof:r01:parameter-anchor", "R01_ENVIRONMENT_PARAMETER_ANCHOR", "parameter:r01:environment"),
+        ("proof:r01:source-core", "R01_SOURCE_CORE_PRESERVATION", "object:a"),
+        ("proof:r01:source-non-alienation", "R01_SOURCE_NON_ALIENATION", "object:a"),
+        ("proof:r01:target-independence:b", "R01_TARGET_IDENTITY_INDEPENDENCE", "object:b"),
+        ("proof:r01:target-denial:b", "R01_DERIVED_TARGET_P_ID_DENIAL", "object:b"),
     )
     bindings = tuple(
         EcologicalProofReferenceBinding(
@@ -1142,8 +1150,16 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
             expected_output_digests=("e" * 64,),
         )
     obligations = (
+        obligation("PARTICIPANT_P_ID_VALID", ()),
+        obligation("PARTICIPANT_IDENTITY_INDEPENDENCE", (
+            "proof:r01:participant-independence:a",
+            "proof:r01:participant-independence:b",
+        )),
         obligation("R_SN_DERIVED_FROM_PARTICIPANT_P_ID", (
             "proof:r01:element:established",
+        )),
+        obligation("SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING", (
+            "proof:r01:scope-binding",
         )),
         obligation("RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED", (
             "proof:r01:element:established",
@@ -1155,12 +1171,29 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
         obligation("RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE", (
             "proof:r01:element:non-substitution",
         )),
+        obligation("ENVIRONMENT_PARAMETER_ANCHORED", (
+            "proof:r01:parameter-anchor",
+        )),
+        obligation("SOURCE_CORE_PRESERVED", ("proof:r01:source-core",)),
+        obligation("SOURCE_NON_ALIENATION", ("proof:r01:source-non-alienation",)),
+        obligation("TARGETS_INDEPENDENT", ("proof:r01:target-independence:b",)),
+        obligation("TARGET_DENIAL_COLLAPSES_SOURCE_CORE", ("proof:r01:target-denial:b",)),
     )
     assert validate_r01_role_subject_bindings(
         proof_reference_bindings=bindings,
         obligation_bindings=obligations,
         element_bindings=(element,),
-        environment_derivation_binding=None,
+        environment_derivation_binding=SimpleNamespace(
+            source_ref="object:a",
+            target_refs=("object:b",),
+            parameter_ref="parameter:r01:environment",
+            denial_witness_bindings=(
+                SimpleNamespace(
+                    proof_ref="proof:r01:target-denial:b",
+                    target_ref="object:b",
+                ),
+            ),
+        ),
         required_proof_refs=proof_refs,
         relation_ref=element.relation_ref,
         scope_id="scope:r01:role-subject",
@@ -1176,7 +1209,17 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
             proof_reference_bindings=forged,
             obligation_bindings=obligations,
             element_bindings=(element,),
-            environment_derivation_binding=None,
+            environment_derivation_binding=SimpleNamespace(
+                source_ref="object:a",
+                target_refs=("object:b",),
+                parameter_ref="parameter:r01:environment",
+                denial_witness_bindings=(
+                    SimpleNamespace(
+                        proof_ref="proof:r01:target-denial:b",
+                        target_ref="object:b",
+                    ),
+                ),
+            ),
             required_proof_refs=proof_refs,
             relation_ref=element.relation_ref,
             scope_id="scope:r01:role-subject",
