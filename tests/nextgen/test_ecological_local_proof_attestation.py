@@ -1,5 +1,6 @@
 from dataclasses import replace
 from datetime import timedelta
+from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
 from types import SimpleNamespace
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
