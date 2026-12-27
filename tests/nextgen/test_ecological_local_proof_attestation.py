@@ -3607,7 +3607,6 @@ def test_p_id_counterfactual_denial_certificate_binds_exact_rsn_frame_digests():
         selected_predicate_refs=selected_predicates,
         truth_table_digest=digest(truth_table),
         denial_evidence_refs=denial_refs,
-        denial_evidence_refs_digest=digest(denial_refs),
         evidence_refs=("evidence:denial:element-alpha", "evidence:identity"),
         witness_body=witness_body,
         checker_version="v6",
