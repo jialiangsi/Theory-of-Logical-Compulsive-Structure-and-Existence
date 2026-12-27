@@ -143,6 +143,10 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             # Local-proof attestations bind the exact source replay scope in
             # schema v3. Older P_id attestations omit this optional field.
             value.setdefault("source_revalidation_scope", None)
+        if annotation.__name__ == "EcologicalRelationProofArtifact":
+            # Schema/6 adds the typed R(S_n) element-contract digest; older
+            # persisted relation artifacts remain byte-compatible.
+            value.setdefault("relation_constraint_element_bindings_digest", "")
         if set(value) != declared:
             raise ValueError("PROOF_REPLAY_BUNDLE_DATACLASS_FIELDS_INVALID")
         hydrated_fields = {}
