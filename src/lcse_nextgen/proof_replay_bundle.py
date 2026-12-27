@@ -149,11 +149,16 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             # schema v3. Older P_id attestations omit this optional field.
             value.setdefault("source_revalidation_scope", None)
         if annotation.__name__ == "EcologicalRelationProofArtifact":
-            # Schema/6 adds the typed R(S_n) element-contract digest; older
-            # persisted relation artifacts remain byte-compatible. The
-            # content-addressed artifact_ref is derived from body() and is
-            # intentionally not serialized into that body.
+            # Relation artifact bodies are schema-versioned projections of
+            # the dataclass. Restore omitted optional/derived fields from their
+            # declared defaults; do not weaken exact-shape checks for any
+            # serialized field.
+            value.setdefault("proof_reference_bindings", [])
+            value.setdefault("scope_snapshot_digest", "")
+            value.setdefault("environment_derivation_binding", None)
             value.setdefault("relation_constraint_element_bindings_digest", "")
+            # artifact_ref is content-addressed from body() and is never
+            # serialized into that body.
             value.setdefault("artifact_ref", "")
         if set(value) != declared:
             missing = sorted(declared - set(value))
