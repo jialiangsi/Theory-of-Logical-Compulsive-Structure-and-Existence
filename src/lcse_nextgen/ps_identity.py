@@ -1594,6 +1594,7 @@ class PIdIdentityProofNodeVerifier:
         expected_truth_table_digest: str,
         expected_contract_ref: str = "",
         expected_relation_ref: str = "",
+        expected_revocation_reason_code: str = "COUNTERFACTUAL_TARGET_DENIAL",
         now: datetime | None = None,
     ) -> PIdCounterfactualDenialVerification:
         """Recompute A's P_id projection in the target-denial counterfactual frame.
@@ -1710,10 +1711,15 @@ class PIdIdentityProofNodeVerifier:
         evidence_domain_by_ref = {
             item.evidence_ref: item for item in scope_snapshot.evidence_domain.entries
         }
+        if (
+            not isinstance(expected_revocation_reason_code, str)
+            or not expected_revocation_reason_code.strip()
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_REVOCATION_REASON_INVALID")
         revocation_receipts = tuple(
             receipt for receipt in getattr(evidence_snapshot, "revocation_receipts", ())
             if receipt.evidence_id in source_evidence_refs
-            and receipt.reason_code == "COUNTERFACTUAL_TARGET_DENIAL"
+            and receipt.reason_code == expected_revocation_reason_code
         )
         if not revocation_receipts:
             return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_SOURCE_EVIDENCE_NOT_REVOKED")
@@ -1894,6 +1900,7 @@ class PIdIdentityProofNodeVerifier:
         scope_snapshot: OpenDomainScopeSnapshot,
         evidence_snapshot: Any,
         claim: Any,
+        denied_constraint_ref: str = "",
         now: datetime | None = None,
     ) -> PIdCounterfactualDenialVerification:
         """Replay a typed denial node from an authenticated P_ID receipt premise."""
@@ -1933,6 +1940,7 @@ class PIdIdentityProofNodeVerifier:
         source_ref = assignment.get("source_ref")
         target_ref = assignment.get("denied_target_ref")
         relation_ref = assignment.get("relation_ref")
+        assignment_denied_constraint_ref = assignment.get("denied_constraint_ref", "")
         receipt_ref = assignment.get("source_identity_receipt_ref")
         proof_ref = assignment.get("source_identity_proof_ref")
         if (
@@ -1952,6 +1960,14 @@ class PIdIdentityProofNodeVerifier:
             or scope_snapshot.scope_digest != assignment.get("counterfactual_scope_digest")
             or evidence_snapshot.snapshot_digest
                 != assignment.get("counterfactual_evidence_snapshot_digest")
+            or assignment_denied_constraint_ref != denied_constraint_ref
+            or (
+                denied_constraint_ref
+                and (
+                    not isinstance(denied_constraint_ref, str)
+                    or not denied_constraint_ref.startswith("constraint:")
+                )
+            )
         ):
             return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_REFERENCE_BINDING_MISMATCH")
 
@@ -2087,6 +2103,7 @@ class PIdIdentityProofNodeVerifier:
                 and isinstance(payload, Mapping)
                 and payload.get("relation_ref") == relation_ref
                 and payload.get("denied_target_ref") == target_ref
+                and payload.get("denied_constraint_ref", "") == denied_constraint_ref
             ):
                 denial_refs.append(evidence_ref)
         denial_refs = tuple(sorted(set(denial_refs)))
@@ -2108,5 +2125,9 @@ class PIdIdentityProofNodeVerifier:
             expected_truth_table_digest=assignment["counterfactual_truth_table_digest"],
             expected_contract_ref=contract.contract_ref,
             expected_relation_ref=relation_ref,
+            expected_revocation_reason_code=(
+                "COUNTERFACTUAL_RELATION_ELEMENT_DENIAL"
+                if denied_constraint_ref else "COUNTERFACTUAL_TARGET_DENIAL"
+            ),
             now=instant,
         )
