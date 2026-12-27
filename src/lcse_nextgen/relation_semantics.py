@@ -269,6 +269,245 @@ class EcologicalRelationConstraintElementProofInput:
 
 
 @dataclass(frozen=True)
+class EcologicalRelationConstraintElementProofInputV2:
+    """A versioned R(S_n) element contract with boundary and A10-3 denial binding.
+
+    The three source proof refs are not accepted as opaque labels: the enclosing
+    schema/6 relation artifact must bind each source certificate to this exact
+    element, its role, and the frozen counterfactual frame.
+    """
+
+    relation_ref: str
+    constraint_ref: str
+    constraint_rule_ref: str
+    constraint_rule_version: str
+    constraint_rule_digest: str
+    participant_projection_digests: tuple[tuple[str, str], ...]
+    source_boundary_bindings: tuple[tuple[str, str], ...]
+    source_boundary_digest: str
+    inter_structure_boundary_digest: str
+    constraint_body_digest: str
+    constraint_proof_ref: str
+    minimality_proof_ref: str
+    non_substitution_proof_ref: str
+    candidate_language_digest: str
+    counterfactual_scope_digest: str
+    counterfactual_evidence_snapshot_digest: str
+    counterfactual_object_domain_digest: str
+    ca_participant_refs: tuple[str, ...]
+    p_id_denial_proof_refs: tuple[str, ...]
+    denial_witness_digest: str
+    substitute_candidate_refs: tuple[str, ...]
+    candidate_coverage_digest: str
+    non_substitution_witness_digest: str
+    schema_version: str = "lcse-rsn-element-proof-input/2"
+
+    @staticmethod
+    def _digest_valid(value: object) -> bool:
+        return (
+            isinstance(value, str) and len(value) == 64
+            and all(char in "0123456789abcdef" for char in value)
+        )
+
+    def body(self) -> dict[str, object]:
+        return {
+            "schema_version": self.schema_version,
+            "relation_ref": self.relation_ref,
+            "constraint_ref": self.constraint_ref,
+            "constraint_rule_ref": self.constraint_rule_ref,
+            "constraint_rule_version": self.constraint_rule_version,
+            "constraint_rule_digest": self.constraint_rule_digest,
+            "participant_projection_digests": [
+                [ref, value] for ref, value in self.participant_projection_digests
+            ],
+            "source_boundary_bindings": [
+                [participant_ref, predicate_ref]
+                for participant_ref, predicate_ref in self.source_boundary_bindings
+            ],
+            "source_boundary_digest": self.source_boundary_digest,
+            "inter_structure_boundary_digest": self.inter_structure_boundary_digest,
+            "constraint_body_digest": self.constraint_body_digest,
+            "constraint_proof_ref": self.constraint_proof_ref,
+            "minimality_proof_ref": self.minimality_proof_ref,
+            "non_substitution_proof_ref": self.non_substitution_proof_ref,
+            "candidate_language_digest": self.candidate_language_digest,
+            "counterfactual_scope_digest": self.counterfactual_scope_digest,
+            "counterfactual_evidence_snapshot_digest": self.counterfactual_evidence_snapshot_digest,
+            "counterfactual_object_domain_digest": self.counterfactual_object_domain_digest,
+            "ca_participant_refs": list(self.ca_participant_refs),
+            "p_id_denial_proof_refs": list(self.p_id_denial_proof_refs),
+            "denial_witness_digest": self.denial_witness_digest,
+            "substitute_candidate_refs": list(self.substitute_candidate_refs),
+            "candidate_coverage_digest": self.candidate_coverage_digest,
+            "non_substitution_witness_digest": self.non_substitution_witness_digest,
+        }
+
+    def validate(self) -> tuple[str, ...]:
+        issues: list[str] = []
+        if self.schema_version != "lcse-rsn-element-proof-input/2":
+            issues.append("ECOLOGICAL_RSN_ELEMENT_SCHEMA_VERSION_INVALID")
+        for name, value, prefix in (
+            ("RELATION_REF", self.relation_ref, "relation:"),
+            ("CONSTRAINT_REF", self.constraint_ref, "constraint:"),
+            ("CONSTRAINT_RULE_REF", self.constraint_rule_ref, "rule:"),
+            ("CONSTRAINT_PROOF_REF", self.constraint_proof_ref, "proof:"),
+            ("MINIMALITY_PROOF_REF", self.minimality_proof_ref, "proof:"),
+            ("NON_SUBSTITUTION_PROOF_REF", self.non_substitution_proof_ref, "proof:"),
+        ):
+            if not isinstance(value, str) or not value.startswith(prefix) or not value.strip():
+                issues.append("ECOLOGICAL_RSN_ELEMENT_" + name + "_INVALID")
+        if not isinstance(self.constraint_rule_version, str) or not self.constraint_rule_version.strip():
+            issues.append("ECOLOGICAL_RSN_ELEMENT_RULE_VERSION_INVALID")
+        digest_fields = (
+            self.constraint_rule_digest,
+            self.source_boundary_digest,
+            self.inter_structure_boundary_digest,
+            self.constraint_body_digest,
+            self.candidate_language_digest,
+            self.counterfactual_scope_digest,
+            self.counterfactual_evidence_snapshot_digest,
+            self.counterfactual_object_domain_digest,
+            self.denial_witness_digest,
+            self.candidate_coverage_digest,
+            self.non_substitution_witness_digest,
+        )
+        if any(not self._digest_valid(value) for value in digest_fields):
+            issues.append("ECOLOGICAL_RSN_ELEMENT_DIGEST_INVALID")
+
+        projection_pairs = self.participant_projection_digests
+        boundary_pairs = self.source_boundary_bindings
+        if (
+            not isinstance(projection_pairs, tuple) or not projection_pairs
+            or any(
+                not isinstance(item, tuple) or len(item) != 2
+                or not isinstance(item[0], str) or not item[0].startswith("object:")
+                or not self._digest_valid(item[1])
+                for item in projection_pairs
+            )
+            or projection_pairs != tuple(sorted(set(projection_pairs)))
+        ):
+            issues.append("ECOLOGICAL_RSN_ELEMENT_PARTICIPANT_PROJECTIONS_INVALID")
+        if (
+            not isinstance(boundary_pairs, tuple) or not boundary_pairs
+            or any(
+                not isinstance(item, tuple) or len(item) != 2
+                or not isinstance(item[0], str) or not item[0].startswith("object:")
+                or not isinstance(item[1], str) or not item[1].startswith("predicate:")
+                for item in boundary_pairs
+            )
+            or boundary_pairs != tuple(sorted(set(boundary_pairs)))
+        ):
+            issues.append("ECOLOGICAL_RSN_ELEMENT_SOURCE_BOUNDARY_BINDINGS_INVALID")
+        if (
+            isinstance(projection_pairs, tuple) and isinstance(boundary_pairs, tuple)
+            and projection_pairs and boundary_pairs
+            and {item[0] for item in projection_pairs}
+                != {item[0] for item in boundary_pairs}
+        ):
+            issues.append("ECOLOGICAL_RSN_ELEMENT_BOUNDARY_PARTICIPANT_COVERAGE_INVALID")
+
+        proof_refs = (
+            self.constraint_proof_ref,
+            self.minimality_proof_ref,
+            self.non_substitution_proof_ref,
+            *self.p_id_denial_proof_refs,
+        )
+        if (
+            not isinstance(self.p_id_denial_proof_refs, tuple)
+            or not self.p_id_denial_proof_refs
+            or self.p_id_denial_proof_refs != tuple(sorted(set(self.p_id_denial_proof_refs)))
+            or any(not isinstance(ref, str) or not ref.startswith("proof:") for ref in self.p_id_denial_proof_refs)
+            or len(set(proof_refs)) != len(proof_refs)
+        ):
+            issues.append("ECOLOGICAL_RSN_ELEMENT_PROOF_REFS_INVALID")
+        if (
+            not isinstance(self.ca_participant_refs, tuple)
+            or not self.ca_participant_refs
+            or self.ca_participant_refs != tuple(sorted(set(self.ca_participant_refs)))
+            or any(not isinstance(ref, str) or not ref.startswith("object:") for ref in self.ca_participant_refs)
+            or (
+                isinstance(projection_pairs, tuple) and projection_pairs
+                and not set(self.ca_participant_refs).issubset({ref for ref, _ in projection_pairs})
+            )
+        ):
+            issues.append("ECOLOGICAL_RSN_ELEMENT_CA_PARTICIPANTS_INVALID")
+        if (
+            not isinstance(self.substitute_candidate_refs, tuple)
+            or self.substitute_candidate_refs != tuple(sorted(set(self.substitute_candidate_refs)))
+            or any(not isinstance(ref, str) or not ref.startswith("constraint:") for ref in self.substitute_candidate_refs)
+            or self.constraint_ref in self.substitute_candidate_refs
+        ):
+            issues.append("ECOLOGICAL_RSN_ELEMENT_SUBSTITUTE_CANDIDATES_INVALID")
+
+        if (
+            not issues
+            and self._digest_valid(self.source_boundary_digest)
+            and self._digest_valid(self.inter_structure_boundary_digest)
+            and self._digest_valid(self.constraint_body_digest)
+            and self._digest_valid(self.denial_witness_digest)
+            and self._digest_valid(self.candidate_coverage_digest)
+            and self._digest_valid(self.non_substitution_witness_digest)
+        ):
+            expected_source_boundary_digest = digest({
+                "schema": "lcse-rsn-source-boundary/1",
+                "relation_ref": self.relation_ref,
+                "participant_projection_digests": self.participant_projection_digests,
+                "source_boundary_bindings": self.source_boundary_bindings,
+            })
+            expected_inter_structure_digest = digest({
+                "schema": "lcse-rsn-inter-structure-boundary/1",
+                "relation_ref": self.relation_ref,
+                "participant_projection_digests": self.participant_projection_digests,
+                "source_boundary_digest": expected_source_boundary_digest,
+            })
+            expected_constraint_body_digest = digest({
+                "schema": "lcse-rsn-element-body/1",
+                "constraint_ref": self.constraint_ref,
+                "constraint_rule_ref": self.constraint_rule_ref,
+                "constraint_rule_version": self.constraint_rule_version,
+                "constraint_rule_digest": self.constraint_rule_digest,
+                "source_boundary_digest": expected_source_boundary_digest,
+                "inter_structure_boundary_digest": expected_inter_structure_digest,
+            })
+            expected_denial_digest = digest({
+                "schema": "lcse-rsn-element-denial-witness/1",
+                "relation_ref": self.relation_ref,
+                "constraint_ref": self.constraint_ref,
+                "counterfactual_scope_digest": self.counterfactual_scope_digest,
+                "counterfactual_evidence_snapshot_digest": self.counterfactual_evidence_snapshot_digest,
+                "counterfactual_object_domain_digest": self.counterfactual_object_domain_digest,
+                "ca_participant_refs": self.ca_participant_refs,
+                "p_id_denial_proof_refs": self.p_id_denial_proof_refs,
+            })
+            expected_coverage_digest = digest({
+                "schema": "lcse-rsn-candidate-coverage/1",
+                "candidate_language_digest": self.candidate_language_digest,
+                "source_boundary_digest": expected_source_boundary_digest,
+                "inter_structure_boundary_digest": expected_inter_structure_digest,
+                "candidate_refs": tuple(sorted({
+                    self.constraint_ref, *self.substitute_candidate_refs,
+                })),
+            })
+            expected_non_substitution_digest = digest({
+                "schema": "lcse-rsn-non-substitution-witness/1",
+                "constraint_ref": self.constraint_ref,
+                "candidate_coverage_digest": expected_coverage_digest,
+                "substitute_candidate_refs": self.substitute_candidate_refs,
+                "source_boundary_digest": expected_source_boundary_digest,
+            })
+            if (
+                self.source_boundary_digest != expected_source_boundary_digest
+                or self.inter_structure_boundary_digest != expected_inter_structure_digest
+                or self.constraint_body_digest != expected_constraint_body_digest
+                or self.denial_witness_digest != expected_denial_digest
+                or self.candidate_coverage_digest != expected_coverage_digest
+                or self.non_substitution_witness_digest != expected_non_substitution_digest
+            ):
+                issues.append("ECOLOGICAL_RSN_ELEMENT_DERIVED_DIGEST_MISMATCH")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
 class EcologicalEnvironmentParameterBoundaryV1:
     """Frozen baseline→expanded environment parameter boundary.
 
