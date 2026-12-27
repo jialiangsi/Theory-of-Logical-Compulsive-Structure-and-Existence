@@ -1016,10 +1016,18 @@ class EcologicalRelationProofArtifact:
                         or (
                             not set(binding.required_proof_refs).issubset(set(node.assumption_refs))
                             if self.schema_version == "lcse-ecological-relation-proof/2"
-                            else not set(
-                                proof_node_by_ref[ref] for ref in binding.required_proof_refs
-                                if ref in proof_node_by_ref
-                            ).issubset(set(node.input_node_refs))
+                            else (
+                                tuple(node.input_node_refs) != tuple(sorted(
+                                    proof_node_by_ref[ref]
+                                    for ref in binding.required_proof_refs
+                                    if ref in proof_node_by_ref
+                                ))
+                                if self.schema_version == "lcse-ecological-relation-proof/5"
+                                else not set(
+                                    proof_node_by_ref[ref] for ref in binding.required_proof_refs
+                                    if ref in proof_node_by_ref
+                                ).issubset(set(node.input_node_refs))
+                            )
                         )
                     ):
                         issues.append("ECOLOGICAL_PROOF_ARTIFACT_CERTIFICATE_NODE_BINDING_MISMATCH")
