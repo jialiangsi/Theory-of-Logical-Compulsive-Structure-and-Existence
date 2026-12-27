@@ -735,3 +735,13 @@ The element-denial source task must reuse ProofCertificateV2, the existing P_id 
 - R01.3.5 — worker/admission/PostgreSQL/SIR adversarial matrix and R01.3 acceptance.
   
 The earlier R01.3.1–R01.3.4 labels in section 16 are superseded by this finer-grained sequence. R01 remains PARTIAL and the public gate remains DECLARED_NOT_FORMALIZED.
+
+
+## 18. R01.3.1a exact schema/5 obligation input closure — ACCEPTED
+
+- Code commit: `a788e107d37def4602aa719adf552731c87fb7a2519921c311d8b68a8e429bfb`.
+- Test commit: `a3548140cc622f2c31822a46f709a781bb752d3105489aedb8ad2da73af117da`.
+- For schema/5, each obligation certificate node must now consume exactly the sorted proof-reference node refs declared by that obligation binding. A superset containing an unrelated proof-reference node is rejected. Older schema versions retain their previous compatibility behavior.
+- Added `test_schema5_obligation_node_rejects_extra_unbound_proof_reference_input`, which tampers a typed schema/5 certificate, reseals its digest/target-contract artifact binding, and verifies the exact input-closure rejection.
+- CI run [52137762099](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52137762099) passed all five jobs. Python 3.11/3.12/3.13 each report 1008 passed, 7 skipped; PostgreSQL 16 and Alpha Compose passed.
+- This closes only the exact schema/5 obligation-input subunit. It does not bind each source proof to its semantic role/subject, does not provide the A10-3 per-element counterfactual denial proof, and does not establish a positive schema/5 relation-root V6 replay. R01.3 remains OPEN.
