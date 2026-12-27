@@ -880,3 +880,67 @@ Proceed with R01.3.2b; do not repeat the schema/6 envelope or frame contract alr
 | R01.3.5 | OPEN | Admission/PostgreSQL/SIR adversarial matrix and R01 closeout |
 
 Proceed with R01.3.2c. Reuse the existing worker and bundle; do not repeat or fork the completed basis/frame implementation.
+
+
+## 22. R01.3.2c — real V6 element-denial source-task replay, typed-frame round-trip and tamper acceptance (2026-12-28 JST)
+
+### Live repository and exact green checkpoint
+
+- Authorized repository only: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`.
+- Repository API `pushed_at=2026-12-27T19:44:52Z` at the tested code checkpoint.
+- Active branch: `research/r01-proof-certificate-v2-recovery-2026-12-27`; 22 branches were enumerated and compared. Default `main` remains behind and is not the active engineering line.
+- Exact tested code HEAD: `071a90152bf629cab55369f4ac8650d9b2e6d3c710ef16dbe8fcd736ad285ecb`.
+- Exact CI [52161757387](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52161757387) SUCCESS, all five jobs:
+  - Python 3.11: 1012 passed, 7 skipped.
+  - Python 3.12: 1012 passed, 7 skipped.
+  - Python 3.13: 1012 passed, 7 skipped.
+  - PostgreSQL 16: 83 passed.
+  - Alpha Compose: 83 passed.
+- Tree at this code HEAD: 429 entries; 128 `src/lcse_nextgen` Python files; 95 `tests/nextgen` Python files; 54 SQL migrations.
+
+### Implemented and independently exercised
+
+1. Extended the existing `test_v6_worker_replays_element_counterfactual_denial_from_bound_frame` path rather than creating a parallel harness. It uses the real two-participant P_id relation fixture, signed participant identity bindings, the existing V6 bundle builder, the existing `SubprocessIndependentProofChecker`, and a non-empty `denied_constraint_ref`.
+2. The source-task certificate now binds the denied constraint and both counterfactual relation-basis digests in the denial witness and ProofCertificateV2 assignment. The denial evidence payload carries the exact denied constraint ref, and the source evidence revocation is re-signed with `COUNTERFACTUAL_RELATION_ELEMENT_DENIAL`.
+3. The V6 source-task bundle contains a schema/6 relation artifact and `EcologicalRelationElementCounterfactualFrameV1`; bundle validation independently recomputes the counterfactual relation-constraint basis from participant P_id proof refs, frame scope relation basis, evidence snapshot, frozen rule snapshot and parameter-boundary digest.
+4. The direct P_id verifier returns the element-denial proof result, and the isolated subprocess V6 worker returns PASS for the exact bundle digest.
+5. Fixed the existing bundle hydrator to dispatch the additive element-frame subtype while retaining the base frame collection annotation. Canonical round-trip now preserves the concrete frame subtype and exact payload.
+6. Fixed environment-derivation artifact binding hydration: the serialized `schema` and computed `parameter_boundary_digest` are validated as derived fields, not mistaken for constructor fields or silently trusted. The round-trip test verifies both successful reconstruction and rejection of a tampered derived boundary digest.
+7. Added fail-closed tamper tests for a mismatched denied-constraint/frame binding, a mismatched counterfactual relation-constraint basis, and a tampered evidence snapshot. All are rejected by the existing bundle validation path.
+
+### Strict acceptance boundary
+
+**R01.3.2c is ACCEPTED only for the bounded V6 source-task/frame/hydration/tamper scope above. It does not accept R01.3.2 as a whole or any relation-root proof.**
+
+The test fixture deliberately uses:
+- one shared typed predicate from the frozen semantic snapshot for both participant boundary anchors;
+- a synthetic pre-expansion baseline scope-basis digest because this fixture's baseline and relation scope otherwise share the same relation-basis projection;
+- synthetic local proof-reference entries for constraint establishment, minimality, non-substitution, parameter anchoring and target-denial obligations.
+
+These fixture values exercise typed schema, digest binding, V6 transport and denial replay. They are not independently attested semantic proofs, do not prove participant-exclusive P(S) boundaries, do not prove a real environment parameter transition, and do not discharge source-proof role/subject validation. The schema/6 artifact certificate digest is intentionally distinct from the source-task denial certificate; this is a source-task replay, not a relation-root V6 PASS.
+
+### Updated work-unit register
+
+| Unit | State | Acceptance boundary |
+|---|---|---|
+| R01.3.1a | ACCEPTED | Exact schema/5 obligation-node proof-reference closure |
+| R01.3.1b | IMPLEMENTED PROTOTYPE / NOT ACCEPTED | Schema/6 V2 element envelope and digest/rule binding |
+| R01.3.2a | ACCEPTED, BOUNDED | Typed element frame, base-scope cross-check and triple-key dispatch through V6 |
+| R01.3.2b | ACCEPTED, BOUNDED | Canonical counterfactual basis recomputation and denial assignment/witness/evidence binding |
+| R01.3.2c | ACCEPTED, BOUNDED | Actual isolated V6 source-task replay, canonical round-trip, derived-field hydration and tamper rejection |
+| R01.3.2d | OPEN | Source proof role/subject binding and signed target-contract/root-output verification |
+| R01.3.3 | OPEN | Canonical production relation graph builder and trusted RuleStore/RuleProtocol rule artifacts |
+| R01.3.4 | OPEN | Positive schema/6 relation-root V6 PASS on the exact bundle digest |
+| R01.3.5 | OPEN | Admission/PostgreSQL/SIR adversarial matrix and R01 closeout |
+
+The earlier ODC-05-R01.1-CF-01C source-task replay requirement is now satisfied at the isolated V6 source-task boundary. Attaching the independently replayed denial proof as a role-verified source edge in the canonical relation-root DAG remains part of R01.3.2d/R01.3.3; do not count this source-task PASS as root closure.
+
+R01 remains PARTIAL; public R01 availability remains `DECLARED_NOT_FORMALIZED`. Schema/6 relation semantics remain fail-closed/INCONCLUSIVE. No positive relation-root V6 PASS exists.
+
+### Next canonical task — R01.3.2d
+
+1. Strengthen the existing `EcologicalProofReferenceAttestation` local-proof path so the source certificate root node's `structure_ref`, `effect` and assignment digest must exactly match its signed `ProofTargetContract` expected structure/effect/assignment.
+2. Add one versioned role-binding contract to the existing ecological relation artifact path, not a second proof-reference engine. Bind each element's constraint-establishment, minimality, non-substitution and P_id counterfactual-denial proof refs to exact role, constraint, participant/target subject, expected effect and assignment.
+3. Verify every role binding against its actual source `EcologicalProofReferenceAttestation`, source certificate root, signed target contract, source scope/evidence/rule snapshots and successful revalidation receipt. A generic proof ref or PASS receipt without role/subject equality is insufficient.
+4. Replace the shared-predicate and synthetic proof-ref fixture placeholders with independently attested participant-exclusive boundary and element-role proofs before claiming semantic acceptance.
+5. Only after R01.3.2d closes, implement the canonical production relation-root graph builder in the existing replay/artifact modules, then require an isolated V6 relation-root PASS. Preserve the strict R01.1–R11 → thirteen-relation total acceptance → ODC-05 close → SCO order.
