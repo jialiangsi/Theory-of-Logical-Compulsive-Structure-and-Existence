@@ -511,7 +511,7 @@ def _world():
             "counterfactual_evidence_snapshot_digest": counterfactual_snapshot.snapshot_digest,
             "counterfactual_projection_digest": denial_projection.projection_digest,
             "counterfactual_candidate_language_digest": denial_language_digest,
-            "counterfactual_selected_predicate_refs": selected_predicates,
+            "counterfactual_selected_predicate_refs_digest": digest(selected_predicates),
             "counterfactual_truth_table_digest": digest(denial_witness.body()["truth_table"]),
         },
         "effect": "LOCAL_PROOF:PROVEN",

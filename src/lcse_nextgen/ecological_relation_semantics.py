@@ -681,8 +681,8 @@ def _verify_environment_denial_witness(
             or assignment.get("counterfactual_projection_digest") is None
             or assignment.get("counterfactual_candidate_language_digest")
                 != witness.candidate_language_digest
-            or tuple(assignment.get("counterfactual_selected_predicate_refs", ()))
-                != witness.selected_predicate_refs
+            or assignment.get("counterfactual_selected_predicate_refs_digest")
+                != digest(witness.selected_predicate_refs)
             or assignment.get("counterfactual_truth_table_digest") != digest(raw_truth_table)
         ):
             return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_V6_SOURCE_OUTPUT_BINDING_MISMATCH"
