@@ -3458,7 +3458,22 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
         assert witness.validate() == ()
         witness_body = witness.body()
         assert witness_body["counterfactual_contract_ref"] == denial_contract.contract_ref
-        proof_ref = "proof:counterfactual-denial:v6-source-task"
+        proof_ref = element_denial_proof_ref
+        witness_payload = {
+            key: value for key, value in witness_body.items()
+            if key != "witness_digest"
+        }
+        witness_payload.update({
+            "denied_constraint_ref": denied_constraint_ref,
+            "counterfactual_relation_constraint_basis_digest":
+                element_binding.counterfactual_relation_constraint_basis_digest,
+            "counterfactual_relation_basis_digest":
+                element_binding.counterfactual_relation_basis_digest,
+        })
+        witness_body = {
+            **witness_payload,
+            "witness_digest": digest(witness_payload),
+        }
 
         preliminary_certificate = build_p_id_counterfactual_denial_certificate_v2(
             proof_ref=proof_ref,
@@ -3483,6 +3498,13 @@ def test_v6_worker_replays_counterfactual_denial_from_bound_frame(tmp_path):
             checker_version=identity_receipt.checker_version,
             p_id_reference_rule_digest=p_id_binding.rule_digest,
             created_at=now.isoformat(),
+            denied_constraint_ref=denied_constraint_ref,
+            counterfactual_relation_constraint_basis_digest=(
+                element_binding.counterfactual_relation_constraint_basis_digest
+            ),
+            counterfactual_relation_basis_digest=(
+                element_binding.counterfactual_relation_basis_digest
+            ),
         )
         root_node = next(
             item for item in preliminary_certificate.nodes
