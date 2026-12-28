@@ -372,6 +372,20 @@ def validate_nested_proof_source_edge(
             expected_assignment["relation_scope_basis_digest"] = child_binding.relation_scope_basis_digest
             expected_assignment["relation_evidence_snapshot_digest"] = child_binding.relation_evidence_snapshot_digest
             expected_assignment["relation_rule_snapshot_digest"] = child_binding.relation_rule_snapshot_digest
+        if child_binding.relation_ref:
+            expected_assignment.update({
+                "relation_ref": child_binding.relation_ref,
+                "relation_constraint_basis_digest": child_binding.relation_constraint_basis_digest,
+                "proof_target_assignment_digest": child_binding.proof_target_assignment_digest,
+                "participant_refs_digest": child_binding.participant_refs_digest,
+                "participant_identity_bindings_digest": child_binding.participant_identity_bindings_digest,
+                "environment_derivation_binding_digest": child_binding.environment_derivation_binding_digest,
+                "environment_source_ref": child_binding.environment_source_ref,
+                "environment_target_refs_digest": child_binding.environment_target_refs_digest,
+                "environment_parameter_boundary_digest": child_binding.environment_parameter_boundary_digest,
+                "relation_constraint_element_refs_digest": child_binding.relation_constraint_element_refs_digest,
+                "relation_constraint_element_bindings_digest": child_binding.relation_constraint_element_bindings_digest,
+            })
         if child_binding.semantic_role:
             expected_assignment["semantic_role"] = child_binding.semantic_role
             expected_assignment["subject_ref"] = child_binding.subject_ref
