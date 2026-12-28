@@ -3506,7 +3506,9 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             item for item in counterfactual_snapshot.revocation_receipts
             if item.evidence_id == original_source_record.evidence_id
         )
-        source_identity_evidence_refs = tuple(sorted(set(identity_record.evidence_refs)))
+        source_identity_evidence_refs = tuple(sorted(set(
+            identity_record.certificate_payload["evidence_refs"]
+        )))
         if not source_identity_evidence_refs or not set(source_identity_evidence_refs).issubset({
             item.evidence_id for item in state["bundle_evidence_snapshot"].records
         }):
