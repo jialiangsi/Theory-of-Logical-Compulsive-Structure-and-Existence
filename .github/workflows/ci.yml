@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - "research/**"
+      - "fix/**"
   pull_request:
   workflow_dispatch:
 
@@ -30,7 +31,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -72,7 +73,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -94,7 +95,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
       - name: Validate Alpha Compose configuration
         run: docker compose -f deploy/alpha/compose.yaml config --quiet
       - name: Run the PostgreSQL Alpha acceptance deployment
