@@ -1531,6 +1531,7 @@ def build_ecological_relation_root_certificate_v2(
     claim_ref: str,
     rule_snapshot,
     proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...],
+    participant_identity_bindings: tuple[EcologicalParticipantIdentityProofBinding, ...],
     proof_reference_nodes: tuple[ProofCertificateNodeV2, ...],
     obligation_bindings: tuple[EcologicalProofObligationBinding, ...],
     obligation_nodes: tuple[ProofCertificateNodeV2, ...],
@@ -1573,6 +1574,24 @@ def build_ecological_relation_root_certificate_v2(
     if parameter_digests.get("rule_snapshot") != rule_snapshot.snapshot_digest:
         raise ValueError("ECOLOGICAL_RELATION_ROOT_RULE_SNAPSHOT_SCOPE_MISMATCH")
 
+    participant_refs = tuple(sorted(local_scope.identity_target_refs))
+    if (
+        not participant_refs
+        or not isinstance(participant_identity_bindings, tuple)
+        or tuple(item.participant_ref for item in participant_identity_bindings)
+            != participant_refs
+        or any(
+            not isinstance(item, EcologicalParticipantIdentityProofBinding) or item.validate()
+            for item in participant_identity_bindings
+        )
+        or root_assignment.get("scope_basis_digest") != scope_snapshot.relation_basis_digest
+        or root_assignment.get("rule_snapshot_digest") != rule_snapshot.snapshot_digest
+        or root_assignment.get("participant_refs_digest") != digest(list(participant_refs))
+        or root_assignment.get("participant_identity_bindings_digest")
+            != digest([item.body() for item in participant_identity_bindings])
+    ):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_PARTICIPANT_OR_SNAPSHOT_BINDING_INVALID")
+
     if (
         not isinstance(proof_reference_bindings, tuple)
         or not proof_reference_bindings
@@ -1595,6 +1614,29 @@ def build_ecological_relation_root_certificate_v2(
             != tuple(sorted({item.node_ref for item in proof_reference_nodes}))
     ):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_PROOF_REFERENCE_NODES_INVALID")
+
+    identity_by_participant = {
+        item.participant_ref: item for item in participant_identity_bindings
+    }
+    identity_source_bindings = {
+        item.participant_ref: item
+        for item in proof_reference_bindings
+        if item.source_kind == "P_ID_RECEIPT"
+    }
+    if set(identity_source_bindings) != set(participant_refs) or any(
+        identity_source_bindings[participant].proof_ref
+            != identity_by_participant[participant].proof_ref
+        or identity_source_bindings[participant].source_scope_digest
+            != identity_by_participant[participant].identity_scope_digest
+        or identity_source_bindings[participant].source_certificate_digest
+            != identity_by_participant[participant].certificate_digest
+        or identity_source_bindings[participant].source_contract_ref
+            != identity_by_participant[participant].identity_contract_ref
+        or identity_source_bindings[participant].source_receipt_ref
+            != identity_by_participant[participant].receipt_ref
+        for participant in participant_refs
+    ):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_PARTICIPANT_IDENTITY_PROOF_MISMATCH")
 
     binding_by_ref = {item.proof_ref: item for item in proof_reference_bindings}
     proof_node_by_ref = {
@@ -1730,14 +1772,45 @@ def build_ecological_relation_root_certificate_v2(
         if relation_kind is not EcologicalRelationKind.ENVIRONMENT_DERIVATION:
             raise ValueError("ECOLOGICAL_RELATION_ROOT_R01_KIND_REQUIRED")
         element_bindings = relation_constraint_element_bindings
+        canonical_obligations = ecological_relation_proof_obligation_kinds(
+            EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        )
+        relation_constraints = tuple(
+            item for item in local_scope.relation_constraints
+            if item.relation_ref == relation_ref
+        )
         if (
             tuple(item.obligation_kind for item in obligation_bindings)
-                != ecological_relation_proof_obligation_kinds(
-                    EcologicalRelationKind.ENVIRONMENT_DERIVATION,
-                )
+                != canonical_obligations
             or environment_derivation_binding is None
+            or len(relation_constraints) != 1
+            or relation_constraints[0].relation_kind is not relation_kind
+            or relation_constraints[0].participant_refs != participant_refs
+            or relation_constraints[0].required_proof_refs != required_refs
+            or relation_constraints[0].proof_obligation_kinds != canonical_obligations
+            or relation_constraints[0].relation_constraint_basis_digest
+                != root_assignment.get("relation_constraint_basis_digest")
+            or relation_constraints[0].proof_target_assignment_digest
+                != root_assignment.get("proof_target_assignment_digest")
+            or tuple(relation_constraints[0].relation_constraint_element_bindings)
+                != tuple(element_bindings)
+            or not isinstance(element_bindings, tuple)
+            or environment_derivation_binding.validate(
+                participant_refs=participant_refs,
+                required_proof_refs=required_refs,
+            )
+            or root_assignment.get("environment_derivation_binding_digest")
+                != environment_derivation_binding.content_digest
+            or root_assignment.get("environment_source_ref")
+                != environment_derivation_binding.source_ref
+            or root_assignment.get("environment_target_refs_digest")
+                != digest(list(environment_derivation_binding.target_refs))
+            or root_assignment.get("environment_parameter_boundary_digest")
+                != environment_derivation_binding.parameter_boundary_digest
+            or root_assignment.get("relation_constraint_element_bindings_digest")
+                != digest([item.body() for item in element_bindings])
         ):
-            raise ValueError("ECOLOGICAL_RELATION_ROOT_R01_OBLIGATION_SET_INCOMPLETE")
+            raise ValueError("ECOLOGICAL_RELATION_ROOT_R01_OBLIGATION_SET_OR_SCOPE_INVALID")
         role_issues = validate_r01_role_subject_bindings(
             proof_reference_bindings=proof_reference_bindings,
             obligation_bindings=obligation_bindings,
