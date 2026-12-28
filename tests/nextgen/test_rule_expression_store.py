@@ -88,7 +88,7 @@ def test_sqlite_rule_expression_store_round_trips_finite_rule_v3(tmp_path):
     document = FiniteRuleExpressionV3(
         "finite-rule/3",
         (FiniteRuleInputSlotV3("slot:proof", required_proof_reference_source_kinds=("P_ID_RECEIPT",),
-                               required_structure_refs=("structure:proof-reference",)),),
+                               required_structure_refs=("structure:proof-reference",), optional=True),),
         (("condition_gate", (True,)),),
         {"op": "const", "value": "structure:proof-group"},
         (
@@ -103,5 +103,6 @@ def test_sqlite_rule_expression_store_round_trips_finite_rule_v3(tmp_path):
     assert not target.register("expr:v3", document)
     reopened = SQLiteRuleExpressionStore(tmp_path / "expressions-v3.db")
     assert reopened.resolve("expr:v3") == document
+    assert reopened.resolve("expr:v3").input_slots[0].optional is True
     assert reopened.verify_integrity()
     assert finite_rule_v3_digest(reopened.resolve("expr:v3")) == finite_rule_v3_digest(document)
