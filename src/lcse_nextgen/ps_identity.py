@@ -1598,10 +1598,17 @@ class PIdIdentityProofNodeVerifier:
         expected_revocation_reason_code: str = "COUNTERFACTUAL_TARGET_DENIAL",
         now: datetime | None = None,
     ) -> PIdCounterfactualDenialVerification:
-        """Recompute A's P_id projection in the target-denial counterfactual frame.
+        """Recompute P_id under a scope-bound counterfactual frame.
 
-        This reuses the configured P_id projector and its existing signed
-        contract/evidence/revocation authorities. It is not a second reducer.
+        Empty denied_constraint_ref means ordinary target denial: the denied
+        object is absent from the counterfactual object domain. A non-empty
+        denied_constraint_ref means R01 A10-3 element denial: the CA participant
+        remains in the object and identity-target domains, exactly one relation
+        constraint is absent, and denial provenance covers the remaining
+        participants rather than the revoked CA participant's own evidence.
+
+        Both modes reuse the configured P_id projector and existing signed
+        contract/evidence/revocation authorities. This is not a second reducer.
         """
         instant = now or datetime.now(timezone.utc)
 
