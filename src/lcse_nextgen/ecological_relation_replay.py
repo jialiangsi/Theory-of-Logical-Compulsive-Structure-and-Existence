@@ -1300,6 +1300,57 @@ class EcologicalRelationProofArtifact:
                     issues.append(
                         "ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_ELEMENT_OBLIGATION_BINDING_MISMATCH"
                     )
+            if self.schema_version in {
+                "lcse-ecological-relation-proof/6",
+                "lcse-ecological-relation-proof/7",
+            }:
+                scope_object_digest = getattr(
+                    getattr(scope_snapshot, "object_domain", None),
+                    "snapshot_digest", "",
+                )
+                root_scope_digest = getattr(scope_snapshot, "scope_digest", "")
+                root_evidence_digest = getattr(evidence_snapshot, "snapshot_digest", "")
+                all_element_refs = tuple(sorted(element_refs))
+                for element in element_bindings:
+                    expected_remaining = tuple(
+                        ref for ref in all_element_refs if ref != element.constraint_ref
+                    )
+                    if element.remaining_element_refs != expected_remaining:
+                        issues.append(
+                            "ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_REMAINING_SET_MISMATCH"
+                        )
+                    if (
+                        not scope_object_digest
+                        or element.counterfactual_object_domain_digest != scope_object_digest
+                    ):
+                        issues.append(
+                            "ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_OBJECT_UNIVERSE_NOT_PRESERVED"
+                        )
+                    if (
+                        not root_scope_digest
+                        or element.counterfactual_scope_digest == root_scope_digest
+                    ):
+                        issues.append(
+                            "ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_COUNTERFACTUAL_SCOPE_NOT_DISTINCT"
+                        )
+                    if (
+                        not root_evidence_digest
+                        or element.counterfactual_evidence_snapshot_digest == root_evidence_digest
+                    ):
+                        issues.append(
+                            "ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_COUNTERFACTUAL_EVIDENCE_NOT_DISTINCT"
+                        )
+                    if not set(element.ca_participant_refs).issubset(set(self.participant_refs)):
+                        issues.append(
+                            "ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_CA_PARTICIPANT_OUT_OF_SCOPE"
+                        )
+                if self.schema_version == "lcse-ecological-relation-proof/7" and any(
+                    element.schema_version != "lcse-rsn-element-proof-input/3"
+                    for element in element_bindings
+                ):
+                    issues.append(
+                        "ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_SUBJECT_BINDINGS_REQUIRED"
+                    )
             if self.schema_version == "lcse-ecological-relation-proof/7":
                 issues.extend(validate_r01_role_subject_bindings(
                     proof_reference_bindings=self.proof_reference_bindings,
