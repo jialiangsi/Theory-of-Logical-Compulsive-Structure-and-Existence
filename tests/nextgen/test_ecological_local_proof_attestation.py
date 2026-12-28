@@ -2162,7 +2162,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         )
     with pytest.raises(
         ValueError,
-        match="ECOLOGICAL_RELATION_ROOT_CERTIFICATE_INVALID",
+        match="ECOLOGICAL_RELATION_ROOT_OBLIGATION_EDGE_COVERAGE_INVALID",
     ):
         build_ecological_relation_root_certificate_v2(
             **{
@@ -2170,6 +2170,16 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                 "root_node": replace(
                     root_node, input_node_refs=(), input_slot_refs=(),
                 ),
+            },
+        )
+    with pytest.raises(
+        ValueError,
+        match="ECOLOGICAL_PROOF_OBLIGATION_KIND_COVERAGE_INVALID",
+    ):
+        build_ecological_relation_root_certificate_v2(
+            **{
+                **assembler_inputs,
+                "expected_obligation_kinds": relation_obligation_kinds[:-1],
             },
         )
 
