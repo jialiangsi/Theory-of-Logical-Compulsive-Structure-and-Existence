@@ -1439,8 +1439,8 @@ def test_schema5_obligation_node_rejects_extra_unbound_proof_reference_input():
     assert "ECOLOGICAL_PROOF_ARTIFACT_CERTIFICATE_NODE_BINDING_MISMATCH" in issues
 
 
-def test_candidate_r01_semantics_can_be_proven_while_public_availability_is_closed():
-    """Candidate semantics are provable before the independent admission gate opens."""
+def test_candidate_r01_schema5_stays_inconclusive_until_schema7_element_proofs():
+    """Legacy R01 artifacts cannot pass candidate replay without A10-3 evidence."""
     from lcse_nextgen.ecological_relation_semantics import (
         verify_ecological_relation_semantics,
     )
@@ -1467,7 +1467,10 @@ def test_candidate_r01_semantics_can_be_proven_while_public_availability_is_clos
     candidate_result = verify_ecological_relation_semantics(
         **args, allow_unformalized_candidate=True,
     )
-    assert candidate_result.status is EcologicalRelationSemanticStatus.PROVEN
+    assert candidate_result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+    assert candidate_result.issues == (
+        "ECOLOGICAL_R01_SCHEMA7_ELEMENT_COUNTERFACTUAL_PROOFS_REQUIRED",
+    )
     public_result = verify_ecological_relation_semantics(**args)
     assert public_result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
     assert "ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED" in public_result.issues
