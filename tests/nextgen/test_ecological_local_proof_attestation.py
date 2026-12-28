@@ -3625,7 +3625,10 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
     observed = {}
 
     def replay_counterfactual_source_task(state):
-        args, support = _world(with_test_support=True)
+        args, support = _world(
+            with_test_support=True,
+            tenant_ref=state["relation_scope"].tenant_ref,
+        )
         now = state["NOW"]
         participant_ref = "object:a"
         denied_target_ref = "object:b"
@@ -3687,16 +3690,12 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         )
         assert base_scope_template.validate() == ()
         counterfactual_scope = support["denial_scope"]
-        counterfactual_snapshot = replace(
-            support["counterfactual_snapshot"],
-            tenant_ref=base_scope_template.tenant_ref,
-            snapshot_digest="",
-        )
-        counterfactual_snapshot = replace(
-            counterfactual_snapshot,
-            snapshot_digest=counterfactual_snapshot.computed_digest(),
-        )
-        assert counterfactual_snapshot.validate() == ()
+        counterfactual_snapshot = support["counterfactual_snapshot"]
+        if (
+            counterfactual_scope.tenant_ref != base_scope_template.tenant_ref
+            or counterfactual_snapshot.tenant_ref != base_scope_template.tenant_ref
+        ):
+            raise AssertionError("counterfactual source frame must share the isolated relation tenant")
 
         relation_constraint = state["constraint"]
         if (
