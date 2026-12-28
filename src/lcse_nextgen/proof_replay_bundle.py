@@ -297,7 +297,7 @@ class EcologicalCounterfactualFrameV1:
     scope_snapshot: OpenDomainScopeSnapshot
     evidence_snapshot: EvidenceStoreSnapshot
 
-    def validate(self) -> tuple[str, ...]:
+    def _validate_common(self, *, target_must_be_absent: bool) -> tuple[str, ...]:
         issues: list[str] = []
         if not isinstance(self.relation_ref, str) or not self.relation_ref.startswith("relation:"):
             issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_RELATION_REF_INVALID")
@@ -346,16 +346,23 @@ class EcologicalCounterfactualFrameV1:
             except (TypeError, ValueError, AttributeError):
                 issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_EVIDENCE_PROJECTION_INVALID")
         if isinstance(self.scope_snapshot, OpenDomainScopeSnapshot) and not self.scope_snapshot.validate():
-            if self.denied_target_ref in {
+            target_present = self.denied_target_ref in {
                 item.object_ref for item in self.scope_snapshot.object_domain.entries
-            }:
+            }
+            if target_must_be_absent and target_present:
                 issues.append("ECOLOGICAL_COUNTERFACTUAL_FRAME_DENIED_TARGET_REMAINS")
+            elif not target_must_be_absent and not target_present:
+                issues.append("ECOLOGICAL_ELEMENT_COUNTERFACTUAL_CA_PARTICIPANT_MISSING")
         return tuple(sorted(set(issues)))
+
+    def validate(self) -> tuple[str, ...]:
+        # Target-denial frames remove the denied target from the object domain.
+        return self._validate_common(target_must_be_absent=True)
 
 
 @dataclass(frozen=True)
 class EcologicalRelationElementCounterfactualFrameV1(EcologicalCounterfactualFrameV1):
-    """V6 frame for denying one exact R(S_n) element while preserving the other elements."""
+    """A10-3 frame: preserve every participant, deny one exact R(S_n) element."""
 
     denied_constraint_ref: str
     remaining_element_refs: tuple[str, ...]
@@ -363,7 +370,9 @@ class EcologicalRelationElementCounterfactualFrameV1(EcologicalCounterfactualFra
     counterfactual_relation_basis_digest: str
 
     def validate(self) -> tuple[str, ...]:
-        issues = list(super().validate())
+        # Unlike target-denial frames, an element-denial frame must retain the
+        # CA participant in both the object domain and identity target set.
+        issues = list(self._validate_common(target_must_be_absent=False))
         if (
             not isinstance(self.denied_constraint_ref, str)
             or not self.denied_constraint_ref.startswith("constraint:")
@@ -386,17 +395,20 @@ class EcologicalRelationElementCounterfactualFrameV1(EcologicalCounterfactualFra
         ):
             issues.append("ECOLOGICAL_ELEMENT_COUNTERFACTUAL_RELATION_BASIS_DIGEST_INVALID")
         if isinstance(self.scope_snapshot, OpenDomainScopeSnapshot) and not self.scope_snapshot.validate():
+            scope = self.scope_snapshot
             relation_refs = {
-                item.semantic_ref for item in self.scope_snapshot.semantic_domain.bindings
+                item.semantic_ref for item in scope.semantic_domain.bindings
                 if item.kind == "RELATION"
             }
             if self.relation_ref not in relation_refs:
                 issues.append("ECOLOGICAL_ELEMENT_COUNTERFACTUAL_RELATION_IDENTITY_MISSING")
             if any(
                 getattr(item, "relation_ref", None) == self.relation_ref
-                for item in self.scope_snapshot.relation_constraints
+                for item in scope.relation_constraints
             ):
                 issues.append("ECOLOGICAL_ELEMENT_COUNTERFACTUAL_RELATION_NOT_COLLAPSED")
+            if self.denied_target_ref not in scope.identity_target_refs:
+                issues.append("ECOLOGICAL_ELEMENT_COUNTERFACTUAL_CA_IDENTITY_TARGET_MISSING")
             expected_basis_digest = digest({
                 "schema": "lcse-rsn-counterfactual-relation-basis/1",
                 "relation_ref": self.relation_ref,
@@ -404,7 +416,7 @@ class EcologicalRelationElementCounterfactualFrameV1(EcologicalCounterfactualFra
                 "remaining_element_refs": self.remaining_element_refs,
                 "counterfactual_relation_constraint_basis_digest":
                     self.counterfactual_relation_constraint_basis_digest,
-                "counterfactual_scope_digest": self.scope_snapshot.scope_digest,
+                "counterfactual_scope_digest": scope.scope_digest,
                 "counterfactual_evidence_snapshot_digest":
                     self.evidence_snapshot.snapshot_digest,
             })
