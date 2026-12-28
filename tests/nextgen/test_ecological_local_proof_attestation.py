@@ -3506,13 +3506,22 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             item for item in counterfactual_snapshot.revocation_receipts
             if item.evidence_id == original_source_record.evidence_id
         )
-        source_identity_evidence_refs = tuple(sorted(set(
+        source_identity_evidence_refs = tuple(sorted({
+            item.evidence_id for item in counterfactual_snapshot.revocation_receipts
+        }))
+        baseline_identity_evidence_refs = set(
             identity_record.certificate_payload["evidence_refs"]
-        )))
-        if not source_identity_evidence_refs or not set(source_identity_evidence_refs).issubset({
-            item.evidence_id for item in state["bundle_evidence_snapshot"].records
-        }):
-            raise AssertionError("element denial requires the complete source P_id evidence set")
+        )
+        if (
+            not source_identity_evidence_refs
+            or not set(source_identity_evidence_refs).issubset(baseline_identity_evidence_refs)
+            or not set(source_identity_evidence_refs).issubset({
+                item.evidence_id for item in state["bundle_evidence_snapshot"].records
+            })
+        ):
+            raise AssertionError(
+                "element denial must revoke an exact source P_id evidence subset"
+            )
         element_revocations = tuple(
             support["denial_revocation_verifier"].sign(
                 evidence_ref,
