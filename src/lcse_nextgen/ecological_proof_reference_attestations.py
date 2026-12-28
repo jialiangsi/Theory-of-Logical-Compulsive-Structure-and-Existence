@@ -352,6 +352,11 @@ def validate_nested_proof_source_edge(
         "source_contract_ref": child_binding.source_contract_ref,
         "source_receipt_ref": child_binding.source_receipt_ref,
     }
+    expected_assignment["member_proof_refs"] = [child_binding.proof_ref]
+    if child_binding.relation_scope_basis_digest:
+        expected_assignment["relation_scope_basis_digest"] = child_binding.relation_scope_basis_digest
+        expected_assignment["relation_evidence_snapshot_digest"] = child_binding.relation_evidence_snapshot_digest
+        expected_assignment["relation_rule_snapshot_digest"] = child_binding.relation_rule_snapshot_digest
     if child_binding.semantic_role:
         expected_assignment["semantic_role"] = child_binding.semantic_role
         expected_assignment["subject_ref"] = child_binding.subject_ref
