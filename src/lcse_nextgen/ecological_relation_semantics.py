@@ -1172,11 +1172,6 @@ def _environment_derivation_semantics(
             proof_context=proof_context,
         )
 
-    if getattr(artifact, "schema_version", "") != "lcse-ecological-relation-proof/7":
-        return result(
-            EcologicalRelationSemanticStatus.INCONCLUSIVE,
-            "ECOLOGICAL_R01_SCHEMA7_ELEMENT_COUNTERFACTUAL_PROOFS_REQUIRED",
-        )
     if not isinstance(boundary, EcologicalEnvironmentParameterBoundaryV1):
         return result(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
@@ -2186,6 +2181,13 @@ def verify_ecological_relation_semantics(
                 "rule:lcse.ecological.unformalized",
                 constraint, scope_snapshot, evidence_snapshot_digest,
                 issues=("ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED",),
+            )
+        if getattr(artifact, "schema_version", "") != "lcse-ecological-relation-proof/7":
+            return _make_result(
+                EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                "rule:lcse.ecological.r01.schema7-required",
+                constraint, scope_snapshot, evidence_snapshot_digest,
+                issues=("ECOLOGICAL_R01_SCHEMA7_ELEMENT_COUNTERFACTUAL_PROOFS_REQUIRED",),
             )
         return _environment_derivation_semantics(
             constraint=constraint,
