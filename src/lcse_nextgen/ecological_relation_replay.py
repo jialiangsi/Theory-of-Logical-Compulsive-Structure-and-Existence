@@ -164,7 +164,6 @@ class EcologicalProofReferenceBinding:
             "R01_SOURCE_CORE_PRESERVATION",
             "R01_SOURCE_NON_ALIENATION",
             "R01_PARTICIPANT_IDENTITY_INDEPENDENCE",
-            "R01_RELATION_RSN_DERIVATION",
             "R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING",
             "R01_ENVIRONMENT_PARAMETER_ANCHOR",
             "R01_TARGET_IDENTITY_INDEPENDENCE",
@@ -501,9 +500,7 @@ def validate_r01_role_subject_bindings(
         elif kind == "R_SN_DERIVED_FROM_PARTICIPANT_P_ID":
             for proof_ref in refs:
                 actual = role_by_proof_ref.get(proof_ref, ("", ""))
-                if actual != element_role_by_ref.get(proof_ref) and actual != (
-                    "R01_RELATION_RSN_DERIVATION", relation_ref,
-                ):
+                if actual != element_role_by_ref.get(proof_ref):
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_DERIVATION_ROLE_SUBJECT_MISMATCH")
         elif kind == "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING":
             for proof_ref in refs:
