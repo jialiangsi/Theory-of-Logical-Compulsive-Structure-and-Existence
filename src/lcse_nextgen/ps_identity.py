@@ -1705,11 +1705,28 @@ class PIdIdentityProofNodeVerifier:
         ):
             return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_DENIAL_EVIDENCE_OUT_OF_SCOPE")
         claims = {item.claim_id: item for item in evidence_snapshot.claims}
-        target_evidence_refs = {
-            record.evidence_id
-            for record in evidence_snapshot.records
-            if getattr(claims.get(record.claim_id), "subject_ref", None) == denied_target_ref
-        }
+        if element_denial:
+            provenance_participant_refs = set(
+                scope_snapshot.identity_target_refs or ()
+            ) - {denied_target_ref}
+            if not provenance_participant_refs:
+                return result(
+                    "REJECTED",
+                    "P_ID_COUNTERFACTUAL_ELEMENT_PROVENANCE_PARTICIPANTS_MISSING",
+                )
+            target_evidence_refs = {
+                record.evidence_id
+                for record in evidence_snapshot.records
+                if getattr(claims.get(record.claim_id), "subject_ref", None)
+                    in provenance_participant_refs
+            }
+        else:
+            target_evidence_refs = {
+                record.evidence_id
+                for record in evidence_snapshot.records
+                if getattr(claims.get(record.claim_id), "subject_ref", None)
+                    == denied_target_ref
+            }
         if not target_evidence_refs:
             return result("REJECTED", "P_ID_COUNTERFACTUAL_TARGET_PROVENANCE_MISSING")
         denial_records = tuple(records[ref] for ref in denial_evidence_refs)
@@ -1721,6 +1738,10 @@ class PIdIdentityProofNodeVerifier:
             or (
                 expected_relation_ref
                 and record.payload.get("relation_ref") != expected_relation_ref
+            )
+            or (
+                element_denial
+                and record.payload.get("denied_constraint_ref") != denied_constraint_ref
             )
             or not set(getattr(record, "provenance_refs", ())).intersection(target_evidence_refs)
             for record in denial_records
