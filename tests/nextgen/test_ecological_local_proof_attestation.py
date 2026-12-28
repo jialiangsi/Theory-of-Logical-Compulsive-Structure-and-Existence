@@ -4234,6 +4234,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                     "source_certificate_digest": source_certificate_digest,
                     "source_contract_ref": source_contract_ref,
                     "source_receipt_ref": "",
+                    "member_proof_refs": [required_ref],
                 },
                 "effect": "ECOLOGICAL_PROOF_REFERENCE:" + required_ref + ":PROVEN",
             }
