@@ -1762,6 +1762,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     from lcse_nextgen.ecological_relation_replay import (
         EcologicalProofObligationBinding, EcologicalProofReferenceBinding,
         EcologicalRelationProofArtifact, seal_ecological_relation_proof_artifact,
+        build_ecological_relation_root_certificate_v2,
     )
     from lcse_nextgen.relation_semantics import (
         EcologicalRelationKind, ecological_relation_assignment_digest,
@@ -2133,20 +2134,28 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         output_structure=root_output,
         output_digest=digest(root_output),
     )
-    certificate_nodes = (
-        tuple(proof_reference_nodes)
-        + tuple(sorted((obligation_node, source_core_node), key=lambda item: item.node_ref))
-        + (root_node,)
-    )
-    relation_certificate = ProofCertificateV2(
+    relation_certificate = build_ecological_relation_root_certificate_v2(
         proof_ref="proof:relation:two-p-id",
-        scope_digest=scope.to_local_scope().scope_digest,
-        root_node_ref=root_node.node_ref,
-        nodes=certificate_nodes,
-        evidence_refs=(),
-        assumption_refs=(),
+        relation_ref=relation_artifact_ref,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        scope_snapshot=scope,
+        claim_ref=scope.claim_ref,
+        rule_snapshot=rule_snapshot,
+        proof_reference_bindings=participant_reference_bindings,
+        proof_reference_nodes=tuple(sorted(
+            proof_reference_nodes, key=lambda item: item.node_ref,
+        )),
+        obligation_bindings=tuple(sorted(
+            (artifact_obligation, source_core_obligation),
+            key=lambda item: item.obligation_kind,
+        )),
+        obligation_nodes=tuple(sorted(
+            (obligation_node, source_core_node),
+            key=lambda item: item.node_ref,
+        )),
+        root_node=root_node,
+        root_assignment=required_assignment,
         created_at=NOW.isoformat(),
-        rule_protocol_digest=rule_protocol_digest_v2(certificate_nodes),
     )
     assert relation_certificate.validate() == ()
 
