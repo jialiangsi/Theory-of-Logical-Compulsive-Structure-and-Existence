@@ -322,7 +322,11 @@ def build_ecological_relation_obligation_expression_v3(
                 "condition_gate", "member_proof_refs", "member_proof_refs_digest",
                 "obligation_kind",
             }
-            for field in witness_assignment
+            or not (
+                value is None or type(value) in (bool, int, str)
+                or (type(value) is float and value == value and value not in (float("inf"), float("-inf")))
+            )
+            for field, value in witness_assignment.items()
         )
     ):
         raise ValueError("ECOLOGICAL_OBLIGATION_RULE_V3_INPUT_INVALID")
@@ -485,8 +489,11 @@ def build_ecological_relation_obligation_node_v2(
         output_structure=evaluation.output,
         output_digest=evaluation.output_digest,
     )
-    if node.validate():
-        raise ValueError("ECOLOGICAL_OBLIGATION_NODE_BUILD_FAILED")
+    node_issues = node.validate()
+    if node_issues:
+        raise ValueError(
+            "ECOLOGICAL_OBLIGATION_NODE_BUILD_FAILED|" + "|".join(node_issues)
+        )
     return node
 
 
