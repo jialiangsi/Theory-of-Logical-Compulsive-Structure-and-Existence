@@ -277,8 +277,11 @@ def derive_ecological_proof_obligation_bindings_v2(
         obligation_kind = effect[len(prefix):-len(suffix)]
         if not _ref(obligation_kind):
             raise ValueError("ECOLOGICAL_PROOF_OBLIGATION_KIND_INVALID")
-        if any(ref not in proof_ref_by_node_ref for ref in node.input_node_refs):
-            raise ValueError("ECOLOGICAL_PROOF_OBLIGATION_INPUT_NOT_A_PROOF_REFERENCE")
+        if (
+            node.input_node_refs != tuple(sorted(set(node.input_node_refs)))
+            or any(ref not in proof_ref_by_node_ref for ref in node.input_node_refs)
+        ):
+            raise ValueError("ECOLOGICAL_PROOF_OBLIGATION_INPUT_NOT_A_CANONICAL_PROOF_REFERENCE_SET")
         required_proof_refs = tuple(sorted(
             proof_ref_by_node_ref[ref] for ref in node.input_node_refs
         ))
@@ -1649,6 +1652,7 @@ def build_ecological_relation_root_certificate_v2(
     proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...],
     participant_identity_bindings: tuple[EcologicalParticipantIdentityProofBinding, ...],
     proof_reference_nodes: tuple[ProofCertificateNodeV2, ...],
+    expected_obligation_kinds: tuple[str, ...],
     obligation_bindings: tuple[EcologicalProofObligationBinding, ...] | None,
     obligation_nodes: tuple[ProofCertificateNodeV2, ...],
     root_node: ProofCertificateNodeV2,
@@ -1657,8 +1661,10 @@ def build_ecological_relation_root_certificate_v2(
     """Assemble a canonical relation DAG from typed proof leaves and rule nodes.
 
     This function owns certificate ordering, participant identity-to-proof-ref
-    linkage and RuleStore snapshot linkage. The artifact validator remains the
-    single owner of relation-specific obligation/edge/subject validation; the
+    linkage and RuleStore snapshot linkage. Callers must provide the exact
+    canonical obligation-kind set for the artifact being assembled; a bounded
+    fixture may declare its smaller test set explicitly. The artifact validator
+    remains the single owner of relation-specific role/subject semantics; the
     V6 worker authenticates source attestations and replays finite-rule logic.
     """
     from .rules import RuleStatus, rule_record_digest, rule_ref_for_record
@@ -1772,6 +1778,7 @@ def build_ecological_relation_root_certificate_v2(
         proof_reference_bindings=proof_reference_bindings,
         proof_reference_nodes=proof_reference_nodes,
         obligation_nodes=obligation_nodes,
+        expected_obligation_kinds=expected_obligation_kinds,
     )
     if obligation_bindings is not None and obligation_bindings != derived_obligation_bindings:
         raise ValueError("ECOLOGICAL_RELATION_ROOT_OBLIGATION_BINDINGS_NOT_CANONICAL")
@@ -1805,6 +1812,16 @@ def build_ecological_relation_root_certificate_v2(
         })) != tuple(item.proof_ref for item in proof_reference_bindings)
     ):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_OBLIGATION_GRAPH_INVALID")
+
+    expected_root_inputs = tuple(sorted(
+        node_ref for item in obligation_bindings
+        for node_ref in item.certificate_node_refs
+    ))
+    if (
+        root_node.input_node_refs != expected_root_inputs
+        or root_node.input_slot_refs != tuple(sorted(root_node.input_slot_refs))
+    ):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_OBLIGATION_EDGE_COVERAGE_INVALID")
 
     all_nodes = (*proof_reference_nodes, *obligation_nodes, root_node)
     if (
