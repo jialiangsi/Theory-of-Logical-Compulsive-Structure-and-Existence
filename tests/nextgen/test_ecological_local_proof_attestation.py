@@ -3681,6 +3681,10 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             boundary_digest=parameter_boundary.boundary_digest,
             counterfactual_scope_digest=element_counterfactual_scope.scope_digest,
             counterfactual_evidence_snapshot_digest=element_counterfactual_snapshot.snapshot_digest,
+            counterfactual_relation_constraint_basis_digest=(
+                element_binding.counterfactual_relation_constraint_basis_digest
+            ),
+            counterfactual_relation_basis_digest=element_binding.counterfactual_relation_basis_digest,
             counterfactual_contract_ref=denial_contract.contract_ref,
             counterfactual_projection_digest=denial_projection.projection_digest,
             candidate_language_digest=denial_language_digest,
