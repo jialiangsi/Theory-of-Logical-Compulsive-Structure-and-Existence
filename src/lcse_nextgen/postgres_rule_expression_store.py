@@ -260,6 +260,8 @@ class PostgresRuleExpressionStore(RuleExpressionProvider):
                 rows = [self._row_dict(cursor, raw) for raw in cursor.fetchall()]
         finally:
             connection.close()
+        # Make snapshot ordering independent of the database collation.
+        rows.sort(key=lambda row: row["expression_ref"])
         refs = tuple(row["expression_ref"] for row in rows)
         return RuleExpressionStoreSnapshot(
             refs, digest([(row["expression_ref"], row["content_digest"]) for row in rows]),

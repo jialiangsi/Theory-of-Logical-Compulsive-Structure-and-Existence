@@ -1983,6 +1983,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             if key not in {"issuer_ref", "verifier_id"}
         }
         body.update({
+            "tenant_ref": scope.tenant_ref,
             "scope_digest": scope.to_identity_local_scope(participant).scope_digest,
             "target_structure_ref": participant,
             "target_extension": (participant,),
@@ -4773,6 +4774,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
     _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
         tmp_path,
         integration_callback=replay_counterfactual_source_task,
+        include_claim_predicate_binding=True,
     )
     assert observed["decision"].status is ProofRevalidationStatus.PASS
 

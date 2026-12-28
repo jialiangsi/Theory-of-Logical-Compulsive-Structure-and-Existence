@@ -251,13 +251,18 @@ class PostgresRuleStore:
                     "WHERE tenant_id=%s ORDER BY rule_id,version", (tenant_id,),
                 )
                 rows = cursor.fetchall()
-                return tuple(
+                pairs = tuple(
                     (
                         _rule_from_json(_canonical(self._json_object(self._row_dict(cursor, row)["rule_json"]))),
                         _receipt_from_json(_canonical(self._json_object(self._row_dict(cursor, row)["receipt_json"]))),
                     )
                     for row in rows
                 )
+                # PostgreSQL's database collation is not guaranteed to match
+                # Python's canonical string ordering (notably '_' vs letters).
+                return tuple(sorted(
+                    pairs, key=lambda item: (item[0].rule_id, item[0].version),
+                ))
         finally:
             connection.close()
 
