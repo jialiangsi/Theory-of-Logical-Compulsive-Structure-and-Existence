@@ -232,6 +232,140 @@ class EcologicalEnvironmentDenialWitnessV1:
         return tuple(sorted(set(issues)))
 
 
+@dataclass(frozen=True)
+class EcologicalRelationElementDenialWitnessV1:
+    """Typed A10-3 witness: deny one R(S_n) element while retaining the CA participant."""
+
+    source_ref: str
+    ca_participant_ref: str
+    relation_ref: str
+    denied_constraint_ref: str
+    parameter_ref: str
+    boundary_digest: str
+    counterfactual_scope_digest: str
+    counterfactual_evidence_snapshot_digest: str
+    counterfactual_contract_ref: str
+    counterfactual_projection_digest: str
+    candidate_language_digest: str
+    selected_predicate_refs: tuple[str, ...]
+    universe: tuple[str, ...]
+    truth_table: tuple[tuple[str, tuple[tuple[str, FourValue], ...]], ...]
+    denial_evidence_refs: tuple[str, ...]
+    witness_digest: str
+
+    def payload(self) -> dict[str, Any]:
+        return {
+            "schema": "lcse-ecological-relation-element-denial-witness/1",
+            "source_ref": self.source_ref,
+            "target_ref": self.ca_participant_ref,
+            "ca_participant_ref": self.ca_participant_ref,
+            "relation_ref": self.relation_ref,
+            "denied_constraint_ref": self.denied_constraint_ref,
+            "parameter_ref": self.parameter_ref,
+            "boundary_digest": self.boundary_digest,
+            "counterfactual_scope_digest": self.counterfactual_scope_digest,
+            "counterfactual_evidence_snapshot_digest": self.counterfactual_evidence_snapshot_digest,
+            "counterfactual_contract_ref": self.counterfactual_contract_ref,
+            "counterfactual_projection_digest": self.counterfactual_projection_digest,
+            "candidate_language_digest": self.candidate_language_digest,
+            "selected_predicate_refs": list(self.selected_predicate_refs),
+            "universe": list(self.universe),
+            "truth_table": [
+                [candidate_ref, [[object_ref, value.value] for object_ref, value in rows]]
+                for candidate_ref, rows in self.truth_table
+            ],
+            "denial_evidence_refs": list(self.denial_evidence_refs),
+        }
+
+    def body(self) -> dict[str, Any]:
+        return {**self.payload(), "witness_digest": self.witness_digest}
+
+    @classmethod
+    def create(cls, **values):
+        provisional = cls(**values, witness_digest="")
+        return cls(**values, witness_digest=digest(provisional.payload()))
+
+    def validate(self) -> tuple[str, ...]:
+        issues: list[str] = []
+        if (
+            not isinstance(self.source_ref, str) or not self.source_ref.startswith("object:")
+            or not isinstance(self.ca_participant_ref, str)
+            or self.ca_participant_ref != self.source_ref
+            or not isinstance(self.relation_ref, str) or not self.relation_ref.startswith("relation:")
+            or not isinstance(self.denied_constraint_ref, str)
+            or not self.denied_constraint_ref.startswith("constraint:")
+            or not isinstance(self.parameter_ref, str) or not self.parameter_ref.strip()
+        ):
+            issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_IDENTITY_BINDING_INVALID")
+        for name, value in (
+            ("BOUNDARY", self.boundary_digest),
+            ("SCOPE", self.counterfactual_scope_digest),
+            ("EVIDENCE", self.counterfactual_evidence_snapshot_digest),
+            ("PROJECTION", self.counterfactual_projection_digest),
+            ("CANDIDATE_LANGUAGE", self.candidate_language_digest),
+        ):
+            if not isinstance(value, str) or len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
+                issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_" + name + "_DIGEST_INVALID")
+        if (
+            not isinstance(self.counterfactual_contract_ref, str)
+            or not self.counterfactual_contract_ref.startswith("ps-identity-contract-sha256:")
+            or not self.counterfactual_contract_ref.strip()
+        ):
+            issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_CONTRACT_REF_INVALID")
+        if (
+            not isinstance(self.selected_predicate_refs, tuple)
+            or not self.selected_predicate_refs
+            or self.selected_predicate_refs != tuple(sorted(set(self.selected_predicate_refs)))
+            or any(not isinstance(item, str) or not item for item in self.selected_predicate_refs)
+        ):
+            issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_SELECTED_PREDICATES_INVALID")
+        if (
+            not isinstance(self.universe, tuple) or not self.universe
+            or self.universe != tuple(sorted(set(self.universe)))
+            or any(not isinstance(item, str) or not item.startswith("object:") for item in self.universe)
+            or self.source_ref not in self.universe
+            or self.ca_participant_ref not in self.universe
+        ):
+            issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_UNIVERSE_INVALID")
+        if (
+            not isinstance(self.truth_table, tuple)
+            or tuple(item[0] for item in self.truth_table) != self.selected_predicate_refs
+        ):
+            issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_TRUTH_TABLE_INVALID")
+        else:
+            participant_values = []
+            for candidate_ref, rows in self.truth_table:
+                if (
+                    not isinstance(rows, tuple)
+                    or tuple(item[0] for item in rows) != self.universe
+                    or any(not isinstance(value, FourValue) for _, value in rows)
+                ):
+                    issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_TRUTH_TABLE_INVALID")
+                    break
+                participant_values.append(dict(rows)[self.ca_participant_ref])
+            if not issues and any(value is FourValue.CONFLICT for value in participant_values):
+                issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_TRUTH_TABLE_CONFLICT")
+            elif not issues and any(value is FourValue.UNKNOWN for value in participant_values):
+                issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_TRUTH_TABLE_UNKNOWN")
+            elif not issues and not any(value is FourValue.FALSE for value in participant_values):
+                issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_DOES_NOT_BREAK_CA_P_ID")
+        if (
+            not isinstance(self.denial_evidence_refs, tuple)
+            or not self.denial_evidence_refs
+            or self.denial_evidence_refs != tuple(sorted(set(self.denial_evidence_refs)))
+            or any(not isinstance(item, str) or not item for item in self.denial_evidence_refs)
+        ):
+            issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_EVIDENCE_REFS_INVALID")
+        if (
+            not isinstance(self.witness_digest, str)
+            or len(self.witness_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in self.witness_digest)
+            or self.witness_digest != digest(self.payload())
+        ):
+            issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_DIGEST_INVALID")
+        return tuple(sorted(set(issues)))
+
+
 def _four(value: Any) -> FourValue | None:
     if isinstance(value, FourValue):
         return value
