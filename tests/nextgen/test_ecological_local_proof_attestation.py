@@ -2656,10 +2656,10 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "environment_target_refs_digest": digest(list(environment_binding.target_refs)),
         "environment_parameter_boundary_digest": environment_binding.parameter_boundary_digest,
         "relation_constraint_element_refs_digest": digest([
-            item.constraint_ref for item in (element_binding,),
+            item.constraint_ref for item in (element_binding,)
         ]),
         "relation_constraint_element_bindings_digest": digest([
-            item.body() for item in (element_binding,),
+            item.body() for item in (element_binding,)
         ]),
     }
     rebound_local_bindings = []
