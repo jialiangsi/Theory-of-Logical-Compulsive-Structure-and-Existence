@@ -243,3 +243,90 @@ def test_finite_rule_v2_field_budget_is_bounded_and_inconclusive():
     result = evaluate_finite_rule_v2(document, {})
     assert result.status is CheckStatus.UNKNOWN
     assert "FINITE_RULE_V2_FIELD_BUDGET_EXCEEDED" in result.errors
+
+
+def test_finite_rule_v3_copies_and_unions_dynamic_proof_reference_bindings():
+    from lcse_nextgen.finite_rule_v2 import (
+        FiniteRuleExpressionV3, FiniteRuleInputSlotV3, FiniteRuleOutputBindingV3,
+        evaluate_finite_rule_v3, finite_rule_v3_digest, validate_finite_rule_v3,
+    )
+    from lcse_nextgen.eag_ps import digest
+
+    proof_a, proof_b = "proof:source:a", "proof:source:b"
+    def source_output(proof_ref):
+        return {
+            "structure_ref": "structure:proof-reference",
+            "assignment": {
+                "proof_ref": proof_ref, "source_kind": "P_ID_RECEIPT",
+                "member_proof_refs": [proof_ref], "relation_ref": "relation:r01",
+                "participant_refs_digest": "a" * 64,
+            },
+            "effect": "ECOLOGICAL_PROOF_REFERENCE:" + proof_ref + ":PROVEN",
+        }
+    document = FiniteRuleExpressionV3(
+        "finite-rule/3",
+        (
+            FiniteRuleInputSlotV3("slot:a", required_proof_reference_source_kinds=("P_ID_RECEIPT",),
+                                  required_structure_refs=("structure:proof-reference",)),
+            FiniteRuleInputSlotV3("slot:b", required_proof_reference_source_kinds=("P_ID_RECEIPT",),
+                                  required_structure_refs=("structure:proof-reference",)),
+        ),
+        (("condition_gate", (True,)),),
+        {"op": "const", "value": "structure:ecological-proof-reference-group"},
+        (
+            FiniteRuleOutputBindingV3("condition_gate", "boolean", {"op": "const", "value": True}),
+            FiniteRuleOutputBindingV3("member_proof_refs", "string_list",
+                                      {"op": "union", "path": "assignment.member_proof_refs"}),
+            FiniteRuleOutputBindingV3("member_proof_refs_digest", "string", {
+                "op": "digest", "source": {"op": "union", "path": "assignment.member_proof_refs"},
+            }),
+            FiniteRuleOutputBindingV3("participant_refs_digest", "string",
+                                      {"op": "input", "slot_ref": "slot:a", "path": "assignment.participant_refs_digest"}),
+            FiniteRuleOutputBindingV3("relation_ref", "string",
+                                      {"op": "input", "slot_ref": "slot:a", "path": "assignment.relation_ref"}),
+        ),
+        {"op": "eq", "field": "condition_gate", "value": True},
+        "ECOLOGICAL_PROOF_REFERENCE_GROUP:PROVEN",
+    )
+    assert validate_finite_rule_v3(document) == ()
+    inputs = {"slot:a": source_output(proof_a), "slot:b": source_output(proof_b)}
+    first = evaluate_finite_rule_v3(document, inputs)
+    second = evaluate_finite_rule_v3(document, inputs)
+    assert first.status is CheckStatus.PASS
+    assert first.output["assignment"]["member_proof_refs"] == [proof_a, proof_b]
+    assert first.output["assignment"]["member_proof_refs_digest"] == digest([proof_a, proof_b])
+    assert first.output["assignment"]["relation_ref"] == "relation:r01"
+    assert first.output_digest == second.output_digest
+    assert finite_rule_v3_digest(document) == finite_rule_v3_digest(document)
+
+
+def test_finite_rule_v3_rejects_untrusted_source_kind_and_malformed_member_refs():
+    from lcse_nextgen.finite_rule_v2 import (
+        FiniteRuleExpressionV3, FiniteRuleInputSlotV3, FiniteRuleOutputBindingV3,
+        evaluate_finite_rule_v3,
+    )
+    document = FiniteRuleExpressionV3(
+        "finite-rule/3",
+        (FiniteRuleInputSlotV3("slot:source", required_proof_reference_source_kinds=("P_ID_RECEIPT",),
+                               required_structure_refs=("structure:proof-reference",)),),
+        (("condition_gate", (True,)),),
+        {"op": "const", "value": "structure:group"},
+        (
+            FiniteRuleOutputBindingV3("condition_gate", "boolean", {"op": "const", "value": True}),
+            FiniteRuleOutputBindingV3("member_proof_refs", "string_list",
+                                      {"op": "union", "path": "assignment.member_proof_refs"}),
+        ),
+        {"op": "eq", "field": "condition_gate", "value": True},
+        "ECOLOGICAL_PROOF_REFERENCE_GROUP:PROVEN",
+    )
+    base = {
+        "structure_ref": "structure:proof-reference",
+        "assignment": {"proof_ref": "proof:source:a", "source_kind": "LOCAL_PROOF_CERTIFICATE",
+                       "member_proof_refs": ["proof:source:a"]},
+        "effect": "ECOLOGICAL_PROOF_REFERENCE:proof:source:a:PROVEN",
+    }
+    assert evaluate_finite_rule_v3(document, {"slot:source": base}).status is CheckStatus.FAIL
+    valid = {**base, "assignment": {**base["assignment"], "source_kind": "P_ID_RECEIPT"}}
+    assert evaluate_finite_rule_v3(document, {"slot:source": valid}).status is CheckStatus.PASS
+    malformed = {**valid, "assignment": {**valid["assignment"], "member_proof_refs": ["not-a-proof-ref"]}}
+    assert evaluate_finite_rule_v3(document, {"slot:source": malformed}).status is CheckStatus.FAIL

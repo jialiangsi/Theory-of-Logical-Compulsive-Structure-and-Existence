@@ -77,3 +77,31 @@ def test_sqlite_rule_expression_store_round_trips_finite_rule_v2(tmp_path):
     assert reopened.resolve("expr:v2") == document
     assert reopened.verify_integrity()
     assert finite_rule_v2_digest(reopened.resolve("expr:v2")) == finite_rule_v2_digest(document)
+
+
+def test_sqlite_rule_expression_store_round_trips_finite_rule_v3(tmp_path):
+    from lcse_nextgen.finite_rule_v2 import (
+        FiniteRuleExpressionV3, FiniteRuleInputSlotV3,
+        FiniteRuleOutputBindingV3, finite_rule_v3_digest,
+    )
+    target = SQLiteRuleExpressionStore(tmp_path / "expressions-v3.db")
+    document = FiniteRuleExpressionV3(
+        "finite-rule/3",
+        (FiniteRuleInputSlotV3("slot:proof", required_proof_reference_source_kinds=("P_ID_RECEIPT",),
+                               required_structure_refs=("structure:proof-reference",)),),
+        (("condition_gate", (True,)),),
+        {"op": "const", "value": "structure:proof-group"},
+        (
+            FiniteRuleOutputBindingV3("condition_gate", "boolean", {"op": "const", "value": True}),
+            FiniteRuleOutputBindingV3("member_proof_refs", "string_list",
+                                      {"op": "union", "path": "assignment.member_proof_refs"}),
+        ),
+        {"op": "eq", "field": "condition_gate", "value": True},
+        "ECOLOGICAL_PROOF_REFERENCE_GROUP:PROVEN",
+    )
+    assert target.register("expr:v3", document)
+    assert not target.register("expr:v3", document)
+    reopened = SQLiteRuleExpressionStore(tmp_path / "expressions-v3.db")
+    assert reopened.resolve("expr:v3") == document
+    assert reopened.verify_integrity()
+    assert finite_rule_v3_digest(reopened.resolve("expr:v3")) == finite_rule_v3_digest(document)

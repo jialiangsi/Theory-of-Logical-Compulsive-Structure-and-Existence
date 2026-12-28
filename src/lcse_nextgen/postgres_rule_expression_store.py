@@ -9,7 +9,7 @@ from .eag_ps import digest
 from .finite_rule_logic import (
     RuleExpressionDocument, RuleExpressionProvider, rule_expression_body, rule_expression_digest,
 )
-from .finite_rule_v2 import FiniteRuleExpressionV2
+from .finite_rule_v2 import FiniteRuleExpressionV2, FiniteRuleExpressionV3
 from .postgres_schema import verify_tenant_rls_schema
 from .rule_expression_store import (
     RuleExpressionStoreSnapshot, _document_from_json, _document_body, _document_digest,

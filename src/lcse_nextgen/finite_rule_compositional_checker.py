@@ -18,7 +18,9 @@ from .checker_executor import CheckerDecision
 from .eag_ps import digest
 from .evidence import EvidenceGraph
 from .finite_rule_v2 import (
-    FiniteRuleExpressionV2, evaluate_finite_rule_v2, finite_rule_v2_body, finite_rule_v2_digest,
+    FiniteRuleExpressionV2, FiniteRuleExpressionV3,
+    evaluate_finite_rule_v2, evaluate_finite_rule_v3,
+    finite_rule_v2_body, finite_rule_v2_digest, finite_rule_v3_digest,
 )
 from .locality import LocalProofRecord, ProofKind
 from .model import CheckStatus
@@ -383,7 +385,9 @@ class FiniteRuleCompositionalCertificateChecker:
             )
         except Exception:
             return None, None, ProofRevalidationStatus.INCONCLUSIVE
-        if rule is None or not isinstance(document, FiniteRuleExpressionV2):
+        if rule is None or not isinstance(document, (
+            FiniteRuleExpressionV2, FiniteRuleExpressionV3,
+        )):
             return None, None, ProofRevalidationStatus.INCONCLUSIVE
         try:
             expression_payload = json.dumps(
@@ -398,7 +402,11 @@ class FiniteRuleCompositionalCertificateChecker:
             rule_ref_for_record(rule) != node.rule_ref
             or rule.version != node.rule_version
             or rule_record_digest(rule) != node.rule_digest
-            or rule.formal_expression_hash != finite_rule_v2_digest(document)
+            or rule.formal_expression_hash != (
+                finite_rule_v3_digest(document)
+                if isinstance(document, FiniteRuleExpressionV3)
+                else finite_rule_v2_digest(document)
+            )
         ):
             return None, None, ProofRevalidationStatus.FAIL
         if (
@@ -1027,8 +1035,10 @@ class FiniteRuleCompositionalCertificateChecker:
                 if parent_output is None:
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
                 input_outputs[slot_ref] = parent_output
-            evaluation = evaluate_finite_rule_v2(
-                document, input_outputs, max_assignments=10_000,
+            evaluation = (
+                evaluate_finite_rule_v3(document, input_outputs, max_assignments=10_000)
+                if isinstance(document, FiniteRuleExpressionV3)
+                else evaluate_finite_rule_v2(document, input_outputs, max_assignments=10_000)
             )
             if evaluation.status is CheckStatus.UNKNOWN:
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)

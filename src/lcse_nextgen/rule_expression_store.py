@@ -14,7 +14,8 @@ from .finite_rule_logic import (
 )
 from .finite_rule_v2 import (
     FiniteRuleExpressionV2, FiniteRuleInputSlotV2, FiniteRuleOutputBindingV2,
-    finite_rule_v2_body, finite_rule_v2_digest,
+    FiniteRuleExpressionV3, FiniteRuleInputSlotV3, FiniteRuleOutputBindingV3,
+    finite_rule_v2_body, finite_rule_v2_digest, finite_rule_v3_body, finite_rule_v3_digest,
 )
 
 
@@ -30,6 +31,13 @@ def _document_from_json(raw: str):
             FiniteRuleOutputBindingV2(**item) for item in value["output_bindings"]
         )
         return FiniteRuleExpressionV2(**value)
+    if value.get("schema_version") == "finite-rule/3":
+        value["input_slots"] = tuple(FiniteRuleInputSlotV3(**item) for item in value["input_slots"])
+        value["domains"] = tuple((field, tuple(values)) for field, values in value["domains"])
+        value["output_bindings"] = tuple(
+            FiniteRuleOutputBindingV3(**item) for item in value["output_bindings"]
+        )
+        return FiniteRuleExpressionV3(**value)
     raise ValueError("RULE_EXPRESSION_SCHEMA_UNSUPPORTED")
 
 
@@ -38,6 +46,8 @@ def _document_body(document):
         return rule_expression_body(document)
     if isinstance(document, FiniteRuleExpressionV2):
         return finite_rule_v2_body(document)
+    if isinstance(document, FiniteRuleExpressionV3):
+        return finite_rule_v3_body(document)
     raise ValueError("RULE_EXPRESSION_DOCUMENT_TYPE_INVALID")
 
 
@@ -46,6 +56,8 @@ def _document_digest(document) -> str:
         return rule_expression_digest(document)
     if isinstance(document, FiniteRuleExpressionV2):
         return finite_rule_v2_digest(document)
+    if isinstance(document, FiniteRuleExpressionV3):
+        return finite_rule_v3_digest(document)
     raise ValueError("RULE_EXPRESSION_DOCUMENT_TYPE_INVALID")
 
 
