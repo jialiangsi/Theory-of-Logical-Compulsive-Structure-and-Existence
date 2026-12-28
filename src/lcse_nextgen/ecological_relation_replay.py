@@ -560,6 +560,14 @@ def derive_ecological_proof_obligation_bindings_v2(
             proof_binding_by_node_ref[ref] for ref in node.input_node_refs
         )
         input_refs = tuple(item.proof_ref for item in input_bindings)
+        if identity_proof_refs_separate and (
+            not isinstance(node.output_structure.get("assignment"), Mapping)
+            or tuple(node.output_structure["assignment"].get("member_proof_refs", ()))
+                != tuple(sorted(input_refs))
+            or node.output_structure["assignment"].get("member_proof_refs_digest")
+                != digest(list(sorted(input_refs)))
+        ):
+            raise ValueError("ECOLOGICAL_PROOF_OBLIGATION_MEMBER_REFERENCE_BINDING_INVALID")
         used_proof_refs_by_kind.setdefault(obligation_kind, set()).update(input_refs)
         if identity_proof_refs_separate:
             identity_inputs = tuple(sorted(
