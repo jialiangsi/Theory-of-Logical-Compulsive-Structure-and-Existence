@@ -15,7 +15,9 @@ from .eag_ps import digest
 from .evidence_store import EvidenceStoreSnapshot
 from .locality import LocalProofRecord, LocalScope
 from .open_domain_scope import OpenDomainScopeSnapshot
-from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
+from .proof_certificate_v2 import (
+    ProofCertificateV2, ProofCertificateNodeV2, P_ID_IDENTITY_NODE_KIND,
+)
 from .proof_revalidation import ProofRevalidationReceipt, ProofRevalidationStatus, ProofRevalidationTask
 from .proof_target_contract import ProofTargetContract
 from .ps_identity import PSIdentityRecord
@@ -328,7 +330,12 @@ def validate_nested_proof_source_edge(
     parent_certificate: ProofCertificateV2,
     child_binding: EcologicalProofReferenceBinding,
 ) -> tuple[str, ...]:
-    """Verify that a parent certificate actually consumes one typed child-proof node."""
+    """Verify that a parent certificate actually consumes its typed child proof.
+
+    P_ID receipts are represented by the existing P_ID_IDENTITY node kind;
+    local proofs are represented by the canonical finite-rule proof-reference
+    leaf. They are intentionally validated as distinct source forms.
+    """
     if not isinstance(parent_certificate, ProofCertificateV2) or parent_certificate.validate():
         return ("PROOF_SOURCE_PARENT_CERTIFICATE_INVALID",)
     if not isinstance(child_binding, EcologicalProofReferenceBinding) or child_binding.validate():
@@ -339,39 +346,70 @@ def validate_nested_proof_source_edge(
         return ("PROOF_SOURCE_CHILD_CERTIFICATE_NODE_MISSING",)
     if node.node_ref == parent_certificate.root_node_ref:
         return ("PROOF_SOURCE_CHILD_NODE_CANNOT_BE_ROOT",)
-    assignment = (
-        node.output_structure.get("assignment", {})
-        if isinstance(node.output_structure, Mapping) else {}
-    )
-    expected_assignment = {
-        "proof_ref": child_binding.proof_ref,
-        "source_kind": child_binding.source_kind,
-        "participant_ref": child_binding.participant_ref,
-        "source_scope_digest": child_binding.source_scope_digest,
-        "source_certificate_digest": child_binding.source_certificate_digest,
-        "source_contract_ref": child_binding.source_contract_ref,
-        "source_receipt_ref": child_binding.source_receipt_ref,
-    }
-    expected_assignment["member_proof_refs"] = [child_binding.proof_ref]
-    if child_binding.relation_scope_basis_digest:
-        expected_assignment["relation_scope_basis_digest"] = child_binding.relation_scope_basis_digest
-        expected_assignment["relation_evidence_snapshot_digest"] = child_binding.relation_evidence_snapshot_digest
-        expected_assignment["relation_rule_snapshot_digest"] = child_binding.relation_rule_snapshot_digest
-    if child_binding.semantic_role:
-        expected_assignment["semantic_role"] = child_binding.semantic_role
-        expected_assignment["subject_ref"] = child_binding.subject_ref
+
     issues = []
     if (
-        node.output_digest != child_binding.expected_output_digest
-        or node.rule_ref != child_binding.rule_ref
+        node.rule_ref != child_binding.rule_ref
         or node.rule_version != child_binding.rule_version
         or node.rule_digest != child_binding.rule_digest
-        or node.output_structure.get("effect") != child_binding.expected_effect
-        or not isinstance(assignment, Mapping)
-        or set(assignment) != set(expected_assignment)
-        or any(assignment.get(key) != value for key, value in expected_assignment.items())
+        or node.output_digest != child_binding.expected_output_digest
     ):
         issues.append("PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH")
+    elif child_binding.source_kind == "P_ID_RECEIPT":
+        assignment = (
+            node.output_structure.get("assignment", {})
+            if isinstance(node.output_structure, Mapping) else {}
+        )
+        expected_identity_fields = {
+            "identity_proof_ref": child_binding.proof_ref,
+            "target_structure_ref": child_binding.participant_ref,
+            "scope_digest": child_binding.source_scope_digest,
+            "certificate_digest": child_binding.source_certificate_digest,
+            "identity_contract_ref": child_binding.source_contract_ref,
+            "receipt_ref": child_binding.source_receipt_ref,
+        }
+        if (
+            node.node_kind != P_ID_IDENTITY_NODE_KIND
+            or node.output_structure.get("structure_ref")
+                != "structure:" + child_binding.participant_ref
+            or node.output_structure.get("effect") != "P_ID_LOCKED_WITHIN_SCOPE"
+            or not isinstance(assignment, Mapping)
+            or any(assignment.get(key) != value for key, value in expected_identity_fields.items())
+        ):
+            issues.append("PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH")
+    elif child_binding.source_kind == "LOCAL_PROOF_CERTIFICATE":
+        assignment = (
+            node.output_structure.get("assignment", {})
+            if isinstance(node.output_structure, Mapping) else {}
+        )
+        expected_assignment = {
+            "proof_ref": child_binding.proof_ref,
+            "source_kind": child_binding.source_kind,
+            "participant_ref": child_binding.participant_ref,
+            "source_scope_digest": child_binding.source_scope_digest,
+            "source_certificate_digest": child_binding.source_certificate_digest,
+            "source_contract_ref": child_binding.source_contract_ref,
+            "source_receipt_ref": child_binding.source_receipt_ref,
+            "member_proof_refs": [child_binding.proof_ref],
+        }
+        if child_binding.relation_scope_basis_digest:
+            expected_assignment["relation_scope_basis_digest"] = child_binding.relation_scope_basis_digest
+            expected_assignment["relation_evidence_snapshot_digest"] = child_binding.relation_evidence_snapshot_digest
+            expected_assignment["relation_rule_snapshot_digest"] = child_binding.relation_rule_snapshot_digest
+        if child_binding.semantic_role:
+            expected_assignment["semantic_role"] = child_binding.semantic_role
+            expected_assignment["subject_ref"] = child_binding.subject_ref
+        if (
+            node.node_kind != "FINITE_RULE"
+            or node.output_structure.get("effect") != child_binding.expected_effect
+            or not isinstance(assignment, Mapping)
+            or set(assignment) != set(expected_assignment)
+            or any(assignment.get(key) != value for key, value in expected_assignment.items())
+        ):
+            issues.append("PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH")
+    else:
+        issues.append("PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH")
+
     if not any(
         node.node_ref in downstream.input_node_refs
         for downstream in parent_certificate.nodes
@@ -379,7 +417,6 @@ def validate_nested_proof_source_edge(
     ):
         issues.append("PROOF_SOURCE_CHILD_NODE_NOT_CONSUMED")
     return tuple(sorted(set(issues)))
-
 
 
 def validate_proof_source_closure_graph(
