@@ -208,6 +208,68 @@ class EcologicalProofReferenceBinding:
         return tuple(sorted(set(issues)))
 
 
+def ecological_proof_reference_output_v2(
+    binding: EcologicalProofReferenceBinding,
+) -> dict[str, Any]:
+    if not isinstance(binding, EcologicalProofReferenceBinding) or binding.validate():
+        raise ValueError("ECOLOGICAL_PROOF_REFERENCE_BINDING_INVALID")
+    assignment = {
+        "proof_ref": binding.proof_ref,
+        "source_kind": binding.source_kind,
+        "participant_ref": binding.participant_ref,
+        "source_scope_digest": binding.source_scope_digest,
+        "source_certificate_digest": binding.source_certificate_digest,
+        "source_contract_ref": binding.source_contract_ref,
+        "source_receipt_ref": binding.source_receipt_ref,
+        "member_proof_refs": [binding.proof_ref],
+    }
+    if binding.semantic_role:
+        assignment["semantic_role"] = binding.semantic_role
+        assignment["subject_ref"] = binding.subject_ref
+    return {
+        "structure_ref": "structure:proof-reference",
+        "assignment": assignment,
+        "effect": binding.expected_effect,
+    }
+
+
+def build_ecological_proof_reference_nodes_v2(
+    *,
+    proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...],
+    claim_ref: str,
+) -> tuple[ProofCertificateNodeV2, ...]:
+    if (
+        not isinstance(proof_reference_bindings, tuple)
+        or not proof_reference_bindings
+        or any(
+            not isinstance(item, EcologicalProofReferenceBinding) or item.validate()
+            for item in proof_reference_bindings
+        )
+        or tuple(item.proof_ref for item in proof_reference_bindings)
+            != tuple(sorted({item.proof_ref for item in proof_reference_bindings}))
+        or not _ref(claim_ref)
+    ):
+        raise ValueError("ECOLOGICAL_PROOF_REFERENCE_NODE_BUILD_INPUT_INVALID")
+    nodes = tuple(
+        ProofCertificateNodeV2(
+            node_ref=binding.certificate_node_ref,
+            rule_ref=binding.rule_ref,
+            rule_version=binding.rule_version,
+            rule_digest=binding.rule_digest,
+            input_node_refs=(),
+            input_slot_refs=(),
+            claim_ref=claim_ref,
+            evidence_refs=(),
+            assumption_refs=(),
+            output_structure=ecological_proof_reference_output_v2(binding),
+            output_digest=binding.expected_output_digest,
+        )
+        for binding in proof_reference_bindings
+    )
+    if any(item.validate() for item in nodes):
+        raise ValueError("ECOLOGICAL_PROOF_REFERENCE_NODE_BUILD_FAILED")
+    return tuple(sorted(nodes, key=lambda item: item.node_ref))
+
 
 def derive_ecological_proof_obligation_bindings_v2(
     *,
@@ -263,6 +325,16 @@ def derive_ecological_proof_obligation_bindings_v2(
         item.certificate_node_ref: item
         for item in proof_reference_bindings
     }
+    for node in proof_reference_nodes:
+        binding = proof_binding_by_node_ref[node.node_ref]
+        if (
+            node.rule_ref != binding.rule_ref
+            or node.rule_version != binding.rule_version
+            or node.rule_digest != binding.rule_digest
+            or node.output_digest != binding.expected_output_digest
+            or node.output_structure != ecological_proof_reference_output_v2(binding)
+        ):
+            raise ValueError("ECOLOGICAL_PROOF_REFERENCE_NODE_BINDING_MISMATCH")
     all_proof_refs = tuple(item.proof_ref for item in proof_reference_bindings)
     identity_proof_refs = tuple(sorted(
         item.proof_ref for item in proof_reference_bindings
