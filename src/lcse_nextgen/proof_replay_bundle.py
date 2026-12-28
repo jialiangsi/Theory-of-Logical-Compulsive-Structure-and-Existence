@@ -181,6 +181,17 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             value.setdefault("relation_scope_basis_digest", "")
             value.setdefault("relation_evidence_snapshot_digest", "")
             value.setdefault("relation_rule_snapshot_digest", "")
+            value.setdefault("relation_ref", "")
+            value.setdefault("relation_constraint_basis_digest", "")
+            value.setdefault("proof_target_assignment_digest", "")
+            value.setdefault("participant_refs_digest", "")
+            value.setdefault("participant_identity_bindings_digest", "")
+            value.setdefault("environment_derivation_binding_digest", "")
+            value.setdefault("environment_source_ref", "")
+            value.setdefault("environment_target_refs_digest", "")
+            value.setdefault("environment_parameter_boundary_digest", "")
+            value.setdefault("relation_constraint_element_refs_digest", "")
+            value.setdefault("relation_constraint_element_bindings_digest", "")
         if annotation.__name__ == "EcologicalRelationConstraintElementProofInputV2":
             # Schema/2 element contracts predate the explicit participant
             # subject map introduced in schema/3.
