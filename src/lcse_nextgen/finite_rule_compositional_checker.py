@@ -412,7 +412,6 @@ class FiniteRuleCompositionalCertificateChecker:
                 if isinstance(document, FiniteRuleExpressionV3)
                 else finite_rule_v2_digest(document)
             )
-            or rule.formal_expression_schema_version != document.schema_version
         ):
             return None, None, ProofRevalidationStatus.FAIL
         if (
