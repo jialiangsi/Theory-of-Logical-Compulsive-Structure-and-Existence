@@ -270,14 +270,8 @@ class ProofCertificateNodeV2:
                     }
                     or self.output_structure.get("effect") != "P_ID_COUNTERFACTUAL_DENIAL_PROVEN"
                     or (
-                        (
-                            not assignment.get("denied_constraint_ref")
-                            and assignment.get("source_ref") == assignment.get("denied_target_ref")
-                        )
-                        or (
-                            assignment.get("denied_constraint_ref")
-                            and assignment.get("source_ref") != assignment.get("denied_target_ref")
-                        )
+                        not assignment.get("denied_constraint_ref")
+                        and assignment.get("source_ref") == assignment.get("denied_target_ref")
                     )
                     or self.output_structure.get("structure_ref")
                         != "structure:" + str(assignment.get("source_ref", ""))
