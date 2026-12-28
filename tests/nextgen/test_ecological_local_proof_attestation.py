@@ -3207,6 +3207,9 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
     )
     from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
 
+    from lcse_nextgen.ecological_relation_semantics import (
+        EcologicalRelationElementDenialWitnessV1,
+    )
     from test_ecological_environment_derivation import (
         EcologicalEnvironmentDenialWitnessV1, _world, _contract_for,
     )
@@ -3669,9 +3672,11 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             for candidate_ref in selected_predicate_refs
         )
         denial_evidence_refs = (element_denial_record.evidence_id,)
-        witness = EcologicalEnvironmentDenialWitnessV1.create(
+        witness = EcologicalRelationElementDenialWitnessV1.create(
             source_ref=participant_ref,
-            target_ref=participant_ref,
+            ca_participant_ref=participant_ref,
+            relation_ref=relation_constraint.relation_ref,
+            denied_constraint_ref=denied_constraint_ref,
             parameter_ref=parameter_boundary.parameter_ref,
             boundary_digest=parameter_boundary.boundary_digest,
             counterfactual_scope_digest=element_counterfactual_scope.scope_digest,
