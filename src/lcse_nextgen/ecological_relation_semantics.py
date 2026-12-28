@@ -244,6 +244,8 @@ class EcologicalRelationElementDenialWitnessV1:
     boundary_digest: str
     counterfactual_scope_digest: str
     counterfactual_evidence_snapshot_digest: str
+    counterfactual_relation_constraint_basis_digest: str
+    counterfactual_relation_basis_digest: str
     counterfactual_contract_ref: str
     counterfactual_projection_digest: str
     candidate_language_digest: str
@@ -265,6 +267,9 @@ class EcologicalRelationElementDenialWitnessV1:
             "boundary_digest": self.boundary_digest,
             "counterfactual_scope_digest": self.counterfactual_scope_digest,
             "counterfactual_evidence_snapshot_digest": self.counterfactual_evidence_snapshot_digest,
+            "counterfactual_relation_constraint_basis_digest":
+                self.counterfactual_relation_constraint_basis_digest,
+            "counterfactual_relation_basis_digest": self.counterfactual_relation_basis_digest,
             "counterfactual_contract_ref": self.counterfactual_contract_ref,
             "counterfactual_projection_digest": self.counterfactual_projection_digest,
             "candidate_language_digest": self.candidate_language_digest,
@@ -301,6 +306,8 @@ class EcologicalRelationElementDenialWitnessV1:
             ("BOUNDARY", self.boundary_digest),
             ("SCOPE", self.counterfactual_scope_digest),
             ("EVIDENCE", self.counterfactual_evidence_snapshot_digest),
+            ("RELATION_CONSTRAINT_BASIS", self.counterfactual_relation_constraint_basis_digest),
+            ("RELATION_BASIS", self.counterfactual_relation_basis_digest),
             ("PROJECTION", self.counterfactual_projection_digest),
             ("CANDIDATE_LANGUAGE", self.candidate_language_digest),
         ):
