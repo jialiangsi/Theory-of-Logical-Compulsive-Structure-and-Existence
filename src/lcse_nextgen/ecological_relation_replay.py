@@ -279,6 +279,7 @@ def derive_ecological_proof_obligation_bindings_v2(
             raise ValueError("ECOLOGICAL_PROOF_OBLIGATION_KIND_INVALID")
         if (
             node.input_node_refs != tuple(sorted(set(node.input_node_refs)))
+            or node.input_slot_refs != tuple(sorted(set(node.input_slot_refs)))
             or any(ref not in proof_ref_by_node_ref for ref in node.input_node_refs)
         ):
             raise ValueError("ECOLOGICAL_PROOF_OBLIGATION_INPUT_NOT_A_CANONICAL_PROOF_REFERENCE_SET")
@@ -1681,6 +1682,10 @@ def build_ecological_relation_root_certificate_v2(
         or not isinstance(rule_snapshot, RuleStoreSnapshot)
         or rule_snapshot.validate()
         or rule_snapshot.tenant_ref != scope_snapshot.tenant_ref
+        or not isinstance(expected_obligation_kinds, tuple)
+        or not expected_obligation_kinds
+        or any(not isinstance(item, str) or not _ref(item) for item in expected_obligation_kinds)
+        or expected_obligation_kinds != tuple(sorted(set(expected_obligation_kinds)))
         or not isinstance(created_at, str)
         or not isinstance(root_node, ProofCertificateNodeV2)
         or root_node.validate()
