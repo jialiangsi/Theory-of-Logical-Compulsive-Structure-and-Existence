@@ -950,7 +950,9 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
         ecological_proof_reference_attestations=attestations,
     )
 
-    assert profile.verify_ecological_artifacts(bundle) is True
+    assert profile.verify_ecological_artifacts(bundle) is True, getattr(
+        profile, "last_local_proof_attestation_failure", "ecological artifact binding rejected",
+    )
 
     # A source certificate may not be relabelled as a different semantic role
     # after its signed target contract and revalidation receipt were issued.
