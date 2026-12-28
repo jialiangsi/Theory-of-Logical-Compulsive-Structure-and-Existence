@@ -377,7 +377,7 @@ def validate_nested_proof_source_edge(
             or any(assignment.get(key) != value for key, value in expected_identity_fields.items())
         ):
             issues.append("PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH")
-    elif child_binding.source_kind == "LOCAL_PROOF_CERTIFICATE":
+    elif child_binding.source_kind in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}:
         assignment = (
             node.output_structure.get("assignment", {})
             if isinstance(node.output_structure, Mapping) else {}
