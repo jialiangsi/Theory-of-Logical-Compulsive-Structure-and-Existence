@@ -3873,7 +3873,6 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             EcologicalRelationProofArtifact,
             seal_ecological_relation_proof_artifact,
         )
-        target_denial_witness = support["denial_witness"]
         environment_witness = EcologicalEnvironmentDenialWitnessV1.create(
             source_ref=participant_ref,
             target_ref=denied_target_ref,
