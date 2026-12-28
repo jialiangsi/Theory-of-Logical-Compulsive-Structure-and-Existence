@@ -1744,6 +1744,19 @@ class PIdIdentityProofNodeVerifier:
                 and record.payload.get("denied_constraint_ref") != denied_constraint_ref
             )
             or not set(getattr(record, "provenance_refs", ())).intersection(target_evidence_refs)
+            or (
+                element_denial
+                and (
+                    not set(getattr(record, "provenance_refs", ())).issubset(
+                        target_evidence_refs
+                    )
+                    or {
+                        getattr(claims.get(records[ref].claim_id), "subject_ref", None)
+                        for ref in getattr(record, "provenance_refs", ())
+                        if ref in records
+                    } != provenance_participant_refs
+                )
+            )
             for record in denial_records
         ):
             return result("REJECTED", "P_ID_COUNTERFACTUAL_DENIAL_PROVENANCE_MISMATCH")
