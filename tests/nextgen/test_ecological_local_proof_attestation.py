@@ -11,6 +11,7 @@ from lcse_nextgen.ecological_proof_reference_attestations import (
 )
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalProofReferenceBinding, derive_ecological_proof_obligation_bindings_v2,
+    ecological_proof_reference_output_v2, build_ecological_proof_reference_nodes_v2,
 )
 from lcse_nextgen.locality import LocalProofRecord, ProofKind, ScopeExpansionDelta
 from lcse_nextgen.proof_certificate_v2 import (
@@ -441,23 +442,7 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
 
 
 def _proof_reference_output(binding):
-    assignment = {
-        "proof_ref": binding.proof_ref,
-        "source_kind": binding.source_kind,
-        "participant_ref": binding.participant_ref,
-        "source_scope_digest": binding.source_scope_digest,
-        "source_certificate_digest": binding.source_certificate_digest,
-        "source_contract_ref": binding.source_contract_ref,
-        "source_receipt_ref": binding.source_receipt_ref,
-    }
-    if binding.semantic_role:
-        assignment["semantic_role"] = binding.semantic_role
-        assignment["subject_ref"] = binding.subject_ref
-    return {
-        "structure_ref": "structure:proof-reference",
-        "assignment": assignment,
-        "effect": binding.expected_effect,
-    }
+    return ecological_proof_reference_output_v2(binding)
 
 
 def _local_source_binding(
