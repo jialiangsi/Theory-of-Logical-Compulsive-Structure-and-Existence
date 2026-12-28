@@ -11,7 +11,9 @@ from dataclasses import asdict, dataclass
 from typing import Any, Mapping
 
 from .eag_ps import digest
-from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
+from .proof_certificate_v2 import (
+    ProofCertificateV2, ProofCertificateNodeV2, rule_protocol_digest_v2,
+)
 from .rules import rule_record_digest, rule_ref_for_record
 from .relation_semantics import (
     EcologicalEnvironmentParameterBoundaryV1,
@@ -1537,6 +1539,7 @@ def build_ecological_relation_root_certificate_v2(
     created_at: str,
     require_r01_role_subjects: bool = False,
     environment_derivation_binding: EcologicalEnvironmentDerivationArtifactBinding | None = None,
+    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInputV2, ...] = (),
 ) -> ProofCertificateV2:
     """Assemble one canonical relation DAG from attested proof leaves and rule nodes.
 
@@ -1726,7 +1729,7 @@ def build_ecological_relation_root_certificate_v2(
     if require_r01_role_subjects:
         if relation_kind is not EcologicalRelationKind.ENVIRONMENT_DERIVATION:
             raise ValueError("ECOLOGICAL_RELATION_ROOT_R01_KIND_REQUIRED")
-        element_bindings = tuple(local_scope.relation_constraint_element_bindings)
+        element_bindings = relation_constraint_element_bindings
         if (
             tuple(item.obligation_kind for item in obligation_bindings)
                 != ecological_relation_proof_obligation_kinds(
@@ -1796,10 +1799,7 @@ def build_ecological_relation_root_certificate_v2(
             ref for node in all_nodes for ref in node.assumption_refs
         })),
         created_at=created_at,
-        rule_protocol_digest=__import__(
-            "lcse_nextgen.proof_certificate_v2",
-            fromlist=["rule_protocol_digest_v2"],
-        ).rule_protocol_digest_v2(tuple(all_nodes)),
+        rule_protocol_digest=rule_protocol_digest_v2(tuple(all_nodes)),
     )
     issues = certificate.validate()
     if issues:
