@@ -567,12 +567,12 @@ def validate_r01_role_subject_bindings(
             subjects = []
             for proof_ref in refs:
                 role, subject = role_by_proof_ref.get(proof_ref, ("", ""))
-                if role != "R01_TARGET_IDENTITY_INDEPENDENCE" or subject not in (*target_refs, relation_ref):
+                if role != "R01_TARGET_IDENTITY_INDEPENDENCE" or subject not in participant_refs:
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_TARGET_INDEPENDENCE_ROLE_SUBJECT_MISMATCH")
                 subjects.append(subject)
-            if refs and not (
-                (len(refs) == len(target_refs) and tuple(sorted(subjects)) == tuple(sorted(target_refs)))
-                or (len(refs) == 1 and subjects == [relation_ref])
+            if (
+                len(refs) != len(participant_refs)
+                or tuple(sorted(subjects)) != tuple(sorted(participant_refs))
             ):
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_TARGET_INDEPENDENCE_SUBJECT_COVERAGE_MISMATCH")
         elif kind == "TARGET_DENIAL_COLLAPSES_SOURCE_CORE":
@@ -582,17 +582,14 @@ def validate_r01_role_subject_bindings(
                 target_denial_role = (
                     role == "R01_DERIVED_TARGET_P_ID_DENIAL"
                     and target_denial_by_ref.get(proof_ref) == subject
+                    and subject in target_refs
                 )
-                relation_collapse_role = (
-                    role == "R01_TARGET_DENIAL_COLLAPSES_SOURCE_CORE"
-                    and subject in (*target_refs, relation_ref)
-                )
-                if not (target_denial_role or relation_collapse_role):
+                if not target_denial_role:
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_TARGET_COLLAPSE_ROLE_SUBJECT_MISMATCH")
                 subjects.append(subject)
-            if refs and not (
-                (len(refs) == len(target_refs) and tuple(sorted(subjects)) == tuple(sorted(target_refs)))
-                or (len(refs) == 1 and subjects == [relation_ref])
+            if (
+                len(refs) != len(target_refs)
+                or tuple(sorted(subjects)) != tuple(sorted(target_refs))
             ):
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_TARGET_COLLAPSE_SUBJECT_COVERAGE_MISMATCH")
         else:
