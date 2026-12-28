@@ -362,7 +362,14 @@ class EcologicalCounterfactualFrameV1:
 
 @dataclass(frozen=True)
 class EcologicalRelationElementCounterfactualFrameV1(EcologicalCounterfactualFrameV1):
-    """A10-3 frame: preserve every participant, deny one exact R(S_n) element."""
+    """A10-3 frame: preserve every participant, deny one exact R(S_n) element.
+
+    denied_target_ref identifies the CA participant whose P_id is tested and
+    MUST remain in the object and identity-target domains. denied_constraint_ref
+    identifies the single relation element removed from the counterfactual
+    relation scope. This differs from ordinary target-denial frames, which
+    remove the denied object from the object domain.
+    """
 
     denied_constraint_ref: str
     remaining_element_refs: tuple[str, ...]
