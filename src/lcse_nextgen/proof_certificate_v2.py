@@ -192,6 +192,12 @@ class ProofCertificateNodeV2:
                         or (type(value) is int and value.bit_length() <= 4096)
                         or (isinstance(value, float) and value == value
                             and value not in (float("inf"), float("-inf")))
+                        or (
+                            field == "member_proof_refs"
+                            and isinstance(value, (tuple, list))
+                            and all(_ref(item, "proof:") for item in value)
+                            and list(value) == sorted(set(value))
+                        )
                     )
                     for field, value in assignment.items()
                 )
