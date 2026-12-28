@@ -2094,7 +2094,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         evidence_verifier=source_resolver.evidence_verifier,
         revocation_verifier=source_resolver.revocation_verifier,
     )
-    baseline_identity_store = MemoryIdentityStore()
+    baseline_identity_store = MemoryIdentityStore(tenant_ref=scope.tenant_ref)
     from lcse_nextgen.ps_identity import PSIdentityReductionService
     baseline_identity_service = PSIdentityReductionService(
         projector=SnapshotPSReductionProjector(baseline_resolver),
