@@ -972,6 +972,7 @@ def _verify_r01_element_denial_source(
     from .proof_certificate_v2 import (
         FINITE_RULE_NODE_KIND, P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
     )
+    import json
 
     if proof_ref not in verified_proof_refs:
         return None, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_NOT_REPLAYED"
@@ -1060,13 +1061,28 @@ def _verify_r01_element_denial_source(
             or any(ch not in "0123456789abcdef" for ch in value)
         ):
             return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_DIGEST_INVALID:" + key
-    contract_payload = assignment.get("counterfactual_contract_payload")
+    raw_contract_payload = assignment.get("counterfactual_contract_payload")
     if (
-        not isinstance(contract_payload, Mapping)
-        or digest(dict(contract_payload))
+        not isinstance(raw_contract_payload, str)
+        or digest(raw_contract_payload)
             != assignment.get("counterfactual_contract_payload_digest")
     ):
         return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_COUNTERFACTUAL_CONTRACT_PAYLOAD_INVALID"
+    try:
+        contract_payload = json.loads(raw_contract_payload)
+    except (TypeError, ValueError):
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_COUNTERFACTUAL_CONTRACT_PAYLOAD_INVALID"
+    if (
+        not isinstance(contract_payload, Mapping)
+        or contract_payload.get("target_structure_ref") != participant_ref
+        or contract_payload.get("scope_digest") != element.counterfactual_scope_digest
+        or contract_payload.get("source_evidence_snapshot_digest")
+            != element.counterfactual_evidence_snapshot_digest
+        or contract_payload.get("object_domain_digest")
+            != element.counterfactual_object_domain_digest
+        or participant_ref not in tuple(contract_payload.get("target_extension", ()))
+    ):
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_COUNTERFACTUAL_CONTRACT_BINDING_MISMATCH"
 
     input_refs = tuple(getattr(root, "input_node_refs", ()))
     input_slots = tuple(getattr(root, "input_slot_refs", ()))
