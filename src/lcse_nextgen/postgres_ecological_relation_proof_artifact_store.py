@@ -10,6 +10,7 @@ from .eag_ps import digest
 from .postgres_schema import verify_tenant_rls_schema, verify_named_check_constraints
 from .ecological_relation_replay import (
     EcologicalEnvironmentDenialProofBinding,
+    EcologicalRelationObligationWitnessManifestV1,
     EcologicalEnvironmentDerivationArtifactBinding,
     EcologicalProofObligationBinding,
     EcologicalParticipantIdentityProofBinding,
@@ -125,6 +126,15 @@ class PostgresEcologicalRelationProofArtifactStore:
             EcologicalProofReferenceBinding(**dict(item))
             for item in payload.get("proof_reference_bindings", ())
         )
+        witness_manifest_payload = payload.pop("obligation_witness_manifest", None)
+        witness_manifest_digest = payload.pop("obligation_witness_manifest_digest", None)
+        witness_manifest = (
+            EcologicalRelationObligationWitnessManifestV1.from_body(witness_manifest_payload)
+            if isinstance(witness_manifest_payload, Mapping) else None
+        )
+        if witness_manifest is not None and witness_manifest_digest != witness_manifest.content_digest:
+            raise ValueError("POSTGRES_ECOLOGICAL_PROOF_ARTIFACT_WITNESS_MANIFEST_DIGEST_MISMATCH")
+        payload["obligation_witness_manifest"] = witness_manifest
         environment_binding_payload = payload.get("environment_derivation_binding")
         if environment_binding_payload is not None:
             environment_binding_payload = dict(environment_binding_payload)
