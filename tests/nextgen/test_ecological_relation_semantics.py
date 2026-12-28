@@ -1174,6 +1174,7 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
         ("proof:r01:parameter-anchor", "R01_ENVIRONMENT_PARAMETER_ANCHOR", "parameter:r01:environment"),
         ("proof:r01:source-core", "R01_SOURCE_CORE_PRESERVATION", "object:a"),
         ("proof:r01:source-non-alienation", "R01_SOURCE_NON_ALIENATION", "object:a"),
+        ("proof:r01:target-independence:a", "R01_TARGET_IDENTITY_INDEPENDENCE", "object:a"),
         ("proof:r01:target-independence:b", "R01_TARGET_IDENTITY_INDEPENDENCE", "object:b"),
         ("proof:r01:target-denial:b", "R01_DERIVED_TARGET_P_ID_DENIAL", "object:b"),
     )
@@ -1261,7 +1262,10 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
         )),
         obligation("SOURCE_CORE_PRESERVED", ("proof:r01:source-core",)),
         obligation("SOURCE_NON_ALIENATION", ("proof:r01:source-non-alienation",)),
-        obligation("TARGETS_INDEPENDENT", ("proof:r01:target-independence:b",)),
+        obligation("TARGETS_INDEPENDENT", (
+            "proof:r01:target-independence:a",
+            "proof:r01:target-independence:b",
+        )),
         obligation("TARGET_DENIAL_COLLAPSES_SOURCE_CORE", ("proof:r01:target-denial:b",)),
     )
     assert validate_r01_role_subject_bindings(
