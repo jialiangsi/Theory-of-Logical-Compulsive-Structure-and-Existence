@@ -217,6 +217,67 @@ def test_rsn_element_proof_v2_binds_boundaries_counterfactual_denial_and_non_sub
     assert "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_RELATION_MISMATCH" in mismatched.issues
 
 
+def test_r01_element_denial_witness_preserves_and_breaks_ca_participant_p_id():
+    from lcse_nextgen.ecological_relation_semantics import (
+        EcologicalRelationElementDenialWitnessV1,
+    )
+    from lcse_nextgen.model import FourValue
+
+    base = {
+        "source_ref": "object:a",
+        "ca_participant_ref": "object:a",
+        "relation_ref": "relation:r01:element",
+        "denied_constraint_ref": "constraint:r01:element:alpha",
+        "parameter_ref": "parameter:r01:environment",
+        "boundary_digest": "a" * 64,
+        "counterfactual_scope_digest": "b" * 64,
+        "counterfactual_evidence_snapshot_digest": "c" * 64,
+        "counterfactual_relation_constraint_basis_digest": "d" * 64,
+        "counterfactual_relation_basis_digest": "e" * 64,
+        "counterfactual_contract_ref": "ps-identity-contract-sha256:" + "f" * 64,
+        "counterfactual_projection_digest": "1" * 64,
+        "candidate_language_digest": "2" * 64,
+        "selected_predicate_refs": ("predicate:active",),
+        "universe": ("object:a", "object:b"),
+        "truth_table": ((
+            "predicate:active",
+            (("object:a", FourValue.FALSE), ("object:b", FourValue.TRUE)),
+        ),),
+        "denial_evidence_refs": ("evidence:r01:element-denial",),
+    }
+    witness = EcologicalRelationElementDenialWitnessV1.create(**base)
+    assert witness.validate() == ()
+    assert witness.body()["target_ref"] == "object:a"
+    assert witness.body()["denied_constraint_ref"] == "constraint:r01:element:alpha"
+
+    no_collapse = EcologicalRelationElementDenialWitnessV1.create(
+        **{
+            **base,
+            "truth_table": ((
+                "predicate:active",
+                (("object:a", FourValue.TRUE), ("object:b", FourValue.TRUE)),
+            ),),
+        }
+    )
+    assert "ECOLOGICAL_ELEMENT_DENIAL_WITNESS_DOES_NOT_BREAK_CA_P_ID" in (
+        no_collapse.validate()
+    )
+
+    removed_participant = EcologicalRelationElementDenialWitnessV1.create(
+        **{
+            **base,
+            "universe": ("object:b",),
+            "truth_table": ((
+                "predicate:active",
+                (("object:b", FourValue.TRUE),),
+            ),),
+        }
+    )
+    assert "ECOLOGICAL_ELEMENT_DENIAL_WITNESS_UNIVERSE_INVALID" in (
+        removed_participant.validate()
+    )
+
+
 def test_schema6_and_incomplete_schema7_r01_artifacts_remain_fail_closed():
     scope, snapshot, constraint, identity_evidence = _relation_fixture(
         EcologicalRelationKind.ENVIRONMENT_DERIVATION,
