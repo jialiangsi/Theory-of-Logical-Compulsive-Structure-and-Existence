@@ -112,9 +112,9 @@ def _resolver(scope, contracts, contract_verifier, evidence_verifier, revocation
     )
 
 
-def _world(*, with_test_support=False):
+def _world(*, with_test_support=False, tenant_ref=None):
     original_scope, evidence_snapshot, original_resolver, template, contract_verifier, contract_signer = (
-        _evidence_backed_fixture()
+        _evidence_backed_fixture(tenant_ref=tenant_ref)
     )
     baseline_value = digest({"parameter": PARAMETER_REF, "value": "baseline"})
     expanded_value = digest({"parameter": PARAMETER_REF, "value": "expanded"})
@@ -198,8 +198,8 @@ def _world(*, with_test_support=False):
         expanded_scope, (expanded_contract_a, expanded_contract_b), contract_verifier,
         original_resolver.evidence_verifier, original_resolver.revocation_verifier,
     )
-    baseline_store = MemoryIdentityStore()
-    expanded_store = MemoryIdentityStore()
+    baseline_store = MemoryIdentityStore(original_scope.tenant_ref)
+    expanded_store = MemoryIdentityStore(original_scope.tenant_ref)
     baseline_service = PSIdentityReductionService(
         projector=SnapshotPSReductionProjector(baseline_resolver),
         signer=receipt_seed.signer,
