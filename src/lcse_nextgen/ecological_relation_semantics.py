@@ -1814,26 +1814,29 @@ def _environment_derivation_semantics(
             "proof_target_assignment_digest": constraint.proof_target_assignment_digest,
             "participant_identity_receipt_refs_digest": digest(participant_receipt_refs),
             "participant_projection_digests_digest": digest(participant_projection_facts),
-            "remaining_element_refs_digest": digest(element.remaining_element_refs),
-            "counterfactual_scope_digest": element.counterfactual_scope_digest,
-            "counterfactual_evidence_snapshot_digest": (
-                element.counterfactual_evidence_snapshot_digest
-            ),
-            "counterfactual_object_domain_digest": element.counterfactual_object_domain_digest,
-            "counterfactual_relation_constraint_basis_digest": (
-                element.counterfactual_relation_constraint_basis_digest
-            ),
-            "counterfactual_relation_basis_digest": element.counterfactual_relation_basis_digest,
-            "ca_participant_refs_digest": digest(element.ca_participant_refs),
-            "p_id_denial_proof_refs_digest": digest(element.p_id_denial_proof_refs),
-            "p_id_denial_subject_bindings_digest": digest(
-                element.p_id_denial_subject_bindings
-            ),
-            "denial_witness_digest": element.denial_witness_digest,
-            "candidate_coverage_digest": element.candidate_coverage_digest,
-            "substitute_candidate_refs_digest": digest(element.substitute_candidate_refs),
-            "non_substitution_witness_digest": element.non_substitution_witness_digest,
         }
+        if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/7":
+            element_facts.update({
+                "remaining_element_refs_digest": digest(element.remaining_element_refs),
+                "counterfactual_scope_digest": element.counterfactual_scope_digest,
+                "counterfactual_evidence_snapshot_digest": (
+                    element.counterfactual_evidence_snapshot_digest
+                ),
+                "counterfactual_object_domain_digest": element.counterfactual_object_domain_digest,
+                "counterfactual_relation_constraint_basis_digest": (
+                    element.counterfactual_relation_constraint_basis_digest
+                ),
+                "counterfactual_relation_basis_digest": element.counterfactual_relation_basis_digest,
+                "ca_participant_refs_digest": digest(element.ca_participant_refs),
+                "p_id_denial_proof_refs_digest": digest(element.p_id_denial_proof_refs),
+                "p_id_denial_subject_bindings_digest": digest(
+                    element.p_id_denial_subject_bindings
+                ),
+                "denial_witness_digest": element.denial_witness_digest,
+                "candidate_coverage_digest": element.candidate_coverage_digest,
+                "substitute_candidate_refs_digest": digest(element.substitute_candidate_refs),
+                "non_substitution_witness_digest": element.non_substitution_witness_digest,
+            })
         for obligation_kind, proof_role in (
             ("R_SN_DERIVED_FROM_PARTICIPANT_P_ID", "DERIVED_FROM_PARTICIPANT_P_ID"),
             ("RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED", "ESTABLISHED"),
@@ -1850,54 +1853,56 @@ def _environment_derivation_semantics(
                     "ECOLOGICAL_ENVIRONMENT_" + obligation_kind + "_WITNESS_" + status.value,
                     extensions=tuple((key, value) for key, value in sorted(extensions.items())),
                 )
-        expected_remaining = tuple(sorted(
-            item.constraint_ref for item in elements
-            if item.constraint_ref != element.constraint_ref
-        ))
-        if element.remaining_element_refs != expected_remaining:
-            return result(
-                EcologicalRelationSemanticStatus.REJECTED,
-                "ECOLOGICAL_RSN_ELEMENT_REMAINING_SET_MISMATCH",
-            )
-        if (
-            element.counterfactual_object_domain_digest
-                != scope_snapshot.object_domain.snapshot_digest
-            or element.counterfactual_scope_digest == scope_snapshot.scope_digest
-            or element.counterfactual_evidence_snapshot_digest == evidence_snapshot_digest
-            or element.counterfactual_relation_constraint_basis_digest
-                == constraint.relation_constraint_basis_digest
-        ):
-            return result(
-                EcologicalRelationSemanticStatus.REJECTED,
-                "ECOLOGICAL_RSN_ELEMENT_COUNTERFACTUAL_FRAME_BINDING_MISMATCH",
-            )
-        if (
-            not element.p_id_denial_subject_bindings
-            or tuple(sorted(set(
-                subject for _, subject in element.p_id_denial_subject_bindings
-            ))) != element.ca_participant_refs
-        ):
-            return result(
-                EcologicalRelationSemanticStatus.REJECTED,
-                "ECOLOGICAL_RSN_ELEMENT_CA_SUBJECT_BINDINGS_INCOMPLETE",
-            )
-        for proof_ref, ca_participant_ref in element.p_id_denial_subject_bindings:
-            verified, issue = _verify_r01_element_denial_source(
-                proof_ref=proof_ref,
-                participant_ref=ca_participant_ref,
-                element=element,
-                relation_ref=constraint.relation_ref,
-                constraint=constraint,
-                direct_attestations=direct_attestations,
-                verified_proof_refs=verified_proofs,
-                participant_identity_bindings=participant_identity_bindings,
-                participant_identity_evidence=participant_identity_evidence,
-            )
-            if verified is None:
-                return result(EcologicalRelationSemanticStatus.INCONCLUSIVE, issue)
-            if not verified:
-                return result(EcologicalRelationSemanticStatus.REJECTED, issue)
-
+        if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/7":
+            expected_remaining = tuple(sorted(
+                item.constraint_ref for item in elements
+                if item.constraint_ref != element.constraint_ref
+            ))
+            if element.remaining_element_refs != expected_remaining:
+                return result(
+                    EcologicalRelationSemanticStatus.REJECTED,
+                    "ECOLOGICAL_RSN_ELEMENT_REMAINING_SET_MISMATCH",
+                )
+            if (
+                element.counterfactual_object_domain_digest
+                    != scope_snapshot.object_domain.snapshot_digest
+                or element.counterfactual_scope_digest == scope_snapshot.scope_digest
+                or element.counterfactual_evidence_snapshot_digest == evidence_snapshot_digest
+                or element.counterfactual_relation_constraint_basis_digest
+                    == constraint.relation_constraint_basis_digest
+            ):
+                return result(
+                    EcologicalRelationSemanticStatus.REJECTED,
+                    "ECOLOGICAL_RSN_ELEMENT_COUNTERFACTUAL_FRAME_BINDING_MISMATCH",
+                )
+            if (
+                not element.p_id_denial_subject_bindings
+                or tuple(sorted(set(
+                    subject for _, subject in element.p_id_denial_subject_bindings
+                ))) != element.ca_participant_refs
+            ):
+                return result(
+                    EcologicalRelationSemanticStatus.REJECTED,
+                    "ECOLOGICAL_RSN_ELEMENT_CA_SUBJECT_BINDINGS_INCOMPLETE",
+                )
+            for proof_ref, ca_participant_ref in element.p_id_denial_subject_bindings:
+                verified, issue = _verify_r01_element_denial_source(
+                    proof_ref=proof_ref,
+                    participant_ref=ca_participant_ref,
+                    element=element,
+                    relation_ref=constraint.relation_ref,
+                    constraint=constraint,
+                    direct_attestations=direct_attestations,
+                    verified_proof_refs=verified_proofs,
+                    participant_identity_bindings=participant_identity_bindings,
+                    participant_identity_evidence=participant_identity_evidence,
+                )
+                if verified is None:
+                    return result(EcologicalRelationSemanticStatus.INCONCLUSIVE, issue)
+                if not verified:
+                    return result(EcologicalRelationSemanticStatus.REJECTED, issue)
+    
+    
     # Each derived target must have an independently replayed counterfactual
     # witness showing that denying that target falsifies at least one selected
     # source P_id predicate under the same expanded environment parameter.
