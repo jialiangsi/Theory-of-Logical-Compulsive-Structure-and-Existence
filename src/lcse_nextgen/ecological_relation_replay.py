@@ -1539,11 +1539,11 @@ def build_ecological_relation_root_certificate_v2(
     root_assignment: Mapping[str, Any],
     created_at: str,
 ) -> ProofCertificateV2:
-    """Assemble one canonical relation DAG from attested proof leaves and rule nodes.
+    """Assemble a canonical relation DAG from typed proof leaves and rule nodes.
 
-    This function is a graph assembler, not a proof oracle. Source attestations
-    are independently verified by the existing V6 worker; finite-rule nodes
-    are replayed there against the exact RuleStore snapshot and published rules.
+    This function validates graph and RuleStore snapshot linkage; it is not a
+    proof oracle. The existing V6 worker independently authenticates source
+    attestations and replays finite-rule expressions against trusted snapshots.
     """
     from .rules import RuleStatus, rule_record_digest, rule_ref_for_record
     from .rule_store import RuleStoreSnapshot
@@ -1570,8 +1570,14 @@ def build_ecological_relation_root_certificate_v2(
         raise ValueError("ECOLOGICAL_RELATION_ROOT_RULE_SNAPSHOT_SCOPE_MISMATCH")
 
     participant_refs = tuple(sorted(scope_snapshot.identity_target_refs))
+    relation_semantic_bindings = tuple(
+        item for item in scope_snapshot.semantic_domain.bindings
+        if item.semantic_ref == relation_ref and item.binding_kind == "RELATION"
+    )
     if (
         not participant_refs
+        or len(relation_semantic_bindings) != 1
+        or root_assignment.get("relation_ref") != relation_ref
         or not isinstance(participant_identity_bindings, tuple)
         or any(
             not isinstance(item, EcologicalParticipantIdentityProofBinding) or item.validate()

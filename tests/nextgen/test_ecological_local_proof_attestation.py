@@ -2134,32 +2134,59 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         output_structure=root_output,
         output_digest=digest(root_output),
     )
-    relation_certificate = build_ecological_relation_root_certificate_v2(
-        proof_ref="proof:relation:two-p-id",
-        relation_ref=relation_artifact_ref,
-        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
-        scope_snapshot=scope,
-        claim_ref=scope.claim_ref,
-        rule_snapshot=rule_snapshot,
-        proof_reference_bindings=participant_reference_bindings,
-        participant_identity_bindings=participant_bindings,
-        proof_reference_nodes=tuple(sorted(
+    assembler_inputs = {
+        "proof_ref": "proof:relation:two-p-id",
+        "relation_ref": relation_artifact_ref,
+        "relation_kind": EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        "scope_snapshot": scope,
+        "claim_ref": scope.claim_ref,
+        "rule_snapshot": rule_snapshot,
+        "proof_reference_bindings": participant_reference_bindings,
+        "participant_identity_bindings": participant_bindings,
+        "proof_reference_nodes": tuple(sorted(
             proof_reference_nodes, key=lambda item: item.node_ref,
         )),
-        obligation_bindings=tuple(sorted(
+        "obligation_bindings": tuple(sorted(
             (artifact_obligation, source_core_obligation),
             key=lambda item: item.obligation_kind,
         )),
-        obligation_nodes=tuple(sorted(
+        "obligation_nodes": tuple(sorted(
             (obligation_node, source_core_node),
             key=lambda item: item.node_ref,
         )),
-        root_node=root_node,
-        root_assignment=required_assignment,
-        created_at=NOW.isoformat(),
+        "root_node": root_node,
+        "root_assignment": required_assignment,
+        "created_at": NOW.isoformat(),
+    }
+    relation_certificate = build_ecological_relation_root_certificate_v2(
+        **assembler_inputs,
     )
     assert relation_certificate.validate() == ()
     assert relation_certificate.proof_ref == "proof:relation:two-p-id"
+
+    import pytest
+    with pytest.raises(
+        ValueError,
+        match="ECOLOGICAL_RELATION_ROOT_PROOF_REFERENCE_NODES_INVALID",
+    ):
+        build_ecological_relation_root_certificate_v2(
+            **{
+                **assembler_inputs,
+                "proof_reference_nodes": assembler_inputs["proof_reference_nodes"][:-1],
+            },
+        )
+    with pytest.raises(
+        ValueError,
+        match="ECOLOGICAL_RELATION_ROOT_CONCLUSION_NODE_INVALID",
+    ):
+        build_ecological_relation_root_certificate_v2(
+            **{
+                **assembler_inputs,
+                "root_node": replace(
+                    root_node, input_node_refs=(), input_slot_refs=(),
+                ),
+            },
+        )
 
     p_id_artifact = EcologicalRelationProofArtifact(
         tenant_ref=scope.tenant_ref,
