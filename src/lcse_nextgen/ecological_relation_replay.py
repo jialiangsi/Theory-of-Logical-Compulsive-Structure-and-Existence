@@ -217,6 +217,7 @@ def derive_ecological_proof_obligation_bindings_v2(
     proof_reference_nodes: tuple[ProofCertificateNodeV2, ...],
     obligation_nodes: tuple[ProofCertificateNodeV2, ...],
     expected_obligation_kinds: tuple[str, ...] | None = None,
+    identity_proof_refs_separate: bool = False,
 ) -> tuple[EcologicalProofObligationBinding, ...]:
     """Derive obligation bindings from the canonical certificate DAG nodes.
 
@@ -249,6 +250,7 @@ def derive_ecological_proof_obligation_bindings_v2(
             for item in obligation_nodes
         )
         or len({item.node_ref for item in obligation_nodes}) != len(obligation_nodes)
+        or type(identity_proof_refs_separate) is not bool
         or (
             expected_obligation_kinds is not None
             and (
@@ -259,11 +261,21 @@ def derive_ecological_proof_obligation_bindings_v2(
     ):
         raise ValueError("ECOLOGICAL_PROOF_OBLIGATION_BINDING_DERIVATION_INPUT_INVALID")
 
-    proof_ref_by_node_ref = {
-        item.certificate_node_ref: item.proof_ref
+    proof_binding_by_node_ref = {
+        item.certificate_node_ref: item
         for item in proof_reference_bindings
     }
+    all_proof_refs = tuple(item.proof_ref for item in proof_reference_bindings)
+    identity_proof_refs = tuple(sorted(
+        item.proof_ref for item in proof_reference_bindings
+        if item.source_kind == "P_ID_RECEIPT"
+    ))
+    local_proof_refs = tuple(sorted(
+        item.proof_ref for item in proof_reference_bindings
+        if item.source_kind == "LOCAL_PROOF_CERTIFICATE"
+    ))
     grouped: dict[str, list[tuple[ProofCertificateNodeV2, tuple[str, ...]]]] = {}
+    used_proof_refs_by_kind: dict[str, set[str]] = {}
     for node in obligation_nodes:
         effect = node.output_structure.get("effect")
         prefix = "ECOLOGICAL_OBLIGATION:"
@@ -280,12 +292,36 @@ def derive_ecological_proof_obligation_bindings_v2(
         if (
             node.input_node_refs != tuple(sorted(set(node.input_node_refs)))
             or node.input_slot_refs != tuple(sorted(set(node.input_slot_refs)))
-            or any(ref not in proof_ref_by_node_ref for ref in node.input_node_refs)
+            or len(node.input_node_refs) != len(node.input_slot_refs)
+            or any(ref not in proof_binding_by_node_ref for ref in node.input_node_refs)
         ):
             raise ValueError("ECOLOGICAL_PROOF_OBLIGATION_INPUT_NOT_A_CANONICAL_PROOF_REFERENCE_SET")
-        required_proof_refs = tuple(sorted(
-            proof_ref_by_node_ref[ref] for ref in node.input_node_refs
-        ))
+        input_bindings = tuple(
+            proof_binding_by_node_ref[ref] for ref in node.input_node_refs
+        )
+        input_refs = tuple(item.proof_ref for item in input_bindings)
+        used_proof_refs_by_kind.setdefault(obligation_kind, set()).update(input_refs)
+        if identity_proof_refs_separate:
+            identity_inputs = tuple(sorted(
+                item.proof_ref for item in input_bindings
+                if item.source_kind == "P_ID_RECEIPT"
+            ))
+            local_inputs = tuple(sorted(
+                item.proof_ref for item in input_bindings
+                if item.source_kind == "LOCAL_PROOF_CERTIFICATE"
+            ))
+            if obligation_kind == "PARTICIPANT_P_ID_VALID":
+                if identity_inputs != identity_proof_refs or local_inputs:
+                    raise ValueError(
+                        "ECOLOGICAL_PROOF_OBLIGATION_PARTICIPANT_IDENTITY_INPUTS_INVALID"
+                    )
+            elif identity_inputs:
+                raise ValueError(
+                    "ECOLOGICAL_PROOF_OBLIGATION_IDENTITY_RECEIPT_SCOPE_INVALID"
+                )
+            required_proof_refs = local_inputs
+        else:
+            required_proof_refs = tuple(sorted(input_refs))
         grouped.setdefault(obligation_kind, []).append((node, required_proof_refs))
 
     derived = []
@@ -325,7 +361,20 @@ def derive_ecological_proof_obligation_bindings_v2(
     used_refs = tuple(sorted({
         proof_ref for binding in derived for proof_ref in binding.required_proof_refs
     }))
-    if used_refs != tuple(item.proof_ref for item in proof_reference_bindings):
+    if identity_proof_refs_separate:
+        identity_obligation_refs = tuple(sorted(
+            used_proof_refs_by_kind.get("PARTICIPANT_P_ID_VALID", set())
+        ))
+        all_used_refs = tuple(sorted(set().union(
+            *used_proof_refs_by_kind.values()
+        ))) if used_proof_refs_by_kind else ()
+        if (
+            used_refs != local_proof_refs
+            or identity_obligation_refs != identity_proof_refs
+            or all_used_refs != tuple(sorted(all_proof_refs))
+        ):
+            raise ValueError("ECOLOGICAL_PROOF_OBLIGATION_PROOF_REFERENCE_COVERAGE_INVALID")
+    elif used_refs != tuple(sorted(all_proof_refs)):
         raise ValueError("ECOLOGICAL_PROOF_OBLIGATION_PROOF_REFERENCE_COVERAGE_INVALID")
     return tuple(derived)
 
@@ -1706,6 +1755,7 @@ def build_ecological_relation_root_certificate_v2(
     obligation_nodes: tuple[ProofCertificateNodeV2, ...],
     root_node: ProofCertificateNodeV2,
     created_at: str,
+    identity_proof_refs_separate: bool = False,
 ) -> ProofCertificateV2:
     """Assemble a canonical relation DAG from typed proof leaves and rule nodes.
 
@@ -1832,6 +1882,7 @@ def build_ecological_relation_root_certificate_v2(
         proof_reference_nodes=proof_reference_nodes,
         obligation_nodes=obligation_nodes,
         expected_obligation_kinds=expected_obligation_kinds,
+        identity_proof_refs_separate=identity_proof_refs_separate,
     )
     if obligation_bindings is not None and obligation_bindings != derived_obligation_bindings:
         raise ValueError("ECOLOGICAL_RELATION_ROOT_OBLIGATION_BINDINGS_NOT_CANONICAL")
