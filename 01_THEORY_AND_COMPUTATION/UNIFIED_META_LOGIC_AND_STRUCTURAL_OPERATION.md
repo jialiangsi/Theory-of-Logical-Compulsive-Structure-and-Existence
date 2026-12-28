@@ -93,6 +93,88 @@ SIR 是结构语义和运算语义的机器可表达中间表示，不是元逻�
 
 
 
+## 10. Relation validity as a first-class R_meta obligation
+
+The thirteen ecological relation kinds are typed cases of the single `RelationValidity` dimension in `R_meta`. The other twelve R_meta dimensions continue to constrain every relation proof: reference, scope, well-formedness, identity, core requirements, category boundary, operation validity, change validity, target requirements, correspondence, evidence status and verification.
+
+Keep three proof objects disjoint:
+
+- `P(S_i)`: the independently established, minimal-complete core identity requirements of participant structure `S_i`.
+- `R`: the objective relation ontology between two or more independently established participants.
+- `R(S_n)`: the minimal-complete, non-redundant relation-constraint set that maintains the identity of `R` in one anchored frame.
+
+Neither `R` nor `R(S_n)` is a member of any participant's `P(S_i)`; `R` itself is not a member of `R(S_n)`. Deriving `R(S_n)` by splitting the verbal definition of `R` is circular. Derive it from the participants' actual P(S) exclusive boundaries and the logical boundary between participants.
+
+### 10.1 Mandatory relation proof gates
+
+1. **Participant establishment precedes relation inference.** Every participant must have a complete, unchanged P(S), a valid identity proof, and no category alienation (CA) in the anchored frame. An unestablished or identity-ambiguous participant cannot be repaired by a relation claim.
+2. **Freeze the frame.** Bind relation identity, participant refs, tenant, logic layer/rank, semantic basis/version, target, precision, limiting standard, application range, time window, environment parameters, assumptions, evidence snapshot, rule snapshot and resource bounds. Explicitly mark which participant parameters are uniform and which differ.
+3. **Derive the relation from participant boundaries.** The relation must be forced by the participants' exclusive core boundaries and their inter-structure boundary, not by empirical co-occurrence, functional resemblance, LLM prediction or a caller-supplied boolean.
+4. **Relation-level double negation.** Denying the candidate relation must independently collapse that relation and cause at least one participant's identity basis to collapse, become category-aliased or become invalid in the same frame. Otherwise it is an incidental association and must be excluded.
+5. **Constraint-level double negation.** For every candidate element in R(S_n), denying its exact requirement must independently collapse R and cause at least one participant CA/category-boundary failure. A relation-level denial witness does not substitute for a per-element denial witness.
+6. **Non-substitutability.** Under denial of each element, prove that no alternative requirement/path preserves both the relation and participant identity. Do not infer substitutability merely because elements are mutually causal or lie on one dependency chain.
+7. **Exclusive boundary and minimum completeness.** Each accepted element must have an exclusive constraint boundary not completely covered by another relation element or a single-structure P(S) element. Remove an element only when its removal does not independently collapse the relation or alter its identity. This is not a minimum-cardinality optimization.
+8. **No cross-category leakage.** R(S_n) remains external to P(S_i); generic graph edges, domain dependencies, temporal correlations and execution events are not ecological relations unless an explicit typed proof maps them into the relevant relation contract.
+9. **Independent replay and fail-closed admission.** Recompute the exact frozen graph and proof dependencies with the independent checker. Missing, stale, conflicting, out-of-scope or resource-limited evidence must remain non-PROVEN; it must not be upgraded by a model response or an API field.
+
+### 10.2 Frame and change rules
+
+A relation is local to its frozen parameter/scope tuple. The same participant pair may support different relations under different layers, targets, precision requirements, limiting standards, application ranges or time windows. Relation uniqueness therefore means uniqueness within a declared frame, not a context-free single edge. A scope, semantic, participant identity, relation-element, evidence or rule-snapshot change triggers dependency-directed invalidation and revalidation.
+
+Temporal relations must preserve order and irreversibility. Non-temporal relations may have different restoration semantics. Independent-rank invariant structures are not ordinary same-rank participants: the special `LOGICAL_ABSOLUTE_DOMAIN` boundary is reserved for its separate self-proof and may serve only as an ultimate adjudication standard.
+
+## 11. Canonical discriminators for the thirteen relation kinds
+
+These discriminators are category boundaries, not fuzzy scores. A candidate must satisfy the complete relation-specific contract and all gates in Section 10.
+
+| Global ID | Relation kind | Decisive discriminator |
+|---:|---|---|
+| 1 | `LOGICAL_ENVIRONMENT_DERIVATION` | Anchored extra environment parameters necessarily yield independent B/C while A's P(S) remains complete and unchanged. The derived structure is not inserted into A's P(S). |
+| 2 | `LOGICAL_ENVIRONMENT_EVOLUTION` | The environment causes A's P(S) to be broken/reorganized and A to undergo irreversible CA; B is a new independent structure without inherited identity. |
+| 3 | `LOGICAL_NECESSARY_CAUSAL_POSITION_GENERATION` | A's own complete logical boundary, without external environment input, necessarily yields a one-way, irreversible, temporally ordered B. B cannot precede or stand independently of A; B's empirical non-execution does not retroactively negate A. |
+| 4 | `LOGICAL_SET_RELATION` | A's core elements can be independently complete substructures; child CA necessarily causes parent A CA, but parent CA need not cause child CA. |
+| 5 | `LOGICAL_BOUNDARY_MUTUAL_EXCLUSION` | In the same anchored layer, target and range, two independent structures' exclusive core boundaries are fundamentally incompatible; the cause is core-boundary conflict, not mere functional conflict. |
+| 6 | `LOGICAL_BINARY_OPPOSITION` | A complete subset of #5 only when the semantic universe is closed and contains exactly two mutually exclusive alternatives, with no middle or third option; both structures must be reduced synchronously. |
+| 7 | `LOGICAL_CORRESPONDING_MAPPING` | An abstract ontology-level A necessarily maps under explicit application-layer/parameter anchors to local independent structures; A's own P(S) and ontology identity remain unchanged. |
+| 8 | `LOGICAL_ISOMORPHISM` | Independent structures share a fully matching logical form, constraints and topology, while semantic bases, ontology boundaries and application ranges remain distinct. Isomorphism is not identity. |
+| 9 | `LOGICAL_INTERACTION` | A's state/parameter change enters B as a legal input inside B's local self-consistency boundary and necessarily changes B's parameters/output. It may be one-way or two-way. |
+| 10 | `LOGICAL_SYMBIOSIS` | Within one anchored layer/target/boundary, A and B are mutually necessary and sufficient and generate/fail synchronously; there is no one-way causal sequence. |
+| 11 | `LOGICAL_FAMILY_STRUCTURE` | Independent structures share one fixed semantic basis or lower-level core and necessarily differentiate under distinct application, parameter or endorsement conditions; each branch retains its own P(S). |
+| 12 | `LOGICAL_PARASITIC_CONSTRAINT` | B exists independently, but its efficacy/stability/real-world effect is unidirectionally constrained by A. A's CA disables B's function without causing B's ontological CA; B does not reciprocally CA A. |
+| 13 | `LOGICAL_RECURSION_SELF_REFERENCE_FEEDBACK` | A dynamic A feeds its own output back as a legal input to its own core rules within its local boundary, while preserving P(S) and M1/M2. If feedback breaks P(S), classify the resulting transition under #2, not #13. |
+
+### 11.1 Non-interchangeability tests
+
+- **#1 vs #2:** ask whether the original A's P(S) remains complete and unchanged. Preservation is derivation; irreversible core breach/CA is evolution.
+- **#3 vs #10:** ask whether there is a one-way, irreversible temporal order. If yes, causal-position generation; if A/B are mutually sufficient and synchronous with no order, symbiosis.
+- **#5 vs #6:** ask whether the anchored semantic universe is closed, exhaustive and exactly binary. Ordinary mutual exclusion in an open universe is not binary opposition.
+- **#7 vs #1:** mapping is explicitly from an abstract ontology layer into application-local structures; environment derivation is the broader anchored-environment emergence of independent structures. Neither may alter A's P(S).
+- **#8 vs identity:** matching topology never licenses merging semantic bases or participant identity.
+- **#9 vs #5:** legal input within B's boundary is interaction; an input that breaks B's core is not ordinary interaction and must be classified through the relevant category-boundary proof.
+- **#11 vs #7/#1:** family structure requires a shared family semantic/core basis plus independently identified branches and a necessary differentiation lineage.
+- **#12 vs #4/#10:** parasitic constraint preserves B's independent ontology but unilaterally constrains its function; set membership makes child identity a constituent of the parent; symbiosis is reciprocal and synchronous.
+- **#13 vs #2:** valid feedback preserves A's P(S); feedback that breaks A's core crosses into evolution/category alienation.
+
+The source catalogue also displays `LOGICAL_ABSOLUTE_DOMAIN` as a fourteenth item. It is a separate independent-rank boundary, not a fourteenth same-rank ecological relation and not an ODC-05 relation unit.
+
+## 12. Relation result states and proof lifecycle
+
+A relation candidate moves through explicit, non-equivalent states:
+
+`DECLARED` → `FRAME_ANCHORED` → `PARTICIPANTS_ESTABLISHED` → `R(S_n)_DERIVED` → `COUNTERFACTUALS_DISCHARGED` → `NON_SUBSTITUTABILITY_ACCEPTED` → `INDEPENDENT_REPLAY_ACCEPTED` → `FORMALIZED/PROVEN`.
+
+The implementation may use different internal enum names, but it must preserve these distinctions:
+
+- `READY_FOR_PROOF_CHECK` means only that preconditions are present; it is not relation proof and must not open admission.
+- `PROVEN` requires a successful independent replay of the exact relation-root bundle and every required source proof.
+- `FALSE` means a checked requirement is refuted in the declared frame.
+- `UNKNOWN`, `INCONCLUSIVE`, `CONFLICT`, `OUT_OF_SCOPE` and `RESOURCE_LIMITED` are explicit non-PROVEN outcomes; none may be coerced to TRUE.
+- A positive source-task P_id denial replay does not by itself prove relation-level collapse, and relation-level collapse does not discharge every individual R(S_n) element denial.
+
+The root certificate, typed relation artifact, source proof attestations, signed target contract, frozen RuleStore/evidence snapshots, V6 replay receipt, PostgreSQL persistence record, admission decision and SIR handoff are distinct artifacts with explicit digest/provenance links. The same existing ProofCertificateV2/V6, RuleStore, PostgreSQL, admission and SIR owners must be reused; no parallel proof engine or parallel acceptance harness is introduced.
+
+The `R_meta` tuple has thirteen dimensions; the ecological taxonomy has thirteen relation kinds. These are two different enumerations and must never be conflated.
+
 ## 13. Counterfactual snapshot binding rule (R01 implementation clarification)
 
 The denial evidence record is itself a member of the counterfactual evidence snapshot and usually of the scope's evidence-domain projection. Therefore, embedding that same snapshot's digest or the final scope digest inside the record payload would create a self-referential content-addressing cycle: record payload → record digest → evidence snapshot digest / evidence-domain digest → scope digest → record payload. Such a binding is impossible to construct without changing the digest it claims to contain.
