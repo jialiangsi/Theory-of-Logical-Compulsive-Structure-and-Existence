@@ -437,10 +437,15 @@ def build_ecological_relation_obligation_node_v2(
         for slot, (_binding, node) in zip(selected_slots, selected)
     }
     evaluation = evaluate_finite_rule_v3(expression, input_outputs)
+    expected_kind = expression.effect.removeprefix(
+        "ECOLOGICAL_OBLIGATION:"
+    ).removesuffix(":PROVEN")
     if (
         evaluation.status.value != "PASS"
         or not isinstance(evaluation.output, Mapping)
-        or not str(evaluation.output.get("effect", "")).startswith("ECOLOGICAL_OBLIGATION:")
+        or evaluation.output.get("effect") != expression.effect
+        or not isinstance(evaluation.output.get("assignment"), Mapping)
+        or evaluation.output["assignment"].get("obligation_kind") != expected_kind
     ):
         raise ValueError("ECOLOGICAL_OBLIGATION_NODE_RULE_EVALUATION_FAILED")
     node = ProofCertificateNodeV2(
