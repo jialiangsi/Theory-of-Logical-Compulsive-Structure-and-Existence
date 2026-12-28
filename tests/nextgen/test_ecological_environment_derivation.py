@@ -267,6 +267,16 @@ def _world(*, with_test_support=False):
         EcologicalRelationProofInputs(**relation_inputs)
     )
     assert preconditions.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK, preconditions.issues
+    shared_independence_preconditions = resolve_ecological_relation_preconditions(
+        EcologicalRelationProofInputs(**{
+            **relation_inputs,
+            "target_independence_proof_refs": INDEPENDENCE_REFS,
+        })
+    )
+    assert (
+        "ECOLOGICAL_RELATION_TARGET_INDEPENDENCE_PROOFS_REQUIRED"
+        in shared_independence_preconditions.issues
+    )
     constraint = build_ecological_relation_constraint(
         preconditions,
         constraint_ref="ecological-relation:delegated-agency:test",
