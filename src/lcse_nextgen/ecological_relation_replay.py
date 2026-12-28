@@ -1557,6 +1557,35 @@ class EcologicalRelationProofArtifact:
                             or binding.subject_ref != binding.participant_ref
                         ):
                             issues.append("ECOLOGICAL_PROOF_ARTIFACT_P_ID_ROLE_SUBJECT_MISMATCH")
+                    if self.environment_derivation_binding is not None:
+                        expected_frame = {
+                            "relation_ref": self.relation_ref,
+                            "relation_constraint_basis_digest": self.relation_constraint_basis_digest,
+                            "proof_target_assignment_digest": self.proof_target_assignment_digest,
+                            "relation_scope_basis_digest": self.scope_basis_digest,
+                            "relation_evidence_snapshot_digest": self.evidence_snapshot_digest,
+                            "relation_rule_snapshot_digest": self.rule_snapshot_digest,
+                            "participant_refs_digest": digest(list(self.participant_refs)),
+                            "participant_identity_bindings_digest": self.participant_identity_bindings_digest,
+                            "environment_derivation_binding_digest": self.environment_derivation_binding.content_digest,
+                            "environment_source_ref": self.environment_derivation_binding.source_ref,
+                            "environment_target_refs_digest": digest(list(self.environment_derivation_binding.target_refs)),
+                            "environment_parameter_boundary_digest": self.environment_derivation_binding.parameter_boundary_digest,
+                            "relation_constraint_element_bindings_digest": self.relation_constraint_element_bindings_digest,
+                        }
+                        element_ref_digests = {
+                            binding.relation_constraint_element_refs_digest
+                            for binding in self.proof_reference_bindings
+                        }
+                        if (
+                            len(element_ref_digests) != 1
+                            or not _sha(next(iter(element_ref_digests), ""))
+                            or any(
+                                any(getattr(binding, field) != value for field, value in expected_frame.items())
+                                for binding in self.proof_reference_bindings
+                            )
+                        ):
+                            issues.append("ECOLOGICAL_PROOF_ARTIFACT_RELATION_FRAME_BINDING_MISMATCH")
                 identity_by_proof_ref = {
                     item.proof_ref: item for item in self.participant_identity_bindings
                 }
@@ -1927,6 +1956,8 @@ class EcologicalRelationProofArtifact:
                     })
                 if self.schema_version in {"lcse-ecological-relation-proof/6", "lcse-ecological-relation-proof/7"}:
                     required_root_assignment["relation_constraint_element_bindings_digest"] = self.relation_constraint_element_bindings_digest
+                if self.schema_version == "lcse-ecological-relation-proof/7":
+                    required_root_assignment["relation_constraint_element_refs_digest"] = digest(list(element_refs))
                 if self.schema_version == "lcse-ecological-relation-proof/3":
                     required_root_assignment["scope_snapshot_digest"] = self.scope_snapshot_digest
                 if (
@@ -1983,6 +2014,15 @@ class EcologicalRelationProofArtifact:
                         })
                         if self.schema_version in {"lcse-ecological-relation-proof/6", "lcse-ecological-relation-proof/7"}:
                             required_assignment["relation_constraint_element_bindings_digest"] = self.relation_constraint_element_bindings_digest
+                    if self.schema_version == "lcse-ecological-relation-proof/7":
+                        required_assignment.update({
+                            "environment_derivation_binding_digest": self.environment_derivation_binding.content_digest,
+                            "environment_source_ref": self.environment_derivation_binding.source_ref,
+                            "environment_target_refs_digest": digest(list(self.environment_derivation_binding.target_refs)),
+                            "environment_parameter_boundary_digest": self.environment_derivation_binding.parameter_boundary_digest,
+                            "relation_constraint_element_refs_digest": digest(list(element_refs)),
+                            "relation_constraint_element_bindings_digest": self.relation_constraint_element_bindings_digest,
+                        })
                     if (
                         self.schema_version in {"lcse-ecological-relation-proof/4", "lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6", "lcse-ecological-relation-proof/7"}
                         and isinstance(assignment, Mapping)
@@ -2044,6 +2084,20 @@ class EcologicalRelationProofArtifact:
                         "relation_evidence_snapshot_digest": self.evidence_snapshot_digest,
                         "relation_rule_snapshot_digest": self.rule_snapshot_digest,
                     }
+                    if self.schema_version == "lcse-ecological-relation-proof/7":
+                        expected_assignment.update({
+                            "relation_ref": self.relation_ref,
+                            "relation_constraint_basis_digest": self.relation_constraint_basis_digest,
+                            "proof_target_assignment_digest": self.proof_target_assignment_digest,
+                            "participant_refs_digest": digest(list(self.participant_refs)),
+                            "participant_identity_bindings_digest": self.participant_identity_bindings_digest,
+                            "environment_derivation_binding_digest": self.environment_derivation_binding.content_digest,
+                            "environment_source_ref": self.environment_derivation_binding.source_ref,
+                            "environment_target_refs_digest": digest(list(self.environment_derivation_binding.target_refs)),
+                            "environment_parameter_boundary_digest": self.environment_derivation_binding.parameter_boundary_digest,
+                            "relation_constraint_element_refs_digest": digest(list(element_refs)),
+                            "relation_constraint_element_bindings_digest": self.relation_constraint_element_bindings_digest,
+                        })
                     if proof_binding.semantic_role:
                         expected_assignment["semantic_role"] = proof_binding.semantic_role
                         expected_assignment["subject_ref"] = proof_binding.subject_ref
