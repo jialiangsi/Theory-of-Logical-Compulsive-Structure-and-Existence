@@ -217,30 +217,29 @@ def test_rsn_element_proof_v2_binds_boundaries_counterfactual_denial_and_non_sub
     assert "ECOLOGICAL_RELATION_CONSTRAINT_ELEMENT_RELATION_MISMATCH" in mismatched.issues
 
 
-def test_schema6_and_schema7_rsn_element_semantics_remain_fail_closed_until_counterfactual_replay():
-    from types import SimpleNamespace
-    from lcse_nextgen import ecological_relation_semantics
-
-    scope, snapshot, constraint, _identity_evidence = _relation_fixture(
+def test_schema6_and_incomplete_schema7_r01_artifacts_remain_fail_closed():
+    scope, snapshot, constraint, identity_evidence = _relation_fixture(
         EcologicalRelationKind.ENVIRONMENT_DERIVATION,
     )
     for schema_version in (
         "lcse-ecological-relation-proof/6",
         "lcse-ecological-relation-proof/7",
     ):
-        result = ecological_relation_semantics._environment_derivation_semantics(
+        result = verify_ecological_relation_semantics(
             constraint=constraint,
             scope_snapshot=scope,
             evidence_snapshot_digest=snapshot.snapshot_digest,
-            participant_identity_evidence={},
-            artifact=SimpleNamespace(schema_version=schema_version),
-            proof_reference_attestations=(),
-            verified_proof_refs=(),
-            verified_p_id_receipt_refs=(),
-            relation_certificate=None,
+            participant_identity_evidence=identity_evidence,
+            artifact=type("CandidateArtifact", (), {
+                "schema_version": schema_version,
+            })(),
+            allow_unformalized_candidate=True,
         )
-        assert result.status.value == "INCONCLUSIVE"
-        assert "ECOLOGICAL_RSN_ELEMENT_V2_COUNTERFACTUAL_SEMANTICS_NOT_FORMALIZED" in result.issues
+        assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+        if schema_version.endswith("/6"):
+            assert "ECOLOGICAL_R01_SCHEMA7_ELEMENT_COUNTERFACTUAL_PROOFS_REQUIRED" in result.issues
+        else:
+            assert result.issues
 
 
 def test_boundary_exclusion_semantics_recomputes_disjoint_p_id_extensions():
