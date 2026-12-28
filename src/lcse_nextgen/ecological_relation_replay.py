@@ -1927,7 +1927,7 @@ class EcologicalRelationProofArtifact:
                     if proof_binding.semantic_role:
                         expected_assignment["semantic_role"] = proof_binding.semantic_role
                         expected_assignment["subject_ref"] = proof_binding.subject_ref
-                    if (
+                    if self.schema_version == "lcse-ecological-relation-proof/7" and (
                         proof_binding.relation_scope_basis_digest != self.scope_basis_digest
                         or proof_binding.relation_evidence_snapshot_digest != self.evidence_snapshot_digest
                         or proof_binding.relation_rule_snapshot_digest != self.rule_snapshot_digest
