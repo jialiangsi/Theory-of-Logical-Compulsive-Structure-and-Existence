@@ -2155,7 +2155,6 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             key=lambda item: item.node_ref,
         )),
         "root_node": root_node,
-        "root_assignment": required_assignment,
         "created_at": NOW.isoformat(),
     }
     relation_certificate = build_ecological_relation_root_certificate_v2(
@@ -2177,7 +2176,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         )
     with pytest.raises(
         ValueError,
-        match="ECOLOGICAL_RELATION_ROOT_CONCLUSION_NODE_INVALID",
+        match="ECOLOGICAL_RELATION_ROOT_CERTIFICATE_INVALID",
     ):
         build_ecological_relation_root_certificate_v2(
             **{

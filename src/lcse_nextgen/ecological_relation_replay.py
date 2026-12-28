@@ -1536,14 +1536,14 @@ def build_ecological_relation_root_certificate_v2(
     obligation_bindings: tuple[EcologicalProofObligationBinding, ...],
     obligation_nodes: tuple[ProofCertificateNodeV2, ...],
     root_node: ProofCertificateNodeV2,
-    root_assignment: Mapping[str, Any],
     created_at: str,
 ) -> ProofCertificateV2:
     """Assemble a canonical relation DAG from typed proof leaves and rule nodes.
 
-    This function validates graph and RuleStore snapshot linkage; it is not a
-    proof oracle. The existing V6 worker independently authenticates source
-    attestations and replays finite-rule expressions against trusted snapshots.
+    This function owns certificate ordering, identity-to-proof-ref linkage and
+    RuleStore snapshot linkage. The artifact validator owns relation-specific
+    obligation/edge/subject validation; the V6 worker authenticates source
+    attestations and replays finite-rule expressions.
     """
     from .rules import RuleStatus, rule_record_digest, rule_ref_for_record
     from .rule_store import RuleStoreSnapshot
@@ -1559,39 +1559,47 @@ def build_ecological_relation_root_certificate_v2(
         or not isinstance(rule_snapshot, RuleStoreSnapshot)
         or rule_snapshot.validate()
         or rule_snapshot.tenant_ref != scope_snapshot.tenant_ref
-        or not isinstance(root_assignment, Mapping)
         or not isinstance(created_at, str)
+        or not isinstance(root_node, ProofCertificateNodeV2)
+        or root_node.validate()
     ):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_CERTIFICATE_INPUT_INVALID")
 
     local_scope = scope_snapshot.to_local_scope()
-    parameter_digests = dict(scope_snapshot.parameter_digests)
-    if parameter_digests.get("rule_snapshot") != rule_snapshot.snapshot_digest:
+    if dict(scope_snapshot.parameter_digests).get("rule_snapshot") != rule_snapshot.snapshot_digest:
         raise ValueError("ECOLOGICAL_RELATION_ROOT_RULE_SNAPSHOT_SCOPE_MISMATCH")
 
     participant_refs = tuple(sorted(scope_snapshot.identity_target_refs))
-    relation_semantic_bindings = tuple(
+    relation_bindings = tuple(
         item for item in scope_snapshot.semantic_domain.bindings
         if item.semantic_ref == relation_ref and item.kind == "RELATION"
     )
+    root_assignment = root_node.output_structure.get("assignment")
     if (
         not participant_refs
-        or len(relation_semantic_bindings) != 1
+        or len(relation_bindings) != 1
+        or not isinstance(root_assignment, Mapping)
         or root_assignment.get("relation_ref") != relation_ref
-        or not isinstance(participant_identity_bindings, tuple)
+        or root_assignment.get("scope_basis_digest") != scope_snapshot.relation_basis_digest
+        or root_assignment.get("rule_snapshot_digest") != rule_snapshot.snapshot_digest
+        or root_assignment.get("participant_refs_digest") != digest(list(participant_refs))
+        or root_node.claim_ref != claim_ref
+        or root_node.output_structure.get("effect")
+            != "ECOLOGICAL_RELATION:" + relation_kind.value + ":PROVEN"
+    ):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_FRAME_BINDING_INVALID")
+
+    if (
+        not isinstance(participant_identity_bindings, tuple)
         or any(
             not isinstance(item, EcologicalParticipantIdentityProofBinding) or item.validate()
             for item in participant_identity_bindings
         )
-        or tuple(item.participant_ref for item in participant_identity_bindings)
-            != participant_refs
-        or root_assignment.get("scope_basis_digest") != scope_snapshot.relation_basis_digest
-        or root_assignment.get("rule_snapshot_digest") != rule_snapshot.snapshot_digest
-        or root_assignment.get("participant_refs_digest") != digest(list(participant_refs))
+        or tuple(item.participant_ref for item in participant_identity_bindings) != participant_refs
         or root_assignment.get("participant_identity_bindings_digest")
             != digest([item.body() for item in participant_identity_bindings])
     ):
-        raise ValueError("ECOLOGICAL_RELATION_ROOT_PARTICIPANT_OR_SNAPSHOT_BINDING_INVALID")
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_PARTICIPANT_BINDINGS_INVALID")
 
     if (
         not isinstance(proof_reference_bindings, tuple)
@@ -1602,17 +1610,16 @@ def build_ecological_relation_root_certificate_v2(
         )
         or tuple(item.proof_ref for item in proof_reference_bindings)
             != tuple(sorted({item.proof_ref for item in proof_reference_bindings}))
-    ):
-        raise ValueError("ECOLOGICAL_RELATION_ROOT_PROOF_REFERENCE_BINDINGS_INVALID")
-    if (
-        not isinstance(proof_reference_nodes, tuple)
-        or len(proof_reference_nodes) != len(proof_reference_bindings)
+        or not isinstance(proof_reference_nodes, tuple)
         or any(
             not isinstance(item, ProofCertificateNodeV2) or item.validate()
             for item in proof_reference_nodes
         )
         or tuple(item.node_ref for item in proof_reference_nodes)
             != tuple(sorted({item.node_ref for item in proof_reference_nodes}))
+        or len(proof_reference_nodes) != len(proof_reference_bindings)
+        or {item.node_ref for item in proof_reference_nodes}
+            != {item.certificate_node_ref for item in proof_reference_bindings}
     ):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_PROOF_REFERENCE_NODES_INVALID")
 
@@ -1620,8 +1627,7 @@ def build_ecological_relation_root_certificate_v2(
         item.participant_ref: item for item in participant_identity_bindings
     }
     identity_source_bindings = {
-        item.participant_ref: item
-        for item in proof_reference_bindings
+        item.participant_ref: item for item in proof_reference_bindings
         if item.source_kind == "P_ID_RECEIPT"
     }
     if set(identity_source_bindings) != set(participant_refs) or any(
@@ -1638,55 +1644,6 @@ def build_ecological_relation_root_certificate_v2(
         for participant in participant_refs
     ):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_PARTICIPANT_IDENTITY_PROOF_MISMATCH")
-
-    binding_by_ref = {item.proof_ref: item for item in proof_reference_bindings}
-    proof_node_by_ref = {
-        item.proof_ref: item.certificate_node_ref
-        for item in proof_reference_bindings
-    }
-    proof_node_by_node_ref = {
-        item.node_ref: item for item in proof_reference_nodes
-    }
-    if len(proof_node_by_node_ref) != len(proof_reference_nodes):
-        raise ValueError("ECOLOGICAL_RELATION_ROOT_PROOF_NODE_REFS_DUPLICATE")
-    for source_proof_ref, binding in binding_by_ref.items():
-        node = proof_node_by_node_ref.get(binding.certificate_node_ref)
-        assignment = (
-            node.output_structure.get("assignment", {})
-            if node is not None and isinstance(node.output_structure, Mapping) else {}
-        )
-        expected_assignment = {
-            "proof_ref": binding.proof_ref,
-            "source_kind": binding.source_kind,
-            "participant_ref": binding.participant_ref,
-            "source_scope_digest": binding.source_scope_digest,
-            "source_certificate_digest": binding.source_certificate_digest,
-            "source_contract_ref": binding.source_contract_ref,
-            "source_receipt_ref": binding.source_receipt_ref,
-            "relation_scope_basis_digest": scope_snapshot.relation_basis_digest,
-            "relation_evidence_snapshot_digest": root_assignment.get("evidence_snapshot_digest"),
-            "relation_rule_snapshot_digest": rule_snapshot.snapshot_digest,
-        }
-        if binding.semantic_role:
-            expected_assignment["semantic_role"] = binding.semantic_role
-            expected_assignment["subject_ref"] = binding.subject_ref
-        if (
-            node is None or node.node_kind != "FINITE_RULE"
-            or node.rule_ref != binding.rule_ref
-            or node.rule_version != binding.rule_version
-            or node.rule_digest != binding.rule_digest
-            or node.input_node_refs or node.input_slot_refs
-            or node.claim_ref != claim_ref
-            or node.output_digest != binding.expected_output_digest
-            or node.output_structure.get("structure_ref") != "structure:proof-reference"
-            or node.output_structure.get("effect") != binding.expected_effect
-            or not isinstance(assignment, Mapping)
-            or set(assignment) != set(expected_assignment)
-            or any(assignment.get(key) != value for key, value in expected_assignment.items())
-        ):
-            raise ValueError(
-                "ECOLOGICAL_RELATION_ROOT_PROOF_REFERENCE_NODE_BINDING_MISMATCH|" + source_proof_ref
-            )
 
     if (
         not isinstance(obligation_bindings, tuple)
@@ -1705,76 +1662,27 @@ def build_ecological_relation_root_certificate_v2(
         )
         or tuple(item.node_ref for item in obligation_nodes)
             != tuple(sorted({item.node_ref for item in obligation_nodes}))
+        or {item.node_ref for item in obligation_nodes}
+            != {
+                node_ref for item in obligation_bindings
+                for node_ref in item.certificate_node_refs
+            }
+        or tuple(sorted({
+            proof_ref for item in obligation_bindings
+            for proof_ref in item.required_proof_refs
+        })) != tuple(item.proof_ref for item in proof_reference_bindings)
     ):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_OBLIGATION_GRAPH_INVALID")
 
-    required_refs = tuple(sorted({
-        proof_ref for item in obligation_bindings
-        for proof_ref in item.required_proof_refs
-    }))
-    if required_refs != tuple(binding_by_ref):
-        raise ValueError("ECOLOGICAL_RELATION_ROOT_PROOF_REFERENCE_COVERAGE_MISMATCH")
-
-    obligation_node_by_ref = {item.node_ref: item for item in obligation_nodes}
-    expected_obligation_node_refs = tuple(sorted(
-        node_ref for item in obligation_bindings
-        for node_ref in item.certificate_node_refs
-    ))
+    all_nodes = (*proof_reference_nodes, *obligation_nodes, root_node)
     if (
-        len(expected_obligation_node_refs) != len(set(expected_obligation_node_refs))
-        or expected_obligation_node_refs != tuple(obligation_node_by_ref)
+        len(all_nodes) > 256
+        or len({item.node_ref for item in all_nodes}) != len(all_nodes)
+        or any(
+            item.node_kind != "FINITE_RULE" or item.claim_ref != claim_ref
+            for item in all_nodes
+        )
     ):
-        raise ValueError("ECOLOGICAL_RELATION_ROOT_OBLIGATION_NODE_COVERAGE_MISMATCH")
-
-    for obligation in obligation_bindings:
-        expected_inputs = tuple(sorted(
-            proof_node_by_ref[ref] for ref in obligation.required_proof_refs
-            if ref in proof_node_by_ref
-        ))
-        for index, node_ref in enumerate(obligation.certificate_node_refs):
-            node = obligation_node_by_ref[node_ref]
-            if (
-                node.rule_ref != obligation.rule_refs[index]
-                or node.rule_version != obligation.rule_versions[index]
-                or node.rule_digest != obligation.rule_digests[index]
-                or node.output_digest != obligation.expected_output_digests[index]
-                or node.output_structure.get("effect") != obligation.expected_effect
-                or node.claim_ref != claim_ref
-                or node.input_node_refs != expected_inputs
-                or len(node.input_slot_refs) != len(expected_inputs)
-                or node.input_slot_refs != tuple(sorted(set(node.input_slot_refs)))
-                or not isinstance(node.output_structure.get("assignment"), Mapping)
-                or any(
-                    node.output_structure["assignment"].get(key) != value
-                    for key, value in root_assignment.items()
-                )
-            ):
-                raise ValueError(
-                    "ECOLOGICAL_RELATION_ROOT_OBLIGATION_NODE_BINDING_MISMATCH|"
-                    + obligation.obligation_kind + "|" + node_ref
-                )
-
-    expected_relation_effect = "ECOLOGICAL_RELATION:" + relation_kind.value + ":PROVEN"
-    expected_root_inputs = tuple(sorted(obligation_node_by_ref))
-    if (
-        not isinstance(root_node, ProofCertificateNodeV2)
-        or root_node.validate()
-        or root_node.node_kind != "FINITE_RULE"
-        or root_node.input_node_refs != expected_root_inputs
-        or len(root_node.input_slot_refs) != len(expected_root_inputs)
-        or root_node.input_slot_refs != tuple(sorted(set(root_node.input_slot_refs)))
-        or root_node.claim_ref != claim_ref
-        or root_node.output_structure.get("effect") != expected_relation_effect
-        or root_node.output_structure.get("assignment") != dict(root_assignment)
-    ):
-        raise ValueError("ECOLOGICAL_RELATION_ROOT_CONCLUSION_NODE_INVALID")
-
-    all_nodes = (
-        *proof_reference_nodes,
-        *obligation_nodes,
-        root_node,
-    )
-    if len(all_nodes) > 256 or len({item.node_ref for item in all_nodes}) != len(all_nodes):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_CERTIFICATE_NODE_BUDGET_OR_DUPLICATE")
 
     rule_by_key = {
