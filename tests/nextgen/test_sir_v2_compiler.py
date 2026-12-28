@@ -303,6 +303,7 @@ def test_sir_v2_ecological_relation_requires_signed_target_and_independent_repla
     parameters={
         "participant_p_id_proof_refs":("proof:P-id-A","proof:P-id-B"),
         "participant_independence_proof_refs":("proof:independent-A","proof:independent-B"),
+        "target_independence_proof_refs":("proof:target-independent-A","proof:target-independent-B"),
         "relation_constraint_proof_refs":("proof:Rsn-1",),
         "relation_constraint_element_bindings":({
             "constraint_ref":"constraint:Rsn-1",
@@ -348,6 +349,7 @@ def test_sir_v2_ecological_relation_requires_signed_target_and_independent_repla
             participant_refs=("account-1","structure:account-2"),
             participant_p_id_proof_refs=parameters["participant_p_id_proof_refs"],
             participant_independence_proof_refs=parameters["participant_independence_proof_refs"],
+            target_independence_proof_refs=parameters["target_independence_proof_refs"],
             relation_constraint_proof_refs=parameters["relation_constraint_proof_refs"],
             relation_constraint_element_bindings=(
                 EcologicalRelationConstraintElementProofInput(
