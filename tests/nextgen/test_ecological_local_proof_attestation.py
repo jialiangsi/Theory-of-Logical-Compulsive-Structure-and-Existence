@@ -3389,7 +3389,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             contract_store=target_denial_store,
             contract_verifier=source_resolver.contract_verifier,
             evidence_verifier=source_resolver.evidence_verifier,
-            revocation_verifier=source_resolver.revocation_verifier,
+            revocation_verifier=support["denial_revocation_verifier"],
             predicate_proposal_provider=getattr(
                 source_resolver, "predicate_proposal_provider", None,
             ),
@@ -3506,7 +3506,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             item for item in counterfactual_snapshot.revocation_receipts
             if item.evidence_id == original_source_record.evidence_id
         )
-        element_revocation = state["source_resolver"].revocation_verifier.sign(
+        element_revocation = support["denial_revocation_verifier"].sign(
             original_source_record.evidence_id,
             "COUNTERFACTUAL_RELATION_ELEMENT_DENIAL",
             original_target_revocation.revoker_ref,
