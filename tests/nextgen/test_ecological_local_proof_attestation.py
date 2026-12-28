@@ -76,7 +76,26 @@ def test_r01_obligation_bindings_separate_p_id_receipts_from_relation_proofs():
         local_provisional,
         expected_output_digest=digest(_proof_reference_output(local_provisional)),
     )
-    bindings = tuple(sorted((pid_a, pid_b, local), key=lambda item: item.proof_ref))
+    def local_binding_for(proof_ref, participant_ref):
+        provisional = replace(
+            local_provisional,
+            proof_ref=proof_ref,
+            certificate_node_ref="proof-node:r01:" + proof_ref.removeprefix("proof:").replace(":", "-"),
+            semantic_role="R01_PARTICIPANT_IDENTITY_INDEPENDENCE",
+            subject_ref=participant_ref,
+            expected_output_digest="0" * 64,
+        )
+        return replace(
+            provisional,
+            expected_output_digest=digest(_proof_reference_output(provisional)),
+        )
+
+    independence_a = local_binding_for("proof:r01:independence:a", "object:a")
+    independence_b = local_binding_for("proof:r01:independence:b", "object:b")
+    bindings = tuple(sorted(
+        (pid_a, pid_b, local, independence_a, independence_b),
+        key=lambda item: item.proof_ref,
+    ))
     proof_nodes = tuple(sorted((
         *(
             ProofCertificateNodeV2(
@@ -97,19 +116,19 @@ def test_r01_obligation_bindings_separate_p_id_receipts_from_relation_proofs():
     ), key=lambda item: item.node_ref))
 
     pid_node_refs = tuple(sorted((pid_a.certificate_node_ref, pid_b.certificate_node_ref)))
-    def obligation_node(kind, input_refs):
+    def obligation_node(kind, input_refs, suffix=""):
         input_refs = tuple(sorted(input_refs))
         slots = tuple(
-            "slot:r01:" + kind.lower() + ":" + str(index)
+            "slot:r01:" + kind.lower() + ":" + suffix + ":" + str(index)
             for index, _ in enumerate(input_refs)
         )
         output = {
-            "structure_ref": "structure:r01-obligation:" + kind.lower(),
-            "assignment": {"obligation_kind": kind},
+            "structure_ref": "structure:r01-obligation:" + kind.lower() + (":" + suffix if suffix else ""),
+            "assignment": {"obligation_kind": kind, "subject_suffix": suffix},
             "effect": "ECOLOGICAL_OBLIGATION:" + kind + ":PROVEN",
         }
         return ProofCertificateNodeV2(
-            node_ref="proof-node:r01:obligation:" + kind.lower(),
+            node_ref="proof-node:r01:obligation:" + kind.lower() + (":" + suffix if suffix else ""),
             rule_ref="rule:lcse.r01.obligation." + kind.lower(),
             rule_version="1.0.0",
             rule_digest="9" * 64,
@@ -124,10 +143,24 @@ def test_r01_obligation_bindings_separate_p_id_receipts_from_relation_proofs():
 
     pid_obligation = obligation_node("PARTICIPANT_P_ID_VALID", pid_node_refs)
     source_obligation = obligation_node("SOURCE_CORE_PRESERVED", (local.certificate_node_ref,))
+    independence_obligation_a = obligation_node(
+        "PARTICIPANT_IDENTITY_INDEPENDENCE", (independence_a.certificate_node_ref,), "a",
+    )
+    independence_obligation_b = obligation_node(
+        "PARTICIPANT_IDENTITY_INDEPENDENCE", (independence_b.certificate_node_ref,), "b",
+    )
     obligation_nodes = tuple(sorted(
-        (pid_obligation, source_obligation), key=lambda item: item.node_ref,
+        (
+            pid_obligation, source_obligation,
+            independence_obligation_a, independence_obligation_b,
+        ),
+        key=lambda item: item.node_ref,
     ))
-    kinds = tuple(sorted(("PARTICIPANT_P_ID_VALID", "SOURCE_CORE_PRESERVED")))
+    kinds = tuple(sorted((
+        "PARTICIPANT_P_ID_VALID",
+        "SOURCE_CORE_PRESERVED",
+        "PARTICIPANT_IDENTITY_INDEPENDENCE",
+    )))
 
     separated = derive_ecological_proof_obligation_bindings_v2(
         proof_reference_bindings=bindings,
@@ -139,6 +172,9 @@ def test_r01_obligation_bindings_separate_p_id_receipts_from_relation_proofs():
     by_kind = {item.obligation_kind: item for item in separated}
     assert by_kind["PARTICIPANT_P_ID_VALID"].required_proof_refs == ()
     assert by_kind["SOURCE_CORE_PRESERVED"].required_proof_refs == (local.proof_ref,)
+    assert by_kind["PARTICIPANT_IDENTITY_INDEPENDENCE"].required_proof_refs == tuple(sorted((
+        independence_a.proof_ref, independence_b.proof_ref,
+    )))
 
     # Legacy artifacts retain their original all-proof-ref projection.
     legacy = derive_ecological_proof_obligation_bindings_v2(
@@ -152,6 +188,9 @@ def test_r01_obligation_bindings_separate_p_id_receipts_from_relation_proofs():
         pid_a.proof_ref, pid_b.proof_ref,
     )))
     assert legacy_by_kind["SOURCE_CORE_PRESERVED"].required_proof_refs == (local.proof_ref,)
+    assert legacy_by_kind["PARTICIPANT_IDENTITY_INDEPENDENCE"].required_proof_refs == tuple(sorted((
+        independence_a.proof_ref, independence_b.proof_ref,
+    )))
 
     misplaced_identity = obligation_node(
         "SOURCE_CORE_PRESERVED",
