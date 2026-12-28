@@ -49,11 +49,16 @@ The source also lists `LOGICAL_ABSOLUTE_DOMAIN`, bringing the displayed catalogu
 
 ## 5. Source taxonomy versus current NGM implementation
 
-- Source taxonomy: thirteen ecological relation forms plus the special logical-absolute-domain boundary item.
-- Current NGM code recognizes all thirteen ecological kinds in the `EcologicalRelationKind` enum and reserves `LOGICAL_ABSOLUTE_DOMAIN`. Global #5 boundary mutual exclusion and #6 binary opposition have executable formal semantics only within their declared bounded finite-domain contracts. They are not ODC-05-R05/R06. The remaining eleven same-rank kinds map to ODC-05-R01–R11 and remain individually gated.
-- Current relation semantic availability remains `DECLARED_NOT_FORMALIZED` for the eleven ODC-05 kinds. A precondition resolver result such as `READY_FOR_PROOF_CHECK` is not a formal relation proof.
-- The admission gate requires `FORMALIZED`; it correctly blocks R01–R11 until each has a published semantic contract, complete R(S_n) proof/checker profile, independent replay, durable evidence and adversarial acceptance.
-- The current V6 ProofReplayInputBundle and schema/5 EcologicalRelationProofArtifact map relation proof refs to compositional certificate nodes and output digests. Schema/5 obligation nodes now require exact declared proof-reference-node inputs, rejecting unrelated extra inputs. However schema/5 still lacks source-proof role/subject binding and the per-element A10-3 counterfactual denial proof for every (p_i \\in R(S_n)). A proof-ref string, generic PASS receipt or `MINIMAL` label is not sufficient. No positive schema/5 relation-root V6 replay has been accepted; R01 remains PARTIAL and public availability remains fail-closed.
+- Source taxonomy: thirteen same-rank ecological relation forms plus the special independent-rank logical-absolute-domain boundary item.
+- Current NGM code recognizes all thirteen ecological kinds in `EcologicalRelationKind`. Global #5 boundary mutual exclusion and #6 binary opposition have executable formal semantics only within their declared bounded finite-domain contracts. They are not ODC-05-R05/R06.
+- The remaining eleven same-rank kinds map to ODC-05-R01–R11. Their enum/schema presence is not formalization: each requires its own relation-specific semantic contract, canonical R(S_n), source-role proof coverage, independent root replay and acceptance.
+- R01 now has schema/7 role/subject artifact validation, schema/3 explicit denial-proof-to-CA-participant mapping, schema/4 source-attestation role/subject checks, the typed relation-element counterfactual frame, counterfactual relation-basis recomputation, and the existing V6 source-task denial replay path. These are additive extensions of the existing ProofCertificateV2/V6 and PostgreSQL paths, not parallel engines.
+- R01.3.3a is implemented and CI-green: the schema/7 validator maps all twelve canonical R01 obligations to explicit allowed roles and exact subjects and rejects generic fallback.
+- R01.3.3b.1 is now implemented and CI-green: `build_ecological_relation_root_certificate_v2` assembles one canonical graph from existing proof-reference leaves, obligation nodes and the root node. It verifies exact participant identity binding, scope/rule-snapshot binding, direct proof-ref coverage, obligation-to-proof-node edges, root-to-obligation edges, active published RuleStore record/receipt digests, node budgets and ProofCertificateV2 validity; it computes the RuleProtocol digest. It does not authenticate source attestations or replace the V6 worker; those remain independently verified by the existing worker.
+- The assembler is currently exercised by the bounded two-participant relation-root fixture. It is not yet an end-to-end schema/7 R01 builder for all twelve canonical obligations, and does not itself mint source attestations, the final typed artifact or signed target contract.
+- R01.3.4 remains open: no accepted positive schema/7 relation-root replay over the complete twelve-obligation graph has been recorded. R01.3.5 remains open: the full PostgreSQL persistence → coordinator → admission → SIR handoff and adversarial/invalidation matrix is not accepted.
+- R01 public availability remains `DECLARED_NOT_FORMALIZED`; a `READY_FOR_PROOF_CHECK` precondition result or a bounded source-task denial PASS is not relation PROVEN and must not open admission.
+- Global #5/#6 remain the only two already-formalized same-rank relation kinds, bounded to their declared finite-domain semantics. ODC-05 remains open; SCO has not formally started.
 
 ## 6. Recommended implementation order
 
@@ -139,6 +144,15 @@ The thirteen global IDs map to ODC-05 units as follows: global #1→R01, #2→R0
 
 The canonical distinction tests are in Section 11 of the unified meta-logic document. They are necessary semantic discriminators, not proof acceptance by themselves. Each relation also requires the shared relation-level/constraint-level proof gates and its own canonical `R(S_n)` graph. Current availability is unchanged: only #5/#6 are FORMALIZED; all other ecological kinds remain DECLARED_NOT_FORMALIZED until their individual ODC unit is accepted. READY_FOR_PROOF_CHECK is not PROVEN and must not open admission.
 
+
+## 11. Live engineering checkpoint — R01.3.3b.1 (2026-12-28 JST)
+
+- Active branch: `research/r01-proof-certificate-v2-recovery-2026-12-27`.
+- Tested code/theory HEAD: `c188168fb790672c7e31eba72e76c961433b22553c96888805889a4d0c363cc5`.
+- Repository API `pushed_at=2026-12-28T14:21:36Z`.
+- CI [52314144219](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52314144219) SUCCESS: Python 3.11/3.12/3.13 each 1014 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose passed.
+- The new assembler is a graph-level primitive only. It checks graph closure and RuleStore snapshot linkage; the existing V6 worker remains the source-attestation verifier and finite-rule replay authority.
+- The next R01.3.3b work is to build the complete production schema/7 twelve-obligation graph from the existing typed proof inputs and trusted published rules, then bind the artifact and signed target contract. Do not recreate the already-present schema/7 role validator, schema/3 denial mapping, schema/4 attestation validator, V6 worker, ProofCertificateV2 or RuleStore.
 
 ## 10. Live engineering correction — 2026-12-28 JST
 
