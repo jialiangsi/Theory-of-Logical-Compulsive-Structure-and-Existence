@@ -19,7 +19,9 @@ from typing import Any, Mapping, get_args, get_origin, get_type_hints
 from .eag_ps import digest
 from .evidence_store import EvidenceStoreSnapshot
 from .finite_rule_v2 import (
-    FiniteRuleExpressionV2, finite_rule_v2_digest, validate_finite_rule_v2,
+    FiniteRuleExpressionV2, FiniteRuleExpressionV3,
+    finite_rule_v2_digest, finite_rule_v3_digest,
+    validate_finite_rule_v2, validate_finite_rule_v3,
 )
 from .locality import LocalProofRecord, LocalScope
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
@@ -271,7 +273,7 @@ def _valid_digest(value: Any) -> bool:
 class ProofReplayRuleArtifact:
     rule: RuleRecord
     publication_receipt: RulePublicationReceipt
-    expression: FiniteRuleExpressionV2
+    expression: FiniteRuleExpressionV2 | FiniteRuleExpressionV3
 
     def validate(self) -> tuple[str, ...]:
         issues: list[str] = []
@@ -279,10 +281,14 @@ class ProofReplayRuleArtifact:
             return ("PROOF_REPLAY_RULE_ARTIFACT_RULE_INVALID",)
         if not isinstance(self.publication_receipt, RulePublicationReceipt):
             return ("PROOF_REPLAY_RULE_ARTIFACT_RECEIPT_INVALID",)
-        if not isinstance(self.expression, FiniteRuleExpressionV2):
+        if not isinstance(self.expression, (FiniteRuleExpressionV2, FiniteRuleExpressionV3)):
             return ("PROOF_REPLAY_RULE_ARTIFACT_EXPRESSION_INVALID",)
         try:
-            if validate_finite_rule_v2(self.expression):
+            if (
+                validate_finite_rule_v3(self.expression)
+                if isinstance(self.expression, FiniteRuleExpressionV3)
+                else validate_finite_rule_v2(self.expression)
+            ):
                 issues.append("PROOF_REPLAY_RULE_ARTIFACT_EXPRESSION_INVALID")
             if self.publication_receipt.rule_id != self.rule.rule_id:
                 issues.append("PROOF_REPLAY_RULE_ARTIFACT_RECEIPT_RULE_MISMATCH")
@@ -293,7 +299,12 @@ class ProofReplayRuleArtifact:
                 or not self.publication_receipt.signature
             ):
                 issues.append("PROOF_REPLAY_RULE_ARTIFACT_RECEIPT_BINDING_INVALID")
-            if self.rule.formal_expression_hash != finite_rule_v2_digest(self.expression):
+            expression_digest = (
+                finite_rule_v3_digest(self.expression)
+                if isinstance(self.expression, FiniteRuleExpressionV3)
+                else finite_rule_v2_digest(self.expression)
+            )
+            if self.rule.formal_expression_hash != expression_digest:
                 issues.append("PROOF_REPLAY_RULE_ARTIFACT_EXPRESSION_DIGEST_MISMATCH")
         except (TypeError, ValueError, AttributeError):
             issues.append("PROOF_REPLAY_RULE_ARTIFACT_NOT_CANONICAL")
@@ -1641,7 +1652,7 @@ class ProofReplayInputBundleBuilder:
                     raise ValueError("PROOF_REPLAY_BUNDLE_RULE_ARTIFACT_UNAVAILABLE")
                 rule, receipt = result
                 expression = self.rule_expression_provider.resolve(rule.formal_expression_ref)
-                if not isinstance(expression, FiniteRuleExpressionV2):
+                if not isinstance(expression, (FiniteRuleExpressionV2, FiniteRuleExpressionV3)):
                     raise ValueError("PROOF_REPLAY_BUNDLE_RULE_EXPRESSION_UNAVAILABLE")
                 artifact = ProofReplayRuleArtifact(rule, receipt, expression)
                 if artifact.validate():

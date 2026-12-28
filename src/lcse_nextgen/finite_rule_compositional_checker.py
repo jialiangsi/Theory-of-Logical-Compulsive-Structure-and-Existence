@@ -261,8 +261,11 @@ class FiniteRuleCompositionalCertificateChecker:
                     if (
                         artifact is None
                         or rule_record_digest(artifact.rule) != node.rule_digest
-                        or finite_rule_v2_digest(artifact.expression)
-                        != artifact.rule.formal_expression_hash
+                        or (
+                            finite_rule_v3_digest(artifact.expression)
+                            if isinstance(artifact.expression, FiniteRuleExpressionV3)
+                            else finite_rule_v2_digest(artifact.expression)
+                        ) != artifact.rule.formal_expression_hash
                     ):
                         return inconclusive()
 

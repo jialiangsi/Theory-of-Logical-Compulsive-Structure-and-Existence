@@ -34,7 +34,10 @@ from .ps_identity_sources import (
     EvidenceBackedPSReductionSourceResolver,
 )
 from .ps_identity_revocation import Ed25519PSIdentityRevocationSnapshotVerifier
-from .finite_rule_v2 import finite_rule_v2_digest, validate_finite_rule_v2
+from .finite_rule_v2 import (
+    FiniteRuleExpressionV3, finite_rule_v2_digest, finite_rule_v3_digest,
+    validate_finite_rule_v2, validate_finite_rule_v3,
+)
 from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
 from .proof_replay_bundle import (
     ProofReplayInputBundle, MAX_PROOF_REPLAY_BUNDLE_BYTES,
@@ -1226,7 +1229,11 @@ class _BundleExpressionProvider:
 
     def verify_integrity(self) -> bool:
         return all(
-            not validate_finite_rule_v2(expression)
+            not (
+                validate_finite_rule_v3(expression)
+                if isinstance(expression, FiniteRuleExpressionV3)
+                else validate_finite_rule_v2(expression)
+            )
             for expression in self.documents.values()
         )
 
