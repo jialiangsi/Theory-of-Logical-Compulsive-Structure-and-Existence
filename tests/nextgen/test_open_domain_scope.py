@@ -854,6 +854,7 @@ def test_open_domain_scope_binds_ecological_relation_to_proof_target_assignment(
         participant_refs=("object:a","object:b"),
         participant_p_id_proof_refs=("proof:P-id-a","proof:P-id-b"),
         participant_independence_proof_refs=("proof:ind-a","proof:ind-b"),
+        target_independence_proof_refs=("proof:target-ind-a","proof:target-ind-b"),
         relation_constraint_proof_refs=("proof:Rsn-a-b",),
         relation_constraint_element_bindings=(
             EcologicalRelationConstraintElementProofInput(
@@ -910,6 +911,7 @@ def test_ecological_relation_scope_constraint_roundtrips_from_persisted_payload(
         participant_refs=("object:a","object:b"),
         participant_p_id_proof_refs=("proof:P-id-a","proof:P-id-b"),
         participant_independence_proof_refs=("proof:ind-a","proof:ind-b"),
+        target_independence_proof_refs=("proof:target-ind-a","proof:target-ind-b"),
         relation_constraint_proof_refs=("proof:Rsn-a-b",),
         relation_constraint_element_bindings=(
             EcologicalRelationConstraintElementProofInputV2.create(
