@@ -1620,6 +1620,12 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                 SemanticBinding(
                     "active", "PREDICATE", "v1", digest({"predicate": "active"}),
                 ),
+                SemanticBinding(
+                    "predicate:delegated-agency-boundary",
+                    "PREDICATE",
+                    "v1",
+                    digest({"predicate": "delegated-agency-boundary"}),
+                ),
             ),
             key=lambda item: item.semantic_ref,
         ))
@@ -4040,6 +4046,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             item.semantic_ref
             for item in base_scope_template.semantic_domain.bindings
             if item.kind == "PREDICATE"
+            and item.semantic_ref.startswith("predicate:")
         ))
         if not boundary_predicate_refs:
             raise AssertionError("V6 element fixture requires a typed predicate anchor")
