@@ -3485,7 +3485,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             claim_id=element_denial_claim.claim_id,
             payload=element_denial_payload,
             payload_digest=digest(element_denial_payload),
-            provenance_refs=tuple(sorted(set(identity_record.evidence_refs))),
+            provenance_refs=tuple(target_denial_record.provenance_refs),
         )
         element_denial_receipt = state["source_resolver"].evidence_verifier.sign(
             element_denial_record,
