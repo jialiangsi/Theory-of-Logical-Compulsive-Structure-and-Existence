@@ -2456,8 +2456,14 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         ecological_proof_reference_output_v2,
         EcologicalEnvironmentDerivationArtifactBinding,
         EcologicalEnvironmentDenialProofBinding,
+        build_ecological_relation_proof_artifact,
     )
-    from lcse_nextgen.relation_semantics import EcologicalRelationConstraintElementProofInputV2
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationConstraintElementProofInputV2,
+        EcologicalEnvironmentParameterBoundaryV1,
+        EcologicalRelationPreconditionResult,
+        EcologicalRelationPreconditionStatus,
+    )
     local_role_subjects = (
         ("R01_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:a"),
         ("R01_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:b"),
@@ -2520,17 +2526,6 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         local_bindings.append(provisional)
         local_refs_by_role_subject[(role, subject)] = proof_ref
 
-    full_proof_refs = tuple(sorted((
-        *participant_identity_proof_refs,
-        *(item.proof_ref for item in local_bindings),
-    )))
-    full_relation_assignment = ecological_relation_assignment_digest(
-        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
-        relation_basis,
-        r01_obligation_kinds,
-        full_proof_refs,
-        (),
-    )
     element_proof_ref = local_refs_by_role_subject[(
         "R01_RSN_ELEMENT_ESTABLISHMENT", "constraint:two-pid-r01",
     )]
@@ -2578,27 +2573,28 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert element_binding.validate() == ()
 
     parameter_ref = "parameter:two-pid-r01"
-    parameter_boundary_body = {
-        "schema": "lcse-ecological-environment-parameter-boundary/1",
-        "parameter_ref": parameter_ref,
-        "baseline_value_digest": digest({"value": "baseline"}),
-        "expanded_value_digest": digest({"value": "expanded"}),
-        "baseline_scope_basis_digest": baseline_receipt.scope_digest,
-        "expanded_scope_basis_digest": scope.relation_basis_digest,
-        "baseline_object_domain_digest": scope.object_domain.snapshot_digest,
-        "expanded_object_domain_digest": scope.object_domain.snapshot_digest,
-        "baseline_evidence_snapshot_digest": baseline_receipt.source_evidence_snapshot_digest,
-        "expanded_evidence_snapshot_digest": evidence_digest,
-        "baseline_rule_snapshot_digest": baseline_receipt.rule_snapshot_digest,
-        "expanded_rule_snapshot_digest": rule_snapshot_digest,
-        "logic_layer_ref": scope.logic_layer_ref,
-        "precision_ref": scope.semantic_domain.precision_ref,
-        "limiting_standard_ref": scope.limiting_standard_ref,
-        "application_range_ref": scope.application_range_ref,
-        "time_window_ref": scope.time_window_ref,
-        "rank_ref": scope.rank_ref,
-    }
-    parameter_boundary_digest = digest(parameter_boundary_body)
+    environment_parameter_boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref=parameter_ref,
+        baseline_value_digest=digest({"value": "baseline"}),
+        expanded_value_digest=digest({"value": "expanded"}),
+        baseline_scope_basis_digest=baseline_receipt.scope_digest,
+        expanded_scope_basis_digest=scope.relation_basis_digest,
+        baseline_object_domain_digest=scope.object_domain.snapshot_digest,
+        expanded_object_domain_digest=scope.object_domain.snapshot_digest,
+        baseline_evidence_snapshot_digest=baseline_receipt.source_evidence_snapshot_digest,
+        expanded_evidence_snapshot_digest=evidence_digest,
+        baseline_rule_snapshot_digest=baseline_receipt.rule_snapshot_digest,
+        expanded_rule_snapshot_digest=rule_snapshot_digest,
+        logic_layer_ref=scope.logic_layer_ref,
+        precision_ref=scope.semantic_domain.precision_ref,
+        limiting_standard_ref=scope.limiting_standard_ref,
+        application_range_ref=scope.application_range_ref,
+        time_window_ref=scope.time_window_ref,
+        rank_ref=scope.rank_ref,
+    )
+    assert environment_parameter_boundary.validate() == ()
+    parameter_boundary_body = environment_parameter_boundary.body()
+    parameter_boundary_digest = environment_parameter_boundary.boundary_digest
     denial_witness_core = {
         "schema": "lcse-ecological-environment-denial-witness/1",
         "source_ref": "object:a",
@@ -2642,6 +2638,26 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         ),),
         denial_witness_bindings=(denial_binding,),
     )
+    required_local_proof_refs = tuple(sorted(
+        item.proof_ref for item in local_bindings
+    ))
+    environment_parameter_proof_ref = local_refs_by_role_subject[(
+        "R01_ENVIRONMENT_PARAMETER_ANCHOR", parameter_ref,
+    )]
+    preconditions = EcologicalRelationPreconditionResult(
+        status=EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK,
+        relation_constraint_basis_digest=relation_basis,
+        required_proof_refs=required_local_proof_refs,
+        issues=(),
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        proof_obligation_kinds=r01_obligation_kinds,
+        relation_constraint_element_bindings=(element_binding,),
+        environment_parameter_ref=parameter_ref,
+        environment_parameter_proof_ref=environment_parameter_proof_ref,
+        parameter_boundary_digest=environment_parameter_boundary.boundary_digest,
+        environment_parameter_boundary=environment_parameter_boundary,
+    )
+    full_relation_assignment = preconditions.proof_target_assignment_digest
     relation_frame = {
         "relation_scope_basis_digest": scope.relation_basis_digest,
         "relation_evidence_snapshot_digest": evidence_digest,
@@ -2777,6 +2793,30 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert len(full_root_build.obligation_nodes) == 12
     assert tuple(item.obligation_kind for item in full_root_build.obligation_bindings) == r01_obligation_kinds
     assert full_root_build.root_node.output_structure["assignment"]["proof_target_assignment_digest"] == full_relation_assignment
+
+    # Reuse the existing artifact builder to bind the canonical root to schema/7.
+    # This is still structural artifact construction; the source proof refs in
+    # this fixture are not the production attestation closure and do not imply V6 PASS.
+    full_root_artifact = build_ecological_relation_proof_artifact(
+        preconditions,
+        tenant_ref=scope.tenant_ref,
+        scope_id=scope.scope_id,
+        relation_ref=relation_artifact_ref,
+        participant_refs=participants,
+        scope_basis_digest=scope.relation_basis_digest,
+        evidence_snapshot_digest=evidence_digest,
+        rule_snapshot_digest=rule_snapshot_digest,
+        certificate=full_root_build.certificate,
+        obligation_bindings=full_root_build.obligation_bindings,
+        participant_identity_bindings=participant_bindings,
+        proof_reference_bindings=full_root_bindings,
+        scope_snapshot_digest=scope.scope_digest,
+        schema_version="lcse-ecological-relation-proof/7",
+        environment_derivation_binding=environment_binding,
+    )
+    assert full_root_artifact.schema_version == "lcse-ecological-relation-proof/7"
+    assert full_root_artifact.proof_target_assignment_digest == full_relation_assignment
+    assert full_root_artifact.validate() == ()
 
     import pytest
 

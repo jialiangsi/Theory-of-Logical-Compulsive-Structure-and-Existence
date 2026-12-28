@@ -2806,6 +2806,7 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
         or any(
             not isinstance(item, EcologicalRelationConstraintElementProofInputV2)
             or item.validate()
+            or item.relation_ref != relation_ref
             for item in relation_constraint_element_bindings
         )
         or relation_constraint_element_bindings != tuple(sorted(
