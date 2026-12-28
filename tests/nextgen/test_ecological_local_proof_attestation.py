@@ -2810,7 +2810,6 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         obligation_bindings=full_root_build.obligation_bindings,
         participant_identity_bindings=participant_bindings,
         proof_reference_bindings=full_root_bindings,
-        scope_snapshot_digest=scope.scope_digest,
         schema_version="lcse-ecological-relation-proof/7",
         environment_derivation_binding=environment_binding,
     )
