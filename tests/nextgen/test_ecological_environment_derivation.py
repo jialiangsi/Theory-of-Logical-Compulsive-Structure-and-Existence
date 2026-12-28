@@ -1464,8 +1464,13 @@ def test_candidate_r01_semantics_can_be_proven_while_public_availability_is_clos
     # Semantic truth and release availability are independent state axes.
     # The candidate verifier may prove R01; public admission remains closed
     # until the separately governed availability state is promoted.
-    semantic_result = verify_ecological_relation_semantics(**args)
-    assert semantic_result.status is EcologicalRelationSemanticStatus.PROVEN
+    candidate_result = verify_ecological_relation_semantics(
+        **args, allow_unformalized_candidate=True,
+    )
+    assert candidate_result.status is EcologicalRelationSemanticStatus.PROVEN
+    public_result = verify_ecological_relation_semantics(**args)
+    assert public_result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+    assert "ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED" in public_result.issues
     assert ecological_relation_availability(
         EcologicalRelationKind.ENVIRONMENT_DERIVATION
     ) is EcologicalRelationAvailability.DECLARED_NOT_FORMALIZED
