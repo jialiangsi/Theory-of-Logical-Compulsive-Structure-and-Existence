@@ -20,7 +20,7 @@ from .evidence import EvidenceGraph
 from .finite_rule_v2 import (
     FiniteRuleExpressionV2, FiniteRuleExpressionV3,
     evaluate_finite_rule_v2, evaluate_finite_rule_v3,
-    finite_rule_v2_body, finite_rule_v2_digest, finite_rule_v3_digest,
+    finite_rule_v2_body, finite_rule_v2_digest, finite_rule_v3_body, finite_rule_v3_digest,
 )
 from .locality import LocalProofRecord, ProofKind
 from .model import CheckStatus
@@ -390,8 +390,13 @@ class FiniteRuleCompositionalCertificateChecker:
         )):
             return None, None, ProofRevalidationStatus.INCONCLUSIVE
         try:
+            expression_body = (
+                finite_rule_v3_body(document)
+                if isinstance(document, FiniteRuleExpressionV3)
+                else finite_rule_v2_body(document)
+            )
             expression_payload = json.dumps(
-                _jsonable(finite_rule_v2_body(document)), sort_keys=True,
+                _jsonable(expression_body), sort_keys=True,
                 separators=(",", ":"), ensure_ascii=False, allow_nan=False,
             ).encode("utf-8")
             if len(expression_payload) > self.max_rule_expression_bytes:
@@ -407,6 +412,7 @@ class FiniteRuleCompositionalCertificateChecker:
                 if isinstance(document, FiniteRuleExpressionV3)
                 else finite_rule_v2_digest(document)
             )
+            or rule.formal_expression_schema_version != document.schema_version
         ):
             return None, None, ProofRevalidationStatus.FAIL
         if (

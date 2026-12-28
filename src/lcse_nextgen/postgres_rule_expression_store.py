@@ -172,7 +172,9 @@ class PostgresRuleExpressionStore(RuleExpressionProvider):
     def register(self, expression_ref: str, document) -> bool:
         if (not isinstance(expression_ref, str) or not expression_ref.strip()
             or len(expression_ref) > 512 or "\x00" in expression_ref
-            or not isinstance(document, (RuleExpressionDocument, FiniteRuleExpressionV2))):
+            or not isinstance(document, (
+                RuleExpressionDocument, FiniteRuleExpressionV2, FiniteRuleExpressionV3,
+            ))):
             raise ValueError("RULE_EXPRESSION_DOCUMENT_REQUIRED")
         body = _document_body(document)
         document_json = _canonical(body)

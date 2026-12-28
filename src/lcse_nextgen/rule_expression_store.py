@@ -112,7 +112,9 @@ class SQLiteRuleExpressionStore(RuleExpressionProvider):
 
     def register(self,expression_ref:str,document)->bool:
         if (not isinstance(expression_ref,str) or not expression_ref.strip()
-            or not isinstance(document, (RuleExpressionDocument, FiniteRuleExpressionV2))):
+            or not isinstance(document, (
+                RuleExpressionDocument, FiniteRuleExpressionV2, FiniteRuleExpressionV3,
+            ))):
             raise ValueError("RULE_EXPRESSION_DOCUMENT_REQUIRED")
         body=_document_body(document)
         document_json=json.dumps(body,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
