@@ -1324,6 +1324,9 @@ def test_compositional_checker_replays_finite_rule_v3_dynamic_outputs():
     )
     assert decision.status is ProofRevalidationStatus.PASS
     assert decision.instance_ref == STRUCTURE
-    root = certificate.root_node
+    root = next(
+        node for node in certificate.nodes
+        if node.node_ref == certificate.root_node_ref
+    )
     assert root.output_structure["assignment"]["source_structure_ref"] == STRUCTURE
     assert root.output_structure["assignment"]["condition_gate"] is True
