@@ -9,7 +9,9 @@ from lcse_nextgen.eag_ps import digest
 from lcse_nextgen.ecological_proof_reference_attestations import (
     EcologicalProofReferenceAttestation,
 )
-from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
+from lcse_nextgen.ecological_relation_replay import (
+    EcologicalProofReferenceBinding, derive_ecological_proof_obligation_bindings_v2,
+)
 from lcse_nextgen.locality import LocalProofRecord, ProofKind, ScopeExpansionDelta
 from lcse_nextgen.proof_certificate_v2 import (
     ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
@@ -2052,16 +2054,6 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "effect": "ECOLOGICAL_OBLIGATION:PARTICIPANTS_HAVE_P_ID:PROVEN",
     }
     obligation_output_digest = digest(obligation_output)
-    artifact_obligation = EcologicalProofObligationBinding(
-        obligation_kind=obligation_kind,
-        certificate_node_refs=("proof-node:two-p-id:obligation",),
-        rule_refs=(obligation_rule,),
-        rule_versions=("1.0.0",),
-        rule_digests=(rule_digests[obligation_rule],),
-        required_proof_refs=participant_identity_proof_refs,
-        expected_effect="ECOLOGICAL_OBLIGATION:PARTICIPANTS_HAVE_P_ID:PROVEN",
-        expected_output_digests=(obligation_output_digest,),
-    )
     obligation_node = ProofCertificateNodeV2(
         node_ref="proof-node:two-p-id:obligation",
         rule_ref=obligation_rule,
@@ -2088,16 +2080,6 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "effect": "ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
     }
     source_core_output_digest = digest(source_core_output)
-    source_core_obligation = EcologicalProofObligationBinding(
-        obligation_kind=source_core_obligation_kind,
-        certificate_node_refs=("proof-node:two-p-id:source-core-obligation",),
-        rule_refs=(source_core_obligation_rule,),
-        rule_versions=("1.0.0",),
-        rule_digests=(rule_digests[source_core_obligation_rule],),
-        required_proof_refs=(source_a["proof"].proof_ref,),
-        expected_effect="ECOLOGICAL_OBLIGATION:SOURCE_CORE_PRESERVED:PROVEN",
-        expected_output_digests=(source_core_output_digest,),
-    )
     source_core_node = ProofCertificateNodeV2(
         node_ref="proof-node:two-p-id:source-core-obligation",
         rule_ref=source_core_obligation_rule,
@@ -2134,6 +2116,15 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         output_structure=root_output,
         output_digest=digest(root_output),
     )
+    obligation_nodes = tuple(sorted(
+        (obligation_node, source_core_node), key=lambda item: item.node_ref,
+    ))
+    obligation_bindings = derive_ecological_proof_obligation_bindings_v2(
+        proof_reference_bindings=participant_reference_bindings,
+        proof_reference_nodes=tuple(proof_reference_nodes),
+        obligation_nodes=obligation_nodes,
+        expected_obligation_kinds=relation_obligation_kinds,
+    )
     assembler_inputs = {
         "proof_ref": "proof:relation:two-p-id",
         "relation_ref": relation_artifact_ref,
@@ -2146,14 +2137,8 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "proof_reference_nodes": tuple(sorted(
             proof_reference_nodes, key=lambda item: item.node_ref,
         )),
-        "obligation_bindings": tuple(sorted(
-            (artifact_obligation, source_core_obligation),
-            key=lambda item: item.obligation_kind,
-        )),
-        "obligation_nodes": tuple(sorted(
-            (obligation_node, source_core_node),
-            key=lambda item: item.node_ref,
-        )),
+        "obligation_bindings": obligation_bindings,
+        "obligation_nodes": obligation_nodes,
         "root_node": root_node,
         "created_at": NOW.isoformat(),
     }
@@ -2201,10 +2186,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         evidence_snapshot_digest=evidence_digest,
         rule_snapshot_digest=rule_snapshot_digest,
         certificate_digest=relation_certificate.certificate_digest,
-        obligation_bindings=tuple(sorted(
-            (artifact_obligation, source_core_obligation),
-            key=lambda item: item.obligation_kind,
-        )),
+        obligation_bindings=obligation_bindings,
         participant_identity_bindings=participant_bindings,
         proof_reference_bindings=participant_reference_bindings,
         scope_snapshot_digest="",
@@ -3174,7 +3156,9 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
     from lcse_nextgen.proof_replay_bundle import (
         EcologicalRelationElementCounterfactualFrameV1, ProofReplayInputBundle,
     )
-    from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
+    from lcse_nextgen.ecological_relation_replay import (
+    EcologicalProofReferenceBinding, derive_ecological_proof_obligation_bindings_v2,
+)
     from lcse_nextgen.proof_certificate_v2 import P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
     from lcse_nextgen.ps_identity import (
         PIdIdentityProofNodeVerifier, SnapshotPSReductionProjector,
