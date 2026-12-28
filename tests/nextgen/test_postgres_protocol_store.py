@@ -330,3 +330,39 @@ def test_postgres_protocol_runtime_persists_request_and_resumes_after_provider_t
     # compare the persisted JSON meaning, not the original in-memory container types.
     assert digest(asdict(loaded_request)) == digest(asdict(request))
     assert sir_v2_hash(loaded_sir) == sir_v2_hash(sir)
+
+
+def test_postgres_rule_expression_store_round_trips_finite_rule_v3(postgres_store):
+    from lcse_nextgen import (
+        FiniteRuleExpressionV3, FiniteRuleInputSlotV3, FiniteRuleOutputBindingV3,
+    )
+    from lcse_nextgen.postgres_rule_expression_store import PostgresRuleExpressionStore
+
+    _, _, _, factory = postgres_store
+    expression_store = PostgresRuleExpressionStore(
+        factory, tenant_context=lambda: "tenant:pg-test", initialize_schema=True,
+    )
+    document = FiniteRuleExpressionV3(
+        "finite-rule/3",
+        (FiniteRuleInputSlotV3(
+            "slot:proof",
+            required_proof_reference_source_kinds=("P_ID_RECEIPT",),
+            required_structure_refs=("structure:proof-reference",),
+        ),),
+        (("condition_gate", (True,)),),
+        {"op": "const", "value": "structure:proof-group"},
+        (
+            FiniteRuleOutputBindingV3(
+                "condition_gate", "boolean", {"op": "const", "value": True},
+            ),
+            FiniteRuleOutputBindingV3(
+                "member_proof_refs", "string_list",
+                {"op": "union", "path": "assignment.member_proof_refs"},
+            ),
+        ),
+        {"op": "eq", "field": "condition_gate", "value": True},
+        "ECOLOGICAL_PROOF_REFERENCE_GROUP:PROVEN",
+    )
+    assert expression_store.register("expr:pg:finite-rule-v3", document)
+    assert expression_store.resolve("expr:pg:finite-rule-v3") == document
+    assert expression_store.verify_integrity()
