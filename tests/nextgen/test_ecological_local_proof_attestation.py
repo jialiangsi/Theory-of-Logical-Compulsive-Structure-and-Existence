@@ -3788,8 +3788,14 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ],
             "selected_predicates": selected_predicate_refs,
             "records": [
-                (record.evidence_id, record.claim_id, record.subject_ref,
-                 record.polarity.value, record.provenance_refs)
+                (
+                    record.evidence_id, record.claim_id,
+                    next(claim.subject_ref for claim in element_counterfactual_snapshot.claims
+                         if claim.claim_id == record.claim_id),
+                    next(claim.predicate_ref for claim in element_counterfactual_snapshot.claims
+                         if claim.claim_id == record.claim_id),
+                    record.polarity.value, record.provenance_refs,
+                )
                 for record in element_counterfactual_snapshot.records
             ],
             "revocations": [
