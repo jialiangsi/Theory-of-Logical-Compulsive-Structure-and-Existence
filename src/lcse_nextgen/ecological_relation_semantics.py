@@ -956,6 +956,203 @@ def _environment_derivation_root_targets_match(
     return len(targets) == 1 and assignment.get("derived_structure_id") == targets[0]
 
 
+def _verify_r01_element_denial_source(
+    *,
+    proof_ref: str,
+    participant_ref: str,
+    element: Any,
+    relation_ref: str,
+    constraint: EcologicalRelationConstraint,
+    direct_attestations: Mapping[str, Any],
+    verified_proof_refs: set[str],
+    participant_identity_bindings: Mapping[str, Any],
+    participant_identity_evidence: Mapping[str, tuple[Any, Any]],
+) -> tuple[bool | None, str]:
+    """Verify one independently replayed P_id denial for an exact R(S_n) element."""
+    from .proof_certificate_v2 import (
+        FINITE_RULE_NODE_KIND, P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+    )
+
+    if proof_ref not in verified_proof_refs:
+        return None, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_NOT_REPLAYED"
+    attestation = direct_attestations.get(proof_ref)
+    if attestation is None:
+        return None, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_ATTESTATION_MISSING"
+    binding = getattr(attestation, "binding", None)
+    if (
+        getattr(attestation, "relation_ref", None) != relation_ref
+        or getattr(attestation, "parent_proof_ref", "")
+        or getattr(binding, "proof_ref", None) != proof_ref
+        or getattr(binding, "source_kind", None) != "LOCAL_PROOF_CERTIFICATE"
+        or getattr(binding, "participant_ref", None) != participant_ref
+        or getattr(binding, "semantic_role", None) != "R01_PARTICIPANT_P_ID_DENIAL"
+        or getattr(binding, "subject_ref", None) != participant_ref
+    ):
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_ROLE_SUBJECT_MISMATCH"
+    attestation_validator = getattr(attestation, "validate", None)
+    if callable(attestation_validator) and attestation_validator():
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_ATTESTATION_INVALID"
+
+    identity_binding = participant_identity_bindings.get(participant_ref)
+    identity_pair = participant_identity_evidence.get(participant_ref)
+    if identity_binding is None or identity_pair is None:
+        return None, "ECOLOGICAL_RSN_ELEMENT_P_ID_IDENTITY_BINDING_MISSING"
+    identity_record, identity_receipt = identity_pair
+
+    certificate = getattr(attestation, "source_certificate", None)
+    proof = getattr(attestation, "source_proof", None)
+    target_contract = getattr(attestation, "source_target_contract", None)
+    receipt = getattr(attestation, "source_revalidation_receipt", None)
+    replay_bundle_digest = getattr(attestation, "source_replay_bundle_digest", "")
+    if certificate is None or proof is None or target_contract is None or receipt is None:
+        return None, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_CLOSURE_INCOMPLETE"
+    certificate_validator = getattr(certificate, "validate", None)
+    if callable(certificate_validator) and certificate_validator():
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_CERTIFICATE_INVALID"
+    roots = tuple(
+        node for node in getattr(certificate, "nodes", ())
+        if getattr(node, "node_ref", None) == getattr(certificate, "root_node_ref", None)
+    )
+    if len(roots) != 1:
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_ROOT_INVALID"
+    root = roots[0]
+    output = getattr(root, "output_structure", None)
+    assignment = output.get("assignment") if isinstance(output, Mapping) else None
+    if (
+        getattr(root, "node_kind", None) != P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+        or not isinstance(output, Mapping)
+        or output.get("effect") != "P_ID_COUNTERFACTUAL_DENIAL_PROVEN"
+        or output.get("structure_ref") != "structure:" + participant_ref
+        or not isinstance(assignment, Mapping)
+    ):
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_ROOT_EFFECT_INVALID"
+
+    expected_assignment = {
+        "source_ref": participant_ref,
+        "denied_target_ref": participant_ref,
+        "relation_ref": relation_ref,
+        "denied_constraint_ref": element.constraint_ref,
+        "counterfactual_scope_digest": element.counterfactual_scope_digest,
+        "counterfactual_evidence_snapshot_digest": element.counterfactual_evidence_snapshot_digest,
+        "counterfactual_relation_constraint_basis_digest":
+            element.counterfactual_relation_constraint_basis_digest,
+        "counterfactual_relation_basis_digest": element.counterfactual_relation_basis_digest,
+        "source_identity_proof_ref": identity_binding.proof_ref,
+        "source_identity_scope_digest": identity_binding.identity_scope_digest,
+        "source_identity_certificate_digest": identity_binding.certificate_digest,
+        "source_identity_contract_ref": identity_binding.identity_contract_ref,
+        "source_identity_receipt_ref": identity_binding.receipt_ref,
+        "counterfactual_candidate_language_digest": identity_binding.candidate_language_digest,
+    }
+    if any(assignment.get(key) != value for key, value in expected_assignment.items()):
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_ASSIGNMENT_MISMATCH"
+    for key in (
+        "counterfactual_projection_digest",
+        "counterfactual_selected_predicate_refs_digest",
+        "counterfactual_truth_table_digest",
+        "denial_evidence_refs_digest",
+        "environment_denial_witness_digest",
+        "witness_digest",
+        "counterfactual_contract_payload_digest",
+    ):
+        value = assignment.get(key)
+        if (
+            not isinstance(value, str) or len(value) != 64
+            or any(ch not in "0123456789abcdef" for ch in value)
+        ):
+            return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_DIGEST_INVALID:" + key
+    contract_payload = assignment.get("counterfactual_contract_payload")
+    if (
+        not isinstance(contract_payload, Mapping)
+        or digest(dict(contract_payload))
+            != assignment.get("counterfactual_contract_payload_digest")
+    ):
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_COUNTERFACTUAL_CONTRACT_PAYLOAD_INVALID"
+
+    input_refs = tuple(getattr(root, "input_node_refs", ()))
+    input_slots = tuple(getattr(root, "input_slot_refs", ()))
+    if (
+        len(input_refs) != 1
+        or input_slots != ("slot:p-id-counterfactual-denial:source-identity",)
+    ):
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_EDGE_INVALID"
+    parents = tuple(
+        node for node in getattr(certificate, "nodes", ())
+        if getattr(node, "node_ref", None) == input_refs[0]
+    )
+    if len(parents) != 1:
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_IDENTITY_NODE_MISSING"
+    parent_output = getattr(parents[0], "output_structure", None)
+    parent_assignment = (
+        parent_output.get("assignment") if isinstance(parent_output, Mapping) else None
+    )
+    if (
+        getattr(parents[0], "node_kind", None) != FINITE_RULE_NODE_KIND
+        or getattr(parents[0], "rule_ref", None)
+            != "rule:lcse.ecological.proof_reference.p_id"
+        or not isinstance(parent_assignment, Mapping)
+        or parent_assignment.get("source_kind") != "P_ID_RECEIPT"
+        or parent_assignment.get("proof_ref") != identity_binding.proof_ref
+        or parent_assignment.get("participant_ref") != participant_ref
+        or parent_assignment.get("source_certificate_digest") != identity_binding.certificate_digest
+        or parent_assignment.get("source_contract_ref") != identity_binding.identity_contract_ref
+        or parent_assignment.get("source_receipt_ref") != identity_binding.receipt_ref
+        or parent_assignment.get("source_scope_digest") != identity_binding.identity_scope_digest
+    ):
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_IDENTITY_EDGE_MISMATCH"
+
+    source_scope = getattr(proof, "scope", None)
+    source_scope_digest = getattr(source_scope, "scope_digest", "")
+    certificate_digest = getattr(certificate, "certificate_digest", "")
+    root_output_digest = getattr(root, "output_digest", "")
+    if (
+        not source_scope_digest
+        or source_scope_digest != getattr(certificate, "scope_digest", None)
+        or getattr(proof, "proof_ref", None) != proof_ref
+        or getattr(binding, "source_scope_digest", None) != source_scope_digest
+        or getattr(binding, "source_certificate_digest", None) != certificate_digest
+        or getattr(binding, "source_contract_ref", None)
+            != getattr(target_contract, "contract_ref", None)
+        or getattr(binding, "source_receipt_ref", None)
+            != getattr(receipt, "receipt_ref", None)
+        or getattr(binding, "certificate_node_ref", None) != root.node_ref
+        or getattr(binding, "rule_ref", None) != root.rule_ref
+        or getattr(binding, "rule_version", None) != root.rule_version
+        or getattr(binding, "rule_digest", None) != root.rule_digest
+        or getattr(binding, "expected_output_digest", None) != root_output_digest
+    ):
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_ATTESTATION_BINDING_MISMATCH"
+
+    receipt_status = getattr(getattr(receipt, "status", None), "value", getattr(receipt, "status", None))
+    if receipt_status != "PASS":
+        return None, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_REPLAY_NOT_PASS"
+    if (
+        not isinstance(replay_bundle_digest, str) or len(replay_bundle_digest) != 64
+        or any(ch not in "0123456789abcdef" for ch in replay_bundle_digest)
+        or getattr(receipt, "input_bundle_digest", None) != replay_bundle_digest
+        or getattr(receipt, "certificate_digest", None) != certificate_digest
+    ):
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_REPLAY_RECEIPT_MISMATCH"
+
+    contract_validator = getattr(target_contract, "validate", None)
+    if callable(contract_validator) and contract_validator():
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_TARGET_CONTRACT_INVALID"
+    if (
+        getattr(target_contract, "expected_structure_ref", None) != output.get("structure_ref")
+        or getattr(target_contract, "expected_effect", None) != output.get("effect")
+        or getattr(target_contract, "expected_assignment_digest", None) != digest(dict(assignment))
+        or getattr(target_contract, "relation_constraint_assignment_digest", None)
+            != constraint.proof_target_assignment_digest
+        or tuple(getattr(target_contract, "required_identity_target_refs", ()))
+            != (participant_ref,)
+        or identity_binding.proof_ref not in tuple(
+            getattr(target_contract, "required_proof_refs", ())
+        )
+    ):
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_TARGET_CONTRACT_BINDING_MISMATCH"
+    return True, ""
+
+
 def _environment_derivation_semantics(
     *,
     constraint: EcologicalRelationConstraint,
