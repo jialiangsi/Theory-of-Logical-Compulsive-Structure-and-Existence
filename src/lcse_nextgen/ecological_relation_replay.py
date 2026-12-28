@@ -1578,12 +1578,12 @@ def build_ecological_relation_root_certificate_v2(
     if (
         not participant_refs
         or not isinstance(participant_identity_bindings, tuple)
-        or tuple(item.participant_ref for item in participant_identity_bindings)
-            != participant_refs
         or any(
             not isinstance(item, EcologicalParticipantIdentityProofBinding) or item.validate()
             for item in participant_identity_bindings
         )
+        or tuple(item.participant_ref for item in participant_identity_bindings)
+            != participant_refs
         or root_assignment.get("scope_basis_digest") != scope_snapshot.relation_basis_digest
         or root_assignment.get("rule_snapshot_digest") != rule_snapshot.snapshot_digest
         or root_assignment.get("participant_refs_digest") != digest(list(participant_refs))
@@ -1782,7 +1782,11 @@ def build_ecological_relation_root_certificate_v2(
         if (
             tuple(item.obligation_kind for item in obligation_bindings)
                 != canonical_obligations
-            or environment_derivation_binding is None
+            or not isinstance(
+                environment_derivation_binding,
+                EcologicalEnvironmentDerivationArtifactBinding,
+            )
+            or not isinstance(element_bindings, tuple)
             or len(relation_constraints) != 1
             or relation_constraints[0].relation_kind is not relation_kind
             or relation_constraints[0].participant_refs != participant_refs
@@ -1792,9 +1796,11 @@ def build_ecological_relation_root_certificate_v2(
                 != root_assignment.get("relation_constraint_basis_digest")
             or relation_constraints[0].proof_target_assignment_digest
                 != root_assignment.get("proof_target_assignment_digest")
+            or not isinstance(
+                relation_constraints[0].relation_constraint_element_bindings, tuple,
+            )
             or tuple(relation_constraints[0].relation_constraint_element_bindings)
-                != tuple(element_bindings)
-            or not isinstance(element_bindings, tuple)
+                != element_bindings
             or environment_derivation_binding.validate(
                 participant_refs=participant_refs,
                 required_proof_refs=required_refs,
