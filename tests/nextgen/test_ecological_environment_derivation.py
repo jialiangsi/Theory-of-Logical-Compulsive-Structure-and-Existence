@@ -1439,10 +1439,13 @@ def test_schema5_obligation_node_rejects_extra_unbound_proof_reference_input():
     assert "ECOLOGICAL_PROOF_ARTIFACT_CERTIFICATE_NODE_BINDING_MISMATCH" in issues
 
 
-def test_public_r01_gate_stays_inconclusive_for_private_schema5_proof():
-    """A valid private proof/artifact cannot bypass the public formalization gate."""
+def test_candidate_r01_semantics_can_be_proven_while_public_availability_is_closed():
+    """Candidate semantics are provable before the independent admission gate opens."""
     from lcse_nextgen.ecological_relation_semantics import (
         verify_ecological_relation_semantics,
+    )
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationAvailability, ecological_relation_availability,
     )
 
     args = _world()
@@ -1458,12 +1461,14 @@ def test_public_r01_gate_stays_inconclusive_for_private_schema5_proof():
     private_result = _environment_derivation_semantics(**args)
     assert private_result.status is EcologicalRelationSemanticStatus.PROVEN
 
-    # R01 remains DECLARED_NOT_FORMALIZED at the public boundary. Artifact
-    # validity, a complete certificate DAG and private-fixture PROVEN must
-    # never promote availability or authorize a relation-root PASS.
-    public_result = verify_ecological_relation_semantics(**args)
-    assert public_result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
-    assert "ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED" in public_result.issues
+    # Semantic truth and release availability are independent state axes.
+    # The candidate verifier may prove R01; public admission remains closed
+    # until the separately governed availability state is promoted.
+    semantic_result = verify_ecological_relation_semantics(**args)
+    assert semantic_result.status is EcologicalRelationSemanticStatus.PROVEN
+    assert ecological_relation_availability(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION
+    ) is EcologicalRelationAvailability.DECLARED_NOT_FORMALIZED
 
 
 
