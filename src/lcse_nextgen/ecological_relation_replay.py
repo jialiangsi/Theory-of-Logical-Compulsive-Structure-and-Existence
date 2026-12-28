@@ -2711,6 +2711,299 @@ def build_ecological_relation_root_node_v3(
     return node
 
 
+@dataclass(frozen=True)
+class EcologicalRelationObligationNodeSpecV1:
+    obligation_kind: str
+    node_ref: str
+    rule_ref: str
+    rule_version: str
+    proof_refs: tuple[str, ...]
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        expected = ecological_relation_proof_obligation_kinds(
+            EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        )
+        if self.obligation_kind not in expected:
+            issues.append("R01_OBLIGATION_SPEC_KIND_INVALID")
+        if not _ref(self.node_ref) or not self.node_ref.startswith("proof-node:"):
+            issues.append("R01_OBLIGATION_SPEC_NODE_REF_INVALID")
+        if not _ref(self.rule_ref) or not self.rule_ref.startswith("rule:"):
+            issues.append("R01_OBLIGATION_SPEC_RULE_REF_INVALID")
+        if not _ref(self.rule_version):
+            issues.append("R01_OBLIGATION_SPEC_RULE_VERSION_INVALID")
+        if (
+            not isinstance(self.proof_refs, tuple)
+            or not self.proof_refs
+            or self.proof_refs != tuple(sorted(set(self.proof_refs)))
+            or any(not _ref(item) or not item.startswith("proof:") for item in self.proof_refs)
+        ):
+            issues.append("R01_OBLIGATION_SPEC_PROOF_REFS_INVALID")
+        return tuple(issues)
+
+
+@dataclass(frozen=True)
+class EcologicalRelationRootCertificateBuildV3:
+    certificate: ProofCertificateV2
+    proof_reference_nodes: tuple[ProofCertificateNodeV2, ...]
+    obligation_nodes: tuple[ProofCertificateNodeV2, ...]
+    obligation_bindings: tuple[EcologicalProofObligationBinding, ...]
+    root_node: ProofCertificateNodeV2
+
+
+def build_ecological_relation_root_certificate_from_published_rules_v3(
+    *,
+    proof_ref: str,
+    relation_ref: str,
+    scope_snapshot,
+    claim_ref: str,
+    rule_snapshot,
+    expression_provider,
+    proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...],
+    participant_identity_bindings: tuple[EcologicalParticipantIdentityProofBinding, ...],
+    obligation_specs: tuple[EcologicalRelationObligationNodeSpecV1, ...],
+    root_rule_ref: str,
+    root_rule_version: str,
+    root_node_ref: str,
+    created_at: str,
+) -> EcologicalRelationRootCertificateBuildV3:
+    """Assemble a complete R01 root DAG only from published, frame-generic rules.
+
+    Task-specific relation-frame values are carried by typed proof-reference
+    leaves. Obligation and root expressions are canonical finite-rule/3
+    programs that copy those values from their inputs, avoiding a rule-snapshot
+    digest cycle.
+    """
+    from .finite_rule_v2 import FiniteRuleExpressionV3, finite_rule_v3_digest
+    from .open_domain_scope import OpenDomainScopeSnapshot
+    from .rule_store import RuleStoreSnapshot
+    from .rules import RuleStatus
+
+    expected_kinds = ecological_relation_proof_obligation_kinds(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+    )
+    if (
+        not _ref(proof_ref) or not proof_ref.startswith("proof:")
+        or not _ref(relation_ref) or not relation_ref.startswith("relation:")
+        or not isinstance(scope_snapshot, OpenDomainScopeSnapshot)
+        or not isinstance(rule_snapshot, RuleStoreSnapshot)
+        or not _ref(claim_ref) or not claim_ref.startswith("claim:")
+        or not _ref(root_rule_ref) or not root_rule_ref.startswith("rule:")
+        or not _ref(root_rule_version) or not _ref(root_node_ref)
+        or not root_node_ref.startswith("proof-node:")
+        or not _ref(created_at)
+        or not callable(getattr(expression_provider, "resolve", None))
+        or not isinstance(proof_reference_bindings, tuple)
+        or not proof_reference_bindings
+        or proof_reference_bindings != tuple(sorted(
+            proof_reference_bindings, key=lambda item: item.proof_ref,
+        ))
+        or not isinstance(participant_identity_bindings, tuple)
+        or not isinstance(obligation_specs, tuple)
+        or not obligation_specs
+        or obligation_specs != tuple(sorted(
+            obligation_specs, key=lambda item: item.node_ref,
+        ))
+        or len(obligation_specs) > 128
+    ):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_INPUT_INVALID")
+
+    scope_issues = scope_snapshot.validate()
+    rule_issues = rule_snapshot.validate()
+    if scope_issues or rule_issues:
+        raise ValueError(
+            "ECOLOGICAL_RELATION_ROOT_V3_SNAPSHOT_INVALID|"
+            + "|".join(scope_issues + rule_issues)
+        )
+    if (
+        rule_snapshot.tenant_ref != scope_snapshot.tenant_ref
+        or dict(scope_snapshot.parameter_digests).get("rule_snapshot")
+            != rule_snapshot.snapshot_digest
+    ):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_SCOPE_RULE_SNAPSHOT_MISMATCH")
+
+    participants = tuple(sorted(scope_snapshot.identity_target_refs))
+    if (
+        not participants
+        or participant_identity_bindings != tuple(sorted(
+            participant_identity_bindings, key=lambda item: item.participant_ref,
+        ))
+        or tuple(item.participant_ref for item in participant_identity_bindings)
+            != participants
+        or any(item.validate() for item in participant_identity_bindings)
+    ):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_PARTICIPANT_IDENTITY_BINDINGS_INVALID")
+
+    relation_bindings = tuple(
+        item for item in scope_snapshot.semantic_domain.bindings
+        if item.semantic_kind == "RELATION" and item.semantic_ref == relation_ref
+    )
+    if len(relation_bindings) != 1:
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_SCOPE_RELATION_BINDING_INVALID")
+
+    if any(item.validate() for item in proof_reference_bindings):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_PROOF_REFERENCE_BINDINGS_INVALID")
+    proof_refs = tuple(item.proof_ref for item in proof_reference_bindings)
+    if proof_refs != tuple(sorted(set(proof_refs))):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_PROOF_REFERENCE_SET_INVALID")
+
+    identity_digest = digest([item.body() for item in participant_identity_bindings])
+    participant_digest = digest(list(participants))
+    frame_by_binding = []
+    for binding in proof_reference_bindings:
+        frame = {
+            "relation_ref": binding.relation_ref,
+            "relation_constraint_basis_digest": binding.relation_constraint_basis_digest,
+            "proof_target_assignment_digest": binding.proof_target_assignment_digest,
+            "scope_basis_digest": binding.relation_scope_basis_digest,
+            "evidence_snapshot_digest": binding.relation_evidence_snapshot_digest,
+            "rule_snapshot_digest": binding.relation_rule_snapshot_digest,
+            "participant_refs_digest": binding.participant_refs_digest,
+            "participant_identity_bindings_digest": binding.participant_identity_bindings_digest,
+            "environment_derivation_binding_digest": binding.environment_derivation_binding_digest,
+            "environment_source_ref": binding.environment_source_ref,
+            "environment_target_refs_digest": binding.environment_target_refs_digest,
+            "environment_parameter_boundary_digest": binding.environment_parameter_boundary_digest,
+            "relation_constraint_element_refs_digest": binding.relation_constraint_element_refs_digest,
+            "relation_constraint_element_bindings_digest": binding.relation_constraint_element_bindings_digest,
+        }
+        frame_by_binding.append(frame)
+    expected_frame = frame_by_binding[0]
+    if (
+        any(frame != expected_frame for frame in frame_by_binding[1:])
+        or expected_frame["relation_ref"] != relation_ref
+        or expected_frame["scope_basis_digest"] != scope_snapshot.relation_basis_digest
+        or expected_frame["rule_snapshot_digest"] != rule_snapshot.snapshot_digest
+        or expected_frame["participant_refs_digest"] != participant_digest
+        or expected_frame["participant_identity_bindings_digest"] != identity_digest
+    ):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_PROOF_REFERENCE_FRAME_MISMATCH")
+
+    proof_reference_nodes = build_ecological_proof_reference_nodes_v2(
+        proof_reference_bindings=proof_reference_bindings,
+        claim_ref=claim_ref,
+    )
+
+    rules_by_key = {
+        (rule_ref_for_record(item), item.version): item
+        for item in rule_snapshot.rules
+    }
+    receipts_by_key = {
+        (item.rule_id, item.rule_version): item
+        for item in rule_snapshot.publication_receipts
+    }
+
+    def resolve_published_expression(rule_ref: str, rule_version: str):
+        rule = rules_by_key.get((rule_ref, rule_version))
+        if rule is None or rule.status is not RuleStatus.ACTIVE:
+            raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_RULE_NOT_ACTIVE|" + rule_ref)
+        receipt = receipts_by_key.get((rule.rule_id, rule.version))
+        if (
+            receipt is None or receipt.action != "PUBLISH"
+            or receipt.rule_digest != rule_record_digest(rule)
+        ):
+            raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_RULE_NOT_PUBLISHED|" + rule_ref)
+        try:
+            expression = expression_provider.resolve(rule.formal_expression_ref)
+        except Exception as exc:
+            raise ValueError(
+                "ECOLOGICAL_RELATION_ROOT_V3_EXPRESSION_UNRESOLVED|" + rule_ref
+            ) from exc
+        if (
+            not isinstance(expression, FiniteRuleExpressionV3)
+            or finite_rule_v3_digest(expression) != rule.formal_expression_hash
+        ):
+            raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_EXPRESSION_HASH_MISMATCH|" + rule_ref)
+        return rule, expression
+
+    obligation_nodes = []
+    seen_node_refs = set()
+    seen_kinds = set()
+    for spec in obligation_specs:
+        if (
+            not isinstance(spec, EcologicalRelationObligationNodeSpecV1)
+            or spec.validate()
+            or spec.node_ref in seen_node_refs
+            or not set(spec.proof_refs).issubset(set(proof_refs))
+        ):
+            raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_OBLIGATION_SPEC_INVALID")
+        seen_node_refs.add(spec.node_ref)
+        seen_kinds.add(spec.obligation_kind)
+        rule, expression = resolve_published_expression(
+            spec.rule_ref, spec.rule_version,
+        )
+        canonical_expression = build_ecological_relation_obligation_expression_v3(
+            obligation_kind=spec.obligation_kind,
+            witness_assignment={},
+            frame_from_first_input=True,
+        )
+        if finite_rule_v3_digest(expression) != finite_rule_v3_digest(canonical_expression):
+            raise ValueError(
+                "ECOLOGICAL_RELATION_ROOT_V3_OBLIGATION_EXPRESSION_NOT_FRAME_GENERIC|"
+                + spec.obligation_kind
+            )
+        obligation_nodes.append(build_ecological_relation_obligation_node_v2(
+            node_ref=spec.node_ref,
+            rule_ref=spec.rule_ref,
+            rule_version=spec.rule_version,
+            rule_digest=rule_record_digest(rule),
+            claim_ref=claim_ref,
+            expression=expression,
+            proof_refs=spec.proof_refs,
+            proof_reference_bindings=proof_reference_bindings,
+            proof_reference_nodes=proof_reference_nodes,
+        ))
+    if tuple(sorted(seen_kinds)) != tuple(sorted(expected_kinds)):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_CANONICAL_OBLIGATION_SET_INCOMPLETE")
+    obligation_nodes = tuple(sorted(obligation_nodes, key=lambda item: item.node_ref))
+
+    obligation_bindings = derive_ecological_proof_obligation_bindings_v2(
+        obligation_nodes=obligation_nodes,
+        proof_reference_bindings=proof_reference_bindings,
+        expected_obligation_kinds=expected_kinds,
+        identity_proof_refs_separate=True,
+    )
+    root_rule, root_expression = resolve_published_expression(
+        root_rule_ref, root_rule_version,
+    )
+    canonical_root_expression = build_ecological_relation_root_expression_v3()
+    if finite_rule_v3_digest(root_expression) != finite_rule_v3_digest(canonical_root_expression):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_ROOT_EXPRESSION_NOT_CANONICAL")
+    root_node = build_ecological_relation_root_node_v3(
+        node_ref=root_node_ref,
+        rule_ref=root_rule_ref,
+        rule_version=root_rule_version,
+        rule_digest=rule_record_digest(root_rule),
+        claim_ref=claim_ref,
+        expression=root_expression,
+        obligation_nodes=obligation_nodes,
+    )
+    certificate = build_ecological_relation_root_certificate_v2(
+        proof_ref=proof_ref,
+        relation_ref=relation_ref,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        scope_snapshot=scope_snapshot,
+        claim_ref=claim_ref,
+        rule_snapshot=rule_snapshot,
+        proof_reference_bindings=proof_reference_bindings,
+        participant_identity_bindings=participant_identity_bindings,
+        proof_reference_nodes=proof_reference_nodes,
+        expected_obligation_kinds=expected_kinds,
+        obligation_bindings=obligation_bindings,
+        obligation_nodes=obligation_nodes,
+        root_node=root_node,
+        created_at=created_at,
+        identity_proof_refs_separate=True,
+    )
+    return EcologicalRelationRootCertificateBuildV3(
+        certificate=certificate,
+        proof_reference_nodes=proof_reference_nodes,
+        obligation_nodes=obligation_nodes,
+        obligation_bindings=obligation_bindings,
+        root_node=root_node,
+    )
+
+
 class InMemoryEcologicalRelationProofArtifactStore:
     """Immutable tenant-scoped reference store; production requires durable PostgreSQL."""
 
