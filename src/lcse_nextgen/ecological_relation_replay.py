@@ -1832,7 +1832,7 @@ def build_ecological_relation_root_certificate_v2(
     rule_snapshot,
     proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...],
     participant_identity_bindings: tuple[EcologicalParticipantIdentityProofBinding, ...],
-    proof_reference_nodes: tuple[ProofCertificateNodeV2, ...],
+    proof_reference_nodes: tuple[ProofCertificateNodeV2, ...] | None = None,
     expected_obligation_kinds: tuple[str, ...],
     obligation_bindings: tuple[EcologicalProofObligationBinding, ...] | None,
     obligation_nodes: tuple[ProofCertificateNodeV2, ...],
@@ -1852,6 +1852,12 @@ def build_ecological_relation_root_certificate_v2(
     from .rules import RuleStatus, rule_record_digest, rule_ref_for_record
     from .rule_store import RuleStoreSnapshot
     from .open_domain_scope import OpenDomainScopeSnapshot
+
+    if proof_reference_nodes is None:
+        proof_reference_nodes = build_ecological_proof_reference_nodes_v2(
+            proof_reference_bindings=proof_reference_bindings,
+            claim_ref=claim_ref,
+        )
 
     if identity_proof_refs_separate is None:
         identity_proof_refs_separate = (
