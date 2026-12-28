@@ -1572,7 +1572,7 @@ def build_ecological_relation_root_certificate_v2(
     participant_refs = tuple(sorted(scope_snapshot.identity_target_refs))
     relation_semantic_bindings = tuple(
         item for item in scope_snapshot.semantic_domain.bindings
-        if item.semantic_ref == relation_ref and item.binding_kind == "RELATION"
+        if item.semantic_ref == relation_ref and item.kind == "RELATION"
     )
     if (
         not participant_refs
