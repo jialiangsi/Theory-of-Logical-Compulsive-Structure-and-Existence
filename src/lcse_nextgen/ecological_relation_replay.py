@@ -132,7 +132,7 @@ class EcologicalProofReferenceBinding:
     environment_parameter_boundary_digest: str = ""
     relation_constraint_element_refs_digest: str = ""
     relation_constraint_element_bindings_digest: str = ""
-    obligation_witness_manifest: EcologicalRelationObligationWitnessManifestV1 | None = None
+    obligation_witness_manifest_digest: str = ""
 
     def body(self) -> dict[str, str]:
         body = {
@@ -173,6 +173,8 @@ class EcologicalProofReferenceBinding:
             "relation_constraint_element_refs_digest": self.relation_constraint_element_refs_digest,
             "relation_constraint_element_bindings_digest": self.relation_constraint_element_bindings_digest,
         }
+        if self.obligation_witness_manifest_digest:
+            relation_frame["obligation_witness_manifest_digest"] = self.obligation_witness_manifest_digest
         if any(relation_frame.values()):
             body.update(relation_frame)
         return body
@@ -206,6 +208,8 @@ class EcologicalProofReferenceBinding:
             not all(_sha(item) for item in relation_digests)
         ):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_RELATION_SNAPSHOT_BINDING_INVALID")
+        if self.obligation_witness_manifest_digest and not _sha(self.obligation_witness_manifest_digest):
+            issues.append("ECOLOGICAL_PROOF_REFERENCE_WITNESS_MANIFEST_DIGEST_INVALID")
         relation_frame = (
             self.relation_ref,
             self.relation_constraint_basis_digest,
@@ -321,6 +325,8 @@ def ecological_proof_reference_output_v2(
             "relation_constraint_element_refs_digest": binding.relation_constraint_element_refs_digest,
             "relation_constraint_element_bindings_digest": binding.relation_constraint_element_bindings_digest,
         })
+        if binding.obligation_witness_manifest_digest:
+            assignment["obligation_witness_manifest_digest"] = binding.obligation_witness_manifest_digest
     return {
         "structure_ref": "structure:proof-reference",
         "assignment": assignment,
@@ -1595,6 +1601,7 @@ class EcologicalRelationProofArtifact:
     artifact_ref: str = ""
     environment_derivation_binding: EcologicalEnvironmentDerivationArtifactBinding | None = None
     relation_constraint_element_bindings_digest: str = ""
+    obligation_witness_manifest: EcologicalRelationObligationWitnessManifestV1 | None = None
 
     def body(self) -> dict[str, Any]:
         return {
