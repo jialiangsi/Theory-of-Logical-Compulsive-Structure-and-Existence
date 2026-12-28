@@ -12,6 +12,8 @@ from lcse_nextgen.ecological_proof_reference_attestations import (
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalProofReferenceBinding, derive_ecological_proof_obligation_bindings_v2,
     ecological_proof_reference_output_v2, build_ecological_proof_reference_nodes_v2,
+    build_ecological_relation_obligation_expression_v3,
+    build_ecological_relation_obligation_node_v2,
 )
 from lcse_nextgen.locality import LocalProofRecord, ProofKind, ScopeExpansionDelta
 from lcse_nextgen.proof_certificate_v2 import (
@@ -162,6 +164,52 @@ def test_r01_obligation_bindings_separate_p_id_receipts_from_relation_proofs():
     assert by_kind["PARTICIPANT_IDENTITY_INDEPENDENCE"].required_proof_refs == tuple(sorted((
         independence_a.proof_ref, independence_b.proof_ref,
     )))
+
+    pid_expression = build_ecological_relation_obligation_expression_v3(
+        obligation_kind="PARTICIPANT_P_ID_VALID",
+        witness_assignment={
+            "environment_obligation_witness_participant_refs": ["object:a", "object:b"],
+            "environment_obligation_witness_scope_digest": "a" * 64,
+        },
+    )
+    pid_rule_node = build_ecological_relation_obligation_node_v2(
+        node_ref="proof-node:r01:obligation:participant-p-id-valid:rule",
+        rule_ref="rule:lcse.r01.obligation.participant_p_id_valid",
+        rule_version="1.0.0",
+        rule_digest="b" * 64,
+        claim_ref="claim:r01:binding-separation",
+        expression=pid_expression,
+        proof_refs=tuple(sorted((pid_a.proof_ref, pid_b.proof_ref))),
+        proof_reference_bindings=bindings,
+        proof_reference_nodes=proof_nodes,
+    )
+    assert pid_rule_node.input_node_refs == pid_node_refs
+    assert pid_rule_node.output_structure["effect"] == (
+        "ECOLOGICAL_OBLIGATION:PARTICIPANT_P_ID_VALID:PROVEN"
+    )
+    assert pid_rule_node.output_structure["assignment"]["member_proof_refs"] == [
+        pid_a.proof_ref, pid_b.proof_ref,
+    ]
+
+    scope_expression = build_ecological_relation_obligation_expression_v3(
+        obligation_kind="SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING",
+        witness_assignment={
+            "environment_obligation_witness_scope_digest": "c" * 64,
+        },
+    )
+    scope_rule_node = build_ecological_relation_obligation_node_v2(
+        node_ref="proof-node:r01:obligation:scope-binding:rule",
+        rule_ref="rule:lcse.r01.obligation.scope_binding",
+        rule_version="1.0.0",
+        rule_digest="d" * 64,
+        claim_ref="claim:r01:binding-separation",
+        expression=scope_expression,
+        proof_refs=(),
+        proof_reference_bindings=bindings,
+        proof_reference_nodes=proof_nodes,
+    )
+    assert scope_rule_node.input_node_refs == ()
+    assert scope_rule_node.output_structure["assignment"]["member_proof_refs"] == []
 
     # Legacy artifacts retain their original all-proof-ref projection.
     legacy = derive_ecological_proof_obligation_bindings_v2(
