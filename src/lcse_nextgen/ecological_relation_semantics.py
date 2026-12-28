@@ -1029,6 +1029,16 @@ def _verify_r01_element_denial_source(
     ):
         return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_ROOT_EFFECT_INVALID"
 
+    identity_selected_predicates = tuple(sorted(set(
+        getattr(identity_record, "certificate_payload", {}).get("selected", ())
+    )))
+    if (
+        not identity_selected_predicates
+        or assignment.get("counterfactual_selected_predicate_refs_digest")
+            != digest(identity_selected_predicates)
+    ):
+        return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SELECTED_PREDICATES_MISMATCH"
+
     expected_assignment = {
         "source_ref": participant_ref,
         "denied_target_ref": participant_ref,
@@ -1079,6 +1089,8 @@ def _verify_r01_element_denial_source(
         or contract_payload.get("target_structure_ref") != participant_ref
         or contract_payload.get("scope_digest") != element.counterfactual_scope_digest
         or contract_payload.get("source_evidence_snapshot_digest")
+            != element.counterfactual_evidence_snapshot_digest
+        or contract_payload.get("scope_evidence_snapshot_digest")
             != element.counterfactual_evidence_snapshot_digest
         or contract_payload.get("object_domain_digest")
             != element.counterfactual_object_domain_digest
