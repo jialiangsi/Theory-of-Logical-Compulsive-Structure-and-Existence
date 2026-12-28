@@ -309,6 +309,7 @@ def _ecological_relation_inputs(
         return None, ("SIR_V2_ECOLOGICAL_RELATION_EVIDENCE_SNAPSHOT_MISMATCH",)
     tuple_fields = {
         "participant_p_id_proof_refs", "participant_independence_proof_refs",
+        "target_independence_proof_refs",
         "relation_constraint_proof_refs", "transition_necessity_proof_refs",
         "target_identity_noninheritance_proof_refs", "mutual_necessity_proof_refs",
     }
@@ -317,6 +318,7 @@ def _ecological_relation_inputs(
         "participant_refs": relation.source_structure_refs + relation.target_structure_refs,
         "participant_p_id_proof_refs": (),
         "participant_independence_proof_refs": (),
+        "target_independence_proof_refs": (),
         "relation_constraint_proof_refs": (),
         "scope_digest": "",
         "evidence_snapshot_digest": sir.evidence_snapshot_digest,
