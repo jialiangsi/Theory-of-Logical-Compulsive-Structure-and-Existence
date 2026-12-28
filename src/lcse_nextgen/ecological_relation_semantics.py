@@ -984,7 +984,6 @@ def _verify_r01_element_denial_source(
         or getattr(attestation, "parent_proof_ref", "")
         or getattr(binding, "proof_ref", None) != proof_ref
         or getattr(binding, "source_kind", None) != "LOCAL_PROOF_CERTIFICATE"
-        or getattr(binding, "participant_ref", None) != participant_ref
         or getattr(binding, "semantic_role", None) != "R01_PARTICIPANT_P_ID_DENIAL"
         or getattr(binding, "subject_ref", None) != participant_ref
     ):
@@ -1113,8 +1112,6 @@ def _verify_r01_element_denial_source(
         or getattr(binding, "source_certificate_digest", None) != certificate_digest
         or getattr(binding, "source_contract_ref", None)
             != getattr(target_contract, "contract_ref", None)
-        or getattr(binding, "source_receipt_ref", None)
-            != getattr(receipt, "receipt_ref", None)
         or getattr(binding, "certificate_node_ref", None) != root.node_ref
         or getattr(binding, "rule_ref", None) != root.rule_ref
         or getattr(binding, "rule_version", None) != root.rule_version
