@@ -4741,3 +4741,103 @@ def test_p_id_counterfactual_denial_certificate_binds_exact_rsn_frame_digests():
     assert assignment["denied_constraint_ref"] == denied_constraint_ref
     assert assignment["counterfactual_relation_constraint_basis_digest"] == constraint_basis_digest
     assert assignment["counterfactual_relation_basis_digest"] == relation_basis_digest
+
+
+def test_r01_relation_root_node_v3_requires_all_twelve_canonical_obligations():
+    import pytest
+
+    from lcse_nextgen.eag_ps import digest
+    from lcse_nextgen.ecological_relation_replay import (
+        build_ecological_relation_root_expression_v3,
+        build_ecological_relation_root_node_v3,
+    )
+    from lcse_nextgen.proof_certificate_v2 import ProofCertificateNodeV2
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationKind, ecological_relation_proof_obligation_kinds,
+    )
+
+    kinds = ecological_relation_proof_obligation_kinds(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+    )
+    frame = {
+        "relation_ref": "relation:test:r01-root",
+        "relation_constraint_basis_digest": "a" * 64,
+        "proof_target_assignment_digest": "b" * 64,
+        "scope_basis_digest": "c" * 64,
+        "evidence_snapshot_digest": "d" * 64,
+        "rule_snapshot_digest": "e" * 64,
+        "participant_refs_digest": digest(["object:a", "object:b"]),
+        "participant_identity_bindings_digest": digest(["identity:a", "identity:b"]),
+        "environment_derivation_binding_digest": "f" * 64,
+        "environment_source_ref": "object:a",
+        "environment_target_refs_digest": digest(["object:b"]),
+        "environment_parameter_boundary_digest": "1" * 64,
+        "relation_constraint_element_bindings_digest": "2" * 64,
+    }
+    obligation_nodes = []
+    for index, kind in enumerate(kinds):
+        member_refs = [f"proof:test:r01:{index:02d}"]
+        assignment = {
+            **frame,
+            "obligation_kind": kind,
+            "member_proof_refs": member_refs,
+            "member_proof_refs_digest": digest(member_refs),
+        }
+        output = {
+            "structure_ref": "structure:ecological-obligation:" + kind.lower(),
+            "assignment": assignment,
+            "effect": "ECOLOGICAL_OBLIGATION:" + kind + ":PROVEN",
+        }
+        obligation_nodes.append(ProofCertificateNodeV2(
+            node_ref=f"proof-node:test:r01-obligation:{index:02d}",
+            rule_ref=f"rule:test:r01-obligation:{index:02d}",
+            rule_version="1.0.0",
+            rule_digest=digest({"rule": kind}),
+            input_node_refs=(),
+            input_slot_refs=(),
+            claim_ref="claim:test:r01-root",
+            evidence_refs=(),
+            assumption_refs=(),
+            output_structure=output,
+            output_digest=digest(output),
+        ))
+    obligation_nodes = tuple(sorted(
+        obligation_nodes, key=lambda item: item.node_ref,
+    ))
+    expression = build_ecological_relation_root_expression_v3()
+    root = build_ecological_relation_root_node_v3(
+        node_ref="proof-node:test:r01-root",
+        rule_ref="rule:test:r01-root",
+        rule_version="1.0.0",
+        rule_digest=digest({"rule": "r01-root"}),
+        claim_ref="claim:test:r01-root",
+        expression=expression,
+        obligation_nodes=obligation_nodes,
+    )
+    assert root.validate() == ()
+    assert root.input_node_refs == tuple(
+        item.node_ref for item in obligation_nodes
+    )
+    root_assignment = root.output_structure["assignment"]
+    assert all(root_assignment[key] == value for key, value in frame.items())
+    assert root_assignment["member_proof_refs"] == sorted(
+        ref for node in obligation_nodes
+        for ref in node.output_structure["assignment"]["member_proof_refs"]
+    )
+    assert root_assignment["member_proof_refs_digest"] == digest(
+        root_assignment["member_proof_refs"]
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="ECOLOGICAL_RELATION_ROOT_NODE_V3_CANONICAL_OBLIGATION_SET_INCOMPLETE",
+    ):
+        build_ecological_relation_root_node_v3(
+            node_ref="proof-node:test:r01-root:incomplete",
+            rule_ref="rule:test:r01-root",
+            rule_version="1.0.0",
+            rule_digest=digest({"rule": "r01-root"}),
+            claim_ref="claim:test:r01-root",
+            expression=expression,
+            obligation_nodes=obligation_nodes[:-1],
+        )

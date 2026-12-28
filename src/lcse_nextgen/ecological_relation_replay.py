@@ -2482,7 +2482,7 @@ def build_ecological_relation_root_node_v3(
         kind = effect[len(prefix):-len(suffix)]
         if kind not in expected_kinds or output.get("structure_ref") != (
             "structure:ecological-obligation:" + kind.lower()
-        ):
+        ) or node.node_kind != "FINITE_RULE":
             raise ValueError("ECOLOGICAL_RELATION_ROOT_NODE_V3_OBLIGATION_KIND_INVALID")
         if (
             not isinstance(assignment, Mapping)
@@ -2492,6 +2492,8 @@ def build_ecological_relation_root_node_v3(
                 != sorted(set(assignment.get("member_proof_refs", ())))
             or assignment.get("member_proof_refs_digest")
                 != digest(list(assignment.get("member_proof_refs", ())))
+            or any(not _ref(item, "proof:") for item in assignment.get("member_proof_refs", ()))
+            or assignment.get("obligation_kind") != kind
         ):
             raise ValueError("ECOLOGICAL_RELATION_ROOT_NODE_V3_OBLIGATION_FRAME_INVALID")
         current_frame = {
@@ -2503,7 +2505,7 @@ def build_ecological_relation_root_node_v3(
             raise ValueError("ECOLOGICAL_RELATION_ROOT_NODE_V3_FRAME_DISAGREEMENT")
         nodes_by_kind.setdefault(kind, []).append(node)
 
-    if tuple(sorted(nodes_by_kind)) != expected_kinds:
+    if tuple(sorted(nodes_by_kind)) != tuple(sorted(expected_kinds)):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_NODE_V3_CANONICAL_OBLIGATION_SET_INCOMPLETE")
 
     expression = build_ecological_relation_root_expression_v3()
