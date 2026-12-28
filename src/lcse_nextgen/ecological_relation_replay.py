@@ -2779,9 +2779,9 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
     from .rule_store import RuleStoreSnapshot
     from .rules import RuleStatus
 
-    expected_kinds = ecological_relation_proof_obligation_kinds(
+    expected_kinds = tuple(sorted(ecological_relation_proof_obligation_kinds(
         EcologicalRelationKind.ENVIRONMENT_DERIVATION,
-    )
+    )))
     if (
         not _ref(proof_ref) or not proof_ref.startswith("proof:")
         or not _ref(relation_ref) or not relation_ref.startswith("relation:")
@@ -2791,7 +2791,7 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
         or not _ref(root_rule_ref) or not root_rule_ref.startswith("rule:")
         or not _ref(root_rule_version) or not _ref(root_node_ref)
         or not root_node_ref.startswith("proof-node:")
-        or not _ref(created_at)
+        or not isinstance(created_at, str) or not created_at.strip()
         or not callable(getattr(expression_provider, "resolve", None))
         or not isinstance(proof_reference_bindings, tuple)
         or not proof_reference_bindings
@@ -2836,7 +2836,7 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
 
     relation_bindings = tuple(
         item for item in scope_snapshot.semantic_domain.bindings
-        if item.semantic_kind == "RELATION" and item.semantic_ref == relation_ref
+        if item.kind == "RELATION" and item.semantic_ref == relation_ref
     )
     if len(relation_bindings) != 1:
         raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_SCOPE_RELATION_BINDING_INVALID")
