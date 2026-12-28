@@ -276,6 +276,10 @@ def ecological_inputs(kind, **changes):
         ),
         environment_parameter_boundary=boundary,
         participant_independence_proof_refs=("proof:independent-A","proof:independent-B"),
+        target_independence_proof_refs=(
+            ("proof:target-independent-A","proof:target-independent-B")
+            if kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION else ()
+        ),
     )
     return replace(base,**changes)
 
