@@ -434,6 +434,7 @@ def test_sir_v2_ecological_relation_rejects_scope_snapshot_mismatch():
         CheckStatus.PASS,{
             "participant_p_id_proof_refs":("proof:P-id-A","proof:P-id-B"),
             "participant_independence_proof_refs":("proof:independent-A","proof:independent-B"),
+            "target_independence_proof_refs":("proof:target-independent-A","proof:target-independent-B"),
             "relation_constraint_proof_refs":("proof:Rsn-1",),
             "relation_constraint_element_bindings":({
                 "constraint_ref":"constraint:Rsn-1",
