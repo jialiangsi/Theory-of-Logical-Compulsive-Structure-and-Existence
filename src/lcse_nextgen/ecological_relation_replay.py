@@ -2492,7 +2492,10 @@ def build_ecological_relation_root_node_v3(
                 != sorted(set(assignment.get("member_proof_refs", ())))
             or assignment.get("member_proof_refs_digest")
                 != digest(list(assignment.get("member_proof_refs", ())))
-            or any(not _ref(item, "proof:") for item in assignment.get("member_proof_refs", ()))
+            or any(
+                not _ref(item) or not item.startswith("proof:")
+                for item in assignment.get("member_proof_refs", ())
+            )
             or assignment.get("obligation_kind") != kind
         ):
             raise ValueError("ECOLOGICAL_RELATION_ROOT_NODE_V3_OBLIGATION_FRAME_INVALID")
