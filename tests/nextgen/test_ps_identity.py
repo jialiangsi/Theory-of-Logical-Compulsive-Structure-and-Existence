@@ -268,11 +268,12 @@ class Projector:
 
 
 class MemoryIdentityStore:
-    def __init__(self):
+    def __init__(self, tenant_ref="tenant:alpha"):
         self.records = {}
+        self._tenant_ref = tenant_ref
 
     def tenant_context(self):
-        return "tenant:alpha"
+        return self._tenant_ref
 
     def verify_integrity(self):
         return True
