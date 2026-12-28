@@ -4519,8 +4519,11 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         assert persisted_evidence.snapshot_digest == evidence_snapshot.snapshot_digest
 
         for rule_ref, rule in zip(context["rule_refs"], context["rules"]):
-            expression = context["source_root_expressions"].get(
-                rule_ref, context["replay_expression"],
+            expression = context["published_expression_by_rule"].get(
+                rule_ref,
+                context["source_root_expressions"].get(
+                    rule_ref, context["replay_expression"],
+                ),
             )
             proof_runtime.rule_expression_store.register(
                 rule.formal_expression_ref, expression,
