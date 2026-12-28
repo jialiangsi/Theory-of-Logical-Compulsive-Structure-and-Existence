@@ -2142,6 +2142,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         claim_ref=scope.claim_ref,
         rule_snapshot=rule_snapshot,
         proof_reference_bindings=participant_reference_bindings,
+        participant_identity_bindings=participant_bindings,
         proof_reference_nodes=tuple(sorted(
             proof_reference_nodes, key=lambda item: item.node_ref,
         )),
@@ -2158,6 +2159,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         created_at=NOW.isoformat(),
     )
     assert relation_certificate.validate() == ()
+    assert relation_certificate.proof_ref == "proof:relation:two-p-id"
 
     p_id_artifact = EcologicalRelationProofArtifact(
         tenant_ref=scope.tenant_ref,
