@@ -3769,20 +3769,23 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             EcologicalRelationProofArtifact,
             seal_ecological_relation_proof_artifact,
         )
+        target_denial_witness = support["denial_witness"]
         environment_witness = EcologicalEnvironmentDenialWitnessV1.create(
             source_ref=participant_ref,
             target_ref=denied_target_ref,
             parameter_ref=parameter_boundary.parameter_ref,
             boundary_digest=parameter_boundary.boundary_digest,
-            counterfactual_scope_digest=counterfactual_scope.scope_digest,
-            counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
-            counterfactual_contract_ref=denial_contract.contract_ref,
-            counterfactual_projection_digest=denial_projection.projection_digest,
-            candidate_language_digest=denial_language_digest,
-            selected_predicate_refs=selected_predicate_refs,
-            universe=denial_universe,
-            truth_table=denial_truth_table,
-            denial_evidence_refs=denial_evidence_refs,
+            counterfactual_scope_digest=target_denial_witness.counterfactual_scope_digest,
+            counterfactual_evidence_snapshot_digest=(
+                target_denial_witness.counterfactual_evidence_snapshot_digest
+            ),
+            counterfactual_contract_ref=target_denial_witness.counterfactual_contract_ref,
+            counterfactual_projection_digest=target_denial_witness.counterfactual_projection_digest,
+            candidate_language_digest=target_denial_witness.candidate_language_digest,
+            selected_predicate_refs=target_denial_witness.selected_predicate_refs,
+            universe=target_denial_witness.universe,
+            truth_table=target_denial_witness.truth_table,
+            denial_evidence_refs=target_denial_witness.denial_evidence_refs,
         )
         assert environment_witness.validate() == ()
         environment_binding = EcologicalEnvironmentDerivationArtifactBinding(
