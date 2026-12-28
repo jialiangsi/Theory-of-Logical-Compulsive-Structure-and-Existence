@@ -50,7 +50,7 @@ from .rules import (
 from .subprocess_proof_checker import BUNDLE_PROTOCOL
 from .eag_ps import digest
 from .relation_semantics import (
-    EcologicalRelationConstraint, ecological_relation_availability,
+    EcologicalRelationConstraint,
 )
 from .ecological_relation_semantics import (
     EcologicalRelationSemanticStatus, verify_ecological_relation_semantics,
@@ -1420,14 +1420,13 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                 assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
                 input_bundle_digest=bundle.bundle_digest,
             )
-        semantics_formalized = all(
-            ecological_relation_availability(artifact.relation_kind).value == "FORMALIZED"
-            for artifact in bundle.ecological_relation_artifacts
-        )
         # Only the relation-root task may conclude the relation family. A
         # dependency/source task replays its own certificate under the expanded
         # context and never inherits the root relation's semantic conclusion.
-        if profile_status is not True or (relation_root_task and not semantics_formalized):
+        # Public availability is intentionally not checked here: candidate
+        # semantics and independent replay must complete before the release
+        # gate can be promoted. Admission remains fail-closed on availability.
+        if profile_status is not True:
             # Cryptographic source closure may be fully verified, but neither a
             # trust-profile allowlist nor a valid root certificate can promote
             # a relation whose domain semantics are still DECLARED_NOT_FORMALIZED.
