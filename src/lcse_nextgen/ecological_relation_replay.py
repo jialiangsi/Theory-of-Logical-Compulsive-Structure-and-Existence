@@ -121,6 +121,17 @@ class EcologicalProofReferenceBinding:
     relation_scope_basis_digest: str = ""
     relation_evidence_snapshot_digest: str = ""
     relation_rule_snapshot_digest: str = ""
+    relation_ref: str = ""
+    relation_constraint_basis_digest: str = ""
+    proof_target_assignment_digest: str = ""
+    participant_refs_digest: str = ""
+    participant_identity_bindings_digest: str = ""
+    environment_derivation_binding_digest: str = ""
+    environment_source_ref: str = ""
+    environment_target_refs_digest: str = ""
+    environment_parameter_boundary_digest: str = ""
+    relation_constraint_element_refs_digest: str = ""
+    relation_constraint_element_bindings_digest: str = ""
 
     def body(self) -> dict[str, str]:
         body = {
@@ -148,6 +159,21 @@ class EcologicalProofReferenceBinding:
             body["relation_scope_basis_digest"] = self.relation_scope_basis_digest
             body["relation_evidence_snapshot_digest"] = self.relation_evidence_snapshot_digest
             body["relation_rule_snapshot_digest"] = self.relation_rule_snapshot_digest
+        relation_frame = {
+            "relation_ref": self.relation_ref,
+            "relation_constraint_basis_digest": self.relation_constraint_basis_digest,
+            "proof_target_assignment_digest": self.proof_target_assignment_digest,
+            "participant_refs_digest": self.participant_refs_digest,
+            "participant_identity_bindings_digest": self.participant_identity_bindings_digest,
+            "environment_derivation_binding_digest": self.environment_derivation_binding_digest,
+            "environment_source_ref": self.environment_source_ref,
+            "environment_target_refs_digest": self.environment_target_refs_digest,
+            "environment_parameter_boundary_digest": self.environment_parameter_boundary_digest,
+            "relation_constraint_element_refs_digest": self.relation_constraint_element_refs_digest,
+            "relation_constraint_element_bindings_digest": self.relation_constraint_element_bindings_digest,
+        }
+        if any(relation_frame.values()):
+            body.update(relation_frame)
         return body
 
     @property
@@ -179,6 +205,36 @@ class EcologicalProofReferenceBinding:
             not all(_sha(item) for item in relation_digests)
         ):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_RELATION_SNAPSHOT_BINDING_INVALID")
+        relation_frame = (
+            self.relation_ref,
+            self.relation_constraint_basis_digest,
+            self.proof_target_assignment_digest,
+            self.participant_refs_digest,
+            self.participant_identity_bindings_digest,
+            self.environment_derivation_binding_digest,
+            self.environment_source_ref,
+            self.environment_target_refs_digest,
+            self.environment_parameter_boundary_digest,
+            self.relation_constraint_element_refs_digest,
+            self.relation_constraint_element_bindings_digest,
+        )
+        if any(relation_frame):
+            if not all(relation_frame) or not all(_sha(item) for item in (
+                self.relation_constraint_basis_digest,
+                self.proof_target_assignment_digest,
+                self.participant_refs_digest,
+                self.participant_identity_bindings_digest,
+                self.environment_derivation_binding_digest,
+                self.environment_target_refs_digest,
+                self.environment_parameter_boundary_digest,
+                self.relation_constraint_element_refs_digest,
+                self.relation_constraint_element_bindings_digest,
+            )) or (
+                not _ref(self.relation_ref) or not self.relation_ref.startswith("relation:")
+                or not _ref(self.environment_source_ref)
+                or not all(_sha(item) for item in relation_digests)
+            ):
+                issues.append("ECOLOGICAL_PROOF_REFERENCE_RELATION_FRAME_BINDING_INVALID")
         allowed_roles = {
             "PARTICIPANT_P_ID_IDENTITY",
             "R01_SOURCE_CORE_PRESERVATION",
@@ -250,6 +306,20 @@ def ecological_proof_reference_output_v2(
     if binding.semantic_role:
         assignment["semantic_role"] = binding.semantic_role
         assignment["subject_ref"] = binding.subject_ref
+    if binding.relation_ref:
+        assignment.update({
+            "relation_ref": binding.relation_ref,
+            "relation_constraint_basis_digest": binding.relation_constraint_basis_digest,
+            "proof_target_assignment_digest": binding.proof_target_assignment_digest,
+            "participant_refs_digest": binding.participant_refs_digest,
+            "participant_identity_bindings_digest": binding.participant_identity_bindings_digest,
+            "environment_derivation_binding_digest": binding.environment_derivation_binding_digest,
+            "environment_source_ref": binding.environment_source_ref,
+            "environment_target_refs_digest": binding.environment_target_refs_digest,
+            "environment_parameter_boundary_digest": binding.environment_parameter_boundary_digest,
+            "relation_constraint_element_refs_digest": binding.relation_constraint_element_refs_digest,
+            "relation_constraint_element_bindings_digest": binding.relation_constraint_element_bindings_digest,
+        })
     return {
         "structure_ref": "structure:proof-reference",
         "assignment": assignment,
@@ -300,6 +370,7 @@ def build_ecological_relation_obligation_expression_v3(
     obligation_kind: str,
     witness_assignment: Mapping[str, Any],
     max_input_slots: int = 128,
+    frame_from_first_input: bool = False,
 ):
     """Build a bounded finite-rule/3 expression for one typed obligation kind.
 
@@ -317,10 +388,20 @@ def build_ecological_relation_obligation_expression_v3(
         or not isinstance(witness_assignment, Mapping)
         or type(max_input_slots) is not int
         or not 0 <= max_input_slots <= 128
+        or type(frame_from_first_input) is not bool
+        or (frame_from_first_input and max_input_slots < 1)
         or any(
             not _ref(field) or field in {
                 "condition_gate", "member_proof_refs", "member_proof_refs_digest",
-                "obligation_kind",
+                "obligation_kind", "required_proof_refs_digest",
+                "relation_ref", "relation_constraint_basis_digest",
+                "proof_target_assignment_digest", "scope_basis_digest",
+                "evidence_snapshot_digest", "rule_snapshot_digest",
+                "participant_refs_digest", "participant_identity_bindings_digest",
+                "environment_derivation_binding_digest", "environment_source_ref",
+                "environment_target_refs_digest", "environment_parameter_boundary_digest",
+                "relation_constraint_element_refs_digest",
+                "relation_constraint_element_bindings_digest",
             }
             or not (
                 value is None or type(value) in (bool, int, str)
@@ -338,7 +419,7 @@ def build_ecological_relation_obligation_expression_v3(
                 "LOCAL_PROOF_CERTIFICATE", "P_ID_RECEIPT",
             ),
             required_structure_refs=("structure:proof-reference",),
-            optional=True,
+            optional=(not frame_from_first_input or index > 0),
         )
         for index in range(max_input_slots)
     )
@@ -380,6 +461,38 @@ def build_ecological_relation_obligation_expression_v3(
         )
         for field, value in witness_assignment.items()
     )
+    if frame_from_first_input:
+        first_slot = slots[0].slot_ref
+        frame_sources = {
+            "relation_ref": "relation_ref",
+            "relation_constraint_basis_digest": "relation_constraint_basis_digest",
+            "proof_target_assignment_digest": "proof_target_assignment_digest",
+            "scope_basis_digest": "relation_scope_basis_digest",
+            "evidence_snapshot_digest": "relation_evidence_snapshot_digest",
+            "rule_snapshot_digest": "relation_rule_snapshot_digest",
+            "participant_refs_digest": "participant_refs_digest",
+            "participant_identity_bindings_digest": "participant_identity_bindings_digest",
+            "environment_derivation_binding_digest": "environment_derivation_binding_digest",
+            "environment_source_ref": "environment_source_ref",
+            "environment_target_refs_digest": "environment_target_refs_digest",
+            "environment_parameter_boundary_digest": "environment_parameter_boundary_digest",
+            "relation_constraint_element_refs_digest": "relation_constraint_element_refs_digest",
+            "relation_constraint_element_bindings_digest": "relation_constraint_element_bindings_digest",
+        }
+        output_bindings.extend(
+            FiniteRuleOutputBindingV3(
+                field, "string",
+                {"op": "input", "slot_ref": first_slot, "path": "assignment." + source_field},
+            )
+            for field, source_field in frame_sources.items()
+        )
+        output_bindings.append(FiniteRuleOutputBindingV3(
+            "required_proof_refs_digest", "string",
+            {
+                "op": "digest",
+                "source": {"op": "union", "path": "assignment.member_proof_refs"},
+            },
+        ))
     expression = FiniteRuleExpressionV3(
         schema_version="finite-rule/3",
         input_slots=slots,
@@ -2348,6 +2461,7 @@ _R01_ROOT_FRAME_ASSIGNMENT_FIELDS = (
     "environment_source_ref",
     "environment_target_refs_digest",
     "environment_parameter_boundary_digest",
+    "relation_constraint_element_refs_digest",
     "relation_constraint_element_bindings_digest",
 )
 
