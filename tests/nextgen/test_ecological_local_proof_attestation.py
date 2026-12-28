@@ -1923,8 +1923,10 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             formal_expression_ref="expr:two-pid-v6:" + ref.removeprefix("rule:"),
             formal_expression_hash=(
                 finite_rule_v3_digest(published_expression_by_rule[ref])
-                if ref in published_expression_by_rule
-                else finite_rule_v2_digest(replay_expression)
+                if isinstance(published_expression_by_rule.get(ref), FiniteRuleExpressionV3)
+                else finite_rule_v2_digest(
+                    published_expression_by_rule.get(ref, replay_expression)
+                )
             ),
             semantic_version=scope.semantic_domain.semantic_version,
             created_at=(NOW - timedelta(hours=2)).isoformat(),
