@@ -3370,6 +3370,91 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         )
         assert counterfactual_scope.validate() == ()
 
+        # Recompute the target-denial witness against the re-anchored target
+        # frame; it remains separate from the participant-preserving A10-3
+        # element-denial frame constructed immediately below.
+        source_resolver = state["source_resolver"]
+        target_denial_contract = _contract_for(
+            counterfactual_scope,
+            counterfactual_snapshot,
+            state["participant_contracts"][participant_ref],
+            state["contract_signer"],
+            participant_ref,
+        )
+        target_denial_store = InMemoryPSIdentityTargetContractStore(
+            counterfactual_scope.tenant_ref,
+        )
+        assert target_denial_store.put(target_denial_contract) is True
+        target_denial_resolver = EvidenceBackedPSReductionSourceResolver(
+            contract_store=target_denial_store,
+            contract_verifier=source_resolver.contract_verifier,
+            evidence_verifier=source_resolver.evidence_verifier,
+            revocation_verifier=source_resolver.revocation_verifier,
+            predicate_proposal_provider=getattr(
+                source_resolver, "predicate_proposal_provider", None,
+            ),
+            proposal_batch_store=getattr(source_resolver, "proposal_batch_store", None),
+        )
+        target_denial_projector = SnapshotPSReductionProjector(target_denial_resolver)
+        target_denial_projection = target_denial_projector.project(
+            counterfactual_scope,
+            counterfactual_snapshot,
+            target_structure_ref=participant_ref,
+            generation=None,
+            now=now,
+        )
+        assert target_denial_projection.validate() == ()
+        target_denial_generation = target_denial_projector.generation_for_projection(
+            target_denial_projection,
+        )
+        target_denial_language_digest = digest({
+            "language_ref": target_denial_projection.candidate_language_ref,
+            "language_version": target_denial_projection.candidate_language_version,
+            "manifest_digest": target_denial_generation.manifest.manifest_hash,
+            "grammar_version": target_denial_generation.manifest.grammar_version,
+            "generator_ref": target_denial_projection.candidate_generator_ref,
+            "generator_version": target_denial_projection.candidate_generator_version,
+            "complete": target_denial_projection.candidate_language_complete,
+        })
+        target_denial_selected_predicates = tuple(sorted(set(
+            identity_record.certificate_payload["selected"]
+        )))
+        target_denial_universe = tuple(sorted(
+            item.object_ref for item in counterfactual_scope.object_domain.entries
+        ))
+        target_denial_table = {
+            candidate_ref: dict(values)
+            for candidate_ref, values in target_denial_projection.truth_table
+        }
+        target_denial_truth_table = tuple(
+            (
+                candidate_ref,
+                tuple(
+                    (object_ref, target_denial_table[candidate_ref][object_ref])
+                    for object_ref in target_denial_universe
+                ),
+            )
+            for candidate_ref in target_denial_selected_predicates
+        )
+        target_denial_witness = EcologicalEnvironmentDenialWitnessV1.create(
+            source_ref=participant_ref,
+            target_ref=denied_target_ref,
+            parameter_ref=parameter_boundary.parameter_ref,
+            boundary_digest=parameter_boundary.boundary_digest,
+            counterfactual_scope_digest=counterfactual_scope.scope_digest,
+            counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+            counterfactual_contract_ref=target_denial_contract.contract_ref,
+            counterfactual_projection_digest=target_denial_projection.projection_digest,
+            candidate_language_digest=target_denial_language_digest,
+            selected_predicate_refs=target_denial_selected_predicates,
+            universe=target_denial_universe,
+            truth_table=target_denial_truth_table,
+            denial_evidence_refs=tuple(sorted(set(
+                support["denial_witness"].denial_evidence_refs
+            ))),
+        )
+        assert target_denial_witness.validate() == ()
+
         # Construct a distinct A10-3 evidence frame. Unlike target denial, it
         # keeps every participant in the object universe and records denial of
         # this exact relation element as the cause of the source participant's
