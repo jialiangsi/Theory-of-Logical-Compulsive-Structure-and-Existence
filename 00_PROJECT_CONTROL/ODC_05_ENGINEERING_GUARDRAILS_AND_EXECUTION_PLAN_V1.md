@@ -363,3 +363,34 @@ For relation proof artifact schema/4 and later, keep the artifact-level `scope_s
 - CI run `52410574183` (run 4442): SUCCESS, all five jobs; Python 3.11/3.12/3.13 each report 1024 passed, 7 skipped, 1 warning; PostgreSQL 16 tenant/RLS/store integration and Alpha Compose/API image validation also succeeded.
 - This proves the current code/test checkpoint is coherent. It does **not** prove a full R01 relation-root V6 PASS or R01 acceptance.
 - R01 remains PARTIAL / public availability `DECLARED_NOT_FORMALIZED`. The next exact work item is the typed witness manifest and witness-bearing obligation-node construction, then real source-attestation closure and the existing end-to-end acceptance path.
+
+
+## 17. R01 witness-manifest contract — normative next implementation
+
+The schema/7 root-to-artifact test proves structural construction only. The next witness-complete candidate should use one typed artifact-level `EcologicalRelationObligationWitnessManifestV1` (artifact schema/8), not a parallel witness engine.
+
+Manifest contract:
+- one canonical manifest per relation artifact;
+- entries are uniquely keyed by `(obligation_kind, subject_ref)`;
+- each entry carries only the subject-specific witness facts and their canonical digest;
+- the manifest frame binds relation ref/kind, scope basis, evidence snapshot, frozen RuleStore snapshot, relation-constraint basis, environment parameter-boundary digest, source ref, participant refs and R(S_n) element refs;
+- exclude `proof_target_assignment_digest` from the manifest to avoid a digest cycle; it is already bound and independently checked in the ProofCertificateV2 frame;
+- manifest digest is included in every relation proof-reference frame and in the root/obligation node outputs;
+- each witness-bearing obligation node identifies its witness subject through a designated `witness_source_proof_ref` input. The existing finite-rule/3 expression copies the subject ref and manifest digest; it does not copy witness facts into a source-proof attestation or claim that the source proof attests those facts;
+- the artifact stores the manifest; the ProofCertificateV2 graph binds its digest; V6 validates the exact graph; the existing semantic verifier independently recomputes each witness fact from P(S)/P_id projections, typed R(S_n) elements, environment binding, scope and evidence.
+
+Required witness entry coverage is exactly the eight existing semantic families:
+1. PARTICIPANT_IDENTITY_INDEPENDENCE — one entry per participant;
+2. R_SN_DERIVED_FROM_PARTICIPANT_P_ID — one per relation element;
+3. RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED — one per relation element;
+4. RELATION_CONSTRAINT_ELEMENTS_MINIMAL — one per relation element;
+5. RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE — one per relation element;
+6. SOURCE_CORE_PRESERVED — one for the source;
+7. SOURCE_NON_ALIENATION — one for the source;
+8. TARGETS_INDEPENDENT — one per participant (source-side and target-side roles are distinct).
+
+The other four R01 obligations are bound through the existing participant P_id, scope/evidence, environment parameter and target-denial typed records. They must not receive invented witness entries.
+
+For each witness-bearing node, the designated witness source proof ref must have the role/subject corresponding to that obligation and subject. The semantic verifier must require exactly one matching manifest entry, independently recompute its facts, reject missing/duplicate/extra entries and check the node's manifest digest/subject binding. No new worker, RuleStore, database, admission path or checker is permitted. Reuse the existing RuleStore, finite-rule/3, ProofCertificateV2, V6, artifact store and semantic verifier.
+
+The manifest is not a substitute for source attestation: local proof refs must still resolve through the existing source proof DAG and attestation closure. A green schema/7 structural test or manifest validation alone is not R01 acceptance.

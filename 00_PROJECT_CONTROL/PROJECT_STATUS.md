@@ -808,3 +808,6 @@ Active branch: `research/r01-current-recovery-2026-12-29`; code checkpoint HEAD 
 The R01 published-rule root builder now requires typed R(S_n) element and environment-derivation contracts, reuses the existing canonical role/subject validator, and is exercised through the existing schema/7 artifact constructor and structural validator. This is a structural subunit only. Synthetic proof refs are not source-attestation closure; no full relation-root V6 PASS, PostgreSQL full-artifact readback, coordinator/admission SATISFIED or authorized SIR handoff is claimed. R01 remains PARTIAL and public availability remains DECLARED_NOT_FORMALIZED.
 
 Next exact milestone: typed witness manifest + per-subject witness-bearing obligation nodes for the eight witness-required R01 obligation kinds, independently recomputed by the existing semantic verifier; then real source attestation and the existing V6/PostgreSQL/coordinator/admission/SIR path. ODC-05 remains OPEN; SCO has not started.
+
+
+R01 witness-complete candidate design is frozen for implementation: schema/8 typed obligation-witness manifest, digest bound into the existing ProofCertificateV2 relation frame/root, per-subject witness-source refs, and independent semantic recomputation. Schema/7 remains structural only. Source attestation remains a separate required gate. No parallel witness engine or worker.

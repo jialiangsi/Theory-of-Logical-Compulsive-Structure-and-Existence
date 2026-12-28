@@ -110,3 +110,10 @@ Each relation is implemented sequentially and frozen immediately after acceptanc
 - CI run, commit and limitations.
 
 The thirteen-relation aggregate gate checks registration, shared interfaces, multi-relation coexistence, evolution/conflict/invalidation composition, absence of duplicate engines and exclusion of independent-rank #14. It does not repeat individual relation acceptance.
+
+
+## 8. Witness-complete schema transition
+
+Schema/7 is the current structural root-to-artifact baseline and is not accepted as a complete semantic proof. The next witness-complete candidate is artifact schema/8 with one typed obligation-witness manifest, a digest bound into the existing ProofCertificateV2 relation frame/root, and per-subject witness nodes. The manifest excludes proof_target_assignment_digest to avoid circularity; that digest remains bound and checked in the proof frame. This is a data-contract extension in the existing artifact/replay path, not a new witness engine.
+
+The eight witness families and subject coverage are defined in section 17 of the ODC-05 guardrail plan. The semantic verifier must independently recompute them. Source proof refs remain subject to the existing source-attestation closure.

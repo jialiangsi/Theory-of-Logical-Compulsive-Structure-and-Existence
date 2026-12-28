@@ -370,3 +370,8 @@ The independent-rank constant structure K_s / `LOGICAL_ABSOLUTE_DOMAIN` (#14) is
 Relation evaluation is on-demand, plural and dynamic: multiple same-rank relations may coexist between structures; relations may change when participant P(S), logic-layer anchor, scope, parameter, time, evidence or rule versions change. Do not run a thirteen-way scan for every structural operation. A relation graph task may evaluate relevant candidates only within its declared participant set and frozen evaluation frame.
 
 The generic graph RelationKind vocabulary and the thirteen LCSE ecological relation semantics remain separate taxonomies. The special #14 is a rank boundary, not a fourteenth same-rank relation.
+
+
+## Witness evidence boundary
+
+Witness payloads are candidate evidence attached to the relation artifact/proof graph, not source-proof attestations. The source proof DAG must still be independently resolved and attested. The relation semantic verifier independently recomputes each witness from the frozen P(S)/P_id projections, relation element bindings, environment binding, scope and evidence. A witness manifest digest in ProofCertificateV2 binds the exact witness set but does not itself prove semantic truth.
