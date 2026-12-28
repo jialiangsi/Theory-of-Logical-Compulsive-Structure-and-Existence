@@ -1995,7 +1995,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         assert source_resolver.contract_store.put(contract) is True
         contracts[participant] = contract
 
-    identity_store = MemoryIdentityStore()
+    identity_store = MemoryIdentityStore(tenant_ref=scope.tenant_ref)
     identity_service, receipt_verifier = make_service(
         projector=SnapshotPSReductionProjector(source_resolver),
         store=identity_store,
@@ -2678,6 +2678,11 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         relation_constraints=(constraint,),
     )
     assert relation_scope.validate() == ()
+    if include_claim_predicate_binding:
+        assert any(
+            item.kind == "PREDICATE"
+            for item in relation_scope.semantic_domain.bindings
+        ), relation_scope.semantic_domain.bindings
 
     # Keep the negative boundary explicit: a constraint whose relation ref is
     # absent from the semantic-domain snapshot must remain out of scope.
