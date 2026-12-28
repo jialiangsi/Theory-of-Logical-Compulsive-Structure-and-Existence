@@ -3524,7 +3524,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 "element denial must revoke an exact source P_id evidence subset"
             )
         element_revocations = tuple(
-            support["denial_revocation_verifier"].sign(
+            state["source_resolver"].revocation_verifier.sign(
                 evidence_ref,
                 "COUNTERFACTUAL_RELATION_ELEMENT_DENIAL",
                 original_target_revocation.revoker_ref,
@@ -3729,7 +3729,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             contract_store=denial_contract_store,
             contract_verifier=source_resolver.contract_verifier,
             evidence_verifier=source_resolver.evidence_verifier,
-            revocation_verifier=support["denial_revocation_verifier"],
+            revocation_verifier=source_resolver.revocation_verifier,
             predicate_proposal_provider=getattr(
                 source_resolver, "predicate_proposal_provider", None,
             ),
