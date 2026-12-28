@@ -905,15 +905,10 @@ def test_r01_element_counterfactual_frame_binds_one_element_and_collapsed_relati
     frame_scope = replace(
         scope,
         semantic_domain=semantic_domain,
-        object_domain=replace(
-            scope.object_domain,
-            snapshot_ref="object-domain:r01-element-counterfactual",
-            entries=tuple(
-                item for item in scope.object_domain.entries
-                if item.object_ref != "object:b"
-            ),
-        ),
-        identity_target_refs=("object:a",),
+        # Element denial is not target denial: preserve the entire participant
+        # object universe and identity targets, removing only the relation edge.
+        object_domain=scope.object_domain,
+        identity_target_refs=scope.identity_target_refs,
         relation_constraints=(),
     )
     assert frame_scope.validate() == ()
@@ -961,6 +956,9 @@ def test_r01_element_counterfactual_frame_binds_one_element_and_collapsed_relati
         ca_participant_refs=("object:a",),
         p_id_denial_proof_refs=("proof:p-id:r01-element-alpha-denial",),
         substitute_candidate_refs=("constraint:r01:element:beta",),
+        p_id_denial_subject_bindings=(
+            ("proof:p-id:r01-element-alpha-denial", "object:a"),
+        ),
     )
     assert element.validate() == ()
 
@@ -1017,7 +1015,7 @@ def test_r01_element_counterfactual_frame_binds_one_element_and_collapsed_relati
 
     frame = EcologicalRelationElementCounterfactualFrameV1(
         relation_ref=constraint.relation_ref,
-        denied_target_ref="object:b",
+        denied_target_ref="object:a",
         base_scope_digest=base_scope.scope_digest,
         scope_snapshot_ref="open-domain-scope-sha256:" + frame_scope.scope_digest,
         scope_snapshot=frame_scope,
