@@ -4772,6 +4772,7 @@ def test_r01_relation_root_node_v3_requires_all_twelve_canonical_obligations():
         "environment_source_ref": "object:a",
         "environment_target_refs_digest": digest(["object:b"]),
         "environment_parameter_boundary_digest": "1" * 64,
+        "relation_constraint_element_refs_digest": digest(["constraint:test:r01"]),
         "relation_constraint_element_bindings_digest": "2" * 64,
     }
     obligation_nodes = []
@@ -4841,3 +4842,108 @@ def test_r01_relation_root_node_v3_requires_all_twelve_canonical_obligations():
             expression=expression,
             obligation_nodes=obligation_nodes[:-1],
         )
+
+
+def test_r01_obligation_expression_copies_frame_from_typed_source_without_rule_snapshot_cycle():
+    from dataclasses import replace
+
+    from lcse_nextgen.eag_ps import digest
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalProofReferenceBinding,
+        build_ecological_proof_reference_nodes_v2,
+        ecological_proof_reference_output_v2,
+        build_ecological_relation_obligation_expression_v3,
+        build_ecological_relation_obligation_node_v2,
+    )
+    from lcse_nextgen.finite_rule_v2 import finite_rule_v3_digest
+
+    def make_binding(*, relation_ref, proof_ref, node_ref):
+        binding = EcologicalProofReferenceBinding(
+            proof_ref=proof_ref,
+            source_kind="LOCAL_PROOF_CERTIFICATE",
+            participant_ref="object:source",
+            source_scope_digest="a" * 64,
+            source_certificate_digest="b" * 64,
+            source_contract_ref="proof-target-contract:" + "c" * 64,
+            source_receipt_ref="",
+            certificate_node_ref=node_ref,
+            rule_ref="rule:lcse.ecological.proof_reference.local",
+            rule_version="1.0.0",
+            rule_digest="d" * 64,
+            expected_output_digest="e" * 64,
+            semantic_role="R01_SOURCE_CORE_PRESERVATION",
+            subject_ref="object:source",
+            relation_scope_basis_digest="1" * 64,
+            relation_evidence_snapshot_digest="2" * 64,
+            relation_rule_snapshot_digest="3" * 64,
+            relation_ref=relation_ref,
+            relation_constraint_basis_digest="4" * 64,
+            proof_target_assignment_digest="5" * 64,
+            participant_refs_digest=digest(["object:source", "object:target"]),
+            participant_identity_bindings_digest=digest(["identity:source", "identity:target"]),
+            environment_derivation_binding_digest="6" * 64,
+            environment_source_ref="object:source",
+            environment_target_refs_digest=digest(["object:target"]),
+            environment_parameter_boundary_digest="7" * 64,
+            relation_constraint_element_refs_digest=digest(["constraint:test:r01"]),
+            relation_constraint_element_bindings_digest="8" * 64,
+        )
+        return replace(
+            binding,
+            expected_output_digest=digest(ecological_proof_reference_output_v2(binding)),
+        )
+
+    binding = make_binding(
+        relation_ref="relation:test:r01-frame-a",
+        proof_ref="proof:test:r01-frame-a",
+        node_ref="proof-node:test:r01-frame-a",
+    )
+    proof_nodes = build_ecological_proof_reference_nodes_v2(
+        proof_reference_bindings=(binding,),
+        claim_ref="claim:test:r01-frame",
+    )
+    expression = build_ecological_relation_obligation_expression_v3(
+        obligation_kind="SOURCE_CORE_PRESERVED",
+        witness_assignment={},
+        frame_from_first_input=True,
+    )
+    obligation_node = build_ecological_relation_obligation_node_v2(
+        node_ref="proof-node:test:r01-source-core",
+        rule_ref="rule:lcse.ecological.r01.obligation.source_core",
+        rule_version="1.0.0",
+        rule_digest="9" * 64,
+        claim_ref="claim:test:r01-frame",
+        expression=expression,
+        proof_refs=(binding.proof_ref,),
+        proof_reference_bindings=(binding,),
+        proof_reference_nodes=proof_nodes,
+    )
+    assignment = obligation_node.output_structure["assignment"]
+    assert assignment["relation_ref"] == binding.relation_ref
+    assert assignment["relation_constraint_basis_digest"] == binding.relation_constraint_basis_digest
+    assert assignment["proof_target_assignment_digest"] == binding.proof_target_assignment_digest
+    assert assignment["scope_basis_digest"] == binding.relation_scope_basis_digest
+    assert assignment["evidence_snapshot_digest"] == binding.relation_evidence_snapshot_digest
+    assert assignment["rule_snapshot_digest"] == binding.relation_rule_snapshot_digest
+    assert assignment["participant_refs_digest"] == binding.participant_refs_digest
+    assert assignment["participant_identity_bindings_digest"] == binding.participant_identity_bindings_digest
+    assert assignment["environment_derivation_binding_digest"] == binding.environment_derivation_binding_digest
+    assert assignment["environment_source_ref"] == binding.environment_source_ref
+    assert assignment["environment_target_refs_digest"] == binding.environment_target_refs_digest
+    assert assignment["environment_parameter_boundary_digest"] == binding.environment_parameter_boundary_digest
+    assert assignment["relation_constraint_element_refs_digest"] == binding.relation_constraint_element_refs_digest
+    assert assignment["relation_constraint_element_bindings_digest"] == binding.relation_constraint_element_bindings_digest
+    assert assignment["required_proof_refs_digest"] == digest([binding.proof_ref])
+
+    other_binding = make_binding(
+        relation_ref="relation:test:r01-frame-b",
+        proof_ref="proof:test:r01-frame-b",
+        node_ref="proof-node:test:r01-frame-b",
+    )
+    other_expression = build_ecological_relation_obligation_expression_v3(
+        obligation_kind="SOURCE_CORE_PRESERVED",
+        witness_assignment={},
+        frame_from_first_input=True,
+    )
+    assert finite_rule_v3_digest(expression) == finite_rule_v3_digest(other_expression)
+    assert other_binding.relation_ref != binding.relation_ref
