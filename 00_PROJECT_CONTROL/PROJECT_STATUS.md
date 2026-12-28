@@ -779,3 +779,16 @@ Tests cover disjoint and overlapping P_id extensions, exhaustive binary partitio
 - Current-head CI [52031774154](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52031774154) SUCCESS, all 5/5 jobs: Python 3.11/3.12/3.13 each 996 passed, 7 skipped; PostgreSQL 16 integration 83 passed; Alpha Compose acceptance 83 passed; Alpha API image build/acceptance succeeded.
 - The PostgreSQL store child gate now covers typed schema/5 artifact write/readback, idempotency, nested witness hydration, digest/ref parity, audit integrity, artifact-row and event-row immutability, cross-tenant read isolation, and cross-tenant write rejection.
 - Acceptance remains strictly bounded to durable artifact storage. No independent real V6 relation-root PASS, no SATISFIED coordinator/admission, no authorized SIR handoff, and no full R01.5 revocation/scope-invalidation/multi-target adversarial closure. R01.3 and parent R01 remain PARTIAL; R01.4 durable-store subgate is accepted but its parent remains PARTIAL; ODC-05 remains OPEN.
+
+
+---
+
+# CURRENT ODC-05 PROCESS GUARDRAIL — 2026-12-29
+
+Normative execution rules are now centralized in `00_PROJECT_CONTROL/ODC_05_ENGINEERING_GUARDRAILS_AND_EXECUTION_PLAN_V1.md`. This document is the authoritative process correction and must be read before any ODC-05 continuation. Historical checkpoints above are historical, not current state.
+
+**Non-negotiable scope:** formalize exactly thirteen same-rank ecological relation semantics inside one unified bottom meta-logic and shared relation kernel, sufficient for task-local open-domain application closure. Do not pursue global relation enumeration, global ontology closure, a forced unique relation per participant pair, or a thirteen-way scan on every structural operation. Relation judgments may be multiple, coexist, and evolve; invoke only those required by the current operation. Do not build duplicate per-relation middleware/proof/store/worker/admission engines.
+
+Global #5/#6 reuse their existing bounded formalizations. ODC-05 R01–R11 cover the other eleven same-rank relations. `LOGICAL_ABSOLUTE_DOMAIN` #14 remains a reserved independent-rank logical placeholder, not a same-rank relation and not an automatic runtime authority grant.
+
+**R01 status remains PARTIAL / public availability DECLARED_NOT_FORMALIZED.** Do not restart or repeat accepted subunits. Complete only the frozen full-root V6 → PostgreSQL readback → coordinator/admission → authorized SIR handoff → adversarial acceptance path defined in the guardrail plan. On acceptance, freeze R01 immediately and proceed to the next relation.
