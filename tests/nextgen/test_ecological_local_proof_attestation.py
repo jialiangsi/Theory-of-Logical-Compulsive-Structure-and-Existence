@@ -2182,6 +2182,33 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                 "expected_obligation_kinds": relation_obligation_kinds[:-1],
             },
         )
+    with pytest.raises(
+        ValueError,
+        match="ECOLOGICAL_RELATION_ROOT_CERTIFICATE_INPUT_INVALID",
+    ):
+        build_ecological_relation_root_certificate_v2(
+            **{
+                **assembler_inputs,
+                "expected_obligation_kinds": tuple(reversed(relation_obligation_kinds)),
+            },
+        )
+    first_obligation = obligation_nodes[0]
+    with pytest.raises(
+        ValueError,
+        match="ECOLOGICAL_PROOF_OBLIGATION_INPUT_NOT_A_CANONICAL_PROOF_REFERENCE_SET",
+    ):
+        build_ecological_relation_root_certificate_v2(
+            **{
+                **assembler_inputs,
+                "obligation_nodes": (
+                    replace(
+                        first_obligation,
+                        input_slot_refs=tuple(reversed(first_obligation.input_slot_refs)),
+                    ),
+                    *obligation_nodes[1:],
+                ),
+            },
+        )
 
     p_id_artifact = EcologicalRelationProofArtifact(
         tenant_ref=scope.tenant_ref,
