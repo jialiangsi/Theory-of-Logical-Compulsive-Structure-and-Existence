@@ -396,7 +396,7 @@ def build_ecological_relation_obligation_node_v2(
         or not isinstance(expression, FiniteRuleExpressionV3)
         or not isinstance(proof_refs, tuple)
         or proof_refs != tuple(sorted(set(proof_refs)))
-        or any(not _ref(item, "proof:") for item in proof_refs)
+        or any(not (_ref(item) and item.startswith("proof:")) for item in proof_refs)
         or not isinstance(proof_reference_bindings, tuple)
         or not isinstance(proof_reference_nodes, tuple)
     ):
