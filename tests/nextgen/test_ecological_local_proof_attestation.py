@@ -2439,6 +2439,118 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert relation_certificate.validate() == ()
     assert relation_certificate.proof_ref == "proof:relation:two-p-id"
 
+    # Exercise the production RuleStore-backed R01 builder with the full
+    # canonical twelve-obligation set. The old bounded two-obligation fixture
+    # above remains as a compatibility regression test.
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalRelationObligationNodeSpecV1,
+        build_ecological_relation_root_certificate_from_published_rules_v3,
+        ecological_proof_reference_output_v2,
+    )
+    full_relation_assignment = ecological_relation_assignment_digest(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        relation_basis,
+        r01_obligation_kinds,
+        relation_proof_refs,
+        (),
+    )
+    relation_frame = {
+        "relation_ref": relation_artifact_ref,
+        "relation_constraint_basis_digest": relation_basis,
+        "proof_target_assignment_digest": full_relation_assignment,
+        "relation_scope_basis_digest": scope.relation_basis_digest,
+        "relation_evidence_snapshot_digest": evidence_digest,
+        "relation_rule_snapshot_digest": rule_snapshot_digest,
+        "participant_refs_digest": digest(list(participants)),
+        "participant_identity_bindings_digest": identity_bindings_digest,
+        "environment_derivation_binding_digest": digest({
+            "relation_ref": relation_artifact_ref, "frame": "R01",
+        }),
+        "environment_source_ref": "object:a",
+        "environment_target_refs_digest": digest(["object:b"]),
+        "environment_parameter_boundary_digest": digest({
+            "parameter_boundary": "two-pid-r01",
+        }),
+        "relation_constraint_element_refs_digest": digest([
+            "constraint:two-pid-r01",
+        ]),
+        "relation_constraint_element_bindings_digest": digest([
+            "element-binding:two-pid-r01",
+        ]),
+    }
+
+    full_root_bindings = []
+    for index, identity in enumerate(participant_bindings):
+        provisional = EcologicalProofReferenceBinding(
+            proof_ref=identity.proof_ref,
+            source_kind="P_ID_RECEIPT",
+            participant_ref=identity.participant_ref,
+            source_scope_digest=identity.identity_scope_digest,
+            source_certificate_digest=identity.certificate_digest,
+            source_contract_ref=identity.identity_contract_ref,
+            source_receipt_ref=identity.receipt_ref,
+            certificate_node_ref=f"proof-node:two-pid:r01:participant:{index}",
+            rule_ref="rule:lcse.ecological.proof_reference.p_id",
+            rule_version="1.0.0",
+            rule_digest=rule_digests["rule:lcse.ecological.proof_reference.p_id"],
+            expected_output_digest="0" * 64,
+            semantic_role="PARTICIPANT_P_ID_IDENTITY",
+            subject_ref=identity.participant_ref,
+            **relation_frame,
+        )
+        full_root_bindings.append(replace(
+            provisional,
+            expected_output_digest=digest(ecological_proof_reference_output_v2(provisional)),
+        ))
+    local_provisional = replace(
+        provisional_binding_a,
+        certificate_node_ref="proof-node:two-pid:r01:source-a",
+        expected_output_digest="0" * 64,
+        semantic_role="R01_SOURCE_CORE_PRESERVATION",
+        subject_ref="object:a",
+        **relation_frame,
+    )
+    full_root_bindings.append(replace(
+        local_provisional,
+        expected_output_digest=digest(ecological_proof_reference_output_v2(local_provisional)),
+    ))
+    full_root_bindings = tuple(sorted(
+        full_root_bindings, key=lambda item: item.proof_ref,
+    ))
+    full_obligation_specs = tuple(sorted((
+        EcologicalRelationObligationNodeSpecV1(
+            obligation_kind=kind,
+            node_ref=f"proof-node:two-pid:r01:obligation:{index:02d}",
+            rule_ref=r01_obligation_rule_refs[kind],
+            rule_version="1.0.0",
+            proof_refs=(
+                participant_identity_proof_refs
+                if kind == "PARTICIPANT_P_ID_VALID"
+                else (source_a["proof"].proof_ref,)
+            ),
+        )
+        for index, kind in enumerate(r01_obligation_kinds)
+    ), key=lambda item: item.node_ref))
+    full_root_build = build_ecological_relation_root_certificate_from_published_rules_v3(
+        proof_ref="proof:relation:two-pid:r01-full-root",
+        relation_ref=relation_artifact_ref,
+        scope_snapshot=scope,
+        claim_ref=scope.claim_ref,
+        rule_snapshot=rule_snapshot,
+        expression_provider=published_expression_provider,
+        proof_reference_bindings=full_root_bindings,
+        participant_identity_bindings=participant_bindings,
+        obligation_specs=full_obligation_specs,
+        root_rule_ref=r01_root_rule_ref,
+        root_rule_version="1.0.0",
+        root_node_ref="proof-node:two-pid:r01:root",
+        created_at=NOW.isoformat(),
+    )
+    assert full_root_build.certificate.validate() == ()
+    assert len(full_root_build.obligation_nodes) == 12
+    assert tuple(item.obligation_kind for item in full_root_build.obligation_bindings) == r01_obligation_kinds
+    assert full_root_build.root_node.output_structure["assignment"]["proof_target_assignment_digest"] == full_relation_assignment
+
     import pytest
     with pytest.raises(
         ValueError,
