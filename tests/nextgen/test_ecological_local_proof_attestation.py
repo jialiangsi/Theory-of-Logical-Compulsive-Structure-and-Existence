@@ -105,15 +105,24 @@ def test_r01_obligation_bindings_separate_p_id_receipts_from_relation_proofs():
     )
 
     pid_node_refs = tuple(sorted((pid_a.certificate_node_ref, pid_b.certificate_node_ref)))
+    binding_by_node_ref = {item.certificate_node_ref: item for item in bindings}
     def obligation_node(kind, input_refs, suffix=""):
         input_refs = tuple(sorted(input_refs))
         slots = tuple(
             "slot:r01:" + kind.lower() + ":" + suffix + ":" + str(index)
             for index, _ in enumerate(input_refs)
         )
+        member_refs = tuple(sorted(
+            binding_by_node_ref[ref].proof_ref for ref in input_refs
+        ))
         output = {
             "structure_ref": "structure:r01-obligation:" + kind.lower() + (":" + suffix if suffix else ""),
-            "assignment": {"obligation_kind": kind, "subject_suffix": suffix},
+            "assignment": {
+                "obligation_kind": kind,
+                "subject_suffix": suffix,
+                "member_proof_refs": list(member_refs),
+                "member_proof_refs_digest": digest(list(member_refs)),
+            },
             "effect": "ECOLOGICAL_OBLIGATION:" + kind + ":PROVEN",
         }
         return ProofCertificateNodeV2(
