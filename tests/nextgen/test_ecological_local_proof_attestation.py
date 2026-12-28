@@ -3779,7 +3779,25 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             truth_table=denial_truth_table,
             denial_evidence_refs=denial_evidence_refs,
         )
-        assert witness.validate() == ()
+        witness_issues = witness.validate()
+        assert witness_issues == (), {
+            "issues": witness_issues,
+            "truth_table": [
+                (candidate, [(obj, value.value) for obj, value in rows])
+                for candidate, rows in denial_truth_table
+            ],
+            "selected_predicates": selected_predicate_refs,
+            "records": [
+                (record.evidence_id, record.claim_id, record.subject_ref,
+                 record.polarity.value, record.provenance_refs)
+                for record in element_counterfactual_snapshot.records
+            ],
+            "revocations": [
+                (item.evidence_id, item.reason_code)
+                for item in element_counterfactual_snapshot.revocation_receipts
+            ],
+            "denial_resolver_revocation_verifier": type(denial_resolver.revocation_verifier).__name__,
+        }
         witness_body = witness.body()
         assert witness_body["counterfactual_contract_ref"] == denial_contract.contract_ref
         proof_ref = element_denial_proof_ref
