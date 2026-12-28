@@ -1669,7 +1669,10 @@ class PIdIdentityProofNodeVerifier:
                 and item.relation_ref == expected_relation_ref
                 for item in scope_snapshot.relation_constraints
             )
-            or expected_relation_ref not in scope_snapshot.semantic_domain.relation_refs
+            or not any(
+                item.semantic_ref == expected_relation_ref and item.kind == "RELATION"
+                for item in scope_snapshot.semantic_domain.bindings
+            )
         ):
             return result("REJECTED", "P_ID_COUNTERFACTUAL_ELEMENT_DENIAL_SCOPE_BINDING_INVALID")
         if not scope_snapshot.object_domain.is_closed_proven:
