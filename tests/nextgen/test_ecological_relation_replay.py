@@ -646,6 +646,7 @@ def _parent_certificate_for_nested_binding(binding):
             "source_certificate_digest": binding.source_certificate_digest,
             "source_contract_ref": binding.source_contract_ref,
             "source_receipt_ref": binding.source_receipt_ref,
+            "member_proof_refs": [binding.proof_ref],
         },
         "effect": binding.expected_effect,
     }
