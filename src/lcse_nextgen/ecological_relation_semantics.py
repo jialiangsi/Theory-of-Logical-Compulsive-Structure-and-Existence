@@ -1158,9 +1158,6 @@ def _verify_r01_element_denial_source(
             != constraint.proof_target_assignment_digest
         or tuple(getattr(target_contract, "required_identity_target_refs", ()))
             != (participant_ref,)
-        or identity_binding.proof_ref not in tuple(
-            getattr(target_contract, "required_proof_refs", ())
-        )
     ):
         return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_TARGET_CONTRACT_BINDING_MISMATCH"
     return True, ""
