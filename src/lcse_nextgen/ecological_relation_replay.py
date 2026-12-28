@@ -271,6 +271,193 @@ def build_ecological_proof_reference_nodes_v2(
     return tuple(sorted(nodes, key=lambda item: item.node_ref))
 
 
+def build_ecological_relation_obligation_expression_v3(
+    *,
+    obligation_kind: str,
+    witness_assignment: Mapping[str, Any],
+    max_input_slots: int = 128,
+):
+    """Build a bounded finite-rule/3 expression for one typed obligation kind.
+
+    The expression accepts a sparse subset of typed proof-reference leaves;
+    the V6 checker replays the rule and the R01 semantic verifier independently
+    recomputes the witness carried in the output assignment.
+    """
+    from .finite_rule_v2 import (
+        FiniteRuleExpressionV3, FiniteRuleInputSlotV3,
+        FiniteRuleOutputBindingV3, validate_finite_rule_v3,
+    )
+
+    if (
+        not _ref(obligation_kind)
+        or not isinstance(witness_assignment, Mapping)
+        or type(max_input_slots) is not int
+        or not 0 <= max_input_slots <= 128
+        or any(
+            not _ref(field) or field in {
+                "condition_gate", "member_proof_refs", "member_proof_refs_digest",
+                "obligation_kind",
+            }
+            for field in witness_assignment
+        )
+    ):
+        raise ValueError("ECOLOGICAL_OBLIGATION_RULE_V3_INPUT_INVALID")
+
+    slots = tuple(
+        FiniteRuleInputSlotV3(
+            slot_ref="slot:ecological-obligation:" + f"{index:03d}",
+            required_proof_reference_source_kinds=(
+                "LOCAL_PROOF_CERTIFICATE", "P_ID_RECEIPT",
+            ),
+            required_structure_refs=("structure:proof-reference",),
+            optional=True,
+        )
+        for index in range(max_input_slots)
+    )
+
+    def value_type(value: Any) -> str:
+        if type(value) is bool:
+            return "boolean"
+        if type(value) is int:
+            return "integer"
+        if type(value) is float:
+            return "number"
+        if isinstance(value, str):
+            return "string"
+        return "json"
+
+    output_bindings = [
+        FiniteRuleOutputBindingV3(
+            "condition_gate", "boolean", {"op": "const", "value": True},
+        ),
+        FiniteRuleOutputBindingV3(
+            "member_proof_refs", "string_list",
+            {"op": "union", "path": "assignment.member_proof_refs"},
+        ),
+        FiniteRuleOutputBindingV3(
+            "member_proof_refs_digest", "string",
+            {
+                "op": "digest",
+                "source": {"op": "union", "path": "assignment.member_proof_refs"},
+            },
+        ),
+        FiniteRuleOutputBindingV3(
+            "obligation_kind", "string",
+            {"op": "const", "value": obligation_kind},
+        ),
+    ]
+    output_bindings.extend(
+        FiniteRuleOutputBindingV3(
+            field, value_type(value), {"op": "const", "value": value},
+        )
+        for field, value in witness_assignment.items()
+    )
+    expression = FiniteRuleExpressionV3(
+        schema_version="finite-rule/3",
+        input_slots=slots,
+        domains=(("condition_gate", (True,)),),
+        structure_ref_binding={
+            "op": "const",
+            "value": "structure:ecological-obligation:" + obligation_kind.lower(),
+        },
+        output_bindings=tuple(sorted(output_bindings, key=lambda item: item.field)),
+        condition={"op": "eq", "field": "condition_gate", "value": True},
+        effect="ECOLOGICAL_OBLIGATION:" + obligation_kind + ":PROVEN",
+    )
+    issues = validate_finite_rule_v3(expression, max_input_slots=max_input_slots)
+    if issues:
+        raise ValueError("ECOLOGICAL_OBLIGATION_RULE_V3_INVALID|" + "|".join(issues))
+    return expression
+
+
+def build_ecological_relation_obligation_node_v2(
+    *,
+    node_ref: str,
+    rule_ref: str,
+    rule_version: str,
+    rule_digest: str,
+    claim_ref: str,
+    expression,
+    proof_refs: tuple[str, ...],
+    proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...],
+    proof_reference_nodes: tuple[ProofCertificateNodeV2, ...],
+) -> ProofCertificateNodeV2:
+    """Instantiate one relation obligation node from typed proof-reference leaves."""
+    from .finite_rule_v2 import (
+        FiniteRuleExpressionV3, evaluate_finite_rule_v3,
+    )
+
+    if (
+        not _ref(node_ref, "proof-node:")
+        or not _ref(rule_ref, "rule:")
+        or not _ref(rule_version)
+        or not _sha(rule_digest)
+        or not _ref(claim_ref, "claim:")
+        or not isinstance(expression, FiniteRuleExpressionV3)
+        or not isinstance(proof_refs, tuple)
+        or proof_refs != tuple(sorted(set(proof_refs)))
+        or any(not _ref(item, "proof:") for item in proof_refs)
+        or not isinstance(proof_reference_bindings, tuple)
+        or not isinstance(proof_reference_nodes, tuple)
+    ):
+        raise ValueError("ECOLOGICAL_OBLIGATION_NODE_BUILD_INPUT_INVALID")
+
+    binding_by_proof_ref = {
+        item.proof_ref: item for item in proof_reference_bindings
+        if isinstance(item, EcologicalProofReferenceBinding)
+    }
+    node_by_ref = {
+        item.node_ref: item for item in proof_reference_nodes
+        if isinstance(item, ProofCertificateNodeV2)
+    }
+    if (
+        len(binding_by_proof_ref) != len(proof_reference_bindings)
+        or len(node_by_ref) != len(proof_reference_nodes)
+        or any(item not in binding_by_proof_ref for item in proof_refs)
+        or len(proof_refs) > len(expression.input_slots)
+    ):
+        raise ValueError("ECOLOGICAL_OBLIGATION_NODE_PROOF_REFERENCE_SET_INVALID")
+
+    selected = tuple(sorted(
+        (
+            binding_by_proof_ref[proof_ref],
+            node_by_ref.get(binding_by_proof_ref[proof_ref].certificate_node_ref),
+        )
+        for proof_ref in proof_refs
+    , key=lambda item: item[0].certificate_node_ref))
+    if any(node is None for _binding, node in selected):
+        raise ValueError("ECOLOGICAL_OBLIGATION_NODE_PROOF_REFERENCE_NODE_MISSING")
+
+    selected_slots = tuple(expression.input_slots[:len(selected)])
+    input_outputs = {
+        slot.slot_ref: node.output_structure
+        for slot, (_binding, node) in zip(selected_slots, selected)
+    }
+    evaluation = evaluate_finite_rule_v3(expression, input_outputs)
+    if (
+        evaluation.status.value != "PASS"
+        or not isinstance(evaluation.output, Mapping)
+        or not str(evaluation.output.get("effect", "")).startswith("ECOLOGICAL_OBLIGATION:")
+    ):
+        raise ValueError("ECOLOGICAL_OBLIGATION_NODE_RULE_EVALUATION_FAILED")
+    node = ProofCertificateNodeV2(
+        node_ref=node_ref,
+        rule_ref=rule_ref,
+        rule_version=rule_version,
+        rule_digest=rule_digest,
+        input_node_refs=tuple(item.node_ref for _binding, item in selected),
+        input_slot_refs=tuple(item.slot_ref for item in selected_slots),
+        claim_ref=claim_ref,
+        evidence_refs=(),
+        assumption_refs=(),
+        output_structure=evaluation.output,
+        output_digest=evaluation.output_digest,
+    )
+    if node.validate():
+        raise ValueError("ECOLOGICAL_OBLIGATION_NODE_BUILD_FAILED")
+    return node
+
+
 def derive_ecological_proof_obligation_bindings_v2(
     *,
     proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...],
