@@ -1461,9 +1461,9 @@ def test_candidate_r01_schema5_stays_inconclusive_until_schema7_element_proofs()
     private_result = _environment_derivation_semantics(**args)
     assert private_result.status is EcologicalRelationSemanticStatus.PROVEN
 
-    # Semantic truth and release availability are independent state axes.
-    # The candidate verifier may prove R01; public admission remains closed
-    # until the separately governed availability state is promoted.
+    # The legacy schema5 private evaluator is not an acceptance result.
+    # Candidate verification requires schema7 element-denial attestations;
+    # public verification additionally requires formalized availability.
     candidate_result = verify_ecological_relation_semantics(
         **args, allow_unformalized_candidate=True,
     )
