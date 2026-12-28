@@ -972,6 +972,7 @@ def test_open_domain_pipeline_blocks_ecological_relation_until_independent_proof
         participant_refs=(CLAIM.subject_ref,"structure:derived"),
         participant_p_id_proof_refs=("proof:P-id-source","proof:P-id-derived"),
         participant_independence_proof_refs=("proof:ind-source","proof:ind-derived"),
+        target_independence_proof_refs=("proof:target-ind-source","proof:target-ind-derived"),
         relation_constraint_proof_refs=("proof:Rsn-derived",),
         relation_constraint_element_bindings=(
             EcologicalRelationConstraintElementProofInput(
