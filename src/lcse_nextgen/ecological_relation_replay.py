@@ -465,10 +465,26 @@ def validate_r01_role_subject_bindings(
         kind = obligation.obligation_kind
         refs = tuple(obligation.required_proof_refs)
         if kind == "PARTICIPANT_P_ID_VALID":
-            for proof_ref in refs:
-                role, subject = role_by_proof_ref.get(proof_ref, ("", ""))
-                if role != "PARTICIPANT_P_ID_IDENTITY" or subject not in participant_refs:
-                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_PARTICIPANT_IDENTITY_ROLE_SUBJECT_MISMATCH")
+            if refs:
+                issues.append(
+                    "ECOLOGICAL_PROOF_ARTIFACT_PARTICIPANT_IDENTITY_RECEIPTS_MUST_BE_SEPARATE"
+                )
+            identity_bindings = tuple(
+                item for item in proof_reference_bindings
+                if item.source_kind == "P_ID_RECEIPT"
+            )
+            if identity_bindings and (
+                tuple(sorted(item.participant_ref for item in identity_bindings))
+                    != tuple(sorted(participant_refs))
+                or any(
+                    role_by_proof_ref.get(item.proof_ref)
+                        != ("PARTICIPANT_P_ID_IDENTITY", item.participant_ref)
+                    for item in identity_bindings
+                )
+            ):
+                issues.append(
+                    "ECOLOGICAL_PROOF_ARTIFACT_PARTICIPANT_IDENTITY_ROLE_SUBJECT_MISMATCH"
+                )
         elif kind == "PARTICIPANT_IDENTITY_INDEPENDENCE":
             subjects = []
             for proof_ref in refs:
@@ -1782,6 +1798,7 @@ def build_ecological_relation_root_certificate_v2(
         or rule_snapshot.tenant_ref != scope_snapshot.tenant_ref
         or not isinstance(expected_obligation_kinds, tuple)
         or not expected_obligation_kinds
+        or type(identity_proof_refs_separate) is not bool
         or any(not isinstance(item, str) or not _ref(item) for item in expected_obligation_kinds)
         or expected_obligation_kinds != tuple(sorted(set(expected_obligation_kinds)))
         or not isinstance(created_at, str)
