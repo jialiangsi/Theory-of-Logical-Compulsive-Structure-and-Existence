@@ -337,11 +337,15 @@ class ProofCertificateNodeV2:
 def rule_protocol_digest_v2(nodes: tuple[ProofCertificateNodeV2, ...]) -> str:
     if not isinstance(nodes, tuple) or not nodes:
         raise ValueError("PROOF_CERTIFICATE_V2_RULE_BINDINGS_INVALID")
-    node_issues = tuple(
-        (getattr(node, "node_ref", "<invalid-node>"), node.validate())
-        for node in nodes
-        if not isinstance(node, ProofCertificateNodeV2) or node.validate()
-    )
+    collected_node_issues = []
+    for node in nodes:
+        if not isinstance(node, ProofCertificateNodeV2):
+            collected_node_issues.append(("<invalid-node>", ("PROOF_CERTIFICATE_V2_NODE_TYPE_INVALID",)))
+            continue
+        issues = node.validate()
+        if issues:
+            collected_node_issues.append((node.node_ref, issues))
+    node_issues = tuple(collected_node_issues)
     if node_issues:
         detail = "|".join(
             node_ref + ":" + ",".join(issues)
