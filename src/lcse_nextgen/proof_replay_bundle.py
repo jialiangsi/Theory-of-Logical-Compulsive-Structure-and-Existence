@@ -178,6 +178,9 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             # and relation artifacts predate their explicit binding.
             value.setdefault("semantic_role", "")
             value.setdefault("subject_ref", "")
+            value.setdefault("relation_scope_basis_digest", "")
+            value.setdefault("relation_evidence_snapshot_digest", "")
+            value.setdefault("relation_rule_snapshot_digest", "")
         if annotation.__name__ == "EcologicalRelationConstraintElementProofInputV2":
             # Schema/2 element contracts predate the explicit participant
             # subject map introduced in schema/3.
