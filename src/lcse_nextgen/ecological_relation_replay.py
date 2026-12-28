@@ -1353,6 +1353,224 @@ class EcologicalEnvironmentDerivationArtifactBinding:
         return tuple(sorted(set(issues)))
 
 
+
+@dataclass(frozen=True)
+class EcologicalRelationObligationWitnessEntryV1:
+    """One independently recomputable relation-obligation witness fact set."""
+
+    obligation_kind: str
+    subject_ref: str
+    facts: tuple[tuple[str, str], ...]
+
+    @property
+    def facts_digest(self) -> str:
+        return digest({key: value for key, value in self.facts})
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "obligation_kind": self.obligation_kind,
+            "subject_ref": self.subject_ref,
+            "facts": {key: value for key, value in self.facts},
+            "facts_digest": self.facts_digest,
+        }
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not _ref(self.obligation_kind):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_ENTRY_KIND_INVALID")
+        if not _ref(self.subject_ref):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_ENTRY_SUBJECT_INVALID")
+        reserved = {
+            "schema", "relation_ref", "scope_basis_digest",
+            "evidence_snapshot_digest", "rule_snapshot_digest",
+            "parameter_boundary_digest", "source_ref",
+            "relation_constraint_basis_digest", "proof_target_assignment_digest",
+            "obligation_kind", "subject_ref",
+        }
+        if (
+            not isinstance(self.facts, tuple)
+            or not self.facts
+            or self.facts != tuple(sorted(self.facts, key=lambda item: item[0]))
+            or len({key for key, _ in self.facts}) != len(self.facts)
+            or any(
+                not isinstance(key, str) or not key or key in reserved
+                or not isinstance(value, str) or not value
+                for key, value in self.facts
+            )
+        ):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_ENTRY_FACTS_INVALID")
+        return tuple(sorted(set(issues)))
+
+    @classmethod
+    def from_body(cls, value: Mapping[str, Any]):
+        if not isinstance(value, Mapping):
+            raise ValueError("ECOLOGICAL_RELATION_WITNESS_ENTRY_BODY_INVALID")
+        facts = value.get("facts")
+        if not isinstance(facts, Mapping):
+            raise ValueError("ECOLOGICAL_RELATION_WITNESS_ENTRY_FACTS_INVALID")
+        entry = cls(
+            obligation_kind=value.get("obligation_kind", ""),
+            subject_ref=value.get("subject_ref", ""),
+            facts=tuple(sorted((str(key), str(item)) for key, item in facts.items())),
+        )
+        if value.get("facts_digest") not in (None, entry.facts_digest) or entry.validate():
+            raise ValueError("ECOLOGICAL_RELATION_WITNESS_ENTRY_DIGEST_INVALID")
+        return entry
+
+
+@dataclass(frozen=True)
+class EcologicalRelationObligationWitnessManifestV1:
+    """Task-local witness facts bound to a relation artifact and proof graph."""
+
+    relation_ref: str
+    relation_kind: EcologicalRelationKind
+    scope_basis_digest: str
+    evidence_snapshot_digest: str
+    rule_snapshot_digest: str
+    relation_constraint_basis_digest: str
+    parameter_boundary_digest: str
+    source_ref: str
+    participant_refs: tuple[str, ...]
+    element_refs: tuple[str, ...]
+    entries: tuple[EcologicalRelationObligationWitnessEntryV1, ...]
+    schema_version: str = "lcse-ecological-relation-obligation-witness-manifest/1"
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "schema_version": self.schema_version,
+            "relation_ref": self.relation_ref,
+            "relation_kind": self.relation_kind.value,
+            "scope_basis_digest": self.scope_basis_digest,
+            "evidence_snapshot_digest": self.evidence_snapshot_digest,
+            "rule_snapshot_digest": self.rule_snapshot_digest,
+            "relation_constraint_basis_digest": self.relation_constraint_basis_digest,
+            "parameter_boundary_digest": self.parameter_boundary_digest,
+            "source_ref": self.source_ref,
+            "participant_refs": list(self.participant_refs),
+            "element_refs": list(self.element_refs),
+            "entries": [item.body() for item in self.entries],
+        }
+
+    @property
+    def content_digest(self) -> str:
+        return digest(self.body())
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if self.schema_version != "lcse-ecological-relation-obligation-witness-manifest/1":
+            issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_SCHEMA_UNSUPPORTED")
+        if not _ref(self.relation_ref) or not self.relation_ref.startswith("relation:"):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_RELATION_INVALID")
+        if not isinstance(self.relation_kind, EcologicalRelationKind):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_KIND_INVALID")
+        for name, value in (
+            ("SCOPE", self.scope_basis_digest),
+            ("EVIDENCE", self.evidence_snapshot_digest),
+            ("RULE", self.rule_snapshot_digest),
+            ("RELATION_BASIS", self.relation_constraint_basis_digest),
+            ("PARAMETER_BOUNDARY", self.parameter_boundary_digest),
+        ):
+            if not _sha(value):
+                issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_" + name + "_DIGEST_INVALID")
+        if not _ref(self.source_ref):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_SOURCE_INVALID")
+        if (
+            not isinstance(self.participant_refs, tuple)
+            or len(self.participant_refs) < 2
+            or self.participant_refs != tuple(sorted(set(self.participant_refs)))
+            or any(not _ref(item) for item in self.participant_refs)
+            or self.source_ref not in self.participant_refs
+        ):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_PARTICIPANTS_INVALID")
+        if (
+            not isinstance(self.element_refs, tuple)
+            or not self.element_refs
+            or self.element_refs != tuple(sorted(set(self.element_refs)))
+            or any(not _ref(item) for item in self.element_refs)
+        ):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_ELEMENTS_INVALID")
+        if (
+            not isinstance(self.entries, tuple)
+            or not self.entries
+            or any(
+                not isinstance(item, EcologicalRelationObligationWitnessEntryV1)
+                or item.validate()
+                for item in self.entries
+            )
+            or self.entries != tuple(sorted(
+                self.entries, key=lambda item: (item.obligation_kind, item.subject_ref),
+            ))
+            or len({
+                (item.obligation_kind, item.subject_ref)
+                for item in self.entries
+                if isinstance(item, EcologicalRelationObligationWitnessEntryV1)
+            }) != len(self.entries)
+        ):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_ENTRIES_INVALID")
+        return tuple(sorted(set(issues)))
+
+    def validate_r01_coverage(self) -> tuple[str, ...]:
+        if self.relation_kind is not EcologicalRelationKind.ENVIRONMENT_DERIVATION:
+            return ("ECOLOGICAL_RELATION_WITNESS_MANIFEST_R01_KIND_REQUIRED",)
+        expected = {
+            *(
+                ("PARTICIPANT_IDENTITY_INDEPENDENCE", participant)
+                for participant in self.participant_refs
+            ),
+            *(
+                (kind, element_ref)
+                for kind in (
+                    "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
+                    "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
+                    "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+                    "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+                )
+                for element_ref in self.element_refs
+            ),
+            ("SOURCE_CORE_PRESERVED", self.source_ref),
+            ("SOURCE_NON_ALIENATION", self.source_ref),
+            *(
+                ("TARGETS_INDEPENDENT", participant)
+                for participant in self.participant_refs
+            ),
+        }
+        actual = {
+            (item.obligation_kind, item.subject_ref)
+            for item in self.entries
+        }
+        return () if actual == expected else (
+            "ECOLOGICAL_RELATION_WITNESS_MANIFEST_R01_COVERAGE_MISMATCH",
+        )
+
+    @classmethod
+    def from_body(cls, value: Mapping[str, Any]):
+        if not isinstance(value, Mapping):
+            raise ValueError("ECOLOGICAL_RELATION_WITNESS_MANIFEST_BODY_INVALID")
+        manifest = cls(
+            relation_ref=value.get("relation_ref", ""),
+            relation_kind=EcologicalRelationKind(value.get("relation_kind")),
+            scope_basis_digest=value.get("scope_basis_digest", ""),
+            evidence_snapshot_digest=value.get("evidence_snapshot_digest", ""),
+            rule_snapshot_digest=value.get("rule_snapshot_digest", ""),
+            relation_constraint_basis_digest=value.get("relation_constraint_basis_digest", ""),
+            parameter_boundary_digest=value.get("parameter_boundary_digest", ""),
+            source_ref=value.get("source_ref", ""),
+            participant_refs=tuple(value.get("participant_refs", ())),
+            element_refs=tuple(value.get("element_refs", ())),
+            entries=tuple(sorted(
+                (EcologicalRelationObligationWitnessEntryV1.from_body(item)
+                 for item in value.get("entries", ())),
+                key=lambda item: (item.obligation_kind, item.subject_ref),
+            )),
+            schema_version=value.get(
+                "schema_version", "lcse-ecological-relation-obligation-witness-manifest/1",
+            ),
+        )
+        if manifest.validate():
+            raise ValueError("ECOLOGICAL_RELATION_WITNESS_MANIFEST_INVALID")
+        return manifest
+
+
 @dataclass(frozen=True)
 class EcologicalRelationProofArtifact:
     tenant_ref: str

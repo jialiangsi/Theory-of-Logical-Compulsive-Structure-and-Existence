@@ -5442,3 +5442,80 @@ def test_r01_obligation_expression_copies_frame_from_typed_source_without_rule_s
     )
     assert finite_rule_v3_digest(expression) == finite_rule_v3_digest(other_expression)
     assert other_binding.relation_ref != binding.relation_ref
+
+
+def test_r01_obligation_witness_manifest_has_exact_subject_coverage():
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalRelationObligationWitnessEntryV1,
+        EcologicalRelationObligationWitnessManifestV1,
+    )
+    from lcse_nextgen.relation_semantics import EcologicalRelationKind
+
+    participants = ("object:a", "object:b")
+    elements = ("constraint:r01:element-1",)
+    pairs = []
+    pairs.extend(
+        ("PARTICIPANT_IDENTITY_INDEPENDENCE", subject)
+        for subject in participants
+    )
+    for kind in (
+        "R_SN_DERIVED_FROM_PARTICIPANT_P_ID",
+        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED",
+        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL",
+        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE",
+    ):
+        pairs.extend((kind, subject) for subject in elements)
+    pairs.extend((
+        ("SOURCE_CORE_PRESERVED", "object:a"),
+        ("SOURCE_NON_ALIENATION", "object:a"),
+    ))
+    pairs.extend(("TARGETS_INDEPENDENT", subject) for subject in participants)
+    entries = tuple(sorted((
+        EcologicalRelationObligationWitnessEntryV1(
+            obligation_kind=kind,
+            subject_ref=subject,
+            facts=(("witness_fact_digest", digest({"kind": kind, "subject": subject})),),
+        )
+        for kind, subject in pairs
+    ), key=lambda item: (item.obligation_kind, item.subject_ref)))
+    manifest = EcologicalRelationObligationWitnessManifestV1(
+        relation_ref="relation:r01:environment-derivation",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        scope_basis_digest=digest({"scope": "r01"}),
+        evidence_snapshot_digest=digest({"evidence": "r01"}),
+        rule_snapshot_digest=digest({"rules": "r01"}),
+        relation_constraint_basis_digest=digest({"basis": "r01"}),
+        parameter_boundary_digest=digest({"parameter": "r01"}),
+        source_ref="object:a",
+        participant_refs=participants,
+        element_refs=elements,
+        entries=entries,
+    )
+    assert manifest.validate() == ()
+    assert manifest.validate_r01_coverage() == ()
+    assert EcologicalRelationObligationWitnessManifestV1.from_body(
+        manifest.body()
+    ) == manifest
+
+    missing = EcologicalRelationObligationWitnessManifestV1(
+        **{
+            **manifest.__dict__,
+            "entries": tuple(item for item in entries if item.obligation_kind != "SOURCE_CORE_PRESERVED"),
+        }
+    )
+    assert missing.validate() == ()
+    assert missing.validate_r01_coverage() == (
+        "ECOLOGICAL_RELATION_WITNESS_MANIFEST_R01_COVERAGE_MISMATCH",
+    )
+
+    duplicate = EcologicalRelationObligationWitnessManifestV1(
+        **{
+            **manifest.__dict__,
+            "entries": tuple(sorted(
+                (*entries, entries[0]),
+                key=lambda item: (item.obligation_kind, item.subject_ref),
+            )),
+        }
+    )
+    assert "ECOLOGICAL_RELATION_WITNESS_MANIFEST_ENTRIES_INVALID" in duplicate.validate()
+
