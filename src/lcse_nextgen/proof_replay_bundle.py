@@ -833,7 +833,6 @@ class ProofReplayInputBundle:
                         or frame_scope.resource_budget_ref != base.resource_budget_ref
                         or frame_scope.identity_lock_required != base.identity_lock_required
                         or frame_scope.scope_mode != base.scope_mode
-                        or frame_scope.target_contract_ref != base.target_contract_ref
                         or {
                             key: value for key, value in frame_scope.parameter_digests
                             if key != "target_contract"
