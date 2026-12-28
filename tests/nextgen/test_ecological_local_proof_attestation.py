@@ -3995,13 +3995,13 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
 
         frame = EcologicalRelationElementCounterfactualFrameV1(
             relation_ref=relation_constraint.relation_ref,
-            denied_target_ref=denied_target_ref,
+            denied_target_ref=participant_ref,
             base_scope_digest=new_scope_snapshot.scope_digest,
             scope_snapshot_ref=(
-                "open-domain-scope-sha256:" + counterfactual_scope.scope_digest
+                "open-domain-scope-sha256:" + element_counterfactual_scope.scope_digest
             ),
-            scope_snapshot=counterfactual_scope,
-            evidence_snapshot=counterfactual_snapshot,
+            scope_snapshot=element_counterfactual_scope,
+            evidence_snapshot=element_counterfactual_snapshot,
             denied_constraint_ref=denied_constraint_ref,
             remaining_element_refs=element_binding.remaining_element_refs,
             counterfactual_relation_constraint_basis_digest=(
