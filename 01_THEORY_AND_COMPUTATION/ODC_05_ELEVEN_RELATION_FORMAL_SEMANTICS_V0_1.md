@@ -353,3 +353,20 @@ This historical V0.1 semantic draft remains the relation-specific source contrac
 A relation judgment is plural, scoped and dynamic. Multiple relations may coexist between participants; a relation may change or disappear as structures evolve. Relation evaluation is on-demand, only when the current structural operation's target, semantics or dependencies require it. Never scan all thirteen relations for every operation and never require one unique relation label.
 
 Per-relation acceptance must use the shared formalization checklist and immediate-freeze rule in the guardrail plan. Once accepted, do not reimplement or reopen absent a demonstrated defect or versioned semantic change. The aggregate thirteen-relation gate verifies registry, shared-kernel compatibility and composition only; it does not repeat individual acceptance.
+
+
+## 2026-12-29 theory-to-engineering boundary clarification
+
+The ODC-05 relation contract is bounded by a frozen evaluation frame analogous to the P(S) evaluation frame in the source theory:
+
+`F_R = (W_R, L_R, P_R, M_R, ≡_R, A_R)`
+
+The participant/instance domain, relation language, candidate predicates, evaluator, relation identity criterion and admissibility constraints must be frozen for each relation. R(S_n) minimality and completeness are relative to this frame, not global claims about every possible relation instance.
+
+The source theory's A10-3 relation-constraint rule is mandatory: absolute denial of each retained R(S_n) element must independently collapse the relation and independently produce at least one participant's P(S) identity collapse/范畴异化 or a specific category-boundary misalignment/范畴错位. Relation collapse, participant CA and category misalignment are distinct outcomes. The current V2 element input explicitly models participant P_id denial/CA; it does not yet have a separate typed category-misalignment proof branch. Before implementing R02, audit whether its semantics require that branch; if so, extend the shared element/boundary-impact schema once, not a relation-specific duplicate. If not applicable, record the source-grounded reason.
+
+The independent-rank constant structure K_s / `LOGICAL_ABSOLUTE_DOMAIN` (#14) is outside the same-rank sequence. Before its own structural self-proof closes, it is only a logical placeholder; after closure it may serve as a constant external adjudication standard. That self-proof is outside ODC-05 and does not gate same-rank relation formalization or ODC-05 closure. ODC-05 only verifies #14 is excluded from same-rank relation operations. An application may later instantiate the slot as an authority policy, but the placeholder itself does not grant runtime permission or automatic command priority.
+
+Relation evaluation is on-demand, plural and dynamic: multiple same-rank relations may coexist between structures; relations may change when participant P(S), logic-layer anchor, scope, parameter, time, evidence or rule versions change. Do not run a thirteen-way scan for every structural operation. A relation graph task may evaluate relevant candidates only within its declared participant set and frozen evaluation frame.
+
+The generic graph RelationKind vocabulary and the thirteen LCSE ecological relation semantics remain separate taxonomies. The special #14 is a rank boundary, not a fourteenth same-rank relation.

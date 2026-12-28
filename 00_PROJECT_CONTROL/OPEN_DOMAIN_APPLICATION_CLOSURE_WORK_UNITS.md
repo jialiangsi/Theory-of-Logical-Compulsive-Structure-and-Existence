@@ -1139,3 +1139,18 @@ Current owners:
 Important boundary: the published-rule root is now passed through the existing schema/7 artifact constructor and its structural validator. This is still not a semantic R01 proof. The final relation semantic verifier requires witness-bearing obligation nodes and independently recomputes their payloads; the root builder currently emits frame/member-ref nodes only. The previous test fixture's single-source-proof reuse is replaced by distinct role-bound proof refs. The full root has not yet passed V6 as the relation root, durable PostgreSQL artifact readback, coordinator/admission SATISFIED or authorized SIR handoff.
 
 Next exact unit: complete schema/7 artifact + witness-bearing obligation node construction from the existing typed R01 element/environment bindings; then plug that exact artifact into the existing V6/PostgreSQL integration path. Keep R01.3.3b.2, R01.3.4 and R01.3.5 OPEN until their actual end-to-end acceptance predicates pass. Do not repeat finite-rule/3 support, RuleStore publication, V6 expression hydration, or the twelve-kind structural assembler.
+
+
+## 2026-12-29 checkpoint update — schema/7 root-to-artifact structural integration
+
+Code checkpoint: `63e9f3a9f3874d8328ed600b6aff5d0308cde22373b0e900037df12b43cda48a`; repository API `pushed_at=2026-12-28T23:42:36Z`; active branch `research/r01-current-recovery-2026-12-29`. CI run [52410574183](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52410574183) (run 4442) SUCCESS, 5/5 jobs. Python 3.11/3.12/3.13 each: 1024 passed, 7 skipped, 1 warning. PostgreSQL 16 tenant/RLS/store integration and Alpha Compose/API image validation passed.
+
+R01 remains PARTIAL / public availability DECLARED_NOT_FORMALIZED. New verified implementation:
+- `build_ecological_relation_root_certificate_from_published_rules_v3` builds the twelve canonical obligation kinds using published finite-rule/3 expressions.
+- The builder now requires typed V2 R(S_n) element bindings and a typed environment-derivation binding; checks the exact relation-frame digests; and delegates role/subject validation to the existing `validate_r01_role_subject_bindings` owner.
+- `tests/nextgen/test_ecological_local_proof_attestation.py` exercises the root builder, schema/7 artifact construction and structural validation, plus a negative role-substitution case.
+- No second role validator, proof engine, V6 worker, artifact store or admission path was added.
+
+This fixture still uses synthetic local proof-reference leaves. It does not establish source-attestation closure or semantic witness truth. The semantic verifier currently requires witness-bearing nodes for eight obligation kinds: participant identity independence, R(S_n) derivation, element establishment, element minimality, element non-substitution, source-core preservation, source non-alienation and target independence. The other four obligations are covered by P_id, scope, parameter and target-denial typed records; do not invent extra witness obligations.
+
+Next exact child unit: create the typed obligation-witness manifest and per-subject witness-bearing obligation nodes, bind the manifest digest and subject to the ProofCertificateV2 nodes, and have the existing semantic verifier independently recompute each witness. Then replace synthetic refs with real source-attested proofs and carry the same schema/7-or-newer artifact through full-root V6, PostgreSQL digest readback, coordinator, admission and authorized SIR handoff. No parallel witness engine or test harness. The independent-rank #14 self-proof is outside ODC-05 and is not an ODC-05 closure gate; #14 is excluded from same-rank relation computation.

@@ -1,0 +1,112 @@
+# ODC-05 Engineering Unit Registry V1
+
+Status: normative engineering ownership and traceability registry.
+Branch baseline at creation: research/r01-current-recovery-2026-12-29.
+Primary control document: ODC_05_ENGINEERING_GUARDRAILS_AND_EXECUTION_PLAN_V1.md.
+
+## 1. Taxonomy and relation work-unit crosswalk
+
+The ODC-05 same-rank taxonomy contains exactly thirteen relation semantics. Global #5 and #6 are already bounded-formalized and reused. R01-R11 are the remaining eleven work units.
+
+| Global ID | Canonical relation | ODC-05 work unit | Current status |
+|---:|---|---|---|
+| 1 | LOGICAL_ENVIRONMENT_DERIVATION | R01 | PARTIAL; structural schema/7 root-to-artifact path CI-green; semantic witnesses/source closure/full E2E OPEN |
+| 2 | LOGICAL_ENVIRONMENT_EVOLUTION | R02 | NOT STARTED |
+| 3 | LOGICAL_NECESSARY_CAUSAL_POSITION_GENERATION | R03 | NOT STARTED |
+| 4 | LOGICAL_SET_RELATION | R04 | NOT STARTED |
+| 5 | LOGICAL_BOUNDARY_MUTUAL_EXCLUSION | — | Reuse existing bounded formalization |
+| 6 | LOGICAL_BINARY_OPPOSITION | — | Reuse existing bounded formalization |
+| 7 | LOGICAL_CORRESPONDING_MAPPING | R05 | NOT STARTED |
+| 8 | LOGICAL_ISOMORPHISM | R06 | NOT STARTED |
+| 9 | LOGICAL_INTERACTION | R07 | NOT STARTED |
+| 10 | LOGICAL_SYMBIOSIS | R08 | NOT STARTED |
+| 11 | LOGICAL_FAMILY_STRUCTURE | R09 | NOT STARTED |
+| 12 | LOGICAL_PARASITIC_CONSTRAINT | R10 | NOT STARTED |
+| 13 | LOGICAL_RECURSION_SELF_REFERENCE_FEEDBACK | R11 | NOT STARTED |
+| 14 | LOGICAL_ABSOLUTE_DOMAIN | — | Independent-rank logical placeholder/boundary; excluded from same-rank relation computation; its self-proof is outside ODC-05 closure |
+
+Generic graph RelationKind is a separate vocabulary. Do not merge its enum or semantics with EcologicalRelationKind.
+
+## 2. Canonical code ownership
+
+| Unit ID | Canonical owner | Owns | Must not own |
+|---|---|---|---|
+| ODC05-K01 | src/lcse_nextgen/relation_semantics.py | EcologicalRelationKind taxonomy, typed preconditions, relation constraint and R(S_n) element input schemas | Generic proof execution, persistence or admission |
+| ODC05-K02 | src/lcse_nextgen/ecological_relation_semantics.py | Relation-specific semantic evaluator, relation/element denial and independent witness recomputation | Proof graph assembly, V6 worker or database store |
+| ODC05-K03 | src/lcse_nextgen/ecological_relation_replay.py | Ecological proof artifact schema, typed proof refs, obligation bindings, root graph builder and artifact validation | Separate semantic evaluator, V6 worker or replay service |
+| ODC05-K04 | src/lcse_nextgen/ecological_proof_reference_attestations.py | Typed source-proof attestation records and closure metadata | A second proof-reference schema |
+| ODC05-K05 | src/lcse_nextgen/ecological_proof_reference_provider.py | Resolve source proof DAG and verify attestation closure through existing providers | New source-proof storage or replay engine |
+| ODC05-K06 | src/lcse_nextgen/ecological_relation_replay_service.py | Relation replay orchestration through the shared V6 path | Relation-specific worker/checker |
+| ODC05-K07 | src/lcse_nextgen/ecological_relation_admission.py | Relation proof-to-operation admission gate | Replay, persistence or SIR implementation |
+| ODC05-K08 | src/lcse_nextgen/ecological_relation_admission_coordinator.py | Compose replay, relation proof, admission and authorized handoff | Duplicate admission or replay logic |
+| ODC05-K09 | src/lcse_nextgen/postgres_ecological_relation_proof_artifact_store.py | Durable relation artifact persistence, digest lookup and readback | A parallel proof certificate or rule store |
+| ODC05-K10 | Existing tests/nextgen relation tests | Conformance and adversarial verification for the owners above | A duplicate integration harness for the same path |
+| ODC05-K11 | This registry + work-unit ledger | Traceability from relation ID to code, tests, schemas, proof artifacts and CI | Runtime behavior |
+
+## 3. Shared infrastructure — dependencies, not ODC-05-owned copies
+
+Reuse these existing shared owners:
+- src/lcse_nextgen/proof_certificate_v2.py
+- src/lcse_nextgen/proof_checker_worker.py
+- src/lcse_nextgen/finite_rule_compositional_checker.py
+- src/lcse_nextgen/finite_rule_v2.py
+- src/lcse_nextgen/rule_store.py
+- src/lcse_nextgen/postgres_rule_store.py
+- src/lcse_nextgen/postgres_proof_certificate_store.py
+- src/lcse_nextgen/postgres_proof_replay_bundle_store.py
+- existing tenant/RLS, replay, target-contract, SIR and RuleProtocol infrastructure.
+
+A relation may add a semantic evaluator/contract plug-in and typed proof obligations. It may not add a relation-specific ProofCertificateV2, V6 worker, RuleStore, PostgreSQL artifact store, coordinator or admission engine.
+
+## 4. Existing test ownership
+
+| Concern | Existing test owner |
+|---|---|
+| Relation semantics and typed inputs | tests/nextgen/test_ecological_relation_semantics.py |
+| R01 witness/counterfactual semantics | tests/nextgen/test_ecological_environment_derivation.py |
+| Source proof refs, attestation and root/artifact builder | tests/nextgen/test_ecological_local_proof_attestation.py |
+| Durable relation artifact store | tests/nextgen/test_ecological_relation_proof_artifact_store.py |
+| Admission and coordinator | tests/nextgen/test_ecological_relation_admission_coordinator.py |
+| PostgreSQL tenant/RLS and integrated store/replay path | Existing tests/nextgen/test_postgres_migrations.py integration tests |
+
+Do not create a new test file solely to repeat an existing owner's acceptance path. Extend the owning test module unless the new relation requires a genuinely distinct semantic fixture.
+
+## 5. Current verified status
+
+Code checkpoint HEAD: 63e9f3a9f3874d8328ed600b6aff5d0308cde22373b0e900037df12b43cda48a.
+Repository API pushed_at at checkpoint: 2026-12-28T23:42:36Z.
+CI run 52410574183 (run 4442): SUCCESS, 5/5 jobs; Python 3.11/3.12/3.13 each 1024 passed, 7 skipped, 1 warning; PostgreSQL 16 and Alpha Compose/API image jobs passed.
+
+R01 remains PARTIAL / DECLARED_NOT_FORMALIZED. The published-rule twelve-kind root builder now requires typed V2 R(S_n) element and environment contracts, reuses the canonical role/subject validator, and is exercised through the existing schema/7 artifact constructor/structural validator. Its test uses synthetic proof-reference leaves and does not establish source attestation closure or semantic witness truth.
+
+## 6. Next single R01 engineering unit
+
+Implement the typed obligation-witness manifest and per-subject witness-bearing obligation nodes using the existing R01 semantic inputs and the existing independent semantic verifier. The current semantic/test contract has eight witness-bearing obligation families:
+1. participant identity independence;
+2. R(S_n) derivation;
+3. element establishment;
+4. element minimality;
+5. element non-substitution;
+6. source-core preservation;
+7. source non-alienation;
+8. target independence.
+
+The other four obligations are bound through P_id, scope, parameter and target-denial typed records. Do not create witness requirements for them without source-theory justification.
+
+Then replace synthetic local proof refs with actual source-attested refs and run the exact same artifact through the existing V6 worker, PostgreSQL digest readback, coordinator, admission and authorized SIR handoff. Freeze R01 immediately after its acceptance predicate passes.
+
+## 7. Unit lifecycle rule
+
+Each relation is implemented sequentially and frozen immediately after acceptance. Its registry row must record:
+- global relation ID and ODC work-unit ID;
+- semantic contract version and frozen F_R;
+- canonical code owner and test owner;
+- schema/migration versions;
+- accepted artifact digest and proof obligations;
+- V6 exact bundle digest/result;
+- PostgreSQL write/readback result;
+- coordinator/admission/SIR result;
+- adversarial/invalidation matrix result;
+- CI run, commit and limitations.
+
+The thirteen-relation aggregate gate checks registration, shared interfaces, multi-relation coexistence, evolution/conflict/invalidation composition, absence of duplicate engines and exclusion of independent-rank #14. It does not repeat individual relation acceptance.

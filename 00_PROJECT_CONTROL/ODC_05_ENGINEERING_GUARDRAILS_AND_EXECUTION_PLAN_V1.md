@@ -87,9 +87,11 @@ R01–R11 are work-unit labels for the eleven not-yet-formalized relations. They
 
 ### 2.1 Independent-rank logical absolute domain (#14)
 
-`LOGICAL_ABSOLUTE_DOMAIN` is not a fourteenth same-rank ecological relation and is not an ordinary relation edge. It is an independent-rank logical placeholder/boundary in the source theory. The source tool text says it remains a placeholder until its own structural self-proof is complete and excludes it from same-rank ecological relation computation.
+`LOGICAL_ABSOLUTE_DOMAIN` (#14) is not a fourteenth same-rank ecological relation and is not an ordinary relation edge. It denotes the independent-rank constant-structure slot (`K_s`) outside the same-rank sequence. The source theory says it does not participate in same-rank relation computation or ordinary same-rank reduction/element judgment. Before its own structural self-proof is complete, it is only a logical placeholder; after that proof, it may function as a constant external/ultimate adjudication standard.
 
-For future application use, an application may define a highest-authority/absolute-domain rule (for example, a non-overridable instruction or authority boundary), but this must be an explicit application-level policy with its own identity, scope, issuer, verification, precedence, revocation and conflict semantics. Do not infer that every occurrence of #14 grants runtime superuser authority. Do not hard-code a universal authority role from the theoretical placeholder. Until its independent self-proof and a separate application policy are approved, it remains RESERVED / NON-OPERATIONAL.
+**Its self-proof is outside ODC-05 and is not a gate to ODC-05 closure.** The source theory explicitly separates the validity of the same-rank ecological-relation law from substantive proof of the independent-rank structure. ODC-05 must only verify that #14 is excluded from same-rank relation operations and is never treated as a peer relation.
+
+A future application may instantiate this independent-rank slot as a highest-authority rule (for example, a non-overridable instruction boundary), but that runtime policy must be separately and explicitly defined with its own identity, issuer, scope, version, verification, precedence, revocation and conflict semantics. The theoretical placeholder itself grants no runtime permission, superuser status or automatic command priority.
 
 ## 3. Relation judgments are scoped, plural and dynamic
 
@@ -216,19 +218,25 @@ These are process and integration-control failures, not evidence that the theory
 
 ## 8. R01 recovery plan — finish, do not restart
 
-R01 remains PARTIAL and public availability remains `DECLARED_NOT_FORMALIZED`. Reuse all already accepted subunits and existing infrastructure. Do not repeat source-task denial replay, schema/7 role-subject validation, schema/5 storage hydration, ProofCertificateV2/V6 worker implementation, RuleStore or PostgreSQL primitives.
+R01 remains PARTIAL and public availability remains `DECLARED_NOT_FORMALIZED`. Reuse all already accepted subunits and existing infrastructure. Do not repeat source-task denial replay, typed role/subject validation, finite-rule/3 support, RuleStore publication, schema/5 storage hydration, ProofCertificateV2/V6 worker implementation, PostgreSQL primitives or the twelve-kind structural root assembler.
 
-The one remaining objective is to carry the exact complete R01 relation artifact through the real production-shaped path:
-1. Freeze the canonical twelve-obligation schema/7 graph, participant roles, exact subjects, R(S_n) elements, per-element denial proof refs, target-denial refs, rule/evidence/scope/parameter snapshots and signed target contract.
-2. Build that complete graph using the existing canonical builder from published RuleStore rules and existing typed proof references.
-3. Replace the legacy schema/4 positive fixture with this exact artifact in the existing signed-participant integration. Keep schema/4 only as a negative regression.
-4. Run the existing isolated V6 worker and require PASS for the exact full relation-root bundle digest (not merely a component/source-task digest).
-5. Persist that same artifact in existing PostgreSQL, read back by digest, reconstruct and validate byte/digest equivalence.
-6. Pass the existing coordinator, relation proof PROVEN, admission SATISFIED and authorized SIR handoff.
-7. Run only the frozen R01 adversarial/invalidation matrix; record each required result.
-8. Freeze R01 and move to R02. Do not add new obligations unless a source-theory requirement or concrete counterexample proves a missing obligation.
+Already implemented and CI-verified:
+1. The canonical published-rule/finite-rule/3 root builder assembles the twelve obligation kinds.
+2. The builder accepts typed V2 R(S_n) element contracts and the typed environment-derivation binding, checks their exact frame digests, and delegates role/subject checking to the existing `validate_r01_role_subject_bindings` validator (no duplicate validator).
+3. The resulting root is passed through the existing schema/7 artifact constructor and structural validator.
+4. The conformance test uses distinct role-bound proof refs and rejects target-denial/source-core role substitution.
 
-**Stop condition:** when the exact complete artifact passes V6, durable readback, coordinator/admission/handoff and frozen adversarial matrix, R01 is accepted. No additional exploratory R01 work is authorized.
+The remaining R01 objective is **not** to rebuild the root or artifact. It is to turn the structural schema/7 artifact into the semantically witnessed, source-attested production artifact and carry that exact digest through the existing path:
+1. Freeze the witness contract from the existing R01 semantic verifier. The current verifier/test contract requires witness-bearing nodes for eight obligation kinds: participant identity independence, R(S_n) derivation, element establishment, element minimality, element non-substitution, source-core preservation, source non-alienation and target independence. The other four obligations are bound through P_id, scope, parameter and target-denial typed records; do not invent witness payloads for them.
+2. Add one typed, versioned obligation-witness manifest to the existing relation artifact. Bind its digest and each witness subject to the corresponding ProofCertificateV2 obligation node. Use the existing finite-rule/3 expressions and V6 worker; do not add a witness engine or parallel checker. The semantic verifier must independently recompute every witness from participant P(S)/P_id, typed R(S_n) elements, environment binding, frozen scope, evidence and rule snapshots.
+3. Replace synthetic test proof refs with the actual source proof certificates and existing source-attestation closure in the signed-participant integration. The current root-builder fixture is structural only and does not prove source attestation.
+4. Replace the legacy schema/4 positive fixture with this exact complete schema/7-or-newer artifact in the existing integration. Keep schema/4 only as a negative regression.
+5. Run the existing isolated V6 worker and require PASS for the exact full relation-root bundle digest.
+6. Persist that same artifact in existing PostgreSQL, read back by digest, reconstruct and validate byte/digest equivalence.
+7. Pass the existing coordinator, relation proof PROVEN, admission SATISFIED and authorized SIR handoff.
+8. Run the frozen R01 adversarial/invalidation matrix, then immediately freeze R01 and move to R02. Add no new obligations without a source-theory requirement or concrete counterexample.
+
+**Stop condition:** the exact witnessed, source-attested artifact passes full-root V6, durable readback, coordinator/admission/SIR handoff and the frozen adversarial matrix. No exploratory R01 expansion after that point.
 
 ## 9. ODC-05 project sequence and completion
 
@@ -280,11 +288,78 @@ At the start of every ODC-05 continuation:
 
 The current branch contains additional code beyond the earlier R01 ledger checkpoint:
 
-- `build_ecological_relation_root_certificate_from_published_rules_v3` assembles all twelve canonical R01 obligation node kinds from published, frame-generic finite-rule/3 expressions in the existing RuleStore/V6 rule path.
-- The corresponding test is in `tests/nextgen/test_ecological_local_proof_attestation.py`; finite-rule/3 is supported by the existing V6 compositional checker and PostgreSQL rule-expression hydration.
-- This is **structural root assembly only**, not a complete R01 proof. The earlier fixture reused one source proof across multiple unrelated obligations and did not create a final schema/7 artifact or witness-bearing obligation nodes. It did not run the resulting twelve-obligation root through the real V6 bundle, PostgreSQL artifact readback, coordinator, admission or SIR handoff.
-- The root builder now delegates role/subject checking to the existing canonical `validate_r01_role_subject_bindings` validator; it does not introduce a second validator. It also binds the supplied V2 R(S_n) element contracts and environment-derivation artifact to the exact frame digests. The conformance fixture uses distinct typed proof refs and rejects a target-denial proof relabelled as source-core preservation.
+- `build_ecological_relation_root_certificate_from_published_rules_v3` assembles all twelve canonical R01 obligation kinds from published, frame-generic finite-rule/3 expressions in the existing RuleStore/V6 path.
+- The builder accepts typed V2 R(S_n) element contracts and a typed environment-derivation binding; it verifies the exact element/environment frame digests and reuses the existing `validate_r01_role_subject_bindings` validator. No second role validator or proof engine was added.
+- The corresponding conformance test is `tests/nextgen/test_ecological_local_proof_attestation.py`. It constructs the root and passes it through the existing schema/7 artifact constructor and structural validator.
+- The fixture still uses synthetic local proof-reference leaves. It is a structural builder test, not a source-attestation proof, not a semantic witness proof and not a full relation-root V6 replay.
 
-Therefore R01.3.3b.2 is **PARTIAL**: published-rule twelve-kind graph assembly and typed role/subject coverage exist; the existing schema/7 artifact constructor is now exercised against the published-rule root; however actual source attestation closure and independently recomputable obligation witnesses remain OPEN. R01.3.4 and R01.3.5 remain OPEN. Do not mark R01 complete from the root-assembly test or from general CI success.
+**R01.3.3b.2 remains PARTIAL.** The published-rule twelve-kind graph and schema/7 structural artifact construction are now implemented and CI-verified. Actual source-attestation closure, the eight required independently recomputable witness families, full-root V6 PASS, PostgreSQL artifact readback, coordinator/admission SATISFIED and authorized SIR handoff remain OPEN.
 
-The next single engineering objective is to carry the exact role-bound root into the canonical schema/7 artifact and existing relation semantic verifier, ensuring every required obligation node carries the typed witness that `_verify_environment_obligation_witness` independently recomputes. Then run that same artifact through the existing V6/PostgreSQL/coordinator/admission/SIR path. Do not create a parallel test harness or worker.
+The next single engineering objective is the typed witness manifest and per-subject witness-bearing obligation nodes, built from the existing R01 semantic inputs and checked independently by `_verify_environment_obligation_witness`. Use the existing finite-rule/3 expression path and existing artifact/store/worker. Then replace synthetic refs with real source-attested proofs and run the exact same artifact through V6/PostgreSQL/coordinator/admission/SIR. Do not create a parallel test harness, witness engine or worker.
+
+
+## 13. Source-theory alignment — finite relation closure and A10-3
+
+The relation contract is bounded by a frozen relation-evaluation frame, analogous to the source theory's P(S) evaluation frame:
+
+`F_R = (W_R, L_R, P_R, M_R, ≡_R, A_R)`
+
+where:
+- `W_R`: the declared participant/instance and object domain;
+- `L_R`: the typed relation language and finite candidate expression set;
+- `P_R`: the candidate relation predicates and R(S_n) constraint vocabulary;
+- `M_R`: the relation evaluator and independent verifier versions;
+- `≡_R`: the identity/equivalence criterion for this relation under the frozen semantic anchor;
+- `A_R`: admissibility conditions, scope, logic layer, rank, precision, time, evidence, parameter and resource limits.
+
+The relation's minimality and completeness claims are relative to this exact frame. They do not imply a globally complete relation ontology or exhaustive knowledge of every possible future instance. The same participant structures may have multiple simultaneous relations, and those relations may change when participant P(S), logic-layer anchoring, scope, time, evidence, rules or parameter boundaries change. Invoke only the relation predicates required by the current structural operation; a task that explicitly requests a relation graph may evaluate the relevant candidate pairs within that task's declared participant set.
+
+**A10-3 is mandatory for every retained R(S_n) element:** absolute denial of that exact element must independently collapse the relation and independently produce at least one participant's P(S) identity collapse/范畴异化 or a specific participant category-boundary misalignment/范畴错位. Relation collapse, participant CA and category misalignment are distinct findings and must be evidenced separately. The element must also pass non-substitutability and exclusive-boundary checks. Causal linkage, mutual dependence or membership in one proof chain is not a redundancy argument.
+
+Current implementation gap to resolve before R02: the existing V2 element input explicitly models participant CA through P_id-denial refs and subject bindings, but does not yet expose a separate typed category-misalignment witness branch. For each relation, first determine from its source-theory semantics whether participant CA is the applicable impact. If category misalignment is the applicable impact, extend the **shared** element/boundary-impact schema once with typed impact-kind, participant subject, boundary anchor and proof reference; do not create relation-specific duplicate schemas. If a branch is genuinely not applicable, record a source-grounded reason. Never silently treat a missing boundary-impact proof as PASS.
+
+Keep three different failure layers distinct:
+1. **Relation identity collapse:** R(S_n) no longer holds; the relation ceases to be that relation.
+2. **Participant identity/category impact:** one or more participant P(S) identities collapse/alienate or their anchored category boundary is misaligned.
+3. **Application/admission failure:** policy, authorization, evidence freshness or runtime permission blocks use; this does not by itself prove the ontological relation false.
+
+The source theory also distinguishes ordinary single-structure reduction, the optional step-8 ecological relation procedure and multi-structure synchronous reduction. ODC-05 formalizes reusable relation semantics; it does not make relation evaluation a mandatory prelude to every structure operation.
+
+## 14. Canonical code ownership and no-duplicate registry
+
+The detailed unit registry is maintained in `00_PROJECT_CONTROL/ODC_05_ENGINEERING_UNIT_REGISTRY_V1.md`. The following are the single canonical owners; new work must extend these owners or add a narrowly scoped semantic plug-in, never clone their responsibilities:
+
+| Engineering unit | Canonical owner | Responsibility boundary |
+|---|---|---|
+| Relation taxonomy, typed preconditions and R(S_n) element schema | `src/lcse_nextgen/relation_semantics.py` | Canonical relation types and semantic input contracts; keep generic graph RelationKind separate from EcologicalRelationKind. |
+| Relation semantic evaluator and independent witness verification | `src/lcse_nextgen/ecological_relation_semantics.py` | Relation-specific semantics, relation/element denial and witness recomputation. |
+| Relation proof artifact, proof-reference bindings, obligation graph and root builder | `src/lcse_nextgen/ecological_relation_replay.py` | One artifact/proof-graph owner; no second relation proof builder. |
+| Source attestation record types | `src/lcse_nextgen/ecological_proof_reference_attestations.py` | Typed provenance/attestation objects. |
+| Source proof DAG resolution and attestation closure | `src/lcse_nextgen/ecological_proof_reference_provider.py` | Resolve existing source proofs; do not implement another resolver. |
+| Relation replay orchestration | `src/lcse_nextgen/ecological_relation_replay_service.py` | Call the shared V6 replay path; no relation-specific worker. |
+| Relation admission gate | `src/lcse_nextgen/ecological_relation_admission.py` | Decide whether a proven relation satisfies the declared operation. |
+| End-to-end coordination | `src/lcse_nextgen/ecological_relation_admission_coordinator.py` | Compose replay, relation proof, admission and authorized handoff. |
+| Durable relation proof artifact store | `src/lcse_nextgen/postgres_ecological_relation_proof_artifact_store.py` | One PostgreSQL owner for relation artifacts and digest readback. |
+
+Shared infrastructure, not to be reimplemented under ODC-05: `proof_certificate_v2.py`, `proof_checker_worker.py`, `finite_rule_compositional_checker.py`, `finite_rule_v2.py`, `rule_store.py`, `postgres_rule_store.py`, generic proof/replay-bundle stores, tenant/RLS infrastructure and SIR/RuleProtocol. Relation-specific semantics plug into these shared owners.
+
+Existing conformance-test ownership:
+- `tests/nextgen/test_ecological_relation_semantics.py`: semantic input and relation evaluator contract.
+- `tests/nextgen/test_ecological_environment_derivation.py`: R01 semantic witness and counterfactual behavior.
+- `tests/nextgen/test_ecological_local_proof_attestation.py`: source refs, attestation bindings and canonical root/artifact builder.
+- `tests/nextgen/test_ecological_relation_proof_artifact_store.py`: durable relation artifact store.
+- `tests/nextgen/test_ecological_relation_admission_coordinator.py` and existing PostgreSQL migration integration: admission/coordinator integration.
+
+Before creating any new code or test unit, search this registry and the current repository tree for an existing owner. If an existing owner already covers the target, extend it. If two modules overlap, document the single owner and migrate callers/tests before deleting anything. The final release manifest must map each accepted ODC unit to its code, tests, schema/migration, proof artifact and CI evidence.
+
+## 15. Artifact digest boundary
+
+For relation proof artifact schema/4 and later, keep the artifact-level `scope_snapshot_digest` empty where the existing builder's circularity guard requires it. The complete immutable scope snapshot is bound separately by the proof replay bundle/target contract; the relation artifact carries the non-circular scope basis and snapshot references. Passing the full scope snapshot digest into the artifact builder triggers the explicit circular-scope rejection. Do not work around that guard by weakening validation or duplicating scope digests in a parallel artifact.
+
+## 16. Current verified R01 engineering checkpoint
+
+- Code checkpoint HEAD: `63e9f3a9f3874d8328ed600b6aff5d0308cde22373b0e900037df12b43cda48a` on `research/r01-current-recovery-2026-12-29`.
+- Repository API `pushed_at` at that checkpoint: `2026-12-28T23:42:36Z`.
+- CI run `52410574183` (run 4442): SUCCESS, all five jobs; Python 3.11/3.12/3.13 each report 1024 passed, 7 skipped, 1 warning; PostgreSQL 16 tenant/RLS/store integration and Alpha Compose/API image validation also succeeded.
+- This proves the current code/test checkpoint is coherent. It does **not** prove a full R01 relation-root V6 PASS or R01 acceptance.
+- R01 remains PARTIAL / public availability `DECLARED_NOT_FORMALIZED`. The next exact work item is the typed witness manifest and witness-bearing obligation-node construction, then real source-attestation closure and the existing end-to-end acceptance path.
