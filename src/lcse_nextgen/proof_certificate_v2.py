@@ -592,6 +592,7 @@ def build_p_id_counterfactual_denial_certificate_v2(
         "source_certificate_digest": identity_assignment["certificate_digest"],
         "source_contract_ref": identity_assignment["identity_contract_ref"],
         "source_receipt_ref": identity_assignment["receipt_ref"],
+        "member_proof_refs": [identity_assignment["identity_proof_ref"]],
     }
     reference_output = {
         "structure_ref": "structure:proof-reference",
