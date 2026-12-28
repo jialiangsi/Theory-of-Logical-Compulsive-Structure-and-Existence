@@ -1574,7 +1574,7 @@ def build_ecological_relation_root_certificate_v2(
     if parameter_digests.get("rule_snapshot") != rule_snapshot.snapshot_digest:
         raise ValueError("ECOLOGICAL_RELATION_ROOT_RULE_SNAPSHOT_SCOPE_MISMATCH")
 
-    participant_refs = tuple(sorted(local_scope.identity_target_refs))
+    participant_refs = tuple(sorted(scope_snapshot.identity_target_refs))
     if (
         not participant_refs
         or not isinstance(participant_identity_bindings, tuple)
@@ -1776,7 +1776,7 @@ def build_ecological_relation_root_certificate_v2(
             EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         )
         relation_constraints = tuple(
-            item for item in local_scope.relation_constraints
+            item for item in scope_snapshot.relation_constraints
             if item.relation_ref == relation_ref
         )
         if (
