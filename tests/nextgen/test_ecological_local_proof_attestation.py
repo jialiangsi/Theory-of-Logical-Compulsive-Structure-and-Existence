@@ -3687,7 +3687,16 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         )
         assert base_scope_template.validate() == ()
         counterfactual_scope = support["denial_scope"]
-        counterfactual_snapshot = support["counterfactual_snapshot"]
+        counterfactual_snapshot = replace(
+            support["counterfactual_snapshot"],
+            tenant_ref=base_scope_template.tenant_ref,
+            snapshot_digest="",
+        )
+        counterfactual_snapshot = replace(
+            counterfactual_snapshot,
+            snapshot_digest=counterfactual_snapshot.computed_digest(),
+        )
+        assert counterfactual_snapshot.validate() == ()
 
         relation_constraint = state["constraint"]
         if (
