@@ -17,6 +17,8 @@ from lcse_nextgen.finite_rule_compositional_checker import (
 from lcse_nextgen.finite_rule_v2 import (
     FiniteRuleExpressionV2, FiniteRuleInputSlotV2,
     FiniteRuleOutputBindingV2, finite_rule_v2_digest,
+    FiniteRuleExpressionV3, FiniteRuleInputSlotV3,
+    FiniteRuleOutputBindingV3, finite_rule_v3_digest, evaluate_finite_rule_v3,
 )
 from lcse_nextgen.locality import LocalProofRecord, LocalScope, ProofImpactKind, ProofKind
 from lcse_nextgen.model import CheckStatus
@@ -110,6 +112,11 @@ class FakeExpressionProvider:
 
 
 def make_rule(rule_id, expression_ref, expression):
+    expression_hash = (
+        finite_rule_v3_digest(expression)
+        if isinstance(expression, FiniteRuleExpressionV3)
+        else finite_rule_v2_digest(expression)
+    )
     return RuleRecord(
         rule_id=rule_id,
         rule_level=RuleLevel.L3,
@@ -131,7 +138,7 @@ def make_rule(rule_id, expression_ref, expression):
         evidence_requirements=("source-attestation",),
         status=RuleStatus.ACTIVE,
         formal_expression_ref=expression_ref,
-        formal_expression_hash=finite_rule_v2_digest(expression),
+        formal_expression_hash=expression_hash,
         semantic_version=SEMANTICS,
         created_at=(NOW - timedelta(hours=3)).isoformat(),
     )
@@ -143,6 +150,7 @@ def make_case(
     bind_relation_constraints=True, object_domain_change=False,
     open_domain_snapshot_ref="", committed_scope_matches=False,
     revoked_evidence=False, provide_revocation_verifier=True,
+    finite_rule_v3_root=False,
 ):
     leaf_expression = FiniteRuleExpressionV2(
         "finite-rule/2",
@@ -153,24 +161,53 @@ def make_case(
         {"op": "gt", "field": "amount", "value": 0},
         "ALLOW",
     )
-    root_expression = FiniteRuleExpressionV2(
-        "finite-rule/2",
-        (FiniteRuleInputSlotV2("slot:leaf", "ALLOW", STRUCTURE),),
-        (("amount", (0, 100)),),
-        {"op": "input", "slot_ref": "slot:leaf", "path": "structure_ref"},
-        (FiniteRuleOutputBindingV2(
-            "amount", {"op": "input", "slot_ref": "slot:leaf", "path": "assignment.amount"},
-        ),),
-        {"op": "gt", "field": "amount", "value": 0},
-        "ALLOW",
-    )
+    if finite_rule_v3_root:
+        root_expression = FiniteRuleExpressionV3(
+            "finite-rule/3",
+            (FiniteRuleInputSlotV3(
+                "slot:leaf", required_effects=("ALLOW",),
+                required_structure_refs=(STRUCTURE,),
+            ),),
+            (("condition_gate", (True,)),),
+            {"op": "input", "slot_ref": "slot:leaf", "path": "structure_ref"},
+            (
+                FiniteRuleOutputBindingV3(
+                    "amount", "integer",
+                    {"op": "input", "slot_ref": "slot:leaf", "path": "assignment.amount"},
+                ),
+                FiniteRuleOutputBindingV3(
+                    "condition_gate", "boolean", {"op": "const", "value": True},
+                ),
+                FiniteRuleOutputBindingV3(
+                    "source_structure_ref", "string",
+                    {"op": "input", "slot_ref": "slot:leaf", "path": "structure_ref"},
+                ),
+            ),
+            {"op": "eq", "field": "condition_gate", "value": True},
+            "ALLOW",
+        )
+    else:
+        root_expression = FiniteRuleExpressionV2(
+            "finite-rule/2",
+            (FiniteRuleInputSlotV2("slot:leaf", "ALLOW", STRUCTURE),),
+            (("amount", (0, 100)),),
+            {"op": "input", "slot_ref": "slot:leaf", "path": "structure_ref"},
+            (FiniteRuleOutputBindingV2(
+                "amount", {"op": "input", "slot_ref": "slot:leaf", "path": "assignment.amount"},
+            ),),
+            {"op": "gt", "field": "amount", "value": 0},
+            "ALLOW",
+        )
     leaf_rule = make_rule("rule:leaf", "expr:leaf", leaf_expression)
     root_rule = make_rule("rule:root", "expr:root", root_expression)
 
     leaf_output = {
         "structure_ref": STRUCTURE, "assignment": {"amount": 100}, "effect": "ALLOW",
     }
-    root_output = dict(leaf_output)
+    root_output = (
+        evaluate_finite_rule_v3(root_expression, {"slot:leaf": leaf_output}).output
+        if finite_rule_v3_root else dict(leaf_output)
+    )
     claims = (
         ClaimRecord(
             LEAF_CLAIM, STRUCTURE, "predicate:verified", "object:leaf",
@@ -269,7 +306,7 @@ def make_case(
         semantic_version=SEMANTICS,
         expected_structure_ref=("structure:wrong" if wrong_root_target else STRUCTURE),
         expected_effect="ALLOW",
-        expected_assignment_digest=digest({"amount": 100}),
+        expected_assignment_digest=digest(root_output["assignment"]),
         relation_constraint_assignment_digest=(
             relation_constraints_digest if bind_relation_constraints else ""
         ),
@@ -1277,3 +1314,16 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
     )
     assert decision.instance_ref == STRUCTURE
 
+
+
+def test_compositional_checker_replays_finite_rule_v3_dynamic_outputs():
+    checker, plan, task, proof, certificate = make_case(finite_rule_v3_root=True)
+    decision = checker.check_with_certificate(
+        plan, task, proof, certificate,
+        idempotency_key=task.task_id, heartbeat=lambda: None,
+    )
+    assert decision.status is ProofRevalidationStatus.PASS
+    assert decision.instance_ref == STRUCTURE
+    root = certificate.root_node
+    assert root.output_structure["assignment"]["source_structure_ref"] == STRUCTURE
+    assert root.output_structure["assignment"]["condition_gate"] is True
