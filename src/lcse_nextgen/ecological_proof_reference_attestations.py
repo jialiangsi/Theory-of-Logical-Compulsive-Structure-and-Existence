@@ -15,9 +15,7 @@ from .eag_ps import digest
 from .evidence_store import EvidenceStoreSnapshot
 from .locality import LocalProofRecord, LocalScope
 from .open_domain_scope import OpenDomainScopeSnapshot
-from .proof_certificate_v2 import (
-    ProofCertificateV2, ProofCertificateNodeV2, P_ID_IDENTITY_NODE_KIND,
-)
+from .proof_certificate_v2 import ProofCertificateV2, ProofCertificateNodeV2
 from .proof_revalidation import ProofRevalidationReceipt, ProofRevalidationStatus, ProofRevalidationTask
 from .proof_target_contract import ProofTargetContract
 from .ps_identity import PSIdentityRecord
@@ -355,29 +353,7 @@ def validate_nested_proof_source_edge(
         or node.output_digest != child_binding.expected_output_digest
     ):
         issues.append("PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH")
-    elif child_binding.source_kind == "P_ID_RECEIPT" and node.node_kind == P_ID_IDENTITY_NODE_KIND:
-        assignment = (
-            node.output_structure.get("assignment", {})
-            if isinstance(node.output_structure, Mapping) else {}
-        )
-        expected_identity_fields = {
-            "identity_proof_ref": child_binding.proof_ref,
-            "target_structure_ref": child_binding.participant_ref,
-            "scope_digest": child_binding.source_scope_digest,
-            "certificate_digest": child_binding.source_certificate_digest,
-            "identity_contract_ref": child_binding.source_contract_ref,
-            "receipt_ref": child_binding.source_receipt_ref,
-        }
-        if (
-            node.node_kind != P_ID_IDENTITY_NODE_KIND
-            or node.output_structure.get("structure_ref")
-                != "structure:" + child_binding.participant_ref
-            or node.output_structure.get("effect") != "P_ID_LOCKED_WITHIN_SCOPE"
-            or not isinstance(assignment, Mapping)
-            or any(assignment.get(key) != value for key, value in expected_identity_fields.items())
-        ):
-            issues.append("PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH")
-    elif child_binding.source_kind in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}:
+    else:
         assignment = (
             node.output_structure.get("assignment", {})
             if isinstance(node.output_structure, Mapping) else {}
@@ -407,9 +383,6 @@ def validate_nested_proof_source_edge(
             or any(assignment.get(key) != value for key, value in expected_assignment.items())
         ):
             issues.append("PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH")
-    else:
-        issues.append("PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH")
-
     if not any(
         node.node_ref in downstream.input_node_refs
         for downstream in parent_certificate.nodes
