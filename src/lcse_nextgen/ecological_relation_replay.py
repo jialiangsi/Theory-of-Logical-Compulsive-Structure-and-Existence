@@ -327,20 +327,22 @@ def derive_ecological_proof_obligation_bindings_v2(
     derived = []
     for obligation_kind in sorted(grouped):
         items = sorted(grouped[obligation_kind], key=lambda item: item[0].node_ref)
-        required_sets = {item[1] for item in items}
         effects = {item[0].output_structure.get("effect") for item in items}
-        if len(required_sets) != 1 or effects != {
+        if effects != {
             "ECOLOGICAL_OBLIGATION:" + obligation_kind + ":PROVEN"
         }:
             raise ValueError("ECOLOGICAL_PROOF_OBLIGATION_NODE_GROUP_INCONSISTENT")
         nodes = tuple(item[0] for item in items)
+        required_proof_refs = tuple(sorted({
+            proof_ref for _node, refs in items for proof_ref in refs
+        }))
         binding = EcologicalProofObligationBinding(
             obligation_kind=obligation_kind,
             certificate_node_refs=tuple(item.node_ref for item in nodes),
             rule_refs=tuple(item.rule_ref for item in nodes),
             rule_versions=tuple(item.rule_version for item in nodes),
             rule_digests=tuple(item.rule_digest for item in nodes),
-            required_proof_refs=next(iter(required_sets)),
+            required_proof_refs=required_proof_refs,
             expected_effect="ECOLOGICAL_OBLIGATION:" + obligation_kind + ":PROVEN",
             expected_output_digests=tuple(item.output_digest for item in nodes),
         )
