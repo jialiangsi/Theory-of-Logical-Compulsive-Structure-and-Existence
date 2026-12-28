@@ -949,6 +949,7 @@ def _world(*, with_test_support=False):
             "counterfactual_snapshot": counterfactual_snapshot,
             "denial_projection": denial_projection,
             "denial_contract": denial_contract,
+            "denial_revocation_verifier": denial_revocation_verifier,
             "selected_predicate_refs": selected_predicates,
         }
     return result
