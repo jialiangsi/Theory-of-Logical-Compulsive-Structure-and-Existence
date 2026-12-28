@@ -1667,7 +1667,14 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     from dataclasses import asdict
     from lcse_nextgen.finite_rule_v2 import (
         FiniteRuleExpressionV2, FiniteRuleInputSlotV2, FiniteRuleOutputBindingV2,
-        finite_rule_v2_digest,
+        FiniteRuleExpressionV3, finite_rule_v2_digest, finite_rule_v3_digest,
+    )
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationKind, ecological_relation_proof_obligation_kinds,
+    )
+    from lcse_nextgen.ecological_relation_replay import (
+        build_ecological_relation_obligation_expression_v3,
+        build_ecological_relation_root_expression_v3,
     )
     from lcse_nextgen.rules import (
         HMACRuleAuthorityVerifier, RuleConflictPolicy, RuleLevel, RuleRecord,
@@ -1689,6 +1696,22 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "rule:source-proof:root:B",
         "rule:source-proof:root:C",
     )
+    r01_obligation_kinds = tuple(sorted(
+        ecological_relation_proof_obligation_kinds(
+            EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        )
+    ))
+    r01_root_rule_ref = "rule:lcse.ecological.environment_derivation.relation_conclusion"
+    r01_obligation_rule_refs = {
+        "PARTICIPANT_P_ID_VALID": "rule:lcse.ecological.participants.have_p_id",
+        "SOURCE_CORE_PRESERVED": "rule:lcse.ecological.environment_derivation.source_core_preserved",
+    }
+    for kind in r01_obligation_kinds:
+        r01_obligation_rule_refs.setdefault(
+            kind,
+            "rule:lcse.ecological.environment_derivation.obligation." + kind.lower(),
+        )
+    rule_refs = tuple(sorted(set((*rule_refs, *r01_obligation_rule_refs.values()))))
     source_root_specs = {
         "A": {
             "proof_ref": "proof:two-p-id-source:A",
@@ -1849,6 +1872,20 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             },
             output["effect"],
         )
+    r01_obligation_expressions = {
+        rule_ref: build_ecological_relation_obligation_expression_v3(
+            obligation_kind=kind,
+            witness_assignment={},
+            frame_from_first_input=True,
+        )
+        for kind, rule_ref in r01_obligation_rule_refs.items()
+    }
+    r01_root_expression = build_ecological_relation_root_expression_v3()
+    published_expression_by_rule = {
+        **source_root_expressions,
+        **r01_obligation_expressions,
+        r01_root_rule_ref: r01_root_expression,
+    }
     replay_expression = FiniteRuleExpressionV2(
         "finite-rule/2",
         (),
@@ -1884,8 +1921,10 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             evidence_requirements=(),
             status=RuleStatus.ACTIVE,
             formal_expression_ref="expr:two-pid-v6:" + ref.removeprefix("rule:"),
-            formal_expression_hash=finite_rule_v2_digest(
-                source_root_expressions.get(ref, replay_expression),
+            formal_expression_hash=(
+                finite_rule_v3_digest(published_expression_by_rule[ref])
+                if ref in published_expression_by_rule
+                else finite_rule_v2_digest(replay_expression)
             ),
             semantic_version=scope.semantic_domain.semantic_version,
             created_at=(NOW - timedelta(hours=2)).isoformat(),
@@ -1914,6 +1953,21 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         tenant_ref=scope.tenant_ref,
     )
     assert rule_snapshot.validate() == ()
+
+    class _PublishedExpressionProvider:
+        def __init__(self, expressions):
+            self.expressions = expressions
+
+        def resolve(self, expression_ref):
+            return self.expressions[expression_ref]
+
+    published_expression_provider = _PublishedExpressionProvider({
+        "expr:two-pid-v6:" + ref.removeprefix("rule:"): (
+            published_expression_by_rule[ref]
+            if ref in published_expression_by_rule else replay_expression
+        )
+        for ref in rule_refs
+    })
     rule_digests = {
         rule_ref_for_record(rule): rule_record_digest(rule) for rule in rules
     }
