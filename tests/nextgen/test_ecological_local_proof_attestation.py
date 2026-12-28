@@ -2137,6 +2137,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "proof_reference_nodes": tuple(sorted(
             proof_reference_nodes, key=lambda item: item.node_ref,
         )),
+        "expected_obligation_kinds": relation_obligation_kinds,
         "obligation_bindings": obligation_bindings,
         "obligation_nodes": obligation_nodes,
         "root_node": root_node,
