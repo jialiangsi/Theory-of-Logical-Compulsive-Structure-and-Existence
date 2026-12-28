@@ -3507,18 +3507,12 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             item for item in counterfactual_snapshot.revocation_receipts
             if item.evidence_id == original_source_record.evidence_id
         )
+        source_identity_evidence_refs = tuple(sorted({
+            item.evidence_id for item in counterfactual_snapshot.revocation_receipts
+        }))
         baseline_identity_evidence_refs = set(
             identity_record.certificate_payload["evidence_refs"]
         )
-        source_identity_evidence_refs = tuple(sorted(
-            record.evidence_id
-            for record in counterfactual_snapshot.records
-            if record.evidence_id in baseline_identity_evidence_refs
-            and next(
-                claim.subject_ref for claim in counterfactual_snapshot.claims
-                if claim.claim_id == record.claim_id
-            ) == participant_ref
-        ))
         if (
             not source_identity_evidence_refs
             or not set(source_identity_evidence_refs).issubset(baseline_identity_evidence_refs)
@@ -3540,15 +3534,15 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         )
         element_counterfactual_snapshot = EvidenceStoreSnapshot(
             claims=tuple(sorted(
-                (*state["bundle_evidence_snapshot"].claims, element_denial_claim),
+                (*counterfactual_snapshot.claims, element_denial_claim),
                 key=lambda item: item.claim_id,
             )),
             records=tuple(sorted(
-                (*state["bundle_evidence_snapshot"].records, element_denial_record),
+                (*counterfactual_snapshot.records, element_denial_record),
                 key=lambda item: item.evidence_id,
             )),
             verification_receipts=tuple(sorted(
-                (*state["bundle_evidence_snapshot"].verification_receipts, element_denial_receipt),
+                (*counterfactual_snapshot.verification_receipts, element_denial_receipt),
                 key=lambda item: item.evidence_id,
             )),
             snapshot_digest="",
