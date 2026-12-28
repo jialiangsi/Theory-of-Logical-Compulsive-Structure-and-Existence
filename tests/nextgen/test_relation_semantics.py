@@ -109,6 +109,32 @@ def test_relation_contract_does_not_claim_full_relation_semantics():
 
 
 
+
+def test_relation_catalog_has_stable_global_ids_and_odc05_crosswalk():
+    expected = (
+        (EcologicalRelationKind.ENVIRONMENT_DERIVATION, 1, "R01", True),
+        (EcologicalRelationKind.ENVIRONMENT_EVOLUTION, 2, "R02", True),
+        (EcologicalRelationKind.NECESSARY_CAUSAL_POSITION_GENERATION, 3, "R03", True),
+        (EcologicalRelationKind.SET_RELATION, 4, "R04", True),
+        (EcologicalRelationKind.BOUNDARY_MUTUAL_EXCLUSION, 5, None, True),
+        (EcologicalRelationKind.BINARY_OPPOSITION, 6, None, True),
+        (EcologicalRelationKind.CORRESPONDENCE_MAPPING, 7, "R05", True),
+        (EcologicalRelationKind.ISOMORPHISM, 8, "R06", True),
+        (EcologicalRelationKind.INTERACTION, 9, "R07", True),
+        (EcologicalRelationKind.SYMBIOSIS, 10, "R08", True),
+        (EcologicalRelationKind.FAMILY_STRUCTURE, 11, "R09", True),
+        (EcologicalRelationKind.PARASITIC_CONSTRAINT, 12, "R10", True),
+        (EcologicalRelationKind.RECURSION_SELF_REFERENCE_FEEDBACK, 13, "R11", True),
+        (EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN, 14, None, False),
+    )
+    assert tuple(
+        (kind, kind.global_id, kind.odc05_work_unit_id, kind.is_same_rank_relation)
+        for kind in EcologicalRelationKind
+    ) == expected
+    assert len({kind.global_id for kind in EcologicalRelationKind}) == 14
+    assert sum(kind.is_same_rank_relation for kind in EcologicalRelationKind) == 13
+
+
 def test_source_ecological_taxonomy_has_fourteen_distinct_named_forms():
     assert len(EcologicalRelationKind) == 14
     assert EcologicalRelationKind.PARASITISM_CONTROL.value == "PARASITISM_CONTROL"

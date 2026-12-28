@@ -54,6 +54,20 @@ class EcologicalRelationKind(str, Enum):
     RECURSIVE_SELF_FEEDBACK = "RECURSIVE_SELF_FEEDBACK"
     LOGICAL_ABSOLUTE_DOMAIN = "LOGICAL_ABSOLUTE_DOMAIN"
 
+    @property
+    def global_id(self) -> int:
+        """Stable source-taxonomy identifier; #14 is the separate rank boundary."""
+        return _ECOLOGICAL_RELATION_GLOBAL_IDS[self]
+
+    @property
+    def odc05_work_unit_id(self) -> str | None:
+        """ODC-05 maps #1-4 and #7-13; #5/#6 are already bounded, #14 is separate."""
+        return _ODC05_RELATION_WORK_UNITS.get(self)
+
+    @property
+    def is_same_rank_relation(self) -> bool:
+        return self is not self.LOGICAL_ABSOLUTE_DOMAIN
+
 
 _COMMON_ECOLOGICAL_RELATION_PROOF_OBLIGATIONS = (
     "PARTICIPANT_P_ID_VALID",
@@ -114,6 +128,45 @@ def ecological_relation_proof_obligation_kinds(
         return ()
     return _COMMON_ECOLOGICAL_RELATION_PROOF_OBLIGATIONS + specific
 
+
+
+# Stable global source IDs and the ODC-05 work-unit crosswalk.
+# Global #5/#6 are retained in the taxonomy but are not R01-R11 work units;
+# global #14 is the independent-rank LOGICAL_ABSOLUTE_DOMAIN boundary.
+_ECOLOGICAL_RELATION_GLOBAL_IDS = {
+    EcologicalRelationKind.ENVIRONMENT_DERIVATION: 1,
+    EcologicalRelationKind.ENVIRONMENT_EVOLUTION: 2,
+    EcologicalRelationKind.NECESSARY_CAUSAL_POSITION_GENERATION: 3,
+    EcologicalRelationKind.SET_RELATION: 4,
+    EcologicalRelationKind.BOUNDARY_MUTUAL_EXCLUSION: 5,
+    EcologicalRelationKind.BINARY_OPPOSITION: 6,
+    EcologicalRelationKind.CORRESPONDENCE_MAPPING: 7,
+    EcologicalRelationKind.ISOMORPHISM: 8,
+    EcologicalRelationKind.INTERACTION: 9,
+    EcologicalRelationKind.SYMBIOSIS: 10,
+    EcologicalRelationKind.FAMILY_STRUCTURE: 11,
+    EcologicalRelationKind.PARASITIC_CONSTRAINT: 12,
+    EcologicalRelationKind.RECURSION_SELF_REFERENCE_FEEDBACK: 13,
+    EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN: 14,
+}
+_ODC05_RELATION_WORK_UNITS = {
+    EcologicalRelationKind.ENVIRONMENT_DERIVATION: "R01",
+    EcologicalRelationKind.ENVIRONMENT_EVOLUTION: "R02",
+    EcologicalRelationKind.NECESSARY_CAUSAL_POSITION_GENERATION: "R03",
+    EcologicalRelationKind.SET_RELATION: "R04",
+    EcologicalRelationKind.CORRESPONDENCE_MAPPING: "R05",
+    EcologicalRelationKind.ISOMORPHISM: "R06",
+    EcologicalRelationKind.INTERACTION: "R07",
+    EcologicalRelationKind.SYMBIOSIS: "R08",
+    EcologicalRelationKind.FAMILY_STRUCTURE: "R09",
+    EcologicalRelationKind.PARASITIC_CONSTRAINT: "R10",
+    EcologicalRelationKind.RECURSION_SELF_REFERENCE_FEEDBACK: "R11",
+}
+if (
+    set(_ECOLOGICAL_RELATION_GLOBAL_IDS) != set(EcologicalRelationKind)
+    or len(set(_ECOLOGICAL_RELATION_GLOBAL_IDS.values())) != len(EcologicalRelationKind)
+):
+    raise RuntimeError("ECOLOGICAL_RELATION_GLOBAL_ID_CATALOG_INVALID")
 
 
 class EcologicalRelationAvailability(str, Enum):
