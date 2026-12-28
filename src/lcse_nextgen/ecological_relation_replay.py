@@ -1300,10 +1300,7 @@ class EcologicalRelationProofArtifact:
                     issues.append(
                         "ECOLOGICAL_PROOF_ARTIFACT_CONSTRAINT_ELEMENT_OBLIGATION_BINDING_MISMATCH"
                     )
-            if self.schema_version in {
-                "lcse-ecological-relation-proof/6",
-                "lcse-ecological-relation-proof/7",
-            }:
+            if self.schema_version == "lcse-ecological-relation-proof/7":
                 scope_object_digest = getattr(
                     getattr(scope_snapshot, "object_domain", None),
                     "snapshot_digest", "",
