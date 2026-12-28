@@ -1604,8 +1604,9 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         InMemoryPSIdentityTargetContractStore,
     )
 
+    isolated_tenant_ref = "tenant:two-pid-v6-" + digest(str(tmp_path))[:12]
     scope, evidence_snapshot, source_resolver, identity_contract, _contract_verifier, contract_signer = (
-        _evidence_backed_fixture()
+        _evidence_backed_fixture(tenant_ref=isolated_tenant_ref)
     )
     if include_claim_predicate_binding:
         # The real OpenDomain application request must use a predicate that
