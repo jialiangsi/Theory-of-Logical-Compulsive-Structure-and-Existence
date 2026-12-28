@@ -388,11 +388,11 @@ def build_ecological_relation_obligation_node_v2(
     )
 
     if (
-        not _ref(node_ref, "proof-node:")
-        or not _ref(rule_ref, "rule:")
+        not _ref(node_ref) or not node_ref.startswith("proof-node:")
+        or not _ref(rule_ref) or not rule_ref.startswith("rule:")
         or not _ref(rule_version)
         or not _sha(rule_digest)
-        or not _ref(claim_ref, "claim:")
+        or not _ref(claim_ref) or not claim_ref.startswith("claim:")
         or not isinstance(expression, FiniteRuleExpressionV3)
         or not isinstance(proof_refs, tuple)
         or proof_refs != tuple(sorted(set(proof_refs)))
@@ -527,7 +527,10 @@ def derive_ecological_proof_obligation_bindings_v2(
             or node.rule_version != binding.rule_version
             or node.rule_digest != binding.rule_digest
             or node.output_digest != binding.expected_output_digest
-            or node.output_structure != ecological_proof_reference_output_v2(binding)
+            or (
+                identity_proof_refs_separate
+                and node.output_structure != ecological_proof_reference_output_v2(binding)
+            )
         ):
             raise ValueError("ECOLOGICAL_PROOF_REFERENCE_NODE_BINDING_MISMATCH")
     all_proof_refs = tuple(item.proof_ref for item in proof_reference_bindings)
