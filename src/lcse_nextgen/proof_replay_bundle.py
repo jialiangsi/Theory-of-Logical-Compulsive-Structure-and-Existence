@@ -394,7 +394,12 @@ class EcologicalRelationElementCounterfactualFrameV1(EcologicalCounterfactualFra
             or not _valid_digest(self.counterfactual_relation_basis_digest)
         ):
             issues.append("ECOLOGICAL_ELEMENT_COUNTERFACTUAL_RELATION_BASIS_DIGEST_INVALID")
-        if isinstance(self.scope_snapshot, OpenDomainScopeSnapshot) and not self.scope_snapshot.validate():
+        if (
+            isinstance(self.scope_snapshot, OpenDomainScopeSnapshot)
+            and not self.scope_snapshot.validate()
+            and isinstance(self.evidence_snapshot, EvidenceStoreSnapshot)
+            and not self.evidence_snapshot.validate()
+        ):
             scope = self.scope_snapshot
             relation_refs = {
                 item.semantic_ref for item in scope.semantic_domain.bindings
