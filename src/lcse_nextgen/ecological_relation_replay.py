@@ -118,6 +118,9 @@ class EcologicalProofReferenceBinding:
     expected_output_digest: str
     semantic_role: str = ""
     subject_ref: str = ""
+    relation_scope_basis_digest: str = ""
+    relation_evidence_snapshot_digest: str = ""
+    relation_rule_snapshot_digest: str = ""
 
     def body(self) -> dict[str, str]:
         body = {
@@ -137,6 +140,14 @@ class EcologicalProofReferenceBinding:
         if self.semantic_role or self.subject_ref:
             body["semantic_role"] = self.semantic_role
             body["subject_ref"] = self.subject_ref
+        if any((
+            self.relation_scope_basis_digest,
+            self.relation_evidence_snapshot_digest,
+            self.relation_rule_snapshot_digest,
+        )):
+            body["relation_scope_basis_digest"] = self.relation_scope_basis_digest
+            body["relation_evidence_snapshot_digest"] = self.relation_evidence_snapshot_digest
+            body["relation_rule_snapshot_digest"] = self.relation_rule_snapshot_digest
         return body
 
     @property
@@ -159,6 +170,15 @@ class EcologicalProofReferenceBinding:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_RULE_BINDING_INVALID")
         if not _sha(self.rule_digest) or not _sha(self.expected_output_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_OUTPUT_BINDING_INVALID")
+        relation_digests = (
+            self.relation_scope_basis_digest,
+            self.relation_evidence_snapshot_digest,
+            self.relation_rule_snapshot_digest,
+        )
+        if any(relation_digests) and (
+            not all(_sha(item) for item in relation_digests)
+        ):
+            issues.append("ECOLOGICAL_PROOF_REFERENCE_RELATION_SNAPSHOT_BINDING_INVALID")
         allowed_roles = {
             "PARTICIPANT_P_ID_IDENTITY",
             "R01_SOURCE_CORE_PRESERVATION",
@@ -223,6 +243,10 @@ def ecological_proof_reference_output_v2(
         "source_receipt_ref": binding.source_receipt_ref,
         "member_proof_refs": [binding.proof_ref],
     }
+    if binding.relation_scope_basis_digest:
+        assignment["relation_scope_basis_digest"] = binding.relation_scope_basis_digest
+        assignment["relation_evidence_snapshot_digest"] = binding.relation_evidence_snapshot_digest
+        assignment["relation_rule_snapshot_digest"] = binding.relation_rule_snapshot_digest
     if binding.semantic_role:
         assignment["semantic_role"] = binding.semantic_role
         assignment["subject_ref"] = binding.subject_ref
@@ -1903,6 +1927,12 @@ class EcologicalRelationProofArtifact:
                     if proof_binding.semantic_role:
                         expected_assignment["semantic_role"] = proof_binding.semantic_role
                         expected_assignment["subject_ref"] = proof_binding.subject_ref
+                    if (
+                        proof_binding.relation_scope_basis_digest != self.scope_basis_digest
+                        or proof_binding.relation_evidence_snapshot_digest != self.evidence_snapshot_digest
+                        or proof_binding.relation_rule_snapshot_digest != self.rule_snapshot_digest
+                    ):
+                        issues.append("ECOLOGICAL_PROOF_ARTIFACT_PROOF_REFERENCE_RELATION_SNAPSHOT_BINDING_MISMATCH")
                     if self.schema_version == "lcse-ecological-relation-proof/3":
                         expected_assignment["relation_scope_snapshot_digest"] = self.scope_snapshot_digest
                     if (
