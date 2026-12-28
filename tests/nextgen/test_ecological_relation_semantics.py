@@ -791,7 +791,13 @@ def test_thirteen_relation_taxonomy_keeps_two_formalized_and_eleven_fail_closed(
             participant_identity_evidence=identity_evidence,
         )
         assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
-        assert result.issues == ("ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED",)
+        if kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION:
+            # Candidate semantics are evaluated independently of public release
+            # availability; this deliberately incomplete fixture still cannot
+            # prove R01, but it must fail for its missing proof inputs instead.
+            assert "ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED" not in result.issues
+        else:
+            assert result.issues == ("ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED",)
 
     assert ecological_relation_availability(
         EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN
