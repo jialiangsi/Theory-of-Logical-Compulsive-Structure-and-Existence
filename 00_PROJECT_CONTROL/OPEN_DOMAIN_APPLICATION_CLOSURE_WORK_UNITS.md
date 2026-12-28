@@ -1092,4 +1092,17 @@ The existing `EcologicalRelationKind` enum now exposes:
 
 The canonical persisted identity remains `relation_kind.value`; numeric global IDs and ODC work-unit IDs are derived governance metadata, not a second database identity column. Test owner: `tests/nextgen/test_relation_semantics.py::test_relation_catalog_has_stable_global_ids_and_odc05_crosswalk`. This is part of the existing ODC-05 catalog/acceptance work, not a new relation or a duplicate R-unit.
 
-Verification: CI ["+ci+"](https://github.com/"+repo+"/actions/runs/"+ci+") SUCCESS — Python 3.11/3.12/3.13 each 1015 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose passed.
+Verification: CI [52317062819](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52317062819) SUCCESS — Python 3.11/3.12/3.13 each 1015 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose passed.
+
+
+### R01.3.2d2 A10-3 element-denial source-task replay follow-through — 2026-12-29 JST
+
+**State: IMPLEMENTED / CI GREEN / SOURCE-TASK ONLY.** This is a continuation of the existing R01.3.2d2 role/subject and counterfactual-frame work, not a new or parallel work unit.
+
+- The existing typed `EcologicalRelationElementCounterfactualFrameV1` is now exercised with an independently rebuilt counterfactual evidence snapshot that keeps the participant object universe and denies the exact R(S_n) element. It is distinct from the existing target-denial frame that removes a derived target.
+- The frame revokes the source P_id evidence subset under the worker-pinned evidence-revocation authority and includes a signed false-state claim for the same participant. The existing P_id projector recomputes the candidate truth table; the test does not hand-author the result.
+- The typed `P_ID_COUNTERFACTUAL_DENIAL` node binds the exact relation ref, denied constraint ref, counterfactual scope/evidence digests and both relation-basis digests. The role/subject contract binds the denial proof to the exact CA participant and the element denial role to the exact constraint ref.
+- The direct `PIdIdentityProofNodeVerifier` result is PROVEN; the existing isolated subprocess V6 worker returns PASS on the exact source-task bundle digest. The proof-certificate builder now accepts both target-denial (distinct source/target) and element-denial (same source/target) assignments when the element frame is explicitly bound; the independent verifier enforces the relevant relation-specific identity condition.
+- CI [52343674579](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52343674579) SUCCESS: Python 3.11/3.12/3.13 each 1016 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
+
+**Not accepted by this subunit:** full relation-root collapse, all twelve R01 obligations in one production-built schema/7 DAG, positive full relation-root V6 replay, durable PostgreSQL/coordinator/admission/SIR closure, or the complete R01 adversarial matrix. Keep R01.3.3b.2, R01.3.4 and R01.3.5 OPEN. Do not repeat the source-task replay, typed frame, revocation path, P_id verifier or V6 dispatch once this exact acceptance is recorded.

@@ -471,3 +471,36 @@ The assembler regression test rejects missing proof-reference leaves and disconn
 - R01.3.3b.1: implemented and CI-green as bounded canonical assembler.
 - R01.3.3b.2, R01.3.4, R01.3.5: OPEN.
 - R01 remains PARTIAL / `DECLARED_NOT_FORMALIZED`; ODC-05 remains OPEN; SCO has not formally started.
+
+
+## 2026-12-29 JST continuation checkpoint — 9ac7404 (A10-3 source-task replay hardening)
+
+### Live-tested baseline
+
+- Repository API `pushed_at=2026-12-28T17:05:58Z` (2026-12-29 02:05:58 JST).
+- Active branch: `research/r01-proof-certificate-v2-recovery-2026-12-27`; tested HEAD: `9ac7404705879d28c1e888662678d909aa3f29c03ca3eab5e505dd978ecbbd48`.
+- The active branch was rechecked against the repository's 22 branch heads; this remains the newest engineering branch. `main` is not the engineering baseline; the `fix/r01-proof-certificate-v2-recovery-2026-12-27` branch remains an ancestor, not a competing active baseline.
+- CI [52343674579](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52343674579) SUCCESS: Python 3.11/3.12/3.13 each 1016 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
+
+### Exact changes verified
+
+- ProofCertificateV2 now accepts the exact A10-3 same-participant source/denied-target assignment when `denied_constraint_ref` and both relation-basis digests are present, while preserving the separate target-denial path.
+- The P_id counterfactual verifier now validates relation identity against `SemanticDomainSnapshot.bindings`, the actual typed semantic anchor.
+- The existing isolated V6 source-task test builds the element-denial frame from the correct scoped counterfactual evidence snapshot, revokes the source P_id evidence with the worker-pinned authority, independently recomputes the P_id projection, obtains direct denial PROVEN, and obtains V6 worker PASS for the exact bundle digest.
+- The test is still a source-task proof. It is not a complete relation-root proof and must not be used to promote public R01 availability.
+
+### Next exact engineering task
+
+1. **R01.3.3b.2** — build the complete production schema/7 relation-root graph for all twelve canonical R01 obligations from typed role/subject source refs and actual attestation closure; use trusted published RuleStore/RuleProtocol expressions; derive obligation bindings/output digests; seal the existing relation artifact; sign the existing target contract; bind the frozen scope/evidence/rule/parameter snapshots without digest cycles.
+2. **R01.3.4** — run the exact complete schema/7 relation-root bundle through the existing isolated V6 worker and record PASS plus the exact bundle digest/worker receipt.
+3. **R01.3.5** — reuse PostgreSQL artifact persistence → existing coordinator → admission SATISFIED → authorized SIR handoff; complete relation-specific invalidation and adversarial matrix.
+4. Only after R01.1–R01.5 are independently accepted proceed R02–R11, then all-thirteen relation acceptance, formal ODC-05 closure, and only then SCO.
+
+### Durable status / do not repeat
+
+- R01.1 and R01.2: bounded acceptance records remain valid.
+- R01.3.2a/b/c/d2 and R01.3.3a: existing frame/basis/role/subject contracts and validators remain implemented; do not rebuild them.
+- A10-3 element-denial source-task replay: IMPLEMENTED / CI GREEN on this checkpoint; not relation-root acceptance.
+- R01.3.3b.1: canonical assembler implemented/CI-green as a bounded two-obligation primitive.
+- R01.3.3b.2, R01.3.4 and R01.3.5: OPEN.
+- R01 remains PARTIAL / `DECLARED_NOT_FORMALIZED`; R02–R11 remain individually unaccepted; global #5/#6 remain bounded-formalized; ODC-05 remains OPEN; SCO has not formally started.
