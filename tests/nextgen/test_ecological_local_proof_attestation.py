@@ -3813,7 +3813,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                          if claim.claim_id == record.claim_id),
                     next(claim.predicate_ref for claim in element_counterfactual_snapshot.claims
                          if claim.claim_id == record.claim_id),
-                    record.polarity.value, record.provenance_refs,
+                    getattr(record.polarity, "value", record.polarity), record.provenance_refs,
                 )
                 for record in element_counterfactual_snapshot.records
             ],
