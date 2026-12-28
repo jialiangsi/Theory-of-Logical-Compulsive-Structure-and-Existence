@@ -3004,7 +3004,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     class BundleExpressionProvider:
         expressions = {
             "expr:two-pid-v6:" + rule_ref.removeprefix("rule:"): expression
-            for rule_ref, expression in source_root_expressions.items()
+            for rule_ref, expression in published_expression_by_rule.items()
         }
         def resolve(self, expression_ref):
             return self.expressions.get(
