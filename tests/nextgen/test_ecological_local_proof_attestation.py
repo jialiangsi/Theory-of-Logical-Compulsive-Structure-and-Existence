@@ -3483,6 +3483,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             target_denial_record,
             evidence_id="evidence:a-denied-by-element",
             claim_id=element_denial_claim.claim_id,
+            polarity="REFUTES",
             payload=element_denial_payload,
             payload_digest=digest(element_denial_payload),
             provenance_refs=tuple(target_denial_record.provenance_refs),
