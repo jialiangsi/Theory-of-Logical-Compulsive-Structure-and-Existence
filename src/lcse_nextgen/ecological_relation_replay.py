@@ -1540,10 +1540,10 @@ def build_ecological_relation_root_certificate_v2(
 ) -> ProofCertificateV2:
     """Assemble a canonical relation DAG from typed proof leaves and rule nodes.
 
-    This function owns certificate ordering, identity-to-proof-ref linkage and
-    RuleStore snapshot linkage. The artifact validator owns relation-specific
-    obligation/edge/subject validation; the V6 worker authenticates source
-    attestations and replays finite-rule expressions.
+    This function owns certificate ordering, participant identity-to-proof-ref
+    linkage and RuleStore snapshot linkage. The artifact validator remains the
+    single owner of relation-specific obligation/edge/subject validation; the
+    V6 worker authenticates source attestations and replays finite-rule logic.
     """
     from .rules import RuleStatus, rule_record_digest, rule_ref_for_record
     from .rule_store import RuleStoreSnapshot
@@ -1623,25 +1623,32 @@ def build_ecological_relation_root_certificate_v2(
     ):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_PROOF_REFERENCE_NODES_INVALID")
 
+    identity_source_items = tuple(
+        item for item in proof_reference_bindings
+        if item.source_kind == "P_ID_RECEIPT"
+    )
+    identity_source_bindings = {
+        item.participant_ref: item for item in identity_source_items
+    }
     identity_by_participant = {
         item.participant_ref: item for item in participant_identity_bindings
     }
-    identity_source_bindings = {
-        item.participant_ref: item for item in proof_reference_bindings
-        if item.source_kind == "P_ID_RECEIPT"
-    }
-    if set(identity_source_bindings) != set(participant_refs) or any(
-        identity_source_bindings[participant].proof_ref
-            != identity_by_participant[participant].proof_ref
-        or identity_source_bindings[participant].source_scope_digest
-            != identity_by_participant[participant].identity_scope_digest
-        or identity_source_bindings[participant].source_certificate_digest
-            != identity_by_participant[participant].certificate_digest
-        or identity_source_bindings[participant].source_contract_ref
-            != identity_by_participant[participant].identity_contract_ref
-        or identity_source_bindings[participant].source_receipt_ref
-            != identity_by_participant[participant].receipt_ref
-        for participant in participant_refs
+    if (
+        len(identity_source_bindings) != len(identity_source_items)
+        or set(identity_source_bindings) != set(participant_refs)
+        or any(
+            identity_source_bindings[participant].proof_ref
+                != identity_by_participant[participant].proof_ref
+            or identity_source_bindings[participant].source_scope_digest
+                != identity_by_participant[participant].identity_scope_digest
+            or identity_source_bindings[participant].source_certificate_digest
+                != identity_by_participant[participant].certificate_digest
+            or identity_source_bindings[participant].source_contract_ref
+                != identity_by_participant[participant].identity_contract_ref
+            or identity_source_bindings[participant].source_receipt_ref
+                != identity_by_participant[participant].receipt_ref
+            for participant in participant_refs
+        )
     ):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_PARTICIPANT_IDENTITY_PROOF_MISMATCH")
 
