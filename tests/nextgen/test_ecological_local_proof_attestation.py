@@ -2454,7 +2454,10 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         EcologicalRelationObligationNodeSpecV1,
         build_ecological_relation_root_certificate_from_published_rules_v3,
         ecological_proof_reference_output_v2,
+        EcologicalEnvironmentDerivationArtifactBinding,
+        EcologicalEnvironmentDenialProofBinding,
     )
+    from lcse_nextgen.relation_semantics import EcologicalRelationConstraintElementProofInputV2
     local_role_subjects = (
         ("R01_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:a"),
         ("R01_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:b"),
@@ -2528,6 +2531,117 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         full_proof_refs,
         (),
     )
+    element_proof_ref = local_refs_by_role_subject[(
+        "R01_RSN_ELEMENT_ESTABLISHMENT", "constraint:two-pid-r01",
+    )]
+    element_minimality_ref = local_refs_by_role_subject[(
+        "R01_RSN_ELEMENT_DENIAL_COLLAPSE", "constraint:two-pid-r01",
+    )]
+    element_non_substitution_ref = local_refs_by_role_subject[(
+        "R01_RSN_ELEMENT_NON_SUBSTITUTION", "constraint:two-pid-r01",
+    )]
+    element_pid_denial_ref = local_refs_by_role_subject[(
+        "R01_PARTICIPANT_P_ID_DENIAL", "object:a",
+    )]
+    element_binding = EcologicalRelationConstraintElementProofInputV2.create(
+        relation_ref=relation_artifact_ref,
+        constraint_ref="constraint:two-pid-r01",
+        constraint_rule_ref="rule:lcse.r01.element.two-pid",
+        constraint_rule_version="1.0.0",
+        constraint_rule_digest=digest({"rule": "r01-element-two-pid"}),
+        participant_projection_digests=(
+            ("object:a", digest({"projection": "object:a"})),
+            ("object:b", digest({"projection": "object:b"})),
+        ),
+        source_boundary_bindings=(
+            ("object:a", "predicate:source-exclusive-core"),
+            ("object:b", "predicate:target-exclusive-core"),
+        ),
+        constraint_proof_ref=element_proof_ref,
+        minimality_proof_ref=element_minimality_ref,
+        non_substitution_proof_ref=element_non_substitution_ref,
+        candidate_language_digest=digest({"candidate-language": "R01"}),
+        counterfactual_scope_digest=digest({"counterfactual-scope": scope.scope_digest}),
+        counterfactual_evidence_snapshot_digest=digest({
+            "counterfactual-evidence": evidence_digest,
+        }),
+        counterfactual_object_domain_digest=scope.object_domain.snapshot_digest,
+        counterfactual_relation_constraint_basis_digest=digest({
+            "counterfactual-relation-basis": relation_basis,
+        }),
+        remaining_element_refs=(),
+        ca_participant_refs=("object:a",),
+        p_id_denial_proof_refs=(element_pid_denial_ref,),
+        substitute_candidate_refs=(),
+        p_id_denial_subject_bindings=((element_pid_denial_ref, "object:a"),),
+    )
+    assert element_binding.validate() == ()
+
+    parameter_ref = "parameter:two-pid-r01"
+    parameter_boundary_body = {
+        "schema": "lcse-ecological-environment-parameter-boundary/1",
+        "parameter_ref": parameter_ref,
+        "baseline_value_digest": digest({"value": "baseline"}),
+        "expanded_value_digest": digest({"value": "expanded"}),
+        "baseline_scope_basis_digest": baseline_receipt.scope_digest,
+        "expanded_scope_basis_digest": scope.relation_basis_digest,
+        "baseline_object_domain_digest": scope.object_domain.snapshot_digest,
+        "expanded_object_domain_digest": scope.object_domain.snapshot_digest,
+        "baseline_evidence_snapshot_digest": baseline_receipt.source_evidence_snapshot_digest,
+        "expanded_evidence_snapshot_digest": evidence_digest,
+        "baseline_rule_snapshot_digest": baseline_receipt.rule_snapshot_digest,
+        "expanded_rule_snapshot_digest": rule_snapshot_digest,
+        "logic_layer_ref": scope.logic_layer_ref,
+        "precision_ref": scope.semantic_domain.precision_ref,
+        "limiting_standard_ref": scope.limiting_standard_ref,
+        "application_range_ref": scope.application_range_ref,
+        "time_window_ref": scope.time_window_ref,
+        "rank_ref": scope.rank_ref,
+    }
+    parameter_boundary_digest = digest(parameter_boundary_body)
+    denial_witness_core = {
+        "schema": "lcse-ecological-environment-denial-witness/1",
+        "source_ref": "object:a",
+        "target_ref": "object:b",
+        "parameter_ref": parameter_ref,
+        "boundary_digest": parameter_boundary_digest,
+    }
+    denial_binding = EcologicalEnvironmentDenialProofBinding(
+        target_ref="object:b",
+        proof_ref=local_refs_by_role_subject[(
+            "R01_DERIVED_TARGET_P_ID_DENIAL", "object:b",
+        )],
+        witness_body={
+            **denial_witness_core,
+            "witness_digest": digest(denial_witness_core),
+        },
+    )
+    environment_binding = EcologicalEnvironmentDerivationArtifactBinding(
+        source_ref="object:a",
+        target_refs=("object:b",),
+        parameter_boundary_body=parameter_boundary_body,
+        baseline_parent_proof_ref=local_refs_by_role_subject[(
+            "R01_SOURCE_CORE_PRESERVATION", "object:a",
+        )],
+        baseline_source_proof_ref=(
+            "proof:p-id:" + baseline_receipt.receipt_ref.removeprefix(
+                "p-id-receipt-sha256:"
+            )
+        ),
+        baseline_source_receipt_ref=baseline_receipt.receipt_ref,
+        baseline_source_contract_ref=baseline_receipt.identity_contract_ref,
+        baseline_source_scope_digest=baseline_receipt.scope_digest,
+        baseline_source_certificate_digest=baseline_receipt.certificate_digest,
+        baseline_candidate_language_digest=baseline_receipt.candidate_language_digest,
+        baseline_source_projection_digest=baseline_receipt.projection_digest,
+        expanded_source_projection_digest=digest({
+            "expanded-source-projection": "object:a",
+        }),
+        target_projection_digests=((
+            "object:b", digest({"target-projection": "object:b"}),
+        ),),
+        denial_witness_bindings=(denial_binding,),
+    )
     relation_frame = {
         "relation_scope_basis_digest": scope.relation_basis_digest,
         "relation_evidence_snapshot_digest": evidence_digest,
@@ -2537,19 +2651,15 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "proof_target_assignment_digest": full_relation_assignment,
         "participant_refs_digest": digest(list(participants)),
         "participant_identity_bindings_digest": identity_bindings_digest,
-        "environment_derivation_binding_digest": digest({
-            "relation_ref": relation_artifact_ref, "frame": "R01",
-        }),
-        "environment_source_ref": "object:a",
-        "environment_target_refs_digest": digest(["object:b"]),
-        "environment_parameter_boundary_digest": digest({
-            "parameter_boundary": "two-pid-r01",
-        }),
+        "environment_derivation_binding_digest": environment_binding.content_digest,
+        "environment_source_ref": environment_binding.source_ref,
+        "environment_target_refs_digest": digest(list(environment_binding.target_refs)),
+        "environment_parameter_boundary_digest": environment_binding.parameter_boundary_digest,
         "relation_constraint_element_refs_digest": digest([
-            "constraint:two-pid-r01",
+            item.constraint_ref for item in (element_binding,),
         ]),
         "relation_constraint_element_bindings_digest": digest([
-            "element-binding:two-pid-r01",
+            item.body() for item in (element_binding,),
         ]),
     }
     rebound_local_bindings = []
@@ -2655,6 +2765,8 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         expression_provider=published_expression_provider,
         proof_reference_bindings=full_root_bindings,
         participant_identity_bindings=participant_bindings,
+        relation_constraint_element_bindings=(element_binding,),
+        environment_derivation_binding=environment_binding,
         obligation_specs=full_obligation_specs,
         root_rule_ref=r01_root_rule_ref,
         root_rule_version="1.0.0",
@@ -2705,6 +2817,8 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                 bad_bindings, key=lambda item: item.proof_ref,
             )),
             participant_identity_bindings=participant_bindings,
+            relation_constraint_element_bindings=(element_binding,),
+            environment_derivation_binding=environment_binding,
             obligation_specs=full_obligation_specs,
             root_rule_ref=r01_root_rule_ref,
             root_rule_version="1.0.0",

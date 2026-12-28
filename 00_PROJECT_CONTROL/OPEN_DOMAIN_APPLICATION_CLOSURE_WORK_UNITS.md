@@ -1133,7 +1133,7 @@ This guardrail is normative for future work. Historical progress entries remain 
 
 Current owners:
 - `src/lcse_nextgen/ecological_relation_replay.py::build_ecological_relation_root_certificate_from_published_rules_v3`: builds the canonical twelve-kind R01 DAG from published finite-rule/3 expressions, typed proof-reference leaves and the existing RuleStore snapshot.
-- `src/lcse_nextgen/ecological_relation_replay.py::validate_r01_root_obligation_role_subject_coverage`: checks exact participant/element/scope/parameter/source/target role-subject coverage before returning the root certificate.
+- `src/lcse_nextgen/ecological_relation_replay.py::validate_r01_role_subject_bindings` (the existing canonical role/subject validator, now reused directly by the published-rule root builder): checks exact participant/element/scope/parameter/source/target role-subject coverage before returning the root certificate.
 - `tests/nextgen/test_ecological_local_proof_attestation.py`: positive twelve-kind published-rule assembly and negative role-subject substitution test.
 
 Important boundary: this is not a complete schema/7 relation artifact and not a semantic R01 proof. The final relation semantic verifier requires witness-bearing obligation nodes and independently recomputes their payloads; the new root builder currently emits frame/member-ref nodes only. The previous test fixture's single-source-proof reuse is replaced by distinct role-bound proof refs. The full root has not yet passed V6 as the relation root, durable PostgreSQL artifact readback, coordinator/admission SATISFIED or authorized SIR handoff.

@@ -2711,222 +2711,6 @@ def build_ecological_relation_root_node_v3(
     return node
 
 
-def validate_r01_root_obligation_role_subject_coverage(
-    *,
-    proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...],
-    obligation_bindings: tuple[EcologicalProofObligationBinding, ...],
-    participant_refs: tuple[str, ...],
-    scope_id: str,
-) -> tuple[str, ...]:
-    """Validate role/subject coverage before a published-rule R01 root is assembled.
-
-    This is a structural gate, not the semantic proof itself. The final schema/7
-    artifact validator still checks exact element and environment bindings, and
-    the relation semantic verifier independently recomputes every witness.
-    """
-    expected_kinds = tuple(sorted(ecological_relation_proof_obligation_kinds(
-        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
-    )))
-    if (
-        not isinstance(proof_reference_bindings, tuple)
-        or not isinstance(obligation_bindings, tuple)
-        or not isinstance(participant_refs, tuple)
-        or not _ref(scope_id)
-        or any(not isinstance(item, EcologicalProofReferenceBinding)
-               for item in proof_reference_bindings)
-        or any(not isinstance(item, EcologicalProofObligationBinding)
-               for item in obligation_bindings)
-        or participant_refs != tuple(sorted(set(participant_refs)))
-    ):
-        return ("R01_ROOT_ROLE_SUBJECT_INPUT_INVALID",)
-
-    issues = []
-    role_by_ref = {item.proof_ref: (item.semantic_role, item.subject_ref)
-                   for item in proof_reference_bindings}
-    binding_by_ref = {item.proof_ref: item for item in proof_reference_bindings}
-    identity_refs = tuple(sorted(
-        item.proof_ref for item in proof_reference_bindings
-        if item.source_kind == "P_ID_RECEIPT"
-    ))
-    local_refs = tuple(sorted(
-        item.proof_ref for item in proof_reference_bindings
-        if item.source_kind == "LOCAL_PROOF_CERTIFICATE"
-    ))
-    if (
-        len(binding_by_ref) != len(proof_reference_bindings)
-        or tuple(item.obligation_kind for item in obligation_bindings) != expected_kinds
-        or any(item.validate() for item in obligation_bindings)
-    ):
-        issues.append("R01_ROOT_ROLE_SUBJECT_CANONICAL_SET_INVALID")
-
-    obligation_map = {item.obligation_kind: item for item in obligation_bindings}
-    if set(obligation_map) != set(expected_kinds):
-        return tuple(sorted(set(issues + ["R01_ROOT_ROLE_SUBJECT_OBLIGATIONS_INCOMPLETE"])))
-
-    def refs(kind):
-        return tuple(obligation_map[kind].required_proof_refs)
-
-    def exact_role_subjects(kind, role, subjects):
-        actual_refs = refs(kind)
-        actual_pairs = tuple(sorted(
-            (role_by_ref.get(proof_ref, ("", ""))[0],
-             role_by_ref.get(proof_ref, ("", ""))[1])
-            for proof_ref in actual_refs
-        ))
-        expected_pairs = tuple(sorted((role, subject) for subject in subjects))
-        if not actual_refs or actual_pairs != expected_pairs:
-            issues.append("R01_ROOT_ROLE_SUBJECT_" + kind + "_MISMATCH")
-
-    if refs("PARTICIPANT_P_ID_VALID") or tuple(sorted(
-        item.participant_ref for item in proof_reference_bindings
-        if item.source_kind == "P_ID_RECEIPT"
-    )) != participant_refs or any(
-        role_by_ref.get(proof_ref) != ("PARTICIPANT_P_ID_IDENTITY",
-                                      binding_by_ref[proof_ref].participant_ref)
-        for proof_ref in identity_refs
-    ):
-        issues.append("R01_ROOT_ROLE_SUBJECT_PARTICIPANT_IDENTITY_MISMATCH")
-
-    exact_role_subjects(
-        "PARTICIPANT_IDENTITY_INDEPENDENCE",
-        "R01_PARTICIPANT_IDENTITY_INDEPENDENCE",
-        participant_refs,
-    )
-
-    establishment_refs = tuple(sorted(
-        proof_ref for proof_ref in local_refs
-        if role_by_ref[proof_ref][0] == "R01_RSN_ELEMENT_ESTABLISHMENT"
-    ))
-    element_refs = tuple(sorted({
-        role_by_ref[proof_ref][1] for proof_ref in establishment_refs
-    }))
-    element_ref_digests = {
-        item.relation_constraint_element_refs_digest
-        for item in proof_reference_bindings
-    }
-    if (
-        not establishment_refs or not element_refs
-        or refs("R_SN_DERIVED_FROM_PARTICIPANT_P_ID") != establishment_refs
-        or refs("RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED") != establishment_refs
-        or element_ref_digests != {digest(list(element_refs))}
-    ):
-        issues.append("R01_ROOT_ROLE_SUBJECT_RSN_ESTABLISHMENT_COVERAGE_MISMATCH")
-
-    minimality_refs = tuple(sorted(
-        proof_ref for proof_ref in local_refs
-        if role_by_ref[proof_ref][0] in {
-            "R01_RSN_ELEMENT_DENIAL_COLLAPSE",
-            "R01_PARTICIPANT_P_ID_DENIAL",
-        }
-    ))
-    if (
-        not any(role_by_ref[ref][0] == "R01_RSN_ELEMENT_DENIAL_COLLAPSE"
-                for ref in minimality_refs)
-        or not any(role_by_ref[ref][0] == "R01_PARTICIPANT_P_ID_DENIAL"
-                   for ref in minimality_refs)
-        or refs("RELATION_CONSTRAINT_ELEMENTS_MINIMAL") != minimality_refs
-        or any(role_by_ref[ref][1] not in (*element_refs, *participant_refs)
-               for ref in minimality_refs)
-    ):
-        issues.append("R01_ROOT_ROLE_SUBJECT_RSN_MINIMALITY_COVERAGE_MISMATCH")
-
-    non_substitution_refs = tuple(sorted(
-        proof_ref for proof_ref in local_refs
-        if role_by_ref[proof_ref][0] == "R01_RSN_ELEMENT_NON_SUBSTITUTION"
-    ))
-    if (
-        not non_substitution_refs
-        or refs("RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE")
-            != non_substitution_refs
-        or tuple(sorted(role_by_ref[ref][1] for ref in non_substitution_refs))
-            != element_refs
-    ):
-        issues.append("R01_ROOT_ROLE_SUBJECT_RSN_NON_SUBSTITUTION_COVERAGE_MISMATCH")
-
-    scope_refs = refs("SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING")
-    if not scope_refs or any(
-        role_by_ref.get(ref) != ("R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING", scope_id)
-        for ref in scope_refs
-    ):
-        issues.append("R01_ROOT_ROLE_SUBJECT_SCOPE_BINDING_MISMATCH")
-
-    parameter_refs = refs("ENVIRONMENT_PARAMETER_ANCHORED")
-    parameter_subjects = tuple(sorted({
-        role_by_ref.get(ref, ("", ""))[1] for ref in parameter_refs
-    }))
-    if (
-        not parameter_refs
-        or any(role_by_ref.get(ref, ("", ""))[0] != "R01_ENVIRONMENT_PARAMETER_ANCHOR"
-               for ref in parameter_refs)
-        or len(parameter_subjects) != 1
-    ):
-        issues.append("R01_ROOT_ROLE_SUBJECT_PARAMETER_ANCHOR_MISMATCH")
-
-    source_refs = {item.environment_source_ref for item in proof_reference_bindings}
-    if len(source_refs) != 1:
-        issues.append("R01_ROOT_ROLE_SUBJECT_SOURCE_FRAME_MISMATCH")
-    source_ref = next(iter(source_refs), "")
-    exact_role_subjects(
-        "SOURCE_CORE_PRESERVED", "R01_SOURCE_CORE_PRESERVATION", (source_ref,),
-    )
-    exact_role_subjects(
-        "SOURCE_NON_ALIENATION", "R01_SOURCE_NON_ALIENATION", (source_ref,),
-    )
-    exact_role_subjects(
-        "TARGETS_INDEPENDENT", "R01_TARGET_IDENTITY_INDEPENDENCE",
-        participant_refs,
-    )
-
-    target_denial_refs = refs("TARGET_DENIAL_COLLAPSES_SOURCE_CORE")
-    target_subjects = tuple(sorted(
-        role_by_ref.get(ref, ("", ""))[1] for ref in target_denial_refs
-    ))
-    frame_target_digests = {
-        item.environment_target_refs_digest for item in proof_reference_bindings
-    }
-    if (
-        not target_denial_refs
-        or any(role_by_ref.get(ref, ("", ""))[0] != "R01_DERIVED_TARGET_P_ID_DENIAL"
-               for ref in target_denial_refs)
-        or len(target_subjects) != len(set(target_subjects))
-        or not source_ref
-        or source_ref in target_subjects
-        or not set(target_subjects).issubset(set(participant_refs))
-        or frame_target_digests != {digest(list(target_subjects))}
-    ):
-        issues.append("R01_ROOT_ROLE_SUBJECT_TARGET_DENIAL_COVERAGE_MISMATCH")
-
-    mapped_refs = tuple(sorted({
-        proof_ref for item in obligation_bindings
-        for proof_ref in item.required_proof_refs
-    }))
-    if mapped_refs != local_refs:
-        issues.append("R01_ROOT_ROLE_SUBJECT_LOCAL_PROOF_COVERAGE_MISMATCH")
-
-    allowed_roles = {
-        "R01_SOURCE_CORE_PRESERVATION",
-        "R01_SOURCE_NON_ALIENATION",
-        "R01_PARTICIPANT_IDENTITY_INDEPENDENCE",
-        "R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING",
-        "R01_ENVIRONMENT_PARAMETER_ANCHOR",
-        "R01_TARGET_IDENTITY_INDEPENDENCE",
-        "R01_DERIVED_TARGET_P_ID_DENIAL",
-        "R01_RSN_ELEMENT_ESTABLISHMENT",
-        "R01_RSN_ELEMENT_DENIAL_COLLAPSE",
-        "R01_RSN_ELEMENT_NON_SUBSTITUTION",
-        "R01_PARTICIPANT_P_ID_DENIAL",
-    }
-    if any(
-        not role_by_ref.get(ref, ("", ""))[0]
-        or role_by_ref[ref][0] not in allowed_roles
-        or not role_by_ref[ref][1]
-        for ref in local_refs
-    ):
-        issues.append("R01_ROOT_ROLE_SUBJECT_GENERIC_OR_UNKNOWN_ROLE_FORBIDDEN")
-
-    return tuple(sorted(set(issues)))
-
-
 @dataclass(frozen=True)
 class EcologicalRelationObligationNodeSpecV1:
     obligation_kind: str
@@ -2977,18 +2761,20 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
     expression_provider,
     proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...],
     participant_identity_bindings: tuple[EcologicalParticipantIdentityProofBinding, ...],
+    relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInputV2, ...],
+    environment_derivation_binding: EcologicalEnvironmentDerivationArtifactBinding,
     obligation_specs: tuple[EcologicalRelationObligationNodeSpecV1, ...],
     root_rule_ref: str,
     root_rule_version: str,
     root_node_ref: str,
     created_at: str,
 ) -> EcologicalRelationRootCertificateBuildV3:
-    """Assemble a complete R01 root DAG only from published, frame-generic rules.
+    """Assemble a canonical R01 root DAG from published, frame-generic rules.
 
-    Task-specific relation-frame values are carried by typed proof-reference
-    leaves. Obligation and root expressions are canonical finite-rule/3
-    programs that copy those values from their inputs, avoiding a rule-snapshot
-    digest cycle.
+    This builds the proof-graph structure only. Typed element/environment
+    contracts and the existing canonical role/subject validator are mandatory
+    inputs; semantic witnesses are still independently recomputed by the R01
+    semantic verifier before admission.
     """
     from .finite_rule_v2 import FiniteRuleExpressionV3, finite_rule_v3_digest
     from .open_domain_scope import OpenDomainScopeSnapshot
@@ -3015,6 +2801,19 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
             proof_reference_bindings, key=lambda item: item.proof_ref,
         ))
         or not isinstance(participant_identity_bindings, tuple)
+        or not isinstance(relation_constraint_element_bindings, tuple)
+        or not relation_constraint_element_bindings
+        or any(
+            not isinstance(item, EcologicalRelationConstraintElementProofInputV2)
+            or item.validate()
+            for item in relation_constraint_element_bindings
+        )
+        or relation_constraint_element_bindings != tuple(sorted(
+            relation_constraint_element_bindings, key=lambda item: item.constraint_ref,
+        ))
+        or len({item.constraint_ref for item in relation_constraint_element_bindings})
+            != len(relation_constraint_element_bindings)
+        or not isinstance(environment_derivation_binding, EcologicalEnvironmentDerivationArtifactBinding)
         or not isinstance(obligation_specs, tuple)
         or not obligation_specs
         or obligation_specs != tuple(sorted(
@@ -3085,15 +2884,45 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
         }
         frame_by_binding.append(frame)
     expected_frame = frame_by_binding[0]
+    expected_element_refs = tuple(sorted(
+        item.constraint_ref for item in relation_constraint_element_bindings
+    ))
+    expected_element_refs_digest = digest(list(expected_element_refs))
+    expected_element_bindings_digest = digest([
+        item.body() for item in relation_constraint_element_bindings
+    ])
+    required_environment_proof_refs = tuple(sorted({
+        item.proof_ref for item in proof_reference_bindings
+        if item.source_kind == "LOCAL_PROOF_CERTIFICATE"
+    }))
+    environment_issues = environment_derivation_binding.validate(
+        participant_refs=participants,
+        required_proof_refs=required_environment_proof_refs,
+    )
     if (
-        any(frame != expected_frame for frame in frame_by_binding[1:])
+        environment_issues
+        or any(frame != expected_frame for frame in frame_by_binding[1:])
         or expected_frame["relation_ref"] != relation_ref
         or expected_frame["scope_basis_digest"] != scope_snapshot.relation_basis_digest
         or expected_frame["rule_snapshot_digest"] != rule_snapshot.snapshot_digest
         or expected_frame["participant_refs_digest"] != participant_digest
         or expected_frame["participant_identity_bindings_digest"] != identity_digest
+        or expected_frame["environment_derivation_binding_digest"]
+            != environment_derivation_binding.content_digest
+        or expected_frame["environment_source_ref"] != environment_derivation_binding.source_ref
+        or expected_frame["environment_target_refs_digest"]
+            != digest(list(environment_derivation_binding.target_refs))
+        or expected_frame["environment_parameter_boundary_digest"]
+            != environment_derivation_binding.parameter_boundary_digest
+        or expected_frame["relation_constraint_element_refs_digest"]
+            != expected_element_refs_digest
+        or expected_frame["relation_constraint_element_bindings_digest"]
+            != expected_element_bindings_digest
     ):
-        raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_PROOF_REFERENCE_FRAME_MISMATCH")
+        raise ValueError(
+            "ECOLOGICAL_RELATION_ROOT_V3_PROOF_REFERENCE_FRAME_MISMATCH"
+            + ("|" + "|".join(environment_issues) if environment_issues else "")
+        )
 
     proof_reference_nodes = build_ecological_proof_reference_nodes_v2(
         proof_reference_bindings=proof_reference_bindings,
@@ -3180,11 +3009,19 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
         expected_obligation_kinds=expected_kinds,
         identity_proof_refs_separate=True,
     )
-    role_issues = validate_r01_root_obligation_role_subject_coverage(
+    required_proof_refs = tuple(sorted({
+        proof_ref for item in obligation_bindings
+        for proof_ref in item.required_proof_refs
+    }))
+    role_issues = validate_r01_role_subject_bindings(
         proof_reference_bindings=proof_reference_bindings,
         obligation_bindings=obligation_bindings,
-        participant_refs=participants,
+        element_bindings=relation_constraint_element_bindings,
+        environment_derivation_binding=environment_derivation_binding,
+        required_proof_refs=required_proof_refs,
+        relation_ref=relation_ref,
         scope_id=scope_snapshot.scope_id,
+        participant_refs=participants,
     )
     if role_issues:
         raise ValueError(
